@@ -313,6 +313,7 @@ var _route_age := 0.0
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
+var _clear_version := -1
 var _rock_clear_radius := -1.0
 
 
@@ -339,7 +340,7 @@ func _process(delta: float) -> void:
 		_simulate(delta)
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
-		if alive and not is_structure and move_speed > 0.0 and not knocked and (not Game.obstacles.is_empty() or Game.walls != null or not Game.map_bounds.is_empty()) and get("dashing") != true:
+		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
@@ -457,20 +458,28 @@ func _simulate(delta: float) -> void:
 	_tick_combat(delta)
 
 
+## Instant travel has no intervening walk frames.
+func teleport_to(at: Vector3) -> void:
+	global_position = at
+
+
 ## Steps out of any rock or lane wall this unit stands in. Terrain never
 ## changes during a match, so a spot that was already clear (same position,
 ## same radius) is clear again and skips the check: most units stand still
 ## while they fight.
 func _push_out_of_rocks() -> void:
 	var p := global_position
-	if p == _rock_clear_at and radius == _rock_clear_radius:
+	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
 		return
 	var out := Game.push_out_of_rocks(p, radius)
 	if out == p:
 		_rock_clear_at = p
 		_rock_clear_radius = radius
+		_clear_version = Game.walk_obstacle_version
 	else:
 		global_position = out
+		if self is Champion:
+			(self as Champion).exclude_model_displacement(out - p)
 
 
 ## Remembers that champion `src` just fought over this champion (damage, crowd
@@ -1484,6 +1493,9 @@ func _apply_fog() -> bool:
 			visible = _shown_when_seen() and (vt < 0 or vt == team or Game.can_see(vt, self))
 			return visible
 		return true
+	if Game.is_eliminated(p.team):
+		visible = _shown_when_seen()
+		return visible
 	if p.team == team:
 		return true
 	visible = _shown_when_seen() and Game.can_see(p.team, self)

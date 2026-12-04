@@ -73,7 +73,13 @@ func _run() -> void:
 	picked = setup.lineup_for(Game.TEAM_BLUE, me, 5, [null, me])
 	_check(picked[0] == me and MatchSetup._find(picked.slice(1), me) < 0, "a bot can't take the player's Voyager (%s)" % _names(picked))
 
+	var copy = ResourceLoader.load(me.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	var deck := [me, outsider]
+	var randomized := setup.match_lineups([0, 1], copy, 1, [], deck, true)
+	_check(randomized[0][0] == copy and randomized[1][0] == outsider, "random bots exclude another resource instance of the player pick")
+
 	print("\n== Select screen")
+	Game.picked_random_bots = true
 	Game.picked_bot_champions = [[], [], []]
 	Game.picked_bot_lanes = [[], [], []]
 	var select := ChampionSelect.new()
@@ -82,6 +88,11 @@ func _run() -> void:
 	await get_tree().process_frame
 	select._set_team_size(5)
 	await get_tree().process_frame
+	var toggles := select.find_children("*", "CheckBox", true, false).filter(func(b): return b.text == "Random Bot Voyagers")
+	_check(toggles.size() == 1 and toggles[0].button_pressed and select._bot_controls[1][0].champ.disabled, "random bots start selected and disable manual picks")
+	toggles[0].button_pressed = false
+	_check(not select.random_bots and not select._bot_controls[1][0].champ.disabled, "turning off random bots restores the picker")
+	Game.picked_random_bots = false
 	var rows: int = select._bot_controls[0].size() + select._bot_controls[1].size()
 	_check(rows == 10 and select._bot_controls[0][0] == null, "5v5 shows a bot picker for every slot but yours (%d)" % rows)
 	var lane_btn: OptionButton = select._bot_controls[1][3]["lane"]

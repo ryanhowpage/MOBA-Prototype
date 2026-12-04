@@ -237,7 +237,9 @@ func _redshift() -> void:
 	await _wait(0.4)
 	var here: Vector3 = p.global_position
 	var there: Vector3 = Afterimage.live_of(p).global_position
+	var parity_before: bool = p.teleport_parity
 	_check(Afterimage.swap(p), "Recall Image swaps with the afterimage")
+	_check(p.teleport_parity != parity_before and p._model_last_pos.is_equal_approx(p.global_position), "Recall Image marks the swap as a teleport and resets the walk origin")
 	_check(Game.flat_dist(p.global_position, there) < 0.3 and Game.flat_dist(Afterimage.live_of(p).global_position, here) < 0.3, "the two trade places")
 
 	# Light Delay: two Slip hits meanwhile make it land harder.

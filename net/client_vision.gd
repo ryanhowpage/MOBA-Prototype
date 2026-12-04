@@ -14,13 +14,23 @@ func is_visible_to(team: int, u) -> bool:
 	return u.get_meta("net_died_seen", false) and u.has_method("is_dying") and u.is_dying()
 
 
-func point_seen(team: int, pos: Vector2) -> bool:
+var reveal_all_until := [0.0, 0.0, 0.0]
+
+
+func point_seen(team: int, pos: Vector2, radius := 0.0) -> bool:
+	if team < 0:
+		return true
+	for dome in VisionDome.hidden_discs(team):
+		if pos.distance_squared_to(Vector2(dome.x, dome.y)) <= dome.z * dome.z:
+			return false
+	if Game.match_time < reveal_all_until[team]:
+		return true
 	var blockers := SightBlockers.current()
 	var cloud := blockers.cloud_at(pos)
 	for source in sight_sources(team):
 		var origin := Vector2(source.global_position.x, source.global_position.z)
-		if origin.distance_to(pos) <= source.effective_sight() and Vision.clear_line(blockers,
-				origin, source.radius, source.is_structure, source.true_sight, blockers.cloud_at(origin), pos, 0.0, cloud):
+		if origin.distance_to(pos) <= source.effective_sight() + radius and Vision.clear_line(blockers,
+				origin, source.radius, source.is_structure, source.true_sight, blockers.cloud_at(origin), pos, radius, cloud):
 			return true
 	return false
 

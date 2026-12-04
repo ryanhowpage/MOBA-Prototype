@@ -14,6 +14,7 @@ func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
 	_check(_pool.size() >= 15, "enough Voyagers for a 5v5 draft (%d)" % _pool.size())
+	_test_spire()
 	_test_order()
 	_test_all_bots_5v5()
 	_test_humans_5v5()
@@ -58,6 +59,42 @@ func _all_unique(d: Draft) -> bool:
 			if c != null and seen.has(c.resource_path):
 				return false
 	return true
+
+
+func _test_spire() -> void:
+	var d := preload("res://net/spire_draft.gd").new()
+	d.setup(_rules, 2, 2, _pool, 0, 123)
+	d.set_human(0, 0, true)
+	d.set_human(0, 1, true)
+	d.start()
+	var seen := []
+	for team in 2:
+		for seat in 2:
+			seen.append_array(d.choices(team, seat))
+	_check(seen.size() == 12 and seen.all(func(c): return seen.count(c) == 1), "Spire offers are disjoint across every seat")
+	var mine := d.choices(0, 0)
+	var allies := d.choices(0, 1)
+	_check(d.lock(0, 0, allies[0]) != "", "a personal pick must come from the seat's own pool")
+	d.lock(0, 0, mine[0])
+	d.tick(9.99)
+	_check(not d.shared, "the personal phase lasts ten seconds")
+	d.tick(0.02)
+	_check(d.shared and allies.has(d.picks()[0][1]), "timeout reserves an unchosen seat's personal pick")
+	var free = allies.filter(func(c): return d.is_free(c))[0]
+	_check(d.lock(0, 0, free) == "" and d.lock(0, 1, free) != "", "teammates can claim an unused offer exactly once")
+	_check(d.state_for_seat(-1, -1).options.is_empty(), "spectators receive no offers")
+	var changes := [0]
+	d.changed.connect(func(): changes[0] += 1)
+	d.tick(0.01)
+	_check(changes[0] == 1 and d.confirmed.size() == 3, "bot confirmations refresh the shared draft once")
+	d.tick(0.01)
+	_check(changes[0] == 1, "confirmed bots stay quiet on later ticks")
+	d.lock(0, 1, d.picks()[0][1])
+	_check(changes[0] == 2 and d.phase == Draft.PHASE_FINAL, "the last lock announces the final phase once")
+	_run_out(d)
+	_check(d.is_done() and _all_unique(d), "Spire bots and timeouts complete a unique roster")
+	d.start()
+	_check(not d.shared and d.confirmed.is_empty() and d.active_slots().size() == 4, "a reused Spire draft starts with four fresh personal picks")
 
 
 func _test_order() -> void:

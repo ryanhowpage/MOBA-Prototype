@@ -34,6 +34,7 @@ extends Resource
 ## Seconds for each pick turn. A team picking two in a row shares one timer,
 ## and each of its seats locks on its own.
 @export var pick_time := 30.0
+@export var spire_personal_time := 10.0
 ## Seconds everyone sees the finished draft before the match loads.
 @export var final_time := 10.0
 ## Bots wait this long before locking, so their picks can be followed on

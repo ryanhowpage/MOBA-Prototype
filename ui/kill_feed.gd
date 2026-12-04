@@ -1,6 +1,6 @@
 class_name KillFeed
 extends VBoxContainer
-## Short announcements on the right of the screen when a champion dies or a
+## Short announcements at the center of the screen when a champion dies or a
 ## tower falls ("Beepis killed Flashpoint", "Red tower destroyed"). Each line fades
 ## after a few seconds. Ending a kill streak reads "Beepis shut down Kite (+325
 ## bounty)" (Champion.last_shutdown, see BountyRules). Listens to
@@ -21,6 +21,7 @@ const SEPARATION := 4
 ## The tallest the feed may get, set by the HUD from the room it has on screen
 ## (0: no limit beyond MAX_LINES). A container grows to fit its lines, so the
 ## feed drops lines to stay inside this rather than its current size.
+var centered := true
 var max_height := 0.0:
 	set(v):
 		max_height = v
@@ -34,7 +35,7 @@ var _overtime_shown := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	alignment = BoxContainer.ALIGNMENT_BEGIN
+	alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", SEPARATION)
 	# Grow toward the screen, never past the right edge, and draw nothing
 	# outside the box the HUD places it in.
@@ -104,7 +105,7 @@ func _on_team_eliminated(t: int, by_team: int) -> void:
 func add_line(text: String, col: Color) -> void:
 	var l := Label.new()
 	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_RIGHT
 	# Never wider than the feed: a line too long for it ends in "…" instead
 	# of pushing the feed off the right edge of the screen.
 	l.clip_text = true

@@ -1,5 +1,5 @@
 extends Node
-## Paired with bivouac_online_server.tscn -- --quick-draft --port=N.
+## Paired with bivouac_online_server.tscn -- --quick-draft --map=prime --port=N.
 var net: DedicatedServer
 var events: Array = []
 

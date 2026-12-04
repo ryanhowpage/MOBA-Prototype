@@ -48,7 +48,7 @@ static func clear(target) -> void:
 ## magnetized.
 static func magnetized_near(src, center: Vector3, radius: float) -> Array:
 	var out := []
-	for e in Game.enemies_of(src.team):
+	for e in Game.visible_enemies_of(src.team):
 		if not (is_instance_valid(e) and e.alive) or e.is_structure or e.is_ward:
 			continue
 		if Game.flat_dist(e.global_position, center) <= radius + e.radius and is_on(e, src):

@@ -205,6 +205,7 @@ var channel_label := ""
 ## teleport, else "". Effects and the online client use it (visuals/recall_fx.gd).
 var channel_teleport := ""
 var _channel_done := Callable()
+var base_teleport_anchor: WeakRef
 var empower_time := 0.0
 ## Spellblade passive: seconds left on the charged next attack (0 when none).
 var spellblade_time := 0.0
@@ -349,6 +350,7 @@ var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
 ## none yet and uses the plain capsule.
 var model: ChampionModel = null
+var teleport_parity := false
 var _model_last_pos := Vector3.ZERO
 var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
@@ -986,6 +988,23 @@ func is_dying() -> bool:
 	return _death_anim_left > 0.0 and not alive
 
 
+func teleport_to(at: Vector3) -> void:
+	super.teleport_to(at)
+	teleport_parity = not teleport_parity
+	reset_model_motion()
+
+
+func reset_model_motion() -> void:
+	_model_last_pos = global_position
+	if model != null:
+		model.reset_gait()
+
+
+## Ignore a correction while retaining any actual walking in the same frame.
+func exclude_model_displacement(offset: Vector3) -> void:
+	_model_last_pos += offset
+
+
 ## Feeds the model what it needs to animate. Speed comes from how far the
 ## champion moved on screen, so it also works for online puppets that never
 ## run the simulation; for those, the end of a wind-up stands in for the
@@ -1009,8 +1028,10 @@ func _update_model(delta: float) -> void:
 	if not _model_primed or moving > 30.0:
 		moving = 0.0
 	_model_primed = true
-	if dashing or knocked or not alive:
+	if dashing or knocked or is_stunned() or in_stasis() or is_recalling() or jump_time > 0.0 or not alive:
 		moving = 0.0
+	if alive and in_stasis() and jump_time <= 0.0:
+		return
 	var winding := is_winding_up()
 	if puppet:
 		if _model_was_winding and not winding and not StrafeKit.owns(self):
@@ -1215,15 +1236,21 @@ func _simulate(delta: float) -> void:
 		if recall_left <= 0.0:
 			recall_left = -1.0
 			Game.emit_fx("recall_depart", self)
-			global_position = spawn_point
+			teleport_to(spawn_point)
 			_last_pos = spawn_point
 			Game.emit_fx("recall_done", self)
 		return
 
 	if channel_left >= 0.0:
+		if base_teleport_anchor != null:
+			var anchor = base_teleport_anchor.get_ref()
+			if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != team:
+				cancel_recall()
+				return
 		channel_left -= delta
 		if channel_left <= 0.0:
 			channel_left = -1.0
+			base_teleport_anchor = null
 			channel_teleport = ""
 			var done := _channel_done
 			_channel_done = Callable()
@@ -1498,19 +1525,23 @@ func order_use_consumable(item_id: String) -> bool:
 
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
-func order_place_ward(p: Vector3) -> bool:
-	if not alive or dashing or is_stunned() or inventory == null or Game.world == null:
-		return false
-	var it: ItemData = inventory.ward_item()
-	if it == null or inventory.ward_charges <= 0:
-		return false
-	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
+func ward_landing(p: Vector3, it: ItemData) -> Vector3:
+	var dest: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
 	var reach: float = it.param("place_range", 6.0)
 	var here := Vector3(global_position.x, 0.0, global_position.z)
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
 	# Never inside a solid block, wall or rock, where it would see nothing.
-	dest = Game.push_out_of_rocks(dest, 0.3, here)
+	return Game.push_out_of_rocks(dest, 0.3, here)
+
+
+func order_place_ward(p: Vector3) -> bool:
+	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
+		return false
+	var it: ItemData = inventory.ward_item()
+	if it == null or inventory.ward_charges <= 0:
+		return false
+	var dest := ward_landing(p, it)
 	inventory.ward_charges -= 1
 	# A spent charge makes the ward item's purchase final: undoing it (then
 	# buying it again) handed back fresh charges for free.
@@ -1538,16 +1569,11 @@ func order_place_ward(p: Vector3) -> bool:
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 	var it := Shop.get_item(item_id)
-	if Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
+	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
 			or inventory.why_cannot_use(it) != "":
 		Game.emit_fx("order_failed", self)
 		return false
-	var dest: Vector3 = Game.clamp_to_map(Vector3(p.x, 0.0, p.z))
-	var reach: float = it.param("place_range", 6.0)
-	var here := Vector3(global_position.x, 0.0, global_position.z)
-	if Game.flat_dist(here, dest) > reach:
-		dest = here + (dest - here).normalized() * reach
-	dest = Game.push_out_of_rocks(dest, 0.3, here)
+	var dest := ward_landing(p, it)
 	inventory.take_one(inventory.find_slot_with(it.id, []))
 	inventory._undo.clear()
 	if it.effect == "sweep":
@@ -1600,6 +1626,7 @@ func cancel_recall() -> void:
 	recall_left = -1.0
 	channel_left = -1.0
 	channel_teleport = ""
+	base_teleport_anchor = null
 	_channel_done = Callable()
 
 
@@ -1607,8 +1634,15 @@ func cancel_recall() -> void:
 ## (moving, attacking, casting, taking damage, stuns, knockbacks, death).
 ## A teleport passes `teleport` ("base" or "transit") and where it lands
 ## (`dest`), so its animation can play there too.
+func can_start_interaction() -> bool:
+	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
+		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
+		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
+		and jump_time <= 0.0 and (zerus == null or not zerus.winding_up())
+
+
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if not alive or dashing or is_recalling() or is_channeling():
+	if not can_start_interaction():
 		return false
 	stop()
 	channel_left = seconds
@@ -2647,7 +2681,8 @@ func _tick_long_jump(delta: float) -> void:
 	if jump_time > 0.0:
 		return
 	var from := global_position
-	global_position = Vector3(jump_dest.x, global_position.y, jump_dest.z)
+	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
+	teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
@@ -2677,7 +2712,7 @@ func note_dash() -> void:
 ## has buffed, with from_buffed_allies: Gyre's Pressure Front).
 func on_enemy_dash(enemy) -> void:
 	var p: PassiveData = data.passive if data != null else null
-	if p == null or p.trigger != "enemy_dash":
+	if p == null or p.trigger != "enemy_dash" or not Game.can_see(team, enemy):
 		return
 	if p.from_buffed_allies:
 		var near := false
@@ -2791,6 +2826,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
+		global_position = Game.push_out_of_rocks(_dash_target, radius, before)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null
@@ -3684,7 +3720,7 @@ func _respawn() -> void:
 	alive = true
 	hp = max_hp
 	mana = max_mana
-	global_position = spawn_point
+	teleport_to(spawn_point)
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)

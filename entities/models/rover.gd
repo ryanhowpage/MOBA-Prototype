@@ -124,7 +124,7 @@ func _pose(delta: float) -> void:
 		position = Vector3.ZERO
 		scale = Vector3.ONE
 	head.position = Vector3(0, 0.8, 0)
-	var wheel_speed := move_blend * 9.0
+	var wheel_speed := gait_speed / 0.25
 	# Treads: plates glow brighter the longer it has been moving (the
 	# champion's treads value offline; the movement itself online).
 	var c = get_parent()
@@ -133,49 +133,50 @@ func _pose(delta: float) -> void:
 	_treads_shown = move_toward(_treads_shown, target_tr, delta * 2.0)
 	_armor_mat.emission_energy_multiplier = 0.5 + 2.6 * _treads_shown
 	if _dust != null:
-		_dust.emitting = move_blend > 0.35
+		_dust.emitting = gait_speed > WALK_REF_SPEED * 0.35
 	_body.position = Vector3(0, 0.58 + sin(time * 17.0) * 0.012 * move_blend, 0)
 	_body.rotation = Vector3(-move_blend * 0.05 + attack_kick * 0.1 - windup_blend * 0.08, 0, 0)
 	_blade.rotation.x = -windup_blend * 0.5 + attack_kick * 0.4
-	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * (1.0 - move_blend), 0)
+	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * idle_weight(), 0)
 	_mast.scale.y = 1.0
 	_panel.rotation.x = sin(time * 0.3) * 0.08
 	_winch.rotation.x = 0.0
 	_drill.visible = false
 	for i in _bogies.size():
 		_bogies[i].rotation.x = sin(time * 6.0 + i * PI) * 0.03 * move_blend
-	match cast_key:
-		"Q":
-			# Ram: blade down, nose dips, then the chassis rears on impact.
-			_blade.rotation.x = 0.35 * p
-			_body.rotation.x += -0.12 * p + 0.12 * sin(minf(_cast_age, 0.5) * TAU) * p
-			wheel_speed += 18.0 * p
-			# The sensor head ducks behind the blade and the hull leans in.
-			head.rotation.x = -0.7 * p
-			head.position.z = 0.1 * p
-			rotation.x -= 0.25 * p
-		"W":
-			# Dust Cloud: wheels spin in place, the body shudders, dust everywhere.
-			wheel_speed += 24.0 * p
-			_body.position.x = sin(time * 40.0) * 0.02 * p
-			if _dust != null and p > 0.2:
-				_dust.emitting = true
-		"E":
-			# Tow Cable: the winch arm swings up and over to cast the line.
-			_winch.rotation.x = -2.2 * sin(minf(_cast_age / 0.4, 1.0) * PI * 0.5) * p
-			head.rotation.y = 0.0
-		"R":
-			# Drill Anchor: chassis drops, drill spins down into the ground.
-			_drill.visible = p > 0.05
-			_drill.position.y = -0.15 - 0.35 * minf(_cast_age / 0.5, 1.0)
-			_drill_bit.rotation.y += delta * 30.0 * p
-			_body.position.y -= 0.12 * p
-			_mast.scale.y = 1.0 - 0.3 * p
-			_blade.rotation.x = 0.3 * p
-			# The sensor head tips down to watch the drill and the hull squats.
-			head.rotation.x = 0.6 * p
-			head.position.y -= 0.12 * p
-			position.y -= 0.1 * p
+	if p > 0.0:
+		match cast_key:
+			"Q":
+				# Ram: blade down, nose dips, then the chassis rears on impact.
+				_blade.rotation.x = 0.35 * p
+				_body.rotation.x += -0.12 * p + 0.12 * sin(minf(_cast_age, 0.5) * TAU) * p
+				wheel_speed += 18.0 * p
+				# The sensor head ducks behind the blade and the hull leans in.
+				head.rotation.x = -0.7 * p
+				head.position.z = 0.1 * p
+				rotation.x -= 0.25 * p
+			"W":
+				# Dust Cloud: wheels spin in place, the body shudders, dust everywhere.
+				wheel_speed += 24.0 * p
+				_body.position.x = sin(time * 40.0) * 0.02 * p
+				if _dust != null and p > 0.2:
+					_dust.emitting = true
+			"E":
+				# Tow Cable: the winch arm swings up and over to cast the line.
+				_winch.rotation.x = -2.2 * sin(minf(_cast_age / 0.4, 1.0) * PI * 0.5) * p
+				head.rotation.y = 0.0
+			"R":
+				# Drill Anchor: chassis drops, drill spins down into the ground.
+				_drill.visible = p > 0.05
+				_drill.position.y = -0.15 - 0.35 * minf(_cast_age / 0.5, 1.0)
+				_drill_bit.rotation.y += delta * 30.0 * p
+				_body.position.y -= 0.12 * p
+				_mast.scale.y = 1.0 - 0.3 * p
+				_blade.rotation.x = 0.3 * p
+				# The sensor head tips down to watch the drill and the hull squats.
+				head.rotation.x = 0.6 * p
+				head.position.y -= 0.12 * p
+				position.y -= 0.1 * p
 	_roll += delta * wheel_speed
 	for w in _wheels:
 		w.rotation.x = _roll

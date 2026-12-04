@@ -119,6 +119,7 @@ func _run() -> void:
 	# first spawns at 1:30, later than plain camps).
 	for c in typed.values() + [plain]:
 		c._timer = 0.0
+		c.known_spawn_at.fill(0.0)
 	_check(_jungler._route_cost(sentinel) < _jungler._route_cost(plain), "the Sentinel routes ahead of a plain camp at the same spot")
 	for k in KINDS:
 		if k != "overclock_sentinel_camp":

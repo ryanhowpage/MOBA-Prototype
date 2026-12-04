@@ -167,6 +167,43 @@ func _run() -> void:
 	var got_fx := srv._effects_for(7, blue, effects).map(func(f): return f.k)
 	_check(fx_hidden and not "test_behind" in got_fx, "an enemy effect behind a wall is not sent (%s)" % [got_fx])
 	_check("test_open" in got_fx, "an enemy effect in plain sight is sent")
+	var rim := VisionDome.new()
+	rim.team = Game.TEAM_RED
+	rim.conceal = true
+	rim.radius = 2.0
+	add_child(rim)
+	rim.position = Vector3(-38, 0, 7)
+	Game.vision.rebuild()
+	_check(not srv._point_seen(blue, rim.position) and not srv._effects_for(7, blue, [srv._ground_effect(rim)]).is_empty(), "Oasis rim can be seen while its center is concealed")
+	rim.free()
+	var struck := DelayedStrike.new()
+	struck._landed = true
+	add_child(struck)
+	srv._on_world_child(struck)
+	_check(srv._collect_effects().all(func(e): return e.fx.k != "dstrike"), "entering vision after impact cannot replay the strike")
+	struck.free()
+	var tracker := {"sent": {}}
+	var pair := {"tracker": tracker, "fx": {"k": "tangle", "src": 10, "dst": 11}}
+	_check(srv._effects_for(7, blue, [pair], {10: true}).is_empty(), "a single known endpoint keeps Entangle pending")
+	_check(srv._effects_for(7, blue, [pair], {10: true, 11: true}).size() == 1 and srv._effects_for(7, blue, [pair], {10: true, 11: true}).is_empty(), "Entangle arrives once both endpoints are known")
+	var drop := SalvageDrop.new()
+	drop.rules = load("res://data/team_rules.tres")
+	add_child(drop)
+	drop.position = Vector3(behind.x, 0, behind.y)
+	drop._process(0.0)
+	_check(not drop.visible, "unseen Salvage Drop is hidden")
+	drop.position = me.global_position
+	drop._process(0.0)
+	_check(drop.visible, "Salvage Drop appears when seen")
+	drop.free()
+	for unit_target in [false, true]:
+		var cast := {"k": "dstrike", "unit": unit_target, "x": -38.0, "z": 10.5,
+			"ox": behind.x, "oz": behind.y, "src": 42}
+		var event := {"team": Game.TEAM_RED, "x": cast.x, "z": cast.z, "fx": cast}
+		var sent := srv._effects_for(7, blue, [event])
+		_check(sent.size() == 1 and sent[0].src == 0 and sent[0].ox == cast.x and sent[0].oz == cast.z,
+			"visible strike keeps a hidden caster private (unit target %s)" % unit_target)
+		_check(cast.src == 42 and cast.ox == behind.x, "filtering preserves the caster team's original effect")
 	_check(srv._effects_for(8, Game.TEAM_RED, effects).size() == 2, "the caster's own team gets both")
 
 	# --- A skillshot fired from fog.
@@ -178,6 +215,30 @@ func _run() -> void:
 	var visible := Vector3(-38.0, 0.0, 10.5)
 	var hidden_well := Vector3(behind.x, 0.0, behind.y)
 	srv._assign_ids()
+	var dummy_peer := {"champ": me}
+	var row := [srv._id_of(foe), foe.team, "", 4, 1, 0, 12, 400, ["old"]]
+	_put(foe, visible)
+	Game.vision.rebuild()
+	var plan := BotTeamPlan.new()
+	plan.team = blue
+	plan._remember_visible_economy()
+	var sampled: Vector2 = plan._seen_economy[foe.get_instance_id()]
+	srv._roster_delta(dummy_peer, srv._roster_for(dummy_peer, [row]))
+	_put(foe, hidden_well)
+	Game.vision.rebuild()
+	foe.level += 1
+	foe.stats.gold_earned += 50
+	plan._remember_visible_economy()
+	_check(plan._seen_economy[foe.get_instance_id()] == sampled, "enemy level and earnings stay at the last sighting")
+	var changed := [row[0], foe.team, "", 5, 2, 0, 14, 500, ["new"]]
+	var masked: Array = srv._roster_for(dummy_peer, [changed])[0]
+	_check(masked[3] == 4 and masked[4] == 2 and masked.slice(6) == row.slice(6), "roster retains last visible purchases, CS, level and gold")
+	_put(foe, visible)
+	Game.vision.rebuild()
+	plan._remember_visible_economy()
+	_check(plan._seen_economy[foe.get_instance_id()] == sampled + Vector2(1, 50) and srv._roster_for(dummy_peer, [changed])[0] == changed, "both economy views refresh at the next sighting")
+	foe.level -= 1
+	foe.stats.gold_earned -= 50
 	var aura := FieldEffect.new()
 	aura.ability = AbilityData.new()
 	aura.ability.follow_caster = true

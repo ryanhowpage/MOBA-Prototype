@@ -40,6 +40,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	visible = Game.viewer_sees_landing(-1, global_position)
 	if _spin != null:
 		_spin.rotation.y += delta * 1.5
 	if Game.game_over or _taken:

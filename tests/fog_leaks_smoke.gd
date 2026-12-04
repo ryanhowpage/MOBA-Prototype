@@ -102,6 +102,14 @@ func _run() -> void:
 	await _frames(3)
 	Game.vision.rebuild()
 	_check(not Game.can_see(Game.TEAM_BLUE, foe), "the red Voyager is hidden in fog")
+	var decoy := Decoy.spawn(foe, foe.team, 3.0, near - hidden + Vector3.RIGHT, false)
+	Game.vision.rebuild()
+	var bot := BotAI.new()
+	bot.champ = me
+	_check(bot._pick_enemy() == decoy, "a visible decoy attracts bot focus while the real Voyager is hidden")
+	bot.free()
+	decoy.free()
+	Game.vision.rebuild()
 
 	print("\n== Combat text")
 	var ct: CombatText = Game.world.get_node_or_null("CombatText")
@@ -172,6 +180,10 @@ func _run() -> void:
 	await _frames(2)
 	Audio.enabled = true
 	Audio.played.connect(func(s: String) -> void: _heard.append(s))
+	_heard.clear()
+	Audio._on_unit_died(foe, null)
+	var death_sound := Audio.champion_sound(foe, "death")
+	_check(not _heard.has(death_sound if death_sound != "" else "champion_death"), "unseen death omits its spatial sound")
 	_heard.clear()
 	Game.emit_fx("area_land", foe, hidden, {})
 	_check(not _heard.has("area_land"), "an enemy area spell landing in fog is silent %s" % [_heard])

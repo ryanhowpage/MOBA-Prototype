@@ -2,7 +2,7 @@ extends Node3D
 
 class FogFixture extends ClientVision:
 	var ground_visible := true
-	func point_seen(_team: int, _point: Vector2) -> bool:
+	func point_seen(_team: int, _point: Vector2, _radius := 0.0) -> bool:
 		return ground_visible
 
 var failures := 0

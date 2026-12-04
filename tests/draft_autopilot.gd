@@ -13,6 +13,8 @@ var net: DedicatedServer
 var champion := "res://data/flashpoint.tres"
 ## Press Start as well as Ready (only works for the lobby leader).
 var press_start := true
+## Optional map for smokes that require a specific Voyager from the full roster.
+var requested_map := ""
 ## Utility spell ids to take (empty: leave the class pair).
 var spells: Array = []
 ## Resource path of the champion we locked in the latest draft ("" before).
@@ -28,6 +30,9 @@ func _ready() -> void:
 func _on_lobby(info: Dictionary) -> void:
 	if info.get("phase", "") != DedicatedServer.PHASE_LOBBY:
 		return
+	if requested_map != "" and info.map != requested_map and info.get("admin", false):
+		net.send_lobby_settings(requested_map, info.team_size)
+		return
 	var seat: Dictionary = info.seats[info.team][info.seat]
 	if not seat.ready:
 		net.send_ready(true)
@@ -42,6 +47,16 @@ func _on_draft(state: Dictionary) -> void:
 	elif not spells.is_empty() and not _spells_sent:
 		_spells_sent = true
 		net.send_spells(spells)
+	if state.get("spire", false):
+		var options: Array = state.options
+		if options.is_empty() or state.confirmed or state.phase != Draft.PHASE_PICK:
+			return
+		var mine: String = state.teams[lobby.team][lobby.seat].pick
+		var want: String = champion if options.has(champion) else (mine if options.has(mine) else options[0])
+		if state.shared or mine != want:
+			locked = want
+			net.send_lock(want)
+		return
 	for a in state.get("active", []):
 		if a[0] != lobby.get("team", -1) or a[1] != lobby.get("seat", -1):
 			continue

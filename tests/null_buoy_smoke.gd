@@ -115,6 +115,21 @@ func _run() -> void:
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, ward), "the buoy sees an enemy ward in range")
 	_check(ward.blind_time > 0.0 and not ward.reveals_fog(), "and blinds it")
+	var probe := ScanProbe.new()
+	probe.configure(foe.team, 8.0, 0.0, 3.0)
+	Game.world.add_child(probe)
+	probe.global_position = buoy.global_position
+	probe._arm()
+	var late_ward := Ward.new()
+	late_ward.configure(me.team, me, ward_item)
+	Game.world.add_child(late_ward)
+	late_ward.global_position = buoy.global_position
+	probe._simulate(0.05)
+	_check(late_ward.blind_time > 0.0 and buoy.blind_time <= 0.0, "armed probe jams a new Sensor Buoy and skips a Null Buoy")
+	late_ward.free()
+	Game.world.remove_child(probe)
+	probe._build_scan_ring()
+	probe.free()
 
 	# A ward beyond a jungle block (x -36.6..-31.5 at z 12.5).
 	_put(me, Vector3(-38.5, 0, 12.5))
@@ -183,6 +198,22 @@ func _run() -> void:
 			preview = n
 	_check(preview != null and preview.mesh != null, "holding the ward key shows the ward's sight at the cursor")
 	_check(me.inventory.ward_charges == before, "and places nothing yet")
+	if preview != null:
+		var rock := Vector3(-34.0, 0.0, 12.5)
+		_put(me, Vector3(-38.0, 0.0, 12.5))
+		var landing := me.ward_landing(rock, ward_item)
+		_check(landing.distance_to(rock) > 0.1 and preview.landing(rock).is_equal_approx(Vector2(landing.x, landing.z)), "preview matches placement at the rock edge")
+		me.stasis_time = 1.0
+		_check(not me.order_place_ward(rock), "stasis blocks ward placement")
+		me.stasis_time = 0.0
+		me.knocked = true
+		_check(not me.order_place_ward(rock), "knockback blocks ward placement")
+		me.knocked = false
+		var arena := Game.arena_rect.get_center()
+		_put(me, Vector3(arena.x, 0.0, arena.y))
+		var aim := me.global_position + Vector3.RIGHT
+		_check(me.ward_landing(aim, ward_item).is_equal_approx(aim), "wards aimed inside the Relay Gate arena stay there")
+		_put(me, Vector3(-36.0, 0.0, 3.0))
 	_key(KEY_7, false)
 	await _frames(3)
 	_check(me.inventory.ward_charges == before - 1 and not is_instance_valid(preview), "letting go places the ward and hides the preview")

@@ -418,9 +418,9 @@ static func recast(caster, a: AbilityData) -> void:
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
-		caster.global_position = Vector3(pet.global_position.x, here.y, pet.global_position.z)
+		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
-		pet.global_position = Vector3(here.x, pet.global_position.y, here.z)
+		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
 		Game.emit_fx("pet_swap", caster, null, {"ability": a, "pet": pet})
 
@@ -745,7 +745,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var steps := ceili(dist / 0.1)
 				for i in range(1, steps + 1):
 					var next := Game.clamp_near(origin, origin + dir * (dist * i / steps))
-					if Game.flat_dist(Game.push_out_of_rocks(next, caster.radius, dest), next) > 0.001:
+					if Game.flat_dist(Game.push_out_of_rocks(next, caster.radius, dest, false), next) > 0.001:
 						break
 					dest = next
 				caster.start_dash(dest, a.speed, func(): _apply_empower(caster, a))
@@ -972,7 +972,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var probe := ScanProbe.new()
 			probe.configure(caster.team, a.radius, a.delay, a.duration)
 			Game.world.add_child(probe)
-			probe.global_position = Game.clamp_to_map(target)
+			probe.global_position = Game.push_out_of_rocks(Game.clamp_near(origin, target), probe.radius, origin)
 		"ally_link":
 			link_allies(caster, point, a)
 		"beacon":
@@ -1169,7 +1169,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var dest: Vector3 = Game.clamp_near(origin, m.ground())
 				if caster.has_method("note_dash"):
 					caster.note_dash()
-				caster.global_position = Vector3(dest.x, origin.y, dest.z)
+				caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
 				caster._last_pos = caster.global_position
 				caster.move_target = null
 				m.refresh()
@@ -1264,10 +1264,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				# Recoil: always the full distance, away from the cursor.
 				bdir = -dir
 				dist = a.cast_range
-			var dest := Game.clamp_near(origin, origin + bdir * dist)
+			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			caster.global_position = Vector3(dest.x, origin.y, dest.z)
+			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
@@ -1450,7 +1450,7 @@ static func flock_target(caster, point: Vector3, a: AbilityData, exclude = null)
 		if e.flock_by != caster or e.flock_stacks <= 0:
 			continue
 		var rng := a.cast_range
-		if a.revealed_range > 0.0 and e.is_champion and e.revealed_until > Game.match_time:
+		if a.revealed_range > 0.0 and e.is_champion and e.is_revealed_to(caster.team):
 			rng = maxf(rng, a.revealed_range)
 		if Game.flat_dist(caster.global_position, e.global_position) > rng + e.radius:
 			continue
@@ -1470,7 +1470,7 @@ static func reform_onto(caster, t, a: AbilityData) -> void:
 	dest = Game.clamp_near(caster.global_position, dest)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.global_position = Vector3(dest.x, caster.global_position.y, dest.z)
+	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)
@@ -1642,7 +1642,7 @@ static func jump_to_waypoint(caster, a: AbilityData) -> void:
 	wp.queue_free()
 	if caster.has_method("note_dash"):
 		caster.note_dash()
-	caster.global_position = Vector3(dest.x, origin.y, dest.z)
+	caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -1893,10 +1893,10 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
-	caster.global_position = Vector3(there.x, here.y, there.z)
+	caster.teleport_to(Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
-	t.global_position = Vector3(here.x, there.y, here.z)
+	t.teleport_to(Vector3(here.x, there.y, here.z))
 	if "_last_pos" in t:
 		t._last_pos = t.global_position
 	t.knocked = false
@@ -2027,7 +2027,7 @@ static func nightfall(caster, a: AbilityData) -> void:
 	if p != null and p.trigger == "stack_marks":
 		share = p.amount_for(caster) / float(maxi(p.count, 1))
 	caster.set("marks_paused", true)
-	for e in StackMarks.marked_enemies(caster, caster.global_position, a.radius):
+	for e in StackMarks.marked_enemies(caster, caster.global_position, a.radius, false):
 		var n := StackMarks.consume(caster, e)
 		if n <= 0:
 			continue
@@ -2082,11 +2082,11 @@ static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int)
 	if away.length() < 0.05:
 		away = Vector3(sin(t.rotation.y), 0.0, cos(t.rotation.y)) * -1.0
 	var dest: Vector3 = t.global_position + away.normalized() * (t.radius + caster.radius + 0.3)
-	dest = Game.clamp_near(t.global_position, dest)
+	dest = Game.push_out_of_rocks(Game.clamp_near(t.global_position, dest), caster.radius, caster.global_position)
 	if caster.has_method("note_dash"):
 		caster.note_dash()
 	caster.dashing = false
-	caster.global_position = Vector3(dest.x, caster.global_position.y, dest.z)
+	caster.teleport_to(Vector3(dest.x, caster.global_position.y, dest.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
 	caster.face_point(t.global_position)

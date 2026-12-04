@@ -371,7 +371,8 @@ func _online() -> void:
 		by_kind[e.fx.get("k", "")] = e
 	_check(by_kind.has("mirror") and by_kind["mirror"].get("all", false), "a mirror goes to clients of both teams")
 	_check(by_kind.has("light_beam") and by_kind["light_beam"].get("all", false) and by_kind["light_beam"].fx.has("x2"), "the laser and its telegraph go to both teams")
-	_check(by_kind.has("dome") and by_kind["dome"].get("all", false) and by_kind["dome"].fx.get("bl", false), "the dome goes to both teams")
+	# Domes follow team vision now (fog fix): sent to teams that see any of the dome, not to everyone.
+	_check(by_kind.has("dome") and not by_kind["dome"].get("all", false) and by_kind["dome"].fx.get("bl", false), "the dome is sent by team vision, not to everyone")
 	_ready_all(mirage)
 	_place(mirage, me + Vector3(0, 0, 4))
 	mirage.cast("W", mirage.global_position)

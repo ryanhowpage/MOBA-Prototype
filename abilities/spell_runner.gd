@@ -111,7 +111,7 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 			return
 		var spot: Vector3 = arrival_spot(caster, d)
 		Game.emit_fx("recall_depart", caster)
-		caster.global_position = Vector3(spot.x, caster.global_position.y, spot.z)
+		caster.teleport_to(Vector3(spot.x, caster.global_position.y, spot.z))
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)
@@ -200,6 +200,4 @@ static func arrival_spot(caster, dest) -> Vector3:
 		home = Vector3(1, 0, 0)
 	var spot: Vector3 = dest.global_position + home.normalized() * (dest.radius + caster.radius + 0.8)
 	spot = Game.clamp_to_map(spot)
-	if not Game.obstacles.is_empty():
-		spot = Game.push_out_of_rocks(spot, caster.radius)
-	return spot
+	return Game.push_out_of_rocks(spot, caster.radius)

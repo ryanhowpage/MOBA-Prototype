@@ -59,6 +59,17 @@ func _run() -> void:
 						DedicatedServer._sight_caps(owner.team)
 			print("cached=%s units=%d usec/ten owners=%.2f" % [
 				cached, Game.units.size(), (Time.get_ticks_usec() - start) / 2000.0])
+	var watch := ClientWorld.new()
+	var puppet := Unit.new()
+	watch._units[7] = puppet
+	var until := Game.match_time + 5.0
+	watch._on_watch({"reveals": {7: [until, 0.0, 0.0]}, "caps": {7: 2.3}, "sweep": [until, 0.0, 0.0], "ward_sweep": [until, 0.0, 0.0]})
+	_check(puppet.is_revealed_to(0) and not puppet.is_revealed_to(1) and Game.vision.reveal_all_until[0] == until, "spectator uses team reveal and sweep deadlines")
+	_check(puppet.sight_cap_time > 0.0 and is_equal_approx(puppet.sight_cap, 2.3), "watch applies the exact cap to an existing puppet")
+	watch._on_watch({"reveals": {}, "caps": {}})
+	_check(not puppet.is_revealed_to(0) and puppet.sight_cap_time == 0.0, "omitted reveals and caps clear")
+	watch.free()
+	puppet.free()
 	server.free()
 	print("FAIL" if failed else "PASS snapshot sight caps")
 	get_tree().quit(1 if failed else 0)

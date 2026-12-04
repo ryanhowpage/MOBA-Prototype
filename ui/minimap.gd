@@ -147,12 +147,12 @@ func _visible(u) -> bool:
 	if champ == null or not is_instance_valid(champ):
 		# A spectator showing one team's vision sees that team's minimap.
 		var vt := Game.viewer_team()
-		return vt < 0 or Game.can_see(vt, u)
+		return vt < 0 or ("carried_cell" in u and u.carried_cell != null) or Game.can_see(vt, u)
 	# A relay cell carrier shows on the enemy minimap.
 	if "carried_cell" in u and u.carried_cell != null:
 		return true
 	if Game.has_method("can_see"):
-		return Game.can_see(champ.team, u)
+		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 	return true
 
 
@@ -215,15 +215,6 @@ func _draw() -> void:
 	# Relay cells on the ground (offline TeamSystems' cells; online the
 	# client's copies, which only hold ground cells our team can see), and
 	# online, a carrier we can't see where the server says it is.
-	for cell in get_tree().get_nodes_in_group("relay_cells"):
-		if not is_instance_valid(cell):
-			continue
-		if cell.hidden_carrier_team >= 0:
-			var cp := to_map(cell.global_position)
-			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
-			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
-		elif cell.carrier == null:
-			_diamond(to_map(cell.global_position), 4.0, cell.color())
 	# Jungle camps: a mark per camp kind (ui/camp_icons.gd), filled while up.
 	for camp in Game.map_info.get("camps", []):
 		if not is_instance_valid(camp):
@@ -232,6 +223,18 @@ func _draw() -> void:
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
+	for cell in get_tree().get_nodes_in_group("relay_cells"):
+		if not is_instance_valid(cell):
+			continue
+		if cell.hidden_carrier_team >= 0:
+			var cp := to_map(cell.global_position)
+			draw_arc(cp, 8.5, 0.0, TAU, 16, cell.color(), 2.0)
+			draw_circle(cp, 5.0, _team_color(cell.hidden_carrier_team) if Game.is_team(cell.hidden_carrier_team) else Color(0.6, 0.6, 0.6))
+		elif cell.carrier == null and Game.viewer_sees_landing(-1, cell.global_position):
+			_diamond(to_map(cell.global_position), 4.0, cell.color())
+	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
+		if ruin.visible and not ruin.remote_standing and not ruin.has_tower():
+			draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
@@ -242,7 +245,7 @@ func _draw() -> void:
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
 			continue
-		if u.is_champion:
+		if u.is_champion or u is Decoy:
 			champs.append(u)
 			continue
 		if not _visible(u) or u.is_monster:
@@ -258,6 +261,8 @@ func _draw() -> void:
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+		elif u is SignalBeacon:
+			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
 			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
 		else:
@@ -294,12 +299,13 @@ func _draw() -> void:
 
 
 func champ_team() -> int:
-	return champ.team if champ != null and is_instance_valid(champ) else Game.TEAM_BLUE
+	var team := Game.viewer_team()
+	return team if team >= 0 else Game.TEAM_BLUE
 
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
-	if c.carried_cell != null and is_instance_valid(c.carried_cell):
+	if c is Champion and is_instance_valid(c.carried_cell):
 		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))

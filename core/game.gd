@@ -93,6 +93,8 @@ var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
 ## slot. Champions: a ChampionData or null (the roster's usual champion).
 ## Lanes: a MatchSetup.LANE_* value or a lane index. Kept across restarts.
+var picked_spire_lineup := []
+var picked_random_bots := false
 var picked_bot_champions: Array = [[], [], []]
 var picked_bot_lanes: Array = [[], [], []]
 ## Relic loadout chosen on champion select: 3 relic ids (data/relics/). Empty
@@ -122,10 +124,30 @@ var map_info := {}
 var obstacles := PackedVector3Array():
 	set(v):
 		obstacles = v
-		_rock_grid = null
+		invalidate_walk_obstacles()
 ## Grid over `obstacles` (built on first use) so a unit only tests the rocks
 ## near it. Units wider than ROCK_GRID_REACH test every rock.
 var _rock_grid: ShapeGrid = null
+var _walk_circles := PackedVector3Array()
+var walk_obstacle_version := 0
+var _circle_version := -1
+
+func invalidate_walk_obstacles() -> void:
+	walk_obstacle_version += 1
+	_rock_grid = null
+
+
+func _refresh_walk_circles() -> void:
+	if _circle_version == walk_obstacle_version:
+		return
+	_circle_version = walk_obstacle_version
+	_walk_circles = obstacles.duplicate()
+	for unit in units:
+		if is_instance_valid(unit) and unit is Tower and unit.alive:
+			var at: Vector3 = unit.global_position
+			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+
+
 const ROCK_GRID_REACH := 3.0
 ## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
 ## null. Like the rocks they block walking only; units walking to a point
@@ -220,11 +242,15 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
+		if u is Tower:
+			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
 
 
 func unregister(u) -> void:
 	units.erase(u)
+	if u is Tower:
+		invalidate_walk_obstacles()
 	_visible_key = [-1, -1, -1]
 
 
@@ -243,7 +269,7 @@ func enemies_of(team: int) -> Array:
 ## bots-only match).
 func viewer_team() -> int:
 	if player != null and is_instance_valid(player):
-		return player.team
+		return -1 if is_eliminated(player.team) else player.team
 	return spectate_team if spectating else -1
 
 
@@ -253,7 +279,7 @@ func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
 
 
 func can_see(team: int, u) -> bool:
-	if vision == null or u.team == team or team == TEAM_NEUTRAL:
+	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
 	return vision.is_visible_to(team, u)
 
@@ -366,13 +392,15 @@ func in_arena(p: Vector3) -> bool:
 ## `radius`. Use it on destinations so nobody is sent into a rock. `from`
 ## (where the unit stands), if given, picks the wall face a point on a wall's
 ## center line goes to.
-func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
+func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers := true) -> Vector3:
+	_refresh_walk_circles()
 	if not map_bounds.is_empty() and not in_arena(p):
 		p = inside_bounds(p, radius)
 	if walls != null:
 		p = walls.push_out(p, radius, from)
-	for i in range(_first_rock_inside(p, radius), obstacles.size()):
-		var o := obstacles[i]
+	var count := _walk_circles.size() if include_towers else obstacles.size()
+	for i in range(_first_rock_inside(p, radius), count):
+		var o := _walk_circles[i]
 		var d := Vector2(p.x - o.x, p.z - o.y)
 		var rr := o.z + radius
 		var dl := d.length()
@@ -385,14 +413,15 @@ func push_out_of_rocks(p: Vector3, radius := 0.0, from = null) -> Vector3:
 ## One step of walking from `from` to `to` for a unit of `radius`, sliding
 ## along any rock or lane wall in the way instead of stopping at it.
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
-	if obstacles.is_empty() and walls == null:
+	_refresh_walk_circles()
+	if _walk_circles.is_empty() and walls == null:
 		return to
 	if walls != null:
 		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)
 	var p := to
-	for i in range(_first_rock_inside(p, radius, true), obstacles.size()):
-		var o := obstacles[i]
+	for i in range(_first_rock_inside(p, radius, true), _walk_circles.size()):
+		var o := _walk_circles[i]
 		var c := Vector2(o.x, o.y)
 		var rr := o.z + radius
 		var d := Vector2(p.x, p.z) - c
@@ -409,28 +438,28 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 
 
 ## Index of the first rock (in `obstacles` order) that `p` is inside, for a
-## unit of `radius`, or obstacles.size() if none. The push loops above start
+## unit of `radius`, or _walk_circles.size() if none. The push loops above start
 ## there: rocks before it leave `p` alone, so skipping them changes nothing,
 ## and once a rock moves `p` every later rock is checked as before.
 ## `sliding` uses slide_past_rocks' own arithmetic for the test, so the
 ## answer matches that loop's to the last bit.
 func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
-	if obstacles.is_empty():
+	if _walk_circles.is_empty():
 		return 0
 	if radius > ROCK_GRID_REACH:
 		return 0
 	if _rock_grid == null:
 		var boxes: Array[Rect2] = []
-		for o in obstacles:
+		for o in _walk_circles:
 			var r := o.z + ROCK_GRID_REACH + 0.01
 			boxes.append(Rect2(o.x - r, o.y - r, r * 2.0, r * 2.0))
 		_rock_grid = ShapeGrid.new(boxes)
 	for i in _rock_grid.candidates(Vector2(p.x, p.z)):
-		var o := obstacles[i]
+		var o := _walk_circles[i]
 		var d := (Vector2(p.x, p.z) - Vector2(o.x, o.y)) if sliding else Vector2(p.x - o.x, p.z - o.y)
 		if d.length() < o.z + radius:
 			return i
-	return obstacles.size()
+	return _walk_circles.size()
 
 
 ## Gives `champ` gold they earned, in full. With the team pool on, their
@@ -621,10 +650,12 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
+			if u is Tower and is_instance_valid(u.ruin):
+				u.ruin.on_tower_destroyed(-1)
 			unregister(u)
 			u.queue_free()
 	# Each core still needs both of its core towers down, even the one that

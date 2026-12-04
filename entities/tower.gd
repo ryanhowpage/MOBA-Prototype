@@ -21,6 +21,7 @@ var shot_stage := -1
 var overload_time := 0.0
 var _base_damage := 0.0
 var _base_range := 0.0
+var _base_sight := 0.0
 
 
 ## Power Cell: `mult_dmg` damage and `mult_range` range for `seconds`.
@@ -28,18 +29,39 @@ func apply_overload(seconds: float, mult_dmg: float, mult_range: float) -> void:
 	if overload_time <= 0.0:
 		_base_damage = attack_damage
 		_base_range = attack_range
+		_base_sight = sight_radius
+	if overload_time <= 0.0 and Game.presentation and Game.viewer_sees_landing(team, global_position):
+		Audio.play_at("salvage_pickup", global_position)
 	overload_time = seconds
 	attack_damage = _base_damage * mult_dmg
 	attack_range = _base_range * mult_range
+	sight_radius = maxf(_base_sight, attack_range + radius)
+	_refresh_range_ring()
 
 
 func _simulate(delta: float) -> void:
 	if overload_time > 0.0:
 		overload_time -= delta
 		if overload_time <= 0.0:
-			attack_damage = _base_damage
-			attack_range = _base_range
+			clear_overload()
 	super._simulate(delta)
+
+
+func clear_overload() -> void:
+	overload_time = 0.0
+	attack_damage = _base_damage
+	attack_range = _base_range
+	sight_radius = _base_sight
+	_refresh_range_ring()
+
+
+func _refresh_range_ring() -> void:
+	if not is_instance_valid(_range_ring):
+		return
+	var ring := _range_ring.mesh as TorusMesh
+	ring.inner_radius = attack_range + radius - 0.06
+	ring.outer_radius = attack_range + radius + 0.06
+	_range_ring.material_override = make_ground_mat(Color(1.0, 0.72, 0.25, 0.8) if overload_time > 0.0 else Color(team_color, 0.28))
 
 
 ## Turns this into a recaptured tower at `strength` (share of a fresh
@@ -261,5 +283,6 @@ func _attack_damage_against(t) -> float:
 
 ## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
 func _on_death(killer) -> void:
+	Game.invalidate_walk_obstacles()
 	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
 	super(killer)

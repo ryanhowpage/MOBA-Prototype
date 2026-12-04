@@ -77,12 +77,12 @@ func _build() -> void:
 func _pose(delta: float) -> void:
 	var l := leg_pose(0.0)
 	var r := leg_pose(PI)
-	var idle := sin(time * 1.6) * (1.0 - minf(stride_scale, 1.0))
+	var idle := sin(time * 1.6) * idle_weight()
 	# Heavy stomp: the body drops onto each planted foot and rolls toward it.
 	_body.position.y = 0.62 + absf(cos(gait_phase)) * 0.05 * stride_scale + idle * 0.01
 	_body.rotation.z = -cos(gait_phase) * 0.06 * minf(stride_scale, 1.0)
-	_leg_l.position.y = 0.62 + l.y * 0.14
-	_leg_r.position.y = 0.62 + r.y * 0.14
+	_leg_l.position.y = gait_hip() + l.y * 0.14
+	_leg_r.position.y = gait_hip() + r.y * 0.14
 	_leg_l.rotation.x = l.x
 	_leg_r.rotation.x = r.x
 

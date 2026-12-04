@@ -351,6 +351,10 @@ func active_slots() -> Array:
 ## (ban is -1 for a pick; for a ban, seat is the human casting it). Other teams' hovers are never included, and their bans
 ## only once the ban turn is over. Each seat's utility spells (two ids) are
 ## included for teammates only.
+func state_for_seat(team: int, _seat: int) -> Dictionary:
+	return state_for(team)
+
+
 func state_for(team: int) -> Dictionary:
 	var rows: Array = []
 	for t in team_count:

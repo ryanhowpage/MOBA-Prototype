@@ -68,12 +68,15 @@ func _process(delta: float) -> void:
 	if visual_only:
 		# Hide with a carrier that leaves our sight (until the server's next
 		# word moves it to the minimap only).
-		visible = hidden_carrier_team < 0 and (carrier == null or (is_instance_valid(carrier) and carrier.visible))
+		visible = hidden_carrier_team < 0 and (Game.viewer_sees_landing(-1, global_position) if carrier == null else is_instance_valid(carrier) and carrier.visible)
+	else:
+		var viewer := Game.viewer_team()
+		visible = Game.viewer_sees_landing(-1, global_position) if carrier == null else (viewer < 0 or Game.can_see(viewer, carrier))
 	var carried := carrier != null or hidden_carrier_team >= 0
 	_orb.position.y = (3.4 if carried else 0.9) + 0.15 * sin(_t * 3.0)
 	_orb.rotation.y = _t * 1.5
 	_label.position.y = _orb.position.y + 0.8
-	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [G]"]
+	_label.text = "%s  %ds%s" % [display_name().to_upper(), int(ceil(maxf(time_left, 0.0))), "" if carried else "  [%s]" % Keybinds.labels("interact")]
 	if Game.game_over:
 		return
 	time_left -= delta
@@ -97,6 +100,8 @@ func carry(champ) -> void:
 
 ## Used up (or faded): frees it and clears its carrier.
 func consume() -> void:
+	if not visual_only and is_instance_valid(carrier) and carrier.is_channeling() and carrier.channel_label in ["Planting", "Recapturing"]:
+		carrier.cancel_recall()
 	drop()
 	if Game.team_systems != null:
 		Game.team_systems.cells.erase(self)

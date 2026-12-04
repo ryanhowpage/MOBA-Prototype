@@ -140,6 +140,10 @@ func drone_pit() -> Vector3:
 	return _pit(maxi(drone_packs_spawned, 1))
 
 
+func drone_ward_pit() -> Vector3:
+	return _pit(drone_packs_spawned + 1) if drone_timer >= 0.0 else drone_pit()
+
+
 func _spawn_drones() -> void:
 	drone_packs_spawned += 1
 	drones.clear()
@@ -259,11 +263,11 @@ func held_ruins(team: int) -> Array:
 
 
 ## The ruin closest to `p` within `max_dist`, or null.
-func nearest_ruin(p: Vector3, max_dist: float):
+func nearest_ruin(p: Vector3, max_dist: float, empty_only := false):
 	var best = null
 	var best_d := max_dist
 	for r in ruins:
-		if not is_instance_valid(r):
+		if not is_instance_valid(r) or (empty_only and r.has_tower()):
 			continue
 		var d := Game.flat_dist(p, r.global_position)
 		if d <= best_d:
@@ -274,10 +278,20 @@ func nearest_ruin(p: Vector3, max_dist: float):
 
 ## G: interact with what's nearest to `champ`. Returns a message for the HUD
 ## ("" when something started).
+func interact_notice(champ) -> String:
+	var power: bool = is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power"
+	var result := interact(champ)
+	if result == "" and power and champ.carried_cell == null:
+		return "Power Cell cashed in for team gold" if champ.at_fountain() else "Allied tower overloaded"
+	return result
+
+
 func interact(champ) -> String:
+	if not champ.can_start_interaction():
+		return "Cannot interact right now"
 	if champ.carried_cell != null and is_instance_valid(champ.carried_cell):
 		return use_cell(champ)
-	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius)
+	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius, champ.team)
 	if cell != null:
 		if not champ.start_channel(rules.cell_pickup_channel, "Picking up", _finish_cell_pickup.bind(champ, cell)):
 			return "Can't pick it up right now"
@@ -322,11 +336,11 @@ func teleport_destinations(team: int) -> Array:
 					best_s = s
 					best = u
 		if best != null:
-			out.append({"pos": _arrival_point(best.global_position, fountain), "label": "%s tower" % l.name})
+			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
 	for r in held_ruins(team):
-		out.append({"pos": _arrival_point(r.global_position, fountain), "label": "Ruin"})
+		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
-		out.append({"pos": _arrival_point(b.global_position, fountain), "label": "Beacon"})
+		out.append({"pos": _arrival_point(b.global_position, fountain), "target": b, "label": "Beacon"})
 	return out
 
 
@@ -371,17 +385,21 @@ func start_teleport(champ, p: Vector3) -> String:
 	if why != "":
 		return why
 	var dest := nearest_destination(champ.team, p)
-	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"]),
+	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"], weakref(dest.target)),
 			"base", dest["pos"]):
 		return "Can't teleport right now"
+	champ.base_teleport_anchor = weakref(dest.target)
 	return ""
 
 
-func _finish_teleport(champ, dest: Vector3) -> void:
+func _finish_teleport(champ, dest: Vector3, target: WeakRef) -> void:
 	if not is_instance_valid(champ) or not champ.alive:
 		return
+	var anchor = target.get_ref()
+	if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != champ.team:
+		return
 	Game.emit_fx("recall_depart", champ)
-	champ.global_position = dest
+	champ.teleport_to(dest)
 	champ._last_pos = dest
 	champ.stop()
 	Game.emit_fx("recall_done", champ)
@@ -402,11 +420,13 @@ func spawn_cell(kind: String, p: Vector3) -> RelayCell:
 
 
 ## The cell lying on the ground closest to `p` within `max_dist`, or null.
-func nearest_cell(p: Vector3, max_dist: float):
+func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
 	var best = null
 	var best_d := max_dist
 	for c in cells:
-		if not is_instance_valid(c) or c.carrier != null:
+		if not is_instance_valid(c) or c.is_queued_for_deletion() or c.carrier != null:
+			continue
+		if viewer >= 0 and Game.vision != null and not Game.vision.point_seen(viewer, Vector2(c.global_position.x, c.global_position.z)):
 			continue
 		var d := Game.flat_dist(p, c.global_position)
 		if d <= best_d:
@@ -423,6 +443,8 @@ func _finish_cell_pickup(champ, cell) -> void:
 
 ## G while carrying: use the cell where you stand. Returns "" on success.
 func use_cell(champ) -> String:
+	if not champ.can_start_interaction():
+		return "Cannot use a cell right now"
 	var cell = champ.carried_cell
 	if cell.kind == "signal":
 		if not champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, cell)):
@@ -433,8 +455,8 @@ func use_cell(champ) -> String:
 		Game.pool.add(champ.team, rules.cell_cash_pool)
 		cell.consume()
 		return ""
-	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius)
-	if r != null and not r.has_tower():
+	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius, true)
+	if r != null:
 		return "" if r.start_recapture(champ, cell) else r.why_cannot_recapture(champ, true)
 	var t = _allied_tower_near(champ)
 	if t != null:
@@ -460,6 +482,7 @@ func _finish_plant(champ, cell) -> void:
 	Game.world.add_child(b)
 	b.global_position = Vector3(champ.global_position.x, 0.0, champ.global_position.z)
 	beacons.append(b)
+	b.tree_exiting.connect(func(): beacons.erase(b), CONNECT_ONE_SHOT)
 	cell.consume()
 
 
@@ -733,7 +756,7 @@ func gate_exit_point(team: int) -> Vector3:
 
 func _move_champ(champ, p: Vector3) -> void:
 	champ.cancel_recall()
-	champ.global_position = p
+	champ.teleport_to(p)
 	champ._last_pos = p
 	champ.stop()
 
