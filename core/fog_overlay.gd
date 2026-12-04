@@ -186,6 +186,10 @@ static func collect_sources(team: int, blk: SightBlockers) -> PackedVector4Array
 	var pts := PackedVector4Array()
 	if Game.vision == null:
 		return pts
+	# The held Spire Beacon reveals through walls, including concealed units.
+	var reactor = Game.reactor()
+	if reactor != null and reactor.rules != null and reactor.state == "reforming" and reactor.last_captor == team and reactor.rules.reveal_radius > 0.0:
+		pts.append(Vector4(reactor.global_position.x, reactor.global_position.z, reactor.rules.reveal_radius, 512.0))
 	for u in Game.vision.sight_sources(team):
 		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
 	return pts

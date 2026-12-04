@@ -111,6 +111,12 @@ func _think() -> void:
 	if _try_pick_up():
 		return
 	var target = _jungle_target(hp_ratio)
+	if target is Vector3:
+		champ.order_move(target)
+		return
+	if target == null and is_instance_valid(camp) and camp.shown_up(champ.team):
+		champ.order_move(camp.global_position)
+		return
 	if target != null:
 		_fight_monster(target)
 		return
@@ -119,15 +125,15 @@ func _think() -> void:
 	var next = _next_camp()
 	# ...unless it is only a little hurt and a camp it can clear comes back
 	# soon: waiting there beats the walk back from the fountain.
-	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.is_alive() \
-			and next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)
+	var wait_instead: bool = hp_ratio >= tune.wait_for_camp_hp and next != null and not next.shown_up(champ.team) \
+			and _known_wait(next) <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)
 	if hp_ratio < heal_before_lane_hp and not champ.at_fountain() and Game.match_time - _hurt_at > 2.0 and _camp_up() and not wait_instead:
 		_recall_when_clear()
 		return
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.
 	var opening: bool = Game.match_time < opening_wait_until
-	if next != null and (opening or next.time_to_spawn() <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)):
+	if next != null and (opening or _known_wait(next) <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)):
 		var spot: Vector3 = _waiting_spot(next)
 		if Game.flat_dist(champ.global_position, spot) > 0.8:
 			champ.order_move(spot)
@@ -224,8 +230,15 @@ func _enemy_farmer_away(p: Vector3) -> bool:
 ## the walk (or the wait for it to spawn, whichever is longer), plus the
 ## far-side cost, minus the bonus for a major camp and for Relay Prime's
 ## typed camps (bot_tuning camp_bonus: the Overclock Sentinel buff first).
+func _known_wait(c) -> float:
+	if c.shown_up(champ.team):
+		return 0.0
+	var spawn: float = c.known_spawn_at[champ.team]
+	return maxf(0.0, spawn - Game.match_time) if spawn >= 0.0 else INF
+
+
 func _route_cost(c) -> float:
-	var t := maxf(_travel_time(c.global_position), c.time_to_spawn())
+	var t := maxf(_travel_time(c.global_position), _known_wait(c))
 	if not _own_side(c.global_position):
 		t += tune.far_side_seconds
 	if c.is_major:
@@ -344,28 +357,30 @@ func _camp_model(monsters: Array, data: CampData) -> String:
 ## The monster to hit next: the current camp's weakest monster while it is
 ## up, otherwise the best camp (or the Salvage drones) to start on.
 func _jungle_target(hp_ratio: float):
-	if camp != null and is_instance_valid(camp) and camp.is_alive() and not _contested(camp.global_position):
+	if camp != null and is_instance_valid(camp) and camp.shown_up(champ.team) and not _contested(camp.global_position):
 		return _weakest(camp.monsters)
 	camp = null
 	var drones = _drone_target(hp_ratio)
 	var best = null
 	var best_score := INF
 	for c in _camps():
-		if not is_instance_valid(c) or not c.is_alive() or not _can_take(c):
+		if not is_instance_valid(c) or not c.shown_up(champ.team) or not _can_take(c):
 			continue
-		if _contested(c.global_position) or not _can_clear(c.monsters):
+		if _contested(c.global_position) or not _can_clear(c.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m)), c.data):
 			continue
 		var score: float = _route_cost(c)
 		if score < best_score:
 			best_score = score
 			best = c
-	if drones != null and (best == null or _travel_time(drones.global_position) - 5.0 < best_score):
-		return drones
+	if drones != null:
+		var destination: Vector3 = drones if drones is Vector3 else drones.global_position
+		if best == null or _travel_time(destination) - 5.0 < best_score:
+			return drones
 	if best == null:
 		return null
 	# A camp about to spawn on the way beats a far one that is up: go wait there.
 	var soon = _next_camp()
-	if soon != null and not soon.is_alive() and _route_cost(soon) + 2.0 < best_score:
+	if soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
 		return null
 	camp = best
 	return _weakest(best.monsters)
@@ -395,7 +410,7 @@ func _allies_near(p: Vector3, r: float) -> int:
 func _weakest(list: Array):
 	var best = null
 	for m in list:
-		if is_instance_valid(m) and m.alive and (best == null or m.hp < best.hp):
+		if is_instance_valid(m) and Game.can_see(champ.team, m) and m.alive and (best == null or m.hp < best.hp):
 			best = m
 	return best
 
@@ -404,20 +419,23 @@ func _weakest(list: Array):
 ## and the enemy team isn't there in greater numbers.
 func _drone_target(hp_ratio: float):
 	var ts = Game.team_systems
-	if ts == null or ts.drones_alive() == 0:
+	if ts == null or not ts.drones_on or ts.drone_timer >= 0.0:
 		return null
 	var pit: Vector3 = ts.drone_pit()
 	var helpers := _allies_near(pit, 14.0) - (1 if Game.flat_dist(champ.global_position, pit) > 14.0 else 0)
 	var need := drone_level_with_help if helpers >= 2 else drone_level
 	if champ.level < need or hp_ratio < 0.7 or _contested(pit):
 		return null
-	return _weakest(ts.drones)
+	var target = _weakest(ts.drones)
+	if target == null and Game.vision != null and not Game.vision.point_seen(champ.team, Vector2(pit.x, pit.z)):
+		return pit
+	return target
 
 
 ## A camp it may take is up (it just isn't healthy enough for it).
 func _camp_up() -> bool:
 	for c in _camps():
-		if is_instance_valid(c) and c.is_alive() and _can_take(c) and not _contested(c.global_position):
+		if is_instance_valid(c) and c.shown_up(champ.team) and _can_take(c) and not _contested(c.global_position):
 			return true
 	return false
 
@@ -447,7 +465,7 @@ func _waiting_spot(c) -> Vector3:
 ## still hidden in the fog can't be targeted yet, so it walks up first.
 func _fight_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
-		champ.order_move(m.global_position)
+		champ.order_move(m.home)
 		return
 	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * clear_mana_floor and _cast_on_monster(m):
 		_ability_delay = _rng.randf_range(0.6, 1.2)

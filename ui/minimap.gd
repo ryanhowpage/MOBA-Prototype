@@ -152,7 +152,7 @@ func _visible(u) -> bool:
 	if "carried_cell" in u and u.carried_cell != null:
 		return true
 	if Game.has_method("can_see"):
-		return Game.can_see(champ.team, u)
+		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 	return true
 
 

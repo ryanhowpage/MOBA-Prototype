@@ -1493,6 +1493,9 @@ func _apply_fog() -> bool:
 			visible = _shown_when_seen() and (vt < 0 or vt == team or Game.can_see(vt, self))
 			return visible
 		return true
+	if Game.is_eliminated(p.team):
+		visible = _shown_when_seen()
+		return visible
 	if p.team == team:
 		return true
 	visible = _shown_when_seen() and Game.can_see(p.team, self)

@@ -167,6 +167,35 @@ func _run() -> void:
 	var got_fx := srv._effects_for(7, blue, effects).map(func(f): return f.k)
 	_check(fx_hidden and not "test_behind" in got_fx, "an enemy effect behind a wall is not sent (%s)" % [got_fx])
 	_check("test_open" in got_fx, "an enemy effect in plain sight is sent")
+	var rim := VisionDome.new()
+	rim.team = Game.TEAM_RED
+	rim.conceal = true
+	rim.radius = 2.0
+	add_child(rim)
+	rim.position = Vector3(-38, 0, 7)
+	Game.vision.rebuild()
+	_check(not srv._point_seen(blue, rim.position) and not srv._effects_for(7, blue, [srv._ground_effect(rim)]).is_empty(), "Oasis rim can be seen while its center is concealed")
+	rim.free()
+	var struck := DelayedStrike.new()
+	struck._landed = true
+	add_child(struck)
+	srv._on_world_child(struck)
+	_check(srv._collect_effects().all(func(e): return e.fx.k != "dstrike"), "entering vision after impact cannot replay the strike")
+	struck.free()
+	var tracker := {"sent": {}}
+	var pair := {"tracker": tracker, "fx": {"k": "tangle", "src": 10, "dst": 11}}
+	_check(srv._effects_for(7, blue, [pair], {10: true}).is_empty(), "a single known endpoint keeps Entangle pending")
+	_check(srv._effects_for(7, blue, [pair], {10: true, 11: true}).size() == 1 and srv._effects_for(7, blue, [pair], {10: true, 11: true}).is_empty(), "Entangle arrives once both endpoints are known")
+	var drop := SalvageDrop.new()
+	drop.rules = load("res://data/team_rules.tres")
+	add_child(drop)
+	drop.position = Vector3(behind.x, 0, behind.y)
+	drop._process(0.0)
+	_check(not drop.visible, "unseen Salvage Drop is hidden")
+	drop.position = me.global_position
+	drop._process(0.0)
+	_check(drop.visible, "Salvage Drop appears when seen")
+	drop.free()
 	_check(srv._effects_for(8, Game.TEAM_RED, effects).size() == 2, "the caster's own team gets both")
 
 	# --- A skillshot fired from fog.

@@ -136,6 +136,8 @@ func _spire() -> void:
 	far.revealed_until = 0.0
 	_run_for(b, 0.5)
 	_check(red.is_revealed_to(Game.TEAM_BLUE), "a red Voyager near it is revealed to blue")
+	var sources := FogOverlay.collect_sources(Game.TEAM_BLUE, SightBlockers.current())
+	_check(sources.has(Vector4(b.global_position.x, b.global_position.z, r.reveal_radius, 512.0)), "held beacon lights its true-sight radius on the fog overlay")
 	_check(not far.is_revealed_to(Game.TEAM_BLUE), "one farther away is not")
 	_check(not _champs(Game.TEAM_BLUE)[0].is_revealed_to(Game.TEAM_RED), "the holder's own Voyagers are not revealed")
 

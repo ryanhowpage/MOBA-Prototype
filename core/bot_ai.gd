@@ -1041,6 +1041,10 @@ func _arena_think(hp_ratio: float) -> void:
 			if d < best_d and _wants_fight(e, tune.contest_odds):
 				best_d = d
 				enemy = e
+	if not Game.can_see(champ.team, enemy):
+		enemy = null
+		champ.order_move(ts.arena.center)
+		return
 	if _support_delay <= 0.0 and _try_support():
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		return
@@ -2066,7 +2070,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"flashover":
 				# Light the trails once an enemy stands on one.
 				for tr in TrailZone.of(champ):
-					if not tr.enemies_on().is_empty():
+					if tr.enemies_on().any(func(u): return Game.can_see(champ.team, u)):
 						return champ.cast(k, champ.global_position)
 			"burnout":
 				# Dash through a hurt enemy Voyager in reach when the fight is good.
@@ -3709,7 +3713,7 @@ func _weakest_alive(list: Array):
 ## can't see yet (fog) it walks up to first.
 func _hit_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
-		champ.order_move(m.global_position)
+		champ.order_move(m.home)
 		return
 	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * 0.3:
 		var prev = enemy

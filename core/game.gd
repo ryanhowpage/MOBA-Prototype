@@ -267,7 +267,7 @@ func enemies_of(team: int) -> Array:
 ## bots-only match).
 func viewer_team() -> int:
 	if player != null and is_instance_valid(player):
-		return player.team
+		return -1 if is_eliminated(player.team) else player.team
 	return spectate_team if spectating else -1
 
 

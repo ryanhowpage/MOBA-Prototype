@@ -232,7 +232,8 @@ signal disconnected
 ## 81: distinguish knockback in the second snapshot status word.
 ## 82: teleport parity lets clients snap even across short blinks.
 ## 83: objectives fixes (relay cells and tower ruins state in snapshots).
-const PROTOCOL_VERSION := 83
+## 84: spectator watch state carries team reveals, sweeps and exact sight caps.
+const PROTOCOL_VERSION := 84
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1324,7 +1325,7 @@ func _build_tick_view() -> void:
 	for peer_id in _peers:
 		var c = _peers[peer_id].champ
 		if c != null and is_instance_valid(c):
-			teams_wanted[c.team] = true
+			teams_wanted[-1 if Game.is_eliminated(c.team) else c.team] = true
 	# Team -1: spectators see every unit.
 	for peer_id in _spectators:
 		if _spectators[peer_id].get("welcomed", false):
@@ -1357,7 +1358,7 @@ func _send_view(peer_id: int, effects: Array) -> void:
 	var champ = p.champ
 	if champ == null or not is_instance_valid(champ):
 		return
-	_send_units(peer_id, p, champ.team, effects)
+	_send_units(peer_id, p, -1 if Game.is_eliminated(champ.team) else champ.team, effects)
 	if _tick % COMBAT_TEXT_EVERY == 0:
 		_send_combat_text(peer_id)
 	if _tick % PRIVATE_EVERY == 0 or p.get("private_now", false):
@@ -1417,7 +1418,7 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 	if not gone.is_empty():
 		_send(peer_id, &"_gone", [gone])
 		_tally("gone", gone)
-	var seen_fx := _effects_for(peer_id, team, effects)
+	var seen_fx := _effects_for(peer_id, team, effects, now_known)
 	if not seen_fx.is_empty():
 		_send(peer_id, &"_effects", [seen_fx])
 		_tally("effects", seen_fx)
@@ -1452,7 +1453,7 @@ func _describe_once(id: int, u) -> Dictionary:
 ## rest where its team sees the spot (either end of a corridor) or the unit
 ## behind it. A shot in flight goes to each player once, the first tick it
 ## is seen; that send is recorded here.
-func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
+func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array:
 	var seen_fx := []
 	for e in effects:
 		var tr = e.get("tracker")
@@ -1471,6 +1472,12 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 				seen_fx.append(ground_fx)
 			continue
 		var cast: Dictionary = e.fx
+		if cast.get("k") == "tangle":
+			if known.has(cast.src) and known.has(cast.dst):
+				seen_fx.append(cast)
+				if tr != null:
+					tr.sent[peer_id] = true
+			continue
 		var style: String = cast.get("st", "")
 		var leap := style in ["bivouac:E", "summit:E"]
 		if team >= 0 and team != e.team and cast.get("e") == "cast" and cast.has("px") and (leap or style == "summit:Q"):
@@ -1482,6 +1489,7 @@ func _effects_for(peer_id: int, team: int, effects: Array) -> Array:
 				continue
 		var u = e.get("unit")
 		if team < 0 or e.get("all", false) or e.team == team or _point_seen(team, Vector3(e.x, 0.0, e.z)) \
+				or (cast.get("k") == "dome" and _dome_seen(team, Vector3(e.x, 0.0, e.z), cast.r)) \
 				or (e.has("x2") and _point_seen(team, Vector3(e.x2, 0.0, e.z2))) \
 				or (u != null and is_instance_valid(u) and Game.can_see(team, u)):
 			var payload := cast
@@ -1607,6 +1615,20 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 ## True if `team` sees the ground point `pos`, with the same terrain, cloud
 ## and true sight rules as units (Vision.point_seen), so effect events
 ## behind a wall or inside a cloud stay hidden.
+func _dome_seen(team: int, center: Vector3, radius: float) -> bool:
+	for source in Game.vision.sight_sources(team):
+		var offset := Vector2(source.global_position.x - center.x, source.global_position.z - center.z)
+		if offset.length() <= radius:
+			return true
+		if offset.length() > radius + source.effective_sight():
+			continue
+		# Test just outside the boundary so an Oasis cannot conceal its own rim.
+		var edge := Vector2(center.x, center.z) + offset.normalized() * (radius + 0.001)
+		if Game.vision.point_seen(team, edge):
+			return true
+	return false
+
+
 func _point_seen(team: int, pos: Vector3) -> bool:
 	if Game.vision == null:
 		return true
@@ -1830,7 +1852,7 @@ func _tick_sight_caps(team: int) -> Dictionary:
 static func _sight_caps(team: int) -> Dictionary:
 	var out := {}
 	for u in Game.units:
-		if is_instance_valid(u) and u.team == team and u.sight_cap_time > 0.0 and u.has_meta("net_id"):
+		if is_instance_valid(u) and (team < 0 or u.team == team) and u.sight_cap_time > 0.0 and u.has_meta("net_id"):
 			out[u.get_meta("net_id")] = snappedf(u.effective_sight(), 0.1)
 	return out
 
@@ -1956,10 +1978,15 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	var champ = peer.champ
 	if champ == null or not is_instance_valid(champ):
 		return props
+	if Game.is_eliminated(champ.team):
+		return _props_for_watcher(peer, props)
 	var out := props
 	if props.has("cells"):
 		out = props.duplicate()
 		out["cells"] = _cells_seen(champ.team, props["cells"])
+		var drop: Array = props.get("drop", [])
+		if not drop.is_empty() and not _point_seen(champ.team, Vector3(drop[0], 0, drop[1])):
+			out["drop"] = []
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return out
@@ -2135,6 +2162,108 @@ func _on_world_child(node: Node) -> void:
 		_new_effects.append(node)
 
 
+func _ground_effect(n) -> Dictionary:
+	var pos: Vector3 = n.global_position
+	var fx := {}
+	var team := -1
+	if n is Construct:
+		team = n.team
+		fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+			"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
+			"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
+			"src": _id_of(n.caster), "dst": _id_of(n.target),
+			"sr": n.ability.radius if n.ability != null else 0.0}
+		if n.kind in ["wall", "ring", "star", "fence"]:
+			# Built things show to both teams (counterplay).
+			return {"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true}
+		if is_instance_valid(n.target):
+			return {"team": team, "x": pos.x, "z": pos.z, "unit": n.target, "fx": fx}
+	elif n is Pickup:
+		# Crates and debris: drawn by a visual_only Pickup on the client,
+		# removed by its "pickup" effect events (take / pull).
+		team = n.team
+		fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
+			"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
+			"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
+	elif n is AllyStorm:
+		# Gyre's storms follow their target on the client.
+		team = n.team
+		fx = {"k": "storm", "team": team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
+			"pe": n.push_every, "st": n.fx_style, "src": _id_of(n.caster), "dst": _id_of(n.target)}
+	elif n is TrailZone:
+		# Burn and frost trails: seen from either end, like corridors.
+		team = n.team
+		fx = {"k": "trail", "team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "w": n.width,
+			"dur": n.time_left(), "lk": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
+		return {"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx}
+	elif n is Mirror:
+		# Photon's mirrors show to both teams (counterplay); a refresh
+		# re-sends the same id and the client restarts its copy.
+		fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
+			"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
+		return {"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true}
+	elif n is LightBeam:
+		# Beams (and their telegraph) show to both teams.
+		fx = {"k": "light_beam", "team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
+			"w": n.width, "delay": maxf(0.0, n.delay - n._time), "st": n.fx_style, "fo": n.flash_only}
+		return {"team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx, "all": not n.flash_only}
+	elif n is VisionDome:
+		fx = {"k": "dome", "team": n.team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
+			"st": n.fx_style, "bl": n.blind, "cc": n.conceal, "slow": n.ability != null and n.ability.slow_pct > 0.0}
+		return {"team": n.team, "x": pos.x, "z": pos.z, "fx": fx}
+	elif n is Entangle:
+		# Ansible's Quantum Pair: the braided beam between the pair.
+		team = n.team
+		fx = {"k": "tangle", "team": team, "src": _id_of(n.caster), "dst": _id_of(n.target),
+			"dur": n.time_left(), "st": n.fx_style}
+	elif n is PlanetOrbiter:
+		# Orrery's planets, on whoever carries them.
+		team = n.team
+		fx = {"k": "planet", "team": team, "src": _id_of(n.owner_unit), "dst": _id_of(n.host),
+			"dur": n.time_left(), "st": n.fx_style}
+	elif n is ConeEffect:
+		team = n.team
+		fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,
+			"len": n.length, "ang": n.angle, "st": n.fx_style, "slow": n.ability != null and n.ability.slow_pct > 0.0}
+	elif n is LineHazard:
+		team = n.team
+		fx = {"k": "line", "team": team, "x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z,
+			"w": n.width, "dur": n.time_left(), "look": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
+		# Seen from either end, like a corridor.
+		return {"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx}
+	elif n is DelayedStrike:
+		# Tachyon's late shots: a spot (Lead Shot) or an echo following its
+		# target (Echo Round, Causality Loop).
+		team = n.team
+		fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
+			"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
+			"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop}
+	elif n is BeamEffect:
+		# Quasar's beams: a line (two or three points; three when a lens
+		# bent it) or a channel that follows its caster's facing.
+		team = n.team
+		var pts := []
+		for p in n.points:
+			pts.append(p.x)
+			pts.append(p.z)
+		fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
+			"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
+			"dx": n.dir.x, "dz": n.dir.z}
+		var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
+		return {"team": team, "x": pos.x, "z": pos.z, "x2": last.x, "z2": last.z, "fx": fx}
+	elif n is LensEffect:
+		team = n.team
+		fx = {"k": "lens", "team": team, "x": pos.x, "z": pos.z, "dur": n.time_left(), "st": n.fx_style,
+			"src": _id_of(n.caster)}
+	elif n is CorridorEffect:
+		team = n.team
+		fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
+			"w": n.width, "dur": maxf(0.0, n.duration - n._time), "st": n.fx_style}
+		# Seen from either end: enemies can ride it too.
+		return {"team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx}
+	return {"team": team, "x": pos.x, "z": pos.z, "fx": fx}
+
+
 ## Turns the effect nodes and effect events since the last tick into messages:
 ## {team, x, z, fx} where fx is what the client needs to draw it.
 ## Positions are read now, a tick after they were added, once they are placed.
@@ -2143,125 +2272,10 @@ func _collect_effects() -> Array:
 	for n in _new_effects:
 		if not is_instance_valid(n) or not n.is_inside_tree():
 			continue
-		var pos: Vector3 = n.global_position
-		var fx := {}
-		var team := -1
-		if n is Projectile or n is Skillshot or n is SignalHop:
-			# Re-described each tick until each player has seen it once, so a
-			# shot fired from fog still shows as it flies into sight.
+		if n is Construct or n is Mirror or n is LightBeam or n is ConeEffect or n is BeamEffect:
+			out.append(_ground_effect(n))
+		else:
 			_live_effects.append({"node": n, "sent": {}})
-			continue
-		elif n is AreaEffect or n is FieldEffect:
-			if (n is AreaEffect and is_instance_valid(n.follow_unit)) or (n is FieldEffect and n.ability.follow_caster):
-				_live_effects.append({"node": n, "sent": {}})
-			else:
-				out.append(_zone_effect(n))
-			continue
-		elif n is Construct:
-			team = n.team
-			fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
-				"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
-				"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
-				"src": _id_of(n.caster), "dst": _id_of(n.target),
-				"sr": n.ability.radius if n.ability != null else 0.0}
-			if n.kind in ["wall", "ring", "star", "fence"]:
-				# Built things show to both teams (counterplay).
-				out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
-				continue
-			if is_instance_valid(n.target):
-				out.append({"team": team, "x": pos.x, "z": pos.z, "unit": n.target, "fx": fx})
-				continue
-		elif n is Pickup:
-			# Crates and debris: drawn by a visual_only Pickup on the client,
-			# removed by its "pickup" effect events (take / pull).
-			team = n.team
-			fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
-				"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
-				"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
-		elif n is AllyStorm:
-			# Gyre's storms follow their target on the client.
-			team = n.team
-			fx = {"k": "storm", "team": team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
-				"pe": n.push_every, "st": n.fx_style, "src": _id_of(n.caster), "dst": _id_of(n.target)}
-		elif n is TrailZone:
-			# Burn and frost trails: seen from either end, like corridors.
-			team = n.team
-			fx = {"k": "trail", "team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "w": n.width,
-				"dur": n.time_left(), "lk": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
-			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
-			continue
-		elif n is Mirror:
-			# Photon's mirrors show to both teams (counterplay); a refresh
-			# re-sends the same id and the client restarts its copy.
-			fx = {"k": "mirror", "team": n.team, "x": pos.x, "z": pos.z, "id": n.mirror_id,
-				"dur": n.time_left(), "st": n.fx_style, "src": _id_of(n.caster), "ev": n.evicted_ids}
-			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
-			continue
-		elif n is LightBeam:
-			# Beams (and their telegraph) show to both teams.
-			fx = {"k": "light_beam", "team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
-				"w": n.width, "delay": maxf(0.0, n.delay - n._time), "st": n.fx_style, "fo": n.flash_only}
-			out.append({"team": n.team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx, "all": not n.flash_only})
-			continue
-		elif n is VisionDome:
-			fx = {"k": "dome", "team": n.team, "x": pos.x, "z": pos.z, "r": n.radius, "dur": n.time_left(),
-				"st": n.fx_style, "bl": n.blind, "cc": n.conceal, "slow": n.ability != null and n.ability.slow_pct > 0.0}
-			out.append({"team": n.team, "x": pos.x, "z": pos.z, "fx": fx, "all": true})
-			continue
-		elif n is Entangle:
-			# Ansible's Quantum Pair: the braided beam between the pair.
-			team = n.team
-			fx = {"k": "tangle", "team": team, "src": _id_of(n.caster), "dst": _id_of(n.target),
-				"dur": n.time_left(), "st": n.fx_style}
-		elif n is PlanetOrbiter:
-			# Orrery's planets, on whoever carries them.
-			team = n.team
-			fx = {"k": "planet", "team": team, "src": _id_of(n.owner_unit), "dst": _id_of(n.host),
-				"dur": n.time_left(), "st": n.fx_style}
-		elif n is ConeEffect:
-			team = n.team
-			fx = {"k": "cone", "team": team, "x": pos.x, "z": pos.z, "dx": n.dir.x, "dz": n.dir.z,
-				"len": n.length, "ang": n.angle, "st": n.fx_style, "slow": n.ability != null and n.ability.slow_pct > 0.0}
-		elif n is LineHazard:
-			team = n.team
-			fx = {"k": "line", "team": team, "x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z,
-				"w": n.width, "dur": n.time_left(), "look": n.look, "st": n.fx_style, "src": _id_of(n.caster)}
-			# Seen from either end, like a corridor.
-			out.append({"team": team, "x": n.a.x, "z": n.a.z, "x2": n.b.x, "z2": n.b.z, "fx": fx})
-			continue
-		elif n is DelayedStrike:
-			# Tachyon's late shots: a spot (Lead Shot) or an echo following its
-			# target (Echo Round, Causality Loop).
-			team = n.team
-			fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
-				"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
-				"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop}
-		elif n is BeamEffect:
-			# Quasar's beams: a line (two or three points; three when a lens
-			# bent it) or a channel that follows its caster's facing.
-			team = n.team
-			var pts := []
-			for p in n.points:
-				pts.append(p.x)
-				pts.append(p.z)
-			fx = {"k": "beam", "team": team, "x": pos.x, "z": pos.z, "pts": pts, "w": n.width, "dl": n.time_left(), "st": n.fx_style,
-				"src": _id_of(n.caster), "ch": n.channel, "len": n.length, "dur": n.duration,
-				"dx": n.dir.x, "dz": n.dir.z}
-			var last: Vector3 = n.points[n.points.size() - 1] if n.points.size() > 0 else pos
-			out.append({"team": team, "x": pos.x, "z": pos.z, "x2": last.x, "z2": last.z, "fx": fx})
-			continue
-		elif n is LensEffect:
-			team = n.team
-			fx = {"k": "lens", "team": team, "x": pos.x, "z": pos.z, "dur": n.time_left(), "st": n.fx_style,
-				"src": _id_of(n.caster)}
-		elif n is CorridorEffect:
-			team = n.team
-			fx = {"k": "corridor", "team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z,
-				"w": n.width, "dur": maxf(0.0, n.duration - n._time), "st": n.fx_style}
-			# Seen from either end: enemies can ride it too.
-			out.append({"team": team, "x": n.start.x, "z": n.start.z, "x2": n.end.x, "z2": n.end.z, "fx": fx})
-			continue
-		out.append({"team": team, "x": pos.x, "z": pos.z, "fx": fx})
 	_new_effects.clear()
 	# Moving shots and zones are described from their current position each tick;
 	# _send_view sends each to a player once, the first tick it is seen.
@@ -2270,9 +2284,15 @@ func _collect_effects() -> Array:
 		var n = tr.node
 		if not is_instance_valid(n) or not n.is_inside_tree() or n.is_queued_for_deletion():
 			continue
-		if n is AreaEffect and n._fired:
+		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
-		var e := _zone_effect(n) if n is AreaEffect or n is FieldEffect else _shot_effect(n)
+		var e: Dictionary
+		if n is AreaEffect or n is FieldEffect:
+			e = _zone_effect(n)
+		elif n is Projectile or n is Skillshot or n is SignalHop:
+			e = _shot_effect(n)
+		else:
+			e = _ground_effect(n)
 		if e.is_empty():
 			continue
 		live.append(tr)
@@ -2677,7 +2697,14 @@ func _watch_state() -> Dictionary:
 	for t in Game.TEAMS.size():
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
-	return {"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
+	var reveals := {}
+	for u in Game.units:
+		if is_instance_valid(u) and u.has_meta("net_id") and u.revealed_until > Game.match_time:
+			reveals[_id_of(u)] = u.reveal_team_until.duplicate()
+	return {"caps": _sight_caps(-1), "reveals": reveals,
+		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
+		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
+		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
 		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
