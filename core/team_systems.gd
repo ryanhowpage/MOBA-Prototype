@@ -381,7 +381,7 @@ func _finish_teleport(champ, dest: Vector3) -> void:
 	if not is_instance_valid(champ) or not champ.alive:
 		return
 	Game.emit_fx("recall_depart", champ)
-	champ.global_position = dest
+	champ.teleport_to(dest)
 	champ._last_pos = dest
 	champ.stop()
 	Game.emit_fx("recall_done", champ)
@@ -733,7 +733,7 @@ func gate_exit_point(team: int) -> Vector3:
 
 func _move_champ(champ, p: Vector3) -> void:
 	champ.cancel_recall()
-	champ.global_position = p
+	champ.teleport_to(p)
 	champ._last_pos = p
 	champ.stop()
 

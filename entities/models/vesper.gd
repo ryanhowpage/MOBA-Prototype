@@ -48,7 +48,7 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	# Kneel when still: left knee forward, right knee down.
-	var kneel := 1.0 - move_blend
+	var kneel := 1.0 - smoothstep(0.0, 1.5, gait_speed)
 	hips.position.y -= kneel * 0.38
 	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.3, kneel)
 	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.2, kneel)

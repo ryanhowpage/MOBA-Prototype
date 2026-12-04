@@ -69,7 +69,7 @@ func _build() -> void:
 
 
 func _pose(_delta: float) -> void:
-	var idle := sin(time * 2.2) * (1.0 - minf(stride_scale, 1.0))
+	var idle := sin(time * 2.2) * idle_weight()
 	var l := leg_pose(0.0)
 	var r := leg_pose(PI)
 	_hips.position.y = gait_hip() + idle * 0.012

@@ -458,6 +458,11 @@ func _simulate(delta: float) -> void:
 	_tick_combat(delta)
 
 
+## Instant travel has no intervening walk frames.
+func teleport_to(at: Vector3) -> void:
+	global_position = at
+
+
 ## Steps out of any rock or lane wall this unit stands in. Terrain never
 ## changes during a match, so a spot that was already clear (same position,
 ## same radius) is clear again and skips the check: most units stand still
@@ -473,6 +478,8 @@ func _push_out_of_rocks() -> void:
 		_clear_version = Game.walk_obstacle_version
 	else:
 		global_position = out
+		if self is Champion:
+			(self as Champion).exclude_model_displacement(out - p)
 
 
 ## Remembers that champion `src` just fought over this champion (damage, crowd

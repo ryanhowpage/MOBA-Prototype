@@ -279,7 +279,7 @@ func _pose(delta: float) -> void:
 	var f := ease01(_form)
 	var s := 1.0 - f
 	var run := minf(stride_scale, 1.0)
-	var still := 1.0 - run
+	var still := idle_weight()
 	var settle := 1.0 - ease01(death_t / 0.5) if dying else 1.0
 	# --- Shroud: floats a hand-width up, legs dangle, coat billows.
 	var hover := (0.13 + 0.035 * sin(time * 1.7)) * settle
