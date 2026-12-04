@@ -384,14 +384,15 @@ func start_teleport(champ, p: Vector3) -> String:
 	if not champ.start_channel(rules.teleport_channel, "Teleporting", _finish_teleport.bind(champ, dest["pos"], weakref(dest.target)),
 			"base", dest["pos"]):
 		return "Can't teleport right now"
+	champ.base_teleport_anchor = weakref(dest.target)
 	return ""
 
 
 func _finish_teleport(champ, dest: Vector3, target: WeakRef) -> void:
+	if not is_instance_valid(champ) or not champ.alive:
+		return
 	var anchor = target.get_ref()
 	if not is_instance_valid(anchor) or anchor.is_queued_for_deletion() or not anchor.alive or anchor.team != champ.team:
-		return
-	if not is_instance_valid(champ) or not champ.alive:
 		return
 	Game.emit_fx("recall_depart", champ)
 	champ.teleport_to(dest)

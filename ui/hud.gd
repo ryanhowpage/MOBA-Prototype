@@ -454,7 +454,7 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell
 		var action := "plant" if cell.kind == "signal" else "use at a ruin, allied tower or fountain"
-		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), ceili(cell.time_left), Keybinds.label("interact"), action]
+		_objective_status.text += "  %s (%ds)  [%s] %s" % [cell.display_name(), ceili(cell.time_left), Keybinds.labels("interact"), action]
 	_recall.visible = champ.is_recalling() or champ.is_channeling()
 	if champ.is_recalling():
 		_recall.max_value = Champion.recall_time()

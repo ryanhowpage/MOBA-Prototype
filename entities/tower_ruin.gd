@@ -171,5 +171,5 @@ func _refresh() -> void:
 	_label.visible = not standing
 	var cell = Game.player.carried_cell if is_instance_valid(Game.player) else null
 	var price := "Power Cell" if is_instance_valid(cell) and cell.kind == "power" else "%d g" % next_cost()
-	_label.text = "RUIN  %s  [%s]" % [price, Keybinds.label("interact")]
+	_label.text = "RUIN  %s  [%s]" % [price, Keybinds.labels("interact")]
 	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)

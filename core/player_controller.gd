@@ -286,6 +286,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if teleport_picking and hud != null:
 					hud.notice("Teleport: left-click a lit destination (map or minimap)")
 					hud.listen_minimap_clicks(_pick_teleport)
+		elif hud != null:
+			hud.notice("Base Teleport is unavailable on this map")
 	elif Keybinds.pressed(event, "interact"):
 		# 5v5: recapture a ruin or pick up a drone drop (core/team_systems.gd).
 		if Game.team_systems != null:

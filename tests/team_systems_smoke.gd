@@ -361,6 +361,10 @@ func _run() -> void:
 	await _frames()
 	ts.interact(me)
 	await _wait(rules.cell_pickup_channel + 0.3)
+	_teleport(me, empty_ruin.global_position + Vector3.RIGHT * (me.radius + (rules.recapture_range + rules.cell_use_range) * 0.5))
+	me.beam_channel_left = 1.0
+	_check(ts.interact(me) != "" and not me.is_channeling() and me.carried_cell == c2, "a beam channel blocks Power Cell recapture")
+	me.beam_channel_left = 0.0
 	var flips0 := empty_ruin.flips
 	var strength := empty_ruin.next_strength()
 	var gold0 := me.gold
@@ -380,6 +384,7 @@ func _run() -> void:
 	var rng0 := mid_outer.attack_range
 	_check(ts.interact(me) == "", "G next to an allied tower uses the cell")
 	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > 80.0, "the tower is overloaded: +50%% damage and range for 90 s")
+	_check((DedicatedServer._flags_of(mid_outer) & DedicatedServer.FLAG_UNIT_MODE) != 0, "the online snapshot marks an overloaded tower")
 	mid_outer.overload_time = 0.05
 	await _wait(0.2)
 	_check(is_equal_approx(mid_outer.attack_damage, dmg0) and is_equal_approx(mid_outer.attack_range, rng0), "the overload wears off")
@@ -396,9 +401,12 @@ func _run() -> void:
 	_check(beacons.size() == 1 and beacons[0].sight_radius >= 15.0, "a beacon stands and reveals a wide area")
 	_check(ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Beacon"), "the beacon is a base-teleport destination")
 	_check(beacons[0] in Game.enemies_of(Game.TEAM_RED), "enemies can attack the beacon")
+	_teleport(me, me.spawn_point)
+	var beacon_dest: Dictionary = ts.teleport_destinations(me.team).filter(func(d): return d.label == "Beacon")[0]
+	_check(ts.start_teleport(me, beacon_dest.pos) == "", "teleport starts while its beacon is alive")
 	beacons[0].life = 0.05
 	await _wait(0.2)
-	_check(ts.team_beacons(Game.TEAM_BLUE).is_empty(), "the beacon expires")
+	_check(ts.beacons.is_empty() and not me.is_channeling() and me.at_fountain(), "expiring beacon leaves the registry and cancels its teleport immediately")
 	# Unused cells fade.
 	var c5: RelayCell = ts.spawn_cell("signal", plant_at)
 	c5.time_left = 0.05
