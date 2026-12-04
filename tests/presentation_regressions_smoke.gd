@@ -152,6 +152,18 @@ func _run() -> void:
 	check(strafe.dashing and strafe.knocked, "remote movement flags last through the displacement")
 	world._sample_at(3, 12, strafe)
 	check(not strafe.dashing and not strafe.knocked, "remote movement flags end at the final sample")
+	var pet := Pet.new()
+	pet.setup_puppet(0, (load("res://data/goobler.tres") as ChampionData).pet, 1)
+	add_child(pet)
+	world._units[4] = pet
+	world._push_sample(4, 10, Vector3.ZERO)
+	pet.teleport_to(Vector3.RIGHT * 3)
+	var swap_flags := StatusFx.extra_flags2(pet)
+	check(bool(swap_flags & StatusFx.TELEPORT_PARITY_BIT), "pet teleport toggles the replicated parity bit")
+	pet.position = Vector3.ZERO
+	pet.teleport_parity = false
+	world._on_snapshot(11, [[4, 3.0, 0.0, 0.0, 100, 100, DedicatedServer.FLAG_ALIVE, 0, 1, 0, swap_flags]], {})
+	check(pet.position == Vector3.RIGHT * 3 and world._samples_by_id[4].size() == 1, "short pet swap snaps and drops the old walk samples")
 	world.net.free()
 	world.free()
 	get_tree().quit(1 if failures else 0)

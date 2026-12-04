@@ -298,7 +298,7 @@ static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
 		return 0
 	var f := PRESSURIZED_BIT if u.is_champion and u.passive_active else 0
-	if u.is_champion and u.teleport_parity:
+	if u.teleport_parity:
 		f |= TELEPORT_PARITY_BIT
 	if u.knocked:
 		f |= KNOCKED_BIT

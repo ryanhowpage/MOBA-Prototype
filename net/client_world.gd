@@ -659,11 +659,12 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
 		var flags2: int = r[10] if r.size() > 10 else 0
-		if u is Champion and (flags & DedicatedServer.FLAG_ALIVE) != 0:
+		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
 			if parity != u.teleport_parity or not u.alive:
 				u.global_position = _targets[r[0]]
-				u.reset_model_motion()
+				if u is Champion:
+					u.reset_model_motion()
 				_samples_by_id.erase(r[0])
 				if u == player:
 					player.clear_move_intent()
