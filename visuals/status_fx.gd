@@ -311,12 +311,12 @@ static func extra_flags2(u) -> int:
 
 
 ## Sets a puppet's FLAGS2 status fields from snapshot `flags2` (client side).
-static func apply_extra_flags2(u, flags2: int) -> void:
+static func apply_extra_flags2(u, flags2: int, defer_jump := false) -> void:
 	if u.is_champion:
 		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
 	for id in FLAGS2:
 		var field: String = FLAGS2[id][1]
-		if field in u:
+		if field in u and not (defer_jump and field == "jump_time"):
 			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
 
 

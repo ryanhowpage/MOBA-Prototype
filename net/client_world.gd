@@ -256,7 +256,7 @@ func _process(delta: float) -> void:
 		if u == null or not is_instance_valid(u) or u == player:
 			continue
 		var t: Vector3 = _targets[id]
-		var at = _sample_at(id, render_tick)
+		var at = _sample_at(id, render_tick, u if u is Champion and u.alive else null)
 		if at != null:
 			# A light ease on top evens out the server's own uneven tick
 			# lengths, which interpolation by tick number would copy.
@@ -671,12 +671,14 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					_correction = Vector3.ZERO
 			u.teleport_parity = parity
 		if tick > 0 and u != player:
-			_push_sample(r[0], tick, _targets[r[0]])
+			_push_sample(r[0], tick, _targets[r[0]], flags, flags2)
 		if u == player and ((not u.knocked and flags2 & StatusFx.KNOCKED_BIT) \
 				or (not u.dashing and flags & DedicatedServer.FLAG_DASHING) \
 				or (not u.in_stasis() and flags & DedicatedServer.FLAG_STASIS)):
 			player.clear_move_intent()
-		u.knocked = (flags2 & StatusFx.KNOCKED_BIT) != 0
+		var delayed_pose: bool = u is Champion and u != player and tick > 0 and flags & DedicatedServer.FLAG_ALIVE
+		if not delayed_pose:
+			_apply_motion_flags(u, flags, flags2)
 		if u == player:
 			_reconcile(_targets[r[0]])
 			if player.takes_server_facing():
@@ -694,13 +696,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			Game.invalidate_walk_obstacles()
 		u.alive = alive_now
 		u.targetable = flags & DedicatedServer.FLAG_TARGETABLE != 0
-		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
 		u.slow_time = 1.0 if flags & DedicatedServer.FLAG_SLOWED else 0.0
 		u.silence_time = 1.0 if flags & DedicatedServer.FLAG_SILENCED else 0.0
 		u.blind_time = 1.0 if flags & DedicatedServer.FLAG_BLINDED else 0.0
-		u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
 		StatusFx.apply_extra_flags(u, flags)
-		StatusFx.apply_extra_flags2(u, flags2)
+		StatusFx.apply_extra_flags2(u, flags2, delayed_pose)
 		if u.sight_cap_time > 0.0 and _sight_caps.has(r[0]):
 			u.sight_cap = _sight_caps[r[0]]
 		if u is Tower:
@@ -718,16 +718,23 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
-			u.dashing = flags & DedicatedServer.FLAG_DASHING != 0
-			if u != player:
-				# Keep the local countdown going; a fresh recall starts full.
-				if flags & DedicatedServer.FLAG_RECALLING == 0:
-					u.recall_left = -1.0
-				elif u.recall_left < 0.0:
-					u.recall_left = Champion.recall_time()
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
+
+
+func _apply_motion_flags(u, flags: int, flags2: int) -> void:
+	u.knocked = (flags2 & StatusFx.KNOCKED_BIT) != 0
+	u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
+	u.stasis_time = 1.0 if flags & DedicatedServer.FLAG_STASIS else 0.0
+	if u is Champion:
+		u.dashing = (flags & DedicatedServer.FLAG_DASHING) != 0
+		u.jump_time = 1.0 if flags2 & (1 << int(StatusFx.FLAGS2["jumping"][0])) else 0.0
+		if u != player:
+			if not flags & DedicatedServer.FLAG_RECALLING:
+				u.recall_left = -1.0
+			elif u.recall_left < 0.0:
+				u.recall_left = Champion.recall_time()
 
 
 ## Keeps _clock near the newest server tick and measures the tick rate.
@@ -755,14 +762,14 @@ func _sync_clock(tick: int) -> void:
 ## out of snapshots, so after a gap the old position is repeated just before
 ## the new one: the unit stood still, then moved, instead of drifting slowly
 ## across the whole gap. A jump (blink, recall, respawn) starts over.
-func _push_sample(id: int, tick: int, pos: Vector3) -> void:
+func _push_sample(id: int, tick: int, pos: Vector3, flags := 0, flags2 := 0) -> void:
 	var arr: Array = _samples_by_id.get(id, [])
 	if not arr.is_empty():
 		var last: Array = arr[arr.size() - 1]
 		if tick < last[0]:
 			return
 		if tick == last[0]:
-			last[1] = pos
+			arr[-1] = [tick, pos, flags, flags2]
 			return
 		if Game.flat_dist(last[1], pos) > SNAP_DISTANCE:
 			arr.clear()
@@ -770,8 +777,8 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 			var interval := DedicatedServer.RECORD_EVERY if net != null and net.replaying else 1
 			# Short gaps can be continuous sub-quantum movement.
 			if tick - last[0] > 3 * interval:
-				arr.append([tick - interval, last[1]])
-	arr.append([tick, pos])
+				arr.append([tick - interval, last[1], last[2], last[3]])
+	arr.append([tick, pos, flags, flags2])
 	while arr.size() > 24:
 		arr.pop_front()
 	_samples_by_id[id] = arr
@@ -780,15 +787,16 @@ func _push_sample(id: int, tick: int, pos: Vector3) -> void:
 ## Where to draw unit `id` at server tick `t` (fractional), interpolated
 ## between its two snapshots around `t`; held at the newest one past it.
 ## null if the unit has no snapshots yet.
-func _sample_at(id: int, t: float):
+func _sample_at(id: int, t: float, puppet: Champion = null):
 	var arr: Array = _samples_by_id.get(id, [])
 	if arr.is_empty() or _clock < 0.0:
 		return null
-	if t <= arr[0][0]:
-		return arr[0][1]
+	t = maxf(t, arr[0][0])
 	for i in range(arr.size() - 1, -1, -1):
 		var a: Array = arr[i]
 		if a[0] <= t:
+			if puppet != null:
+				_apply_motion_flags(puppet, a[2], a[3])
 			if i == arr.size() - 1:
 				return a[1]
 			var b: Array = arr[i + 1]
