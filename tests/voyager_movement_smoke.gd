@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _second_pass, _tow_back, _salvor, _ansible]:
+	for test in [_orbit_lock, _long_burn, _second_pass, _tow_back, _salvor, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -86,6 +86,16 @@ func _second_pass() -> void:
 	src.note_flock_hit(aimed)
 	var hp := aimed.hp
 	_check(src.cast("E", aimed.position) and aimed.hp < hp and near.hp == near.max_hp, "Second Pass hits the marked target nearest the new aim")
+
+
+func _long_burn() -> void:
+	var src := _champ("comet", 0, Vector3.ZERO)
+	var far := _champ("glass", 1, Vector3.RIGHT * 10.2)
+	var first := _champ("coil", 1, Vector3.RIGHT * 8)
+	var hp := first.hp
+	AbilityRunner.start_trail_charge(src, src.abilities.R, src.position, Vector3.RIGHT, Vector3.RIGHT * 10)
+	src._tick_dash(2.0)
+	_check(first.hp < hp and first.is_stunned() and far.hp == far.max_hp and src.position.x < first.position.x, "Long Burn stops at the first contact even on its arrival tick")
 
 
 func _orbit_lock() -> void:

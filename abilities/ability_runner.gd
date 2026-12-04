@@ -1545,26 +1545,43 @@ static func make_line(caster, a: AbilityData, from: Vector3, to: Vector3, look: 
 static func start_trail_charge(caster, a: AbilityData, origin: Vector3, dir: Vector3, point: Vector3) -> void:
 	var dist := clampf(Game.flat_dist(origin, point), 3.0, a.cast_range)
 	var dest := origin + dir * dist
-	var state := {"hit": null}
+	var state := {"hit": null, "previous": origin}
 	var base := scaled_damage(caster, a)
 	if "dash_step" in caster:
 		caster.dash_step = func(): _trail_charge_step(caster, a, state, base)
-	caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 8.0), func(): _trail_charge_end(caster, a, origin))
+	caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 8.0), func():
+		_trail_charge_step(caster, a, state, base)
+		_trail_charge_end(caster, a, origin))
 
 
 static func _trail_charge_step(caster, a: AbilityData, state: Dictionary, base: float) -> void:
 	if state.hit != null or not is_instance_valid(caster) or not caster.alive:
 		return
+	var from: Vector3 = state.previous
+	var end: Vector3 = caster.global_position
+	state.previous = end
+	var segment := Vector3(end.x - from.x, 0, end.z - from.z)
+	var distance := segment.length()
+	var dir := segment.normalized()
+	var first := INF
 	for e in Game.enemies_of(caster.team):
 		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
 			continue
-		if Game.flat_dist(caster.global_position, e.global_position) > caster.radius + e.radius + 0.4:
+		var offset := Vector3(e.global_position.x - from.x, 0, e.global_position.z - from.z)
+		var reach: float = caster.radius + e.radius + 0.4
+		var along := offset.dot(dir)
+		var chord_sq := reach * reach - (offset - dir * along).length_squared()
+		if chord_sq < 0.0:
 			continue
-		state.hit = e
-		hit(caster, e, base, a)
-		if caster.has_method("stop_dash"):
-			caster.stop_dash()
-		return
+		var half_chord := sqrt(chord_sq)
+		var entry := maxf(0.0, along - half_chord)
+		if along + half_chord >= 0.0 and entry <= distance and entry < first:
+			first = entry
+			state.hit = e
+	if state.hit != null:
+		caster.global_position = from + dir * first
+		hit(caster, state.hit, base, a)
+		caster.stop_dash()
 
 
 static func _trail_charge_end(caster, a: AbilityData, origin: Vector3) -> void:
