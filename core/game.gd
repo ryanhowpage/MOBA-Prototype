@@ -476,7 +476,10 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 		var q := c + n * rr
 		# Walking straight at the rock's center: step around it instead of stalling.
 		if mv.length() > 0.0001 and n.dot(mv.normalized()) < -0.92:
-			q += Vector2(-n.y, n.x) * mv.length()
+			var tangent := Vector2(-n.y, n.x)
+			if tangent.dot(mv) < 0.0:
+				tangent = -tangent
+			q += tangent * mv.length()
 		p = Vector3(q.x, p.y, q.y)
 	return push_out_of_rocks(p, radius, from)
 

@@ -312,6 +312,7 @@ const ROUTE_RECHECK := 0.75
 var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
+var _route_distance := INF
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -1413,15 +1414,24 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 	if Game.walls == null:
 		return target
 	_route_age += delta
-	if _route_age < ROUTE_RECHECK and _route_goal.distance_to(target) < 1.0:
+	if _route_goal.distance_to(target) < 1.0:
 		if _route_point == null:
-			return target
-		if Game.flat_dist(global_position, _route_point) > 0.6:
-			return _route_point
+			if _route_age < ROUTE_RECHECK:
+				return target
+		else:
+			var remaining := Game.flat_dist(global_position, _route_point)
+			if remaining > LaneWalls.WAYPOINT_REACHED:
+				if _route_age < ROUTE_RECHECK:
+					return _route_point
+				if remaining < _route_distance - LaneWalls.WAYPOINT_REACHED:
+					_route_distance = remaining
+					_route_age = 0.0
+					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target)
+	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
 	_route_point = null if aim == target else aim
+	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
 
 

@@ -59,6 +59,8 @@ func _ready() -> void:
 	var landing := Game.push_out_of_rocks(Vector3(0.1, 0, 0), 0.5, Vector3(-2, 0, 0))
 	check(landing.x < -0.89, "Dash landing uses approach side of wall")
 	Game.walls = null
+	var wall := LaneWalls.new(PackedVector4Array([Vector4(0, 0, 0, 3)]))
+	check(wall.crosses(Vector2(-2, -0.3), Vector2(2, -0.3), 0.5), "Walk route accounts for wall-end clearance")
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)
