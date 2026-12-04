@@ -12,6 +12,21 @@ var failures := 0
 class RecordingServer extends DedicatedServer:
 	var aimed_at := 0
 
+	func round_trip_ms() -> float:
+		return 50.0
+
+	func send_move(_point: Vector3) -> void:
+		pass
+
+	func send_attack_move(_point: Vector3) -> void:
+		pass
+
+	func send_recall() -> void:
+		pass
+
+	func send_cast(_key: String, _point: Vector3) -> void:
+		pass
+
 	func send_attack(target_id: int) -> void:
 		aimed_at = target_id
 
@@ -78,6 +93,47 @@ func _ready() -> void:
 	me.beam_channel_left = 0.0
 	me.order_attack(foe)
 	check(me.can_predict_chase(), "attacking after the channel starts a chase")
+	me._windup_left = 0.1
+	check(not me.can_predict_chase(), "server wind-up pauses an out-of-range chase")
+	me._windup_left = -1.0
+	me._pred_windup = 0.1
+	check(not me.can_predict_chase(), "predicted wind-up also pauses a chase")
+	me._pred_windup = -1.0
+	me._move_wait = 0.08
+	me.order_move(foe.position)
+	check(is_equal_approx(me.order_delay(), 0.08), "reconciliation includes the unsent steering interval")
+	me._order_delay_until_usec = 0
+	check(is_equal_approx(me.order_delay(), 0.08), "a long walk keeps its steering delay until arrival")
+	me.order_attack(foe)
+	check(me.order_delay() == 0.0, "an attack replaces the steering delay")
+	me.order_move(foe.position)
+	me.order_attack_move(foe.position)
+	check(me.order_delay() == 0.0, "an attack-move replaces the steering delay")
+	me.order_move(foe.position)
+	me._move_wait = 0.0
+	me.order_move(foe.position)
+	check(me.order_delay() == 0.0, "an immediate move starts without the old steering delay")
+	me.order_move(foe.position)
+	me.start_recall()
+	check(me._pending_move == null and me.predict_target == null, "recall discards the throttled move and its predicted walk")
+	me.order_attack(foe)
+	me.start_recall()
+	check(not me.can_predict_chase() and not me.trusts_server_target(7), "recall drops the chase while waiting for the server")
+	me.order_move(foe.position)
+	var queued: Vector3 = me._pending_move
+	me.ranks["Q"] = 1
+	check(me.cast("Q", foe.position) and me.predict_target != null and me._pending_move == queued, "Summit keeps walking while casting Q")
+	var salvor := NetChampion.new()
+	salvor.apply_data(load("res://data/salvor.tres"), 0)
+	salvor.puppet = true
+	add_child(salvor)
+	salvor.net = server
+	salvor.ranks["R"] = 1
+	salvor._move_wait = 0.08
+	salvor.order_move(foe.position)
+	check(salvor.cast("R", foe.position) and salvor.charging_key == "R" and salvor.predict_target != null and salvor._pending_move != null, "Salvor keeps walking while charging R")
+	salvor.free()
+	me.clear_move_intent()
 	me.net = null
 	server.free()
 

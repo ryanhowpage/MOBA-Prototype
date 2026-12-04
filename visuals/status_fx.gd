@@ -298,7 +298,7 @@ static func extra_flags2(u) -> int:
 	if FLAGS2.is_empty() or u == null or not is_instance_valid(u) or not u.alive:
 		return 0
 	var f := PRESSURIZED_BIT if u.is_champion and u.passive_active else 0
-	if u.is_champion and u.teleport_parity:
+	if u.teleport_parity:
 		f |= TELEPORT_PARITY_BIT
 	if u.knocked:
 		f |= KNOCKED_BIT
@@ -311,12 +311,12 @@ static func extra_flags2(u) -> int:
 
 
 ## Sets a puppet's FLAGS2 status fields from snapshot `flags2` (client side).
-static func apply_extra_flags2(u, flags2: int) -> void:
+static func apply_extra_flags2(u, flags2: int, defer_jump := false) -> void:
 	if u.is_champion:
 		u.net_passive_active = (flags2 & PRESSURIZED_BIT) != 0
 	for id in FLAGS2:
 		var field: String = FLAGS2[id][1]
-		if field in u:
+		if field in u and not (defer_jump and field == "jump_time"):
 			u.set(field, 1.0 if flags2 & (1 << int(FLAGS2[id][0])) else 0.0)
 
 

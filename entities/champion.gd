@@ -350,7 +350,6 @@ var _nose_mat: StandardMaterial3D
 ## The champion's own model (entities/models/<name>.gd), or null when it has
 ## none yet and uses the plain capsule.
 var model: ChampionModel = null
-var teleport_parity := false
 var _model_last_pos := Vector3.ZERO
 var _model_was_winding := false
 ## This champion's pet (entities/pet.gd), if its data has one.
@@ -990,7 +989,6 @@ func is_dying() -> bool:
 
 func teleport_to(at: Vector3) -> void:
 	super.teleport_to(at)
-	teleport_parity = not teleport_parity
 	reset_model_motion()
 
 

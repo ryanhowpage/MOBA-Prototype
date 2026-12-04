@@ -2,6 +2,16 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-04",
+			"title": "Online movement",
+			"notes": [
+				"After a recall, dash, teleport or interact, your Voyager no longer keeps walking toward an old click online.",
+				"Remote dashes and knockbacks start in step with what you see instead of a moment early.",
+				"Short pet teleports show correctly online.",
+				"Chasing a target online accounts for attack wind-ups, so your Voyager stops where the server does."
+			]
+		},
+		{
 			"date": "2026-12-03",
 			"title": "The Spire draft",
 			"notes": [

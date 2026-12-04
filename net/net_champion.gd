@@ -191,12 +191,12 @@ func hold_left() -> float:
 
 
 ## Seconds the server's walk lags our screen beyond the round trip, because
-## our move was held after a swing (hold_left); 0 when that no longer applies.
+## the send rate or an attack wind-up held our move.
 ## It lasts while that walk goes on, and a moment after it ends.
 func order_delay() -> float:
+	var now := Time.get_ticks_usec()
 	if _order_delay <= 0.0:
 		return 0.0
-	var now := Time.get_ticks_usec()
 	if predict_target != null:
 		var rtt := net.round_trip_ms() / 1000.0 if net != null else 0.0
 		_order_delay_until_usec = now + int((rtt + _order_delay + 0.2) * 1000000.0)
@@ -306,7 +306,7 @@ func can_predict_chase() -> bool:
 	return attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
 		and alive and not dashing and not is_stunned() and not in_stasis() and not Game.paused \
 		and channel_left <= 0.0 and recall_left < 0.0 and move_speed > 0.0 \
-		and not _held_in_place() and not in_attack_range(attack_target)
+		and not _held_in_place() and not is_winding_up() and not in_attack_range(attack_target)
 
 
 ## One frame of the predicted chase toward attack_target, so a right-click on
@@ -333,6 +333,7 @@ func order_move(p: Vector3) -> void:
 	if not alive or orbit_windup > 0.0:
 		return
 	if beam_channel_left > 0.0:
+		_order_delay = 0.0
 		# Channeling a beam roots us: the move steers the beam on the server,
 		# so nothing walks here.
 		_pending_move = Game.clamp_to_map(p)
@@ -356,11 +357,9 @@ func order_move(p: Vector3) -> void:
 		_after_dash_move = _pending_move
 	# Moving right after a swing: walk now on screen, but let the server
 	# land that swing before the move reaches it.
-	var held := hold_left()
-	_move_wait = maxf(_move_wait, held)
-	if held > 0.0:
-		_order_delay = held
-		_order_delay_until_usec = Time.get_ticks_usec() + int((held + 0.5) * 1000000.0)
+	_move_wait = maxf(_move_wait, hold_left())
+	_order_delay = _move_wait if predict_target != null else 0.0
+	_order_delay_until_usec = _ordered_usec + int((_order_delay + 0.5) * 1000000.0)
 	if _move_wait <= 0.0:
 		_flush_move()
 
@@ -368,6 +367,7 @@ func order_move(p: Vector3) -> void:
 func order_attack(t) -> void:
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
+	_order_delay = 0.0
 	_pending_move = null
 	predict_target = null
 	if beam_channel_left > 0.0:
@@ -395,6 +395,7 @@ func order_attack(t) -> void:
 func order_attack_move(p: Vector3) -> void:
 	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
 		return
+	_order_delay = 0.0
 	var ours := 0
 	if attack_target != null and is_instance_valid(attack_target) and attack_target.has_meta("net_id"):
 		ours = attack_target.get_meta("net_id")
@@ -439,17 +440,27 @@ func order_attack_move(p: Vector3) -> void:
 			net.send_attack_move(dest))
 
 
-func stop() -> void:
+func clear_move_intent() -> void:
+	_drop_held_attack_move()
+	_order_delay = 0.0
 	_pending_move = null
 	predict_target = null
 	_after_dash_move = null
 	_after_dash_amove = null
+
+
+func _clear_stop_intent() -> void:
+	clear_move_intent()
 	_amove_old_id = -1
 	_amove_seq += 1
 	_amove_held = false
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
+
+
+func stop() -> void:
+	_clear_stop_intent()
 	if net != null:
 		net.send_stop()
 
@@ -483,7 +494,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
 		return true
-	_drop_held_attack_move()  # the server takes this cast instead
+	if a.is_mobility() or (_recast_until.get(key, 0.0) > Game.match_time and a.recast_moves_caster()):
+		clear_move_intent()
+	else:
+		_drop_held_attack_move()
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
@@ -523,7 +537,7 @@ var _release_unconfirmed: Array = []
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
 		return false
-	_drop_held_attack_move()  # the server takes this charge instead
+	_drop_held_attack_move()
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point
@@ -642,6 +656,10 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	last_spell_error = why_cannot_spell(index)
 	if last_spell_error != "":
 		return false
+	if spells[index].id == "relay_transit":
+		_clear_stop_intent()
+	elif spells[index].id == "jump_drive":
+		clear_move_intent()
 	net.send_use_spell(index, target_point)
 	return true
 
@@ -764,6 +782,7 @@ func order_pick_relic(index: int) -> bool:
 
 func start_recall() -> void:
 	if alive and not is_recalling():
+		_clear_stop_intent()
 		net.send_recall()
 
 
@@ -771,6 +790,7 @@ func start_recall() -> void:
 ## server checks it and answers with a notice if it didn't start.
 func order_base_teleport(p: Vector3) -> void:
 	if alive:
+		_clear_stop_intent()
 		net.send_base_teleport(p)
 
 
@@ -778,4 +798,5 @@ func order_base_teleport(p: Vector3) -> void:
 ## and gold and answers with a notice if it didn't work.
 func order_interact() -> void:
 	if alive:
+		_clear_stop_intent()
 		net.send_interact()

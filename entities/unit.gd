@@ -167,6 +167,7 @@ var leash_by = null
 var leash_time := 0.0
 var leash_range := 6.0
 var leash_stun := 0.0
+var teleport_parity := false
 var knocked := false
 var _knock_target := Vector3.ZERO
 var _knock_speed := 0.0
@@ -461,6 +462,7 @@ func _simulate(delta: float) -> void:
 ## Instant travel has no intervening walk frames.
 func teleport_to(at: Vector3) -> void:
 	global_position = at
+	teleport_parity = not teleport_parity
 
 
 ## Steps out of any rock or lane wall this unit stands in. Terrain never

@@ -235,7 +235,8 @@ signal disconnected
 ## 84: spectator watch state carries team reveals, sweeps and exact sight caps.
 ## 85: team vision for online landing cues and concealed delayed strike origins.
 ## 86: Spire drafts send seat-specific offers and shared-pool confirmations.
-const PROTOCOL_VERSION := 86
+## 87: teleport parity applies to pets and other units as well as champions.
+const PROTOCOL_VERSION := 87
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
