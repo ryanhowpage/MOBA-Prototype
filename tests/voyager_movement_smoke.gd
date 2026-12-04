@@ -1,0 +1,53 @@
+extends Node3D
+
+var failures := 0
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for test in [_orbit_lock]:
+		Game.reset()
+		Game.presentation = false
+		var world := Node3D.new()
+		add_child(world)
+		Game.world = world
+		test.call()
+		world.free()
+	print("Voyager movement failures: %d" % failures)
+	get_tree().quit(1 if failures else 0)
+
+
+func _champ(id: String, team: int, pos: Vector3) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/" + id + ".tres"), team)
+	c.position = pos
+	Game.world.add_child(c)
+	return c
+
+
+func _check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func _orbit_lock() -> void:
+	var src := _champ("perihelion", 0, Vector3(-4, 0, 0))
+	var enemy := _champ("coil", 1, Vector3(10, 0, 0))
+	var tether := Construct.new()
+	tether.kind = "lock"
+	tether.caster = src
+	tether.target = enemy
+	Game.world.add_child(tether)
+	Game.obstacles = PackedVector3Array([Vector3(0, 0, 2)])
+	for i in 90:
+		tether._hold_lock(1.0 / 60.0)
+	_check(Game.flat_dist(Vector3.ZERO, src.global_position) >= 2.0 + src.radius - 0.01, "Orbit Lock respects solid terrain")
+	Game.arena_rect = Rect2(100, -5, 10, 10)
+	enemy.position = Vector3(105, 0, 0)
+	var before := src.position
+	tether._hold_lock(0.2)
+	_check(tether.is_queued_for_deletion() and src.position == before and src.lock_target == null, "Orbit Lock breaks across arena boundaries")
