@@ -177,7 +177,8 @@ func _tick() -> void:
 ## Orbit Lock: drag the caster back toward its target past leash_range.
 func _hold_lock(delta: float) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if src == null or not src.alive or not _target_ok() or not target.targetable:
+	if src == null or not src.alive or not _target_ok() or not target.targetable \
+			or Game.in_arena(src.global_position) != Game.in_arena(target.global_position):
 		if src != null:
 			src.lock_time = 0.0
 			src.lock_target = null
@@ -192,7 +193,9 @@ func _hold_lock(delta: float) -> void:
 			# A dash or knockback away is pulled back the moment it ends.
 			return
 		var step := minf(gap, maxf(src.current_move_speed() * 2.5, 9.0) * delta)
-		src.global_position += to.normalized() * step
+		var from: Vector3 = src.global_position
+		var dest := Game.slide_past_rocks(from, from + to.normalized() * step, src.radius)
+		src.global_position = Game.clamp_near(from, dest)
 
 
 ## Even Scales: whoever is ahead in health share loses health (true damage)

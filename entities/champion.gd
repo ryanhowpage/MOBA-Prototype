@@ -1742,8 +1742,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 	var a: AbilityData = abilities[key]
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
+		if not AbilityRunner.recast(self, a, target_point):
+			return false
 		_recast_until.erase(key)
-		AbilityRunner.recast(self, a)
 		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":
@@ -1867,7 +1868,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
-	_dash_origin = global_position if a.kind == "engage_dash" else null
+	if a.kind == "engage_dash" and a.recast_window > 0.0:
+		_dash_origin = global_position
 	_recast_point = target_point
 	var fed := _spend_feed(a)
 	var was_source = Unit.pending_source
@@ -3493,12 +3495,18 @@ func _on_shield_expired(left: float) -> void:
 
 func _on_knocked() -> void:
 	cancel_recall()
+	cancel_dash()
+	move_target = null
+
+
+## Interrupt movement without firing the arrival callback at the new position.
+func cancel_dash() -> void:
 	dashing = false
+	_leap_left = 0.0
 	_dash_heal = null
 	_dash_healed_units.clear()
 	_dash_arrive = Callable()
 	dash_step = Callable()
-	move_target = null
 
 
 ## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).

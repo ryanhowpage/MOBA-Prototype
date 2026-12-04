@@ -394,35 +394,37 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
-static func recast(caster, a: AbilityData) -> void:
+static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "ally_link":
 		reel_links(caster, a)
-		return
+		return true
 	if a.kind == "engage_dash" and caster.get("_dash_origin") is Vector3:
 		# Tow Back: dash back to where the clamp started.
 		caster.start_dash(caster._dash_origin, a.speed)
-		return
+		return true
 	if a.kind == "beacon":
 		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
-		return
+		return true
 	if a.kind == "reform":
 		# Second Pass: a different marked target.
-		var pt: Vector3 = caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position
-		var t = flock_target(caster, pt, a, caster.get("_recast_exclude"))
-		if t != null:
-			reform_onto(caster, t, a)
-		return
+		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
+		if t == null:
+			return false
+		reform_onto(caster, t, a)
+		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
-		return
+		return true
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
+		caster.note_dash()
 		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
 		Game.emit_fx("pet_swap", caster, null, {"ability": a, "pet": pet})
+	return true
 
 
 ## The caster dashes to just short of `t`, from where it stands now.
@@ -438,6 +440,8 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 ## along the hook's line to just short of that spot.
 static func pull_to_terrain(caster, at: Vector3, dir: Vector3, a: AbilityData) -> void:
 	if caster == null or not is_instance_valid(caster) or not caster.alive or not caster.has_method("start_dash"):
+		return
+	if caster.is_grounded() or caster.is_stunned() or caster.in_stasis() or caster.knocked:
 		return
 	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
 	var dest: Vector3 = Vector3(at.x, 0.0, at.z) - flat_dir * (caster.radius + 0.3)
@@ -1542,26 +1546,43 @@ static func make_line(caster, a: AbilityData, from: Vector3, to: Vector3, look: 
 static func start_trail_charge(caster, a: AbilityData, origin: Vector3, dir: Vector3, point: Vector3) -> void:
 	var dist := clampf(Game.flat_dist(origin, point), 3.0, a.cast_range)
 	var dest := origin + dir * dist
-	var state := {"hit": null}
+	var state := {"hit": null, "previous": origin}
 	var base := scaled_damage(caster, a)
 	if "dash_step" in caster:
 		caster.dash_step = func(): _trail_charge_step(caster, a, state, base)
-	caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 8.0), func(): _trail_charge_end(caster, a, origin))
+	caster.start_dash(Vector3(dest.x, origin.y, dest.z), maxf(a.speed, 8.0), func():
+		_trail_charge_step(caster, a, state, base)
+		_trail_charge_end(caster, a, origin))
 
 
 static func _trail_charge_step(caster, a: AbilityData, state: Dictionary, base: float) -> void:
 	if state.hit != null or not is_instance_valid(caster) or not caster.alive:
 		return
+	var from: Vector3 = state.previous
+	var end: Vector3 = caster.global_position
+	state.previous = end
+	var segment := Vector3(end.x - from.x, 0, end.z - from.z)
+	var distance := segment.length()
+	var dir := segment.normalized()
+	var first := INF
 	for e in Game.enemies_of(caster.team):
 		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
 			continue
-		if Game.flat_dist(caster.global_position, e.global_position) > caster.radius + e.radius + 0.4:
+		var offset := Vector3(e.global_position.x - from.x, 0, e.global_position.z - from.z)
+		var reach: float = caster.radius + e.radius + 0.4
+		var along := offset.dot(dir)
+		var chord_sq := reach * reach - (offset - dir * along).length_squared()
+		if chord_sq < 0.0:
 			continue
-		state.hit = e
-		hit(caster, e, base, a)
-		if caster.has_method("stop_dash"):
-			caster.stop_dash()
-		return
+		var half_chord := sqrt(chord_sq)
+		var entry := maxf(0.0, along - half_chord)
+		if along + half_chord >= 0.0 and entry <= distance and entry < first:
+			first = entry
+			state.hit = e
+	if state.hit != null:
+		caster.global_position = from + dir * first
+		hit(caster, state.hit, base, a)
+		caster.stop_dash()
 
 
 static func _trail_charge_end(caster, a: AbilityData, origin: Vector3) -> void:
@@ -1896,6 +1917,8 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	caster.teleport_to(Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
+	if t.has_method("cancel_dash"):
+		t.cancel_dash()
 	t.teleport_to(Vector3(here.x, there.y, here.z))
 	if "_last_pos" in t:
 		t._last_pos = t.global_position
