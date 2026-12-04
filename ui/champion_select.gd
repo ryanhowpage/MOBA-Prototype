@@ -69,6 +69,9 @@ var _cards: Array = []
 ## Mode dropdown: one item per team size (metadata = the team size), then
 ## The Delta (metadata MODE_DELTA).
 var _mode_pick: OptionButton
+const BOT_SETUP_CONFIG := "user://bot_setup.cfg"
+var random_bots := false
+var _random_box: CheckBox
 var _enemy_cd_box: CheckBox
 var _selected := 0
 var _team_size := 2
@@ -272,6 +275,24 @@ func _build() -> void:
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
 	mode_box.add_child(_enemy_cd_box)
+	if not online:
+		var settings := ConfigFile.new()
+		random_bots = Game.picked_random_bots
+		if DisplayServer.get_name() != "headless":
+			settings.load(BOT_SETUP_CONFIG)
+			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
+		_random_box = CheckBox.new()
+		_random_box.focus_mode = Control.FOCUS_NONE
+		_random_box.add_theme_font_size_override("font_size", 14)
+		_random_box.text = "Random Bot Voyagers"
+		_random_box.button_pressed = random_bots
+		_random_box.toggled.connect(func(on: bool) -> void:
+			random_bots = on
+			if DisplayServer.get_name() != "headless":
+				settings.set_value("bots", "random_voyagers", on)
+				settings.save(BOT_SETUP_CONFIG)
+			_refresh())
+		options.add_child(_random_box)
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
 	_spell_picker.button_width = 175.0
@@ -774,6 +795,7 @@ func _refresh() -> void:
 		return
 	var spire_mode := not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
 	_bots_box.visible = not spire_mode
+	_random_box.visible = not spire_mode
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
@@ -797,7 +819,7 @@ func _refresh() -> void:
 	var bonds := PackedStringArray()
 	for syn in Synergies.bonds_for(blue):
 		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
-	_lineup.visible = not bonds.is_empty()
+	_lineup.visible = not random_bots and not bonds.is_empty()
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
 
 
@@ -828,6 +850,12 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		if c == null:
 			continue
 		var b: OptionButton = c["champ"]
+		b.disabled = random_bots
+		if random_bots:
+			b.set_item_text(0, "Random")
+			b.set_item_icon(0, null)
+			b.select(0)
+			continue
 		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
 		for j in _champions.size():

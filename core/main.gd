@@ -57,6 +57,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_champion = pick
 	Game.picked_team_size = team_size
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
+	Game.picked_random_bots = select.get("random_bots") == true
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true)
 	var ids = select.get("relic_ids")
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
@@ -84,13 +85,15 @@ func _start_match() -> void:
 	add_child(LastSeen.new())
 
 	# Each champion plays once per match, across every team.
-	var lineups := SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
-		Game.picked_bot_champions, ChampionSelect.find_champions())
+	var lineups: Array
 	var drafted := Game.picked_spire_lineup
 	if Game.team_count == 2 and MatchSetup.default_map(_team_size()) == MatchSetup.MAP_SPIRE \
 			and drafted.size() == Game.team_count and drafted.all(func(row): return row is Array and row.size() == _team_size()) \
 			and drafted[0][0] == Game.picked_champion:
-		lineups = Game.picked_spire_lineup.duplicate(true)
+		lineups = drafted.duplicate(true)
+	else:
+		lineups = SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
+			Game.picked_bot_champions, ChampionSelect.find_champions(), Game.picked_random_bots)
 	var rosters := []
 	for t in Game.teams():
 		rosters.append(_spawn_team(t, lineups[t]))
