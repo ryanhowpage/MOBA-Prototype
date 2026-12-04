@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock]:
+	for test in [_orbit_lock, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -32,6 +32,15 @@ func _check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
 	if not ok:
 		failures += 1
+
+
+func _ansible() -> void:
+	var src := _champ("ansible", 0, Vector3.ZERO)
+	var ally := _champ("coil", 0, Vector3.RIGHT * 4)
+	var arrivals := []
+	ally.start_dash(Vector3.RIGHT * 10, 12, func(): arrivals.append(true))
+	AbilityRunner.swap_places(src, ally, src.abilities.E)
+	_check(not ally.dashing and not ally._dash_arrive.is_valid() and arrivals.is_empty() and ally.position == Vector3.ZERO, "Ansible rescues a dashing ally without its arrival effect")
 
 
 func _orbit_lock() -> void:

@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-04","title":"Voyager movement","notes":["Ansible now interrupts the rescued dash and its arrival effect when swapping with an ally."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Orbit Lock pulls Perihelion around solid terrain and breaks when its target crosses the Relay Arena boundary."]},
 		{"date":"2026-12-04","title":"Online chase and steering","notes":["Chasing waits for the attack wind-up to finish, and steering prediction accounts for the delay before the next move is sent."]},
 		{"date":"2026-12-04","title":"Orbital Swap","notes":["Goobler’s Pickler now snaps to its destination even when swapping only a few meters online."]},

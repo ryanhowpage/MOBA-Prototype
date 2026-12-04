@@ -1896,6 +1896,8 @@ static func swap_places(caster, t, a: AbilityData) -> void:
 	caster.teleport_to(Vector3(there.x, here.y, there.z))
 	caster._last_pos = caster.global_position
 	caster.move_target = null
+	if t.has_method("cancel_dash"):
+		t.cancel_dash()
 	t.teleport_to(Vector3(here.x, there.y, here.z))
 	if "_last_pos" in t:
 		t._last_pos = t.global_position
