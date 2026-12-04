@@ -492,7 +492,7 @@ func _push_out_of_rocks() -> void:
 	var p := global_position
 	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
 		return
-	var out := Game.push_out_of_rocks(p, radius, _rock_clear_at if _rock_clear_at.is_finite() else null)
+	var out := Game.push_out_of_rocks(p, radius)
 	if out == p:
 		_rock_clear_at = p
 		_rock_clear_radius = radius
