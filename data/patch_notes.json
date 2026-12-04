@@ -3,6 +3,15 @@
 	"entries": [
 		{
 			"date": "2026-12-04",
+			"title": "Voyager movement abilities",
+			"notes": [
+				"Orbit Lock pulls keep their targets inside the battlefield.",
+				"Ansible's swaps cancel allies being rescued, Salvor's terrain hook respects movement restrictions, and Tow Back keeps its origin across other casts.",
+				"Second Pass checks your current aim before it's used, Long Burn sweeps its full path, and Orbital Swap triggers blink passives."
+			]
+		},
+		{
+			"date": "2026-12-04",
 			"title": "Online movement",
 			"notes": [
 				"After a recall, dash, teleport or interact, your Voyager no longer keeps walking toward an old click online.",
