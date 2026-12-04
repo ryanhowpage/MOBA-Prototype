@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _long_burn, _second_pass, _tow_back, _salvor, _ansible]:
+	for test in [_orbit_lock, _orbital_swap, _long_burn, _second_pass, _tow_back, _salvor, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -96,6 +96,17 @@ func _long_burn() -> void:
 	AbilityRunner.start_trail_charge(src, src.abilities.R, src.position, Vector3.RIGHT, Vector3.RIGHT * 10)
 	src._tick_dash(2.0)
 	_check(first.hp < hp and first.is_stunned() and far.hp == far.max_hp and src.position.x < first.position.x, "Long Burn stops at the first contact even on its arrival tick")
+
+
+func _orbital_swap() -> void:
+	var src := _champ("goobler", 0, Vector3.ZERO)
+	if not src.pet_up():
+		src._spawn_pet()
+	src.pet.position = Vector3.RIGHT * 4
+	var dest: Vector3 = src.pet.position
+	Game.match_time = 12.0
+	AbilityRunner.recast(src, src.abilities.E, dest)
+	_check(src.position == dest and src.last_dash_at == Game.match_time, "Orbital Swap notifies blink passives")
 
 
 func _orbit_lock() -> void:

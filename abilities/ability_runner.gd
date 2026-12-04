@@ -418,6 +418,7 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
+		caster.note_dash()
 		caster.teleport_to(Vector3(pet.global_position.x, here.y, pet.global_position.z))
 		caster._last_pos = caster.global_position
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))

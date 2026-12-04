@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-04","title":"Voyager movement","notes":["Goobler now triggers blink passives when he swaps places with his Pickler."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Comet now hits the first enemy Voyager along Long Burn, including the last stretch of the charge."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Corvid can aim Second Pass at a different marked enemy and retry if none is available."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Drydock can return to his original Tow Back position after casting another ability."]},
