@@ -329,6 +329,11 @@ def cmd_launcher(args, cfg):
     if args.dry_run:
         print(f)
         return
+    if args.skip_if_same and args.version:
+        have = get_json(cfg, "launcher/latest.json")
+        if have and have.get("version") == args.version:
+            print("Launcher %s is already published; nothing to do." % args.version)
+            return
     upload_objects(cfg, [f])
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     latest = {"version": args.version or now, "published": now, "size": f["size"], "sha256": f["sha256"],
@@ -386,6 +391,8 @@ def main(argv=None):
     l.add_argument("--file", required=True)
     l.add_argument("--version")
     l.add_argument("--dry-run", action="store_true")
+    l.add_argument("--skip-if-same", action="store_true",
+                   help="do nothing when latest.json already has this --version")
     r = sub.add_parser("rollback", help="serve an earlier published build again")
     r.add_argument("--channel", required=True, choices=CHANNELS)
     r.add_argument("--version", required=True)

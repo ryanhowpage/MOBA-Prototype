@@ -1,0 +1,63 @@
+# Builds RelayLauncher.exe and publishes it to launcher/latest.json whenever the
+# launcher's Version (launcher/app.go) is not the one already published, so
+# every installed launcher self-updates on its next start. Before this, the
+# launcher exe only went up by hand (publish-launcher.bat), which is how 1.0.7
+# was released in git but never reached players.
+#
+# Runs on pushes to DEV or main that touch launcher/ (the launcher is shared by
+# both channels), or by hand. Same RELAY_S3_* secrets as publish-launcher.yml.
+name: Publish launcher app
+
+on:
+  push:
+    branches: [beta/nebula-touched, main]
+    paths:
+      - "launcher/**"
+      - "tools/launcher_publish.py"
+      - ".github/workflows/publish-launcher-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-launcher-app
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+          cache-dependency-path: launcher/go.sum
+
+      - name: Test and build RelayLauncher.exe
+        working-directory: launcher
+        run: |
+          set -euo pipefail
+          go test ./...
+          mkdir -p build
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o build/RelayLauncher.exe .
+          ls -l build/RelayLauncher.exe
+
+      - name: Publish if the version is new
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' launcher/app.go)
+          test -n "$version" || { echo "::error::No Version in launcher/app.go"; exit 1; }
+          if [ -z "$RELAY_S3_SECRET_KEY" ]; then
+            echo "::warning::No RELAY_S3_* secrets, so nothing was published."; exit 0
+          fi
+          python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" launcher \
+            --file launcher/build/RelayLauncher.exe --version "$version" --skip-if-same
+          python3 tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" status
