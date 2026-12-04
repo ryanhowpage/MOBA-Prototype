@@ -3595,6 +3595,9 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	_order_after_dash = null
+	attack_move_dest = null
+	_attack_move_pick = null
 	if StrafeKit.owns(self):
 		strafe_camouflaged = false
 		strafe_reload_until = 0.0
