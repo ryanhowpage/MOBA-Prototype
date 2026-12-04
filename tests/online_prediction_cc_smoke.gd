@@ -12,6 +12,12 @@ var failures := 0
 class RecordingServer extends DedicatedServer:
 	var aimed_at := 0
 
+	func send_recall() -> void:
+		pass
+
+	func send_cast(_key: String, _point: Vector3) -> void:
+		pass
+
 	func send_attack(target_id: int) -> void:
 		aimed_at = target_id
 
@@ -78,6 +84,27 @@ func _ready() -> void:
 	me.beam_channel_left = 0.0
 	me.order_attack(foe)
 	check(me.can_predict_chase(), "attacking after the channel starts a chase")
+	me._move_wait = 0.08
+	me.order_move(foe.position)
+	me.start_recall()
+	check(me._pending_move == null and me.predict_target == null, "recall discards the throttled move and its predicted walk")
+	me.order_attack(foe)
+	me.start_recall()
+	check(not me.can_predict_chase() and not me.trusts_server_target(7), "recall drops the chase while waiting for the server")
+	me.order_move(foe.position)
+	var queued: Vector3 = me._pending_move
+	me.ranks["Q"] = 1
+	check(me.cast("Q", foe.position) and me.predict_target != null and me._pending_move == queued, "Summit keeps walking while casting Q")
+	var salvor := NetChampion.new()
+	salvor.apply_data(load("res://data/salvor.tres"), 0)
+	salvor.puppet = true
+	add_child(salvor)
+	salvor.net = server
+	salvor.ranks["R"] = 1
+	salvor._move_wait = 0.08
+	salvor.order_move(foe.position)
+	check(salvor.cast("R", foe.position) and salvor.charging_key == "R" and salvor.predict_target != null and salvor._pending_move != null, "Salvor keeps walking while charging R")
+	salvor.free()
 	me.net = null
 	server.free()
 

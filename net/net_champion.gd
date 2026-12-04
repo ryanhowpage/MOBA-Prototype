@@ -439,17 +439,27 @@ func order_attack_move(p: Vector3) -> void:
 			net.send_attack_move(dest))
 
 
-func stop() -> void:
+func clear_move_intent() -> void:
+	_drop_held_attack_move()
+	_order_delay = 0.0
 	_pending_move = null
 	predict_target = null
 	_after_dash_move = null
 	_after_dash_amove = null
+
+
+func _clear_stop_intent() -> void:
+	clear_move_intent()
 	_amove_old_id = -1
 	_amove_seq += 1
 	_amove_held = false
 	attack_target = null
 	_ordered_usec = Time.get_ticks_usec()
 	_cancel_predicted_swing()
+
+
+func stop() -> void:
+	_clear_stop_intent()
 	if net != null:
 		net.send_stop()
 
@@ -483,7 +493,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
 		return true
-	_drop_held_attack_move()  # the server takes this cast instead
+	if a.is_mobility() or (_recast_until.get(key, 0.0) > Game.match_time and a.recast_moves_caster()):
+		clear_move_intent()
+	else:
+		_drop_held_attack_move()
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
@@ -523,7 +536,7 @@ var _release_unconfirmed: Array = []
 func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	if charging_key != "" or not abilities.has(key) or not can_cast(key):
 		return false
-	_drop_held_attack_move()  # the server takes this charge instead
+	_drop_held_attack_move()
 	charging_key = key
 	charge_held = 0.0
 	charge_point = target_point
@@ -642,6 +655,10 @@ func use_spell(index: int, target_point: Vector3) -> bool:
 	last_spell_error = why_cannot_spell(index)
 	if last_spell_error != "":
 		return false
+	if spells[index].id == "relay_transit":
+		_clear_stop_intent()
+	elif spells[index].id == "jump_drive":
+		clear_move_intent()
 	net.send_use_spell(index, target_point)
 	return true
 
@@ -764,6 +781,7 @@ func order_pick_relic(index: int) -> bool:
 
 func start_recall() -> void:
 	if alive and not is_recalling():
+		_clear_stop_intent()
 		net.send_recall()
 
 
@@ -771,6 +789,7 @@ func start_recall() -> void:
 ## server checks it and answers with a notice if it didn't start.
 func order_base_teleport(p: Vector3) -> void:
 	if alive:
+		_clear_stop_intent()
 		net.send_base_teleport(p)
 
 
@@ -778,4 +797,5 @@ func order_base_teleport(p: Vector3) -> void:
 ## and gold and answers with a notice if it didn't work.
 func order_interact() -> void:
 	if alive:
+		_clear_stop_intent()
 		net.send_interact()

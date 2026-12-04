@@ -666,11 +666,16 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 				u.reset_model_motion()
 				_samples_by_id.erase(r[0])
 				if u == player:
+					player.clear_move_intent()
 					_history.clear()
 					_correction = Vector3.ZERO
 			u.teleport_parity = parity
 		if tick > 0 and u != player:
 			_push_sample(r[0], tick, _targets[r[0]])
+		if u == player and ((not u.knocked and flags2 & StatusFx.KNOCKED_BIT) \
+				or (not u.dashing and flags & DedicatedServer.FLAG_DASHING) \
+				or (not u.in_stasis() and flags & DedicatedServer.FLAG_STASIS)):
+			player.clear_move_intent()
 		u.knocked = (flags2 & StatusFx.KNOCKED_BIT) != 0
 		if u == player:
 			_reconcile(_targets[r[0]])
