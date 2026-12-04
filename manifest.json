@@ -1,0 +1,70 @@
+{
+  "commit": "d857eeb641b44c7881782bd2c69df88113496350",
+  "built_at": "2026-12-04T22:20:55.863878+00:00",
+  "files": {
+    "board/index.html": {
+      "size": 39755,
+      "sha256": "a52191f102b3ed24d74ef181d4d669fc11b652e6cf83e29b35d682ce84158450"
+    },
+    "bridge.js": {
+      "size": 1732,
+      "sha256": "55ec5fa3c3bdfe1cb91f384a8c6f448e3d3f6065300cf102a85a0baa1471722f"
+    },
+    "build-creator/index.html": {
+      "size": 1525099,
+      "sha256": "a89cd915156f0fe20b1a426de25aa67dbe4fd6eec085f4aec681c5a9721c3134"
+    },
+    "codex-channel.js": {
+      "size": 1457,
+      "sha256": "9bd7bce2a6776366c3e39f5b29b7cee4530530c3727166925174af0cd5d02dea"
+    },
+    "item-codex/index.html": {
+      "size": 521255,
+      "sha256": "ef197e1132240e06feaed0b6eec261671eb371763e237dbf84ed8733b507d96f"
+    },
+    "item-rework/index.html": {
+      "size": 27855,
+      "sha256": "af6b75daf8befa187004703dff266929e58ba64594d6431b5cf7ef766bde1d64"
+    },
+    "item-rework/items.json": {
+      "size": 531076,
+      "sha256": "fd7800bbfe688f3d816bb0417adcbd4b887d29f334baead6034bc338204f4283"
+    },
+    "ledger/index.html": {
+      "size": 45754,
+      "sha256": "a05b66d93ab6efd1b1e150a0eab4b2067fd09f9dfc25af11077ea5a69bf74919"
+    },
+    "live/item-codex/index.html": {
+      "size": 521258,
+      "sha256": "e5bc57d31dc7412aa8947dd130680c46161e6a57cfa99ba5ac882ee5ea86f6f8"
+    },
+    "live/voyager-codex/index.html": {
+      "size": 1611033,
+      "sha256": "85271e056bb24ea66dd4738c1d49134393ce779fae61bc122c3a331fc692e9cd"
+    },
+    "new-item/index.html": {
+      "size": 11311,
+      "sha256": "4fd7e8635d0b8baac03cb305e0878ce2720eb3ef3ce77bba150dfbe7dadd9ac6"
+    },
+    "new-voyager/index.html": {
+      "size": 20650,
+      "sha256": "b0479c419960792628e0b4c1b8a5045eaecdd0b129449659573c37d6f0ee2809"
+    },
+    "rework/index.html": {
+      "size": 32478,
+      "sha256": "afce79d4716b93cbdcb50e8f746409e69e74b0327477c9f3ff45fe88c5e1c0c5"
+    },
+    "rework/voyagers.json": {
+      "size": 428680,
+      "sha256": "c78696f6d317a06241daac800fe3313b8df15819e228a47522d4e173d9c346ad"
+    },
+    "roadmap/index.html": {
+      "size": 17269,
+      "sha256": "8eab2b911cbaf4bc3da0a1854d2e936edbb495643a422292b8d81f0ece98e405"
+    },
+    "voyager-codex/index.html": {
+      "size": 1611030,
+      "sha256": "d6db4688d887f3d54014ccb7ff4584a502fc1a662b0d5d30e266882d9dd6bc72"
+    }
+  }
+}
