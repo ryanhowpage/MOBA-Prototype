@@ -117,6 +117,12 @@ var _hover := -1
 var _hover_card: ChampionHoverCard
 
 
+const SpireDraft = preload("res://net/spire_draft.gd")
+const SpirePanel = preload("res://ui/spire_select.gd")
+var _spire: SpireDraft
+var _spire_panel: SpirePanel
+
+
 func _ready() -> void:
 	layer = 10
 	_champions = find_champions()
@@ -452,6 +458,11 @@ func _step_visible(step: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _spire != null:
+		if event.is_action_pressed("ui_cancel"):
+			_close_spire()
+			get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
@@ -470,7 +481,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _spire != null:
+		_spire_panel.show_time(_spire.time_left)
+		_spire.tick(delta)
+		return
 	var at := -1
 	var mouse := get_viewport().get_mouse_position()
 	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
@@ -673,9 +688,48 @@ func _lane_choices(team: int) -> Dictionary:
 
 
 func _confirm() -> void:
+	if not online and not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE:
+		if _spire == null:
+			_open_spire()
+		return
 	if _champions.is_empty() or not _cards[_selected].visible:
 		return
+	Game.picked_spire_lineup = []
 	confirmed.emit(_champions[_selected], _team_size)
+
+
+func _open_spire() -> void:
+	_spire = SpireDraft.new()
+	var solo_rules: DraftRules = preload("res://data/draft_rules.tres").duplicate()
+	solo_rules.final_time = 0.0
+	_spire.setup(solo_rules, 2, _team_size, _champions)
+	_spire.set_human(0, 0, true)
+	_col.hide()
+	_set_hover(-1)
+	_spire_panel = SpirePanel.new()
+	_spire_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_spire_panel)
+	var back := Button.new()
+	back.text = "Back"
+	_spire_panel.add_child(back)
+	back.pressed.connect(_close_spire)
+	_spire_panel.chosen.connect(func(path: String): _spire.lock(0, 0, load(path)))
+	_spire.changed.connect(func(): _spire_panel.display(_spire.state_for_seat(0, 0), 0, 0))
+	_spire.finished.connect(func():
+		var picks := _spire.picks()
+		Game.picked_spire_lineup = picks.duplicate(true)
+		var chosen: ChampionData = picks[0][0]
+		if not _spells_custom:
+			spell_ids = Spells.default_ids(chosen.champion_class)
+		confirmed.emit(chosen, _team_size))
+	_spire.start()
+
+
+func _close_spire() -> void:
+	_spire = null
+	_spire_panel.queue_free()
+	_spire_panel = null
+	_col.show()
 
 
 func _refresh() -> void:
@@ -717,6 +771,13 @@ func _refresh() -> void:
 		var humans: Array = lobby.get("humans", [0, 0])
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
+		return
+	var spire_mode := not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
+	_bots_box.visible = not spire_mode
+	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
+	if spire_mode:
+		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
+		_lineup.visible = true
 		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():

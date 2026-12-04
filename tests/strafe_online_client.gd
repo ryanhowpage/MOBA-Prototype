@@ -1,5 +1,5 @@
 extends Node
-## Run with strafe_online_server.tscn -- --quick-draft --port=N.
+## Run with strafe_online_server.tscn -- --quick-draft --map=prime --port=N.
 var net: DedicatedServer
 
 func _ready() -> void:

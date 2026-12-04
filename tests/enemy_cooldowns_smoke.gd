@@ -151,6 +151,14 @@ func _run() -> void:
 	_check(not sel._enemy_cd_box.button_pressed, "a fresh select screen starts unchecked")
 	sel._enemy_cd_box.button_pressed = true
 	sel._confirm()
+	await _frames(2)
+	var personal := sel._spire.choices(0, 0)
+	_check(not personal.is_empty(), "the 1v1 Spire draft offers a personal pick")
+	if not personal.is_empty():
+		var pick: ChampionData = personal[0]
+		sel._spire_panel.chosen.emit(pick.resource_path)
+		await _frames(3)
+		sel._spire_panel.chosen.emit(pick.resource_path)
 	await _frames(5)
 	_check(Game.picked_enemy_cooldowns and Game.show_enemy_cooldowns, "the checked box turns it on for the 1v1 match")
 

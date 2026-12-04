@@ -86,6 +86,11 @@ func _start_match() -> void:
 	# Each champion plays once per match, across every team.
 	var lineups := SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
 		Game.picked_bot_champions, ChampionSelect.find_champions())
+	var drafted := Game.picked_spire_lineup
+	if Game.team_count == 2 and MatchSetup.default_map(_team_size()) == MatchSetup.MAP_SPIRE \
+			and drafted.size() == Game.team_count and drafted.all(func(row): return row is Array and row.size() == _team_size()) \
+			and drafted[0][0] == Game.picked_champion:
+		lineups = Game.picked_spire_lineup.duplicate(true)
 	var rosters := []
 	for t in Game.teams():
 		rosters.append(_spawn_team(t, lineups[t]))
@@ -143,6 +148,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	# F1 at any point in a match: back to champion select (the match restarts).
 	if _started and Keybinds.pressed(event, "champion_select"):
 		Game.picked_champion = null
+		Game.picked_spire_lineup = []
 		get_tree().reload_current_scene()
 	# Esc: back to the main menu before the match starts. In a match it opens
 	# Settings (Leave Match is a button there); open panels, the shop and
@@ -195,6 +201,7 @@ func _to_main_menu() -> bool:
 	if not LeavePrompt.go_to_menu(get_tree()):
 		return false
 	Game.picked_champion = null
+	Game.picked_spire_lineup = []
 	return true
 
 

@@ -1,7 +1,7 @@
 extends Node
 ## Online test: the passive counters on the player's own HUD (the P box in
 ## ui/champion_panel.gd) follow the server. Start a server first, then:
-##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft &
+##   godot --headless --path . res://net/server.tscn -- --port=7777 --quick-draft --map=prime &
 ##   godot --headless --path . res://tests/passive_hud_online_client.tscn -- --port=7777 --champion=res://data/beepis.tres
 ## It joins like the main menu does, opens the real client scene, walks to
 ## the nearest enemy minion and auto-attacks for a while, sampling our puppet

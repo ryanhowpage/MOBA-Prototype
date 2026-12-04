@@ -58,6 +58,7 @@ var _cards := {}
 var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
+var _spire_panel := preload("res://ui/spire_select.gd").new()
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
@@ -113,6 +114,8 @@ func _process(delta: float) -> void:
 	if _time_left > 0.0:
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
+		if _spire_panel.visible:
+			_spire_panel.show_time(_time_left)
 	_update_hover()
 	var cd: float = net.lobby.get("countdown", -1.0) if net != null else -1.0
 	if cd >= 0.0 and _phase() == DedicatedServer.PHASE_LOBBY:
@@ -260,6 +263,9 @@ func _build() -> void:
 		_teams_row.add_child(_team_boxes[i + 1].panel)
 
 	var scroll := ScrollContainer.new()
+	mid.add_child(_spire_panel)
+	_spire_panel.hide()
+	_spire_panel.chosen.connect(func(path: String): net.send_lock(path))
 	mid.add_child(_filter)
 	_filter.changed.connect(_apply_filter)
 	_scroll = scroll
@@ -497,6 +503,8 @@ func _on_card_input(event: InputEvent, path: String) -> void:
 
 
 func _lock() -> void:
+	if net.draft_state.get("spire", false):
+		return
 	if _selected != "" and _my_action() != null:
 		net.send_lock(_selected)
 
@@ -656,14 +664,21 @@ func _refresh() -> void:
 	_draw_settings()
 	_draw_comp()
 	_grid.get_parent().get_parent().visible = drafting
-	_filter.visible = drafting
-	_detail.visible = drafting
+	var spire: bool = drafting and bool(net.draft_state.get("spire", false))
+	_spire_panel.visible = spire
+	if spire:
+		_spire_panel.show_time(_time_left)
+		_spire_panel.display(net.draft_state, l.get("team", -1), l.get("seat", -1))
+		_title.text = "The Spire Voyager Select"
+	_scroll.visible = drafting and not spire
+	_filter.visible = drafting and not spire
+	_detail.visible = drafting and not spire
 	var watching := net.spectating
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
-	_bans.visible = drafting
+	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
 	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and _is_leader()
-	_lock_btn.visible = drafting and not watching
+	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
 	var me := _my_seat()
@@ -866,6 +881,9 @@ func _update_banner() -> void:
 		DedicatedServer.PHASE_DRAFT:
 			var st := net.draft_state
 			var secs := ceili(_time_left)
+			if st.get("spire", false):
+				_status.text = "Draft complete" if st.get("phase") == Draft.PHASE_FINAL else ""
+				return
 			var act = _my_action()
 			match st.get("phase", ""):
 				Draft.PHASE_BAN:
