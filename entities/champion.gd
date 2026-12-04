@@ -1226,7 +1226,8 @@ func _simulate(delta: float) -> void:
 		return
 
 	if dashing:
-		_tick_dash(delta)
+		if _tick_status(delta) and dashing:
+			_tick_dash(delta)
 		return
 
 	if recall_left >= 0.0:
@@ -1387,7 +1388,7 @@ func order_move(p: Vector3) -> void:
 	cancel_recall()
 	cancel_attack()
 	attack_target = null
-	move_target = Game.clamp_near(global_position, p)
+	move_target = walk_destination(p)
 
 
 func order_attack(t) -> void:
@@ -2013,7 +2014,7 @@ func why_cannot_spell(index: int) -> String:
 		return "" if not alive else "Revive works only while you're dead"
 	if not alive:
 		return "You're dead"
-	if dashing or knocked:
+	if dashing or (knocked and s.kind != "cleanse"):
 		return "Busy"
 	if in_stasis():
 		return "In stasis"
@@ -2826,7 +2827,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
-		global_position = Game.push_out_of_rocks(_dash_target, radius, before)
+		global_position = Game.push_out_of_rocks(_dash_target, radius, _dash_from)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null
@@ -3594,6 +3595,9 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	_order_after_dash = null
+	attack_move_dest = null
+	_attack_move_pick = null
 	if StrafeKit.owns(self):
 		strafe_camouflaged = false
 		strafe_reload_until = 0.0

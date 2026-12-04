@@ -3,6 +3,17 @@
 	"entries": [
 		{
 			"date": "2026-12-04",
+			"title": "Movement fixes",
+			"notes": [
+				"Stuns expire during knockbacks, status timers keep running while a Voyager dashes, and crowd-control immunity (System Purge) blocks enemy pulls, knockbacks and Slingshot Corridor rides.",
+				"Dashes, leaps, blinks, knockbacks and teleports land on clear ground on the side they entered from, and move orders aimed into terrain stop at the nearest reachable edge.",
+				"Living cores and lane gates block movement until destroyed, and walk routes leave room around wall corners and rocks.",
+				"Overlapping slows expire independently, and haste falls back to the strongest remaining buff when another ends.",
+				"Singularity slides enemies along walls as it pulls, and respawning clears attack orders given before death."
+			]
+		},
+		{
+			"date": "2026-12-04",
 			"title": "Voyager movement abilities",
 			"notes": [
 				"Orbit Lock pulls keep their targets inside the battlefield.",

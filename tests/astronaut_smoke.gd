@@ -395,10 +395,18 @@ func _corridor() -> void:
 	await _wait(r.cast_range / (astro.move_speed * r.ride_speed_mult) + 0.3)
 	_check(not astro.knocked and Game.flat_dist(astro.global_position, corridor.end) < 1.7, "he comes out at the far end")
 	_check(astro.haste_time > 0.0 and astro.current_move_speed() > astro.move_speed * 1.2, "allies leaving get 25%% move speed (%.1f -> %.1f)" % [astro.move_speed, astro.current_move_speed()])
-	# An enemy can ride it too.
+	# Immune enemies cannot board; the same enemy can ride when immunity ends.
+	flashpoint.cleanse(2.0)
 	flashpoint.global_position = corridor.start + corridor.direction() * 1.0
 	await _frames(3)
+	_check(not flashpoint.knocked and not corridor.riders.has(flashpoint), "an immune enemy stays outside the corridor")
+	flashpoint.cc_immune_time = 0.0
+	coil.global_position = flashpoint.global_position
+	await _frames(3)
 	_check(flashpoint.knocked and corridor.riders.has(flashpoint), "an enemy who steps in rides it too")
+	_check(coil.knocked, "second enemy boards before cleansing")
+	coil.cleanse(1.0)
+	_check(not coil.knocked, "cleanse stops an enemy corridor ride")
 	await _wait(r.cast_range / (flashpoint.move_speed * r.ride_speed_mult) + 0.3)
 	_check(not flashpoint.knocked and flashpoint.haste_time <= 0.0, "enemies get no speed boost at the end")
 	corridor.queue_free()
@@ -467,9 +475,12 @@ func _talents() -> void:
 	var coil_stun := await _max_stun(coil, r.cast_range / (astro.move_speed * r.ride_speed_mult) + 0.6)
 	_check(coil_stun > 0.8, "Zero-G: Astronaut's exit freezes an enemy beside it (%.2f s)" % coil_stun)
 	coil.stun_time = 0.0
+	bloom.cleanse(2.0)
 	bloom.global_position = corridor.start + corridor.direction() * 1.0
 	await _frames(3)
-	_check(bloom.knocked and corridor.riders.has(bloom), "an ally steps in and rides")
+	_check(bloom.knocked and corridor.riders.has(bloom), "an immune ally steps in and rides")
+	bloom.cleanse(1.0)
+	_check(bloom.knocked, "cleanse preserves an allied corridor ride")
 	await _wait(r.cast_range / (bloom.move_speed * r.ride_speed_mult) + 0.4)
 	_check(coil.stun_time <= 0.0, "each enemy is frozen once per corridor")
 	corridor.queue_free()
