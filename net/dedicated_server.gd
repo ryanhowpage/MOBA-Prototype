@@ -799,7 +799,7 @@ func _server_tick(delta: float) -> void:
 				_tally("roster", rd)
 		if send_props and _peers[peer_id].champ != null:
 			var pp := _props_for(_peers[peer_id], props)
-			if not pp.is_empty():
+			if _props_changed(_peers[peer_id], pp):
 				_props.rpc_id(peer_id, pp)
 				_tally("props", pp)
 	var watch := _watch_state() if not _spectators.is_empty() and _tick % PRIVATE_EVERY == 0 else {}
@@ -825,8 +825,10 @@ func _server_tick(delta: float) -> void:
 			if not srd.is_empty():
 				_send(peer_id, &"_roster", [srd])
 				_tally("roster", srd)
-		if not props.is_empty():
-			_send(peer_id, &"_props", [_props_for_watcher(sp, props)])
+		if send_props:
+			var pp := _props_for_watcher(sp, props)
+			if _props_changed(sp, pp):
+				_send(peer_id, &"_props", [pp])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
 	_stats_left -= delta
@@ -1283,6 +1285,7 @@ func _assign_champion(peer_id: int) -> void:
 	p.champ = champ
 	# _welcome clears the client's roster, so the next one goes out whole.
 	p.roster_last = {}
+	p.erase("last_props")
 	_assign_ids()
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
@@ -1898,6 +1901,13 @@ func _zerus_state(team: int, viewer) -> Dictionary:
 	return out
 
 
+static func _props_changed(view: Dictionary, props: Dictionary) -> bool:
+	if props.is_empty() or view.get("last_props") == props:
+		return false
+	view["last_props"] = props
+	return true
+
+
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
@@ -2275,7 +2285,9 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
+		if ev.e == "ruin_recapture":
+			e["all"] = true
+		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
@@ -2627,6 +2639,7 @@ func _reset_spectator(sp: Dictionary) -> void:
 	sp.last2 = {}
 	# The welcome clears the client's roster, so the next one goes out whole.
 	sp.roster_last = {}
+	sp.erase("last_props")
 	sp.welcomed = false
 
 

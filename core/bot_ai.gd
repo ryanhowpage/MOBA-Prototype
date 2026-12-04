@@ -3454,8 +3454,8 @@ func _use_carried_cell() -> bool:
 	if cell.kind == "signal" or champ.at_fountain():
 		ts.interact(champ)
 		return true
-	var ruin = ts.nearest_ruin(champ.global_position, 18.0)
-	if is_instance_valid(ruin) and not ruin.has_tower():
+	var ruin = ts.nearest_ruin(champ.global_position, 18.0, true)
+	if is_instance_valid(ruin):
 		if Game.flat_dist(champ.global_position, ruin.global_position) <= ts.rules.cell_use_range + champ.radius:
 			ts.use_cell(champ)
 		else:
@@ -3484,11 +3484,11 @@ func _nearest_allied_tower():
 
 
 func _before_objective() -> bool:
+	if Game.team_systems == null or _objective_foe(champ.global_position) != null:
+		return false
 	if _use_carried_cell():
 		return true
 	var ts = Game.team_systems
-	if ts == null:
-		return false
 	var cell = ts.nearest_cell(champ.global_position, ts.rules.cell_pickup_range + champ.radius, champ.team)
 	if cell != null:
 		return ts.interact(champ) == ""

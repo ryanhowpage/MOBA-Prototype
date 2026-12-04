@@ -259,11 +259,11 @@ func held_ruins(team: int) -> Array:
 
 
 ## The ruin closest to `p` within `max_dist`, or null.
-func nearest_ruin(p: Vector3, max_dist: float):
+func nearest_ruin(p: Vector3, max_dist: float, empty_only := false):
 	var best = null
 	var best_d := max_dist
 	for r in ruins:
-		if not is_instance_valid(r):
+		if not is_instance_valid(r) or (empty_only and r.has_tower()):
 			continue
 		var d := Game.flat_dist(p, r.global_position)
 		if d <= best_d:
@@ -451,8 +451,8 @@ func use_cell(champ) -> String:
 		Game.pool.add(champ.team, rules.cell_cash_pool)
 		cell.consume()
 		return ""
-	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius)
-	if r != null and not r.has_tower():
+	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius, true)
+	if r != null:
 		return "" if r.start_recapture(champ, cell) else r.why_cannot_recapture(champ, true)
 	var t = _allied_tower_near(champ)
 	if t != null:

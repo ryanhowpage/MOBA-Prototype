@@ -156,7 +156,7 @@ func _think_lane_nearby(hp_ratio: float, stay: bool) -> void:
 func _before_objective() -> bool:
 	if is_instance_valid(champ.carried_cell):
 		gank_target = null
-	return super._before_objective() or _try_pick_up()
+	return super._before_objective() or (_objective_foe(champ.global_position) == null and _try_pick_up())
 
 
 ## Walking to a camp never needs a base teleport; lanes bots take care of towers.

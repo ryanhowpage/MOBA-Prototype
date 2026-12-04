@@ -316,6 +316,13 @@ func _run() -> void:
 	await _frames()
 	_check(ts.cells.size() == 1 and ts.cells[0].kind == "power", "clearing the camp drops a Power Cell")
 	var cell: RelayCell = ts.cells[0]
+	var server := DedicatedServer.new()
+	var peer := {}
+	var props := server._props_state()
+	_check(props.cells.size() == 1 and props.ruins[0].size() == 5, "objective props carry cell and ruin holder state")
+	_check(server._props_changed(peer, props) and not server._props_changed(peer, server._props_state()), "unchanged objective state is sent once")
+	_check(server._props_changed(peer, {"cells": [], "ruins": [], "drop": []}), "last objective removal reaches the client")
+	server.free()
 	_teleport(me, cell.global_position + Vector3(1, 0, 0))
 	await _frames()
 	var speed_before := me.current_move_speed()
@@ -339,7 +346,7 @@ func _run() -> void:
 	_teleport(red_champ, red_champ.spawn_point)
 	await _frames()
 	_check(ts.why_cannot_teleport(red_champ) != "", "carriers can't base-teleport")
-	_check(ts.interact(red_champ) == "" and pool.available(Game.TEAM_RED) - red_pool0 == rules.cell_cash_pool, "a Power Cell cashes in at your fountain for %d pool gold" % rules.cell_cash_pool)
+	_check(ts.interact_notice(red_champ) == "Power Cell cashed in for team gold" and pool.available(Game.TEAM_RED) - red_pool0 == rules.cell_cash_pool, "a Power Cell cashes in at your fountain for %d pool gold" % rules.cell_cash_pool)
 	_check(not is_instance_valid(cell) or cell.is_queued_for_deletion(), "the cell is used up")
 	await _frames()
 	# Wait for the respawned (blue) player before carrying on.
@@ -382,7 +389,7 @@ func _run() -> void:
 	await _wait(rules.cell_pickup_channel + 0.3)
 	var dmg0 := mid_outer.attack_damage
 	var rng0 := mid_outer.attack_range
-	_check(ts.interact(me) == "", "G next to an allied tower uses the cell")
+	_check(ts.interact_notice(me) == "Allied tower overloaded", "G next to an allied tower confirms overload")
 	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > 80.0, "the tower is overloaded: +50%% damage and range for 90 s")
 	_check((DedicatedServer._flags_of(mid_outer) & DedicatedServer.FLAG_UNIT_MODE) != 0, "the online snapshot marks an overloaded tower")
 	mid_outer.overload_time = 0.05
@@ -409,6 +416,9 @@ func _run() -> void:
 	_check(ts.beacons.is_empty() and not me.is_channeling() and me.at_fountain(), "expiring beacon leaves the registry and cancels its teleport immediately")
 	# Unused cells fade.
 	var c5: RelayCell = ts.spawn_cell("signal", plant_at)
+	c5.carry(me)
+	_check(ts.use_cell(me) == "" and me.is_channeling(), "carried signal cell starts its plant channel")
 	c5.time_left = 0.05
 	await _wait(0.2)
-	_check(not is_instance_valid(c5) and not ts.cells.has(c5), "an unused cell fades")
+	_check(not is_instance_valid(c5) and not ts.cells.has(c5), "an expiring cell is removed")
+	_check(not me.is_channeling() and me.carried_cell == null, "an expired cell cancels its unfinished plant")
