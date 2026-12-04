@@ -394,27 +394,27 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
-static func recast(caster, a: AbilityData) -> void:
+static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "ally_link":
 		reel_links(caster, a)
-		return
+		return true
 	if a.kind == "engage_dash" and caster.get("_dash_origin") is Vector3:
 		# Tow Back: dash back to where the clamp started.
 		caster.start_dash(caster._dash_origin, a.speed)
-		return
+		return true
 	if a.kind == "beacon":
 		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
-		return
+		return true
 	if a.kind == "reform":
 		# Second Pass: a different marked target.
-		var pt: Vector3 = caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position
-		var t = flock_target(caster, pt, a, caster.get("_recast_exclude"))
-		if t != null:
-			reform_onto(caster, t, a)
-		return
+		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
+		if t == null:
+			return false
+		reform_onto(caster, t, a)
+		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
-		return
+		return true
 	if a.kind == "pet_heel" and caster.pet_up():
 		var pet = caster.pet
 		var here: Vector3 = caster.global_position
@@ -423,6 +423,7 @@ static func recast(caster, a: AbilityData) -> void:
 		pet.teleport_to(Vector3(here.x, pet.global_position.y, here.z))
 		pet.knocked = false
 		Game.emit_fx("pet_swap", caster, null, {"ability": a, "pet": pet})
+	return true
 
 
 ## The caster dashes to just short of `t`, from where it stands now.

@@ -1742,8 +1742,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 	var a: AbilityData = abilities[key]
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
+		if not AbilityRunner.recast(self, a, target_point):
+			return false
 		_recast_until.erase(key)
-		AbilityRunner.recast(self, a)
 		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":

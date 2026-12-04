@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _tow_back, _salvor, _ansible]:
+	for test in [_orbit_lock, _second_pass, _tow_back, _salvor, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -69,6 +69,23 @@ func _tow_back() -> void:
 	src._tick_dash(1.0)
 	_check(src.cast("Q", origin), "Drydock can cast Q between dashes")
 	_check(src.cast("E", src.position) and src.dashing and src._dash_target.is_equal_approx(origin), "Tow Back retains its original destination")
+
+
+func _second_pass() -> void:
+	var src := _champ("corvid", 0, Vector3.ZERO)
+	var first := _champ("coil", 1, Vector3.RIGHT * 3)
+	src.ranks.E = 1
+	src.abilities.E = src.abilities.E.duplicate()
+	src.abilities.E.recast_window = 3.0
+	src.note_flock_hit(first)
+	_check(src.cast("E", first.position), "Corvid opens Second Pass")
+	_check(not src.cast("E", first.position), "Second Pass rejects its first target without consuming the window")
+	var near := _champ("glass", 1, Vector3.RIGHT * 4)
+	var aimed := _champ("comet", 1, Vector3.BACK * 3)
+	src.note_flock_hit(near)
+	src.note_flock_hit(aimed)
+	var hp := aimed.hp
+	_check(src.cast("E", aimed.position) and aimed.hp < hp and near.hp == near.max_hp, "Second Pass hits the marked target nearest the new aim")
 
 
 func _orbit_lock() -> void:
