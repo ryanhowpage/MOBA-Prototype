@@ -133,7 +133,12 @@ var silence_time := 0.0
 var tenacity := 0.0
 
 # Haste: a timed move and attack speed boost. Apply through apply_haste.
-var haste_time := 0.0
+var _hastes: Array[Dictionary] = []
+var haste_time := 0.0:
+	set(value):
+		haste_time = value
+		if value <= 0.0:
+			_hastes.clear()
 var haste_move_pct := 0.0
 var haste_attack_pct := 0.0
 ## Seconds the current haste lasted when given, if it fades (Sprint Jets);
@@ -457,7 +462,7 @@ func _tick_status(delta: float) -> bool:
 	if silence_time > 0.0:
 		silence_time = maxf(0.0, silence_time - delta)
 	if haste_time > 0.0:
-		haste_time = maxf(0.0, haste_time - delta)
+		_tick_hastes(delta)
 	if overclock_time > 0.0:
 		overclock_time = maxf(0.0, overclock_time - delta)
 	if jam_time > 0.0:
@@ -1262,23 +1267,43 @@ func current_attack_speed() -> float:
 func apply_haste(move_pct: float, attack_pct: float, duration: float, fades := false) -> void:
 	if not alive or is_structure or duration <= 0.0:
 		return
-	var active := haste_time > 0.0
-	if fades:
-		if not active or move_pct >= current_haste_move_pct():
-			haste_move_pct = move_pct
-			haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
-			haste_time = duration
-			haste_fade_total = duration
+	var fade := duration if fades else 0.0
+	for buff in _hastes:
+		if buff.move == move_pct and buff.attack == attack_pct and buff.fade == fade:
+			buff.left = maxf(buff.left, duration)
+			_refresh_haste()
+			return
+	_hastes.append({"move": move_pct, "attack": attack_pct, "fade": fade, "left": duration})
+	_refresh_haste()
+
+
+func _tick_hastes(delta: float) -> void:
+	if _hastes.is_empty():
+		haste_time = maxf(0.0, haste_time - delta)
 		return
-	if haste_fade_total > 0.0 and active:
-		# A flat boost over a fading one: keep the fading one's current strength flat.
-		haste_move_pct = current_haste_move_pct()
-		haste_fade_total = 0.0
-	haste_move_pct = maxf(move_pct, haste_move_pct if active else 0.0)
-	haste_attack_pct = maxf(attack_pct, haste_attack_pct if active else 0.0)
-	haste_time = maxf(haste_time, duration)
-	if not active:
-		haste_fade_total = 0.0
+	for i in range(_hastes.size() - 1, -1, -1):
+		_hastes[i].left -= delta
+		if _hastes[i].left <= 0.0:
+			_hastes.remove_at(i)
+	_refresh_haste()
+
+
+func _refresh_haste() -> void:
+	var duration := 0.0
+	haste_move_pct = 0.0
+	haste_attack_pct = 0.0
+	haste_fade_total = 0.0
+	for buff in _hastes:
+		duration = maxf(duration, buff.left)
+		var strength := float(buff.move)
+		if buff.fade > 0.0:
+			if _hastes.size() == 1:
+				haste_fade_total = buff.fade
+			else:
+				strength *= buff.left / buff.fade
+		haste_move_pct = maxf(haste_move_pct, strength)
+		haste_attack_pct = maxf(haste_attack_pct, buff.attack)
+	haste_time = duration
 
 
 ## Jammer: deals `dealt_cut` less damage and takes `taken_pct` more for
