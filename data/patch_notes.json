@@ -3,6 +3,62 @@
 	"entries": [
 		{
 			"date": "2026-12-03",
+			"title": "The Spire draft",
+			"notes": [
+				"Online Spire drafts offer each player three unique Voyagers for ten seconds, then teammates choose from their shared pool. Tournament games on The Spire use tournament bans and picks.",
+				"Offline Spire matches use the lineup for your selected Voyager and team size."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Single-player setup",
+			"notes": [
+				"Random Bot Voyagers gives each bot a random Voyager when you start a single-player match. Random picks never take your selected Voyager."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Map announcements",
+			"notes": [
+				"Kill and objective announcements appear at the center of the battlefield and stay clear of the objective status line."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Fog of war and bots",
+			"notes": [
+				"Enemy domes, landing cues and delayed-strike origins now follow team vision online, so fog no longer gives them away.",
+				"Bots only react to what their team can see: incoming skillshots, enemy gold leads, Salvage Drops, Relay Cells and drone fights.",
+				"Junglers break off a gank when the target disappears, and bots avoid clearing wards under an enemy tower.",
+				"Eliminated teams can watch the remaining teams live with full vision."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Relay objectives",
+			"notes": [
+				"Cell and ruin prompts show your interact key and mark free Power Cell recaptures. Base Teleport explains when it's available and cancels if its destination is destroyed.",
+				"Online, cell channels and ruin recaptures have sound, cells and ruins update more often, and hidden carriers appear anonymously.",
+				"Ground Relay Cells follow team vision, bots collect and use cells, and recapture alerts reach both teams."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Tower collision",
+			"notes": [
+				"Voyagers, minions and monsters walk around standing towers, and movement abilities land outside their bases."
+			]
+		},
+		{
+			"date": "2026-12-03",
+			"title": "Walking animations",
+			"notes": [
+				"Voyagers resume their normal gait after casts, crowd control and revival, and stop walking when stunned or knocked back.",
+				"Walking follows actual ground travel, planted feet stay on the ground, and stunned Voyagers drop their idle flourishes."
+			]
+		},
+		{
+			"date": "2026-12-03",
 			"title": "Corvid",
 			"notes": [
 				"Corvid now refunds 60% of Reform's cooldown when she kills its target with Reform or within 3 seconds afterward."
