@@ -1388,7 +1388,7 @@ func order_move(p: Vector3) -> void:
 	cancel_recall()
 	cancel_attack()
 	attack_target = null
-	move_target = Game.clamp_near(global_position, p)
+	move_target = walk_destination(p)
 
 
 func order_attack(t) -> void:

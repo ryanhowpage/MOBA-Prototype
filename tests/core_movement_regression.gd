@@ -36,6 +36,13 @@ func _ready() -> void:
 	check(Game.flat_dist(Game.push_out_of_rocks(Vector3.ZERO, 0.5), Vector3.ZERO) >= 1.89, "Standing gate blocks walking")
 	gate.free()
 	check(Game.push_out_of_rocks(Vector3.ZERO, 0.5) == Vector3.ZERO, "Removed gate releases footprint")
+	Game.obstacles = PackedVector3Array([Vector3(5, 0, 1.0)])
+	var goal := unit.walk_destination(Vector3(5, 0, 0))
+	unit.move_target = goal
+	unit.global_position = goal
+	unit._tick_combat(0.01)
+	check(unit.move_target == null, "Order clears at a solid target's reachable edge")
+	Game.obstacles = PackedVector3Array()
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)

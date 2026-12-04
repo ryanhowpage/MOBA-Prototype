@@ -1375,6 +1375,10 @@ func _on_death(_killer) -> void:
 
 # -------------------------------------------------------------- movement
 
+func walk_destination(point: Vector3) -> Vector3:
+	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+
+
 func _move_toward(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
