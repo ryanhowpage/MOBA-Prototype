@@ -2667,6 +2667,7 @@ func _tick_long_jump(delta: float) -> void:
 	if jump_time > 0.0:
 		return
 	var from := global_position
+	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
 	_last_pos = global_position
 	stasis_time = 0.0
@@ -2811,6 +2812,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
+		global_position = Game.push_out_of_rocks(_dash_target, radius, before)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null

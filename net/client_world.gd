@@ -501,6 +501,8 @@ func _add_puppet(u, id: int, pos: Vector3):
 	u.set_meta("net_seen", false)
 	add_child(u)
 	u.global_position = pos
+	if u is Tower:
+		Game.invalidate_walk_obstacles()
 	_units[id] = u
 	_targets[id] = pos
 	return u
@@ -666,7 +668,10 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		# Puppets never tick shield_time; keep it set while a shield is up so
 		# HUD checks that gate on it (ChampionPanel's health bar) show it.
 		u.shield_time = 1.0 if u.shield > 0.0 else 0.0
-		u.alive = flags & DedicatedServer.FLAG_ALIVE != 0
+		var alive_now := flags & DedicatedServer.FLAG_ALIVE != 0
+		if u is Tower and u.alive != alive_now:
+			Game.invalidate_walk_obstacles()
+		u.alive = alive_now
 		u.targetable = flags & DedicatedServer.FLAG_TARGETABLE != 0
 		u.stun_time = 1.0 if flags & DedicatedServer.FLAG_STUNNED else 0.0
 		u.slow_time = 1.0 if flags & DedicatedServer.FLAG_SLOWED else 0.0
@@ -1501,6 +1506,9 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	var victim = _units.get(victim_id)
 	if victim == null or not is_instance_valid(victim):
 		return
+	if victim is Tower and victim.alive:
+		victim.alive = false
+		Game.invalidate_walk_obstacles()
 	if victim.is_champion:
 		victim.last_shutdown = shutdown
 		victim.bounty = 0

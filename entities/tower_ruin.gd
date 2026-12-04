@@ -110,8 +110,8 @@ func _finish_recapture(champ, cell = null) -> void:
 	var t := Tower.new()
 	t.configure(champ.team)
 	t.make_recaptured(self, next_strength())
+	t.position = position
 	get_parent().add_child(t)
-	t.global_position = global_position
 	tower = t
 	holder = champ.team
 	_guard_core(t)

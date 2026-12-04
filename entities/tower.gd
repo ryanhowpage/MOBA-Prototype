@@ -261,5 +261,6 @@ func _attack_damage_against(t) -> float:
 
 ## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
 func _on_death(killer) -> void:
+	Game.invalidate_walk_obstacles()
 	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
 	super(killer)

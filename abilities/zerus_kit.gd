@@ -138,7 +138,7 @@ func seep_destination(origin: Vector3, point: Vector3, reach: float, field_reach
 	var clear := origin
 	for i in range(1, steps + 1):
 		var next := origin.lerp(dest, float(i) / steps)
-		if not Game.push_out_of_rocks(next, radius, clear).is_equal_approx(next):
+		if not Game.push_out_of_rocks(next, radius, clear, false).is_equal_approx(next):
 			break
 		clear = next
 	return clear
