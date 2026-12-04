@@ -187,7 +187,8 @@ func _drag(delta: float) -> void:
 			continue
 		var step := minf(ability.drag_speed * delta, d - 0.3)
 		var dest: Vector3 = e.global_position + to / d * step
-		e.global_position = Game.clamp_near(e.global_position, Vector3(dest.x, e.global_position.y, dest.z))
+		dest = Game.clamp_near(e.global_position, dest)
+		e.global_position = Game.slide_past_rocks(e.global_position, dest, e.radius)
 
 
 ## The slowing ring past the blast (Anchor Drop): slows enemies between

@@ -69,6 +69,21 @@ func _ready() -> void:
 	unit.apply_haste(0.15, 0.45, 4.0)
 	unit._tick_status(1.25)
 	check(is_equal_approx(unit.current_haste_move_pct(), 0.15) and is_equal_approx(unit.haste_attack_pct, 0.45), "Haste strengths follow their own durations")
+	Game.presentation = false
+	Game.walls = wall
+	unit.global_position = Vector3(-0.91, 0, 1.5)
+	var field := AreaEffect.new()
+	field.team = 1
+	field.fx_style = "field"
+	field.radius = 4.0
+	field.ability = AbilityData.new()
+	field.ability.drag_speed = 2.0
+	add_child(field)
+	field.global_position = Vector3(1.0, 0, 1.5)
+	field._drag(0.2)
+	check(unit.global_position.x <= -0.899, "Drag respects wall contact within the effect tick")
+	field.free()
+	Game.walls = null
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)
