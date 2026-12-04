@@ -2,33 +2,90 @@ name: Relay Design Tools
 on:
   push:
     branches: [beta/nebula-touched, main]
-    paths:
-      - 'data/**'
-      - 'items/item_data.gd'
-      - 'README.md'
-      - 'tools/design_app/**'
-      - '.github/workflows/design-app-pages.yml'
   workflow_dispatch:
 
 concurrency:
   group: design-app-pages
   cancel-in-progress: false
 
+env:
+  GODOT_VERSION: "4.7.1"
+
 jobs:
-  build:
+  snapshots:
     if: github.ref == 'refs/heads/beta/nebula-touched' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      live_sha: ${{ steps.refs.outputs.live_sha }}
+      dev_sha: ${{ steps.refs.outputs.dev_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: beta/nebula-touched
+          path: dev
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live
+      - id: refs
+        run: |
+          echo "live_sha=$(git -C live rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "dev_sha=$(git -C dev rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Export game data from both checkouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p live/tools/design_app/gen snapshots
+          cp dev/tools/design_app/gen/dump_codex.gd live/tools/design_app/gen/
+          for channel in dev live; do
+            ~/godot-editor/godot --headless --path "$channel" --import || true
+            ~/godot-editor/godot --headless --path "$channel" --script res://tools/design_app/gen/dump_codex.gd -- "$PWD/snapshots/$channel.json" 2>&1 | tee "$channel.log"
+            if grep -F 'SCRIPT ERROR:' "$channel.log"; then exit 1; fi
+            test -s "snapshots/$channel.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codex-snapshots
+          path: snapshots/*.json
+
+  build:
+    needs: snapshots
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: beta/nebula-touched
+          ref: ${{ needs.snapshots.outputs.dev_sha }}
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ needs.snapshots.outputs.live_sha }}
           path: live-src
           sparse-checkout: tools/design_app/pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: codex-snapshots
+          path: snapshots
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -37,7 +94,7 @@ jobs:
           go-version-file: tools/design_app/app/go.mod
           cache-dependency-path: tools/design_app/app/go.sum
       - name: Generate pages
-        run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed --live-ref live-src
+        run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed --live-ref live-src --codex-data snapshots/dev.json --live-codex-data snapshots/live.json
       - name: Test and build Windows app
         working-directory: tools/design_app/app
         env:

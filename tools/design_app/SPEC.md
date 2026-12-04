@@ -74,7 +74,7 @@ straight to Claude for design work.
 
 ## CI: keep the pages current (`.github/workflows/design-app-pages.yml`)
 
-- Trigger: push to `beta/nebula-touched` touching `data/**`, `README.md` or `tools/design_app/**`, plus `workflow_dispatch`.
+- Trigger: pushes to `beta/nebula-touched` and `main`, plus `workflow_dispatch`.
 - Steps: checkout DEV, run `python3 tools/design_app/gen/build_pages.py out/`, push `out/`
   as the single commit of orphan branch `design-app-pages` (force push is fine; it only holds generated files).
 - `build_pages.py`:
@@ -83,8 +83,7 @@ straight to Claude for design work.
   - regenerates `item-rework/items.json` with `gen/item_rework_data.py` (pass the item-codex page for icons);
   - regenerates the Ledger's `const ITEMS=[...]` from `data/items/*.tres` (fields per item:
     `id`, `n` display name, `t` tier, `c` cost, `s` stats dict, `b` boots flag, `a` has ability, `x` ability text; match the current page's values for today's data before you switch it on);
-  - Item Codex, Voyager Codex and Build Creator: leave as committed for now (their
-    generators are phase 2); Claude threads refresh those files in the repo when they change;
+  - On each DEV or main push, Godot exports game data from both branches. The generator refreshes the Voyager and Item Codex cards from DEV and uses main for the comparison counts and new-on-DEV markers. Authored copy and artwork stay in the page templates. Local builds without snapshot flags use the committed pages. Build Creator stays as committed;
   - writes `manifest.json` with the DEV commit sha.
 - Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
 
