@@ -2827,7 +2827,7 @@ func _tick_dash(delta: float) -> void:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
 			return
-		global_position = Game.push_out_of_rocks(_dash_target, radius, before)
+		global_position = Game.push_out_of_rocks(_dash_target, radius, _dash_from)
 		if _dash_heal != null:
 			_heal_on_dash_path(before)
 			_dash_heal = null

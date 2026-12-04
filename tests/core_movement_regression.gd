@@ -55,6 +55,10 @@ func _ready() -> void:
 	unit.cleanse(0.0)
 	check(unit.knocked, "Cleanse preserves allied displacement")
 	unit.knocked = false
+	Game.walls = LaneWalls.new(PackedVector4Array([Vector4(0, -3, 0, 3)]))
+	var landing := Game.push_out_of_rocks(Vector3(0.1, 0, 0), 0.5, Vector3(-2, 0, 0))
+	check(landing.x < -0.89, "Dash landing uses approach side of wall")
+	Game.walls = null
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)

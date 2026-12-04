@@ -114,7 +114,11 @@ func push_out(p: Vector3, radius := 0.0, from = null) -> Vector3:
 		if dl >= rr:
 			continue
 		var n: Vector2
-		if dl > 0.001:
+		if from is Vector3 and Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), q, a, b) != null:
+			n = (b - a).orthogonal().normalized()
+			if n.dot(Vector2(from.x, from.z) - c) < 0.0:
+				n = -n
+		elif dl > 0.001:
 			n = d / dl
 		else:
 			n = (b - a).orthogonal().normalized()
