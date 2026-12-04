@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _salvor, _ansible]:
+	for test in [_orbit_lock, _tow_back, _salvor, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -56,6 +56,19 @@ func _salvor() -> void:
 	src.grounded_time = 0.0
 	AbilityRunner.pull_to_terrain(src, wall, Vector3.RIGHT, src.abilities.Q)
 	_check(src.dashing, "a mobile Salvor can still hook terrain")
+
+
+func _tow_back() -> void:
+	var src := _champ("drydock", 0, Vector3(-2, 0, 1))
+	src.ranks.E = 1
+	src.ranks.Q = 1
+	src.abilities.E = src.abilities.E.duplicate()
+	src.abilities.E.recast_window = 2.0
+	var origin := src.position
+	_check(src.cast("E", origin + Vector3.RIGHT * 4), "Drydock opens Tow Back")
+	src._tick_dash(1.0)
+	_check(src.cast("Q", origin), "Drydock can cast Q between dashes")
+	_check(src.cast("E", src.position) and src.dashing and src._dash_target.is_equal_approx(origin), "Tow Back retains its original destination")
 
 
 func _orbit_lock() -> void:

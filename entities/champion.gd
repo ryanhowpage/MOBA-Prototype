@@ -1867,7 +1867,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
-	_dash_origin = global_position if a.kind == "engage_dash" else null
+	if a.kind == "engage_dash" and a.recast_window > 0.0:
+		_dash_origin = global_position
 	_recast_point = target_point
 	var fed := _spend_feed(a)
 	var was_source = Unit.pending_source

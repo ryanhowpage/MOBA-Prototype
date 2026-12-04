@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-04","title":"Voyager movement","notes":["Drydock can return to his original Tow Back position after casting another ability."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Salvor checks whether he can move when his hook hits terrain."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Ansible now interrupts the rescued dash and its arrival effect when swapping with an ally."]},
 		{"date":"2026-12-04","title":"Voyager movement","notes":["Orbit Lock pulls Perihelion around solid terrain and breaks when its target crosses the Relay Arena boundary."]},
