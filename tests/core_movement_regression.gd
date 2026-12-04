@@ -19,6 +19,17 @@ func _ready() -> void:
 	unit.stun_time = 0.25
 	unit._simulate(0.25)
 	check(unit.stun_time == 0.0, "Stun expires during knock")
+	Game.walls = LaneWalls.new(PackedVector4Array([Vector4(0, -4, 0, 4)]))
+	Game.obstacles = PackedVector3Array([Vector3(1.3, 0, 0.8)])
+	var between := Game.push_out_of_rocks(Vector3(0.8, 0, 0), 0.5, Vector3(0.95, 0, -3))
+	check(absf(between.x) >= 0.899 and Game.flat_dist(between, Vector3(1.3, 0, 0)) >= 1.299,
+			"Overlapping wall and circle leave a clear endpoint")
+	Game.obstacles = PackedVector3Array()
+	Game.walls = null
+	Game.arena_rect = Rect2(100, 100, 10, 10)
+	var edge := Game.push_out_of_rocks(Vector3(112, 0, 105), 0.5)
+	check(is_equal_approx(edge.x, 109.5), "Arena edge respects unit radius")
+	Game.arena_rect = Rect2()
 	unit.free()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)
