@@ -87,7 +87,7 @@ func in_mouth(p: Vector3, r := 0.0) -> bool:
 func can_ride(u) -> bool:
 	if not (is_instance_valid(u) and u.alive and u.is_champion) or riders.has(u) or _landed.has(u):
 		return false
-	if ability != null and ability.allies_only and u.team != team:
+	if u.team != team and (u.cc_immune_time > 0.0 or (ability != null and ability.allies_only)):
 		return false
 	if u.knocked or u.get("dashing") == true or u.in_stasis():
 		return false
@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 func _board(u) -> void:
 	riders[u] = true
 	var spd: float = u.current_move_speed() * maxf(ability.ride_speed_mult, 1.0)
-	u.knock_to(end, maxf(spd, 6.0), 1.0, false)
+	u.knock_to(end, maxf(spd, 6.0), 1.0, u.team != team)
 	Game.emit_fx("buffed", u, null, {"ability": ability, "source": caster})
 
 
