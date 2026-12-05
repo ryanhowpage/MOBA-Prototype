@@ -306,7 +306,7 @@ func _think_lane(hp_ratio: float) -> void:
 		return
 	for t in Game.enemies_of(champ.team):
 		if t is Tower and _tower_covers(t, champ.global_position, champ.radius) and (not is_instance_valid(t.attack_target) or t.ramp_stage() >= 1) and _minions_tanking(t) < 2:
-			if not _try_siege(hp_ratio):
+			if _siege_structure() != t or not _try_siege(hp_ratio):
 				champ.order_move(_hold_position())
 				note = "tower_step_out"
 			return
@@ -1187,6 +1187,29 @@ func _tower_dive_ok(e, hp_ratio: float) -> bool:
 			if _minions_tanking(t) < 2 and not (is_instance_valid(ally) and ally.alive and ally.is_champion and ally.team == champ.team and ally.hp > champ.hp):
 				return false
 	return true
+
+
+## Where to wait instead of fighting `e` near an enemy tower: just outside
+## the reach of the tower covering `e` (or this bot), on the bot's side of it.
+## Keeps pings and objective calls near their spot rather than sending the
+## bot back to its lane wave.
+func _outside_tower_spot(e) -> Vector3:
+	var best = null
+	var best_d := INF
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and t.alive and (_tower_covers(t, e.global_position, 1.0) or _tower_covers(t, champ.global_position, champ.radius + 0.5)):
+			var d: float = Game.flat_dist(t.global_position, champ.global_position)
+			if d < best_d:
+				best_d = d
+				best = t
+	if best == null:
+		return champ.global_position
+	var away: Vector3 = champ.global_position - best.global_position
+	away.y = 0.0
+	if away.length() < 0.05:
+		away = champ.spawn_point - best.global_position
+		away.y = 0.0
+	return Game.clamp_to_map(best.global_position + away.normalized() * (best.attack_range + best.radius + champ.radius + 1.5))
 
 
 func _tower_attack_safe(e, hp_ratio: float) -> bool:
@@ -3713,7 +3736,7 @@ func _rally_point(p: Vector3, back: float) -> Vector3:
 ## Abilities on `e` when ready, otherwise attacks.
 func _fight(e, hp_ratio: float) -> void:
 	if not _tower_attack_safe(e, hp_ratio):
-		champ.order_move(_hold_position())
+		champ.order_move(_outside_tower_spot(e))
 		note = "tower_hold"
 		return
 	enemy = e

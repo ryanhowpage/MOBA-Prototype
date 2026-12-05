@@ -75,10 +75,6 @@ func _think() -> void:
 		camp = null
 		_retreat()
 		return
-	if _camp_too_risky():
-		camp = null
-		_retreat()
-		return
 	if _think_common():
 		return
 

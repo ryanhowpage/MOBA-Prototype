@@ -44,5 +44,9 @@ func _ready() -> void:
 	add_child(minion)
 	untouched.take_damage(untouched.max_hp * 2, minion, Unit.DMG_TRUE)
 	check(not untouched.alive and not untouched.last_kill_credited and hitter.kills == 1, "unassisted minion finish gives no Voyager kill")
+	var hit_then_minion := spawn("glass", 1)
+	hit_then_minion.take_damage(5, hitter, Unit.DMG_TRUE)
+	hit_then_minion.take_damage(hit_then_minion.max_hp * 2, minion, Unit.DMG_TRUE)
+	check(not hit_then_minion.alive and hit_then_minion.last_kill_credited and hitter.kills == 2, "a minion finish after Voyager damage credits that Voyager")
 	rules.credit_last_enemy_hitter = saved
 	get_tree().quit(1 if failures else 0)
