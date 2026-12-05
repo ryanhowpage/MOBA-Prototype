@@ -14,6 +14,17 @@ extends Resource
 const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 
+## Share of each nearby minion's health and damage included in fight odds.
+@export var minion_odds_weight := 0.5
+## Visible enemy minions needed to discourage a trade.
+@export var minion_aggro_count := 3
+## Distance in meters used to count the threatening wave.
+@export var minion_aggro_radius := 6.0
+## Health fraction below which a nearby wave discourages trading.
+@export var minion_aggro_hp := 0.55
+## Health fraction below which a bot backs away from attacking minions.
+@export var minion_flee_hp := 0.3
+
 @export_group("Aggression")
 ## Scales every fight-odds check: above 1 bots take worse fights, below 1
 ## they wait for better ones. Each bot also rolls its own temperament

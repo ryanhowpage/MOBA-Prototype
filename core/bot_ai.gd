@@ -280,6 +280,18 @@ func _think_common() -> bool:
 
 ## Laning: trade and use abilities on the focused enemy champion, last-hit,
 ## and otherwise hold behind its own wave on its lane.
+func _minion_aggro_risk() -> bool:
+	if champ.hp >= champ.max_hp * tune.minion_aggro_hp:
+		return false
+	var count := 0
+	for u in Game.visible_enemies_of(champ.team):
+		if u is Minion and Game.flat_dist(u.global_position, champ.global_position) <= tune.minion_aggro_radius:
+			count += 1
+			if count >= tune.minion_aggro_count:
+				return true
+	return false
+
+
 func _think_lane(hp_ratio: float) -> void:
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.
@@ -289,6 +301,12 @@ func _think_lane(hp_ratio: float) -> void:
 		note = "tower_step_out"
 		champ.order_move(_hold_position())
 		return
+	if hp_ratio < tune.minion_flee_hp:
+		for m in Game.enemies_of(champ.team):
+			if m is Minion and m.attack_target == champ:
+				_back_off()
+				note = "minion_step_out"
+				return
 	# A fight it can't win where it stands (outnumbered or outleveled): back
 	# to its tower before anyone gets hurt.
 	if _outmatched_here():
@@ -332,7 +350,7 @@ func _think_lane(hp_ratio: float) -> void:
 
 	if _enemy_valid() and _in_trade_reach(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
 		# Trade while the fight around the enemy looks good for its side.
-		if _wants_fight(enemy, tune.trade_odds):
+		if (not _minion_aggro_risk() or _can_finish()) and _wants_fight(enemy, tune.trade_odds):
 			note = "trade"
 			champ.order_attack(enemy)
 			return
@@ -850,6 +868,8 @@ func _gap_closer() -> AbilityData:
 ## _try_abilities), when healthy, away from towers and the odds there are
 ## good. Returns true if it moved.
 func _try_dive(hp_ratio: float) -> bool:
+	if _minion_aggro_risk() and not _can_finish():
+		return false
 	if not _enemy_valid() or not enemy.is_champion or not _is_backline(enemy) or not _is_diver():
 		return false
 	var gap := _gap_closer()
@@ -1348,6 +1368,8 @@ func _shove_free() -> bool:
 ## hurt and lower than it, the odds hold and they are out of their tower's
 ## reach (data/bot_tuning.tres, Lane pressure). Returns true if it went.
 func _try_press(hp_ratio: float) -> bool:
+	if _minion_aggro_risk() and not _can_finish():
+		return false
 	if tune.press_range <= 0.0 or not _enemy_valid() or not enemy.is_champion or careful():
 		return false
 	if Game.flat_dist(champ.global_position, enemy.global_position) > tune.press_range \
@@ -3262,13 +3284,14 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 		var d: float = Game.flat_dist(u.global_position, p)
 		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
 			continue
-		if u.is_champion:
+		if u.is_champion or u is Minion:
 			if d > r:
 				continue
+			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
 			if u.team == champ.team:
-				mine += _power(u)
+				mine += _power(u) * weight
 			elif Game.can_see(champ.team, u):
-				theirs += _power(u)
+				theirs += _power(u) * weight
 		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
 			if u.team == champ.team:
 				mine += _power(u)
@@ -3313,6 +3336,8 @@ func _burst(e, seconds: float) -> float:
 ## around them is fair, and they aren't under their tower. Returns true if
 ## it gave an order.
 func _try_all_in(hp_ratio: float) -> bool:
+	if _minion_aggro_risk() and not _can_finish():
+		return false
 	if not _enemy_valid() or not enemy.is_champion or careful():
 		return false
 	if hp_ratio < tune.retreat_hp and not _can_finish():
