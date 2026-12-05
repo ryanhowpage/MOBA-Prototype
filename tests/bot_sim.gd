@@ -47,6 +47,8 @@ var _out := ""
 var _verbose := false
 var _verbose_every := 60
 var _winner := -1
+var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
+var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
 var _contested := {}             # objective spawn key -> true
@@ -221,6 +223,8 @@ func _log_minute() -> void:
 
 
 func _on_unit_died(u, killer) -> void:
+	if is_instance_valid(killer) and killer.is_pet:
+		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
 	if u.is_structure and u.team >= 0 and u.team < 3:
 		_structures_lost[u.team] += 1
@@ -228,6 +232,24 @@ func _on_unit_died(u, killer) -> void:
 			_first_structure = Game.match_time
 		_structure_log.append({"t": Game.match_time, "team": u.team})
 	if u.is_champion:
+		var source = u.death_finisher
+		if is_instance_valid(source) and source.is_pet:
+			source = source.owner_champ
+		if source is Decoy and is_instance_valid(source.maker):
+			source = source.maker
+		var kind := "other"
+		if is_instance_valid(source):
+			if source.is_champion and source.team != u.team:
+				kind = "voyager"
+			elif source is Tower:
+				kind = "tower"
+			elif source is Minion:
+				kind = "minion"
+			elif source.is_monster:
+				kind = "monster"
+		_deaths_by[kind][u.team] += 1
+		if u.last_kill_credited:
+			_stray_credited[u.team] += 1
 		if kc != null and kc.team != u.team:
 			_kills[kc.team] += 1
 			# A death with more enemy than allied Voyagers within 12 m (the
@@ -509,6 +531,9 @@ func _report(wall_s: float) -> String:
 			if String(k).begins_with(kind):
 				contests[kind] += 1
 	var ts = Game.team_systems
+	var deaths_by := {}
+	for kind in _deaths_by:
+		deaths_by[kind] = _deaths_by[kind].slice(0, nt)
 	var summary := {
 		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
 		"map": Game.map_id,
@@ -524,6 +549,8 @@ func _report(wall_s: float) -> String:
 		"rosters": _rosters(),
 		"inventories": _inventories(),
 		"kills": _kills.slice(0, nt),
+		"deaths_by": deaths_by,
+		"stray_credited": _stray_credited.slice(0, nt),
 		"skirmishes": _fights.size(),
 		"team_fights": tfs.size(),
 		"objective_fights": obj_fights.size(),
@@ -551,8 +578,8 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
-	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
-		% [minutes, wall_s, _winner, str(summary.kills), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
+	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
+		% [minutes, wall_s, _winner, str(summary.kills), str(deaths_by), str(summary.stray_credited), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
 		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
 		+ "\nactivity: " + str(summary.activity_pct) \
 		+ "\nSIM_JSON " + JSON.stringify(summary) + _write(summary)
