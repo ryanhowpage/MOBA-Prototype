@@ -299,8 +299,17 @@ func _think_lane(hp_ratio: float) -> void:
 	var stay_hp: float = tune.tower_ramp_stay_hp if (tw != null and tw.ramp_stage() >= 1) else 0.5
 	if tw != null and not (tw.hp <= _burst(tw, 2.0) and hp_ratio > stay_hp):
 		note = "tower_step_out"
-		champ.order_move(_hold_position())
+		if hp_ratio < 0.35:
+			_retreat()
+		else:
+			champ.order_move(_hold_position())
 		return
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and _tower_covers(t, champ.global_position, champ.radius) and (not is_instance_valid(t.attack_target) or t.ramp_stage() >= 1) and _minions_tanking(t) < 2:
+			if not _try_siege(hp_ratio):
+				champ.order_move(_hold_position())
+				note = "tower_step_out"
+			return
 	if hp_ratio < tune.minion_flee_hp:
 		for m in Game.enemies_of(champ.team):
 			if m is Minion and m.attack_target == champ:
@@ -322,7 +331,7 @@ func _think_lane(hp_ratio: float) -> void:
 		_back_off()
 		return
 
-	if _ability_delay <= 0.0 and _enemy_valid() and not _in_enemy_tower_range(enemy.global_position, 1.0):
+	if _ability_delay <= 0.0 and _enemy_valid() and _tower_attack_safe(enemy, hp_ratio):
 		if _try_abilities(hp_ratio):
 			_ability_delay = _rng.randf_range(0.8, 2.0)
 			note = "ability"
@@ -348,7 +357,7 @@ func _think_lane(hp_ratio: float) -> void:
 		note = "all_in"
 		return
 
-	if _enemy_valid() and _in_trade_reach(enemy) and not _in_enemy_tower_range(enemy.global_position, 1.0):
+	if _enemy_valid() and _in_trade_reach(enemy) and _tower_attack_safe(enemy, hp_ratio):
 		# Trade while the fight around the enemy looks good for its side.
 		if (not _minion_aggro_risk() or _can_finish()) and _wants_fight(enemy, tune.trade_odds):
 			note = "trade"
@@ -873,7 +882,7 @@ func _try_dive(hp_ratio: float) -> bool:
 	if not _enemy_valid() or not enemy.is_champion or not _is_backline(enemy) or not _is_diver():
 		return false
 	var gap := _gap_closer()
-	if gap == null or hp_ratio < 0.5 or careful() or _in_enemy_tower_range(enemy.global_position, 1.0):
+	if gap == null or hp_ratio < 0.5 or careful() or not _tower_attack_safe(enemy, hp_ratio):
 		return false
 	var reach: float = champ.attack_range + champ.radius + enemy.radius
 	var d: float = Game.flat_dist(champ.global_position, enemy.global_position)
@@ -894,7 +903,7 @@ func _try_peel(hp_ratio: float) -> bool:
 	var t = enemy.attack_target
 	if t == null or not is_instance_valid(t) or t.team != champ.team or not _is_backline(t):
 		return false
-	if Game.flat_dist(t.global_position, champ.global_position) > tune.peel_range or _in_enemy_tower_range(enemy.global_position, 1.0):
+	if Game.flat_dist(t.global_position, champ.global_position) > tune.peel_range or not _tower_attack_safe(enemy, hp_ratio):
 		return false
 	if not _wants_fight(enemy, tune.trade_odds):
 		return false
@@ -1106,7 +1115,7 @@ func _lane():
 func _hold_position() -> Vector3:
 	var l = _lane()
 	if l == null:
-		return champ.global_position
+		return champ.spawn_point if not _tower_safe(champ.global_position, champ.radius) else champ.global_position
 	var t: int = champ.team
 	var front_s := -INF
 	for u in Game.units:
@@ -1132,7 +1141,14 @@ func _hold_position() -> Vector3:
 	s = clampf(s, 0.0, l.length())
 	var p: Vector3 = l.team_point(t, s)
 	var n: Vector3 = l.normal_at(l.progress(p))
-	return Game.clamp_to_map(p + n * hold_z)
+	var spot := Game.clamp_to_map(p + n * hold_z)
+	while not _tower_safe(spot, champ.radius + 0.5):
+		if s <= 0.0:
+			return champ.spawn_point
+		s = maxf(0.0, s - 1.0)
+		p = l.team_point(t, s)
+		spot = Game.clamp_to_map(p + l.normal_at(l.progress(p)) * hold_z)
+	return spot
 
 
 ## How far along the lane its own furthest standing tower is (0 if none).
@@ -1142,6 +1158,39 @@ func _own_front_tower_progress(l) -> float:
 		if is_instance_valid(u) and u.alive and u is Tower:
 			best = maxf(best, l.team_progress(champ.team, u.global_position))
 	return best
+
+
+func _tower_covers(t, p: Vector3, margin: float) -> bool:
+	return Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin
+
+
+func _attack_spot(e) -> Vector3:
+	var reach: float = champ.attack_range + champ.radius + e.radius
+	return e.global_position.move_toward(champ.global_position, reach)
+
+
+func _hit_draws_tower(e) -> bool:
+	var margin: float = champ.radius + 0.5
+	return _in_enemy_tower_range(champ.global_position, margin) or _in_enemy_tower_range(_attack_spot(e), margin)
+
+
+func _tower_dive_ok(e, hp_ratio: float) -> bool:
+	if not e.is_champion or hp_ratio < tune.tower_dive_min_hp or _burst(e, tune.tower_dive_seconds) < e.hp + e.shield:
+		return false
+	var margin: float = champ.radius + 0.5
+	var spot := _attack_spot(e)
+	for t in Game.enemies_of(champ.team):
+		if not t is Tower:
+			continue
+		if _tower_covers(t, e.global_position, 1.0) or _tower_covers(t, spot, margin) or _tower_covers(t, champ.global_position, margin):
+			var ally = t.attack_target
+			if _minions_tanking(t) < 2 and not (is_instance_valid(ally) and ally.alive and ally.is_champion and ally.team == champ.team and ally.hp > champ.hp):
+				return false
+	return true
+
+
+func _tower_attack_safe(e, hp_ratio: float) -> bool:
+	return (not _in_enemy_tower_range(e.global_position, 1.0) and not _hit_draws_tower(e)) or _tower_dive_ok(e, hp_ratio)
 
 
 func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
@@ -1373,7 +1422,7 @@ func _try_press(hp_ratio: float) -> bool:
 	if tune.press_range <= 0.0 or not _enemy_valid() or not enemy.is_champion or careful():
 		return false
 	if Game.flat_dist(champ.global_position, enemy.global_position) > tune.press_range \
-			or _in_enemy_tower_range(enemy.global_position, 1.5):
+			or not _tower_attack_safe(enemy, hp_ratio):
 		return false
 	var ehp: float = enemy.hp / enemy.max_hp
 	var recalling: bool = tune.press_recallers and enemy.has_method("is_recalling") and enemy.is_recalling()
@@ -3343,7 +3392,7 @@ func _try_all_in(hp_ratio: float) -> bool:
 	if hp_ratio < tune.retreat_hp and not _can_finish():
 		return false
 	var dist: float = Game.flat_dist(champ.global_position, enemy.global_position)
-	if dist > tune.all_in_range or _in_enemy_tower_range(enemy.global_position, 1.0):
+	if dist > tune.all_in_range or not _tower_attack_safe(enemy, hp_ratio):
 		return false
 	var dmg := _burst(enemy, tune.all_in_seconds)
 	for u in Game.units:
@@ -3663,6 +3712,10 @@ func _rally_point(p: Vector3, back: float) -> Vector3:
 
 ## Abilities on `e` when ready, otherwise attacks.
 func _fight(e, hp_ratio: float) -> void:
+	if not _tower_attack_safe(e, hp_ratio):
+		champ.order_move(_hold_position())
+		note = "tower_hold"
+		return
 	enemy = e
 	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
 		_ability_delay = _rng.randf_range(0.5, 1.2)

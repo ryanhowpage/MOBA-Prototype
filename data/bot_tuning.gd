@@ -14,6 +14,11 @@ extends Resource
 const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 
+## Burst horizon in seconds for finishing a Voyager under tower fire.
+@export var tower_dive_seconds := 2.0
+## Minimum health fraction for a tower dive.
+@export var tower_dive_min_hp := 0.6
+
 ## Share of each nearby minion's health and damage included in fight odds.
 @export var minion_odds_weight := 0.5
 ## Visible enemy minions needed to discourage a trade.
