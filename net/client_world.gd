@@ -924,7 +924,13 @@ func _apply_private(me: Dictionary) -> void:
 			restat = true
 		c.forge_bought = int(fg[2])
 		c.forge_offer = fg[3]
-	c.charges = me.get("charges", {})
+	c.charges = me.get("charges", {}).duplicate()
+	c._burst_until.clear()
+	c._burst_gap_until.clear()
+	for key in me.get("burst", {}):
+		var timers: Array = me.burst[key]
+		c._burst_until[key] = Game.match_time + float(timers[0])
+		c._burst_gap_until[key] = Game.match_time + float(timers[1])
 	var inv: Inventory = c.inventory
 	if _set_items(c, me.items):
 		restat = true
@@ -1169,9 +1175,10 @@ func _on_effects(effects: Array) -> void:
 				cone.length = fx.len
 				cone.angle = fx.ang
 				cone.fx_style = fx.get("st", "")
-				if fx.get("slow", false):
+				if fx.get("slow", false) or fx.get("bw", 0.0) > 0.0:
 					cone.ability = AbilityData.new()
-					cone.ability.slow_pct = 0.5
+					cone.ability.band_width = float(fx.get("bw", 0.0))
+					cone.ability.slow_pct = 0.5 if fx.get("slow", false) else 0.0
 				cone.visual_only = true
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)

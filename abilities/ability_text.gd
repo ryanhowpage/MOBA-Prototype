@@ -18,7 +18,10 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 	if a.key == "R":
 		head += "  (ultimate)"
 	lines.append(head)
-	lines.append(wrap_text(effect(a, rank)))
+	var learned: AbilityData = null
+	if champ != null and champ.get("abilities") is Dictionary:
+		learned = champ.abilities.get(a.key)
+	lines.append(wrap_text(effect(a, rank, false, learned)))
 	var cost := "Mana %s    Cooldown %s s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), _ranked(a, "cooldown", "cooldown_per_rank", rank)]
 	if champ != null and champ.get("ability_haste") != null and champ.ability_haste > 0.0:
 		cost += " (before %d haste)" % int(champ.ability_haste)
@@ -40,7 +43,7 @@ static func summary(a: AbilityData) -> String:
 
 
 ## The sentence(s) saying what the ability does, with its numbers.
-static func effect(a: AbilityData, rank := 0, short := false) -> String:
+static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)
 	var rad := _ranked(a, "radius", "radius_per_rank", rank)
@@ -249,6 +252,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 				s += " Enemies inside take %s damage per second." % dmg
 		"cone":
 			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
+			if a.band_width > 0.0:
+				s += " Enemies in the center %s m of the cone also take %s (+%d%% KIN) true damage." % [_n(a.band_width), _ranked(a, "band_true_damage", "band_true_per_rank", rank), roundi(a.band_true_ad_ratio * 100.0)]
 			if a.rectangle_width > 0.0:
 				s = "After %s s, slams a rectangle %s m long and %s m wide for %s damage." % [_n(a.delay), rng, _n(a.rectangle_width), dmg]
 			if _field(a, "shield_hp_per_champion_hit", 0.0) > 0.0:
@@ -514,6 +519,8 @@ static func effect(a: AbilityData, rank := 0, short := false) -> String:
 		s += " Heals your Linked ally for %d%% of the damage dealt." % roundi(a.link_heal_share * 100.0)
 	if _field(a, "prefer_link", false):
 		s += " With no other ally at the cursor, it goes to your Linked ally."
+	if a.burst_window > 0.0:
+		s += " " + _burst_text(a, learned)
 	var extra := _cc_text(a, rank)
 	if extra != "":
 		s += " " + extra
@@ -717,9 +724,33 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Hitting a Voyager gives back %s%% of the cooldown." % _n(a.refund_on_hit * 100.0))
 	if _field(a, "takedown_refund", 0.0) > 0.0:
 		parts.append("Kills and assists give back %s%% of the cooldown." % _n(a.takedown_refund * 100.0))
-	if _field(a, "charges", 1) > 1:
+	if a.burst_window <= 0.0 and _field(a, "charges", 1) > 1:
 		parts.append("Holds %d charges." % a.charges)
 	return parts
+
+
+static func _burst_text(a: AbilityData, learned: AbilityData = null) -> String:
+	var levels := LevelingRules.get_rules().rank_levels_for(a)
+	var counts := PackedStringArray()
+	var unlocks := PackedStringArray()
+	var ranks := PackedStringArray()
+	for i in levels.size():
+		counts.append(str(a.charges + i * a.charges_per_rank))
+		unlocks.append(str(levels[i]))
+		ranks.append(str(i + 1))
+	var active := learned if learned != null else a
+	var s := "Holds %s charges (ranks %s, levels %s)." % ["/".join(counts), "/".join(ranks), "/".join(unlocks)]
+	if active.charges > int(counts[-1]):
+		s = "Holds %d charges." % active.charges
+	s += " Each cast gives %s s to cast the next, at least %s s apart. The cooldown starts after the last charge or when that time runs out, and unused charges are lost. All charges return together." % [_n(a.burst_window), _n(a.burst_gap)]
+	var bonus := roundi(active.burst_recast_damage_mult * 100.0)
+	if active.burst_free_recasts and bonus > 0:
+		s += " Recasts after the first cost no mana and deal %d%% more damage." % bonus
+	elif active.burst_free_recasts:
+		s += " Recasts after the first cost no mana."
+	elif bonus > 0:
+		s += " Recasts deal %d%% more damage." % bonus
+	return s
 
 
 static func _ranked_pct(a: AbilityData, rank: int) -> String:

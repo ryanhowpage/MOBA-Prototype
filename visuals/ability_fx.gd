@@ -417,6 +417,9 @@ static func impact(ev: Dictionary) -> void:
 	var root := spawn_root(u.global_position + Vector3(0, 1.0 * sc, 0), 1.2)
 	if root == null:
 		return
+	if ev.get("e", "") == "band_hit":
+		flash(root, Vector3.ZERO, rec.accent, 0.65 * sc, 0.18)
+		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
 	if ev.get("st", "") == "summit:Q" and float(ev.get("dur", 0.0)) > 0.0:
@@ -1113,6 +1116,23 @@ static func dress_cone(cone) -> void:
 	fill.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	fill.vertex_color_use_as_albedo = true
 	fill.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if cone.ability != null and cone.ability.band_width > 0.0:
+		# Clip a second fan to the strip so it narrows at the caster's feet.
+		var width: float = cone.ability.band_width * 0.5
+		for i in segs:
+			var a0 := -half + 2.0 * half * i / segs
+			var a1 := -half + 2.0 * half * (i + 1) / segs
+			var p0 := Vector3(clampf(sin(a0) * length, -width, width), 0.07, cos(a0) * length)
+			var p1 := Vector3(clampf(sin(a1) * length, -width, width), 0.07, cos(a1) * length)
+			st.set_color(Color(rec.accent, 0.95))
+			st.add_vertex(Vector3(0, 0.07, 0))
+			st.add_vertex(p1)
+			st.add_vertex(p0)
+		var shoulder_z := minf(length * cos(half), width / tan(half))
+		for side in [-1.0, 1.0]:
+			st.add_vertex(Vector3(0, 0.07, 0))
+			st.add_vertex(Vector3(side * minf(width, sin(half) * length), 0.07, shoulder_z))
+			st.add_vertex(Vector3(side * minf(width, sin(half) * length), 0.07, cos(half) * length))
 	var wedge := _mesh(root, st.commit(), fill, Vector3.ZERO, Vector3.ZERO)
 	# Team band on both straight edges and along the arc; a dotted slow rim
 	# just inside the arc when it slows.

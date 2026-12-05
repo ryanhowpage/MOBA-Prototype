@@ -15,6 +15,7 @@ const LINGER := 0.45
 var caster = null
 var team := 0
 var damage := 0.0
+var band_amount := 0.0
 var dir := Vector3.FORWARD
 var length := 6.0
 var angle := 60.0
@@ -31,6 +32,8 @@ func setup(c, d: Vector3, dmg: float, a: AbilityData) -> void:
 	team = c.team
 	ability = a
 	damage = dmg
+	if a.band_width > 0.0:
+		band_amount = a.band_true_damage + a.band_true_ad_ratio * c.attack_damage
 	var flat := Vector3(d.x, 0.0, d.z)
 	dir = flat.normalized() if flat.length() > 0.001 else Vector3.FORWARD
 	length = a.cast_range
@@ -82,6 +85,12 @@ static func covers(origin: Vector3, d: Vector3, len: float, angle_deg: float, p:
 	return off <= half + PI * 0.5 and dist * sin(off - half) <= r
 
 
+static func in_band(origin: Vector3, d: Vector3, len: float, half_w: float, p: Vector3, r: float) -> bool:
+	var delta := p - origin
+	var along := delta.dot(d)
+	return along >= 0.0 and along <= len + r and absf(delta.dot(Vector3(-d.z, 0.0, d.x))) <= half_w
+
+
 func _strike() -> void:
 	if not is_instance_valid(caster) or not caster.alive:
 		return
@@ -103,6 +112,9 @@ func _strike() -> void:
 		elif not covers(origin, dir, length, angle, e.global_position, e.radius):
 			continue
 		AbilityRunner.hit(caster, e, damage, ability)
+		if ability != null and ability.band_width > 0.0 and is_instance_valid(e) and e.alive:
+			if in_band(origin, dir, length, ability.band_width * 0.5, e.global_position, e.radius):
+				AbilityRunner.true_hit(caster, e, band_amount, ability)
 		if ability != null and ability.knockback > 0.0 and e.alive:
 			# Gyre's Squall: blown straight away from the caster.
 			var away := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)

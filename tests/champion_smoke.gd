@@ -1152,7 +1152,11 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var refund := 0.0
 	if p.data.passive != null and p.data.passive.trigger == "ability_cast" and p.data.passive.effect == "mana_restore":
 		refund = p.data.passive.amount_for(p)
-	_check(p.cooldowns[a.key] > 0.0 and absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": cooldown starts, mana spent")
+	if a.is_burst():
+		_check(p.is_burst_recast(a.key) and p.charges_ready(a.key) == a.charges - 1 and p.cooldowns[a.key] == 0.0, label + ": first charge opens the burst window")
+	else:
+		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
+	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
 	match a.kind:
 		"midnight":
 			await _wait(a.delay + 0.2)

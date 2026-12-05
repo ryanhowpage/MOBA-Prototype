@@ -67,6 +67,38 @@ func _finish() -> void:
 	get_tree().quit(1 if _failures > 0 else 0)
 
 
+func _null_burst(world: ClientWorld, me: NetChampion) -> void:
+	for i in 100:
+		if me.ranks.get("R", 0) == 3 and me.charges_ready("R") >= 3:
+			break
+		await _wait(0.1)
+	_check(me.ranks.get("R", 0) == 3, "server ranked Event Void")
+	var cones := []
+	world.child_entered_tree.connect(func(node):
+		if node is ConeEffect and node.visual_only and node.ability != null:
+			cones.append(node.ability.band_width))
+	_check(me.cast("E", me.global_position + Vector3.FORWARD), "cast Fade")
+	await _wait(0.6)
+	_check(not cones.is_empty() and is_equal_approx(cones[-1], 0.6), "client drew the transmitted Fade band")
+	var count := me.charges_ready("R")
+	for i in count:
+		var before := me.mana
+		var cost := me.burst_mana_cost("R", me.abilities.R)
+		_check(me.cast("R", me.global_position + Vector3.FORWARD), "cast burst charge %d" % (i+1))
+		var left := count - i - 1
+		_check(me.charges_ready("R") == left and is_equal_approx(before - me.mana, cost), "immediate prediction of mana and charges")
+		if left > 0:
+			_check(not me.can_cast("R") and me.cooldowns.R == 0, "predicted gap without cooldown")
+		await _wait(0.35)
+		var state: Dictionary = _net._private_whole
+		_check(int(state.charges.get("R", -1)) == left and me.charges_ready("R") == left, "server and client show %d charges" % left)
+		if left > 0:
+			_check(state.get("burst", {}).has("R") and me.burst_window_left("R") > 0, "authoritative burst window")
+			await _wait(0.85)
+		else:
+			_check(not state.get("burst", {}).has("R") and me.cooldowns.R > 0, "server starts final cooldown")
+
+
 func _run() -> void:
 	_check(DedicatedServer.PROTOCOL_VERSION >= 33, "protocol bumped for the charge release (%d)" % DedicatedServer.PROTOCOL_VERSION)
 	var t := 0.0
@@ -90,6 +122,10 @@ func _run() -> void:
 	while me.ranks.get("R", 0) <= 0 and t < 30.0:
 		await _wait(0.1)
 		t += 0.1
+	if _voyager == "null":
+		await _null_burst(world, me)
+		_finish()
+		return
 	_check(me.ranks.get("R", 0) > 0, "Reel In is learned (rank %d)" % me.ranks.get("R", 0))
 	var a: AbilityData = me.abilities["R"]
 	_check(a.is_charged(), "Reel In charges while held (%.1f s)" % a.charge_time)

@@ -339,7 +339,7 @@ func _draw_ability(font: Font, i: int) -> void:
 	var a: AbilityData = champ.abilities[key]
 	var left: float = champ.cooldowns[key]
 	var full: float = maxf(champ.cooldown_after_haste(a), 0.01)
-	var no_mana: bool = champ.mana < a.mana_cost
+	var no_mana: bool = champ.mana < champ.burst_mana_cost(key, a)
 	var empowered: bool = a.kind == "empower" and champ.empower_time > 0.0
 	var rank: int = champ.ability_rank(key)
 	var learnable: bool = champ.can_level_ability(key)
@@ -392,6 +392,11 @@ func _draw_ability(font: Font, i: int) -> void:
 		var flash_left := int(champ.get_meta("signal_jump_flash_until", 0)) - Time.get_ticks_msec()
 		if flash_left > 0:
 			draw_rect(r, Color(Color("#B39CFF"), 0.6 * flash_left / 350.0))
+	if a.is_burst() and champ.is_burst_recast(key):
+		if champ.burst_gap_left(key) > 0.0:
+			draw_rect(r, Color(0, 0, 0, 0.45))
+		var arc: float = TAU * champ.burst_window_left(key) / a.burst_window
+		draw_arc(r.get_center(), r.size.x * 0.36, -PI / 2, -PI / 2 + arc, 40, COL_READY, 2.0, true)
 	if empowered:
 		border = COL_EMPOWER
 	if learnable:
