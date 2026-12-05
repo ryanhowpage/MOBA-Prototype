@@ -497,6 +497,8 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Last seen:** an enemy Voyager who drops out of sight leaves a fading ring for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
 
+Null rework tests: `godot --headless --path . res://tests/null_rework_smoke.tscn`. For online prediction and Fade visuals, run `charge_online_server.tscn` with `--quick-draft`, then `charge_online_client.tscn` with `--voyager=null` on the same port.
+
 Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of sight, clouds, and how long a vision update takes) and `res://tests/null_buoy_smoke.tscn` (Null Buoy, ward preview, ward rings, last-seen ghosts). Screenshot the fog with `res://tests/fog_screenshot.tscn` (needs a display; see the file).
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
 - Two towers and a core per side. Inner tower and core can't be hit until the structure in front falls.

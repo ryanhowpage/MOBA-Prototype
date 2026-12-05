@@ -534,6 +534,9 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_zerus_passive(pe, pos, info.get("target"), float(info.get("dur", ZerusFx.SHELL_DELAY)), bool(info.get("decay", false)), true)
 			else:
 				play_passive(unit, pe, pos, info)
+		"band_hit":
+			if _heard(unit):
+				play_at("champions/hush_e_hit", pos)
 		"ability_hit":
 			var ability: AbilityData = info.get("ability")
 			if ability != null and ability.blink_land_hit and _heard(unit) and FxCatalog.champion_id(info.get("source")) == "hush":
@@ -917,6 +920,9 @@ func play_net_event(ev: Dictionary) -> void:
 			play_stun(u, str(ev.get("st", "")), pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(ev.get("e", ""), u, pos)
+		"band_hit":
+			if _heard(u):
+				play_at("champions/hush_e_hit", pos)
 		"ability_hit":
 			if ev.get("st") == "hush:E_hit" and _heard(u):
 				play_at("champions/hush_e_hit", pos)

@@ -13,7 +13,7 @@ extends Node
 ## exactly what an offline game draws.
 
 ## The Game.fx kinds that have an effect.
-const KINDS := ["cast", "buffed", "ability_hit", "spell_hit", "passive", "stasis", "amplified",
+const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
@@ -360,7 +360,7 @@ static func play(ev: Dictionary) -> void:
 			AbilityFx.buff(ev)
 		"pickup":
 			Pickup.on_event(ev)
-		"ability_hit", "spell_hit":
+		"ability_hit", "band_hit", "spell_hit":
 			AbilityFx.impact(ev)
 		"passive":
 			var pu = ev.get("unit")

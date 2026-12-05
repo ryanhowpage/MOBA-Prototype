@@ -400,6 +400,9 @@ var _escort_ready := {}
 ## Ability key -> match time until which casting it again recasts it
 ## (AbilityData.recast_window: Orbital Swap).
 var _recast_until := {}
+# Separate from dash-back recasts. These deadlines keep running through death.
+var _burst_until := {}
+var _burst_gap_until := {}
 var _model_was_dashing := false
 ## Capcom's Manifest: which crate type Drop Crate calls next (0 heal, 1
 ## shield, 2 speed; index into Pickup.KINDS).
@@ -1688,9 +1691,46 @@ func can_cast(key: String) -> bool:
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
 		return false
+	if a.is_burst():
+		if _burst_until.has(key) and not is_burst_recast(key):
+			return false
+		return charges_ready(key) > 0 and burst_gap_left(key) <= 0.0 and mana >= burst_mana_cost(key, a)
 	if a.charges > 1:
 		return charges.get(key, 0) > 0 and mana >= a.mana_cost
 	return cooldowns[key] <= 0.0 and mana >= a.mana_cost
+
+
+func burst_window_left(key: String) -> float:
+	return maxf(0.0, float(_burst_until.get(key, 0.0)) - Game.match_time)
+
+
+func burst_gap_left(key: String) -> float:
+	return maxf(0.0, float(_burst_gap_until.get(key, 0.0)) - Game.match_time)
+
+
+func is_burst_recast(key: String) -> bool:
+	return _burst_until.has(key) and burst_window_left(key) > 0.0
+
+
+func burst_mana_cost(key: String, a: AbilityData) -> float:
+	return 0.0 if a.burst_free_recasts and is_burst_recast(key) else a.mana_cost
+
+
+func _end_burst(key: String, a: AbilityData) -> void:
+	_burst_until.erase(key)
+	_burst_gap_until.erase(key)
+	charges[key] = 0
+	cooldowns[key] = cooldown_after_haste(a)
+
+
+func _spend_burst(key: String, a: AbilityData) -> void:
+	charges[key] -= 1
+	if charges[key] == 0:
+		_end_burst(key, a)
+	else:
+		_burst_until[key] = Game.match_time + a.burst_window
+		_burst_gap_until[key] = Game.match_time + a.burst_gap
+		cooldowns[key] = 0.0
 
 
 ## The cooldown `a` starts now, after ability haste.
@@ -1716,6 +1756,12 @@ func _tick_charges() -> void:
 	for k in charges.keys():
 		var a: AbilityData = abilities.get(k)
 		if a == null or a.charges <= 1:
+			continue
+		if a.is_burst():
+			if _burst_until.has(k) and not is_burst_recast(k):
+				_end_burst(k, a)
+			elif charges[k] == 0 and cooldowns[k] <= 0.0:
+				charges[k] = a.charges
 			continue
 		if charges[k] >= a.charges:
 			charges[k] = a.charges
@@ -1852,8 +1898,17 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
-	mana -= a.mana_cost
-	if a.charges > 1:
+	mana -= burst_mana_cost(key, a)
+	if a.is_burst():
+		if is_burst_recast(key) and a.burst_recast_damage_mult > 0.0:
+			a = a.duplicate()
+			var mult := 1.0 + a.burst_recast_damage_mult
+			a.damage *= mult
+			a.ad_ratio *= mult
+			a.ap_ratio *= mult
+			a.missing_hp_ratio *= mult
+		_spend_burst(key, a)
+	elif a.charges > 1:
 		charges[key] = charges.get(key, 1) - 1
 		if cooldowns[key] <= 0.0:
 			cooldowns[key] = cooldown_after_haste(a)
@@ -2269,8 +2324,13 @@ func _refresh_ability(key: String) -> void:
 			bonus = minf(bonus, base.sample_range_cap)
 		mods["cast_range"] = float(mods.get("cast_range", 0.0)) + bonus
 	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
+	var old: AbilityData = abilities.get(key)
 	abilities[key] = a
-	if a.charges > 1:
+	if a.is_burst():
+		var old_max := old.charges if old != null else 1
+		var ready := int(charges.get(key, old_max if cooldowns.get(key, 0.0) <= 0.0 else 0))
+		charges[key] = clampi(ready + a.charges - old_max, 0, a.charges) if ready > 0 else 0
+	elif a.charges > 1:
 		if charges.has(key):
 			charges[key] = mini(charges[key], a.charges)
 		else:
@@ -2393,7 +2453,11 @@ func refund_takedown_cooldowns() -> void:
 			var in_window: bool = Game.match_time <= _takedown_reset_until[k]
 			_takedown_reset_until.erase(k)
 			if in_window:
-				if a.charges > 1:
+				if a.is_burst():
+					_burst_until.erase(k)
+					_burst_gap_until.erase(k)
+					charges[k] = a.charges
+				elif a.charges > 1:
 					charges[k] = mini(charges_ready(k) + 1, a.charges)
 				if a.charges == 1 or charges[k] == a.charges:
 					cooldowns[k] = 0.0

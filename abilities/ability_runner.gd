@@ -39,6 +39,15 @@ static func damage_type_of(a: AbilityData) -> int:
 	return a.damage_type_id() if a != null else Unit.DMG_KINETIC
 
 
+static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
+	var previous = Unit.pending_source
+	Unit.pending_source = a
+	target.take_damage(amount, caster, Unit.DMG_TRUE)
+	Unit.pending_source = previous
+	if is_instance_valid(target):
+		Game.emit_fx("band_hit", target, null, {"ability": a, "source": caster})
+
+
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if not is_instance_valid(target):

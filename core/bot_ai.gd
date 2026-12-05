@@ -182,6 +182,9 @@ func _think_common() -> bool:
 	if champ.at_fountain():
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
+	if champ.is_burst_recast("R") and champ.can_cast("R") and _try_burst_followup(hp_ratio):
+		note = "cast"
+		return true
 	# 5v5 Relay gate: fight in the arena, or go through the gate.
 	if Game.in_arena(champ.global_position):
 		_arena_think(hp_ratio)
@@ -1800,6 +1803,30 @@ func _try_bivouac_combat(hp_ratio: float) -> bool:
 	return false
 
 
+func _try_burst_followup(hp_ratio: float) -> bool:
+	var a: AbilityData = champ.abilities.R
+	var expiring: bool = champ.burst_window_left("R") < 1.0
+	var in_range := false
+	for unit in Game.enemies_of(champ.team):
+		if not unit.alive or not unit.is_champion or not Game.can_see(champ.team, unit):
+			continue
+		var distance := Game.flat_dist(champ.global_position, unit.global_position)
+		if distance > a.cast_range:
+			continue
+		in_range = true
+		var direction := AbilityRunner.cast_direction(champ, unit.global_position)
+		var landing: Vector3 = champ.global_position + direction * maxf(1.0, distance)
+		if _in_enemy_tower_range(landing, 0.5):
+			continue
+		if expiring or unit.hp < 0.4 * unit.max_hp or (champ.charges_ready("R") >= 2 and hp_ratio > 0.3):
+			return champ.cast("R", unit.global_position)
+	if expiring and not in_range and hp_ratio < 0.35:
+		var dest: Vector3 = champ.global_position.move_toward(champ.spawn_point, a.cast_range)
+		if not _in_enemy_tower_range(dest, 0.5):
+			return champ.cast("R", dest)
+	return false
+
+
 func _try_abilities(hp_ratio: float) -> bool:
 	if champ.zerus != null:
 		return champ.zerus.bot_cast(champ, enemy)
@@ -1895,6 +1922,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 				elif dist <= a.cast_range + a.radius * 0.5:
 					return champ.cast(k, _predict(a.delay * 0.8))
 			"engage_dash":
+				if champ.is_burst_recast(k):
+					continue
 				# Go in only when healthy, not outnumbered, and the target isn't under its tower.
 				if dist <= a.cast_range and dist > 2.0 and hp_ratio > 0.5 and _numbers_advantage() >= 0 \
 						and not _in_enemy_tower_range(enemy.global_position, 0.5):
