@@ -73,7 +73,7 @@ func _think() -> void:
 	if hp_ratio < clear_health_margin and under_fire and not champ.at_fountain() and not champ.is_channeling() and not champ.dashing \
 			and not Game.in_arena(champ.global_position):
 		camp = null
-		champ.order_move(champ.spawn_point)
+		_retreat()
 		return
 	if _think_common():
 		return
@@ -111,6 +111,10 @@ func _think() -> void:
 	if _try_pick_up():
 		return
 	var target = _jungle_target(hp_ratio)
+	if _camp_too_risky():
+		camp = null
+		_retreat()
+		return
 	if target is Vector3:
 		champ.order_move(target)
 		return
@@ -288,10 +292,28 @@ func _monster_on_me() -> bool:
 	return false
 
 
+func _camp_too_risky() -> bool:
+	if not is_instance_valid(camp) or not camp.shown_up(champ.team):
+		return false
+	for e in Game.visible_enemies_of(champ.team):
+		if e.is_champion and Game.flat_dist(e.global_position, champ.global_position) <= tune.camp_threat_range and not _wants_fight(e, tune.trade_odds):
+			var visible: Array = camp.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m))
+			return champ.hp - _clear_cost(visible, camp.data) < champ.max_hp * tune.camp_threat_hp
+	return false
+
+
 ## Whether it expects to clear `monsters` alone, hitting the weakest first,
 ## and keep `clear_health_margin` of its health. When the camp hasn't spawned
 ## yet, `data` (CampData) stands in for it.
 func _can_clear(monsters: Array, data: CampData = null) -> bool:
+	var cost := _clear_cost(monsters, data)
+	for e in Game.visible_enemies_of(champ.team):
+		if e.is_champion and Game.flat_dist(e.global_position, champ.global_position) <= tune.camp_threat_range:
+			cost += _power(e).y * 3.0
+	return champ.hp - cost >= champ.max_hp * clear_health_margin
+
+
+func _clear_cost(monsters: Array, data: CampData = null) -> float:
 	var hps: Array = []
 	var dps: Array = []
 	for m in monsters:
@@ -305,7 +327,7 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 			hps.append(data.max_hp * mult)
 			dps.append(data.attack_damage * mult * data.attack_speed * mit)
 	if hps.is_empty():
-		return false
+		return INF
 	var their_armor: float = data.armor if data != null and monsters.is_empty() else 0.0
 	for m in monsters:
 		if is_instance_valid(m) and m.alive:
@@ -336,7 +358,7 @@ func _can_clear(monsters: Array, data: CampData = null) -> bool:
 		taken += incoming * (1.0 + frenzy * kills) * hps[i] / maxf(mine, 1.0)
 		incoming -= dps[i]
 		kills += 1
-	return champ.hp - taken >= champ.max_hp * clear_health_margin
+	return taken
 
 
 ## The buff `c` grants when cleared (CampData.buff_id), or "".

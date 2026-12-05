@@ -33,6 +33,9 @@ var gold := 0
 var gold_carry := 0.0
 var _passive_gold_carry := 0.0
 var cs := 0
+## Physical finisher before environmental kill credit is resolved.
+var death_finisher: Unit
+var last_kill_credited := false
 var kills := 0
 var deaths := 0
 ## Ansible's Paired: the ally her abilities buffed last (CrewPassives).
@@ -3540,7 +3543,13 @@ func die(killer) -> void:
 			sync_breach_surge_look()
 		timed_stats.erase(CAMP_BUFF_KEY)
 		recalculate_stats()
-	super.die(kill_credit_for(killer))
+	if not alive:
+		return
+	death_finisher = killer if is_instance_valid(killer) else null
+	var credited = kill_credit_for(death_finisher)
+	var decoy_kill: bool = death_finisher is Decoy and is_instance_valid(death_finisher.maker)
+	last_kill_credited = credited != death_finisher and not decoy_kill
+	super.die(credited)
 
 
 ## Who gets the kill if this Voyager dies to `killer` now.
@@ -3551,7 +3560,7 @@ func kill_credit_for(killer):
 	if k != null and (k.is_champion or k.is_pet):
 		return killer
 	var window: float = Shop.rules().kill_credit_window
-	if window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
+	if not Shop.rules().credit_last_enemy_hitter or window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
 		return killer
 	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
 		return killer

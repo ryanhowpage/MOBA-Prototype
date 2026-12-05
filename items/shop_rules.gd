@@ -26,6 +26,8 @@ extends Resource
 ## counts as killed by the last enemy Voyager who damaged them within this
 ## many seconds (kill gold, kill feed, streaks). 0 turns it off.
 @export var kill_credit_window := 15.0
+## Award environmental finishes to the last enemy Voyager who dealt damage within kill_credit_window.
+@export var credit_last_enemy_hitter := true
 @export_group("")
 ## Share of an item's total cost returned when selling it.
 @export var sell_ratio := 0.7
