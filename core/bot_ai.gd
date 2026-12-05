@@ -3738,6 +3738,8 @@ func _fight(e, hp_ratio: float) -> void:
 ## enough of its group is there, then picks up the salvage they leave.
 func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 	var ts = Game.team_systems
+	if _leave_attacking_monster():
+		return true
 	if ts.drop != null and is_instance_valid(ts.drop) and _point_visible(ts.drop.global_position):
 		if Game.flat_dist(champ.global_position, ts.drop.global_position) <= Game.rules.drop_pickup_range + champ.radius - 0.3:
 			if not champ.is_channeling():
@@ -3794,7 +3796,19 @@ func _weakest_alive(list: Array):
 
 ## Attacks a monster, opening with a damage ability now and then. One it
 ## can't see yet (fog) it walks up to first.
+func _leave_attacking_monster() -> bool:
+	if champ.hp >= champ.max_hp * tune.monster_leave_hp:
+		return false
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_monster and u.attack_target == champ:
+			_retreat()
+			return true
+	return false
+
+
 func _hit_monster(m) -> void:
+	if _leave_attacking_monster():
+		return
 	if not Game.can_see(champ.team, m):
 		champ.order_move(m.home)
 		return

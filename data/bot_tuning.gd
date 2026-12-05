@@ -14,6 +14,13 @@ extends Resource
 const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 
+## Distance in meters used to check for enemy Voyagers during a clear.
+@export var camp_threat_range := 14.0
+## Minimum projected health fraction when a nearby enemy would win a trade.
+@export var camp_threat_hp := 0.5
+## Health fraction below which a bot leaves an attacking objective monster.
+@export var monster_leave_hp := 0.3
+
 ## Burst horizon in seconds for finishing a Voyager under tower fire.
 @export var tower_dive_seconds := 2.0
 ## Minimum health fraction for a tower dive.
