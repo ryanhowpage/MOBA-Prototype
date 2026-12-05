@@ -2485,6 +2485,8 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 		return false
 	match p.condition:
 		"isolated":
+			if target.signal_marked_by(self):
+				return true
 			for u in Game.units:
 				if u == target or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == target.team):
 					continue
@@ -3798,6 +3800,7 @@ func _shown_when_seen() -> bool:
 
 
 func _respawn() -> void:
+	signal_marks.clear()
 	if clocks != null:
 		clocks.death_damage = -1.0
 	alive = true

@@ -385,6 +385,8 @@ extends Resource
 @export var ally_radius := 0.0
 ## Seconds each enemy hit can't cast abilities (it can still move and attack).
 @export var silence_duration := 0.0
+## Seconds enemies hit count as isolated for the caster (Hush's Dead Air).
+@export var signal_mark_duration := 0.0
 ## skillshot / hook: keeps flying through enemies, hitting each one once.
 @export var pierce := false
 ## cone: the wedge's full width in degrees (60 = 30 to each side).

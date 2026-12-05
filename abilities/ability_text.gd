@@ -649,6 +649,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 			parts.append("Slows by %s%% for %s s." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 	if a.missing_hp_ratio > 0.0:
 		parts.append("Deals +%s%% of the target's missing health." % _n(a.missing_hp_ratio * 100.0))
+	if a.signal_mark_duration > 0.0:
+		parts.append("Enemies hit count as isolated for Dead Signal for %s s." % _n(a.signal_mark_duration))
 	parts.append_array(_nebula_text(a, rank))
 	if a.heal_shield_power_ratio > 0.0:
 		parts.append("Damage also grows %s%% for every 1%% heal and shield power." % _n(a.heal_shield_power_ratio))

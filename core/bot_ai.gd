@@ -1832,8 +1832,19 @@ func _try_abilities(hp_ratio: float) -> bool:
 		return champ.zerus.bot_cast(champ, enemy)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
+	var cast_order: Array = champ.ability_order
+	var dead_air: AbilityData = champ.abilities.get("W")
+	var marked = null
+	if dead_air != null and dead_air.signal_mark_duration > 0.0:
+		for candidate in _visible_enemies():
+			if candidate.is_champion and candidate.alive and candidate.targetable and candidate.signal_marked_by(champ):
+				if marked == null or champ.global_position.distance_squared_to(candidate.global_position) < champ.global_position.distance_squared_to(marked.global_position):
+					marked = candidate
+		if marked != null:
+			enemy = marked
+			cast_order = ["Q", "E", "R", "W"]
 	var jump: AbilityData = champ.abilities.get("E")
-	if jump != null and jump.blink_land_hit and champ.can_cast("E"):
+	if marked == null and jump != null and jump.blink_land_hit and champ.can_cast("E"):
 		var pick = null
 		var lowest := 0.45
 		for unit in Game.enemies_of(champ.team):
@@ -1851,7 +1862,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 	if clock_mage and champ.can_cast("E") and (hp_ratio < 0.35 or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.5)):
 		if _leap_away(enemy):
 			return true
-	for k in champ.ability_order:
+	for k in cast_order:
 		if not champ.can_cast(k):
 			continue
 		var a: AbilityData = champ.abilities[k]

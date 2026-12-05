@@ -237,7 +237,8 @@ signal disconnected
 ## 86: Spire drafts send seat-specific offers and shared-pool confirmations.
 ## 87: teleport parity applies to pets and other units as well as champions.
 ## 88: Null's Fade center strip (cone bw) and burst charge timers in private state.
-const PROTOCOL_VERSION := 88
+## 89: "signal_marked" effect events (Hush's Dead Air).
+const PROTOCOL_VERSION := 89
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"

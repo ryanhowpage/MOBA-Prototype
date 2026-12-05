@@ -1821,6 +1821,18 @@ static func _summit_rim(m: ShaderMaterial, team: int, edge: Color, style: int) -
 	m.set_shader_parameter("hostile", 1.0 if is_hostile(team) else 0.0)
 
 
+static func signal_mark(ev: Dictionary) -> void:
+	var target = ev.get("unit")
+	if not enabled() or not is_instance_valid(target) or not target.alive:
+		return
+	var color: Color = FxCatalog.recipe(ev.st).color
+	var ring := _still_ring(target, Vector3.UP * 2.5, color, 0.48)
+	ring.name = "DeadSignalRing"
+	var animation := ring.create_tween()
+	animation.tween_interval(ev.dur)
+	animation.tween_callback(ring.queue_free)
+
+
 ## A ring on the ground that stays put (for zones that hold their outline).
 static func _still_ring(parent: Node3D, pos: Vector3, col: Color, radius: float, width := 0.08) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
