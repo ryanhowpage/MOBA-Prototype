@@ -4,6 +4,8 @@
 
 [resource]
 script = ExtResource("1_rules")
+tower_gold = 150
+gate_gold = 100
 ramp_per_stack = 0.4
 ramp_max_stage = 2
 ramp_reset_shots = 2

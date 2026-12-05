@@ -22,3 +22,7 @@ Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
 
 Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../data/map)
+
+Bots consider the nearby minion wave before trading and check tower coverage at the spot they would attack from. When a jungler decides whether to start or continue a clear, it considers incoming damage and visible enemy Voyagers. Injured bots also retreat from monsters that are attacking them.
+
+Environmental finishes record both the unit that landed the killing blow and the Voyager who receives kill credit. By default, a recent enemy Voyager hit can earn credit for a tower or minion finish. A decoy kill belongs to its maker.
