@@ -278,8 +278,6 @@ func _think_common() -> bool:
 	return false
 
 
-## Laning: trade and use abilities on the focused enemy champion, last-hit,
-## and otherwise hold behind its own wave on its lane.
 func _minion_aggro_risk() -> bool:
 	if champ.hp >= champ.max_hp * tune.minion_aggro_hp:
 		return false
@@ -292,6 +290,8 @@ func _minion_aggro_risk() -> bool:
 	return false
 
 
+## Laning: trade and use abilities on the focused enemy champion, last-hit,
+## and otherwise hold behind its own wave on its lane.
 func _think_lane(hp_ratio: float) -> void:
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.
@@ -3794,8 +3794,6 @@ func _weakest_alive(list: Array):
 	return best
 
 
-## Attacks a monster, opening with a damage ability now and then. One it
-## can't see yet (fog) it walks up to first.
 func _leave_attacking_monster() -> bool:
 	if champ.hp >= champ.max_hp * tune.monster_leave_hp:
 		return false
@@ -3806,6 +3804,8 @@ func _leave_attacking_monster() -> bool:
 	return false
 
 
+## Attacks a monster, opening with a damage ability now and then. One it
+## can't see yet (fog) it walks up to first.
 func _hit_monster(m) -> void:
 	if _leave_attacking_monster():
 		return

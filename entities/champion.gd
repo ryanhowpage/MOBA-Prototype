@@ -3547,7 +3547,8 @@ func die(killer) -> void:
 		return
 	death_finisher = killer if is_instance_valid(killer) else null
 	var credited = kill_credit_for(death_finisher)
-	last_kill_credited = credited != death_finisher and not (death_finisher is Decoy)
+	var decoy_kill: bool = death_finisher is Decoy and is_instance_valid(death_finisher.maker)
+	last_kill_credited = credited != death_finisher and not decoy_kill
 	super.die(credited)
 
 

@@ -296,9 +296,6 @@ func _monster_on_me() -> bool:
 	return false
 
 
-## Whether it expects to clear `monsters` alone, hitting the weakest first,
-## and keep `clear_health_margin` of its health. When the camp hasn't spawned
-## yet, `data` (CampData) stands in for it.
 func _camp_too_risky() -> bool:
 	if not is_instance_valid(camp) or not camp.shown_up(champ.team):
 		return false
@@ -309,6 +306,9 @@ func _camp_too_risky() -> bool:
 	return false
 
 
+## Whether it expects to clear `monsters` alone, hitting the weakest first,
+## and keep `clear_health_margin` of its health. When the camp hasn't spawned
+## yet, `data` (CampData) stands in for it.
 func _can_clear(monsters: Array, data: CampData = null) -> bool:
 	var cost := _clear_cost(monsters, data)
 	for e in Game.visible_enemies_of(champ.team):
