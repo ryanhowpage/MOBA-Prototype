@@ -95,6 +95,18 @@ def main():
     if n:
         print("Side wins: blue %d (%.0f%%), red %d. Each roster plays both sides, so this cancels out below." % (
             side_wins[0], 100.0 * side_wins[0] / n, side_wins[1]))
+    totals = {}
+    team_games = 0
+    for result in results:
+        if "deaths_by" not in result:
+            continue
+        team_games += len(result["kills"])
+        fields = {"kills": result["kills"], **result["deaths_by"], "stray_credited": result["stray_credited"]}
+        for key, values in fields.items():
+            totals[key] = totals.get(key, 0) + sum(values)
+    means = {key: count / team_games for key, count in totals.items()}
+    if means:
+        print("Per team per game: " + ", ".join(f"{key} {value:.2f}" for key, value in means.items()))
     table = []
     for v, s in stats.items():
         wr = s["wins"] / s["games"]
@@ -135,7 +147,7 @@ def main():
         print("\nITEMS_JSON " + json.dumps(item_table))
     if args.out:
         with open(args.out, "w") as f:
-            json.dump({"sims": results, "side_wins": side_wins, "table": table,
+            json.dump({"sims": results, "per_team_per_game": means, "side_wins": side_wins, "table": table,
                        "items": item_table if slots else []}, f, indent=1)
     return 0
 
