@@ -1,6 +1,6 @@
 class_name TowerRules
 extends Resource
-## Lane tower shot rules against Voyagers. Edit data/tower_rules.tres.
+## Lane structure gold rewards and tower shot rules against Voyagers. Edit data/tower_rules.tres.
 ##
 ## Ramp: each shot a tower fires at a Voyager hits harder than the last, up
 ## to `ramp_max_stage` stacks (shot 1 is plain, shot 2 is stage 1, shot 3
@@ -18,6 +18,12 @@ extends Resource
 ## per stack), and a 2.5 m splash for half the shot (135).
 
 const PATH := "res://data/tower_rules.tres"
+
+@export_group("Structure rewards")
+## Gold value of a fresh tower. Recaptured towers use their separate reward.
+@export var tower_gold := 150
+## Gold value of a destroyed lane gate.
+@export var gate_gold := 100
 
 @export_group("Ramp")
 ## Extra damage per stack, as a share of the tower's damage.

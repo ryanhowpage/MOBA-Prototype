@@ -22,7 +22,7 @@ func configure(t: int, hp_value: float, armor_value: float) -> void:
 	attack_range = 0.0
 	move_speed = 0.0
 	radius = 1.4
-	gold_value = 100
+	gold_value = TowerRules.get_rules().gate_gold
 	bar_width = 2.6
 	bar_height_offset = 4.0
 
