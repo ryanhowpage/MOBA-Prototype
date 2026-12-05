@@ -15,7 +15,7 @@ extends Node
 ## The Game.fx kinds that have an effect.
 const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
-	"crit", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
+	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
@@ -195,6 +195,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# A hook that latched onto a wall and pulls its caster there (Tow Line).
 		if kind == "hooked" and info.get("terrain", false):
 			ev["tr"] = true
+		elif kind == "signal_marked":
+			ev["st"] = "hush:W_mark"
+			ev["dur"] = info.dur
 		elif kind == "knocked_up":
 			ev["dur"] = a.stun_duration
 		# A shield that also dashes the caster to its target (Keel's Brace).
@@ -442,6 +445,8 @@ static func play(ev: Dictionary) -> void:
 			var ru = ev.get("unit")
 			if is_instance_valid(ru) and ru.get("puppet") == true:
 				ru.root_until = 0.0
+		"signal_marked":
+			AbilityFx.signal_mark(ev)
 		"knocked_up":
 			var ku = ev.get("unit")
 			if ku != null and is_instance_valid(ku) and ku.get("puppet") == true:
