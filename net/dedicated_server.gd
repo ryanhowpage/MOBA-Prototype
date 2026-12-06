@@ -1031,8 +1031,14 @@ static func _draft_summary(d: Draft) -> Dictionary:
 		"picks": picks, "bans": bans}
 
 
+## A drain marker only counts if it was made after this process started, so
+## a marker left behind (an older service file that doesn't delete it, or a
+## rollback) can't make a fresh server refuse everyone and exit at once.
 func _is_draining() -> bool:
-	return status_file != "" and FileAccess.file_exists(status_file.get_basename() + ".drain")
+	if status_file == "":
+		return false
+	var marker := status_file.get_basename() + ".drain"
+	return FileAccess.file_exists(marker) and FileAccess.get_modified_time(marker) >= _started_at
 
 
 func _refuse_during_drain(peer_id: int) -> bool:

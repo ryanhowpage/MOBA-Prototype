@@ -84,6 +84,7 @@ while [[ -n "$old" && "$(invocation)" == "$old" ]] && systemctl is-active --quie
     # drain marker: restart it the old way, once its journal shows nobody in a match.
     if ! fresh_status && [[ "$(occupancy || true)" == 0 || -z "$(occupancy || true)" ]]; then
         echo "$UNIT runs a build without drain support and is empty; restarting it"
+        rm -f "/run/moba/$PORT.drain"
         sudo /usr/bin/systemctl restart "$UNIT"
         break
     fi
@@ -109,8 +110,9 @@ done
 if [[ -s "$bin.previous" ]]; then
     cp "$bin.previous" "$bin.rollback"
     mv "$bin.rollback" "$bin"
-    touch "/run/moba/$PORT.drain"
-    sudo /usr/bin/systemctl start "$UNIT" || true
+    # The failed build never listened, so nobody is on it: replace it now.
+    rm -f "/run/moba/$PORT.drain"
+    sudo /usr/bin/systemctl restart "$UNIT" || true
 fi
 echo "$want" > "$DIR/failed.sha256"
 rm -f "$pending" "$DIR/drain.sent" "$DIR/previous.invocation"

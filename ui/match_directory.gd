@@ -119,7 +119,7 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 			action.disabled = not compatible
 			action.pressed.connect(selected.emit.bind(port, name_text, watch))
 			buttons.add_child(action)
-	can_create = data.get("can_create") == true
+	can_create = data.get("can_create") == true and int(data.get("protocol", 0)) == DedicatedServer.PROTOCOL_VERSION
 	create.disabled = posting or not can_create
 	unavailable.hide()
 	panel.show()

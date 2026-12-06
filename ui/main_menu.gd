@@ -164,13 +164,14 @@ func _setup_net() -> void:
 			if arg.begins_with("--join=") or arg.begins_with("--spectate="):
 				var address := arg.get_slice("=", 1)
 				var split := address.rfind(":")
-				_show_join()
 				var port_text := address.substr(split + 1)
 				if split < 1 or not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+					_show_join()
 					_status.text = "Enter A Server Address And Port."
 					return
 				_address.text = address.left(split).trim_prefix("[").trim_suffix("]")
 				_port.value = int(port_text)
+				_show_join()
 				_on_connect(arg.begins_with("--spectate="))
 				return
 
