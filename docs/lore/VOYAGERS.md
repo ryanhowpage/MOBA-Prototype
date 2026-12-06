@@ -808,6 +808,20 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
 
+## Truss, Field engineer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | None yet |
+
+**In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
+
+Truss is a Halcyon construction drone, one of thousands that built the outer ring, and the only one that kept working after the Darkening. With his crew gone, he bolted a firing position together in the dark corridor in four minutes flat, and the crews behind it lived.
+
+Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished.
+
+**Ties:** None yet (story owner to check against canon).
+
 ## Umbra, The Eclipse
 
 | Class | Faction | Base | Bonds |

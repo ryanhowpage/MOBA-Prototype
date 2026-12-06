@@ -340,7 +340,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "arc_turret", "blast_wall", "tripwire", "keystone") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -1024,6 +1024,43 @@ extends Resource
 ## transfer_orbit: one ally within 4 m at launch rides along.
 @export var crew_transfer := false
 
+@export_group("Truss (construct kit)")
+## arc_turret / keystone: health of the turret or pylon, and its growth per rank.
+@export var build_hp := 0.0
+@export var build_hp_per_rank := 0.0
+## arc_turret: damage of each bolt (+ bolt_ap_ratio x NRG), fired every
+## bolt_interval seconds at an enemy within bolt_range once it has built
+## for build_time seconds. Its build pulse uses damage / ap_ratio / radius.
+@export var bolt_damage := 0.0
+@export var bolt_damage_per_rank := 0.0
+@export var bolt_ap_ratio := 0.0
+@export var bolt_range := 6.0
+@export var bolt_interval := 1.0
+@export var build_time := 0.5
+## arc_turret / tripwire: how many can stand at once (a new one replaces
+## the oldest). 0 = no limit.
+@export var max_builds := 0
+## arc_turret: multiplies its pulse and bolt damage (Hot Coils adds 0.5).
+@export var build_damage_mult := 1.0
+## arc_turret: share of its damage that towers take.
+@export var tower_share := 1.0
+## arc_turret / keystone: minions deal this share of their damage to it.
+@export var minion_damage_share := 0.5
+## arc_turret: bolts aim first at an enemy Voyager that hit the caster within
+## this many seconds.
+@export var retaliate_window := 3.0
+## keystone: the field around the pylon (enemies slowed by field_slow_pct;
+## the caster's constructs inside can't be damaged, turrets fire
+## field_fire_mult times as fast, walls and mines placed inside arm at once).
+@export var field_radius := 0.0
+@export var field_slow_pct := 0.0
+@export var field_fire_mult := 2.0
+## tripwire: seconds before a mine arms (and hides), its life, and how close
+## an enemy Voyager or large monster must come to set it off.
+@export var arm_time := 1.0
+@export var mine_life := 60.0
+@export var trigger_radius := 1.2
+
 @export_group("Umbra and Kessler")
 ## Adds this share of the caster's bonus health to the ability's damage, for
 ## every kind (Umbra's abilities). bonus_hp_ratio stays the shield/skillshot one.
@@ -1181,6 +1218,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.feedback_damage = feedback_damage + feedback_per_rank * n
 	c.taunt_duration = taunt_duration + taunt_per_rank * n
 	c.replay_share = replay_share + replay_share_per_rank * n
+	c.build_hp = build_hp + build_hp_per_rank * n
+	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
 	if night_variant != null:
 		c.night_variant = night_variant.at_rank(r, mods)
 	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n

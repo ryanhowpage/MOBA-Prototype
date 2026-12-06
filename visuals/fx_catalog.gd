@@ -125,6 +125,11 @@ const RECIPES := {
 	"drydock:E": ["FFB020", "FFFFFF", "rivets", "chevrons", "implode", ""],
 	"drydock:R": ["FFE070", "5FFFB0", "rivets", "hex", "nova", ""],
 	"passive:drydock": ["FFD060", "5FFFB0", "rivets", "", "ring", ""],
+	"truss:Q": ["4CFF9A", "FFB000", "arcs", "grid", "pillar", "bolt"],
+	"truss:W": ["3EE08A", "FFB000", "panels", "chevrons", "burst", ""],
+	"truss:E": ["5CFFB0", "FFC040", "static", "dots", "implode", ""],
+	"truss:R": ["44F090", "FFB000", "field", "hex", "crown", ""],
+	"passive:truss": ["60E8A0", "FFB000", "scrap", "", "ring", ""],
 	# Comet: glacier blue and white ice streaming off a comet ("comet").
 	"comet:Q": ["9FE3FF", "FFFFFF", "comet", "", "burst", "spear"],
 	"comet:W": ["C8F2FF", "7FD8FF", "comet", "cracks", "crown", ""],
