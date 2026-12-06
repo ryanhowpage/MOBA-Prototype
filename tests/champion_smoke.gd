@@ -637,6 +637,17 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"designator":
+			var hp0: float = enemy.hp
+			PayloadKit.paint_target(p, enemy)
+			await _wait(pd.strike_delay + 0.4)
+			ok = enemy.hp < hp0 - 1.0
+		"high_orbit":
+			p.drogue_combat_at = -100.0
+			var ready: bool = DrogueKit.orbit_ready(p)
+			DrogueKit.note_combat(p, enemy)
+			ok = ready and not DrogueKit.orbit_ready(p)
+			p.drogue_combat_at = -100.0
 		"twin_rhythm":
 			var old_tally: int = p.strafe_tally
 			p.on_assist(enemy)
@@ -1831,6 +1842,37 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, me) > 0.5 and p.strafe_reload_until > Game.match_time, label + ": dashes and reloads")
 		"twin_overclock", "hot_mags":
 			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
+		"paint":
+			# Paint: a strike spot lands on the enemy after its delay.
+			var strikes: Array = game.world.get_children().filter(func(n): return n is DelayedStrike)
+			_check(not strikes.is_empty(), label + ": paints a strike spot")
+			_check(p.payload_paint_left == a.paint_spots - 1, label + ": %d more spots to recast" % (a.paint_spots - 1))
+			await _wait(a.delay + 0.4)
+			_check(enemy.hp < hp_before, label + ": the strike lands (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			p.payload_paint_left = 0
+		"overwatch":
+			_check(p.timed_stats.has("overwatch"), label + ": grants attack speed and faster strikes")
+		"evac":
+			await _wait(0.4)
+			var zones: Array = game.world.get_children().filter(func(n): return n is FieldEffect)
+			_check(not zones.is_empty(), label + ": leaves a slow zone")
+			_check(_flat(p.global_position, me) > 0.5, label + ": dashes away")
+			for n in zones:
+				n.queue_free()
+		"pod_spike":
+			await _wait(0.4)
+			_check(enemy.hp < hp_before, label + ": hits the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"radar_blackout":
+			_check(p.stealthed and p.drogue_blackout, label + ": goes unseen")
+			DrogueKit.break_stealth(p)
+		"ripcord":
+			await _wait(0.4)
+			_check(_flat(p.global_position, me) > 0.5, label + ": dashes")
+		"drop":
+			_check(p.jump_time > 0.0 and p.in_stasis(), label + ": launches into orbit")
+			_check(enemy.drop_marked_until > Game.match_time, label + ": the target sees the warning")
+			await _wait(a.flight_time + 0.4)
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		_:
 			_check(false, label + ": unknown kind, not tested")
 
