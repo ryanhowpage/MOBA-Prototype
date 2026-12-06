@@ -444,6 +444,19 @@ def m_clockwork(P, s):  # Epoch: a brass escapement tick-tock with a small glass
     return mix(tick * 0.6, at(tock * 0.5, 0.11), at(ping, 0.02))
 
 
+def m_corona(P, s):  # Umbra: a low eclipse hum with a bright gold shimmer on top
+    d = 0.3
+    hum = osc(np.full(int(SR * d), 70.0), shape="sine") * env(int(SR * d), 0.03, 0.1, 0.6, 0.12) * 0.5
+    shim = fm(np.full(int(SR * d), 2400.0), 1.5, 0.8) * env(int(SR * d), 0.02, 0.1, 0.4, 0.12) * 0.12
+    return mix(hum, shim)
+
+
+def m_scrap(P, s):  # Kessler: tumbling scrap clinks with a magnetic hum
+    clink = lambda f, g: fm(np.full(int(SR * 0.09), f), 2.7, 1.2) * perc(int(SR * 0.09), decay=0.025) * g
+    hum = osc(np.full(int(SR * 0.25), 120.0), shape="saw") * env(int(SR * 0.25), 0.02, 0.1, 0.5, 0.1) * 0.06
+    return mix(hum, clink(2100.0, 0.35), at(clink(2900.0, 0.28), 0.07), at(clink(1700.0, 0.25), 0.15))
+
+
 def _epoch_bell(f, d, decay):
     """A struck bell at fundamental f: inharmonic partials, the high ones
     dying first, so it rings rather than beeps."""
@@ -576,6 +589,8 @@ PROFILES = {
     "epoch":    dict(pitch=1.0, wave="fm", fmr=3.5, band=(2500, 9000), grit=0, tail=0.35, motif=m_clockwork, mg=0.85),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
     "strafe":   dict(pitch=1.0, wave="square", band=(1500, 7000), grit=3, tail=0.12, motif=m_smg, mg=0.8),
+    "umbra":    dict(pitch=0.6, wave="fm", fmr=1.5, band=(300, 3500), grit=1, tail=0.4, motif=m_corona, mg=0.85),
+    "kessler":  dict(pitch=1.0, wave="fm", fmr=2.7, band=(1200, 8000), grit=2, tail=0.25, motif=m_scrap, mg=0.85),
 }
 
 
@@ -1700,6 +1715,112 @@ OWN_ATTACK["strafe"] = a_strafe_right
 OWN_DEATH["strafe"] = d_strafe
 
 
+# ---- Umbra (Drifter eclipse Warden) and Kessler (Kestrel debris Mage)
+
+def _crackle(d, n, lo=3000, hi=9000, g=0.4):
+    return mix(*[at(bandpass(noise(0.012), lo, hi) * perc(int(SR * 0.012), decay=0.003) * g, d * k / n + 0.007 * (k % 3)) for k in range(n)])
+
+
+def k_umbra_corona_snap(P, d):  # Corona Snap: a backhand whoosh into a solar crackle snap
+    whoosh = bandpass(noise(0.18), sweep(500, 2500, 0.18), sweep(1500, 6000, 0.18)) * env(int(SR * 0.18), 0.03, 0.08, 0.4, 0.05) * 0.4
+    snap = mix(osc(sweep(300, 70, 0.15), shape="sine") * perc(int(SR * 0.15), decay=0.04) * 0.8,
+               bandpass(noise(0.05), 1500, 8000) * perc(int(SR * 0.05), decay=0.01) * 0.6)
+    return mix(whoosh, at(snap, 0.15), at(_crackle(0.25, 8), 0.17))
+
+
+def k_umbra_totality(P, d):  # Totality: a deep gong with a bright shimmer as the shield splits
+    n = int(SR * 1.2)
+    gong = mix(fm(np.full(n, 110.0), 1.41, 1.6) * perc(n, decay=0.45) * 0.5, osc(np.full(n, 55.0), shape="sine") * perc(n, decay=0.5) * 0.4)
+    shim = fm(sweep(1800, 3200, 0.7), 2.0, 0.6) * env(int(SR * 0.7), 0.05, 0.2, 0.4, 0.3) * 0.15
+    return mix(gong, at(shim, 0.05))
+
+
+def k_umbra_eclipse_step(P, d):  # Eclipse Step: a whoosh into shadow, a muffled thud on arrival
+    thud = lp2(mix(osc(sweep(160, 45, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.07), noise(0.1) * perc(int(SR * 0.1), decay=0.02) * 0.5), 900)
+    return mix(k_dash(P, 0.3) * 0.8, at(thud, 0.26))
+
+
+def k_umbra_full_eclipse(P, d):  # Full Eclipse: a sucked-in silence, then a heavy boom and a ringing rim
+    suck = bandpass(noise(0.5), sweep(6000, 300, 0.5), sweep(9000, 800, 0.5)) * env(int(SR * 0.5), 0.3, 0.1, 0.6, 0.08) * 0.3
+    boom = mix(osc(sweep(90, 26, 1.2), shape="sine") * perc(int(SR * 1.2), decay=0.45) * 1.1,
+               bandpass(noise(0.7), 80, 1800) * perc(int(SR * 0.7), decay=0.25) * 0.7)
+    rim = fm(np.full(int(SR * 1.3), 660.0), 1.5, 1.0) * perc(int(SR * 1.3), decay=0.5) * 0.12
+    return mix(suck, at(boom, 0.62), at(rim, 0.64))
+
+
+def a_umbra(P):  # Umbra's gauntlet strike: a heavy plated punch with a faint corona fizz
+    hit = mix(osc(sweep(200, 60, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.035) * 0.8,
+              bandpass(noise(0.05), 600, 4000) * perc(int(SR * 0.05), decay=0.01) * 0.5)
+    return space(mix(hit, at(_crackle(0.1, 3, g=0.25), 0.02)), P["tail"], 0.8)
+
+
+def p_umbra_passive(P):  # Penumbra: a low hum that rises as the Eclipse shield builds
+    d = 0.9
+    hum = osc(sweep(60, 120, d), shape="sine") * env(int(SR * d), 0.2, 0.2, 0.6, 0.3) * 0.45
+    shim = fm(sweep(1600, 2600, d), 1.5, 0.5) * env(int(SR * d), 0.3, 0.2, 0.4, 0.3) * 0.08
+    return space(mix(hum, shim), 0.2, 0.6)
+
+
+def d_umbra(P):  # Umbra's death: the corona flickers out and he sinks into shadow
+    flick = mix(*[at(fm(np.full(int(SR * 0.08), 2200.0 - 300 * k), 1.5, 0.8) * perc(int(SR * 0.08), decay=0.03) * (0.25 - 0.04 * k), 0.1 * k) for k in range(5)])
+    sink = V(P, sweep(220, 40, 1.0)) * env(int(SR * 1.0), 0.01, 0.4, 0.3, 0.4) * 0.3
+    thud = osc(sweep(120, 35, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.12) * 0.7
+    return space(mix(flick, at(sink, 0.2), at(thud, 0.75)), P["tail"] + 0.1, 1.2)
+
+
+def k_kessler_shrapnel(P, d):  # Shrapnel Burst: a rising whistle, then a crunching burst of scrap
+    whistle = osc(sweep(900, 2600, 0.4), shape="sine") * env(int(SR * 0.4), 0.05, 0.1, 0.6, 0.02) * 0.2
+    burst = mix(bandpass(noise(0.3), 800, 7000) * perc(int(SR * 0.3), decay=0.07) * 0.7,
+                osc(sweep(160, 50, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.09) * 0.7, _crackle(0.3, 10, 2000, 8000, 0.35))
+    return mix(whistle, at(burst, 0.4))
+
+
+def k_kessler_debris_field(P, d):  # Debris Field: a grinding metal swirl that spins up and settles
+    dd = 0.9
+    swirl = bandpass(noise(dd), 900, 5000) * env(int(SR * dd), 0.1, 0.3, 0.5, 0.3) * (0.6 + 0.4 * np.sin(np.linspace(0, 40, int(SR * dd)))) * 0.35
+    grind = osc(sweep(90, 140, dd), shape="saw") * env(int(SR * dd), 0.1, 0.3, 0.5, 0.3) * 0.08
+    return mix(swirl, grind, at(m_scrap(P, 1.0) * 0.6, 0.15))
+
+
+def k_kessler_clear_orbit(P, d):  # Clear Orbit: a magnetic snap, then a shield hum
+    snap = mix(bandpass(noise(0.03), 2500, 10000) * perc(int(SR * 0.03), decay=0.006) * 0.8,
+               osc(sweep(1600, 500, 0.06), shape="tri") * perc(int(SR * 0.06), decay=0.015) * 0.4)
+    hum = fm(np.full(int(SR * 0.6), 330.0), 2.0, 0.7) * env(int(SR * 0.6), 0.05, 0.2, 0.5, 0.25) * 0.2
+    return mix(snap, at(hum, 0.04))
+
+
+def k_kessler_syndrome(P, d):  # Kessler Syndrome: a glove clap, then a crack per bounce rising in pitch
+    clap = mix(bandpass(noise(0.04), 1000, 6000) * perc(int(SR * 0.04), decay=0.008) * 0.8,
+               osc(sweep(400, 120, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.02) * 0.5)
+    crack = lambda f: mix(bandpass(noise(0.05), 2000, 11000) * perc(int(SR * 0.05), decay=0.01) * 0.6,
+                          fm(np.full(int(SR * 0.12), f), 2.7, 1.0) * perc(int(SR * 0.12), decay=0.04) * 0.2)
+    return mix(clap, *[at(crack(700.0 * 1.18 ** k), 0.12 + 0.17 * k) for k in range(5)])
+
+
+def a_kessler(P):  # Kessler's scrap bolt: a magnetic flick and a small metal ping
+    flick = osc(sweep(2400, 900, 0.07), shape="sine") * perc(int(SR * 0.07), decay=0.02) * 0.35
+    ping = fm(np.full(int(SR * 0.1), 2600.0), 2.7, 1.0) * perc(int(SR * 0.1), decay=0.03) * 0.25
+    return space(mix(flick, at(ping, 0.02), bandpass(noise(0.03), 2000, 8000) * perc(int(SR * 0.03), decay=0.006) * 0.3), P["tail"], 0.8)
+
+
+def p_kessler_passive(P):  # Cascade: a metallic clink as a shard joins her orbit
+    return space(m_scrap(P, 1.0), 0.15, 0.6)
+
+
+def d_kessler(P):  # Kessler's death: the scrap ring scatters and clatters down, the glove hum dies
+    clat = mix(*[at(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.012) * 0.5, 0.05 + 0.09 * k + 0.02 * (k % 2)) for k in range(7)])
+    hum = osc(sweep(140, 40, 0.9), shape="saw") * env(int(SR * 0.9), 0.01, 0.3, 0.4, 0.4) * 0.08
+    thud = osc(sweep(120, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.6
+    return space(mix(hum, clat, at(thud, 0.7)), P["tail"] + 0.15, 1.2)
+
+
+OWN_ABILITIES["umbra"] = {"Q": (k_umbra_corona_snap, 0.5), "W": (k_umbra_totality, 1.2), "E": (k_umbra_eclipse_step, 0.6), "R": (k_umbra_full_eclipse, 2.0)}
+OWN_ABILITIES["kessler"] = {"Q": (k_kessler_shrapnel, 0.8), "W": (k_kessler_debris_field, 0.9), "E": (k_kessler_clear_orbit, 0.7), "R": (k_kessler_syndrome, 1.2)}
+OWN_ATTACK["umbra"] = a_umbra
+OWN_ATTACK["kessler"] = a_kessler
+OWN_DEATH["umbra"] = d_umbra
+OWN_DEATH["kessler"] = d_kessler
+
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
     # short dash whoosh leads into the kind's own sound.
@@ -2144,6 +2265,8 @@ def p_static_crack(P):
 
 
 PASSIVES = {
+    "umbra": {"passive": p_umbra_passive},
+    "kessler": {"passive": p_kessler_passive},
     "hush": {"e_hit": p_static_crack},
     "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},
