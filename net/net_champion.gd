@@ -632,8 +632,18 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		mana -= burst_mana_cost(key, a)
 	if a.is_burst():
 		_spend_burst(key, a)
-	elif a.charges <= 1:
+	elif a.charges <= 1 and not (a.kind == "paint" and _recast_until.get(key, 0.0) > Game.match_time):
+		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.kind == "paint" and a.recast_window > 0.0:
+		# Paint: open the recast window now; the server's private state corrects it.
+		if _recast_until.get(key, 0.0) <= Game.match_time:
+			_recast_until[key] = Game.match_time + a.recast_window
+			payload_paint_left = maxi(a.paint_spots - 1, 0)
+		else:
+			payload_paint_left = maxi(payload_paint_left - 1, 0)
+			if payload_paint_left <= 0:
+				_recast_until.erase(key)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.
 		return

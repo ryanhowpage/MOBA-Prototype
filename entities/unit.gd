@@ -98,6 +98,9 @@ var puppet := false
 # reveal_radius of an enemy. Structures are always visible.
 var sight_radius := 0.0
 var stealthed := false
+## Drogue's Drop is coming down on this unit until this match time (its
+## warning ring follows it; synced as a status flag).
+var drop_marked_until := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 

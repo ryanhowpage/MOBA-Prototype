@@ -160,7 +160,10 @@ const SPELL_SOUNDS := {
 	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field",
 	# Umbra and Kessler (each also has its own sound per ability).
 	"totality": "cast_shield", "eclipse_step": "cast_engage_dash", "full_eclipse": "cast_field",
-	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot"}
+	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot",
+	# Payload and Drogue (their own <id>_q/w/e/r files play first).
+	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
+	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

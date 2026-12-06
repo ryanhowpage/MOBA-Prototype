@@ -53,6 +53,9 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
+## (Overwatch shortened it) moves the existing warning instead of adding one.
+var _strikes := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -897,6 +900,26 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("paint_n") and PayloadKit.owns(c):
+		c.attack_counter = int(me.paint_n)
+		c.payload_paint_left = int(me.get("paint_left", 0))
+		var rc := float(me.get("paint_rc", 0.0))
+		if rc > Game.match_time and c.payload_paint_left > 0:
+			c._recast_until["Q"] = rc
+		else:
+			c._recast_until.erase("Q")
+		# Overwatch: attack speed on the client's own copy too.
+		var w: AbilityData = c.abilities.get("W")
+		var watch_end := float(me.get("watch_end", 0.0))
+		if w != null and w.kind == "overwatch":
+			if watch_end > Game.match_time:
+				restat = restat or not c.timed_stats.has("overwatch")
+				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
+			elif c.timed_stats.erase("overwatch"):
+				restat = true
+	if me.has("orbit_ready") and DrogueKit.owns(c):
+		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
+		c.drogue_blackout = bool(me.get("blackout", false))
 	if me.has("tally") and StrafeKit.owns(c):
 		restat = restat or c.strafe_tally != int(me.tally)
 		c.strafe_tally = int(me.tally)
@@ -1210,6 +1233,12 @@ func _on_effects(effects: Array) -> void:
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)
 			"dstrike":
+				var sid: int = int(fx.get("sid", 0))
+				var known = _strikes.get(sid) if sid != 0 else null
+				if known != null and is_instance_valid(known) and not known._landed:
+					# Resent after Overwatch cut its delay: land at the new time.
+					known.delay = known._time + float(fx.get("dl", 0.5))
+					continue
 				var ds := DelayedStrike.new()
 				ds.team = fx.team
 				ds.mode = "unit" if fx.get("unit", false) else "point"
@@ -1226,6 +1255,11 @@ func _on_effects(effects: Array) -> void:
 					continue
 				add_child(ds)
 				ds.global_position = Vector3(fx.x, 0.0, fx.z)
+				if sid != 0:
+					for k in _strikes.keys():
+						if not is_instance_valid(_strikes[k]):
+							_strikes.erase(k)
+					_strikes[sid] = ds
 			"beam":
 				var bm := BeamEffect.new()
 				bm.team = fx.team

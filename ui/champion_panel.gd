@@ -374,6 +374,9 @@ func _draw_ability(font: Font, i: int) -> void:
 	elif left > 0.0 and charged and ready_charges > 0:
 		# A charge is coming back: a thin bar fills along the bottom.
 		draw_rect(Rect2(r.position.x, r.end.y - 4, r.size.x * (1.0 - clampf(left / full, 0.0, 1.0)), 4), Color(COL_READY, 0.8))
+	elif left > 0.0 and champ._recast_until.get(key, 0.0) > Game.match_time:
+		# A recast is open (Paint's next spot): ready, with a bar for the window.
+		border = COL_READY
 	elif left > 0.0:
 		# Shade drains from the top as the cooldown runs out.
 		var shade_h: float = r.size.y * clampf(left / full, 0.0, 1.0)

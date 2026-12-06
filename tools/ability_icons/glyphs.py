@@ -1505,6 +1505,80 @@ GLYPHS.update({
 })
 
 
+# Payload: Kestrel orbital spotter. Designator red dots (RED) and sky columns.
+RED = "#FF4A3A"
+SAT = ('<rect x="-6" y="-5" width="12" height="10" rx="1"/>'
+       '<rect x="-22" y="-3" width="13" height="6"/><rect x="9" y="-3" width="13" height="6"/>')
+GLYPHS.update({
+# Laser Designator: a red dot inside a three-segment ring, a thin strike column dropping on it.
+"payload_passive":
+  HALO(64, 74, 30)
+  + L('<path d="M64,74 m-26,0 a26,26 0 0,1 22,-25.7 M68,48.3 a26,26 0 0,1 21.5,30 M86,86 a26,26 0 0,1 -44,0"/>', 4, "ACC")
+  + DOT(64, 74, 6, RED)
+  + L('<path d="M64,8 L64,40"/>', 5, "WHT") + L('<path d="M58,8 L58,30 M70,8 L70,30"/>', 1.6, "ACC"),
+# Paint: three red dots in a triangle, each in its own ground ring.
+"payload_q":
+  RING(64, 38, 14, 2.6, "ACC", "5 3") + DOT(64, 38, 5, RED)
+  + RING(36, 86, 14, 2.6, "ACC", "5 3") + DOT(36, 86, 5, RED)
+  + RING(92, 86, 14, 2.6, "ACC", "5 3") + DOT(92, 86, 5, RED)
+  + L('<path d="M64,38 L36,86 L92,86 Z"/>', 1.4, RED),
+# Overwatch: an antenna mast with signal arcs reaching up to the sky.
+"payload_w":
+  S('<path d="M58,110 L70,110 L66,48 L62,48 Z"/>', 3)
+  + S('<rect x="48" y="96" width="32" height="14" rx="2"/>', 3)
+  + DOT(64, 44, 5, RED)
+  + L('<path d="M48,34 A22,22 0 0,1 80,34 M38,24 A36,36 0 0,1 90,24 M28,14 A50,50 0 0,1 100,14"/>', 3, "ACC"),
+# Evac: an arrow diving out of a smoke circle.
+"payload_e":
+  S('<ellipse cx="42" cy="84" rx="30" ry="14"/>', 3)
+  + L('<path d="M22,78 Q32,70 42,78 Q52,70 62,78"/>', 2.2, "WHT")
+  + arrow(48, 76, 110, 34, 4.5, "WHT", 12)
+  + L('<path d="M58,82 L80,68 M64,92 L88,76"/>', 2, "ACC"),
+# Danger Close: a satellite above a beam hitting a warning ring.
+"payload_r":
+  G(S(SAT, 3), "translate(64,22)")
+  + L('<path d="M64,30 L64,92"/>', 8, "WHT") + L('<path d="M54,34 L54,88 M74,34 L74,88"/>', 2, RED)
+  + f'<ellipse cx="60" cy="96" rx="36" ry="11" fill="none" stroke="{RED}" stroke-width="4" stroke-dasharray="7 4" filter="url(#g1)"/>'
+  + F(star(64, 96, 12, 4, 8), "ACC"),
+})
+
+
+# Drogue: Drifter drop-pod assassin. Re-entry embers (EMB), white chute cloth.
+EMB = "#FF9A4A"
+POD = "M-14,-18 L14,-18 L20,6 Q0,22 -20,6 Z"
+GLYPHS.update({
+# High Orbit: a planet arc with a pod riding high above it.
+"drogue_passive":
+  HALO(64, 112, 40)
+  + L('<path d="M16,112 Q64,72 112,112"/>', 4, "ACC")
+  + L('<path d="M20,96 Q64,52 108,96"/>', 1.6, "WHT")
+  + G(S(f'<path d="{POD}"/>', 3), "translate(64,40) scale(0.9)")
+  + L('<path d="M46,58 L40,68 M64,62 L64,74 M82,58 L88,68"/>', 2, EMB),
+# Pod Spike: a forearm piton with a double impact mark.
+"drogue_q":
+  S('<path d="M10,80 L56,58 L64,72 L18,94 Z"/>', 3)
+  + F('<path d="M56,58 L98,48 L64,72 Z"/>', "WHT")
+  + F(star(98, 48, 14, 5, 8), EMB)
+  + RING(98, 48, 18, 2.4, "ACC") + RING(98, 48, 24, 1.6, "ACC", "4 4"),
+# Radar Blackout: a silhouette fading into a scatter of foil strips.
+"drogue_w":
+  f'<g opacity="0.45">{S("<circle cx=\"56\" cy=\"36\" r=\"12\"/><path d=\"M38,108 L42,60 Q56,50 70,60 L74,108 Z\"/>", 3)}</g>'
+  + L('<path d="M84,30 L94,36 M98,52 L110,50 M88,70 L96,80 M104,88 L114,94 M22,48 L30,40 M18,78 L28,82 M80,102 L88,112"/>', 3, "WHT")
+  + L('<path d="M92,20 L100,22 M108,70 L116,66 M14,62 L20,58"/>', 2.4, "ACC"),
+# Ripcord: a severed cord with an arrow kicking away.
+"drogue_e":
+  L('<path d="M20,14 Q30,40 24,60 M44,14 Q40,40 46,58"/>', 3, "WHT")
+  + L('<path d="M18,70 L52,50"/>', 3, EMB)
+  + L('<path d="M24,74 Q30,94 22,112 M48,66 Q56,90 50,110"/>', 3, "WHT")
+  + arrow(58, 88, 112, 60, 4.5, "ACC", 12),
+# Drop: a pod with a flame trail diving onto a reticle.
+"drogue_r":
+  L('<path d="M14,10 L56,58 M26,6 L62,50 M8,22 L50,64"/>', 3, EMB)
+  + G(S(f'<path d="{POD}"/>', 3), "translate(62,58) rotate(-42)")
+  + RING(80, 88, 16, 3, "ACC") + L('<path d="M80,66 L80,76 M80,100 L80,110 M58,88 L68,88 M92,88 L102,88"/>', 2.6, "WHT"),
+})
+
+
 # Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
 SIL = "#E8F0F2"
 GLYPHS.update({
