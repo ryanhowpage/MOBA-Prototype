@@ -102,7 +102,8 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 
 
 ## Per frame: the turret head scans for work, but once it has fired it
-## turns to face its target and follows it (no spinning while it shoots),
+## turns to face its target and follows it while the viewer sees it (no
+## spinning while it shoots),
 ## kicking back and flaring its coil on each bolt. The pylon's field ring
 ## turns and its core pulses. A turret still building sits folded low.
 static func animate_build(root: Node3D, role: String, delta: float, built: bool) -> void:
@@ -113,11 +114,9 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 			var now := Time.get_ticks_msec()
 			var tgt = _aim_target(u, now)
 			if tgt != null:
-				if AbilityFx.viewer_sees(tgt):
-					var lp := root.to_local(tgt.global_position)
-					if Vector2(lp.x, lp.z).length() > 0.05:
-						head.rotation.y = lerp_angle(head.rotation.y, atan2(lp.x, lp.z), minf(1.0, delta * 16.0))
-				# A target the viewer can't see: hold still, never point at it.
+				var lp := root.to_local(tgt.global_position)
+				if Vector2(lp.x, lp.z).length() > 0.05:
+					head.rotation.y = lerp_angle(head.rotation.y, atan2(lp.x, lp.z), minf(1.0, delta * 16.0))
 			else:
 				head.rotation.y += delta * 0.9
 			var since := float(now - int(u.get_meta("truss_fire_ms", -100000))) / 1000.0
@@ -138,12 +137,14 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 
 
 ## The unit turret `u` is tracking: its last bolt target while that is
-## alive, recent (AIM_HOLD_MS) and near (bolt range plus a step), else null.
+## alive, seen by the viewer, recent (AIM_HOLD_MS) and near (bolt range plus
+## a step), else null. An unseen target counts as none, so the head goes
+## back to scanning and never points at or reacts to a hidden unit.
 static func _aim_target(u, now: int):
 	if u == null or not is_instance_valid(u) or not u.has_meta("truss_aim"):
 		return null
 	var tgt = u.get_meta("truss_aim")
-	if tgt == null or not is_instance_valid(tgt) or not tgt.get("alive"):
+	if tgt == null or not AbilityFx.viewer_sees(tgt) or not tgt.get("alive"):
 		return null
 	if now - int(u.get_meta("truss_fire_ms", 0)) > AIM_HOLD_MS:
 		return null
@@ -194,10 +195,13 @@ static func bolt(turret, target, to: Vector3) -> void:
 	var dir := Vector3(to.x - base.x, 0.0, to.z - base.z)
 	dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
 	var muzzle := base + Vector3(0, 0.97, 0) + dir * 0.88
+	# Homes on the target only while the viewer sees it; once it is hidden
+	# (stealth, fog) or gone, the bolt keeps to the last place it was seen.
+	var seen_at := [to + Vector3(0, 0.9, 0)]
 	var chest := func() -> Vector3:
-		if target != null and is_instance_valid(target):
-			return target.global_position + Vector3(0, 0.9, 0)
-		return to + Vector3(0, 0.9, 0)
+		if target != null and AbilityFx.viewer_sees(target):
+			seen_at[0] = target.global_position + Vector3(0, 0.9, 0)
+		return seen_at[0]
 	var hit: Vector3 = chest.call()
 	var travel := clampf(muzzle.distance_to(hit) / 22.0, 0.1, 0.3)
 	var root := AbilityFx.spawn_root(muzzle, travel + 0.7)
