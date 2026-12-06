@@ -13,6 +13,8 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 	if a.kind in ["skillshot", "ally_shield"] and a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
 		dmg += a.bonus_hp_ratio * caster.bonus_health()
+	if a.bonus_hp_damage > 0.0 and caster.has_method("bonus_health"):
+		dmg += a.bonus_hp_damage * caster.bonus_health()
 	if a.bonus_ad_ratio > 0.0 and caster.has_method("bonus_attack_damage"):
 		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
 	if a.max_hp_ratio > 0.0:
@@ -221,6 +223,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 		return
 	var champ_hit: bool = target.is_champion
 	DuelKits.on_hit(src, target, a, dealt)
+	EclipseKits.on_hit(src, target, a, dealt)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
 		src.heal(dealt * a.drain_pct, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
@@ -379,6 +382,9 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
 	var why := OrbitKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
+	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
 	return DuelKits.why_no_target(caster, a, point)
@@ -1388,6 +1394,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		_ when DuelKits.handles(a.kind):
 			DuelKits.execute(caster, a, point, dir)
+		_ when EclipseKits.handles(a.kind):
+			EclipseKits.execute(caster, a, point, dir)
 		"slide_step", "hot_mags", "twin_overclock":
 			StrafeKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):

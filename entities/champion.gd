@@ -101,6 +101,26 @@ var _in_passive_heal := false
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
 var wound_strength := 0.0
+## Healing and shield cuts from Voyager kits (Umbra's Penumbra and Full
+## Eclipse, Kessler's Debris Field and Kessler Syndrome), keyed by source:
+## key -> {"pct", "until" (Game.match_time), "heals", "shields", "owner"}.
+## Cuts never stack (Ryan, 2026-12-05): with wounds in the same pool, only
+## the strongest one on a Voyager applies. See add_heal_cut.
+var heal_cuts := {}
+## Seconds left on a full healing block (Full Eclipse) and a full shield
+## block (Kessler Syndrome); they drive the status looks and snapshot bits.
+var heal_block_time := 0.0
+var shield_lock_time := 0.0
+## Umbra (EclipseKits): next Penumbra pulse, and Full Eclipse's dome end and
+## raised Eclipse shield cap. Kessler: when her Cascade shards
+## (passive_stacks) run out.
+var eclipse_pulse_at := 0.0
+var eclipse_dome_until := 0.0
+var eclipse_dome_cap := 0.0
+var eclipse_dome_cap_ratio := 0.0
+var shards_until := 0.0
+## True for Voyagers whose passive EclipseKits runs (Umbra, Kessler).
+var eclipse_kit := false
 
 ## Six item slots and a ward slot. Buy and sell through order_buy / order_sell.
 var inventory: Inventory = null
@@ -472,6 +492,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	bar_height_offset = 2.7
 	if d.passive != null and d.passive.effect == "residue":
 		zerus = ZerusKit.new()
+	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
 	for a in d.abilities:
 		if a.form_variant != null:
 			inactive_cooldowns[a.key] = 0.0
@@ -1183,6 +1204,8 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+	if not heal_cuts.is_empty() or heal_block_time > 0.0 or shield_lock_time > 0.0:
+		_tick_heal_cuts()
 	if burn_time > 0.0:
 		_tick_burn(delta)
 		if not alive:
@@ -1227,6 +1250,8 @@ func _simulate(delta: float) -> void:
 
 	if lock_time > 0.0 or flare_time > 0.0:
 		DuelKits.tick(self, delta)
+	if eclipse_kit:
+		EclipseKits.tick(self, delta)
 	if jump_time > 0.0:
 		_tick_long_jump(delta)
 		return
@@ -3270,8 +3295,13 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null) -> void:
 	if not alive or amount <= 0.0:
 		return
-	if wounded_time > 0.0:
-		amount *= 1.0 - wound_strength
+	var cut := heal_cut_pct()
+	if cut > 0.0:
+		var prevented := amount * minf(cut, 1.0)
+		amount -= prevented
+		_note_cut(prevented, false)
+		if amount <= 0.0:
+			return
 	var before := hp
 	var excess := hp + amount - max_hp
 	hp = minf(max_hp, hp + amount)
@@ -3301,6 +3331,85 @@ func attack_reach_bonus() -> float:
 func apply_wounds(strength: float, duration: float) -> void:
 	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)
 	wounded_time = maxf(wounded_time, duration)
+
+
+## Adds (or refreshes) a healing and/or shield cut of `pct` (0-1; 1 blocks
+## it all) from source `key` for `duration` seconds. Cuts never stack with
+## each other or with wounds: heals and shields are cut by the strongest
+## one alone. When the strongest cut belongs to a kit, its `owner` hears
+## about what it prevented (EclipseKits.on_cut: Penumbra turns blocked
+## healing into Eclipse shield, Debris Field splashes it onto allies).
+func add_heal_cut(key: String, pct: float, duration: float, owner = null, heals := true, shields := true) -> void:
+	if not alive or pct <= 0.0 or duration <= 0.0 or puppet:
+		return
+	var until := Game.match_time + duration
+	var old: Dictionary = heal_cuts.get(key, {})
+	if not old.is_empty() and float(old.until) > Game.match_time and float(old.pct) > pct:
+		until = maxf(until, float(old.until))
+		pct = float(old.pct)
+	heal_cuts[key] = {"key": key, "pct": pct, "until": until, "heals": heals, "shields": shields, "owner": owner}
+	_tick_heal_cuts()
+
+
+## The healing cut that applies now: the strongest of wounds and kit cuts.
+func heal_cut_pct() -> float:
+	var best := wound_strength if wounded_time > 0.0 else 0.0
+	var e := _strongest_cut(false)
+	return maxf(best, float(e.get("pct", 0.0)))
+
+
+## The shield cut that applies now (wounds never cut shields).
+func shield_cut_pct() -> float:
+	return float(_strongest_cut(true).get("pct", 0.0))
+
+
+func _strongest_cut(for_shields: bool) -> Dictionary:
+	var best := {}
+	for k in heal_cuts:
+		var e: Dictionary = heal_cuts[k]
+		if float(e.until) <= Game.match_time or not bool(e.shields if for_shields else e.heals):
+			continue
+		if best.is_empty() or float(e.pct) > float(best.pct):
+			best = e
+	return best
+
+
+## Tells the owner of the cut that stopped `prevented` healing (or shield)
+## about it, when that cut is a kit's and beats any wound.
+func _note_cut(prevented: float, shield_gain: bool) -> void:
+	if prevented <= 0.0:
+		return
+	var e := _strongest_cut(shield_gain)
+	if e.is_empty() or (not shield_gain and wounded_time > 0.0 and wound_strength >= float(e.pct)):
+		return
+	var o = e.get("owner")
+	if o != null and is_instance_valid(o):
+		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")))
+
+
+func _tick_heal_cuts() -> void:
+	var block := 0.0
+	var lock := 0.0
+	for k in heal_cuts.keys():
+		var e: Dictionary = heal_cuts[k]
+		var left := float(e.until) - Game.match_time
+		if left <= 0.0:
+			heal_cuts.erase(k)
+			continue
+		if float(e.pct) >= 0.999:
+			if e.heals:
+				block = maxf(block, left)
+			elif e.shields:
+				lock = maxf(lock, left)
+	if not puppet:
+		heal_block_time = block
+		shield_lock_time = lock
+
+
+## Shield gains are cut by the strongest shield cut (Unit.grant_shield).
+func shield_gain_mult() -> float:
+	var cut := shield_cut_pct()
+	return 1.0 - minf(cut, 1.0)
 
 
 func _attack_info(t, info: Dictionary) -> void:
@@ -3782,6 +3891,9 @@ func _on_death(killer) -> void:
 	haste_time = 0.0
 	amplify_time = 0.0
 	wounded_time = 0.0
+	heal_cuts.clear()
+	heal_block_time = 0.0
+	shield_lock_time = 0.0
 	silence_time = 0.0
 	hot_time = 0.0
 	burn_time = 0.0
