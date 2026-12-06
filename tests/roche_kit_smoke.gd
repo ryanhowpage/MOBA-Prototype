@@ -48,19 +48,19 @@ func _ready() -> void:
 	foe.hp = 2000.0
 	check(RocheKit.owns(c), "Roche's passive is Tidal Tithe")
 
-	# Tidal Tithe: 20% of the enemy's healing is stolen and paid to the lowest ally.
+	# Tidal Tithe: 25% of the enemy's healing is stolen and paid to the lowest ally.
 	ticks(c, 0.3)
-	check(near(foe.heal_cut_pct(), 0.2, 0.001), "enemies within 6 m carry a 20% cut")
+	check(near(foe.heal_cut_pct(), 0.25, 0.001), "enemies within 6 m carry a 25% cut")
 	var hp0 := foe.hp
 	foe.heal(100.0, foe)
-	check(near(foe.hp - hp0, 80.0, 0.01) and near(c.roche_pool_heal, 20.0, 0.01) and near(c.roche_bank, 20.0, 0.01), "100 healing lands as 80; 20 is stolen into the pool and the bank")
+	check(near(foe.hp - hp0, 75.0, 0.01) and near(c.roche_pool_heal, 25.0, 0.01) and near(c.roche_bank, 25.0, 0.01), "100 healing lands as 75; 25 is stolen into the pool and the bank")
 	var ally_hp := ally.hp
 	ticks(c, 0.6)
-	check(near(ally.hp - ally_hp, 20.0, 0.5) and c.roche_pool_heal == 0.0, "the stolen 20 heals the lowest-health ally")
+	check(near(ally.hp - ally_hp, 25.0, 0.5) and c.roche_pool_heal == 0.0, "the stolen 25 heals the lowest-health ally")
 	foe.grant_shield(100.0, 3.0, foe)
-	check(near(foe.shield, 80.0, 0.01) and near(c.roche_pool_shield, 20.0, 0.01), "a 100 shield lands as 80; 20 is stolen")
+	check(near(foe.shield, 75.0, 0.01) and near(c.roche_pool_shield, 25.0, 0.01), "a 100 shield lands as 75; 25 is stolen")
 	ticks(c, 0.6)
-	check(ally.shield >= 19.9, "the stolen shield goes to the ally")
+	check(ally.shield >= 24.9, "the stolen shield goes to the ally")
 
 	# No stacking: a stronger wound applies instead, and nothing is stolen.
 	foe.apply_wounds(0.4, 3.0)
@@ -68,7 +68,7 @@ func _ready() -> void:
 	hp0 = foe.hp
 	var bank0 := c.roche_bank
 	foe.heal(100.0, foe)
-	check(near(foe.hp - hp0, 60.0, 0.01) and near(c.roche_bank, bank0, 0.01), "a 40% wound beats the 20% theft: 60 lands, nothing is stolen")
+	check(near(foe.hp - hp0, 60.0, 0.01) and near(c.roche_bank, bank0, 0.01), "a 40% wound beats the 25% theft: 60 lands, nothing is stolen")
 	foe.wounded_time = 0.0
 
 	# Two Roches: each has its own Tithe; equal cuts pay the nearer one.
@@ -80,10 +80,10 @@ func _ready() -> void:
 	c.roche_bank = 0.0
 	foe.position = Vector3(2, 0, 0)
 	foe.heal(100.0, foe)
-	check(near(c.roche_pool_heal, 20.0, 0.01) and c2.roche_pool_heal == 0.0, "two Roches: the nearer one steals (%.0f / %.0f)" % [c.roche_pool_heal, c2.roche_pool_heal])
+	check(near(c.roche_pool_heal, 25.0, 0.01) and c2.roche_pool_heal == 0.0, "two Roches: the nearer one steals (%.0f / %.0f)" % [c.roche_pool_heal, c2.roche_pool_heal])
 	foe.position = Vector3(7, 0, 0)
 	foe.heal(100.0, foe)
-	check(near(c2.roche_pool_heal, 20.0, 0.01), "and the other one once it is nearer (%.0f)" % c2.roche_pool_heal)
+	check(near(c2.roche_pool_heal, 25.0, 0.01), "and the other one once it is nearer (%.0f)" % c2.roche_pool_heal)
 	c2.queue_free()
 	Game.unregister(c2)
 	c2.alive = false
