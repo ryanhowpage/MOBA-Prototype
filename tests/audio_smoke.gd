@@ -101,9 +101,10 @@ func _run() -> void:
 	var no_cast := []
 	for k in kinds:
 		# Utility spell kinds borrow another sound (Audio.SPELL_SOUNDS).
-		if not Audio.MIX.has(Audio.SPELL_SOUNDS.get(k, "cast_" + k)):
+		if not Audio.MIX.has(Audio.cast_mix_key(k)):
 			no_cast.append(k)
 	_check(kinds.size() >= 13 and no_cast.is_empty(), "every ability kind (%d) has a cast sound %s" % [kinds.size(), no_cast])
+	_check(Audio.cast_mix_key("tack") == "cast_dash" and Audio.cast_mix_key("dash") == "cast_dash" and Audio.cast_mix_key("") == "cast_skillshot", "a Voyager's own cast sound uses its kind's mix entry (Tack -> cast_dash)")
 	var champs := 0
 	var champ_missing := []
 	for f in DirAccess.get_files_at("res://data"):
