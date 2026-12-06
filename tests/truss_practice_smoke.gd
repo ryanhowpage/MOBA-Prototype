@@ -64,7 +64,7 @@ func _run() -> void:
 	var before_nodes := {}
 	for n in get_tree().root.find_children("*", "MeshInstance3D", true, false):
 		before_nodes[n] = true
-	TrussFx.bolt(tur[0].global_position, d.global_position)
+	TrussFx.bolt(tur[0], d, d.global_position)
 	var segs := 0
 	var stray := 0
 	var lo := Vector2(minf(tur[0].global_position.x, d.global_position.x) - 1.0, minf(tur[0].global_position.z, d.global_position.z) - 1.0)
