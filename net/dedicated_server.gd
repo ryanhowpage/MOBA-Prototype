@@ -2223,9 +2223,11 @@ func _ground_effect(n) -> Dictionary:
 		team = n.team
 		fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
 			"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
-			"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
+			"delay": maxf(0.0, n.delay - n._time), "dur": n.duration - maxf(0.0, n._time - n.delay), "st": n.fx_style,
 			"src": _id_of(n.caster), "dst": _id_of(n.target),
 			"sr": n.ability.radius if n.ability != null else 0.0}
+		if n.kind == "blast" and n.spent:
+			fx["sp"] = true
 		if n.kind in ["wall", "ring", "star", "fence", "blast"]:
 			# Built things show to both teams (counterplay).
 			return {"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true}

@@ -158,7 +158,42 @@ func _ready() -> void:
 	check(not Construct.blocks(t.team, Vector3(-6, 1, 5), Vector3(-2, 1, 5)), "the next skillshot passes")
 	var hop := Construct.clip_blink(Vector3(-6, 0, 5), Vector3(-2, 0, 5))
 	check(hop.x < -4.0, "a blink across the wall stops short of it (%.1f)" % hop.x)
-	wall._finish()
+	# A nearer wall raised second (another Truss's) still stops blinks and
+	# dashes first.
+	var near := Construct.new()
+	near.kind = "blast"
+	near.caster = foe
+	near.team = foe.team
+	near.ability = t.abilities["W"]
+	near.delay = 0.0
+	near.duration = 4.0
+	near.a = Vector3(-8, 0, 2.5)
+	near.b = Vector3(-8, 0, 7.5)
+	Game.world.add_child(near)
+	await wait(0.1)
+	var walls := [wall, near]
+	check(is_instance_valid(wall) and Construct.barriers.size() >= 2, "two Blast Walls stand")
+	hop = Construct.clip_blink(Vector3(-9.5, 0, 5), Vector3(-2, 0, 5))
+	check(hop.x < -8.0, "a blink across two walls stops at the nearer one (%.1f)" % hop.x)
+	var dash := Construct.clip_dash(foe.team, Vector3(-9.5, 0, 5), Vector3(-2, 0, 5))
+	check(dash.x < -8.0, "a dash across two walls stops at the nearer one (%.1f)" % dash.x)
+	for w in walls:
+		w._finish()
+	await wait(0.05)
+	# Online: a client's drawn wall is marked spent by the server's event.
+	var drawn := Construct.new()
+	drawn.kind = "blast"
+	drawn.visual_only = true
+	drawn.delay = 0.0
+	drawn.a = Vector3(0, 0, 2.5)
+	drawn.b = Vector3(0, 0, 7.5)
+	Game.world.add_child(drawn)
+	await wait(0.05)
+	var ev := FxDirector.describe("truss_wall_spent", null, Vector3(0, 0, 5), {})
+	ev = FxDirector.decode(FxDirector.encode(ev, func(_u): return 0), func(_i): return null)
+	FxDirector.play(ev)
+	check(drawn.spent, "the server's spent event reaches the client's drawn wall")
+	drawn._finish()
 	await wait(0.05)
 	check(Construct.blast_circles().is_empty(), "the walk block ends with the wall")
 

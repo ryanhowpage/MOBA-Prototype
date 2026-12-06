@@ -17,7 +17,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
-	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land"]
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -318,6 +318,8 @@ static func play(ev: Dictionary) -> void:
 			if tu != null and is_instance_valid(tu):
 				var to: Vector3 = tt.global_position if tt != null and is_instance_valid(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 				TrussFx.bolt(tu.global_position, to)
+		"truss_wall_spent":
+			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
 			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)

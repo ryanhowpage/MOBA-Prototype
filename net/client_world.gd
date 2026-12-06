@@ -1265,6 +1265,7 @@ func _on_effects(effects: Array) -> void:
 				c.radius = fx.r
 				c.delay = fx.delay
 				c.duration = fx.dur
+				c.spent = fx.get("sp", false)
 				c.fx_style = fx.get("st", "")
 				c.caster = _units.get(fx.get("src", 0))
 				c.target = _units.get(fx.get("dst", 0))

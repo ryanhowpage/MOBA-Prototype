@@ -363,6 +363,9 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false, 
 			# Truss's Blast Wall: the first skillshot of any team, never attacks.
 			if not attack and not c.spent and _segments_cross(from, to, c.a, c.b):
 				c.spent = true
+				if not visual:
+					# Clients mark their drawn copy too (FxDirector "truss_wall_spent").
+					Game.emit_fx("truss_wall_spent", null, (c.a + c.b) * 0.5, {})
 				return true
 			continue
 		if c.team == shot_team:
@@ -391,6 +394,7 @@ static func spark_at(pos: Vector3, col: Color) -> void:
 ## Where a dash of team `dash_team` from `from` toward `dest` stops: just short
 ## of the first enemy wall that blocks dashes (Reinforced), or `dest`.
 static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
+	var best := INF
 	for c in barriers:
 		if not is_instance_valid(c) or not (c.kind in ["wall", "fence", "blast"]) or not c._up:
 			continue
@@ -399,27 +403,38 @@ static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
 		if c.kind == "wall" and (c.ability == null or not c.ability.blocks_dashes):
 			continue
 		if _segments_cross(from, dest, c.a, c.b):
-			var t := _cross_t(from, dest, c.a, c.b)
-			var d := dest - from
-			d.y = 0.0
-			var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
-			return Vector3(stop.x, dest.y, stop.z)
-	return dest
+			best = minf(best, _cross_t(from, dest, c.a, c.b))
+	return _stop_short(from, dest, best)
 
 
-## Where a blink from `from` to `dest` stops: short of the first Blast Wall
+## Where a blink from `from` to `dest` stops: short of the nearest Blast Wall
 ## it would cross (every team), or `dest`.
 static func clip_blink(from: Vector3, dest: Vector3) -> Vector3:
+	var best := INF
 	for c in barriers:
 		if not is_instance_valid(c) or c.kind != "blast" or not c._up or c.visual_only:
 			continue
 		if _segments_cross(from, dest, c.a, c.b):
-			var t := _cross_t(from, dest, c.a, c.b)
-			var d := dest - from
-			d.y = 0.0
-			var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
-			return Vector3(stop.x, dest.y, stop.z)
-	return dest
+			best = minf(best, _cross_t(from, dest, c.a, c.b))
+	return _stop_short(from, dest, best)
+
+
+## Just short of fraction `t` along from -> dest (dest itself when t is INF).
+static func _stop_short(from: Vector3, dest: Vector3, t: float) -> Vector3:
+	if t == INF:
+		return dest
+	var d := dest - from
+	d.y = 0.0
+	var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
+	return Vector3(stop.x, dest.y, stop.z)
+
+
+## A client's drawn Blast Wall at `mid` was spent on the server.
+static func mark_spent_near(mid: Vector3) -> void:
+	for c in barriers:
+		if is_instance_valid(c) and c.kind == "blast" and c.visual_only \
+				and Game.flat_dist((c.a + c.b) * 0.5, mid) < 0.6:
+			c.spent = true
 
 
 static func _cross(u: Vector3, v: Vector3) -> float:
