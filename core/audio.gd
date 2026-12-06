@@ -675,6 +675,14 @@ func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 			play_at(sound, pos)
 
 
+## The mix entry (volume, cooldown) and generic sound for an ability `kind`:
+## its SPELL_SOUNDS stand-in, else cast_<kind>; no kind counts as a skillshot.
+static func cast_mix_key(kind: String) -> String:
+	if kind == "":
+		return "cast_skillshot"
+	return SPELL_SOUNDS.get(kind, "cast_" + kind)
+
+
 func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -685,10 +693,10 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
 		# The champion's own cast; its ultimate already has the big swell.
-		play_at(own, pos, 0.0, "cast_" + (kind if kind != "" else "skillshot"))
+		play_at(own, pos, 0.0, cast_mix_key(kind))
 	else:
 		if kind != "":
-			play_at(SPELL_SOUNDS.get(kind, "cast_" + kind), pos)
+			play_at(cast_mix_key(kind), pos)
 		if key == "R":
 			play_at("cast_ult", pos)
 	if key == "R":
