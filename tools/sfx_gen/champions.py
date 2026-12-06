@@ -1820,7 +1820,6 @@ OWN_ATTACK["umbra"] = a_umbra
 OWN_ATTACK["kessler"] = a_kessler
 OWN_DEATH["umbra"] = d_umbra
 OWN_DEATH["kessler"] = d_kessler
-QUIET["umbra_passive"] = 0.55  # repeats while the shield builds, so it sits under the fight
 
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
@@ -2249,7 +2248,8 @@ def p_breach_surge(P):  # Shear, Breach Surge stack: a molten whoosh rising into
 
 
 # Sounds written at a lower peak than the rest (so they sit under combat).
-QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
+QUIET = {"umbra_passive": 0.55,  # repeats while the shield builds
+         "monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
