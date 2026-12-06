@@ -241,6 +241,11 @@ var permanent_max_hp := 0.0
 ## look lasts until, from its shock effect events.
 var passive_stacks := 0
 var passive_stack_left := 0.0
+## Truss's Dug In (TrussKit.tick_dug_in): next check, when a lost stack may
+## drop, and the level its bonus was built for.
+var dug_in_check := 0.0
+var dug_in_hold_until := 0.0
+var dug_in_level := 0
 var charged_until := 0.0
 ## Tachyon: the next auto-attack is a Pre-fire (Step Back), and Causality
 ## Loop's replays (AbilityData kind "replay") run for loop_time seconds.
@@ -994,6 +999,10 @@ func is_dying() -> bool:
 
 
 func teleport_to(at: Vector3) -> void:
+	# Blinks (short hops) stop at Truss's Blast Wall; recalls and long
+	# teleports are not blinks.
+	if not puppet and not Construct.barriers.is_empty() and alive and Game.flat_dist(global_position, at) <= 12.0:
+		at = Construct.clip_blink(global_position, at)
 	super.teleport_to(at)
 	reset_model_motion()
 
@@ -1167,6 +1176,8 @@ func _simulate(delta: float) -> void:
 		AbilityRunner.frost_pulse(self, fs)
 	if data != null and data.passive != null and data.passive.effect == "treads":
 		_tick_treads(delta)
+	if data != null and data.passive != null and data.passive.effect == "dug_in" and not puppet:
+		TrussKit.tick_dug_in(self, delta)
 	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
 		# The debris shield broke or ran out: the pieces fall away.
 		passive_stacks = 0

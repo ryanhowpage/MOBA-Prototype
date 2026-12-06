@@ -171,6 +171,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Fires a homing round at the enemy Voyager nearest the cursor within %s m for %s damage." % [rng, dmg]
 		"light_delay":
 			s = "Marks the enemy Voyager nearest the cursor within %s m. After %s s you reappear behind them and hit them for %s damage, +%d%% for each of your Slip hits on them meanwhile." % [rng, _n(a.delay), dmg, roundi(a.slip_bonus * 100.0)]
+		"arc_turret":
+			s = "Builds an Arc Turret up to %s m away. After %s s it pulses for %s damage within %s m, then zaps an enemy within %s m every %s s for %s (+%s%% NRG) energy damage, aiming first at an enemy Voyager that hit you. It has %s health, takes half damage from minions and stays until destroyed. Up to %d stand at once; another replaces the oldest. It deals %d%% damage to towers." % [rng, _n(a.build_time), dmg, rad, _n(a.bolt_range), _n(a.bolt_interval), _ranked(a, "bolt_damage", "bolt_damage_per_rank", rank), _n(a.bolt_ap_ratio * 100.0), _ranked(a, "build_hp", "build_hp_per_rank", rank), maxi(a.max_builds, 1), roundi(a.tower_share * 100.0)]
+		"blast_wall":
+			s = "After %s s, slams up a %s m wall up to %s m away, across your aim, for %s s. Enemies on its line take %s damage and are %s; everyone on it is pushed to the nearer side. It blocks walking, dashes and blinks for everyone, you and allies included, and stops the first skillshot that reaches it. Attacks pass." % [_n(a.delay), _n(a.wall_length), rng, dur, dmg, ("stunned for %s s" % _n(a.stun_duration)) if a.stun_duration > 0.0 else ("slowed by %d%% for %s s" % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)])]
+		"tripwire":
+			s = "Throws a mine up to %s m. It arms after %s s and hides from enemies. An enemy Voyager or large monster within %s m sets it off for %s damage in %s m and a %d%% slow for %s s. Holds %d charges; up to %d mines, each lasting %s s." % [rng, _n(a.arm_time), _n(a.trigger_radius), dmg, rad, roundi(a.slow_pct * 100.0), _n(a.slow_duration), maxi(a.charges, 1), maxi(a.max_builds, 1), _n(a.mine_life)]
+		"keystone":
+			s = "Drops a Keystone pylon up to %s m away. After %s s it lands for %s damage within %s m, then stands for %s s with a %s m field. Enemies in the field are slowed by %d%%. Your constructs in the field can't be damaged, turrets fire twice as fast, and walls and mines placed in it arm at once. The pylon has %s health; destroying it ends the field." % [rng, _n(a.delay), dmg, rad, dur, _n(a.field_radius), roundi(a.field_slow_pct * 100.0), _ranked(a, "build_hp", "build_hp_per_rank", rank)]
 		"wall":
 			s = "After %s s, raises a %s m scaffold wall at the cursor (up to %s m away) for %s s. Enemy shots that reach it stop; units walk through." % [_n(a.delay), _n(a.wall_length), rng, dur]
 			if a.regen_pct > 0.0:

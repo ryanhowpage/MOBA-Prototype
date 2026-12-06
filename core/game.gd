@@ -150,6 +150,9 @@ func _refresh_walk_circles() -> void:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+	# Truss's Blast Wall blocks walking for everyone while it stands.
+	if not Construct.barriers.is_empty():
+		_walk_circles.append_array(Construct.blast_circles())
 
 
 const ROCK_GRID_REACH := 3.0
