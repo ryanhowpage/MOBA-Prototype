@@ -27,6 +27,12 @@ PY
     then return; fi
     journalctl -u "$UNIT" --since '-30s' -o cat | sed -n 's/.*tick [0-9]*, \([0-9]*\) players,.*/\1/p' | tail -1
 }
+# The old deploy's rule: the journal's last player count in 30 s, 0 when none is logged.
+journal_players() {
+    local n
+    n=$(journalctl -u "$UNIT" --since '-30s' -o cat | sed -n 's/.*tick [0-9]*, \([0-9]*\) players,.*/\1/p' | tail -1)
+    echo "${n:-0}"
+}
 invocation() { systemctl show "$UNIT" -p InvocationID --value; }
 
 if [[ "$NEW" != --resume ]]; then
@@ -75,14 +81,19 @@ flock -u 9
 if ! systemctl is-active --quiet "$UNIT"; then
     sudo /usr/bin/systemctl start "$UNIT" || true
 fi
-fresh_status() {
-    [[ -f "/run/moba/$PORT.json" ]] && (( $(date +%s) - $(stat -c %Y "/run/moba/$PORT.json") <= 10 ))
+# True when the running server process was started without --status-file:
+# a build or service file from before drain support, which ignores markers.
+legacy_process() {
+    local pid
+    pid=$(systemctl show "$UNIT" -p MainPID --value)
+    [[ -n "$pid" && "$pid" != 0 && -r "/proc/$pid/cmdline" ]] || return 1
+    ! tr '\0' '\n' < "/proc/$pid/cmdline" | grep -q -- '^--status-file='
 }
 deadline=$((SECONDS + WAIT))
 while [[ -n "$old" && "$(invocation)" == "$old" ]] && systemctl is-active --quiet "$UNIT"; do
     # A build from before drain support writes no status file and ignores the
     # drain marker: restart it the old way, once its journal shows nobody in a match.
-    if ! fresh_status && [[ "$(occupancy || true)" == 0 || -z "$(occupancy || true)" ]]; then
+    if legacy_process && [[ "$(journal_players)" == 0 ]]; then
         echo "$UNIT runs a build without drain support and is empty; restarting it"
         rm -f "/run/moba/$PORT.drain"
         sudo /usr/bin/systemctl restart "$UNIT"

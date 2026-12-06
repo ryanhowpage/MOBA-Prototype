@@ -769,10 +769,14 @@ func _process(delta: float) -> void:
 	if _human_count() > 0 or not _spectators.is_empty():
 		_occupied_ms = now
 	elif _is_draining():
-		get_tree().quit(0)
+		# Empty for a second first, so refusals already sent (and pending
+		# handshakes) reach their clients before the socket closes.
+		if now - _occupied_ms >= 1000 and _pending.is_empty():
+			print("DedicatedServer: drained, exiting")
+			_quit_clean()
 	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
 		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
-		get_tree().quit(0)
+		_quit_clean()
 	if status_file != "" and (now >= _status_due or phase != _reported_phase):
 		_write_status()
 		_reported_phase = phase
@@ -1044,6 +1048,8 @@ func _is_draining() -> bool:
 func _refuse_during_drain(peer_id: int) -> bool:
 	if not _is_draining():
 		return false
+	# Keeps the process up for the drain grace second after this refusal.
+	_occupied_ms = Time.get_ticks_msec()
 	_reject.rpc_id(peer_id, "This Match Is Restarting For An Update. Pick Another Match.")
 	_flush()
 	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
@@ -2605,6 +2611,15 @@ func _back_to_lobby() -> void:
 		_reset_spectator(_spectators[peer_id])
 	_update_countdown()
 	get_tree().reload_current_scene()
+
+
+## Exits with code 0 after removing the status file, so the lobby service
+## stops listing this match straight away.
+func _quit_clean() -> void:
+	if status_file != "":
+		DirAccess.remove_absolute(status_file)
+		status_file = ""
+	get_tree().quit(0)
 
 
 func _write_status() -> void:

@@ -21,6 +21,7 @@ EnvironmentFile=/etc/moba/%i.env
 # stdbuf: print each log line straight away, so the journal (and the deploy
 # health check) sees it.
 ExecStartPre=/usr/bin/rm -f /run/moba/${PORT}.drain
+ExecStopPost=/usr/bin/rm -f /run/moba/${PORT}.json /run/moba/${PORT}.drain
 ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --status-file=/run/moba/${PORT}.json --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS} $EXTRA_ARGS
 Restart=always
 RestartSec=3

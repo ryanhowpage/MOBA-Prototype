@@ -79,7 +79,9 @@ if command -v ufw >/dev/null; then
 fi
 
 systemctl daemon-reload
-systemctl enable --now moba-lobby.service
+systemctl enable moba-lobby.service >/dev/null
+# Stateless HTTP: restarting it picks up new code and settings without touching matches.
+systemctl restart moba-lobby.service
 # One instance per box: make sure the other one stays off.
 systemctl disable --now moba-update@$OTHER.timer moba-server@$OTHER >/dev/null 2>&1 || true
 for inst in $INST; do
