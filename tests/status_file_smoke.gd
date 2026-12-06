@@ -1,0 +1,84 @@
+extends Node
+## Launch the real dedicated server and client. Pass --port=N for an isolated test slot.
+var children: Array[int] = []
+var status_path := ""
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--wait-status="):
+			wait_for_server.call_deferred(arg.trim_prefix("--wait-status="))
+			return
+	run.call_deferred()
+
+
+func wait_for_server(path: String) -> void:
+	var started := Time.get_ticks_msec()
+	while not FileAccess.file_exists(path):
+		if Time.get_ticks_msec() - started > 45000:
+			get_tree().quit(1)
+			return
+		await get_tree().create_timer(0.05).timeout
+	get_tree().change_scene_to_file("res://tests/client_smoke.tscn")
+
+
+func launch(scene: String, args: Array) -> int:
+	var command := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), scene, "--"])
+	command.append_array(PackedStringArray(args))
+	var pid := OS.create_process(OS.get_executable_path(), command)
+	if pid > 0:
+		children.append(pid)
+	return pid
+
+
+func read_status() -> Dictionary:
+	if not FileAccess.file_exists(status_path):
+		return {}
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(status_path))
+	return parsed if parsed is Dictionary else {}
+
+
+func run() -> void:
+	var port := 7787
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.get_slice("=", 1))
+	status_path = ProjectSettings.globalize_path("user://status_smoke_%d.json" % OS.get_process_id())
+	var port_arg := "--port=%d" % port
+	var client := launch("res://tests/status_file_smoke.tscn", [port_arg, "--wait-status=" + status_path])
+	var server := launch("res://net/server.tscn", [port_arg, "--quick-draft", "--exit-when-idle=3",
+		"--match-name=Smoke", "--status-file=" + status_path])
+	var started := Time.get_ticks_msec()
+	while read_status().is_empty() and Time.get_ticks_msec() - started < 45000:
+		await get_tree().create_timer(0.1).timeout
+	var status := read_status()
+	if status.get("pid") != server or status.get("port") != port or status.get("name") != "Smoke" or status.get("phase") != "lobby":
+		finish(false, "missing initial lobby status")
+		return
+	started = Time.get_ticks_msec()
+	while read_status().get("players", 0) != 1 and Time.get_ticks_msec() - started < 15000:
+		await get_tree().create_timer(0.1).timeout
+	if read_status().get("players") != 1:
+		finish(false, "missing connected player")
+		return
+	# A graceful ENet disconnect lets the server observe departure immediately.
+	while OS.is_process_running(client) and Time.get_ticks_msec() - started < 150000:
+		await get_tree().create_timer(0.1).timeout
+	if OS.is_process_running(client):
+		finish(false, "client did not finish")
+		return
+	started = Time.get_ticks_msec()
+	while OS.is_process_running(server) and Time.get_ticks_msec() - started < 16000:
+		await get_tree().create_timer(0.1).timeout
+	finish(not OS.is_process_running(server) and read_status().get("players") == 0,
+		"server reported departure and exited when idle")
+
+
+func finish(ok: bool, detail: String) -> void:
+	for pid in children:
+		if OS.is_process_running(pid):
+			OS.kill(pid)
+	if FileAccess.file_exists(status_path):
+		DirAccess.remove_absolute(status_path)
+	print(("PASS " if ok else "FAIL ") + detail)
+	get_tree().quit(0 if ok else 1)

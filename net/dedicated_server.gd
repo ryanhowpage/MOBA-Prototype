@@ -405,6 +405,18 @@ var _pending := {}
 var _units_by_id := {}
 var _next_id := 1
 var _tick := 0
+var status_file := ""
+var match_name := "Match"
+var autoplay_bots := false
+var idle_timeout := 0
+var _started_at := 0
+var _occupied_ms := 0
+var _status_due := 0
+var _reported_phase := ""
+var _frame_ms := PackedFloat32Array()
+var _last_frame_us := 0
+var _stats_start_us := 0
+var _cpu_start := -1.0
 var _stats_left := STATS_INTERVAL
 var _roster_left := 0.0
 var _restart_left := -1.0
@@ -512,6 +524,10 @@ func start_server() -> Error:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	is_server = true
+	_started_at = int(Time.get_unix_time_from_system())
+	_occupied_ms = Time.get_ticks_msec()
+	_stats_start_us = Time.get_ticks_usec()
+	_cpu_start = _cpu_seconds()
 	# Nobody looks at the server's screen: skip bars, plates, model animation
 	# and idle particles (see Game.presentation).
 	Game.presentation = false
@@ -557,7 +573,13 @@ func _read_args() -> void:
 			"spectator-delay":
 				spectator_delay = clampf(value.to_float(), 0.0, 600.0)
 			"record":
-				record_replays = true
+				record_replays = value != "false"
+			"status-file":
+				status_file = value
+			"exit-when-idle":
+				idle_timeout = maxi(value.to_int(), 0)
+			"match-name":
+				match_name = value
 			"replay-dir":
 				replay_dir = value if value != "" else replay_dir
 				record_replays = true
@@ -574,7 +596,8 @@ func _read_args() -> void:
 					map_id = ""
 			"tick-rate":
 				tick_rate = clampi(value.to_int(), 10, 60)
-			"quick-draft":
+			"quick-draft", "autoplay-bots":
+				autoplay_bots = autoplay_bots or key == "autoplay-bots"
 				# For testing: near-instant countdown, bots and final look.
 				draft_rules = DRAFT_RULES.duplicate()
 				draft_rules.lobby_countdown = 0.5
@@ -732,6 +755,23 @@ func _process(delta: float) -> void:
 	_server_tick(delta)
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
+	var now := Time.get_ticks_msec()
+	if _human_count() > 0 or not _spectators.is_empty():
+		_occupied_ms = now
+	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
+		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
+		get_tree().quit(0)
+	if status_file != "" and (now >= _status_due or phase != _reported_phase):
+		_write_status()
+		_reported_phase = phase
+		_status_due = now + 2000
+	if _stats_left != INF and _last_frame_us > 0:
+		_frame_ms.append((t0 - _last_frame_us) / 1000.0)
+	_last_frame_us = t0
+	_stats_left -= delta
+	if _stats_left <= 0.0:
+		_stats_left = STATS_INTERVAL
+		_print_stats()
 
 
 ## Benchmarks only (tests/bench_server.gd): when on, every snapshot, private,
@@ -838,10 +878,6 @@ func _server_tick(delta: float) -> void:
 				_send(peer_id, &"_props", [pp])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
-	_stats_left -= delta
-	if _stats_left <= 0.0:
-		_stats_left = STATS_INTERVAL
-		_print_stats()
 
 
 ## Sends rpc `method` with `args` to `peer_id`. Spectators' messages wait
@@ -1184,6 +1220,9 @@ func _update_countdown() -> void:
 
 
 func _lobby_process(delta: float) -> void:
+	if autoplay_bots and _human_count() == 0 and is_instance_valid(_scene) and not _seats.is_empty():
+		_start_draft()
+		return
 	if _countdown < 0.0:
 		return
 	_countdown -= delta
@@ -2533,6 +2572,36 @@ func _back_to_lobby() -> void:
 	get_tree().reload_current_scene()
 
 
+func _write_status() -> void:
+	var pending := status_file + ".tmp"
+	var file := FileAccess.open(pending, FileAccess.WRITE)
+	if file == null:
+		push_warning("Cannot write server status: " + pending)
+		return
+	var status := {"port": port, "name": match_name, "phase": phase, "players": _human_count(),
+		"spectators": _spectators.size(), "max_players": mini(max_players, team_count() * seats_per_team()),
+		"map": current_map(), "team_size": seats_per_team(), "protocol": PROTOCOL_VERSION,
+		"build": BuildInfo.label(), "pid": OS.get_process_id(), "started_at": _started_at,
+		"updated": int(Time.get_unix_time_from_system())}
+	var written := file.store_string(JSON.stringify(status))
+	file.close()
+	if not written or DirAccess.rename_absolute(pending, status_file) != OK:
+		push_warning("Cannot publish server status: " + status_file)
+
+
+static func _cpu_seconds() -> float:
+	if OS.get_name() != "Linux":
+		return -1.0
+	var file := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if file == null:
+		return -1.0
+	var line := file.get_line()
+	var fields := line.substr(line.rfind(")") + 2).split(" ")
+	if fields.size() < 13:
+		return -1.0
+	return (fields[11].to_float() + fields[12].to_float()) / 100.0
+
+
 func _print_stats() -> void:
 	var line := "DedicatedServer: tick %d, %d players, %d units, %.0f fps" % [
 		_tick, _peers.size(), Game.units.size(), Engine.get_frames_per_second()]
@@ -2542,6 +2611,20 @@ func _print_stats() -> void:
 		line += ", %.1f KB/s sent" % (sent / 1024.0 / STATS_INTERVAL)
 		if spectator_delay > 0.0 and not _spectators.is_empty():
 			line += ", spectators %.0f s behind (%d messages held)" % [spectator_delay, _spec_queue.size()]
+	if not _frame_ms.is_empty():
+		_frame_ms.sort()
+		var total := 0.0
+		for sample in _frame_ms:
+			total += sample
+		line += ", frame avg %.2f ms, p99 %.2f ms, max %.2f ms" % [total / _frame_ms.size(),
+			_frame_ms[ceili(_frame_ms.size() * 0.99) - 1], _frame_ms[-1]]
+		_frame_ms.clear()
+	var now_us := Time.get_ticks_usec()
+	var cpu := _cpu_seconds()
+	if cpu >= 0 and _cpu_start >= 0:
+		line += ", cpu %.1f%%" % ((cpu - _cpu_start) * 1e8 / maxi(1, now_us - _stats_start_us))
+	_stats_start_us = now_us
+	_cpu_start = cpu
 	print(line)
 
 
