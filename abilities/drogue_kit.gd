@@ -114,7 +114,6 @@ static func pod_spike(c, a: AbilityData, dir: Vector3) -> void:
 	var start := Vector3(origin.x, 0.0, origin.z)
 	var end := start + flat_dir * a.cast_range
 	var dmg := AbilityRunner.scaled_damage(c, a)
-	Game.emit_fx("area_land", c, end, {"ability": a})
 	for e in Game.enemies_of(c.team):
 		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:
 			continue
@@ -184,7 +183,6 @@ static func drop_landed(c) -> void:
 	if a == null:
 		return
 	var at := Vector3(c.global_position.x, 0.0, c.global_position.z)
-	Game.emit_fx("area_land", c, at, {"ability": a})
 	var dmg := AbilityRunner.scaled_damage(c, a)
 	for e in Game.enemies_of(c.team):
 		if not is_instance_valid(e) or e.is_structure or e.is_ward or not e.alive or not e.targetable:

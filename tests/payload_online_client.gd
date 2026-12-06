@@ -1,7 +1,7 @@
 extends "res://tests/charge_online_client.gd"
 ## Online Payload: Paint's recasts work on the client (spots 2 and 3 aren't
 ## blocked by the cooldown) and Overwatch's attack speed reaches the client.
-## Run charge_online_server.tscn with -- --quick-draft --port=P, then this
+## Run charge_online_server.tscn with -- --quick-draft --map=prime --port=P, then this
 ## with -- --port=P.
 
 

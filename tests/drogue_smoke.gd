@@ -134,6 +134,27 @@ func _ready() -> void:
 	check(c.global_position.distance_to(Vector3(8.0, 0.0, 6.0)) < 1.0, "Drop lands on the last seen spot when the target vanishes")
 	t.targetable = true
 	check(not c.cast("R", Vector3.RIGHT * 30.0), "Drop needs an enemy Voyager within 18 m")
+	# Drop comes down from the air: an enemy Blast Wall in between doesn't stop it.
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.caster = t
+	wall.team = t.team
+	wall.ability = c.abilities.R
+	wall.delay = 0.0
+	wall.duration = 4.0
+	wall.a = Vector3(5, 0, -3)
+	wall.b = Vector3(5, 0, 3)
+	Game.world.add_child(wall)
+	await get_tree().create_timer(0.1).timeout
+	c.position = Vector3.ZERO
+	t.position = Vector3.RIGHT * 10.0
+	c.cooldowns.R = 0.0
+	c.mana = c.max_mana
+	c.cast("R", t.position)
+	DrogueKit.track_drop(c)
+	c._tick_long_jump(2.0)
+	check(c.global_position.distance_to(t.global_position) < 1.0, "Drop lands past a Blast Wall within 12 m (%.1f m off)" % c.global_position.distance_to(t.global_position))
+	wall.queue_free()
 
 	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

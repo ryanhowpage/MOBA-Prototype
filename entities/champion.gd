@@ -2837,7 +2837,10 @@ func _tick_long_jump(delta: float) -> void:
 		return
 	var from := global_position
 	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
-	teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
+	# A long jump comes down from the air: it lands past a Blast Wall at any
+	# range (only short blinks stop at one).
+	super.teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
+	reset_model_motion()
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
