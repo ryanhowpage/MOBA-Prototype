@@ -7,7 +7,10 @@ extends Node
 ## 2. Not when two other enemies stand by the target and no ally is near it.
 ## 3. Yes again once an ally stands by the target to follow him in.
 ## 4. Not while Drogue himself is at half health or less.
-## 5. Not on a healthy target the Drop can't come close to killing.
+## 5. Not on a healthy target the Drop can't come close to killing, nor on
+##    one whose shield or Kinetic Resist keeps it out of reach.
+## 6. Ripcord dives onto or behind a target only when healthy and not
+##    outnumbered there.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -103,6 +106,30 @@ func _run() -> void:
 	kite.hp = kite.max_hp
 	await _frames(1)
 	_check(not bot._drop_worth(drop, dist, 1.0), "not on a full-health target the Drop can't come close to killing")
+	# Just above 35%: killable by raw damage only if resists and shields are ignored.
+	var raw := AbilityRunner.damage_against(AbilityRunner.scaled_damage(drogue, drop), kite, drop)
+	kite.hp = minf(kite.max_hp * 0.36, raw * 1.2)
+	kite.max_hp = maxf(kite.max_hp, kite.hp / 0.36)
+	var old_armor := kite.armor
+	kite.armor = 0.0
+	_check(kite.hp >= kite.max_hp * 0.35 and bot._drop_worth(drop, dist, 1.0), "drops when the Drop kills through no armor or shield")
+	kite.armor = 150.0
+	_check(not bot._drop_worth(drop, dist, 1.0), "not when 150 Kinetic Resist keeps the Drop short")
+	kite.armor = 0.0
+	kite.shield = raw
+	_check(not bot._drop_worth(drop, dist, 1.0), "not when a shield keeps the Drop short")
+	kite.shield = 0.0
+	kite.armor = old_armor
+
+	print("\n== Ripcord")
+	_check(bot._ripcord_dive_ok(spot, 1.0), "Ripcord dives with allies around the target")
+	_check(not bot._ripcord_dive_ok(spot, 0.45), "not at 45% health")
+	_put(vesper, far + Vector3(1, 0, 1))
+	_put(units["monolith"], far + Vector3(2, 0, 2))
+	_put(ballast, spot + Vector3(2.0, 0, 1.0))
+	_put(coil, spot + Vector3(-2.0, 0, -1.0))
+	await _frames(1)
+	_check(not bot._ripcord_dive_ok(spot, 1.0), "not into two guards with no ally near")
 
 
 func _open_spot(brain) -> Vector3:

@@ -2426,16 +2426,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, champ.global_position)
 			"ripcord":
 				if champ.slow_time > 0.0 and dist < 6.0:
-					if hp_ratio < 0.4:
-						if _leap_away(enemy):
-							return true
-					elif enemy.is_champion:
+					# Slowed next to an enemy: shed the slow onto the target only
+					# when the dive is safe, else shed it running away.
+					if enemy.is_champion and _ripcord_dive_ok(enemy.global_position, hp_ratio):
 						return champ.cast(k, enemy.global_position)
-				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q") \
-						and hp_ratio > 0.5 and _enemy_champions_near(enemy.global_position, 6.0) - 1 <= _ally_champions_near(enemy.global_position, 8.0):
+					if _leap_away(enemy):
+						return true
+				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q"):
 					# Step behind the target for Pod Spike's second hit.
 					var behind_spot: Vector3 = enemy.global_position + enemy.global_position.direction_to(champ.global_position) * -1.5
-					if not _in_enemy_tower_range(behind_spot, 0.0):
+					if _ripcord_dive_ok(behind_spot, hp_ratio):
 						return champ.cast(k, behind_spot)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
@@ -2805,7 +2805,6 @@ func _enemies_near(p: Vector3, dist: float) -> int:
 	return n
 
 
-## Visible enemy Voyagers within `dist` of `p` (Parsec Jump's landing).
 ## Drogue's Drop: he lands up to 18 m away, so judge the fight where he
 ## lands. He is healthy, the target is an enemy Voyager outside its tower,
 ## nearly dead to the Drop (or already low), and the enemies around it don't
@@ -2816,10 +2815,20 @@ func _drop_worth(a: AbilityData, dist: float, hp_ratio: float) -> bool:
 	if _in_enemy_tower_range(enemy.global_position, 1.0):
 		return false
 	var drop_dmg := AbilityRunner.damage_against(AbilityRunner.scaled_damage(champ, a), enemy, a)
-	if not (enemy.hp < enemy.max_hp * 0.35 or enemy.hp <= drop_dmg * 1.3):
+	drop_dmg = champ.damage_after_resist(drop_dmg, enemy, AbilityRunner.damage_type_of(a))
+	if not (enemy.hp < enemy.max_hp * 0.35 or enemy.hp + enemy.shield <= drop_dmg * 1.3):
 		return false
 	var guards := _enemy_champions_near(enemy.global_position, 7.0) - 1
 	return guards <= _ally_champions_near(enemy.global_position, 10.0)
+
+
+## Drogue's Ripcord onto or behind a target at `spot`: only while he is
+## above half health, `spot` is outside enemy tower range, and the enemies
+## around it don't outnumber his allies there.
+func _ripcord_dive_ok(spot: Vector3, hp_ratio: float) -> bool:
+	if hp_ratio <= 0.5 or _in_enemy_tower_range(spot, 0.0):
+		return false
+	return _enemy_champions_near(spot, 6.0) - 1 <= _ally_champions_near(spot, 8.0)
 
 
 ## Allied champions (not counting this bot) within `dist` of `p`.
@@ -2832,6 +2841,7 @@ func _ally_champions_near(p: Vector3, dist: float) -> int:
 	return n
 
 
+## Visible enemy Voyagers within `dist` of `p` (Parsec Jump's landing).
 func _enemy_champions_near(p: Vector3, dist: float) -> int:
 	var n := 0
 	for e in _visible_enemies():
