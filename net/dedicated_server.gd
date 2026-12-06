@@ -411,6 +411,20 @@ var _pending := {}
 var _units_by_id := {}
 var _next_id := 1
 var _tick := 0
+var status_file := ""
+var match_name := "Match"
+var autoplay_bots := false
+var idle_timeout := 0
+var _started_at := 0
+var _occupied_ms := 0
+var _status_due := 0
+var _reported_phase := ""
+var _frame_ms := PackedFloat32Array()
+var _busy_start_us := 0
+var _busy_ms := PackedFloat32Array()
+var _last_frame_us := 0
+var _stats_start_us := 0
+var _cpu_start := -1.0
 var _stats_left := STATS_INTERVAL
 var _roster_left := 0.0
 var _restart_left := -1.0
@@ -518,6 +532,13 @@ func start_server() -> Error:
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	is_server = true
+	_started_at = int(Time.get_unix_time_from_system())
+	_occupied_ms = Time.get_ticks_msec()
+	_stats_start_us = Time.get_ticks_usec()
+	_cpu_start = _cpu_seconds()
+	if _stats_left != INF:
+		get_tree().process_frame.connect(_begin_busy_frame)
+		get_tree().physics_frame.connect(_begin_busy_frame)
 	# Nobody looks at the server's screen: skip bars, plates, model animation
 	# and idle particles (see Game.presentation).
 	Game.presentation = false
@@ -563,7 +584,13 @@ func _read_args() -> void:
 			"spectator-delay":
 				spectator_delay = clampf(value.to_float(), 0.0, 600.0)
 			"record":
-				record_replays = true
+				record_replays = value != "false"
+			"status-file":
+				status_file = value
+			"exit-when-idle":
+				idle_timeout = maxi(value.to_int(), 0)
+			"match-name":
+				match_name = value
 			"replay-dir":
 				replay_dir = value if value != "" else replay_dir
 				record_replays = true
@@ -580,7 +607,8 @@ func _read_args() -> void:
 					map_id = ""
 			"tick-rate":
 				tick_rate = clampi(value.to_int(), 10, 60)
-			"quick-draft":
+			"quick-draft", "autoplay-bots":
+				autoplay_bots = autoplay_bots or key == "autoplay-bots"
 				# For testing: near-instant countdown, bots and final look.
 				draft_rules = DRAFT_RULES.duplicate()
 				draft_rules.lobby_countdown = 0.5
@@ -689,7 +717,7 @@ func _start_recording() -> void:
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
 		"team_count": team_count(), "team_names": comp.team_names.duplicate(),
 		"started_at": Time.get_datetime_string_from_system(true)}
-	if not _rec.open(replay_dir, header):
+	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
@@ -730,6 +758,11 @@ func _prune_replays() -> void:
 ## and every answer waited a whole extra tick. Packets are flushed right
 ## away instead of waiting for the next frame's poll. On a client this node
 ## only flushes, so orders sent this frame leave now, not a frame later.
+func _begin_busy_frame() -> void:
+	if _busy_start_us == 0:
+		_busy_start_us = Time.get_ticks_usec()
+
+
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
@@ -738,6 +771,32 @@ func _process(delta: float) -> void:
 	_server_tick(delta)
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
+	var now := Time.get_ticks_msec()
+	if _human_count() > 0 or not _spectators.is_empty():
+		_occupied_ms = now
+	elif _is_draining():
+		# Empty for a second first, so refusals already sent (and pending
+		# handshakes) reach their clients before the socket closes.
+		if now - _occupied_ms >= 1000 and _pending.is_empty():
+			print("DedicatedServer: drained, exiting")
+			_quit_clean()
+	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
+		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
+		_quit_clean()
+	if status_file != "" and (now >= _status_due or phase != _reported_phase):
+		_write_status()
+		_reported_phase = phase
+		_status_due = now + 2000
+	if _stats_left != INF and _last_frame_us > 0:
+		_frame_ms.append((t0 - _last_frame_us) / 1000.0)
+		if _busy_start_us > 0:
+			_busy_ms.append((Time.get_ticks_usec() - _busy_start_us) / 1000.0)
+	_busy_start_us = 0
+	_last_frame_us = t0
+	_stats_left -= delta
+	if _stats_left <= 0.0:
+		_stats_left = STATS_INTERVAL
+		_print_stats()
 
 
 ## Benchmarks only (tests/bench_server.gd): when on, every snapshot, private,
@@ -844,10 +903,6 @@ func _server_tick(delta: float) -> void:
 				_send(peer_id, &"_props", [pp])
 		if not watch.is_empty():
 			_send(peer_id, &"_watch", [watch])
-	_stats_left -= delta
-	if _stats_left <= 0.0:
-		_stats_left = STATS_INTERVAL
-		_print_stats()
 
 
 ## Sends rpc `method` with `args` to `peer_id`. Spectators' messages wait
@@ -984,6 +1039,28 @@ static func _draft_summary(d: Draft) -> Dictionary:
 		bans.append(row.map(func(c): return c.display_name if c != null else ""))
 	return {"format": Competition.FORMAT_TOURNAMENT if d.tournament else Competition.FORMAT_STANDARD,
 		"picks": picks, "bans": bans}
+
+
+## A drain marker only counts if it was made after this process started, so
+## a marker left behind (an older service file that doesn't delete it, or a
+## rollback) can't make a fresh server refuse everyone and exit at once.
+func _is_draining() -> bool:
+	if status_file == "":
+		return false
+	var marker := status_file.get_basename() + ".drain"
+	return FileAccess.file_exists(marker) and FileAccess.get_modified_time(marker) >= _started_at
+
+
+func _refuse_during_drain(peer_id: int) -> bool:
+	if not _is_draining():
+		return false
+	# Keeps the process up for the drain grace second after this refusal.
+	_occupied_ms = Time.get_ticks_msec()
+	_reject.rpc_id(peer_id, "This Match Is Restarting For An Update. Pick Another Match.")
+	_flush()
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	transport.get_peer(peer_id).peer_disconnect_later()
+	return true
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -1190,6 +1267,9 @@ func _update_countdown() -> void:
 
 
 func _lobby_process(delta: float) -> void:
+	if autoplay_bots and _human_count() == 0 and is_instance_valid(_scene) and not _seats.is_empty():
+		_start_draft()
+		return
 	if _countdown < 0.0:
 		return
 	_countdown -= delta
@@ -2574,6 +2654,45 @@ func _back_to_lobby() -> void:
 	get_tree().reload_current_scene()
 
 
+## Exits with code 0 after removing the status file, so the lobby service
+## stops listing this match straight away.
+func _quit_clean() -> void:
+	if status_file != "":
+		DirAccess.remove_absolute(status_file)
+		status_file = ""
+	get_tree().quit(0)
+
+
+func _write_status() -> void:
+	var pending := status_file + ".tmp"
+	var file := FileAccess.open(pending, FileAccess.WRITE)
+	if file == null:
+		push_warning("Cannot write server status: " + pending)
+		return
+	var status := {"port": port, "name": match_name, "phase": phase, "players": _human_count(),
+		"spectators": _spectators.size(), "max_players": mini(max_players, team_count() * seats_per_team()),
+		"map": current_map(), "team_size": seats_per_team(), "protocol": PROTOCOL_VERSION,
+		"build": BuildInfo.label(), "pid": OS.get_process_id(), "started_at": _started_at,
+		"updated": int(Time.get_unix_time_from_system())}
+	var written := file.store_string(JSON.stringify(status))
+	file.close()
+	if not written or DirAccess.rename_absolute(pending, status_file) != OK:
+		push_warning("Cannot publish server status: " + status_file)
+
+
+static func _cpu_seconds() -> float:
+	if OS.get_name() != "Linux":
+		return -1.0
+	var file := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if file == null:
+		return -1.0
+	var line := file.get_line()
+	var fields := line.substr(line.rfind(")") + 2).split(" ")
+	if fields.size() < 13:
+		return -1.0
+	return (fields[11].to_float() + fields[12].to_float()) / 100.0
+
+
 func _print_stats() -> void:
 	var line := "DedicatedServer: tick %d, %d players, %d units, %.0f fps" % [
 		_tick, _peers.size(), Game.units.size(), Engine.get_frames_per_second()]
@@ -2583,6 +2702,33 @@ func _print_stats() -> void:
 		line += ", %.1f KB/s sent" % (sent / 1024.0 / STATS_INTERVAL)
 		if spectator_delay > 0.0 and not _spectators.is_empty():
 			line += ", spectators %.0f s behind (%d messages held)" % [spectator_delay, _spec_queue.size()]
+	if not _frame_ms.is_empty():
+		_frame_ms.sort()
+		var total := 0.0
+		for sample in _frame_ms:
+			total += sample
+		line += ", frame avg %.2f ms, p99 %.2f ms, max %.2f ms" % [total / _frame_ms.size(),
+			_frame_ms[ceili(_frame_ms.size() * 0.99) - 1], _frame_ms[-1]]
+		var slow := 0
+		for sample in _frame_ms:
+			if sample > 40.0:
+				slow += 1
+		line += ", slow frames %d/%d" % [slow, _frame_ms.size()]
+		_frame_ms.clear()
+	if not _busy_ms.is_empty():
+		_busy_ms.sort()
+		var busy_sum := 0.0
+		for sample in _busy_ms:
+			busy_sum += sample
+		line += ", processing avg %.3f ms, p99 %.3f ms, max %.3f ms" % [
+			busy_sum / _busy_ms.size(), _busy_ms[ceili(_busy_ms.size() * 0.99) - 1], _busy_ms[-1]]
+		_busy_ms.clear()
+	var now_us := Time.get_ticks_usec()
+	var cpu := _cpu_seconds()
+	if cpu >= 0 and _cpu_start >= 0:
+		line += ", cpu %.1f%%" % ((cpu - _cpu_start) * 1e8 / maxi(1, now_us - _stats_start_us))
+	_stats_start_us = now_us
+	_cpu_start = cpu
 	print(line)
 
 
@@ -2642,6 +2788,8 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
+	if _refuse_during_drain(peer_id):
+		return
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
@@ -2684,6 +2832,8 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
+	if _refuse_during_drain(peer_id):
+		return
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)

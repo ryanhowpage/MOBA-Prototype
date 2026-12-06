@@ -661,6 +661,8 @@ func _refresh() -> void:
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager draft  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
+	if net.match_name != "" and net.match_name != "Match":
+		_title.text = net.match_name + "  ·  " + _title.text
 	_draw_settings()
 	_draw_comp()
 	_grid.get_parent().get_parent().visible = drafting
