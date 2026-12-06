@@ -724,6 +724,20 @@ Rivet doesn't see why fighting should need a different tool, and still clocks in
 
 **Ties:** Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.
 
+## Roche, The Tidal Limit
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter | Halcyon | The shattered moon fields, on salvage runs | None yet |
+
+**In-game lore:** A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew.
+
+Roche flew salvage runs through the shattered moon fields, the rings left where a moon came too close to its planet and was torn apart. Out there nothing is wasted: every scrap of power drifting loose belongs to whoever can catch it.
+
+Roche learned to catch it mid-fight, pulling the energy out of an enemy's repairs and shields and passing it to the crew. A broken ring of moon debris orbits them now, filling with light every time they take something back. Halcyon calls it salvage. The other side calls it theft.
+
+**Ties:** Story owner to check against canon (draft from the Roche v3 design).
+
 ## Rover, Home's first explorer
 
 | Class | Faction | Base | Bonds |
@@ -835,6 +849,33 @@ Tachyon trained on Kestrel's gunnery range in the months after the Flare of 38, 
 Her rounds land a beat before she pulls the trigger, and she has been trying to catch up with her own shots ever since. She treats it as a discipline: if the round has already landed, she has to make sure she fires it. Spall holds the firing line beside her, and Photon trades notes with her on what light does at the edges.
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
+
+## Vela, Solar-wind Gunner
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | None yet |
+
+**In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
+
+**Ties:** Story owner to check against canon (draft from the Vela v1 design).
+## Truss, Field engineer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | None yet |
+
+**In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
+
+Truss is a Halcyon construction drone, one of thousands that built the outer ring, and the only one that kept working after the Darkening. With his crew gone, he bolted a firing position together in the dark corridor in four minutes flat, and the crews behind it lived.
+
+Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished.
+
+**Ties:** None yet (story owner to check against canon).
 
 ## Umbra, The Eclipse
 

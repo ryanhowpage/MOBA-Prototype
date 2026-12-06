@@ -652,6 +652,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"tidal_tithe":
+			_place(enemy, p.global_position + Vector3(2.0, 0, 0))
+			for i in 8:
+				RocheKit.tick(p, 0.05)
+			ok = enemy.heal_cut_pct() >= pd.tithe_pct - 0.001
+		"trade_wind":
+			p.add_timed_stats("smoke_as", {"attack_speed_pct": 0.5}, 5.0)
+			ok = is_equal_approx(VelaKit.move_bonus(p), 0.5 * pd.tw_ms_per_as)
+			p.timed_stats.erase("smoke_as")
+			p.recalculate_stats()
 		"designator":
 			var hp0: float = enemy.hp
 			PayloadKit.paint_target(p, enemy)
@@ -865,6 +875,22 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			if ok:
 				img.take_damage(100.0, enemy)
 				_check(not img.alive or img.is_queued_for_deletion(), label + ": a hit on the afterimage is wasted and breaks it")
+		"dug_in":
+			for t in TrussBuild.of(p):
+				t._end(null)
+			for w in Construct.of_kind("blast", p):
+				w._finish()
+			await _wait(pd.stack_duration + 0.5)
+			var hp_max0: float = p.max_hp
+			var nrg0: float = p.ability_power
+			var q: AbilityData = p.abilities["Q"]
+			TrussKit.execute(p, q, me + Vector3(0, 0, -2.0), Vector3(0, 0, -1))
+			await _wait(0.4)
+			ok = p.passive_stacks == 1 and p.max_hp > hp_max0 + 1.0 and p.ability_power > nrg0 + 1.0
+			for t in TrussBuild.of(p):
+				t._end(null)
+			await _wait(pd.stack_duration + 0.4)
+			ok = ok and p.passive_stacks == 0 and absf(p.max_hp - hp_max0) < 0.5
 		"repairs":
 			p.hp = p.max_hp * 0.5
 			p._last_damaged_at = -100.0
@@ -1400,6 +1426,50 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(Construct.clip_dash(enemy.team, from, to), to) > 0.5, label + ": an enemy dash across it stops at the fence")
 			for n in fences:
 				n.queue_free()
+		"arc_turret":
+			await _wait(a.build_time + 0.15)
+			var turrets := TrussBuild.of(p, "turret")
+			_check(turrets.size() == 1 and turrets[0].built, label + ": builds a turret")
+			_check(enemy.hp < hp_before, label + ": the build pulse hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			var hp_pulse: float = enemy.hp
+			await _wait(a.bolt_interval + 0.2)
+			_check(enemy.hp < hp_pulse, label + ": the turret zaps the enemy (%d -> %d)" % [int(hp_pulse), int(enemy.hp)])
+			for t in TrussBuild.of(p):
+				t._end(null)
+		"blast_wall":
+			await _wait(a.delay + 0.1)
+			var blasts := Construct.of_kind("blast", p)
+			_check(blasts.size() == 1 and blasts[0]._up, label + ": raises the wall")
+			_check(enemy.hp < hp_before, label + ": the rise hits the enemy on its line (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			if not blasts.is_empty():
+				var bw: Construct = blasts[0]
+				await _wait(0.4)
+				_check(bw.seg_dist(enemy.global_position) > 0.45, label + ": pushes the enemy off its line (%.2f m)" % bw.seg_dist(enemy.global_position))
+				var mid: Vector3 = (bw.a + bw.b) * 0.5
+				_check(Construct.blocks(p.team, mid - fwd * 3.0 + Vector3(0, 1, 0), mid + fwd * 3.0 + Vector3(0, 1, 0)), label + ": stops the first skillshot (even your own)")
+				_check(not Construct.blocks(enemy.team, mid + fwd * 3.0, mid - fwd * 3.0), label + ": lets later skillshots through")
+				_check(_flat(Construct.clip_dash(p.team, mid - fwd * 3.0, mid + fwd * 3.0), mid + fwd * 3.0) > 0.5, label + ": stops your own dash across it")
+				_check(_flat(Construct.clip_dash(enemy.team, mid + fwd * 3.0, mid - fwd * 3.0), mid - fwd * 3.0) > 0.5, label + ": stops an enemy dash across it")
+				var walker: Vector3 = mid - fwd * 1.5
+				for i in 60:
+					walker = game.slide_past_rocks(walker, walker + fwd * 0.08, 0.5)
+				_check((walker - mid).dot(fwd) < -0.3, label + ": blocks walking through it (%.2f m)" % (walker - mid).dot(fwd))
+				bw._finish()
+		"tripwire":
+			_check(TripwireMine.of(p).size() == 1, label + ": throws a mine")
+			await _wait(a.arm_time + 0.4)
+			_check(enemy.hp < hp_before and TripwireMine.of(p).is_empty(), label + ": an enemy Voyager on it sets it off (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.slow_time > 0.0, label + ": the blast slows")
+		"keystone":
+			await _wait(a.delay + 0.2)
+			var pylons := TrussBuild.of(p, "pylon")
+			_check(pylons.size() == 1, label + ": drops the pylon")
+			_check(enemy.hp < hp_before, label + ": the landing hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			await _wait(0.3)
+			_check(enemy.slow_time > 0.0, label + ": enemies in the field are slowed")
+			_check(TrussKit.in_field(p, enemy.global_position), label + ": the field covers the landing spot")
+			for t in TrussBuild.of(p):
+				t._end(null)
 		"wall":
 			await _wait(a.delay + 0.1)
 			var walls: Array = game.world.get_children().filter(func(n): return n is Construct and n.kind == "wall")
@@ -1871,6 +1941,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(enemy.hp < hp_before, label + ": the cascade hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		"twin_overclock", "hot_mags":
 			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
+		"turn_the_tide":
+			_check(p.shield > 0.0 or ally.shield > 0.0, label + ": shields an ally or you")
+		"tidebind":
+			_check(p.roche_tether != null, label + ": tethers the enemy Voyager")
+		"roche_limit":
+			var zones := Game.world.get_children().filter(func(n): return n is FieldEffect and n.ability != null and n.ability.kit_zone == "roche_limit")
+			_check(not zones.is_empty(), label + ": opens its zone")
+		"unfurl":
+			_check(p.haste_time > 0.0 and p.vela_sail_ready, label + ": hastes and readies Full Sail")
+		"tack":
+			await _wait(0.4)
+			_check(_flat(p.global_position, me) > 0.5, label + ": dashes")
+		"solar_sail":
+			_check(VelaKit.solar_on(p) and VelaKit.reach_bonus(p) >= a.attack_range_bonus, label + ": stretches attack range")
 		"paint":
 			# Paint: a strike spot lands on the enemy after its delay.
 			var strikes: Array = game.world.get_children().filter(func(n): return n is DelayedStrike)

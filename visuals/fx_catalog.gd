@@ -140,6 +140,11 @@ const RECIPES := {
 	"drydock:E": ["FFB020", "FFFFFF", "rivets", "chevrons", "implode", ""],
 	"drydock:R": ["FFE070", "5FFFB0", "rivets", "hex", "nova", ""],
 	"passive:drydock": ["FFD060", "5FFFB0", "rivets", "", "ring", ""],
+	"truss:Q": ["4CFF9A", "FFB000", "arcs", "grid", "pillar", "bolt"],
+	"truss:W": ["3EE08A", "FFB000", "panels", "chevrons", "burst", ""],
+	"truss:E": ["5CFFB0", "FFC040", "static", "dots", "implode", ""],
+	"truss:R": ["44F090", "FFB000", "field", "hex", "crown", ""],
+	"passive:truss": ["60E8A0", "FFB000", "scrap", "", "ring", ""],
 	# Comet: glacier blue and white ice streaming off a comet ("comet").
 	"comet:Q": ["9FE3FF", "FFFFFF", "comet", "", "burst", "spear"],
 	"comet:W": ["C8F2FF", "7FD8FF", "comet", "cracks", "crown", ""],
@@ -510,6 +515,28 @@ const RECIPES := {
 	"passive:strafe/both_shot": ["FF6A1A", "A8ECFF", "tracers", "", "burst", "bolt"],
 	"passive:strafe/tally": ["F27333", "FFFFFF", "tracers", "", "ring", ""],
 	"passive:strafe/true_shot": ["FFFFFF", "FF6A1A", "tracers", "", "burst", "bolt"],
+	# Roche (DEV): pale moon silver-teal on the "moonchips" motif (chips of
+	# a torn moon ring drawn inward like a tide). Theft streams are silver;
+	# Roche Limit is a wide ring of debris with an inward pull.
+	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "cracks", "burst", "knife"],
+	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "waves", "wings", ""],
+	"roche:E": ["7FC4BE", "E8F0F2", "moonchips", "", "implode", ""],
+	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "vortex", "nova", ""],
+	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "", "ring", ""],
+	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "spiral", ""],
+	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "", "burst", "bolt"],
+	"passive:roche/tether": ["7FC4BE", "FFFFFF", "moonchips", "", "sigil", ""],
+	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif
+	# (foil scraps streaming off on the solar wind). Sail Shot is a long
+	# pale lance with gold sparks at each unit it pierces; Solar Sail lights
+	# her up gold.
+	"vela:Q": ["A6E4FF", "F2C14E", "sails", "", "burst", "lance"],
+	"vela:W": ["BDEBFF", "F2C14E", "sails", "", "wings", ""],
+	"vela:E": ["8FD8FF", "FFFFFF", "sails", "chevrons", "ring", ""],
+	"vela:R": ["F2C14E", "A6E4FF", "sails", "rings", "crown", ""],
+	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "", "ring", ""],
+	"passive:vela/full_sail": ["F2C14E", "FFFFFF", "sails", "", "burst", "bolt"],
+	"passive:vela/solar_stack": ["FFD878", "A6E4FF", "sails", "", "spiral", ""],
 	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,

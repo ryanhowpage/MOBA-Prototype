@@ -238,9 +238,13 @@ signal disconnected
 ## 87: teleport parity applies to pets and other units as well as champions.
 ## 88: Null's Fade center strip (cone bw) and burst charge timers in private state.
 ## 89: "signal_marked" effect events (Hush's Dead Air).
-## 90: Payload and Drogue: paint pips, Overwatch, High Orbit and Radar Blackout
-##     in private state, and the Drop warning (FLAGS2 bit 20).
-const PROTOCOL_VERSION := 90
+## 90: Truss: "truss" (turret, pylon) and "mine" unit kinds, "blast" walls,
+##     truss_* effect events.
+## 91: Vela's private Full Sail flag, Solar Sail stacks and end time.
+## 92: Roche's private Tidal Mass bank ("tide_bank").
+## 93: Payload and Drogue: paint pips, Overwatch, High Orbit and Radar Blackout
+##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
+const PROTOCOL_VERSION := 93
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1709,6 +1713,20 @@ func _describe(u) -> Dictionary:
 		d.max_life = u.max_life
 		d.sight = u.sight_radius
 		d.max_hp = u.max_hp
+	elif u is TrussBuild:
+		# Truss's Arc Turret or Keystone pylon: attackable, seen like any unit.
+		d.kind = "truss"
+		d.role = u.role
+		d.max_hp = u.max_hp
+		d.life = u.life if u.life < INF else -1.0
+		d.fr = u.ability.field_radius if u.ability != null else 0.0
+	elif u is TripwireMine:
+		# Truss's mine: hidden from enemies like a ward (the snapshot only
+		# carries units the receiving team can see).
+		d.kind = "mine"
+		d.life = u.life
+		d.max_life = u.max_life
+		d.tr = u.ability.trigger_radius if u.ability != null else 1.2
 	elif u is ShelterDome:
 		d.kind = "shelter"
 		d.max_hp = u.max_hp
@@ -1846,6 +1864,12 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["reload"] = c.strafe_reload_until
 		state["mags_end"] = c.timed_stats.get("hot_mags", {}).get("until", 0.0)
 		state["overclock_end"] = c.timed_stats.get("twin_overclock", {}).get("until", 0.0)
+	if VelaKit.owns(c):
+		state["sail"] = c.vela_sail_ready
+		state["solar"] = c.vela_solar_stacks
+		state["solar_end"] = c.timed_stats.get(VelaKit.SOLAR_KEY, {}).get("until", 0.0)
+	if RocheKit.owns(c):
+		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
 	if PayloadKit.owns(c):
 		# Laser Designator pips: attacks toward the next paint.
 		state["paint_n"] = c.attack_counter
@@ -2216,10 +2240,12 @@ func _ground_effect(n) -> Dictionary:
 		team = n.team
 		fx = {"k": "cons", "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
 			"x1": n.a.x, "z1": n.a.z, "x2": n.b.x, "z2": n.b.z, "r": n.radius,
-			"delay": maxf(0.0, n.delay - n._time), "dur": n.duration, "st": n.fx_style,
+			"delay": maxf(0.0, n.delay - n._time), "dur": n.duration - maxf(0.0, n._time - n.delay), "st": n.fx_style,
 			"src": _id_of(n.caster), "dst": _id_of(n.target),
 			"sr": n.ability.radius if n.ability != null else 0.0}
-		if n.kind in ["wall", "ring", "star", "fence"]:
+		if n.kind == "blast" and n.spent:
+			fx["sp"] = true
+		if n.kind in ["wall", "ring", "star", "fence", "blast"]:
 			# Built things show to both teams (counterplay).
 			return {"team": team, "x": pos.x, "z": pos.z, "fx": fx, "all": true}
 		if is_instance_valid(n.target):

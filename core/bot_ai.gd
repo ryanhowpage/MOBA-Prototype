@@ -1889,6 +1889,62 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"pin_down":
 				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
 					return champ.cast(k, _predict(dist / a.speed))
+			"turn_the_tide":
+				# Roche: cleanse a disabled ally first, else shield the lowest
+				# ally once the bank has something in it.
+				var pick = null
+				var low := 1.0
+				for u in Game.units:
+					if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+						continue
+					if Game.flat_dist(champ.global_position, u.global_position) > a.cast_range:
+						continue
+					if u.stun_time > 0.0 or u.silence_time > 0.0 or u.is_rooted():
+						pick = u
+						break
+					var ratio: float = u.hp / maxf(u.max_hp, 1.0)
+					if ratio < low and ratio < 0.6:
+						low = ratio
+						pick = u
+				if pick != null and (pick.stun_time > 0.0 or pick.silence_time > 0.0 or pick.is_rooted() or champ.roche_bank >= 60.0 or low < 0.35):
+					return champ.cast(k, pick.global_position)
+			"tidebind":
+				# Roche: drain a shielded Voyager, or slow a diver. Not when low.
+				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.3 and (enemy.shield > 0.0 or dist < 3.5):
+					return champ.cast(k, enemy.global_position)
+			"roche_limit":
+				# Roche: two or more enemy Voyagers in reach, or a diver on an ally.
+				if enemy.is_champion and dist <= a.radius:
+					var inside := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= a.radius:
+							inside += 1
+					if inside >= 2 or enemy.hp < enemy.max_hp * 0.4:
+						return champ.cast(k, champ.global_position)
+			"unfurl":
+				# Vela: escape a diver or when hurt; chase a fleeing low Voyager.
+				if enemy.is_champion and (dist < 3.0 or hp_ratio < 0.4 \
+						or (enemy.hp < enemy.max_hp * 0.35 and not champ.in_attack_range(enemy) and dist < champ.attack_range + 4.0)):
+					return champ.cast(k, champ.global_position)
+			"tack":
+				# Vela: sidestep once Sail Shot is on cooldown (Tack cuts it), or
+				# hop away from a diver. Never toward a tower.
+				if enemy.is_champion and dist <= champ.attack_range + 3.0 and (dist < 2.5 or champ.cooldowns.get("Q", 0.0) > a.refund_q_seconds):
+					var away: Vector3 = enemy.global_position.direction_to(champ.global_position)
+					var side := Vector3(-away.z, 0.0, away.x) * (1.0 if randf() < 0.5 else -1.0)
+					var step: Vector3 = (away if dist < 2.5 else (side + away * 0.3).normalized()) * a.cast_range
+					var dest: Vector3 = champ.global_position + step
+					if not _in_enemy_tower_range(dest, 0.0):
+						return champ.cast(k, dest)
+			"solar_sail":
+				# Vela: teamfights, or a low target just out of reach.
+				if enemy.is_champion and dist <= champ.attack_range + a.attack_range_bonus + 2.0:
+					var near := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= 8.0:
+							near += 1
+					if near >= 2 or (enemy.hp < enemy.max_hp * 0.4 and not champ.in_attack_range(enemy)):
+						return champ.cast(k, champ.global_position)
 			"twin_overclock":
 				if enemy.is_champion and champ.in_attack_range(enemy):
 					var nearby := 0
@@ -2127,6 +2183,40 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and (enemy.hp < enemy.max_hp * 0.6 or _numbers_advantage() >= 0) \
 						and not _in_enemy_tower_range(enemy.global_position, 0.0):
 					return champ.cast(k, enemy.global_position)
+			"arc_turret":
+				# Truss: keep turrets up between us and the enemy, and move them
+				# forward (a new one replaces the oldest) as the fight moves.
+				var turrets := TrussBuild.of(champ, "turret")
+				var stale: bool = turrets.size() >= maxi(a.max_builds, 1) and Game.flat_dist(turrets[0].global_position, champ.global_position) > 8.0
+				if dist <= a.cast_range + a.bolt_range and (turrets.size() < maxi(a.max_builds, 1) or stale or (enemy.is_champion and dist <= a.bolt_range)):
+					var spot: Vector3 = champ.global_position.lerp(enemy.global_position, 0.45 if not enemy.is_champion else 0.3)
+					if not _in_enemy_tower_range(spot, 1.0):
+						return champ.cast(k, spot)
+			"blast_wall":
+				# Behind a fleeing enemy Voyager, or between us and a diver.
+				# It blocks allies too, so never across our own side's path.
+				if enemy.is_champion and dist <= a.cast_range + 2.0:
+					var away: Vector3 = champ.global_position.direction_to(enemy.global_position)
+					away.y = 0.0
+					if enemy.hp < enemy.max_hp * 0.45 and Construct.moving_toward(enemy, enemy.global_position + away * 4.0) and dist + 2.0 <= a.cast_range:
+						return champ.cast(k, enemy.global_position + away * 2.0)
+					if dist < 3.5 and hp_ratio < 0.6:
+						return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
+			"tripwire":
+				# Under an enemy Voyager that can't step off it in time.
+				if enemy.is_champion and dist <= a.cast_range and (enemy.slow_time > 0.0 or enemy.is_stunned() or enemy.root_until > Game.match_time):
+					return champ.cast(k, enemy.global_position)
+				if enemy.is_champion and dist <= a.cast_range * 0.6 and champ.charges_ready(k) >= maxi(a.charges, 1):
+					return champ.cast(k, _predict(0.4))
+			"keystone":
+				# Two or more enemy Voyagers bunched in reach, or holding our
+				# position when hurt.
+				var bunch := 0
+				for other in _visible_enemies():
+					if other.is_champion and Game.flat_dist(other.global_position, enemy.global_position) <= a.radius:
+						bunch += 1
+				if enemy.is_champion and dist <= a.cast_range and (bunch >= 2 or (hp_ratio < 0.4 and champ.passive_stacks >= 1)):
+					return champ.cast(k, enemy.global_position if bunch >= 2 else champ.global_position.lerp(enemy.global_position, 0.4))
 			"wall":
 				# Block their shots: a wall between us and an enemy Voyager.
 				if enemy.is_champion and dist <= 10.0 and dist >= 3.0:
