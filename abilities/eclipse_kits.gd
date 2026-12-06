@@ -115,15 +115,24 @@ static func add_eclipse(c, amount: float) -> void:
 		Game.emit_fx("passive", c, null, {"effect": "penumbra"})
 
 
-## A cut owned by `owner` stopped `prevented` healing or shield on `target`.
-static func on_cut(owner, target, prevented: float, _shield_gain: bool) -> void:
-	if prevented <= 0.0 or owner.puppet:
+## True while Debris Field hands out redistributed healing or shield, so
+## a second (enemy) Debris Field can still cut it without paying it out again.
+static var _splashing := false
+
+
+## The winning cut `key`, owned by `owner`, stopped `prevented` healing or
+## shield on `target`. Only the effect that won pays out: Penumbra and Full
+## Eclipse turn blocked healing (not shields) into Eclipse shield, and only
+## Debris Field redistributes to Kessler's allies.
+static func on_cut(owner, target, prevented: float, shield_gain: bool, key := "") -> void:
+	if prevented <= 0.0 or owner.puppet or _splashing:
 		return
 	if is_umbra(owner):
-		# Penumbra / Full Eclipse: blocked healing feeds the Eclipse shield.
-		add_eclipse(owner, prevented)
+		if not shield_gain and (key == "penumbra" or key == "full_eclipse"):
+			add_eclipse(owner, prevented)
 	elif is_kessler(owner):
-		_debris_splash(owner, target, prevented, _shield_gain)
+		if key == "debris_field":
+			_debris_splash(owner, target, prevented, shield_gain)
 
 
 static func _totality(c, a: AbilityData) -> void:
@@ -306,12 +315,14 @@ static func _debris_splash(k, target, prevented: float, shield_gain: bool) -> vo
 		if allies.is_empty():
 			return
 		var share := prevented / float(allies.size())
+		_splashing = true
 		for u in allies:
 			if shield_gain:
 				u.shield += share * u.shield_gain_mult()
 				u.shield_time = maxf(u.shield_time, 2.0)
 			else:
 				u.heal(share, k)
+		_splashing = false
 		return
 
 

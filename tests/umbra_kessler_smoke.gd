@@ -76,13 +76,60 @@ func _shared_rule() -> void:
 	e.heal(100.0, e)
 	check(e.hp == hp0, "a full block stops all healing")
 	check(u.shield > 99.0, "healing Umbra blocks feeds his Eclipse shield (%.0f)" % u.shield)
+	var us := u.shield
 	e.grant_shield(100.0, 2.0)
 	check(e.shield == 0.0 and e.heal_block_time > 0.0, "a full block stops shields too and shows as eclipsed")
+	check(is_equal_approx(u.shield, us), "a blocked shield (no healing) gives Umbra no Eclipse shield (%.0f -> %.0f)" % [us, u.shield])
 	Game.match_time += 4.0
 	e._tick_heal_cuts()
 	check(e.heal_cuts.is_empty() and e.heal_block_time == 0.0, "cuts end on time")
 	u.queue_free()
 	e.queue_free()
+	await frames(2)
+	await _winner_pays()
+
+
+## Only the cut that wins pays out, and overlapping Debris Fields don't chain.
+func _winner_pays() -> void:
+	var k := voyager("kessler", Game.TEAM_BLUE, Vector3(-30, 0, 10))
+	var ka := voyager("kite", Game.TEAM_BLUE, Vector3(-30, 0, 11))
+	var k2 := voyager("kessler", Game.TEAM_RED, Vector3(-29, 0, 10))
+	var ea := voyager("glass", Game.TEAM_RED, Vector3(-29, 0, 11))
+	var all := [k, ka, k2, ea]
+	reset(all)
+	var w: AbilityData = k.abilities["W"]
+	var f1 := FieldEffect.new()
+	f1.setup(k, 0.0, w)
+	add_child(f1)
+	f1.global_position = Vector3(-29.5, 0, 10.5)
+	var f2 := FieldEffect.new()
+	f2.setup(k2, 0.0, k2.abilities["W"])
+	add_child(f2)
+	f2.global_position = Vector3(-29.5, 0, 10.5)
+	k.set_meta("debris_fields", [f1])
+	k2.set_meta("debris_fields", [f2])
+	# Syndrome's 100% shield lock wins over Debris Field: no splash.
+	ea.add_heal_cut("debris_field", w.zone_cut_pct, 3.0, k)
+	ea.add_heal_cut("kessler_syndrome", 1.0, 3.0, k, false, true)
+	ka.shield = 0.0
+	ea.grant_shield(100.0, 2.0)
+	check(ea.shield == 0.0 and ka.shield == 0.0, "a shield stopped by Kessler Syndrome isn't splashed to allies (%.0f)" % ka.shield)
+	# Opposing fields: each team's healing is cut by the other field once.
+	ka.add_heal_cut("debris_field", w.zone_cut_pct, 3.0, k2)
+	k.add_heal_cut("debris_field", w.zone_cut_pct, 3.0, k2)
+	ea.heal_cuts.erase("kessler_syndrome")
+	ka.hp = 100.0
+	k.hp = 100.0
+	ea.hp = 100.0
+	k2.hp = 100.0
+	ea.heal(200.0, ea)
+	var gained := (ka.hp - 100.0) + (k.hp - 100.0)
+	check(gained > 0.0 and k2.hp == 100.0, "overlapping enemy Debris Fields don't bounce healing back (blue +%.0f, red Kessler +%.0f)" % [gained, k2.hp - 100.0])
+	check(not EclipseKits._splashing, "the splash guard resets")
+	f1.queue_free()
+	f2.queue_free()
+	for v in all:
+		v.queue_free()
 	await frames(2)
 
 

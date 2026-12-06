@@ -3347,7 +3347,7 @@ func add_heal_cut(key: String, pct: float, duration: float, owner = null, heals 
 	if not old.is_empty() and float(old.until) > Game.match_time and float(old.pct) > pct:
 		until = maxf(until, float(old.until))
 		pct = float(old.pct)
-	heal_cuts[key] = {"pct": pct, "until": until, "heals": heals, "shields": shields, "owner": owner}
+	heal_cuts[key] = {"key": key, "pct": pct, "until": until, "heals": heals, "shields": shields, "owner": owner}
 	_tick_heal_cuts()
 
 
@@ -3384,7 +3384,7 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
-		EclipseKits.on_cut(o, self, prevented, shield_gain)
+		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")))
 
 
 func _tick_heal_cuts() -> void:
