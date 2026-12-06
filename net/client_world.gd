@@ -53,6 +53,9 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
+## (Overwatch shortened it) moves the existing warning instead of adding one.
+var _strikes := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -1188,6 +1191,12 @@ func _on_effects(effects: Array) -> void:
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)
 			"dstrike":
+				var sid: int = int(fx.get("sid", 0))
+				var known = _strikes.get(sid) if sid != 0 else null
+				if known != null and is_instance_valid(known) and not known._landed:
+					# Resent after Overwatch cut its delay: land at the new time.
+					known.delay = known._time + float(fx.get("dl", 0.5))
+					continue
 				var ds := DelayedStrike.new()
 				ds.team = fx.team
 				ds.mode = "unit" if fx.get("unit", false) else "point"
@@ -1204,6 +1213,11 @@ func _on_effects(effects: Array) -> void:
 					continue
 				add_child(ds)
 				ds.global_position = Vector3(fx.x, 0.0, fx.z)
+				if sid != 0:
+					for k in _strikes.keys():
+						if not is_instance_valid(_strikes[k]):
+							_strikes.erase(k)
+					_strikes[sid] = ds
 			"beam":
 				var bm := BeamEffect.new()
 				bm.team = fx.team

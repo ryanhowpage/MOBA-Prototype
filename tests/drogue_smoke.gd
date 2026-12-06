@@ -122,8 +122,16 @@ func _ready() -> void:
 	t.targetable = false
 	t.position = Vector3(8.0, 0.0, 6.0)
 	DrogueKit.track_drop(c)
+	check(t.drop_marked_until == 0.0, "the warning goes away while the target can't be tracked")
+	# Seen again mid-flight: tracking resumes with the warning back on.
+	t.targetable = true
+	DrogueKit.track_drop(c)
+	check(t.drop_marked_until > Game.match_time and t.drop_marked_until <= Game.match_time + c.jump_time + 0.01, "the warning comes back when tracking resumes")
+	t.targetable = false
+	t.position = Vector3(8.0, 0.0, 9.0)
+	DrogueKit.track_drop(c)
 	c._tick_long_jump(2.0)
-	check(c.global_position.distance_to(Vector3.RIGHT * 8.0) < 1.0, "Drop lands on the last seen spot when the target vanishes")
+	check(c.global_position.distance_to(Vector3(8.0, 0.0, 6.0)) < 1.0, "Drop lands on the last seen spot when the target vanishes")
 	t.targetable = true
 	check(not c.cast("R", Vector3.RIGHT * 30.0), "Drop needs an enemy Voyager within 18 m")
 

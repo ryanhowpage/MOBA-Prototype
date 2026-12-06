@@ -165,6 +165,8 @@ static func track_drop(c) -> void:
 	if is_instance_valid(t) and t.alive and t.targetable and Game.can_see(c.team, t):
 		c.drogue_drop_last = Vector3(t.global_position.x, 0.0, t.global_position.z)
 		c.jump_dest = c.drogue_drop_last
+		# Seen again after a gap: the warning comes back for the rest of the flight.
+		t.drop_marked_until = Game.match_time + c.jump_time
 	elif is_instance_valid(t):
 		t.drop_marked_until = 0.0
 

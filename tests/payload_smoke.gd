@@ -78,6 +78,7 @@ func _ready() -> void:
 		if first_hit == 0.0:
 			first_hit = hp0 - t.hp
 	check(first_hit > 0.0 and is_equal_approx(hp0 - t.hp, first_hit), "overlapping spots don't stack")
+	check(c.payload_paint_hits.is_empty(), "hit records are dropped once every spot of the cast has landed")
 	clear_strikes()
 
 	# Repeat strikes of one cast on the same target deal 50%.
@@ -116,6 +117,7 @@ func _ready() -> void:
 	check(c.current_attack_speed() > as_before * 1.25, "Overwatch gives +30% attack speed")
 	pending._process(0.01)
 	check(is_equal_approx(pending.delay, 1.0), "Overwatch makes a pending strike land 0.25 s sooner")
+	check(pending.resync, "the shortened strike is flagged so clients get its new impact time")
 	clear_strikes()
 
 	# Evac: a dash that leaves a slow zone where it started.

@@ -63,6 +63,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	match a.kind:
 		"paint":
 			c.payload_paint_cast += 1
+			c.payload_paint_hits.clear()
 			c.payload_paint_left = maxi(a.paint_spots - 1, 0)
 			place_spot(c, a, point)
 		"overwatch":
@@ -123,6 +124,17 @@ static func paint_share(c, e, serial: int, a: AbilityData) -> float:
 		share = a.paint_repeat_mult
 	c.payload_paint_hits[id] = {"cast": serial, "t": now}
 	return share
+
+
+## A Paint strike of cast `serial` landed: once no spot of that cast is left
+## to place or still falling, its hit records are dropped.
+static func spot_resolved(c, serial: int) -> void:
+	if c == null or not is_instance_valid(c) or c.payload_paint_cast != serial or c.payload_paint_left > 0:
+		return
+	for n in Game.world.get_children():
+		if n is DelayedStrike and n.caster == c and n.paint_cast == serial and not n._landed:
+			return
+	c.payload_paint_hits.clear()
 
 
 static func on_death(c) -> void:

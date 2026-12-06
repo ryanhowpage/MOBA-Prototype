@@ -102,6 +102,11 @@ static func queued_on(t) -> int:
 	return n
 
 
+## Set when Overwatch shortened a pending strike: the server sends it again
+## (same "sid") so clients move their warning to the new impact time.
+var resync := false
+
+
 ## Seconds left before it lands (0 once it has).
 func time_left() -> float:
 	return maxf(0.0, delay - _time)
@@ -114,6 +119,7 @@ func _process(delta: float) -> void:
 		if cut > 0.0:
 			_cut = true
 			delay = maxf(_time, delay - cut)
+			resync = true
 	if mode == "unit":
 		if target != null and is_instance_valid(target) and target.alive:
 			global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
@@ -167,3 +173,5 @@ func _land() -> void:
 		AbilityRunner.hit(src, e, damage * share, ability)
 		if ability != null and ability.reveal_duration > 0.0 and is_instance_valid(e) and e.alive:
 			e.reveal_to(src.team if src != null and is_instance_valid(src) else team, ability.reveal_duration)
+	if paint_cast >= 0:
+		PayloadKit.spot_resolved(src, paint_cast)

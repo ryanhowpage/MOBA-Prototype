@@ -2283,7 +2283,7 @@ func _ground_effect(n) -> Dictionary:
 		team = n.team
 		fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
 			"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
-			"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop}
+			"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop, "sid": n.get_instance_id()}
 	elif n is BeamEffect:
 		# Quasar's beams: a line (two or three points; three when a lens
 		# bent it) or a channel that follows its caster's facing.
@@ -2332,6 +2332,9 @@ func _collect_effects() -> Array:
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
+		if n is DelayedStrike and n.resync:
+			n.resync = false
+			tr.sent = {}
 		var e: Dictionary
 		if n is AreaEffect or n is FieldEffect:
 			e = _zone_effect(n)
