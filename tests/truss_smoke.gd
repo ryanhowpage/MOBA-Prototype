@@ -78,6 +78,7 @@ func _ready() -> void:
 	# Voyager that just hit Truss first; idle camps are never pulled.
 	check(tur.sight_radius >= tur.ability.bolt_range, "the turret sees as far as it shoots (%.1f vs %.1f)" % [tur.sight_radius, tur.ability.bolt_range])
 	var tp := tur.global_position
+	var before := 0.0
 	minion.global_position = tp + Vector3(1.5, 0, 0)
 	foe.global_position = tp + Vector3(4.5, 0, 0)
 	check(TrussKit.bolt_target(tur) == foe, "a Voyager in range comes before a nearer minion")
@@ -101,6 +102,16 @@ func _ready() -> void:
 	camp.attack_target = t
 	check(TrussKit.bolt_target(tur) == camp, "a monster fighting Truss's team is targeted")
 	camp.queue_free()
+	# Practice Range dummies are enemy Voyagers: the turret shoots them.
+	var dummy := TrainingDummy.make(TrainingDummy.Kind.STATIONARY, 0.0)
+	add_child(dummy)
+	dummy.global_position = tp + Vector3(0, 0, -3)
+	dummy.home = dummy.global_position
+	check(TrussKit.bolt_target(tur) == dummy, "the turret shoots a Practice Range dummy")
+	before = dummy.hp
+	TrussKit.fire_bolt(tur, dummy)
+	check(dummy.hp < before, "a bolt damages the dummy (%.0f -> %.0f)" % [before, dummy.hp])
+	dummy.queue_free()
 	foe.global_position = Vector3(30, 0, 0)
 	t.last_hit_at = -100.0
 	await wait(0.05)
@@ -108,7 +119,7 @@ func _ready() -> void:
 	# Hot Coils: +50% pulse and bolt damage.
 	foe.global_position = tur.global_position + Vector3(3, 0, 0)
 	foe.energy_resist = 0.0
-	var before := foe.hp
+	before = foe.hp
 	TrussKit.fire_bolt(tur, foe)
 	var plain := before - foe.hp
 	t.talent_picks[10] = 1
