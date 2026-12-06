@@ -2431,16 +2431,14 @@ func _try_abilities(hp_ratio: float) -> bool:
 							return true
 					elif enemy.is_champion:
 						return champ.cast(k, enemy.global_position)
-				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q"):
+				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q") \
+						and hp_ratio > 0.5 and _enemy_champions_near(enemy.global_position, 6.0) - 1 <= _ally_champions_near(enemy.global_position, 8.0):
 					# Step behind the target for Pod Spike's second hit.
 					var behind_spot: Vector3 = enemy.global_position + enemy.global_position.direction_to(champ.global_position) * -1.5
 					if not _in_enemy_tower_range(behind_spot, 0.0):
 						return champ.cast(k, behind_spot)
 			"drop":
-				# An isolated, hurt enemy Voyager outside its tower, and not outnumbered.
-				if enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.5 \
-						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _numbers_advantage() >= 0 \
-						and _enemy_champions_near(enemy.global_position, 6.0) <= 2:
+				if _drop_worth(a, dist, hp_ratio):
 					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
@@ -2808,6 +2806,32 @@ func _enemies_near(p: Vector3, dist: float) -> int:
 
 
 ## Visible enemy Voyagers within `dist` of `p` (Parsec Jump's landing).
+## Drogue's Drop: he lands up to 18 m away, so judge the fight where he
+## lands. He is healthy, the target is an enemy Voyager outside its tower,
+## nearly dead to the Drop (or already low), and the enemies around it don't
+## outnumber the allies who can follow him in.
+func _drop_worth(a: AbilityData, dist: float, hp_ratio: float) -> bool:
+	if not (_enemy_valid() and enemy.is_champion) or dist > a.cast_range or hp_ratio <= 0.5:
+		return false
+	if _in_enemy_tower_range(enemy.global_position, 1.0):
+		return false
+	var drop_dmg := AbilityRunner.damage_against(AbilityRunner.scaled_damage(champ, a), enemy, a)
+	if not (enemy.hp < enemy.max_hp * 0.35 or enemy.hp <= drop_dmg * 1.3):
+		return false
+	var guards := _enemy_champions_near(enemy.global_position, 7.0) - 1
+	return guards <= _ally_champions_near(enemy.global_position, 10.0)
+
+
+## Allied champions (not counting this bot) within `dist` of `p`.
+func _ally_champions_near(p: Vector3, dist: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u != champ and u.team == champ.team \
+				and Game.flat_dist(u.global_position, p) <= dist:
+			n += 1
+	return n
+
+
 func _enemy_champions_near(p: Vector3, dist: float) -> int:
 	var n := 0
 	for e in _visible_enemies():
