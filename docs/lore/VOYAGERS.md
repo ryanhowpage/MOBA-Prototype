@@ -272,6 +272,20 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 **Ties:** Drydock and Crucible hold Kestrel's foundry front; Vigil's shards and Crucible's glass resonate.
 
+## Drogue, The Drop-Pod Jumper
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | None yet |
+
+**In-game lore:** Drogue rides a salvaged drop pod that should have burned up years ago. He goes up, comes down on one target, and walks away before the ring fades.
+
+The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.
+
+He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.
+
+**Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
+
 ## Drydock, The Mobile Yard
 
 | Class | Faction | Base | Bonds |
@@ -598,6 +612,20 @@ He arrives from far away, lands hard, and never once has he turned around to see
 
 **Ties:** Knocks targets up for Quasar's beam and for Goobler's landing.
 
+## Payload, The Orbital Spotter
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | None yet |
+
+**In-game lore:** Payload spots for the fire-support satellite that still answers Kestrel's old codes. She never sees what she calls down, only the red dot and the countdown.
+
+The satellite was supposed to be dead after the Darkening. Payload found it answering a handshake nobody else remembered, and has kept that link alive alone on patrol ever since.
+
+Kestrel wants the codes. Payload wants to know who is still on the other end, because sometimes the strikes land a little before she asks.
+
+**Ties:** Kestrel wants the satellite's codes; Payload wants to know who still answers on the other end.
+
 ## Perihelion, The Sun-Grazer
 
 | Class | Faction | Base | Bonds |
@@ -695,6 +723,20 @@ Rivet has spent fifteen years in Kestrel's docking bay, riveting hull plates on 
 Rivet doesn't see why fighting should need a different tool, and still clocks in at the docks every morning, war or not. Shear has worked the same shift for ten years and the two still argue about whose tool is louder. Bloom patches Rivet's dents with moss after every fight, and Rivet pretends to complain about it.
 
 **Ties:** Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.
+
+## Roche, The Tidal Limit
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter | Halcyon | The shattered moon fields, on salvage runs | None yet |
+
+**In-game lore:** A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew.
+
+Roche flew salvage runs through the shattered moon fields, the rings left where a moon came too close to its planet and was torn apart. Out there nothing is wasted: every scrap of power drifting loose belongs to whoever can catch it.
+
+Roche learned to catch it mid-fight, pulling the energy out of an enemy's repairs and shields and passing it to the crew. A broken ring of moon debris orbits them now, filling with light every time they take something back. Halcyon calls it salvage. The other side calls it theft.
+
+**Ties:** Story owner to check against canon (draft from the Roche v3 design).
 
 ## Rover, Home's first explorer
 
@@ -807,6 +849,33 @@ Tachyon trained on Kestrel's gunnery range in the months after the Flare of 38, 
 Her rounds land a beat before she pulls the trigger, and she has been trying to catch up with her own shots ever since. She treats it as a discipline: if the round has already landed, she has to make sure she fires it. Spall holds the firing line beside her, and Photon trades notes with her on what light does at the edges.
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
+
+## Vela, Solar-wind Gunner
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | None yet |
+
+**In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
+
+**Ties:** Story owner to check against canon (draft from the Vela v1 design).
+## Truss, Field engineer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | None yet |
+
+**In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
+
+Truss is a Halcyon construction drone, one of thousands that built the outer ring, and the only one that kept working after the Darkening. With his crew gone, he bolted a firing position together in the dark corridor in four minutes flat, and the crews behind it lived.
+
+Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished.
+
+**Ties:** None yet (story owner to check against canon).
 
 ## Umbra, The Eclipse
 

@@ -30,7 +30,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"overclocked",
-	"eclipsed", "shield_locked"]
+	"eclipsed", "shield_locked", "drop_marked"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -99,6 +99,8 @@ const FLAGS2 := {
 	# which they shipped without using.
 	"eclipsed": [22, "heal_block_time"],
 	"shield_locked": [23, "shield_lock_time"],
+	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"drop_marked": [20, "drop_marked_until"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -141,6 +143,7 @@ const COLORS := {
 	"fed": Color("9C8CFF"),
 	"night": Color("5F7BFF"),
 	"dual": Color("FFE6A0"),
+	"drop_marked": Color("FF8A3D"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -882,6 +885,14 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"drop_marked":
+			# Drogue's Drop is coming down here: a wide ember warning ring that
+			# keeps closing in at the feet and a falling streak overhead.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
+				"speed": 0.0, "size": 3.2})
+			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
+				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
+			n.add_child(Pulse.new())
 		"taunted":
 			# Parsec's Bulwark: a red-orange crosshair over the head and an
 			# angry ring at the feet; this unit can only go for the taunter.

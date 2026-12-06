@@ -396,6 +396,8 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy Voyager with an ability shields you and nearby allies (8 s cooldown) |
 | Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
+| Roche | Roche Limit: 7 m zone that hits, pulls 2 m and breaks shields on cast, then steals 50% of enemy healing and shielding inside and cleanses allies who enter | Tidal Tithe: enemy Voyagers within 6 m lose 20% of their healing and shielding to your lowest-health ally and your Tidal Mass bank |
+| Vela | Solar Sail: for 6 s, attacks reach 1.5 m farther, deal bonus energy damage, and each hit on a Voyager or monster gives 5% move speed (up to 5 stacks) | Trade Wind: bonus attack speed gives move speed (1% per 10%, up to 10%); after 3 s of moving, Full Sail's next attack reaches 1 m farther and hits harder |
 
 The other 18 Voyagers get their ultimates and passives next, in the same format.
 
@@ -414,7 +416,10 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: dash up to 4 m toward the cursor, reset your attack timer and empower your next attack |
+| Truss | Mage | Halcyon | Arc Turret: build a turret that pulses, then zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |
+| Payload | Marksman | Kestrel | Paint: up to three delayed ground strikes (every 3rd attack also paints a target) | Overwatch: attack speed, and every strike lands sooner | Evac: dash away behind a slow zone. Danger Close drops a beam from orbit after a 1.5 s warning |
+| Drogue | Assassin (melee) | Drifter | Pod Spike: short line strike that hits again from behind | Radar Blackout: unseen, next attack slows | Ripcord: shake off slows and dash. Drop lands on one enemy Voyager from out of sight |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
@@ -437,6 +442,8 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: blink and strike the nearest enemy within 3 m. A Voyager takedown within 3 s restores one use. Long Feedback (level 20) extends Q to 10 m. |
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
+| Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
+| Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
 
 
 On DEV, Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.

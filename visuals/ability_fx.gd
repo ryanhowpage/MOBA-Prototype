@@ -107,6 +107,10 @@ const MOTIFS := {
 	# Summit: chunky scree that drops hard, with snow flakes drifting after it.
 	"scree": {"tex": "square", "tex2": "flake", "g": Vector3(0, -9, 0), "size": 0.17, "life": 1.0, "speed": 3.4, "spin": true, "damping": 0.4},
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	# Payload: designator crosshair glints and red dots.
+	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
+	# Drogue: re-entry embers streaking down, scorched slashes.
+	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
 	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
 	# small dial rings.
@@ -114,6 +118,11 @@ const MOTIFS := {
 	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
 	# smoke behind it.
 	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
+	# Roche: moon-ring chips drawn inward like a tide, with silver dust.
+	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
+	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
+	# and floaty, streaming off rather than falling.
+	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).

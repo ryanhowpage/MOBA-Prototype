@@ -261,6 +261,11 @@ var permanent_max_hp := 0.0
 ## look lasts until, from its shock effect events.
 var passive_stacks := 0
 var passive_stack_left := 0.0
+## Truss's Dug In (TrussKit.tick_dug_in): next check, when a lost stack may
+## drop, and the level its bonus was built for.
+var dug_in_check := 0.0
+var dug_in_hold_until := 0.0
+var dug_in_level := 0
 var charged_until := 0.0
 ## Tachyon: the next auto-attack is a Pre-fire (Step Back), and Causality
 ## Loop's replays (AbilityData kind "replay") run for loop_time seconds.
@@ -389,6 +394,37 @@ var strafe_slide_ready := 0.0
 var strafe_pin_ready := 0.0
 var strafe_voyager_hit := -INF
 var strafe_camouflaged := false
+## Roche (RocheKit): Tidal Mass bank, stolen amounts waiting to pay out,
+## timers, last combat time and the Tidebind tether.
+var roche_bank := 0.0
+var roche_pool_heal := 0.0
+var roche_pool_shield := 0.0
+var roche_tick_left := 0.0
+var roche_payout_left := 0.0
+var roche_combat_at := -INF
+var roche_tether = null
+var roche_tether_left := 0.0
+var roche_tether_tick := 0.0
+## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
+var vela_move_time := 0.0
+var vela_sail_ready := false
+var vela_solar_stacks := 0
+var vela_last_pos := Vector3.ZERO
+## Payload (PayloadKit): Paint spots left in this cast, the cast's serial,
+## which units a Paint cast already struck, and the Laser Designator hit.
+var payload_paint_left := 0
+var payload_paint_cast := 0
+var payload_paint_hits := {}
+var payload_strike_hit: AbilityData = null
+## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
+## Orbit), Radar Blackout's empowered attack, and Drop's target.
+var drogue_combat_at := -100.0
+var drogue_orbit_shown := false
+var drogue_blackout := false
+var drogue_blackout_until := 0.0
+var drogue_drop_target = null
+var drogue_drop_last := Vector3.ZERO
+var drogue_drop_ability: AbilityData = null
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1015,6 +1051,10 @@ func is_dying() -> bool:
 
 
 func teleport_to(at: Vector3) -> void:
+	# Blinks (short hops) stop at Truss's Blast Wall; recalls and long
+	# teleports are not blinks.
+	if not puppet and not Construct.barriers.is_empty() and alive and Game.flat_dist(global_position, at) <= 12.0:
+		at = Construct.clip_blink(global_position, at)
 	super.teleport_to(at)
 	reset_model_motion()
 
@@ -1137,6 +1177,10 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if RocheKit.owns(self):
+		RocheKit.tick(self, delta)
+	if VelaKit.owns(self):
+		VelaKit.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -1188,6 +1232,8 @@ func _simulate(delta: float) -> void:
 		AbilityRunner.frost_pulse(self, fs)
 	if data != null and data.passive != null and data.passive.effect == "treads":
 		_tick_treads(delta)
+	if data != null and data.passive != null and data.passive.effect == "dug_in" and not puppet:
+		TrussKit.tick_dug_in(self, delta)
 	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
 		# The debris shield broke or ran out: the pieces fall away.
 		passive_stacks = 0
@@ -1252,9 +1298,13 @@ func _simulate(delta: float) -> void:
 		DuelKits.tick(self, delta)
 	if eclipse_kit:
 		EclipseKits.tick(self, delta)
+	if drogue_drop_target != null:
+		DrogueKit.track_drop(self)
 	if jump_time > 0.0:
 		_tick_long_jump(delta)
 		return
+	if data != null and data.passive != null and data.passive.effect == "high_orbit":
+		DrogueKit.tick(self)
 
 	if dashing:
 		if _tick_status(delta) and dashing:
@@ -1323,6 +1373,8 @@ func current_move_speed() -> float:
 	var s := super.current_move_speed()
 	if timed_stats.has("twin_overclock"):
 		s *= 1.0 + abilities.R.move_speed_pct
+	if VelaKit.owns(self):
+		s *= 1.0 + VelaKit.move_bonus(self)
 	if zerus != null:
 		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
@@ -1819,7 +1871,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
-		_recast_until.erase(key)
+		if not PayloadKit.keeps_recast(self, a):
+			_recast_until.erase(key)
 		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
 	if AbilityRunner.why_no_target(self, a, target_point) != "":
@@ -1918,6 +1971,10 @@ func _tick_charge(delta: float) -> void:
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var pet_was_up := pet_up()
+	if drogue_blackout:
+		DrogueKit.break_stealth(self)
+	if data != null and data.passive != null and data.passive.effect == "high_orbit":
+		a = DrogueKit.boosted(self, key, a)
 	_cast_serial += 1
 	if coma_frost > 0.0:
 		a = _coma_boost(a)
@@ -2540,6 +2597,9 @@ func _fire_passive(p: PassiveData, target) -> void:
 	var amt := p.amount_for(self)
 	var t_ok: bool = target != null and is_instance_valid(target) and target.alive and target.team != team
 	match eff:
+		"designator":
+			if t_ok:
+				PayloadKit.paint_target(self, target)
 		"bonus_damage":
 			if t_ok:
 				var before: float = target.hp
@@ -2777,7 +2837,10 @@ func _tick_long_jump(delta: float) -> void:
 		return
 	var from := global_position
 	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
-	teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
+	# A long jump comes down from the air: it lands past a Blast Wall at any
+	# range (only short blinks stop at one).
+	super.teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
+	reset_model_motion()
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
@@ -2787,6 +2850,8 @@ func _tick_long_jump(delta: float) -> void:
 	var r: AbilityData = abilities.get("R")
 	if r != null and r.kind == "transfer_orbit":
 		OrbitKit.on_landed(self, r)
+	if drogue_drop_ability != null:
+		DrogueKit.drop_landed(self)
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -2983,6 +3048,8 @@ func _release_attack(t) -> void:
 	if t.team != team:
 		last_attack_target = t
 		last_attack_at = Game.match_time
+	if drogue_blackout:
+		DrogueKit.break_stealth(self)
 	if not t.is_proc_target(true):
 		strafe_gun = ""
 		_deliver_attack(t, attack_damage, false, [], false, false)
@@ -2991,6 +3058,8 @@ func _release_attack(t) -> void:
 		return
 	if StrafeKit.owns(self):
 		StrafeKit.prepare_attack(self)
+	elif VelaKit.owns(self):
+		VelaKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -3322,9 +3391,10 @@ func heal(amount: float, source = null) -> void:
 ## Charged Slug and similar: while an empower with empower_range_pct is
 ## ready, the empowered attack reaches that share farther.
 func attack_reach_bonus() -> float:
+	var r := VelaKit.reach_bonus(self)
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
-		return attack_range * empower_ability.empower_range_pct
-	return 0.0
+		return r + attack_range * empower_ability.empower_range_pct
+	return r
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -3369,9 +3439,18 @@ func _strongest_cut(for_shields: bool) -> Dictionary:
 		var e: Dictionary = heal_cuts[k]
 		if float(e.until) <= Game.match_time or not bool(e.shields if for_shields else e.heals):
 			continue
-		if best.is_empty() or float(e.pct) > float(best.pct):
+		if best.is_empty() or float(e.pct) > float(best.pct) \
+				or (is_equal_approx(float(e.pct), float(best.pct)) and _cut_owner_dist(e) < _cut_owner_dist(best)):
 			best = e
 	return best
+
+
+## How far the owner of cut `e` stands (equal cuts go to the nearest owner).
+func _cut_owner_dist(e: Dictionary) -> float:
+	var o = e.get("owner")
+	if o == null or not is_instance_valid(o) or not (o is Node3D):
+		return INF
+	return Game.flat_dist(global_position, o.global_position)
 
 
 ## Tells the owner of the cut that stopped `prevented` healing (or shield)
@@ -3384,7 +3463,8 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
-		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")))
+		# Per-caster keys read "kind@id"; the kits match on the kind.
+		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")).get_slice("@", 0))
 
 
 func _tick_heal_cuts() -> void:
@@ -3429,6 +3509,10 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
+	if VelaKit.owns(self):
+		VelaKit.attack_landed(self, target)
+	if drogue_blackout:
+		DrogueKit.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3506,6 +3590,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
+		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
 		return
 	if Unit.pending_source is String and Unit.pending_source == "double_shot":
@@ -3514,6 +3600,9 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
+		# Tidal Mass (Roche): dealing damage keeps the bank from draining.
+		if RocheKit.owns(self):
+			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
 		_censer_heal(target)
 	if inventory != null:
@@ -3759,6 +3848,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if _amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
+		DrogueKit.note_combat(self, _source)
 	if _amount > 0.0:
 		_last_damaged_at = Game.match_time
 	var hitter = _source if (_source != null and is_instance_valid(_source)) else null
@@ -3789,6 +3880,15 @@ func _on_death(killer) -> void:
 		timed_stats.erase("hot_mags")
 		timed_stats.erase("twin_overclock")
 		recalculate_stats()
+	if RocheKit.owns(self):
+		RocheKit.reset(self)
+	if VelaKit.owns(self):
+		VelaKit.reset(self)
+		recalculate_stats()
+	if PayloadKit.owns(self):
+		PayloadKit.on_death(self)
+	if DrogueKit.owns(self):
+		DrogueKit.on_death(self)
 	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0

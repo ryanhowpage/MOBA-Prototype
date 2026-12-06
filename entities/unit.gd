@@ -98,6 +98,9 @@ var puppet := false
 # reveal_radius of an enemy. Structures are always visible.
 var sight_radius := 0.0
 var stealthed := false
+## Drogue's Drop is coming down on this unit until this match time (its
+## warning ring follows it; synced as a status flag).
+var drop_marked_until := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -844,9 +847,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		stat_hitters[src] = Game.match_time
 	var had_shield := shield > 0.0
 	if shield > 0.0:
-		var absorbed := minf(shield, dmg)
+		# Fracture Line (Roche): after parries and resists, the part of the hit
+		# a shield absorbs deals double to it.
+		var ps = Unit.pending_source
+		var mult := 2.0 if (ps is AbilityData and ps.shield_double) else 1.0
+		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
-		dmg -= absorbed
+		dmg -= absorbed / mult
 	hp -= dmg
 	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:

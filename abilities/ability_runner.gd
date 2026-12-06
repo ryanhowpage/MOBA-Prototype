@@ -246,7 +246,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 ## (buff_duration with move_speed_pct / attack_speed_pct) and a shield worth
 ## self_shield_hp_ratio of the caster's max health.
 static func _apply_cast_buffs(caster, a: AbilityData) -> void:
-	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy"]) \
+	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy", "turn_the_tide"]) \
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration, a.haste_fades)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -331,7 +331,7 @@ static func ally_amount(caster, t, amount: float) -> float:
 ## from them (Champion.SPELL_DRAIN_AREA_SHARE).
 const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
 		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
-		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock"]
+		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock", "arc_turret", "blast_wall", "tripwire", "keystone"]
 
 
 static func is_area_hit(a: AbilityData) -> bool:
@@ -377,7 +377,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind in ["target_shot", "light_delay"] and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay", "drop"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
@@ -413,6 +413,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "paint":
+		return PayloadKit.recast(caster, a, point)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -1398,8 +1400,18 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			EclipseKits.execute(caster, a, point, dir)
 		"slide_step", "hot_mags", "twin_overclock":
 			StrafeKit.execute(caster, a, point, dir)
+		_ when RocheKit.handles(a.kind):
+			RocheKit.execute(caster, a, point, dir)
+		_ when VelaKit.handles(a.kind):
+			VelaKit.execute(caster, a, point, dir)
+		_ when PayloadKit.handles(a.kind):
+			PayloadKit.execute(caster, a, point, dir)
+		_ when DrogueKit.handles(a.kind):
+			DrogueKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
+		_ when TrussKit.handles(a.kind):
+			TrussKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
 
 
