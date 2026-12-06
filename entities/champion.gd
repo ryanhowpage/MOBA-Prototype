@@ -389,6 +389,17 @@ var strafe_slide_ready := 0.0
 var strafe_pin_ready := 0.0
 var strafe_voyager_hit := -INF
 var strafe_camouflaged := false
+## Roche (RocheKit): Tidal Mass bank, stolen amounts waiting to pay out,
+## timers, last combat time and the Tidebind tether.
+var roche_bank := 0.0
+var roche_pool_heal := 0.0
+var roche_pool_shield := 0.0
+var roche_tick_left := 0.0
+var roche_payout_left := 0.0
+var roche_combat_at := -INF
+var roche_tether = null
+var roche_tether_left := 0.0
+var roche_tether_tick := 0.0
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1137,6 +1148,8 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if RocheKit.owns(self):
+		RocheKit.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -3789,6 +3802,8 @@ func _on_death(killer) -> void:
 		timed_stats.erase("hot_mags")
 		timed_stats.erase("twin_overclock")
 		recalculate_stats()
+	if RocheKit.owns(self):
+		RocheKit.reset(self)
 	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0

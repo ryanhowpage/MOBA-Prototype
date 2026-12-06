@@ -896,6 +896,8 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
 			elif c.timed_stats.erase(a.kind):
 				restat = true
+	if me.has("tide_bank") and RocheKit.owns(c):
+		c.roche_bank = float(me.tide_bank)
 	var corona = me.get("corona", null)
 	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
 		restat = restat or not c.timed_stats.has("solstice_corona")

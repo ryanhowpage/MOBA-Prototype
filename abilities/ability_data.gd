@@ -340,7 +340,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -1024,6 +1024,16 @@ extends Resource
 ## transfer_orbit: one ally within 4 m at launch rides along.
 @export var crew_transfer := false
 
+@export_group("Roche (DEV)")
+## skillshot: the part of the hit a shield absorbs deals double (Fracture Line).
+@export var shield_double := false
+## tidebind: share of the target's shield drained into Roche's each second.
+@export var shield_drain_pct := 0.0
+@export var shield_drain_pct_per_rank := 0.0
+## roche_limit: the most shield shattered on each enemy Voyager on cast.
+@export var shatter_cap := 0.0
+@export var shatter_ap_ratio := 0.0
+
 @export_group("Umbra and Kessler")
 ## Adds this share of the caster's bonus health to the ability's damage, for
 ## every kind (Umbra's abilities). bonus_hp_ratio stays the shield/skillshot one.
@@ -1150,6 +1160,7 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.charges = charges + charges_per_rank * int(n)
 	c.band_true_damage = band_true_damage + band_true_per_rank * n
 	c.damage = damage + damage_per_rank * n
+	c.shield_drain_pct = shield_drain_pct + shield_drain_pct_per_rank * n
 	c.execute_threshold += execute_threshold_per_rank * n
 	c.per_stack_damage += per_stack_damage_per_rank * n
 	c.cooldown = maxf(0.0, cooldown + cooldown_per_rank * n)

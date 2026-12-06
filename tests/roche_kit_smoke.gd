@@ -1,0 +1,154 @@
+extends Node3D
+## Roche's kit (RocheKit) on the shared cut pool: Tidal Tithe theft and the
+## no-stack rule, payouts and the Tidal Mass bank, Fracture Line's shield
+## double, Turn the Tide, Tidebind and Roche Limit.
+## Run: godot --headless res://tests/roche_kit_smoke.tscn
+
+var failures := 0
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func voyager(id: String, team: int, pos := Vector3.ZERO) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(c)
+	c.position = pos
+	return c
+
+
+func near(a: float, b: float, eps := 0.6) -> bool:
+	return absf(a - b) <= eps
+
+
+func ticks(c: Champion, seconds: float) -> void:
+	var n := int(round(seconds / 0.05))
+	for i in n:
+		Game.match_time += 0.05
+		RocheKit.tick(c, 0.05)
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	var c := voyager("roche", Game.TEAM_BLUE)
+	for k in c.ability_order:
+		c.ranks[k] = 1
+		c._refresh_ability(k)
+	c.mana = 10000.0
+	var ally := voyager("glass", Game.TEAM_BLUE, Vector3(0, 0, 3))
+	ally.hp = ally.max_hp * 0.3
+	var foe := voyager("glass", Game.TEAM_RED, Vector3(4, 0, 0))
+	foe.energy_resist = 0.0
+	foe.max_hp = 5000.0
+	foe.hp = 2000.0
+	check(RocheKit.owns(c), "Roche's passive is Tidal Tithe")
+
+	# Tidal Tithe: 20% of the enemy's healing is stolen and paid to the lowest ally.
+	ticks(c, 0.3)
+	check(near(foe.heal_cut_pct(), 0.2, 0.001), "enemies within 6 m carry a 20% cut")
+	var hp0 := foe.hp
+	foe.heal(100.0, foe)
+	check(near(foe.hp - hp0, 80.0, 0.01) and near(c.roche_pool_heal, 20.0, 0.01) and near(c.roche_bank, 20.0, 0.01), "100 healing lands as 80; 20 is stolen into the pool and the bank")
+	var ally_hp := ally.hp
+	ticks(c, 0.6)
+	check(near(ally.hp - ally_hp, 20.0, 0.5) and c.roche_pool_heal == 0.0, "the stolen 20 heals the lowest-health ally")
+	foe.grant_shield(100.0, 3.0, foe)
+	check(near(foe.shield, 80.0, 0.01) and near(c.roche_pool_shield, 20.0, 0.01), "a 100 shield lands as 80; 20 is stolen")
+	ticks(c, 0.6)
+	check(ally.shield >= 19.9, "the stolen shield goes to the ally")
+
+	# No stacking: a stronger wound applies instead, and nothing is stolen.
+	foe.apply_wounds(0.4, 3.0)
+	ticks(c, 0.3)
+	hp0 = foe.hp
+	var bank0 := c.roche_bank
+	foe.heal(100.0, foe)
+	check(near(foe.hp - hp0, 60.0, 0.01) and near(c.roche_bank, bank0, 0.01), "a 40% wound beats the 20% theft: 60 lands, nothing is stolen")
+	foe.wounded_time = 0.0
+
+	# Out of range: no cut.
+	foe.position = Vector3(9, 0, 0)
+	ticks(c, 0.6)
+	check(foe.heal_cut_pct() == 0.0, "the cut ends beyond 6 m")
+	foe.position = Vector3(4, 0, 0)
+
+	# Bank: capped at 150, drains 10/s after 4 s out of combat.
+	RocheKit.on_steal(c, foe, 500.0, false)
+	check(near(c.roche_bank, 150.0, 0.01), "Tidal Mass caps at 150")
+	c.roche_pool_heal = 0.0
+	c.roche_combat_at = Game.match_time
+	c._last_damaged_at = -INF
+	ticks(c, 3.0)
+	check(near(c.roche_bank, 150.0, 0.01), "no drain within 4 s of combat")
+	ticks(c, 3.0)
+	check(c.roche_bank < 150.0 and c.roche_bank > 120.0, "then it drains about 10 per second (%.0f)" % c.roche_bank)
+
+	# Fracture Line: the shield-absorbed part deals double.
+	foe.shield = 50.0
+	foe.shield_time = 5.0
+	hp0 = foe.hp
+	AbilityRunner.hit(c, foe, 100.0, c.abilities.Q)
+	check(foe.shield <= 0.01 and near(hp0 - foe.hp, 75.0, 0.5), "100 into a 50 shield: shield gone, 75 to health (%.1f)" % (hp0 - foe.hp))
+	check(foe.wounded_time > 0.0 and near(foe.wound_strength, 0.4, 0.001), "Fracture Line wounds 40%")
+	foe.wounded_time = 0.0
+
+	# Turn the Tide: cleanse, shield base + bank, bank empties.
+	ally.apply_stun(2.0)
+	ally.shield = 0.0
+	c.roche_bank = 100.0
+	check(c.cast("W", ally.position), "Turn the Tide casts")
+	var expected: float = c.abilities.W.damage + c.abilities.W.ap_ratio * c.ability_power + 100.0
+	check(ally.stun_time == 0.0 and near(ally.shield, expected, 0.5) and c.roche_bank == 0.0, "cleanses the ally and shields for base + bank (%.0f)" % ally.shield)
+
+	# Tidebind: drains 35% of the shield per second into Roche; full hold slows.
+	foe.shield = 200.0
+	foe.shield_time = 10.0
+	c.shield = 0.0
+	foe.slow_time = 0.0
+	check(c.cast("E", foe.position), "Tidebind casts")
+	check(c.roche_tether == foe, "Tidebind tethers the enemy Voyager")
+	ticks(c, 1.05)
+	check(near(foe.shield, 130.0, 1.0) and near(c.shield, 70.0, 1.0), "first second drains 35%% into Roche (%.0f / %.0f)" % [foe.shield, c.shield])
+	ticks(c, 1.6)
+	check(c.roche_tether == null and foe.slow_time > 0.0, "a full hold slows the target")
+	c.cooldowns.E = 0.0
+	c.cast("E", foe.position)
+	foe.position = Vector3(12, 0, 0)
+	ticks(c, 0.1)
+	check(c.roche_tether == null, "the tether breaks past 8 m")
+	foe.position = Vector3(4, 0, 0)
+
+	# Roche Limit: hit, pull, shatter, then 50% theft inside and ally cleanse.
+	foe.shield = 600.0
+	foe.shield_time = 10.0
+	foe.slow_time = 0.0
+	ally.apply_stun(2.0)
+	hp0 = foe.hp
+	var gap0 := Game.flat_dist(c.global_position, foe.global_position)
+	c.ranks.R = 1
+	c._refresh_ability("R")
+	check(c.cast("R", c.position), "Roche Limit casts")
+	check(near(foe.shield, 200.0, 2.0) and near(foe.hp, hp0, 1.0), "the cast breaks 250 shield, then the 150 hit lands on the rest (%.0f left)" % foe.shield)
+	var fields := get_children().filter(func(n): return n is FieldEffect)
+	check(fields.size() == 1, "Roche Limit leaves a zone")
+	for i in 20:
+		foe._simulate(0.05)
+	check(Game.flat_dist(c.global_position, foe.global_position) < gap0 - 1.0, "enemies are pulled toward Roche")
+	for f in fields:
+		f._process(0.3)
+	check(near(foe.heal_cut_pct(), 0.5, 0.001), "Tidal Tithe steals 50% inside the zone")
+	check(ally.stun_time == 0.0, "an ally inside is cleansed")
+	ally.apply_stun(2.0)
+	for f in fields:
+		f._process(0.3)
+	check(ally.stun_time > 0.0, "only the first time")
+
+	c._on_death(null)
+	check(c.roche_bank == 0.0 and c.roche_tether == null, "death empties the bank and drops the tether")
+	print("Roche kit failures: ", failures)
+	get_tree().quit(1 if failures > 0 else 0)

@@ -1889,6 +1889,38 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"pin_down":
 				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
 					return champ.cast(k, _predict(dist / a.speed))
+			"turn_the_tide":
+				# Roche: cleanse a disabled ally first, else shield the lowest
+				# ally once the bank has something in it.
+				var pick = null
+				var low := 1.0
+				for u in Game.units:
+					if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+						continue
+					if Game.flat_dist(champ.global_position, u.global_position) > a.cast_range:
+						continue
+					if u.stun_time > 0.0 or u.silence_time > 0.0 or u.is_rooted():
+						pick = u
+						break
+					var ratio: float = u.hp / maxf(u.max_hp, 1.0)
+					if ratio < low and ratio < 0.6:
+						low = ratio
+						pick = u
+				if pick != null and (pick.stun_time > 0.0 or pick.silence_time > 0.0 or pick.is_rooted() or champ.roche_bank >= 60.0 or low < 0.35):
+					return champ.cast(k, pick.global_position)
+			"tidebind":
+				# Roche: drain a shielded Voyager, or slow a diver. Not when low.
+				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.3 and (enemy.shield > 0.0 or dist < 3.5):
+					return champ.cast(k, enemy.global_position)
+			"roche_limit":
+				# Roche: two or more enemy Voyagers in reach, or a diver on an ally.
+				if enemy.is_champion and dist <= a.radius:
+					var inside := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= a.radius:
+							inside += 1
+					if inside >= 2 or enemy.hp < enemy.max_hp * 0.4:
+						return champ.cast(k, champ.global_position)
 			"twin_overclock":
 				if enemy.is_champion and champ.in_attack_range(enemy):
 					var nearby := 0

@@ -652,6 +652,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"tidal_tithe":
+			_place(enemy, p.global_position + Vector3(2.0, 0, 0))
+			for i in 8:
+				RocheKit.tick(p, 0.05)
+			ok = enemy.heal_cut_pct() >= pd.tithe_pct - 0.001
 		"twin_rhythm":
 			var old_tally: int = p.strafe_tally
 			p.on_assist(enemy)
@@ -1860,6 +1865,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(enemy.hp < hp_before, label + ": the cascade hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		"twin_overclock", "hot_mags":
 			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
+		"turn_the_tide":
+			_check(p.shield > 0.0 or ally.shield > 0.0, label + ": shields an ally or you")
+		"tidebind":
+			_check(p.roche_tether != null, label + ": tethers the enemy Voyager")
+		"roche_limit":
+			var zones := Game.world.get_children().filter(func(n): return n is FieldEffect and n.ability != null and n.ability.kit_zone == "roche_limit")
+			_check(not zones.is_empty(), label + ": opens its zone")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

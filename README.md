@@ -396,6 +396,7 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy Voyager with an ability shields you and nearby allies (8 s cooldown) |
 | Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
+| Roche | Roche Limit: 7 m zone that hits, pulls 2 m and breaks shields on cast, then steals 50% of enemy healing and shielding inside and cleanses allies who enter | Tidal Tithe: enemy Voyagers within 6 m lose 20% of their healing and shielding to your lowest-health ally and your Tidal Mass bank |
 
 The other 18 Voyagers get their ultimates and passives next, in the same format.
 
@@ -437,6 +438,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Hush | Assassin (melee) | Halcyon | Feedback Spike: skillshot | Dead Air: circle around you that silences | Signal Jump: blink and strike the nearest enemy within 3 m. A Voyager takedown within 3 s restores one use. Long Feedback (level 20) extends Q to 10 m. |
 | Spall | Marksman | Kestrel | Crystal Shot: skillshot through every enemy in the line that shreds Kinetic Resist | Kickback: dash, then faster attacks | Hot Seam: faster attacks and a little speed |
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
+| Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
 
 
 On DEV, Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.

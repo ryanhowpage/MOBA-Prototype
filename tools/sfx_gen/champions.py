@@ -2714,6 +2714,136 @@ OWN_DEATHS = {"epoch": d_epoch}
 
 # ------------------------------------------------------------------ data
 
+
+# ---- Roche (Halcyon tidal Enchanter) and Vela (Halcyon sail-rigged Marksman)
+# Kept in one block (PROFILES/PASSIVES updated here) so it merges cleanly next to other kits.
+
+def m_tide(P, s):  # Roche: a glassy moon shimmer over a soft wave swell
+    d = 0.32
+    swell = lp2(noise(d), sweep(300, 1400, d)) * np.sin(np.linspace(0, np.pi, int(SR * d))) ** 2 * 0.35
+    glint = osc(np.full(int(SR * 0.14), 2637.0), shape="sine") * perc(int(SR * 0.14), decay=0.05) * 0.25
+    return mix(swell, at(glint, 0.12), at(glint * 0.6, 0.2))
+
+
+def m_canvas(P, s):  # Vela: a taut canvas snap and a short wind gust
+    snap = mix(bandpass(noise(0.03), 600, 3000) * perc(int(SR * 0.03), decay=0.006) * 0.7,
+               osc(sweep(260, 120, 0.05), shape="sine") * perc(int(SR * 0.05), decay=0.015) * 0.5)
+    gust = bandpass(noise(0.25), sweep(800, 2400, 0.25), sweep(2000, 5000, 0.25)) * env(int(SR * 0.25), 0.05, 0.1, 0.3, 0.08) * 0.3
+    return mix(snap, at(gust, 0.03))
+
+
+PROFILES.update({
+    "roche": dict(pitch=0.85, wave="fm", fmr=1.5, band=(800, 6000), grit=0, tail=0.35, motif=m_tide, mg=0.85),
+    "vela":  dict(pitch=1.15, wave="sine", band=(1500, 8000), grit=0, tail=0.2, motif=m_canvas, mg=0.8),
+})
+
+
+def _glass_crack(amt=1.0):
+    cr = mix(*[at(bandpass(noise(0.02), 2500, 10000) * perc(int(SR * 0.02), decay=0.004) * 0.5 * amt, 0.011 * k + 0.004 * (k % 2)) for k in range(6)])
+    ring = osc(np.full(int(SR * 0.3), 3520.0), shape="sine") * perc(int(SR * 0.3), decay=0.08) * 0.15 * amt
+    return mix(cr, ring)
+
+
+def _wave(d=0.6, lo=200, hi=1600, g=0.5):
+    n = int(SR * d)
+    return lp2(noise(d), sweep(lo, hi, d) * np.sin(np.linspace(0, np.pi, n)) + lo) * np.sin(np.linspace(0, np.pi, n)) ** 1.6 * g
+
+
+def k_roche_fracture(P, d):  # Fracture Line: a shard flicked forward with a whoosh, glass crack on impact
+    flick = k_skillshot(P, 0.25) * 0.6
+    whoosh = bandpass(noise(0.2), sweep(1200, 5000, 0.2), 9000) * perc(int(SR * 0.2), decay=0.06) * 0.4
+    return mix(flick, whoosh, at(_glass_crack(1.0), 0.2))
+
+
+def k_roche_turn(P, d):  # Turn the Tide: a wave swell rising, then a bright shield chime
+    chime = mix(V(P, 1318.0, 0.5) * perc(int(SR * 0.5), decay=0.18) * 0.35, V(P, 1976.0, 0.5) * perc(int(SR * 0.5), decay=0.14) * 0.22)
+    return mix(_wave(0.55, 180, 1800, 0.55), at(chime, 0.4))
+
+
+def k_roche_tidebind(P, d):  # Tidebind: a chain of small rock clinks, then a low tether hum
+    clinks = mix(*[at(bandpass(noise(0.025), 1800, 6000) * perc(int(SR * 0.025), decay=0.006) * 0.5, 0.05 * k) for k in range(5)])
+    hum = V(P, 110.0, 0.6) * env(int(SR * 0.6), 0.08, 0.2, 0.5, 0.2) * 0.3
+    return mix(clinks, at(hum, 0.2))
+
+
+def k_roche_limit(P, d):  # Roche Limit: a deep tidal roar, shield-shatter cracks, a sustained ring hum
+    roar = _wave(1.6, 60, 900, 0.7)
+    sub = osc(sweep(70, 38, 1.4), shape="sine") * env(int(SR * 1.4), 0.1, 0.5, 0.4, 0.5) * 0.6
+    hum = V(P, 165.0, 1.6) * env(int(SR * 1.6), 0.3, 0.4, 0.5, 0.6) * 0.22
+    cracks = mix(at(_glass_crack(0.9), 0.35), at(_glass_crack(0.7), 0.55), at(_glass_crack(0.6), 0.8))
+    return space(mix(roar, sub, at(hum, 0.4), cracks), 0.35, 1.3)
+
+
+def a_roche(P):  # Roche's attack: a small debris shard bolt with a stony tick
+    zap = V(P, sweep(1400, 500, 0.16)) * perc(int(SR * 0.16), decay=0.05) * 0.45
+    tick = bandpass(noise(0.02), 1500, 5000) * perc(int(SR * 0.02), decay=0.005) * 0.5
+    return space(mix(zap, tick), 0.15)
+
+
+def d_roche(P):  # Roche's death: the ring collapses into falling rubble
+    fall = V(P, sweep(400, 60, 0.9)) * env(int(SR * 0.9), 0.01, 0.4, 0.3, 0.3) * 0.3
+    rubble = mix(*[at(bandpass(noise(0.05), 300, 3000) * perc(int(SR * 0.05), decay=0.015) * (0.6 - 0.06 * k), 0.25 + 0.09 * k + 0.02 * (k % 3)) for k in range(8)])
+    return space(mix(fall, _glass_crack(0.8), rubble, at(_wave(0.8, 80, 600, 0.3), 0.3)), P["tail"] + 0.15, 1.2)
+
+
+def p_roche_passive(P):  # Tidal Tithe payout: a soft tidal shimmer
+    return space(m_tide(P, 0) * 0.7, 0.2)
+
+
+def k_vela_sail_shot(P, d):  # Sail Shot: a whip-crack rifle report with a rising whistle
+    crack = mix(bandpass(noise(0.04), 1500, 9000) * perc(int(SR * 0.04), decay=0.008) * 0.9,
+                osc(sweep(400, 90, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.7)
+    whistle = osc(sweep(1800, 4200, 0.35), shape="sine") * env(int(SR * 0.35), 0.02, 0.1, 0.5, 0.15) * 0.2
+    return space(mix(crack, at(whistle, 0.03)), 0.2)
+
+
+def k_vela_unfurl(P, d):  # Unfurl: a big canvas boom, then a wind rush that fades out
+    boom = mix(lp2(noise(0.12), 700) * perc(int(SR * 0.12), decay=0.04) * 0.9, osc(sweep(140, 60, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.07) * 0.6)
+    rush = bandpass(noise(1.1), sweep(2000, 600, 1.1), sweep(6000, 2000, 1.1)) * env(int(SR * 1.1), 0.04, 0.3, 0.4, 0.6) * 0.4
+    return mix(boom, at(rush, 0.05))
+
+
+def k_vela_tack(P, d):  # Tack: a rope zip and a boot skid
+    zipr = bandpass(noise(0.18), sweep(1500, 6000, 0.18), 9000) * env(int(SR * 0.18), 0.005, 0.1, 0.3, 0.05) * 0.5
+    skid = bandpass(noise(0.2), 500, sweep(3500, 1000, 0.2)) * env(int(SR * 0.2), 0.005, 0.1, 0.3, 0.08) * 0.45
+    return mix(zipr, at(k_dash(P, 0.3) * 0.5, 0.05), at(skid, 0.15))
+
+
+def k_vela_solar(P, d):  # Solar Sail: a swelling solar hum with a bright chime as the sail lights
+    n = int(SR * 1.6)
+    hum = mix(V(P, 220.0, 1.6), V(P, 330.0, 1.6) * 0.6, V(P, 440.0, 1.6) * 0.3) * env(n, 0.6, 0.4, 0.5, 0.5) * 0.28
+    shimmer = bandpass(noise(1.6), 5000, 11000) * env(n, 0.8, 0.3, 0.3, 0.4) * 0.12
+    chime = mix(V(P, 1760.0, 0.6) * perc(int(SR * 0.6), decay=0.2) * 0.3, V(P, 2637.0, 0.6) * perc(int(SR * 0.6), decay=0.15) * 0.2)
+    return space(mix(hum, shimmer, at(chime, 0.55), at(m_canvas(P, 0) * 0.6, 0.0)), 0.3, 1.2)
+
+
+def a_vela(P):  # Vela's attack: a crisp rifle shot with a short tracer zip
+    shot = mix(bandpass(noise(0.03), 1200, 8000) * perc(int(SR * 0.03), decay=0.007) * 0.8,
+               osc(sweep(320, 100, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.03) * 0.5)
+    zipr = osc(sweep(3000, 1500, 0.1), shape="sine") * perc(int(SR * 0.1), decay=0.04) * 0.12
+    return space(mix(shot, at(zipr, 0.01)), 0.12)
+
+
+def d_vela(P):  # Vela's death: the sails fold and drift down, a last fading gust
+    folds = mix(*[at(lp2(noise(0.1), 1100) * perc(int(SR * 0.1), decay=0.03) * 0.5, 0.06 + 0.14 * k) for k in range(4)])
+    fall = V(P, sweep(600, 120, 0.9)) * env(int(SR * 0.9), 0.01, 0.4, 0.3, 0.3) * 0.25
+    gust = bandpass(noise(1.0), 400, 2500) * env(int(SR * 1.0), 0.1, 0.3, 0.3, 0.5) * 0.3
+    return space(mix(folds, fall, at(gust, 0.3)), P["tail"] + 0.15, 1.2)
+
+
+def p_vela_passive(P):  # Trade Wind step / Full Sail ready: a soft canvas snap
+    return space(m_canvas(P, 0) * 0.6, 0.15)
+
+
+OWN_ABILITIES["roche"] = {"Q": (k_roche_fracture, 0.5), "W": (k_roche_turn, 0.9), "E": (k_roche_tidebind, 0.8), "R": (k_roche_limit, 1.8)}
+OWN_ABILITIES["vela"] = {"Q": (k_vela_sail_shot, 0.4), "W": (k_vela_unfurl, 1.2), "E": (k_vela_tack, 0.45), "R": (k_vela_solar, 1.8)}
+OWN_ATTACK["roche"] = a_roche
+OWN_ATTACK["vela"] = a_vela
+OWN_DEATH["roche"] = d_roche
+OWN_DEATH["vela"] = d_vela
+PASSIVES.update({"roche": {"passive": p_roche_passive}, "vela": {"passive": p_vela_passive}})
+
+
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
     path = os.path.join(root, "data", cid + ".tres")

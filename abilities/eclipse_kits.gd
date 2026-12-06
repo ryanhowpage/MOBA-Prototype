@@ -136,6 +136,10 @@ static func on_cut(owner, target, prevented: float, shield_gain: bool, key := ""
 		# other cuts (an enemy Umbra's Penumbra) still pay out on it.
 		if key == "debris_field" and not _splashing:
 			_debris_splash(owner, target, prevented, shield_gain)
+	elif RocheKit.owns(owner):
+		# Tidal Tithe and Roche Limit (not during a Debris Field splash).
+		if key == RocheKit.TITHE_KEY or key == "roche_limit":
+			RocheKit.on_steal(owner, target, prevented, shield_gain)
 
 
 static func _totality(c, a: AbilityData) -> void:
@@ -273,6 +277,8 @@ static func field_tick(field, tick: float) -> void:
 		inside_enemies += 1
 		e.add_heal_cut(a.kit_zone, a.zone_cut_pct, tick + 0.15, c, true, true)
 	match a.kit_zone:
+		"roche_limit":
+			RocheKit.zone_tick(field)
 		"full_eclipse":
 			if inside_enemies > 0 and c.alive:
 				add_eclipse(c, (a.eclipse_gain + a.eclipse_gain_hp_ratio * c.bonus_health()) * inside_enemies * tick)

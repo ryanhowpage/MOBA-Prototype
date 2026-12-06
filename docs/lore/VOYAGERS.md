@@ -696,6 +696,20 @@ Rivet doesn't see why fighting should need a different tool, and still clocks in
 
 **Ties:** Same shift as Shear for ten years; Bloom patches Rivet's dents with moss.
 
+## Roche, The Tidal Limit
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter | Halcyon | The shattered moon fields, on salvage runs | None yet |
+
+**In-game lore:** A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew.
+
+Roche flew salvage runs through the shattered moon fields, the rings left where a moon came too close to its planet and was torn apart. Out there nothing is wasted: every scrap of power drifting loose belongs to whoever can catch it.
+
+Roche learned to catch it mid-fight, pulling the energy out of an enemy's repairs and shields and passing it to the crew. A broken ring of moon debris orbits them now, filling with light every time they take something back. Halcyon calls it salvage. The other side calls it theft.
+
+**Ties:** Story owner to check against canon (draft from the Roche v3 design).
+
 ## Rover, Home's first explorer
 
 | Class | Faction | Base | Bonds |

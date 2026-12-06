@@ -1505,6 +1505,7 @@ GLYPHS.update({
 })
 
 
+<<<<<<< HEAD
 # Umbra: Drifter eclipse Warden. Black disc (VOID) ringed by a gold corona (ACC).
 def ECL(cx, cy, r, w=4):
     return (f'<circle cx="{cx}" cy="{cy}" r="{r + 6}" fill="url(#core)" opacity="0.7"/>'
@@ -1572,4 +1573,78 @@ GLYPHS.update({
   + L('<path d="M14,108 L44,72 L80,84 L98,44"/>', 1.6, "WHT")
   + F(star(44, 72, 10, 3.5, 6)) + F(star(80, 84, 10, 3.5, 6)) + F(star(98, 44, 12, 4, 6), "ACC")
   + F(star(52, 34, 7, 2.5, 6)) + F(star(114, 104, 7, 2.5, 6)) + SHARD(14, 108, 1.1, 30),
+=======
+# Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
+SIL = "#E8F0F2"
+GLYPHS.update({
+# Tidal Tithe: a moon over a wave, a thin stream drawn up into the moon.
+"roche_passive":
+  HALO(64, 42, 24) + S('<circle cx="64" cy="42" r="18"/>', 3)
+  + L('<path d="M56,36 a4,4 0 1,0 0.1,0 M72,48 a3,3 0 1,0 0.1,0"/>', 1.6, "WHT")
+  + L('<path d="M14,92 Q30,76 46,92 Q62,108 78,92 Q94,76 110,92"/>', 4, "ACC")
+  + L('<path d="M14,104 Q30,90 46,104 Q62,118 78,104"/>', 2, "WHT")
+  + L('<path d="M64,84 Q58,72 64,62"/>', 2, SIL) + DOT(64, 62, 2.4, SIL),
+# Fracture Line: a jagged crack thrown forward, a shard bursting on impact.
+"roche_q":
+  L('<path d="M14,108 L34,90 L30,80 L52,66 L48,56 L76,40"/>', 4, "WHT")
+  + L('<path d="M34,90 L44,96 M52,66 L62,72"/>', 2, "ACC")
+  + G(S('<path d="M0,-16 L6,-4 L4,14 L-4,14 L-6,-4 Z"/>', 3), "translate(84,34) rotate(55)")
+  + F(star(94, 28, 14, 5, 7), "ACC") + RING(94, 28, 20, 2, "ACC", "4 4"),
+# Turn the Tide: a wave curling back into a shield.
+"roche_w":
+  S(f'<path d="{SHIELD}"/>', 3)
+  + L('<path d="M36,72 Q48,48 70,52 Q86,56 80,70 Q74,80 64,74"/>', 4, "ACC")
+  + L('<path d="M40,88 Q56,80 72,88 Q84,94 92,86"/>', 2.4, "WHT"),
+# Tidebind: a small moon tethered to a figure, particles flowing back along the tether.
+"roche_e":
+  HALO(28, 40, 16) + S('<circle cx="28" cy="40" r="12"/>', 3)
+  + L('<path d="M38,46 Q64,52 82,70"/>', 3, "ACC")
+  + DOT(52, 50, 2.6, SIL) + DOT(66, 56, 2.6, SIL)
+  + S('<circle cx="92" cy="58" r="9"/><path d="M78,108 L82,74 Q92,68 102,74 L106,108 Z"/>', 3),
+# Roche Limit: a planet whose ring tears apart into fragments, pull arrows inward.
+"roche_r":
+  HALO(64, 60, 36) + S('<circle cx="64" cy="60" r="16"/>', 3)
+  + G(L('<path d="M22,60 A42,14 0 0,1 46,48 M82,48 A42,14 0 0,1 106,60 M102,68 A42,14 0 0,1 78,73 M50,73 A42,14 0 0,1 26,68"/>', 4, "ACC")
+      + F('<path d="M60,44 l4,-4 l3,5 Z M112,52 l4,-2 l1,5 Z M12,66 l5,-2 l0,5 Z M66,78 l4,1 l-2,4 Z"/>', "WHT"), "rotate(-22 64 60)")
+  + arrow(16, 22, 34, 36, 2.6, "WHT", 7) + arrow(112, 22, 94, 36, 2.6, "WHT", 7),
+})
+
+
+# Vela: Halcyon sail-rigged Marksman. Pale-blue foil sails with sun-gold seams (GOLD).
+GOLD = "#F2C14E"
+def sail(x, y, k=1.0):
+    """A triangular light-sail, mast at x from y up 58*|k|; k<0 mirrors it left (absolute coords: no transform, so the glow filter isn't clipped)."""
+    return f'<path d="M{x},{y} L{x},{y - 58 * abs(k):g} Q{x + 30 * k:g},{y - 34 * abs(k):g} {x + 38 * k:g},{y} Z"/>'
+GLYPHS.update({
+# Trade Wind: a sail with speed lines streaming behind it.
+"vela_passive":
+  S(sail(56, 98), 3)
+  + L('<path d="M58,92 Q76,68 84,96"/>', 2, GOLD)
+  + L('<path d="M54,104 L100,104"/>', 3, "WHT")
+  + L('<path d="M14,52 L42,52 M10,66 L40,66 M18,80 L44,80"/>', 2.6, "ACC"),
+# Sail Shot: a lance of light piercing three rings.
+"vela_q":
+  RING(36, 64, 12, 2.4, "ACC") + RING(62, 64, 12, 2.4, "ACC") + RING(88, 64, 12, 2.4, "ACC")
+  + L('<path d="M10,64 L116,64"/>', 6, "WHT") + L('<path d="M10,64 L116,64"/>', 2, "ACC")
+  + F('<path d="M116,64 L102,56 L104,64 L102,72 Z"/>', "WHT")
+  + DOT(36, 64, 2.4, GOLD) + DOT(62, 64, 2.4, GOLD) + DOT(88, 64, 2.4, GOLD),
+# Unfurl: two sails spreading wide from a back rig, wind trails thinning out.
+"vela_w":
+  S(sail(68, 92), 3)
+  + S(sail(60, 92, -1), 3)
+  + L('<path d="M64,94 L64,108"/>', 3, "WHT")
+  + L('<path d="M70,80 Q90,60 100,92 M58,80 Q38,60 28,92"/>', 1.8, GOLD)
+  + L('<path d="M14,100 L30,100 M18,112 L28,112"/>', 2.2, "ACC"),
+# Tack: a zig-zag course with an arrow head, a short wake arc.
+"vela_e":
+  L('<path d="M18,104 L46,76 L34,58 L70,40"/>', 4, "WHT")
+  + arrow(70, 40, 100, 26, 4, "ACC", 11)
+  + L('<path d="M14,112 Q30,104 44,110"/>', 2, GOLD),
+# Solar Sail: a glowing sail turned to a sun, a gold range ring at its foot.
+"vela_r":
+  HALO(90, 30, 18) + F(star(90, 30, 14, 9, 12), GOLD) + DOT(90, 30, 7, "WHT")
+  + S(sail(36, 100), 3)
+  + L('<path d="M40,90 Q56,70 68,96"/>', 1.8, GOLD)
+  + f'<ellipse cx="54" cy="106" rx="36" ry="9" fill="none" stroke="{GOLD}" stroke-width="3" stroke-dasharray="6 4" filter="url(#g1)"/>',
+>>>>>>> fcad6d9 (Roche + Vela: ability icons and SFX (asset branch, waits on kit data))
 })
