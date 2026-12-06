@@ -802,13 +802,13 @@ GLYPHS.update({
 "wane_passive":
   L('<path d="M22,64 Q64,30 106,64 Q64,98 22,64 Z"/>', 4) + F('<circle cx="64" cy="64" r="12"/>', "ACC")
   + L('<path d="M30,96 L98,32"/>', 4, "WHT"),
-# Vigil: Halcyon fighter of crystal shards.
-"vigil_q":
+# Vigil: Halcyon fighter of crystal shards. Q = Close the Gap (dash), E = Shard Lash.
+"vigil_e":
   S('<path d="M20,90 Q50,70 70,50 L104,24"/>', 4)
   + F('<path d="M98,18 L110,22 L104,34 Z M74,40 L84,44 L78,54 Z M50,62 L60,66 L54,76 Z"/>', "ACC"),
 "vigil_w":
   S(f'<path d="{SHIELD}"/>', 4) + F('<path d="M64,34 L78,58 L64,92 L50,58 Z"/>', "ACC") + L('<path d="M50,58 L78,58"/>', 2.4),
-"vigil_e":
+"vigil_q":
   F('<path d="M22,56 L66,56 L66,44 L92,64 L66,84 L66,72 L22,72 Z"/>', "ACC") + DASHES(40).replace("ACC", "WHT")
   + RING(100, 64, 10, 2.4, "WHT"),
 "vigil_r":
@@ -1503,3 +1503,14 @@ GLYPHS.update({
   + f'<circle cx="64" cy="88" r="14" fill="none" stroke="#FF4A3A" stroke-width="6" filter="url(#g1)"/>'
   + RING(64, 88, 14, 1.6, "WHT"),
 })
+
+# Retouch pass (2026-12-06 icon sweep): shrink glyphs that ran into the frame
+# edge or under the damage badge. "edge" scales about the center; "badge"
+# scales toward the top left, away from the bottom-right badge.
+_EDGE, _BADGE = "translate(8.96,8.96) scale(0.86)", "translate(6,6) scale(0.86)"
+for _n, _t in {
+	"rover_q": _EDGE, "rivet_q": _EDGE, "magnetar_r": _EDGE, "vesper_r": _EDGE,
+	"summit_w": _EDGE, "summit_r": _BADGE, "summit_e": _BADGE, "coil_w": _BADGE,
+	"astronaut_e": _BADGE, "monolith_e": _BADGE,
+}.items():
+	GLYPHS[_n] = G(GLYPHS[_n], _t)
