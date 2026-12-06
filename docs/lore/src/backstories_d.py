@@ -98,4 +98,18 @@ BACK = {
 		"Strafe grew up on Drifter tugs running contracts between the stations, and learned early that the one who stops moving gets shot. She works bounty jobs for whichever station pays on time, keeps a tally scratched into her left grip for every one she has finished, and has never fought from the same spot twice.",
 		"Kite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to believe that. She is the free agent of the corridor, proof that the Relay rewards whoever keeps moving, and neither Halcyon nor Kestrel has been able to buy her for long.",
 	]),
+"umbra": dict(
+	base="Drifter colony in a dead star's shadow, now wherever a fight needs a dark side",
+	ties="Drifter eclipse-chasers tell his story to their children; Kessler rides the debris of the same orbits he walks.",
+	story=[
+		"Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. The colonists lived by its edge, worked in its cold and told stories about it. When the star finally failed, the shadow stood up.",
+		"He follows the fight the way an eclipse follows an orbit: closer and closer until the light goes out, and everything behind him is safe in the dark. He soaks up the glare that heals his enemies and gives it to his own side as a shield, and he has never explained whose side that is.",
+	]),
+"kessler": dict(
+	base="Kestrel salvage crews in the debris belts above both stations",
+	ties="Kestrel's salvagers fly her patterns; she thinks the cascade that made the belts is still going, just slowly.",
+	story=[
+		"Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.",
+		"Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision.",
+	]),
 }

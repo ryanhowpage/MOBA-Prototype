@@ -340,7 +340,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -1023,6 +1023,40 @@ extends Resource
 @export var landing_cut_duration := 0.0
 ## transfer_orbit: one ally within 4 m at launch rides along.
 @export var crew_transfer := false
+
+@export_group("Umbra and Kessler")
+## Adds this share of the caster's bonus health to the ability's damage, for
+## every kind (Umbra's abilities). bonus_hp_ratio stays the shield/skillshot one.
+@export var bonus_hp_damage := 0.0
+## A FieldEffect run by EclipseKits each tick: "full_eclipse" (Umbra R: blocks
+## enemy healing and shielding inside, cleanses allies on first entry, feeds
+## Eclipse shield) or "debris_field" (Kessler W: cuts enemy healing and
+## shielding by zone_cut_pct and splashes what it stops onto allies inside).
+@export var kit_zone := ""
+## kit_zone: the healing and shield cut on enemies inside (1 = blocked).
+@export var zone_cut_pct := 0.0
+## Eclipse shield (Umbra): flat gain, plus this share of bonus health.
+@export var eclipse_gain := 0.0
+@export var eclipse_gain_hp_ratio := 0.0
+## full_eclipse: the Eclipse shield cap while the dome stands.
+@export var eclipse_cap := 0.0
+@export var eclipse_cap_hp_ratio := 0.0
+## totality: the shield shared when Umbra has none (flat + bonus health share).
+@export var empty_share := 0.0
+@export var empty_share_hp_ratio := 0.0
+## clear_orbit: shield added per Cascade shard spent.
+@export var per_shard_shield := 0.0
+## kessler_syndrome: hits per cast before bonuses, the cap, the reach of each
+## bounce, how often one enemy can be hit, the health share below which a hit
+## on an enemy Voyager adds a bounce, and how long hit enemies can't gain
+## shields.
+@export var max_bounces := 8
+@export var hits_per_target := 2
+@export var bounce_below_hp := 0.4
+@export var shield_lock_duration := 0.0
+## full_eclipse: when the dome ends, enemies inside take its cast damage
+## again (Corona Burst).
+@export var end_burst := false
 
 
 ## True for an ability that charges while its key is held (charge_time > 0).

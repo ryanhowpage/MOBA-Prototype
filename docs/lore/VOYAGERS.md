@@ -414,6 +414,20 @@ Keel still fights like there's a convoy behind them, on foot now, with the Stead
 
 **Ties:** Brought Astronaut in from the gate; escorts Vesper's supply runs; moves with Bulkhead.
 
+## Kessler, The Cascade
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | None yet |
+
+**In-game lore:** Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
+
+Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
+
+Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision.
+
+**Ties:** Kestrel's salvagers fly her patterns; she thinks the cascade that made the belts is still going, just slowly.
+
 ## Kite, Drone handler
 
 | Class | Faction | Base | Bonds |
@@ -793,6 +807,20 @@ Tachyon trained on Kestrel's gunnery range in the months after the Flare of 38, 
 Her rounds land a beat before she pulls the trigger, and she has been trying to catch up with her own shots ever since. She treats it as a discipline: if the round has already landed, she has to make sure she fires it. Spall holds the firing line beside her, and Photon trades notes with her on what light does at the edges.
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
+
+## Umbra, The Eclipse
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | None yet |
+
+**In-game lore:** Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. When the star finally failed, the shadow stood up.
+
+Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. The colonists lived by its edge, worked in its cold and told stories about it. When the star finally failed, the shadow stood up.
+
+He follows the fight the way an eclipse follows an orbit: closer and closer until the light goes out, and everything behind him is safe in the dark. He soaks up the glare that heals his enemies and gives it to his own side as a shield, and he has never explained whose side that is.
+
+**Ties:** Drifter eclipse-chasers tell his story to their children; Kessler rides the debris of the same orbits he walks.
 
 ## Vesper, Sentry gunner
 

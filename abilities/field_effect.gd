@@ -103,3 +103,5 @@ func _tick() -> void:
 			e.apply_silence(maxf(ability.silence_duration, TICK + 0.1))
 		if ability.ground_duration > 0.0:
 			e.apply_grounded(maxf(ability.ground_duration, TICK + 0.1))
+	if ability.kit_zone != "":
+		EclipseKits.field_tick(self, TICK)
