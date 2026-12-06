@@ -451,6 +451,13 @@ def m_designator(P, s):  # Payload: a laser designator lock chirp and an uplink 
     return mix(chirp, at(blip, 0.13), at(blip * 0.7, 0.2))
 
 
+def m_worksite(P, s):  # Truss: a servo whirr, a ratchet click and a little work-shift hum
+    whirr = V(P, sweep(500, 900, 0.12)) * env(int(SR * 0.12), 0.01, 0.05, 0.4, 0.04) * 0.25
+    click = bandpass(noise(0.015), 2500, 8000) * perc(int(SR * 0.015), decay=0.004) * 0.5
+    hum = osc(np.full(int(SR * 0.18), 330.0), shape="tri") * env(int(SR * 0.18), 0.02, 0.05, 0.6, 0.08) * 0.12
+    return mix(whirr, at(click, 0.12), at(click * 0.8, 0.17), at(hum, 0.2))
+
+
 def m_reentry(P, s):  # Drogue: a scorching re-entry rush with ember crackle and chute cloth flap
     d = 0.35
     rush = bandpass(noise(d), sweep(600, 2400, d), sweep(2500, 7000, d)) * env(int(SR * d), 0.02, 0.15, 0.4, 0.12) * 0.45
@@ -593,6 +600,7 @@ PROFILES = {
     "strafe":   dict(pitch=1.0, wave="square", band=(1500, 7000), grit=3, tail=0.12, motif=m_smg, mg=0.8),
     "payload":  dict(pitch=1.1, wave="fm", fmr=2.4, band=(1800, 8000), grit=2, tail=0.25, motif=m_designator, mg=0.85),
     "drogue":   dict(pitch=0.7, wave="saw", band=(600, 4500), grit=4, tail=0.2, motif=m_reentry, mg=0.85),
+    "truss":    dict(pitch=0.9, wave="square", band=(300, 5000), grit=3, tail=0.22, motif=m_worksite, mg=0.85),
 }
 
 
@@ -1844,6 +1852,87 @@ OWN_DEATH["payload"] = d_payload
 OWN_DEATH["drogue"] = d_drogue
 
 
+
+# ---- Truss (Halcyon construction drone): hydraulics, riveted steel, arc zaps
+
+def _clank(g=1.0, f0=900, f1=5000):
+    """A struck steel plate: a short ringing partial plus a noise hit."""
+    ring = mix(osc(np.full(int(SR * 0.25), 410.0), shape="sine"), osc(np.full(int(SR * 0.25), 1130.0), shape="sine") * 0.5) * perc(int(SR * 0.25), decay=0.06) * 0.35 * g
+    hit = bandpass(noise(0.05), f0, f1) * perc(int(SR * 0.05), decay=0.01) * 0.6 * g
+    return mix(ring, hit)
+
+
+def _zap(d=0.12, g=1.0):
+    """An electric arc: buzzy band noise with a crackle and a falling tone."""
+    n = int(SR * d)
+    buzz = bandpass(noise(d), 1500, 7000) * (0.5 + 0.5 * np.sign(np.sin(np.linspace(0, 2 * np.pi * 120 * d, n)))) * env(n, 0.002, d * 0.4, 0.4, d * 0.3) * 0.5 * g
+    tone = osc(sweep(2400, 900, d), shape="saw") * perc(n, decay=d * 0.4) * 0.12 * g
+    return mix(buzz, tone)
+
+
+def k_truss_turret(P, d):  # Arc Turret: a hydraulic thunk as the tripod unfolds, then the first zap pulse
+    thunk = mix(osc(sweep(180, 55, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.05) * 0.9, _clank(0.6))
+    unfold = V(P, sweep(400, 1100, 0.3)) * env(int(SR * 0.3), 0.02, 0.1, 0.5, 0.08) * 0.2
+    clicks = mix(*[at(bandpass(noise(0.012), 3000, 9000) * perc(int(SR * 0.012), decay=0.003) * 0.4, 0.12 + 0.07 * k) for k in range(4)])
+    return mix(thunk, at(unfold, 0.08), clicks, at(_zap(0.22, 1.0), 0.5))
+
+
+def k_truss_wall(P, d):  # Blast Wall: a hull slam, then three steel panels punching up out of the deck
+    slam = mix(osc(sweep(120, 35, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.14) * 1.0,
+               bandpass(noise(0.3), 100, 1800) * perc(int(SR * 0.3), decay=0.1) * 0.6)
+    panels = mix(*[at(_clank(0.9 - 0.1 * k, 600, 4000), 0.1 + 0.08 * k) for k in range(3)])
+    grind = bandpass(noise(0.35), 400, 2500) * env(int(SR * 0.35), 0.02, 0.15, 0.3, 0.1) * 0.25
+    return mix(slam, panels, at(grind, 0.08))
+
+
+def k_truss_tripwire(P, d):  # Tripwire: a puck flick and skitter, then an arming beep
+    flick = bandpass(noise(0.03), 2000, 9000) * perc(int(SR * 0.03), decay=0.006) * 0.6
+    skitter = mix(*[at(_clank(0.25 - 0.05 * k, 2500, 8000), 0.12 + 0.09 * k) for k in range(3)])
+    beep = lambda f: osc(np.full(int(SR * 0.06), f), shape="square", pw=0.3) * env(int(SR * 0.06), 0.002, 0.02, 0.6, 0.02) * 0.2
+    return mix(flick, skitter, at(beep(1800.0), 0.5), at(beep(2400.0), 0.6))
+
+
+def k_truss_keystone(P, d):  # Keystone: a descending whine, a landing slam, then a rising power hum
+    whine = osc(sweep(3200, 600, 0.9), shape="sine") * env(int(SR * 0.9), 0.1, 0.1, 0.7, 0.02) * 0.18
+    slam = mix(osc(sweep(100, 28, 1.0), shape="sine") * perc(int(SR * 1.0), decay=0.35) * 1.1,
+               bandpass(noise(0.6), 100, 2500) * perc(int(SR * 0.6), decay=0.2) * 0.7, _clank(0.8, 400, 3000))
+    hum = lp2(osc(np.full(int(SR * 1.0), 110.0), shape="saw"), sweep(300, 1800, 1.0)) * env(int(SR * 1.0), 0.2, 0.3, 0.6, 0.4) * 0.22
+    return mix(whine, at(slam, 0.9), at(hum, 1.05), at(_zap(0.15, 0.6), 1.2), at(_zap(0.12, 0.5), 1.45))
+
+
+def a_truss(P):  # Truss's rivet-arm arc bolt: a pneumatic snap and a short zap
+    snap = mix(bandpass(noise(0.04), 1200, 7000) * perc(int(SR * 0.04), decay=0.008) * 0.6,
+               osc(sweep(300, 110, 0.07), shape="sine") * perc(int(SR * 0.07), decay=0.02) * 0.5)
+    return space(mix(snap, at(_zap(0.08, 0.6), 0.02)), P["tail"], 0.8)
+
+
+def p_truss_passive(P):  # Dug In stack: a ratchet click and a plate locking out
+    return space(mix(m_worksite(P, 1.0) * 0.6, at(_clank(0.4, 2000, 7000), 0.1)), 0.15, 0.6)
+
+
+def p_truss_bolt(P):  # Arc Turret bolt: a small, quiet zap (fires every second)
+    return space(_zap(0.07, 0.7), 0.12, 0.5)
+
+
+def p_truss_mine(P):  # Tripwire blast: a sharp pop and a shock-ring crack
+    pop = mix(osc(sweep(260, 50, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.08) * 0.9,
+              bandpass(noise(0.15), 800, 8000) * perc(int(SR * 0.15), decay=0.03) * 0.7)
+    return space(mix(at(_zap(0.05, 0.5), 0.0), at(pop, 0.03)), 0.2, 0.8)
+
+
+def d_truss(P):  # Truss's death: thrusters sputter out, he drops and rolls, the hull pops open
+    sputter = mix(*[at(bandpass(noise(0.06), 300, 2000) * perc(int(SR * 0.06), decay=0.02) * (0.5 - 0.08 * k), 0.08 * k + 0.01 * (k % 2)) for k in range(5)])
+    drop = V(P, sweep(600, 80, 0.5)) * env(int(SR * 0.5), 0.01, 0.25, 0.3, 0.15) * 0.25
+    roll = mix(*[at(_clank(0.5 - 0.1 * k, 500, 3500), 0.55 + 0.14 * k) for k in range(3)])
+    pop = mix(bandpass(noise(0.2), 1000, 9000) * perc(int(SR * 0.2), decay=0.05) * 0.6, _zap(0.18, 0.5))
+    return space(mix(sputter, at(drop, 0.3), roll, at(pop, 1.0)), P["tail"] + 0.15, 1.2)
+
+
+OWN_ABILITIES["truss"] = {"Q": (k_truss_turret, 0.8), "W": (k_truss_wall, 0.6), "E": (k_truss_tripwire, 0.75), "R": (k_truss_keystone, 2.4)}
+OWN_ATTACK["truss"] = a_truss
+OWN_DEATH["truss"] = d_truss
+
+
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
     # short dash whoosh leads into the kind's own sound.
@@ -2340,6 +2429,7 @@ PASSIVES = {
     # after Slide Step and every shot in Overclock).
     "payload": {"paint": p_payload_paint, "strike_small": p_payload_strike_small},
     "drogue": {"passive": p_drogue_passive},
+    "truss": {"passive": p_truss_passive, "bolt": p_truss_bolt, "mine": p_truss_mine},
     "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
                "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }

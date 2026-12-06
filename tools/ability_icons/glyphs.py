@@ -1577,3 +1577,48 @@ GLYPHS.update({
   + G(S(f'<path d="{POD}"/>', 3), "translate(62,58) rotate(-42)")
   + RING(80, 88, 16, 3, "ACC") + L('<path d="M80,66 L80,76 M80,100 L80,110 M58,88 L68,88 M92,88 L102,88"/>', 2.6, "WHT"),
 })
+
+
+# Truss: Halcyon construction drone. Hazard amber (AMB) on girder green.
+AMB = "#FFB000"
+GIRDER = ('<path d="M-30,-8 L30,-8 L30,8 L-30,8 Z"/>')
+GIRDER_X = 'M-30,-8 L-15,8 L0,-8 L15,8 L30,-8'
+GLYPHS.update({
+# Dug In: a drone sphere resting on a truss beam, struts reaching to three amber stack pips.
+"truss_passive":
+  HALO(64, 58, 30)
+  + G(S(GIRDER, 3) + L(f'<path d="{GIRDER_X}"/>', 2, "WHT"), "translate(64,96) scale(1.4,1)")
+  + S('<circle cx="64" cy="54" r="20"/>', 3) + DOT(64, 54, 6, AMB)
+  + L('<path d="M64,74 L64,88"/>', 2, "WHT")
+  + DOT(30, 24, 5, AMB) + DOT(64, 16, 5, AMB) + DOT(98, 24, 5, AMB)
+  + L('<path d="M48,40 L33,28 M64,34 L64,22 M80,40 L95,28"/>', 1.6, "ACC"),
+# Arc Turret: a tripod turret with an arc bolt jumping off its barrel.
+"truss_q":
+  S('<path d="M50,64 L78,64 L74,82 L54,82 Z"/>', 3)
+  + S('<rect x="74" y="66" width="22" height="7" rx="2"/>', 2.5)
+  + L('<path d="M64,82 L44,114 M64,82 L64,116 M64,82 L84,114"/>', 3.5, "WHT")
+  + L('<path d="M98,68 L106,58 L102,52 L114,40 L110,34 L120,22"/>', 3, AMB)
+  + RING(64, 70, 30, 1.6, "ACC", "4 4"),
+# Blast Wall: three riveted panels rising in a line, hazard stripes, dust kicks.
+"truss_w":
+  S('<rect x="14" y="44" width="30" height="62" rx="2"/>', 3)
+  + S('<rect x="49" y="32" width="30" height="74" rx="2"/>', 3)
+  + S('<rect x="84" y="44" width="30" height="62" rx="2"/>', 3)
+  + L('<path d="M14,58 L28,44 M14,72 L42,44 M49,46 L63,32 M49,60 L77,32 M84,58 L98,44 M84,72 L112,44"/>', 3, AMB)
+  + DOT(29, 96, 2.5) + DOT(64, 96, 2.5) + DOT(99, 96, 2.5)
+  + L('<path d="M6,114 Q20,104 34,114 M94,114 Q108,104 122,114"/>', 2, "WHT"),
+# Tripwire: a flat puck with a blinking eye, a dashed laser ring around it.
+"truss_e":
+  RING(64, 78, 42, 2.4, AMB, "6 5")
+  + S('<ellipse cx="64" cy="78" rx="24" ry="10"/>', 3)
+  + S('<path d="M40,78 L40,70 Q64,58 88,70 L88,78"/>', 3)
+  + DOT(64, 66, 4, AMB)
+  + L('<path d="M64,48 L64,30 M54,40 L50,32 M74,40 L78,32"/>', 2.4, "WHT"),
+# Keystone: a capstone pylon slamming into a powered ring, power arcs out to the edge.
+"truss_r":
+  f'<ellipse cx="64" cy="100" rx="52" ry="16" fill="none" stroke="{AMB}" stroke-width="3.5" filter="url(#g1)"/>'
+  + S('<path d="M50,96 L54,40 L74,40 L78,96 Z"/>', 3)
+  + S('<path d="M44,40 L64,18 L84,40 Z"/>', 3)
+  + DOT(64, 64, 6, AMB)
+  + L('<path d="M30,92 L22,82 L16,88 M98,92 L106,82 L112,88 M64,116 L64,124"/>', 2.6, "WHT"),
+})
