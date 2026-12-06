@@ -1820,6 +1820,7 @@ OWN_ATTACK["umbra"] = a_umbra
 OWN_ATTACK["kessler"] = a_kessler
 OWN_DEATH["umbra"] = d_umbra
 OWN_DEATH["kessler"] = d_kessler
+QUIET["umbra_passive"] = 0.55  # repeats while the shield builds, so it sits under the fight
 
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
