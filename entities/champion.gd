@@ -261,6 +261,11 @@ var permanent_max_hp := 0.0
 ## look lasts until, from its shock effect events.
 var passive_stacks := 0
 var passive_stack_left := 0.0
+## Truss's Dug In (TrussKit.tick_dug_in): next check, when a lost stack may
+## drop, and the level its bonus was built for.
+var dug_in_check := 0.0
+var dug_in_hold_until := 0.0
+var dug_in_level := 0
 var charged_until := 0.0
 ## Tachyon: the next auto-attack is a Pre-fire (Step Back), and Causality
 ## Loop's replays (AbilityData kind "replay") run for loop_time seconds.
@@ -400,6 +405,11 @@ var roche_combat_at := -INF
 var roche_tether = null
 var roche_tether_left := 0.0
 var roche_tether_tick := 0.0
+## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
+var vela_move_time := 0.0
+var vela_sail_ready := false
+var vela_solar_stacks := 0
+var vela_last_pos := Vector3.ZERO
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1026,6 +1036,10 @@ func is_dying() -> bool:
 
 
 func teleport_to(at: Vector3) -> void:
+	# Blinks (short hops) stop at Truss's Blast Wall; recalls and long
+	# teleports are not blinks.
+	if not puppet and not Construct.barriers.is_empty() and alive and Game.flat_dist(global_position, at) <= 12.0:
+		at = Construct.clip_blink(global_position, at)
 	super.teleport_to(at)
 	reset_model_motion()
 
@@ -1150,6 +1164,8 @@ func _simulate(delta: float) -> void:
 		zerus.tick(self, delta)
 	if RocheKit.owns(self):
 		RocheKit.tick(self, delta)
+	if VelaKit.owns(self):
+		VelaKit.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -1201,6 +1217,8 @@ func _simulate(delta: float) -> void:
 		AbilityRunner.frost_pulse(self, fs)
 	if data != null and data.passive != null and data.passive.effect == "treads":
 		_tick_treads(delta)
+	if data != null and data.passive != null and data.passive.effect == "dug_in" and not puppet:
+		TrussKit.tick_dug_in(self, delta)
 	if passive_stacks > 0 and shield <= 0.0 and data != null and data.passive != null and data.passive.effect == "accrete":
 		# The debris shield broke or ran out: the pieces fall away.
 		passive_stacks = 0
@@ -1336,6 +1354,8 @@ func current_move_speed() -> float:
 	var s := super.current_move_speed()
 	if timed_stats.has("twin_overclock"):
 		s *= 1.0 + abilities.R.move_speed_pct
+	if VelaKit.owns(self):
+		s *= 1.0 + VelaKit.move_bonus(self)
 	if zerus != null:
 		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
@@ -3004,6 +3024,8 @@ func _release_attack(t) -> void:
 		return
 	if StrafeKit.owns(self):
 		StrafeKit.prepare_attack(self)
+	elif VelaKit.owns(self):
+		VelaKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -3335,9 +3357,10 @@ func heal(amount: float, source = null) -> void:
 ## Charged Slug and similar: while an empower with empower_range_pct is
 ## ready, the empowered attack reaches that share farther.
 func attack_reach_bonus() -> float:
+	var r := VelaKit.reach_bonus(self)
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
-		return attack_range * empower_ability.empower_range_pct
-	return 0.0
+		return r + attack_range * empower_ability.empower_range_pct
+	return r
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -3452,6 +3475,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
+	if VelaKit.owns(self):
+		VelaKit.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3817,6 +3842,9 @@ func _on_death(killer) -> void:
 		recalculate_stats()
 	if RocheKit.owns(self):
 		RocheKit.reset(self)
+	if VelaKit.owns(self):
+		VelaKit.reset(self)
+		recalculate_stats()
 	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0

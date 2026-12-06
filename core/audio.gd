@@ -563,6 +563,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"shelter_end":
 			if _heard_at(unit, pos):
 				play_at("champions/bivouac_" + str(info.fx_key), pos)
+		"truss_bolt", "truss_mine_blast":
+			play_truss(kind, unit, pos)
 		"monolith_cue":
 			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
@@ -688,6 +690,15 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 ## A passive firing on `unit`: its own sound for effect `pe`
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
+## Truss's turret bolt (quiet: it fires every second) and mine blast.
+func play_truss(kind: String, unit, pos: Vector3) -> void:
+	if kind == "truss_bolt":
+		if unit != null and is_instance_valid(unit) and _heard(unit):
+			play_at("champions/truss_bolt", pos, -6.0)
+	elif _heard_at(null, pos):
+		play_at("champions/truss_mine", pos)
+
+
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
@@ -885,6 +896,9 @@ func play_net_event(ev: Dictionary) -> void:
 		return
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
+		return
+	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
+		play_truss(str(ev.e), ev.get("unit"), event_pos)
 		return
 	if ev.get("e") == "creep_died":
 		if _heard_at(null, event_pos):

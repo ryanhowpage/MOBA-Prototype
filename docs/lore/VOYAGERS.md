@@ -822,6 +822,33 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
 
+## Vela, Solar-wind Gunner
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | None yet |
+
+**In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
+
+**Ties:** Story owner to check against canon (draft from the Vela v1 design).
+## Truss, Field engineer
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | None yet |
+
+**In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
+
+Truss is a Halcyon construction drone, one of thousands that built the outer ring, and the only one that kept working after the Darkening. With his crew gone, he bolted a firing position together in the dark corridor in four minutes flat, and the crews behind it lived.
+
+Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished.
+
+**Ties:** None yet (story owner to check against canon).
+
 ## Umbra, The Eclipse
 
 | Class | Faction | Base | Bonds |

@@ -116,6 +116,9 @@ const MOTIFS := {
 	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
 	# Roche: moon-ring chips drawn inward like a tide, with silver dust.
 	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
+	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
+	# and floaty, streaming off rather than falling.
+	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).

@@ -331,7 +331,7 @@ static func ally_amount(caster, t, amount: float) -> float:
 ## from them (Champion.SPELL_DRAIN_AREA_SHARE).
 const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
 		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
-		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock"]
+		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock", "arc_turret", "blast_wall", "tripwire", "keystone"]
 
 
 static func is_area_hit(a: AbilityData) -> bool:
@@ -1400,8 +1400,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			StrafeKit.execute(caster, a, point, dir)
 		_ when RocheKit.handles(a.kind):
 			RocheKit.execute(caster, a, point, dir)
+		_ when VelaKit.handles(a.kind):
+			VelaKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
+		_ when TrussKit.handles(a.kind):
+			TrussKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
 
 
