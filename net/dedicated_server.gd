@@ -414,6 +414,8 @@ var _occupied_ms := 0
 var _status_due := 0
 var _reported_phase := ""
 var _frame_ms := PackedFloat32Array()
+var _busy_start_us := 0
+var _busy_ms := PackedFloat32Array()
 var _last_frame_us := 0
 var _stats_start_us := 0
 var _cpu_start := -1.0
@@ -528,6 +530,9 @@ func start_server() -> Error:
 	_occupied_ms = Time.get_ticks_msec()
 	_stats_start_us = Time.get_ticks_usec()
 	_cpu_start = _cpu_seconds()
+	if _stats_left != INF:
+		get_tree().process_frame.connect(_begin_busy_frame)
+		get_tree().physics_frame.connect(_begin_busy_frame)
 	# Nobody looks at the server's screen: skip bars, plates, model animation
 	# and idle particles (see Game.presentation).
 	Game.presentation = false
@@ -747,6 +752,11 @@ func _prune_replays() -> void:
 ## and every answer waited a whole extra tick. Packets are flushed right
 ## away instead of waiting for the next frame's poll. On a client this node
 ## only flushes, so orders sent this frame leave now, not a frame later.
+func _begin_busy_frame() -> void:
+	if _busy_start_us == 0:
+		_busy_start_us = Time.get_ticks_usec()
+
+
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
@@ -767,6 +777,9 @@ func _process(delta: float) -> void:
 		_status_due = now + 2000
 	if _stats_left != INF and _last_frame_us > 0:
 		_frame_ms.append((t0 - _last_frame_us) / 1000.0)
+		if _busy_start_us > 0:
+			_busy_ms.append((Time.get_ticks_usec() - _busy_start_us) / 1000.0)
+	_busy_start_us = 0
 	_last_frame_us = t0
 	_stats_left -= delta
 	if _stats_left <= 0.0:
@@ -2618,7 +2631,20 @@ func _print_stats() -> void:
 			total += sample
 		line += ", frame avg %.2f ms, p99 %.2f ms, max %.2f ms" % [total / _frame_ms.size(),
 			_frame_ms[ceili(_frame_ms.size() * 0.99) - 1], _frame_ms[-1]]
+		var slow := 0
+		for sample in _frame_ms:
+			if sample > 40.0:
+				slow += 1
+		line += ", slow frames %d/%d" % [slow, _frame_ms.size()]
 		_frame_ms.clear()
+	if not _busy_ms.is_empty():
+		_busy_ms.sort()
+		var busy_sum := 0.0
+		for sample in _busy_ms:
+			busy_sum += sample
+		line += ", processing avg %.3f ms, p99 %.3f ms, max %.3f ms" % [
+			busy_sum / _busy_ms.size(), _busy_ms[ceili(_busy_ms.size() * 0.99) - 1], _busy_ms[-1]]
+		_busy_ms.clear()
 	var now_us := Time.get_ticks_usec()
 	var cpu := _cpu_seconds()
 	if cpu >= 0 and _cpu_start >= 0:
