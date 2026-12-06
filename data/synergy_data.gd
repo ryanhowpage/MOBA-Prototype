@@ -19,6 +19,10 @@ extends Resource
 ## Proximity and passive: stat bonuses for both, keyed like item stats
 ## (armor, attack_speed_pct, move_speed, ability_haste, hp_regen, ...).
 @export var stats: Dictionary = {}
+## Passive only: when above 0, each champion gets `stats` only after this many
+## seconds out of combat (the same timer as Roaming Greaves), and loses them
+## on entering combat.
+@export var out_of_combat := 0.0
 @export_group("Combo")
 @export var combo_damage := 60.0
 @export var combo_damage_per_level := 8.0

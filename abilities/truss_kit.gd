@@ -236,16 +236,23 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": a.radius}))
 
 
-## Every 0.25 s while a pylon stands: slow enemies in its field.
+## Every 0.25 s while a pylon stands: slow enemies in its field. The slow
+## counts as Truss's crowd control (bonds such as Forward Base, assists), but
+## is only re-marked when it is about to lapse, so a stun isn't overwritten
+## and CC stats aren't counted four times a second.
 static func tick_field(p: TrussBuild) -> void:
 	var a := p.ability
 	if a == null or a.field_slow_pct <= 0.0:
 		return
+	var src = p.maker if p.maker != null and is_instance_valid(p.maker) else null
 	for e in Game.enemies_of(p.team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue
 		if Game.flat_dist(e.global_position, p.global_position) <= a.field_radius + e.radius:
 			e.apply_slow(a.field_slow_pct, 0.35)
+			if src != null and not (e.cc_was_stun and e.cc_until > Game.match_time):
+				if e.cc_by != src or e.cc_until - Game.match_time < 0.2:
+					e.mark_cc(src, 0.35, false)
 
 
 ## True if `pos` is inside a Keystone field that `who` built.

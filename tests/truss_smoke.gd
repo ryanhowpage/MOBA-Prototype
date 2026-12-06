@@ -108,6 +108,22 @@ func _ready() -> void:
 	await wait(2.05)
 	Game.fx.disconnect(count_bolts)
 	check(shots[0] >= 4, "turrets in the field fire twice as fast (%d bolts in 2 s)" % shots[0])
+	if foe.is_champion:
+		foe.cc_by = null
+		foe.cc_until = 0.0
+		TrussKit.tick_field(pylons[0])
+		check(foe.slow_time > 0.0 and foe.cc_by == t, "the Keystone field slow counts as Truss's crowd control (bonds, assists)")
+		# After Truss's own stun has run out, the field slow marks again.
+		foe.cc_by = t
+		foe.cc_was_stun = true
+		foe.cc_until = Game.match_time - 0.1
+		TrussKit.tick_field(pylons[0])
+		check(foe.cc_until > Game.match_time and not foe.cc_was_stun, "after Truss's stun expires the field slow marks again")
+		# An active stun is never overwritten by the slow.
+		foe.cc_was_stun = true
+		foe.cc_until = Game.match_time + 1.0
+		TrussKit.tick_field(pylons[0])
+		check(foe.cc_was_stun, "the field slow doesn't overwrite an active stun")
 	TrussKit.tick_dug_in(t, 1.0)
 	check(TrussKit.count_stacks(t) == 4, "Dug In: 2 turrets + Keystone (x2) = 4 stacks, the cap (%d)" % TrussKit.count_stacks(t))
 

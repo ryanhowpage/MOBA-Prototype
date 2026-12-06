@@ -276,7 +276,7 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | None yet |
+| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | Wind Catchers (with Vela); Supply Drop (with Truss) |
 
 **In-game lore:** Drogue rides a salvaged drop pod that should have burned up years ago. He goes up, comes down on one target, and walks away before the ring fades.
 
@@ -432,7 +432,7 @@ Keel still fights like there's a convoy behind them, on foot now, with the Stead
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | None yet |
+| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | Low Orbit (with Payload); Dark Shrapnel (with Umbra) |
 
 **In-game lore:** Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
 
@@ -616,7 +616,7 @@ He arrives from far away, lands hard, and never once has he turned around to see
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | None yet |
+| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | Forward Base (with Truss); Low Orbit (with Kessler) |
 
 **In-game lore:** Payload spots for the fire-support satellite that still answers Kestrel's old codes. She never sees what she calls down, only the red dot and the countdown.
 
@@ -728,7 +728,7 @@ Rivet doesn't see why fighting should need a different tool, and still clocks in
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | The shattered moon fields, on salvage runs | None yet |
+| Enchanter | Halcyon | The shattered moon fields, on salvage runs | Black Tide (with Umbra); Fair Winds (with Vela) |
 
 **In-game lore:** A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew.
 
@@ -854,7 +854,7 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | None yet |
+| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | Fair Winds (with Roche); Wind Catchers (with Drogue) |
 
 **In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
 
@@ -867,7 +867,7 @@ Now she rigs her sails on her own back and rides the solar wind into fights, alw
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | None yet |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | Forward Base (with Payload); Supply Drop (with Drogue) |
 
 **In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
 
@@ -881,7 +881,7 @@ Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | None yet |
+| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | Dark Shrapnel (with Kessler); Black Tide (with Roche) |
 
 **In-game lore:** Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. When the star finally failed, the shadow stood up.
 

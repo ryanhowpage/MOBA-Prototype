@@ -3336,7 +3336,7 @@ func recalculate_stats() -> void:
 	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
 	armor *= 1.0 + float(pct.get("armor", 0.0))
 	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
-	move_speed *= 1.0 + float(pct.get("move_speed", 0.0))
+	move_speed *= 1.0 + float(pct.get("move_speed", 0.0)) + float(b.get("move_speed_pct", 0.0))
 	if not breach_surge_ends.is_empty():
 		var r: AbilityData = abilities["R"]
 		var stacks := breach_surge_ends.size()
