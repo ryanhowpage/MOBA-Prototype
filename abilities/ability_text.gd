@@ -69,6 +69,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"skillshot":
 			if _field(a, "pierce", false):
 				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
+				if _field(a, "pierce_falloff", 0.0) > 0.0:
+					s += " Each enemy after the first takes %d%% less, down to %d%%." % [roundi(a.pierce_falloff * 100.0), roundi(a.pierce_min_share * 100.0)]
 			else:
 				s = "Fires a shot up to %s m that hits the first enemy for %s damage." % [rng, dmg]
 			if _field(a, "trail_duration", 0.0) > 0.0:
@@ -88,6 +90,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Dash %s m, reset your attack, and load both guns. Within %s s the next attack fires both for an extra %d%% KIN without advancing the gun order." % [rng, dur, roundi(a.reload_ad_ratio * 100.0)]
 		"hot_mags":
 			s = "Fire while moving for %s s with +%s%% attack speed. Each hit refunds %s s of Slide Step." % [dur, _ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), _n(a.slide_refund)]
+		"unfurl":
+			s = "+%d%% move speed, fading over %s s. Readies Full Sail at once." % [roundi(a.move_speed_pct * 100.0), dur]
+			if a.attack_speed_pct > 0.0:
+				s += " Also +%d%% attack speed for %s s." % [roundi(a.attack_speed_pct * 100.0), dur]
+		"tack":
+			s = "Dash %s m toward the cursor. Sail Shot's cooldown drops by %s s." % [rng, _n(a.refund_q_seconds)]
+		"solar_sail":
+			s = "For %s s, attacks reach %s m farther and deal %s bonus energy damage. Each hit on a Voyager or monster gives %d%% move speed, stacking up to %d times." % [dur, _n(a.attack_range_bonus), dmg, roundi(a.move_speed_pct * 100.0), a.max_stacks]
 		"pin_down":
 			s = "Fire a %s m burst for %s damage and knock the enemy back %s m. A wall hit stuns for %s s." % [rng, dmg, _n(a.pin_distance), _n(a.pin_stun)]
 			if a.pierce:

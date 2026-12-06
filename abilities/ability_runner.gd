@@ -1398,6 +1398,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			EclipseKits.execute(caster, a, point, dir)
 		"slide_step", "hot_mags", "twin_overclock":
 			StrafeKit.execute(caster, a, point, dir)
+		_ when VelaKit.handles(a.kind):
+			VelaKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):

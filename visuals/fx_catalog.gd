@@ -500,6 +500,17 @@ const RECIPES := {
 	"passive:strafe/both_shot": ["FF6A1A", "A8ECFF", "tracers", "", "burst", "bolt"],
 	"passive:strafe/tally": ["F27333", "FFFFFF", "tracers", "", "ring", ""],
 	"passive:strafe/true_shot": ["FFFFFF", "FF6A1A", "tracers", "", "burst", "bolt"],
+	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif
+	# (foil scraps streaming off on the solar wind). Sail Shot is a long
+	# pale lance with gold sparks at each unit it pierces; Solar Sail lights
+	# her up gold.
+	"vela:Q": ["A6E4FF", "F2C14E", "sails", "", "burst", "lance"],
+	"vela:W": ["BDEBFF", "F2C14E", "sails", "", "wings", ""],
+	"vela:E": ["8FD8FF", "FFFFFF", "sails", "chevrons", "ring", ""],
+	"vela:R": ["F2C14E", "A6E4FF", "sails", "rings", "crown", ""],
+	"passive:vela": ["A6E4FF", "E8F8FF", "sails", "", "ring", ""],
+	"passive:vela/full_sail": ["F2C14E", "FFFFFF", "sails", "", "burst", "bolt"],
+	"passive:vela/solar_stack": ["FFD878", "A6E4FF", "sails", "", "spiral", ""],
 	# Zerus: deep Shroud violet on the "shroud" dust motif. Shroud Form
 	# (Q/W/E) is soft violet haze with lilac light; Condensed Form (CQ/CW/CE)
 	# is black glass with hot violet in the cracks. The kit sets zerus_form,
