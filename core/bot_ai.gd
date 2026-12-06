@@ -2127,6 +2127,40 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and (enemy.hp < enemy.max_hp * 0.6 or _numbers_advantage() >= 0) \
 						and not _in_enemy_tower_range(enemy.global_position, 0.0):
 					return champ.cast(k, enemy.global_position)
+			"arc_turret":
+				# Truss: keep turrets up between us and the enemy, and move them
+				# forward (a new one replaces the oldest) as the fight moves.
+				var turrets := TrussBuild.of(champ, "turret")
+				var stale: bool = turrets.size() >= maxi(a.max_builds, 1) and Game.flat_dist(turrets[0].global_position, champ.global_position) > 8.0
+				if dist <= a.cast_range + a.bolt_range and (turrets.size() < maxi(a.max_builds, 1) or stale or (enemy.is_champion and dist <= a.bolt_range)):
+					var spot: Vector3 = champ.global_position.lerp(enemy.global_position, 0.45 if not enemy.is_champion else 0.3)
+					if not _in_enemy_tower_range(spot, 1.0):
+						return champ.cast(k, spot)
+			"blast_wall":
+				# Behind a fleeing enemy Voyager, or between us and a diver.
+				# It blocks allies too, so never across our own side's path.
+				if enemy.is_champion and dist <= a.cast_range + 2.0:
+					var away: Vector3 = champ.global_position.direction_to(enemy.global_position)
+					away.y = 0.0
+					if enemy.hp < enemy.max_hp * 0.45 and Construct.moving_toward(enemy, enemy.global_position + away * 4.0) and dist + 2.0 <= a.cast_range:
+						return champ.cast(k, enemy.global_position + away * 2.0)
+					if dist < 3.5 and hp_ratio < 0.6:
+						return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.5))
+			"tripwire":
+				# Under an enemy Voyager that can't step off it in time.
+				if enemy.is_champion and dist <= a.cast_range and (enemy.slow_time > 0.0 or enemy.is_stunned() or enemy.root_until > Game.match_time):
+					return champ.cast(k, enemy.global_position)
+				if enemy.is_champion and dist <= a.cast_range * 0.6 and champ.charges_ready(k) >= maxi(a.charges, 1):
+					return champ.cast(k, _predict(0.4))
+			"keystone":
+				# Two or more enemy Voyagers bunched in reach, or holding our
+				# position when hurt.
+				var bunch := 0
+				for other in _visible_enemies():
+					if other.is_champion and Game.flat_dist(other.global_position, enemy.global_position) <= a.radius:
+						bunch += 1
+				if enemy.is_champion and dist <= a.cast_range and (bunch >= 2 or (hp_ratio < 0.4 and champ.passive_stacks >= 1)):
+					return champ.cast(k, enemy.global_position if bunch >= 2 else champ.global_position.lerp(enemy.global_position, 0.4))
 			"wall":
 				# Block their shots: a wall between us and an enemy Voyager.
 				if enemy.is_champion and dist <= 10.0 and dist >= 3.0:
