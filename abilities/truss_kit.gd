@@ -250,8 +250,8 @@ static func tick_field(p: TrussBuild) -> void:
 			continue
 		if Game.flat_dist(e.global_position, p.global_position) <= a.field_radius + e.radius:
 			e.apply_slow(a.field_slow_pct, 0.35)
-			if src != null and (e.cc_by != src or (not e.cc_was_stun and e.cc_until - Game.match_time < 0.2)):
-				if not (e.cc_was_stun and e.cc_until > Game.match_time):
+			if src != null and not (e.cc_was_stun and e.cc_until > Game.match_time):
+				if e.cc_by != src or e.cc_until - Game.match_time < 0.2:
 					e.mark_cc(src, 0.35, false)
 
 
