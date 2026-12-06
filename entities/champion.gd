@@ -3406,7 +3406,8 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
-		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")))
+		# Per-caster keys read "kind@id"; the kits match on the kind.
+		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")).get_slice("@", 0))
 
 
 func _tick_heal_cuts() -> void:

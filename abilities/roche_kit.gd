@@ -35,7 +35,7 @@ static func handles(kind: String) -> bool:
 ## Each Roche's Tithe is its own cut, so two Roches don't overwrite each
 ## other; equal cuts go to the nearer Roche (Champion._strongest_cut).
 static func tithe_key(c) -> String:
-	return "%s_%d" % [TITHE_KEY, c.get_instance_id()]
+	return "%s@%d" % [TITHE_KEY, c.get_instance_id()]
 
 
 static func bank_cap(c) -> float:
