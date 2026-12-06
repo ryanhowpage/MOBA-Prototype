@@ -108,6 +108,11 @@ func _ready() -> void:
 	await wait(2.05)
 	Game.fx.disconnect(count_bolts)
 	check(shots[0] >= 4, "turrets in the field fire twice as fast (%d bolts in 2 s)" % shots[0])
+	if foe.is_champion:
+		foe.cc_by = null
+		foe.cc_until = 0.0
+		TrussKit.tick_field(pylons[0])
+		check(foe.slow_time > 0.0 and foe.cc_by == t, "the Keystone field slow counts as Truss's crowd control (bonds, assists)")
 	TrussKit.tick_dug_in(t, 1.0)
 	check(TrussKit.count_stacks(t) == 4, "Dug In: 2 turrets + Keystone (x2) = 4 stacks, the cap (%d)" % TrussKit.count_stacks(t))
 
