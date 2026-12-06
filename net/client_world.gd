@@ -911,6 +911,8 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
 			elif c.timed_stats.erase(a.kind):
 				restat = true
+	if me.has("tide_bank") and RocheKit.owns(c):
+		c.roche_bank = float(me.tide_bank)
 	if me.has("sail") and VelaKit.owns(c):
 		# Vela: Full Sail and Solar Sail drive her reach and move speed, which
 		# the client's range ring and walk prediction read.

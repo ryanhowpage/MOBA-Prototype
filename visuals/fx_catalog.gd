@@ -500,6 +500,17 @@ const RECIPES := {
 	"passive:strafe/both_shot": ["FF6A1A", "A8ECFF", "tracers", "", "burst", "bolt"],
 	"passive:strafe/tally": ["F27333", "FFFFFF", "tracers", "", "ring", ""],
 	"passive:strafe/true_shot": ["FFFFFF", "FF6A1A", "tracers", "", "burst", "bolt"],
+	# Roche (DEV): pale moon silver-teal on the "moonchips" motif (chips of
+	# a torn moon ring drawn inward like a tide). Theft streams are silver;
+	# Roche Limit is a wide ring of debris with an inward pull.
+	"roche:Q": ["9FD4CF", "E8F0F2", "moonchips", "cracks", "burst", "knife"],
+	"roche:W": ["B8E6E1", "FFFFFF", "moonchips", "waves", "wings", ""],
+	"roche:E": ["7FC4BE", "E8F0F2", "moonchips", "", "implode", ""],
+	"roche:R": ["9FD4CF", "E8F0F2", "moonchips", "vortex", "nova", ""],
+	"passive:roche": ["9FD4CF", "E8F0F2", "moonchips", "", "ring", ""],
+	"passive:roche/steal": ["E8F0F2", "9FD4CF", "moonchips", "", "spiral", ""],
+	"passive:roche/shatter": ["FFFFFF", "9FD4CF", "moonchips", "", "burst", "bolt"],
+	"passive:roche/tether": ["7FC4BE", "FFFFFF", "moonchips", "", "sigil", ""],
 	# Vela (DEV): pale solar blue with sun-gold seams, on the "sails" motif
 	# (foil scraps streaming off on the solar wind). Sail Shot is a long
 	# pale lance with gold sparks at each unit it pierces; Solar Sail lights

@@ -394,6 +394,17 @@ var strafe_slide_ready := 0.0
 var strafe_pin_ready := 0.0
 var strafe_voyager_hit := -INF
 var strafe_camouflaged := false
+## Roche (RocheKit): Tidal Mass bank, stolen amounts waiting to pay out,
+## timers, last combat time and the Tidebind tether.
+var roche_bank := 0.0
+var roche_pool_heal := 0.0
+var roche_pool_shield := 0.0
+var roche_tick_left := 0.0
+var roche_payout_left := 0.0
+var roche_combat_at := -INF
+var roche_tether = null
+var roche_tether_left := 0.0
+var roche_tether_tick := 0.0
 ## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
 var vela_move_time := 0.0
 var vela_sail_ready := false
@@ -1151,6 +1162,8 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if RocheKit.owns(self):
+		RocheKit.tick(self, delta)
 	if VelaKit.owns(self):
 		VelaKit.tick(self, delta)
 	_tick_charges()
@@ -3392,9 +3405,18 @@ func _strongest_cut(for_shields: bool) -> Dictionary:
 		var e: Dictionary = heal_cuts[k]
 		if float(e.until) <= Game.match_time or not bool(e.shields if for_shields else e.heals):
 			continue
-		if best.is_empty() or float(e.pct) > float(best.pct):
+		if best.is_empty() or float(e.pct) > float(best.pct) \
+				or (is_equal_approx(float(e.pct), float(best.pct)) and _cut_owner_dist(e) < _cut_owner_dist(best)):
 			best = e
 	return best
+
+
+## How far the owner of cut `e` stands (equal cuts go to the nearest owner).
+func _cut_owner_dist(e: Dictionary) -> float:
+	var o = e.get("owner")
+	if o == null or not is_instance_valid(o) or not (o is Node3D):
+		return INF
+	return Game.flat_dist(global_position, o.global_position)
 
 
 ## Tells the owner of the cut that stopped `prevented` healing (or shield)
@@ -3407,7 +3429,8 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
-		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")))
+		# Per-caster keys read "kind@id"; the kits match on the kind.
+		EclipseKits.on_cut(o, self, prevented, shield_gain, String(e.get("key", "")).get_slice("@", 0))
 
 
 func _tick_heal_cuts() -> void:
@@ -3539,6 +3562,9 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
+		# Tidal Mass (Roche): dealing damage keeps the bank from draining.
+		if RocheKit.owns(self):
+			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
 		_censer_heal(target)
 	if inventory != null:
@@ -3814,6 +3840,8 @@ func _on_death(killer) -> void:
 		timed_stats.erase("hot_mags")
 		timed_stats.erase("twin_overclock")
 		recalculate_stats()
+	if RocheKit.owns(self):
+		RocheKit.reset(self)
 	if VelaKit.owns(self):
 		VelaKit.reset(self)
 		recalculate_stats()

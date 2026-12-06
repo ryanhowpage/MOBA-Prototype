@@ -73,6 +73,10 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 					s += " Each enemy after the first takes %d%% less, down to %d%%." % [roundi(a.pierce_falloff * 100.0), roundi(a.pierce_min_share * 100.0)]
 			else:
 				s = "Fires a shot up to %s m that hits the first enemy for %s damage." % [rng, dmg]
+			if _field(a, "shield_double", false):
+				s += " The part of the hit a shield absorbs deals double."
+			if _field(a, "heal_cut_pct", 0.0) > 0.0:
+				s += " Wounds the target: %d%% less healing for %s s." % [roundi(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)]
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " The path it flies stays as a line for %s s that slows enemies crossing it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
 		"hook":
@@ -90,6 +94,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Dash %s m, reset your attack, and load both guns. Within %s s the next attack fires both for an extra %d%% KIN without advancing the gun order." % [rng, dur, roundi(a.reload_ad_ratio * 100.0)]
 		"hot_mags":
 			s = "Fire while moving for %s s with +%s%% attack speed. Each hit refunds %s s of Slide Step." % [dur, _ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), _n(a.slide_refund)]
+		"turn_the_tide":
+			s = "Cleanses the ally nearest the cursor within %s m (or you) of stuns, roots, slows and silences, then shields them for %s plus your whole Tidal Mass for %s s. Empties Tidal Mass." % [rng, dmg, dur]
+			if a.move_speed_pct > 0.0:
+				s += " They also get %d%% move speed for %s s." % [roundi(a.move_speed_pct * 100.0), _n(a.buff_duration)]
+		"tidebind":
+			s = "Tethers the enemy Voyager nearest the cursor within %s m for %s s (breaks beyond %s m). Each second %d%% of their shield drains into a shield on you. If it holds the whole time, they are slowed %d%% for %s s." % [rng, dur, _n(a.leash_range), roundi(a.shield_drain_pct * 100.0), roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"roche_limit":
+			s = "Tears open a %s m zone around you for %s s. On cast, enemies inside take %s damage, are pulled %s m toward you and lose up to %s of their shield. Inside, Tidal Tithe steals %d%% of enemy healing and shielding, and each allied Voyager is cleansed the first time it enters." % [_n(a.radius), dur, dmg, _n(a.pull_distance), _n(a.shatter_cap), roundi(a.zone_cut_pct * 100.0)]
 		"unfurl":
 			s = "+%d%% move speed, fading over %s s. Readies Full Sail at once." % [roundi(a.move_speed_pct * 100.0), dur]
 			if a.attack_speed_pct > 0.0:

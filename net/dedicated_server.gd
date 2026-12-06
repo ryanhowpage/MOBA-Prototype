@@ -241,7 +241,8 @@ signal disconnected
 ## 90: Truss: "truss" (turret, pylon) and "mine" unit kinds, "blast" walls,
 ##     truss_* effect events.
 ## 91: Vela's private Full Sail flag, Solar Sail stacks and end time.
-const PROTOCOL_VERSION := 91
+## 92: Roche's private Tidal Mass bank ("tide_bank").
+const PROTOCOL_VERSION := 92
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1865,6 +1866,8 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["sail"] = c.vela_sail_ready
 		state["solar"] = c.vela_solar_stacks
 		state["solar_end"] = c.timed_stats.get(VelaKit.SOLAR_KEY, {}).get("until", 0.0)
+	if RocheKit.owns(c):
+		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
 	return state
 
 
