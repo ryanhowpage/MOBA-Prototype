@@ -48,6 +48,9 @@ func run() -> void:
 	if not tur.puppet or absf(tur.max_hp - 320.0) > 1.0:
 		return fail("turret puppet health (%.0f)" % tur.max_hp)
 	print("PASS the Arc Turret arrives as an attackable puppet with 320 health")
+	if tur.sight_radius < 6.0:
+		return fail("turret puppet sight (%.1f), fog would hide its firing range" % tur.sight_radius)
+	print("PASS the turret puppet sees its 6 m firing range")
 	net.send_cast("W", me + Vector3.LEFT * 4.0)
 	var walls := func(): return world.get_children().filter(func(n): return n is Construct and n.kind == "blast")
 	if not await wait_for(func(): return not walls.call().is_empty() and walls.call()[0]._up, 5.0):

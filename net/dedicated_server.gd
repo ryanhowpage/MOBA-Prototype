@@ -1800,6 +1800,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.life = u.life if u.life < INF else -1.0
 		d.fr = u.ability.field_radius if u.ability != null else 0.0
+		d.sight = u.sight_radius
 	elif u is TripwireMine:
 		# Truss's mine: hidden from enemies like a ward (the snapshot only
 		# carries units the receiving team can see).

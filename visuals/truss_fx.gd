@@ -156,7 +156,10 @@ static func bolt(from: Vector3, to: Vector3) -> void:
 		var seg := last.distance_to(p)
 		if seg > 0.01:
 			var mi := _box(root, Vector3(0.06, 0.06, seg), (last + p) * 0.5, DarkRelay.glow_mat(ARC, 4.0))
-			mi.look_at_from_position(mi.position, p, Vector3.UP if absf((p - last).normalized().y) < 0.95 else Vector3.RIGHT)
+			# Local to the root (look_at_from_position would take these as
+			# world coordinates and draw the bolt near the map's center).
+			var up := Vector3.UP if absf((p - last).normalized().y) < 0.95 else Vector3.RIGHT
+			mi.basis = Basis.looking_at(p - last, up)
 		last = p
 
 
