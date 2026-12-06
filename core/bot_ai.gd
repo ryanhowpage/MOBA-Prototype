@@ -1889,6 +1889,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"pin_down":
 				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
 					return champ.cast(k, _predict(dist / a.speed))
+			"unfurl":
+				# Vela: escape a diver or when hurt; chase a fleeing low Voyager.
+				if enemy.is_champion and (dist < 3.0 or hp_ratio < 0.4 \
+						or (enemy.hp < enemy.max_hp * 0.35 and not champ.in_attack_range(enemy) and dist < champ.attack_range + 4.0)):
+					return champ.cast(k, champ.global_position)
+			"tack":
+				# Vela: sidestep once Sail Shot is on cooldown (Tack cuts it), or
+				# hop away from a diver. Never toward a tower.
+				if enemy.is_champion and dist <= champ.attack_range + 3.0 and (dist < 2.5 or champ.cooldowns.get("Q", 0.0) > a.refund_q_seconds):
+					var away: Vector3 = enemy.global_position.direction_to(champ.global_position)
+					var side := Vector3(-away.z, 0.0, away.x) * (1.0 if randf() < 0.5 else -1.0)
+					var step: Vector3 = (away if dist < 2.5 else (side + away * 0.3).normalized()) * a.cast_range
+					var dest: Vector3 = champ.global_position + step
+					if not _in_enemy_tower_range(dest, 0.0):
+						return champ.cast(k, dest)
+			"solar_sail":
+				# Vela: teamfights, or a low target just out of reach.
+				if enemy.is_champion and dist <= champ.attack_range + a.attack_range_bonus + 2.0:
+					var near := 0
+					for other in _visible_enemies():
+						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= 8.0:
+							near += 1
+					if near >= 2 or (enemy.hp < enemy.max_hp * 0.4 and not champ.in_attack_range(enemy)):
+						return champ.cast(k, champ.global_position)
 			"twin_overclock":
 				if enemy.is_champion and champ.in_attack_range(enemy):
 					var nearby := 0

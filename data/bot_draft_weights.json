@@ -2835,6 +2835,7 @@
 	"learn": 4.0,
 	"strength": {
 		"strafe": 0.0,
+		"vela": 0.0,
 		"accretor": -0.14,
 		"albedo": -0.0686,
 		"ansible": -0.15,

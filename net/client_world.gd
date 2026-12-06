@@ -896,6 +896,16 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
 			elif c.timed_stats.erase(a.kind):
 				restat = true
+	if me.has("sail") and VelaKit.owns(c):
+		# Vela: Full Sail and Solar Sail drive her reach and move speed, which
+		# the client's range ring and walk prediction read.
+		c.vela_sail_ready = bool(me.sail)
+		c.vela_solar_stacks = int(me.solar)
+		var solar_end := float(me.solar_end)
+		if solar_end > Game.match_time:
+			c.timed_stats[VelaKit.SOLAR_KEY] = {"until": solar_end, "stats": {}}
+		else:
+			c.timed_stats.erase(VelaKit.SOLAR_KEY)
 	var corona = me.get("corona", null)
 	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
 		restat = restat or not c.timed_stats.has("solstice_corona")

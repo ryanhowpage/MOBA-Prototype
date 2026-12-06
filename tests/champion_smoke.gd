@@ -637,6 +637,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"stats":
 			var st: Dictionary = pd.stats_at(p.level)
 			ok = st.size() > 0
+		"trade_wind":
+			p.add_timed_stats("smoke_as", {"attack_speed_pct": 0.5}, 5.0)
+			ok = is_equal_approx(VelaKit.move_bonus(p), 0.5 * pd.tw_ms_per_as)
+			p.timed_stats.erase("smoke_as")
+			p.recalculate_stats()
 		"twin_rhythm":
 			var old_tally: int = p.strafe_tally
 			p.on_assist(enemy)
@@ -1831,6 +1836,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, me) > 0.5 and p.strafe_reload_until > Game.match_time, label + ": dashes and reloads")
 		"twin_overclock", "hot_mags":
 			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
+		"unfurl":
+			_check(p.haste_time > 0.0 and p.vela_sail_ready, label + ": hastes and readies Full Sail")
+		"tack":
+			await _wait(0.4)
+			_check(_flat(p.global_position, me) > 0.5, label + ": dashes")
+		"solar_sail":
+			_check(VelaKit.solar_on(p) and VelaKit.reach_bonus(p) >= a.attack_range_bonus, label + ": stretches attack range")
 		_:
 			_check(false, label + ": unknown kind, not tested")
 

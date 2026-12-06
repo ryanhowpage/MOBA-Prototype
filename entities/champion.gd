@@ -369,6 +369,11 @@ var strafe_slide_ready := 0.0
 var strafe_pin_ready := 0.0
 var strafe_voyager_hit := -INF
 var strafe_camouflaged := false
+## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
+var vela_move_time := 0.0
+var vela_sail_ready := false
+var vela_solar_stacks := 0
+var vela_last_pos := Vector3.ZERO
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1116,6 +1121,8 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if VelaKit.owns(self):
+		VelaKit.tick(self, delta)
 	_tick_charges()
 	_tick_breach_surge()
 	if not alive:
@@ -1298,6 +1305,8 @@ func current_move_speed() -> float:
 	var s := super.current_move_speed()
 	if timed_stats.has("twin_overclock"):
 		s *= 1.0 + abilities.R.move_speed_pct
+	if VelaKit.owns(self):
+		s *= 1.0 + VelaKit.move_bonus(self)
 	if zerus != null:
 		s *= zerus.move_mult(self)
 	if s > 0.0 and sample_rush_left > 0.0 and sample_rush_stacks > 0:
@@ -2966,6 +2975,8 @@ func _release_attack(t) -> void:
 		return
 	if StrafeKit.owns(self):
 		StrafeKit.prepare_attack(self)
+	elif VelaKit.owns(self):
+		VelaKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
 	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
@@ -3292,9 +3303,10 @@ func heal(amount: float, source = null) -> void:
 ## Charged Slug and similar: while an empower with empower_range_pct is
 ## ready, the empowered attack reaches that share farther.
 func attack_reach_bonus() -> float:
+	var r := VelaKit.reach_bonus(self)
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
-		return attack_range * empower_ability.empower_range_pct
-	return 0.0
+		return r + attack_range * empower_ability.empower_range_pct
+	return r
 
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
@@ -3320,6 +3332,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
+	if VelaKit.owns(self):
+		VelaKit.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
 	if target != null and is_instance_valid(target) and target.is_champion and target.team != team \
 			and target.get("inventory") != null:
@@ -3679,6 +3693,9 @@ func _on_death(killer) -> void:
 		strafe_slide_end = -INF
 		timed_stats.erase("hot_mags")
 		timed_stats.erase("twin_overclock")
+		recalculate_stats()
+	if VelaKit.owns(self):
+		VelaKit.reset(self)
 		recalculate_stats()
 	_clear_slow_aura()
 	cancel_charge()

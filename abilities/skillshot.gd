@@ -124,6 +124,9 @@ func _process(delta: float) -> void:
 				_reflect(e)
 				return
 			var dmg := damage
+			# Sail Shot (Vela): each enemy after the first takes less, to a floor.
+			if ability != null and ability.pierce_falloff > 0.0 and not _hit.is_empty():
+				dmg *= maxf(ability.pierce_min_share, 1.0 - ability.pierce_falloff * _hit.size())
 			if shared_hits is Dictionary:
 				if shared_hits.has(e) and ability != null:
 					dmg *= ability.extra_shot_share
