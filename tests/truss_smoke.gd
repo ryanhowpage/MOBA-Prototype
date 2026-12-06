@@ -74,6 +74,37 @@ func _ready() -> void:
 	tur.take_damage(40.0, foe, Unit.DMG_KINETIC)
 	check(absf((hp0 - tur.hp) - 40.0) < 0.5, "Voyagers deal full damage with 0 resists (%.0f)" % (hp0 - tur.hp))
 
+	# Targeting: sight covers bolt range; Voyagers before minions; the
+	# Voyager that just hit Truss first; idle camps are never pulled.
+	check(tur.sight_radius >= tur.ability.bolt_range, "the turret sees as far as it shoots (%.1f vs %.1f)" % [tur.sight_radius, tur.ability.bolt_range])
+	var tp := tur.global_position
+	minion.global_position = tp + Vector3(1.5, 0, 0)
+	foe.global_position = tp + Vector3(4.5, 0, 0)
+	check(TrussKit.bolt_target(tur) == foe, "a Voyager in range comes before a nearer minion")
+	var foe2 := voyager("glass", Game.TEAM_RED, tp + Vector3(0, 0, 2.5))
+	foe2.max_hp = 100000.0
+	foe2.hp = 100000.0
+	foe2.move_speed = 0.0
+	check(TrussKit.bolt_target(tur) == foe2, "the nearest Voyager is picked")
+	t.take_damage(1.0, foe, Unit.DMG_KINETIC)
+	check(TrussKit.bolt_target(tur) == foe, "the Voyager that just hit Truss comes first")
+	foe.global_position = tp + Vector3(9, 0, 0)
+	check(TrussKit.bolt_target(tur) == foe2, "a retaliation target out of range is skipped")
+	foe2.queue_free()
+	await wait(0.05)
+	var camp := Monster.new()
+	camp.configure(load("res://data/map/minor_camp.tres"), false)
+	add_child(camp)
+	camp.global_position = tp + Vector3(-1.5, 0, 0)
+	minion.global_position = Vector3(40, 0, 10)
+	check(TrussKit.bolt_target(tur) != camp, "an idle jungle camp is never targeted")
+	camp.attack_target = t
+	check(TrussKit.bolt_target(tur) == camp, "a monster fighting Truss's team is targeted")
+	camp.queue_free()
+	foe.global_position = Vector3(30, 0, 0)
+	t.last_hit_at = -100.0
+	await wait(0.05)
+
 	# Hot Coils: +50% pulse and bolt damage.
 	foe.global_position = tur.global_position + Vector3(3, 0, 0)
 	foe.energy_resist = 0.0

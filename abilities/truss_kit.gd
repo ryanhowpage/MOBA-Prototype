@@ -59,6 +59,8 @@ static func _build_turret(caster, a: AbilityData, at: Vector3) -> void:
 	t.configure(caster.team, "turret", a.build_hp)
 	t.maker = caster
 	t.ability = a
+	# The turret sees as far as it shoots, so it can fire alone in fog.
+	t.sight_radius = maxf(t.sight_radius, a.bolt_range)
 	t.position = Game.world.to_local(Game.push_out_of_rocks(at, 0.55))
 	Game.world.add_child(t)
 	Game.emit_fx("truss_build", t, null, {"role": "turret", "ability": a, "source": caster})
@@ -81,7 +83,8 @@ static func turret_pulse(t: TrussBuild) -> void:
 
 ## Bolt priority: the enemy Voyager that hit Truss within retaliate_window,
 ## then the nearest enemy Voyager, then the nearest enemy, all within
-## bolt_range and seen by Truss's team.
+## bolt_range and seen by Truss's team. Jungle monsters only count while
+## they are already fighting Truss's team (a turret never pulls a camp).
 static func bolt_target(t: TrussBuild):
 	var a := t.ability
 	var reach := a.bolt_range if a != null else 6.0
@@ -99,6 +102,8 @@ static func bolt_target(t: TrussBuild):
 	for e in Game.visible_enemies_near(t.team, pos, reach):
 		if e.is_ward or not e.alive or not e.targetable:
 			continue
+		if e.is_monster and not _fighting(e, t.team):
+			continue
 		var d: float = Game.flat_dist(e.global_position, pos) - e.radius
 		if d > reach:
 			continue
@@ -109,6 +114,12 @@ static func bolt_target(t: TrussBuild):
 			best_d = d
 			best = e
 	return best_champ if best_champ != null else best
+
+
+## True if monster `m` is attacking a unit of `team`.
+static func _fighting(m, team: int) -> bool:
+	var at = m.get("attack_target")
+	return at != null and is_instance_valid(at) and at.team == team
 
 
 static func fire_bolt(t: TrussBuild, target) -> void:
