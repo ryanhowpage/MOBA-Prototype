@@ -75,8 +75,18 @@ flock -u 9
 if ! systemctl is-active --quiet "$UNIT"; then
     sudo /usr/bin/systemctl start "$UNIT" || true
 fi
+fresh_status() {
+    [[ -f "/run/moba/$PORT.json" ]] && (( $(date +%s) - $(stat -c %Y "/run/moba/$PORT.json") <= 10 ))
+}
 deadline=$((SECONDS + WAIT))
 while [[ -n "$old" && "$(invocation)" == "$old" ]] && systemctl is-active --quiet "$UNIT"; do
+    # A build from before drain support writes no status file and ignores the
+    # drain marker: restart it the old way, once its journal shows nobody in a match.
+    if ! fresh_status && [[ "$(occupancy || true)" == 0 || -z "$(occupancy || true)" ]]; then
+        echo "$UNIT runs a build without drain support and is empty; restarting it"
+        sudo /usr/bin/systemctl restart "$UNIT"
+        break
+    fi
     if (( SECONDS >= deadline )); then
         count=$(occupancy || true)
         echo "Waiting for $UNIT to drain (last occupancy: ${count:-unknown})"
