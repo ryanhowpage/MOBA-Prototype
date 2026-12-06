@@ -409,6 +409,7 @@ func _make_unit(d: Dictionary):
 			u = TrussBuild.new()
 			var life := float(d.get("life", -1.0))
 			u.configure(team, str(d.get("role", "turret")), d.max_hp, life if life >= 0.0 else INF)
+			u.sight_radius = float(d.get("sight", u.sight_radius))
 			if float(d.get("fr", 0.0)) > 0.0:
 				u.ability = AbilityData.new()
 				u.ability.field_radius = float(d.fr)
