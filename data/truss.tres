@@ -1,0 +1,221 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Arc Turret"
+kind = "arc_turret"
+cooldown = 10.0
+mana_cost = 60.0
+damage = 55.0
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 7.0
+radius = 2.0
+damage_per_rank = 30.0
+cooldown_per_rank = -0.5
+build_hp = 200.0
+build_hp_per_rank = 40.0
+bolt_damage = 15.0
+bolt_damage_per_rank = 10.0
+bolt_ap_ratio = 0.1
+bolt_range = 6.0
+bolt_interval = 1.0
+build_time = 0.5
+max_builds = 2
+tower_share = 0.5
+minion_damage_share = 0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Blast Wall"
+kind = "blast_wall"
+cooldown = 16.0
+mana_cost = 70.0
+damage = 50.0
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 8.0
+delay = 0.4
+duration = 4.0
+wall_length = 5.0
+slow_pct = 0.3
+slow_duration = 1.0
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Tripwire"
+kind = "tripwire"
+cooldown = 12.0
+mana_cost = 50.0
+damage = 65.0
+ap_ratio = 0.55
+damage_type = "energy"
+cast_range = 8.0
+radius = 2.0
+slow_pct = 0.4
+slow_duration = 1.5
+damage_per_rank = 30.0
+cooldown_per_rank = -1.0
+charges = 2
+max_builds = 3
+arm_time = 1.0
+mine_life = 60.0
+trigger_radius = 1.2
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Keystone"
+kind = "keystone"
+cooldown = 110.0
+mana_cost = 100.0
+damage = 160.0
+ap_ratio = 0.65
+damage_type = "energy"
+cast_range = 8.0
+radius = 3.0
+delay = 1.0
+duration = 8.0
+damage_per_rank = 80.0
+cooldown_per_rank = -15.0
+build_hp = 600.0
+build_hp_per_rank = 300.0
+minion_damage_share = 0.5
+field_radius = 7.0
+field_slow_pct = 0.2
+field_fire_mult = 2.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Dug In"
+description = "Truss gains bonus health and NRG near his constructs, stacking with each one. Each Arc Turret and Blast Wall within 6 m gives a stack and Keystone gives 2 (Tripwire mines don't count), up to 4 stacks. Each stack is +25 (+3 per level) max health and +6 (+0.8 per level) NRG. A lost stack lingers for 2 s."
+trigger = "always"
+effect = "dug_in"
+radius = 6.0
+cap = 4.0
+amount = 25.0
+amount_per_level = 3.0
+stack_duration = 2.0
+stack_nrg = 6.0
+stack_nrg_per_level = 0.8
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Extra Turret"
+description = "Arc Turret: up to 3 stand at once."
+ability_mods = {"Q": {"max_builds": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Hot Coils"
+description = "Arc Turret deals 50% more damage with its pulse and bolts (75% to towers)."
+ability_mods = {"Q": {"build_damage_mult": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Long Wall"
+description = "Blast Wall is 7 m long."
+ability_mods = {"W": {"wall_length": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Hard Stop"
+description = "Blast Wall's rise stuns for 0.75 s instead of slowing."
+ability_mods = {"W": {"stun_duration": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Mine Layer"
+description = "Tripwire holds 3 charges, and up to 5 mines can be out."
+ability_mods = {"E": {"charges": 1, "max_builds": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Blast"
+description = "Tripwire's blast radius is 3 m."
+ability_mods = {"E": {"radius": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Hardpoint"
+description = "Keystone lasts 3 s longer."
+ability_mods = {"R": {"duration": 3.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Reinforced Grid"
+description = "Dug In stacks up to 6."
+passive_mods = {"cap": 2.0}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Truss"
+champion_class = "Mage"
+color_tint = Color(0.243, 0.486, 0.349, 1)
+color_mark = "peaks"
+title = "Field engineer"
+faction = "Halcyon"
+lore = "The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since."
+backstory = "Truss is a Halcyon construction drone, one of thousands that built the outer ring, and the only one that kept working after the Darkening. With his crew gone, he bolted a firing position together in the dark corridor in four minutes flat, and the crews behind it lived.\n\nNow Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished."
+description = "Construct mage. Build a turret, a wall and hidden mines, then drop a Keystone to power them up and fight stronger inside your position."
+max_hp = 560.0
+hp_per_level = 90.0
+hp_regen = 1.4
+max_mana = 400.0
+mana_per_level = 28.0
+mana_regen = 4.4
+mana_regen_per_level = 0.2
+attack_damage = 52.0
+ad_per_level = 3.0
+attack_speed = 0.66
+attack_range = 5.0
+windup_fraction = 0.13
+projectile_speed = 24.0
+armor = 20.0
+armor_per_level = 4.0
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.75
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

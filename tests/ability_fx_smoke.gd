@@ -671,6 +671,14 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.burn_time = t
 		"wounds":
 			u.wounded_time = t
+		"eclipsed", "shield_locked":
+			# Umbra's Full Eclipse blocks healing and shields; Kessler
+			# Syndrome blocks shields only (Champion.add_heal_cut).
+			u.heal_cuts.clear()
+			u.heal_block_time = 0.0
+			u.shield_lock_time = 0.0
+			if on:
+				u.add_heal_cut("test", 1.0, t, null, id == "eclipsed", true)
 		"jammed":
 			u.jam_time = t
 		"haste":

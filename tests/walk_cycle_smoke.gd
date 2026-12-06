@@ -102,8 +102,8 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 		_check(absf((roll - roll_start) * 0.25 - speed * 2.0) < 0.02, "Rover rolls the distance traveled")
 		for wheel: Node3D in wheels:
 			_check(wheel.basis.is_equal_approx(Basis(Vector3.RIGHT, roll)), "Rover drives each wheel")
-	elif n in ["chorus", "lumen"]:
-		var body: Node3D = m.get("_mast" if n == "chorus" else "_drone")
+	elif n in ["chorus", "lumen", "truss"]:
+		var body: Node3D = m.get({"chorus": "_mast", "lumen": "_drone", "truss": "_hull"}[n])
 		_check(body.rotation.x > 0.03, "%s leans into hovering movement" % n)
 	else:
 		_check(false, "%s needs a walk rig check" % n)
@@ -122,8 +122,8 @@ func _stop(n: String, data: ChampionData) -> void:
 	_check(is_equal_approx(phase, m.gait_phase), "%s stops stepping when it stops moving" % n)
 	_check(m.stride_scale < 0.05, "%s's stride settles to nothing when standing (%.2f)" % [n, m.stride_scale])
 	var legs := _legs(m, n)
-	if n in ["chorus", "lumen"]:
-		var body: Node3D = m.get("_mast" if n == "chorus" else "_drone")
+	if n in ["chorus", "lumen", "truss"]:
+		var body: Node3D = m.get({"chorus": "_mast", "lumen": "_drone", "truss": "_hull"}[n])
 		_check(absf(body.rotation.x) <= 0.021, "%s settles from its hover lean" % n)
 	elif n == "rover":
 		var previous_roll: float = m.get("_roll")

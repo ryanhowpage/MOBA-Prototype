@@ -69,8 +69,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"skillshot":
 			if _field(a, "pierce", false):
 				s = "Fires a shot up to %s m that hits every enemy in its line for %s damage." % [rng, dmg]
+				if _field(a, "pierce_falloff", 0.0) > 0.0:
+					s += " Each enemy after the first takes %d%% less, down to %d%%." % [roundi(a.pierce_falloff * 100.0), roundi(a.pierce_min_share * 100.0)]
 			else:
 				s = "Fires a shot up to %s m that hits the first enemy for %s damage." % [rng, dmg]
+			if _field(a, "shield_double", false):
+				s += " The part of the hit a shield absorbs deals double."
+			if _field(a, "heal_cut_pct", 0.0) > 0.0:
+				s += " Wounds the target: %d%% less healing for %s s." % [roundi(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)]
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " The path it flies stays as a line for %s s that slows enemies crossing it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
 		"hook":
@@ -88,6 +94,22 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Dash %s m, reset your attack, and load both guns. Within %s s the next attack fires both for an extra %d%% KIN without advancing the gun order." % [rng, dur, roundi(a.reload_ad_ratio * 100.0)]
 		"hot_mags":
 			s = "Fire while moving for %s s with +%s%% attack speed. Each hit refunds %s s of Slide Step." % [dur, _ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), _n(a.slide_refund)]
+		"turn_the_tide":
+			s = "Cleanses the ally nearest the cursor within %s m (or you) of stuns, roots, slows and silences, then shields them for %s plus your whole Tidal Mass for %s s. Empties Tidal Mass." % [rng, dmg, dur]
+			if a.move_speed_pct > 0.0:
+				s += " They also get %d%% move speed for %s s." % [roundi(a.move_speed_pct * 100.0), _n(a.buff_duration)]
+		"tidebind":
+			s = "Tethers the enemy Voyager nearest the cursor within %s m for %s s (breaks beyond %s m). Each second %d%% of their shield drains into a shield on you. If it holds the whole time, they are slowed %d%% for %s s." % [rng, dur, _n(a.leash_range), roundi(a.shield_drain_pct * 100.0), roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"roche_limit":
+			s = "Tears open a %s m zone around you for %s s. On cast, enemies inside take %s damage, are pulled %s m toward you and lose up to %s of their shield. Inside, Tidal Tithe steals %d%% of enemy healing and shielding, and each allied Voyager is cleansed the first time it enters." % [_n(a.radius), dur, dmg, _n(a.pull_distance), _n(a.shatter_cap), roundi(a.zone_cut_pct * 100.0)]
+		"unfurl":
+			s = "+%d%% move speed, fading over %s s. Readies Full Sail at once." % [roundi(a.move_speed_pct * 100.0), dur]
+			if a.attack_speed_pct > 0.0:
+				s += " Also +%d%% attack speed for %s s." % [roundi(a.attack_speed_pct * 100.0), dur]
+		"tack":
+			s = "Dash %s m toward the cursor. Sail Shot's cooldown drops by %s s." % [rng, _n(a.refund_q_seconds)]
+		"solar_sail":
+			s = "For %s s, attacks reach %s m farther and deal %s bonus energy damage. Each hit on a Voyager or monster gives %d%% move speed, stacking up to %d times." % [dur, _n(a.attack_range_bonus), dmg, roundi(a.move_speed_pct * 100.0), a.max_stacks]
 		"pin_down":
 			s = "Fire a %s m burst for %s damage and knock the enemy back %s m. A wall hit stuns for %s s." % [rng, dmg, _n(a.pin_distance), _n(a.pin_stun)]
 			if a.pierce:
@@ -171,6 +193,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Fires a homing round at the enemy Voyager nearest the cursor within %s m for %s damage." % [rng, dmg]
 		"light_delay":
 			s = "Marks the enemy Voyager nearest the cursor within %s m. After %s s you reappear behind them and hit them for %s damage, +%d%% for each of your Slip hits on them meanwhile." % [rng, _n(a.delay), dmg, roundi(a.slip_bonus * 100.0)]
+		"arc_turret":
+			s = "Builds an Arc Turret up to %s m away. After %s s it pulses for %s damage within %s m, then zaps an enemy within %s m every %s s for %s (+%s%% NRG) energy damage, aiming first at an enemy Voyager that hit you. It has %s health, takes half damage from minions and stays until destroyed. Up to %d stand at once; another replaces the oldest. It deals %d%% damage to towers." % [rng, _n(a.build_time), dmg, rad, _n(a.bolt_range), _n(a.bolt_interval), _ranked(a, "bolt_damage", "bolt_damage_per_rank", rank), _n(a.bolt_ap_ratio * 100.0), _ranked(a, "build_hp", "build_hp_per_rank", rank), maxi(a.max_builds, 1), roundi(a.tower_share * 100.0)]
+		"blast_wall":
+			s = "After %s s, slams up a %s m wall up to %s m away, across your aim, for %s s. Enemies on its line take %s damage and are %s; everyone on it is pushed to the nearer side. It blocks walking, dashes and blinks for everyone, you and allies included, and stops the first skillshot that reaches it. Attacks pass." % [_n(a.delay), _n(a.wall_length), rng, dur, dmg, ("stunned for %s s" % _n(a.stun_duration)) if a.stun_duration > 0.0 else ("slowed by %d%% for %s s" % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)])]
+		"tripwire":
+			s = "Throws a mine up to %s m. It arms after %s s and hides from enemies. An enemy Voyager or large monster within %s m sets it off for %s damage in %s m and a %d%% slow for %s s. Holds %d charges; up to %d mines, each lasting %s s." % [rng, _n(a.arm_time), _n(a.trigger_radius), dmg, rad, roundi(a.slow_pct * 100.0), _n(a.slow_duration), maxi(a.charges, 1), maxi(a.max_builds, 1), _n(a.mine_life)]
+		"keystone":
+			s = "Drops a Keystone pylon up to %s m away. After %s s it lands for %s damage within %s m, then stands for %s s with a %s m field. Enemies in the field are slowed by %d%%. Your constructs in the field can't be damaged, turrets fire twice as fast, and walls and mines placed in it arm at once. The pylon has %s health; destroying it ends the field." % [rng, _n(a.delay), dmg, rad, dur, _n(a.field_radius), roundi(a.field_slow_pct * 100.0), _ranked(a, "build_hp", "build_hp_per_rank", rank)]
 		"wall":
 			s = "After %s s, raises a %s m scaffold wall at the cursor (up to %s m away) for %s s. Enemy shots that reach it stop; units walk through." % [_n(a.delay), _n(a.wall_length), rng, dur]
 			if a.regen_pct > 0.0:
@@ -250,6 +280,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
 			if a.damage > 0.0:
 				s += " Enemies inside take %s damage per second." % dmg
+			if _field(a, "kit_zone", "") == "debris_field":
+				s += " Enemies inside receive %d%% less healing and shielding; what it stops goes to your allied Voyagers inside." % roundi(a.zone_cut_pct * 100.0)
 		"cone":
 			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
 			if a.band_width > 0.0:
@@ -477,6 +509,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"decoy":
 			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
 			s += decoy_extra_text(a, rank)
+		_ when EclipseKits.handles(a.kind):
+			s = EclipseKits.effect_text(a, dmg, rng, rad, dur, rank)
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_ when OrbitKit.handles(a.kind):
@@ -615,6 +649,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
 	if a.bonus_hp_ratio > 0.0:
 		ratios.append("%s%% bonus health" % _n(a.bonus_hp_ratio * 100.0))
+	if _field(a, "bonus_hp_damage", 0.0) > 0.0:
+		ratios.append("%s%% bonus health" % _n(a.bonus_hp_damage * 100.0))
 	if _field(a, "pace_ratio", 0.0) > 0.0:
 		ratios.append("%d%% Pace" % roundi(a.pace_ratio * 100.0))
 	if ratios.size() > 0:
