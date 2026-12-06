@@ -319,7 +319,7 @@ static func play(ev: Dictionary) -> void:
 				var to: Vector3 = tt.global_position if tt != null and is_instance_valid(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
 				TrussFx.bolt(tu.global_position, to)
 		"truss_wall_spent":
-			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))))
+			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
 		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
 			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
 			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)

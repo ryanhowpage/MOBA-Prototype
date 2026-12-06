@@ -188,11 +188,21 @@ func _ready() -> void:
 	drawn.a = Vector3(0, 0, 2.5)
 	drawn.b = Vector3(0, 0, 7.5)
 	Game.world.add_child(drawn)
+	# A second Truss's wall crossing it, centers 0.3 m apart.
+	var other := Construct.new()
+	other.kind = "blast"
+	other.visual_only = true
+	other.delay = 0.0
+	other.a = Vector3(-2.5, 0, 5.3)
+	other.b = Vector3(2.5, 0, 5.3)
+	Game.world.add_child(other)
 	await wait(0.05)
-	var ev := FxDirector.describe("truss_wall_spent", null, Vector3(0, 0, 5), {})
+	var ev := FxDirector.describe("truss_wall_spent", null, Vector3(0, 0, 5), {"r": drawn.line_angle()})
 	ev = FxDirector.decode(FxDirector.encode(ev, func(_u): return 0), func(_i): return null)
 	FxDirector.play(ev)
 	check(drawn.spent, "the server's spent event reaches the client's drawn wall")
+	check(not other.spent, "a nearby wall at another angle stays unspent")
+	other._finish()
 	drawn._finish()
 	await wait(0.05)
 	check(Construct.blast_circles().is_empty(), "the walk block ends with the wall")

@@ -365,7 +365,7 @@ static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false, 
 				c.spent = true
 				if not visual:
 					# Clients mark their drawn copy too (FxDirector "truss_wall_spent").
-					Game.emit_fx("truss_wall_spent", null, (c.a + c.b) * 0.5, {})
+					Game.emit_fx("truss_wall_spent", null, (c.a + c.b) * 0.5, {"r": c.line_angle()})
 				return true
 			continue
 		if c.team == shot_team:
@@ -429,12 +429,26 @@ static func _stop_short(from: Vector3, dest: Vector3, t: float) -> Vector3:
 	return Vector3(stop.x, dest.y, stop.z)
 
 
-## A client's drawn Blast Wall at `mid` was spent on the server.
-static func mark_spent_near(mid: Vector3) -> void:
+## The wall line's heading (radians, 0..PI), so two walls can be told apart.
+func line_angle() -> float:
+	return fposmod(atan2(b.z - a.z, b.x - a.x), PI)
+
+
+## A client's drawn Blast Wall at `mid` along heading `angle` was spent on
+## the server: mark the one closest match (never two walls for one shot).
+static func mark_spent_near(mid: Vector3, angle: float) -> void:
+	var best: Construct = null
+	var best_score := INF
 	for c in barriers:
-		if is_instance_valid(c) and c.kind == "blast" and c.visual_only \
-				and Game.flat_dist((c.a + c.b) * 0.5, mid) < 0.6:
-			c.spent = true
+		if not is_instance_valid(c) or c.kind != "blast" or not c.visual_only or c.spent:
+			continue
+		var turn := absf(angle_difference(c.line_angle() * 2.0, angle * 2.0)) * 0.5
+		var score := Game.flat_dist((c.a + c.b) * 0.5, mid) + turn
+		if score < best_score and score < 0.6:
+			best = c
+			best_score = score
+	if best != null:
+		best.spent = true
 
 
 static func _cross(u: Vector3, v: Vector3) -> float:
