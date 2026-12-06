@@ -2,6 +2,35 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-06",
+			"title": "Hush rework",
+			"notes": [
+				"Dead Signal ignores nearby minions when checking whether a target is isolated, and its bonus damage is now 20 (+5 per level).",
+				"Feedback Spike deals 70 (+35 per rank) damage.",
+				"Dead Air deals 60 (+30 per rank) damage, slows enemies by 30% for 1 s along with its 1 s silence, and makes them count as isolated for Dead Signal for 1 s.",
+				"The Long Silence talent extends Dead Air's slow as well as its silence, both to 1.5 s.",
+				"Dropout deals 175 (+100 per rank) damage."
+			]
+		},
+		{
+			"date": "2026-12-06",
+			"title": "Null rework",
+			"notes": [
+				"Fade is now a 30-degree, 3 m cone that deals 55 (+30 per rank) +50% KIN kinetic damage and slows every enemy hit by 30% for 1.5 s. Enemies in its center strip also take 25 (+15 per rank) +15% KIN true damage.",
+				"Event Void holds 1, 2 or 3 charges at levels 6, 12 and 18, each costing 100 mana. Each cast gives 5 s to cast the next, at least 1 s apart.",
+				"Event Void's cooldown (80/75/70 s) starts after its last charge or when the 5 s window runs out, and all charges return together.",
+				"The level 20 talents are now Event Horizon (1 more Event Void charge) and Quick Collapse (Event Void recasts after the first cost no mana and deal 20% more damage)."
+			]
+		},
+		{
+			"date": "2026-12-05",
+			"title": "Bot survival",
+			"notes": [
+				"Bots account for nearby minions before trading and check tower coverage before chasing a Voyager.",
+				"Injured bots retreat from attacking monsters, and junglers account for visible enemy Voyagers when deciding whether to clear a camp."
+			]
+		},
+		{
 			"date": "2026-12-04",
 			"title": "Movement fixes",
 			"notes": [

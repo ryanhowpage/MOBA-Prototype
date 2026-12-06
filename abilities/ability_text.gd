@@ -264,6 +264,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
 			if a.damage > 0.0:
 				s += " Enemies inside take %s damage per second." % dmg
+			if _field(a, "kit_zone", "") == "debris_field":
+				s += " Enemies inside receive %d%% less healing and shielding; what it stops goes to your allied Voyagers inside." % roundi(a.zone_cut_pct * 100.0)
 		"cone":
 			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
 			if a.band_width > 0.0:
@@ -491,6 +493,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"decoy":
 			s = "Makes a decoy of %s for %s s. It copies their movement, and enemies attacking them switch to it." % [_ally_target(a), dur]
 			s += decoy_extra_text(a, rank)
+		_ when EclipseKits.handles(a.kind):
+			s = EclipseKits.effect_text(a, dmg, rng, rad, dur, rank)
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_ when OrbitKit.handles(a.kind):
@@ -629,6 +633,8 @@ static func _damage_text(a: AbilityData, rank: int, short: bool) -> String:
 		ratios.append("%s%% max health" % _n(a.max_hp_ratio * 100.0))
 	if a.bonus_hp_ratio > 0.0:
 		ratios.append("%s%% bonus health" % _n(a.bonus_hp_ratio * 100.0))
+	if _field(a, "bonus_hp_damage", 0.0) > 0.0:
+		ratios.append("%s%% bonus health" % _n(a.bonus_hp_damage * 100.0))
 	if _field(a, "pace_ratio", 0.0) > 0.0:
 		ratios.append("%d%% Pace" % roundi(a.pace_ratio * 100.0))
 	if ratios.size() > 0:

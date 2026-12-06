@@ -487,6 +487,19 @@ const RECIPES := {
 	# Strafe (DEV): hot gunmetal orange, twin SMGs. The Right gun's tracers
 	# are hot orange, the Left gun's pale cyan, so the alternation reads at a
 	# glance; "tracers" are short streaks with brass casings dropping out.
+	# Umbra: a living eclipse. Black-violet "dusk" haze with molten gold
+	# corona light (his own gold, apart from Corona's flame orange).
+	"umbra:Q": ["F2B640", "2A2238", "dusk", "", "wings", ""],
+	"umbra:W": ["FFD27A", "1C1828", "dusk", "", "crown", ""],
+	"umbra:E": ["E0A030", "FFF0C0", "dusk", "", "implode", ""],
+	"umbra:R": ["FFC857", "15101F", "dusk", "rings", "pillar", ""],
+	"passive:umbra": ["D9A441", "3A3050", "dusk", "", "ring", ""],
+	# Kessler: orbital debris. Cyan magnetic glow on bare-titanium "debris".
+	"kessler:Q": ["39D0FF", "D8E4EC", "debris", "cracks", "burst", ""],
+	"kessler:W": ["2AA8D8", "9FE8FF", "debris", "spiral", "spiral", ""],
+	"kessler:E": ["7FE6FF", "FFFFFF", "debris", "", "ring", ""],
+	"kessler:R": ["00C2FF", "E6FBFF", "debris", "", "nova", "star"],
+	"passive:kessler": ["4FC8F0", "B8C8D2", "debris", "", "crown", ""],
 	"strafe:Q": ["F27333", "A8ECFF", "tracers", "chevrons", "wings", ""],
 	"strafe:W": ["FF8A3A", "FFE0A0", "tracers", "", "spiral", ""],
 	"strafe:E": ["FF5A1A", "FFFFFF", "tracers", "cracks", "burst", "bolt"],
