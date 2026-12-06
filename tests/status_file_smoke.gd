@@ -67,10 +67,16 @@ func run() -> void:
 	if OS.is_process_running(client):
 		finish(false, "client did not finish")
 		return
+	# The status refreshes every 2 s, inside the 3 s idle window, so the
+	# departure shows while the server is still up.
 	started = Time.get_ticks_msec()
+	var saw_departure := false
 	while OS.is_process_running(server) and Time.get_ticks_msec() - started < 16000:
+		if read_status().get("players", -1) == 0:
+			saw_departure = true
 		await get_tree().create_timer(0.1).timeout
-	finish(not OS.is_process_running(server) and read_status().get("players") == 0,
+	# An idle exit removes the status file so the lobby service stops listing it.
+	finish(saw_departure and not OS.is_process_running(server) and not FileAccess.file_exists(status_path),
 		"server reported departure and exited when idle")
 
 
