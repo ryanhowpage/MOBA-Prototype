@@ -2403,6 +2403,45 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
+			"paint":
+				# Paint lands 1.25 s late: lead the target (recasts fire the
+				# next spots the same way while the window is open).
+				if dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, _predict(a.delay * 0.9))
+			"overwatch":
+				# Trade harder, or speed up strikes already on their way.
+				if enemy.is_champion and champ.in_attack_range(enemy):
+					return champ.cast(k, champ.global_position)
+			"evac":
+				# Escape a diving melee Voyager or when low, toward safety.
+				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
+					if _leap_away(enemy):
+						return true
+			"pod_spike":
+				if dist <= a.cast_range + enemy.radius - 0.2:
+					return champ.cast(k, enemy.global_position)
+			"radar_blackout":
+				# Break lock-on when low, or close the last few meters unseen.
+				if (hp_ratio < 0.35 and dist < 7.0) or (enemy.is_champion and dist > 2.0 and dist <= 5.0 and hp_ratio > 0.4):
+					return champ.cast(k, champ.global_position)
+			"ripcord":
+				if champ.slow_time > 0.0 and dist < 6.0:
+					if hp_ratio < 0.4:
+						if _leap_away(enemy):
+							return true
+					elif enemy.is_champion:
+						return champ.cast(k, enemy.global_position)
+				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q"):
+					# Step behind the target for Pod Spike's second hit.
+					var behind_spot: Vector3 = enemy.global_position + enemy.global_position.direction_to(champ.global_position) * -1.5
+					if not _in_enemy_tower_range(behind_spot, 0.0):
+						return champ.cast(k, behind_spot)
+			"drop":
+				# An isolated, hurt enemy Voyager outside its tower, and not outnumbered.
+				if enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.5 \
+						and not _in_enemy_tower_range(enemy.global_position, 1.0) and _numbers_advantage() >= 0 \
+						and _enemy_champions_near(enemy.global_position, 6.0) <= 2:
+					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
 				if dist <= a.cast_range + a.radius * 0.5:

@@ -112,4 +112,18 @@ BACK = {
 		"Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.",
 		"Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision.",
 	]),
+"payload": dict(
+	base="A Kestrel spotter post under the old satellite's footprint",
+	ties="Kestrel wants the satellite's codes; Payload wants to know who still answers on the other end.",
+	story=[
+		"The satellite was supposed to be dead after the Darkening. Payload found it answering a handshake nobody else remembered, and has kept that link alive alone on patrol ever since.",
+		"Kestrel wants the codes. Payload wants to know who is still on the other end, because sometimes the strikes land a little before she asks.",
+	]),
+"drogue": dict(
+	base="A salvaged drop pod, docked wherever the Drifters pay in parts",
+	ties="The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.",
+	story=[
+		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
+		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
+	]),
 }

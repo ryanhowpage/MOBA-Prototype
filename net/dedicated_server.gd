@@ -242,7 +242,9 @@ signal disconnected
 ##     truss_* effect events.
 ## 91: Vela's private Full Sail flag, Solar Sail stacks and end time.
 ## 92: Roche's private Tidal Mass bank ("tide_bank").
-const PROTOCOL_VERSION := 92
+## 93: Payload and Drogue: paint pips, Overwatch, High Orbit and Radar Blackout
+##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
+const PROTOCOL_VERSION := 93
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1868,6 +1870,16 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["solar_end"] = c.timed_stats.get(VelaKit.SOLAR_KEY, {}).get("until", 0.0)
 	if RocheKit.owns(c):
 		state["tide_bank"] = snappedf(c.roche_bank, 1.0)
+	if PayloadKit.owns(c):
+		# Laser Designator pips: attacks toward the next paint.
+		state["paint_n"] = c.attack_counter
+		# Paint's recast window and spots left, so the client lets Q recast.
+		state["paint_rc"] = c._recast_until.get("Q", 0.0)
+		state["paint_left"] = c.payload_paint_left
+		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
+	if DrogueKit.owns(c):
+		state["orbit_ready"] = DrogueKit.orbit_ready(c)
+		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
 	return state
 
 
@@ -2300,7 +2312,7 @@ func _ground_effect(n) -> Dictionary:
 		team = n.team
 		fx = {"k": "dstrike", "team": team, "x": pos.x, "z": pos.z, "ox": n.origin.x, "oz": n.origin.z,
 			"unit": n.mode == "unit", "dst": _id_of(n.target), "r": n.radius, "dl": n.time_left(),
-			"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop}
+			"st": n.fx_style, "src": _id_of(n.caster), "loop": n.loop, "sid": n.get_instance_id()}
 	elif n is BeamEffect:
 		# Quasar's beams: a line (two or three points; three when a lens
 		# bent it) or a channel that follows its caster's facing.
@@ -2349,6 +2361,9 @@ func _collect_effects() -> Array:
 			continue
 		if (n is AreaEffect and n._fired) or (n is DelayedStrike and n._landed):
 			continue
+		if n is DelayedStrike and n.resync:
+			n.resync = false
+			tr.sent = {}
 		var e: Dictionary
 		if n is AreaEffect or n is FieldEffect:
 			e = _zone_effect(n)

@@ -1,0 +1,145 @@
+extends Node3D
+## Payload's kit (abilities/payload_kit.gd): Laser Designator, Paint's spots,
+## overlap and repeat rules, Overwatch's faster strikes, Evac and Danger Close.
+
+var failures := 0
+
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+
+func voyager(id: String, team: int) -> Champion:
+	var c := Champion.new()
+	c.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(c)
+	return c
+
+
+func strikes() -> Array:
+	return get_children().filter(func(n): return n is DelayedStrike and not n.is_queued_for_deletion())
+
+
+func clear_strikes() -> void:
+	for s in strikes():
+		s.free()
+
+
+func land(s: DelayedStrike, dt := 3.0) -> void:
+	s._process(dt)
+
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	var c := voyager("payload", Game.TEAM_BLUE)
+	var t := voyager("glass", Game.TEAM_RED)
+	t.position = Vector3.RIGHT * 4.0
+	t.max_hp = 100000.0
+	t.hp = 100000.0
+	t.armor = 0.0
+	for k in c.ability_order:
+		c.ranks[k] = 1
+		c._refresh_ability(k)
+	check(c.data.faction == "Kestrel" and c.abilities.R.display_name == "Danger Close", "Payload is Kestrel and her R is Danger Close")
+
+	# Laser Designator: the 3rd landed attack paints; the strike follows the unit.
+	for i in 3:
+		c._release_attack(t)
+		for p in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
+			p._process(1.0)
+	var painted := strikes()
+	check(painted.size() == 1 and painted[0].mode == "unit" and painted[0].as_ability, "the 3rd attack paints the target with a unit strike")
+	if painted.size() == 1:
+		check(is_equal_approx(painted[0].delay, 1.0), "the paint strike lands 1 s later")
+		t.position = Vector3.RIGHT * 6.0
+		var before := t.hp
+		painted[0]._process(0.5)
+		check(painted[0].global_position.x > 5.9, "the paint strike tracks the unit")
+		painted[0]._process(0.6)
+		check(before - t.hp > 50.0, "the paint strike hits for 40 (+30% KIN)")
+	clear_strikes()
+	t.position = Vector3.RIGHT * 4.0
+
+	# Paint: three spots per cast, then the cooldown.
+	var spot := t.position
+	check(c.cast("Q", spot), "Paint casts")
+	check(c.cast("Q", spot) and c.cast("Q", spot), "Paint recasts twice")
+	check(strikes().size() == 3, "three spots are placed")
+	check(not c.cast("Q", spot), "a fourth spot is refused (cooldown)")
+	# Overlap: all three resolve at once on the same unit, only one hits.
+	var hp0 := t.hp
+	var first_hit := 0.0
+	for s in strikes():
+		land(s)
+		if first_hit == 0.0:
+			first_hit = hp0 - t.hp
+	check(first_hit > 0.0 and is_equal_approx(hp0 - t.hp, first_hit), "overlapping spots don't stack")
+	check(c.payload_paint_hits.is_empty(), "hit records are dropped once every spot of the cast has landed")
+	clear_strikes()
+
+	# Repeat strikes of one cast on the same target deal 50%.
+	c.cooldowns.Q = 0.0
+	c.mana = c.max_mana
+	c.cast("Q", spot)
+	var a_spot: DelayedStrike = strikes()[0]
+	hp0 = t.hp
+	land(a_spot)
+	var full := hp0 - t.hp
+	Game.match_time += 0.5
+	c.cast("Q", spot)
+	var b_spot: DelayedStrike = strikes().filter(func(s): return not s._landed)[0]
+	hp0 = t.hp
+	land(b_spot)
+	check(is_equal_approx(hp0 - t.hp, full * 0.5), "a later strike of the same cast on the same target deals 50%")
+	clear_strikes()
+	# A new cast hits at full again.
+	Game.match_time += 1.0
+	c.cooldowns.Q = 0.0
+	c._recast_until.clear()
+	c.cast("Q", spot)
+	hp0 = t.hp
+	land(strikes()[0])
+	check(is_equal_approx(hp0 - t.hp, full), "a new Paint cast strikes at full damage")
+	clear_strikes()
+
+	# Overwatch: attack speed, and pending strikes land 0.25 s sooner.
+	c.cooldowns.Q = 0.0
+	c._recast_until.clear()
+	c.cast("Q", spot)
+	var pending: DelayedStrike = strikes()[0]
+	pending._process(0.1)
+	var as_before := c.current_attack_speed()
+	check(c.cast("W", c.position), "Overwatch casts")
+	check(c.current_attack_speed() > as_before * 1.25, "Overwatch gives +30% attack speed")
+	pending._process(0.01)
+	check(is_equal_approx(pending.delay, 1.0), "Overwatch makes a pending strike land 0.25 s sooner")
+	check(pending.resync, "the shortened strike is flagged so clients get its new impact time")
+	clear_strikes()
+
+	# Evac: a dash that leaves a slow zone where it started.
+	var origin := c.position
+	check(c.cast("E", origin + Vector3.LEFT * 5.0), "Evac casts")
+	var zones := get_children().filter(func(n): return n is FieldEffect)
+	check(zones.size() == 1 and zones[0].global_position.distance_to(Vector3(origin.x, 0, origin.z)) < 0.1 and c.dashing, "Evac dashes and leaves a zone at the start")
+	if zones.size() == 1:
+		var e2 := voyager("kite", Game.TEAM_RED)
+		e2.position = zones[0].global_position + Vector3.FORWARD * 0.5
+		zones[0]._process(0.3)
+		check(is_equal_approx(e2.slow_pct, 0.3), "Evac's zone slows by 30%")
+		e2.free()
+		zones[0].free()
+	c._tick_dash(2.0)
+
+	# Danger Close: 25 m range, lands after 1.5 s (Overwatch still on: 1.25 s).
+	c.position = Vector3.ZERO
+	c.timed_stats.erase("overwatch")
+	check(c.cast("R", Vector3.RIGHT * 40.0), "Danger Close casts")
+	var lance: DelayedStrike = strikes()[0]
+	check(lance.global_position.distance_to(Vector3.RIGHT * 25.0) < 0.1 and is_equal_approx(lance.delay, 1.5), "Danger Close reaches 25 m and lands after 1.5 s")
+
+	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
+	get_tree().quit(1 if failures > 0 else 0)
