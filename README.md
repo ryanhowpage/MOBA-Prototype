@@ -396,7 +396,7 @@ Leveling echoes Dota 2, with numbers that suit a shorter, one-lane match:
 | Regolith | Core Drill: long dash, stuns everyone in a wide circle where you land | Ore Reserves: below 35% health, gain a shield for 4 s (45 s cooldown) |
 | Cordon | Bastion Protocol: shield an ally, yourself and every ally near them | Sworn Guard: hitting an enemy Voyager with an ability shields you and nearby allies (8 s cooldown) |
 | Lumen | Mass Reboot: heal yourself and every ally within 12 m over 3 s | Triage Protocol: every ability you cast heals you and allies within 6 m |
-| Roche | Roche Limit: 7 m zone that hits, pulls 2 m and breaks shields on cast, then steals 50% of enemy healing and shielding inside and cleanses allies who enter | Tidal Tithe: enemy Voyagers within 6 m lose 20% of their healing and shielding to your lowest-health ally and your Tidal Mass bank |
+| Roche | Roche Limit: 7 m zone that hits, pulls 2 m and breaks shields on cast, then steals 50% of enemy healing and shielding inside and cleanses allies who enter | Tidal Tithe: enemy Voyagers within 6 m lose 25% of their healing and shielding to your lowest-health ally and your Tidal Mass bank |
 | Vela | Solar Sail: for 6 s, attacks reach 1.5 m farther, deal bonus energy damage, and each hit on a Voyager or monster gives 5% move speed (up to 5 stacks) | Trade Wind: bonus attack speed gives move speed (1% per 10%, up to 10%); after 3 s of moving, Full Sail's next attack reaches 1 m farther and hits harder |
 
 The other 18 Voyagers get their ultimates and passives next, in the same format.
