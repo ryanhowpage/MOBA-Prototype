@@ -1873,6 +1873,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	if PayloadKit.owns(c):
 		# Laser Designator pips: attacks toward the next paint.
 		state["paint_n"] = c.attack_counter
+		# Paint's recast window and spots left, so the client lets Q recast.
+		state["paint_rc"] = c._recast_until.get("Q", 0.0)
+		state["paint_left"] = c.payload_paint_left
 		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)

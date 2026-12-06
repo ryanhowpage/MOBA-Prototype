@@ -85,7 +85,9 @@ func on_cast(kind: String) -> void:
 	if cast_key == "W":
 		_chaff = 1.0
 	elif cast_key == "R":
-		_chute_t = -1.25
+		var c = get_parent()
+		var r = c.abilities.get("R") if c != null and "abilities" in c else null
+		_chute_t = -(r.flight_time if r != null and r.flight_time > 0.0 else 1.25)
 
 
 func on_revive() -> void:
@@ -93,6 +95,7 @@ func on_revive() -> void:
 	_chute_t = 9.0
 	_chaff = 0.0
 	_chute_open.visible = false
+	_chute_open.position = Vector3(0, 0.7, 0)
 	visible = true
 
 

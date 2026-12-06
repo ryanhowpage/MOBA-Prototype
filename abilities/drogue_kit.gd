@@ -57,6 +57,8 @@ static func boosted(c, key: String, a: AbilityData) -> AbilityData:
 
 ## Each frame: tells effects and sound when High Orbit comes up.
 static func tick(c) -> void:
+	if c.drogue_blackout and Game.match_time > c.drogue_blackout_until:
+		c.drogue_blackout = false
 	var ready := orbit_ready(c)
 	if ready and not c.drogue_orbit_shown:
 		Game.emit_fx("passive", c, null, {"effect": "ready"})
@@ -128,7 +130,7 @@ static func pod_spike(c, a: AbilityData, dir: Vector3) -> void:
 static func _back_hit(cref: WeakRef, eref: WeakRef, amount: float, a: AbilityData) -> void:
 	var c = cref.get_ref()
 	var e = eref.get_ref()
-	if c == null or e == null or not e.alive or not c.alive:
+	if c == null or e == null or not e.alive or not e.targetable or not c.alive:
 		return
 	Game.emit_fx("passive", c, null, {"target": e, "effect": "back_hit"})
 	AbilityRunner.hit(c, e, amount, a)
@@ -151,7 +153,7 @@ static func attack_landed(c, t) -> void:
 
 ## Attacking or casting ends Radar Blackout's stealth (not its empowered attack).
 static func break_stealth(c) -> void:
-	if c.phase_until > Game.match_time and c.drogue_blackout:
+	if c.phase_until > Game.match_time and c.drogue_blackout and Game.match_time <= c.drogue_blackout_until:
 		c.phase_until = 0.0
 		c.stealthed = false
 		c.reveal_radius = 0.0

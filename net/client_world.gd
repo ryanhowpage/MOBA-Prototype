@@ -902,6 +902,21 @@ func _apply_private(me: Dictionary) -> void:
 		restat = true
 	if me.has("paint_n") and PayloadKit.owns(c):
 		c.attack_counter = int(me.paint_n)
+		c.payload_paint_left = int(me.get("paint_left", 0))
+		var rc := float(me.get("paint_rc", 0.0))
+		if rc > Game.match_time and c.payload_paint_left > 0:
+			c._recast_until["Q"] = rc
+		else:
+			c._recast_until.erase("Q")
+		# Overwatch: attack speed on the client's own copy too.
+		var w: AbilityData = c.abilities.get("W")
+		var watch_end := float(me.get("watch_end", 0.0))
+		if w != null and w.kind == "overwatch":
+			if watch_end > Game.match_time:
+				restat = restat or not c.timed_stats.has("overwatch")
+				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
+			elif c.timed_stats.erase("overwatch"):
+				restat = true
 	if me.has("orbit_ready") and DrogueKit.owns(c):
 		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
 		c.drogue_blackout = bool(me.get("blackout", false))

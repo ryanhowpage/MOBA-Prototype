@@ -138,8 +138,9 @@ static func spot_resolved(c, serial: int) -> void:
 
 
 static func on_death(c) -> void:
+	# Spots already falling keep their hit records (the 50% repeat rule still
+	# holds); a new cast or the last landing clears them.
 	c.payload_paint_left = 0
-	c.payload_paint_hits.clear()
 	if c.timed_stats.has("overwatch"):
 		c.timed_stats.erase("overwatch")
 		c.recalculate_stats()
