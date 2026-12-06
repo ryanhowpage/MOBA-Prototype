@@ -149,6 +149,8 @@ const SPELL_SOUNDS := {
 	"lock_point": "cast_area", "co_orbit": "cast_ally_shield", "mooring_line": "cast_hook", "transfer_orbit": "cast_engage_dash",
 	# Strafe (her own strafe_q/w/e/r files play first; these are the generic fallbacks).
 	"slide_step": "cast_dash", "hot_mags": "cast_haste", "pin_down": "cast_skillshot", "twin_overclock": "cast_empower",
+	# Truss (his own truss_q/w/e/r files play first; these are the generic fallbacks).
+	"arc_turret": "cast_area", "blast_wall": "cast_shield", "tripwire": "cast_area", "keystone": "cast_field",
 	# Photon, Albedo and Mirage.
 	"mirror": "cast_shield", "mirror_step": "cast_blink", "laser": "cast_skillshot",
 	"mirror_plate": "cast_shield", "dome": "cast_field", "decoy": "cast_blink",
