@@ -628,7 +628,11 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	var a: AbilityData = abilities.get(key)
 	if a == null:
 		return
-	if a.charges <= 1:
+	if a.burst_window > 0.0:
+		mana -= burst_mana_cost(key, a)
+	if a.is_burst():
+		_spend_burst(key, a)
+	elif a.charges <= 1:
 		cooldowns[key] = cooldown_after_haste(a)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.

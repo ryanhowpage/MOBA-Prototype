@@ -39,6 +39,15 @@ static func damage_type_of(a: AbilityData) -> int:
 	return a.damage_type_id() if a != null else Unit.DMG_KINETIC
 
 
+static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
+	var previous = Unit.pending_source
+	Unit.pending_source = a
+	target.take_damage(amount, caster, Unit.DMG_TRUE)
+	Unit.pending_source = previous
+	if is_instance_valid(target):
+		Game.emit_fx("band_hit", target, null, {"ability": a, "source": caster})
+
+
 ## Damages one enemy with an ability hit and applies its stun and slow.
 static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if not is_instance_valid(target):
@@ -74,6 +83,9 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
 	accrete_from_hit(src, target)
 	CrewPassives.on_ability_damage(src, target, a, dealt)
+	if a != null and a.signal_mark_duration > 0.0 and src != null and target.alive:
+		target.signal_marks[src.get_instance_id()] = Game.match_time + a.signal_mark_duration
+		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
 	apply_on_hit(target, a)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a)

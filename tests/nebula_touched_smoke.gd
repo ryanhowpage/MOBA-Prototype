@@ -327,9 +327,17 @@ func _check_match() -> void:
 	_place(crucible, Vector3(-20, 0, -5))
 	_place(vigil, Vector3(-25, 0, -5))
 	await _frames(2)
+	var minion := Minion.new()
+	var monster := Monster.new()
+	for ally in [minion, monster]:
+		ally.team = wane.team
+		add_child(ally)
+		ally.global_position = wane.global_position + Vector3.RIGHT
 	hp0 = wane.hp
 	hush.on_ability_hit(wane)
-	_check(wane.hp < hp0, "Dead Signal fires on Wane alone")
+	minion.free()
+	monster.free()
+	_check(wane.hp < hp0, "Dead Signal fires beside an allied minion and jungle monster")
 	_reset(hush)
 	_reset(wane)
 	_place(crucible, Vector3(13, 0, -5))
@@ -337,7 +345,66 @@ func _check_match() -> void:
 	hp0 = wane.hp
 	hush.on_ability_hit(wane)
 	_check(is_equal_approx(wane.hp, hp0), "Dead Signal does nothing with Crucible beside Wane")
+	_check_dead_air(hush, wane, crucible)
 	_check_signal_jump(hush, wane, crucible)
+
+
+func _check_dead_air(hush, wane, crucible) -> void:
+	var data: ChampionData = hush.data
+	var passive := data.passive
+	var q: AbilityData = hush.base_abilities.Q
+	var w: AbilityData = hush.base_abilities.W
+	var r: AbilityData = hush.base_abilities.R
+	var level: int = hush.level
+	for sample in [[1, 20.0], [6, 45.0]]:
+		hush.level = sample[0]
+		_check(is_equal_approx(passive.amount_for(hush), sample[1] + 0.2 * hush.ability_power), "Dead Signal damage at level %d" % sample[0])
+	hush.level = level
+	_check(q.damage == 70 and w.damage == 60 and r.damage == 175 and r.at_rank(3).damage == 375, "Q, W and Dropout damage at the specified ranks")
+	_check(w.signal_mark_duration == 1.0 and w.silence_duration == 1.0 and w.slow_duration == 1.0 and is_equal_approx(w.slow_pct, 0.3), "Dead Air status data")
+	hush.talent_picks[15] = 1
+	hush._refresh_ability("W")
+	_check(hush.abilities.W.silence_duration == 1.5 and hush.abilities.W.slow_duration == 1.5 and hush.abilities.W.signal_mark_duration == 1.0, "Long Silence extends only slow and silence")
+	hush.talent_picks.erase(15)
+	hush._refresh_ability("W")
+	var tooltip := AbilityText.effect(w, 1)
+	_check("Slows by 30% for 1 s" in tooltip and "isolated" in tooltip, "Dead Air tooltip explains slow and isolation")
+	var words := RegEx.new()
+	words.compile("\\b(AD|AP|armor)\\b")
+	var text := passive.description + AbilityText.passive_damage_line(passive)
+	for ability in data.abilities:
+		text += "\n" + AbilityText.describe(ability)
+	_check(words.search(text) == null, "Hush tooltips use Voyager terms")
+	var procs := []
+	var record := func(kind, unit, _pos, _info):
+		if kind == "passive" and unit == hush:
+			procs.append(kind)
+	Game.fx.connect(record)
+	AbilityRunner.hit(hush, wane, w.damage, w)
+	_check(procs.size() == 1 and wane.signal_marked_by(hush), "Dead Air itself procs beside another Voyager")
+	_check(wane.silence_time == 1 and wane.slow_time == 1 and is_equal_approx(wane.slow_pct, 0.3), "Dead Air applies silence and slow together")
+	var other := Champion.new()
+	other.data = data
+	_check(not other.passive_condition_met(passive, wane), "another Hush cannot use the mark")
+	other.free()
+	var bot := BotAI.new()
+	bot.champ = hush
+	bot.enemy = crucible
+	_check(bot._try_abilities(1.0) and bot.enemy == wane and hush.cooldowns.Q > 0.0, "Hush bot casts Feedback Spike at its marked Voyager")
+	bot.free()
+	AbilityRunner.hit(hush, wane, q.damage, q)
+	_check(procs.size() == 2, "Feedback Spike procs inside the mark")
+	var start := Game.match_time
+	Game.match_time += 1.1
+	AbilityRunner.hit(hush, wane, q.damage, q)
+	_check(procs.size() == 2 and not wane.signal_marked_by(hush), "Feedback Spike cannot proc after 1.1 s beside an ally")
+	Game.match_time = start
+	Game.fx.disconnect(record)
+	AbilityRunner.hit(hush, wane, w.damage, w)
+	wane.die(hush)
+	_check(not wane.signal_marked_by(hush), "death clears Dead Air")
+	wane._respawn()
+	_check(not wane.signal_marked_by(hush), "respawn starts unmarked")
 
 
 func _check_signal_jump(hush, near, far) -> void:

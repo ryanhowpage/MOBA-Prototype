@@ -94,7 +94,7 @@ func configure(t: int) -> void:
 	projectile_origin_height = 4.5
 	move_speed = 0.0
 	radius = 1.0
-	gold_value = 150
+	gold_value = TowerRules.get_rules().tower_gold
 	bar_width = 2.2
 	bar_height_offset = 5.6
 

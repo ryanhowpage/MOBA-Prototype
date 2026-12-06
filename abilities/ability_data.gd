@@ -385,6 +385,8 @@ extends Resource
 @export var ally_radius := 0.0
 ## Seconds each enemy hit can't cast abilities (it can still move and attack).
 @export var silence_duration := 0.0
+## Seconds enemies hit count as isolated for the caster (Hush's Dead Air).
+@export var signal_mark_duration := 0.0
 ## skillshot / hook: keeps flying through enemies, hitting each one once.
 @export var pierce := false
 ## cone: the wedge's full width in degrees (60 = 30 to each side).
@@ -395,6 +397,12 @@ extends Resource
 @export var warning_lead := 0.0
 @export var land_field_slow := 0.0
 @export var cone_angle := 60.0
+## Full width of the center strip, in meters.
+@export var band_width := 0.0
+## True damage dealt to enemies centered inside the strip.
+@export var band_true_damage := 0.0
+## Share of the caster's kinetic power added to the strip hit.
+@export var band_true_ad_ratio := 0.0
 ## cone: shields the caster for this share of its max health for each enemy
 ## Voyager the cone hits, for 2.5 s (Ion's Static Shield talent).
 @export var shield_hp_per_champion_hit := 0.0
@@ -884,9 +892,14 @@ extends Resource
 @export_group("Talent effects")
 ## These are usually 0 in a champion's data and switched on by talents
 ## (TalentOption.ability_mods), but any ability can use them.
-## How many casts it holds. Above 1, each charge comes back on its own
-## cooldown, one at a time.
+## How many casts it holds. Charges refill individually unless burst_window is set.
 @export var charges := 1
+## Time to use the next charge before all remaining charges are lost.
+@export var burst_window := 0.0
+## Minimum time between casts in one burst.
+@export var burst_gap := 0.0
+@export var burst_free_recasts := false
+@export var burst_recast_damage_mult := 0.0
 ## Heals the caster for this share of the damage its hits deal to enemy
 ## champions (0.3 = 30%). Wounds reduce it.
 @export var drain_pct := 0.0
@@ -954,6 +967,8 @@ extends Resource
 ## Midnight multiplies each clock's normal damage at detonation.
 @export var strike_mult := 1.0
 @export var strike_mult_per_rank := 0.0
+@export var band_true_per_rank := 0.0
+@export var charges_per_rank := 0
 @export var damage_per_rank := 0.0
 ## Negative shortens the cooldown at higher ranks.
 @export var cooldown_per_rank := 0.0
@@ -1086,6 +1101,11 @@ func alternate_form() -> AbilityData:
 	return form_variant if form_variant != null else night_variant
 
 
+## Several charges spent in one timed sequence share a single cooldown.
+func is_burst() -> bool:
+	return burst_window > 0.0 and charges > 1
+
+
 ## A copy of this ability with rank `r` applied (rank 0 is shown as rank 1).
 ## Talent modifiers (field -> amount) are added on top: numbers add (an int
 ## field stays an int), and a bool amount sets the field (pierce = true).
@@ -1093,6 +1113,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
 	c.strike_mult = strike_mult + strike_mult_per_rank * n
+	c.charges = charges + charges_per_rank * int(n)
+	c.band_true_damage = band_true_damage + band_true_per_rank * n
 	c.damage = damage + damage_per_rank * n
 	c.execute_threshold += execute_threshold_per_rank * n
 	c.per_stack_damage += per_stack_damage_per_rank * n

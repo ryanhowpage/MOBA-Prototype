@@ -123,6 +123,7 @@ var slow_time := 0.0:
 		slow_time = value
 		if value <= 0.0:
 			_slow_durations.clear()
+var signal_marks := {}  ## Caster instance ID -> expiry in match time.
 var slow_pct := 0.0
 ## Continuous proximity slows, keyed by caster so leaving one aura preserves other slows.
 var proximity_slows := {}
@@ -1393,10 +1394,15 @@ func _on_attack_landed(_target, _amount: float) -> void:
 	pass
 
 
+func signal_marked_by(caster) -> bool:
+	return is_instance_valid(caster) and signal_marks.get(caster.get_instance_id(), -INF) > Game.match_time
+
+
 func die(killer) -> void:
 	if not alive:
 		return
 	alive = false
+	signal_marks.clear()
 	attack_target = null
 	move_target = null
 	_windup_left = -1.0

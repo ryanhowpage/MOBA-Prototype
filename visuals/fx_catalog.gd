@@ -202,6 +202,7 @@ const RECIPES := {
 
 	"hush:Q": ["4FC3F7", "B39CFF", "static", "", "burst", "bolt"],
 	"hush:W": ["7AE0FF", "B39CFF", "static", "waves", "nova", ""],
+	"hush:W_mark": ["66D0FF", "B39CFF", "static", "", "ring", ""],
 	"hush:E_hit": ["B39CFF", "4FC3F7", "static", "", "burst", ""],
 	"hush:E": ["B39CFF", "4FC3F7", "static", "", "spiral", ""],
 	"hush:R": ["5B3FD0", "7AE0FF", "static", "reticle", "implode", ""],
@@ -346,7 +347,7 @@ const RECIPES := {
 
 	"null:Q": ["C14AFF", "FF4AC7", "void", "", "implode", ""],
 	"null:W": ["AA2AFF", "FF6AF8", "void", "", "spiral", ""],
-	"null:E": ["7A4AA0", "D4A0FF", "void", "chevrons", "wings", ""],
+	"null:E": ["7A4AA0", "D4A0FF", "void", "chevrons", "burst", ""],
 	"null:R": ["FC2AFF", "942AFF", "void", "vortex", "nova", ""],
 	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
 
