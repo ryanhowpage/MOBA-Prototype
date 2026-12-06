@@ -116,7 +116,8 @@ static func add_eclipse(c, amount: float) -> void:
 
 
 ## True while Debris Field hands out redistributed healing or shield, so
-## a second (enemy) Debris Field can still cut it without paying it out again.
+## a second (enemy) Debris Field can still cut it without paying it out
+## again. Other payouts (Penumbra, Full Eclipse) are not blocked.
 static var _splashing := false
 
 
@@ -125,13 +126,15 @@ static var _splashing := false
 ## Eclipse turn blocked healing (not shields) into Eclipse shield, and only
 ## Debris Field redistributes to Kessler's allies.
 static func on_cut(owner, target, prevented: float, shield_gain: bool, key := "") -> void:
-	if prevented <= 0.0 or owner.puppet or _splashing:
+	if prevented <= 0.0 or owner.puppet:
 		return
 	if is_umbra(owner):
 		if not shield_gain and (key == "penumbra" or key == "full_eclipse"):
 			add_eclipse(owner, prevented)
 	elif is_kessler(owner):
-		if key == "debris_field":
+		# The guard only stops Debris Field re-splashing redistributed healing;
+		# other cuts (an enemy Umbra's Penumbra) still pay out on it.
+		if key == "debris_field" and not _splashing:
 			_debris_splash(owner, target, prevented, shield_gain)
 
 

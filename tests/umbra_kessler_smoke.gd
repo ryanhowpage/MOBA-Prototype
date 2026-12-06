@@ -126,6 +126,16 @@ func _winner_pays() -> void:
 	var gained := (ka.hp - 100.0) + (k.hp - 100.0)
 	check(gained > 0.0 and k2.hp == 100.0, "overlapping enemy Debris Fields don't bounce healing back (blue +%.0f, red Kessler +%.0f)" % [gained, k2.hp - 100.0])
 	check(not EclipseKits._splashing, "the splash guard resets")
+	# An enemy Umbra's Penumbra on a Kessler ally still pays out on splashed healing.
+	var um := voyager("umbra", Game.TEAM_RED, Vector3(-31, 0, 11))
+	um.shield = 0.0
+	ka.heal_cuts.clear()
+	ka.add_heal_cut("penumbra", 0.15, 3.0, um)
+	ka.hp = 100.0
+	ea.hp = 100.0
+	ea.heal(200.0, ea)
+	check(ka.hp > 100.0 and um.shield > 0.0, "Penumbra on a Kessler ally still feeds Umbra from splashed healing (%.1f)" % um.shield)
+	um.queue_free()
 	f1.queue_free()
 	f2.queue_free()
 	for v in all:
