@@ -92,7 +92,8 @@ static func prepare_attack(c) -> void:
 
 
 ## An attack landed on `t`: Solar Sail's on-hit energy damage, and a move
-## speed stack for Voyager and monster hits (minions give the damage only).
+## speed stack for Voyager and monster hits (minions, pets and summons give
+## the damage only).
 static func attack_landed(c, t) -> void:
 	if not solar_on(c) or t == null or not is_instance_valid(t) or t.team == c.team:
 		return
@@ -101,7 +102,8 @@ static func attack_landed(c, t) -> void:
 	var r: AbilityData = c.abilities.R
 	if t.alive:
 		t.take_damage(AbilityRunner.scaled_damage(c, r), c, Unit.DMG_ENERGY)
-	if t is Minion:
+	# Only Voyagers and jungle monsters build stacks (not minions, pets or summons).
+	if not (t.is_champion or t.get("is_monster")):
 		return
 	var cap := int(r.max_stacks)
 	if c.vela_solar_stacks < cap:

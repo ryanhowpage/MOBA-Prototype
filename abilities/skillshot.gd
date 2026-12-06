@@ -82,6 +82,13 @@ func _process(delta: float) -> void:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
+		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
+		# touched in the same frame are taken nearest first.
+		if ability != null and ability.pierce_falloff > 0.0 and candidates.size() > 1:
+			var from := before
+			var d := dir
+			candidates = candidates.duplicate()
+			candidates.sort_custom(func(a, b): return (a.global_position - from).dot(d) < (b.global_position - from).dot(d))
 		if dual_hook or pin_down or pin_shot:
 			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
 	global_position += dir * step

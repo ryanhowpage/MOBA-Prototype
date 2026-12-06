@@ -122,6 +122,22 @@ func _ready() -> void:
 	for u in line:
 		u.queue_free()
 
+	# Same frame, any list order: enemies are taken nearest first along the shot.
+	var lane2 := c.position + Vector3(0, 0, 20)
+	var pair: Array = [dummy(lane2 + Vector3.RIGHT * 3.5), dummy(lane2 + Vector3.RIGHT * 3.0)]
+	var s2 := Skillshot.new()
+	s2.setup(c, Vector3.RIGHT, 100.0, q.speed, q.cast_range, q.width, q)
+	add_child(s2)
+	s2.global_position = lane2 + Vector3.RIGHT * 2.0
+	s2._process(1.25 / q.speed)
+	var near_lost: float = 100000.0 - pair[1].hp
+	var far_lost: float = 100000.0 - pair[0].hp
+	check(near_lost > 0.0 and absf(far_lost / near_lost - 0.85) < 0.011, "same-frame hits: nearer enemy takes full damage, farther 85%% (%.2f)" % [far_lost / maxf(near_lost, 0.001)])
+	if is_instance_valid(s2):
+		s2.queue_free()
+	for u in pair:
+		u.queue_free()
+
 	# Solar Sail: +1.5 m reach, on-hit energy damage, stacks from Voyagers and
 	# monsters only, up to 5, gone when it ends.
 	check(c.cast("R", c.position), "Solar Sail casts")
@@ -138,6 +154,16 @@ func _ready() -> void:
 	var mhp: float = m.hp
 	VelaKit.attack_landed(c, m)
 	check(m.hp < mhp and c.vela_solar_stacks == 1, "a minion hit takes the damage but gives no stack")
+	var pd := PetData.new()
+	pd.max_hp = 1000.0
+	var pet := Pet.new()
+	pet.setup(foe, pd)
+	add_child(pet)
+	pet.process_mode = Node.PROCESS_MODE_DISABLED
+	var php: float = pet.hp
+	VelaKit.attack_landed(c, pet)
+	check(pet.hp < php and c.vela_solar_stacks == 1, "a pet hit takes the damage but gives no stack")
+	pet.queue_free()
 	for i in 8:
 		VelaKit.attack_landed(c, foe)
 	check(c.vela_solar_stacks == 5 and is_equal_approx(VelaKit.move_bonus(c), 0.25), "stacks cap at 5 for +25% move speed")
