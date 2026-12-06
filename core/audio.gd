@@ -157,7 +157,10 @@ const SPELL_SOUNDS := {
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field",
+	# Umbra and Kessler (each also has its own sound per ability).
+	"totality": "cast_shield", "eclipse_step": "cast_engage_dash", "full_eclipse": "cast_field",
+	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

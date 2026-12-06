@@ -1,0 +1,201 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Shrapnel Burst"
+kind = "area"
+cooldown = 7.0
+mana_cost = 55.0
+damage = 80.0
+ap_ratio = 0.6
+damage_type = "energy"
+cast_range = 9.0
+radius = 2.0
+delay = 0.4
+heal_cut_pct = 0.4
+heal_cut_duration = 3.0
+damage_per_rank = 40.0
+cooldown_per_rank = -0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Debris Field"
+kind = "field"
+cooldown = 14.0
+mana_cost = 70.0
+damage = 20.0
+ap_ratio = 0.15
+damage_type = "energy"
+cast_range = 8.0
+radius = 2.5
+duration = 3.0
+kit_zone = "debris_field"
+zone_cut_pct = 0.4
+damage_per_rank = 10.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Clear Orbit"
+kind = "clear_orbit"
+cooldown = 12.0
+mana_cost = 60.0
+damage = 40.0
+ap_ratio = 0.2
+cast_range = 7.0
+duration = 2.5
+per_shard_shield = 20.0
+cooldown_per_rank = -1.0
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Kessler Syndrome"
+kind = "kessler_syndrome"
+cooldown = 90.0
+mana_cost = 120.0
+damage = 150.0
+ap_ratio = 0.7
+damage_type = "energy"
+cast_range = 10.0
+bounces = 5
+max_bounces = 8
+bounce_range = 5.0
+hits_per_target = 2
+bounce_below_hp = 0.4
+shield_lock_duration = 3.0
+damage_per_rank = 75.0
+cooldown_per_rank = -10.0
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Cascade"
+description = "Each ability hit on an enemy Voyager adds a scrap shard (up to 4, for 8 s; Debris Field adds one per cast). Kessler's next ability hit spends them: each adds 10 (+4% NRG) energy damage. Clear Orbit spends them for a bigger shield instead."
+trigger = "always"
+effect = "cascade"
+count = 4
+stack_duration = 8.0
+amount = 10.0
+ap_ratio = 0.04
+damage_type = "energy"
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Dense Shrapnel"
+description = "Shrapnel Burst's radius is 2.5 m."
+ability_mods = {"Q": {"radius": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Fuse"
+description = "Shrapnel Burst lands 0.2 s sooner."
+ability_mods = {"Q": {"delay": -0.2}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Long Field"
+description = "Debris Field lasts 1.5 s longer."
+ability_mods = {"W": {"duration": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Wide Field"
+description = "Debris Field's radius is 3 m."
+ability_mods = {"W": {"radius": 0.5}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Full Orbit"
+description = "Cascade holds up to 6 shards."
+passive_mods = {"count": 2}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Shared Orbit"
+description = "Clear Orbit on an ally also shields Kessler for half the amount."
+ability_mods = {"E": {"also_caster": true}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Chain Reaction"
+description = "Kessler Syndrome starts with 6 bounces."
+ability_mods = {"R": {"bounces": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Critical Mass"
+description = "Kessler Syndrome's extra bounces trigger below 50% health."
+ability_mods = {"R": {"bounce_below_hp": 0.1}}
+bot_weight = 0.8
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Kessler"
+champion_class = "Mage"
+color_tint = Color(0.22, 0.82, 1.0, 1)
+color_mark = "solid"
+title = "The Cascade"
+faction = "Kestrel"
+lore = "Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it."
+backstory = "Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
+
+Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision."
+description = "Zone and chain-damage Mage. Cascade turns each ability hit into scrap shards that power her next hit. Shrapnel Burst wounds a circle after a short delay. Debris Field cuts enemy healing and shielding and hands what it stops to allies inside. Clear Orbit spends her shards to cleanse and shield an ally. Kessler Syndrome bounces between enemies, gaining bounces on low-health Voyagers."
+max_hp = 540.0
+hp_per_level = 82.0
+hp_regen = 1.4
+max_mana = 400.0
+mana_per_level = 28.0
+mana_regen = 4.4
+mana_regen_per_level = 0.2
+attack_damage = 50.0
+ad_per_level = 3.0
+attack_speed = 0.66
+attack_range = 5.5
+windup_fraction = 0.14
+projectile_speed = 22.0
+armor = 20.0
+armor_per_level = 4.0
+energy_resist = 30.0
+energy_resist_per_level = 1.0
+move_speed = 3.75
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

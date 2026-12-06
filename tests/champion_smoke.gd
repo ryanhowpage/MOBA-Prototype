@@ -561,6 +561,21 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"penumbra":
+			# An enemy Voyager 3 m away: each second builds Eclipse shield and
+			# cuts its healing.
+			p.eclipse_pulse_at = 0.0
+			await _wait(1.2)
+			ok = p.shield > 0.0 and enemy.heal_cut_pct() >= pd.cut_pct - 0.001
+		"cascade":
+			# A hit adds a shard; the next hit spends it for bonus damage.
+			p.passive_stacks = 0
+			var q: AbilityData = p.base_abilities["Q"].at_rank(1)
+			AbilityRunner.hit(p, enemy, 10.0, q)
+			var one: bool = p.passive_stacks == 1
+			var hp1: float = enemy.hp
+			AbilityRunner.hit(p, enemy, 10.0, q)
+			ok = one and p.passive_stacks == 1 and hp1 - enemy.hp > 12.0
 		"pressurized":
 			ok = p.passive_active and is_equal_approx(p.take_damage(100.0, null, Unit.DMG_TRUE), 85.0)
 		"mirror_bounce":
@@ -1063,7 +1078,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.haste_time = 0.0
 	ally.haste_time = 0.0
 	var dist := clampf(minf(4.0, a.cast_range - 1.0), 1.0, 4.0)
-	if a.kind in ["repulse", "dock_ring", "flare_aura"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
+	if a.kind in ["repulse", "dock_ring", "flare_aura", "totality", "full_eclipse"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
 	if a.kind == "hook":
@@ -1111,7 +1126,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit", "clear_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	if a.kind == "mirror_step":
 		# Lightstep needs a mirror to step to.
@@ -1889,6 +1904,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"slide_step":
 			await _wait(0.4)
 			_check(_flat(p.global_position, me) > 0.5 and p.strafe_reload_until > Game.match_time, label + ": dashes and reloads")
+		"totality":
+			_check(p.shield > 0.0, label + ": you share an Eclipse shield (%d)" % int(p.shield))
+		"eclipse_step":
+			await _wait(0.6)
+			_check(enemy.hp < hp_before and p.shield > 0.0, label + ": dashes in, hits (%d -> %d) and gains Eclipse shield" % [int(hp_before), int(enemy.hp)])
+		"full_eclipse":
+			await _wait(0.6)
+			_check(enemy.hp < hp_before, label + ": the dome hits on cast (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+			_check(enemy.heal_block_time > 0.0, label + ": enemies inside can't be healed")
+		"clear_orbit":
+			_check(ally.shield > 0.0, label + ": shields the ally")
+		"kessler_syndrome":
+			await _wait(0.8)
+			_check(enemy.hp < hp_before, label + ": the cascade hits (%d -> %d)" % [int(hp_before), int(enemy.hp)])
 		"twin_overclock", "hot_mags":
 			_check(p.timed_stats.has(a.kind), label + ": grants the gun buff")
 		_:

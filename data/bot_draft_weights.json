@@ -2894,7 +2894,9 @@
 		"tachyon": 0.0789,
 		"vesper": 0.3082,
 		"vigil": -0.0094,
-		"wane": -0.0217
+		"wane": -0.0217,
+		"umbra": 0.0,
+		"kessler": 0.0
 	},
 	"synergy": {
 		"accretor|albedo": -0.1457,

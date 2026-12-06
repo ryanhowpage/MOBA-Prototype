@@ -414,6 +414,20 @@ Keel still fights like there's a convoy behind them, on foot now, with the Stead
 
 **Ties:** Brought Astronaut in from the gate; escorts Vesper's supply runs; moves with Bulkhead.
 
+## Kessler, The Cascade
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | None yet |
+
+**In-game lore:** Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
+
+Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
+
+Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision.
+
+**Ties:** Kestrel's salvagers fly her patterns; she thinks the cascade that made the belts is still going, just slowly.
+
 ## Kite, Drone handler
 
 | Class | Faction | Base | Bonds |
@@ -807,6 +821,20 @@ Truss is a Halcyon construction drone, one of thousands that built the outer rin
 Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a keystone to hold it all together. He hums a work-shift tone while he builds and never leaves a structure unfinished.
 
 **Ties:** None yet (story owner to check against canon).
+
+## Umbra, The Eclipse
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | None yet |
+
+**In-game lore:** Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. When the star finally failed, the shadow stood up.
+
+Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. The colonists lived by its edge, worked in its cold and told stories about it. When the star finally failed, the shadow stood up.
+
+He follows the fight the way an eclipse follows an orbit: closer and closer until the light goes out, and everything behind him is safe in the dark. He soaks up the glare that heals his enemies and gives it to his own side as a shield, and he has never explained whose side that is.
+
+**Ties:** Drifter eclipse-chasers tell his story to their children; Kessler rides the debris of the same orbits he walks.
 
 ## Vesper, Sentry gunner
 
