@@ -95,6 +95,8 @@ static var notice := ""
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
 var _join_box: VBoxContainer
+var _directory := preload("res://ui/match_directory.gd").new()
+static var _cli_join_checked := false
 var _address: LineEdit
 var _name: LineEdit
 var _name_hint: Label
@@ -156,6 +158,22 @@ func _setup_net() -> void:
 	_net.welcomed.connect(_on_welcomed)
 	_net.rejected.connect(_on_rejected)
 	_net.disconnected.connect(_on_disconnected)
+	if not _cli_join_checked:
+		_cli_join_checked = true
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--join=") or arg.begins_with("--spectate="):
+				var address := arg.get_slice("=", 1)
+				var split := address.rfind(":")
+				var port_text := address.substr(split + 1)
+				if split < 1 or not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+					_show_join()
+					_status.text = "Enter A Server Address And Port."
+					return
+				_address.text = address.left(split).trim_prefix("[").trim_suffix("]")
+				_port.value = int(port_text)
+				_show_join()
+				_on_connect(arg.begins_with("--spectate="))
+				return
 
 
 func _build() -> void:
@@ -248,7 +266,14 @@ func _build() -> void:
 	_join_box = VBoxContainer.new()
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
-	col.add_child(_join_box)
+	var join_scroll := ScrollContainer.new()
+	join_scroll.custom_minimum_size = Vector2(440, 360)
+	join_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(join_scroll)
+	join_scroll.add_child(_join_box)
+	_join_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_scroll.visible = false
+	_join_box.visibility_changed.connect(func(): join_scroll.visible = _join_box.visible)
 	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
@@ -267,6 +292,16 @@ func _build() -> void:
 	_address.custom_minimum_size = Vector2(360, 40)
 	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_address)
+	_join_box.add_child(_directory)
+	_address.text_changed.connect(_directory.set_host)
+	_directory.notice.connect(func(message: String): _status.text = message)
+	_directory.create_pressed.connect(func():
+		if not _connect.disabled and _name_ok():
+			_directory.submit(_host_map_id(), mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))))
+	_directory.selected.connect(func(port: int, match_name: String, spectate: bool):
+		if not _connect.disabled:
+			_port.value = port
+			_on_connect(spectate, match_name))
 	_join_box.add_child(_caption("Password (Only If The Server Has One)"))
 	_password = LineEdit.new()
 	_password.secret = true
@@ -663,7 +698,9 @@ func _fetch_replays() -> void:
 func _show_join() -> void:
 	_main_box.visible = false
 	_replay_box.visible = false
+	_join_box.get_parent().show()
 	_join_box.visible = true
+	_directory.set_host(_address.text)
 	_connect.disabled = false
 	_spectate.disabled = false
 	_host.disabled = false
@@ -692,9 +729,10 @@ func _name_ok() -> bool:
 	return true
 
 
-func _on_connect(spectate := false) -> void:
+func _on_connect(spectate := false, match_name := "") -> void:
 	if not _name_ok():
 		return
+	_net.match_name = match_name
 	_net.want_spectate = spectate
 	_net.join_password = _password.text
 	var address := _address.text.strip_edges()
