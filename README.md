@@ -415,6 +415,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Lockdown: lingering zone that slows |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: dash up to 4 m toward the cursor, reset your attack timer and empower your next attack |
+| Truss | Mage | Halcyon | Arc Turret: build a turret that pulses, then zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs |
 | Epoch | Mage | Home | Second Hand: sets a clock on the first hit | Wind Up: adds time and a chime | Leap Second: blinks clear. Midnight strikes nearby clocks |
 | Corona | Mage | Kestrel | Sunspot: lingering zone that slows | Coronal Drop: delayed circle that stuns | Flux Shield: shield yourself |
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |

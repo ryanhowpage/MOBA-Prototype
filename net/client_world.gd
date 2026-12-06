@@ -402,6 +402,21 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+		"truss":
+			u = TrussBuild.new()
+			var life := float(d.get("life", -1.0))
+			u.configure(team, str(d.get("role", "turret")), d.max_hp, life if life >= 0.0 else INF)
+			if float(d.get("fr", 0.0)) > 0.0:
+				u.ability = AbilityData.new()
+				u.ability.field_radius = float(d.fr)
+		"mine":
+			var ma := AbilityData.new()
+			ma.mine_life = float(d.get("max_life", 60.0))
+			ma.trigger_radius = float(d.get("tr", 1.2))
+			ma.arm_time = 0.0
+			u = TripwireMine.new()
+			u.setup(team, null, ma, true)
+			u.life = float(d.get("life", ma.mine_life))
 		"shelter":
 			u = ShelterDome.new()
 			u.configure(team, d.radius, d.max_hp, d.life)
@@ -1260,6 +1275,7 @@ func _on_effects(effects: Array) -> void:
 				c.radius = fx.r
 				c.delay = fx.delay
 				c.duration = fx.dur
+				c.spent = fx.get("sp", false)
 				c.fx_style = fx.get("st", "")
 				c.caster = _units.get(fx.get("src", 0))
 				c.target = _units.get(fx.get("dst", 0))
@@ -1268,7 +1284,7 @@ func _on_effects(effects: Array) -> void:
 					c.ability.radius = fx.sr
 				c.visual_only = true
 				add_child(c)
-				if not (c.kind in ["wall", "fence"]):
+				if not (c.kind in ["wall", "fence", "blast"]):
 					c.global_position = Vector3(fx.x, 0.0, fx.z)
 			"line":
 				var l := LineHazard.new()

@@ -205,10 +205,12 @@ extends Resource
 ##                your abilities within combo_window seconds gets
 ##                attack_speed_pct and move_speed_pct for `duration` (Cadence;
 ##                abilities/combo_tracker.gd).
+## dug_in (with "always"): bonus max health and NRG per own construct nearby
+##                (Truss; abilities/truss_kit.gd, stack_nrg fields below).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "trade_wind") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "trade_wind", "stats", "penumbra", "cascade", "dug_in") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -309,6 +311,11 @@ extends Resource
 @export var per_ally_cooldown := 0.0
 
 @export_group("New Voyagers (BETA)")
+## dug_in (Truss): per own construct within `radius`, +amount (+amount_per_level
+## per level) max health and +stack_nrg (+stack_nrg_per_level) NRG, up to
+## `cap` stacks; a lost stack lingers stack_duration seconds.
+@export var stack_nrg := 0.0
+@export var stack_nrg_per_level := 0.0
 ## flock_mark: share of the target's missing health added to the pop.
 @export var missing_hp_share := 0.0
 ## escort_aura: seconds before the same ally can be escorted again.
@@ -405,6 +412,20 @@ extends Resource
 @export var sail_range := 0.0
 @export var sail_damage := 0.0
 @export var sail_ad_ratio := 0.0
+@export_group("Umbra and Kessler")
+## penumbra: the healing and shield cut on enemy Voyagers within `radius`,
+## the Eclipse shield per enemy per second (amount + bonus_hp_ratio x bonus
+## health), its cap (cap + cap_hp_ratio x bonus health), seconds out of
+## combat before it fades, and the damage cut on allies within ally_radius
+## while it holds.
+@export var cut_pct := 0.0
+@export var bonus_hp_ratio := 0.0
+@export var cap_hp_ratio := 0.0
+@export var fade_after := 4.0
+@export var ally_radius := 4.0
+@export var ally_damage_cut := 0.0
+## cascade: shards held at most (talents raise it) and their lifetime use
+## count and stack_duration; each shard adds amount + ap_ratio x Energy.
 
 
 ## The effect's number for `champ` right now.

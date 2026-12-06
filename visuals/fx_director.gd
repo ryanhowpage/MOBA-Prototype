@@ -16,7 +16,8 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
+	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -113,6 +114,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
+	if kind.begins_with("truss_"):
+		# Truss's constructs (visuals/truss_fx.gd): the bolt's target and the
+		# pulse or blast radius.
+		ev["tgt"] = info.get("target")
+		ev["r"] = float(info.get("r", 0.0))
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
@@ -306,6 +312,17 @@ static func play(ev: Dictionary) -> void:
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"truss_bolt":
+			var tu = ev.get("unit")
+			var tt = ev.get("tgt")
+			if tu != null and is_instance_valid(tu):
+				var to: Vector3 = tt.global_position if tt != null and is_instance_valid(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+				TrussFx.bolt(tu.global_position, to)
+		"truss_wall_spent":
+			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
+		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
+			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
+			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)
 		"attack":
 			# Online: a minion puppet strikes when the server says it fired
 			# (offline Minion._release_attack already did).

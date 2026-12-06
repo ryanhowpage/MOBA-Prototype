@@ -888,6 +888,13 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null) -> void:
+	var mult := shield_gain_mult()
+	if mult < 1.0:
+		var prevented := amount * (1.0 - mult)
+		amount -= prevented
+		_note_cut(prevented, true)
+		if amount <= 0.0:
+			return
 	var before := shield
 	shield = maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
@@ -902,6 +909,16 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 
 
 func _on_damaged(_amount: float, _source) -> void:
+	pass
+
+
+## Share of a shield gain that lands (Champion: kit shield cuts). Overridden.
+func shield_gain_mult() -> float:
+	return 1.0
+
+
+## Hears about healing or shield a cut prevented (Champion). Overridden.
+func _note_cut(_prevented: float, _shield_gain: bool) -> void:
 	pass
 
 

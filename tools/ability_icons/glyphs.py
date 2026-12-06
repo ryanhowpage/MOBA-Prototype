@@ -1577,4 +1577,71 @@ GLYPHS.update({
   + S(sail(36, 100), 3)
   + L('<path d="M40,90 Q56,70 68,96"/>', 1.8, GOLD)
   + f'<ellipse cx="54" cy="106" rx="36" ry="9" fill="none" stroke="{GOLD}" stroke-width="3" stroke-dasharray="6 4" filter="url(#g1)"/>',
+# Umbra: Drifter eclipse Warden. Black disc (VOID) ringed by a gold corona (ACC).
+def ECL(cx, cy, r, w=4):
+    return (f'<circle cx="{cx}" cy="{cy}" r="{r + 6}" fill="url(#core)" opacity="0.7"/>'
+            + f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="VOID" stroke="ACC" stroke-width="{w}" filter="url(#g1)"/>')
+GLYPHS.update({
+# Penumbra: an eclipse disc with motes drifting in to it from three sides.
+"umbra_passive":
+  ECL(64, 64, 22)
+  + RING(64, 64, 40, 2, "ACC", "3 5")
+  + DOT(20, 40, 3.5) + DOT(108, 44, 3.5) + DOT(64, 112, 3.5)
+  + L('<path d="M26,44 L40,52 M102,48 L88,54 M64,106 L64,92"/>', 2, "ACC"),
+# Corona Snap: a crescent of flame sweeping across.
+"umbra_q":
+  S('<path d="M22,96 A48,48 0 0,1 100,26 A38,38 0 0,0 34,98 Z"/>', 3.5)
+  + L('<path d="M30,92 A42,42 0 0,1 96,32"/>', 2.2, "WHT")
+  + F(star(100, 26, 12, 4, 6), "ACC") + F(star(22, 96, 8, 3, 6), "ACC"),
+# Totality: a full eclipse throwing rays out all round.
+"umbra_w":
+  L(''.join(f'<path d="M{64 + 30 * c:.1f},{64 + 30 * s:.1f} L{64 + 52 * c:.1f},{64 + 52 * s:.1f}"/>'
+            for c, s in [(1, 0), (.707, .707), (0, 1), (-.707, .707), (-1, 0), (-.707, -.707), (0, -1), (.707, -.707)]), 4, "ACC")
+  + ECL(64, 64, 24, 5),
+# Eclipse Step: a dark disc sliding across a sun, with a motion streak.
+"umbra_e":
+  DOT(80, 60, 30, "ACC") + f'<circle cx="80" cy="60" r="30" fill="url(#core)"/>'
+  + '<circle cx="66" cy="64" r="26" fill="VOID" stroke="WHT" stroke-width="2"/>'
+  + L('<path d="M10,58 L36,58 M14,72 L40,72 M20,86 L44,84"/>', 3, "WHT"),
+# Full Eclipse: a black dome with a burning rim and stars inside.
+"umbra_r":
+  f'<path d="M14,98 A50,50 0 0,1 114,98 Z" fill="VOID" stroke="ACC" stroke-width="5" filter="url(#g1)"/>'
+  + L('<path d="M8,100 L120,100"/>', 4, "ACC")
+  + F(star(46, 74, 4, 1.5, 4)) + F(star(78, 62, 5, 2, 4)) + F(star(90, 84, 3, 1, 4)) + F(star(60, 54, 3, 1, 4))
+  + L('<path d="M64,18 L64,34 M30,30 L38,42 M98,30 L90,42"/>', 3, "ACC"),
+})
+
+
+# Kessler: Kestrel debris Mage. Scrap shards (WHT) linked by cyan streaks (ACC).
+def SHARD(x, y, s=1.0, rot=0):
+    return G(S('<path d="M-6,-8 L7,-5 L5,7 L-7,5 Z"/>', 2.5), f"translate({x},{y}) rotate({rot}) scale({s})")
+GLYPHS.update({
+# Cascade: a debris ring orbiting a bright core.
+"kessler_passive":
+  HALO(64, 64, 22) + DOT(64, 64, 7)
+  + f'<ellipse cx="64" cy="64" rx="46" ry="20" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="6 4" transform="rotate(-20 64 64)" filter="url(#g1)"/>'
+  + SHARD(22, 78, 1.1, 20) + SHARD(104, 50, 1.1, -30) + SHARD(84, 86, 0.9, 60) + SHARD(42, 40, 0.9, -10),
+# Shrapnel Burst: a cluster exploding over a target circle.
+"kessler_q":
+  RING(64, 92, 26, 2.6, "ACC", "6 4")
+  + F(star(64, 60, 18, 7, 9), "ACC")
+  + SHARD(28, 34, 1, 30) + SHARD(100, 30, 1, -20) + SHARD(24, 74, 0.9, 70) + SHARD(104, 72, 0.9, 10)
+  + L('<path d="M54,52 L34,38 M74,52 L94,36 M52,66 L30,74 M76,66 L98,72"/>', 2, "WHT"),
+# Debris Field: a swirl of fragments over a ground disc.
+"kessler_w":
+  f'<ellipse cx="64" cy="90" rx="50" ry="16" fill="url(#tint)" stroke="ACC" stroke-width="2.4" filter="url(#g1)"/>'
+  + L('<path d="M64,74 m-34,0 a34,14 0 1,1 68,0 M44,60 a20,9 0 1,1 40,0"/>', 2.4, "WHT")
+  + SHARD(34, 72, 0.9, 10) + SHARD(94, 70, 0.9, 50) + SHARD(64, 46, 1, -30) + SHARD(80, 56, 0.7, 20),
+# Clear Orbit: a ring of shards closing around a shield.
+"kessler_e":
+  S('<path d="M64,30 L92,40 Q92,80 64,100 Q36,80 36,40 Z"/>', 3.5)
+  + L('<path d="M64,42 L64,86 M48,58 L80,58"/>', 2.2, "WHT")
+  + RING(64, 64, 48, 2, "ACC", "4 6")
+  + SHARD(18, 60, 0.9, 0) + SHARD(110, 66, 0.9, 40) + SHARD(64, 16, 0.9, 80) + SHARD(64, 112, 0.9, 20),
+# Kessler Syndrome: a branching collision chain between impact sparks.
+"kessler_r":
+  L('<path d="M14,108 L44,72 L80,84 L98,44 M44,72 L52,34 M80,84 L114,104"/>', 4, "ACC")
+  + L('<path d="M14,108 L44,72 L80,84 L98,44"/>', 1.6, "WHT")
+  + F(star(44, 72, 10, 3.5, 6)) + F(star(80, 84, 10, 3.5, 6)) + F(star(98, 44, 12, 4, 6), "ACC")
+  + F(star(52, 34, 7, 2.5, 6)) + F(star(114, 104, 7, 2.5, 6)) + SHARD(14, 108, 1.1, 30),
 })
