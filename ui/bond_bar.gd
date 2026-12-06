@@ -47,7 +47,7 @@ static func tooltip_for(row: Array) -> String:
 		"proximity":
 			state = "On: %s is close" % row[5] if on else "Off: stay near %s" % row[5]
 		_:
-			state = "On all match"
+			state = "On" if on else "Off: in combat"
 	return "%s\n%s with %s\n%s\n%s" % [row[0], KIND_TEXT.get(kind, "Bond"), row[5], row[4], state]
 
 

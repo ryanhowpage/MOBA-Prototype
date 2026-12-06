@@ -7,8 +7,9 @@
 [resource]
 script = ExtResource("1_syn")
 display_name = "Wind Catchers"
-description = "Sail and chute ride the same solar wind: +0.15 move speed for both, all match."
+description = "Sail and chute ride the same solar wind: +15% move speed for each while out of combat."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "passive"
-stats = {"move_speed": 0.15}
+stats = {"move_speed_pct": 0.15}
+out_of_combat = 5.0
