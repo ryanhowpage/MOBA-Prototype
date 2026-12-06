@@ -1,8 +1,7 @@
 # Dedicated server on a VPS
 
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
-1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one copy of the
-headless server, built from `main`. DEV has its own separate box (see "DEV test server" below).
+1 vCPU / 2 GB) at the address in `live-host.txt`. It runs a default match and optional extra match processes built from `main`. DEV has its own separate box (see "DEV test server" below).
 
 
 Players join with **Join** in the main menu and `IP:7777`.
@@ -16,16 +15,10 @@ live server is frozen until Ryan says go. Running the workflow by hand
 release `server-main` (a prerelease, not meant for players).
 On the VPS, the timer `moba-update@main.timer` checks that release every
 two minutes. When the checksum changes, `moba-update` downloads the build,
-checks its checksum, and runs `moba-deploy`, which:
-
-1. waits (up to 15 minutes) while a match has players in it,
-2. keeps the old build as `MOBA.x86_64.previous` and restarts the service,
-3. checks the server prints `listening on UDP` within 30 seconds,
-4. rolls back to the previous build if it does not. That build is marked
-   failed and is not retried until a newer one is published.
-
-Players sitting in the lobby (no match started yet) are not counted, because the
-server only logs player counts during a match, so a deploy can drop a lobby.
+checks its checksum, atomically replaces the binary, and asks the running matches
+to drain. Players in the lobby and spectators can finish their sessions. The
+timer resumes the health check if the default match is still busy after 15 minutes.
+A failed health check restores the previous binary and marks the release failed.
 
 The server pulls builds itself, so the workflow needs no secrets or SSH access.
 You can also run the workflow by hand (Actions → Deploy server → Run workflow).
@@ -46,10 +39,10 @@ scp deploy/server/* root@IP:/root/moba-setup/
 ssh root@IP 'cd /root/moba-setup && bash setup-vps.sh "ssh-ed25519 AAAA... admin"'
 ```
 
-`setup-vps.sh` creates the `moba` user, `/opt/moba/main`, the systemd
-units `moba-server@.service` and `moba-update@.{service,timer}`, `/etc/moba/main.env` (kept if they already
-exist), a sudoers rule that only lets `moba` restart the game service, and
-opens UDP 7777 in ufw. The timer installs the current build within a couple of minutes.
+`setup-vps.sh` creates the `moba` user and the instance directory. It installs systemd
+units for the default match, lobby, extra matches and updates. It keeps existing LIVE settings,
+grants service-control permissions for the configured units, and opens the default
+UDP port and the match directory ports in ufw. The timer installs the current build within a couple of minutes.
 
 ## Day to day
 
@@ -124,7 +117,30 @@ without Ryan's PC. It never shares a machine with LIVE.
   ```
 
   A root service (`moba-setup-refresh`) then re-runs `cloud-init-beta.sh` from
-  `main` and restarts the game server; the log is `/var/log/moba-cloud-init.log`
+  `main` and installs the service settings; the log is `/var/log/moba-cloud-init.log`
   (`journalctl -u moba-setup-refresh`). This means whatever is on `main` under
   `deploy/server/` runs as root on the DEV box when asked. LIVE has no such
   service.
+
+## Match directory
+
+The default match keeps its usual UDP port (7777 on LIVE, 7778 on DEV).
+Read the JSON directory with `curl http://localhost:7780/v1/matches`. Each
+row gives the match port, map, team size, phase, build, protocol and occupancy.
+Extra matches listen on UDP 7781 through 7796 and exit after five idle minutes.
+They record replays in the usual directory. The default process serves downloads.
+
+Set `MAX_MATCHES` in `/etc/moba/lobby.env` and restart `moba-lobby.service`
+to change the cap. It includes the default match. Start at two until a capacity
+test on that machine supports raising it.
+
+
+During an update, existing players and spectators finish on their current build.
+A draining match rejects new connections. The timer checks the default service's
+new invocation before recording the release as healthy. A pending checksum in
+the instance directory identifies an update still awaiting that check. Extra
+matches stop after draining and use the new executable on their next allocation.
+
+Run `tools/loadtest/server_capacity.sh --max 6 --out capacity.json` on the
+server as moba while the default lobby is empty. It stops if that changes.
+The result measures bots-only capacity with recording disabled.

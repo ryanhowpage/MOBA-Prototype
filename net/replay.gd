@@ -30,12 +30,19 @@ var _chunk_at := 0.0
 
 
 ## Opens a new file in `dir` and writes the header. False on failure.
-func open(dir: String, header: Dictionary) -> bool:
+func open(dir: String, header: Dictionary, port := 0) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		push_warning("ReplayRecorder: can't make %s" % dir)
 		return false
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
-	path = "%s/replay_%s_%s.%s" % [dir, stamp, str(header.get("map", "match")), EXTENSION]
+	var stem := "%s/replay_%s_%s" % [dir, stamp, str(header.get("map", "match"))]
+	if port > 0:
+		stem += "-%d" % port
+	path = "%s.%s" % [stem, EXTENSION]
+	var collision := 2
+	while FileAccess.file_exists(path):
+		path = "%s-%d.%s" % [stem, collision, EXTENSION]
+		collision += 1
 	_f = FileAccess.open(path, FileAccess.WRITE)
 	if _f == null:
 		push_warning("ReplayRecorder: can't write %s" % path)

@@ -28,6 +28,14 @@ for inst in $INST; do
 	fi
 done
 install -m 644 moba-server@.service /etc/systemd/system/moba-server@.service
+install -m 755 moba-lobby.py /usr/local/bin/moba-lobby
+install -m 755 moba-match.sh /usr/local/bin/moba-match
+install -m 644 moba-match@.service moba-lobby.service /etc/systemd/system/
+install -m 644 moba-tmpfiles.conf /etc/tmpfiles.d/moba.conf
+systemd-tmpfiles --create /etc/tmpfiles.d/moba.conf
+if [ ! -f /etc/moba/lobby.env ] || [ "$INST" = beta ]; then
+	sed -e "s/^INST=.*/INST=$INST/" -e "s/^DEFAULT_PORT=.*/DEFAULT_PORT=$PORT/" lobby.env >/etc/moba/lobby.env
+fi
 install -m 755 deploy-instance.sh /usr/local/bin/moba-deploy
 install -m 755 update-instance.sh /usr/local/bin/moba-update
 install -m 644 moba-update@.service /etc/systemd/system/moba-update@.service
@@ -37,6 +45,11 @@ install -m 644 moba-update@.timer /etc/systemd/system/moba-update@.timer
 cat > /etc/sudoers.d/moba-deploy <<SUDO
 moba ALL=(root) NOPASSWD: /usr/bin/systemctl restart moba-server@$INST, /usr/bin/systemctl start moba-server@$INST, /usr/bin/systemctl stop moba-server@$INST
 SUDO
+for port in $(seq 7781 7796); do
+	for verb in start stop restart; do
+		echo "moba ALL=(root) NOPASSWD: /usr/bin/systemctl $verb moba-match@$port" >> /etc/sudoers.d/moba-deploy
+	done
+done
 chmod 440 /etc/sudoers.d/moba-deploy
 visudo -cf /etc/sudoers.d/moba-deploy
 usermod -aG systemd-journal moba
@@ -51,6 +64,8 @@ fi
 
 if command -v ufw >/dev/null; then
 	ufw allow OpenSSH
+	ufw allow 7780/tcp
+	ufw allow 7781:7796/udp
 	# ufw rejects apostrophes in rule comments.
 	ufw allow $PORT/udp comment "Ryans Relay $INST"
 	# Replay downloads (--replay-share) use TCP on the same port number.
@@ -64,6 +79,7 @@ if command -v ufw >/dev/null; then
 fi
 
 systemctl daemon-reload
+systemctl enable --now moba-lobby.service
 # One instance per box: make sure the other one stays off.
 systemctl disable --now moba-update@$OTHER.timer moba-server@$OTHER >/dev/null 2>&1 || true
 for inst in $INST; do
@@ -72,7 +88,7 @@ for inst in $INST; do
 	systemctl enable --now moba-update@$inst.timer >/dev/null
 	# Start only once a build has been deployed.
 	if [ -x /opt/moba/$inst/MOBA.x86_64 ]; then
-		systemctl restart moba-server@$inst
+		systemctl start moba-server@$inst
 	fi
 done
 echo "Setup done ($INST). New builds install themselves within a few minutes of being published."

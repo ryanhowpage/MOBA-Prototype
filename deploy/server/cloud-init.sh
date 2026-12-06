@@ -10,7 +10,7 @@ RAW=https://raw.githubusercontent.com/$REPO/main/deploy/server
 ADMIN_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFq7QwYNL0J32d2nQ9I8S169X6vwuiU+626yfvTzPQpw ryans-relay-deploy"
 mkdir -p /root/moba-setup
 cd /root/moba-setup
-for f in setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
+for f in moba-lobby.py moba-lobby.service moba-match@.service moba-match.sh moba-tmpfiles.conf lobby.env setup-vps.sh deploy-instance.sh update-instance.sh moba-server@.service \
 		moba-update@.service moba-update@.timer main.env; do
 	curl -fsSL --retry 5 -o "$f" "$RAW/$f"
 done

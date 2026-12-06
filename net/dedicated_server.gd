@@ -711,7 +711,7 @@ func _start_recording() -> void:
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
 		"team_count": team_count(), "team_names": comp.team_names.duplicate(),
 		"started_at": Time.get_datetime_string_from_system(true)}
-	if not _rec.open(replay_dir, header):
+	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
@@ -768,6 +768,8 @@ func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	if _human_count() > 0 or not _spectators.is_empty():
 		_occupied_ms = now
+	elif _is_draining():
+		get_tree().quit(0)
 	elif idle_timeout > 0 and now - _occupied_ms >= idle_timeout * 1000:
 		print("DedicatedServer: idle for %d s, exiting" % idle_timeout)
 		get_tree().quit(0)
@@ -1027,6 +1029,20 @@ static func _draft_summary(d: Draft) -> Dictionary:
 		bans.append(row.map(func(c): return c.display_name if c != null else ""))
 	return {"format": Competition.FORMAT_TOURNAMENT if d.tournament else Competition.FORMAT_STANDARD,
 		"picks": picks, "bans": bans}
+
+
+func _is_draining() -> bool:
+	return status_file != "" and FileAccess.file_exists(status_file.get_basename() + ".drain")
+
+
+func _refuse_during_drain(peer_id: int) -> bool:
+	if not _is_draining():
+		return false
+	_reject.rpc_id(peer_id, "This Match Is Restarting For An Update. Pick Another Match.")
+	_flush()
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	transport.get_peer(peer_id).peer_disconnect_later()
+	return true
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -2710,6 +2726,8 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
+	if _refuse_during_drain(peer_id):
+		return
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
@@ -2752,6 +2770,8 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 	if not _pending.has(peer_id):
 		return
 	_pending.erase(peer_id)
+	if _refuse_during_drain(peer_id):
+		return
 	if version != PROTOCOL_VERSION:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)

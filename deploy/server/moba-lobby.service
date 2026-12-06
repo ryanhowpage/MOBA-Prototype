@@ -1,0 +1,17 @@
+[Unit]
+Description=MOBA match directory
+After=network-online.target systemd-tmpfiles-setup.service
+
+[Service]
+User=moba
+Group=moba
+EnvironmentFile=/etc/moba/lobby.env
+ExecStart=/usr/bin/python3 -u /usr/local/bin/moba-lobby
+Restart=always
+RestartSec=3
+ProtectSystem=strict
+ReadWritePaths=/run/moba
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

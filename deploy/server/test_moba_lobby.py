@@ -1,0 +1,92 @@
+import json
+import runpy
+import tempfile
+import threading
+import time
+import unittest
+from http.client import HTTPConnection
+from pathlib import Path
+from unittest.mock import patch
+
+module = runpy.run_path(str(Path(__file__).with_name("moba-lobby.py")))
+
+
+class LobbyTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = Path(temp.name)
+        self.lobby = module["Lobby"]({"STATUS_DIR": temp.name, "SYSTEMCTL": "fake-systemctl"})
+        self.write_status(7777)
+        self.server = module["ThreadingHTTPServer"](("127.0.0.1", 0), module["Handler"])
+        self.server.lobby = self.lobby
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def write_status(self, port, age=0, players=0):
+        row = dict(port=port, name="Match 2", phase="lobby", players=players, spectators=0,
+                   max_players=10, map="prime", team_size=5, protocol=89, build="test",
+                   started_at=1234, updated=time.time() - age)
+        (self.dir / f"{port}.json").write_text(json.dumps(row))
+
+    def query(self, body=None):
+        conn = HTTPConnection(*self.server.server_address)
+        conn.request("GET" if body is None else "POST", "/v1/matches", json.dumps(body),
+                     {"Content-Type": "application/json"})
+        response = conn.getresponse()
+        result = response.status, json.loads(response.read())
+        conn.close()
+        return result
+
+    def test_listing(self):
+        self.write_status(7782, age=11)
+        self.assertEqual([m["name"] for m in self.query()[1]["matches"]], ["Match 1"])
+
+    def test_create(self):
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.assertEqual(args, ["fake-systemctl", "start", "moba-match@7781"])
+                self.write_status(7781)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query({"map": "delta", "team_size": 3}), (200, {"port": 7781, "name": "Match 2"}))
+        self.assertIn("MAP=delta", (self.dir / "7781.env").read_text())
+
+    def test_reuse(self):
+        self.write_status(7781)
+        self.assertEqual(self.query({"map": "prime", "team_size": 2})[1]["port"], 7781)
+
+    def test_draining_lobby_cannot_be_reused(self):
+        self.write_status(7781)
+        (self.dir / "7781.drain").touch()
+        self.assertFalse(self.query()[1]["can_create"])
+        self.assertEqual(self.query({"map": "prime", "team_size": 2})[0], 429)
+
+    def test_draining_port_is_skipped(self):
+        (self.dir / "7781.drain").touch()
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.assertEqual(args[-1], "moba-match@7782")
+                self.write_status(7782)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query({"map": "prime", "team_size": 2})[1]["port"], 7782)
+
+    def test_capacity(self):
+        self.write_status(7781, players=1)
+        with patch.object(self.lobby, "active", return_value=False):
+            self.assertEqual(self.query({"map": "prime", "team_size": 5})[0], 429)
+
+    def test_invalid(self):
+        self.assertEqual(self.query({"map": "delta", "team_size": 4})[0], 400)
+
+    def test_rate(self):
+        self.write_status(7781)
+        body = {"map": "prime", "team_size": 2}
+        self.assertEqual(self.query(body)[0], 200)
+        self.assertEqual(self.query(body)[0], 429)
+
+
+if __name__ == "__main__":
+    unittest.main()
