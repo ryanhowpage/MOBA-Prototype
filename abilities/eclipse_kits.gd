@@ -137,7 +137,7 @@ static func on_cut(owner, target, prevented: float, shield_gain: bool, key := ""
 		if key == "debris_field" and not _splashing:
 			_debris_splash(owner, target, prevented, shield_gain)
 	elif RocheKit.owns(owner):
-		# Tidal Tithe and Roche Limit (not during a Debris Field splash).
+		# Tidal Tithe and Roche Limit (redistributed healing can be stolen too).
 		if key == RocheKit.TITHE_KEY or key == "roche_limit":
 			RocheKit.on_steal(owner, target, prevented, shield_gain)
 
