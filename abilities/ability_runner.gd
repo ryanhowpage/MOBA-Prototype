@@ -374,7 +374,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind in ["target_shot", "light_delay"] and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay", "drop"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
@@ -407,6 +407,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "paint":
+		return PayloadKit.recast(caster, a, point)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -1390,6 +1392,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			DuelKits.execute(caster, a, point, dir)
 		"slide_step", "hot_mags", "twin_overclock":
 			StrafeKit.execute(caster, a, point, dir)
+		_ when PayloadKit.handles(a.kind):
+			PayloadKit.execute(caster, a, point, dir)
+		_ when DrogueKit.handles(a.kind):
+			DrogueKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)

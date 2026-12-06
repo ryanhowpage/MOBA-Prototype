@@ -272,6 +272,20 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 **Ties:** Drydock and Crucible hold Kestrel's foundry front; Vigil's shards and Crucible's glass resonate.
 
+## Drogue, The Drop-Pod Jumper
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | None yet |
+
+**In-game lore:** Drogue rides a salvaged drop pod that should have burned up years ago. He goes up, comes down on one target, and walks away before the ring fades.
+
+The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.
+
+He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.
+
+**Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
+
 ## Drydock, The Mobile Yard
 
 | Class | Faction | Base | Bonds |
@@ -583,6 +597,20 @@ Parsec flew long-haul jumps for the Drifters, skipping cargo across the corridor
 He arrives from far away, lands hard, and never once has he turned around to see what he hit. Parsec likes it that way: he says looking back is for people who are going somewhere. Quasar's beam erupts on whatever he knocks into the air, and Goobler and the Pickler have learned to be standing exactly where it comes down.
 
 **Ties:** Knocks targets up for Quasar's beam and for Goobler's landing.
+
+## Payload, The Orbital Spotter
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | None yet |
+
+**In-game lore:** Payload spots for the fire-support satellite that still answers Kestrel's old codes. She never sees what she calls down, only the red dot and the countdown.
+
+The satellite was supposed to be dead after the Darkening. Payload found it answering a handshake nobody else remembered, and has kept that link alive alone on patrol ever since.
+
+Kestrel wants the codes. Payload wants to know who is still on the other end, because sometimes the strikes land a little before she asks.
+
+**Ties:** Kestrel wants the satellite's codes; Payload wants to know who still answers on the other end.
 
 ## Perihelion, The Sun-Grazer
 

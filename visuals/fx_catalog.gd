@@ -53,6 +53,21 @@ const RECIPES := {
 	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
 	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
+	# Payload (DEV): ordnance olive with designator red ("designator"):
+	# red reticles, ground spots and sky columns.
+	"payload:Q": ["A4B86A", "FF3B30", "designator", "reticle", "ring", ""],
+	"payload:W": ["8A9A5B", "FF6A50", "designator", "", "pillar", ""],
+	"payload:E": ["9AA870", "E8E0C0", "designator", "dots", "burst", ""],
+	"payload:R": ["C8D890", "FF3B30", "designator", "rings", "pillar", ""],
+	"passive:payload": ["8A9A5B", "FF3B30", "designator", "", "crown", ""],
+	"passive:payload/paint": ["B0C078", "FF3B30", "designator", "", "ring", ""],
+	"passive:payload/strike": ["E8F0C0", "FF3B30", "designator", "", "nova", ""],
+	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
+	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
+	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
+	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
+	"drogue:R": ["4A5260", "FF8A3D", "reentry", "sigil", "nova", ""],
+	"passive:drogue": ["5A6474", "FFB070", "reentry", "", "ring", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],

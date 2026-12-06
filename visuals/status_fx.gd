@@ -93,6 +93,8 @@ const FLAGS2 := {
 	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
 	# shipped without using.
 	"overclocked": [11, "overclock_time"],
+	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"drop_marked": [20, "drop_marked_until"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.

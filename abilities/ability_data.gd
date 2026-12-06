@@ -285,6 +285,28 @@ extends Resource
 ## image_swap: swaps places with the caster's afterimage (entities/
 ##             afterimage.gd); needs one standing (Redshift's Recall Image).
 ## midnight: after delay, the caster strikes each of its clocks within radius.
+## paint:      a ground spot at the cursor (up to cast_range), struck `delay`
+##             later for `damage` within `radius`. Recast within recast_window
+##             for up to paint_spots spots; a later strike of the same cast on
+##             the same unit deals paint_repeat_mult (Payload's Paint;
+##             abilities/payload_kit.gd).
+## overwatch:  attack_speed_pct for `duration`; meanwhile every pending and
+##             new strike of the caster lands strike_cut s sooner (Overwatch).
+## evac:       dashes cast_range toward the cursor and leaves a `radius` zone
+##             where it started for `duration` s that slows enemies inside by
+##             slow_pct for slow_duration (Evac).
+## pod_spike:  a cast_range line strike `width` wide in front of the caster;
+##             a target whose back the caster stands in is hit again
+##             back_hit_share as hard (Drogue's Pod Spike;
+##             abilities/drogue_kit.gd).
+## radar_blackout: unseen for `duration` (attacking or casting ends it); the
+##             next attack within buff_duration slows by slow_pct for
+##             slow_duration (Radar Blackout).
+## ripcord:    removes the caster's slows, then dashes cast_range (Ripcord).
+## drop:       picks the enemy Voyager nearest the cursor within cast_range,
+##             flies out of sight for flight_time while a warning ring follows
+##             it, then lands on it (or on where it was last seen) for
+##             `damage` within `radius` (Drop).
 ## target_shot: a homing shot at the enemy Voyager nearest the cursor within cast_range.
 ## light_delay: marks the enemy Voyager nearest the cursor within cast_range
 ##             for `delay` seconds (a Construct "delay"); then the caster
@@ -340,7 +362,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop") var kind: String = "skillshot"
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -1024,6 +1046,16 @@ extends Resource
 ## transfer_orbit: one ally within 4 m at launch rides along.
 @export var crew_transfer := false
 
+@export_group("Payload and Drogue (DEV)")
+## paint: spots per cast (the first cast plus recasts).
+@export var paint_spots := 3
+## paint: damage share of a later strike of the same cast on the same unit.
+@export var paint_repeat_mult := 0.5
+## overwatch: seconds every strike of the caster lands sooner while it lasts.
+@export var strike_cut := 0.0
+## pod_spike: share of the first hit dealt again from behind.
+@export var back_hit_share := 0.0
+
 
 ## True for an ability that charges while its key is held (charge_time > 0).
 func is_charged() -> bool:
@@ -1076,12 +1108,12 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit"] \
+	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "evac", "ripcord", "drop"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 

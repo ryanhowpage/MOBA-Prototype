@@ -882,6 +882,11 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("paint_n") and PayloadKit.owns(c):
+		c.attack_counter = int(me.paint_n)
+	if me.has("orbit_ready") and DrogueKit.owns(c):
+		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
+		c.drogue_blackout = bool(me.get("blackout", false))
 	if me.has("tally") and StrafeKit.owns(c):
 		restat = restat or c.strafe_tally != int(me.tally)
 		c.strafe_tally = int(me.tally)

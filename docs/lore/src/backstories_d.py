@@ -98,4 +98,18 @@ BACK = {
 		"Strafe grew up on Drifter tugs running contracts between the stations, and learned early that the one who stops moving gets shot. She works bounty jobs for whichever station pays on time, keeps a tally scratched into her left grip for every one she has finished, and has never fought from the same spot twice.",
 		"Kite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to believe that. She is the free agent of the corridor, proof that the Relay rewards whoever keeps moving, and neither Halcyon nor Kestrel has been able to buy her for long.",
 	]),
+"payload": dict(
+	base="A Kestrel spotter post under the old satellite's footprint",
+	ties="Kestrel wants the satellite's codes; Payload wants to know who still answers on the other end.",
+	story=[
+		"The satellite was supposed to be dead after the Darkening. Payload found it answering a handshake nobody else remembered, and has kept that link alive alone on patrol ever since.",
+		"Kestrel wants the codes. Payload wants to know who is still on the other end, because sometimes the strikes land a little before she asks.",
+	]),
+"drogue": dict(
+	base="A salvaged drop pod, docked wherever the Drifters pay in parts",
+	ties="The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.",
+	story=[
+		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
+		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
+	]),
 }

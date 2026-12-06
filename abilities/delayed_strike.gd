@@ -40,6 +40,13 @@ var fx_style := ""
 ## A Causality Loop replay (ability kind "replay"): counted by LoopTally.
 var loop := false
 var visual_only := false
+## unit mode: hit through AbilityRunner.hit, so it counts as ability damage
+## (Payload's Laser Designator).
+var as_ability := false
+## point mode: the Paint cast (PayloadKit) this spot belongs to, or -1.
+var paint_cast := -1
+## Overwatch (PayloadKit.strike_cut) already took its time off this strike.
+var _cut := false
 var _time := 0.0
 var _landed := false
 
@@ -102,6 +109,11 @@ func time_left() -> float:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _cut and not visual_only and not _landed:
+		var cut: float = PayloadKit.strike_cut(caster)
+		if cut > 0.0:
+			_cut = true
+			delay = maxf(_time, delay - cut)
 	if mode == "unit":
 		if target != null and is_instance_valid(target) and target.alive:
 			global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
@@ -126,6 +138,11 @@ func _land() -> void:
 	if mode == "unit":
 		if target == null or not is_instance_valid(target) or not target.alive or target.team == team:
 			return
+		if as_ability and ability != null:
+			if src != null:
+				Game.emit_fx("passive", src, null, {"target": target, "effect": "strike"})
+			AbilityRunner.hit(src, target, damage, ability)
+			return
 		var was_source = Unit.pending_source
 		if ability != null:
 			Unit.pending_source = ability
@@ -142,6 +159,11 @@ func _land() -> void:
 			continue
 		if Game.flat_dist(c, e.global_position) > radius + e.radius:
 			continue
-		AbilityRunner.hit(src, e, damage, ability)
+		var share := 1.0
+		if paint_cast >= 0:
+			share = PayloadKit.paint_share(src, e, paint_cast, ability)
+			if share <= 0.0:
+				continue
+		AbilityRunner.hit(src, e, damage * share, ability)
 		if ability != null and ability.reveal_duration > 0.0 and is_instance_valid(e) and e.alive:
 			e.reveal_to(src.team if src != null and is_instance_valid(src) else team, ability.reveal_duration)

@@ -2338,8 +2338,8 @@ PASSIVES = {
     # Strafe's attack alternates guns: <id>_attack is the Right gun (lower),
     # attack_left the Left gun (higher), attack_both both at once (the shot
     # after Slide Step and every shot in Overclock).
-    "payload": {"paint": p_payload_paint, "strike_small": p_payload_strike_small},
-    "drogue": {"passive": p_drogue_passive},
+    "payload": {"passive_paint": p_payload_paint, "passive_strike": p_payload_strike_small},
+    "drogue": {"passive_ready": p_drogue_passive},
     "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
                "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }

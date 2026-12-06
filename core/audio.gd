@@ -157,7 +157,10 @@ const SPELL_SOUNDS := {
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field",
+	# Payload and Drogue (their own <id>_q/w/e/r files play first).
+	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
+	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).

@@ -94,6 +94,20 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Pierces enemies."
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
+		"paint":
+			s = "Paints a spot up to %s m away; %s s later a strike from orbit hits every enemy within %s m of it for %s damage. Recast within %s s to paint up to %d spots in all. Spots never hit the same enemy twice at once, and a later strike of the same cast on the same enemy deals %d%%." % [rng, _n(a.delay), rad, dmg, _n(a.recast_window), a.paint_spots, roundi(a.paint_repeat_mult * 100.0)]
+		"overwatch":
+			s = "+%s%% attack speed for %s s. Meanwhile every strike you call lands %s s sooner, pending ones too." % [_ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), dur, _n(a.strike_cut)]
+		"evac":
+			s = "Dash %s m and leave a %s m zone where you started for %s s. Enemies inside are slowed by %d%% for %s s." % [rng, rad, dur, roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"pod_spike":
+			s = "Strike a %s m line in front of you for %s damage. Enemies whose back you stand in are hit again for %d%%." % [rng, dmg, roundi(a.back_hit_share * 100.0)]
+		"radar_blackout":
+			s = "Become unseen for %s s (attacking or casting ends it). Your next attack within %s s slows by %d%% for %s s." % [dur, _n(a.buff_duration), roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"ripcord":
+			s = "Remove every slow on you, then dash %s m. Stuns and roots stay." % rng
+		"drop":
+			s = "Leave the map for %s s while a warning ring follows the enemy Voyager nearest the cursor within %s m, then land on it for %s damage within %s m. If it vanishes, you land where it was last seen." % [_n(a.flight_time), rng, dmg, rad]
 		"pin_shot":
 			s = "Fires a shot up to %s m that hits the first enemy for %s damage. It flies on %s m: if it reaches a second enemy or a wall%s, both are stunned for %s s instead." % [rng, dmg, _n(a.pin_distance), " or tower" if _field(a, "pin_on_towers", false) else "", _ranked(a, "pin_stun", "pin_stun_per_rank", rank)]
 		"ally_pull":

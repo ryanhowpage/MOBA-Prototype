@@ -107,6 +107,10 @@ const MOTIFS := {
 	# Summit: chunky scree that drops hard, with snow flakes drifting after it.
 	"scree": {"tex": "square", "tex2": "flake", "g": Vector3(0, -9, 0), "size": 0.17, "life": 1.0, "speed": 3.4, "spin": true, "damping": 0.4},
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	# Payload: designator crosshair glints and red dots.
+	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
+	# Drogue: re-entry embers streaking down, scorched slashes.
+	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
 	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
 	# small dial rings.
