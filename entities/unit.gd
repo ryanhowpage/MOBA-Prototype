@@ -844,9 +844,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		stat_hitters[src] = Game.match_time
 	var had_shield := shield > 0.0
 	if shield > 0.0:
-		var absorbed := minf(shield, dmg)
+		# Fracture Line (Roche): after parries and resists, the part of the hit
+		# a shield absorbs deals double to it.
+		var ps = Unit.pending_source
+		var mult := 2.0 if (ps is AbilityData and ps.shield_double) else 1.0
+		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
-		dmg -= absorbed
+		dmg -= absorbed / mult
 	hp -= dmg
 	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:

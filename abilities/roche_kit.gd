@@ -32,6 +32,12 @@ static func handles(kind: String) -> bool:
 	return kind in KINDS
 
 
+## Each Roche's Tithe is its own cut, so two Roches don't overwrite each
+## other; equal cuts go to the nearer Roche (Champion._strongest_cut).
+static func tithe_key(c) -> String:
+	return "%s_%d" % [TITHE_KEY, c.get_instance_id()]
+
+
 static func bank_cap(c) -> float:
 	return c.passive_value("bank_cap")
 
@@ -49,7 +55,7 @@ static func tick(c, delta: float) -> void:
 		for e in Game.enemies_of(c.team):
 			if is_instance_valid(e) and e.alive and e.is_champion and e.has_method("add_heal_cut") \
 					and Game.flat_dist(c.global_position, e.global_position) <= r + e.radius:
-				e.add_heal_cut(TITHE_KEY, pct, TICK + 0.15, c, true, true)
+				e.add_heal_cut(tithe_key(c), pct, TICK + 0.15, c, true, true)
 	c.roche_payout_left -= delta
 	if c.roche_payout_left <= 0.0:
 		c.roche_payout_left = PAYOUT_EVERY

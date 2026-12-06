@@ -73,11 +73,6 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if a != null:
 		Unit.pending_source = a
 	var parry_before: float = target.parry_time
-	# Fracture Line (Roche): the part of the hit a shield absorbs deals double.
-	if a != null and a.shield_double and amount > 0.0 and target.shield > 0.0:
-		var stripped: float = minf(target.shield, amount * 2.0)
-		target.shield -= stripped
-		amount -= stripped * 0.5
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE

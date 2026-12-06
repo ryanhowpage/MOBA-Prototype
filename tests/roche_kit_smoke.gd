@@ -71,6 +71,25 @@ func _ready() -> void:
 	check(near(foe.hp - hp0, 60.0, 0.01) and near(c.roche_bank, bank0, 0.01), "a 40% wound beats the 20% theft: 60 lands, nothing is stolen")
 	foe.wounded_time = 0.0
 
+	# Two Roches: each has its own Tithe; equal cuts pay the nearer one.
+	ticks(c, 0.3)
+	var c2 := voyager("roche", Game.TEAM_BLUE, Vector3(9, 0, 0))
+	c2.roche_tick_left = 0.0
+	RocheKit.tick(c2, 0.05)
+	c.roche_pool_heal = 0.0
+	c.roche_bank = 0.0
+	foe.position = Vector3(2, 0, 0)
+	foe.heal(100.0, foe)
+	check(near(c.roche_pool_heal, 20.0, 0.01) and c2.roche_pool_heal == 0.0, "two Roches: the nearer one steals (%.0f / %.0f)" % [c.roche_pool_heal, c2.roche_pool_heal])
+	foe.position = Vector3(7, 0, 0)
+	foe.heal(100.0, foe)
+	check(near(c2.roche_pool_heal, 20.0, 0.01), "and the other one once it is nearer (%.0f)" % c2.roche_pool_heal)
+	c2.queue_free()
+	Game.unregister(c2)
+	c2.alive = false
+	c.roche_pool_heal = 0.0
+	foe.position = Vector3(4, 0, 0)
+
 	# Out of range: no cut.
 	foe.position = Vector3(9, 0, 0)
 	ticks(c, 0.6)
@@ -87,6 +106,10 @@ func _ready() -> void:
 	check(near(c.roche_bank, 150.0, 0.01), "no drain within 4 s of combat")
 	ticks(c, 3.0)
 	check(c.roche_bank < 150.0 and c.roche_bank > 120.0, "then it drains about 10 per second (%.0f)" % c.roche_bank)
+	var banked := c.roche_bank
+	foe.take_damage(10.0, c, Unit.DMG_KINETIC)
+	ticks(c, 3.0)
+	check(near(c.roche_bank, banked, 0.01), "dealing damage keeps the bank from draining")
 
 	# Fracture Line: the shield-absorbed part deals double.
 	foe.shield = 50.0
@@ -95,6 +118,18 @@ func _ready() -> void:
 	AbilityRunner.hit(c, foe, 100.0, c.abilities.Q)
 	check(foe.shield <= 0.01 and near(hp0 - foe.hp, 75.0, 0.5), "100 into a 50 shield: shield gone, 75 to health (%.1f)" % (hp0 - foe.hp))
 	check(foe.wounded_time > 0.0 and near(foe.wound_strength, 0.4, 0.001), "Fracture Line wounds 40%")
+	foe.wounded_time = 0.0
+	# Resists apply first: 100 energy into 100 E.Res is 50, which strips 100 shield.
+	foe.energy_resist = 100.0
+	foe.armor = 100.0
+	foe.shield = 200.0
+	foe.shield_time = 5.0
+	hp0 = foe.hp
+	AbilityRunner.hit(c, foe, 100.0, c.abilities.Q)
+	check(near(foe.shield, 100.0, 0.5) and near(hp0 - foe.hp, 0.0, 0.01), "resists come before the double: 200 shield drops to 100 (%.1f)" % foe.shield)
+	foe.energy_resist = 0.0
+	foe.armor = 0.0
+	foe.shield = 0.0
 	foe.wounded_time = 0.0
 
 	# Turn the Tide: cleanse, shield base + bank, bank empties.

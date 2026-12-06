@@ -3382,9 +3382,18 @@ func _strongest_cut(for_shields: bool) -> Dictionary:
 		var e: Dictionary = heal_cuts[k]
 		if float(e.until) <= Game.match_time or not bool(e.shields if for_shields else e.heals):
 			continue
-		if best.is_empty() or float(e.pct) > float(best.pct):
+		if best.is_empty() or float(e.pct) > float(best.pct) \
+				or (is_equal_approx(float(e.pct), float(best.pct)) and _cut_owner_dist(e) < _cut_owner_dist(best)):
 			best = e
 	return best
+
+
+## How far the owner of cut `e` stands (equal cuts go to the nearest owner).
+func _cut_owner_dist(e: Dictionary) -> float:
+	var o = e.get("owner")
+	if o == null or not is_instance_valid(o) or not (o is Node3D):
+		return INF
+	return Game.flat_dist(global_position, o.global_position)
 
 
 ## Tells the owner of the cut that stopped `prevented` healing (or shield)
@@ -3527,6 +3536,9 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		_last_hit_crit = Unit.pending_crit == Crits.ATTACK
 	if amount > 0.0 and target != null and is_instance_valid(target) and target.team != team:
 		on_support_or_damage(target)
+		# Tidal Mass (Roche): dealing damage keeps the bank from draining.
+		if RocheKit.owns(self):
+			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
 		_censer_heal(target)
 	if inventory != null:
