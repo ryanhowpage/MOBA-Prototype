@@ -23,6 +23,8 @@ extends Node3D
 signal captured(team)
 ## The reactor opened (first time or after reforming).
 signal opened()
+## It opens in ReactorRules.warning_seconds (see soon_notice()).
+signal opening_soon()
 
 var rules: ReactorRules
 var state := "closed"
@@ -40,6 +42,8 @@ var captures := [0, 0, 0]
 var waves_left := [0, 0, 0]
 ## True on an online client: never simulates, only shows apply_state().
 var visual_only := false
+## The opens_at the last opening_soon warning was for.
+var _warned_for := -1.0
 
 var _ring: MeshInstance3D = null
 var _ring_mat: StandardMaterial3D = null
@@ -81,6 +85,10 @@ func tick(delta: float) -> void:
 				for u in Game.units:
 					if is_instance_valid(u) and u.is_champion and u.team == last_captor:
 						Game.award_gold(u, held * rules.gold_per_sec, false)
+			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
+					and opens_at - Game.match_time <= rules.warning_seconds:
+				_warned_for = opens_at
+				opening_soon.emit()
 			if Game.match_time >= opens_at:
 				state = "ready"
 				charge = [0.0, 0.0, 0.0]
@@ -101,7 +109,7 @@ func _tick_capture(delta: float) -> void:
 		charging = present[0]
 	for t in Game.teams():
 		if t == charging:
-			charge[t] = minf(rules.capture_seconds, charge[t] + delta)
+			charge[t] = minf(rules.capture_seconds, charge[t] + delta * charge_rate(voyagers_in_ring(t)))
 		elif present.size() < 2:
 			# Nobody here, or another team charging alone: this team's charge leaks.
 			charge[t] = maxf(0.0, charge[t] - rules.decay_per_second * delta)
@@ -118,6 +126,22 @@ func _reveal_near() -> void:
 		if is_instance_valid(u) and u.alive and u.team != last_captor and not u.is_structure \
 				and Game.flat_dist(u.global_position, global_position) <= rules.reveal_radius:
 			u.reveal_to(last_captor, 0.6)
+
+
+## How fast a team with `n` Voyagers alone in the ring charges it (1 for one
+## Voyager; ReactorRules.charge_per_extra_voyager more for each extra one).
+func charge_rate(n: int) -> float:
+	return 1.0 + rules.charge_per_extra_voyager * maxi(0, n - 1)
+
+
+## Living, targetable Voyagers of `team` in the ring.
+func voyagers_in_ring(team: int) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.alive and u.targetable and u.team == team \
+				and Game.flat_dist(u.global_position, global_position) <= rules.radius + u.radius * 0.5:
+			n += 1
+	return n
 
 
 ## Teams (in Game.teams() order) with a living, targetable Voyager in the ring.
@@ -151,6 +175,11 @@ func _capture(t: int) -> void:
 		Game.pool.add(t, rules.pool_gold)
 	Game.emit_fx("reactor_captured", null, global_position, {"team": t, "sound": rules.captured_sound})
 	captured.emit(t)
+
+
+## True while `team` holds it (captured it and it hasn't reopened yet).
+func holds(team: int) -> bool:
+	return state == "reforming" and last_captor == team and Game.is_team(team) and not Game.is_eliminated(team)
 
 
 ## Fills `mults` for `team`'s next wave if a capture still empowers it
@@ -193,6 +222,11 @@ func status_text() -> String:
 	return "%s ready\nstand in the ring to capture" % name
 
 
+## Feed line shortly before it opens.
+static func soon_notice(r: ReactorRules) -> String:
+	return "The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)]
+
+
 ## Feed line when it opens.
 static func open_notice(r: ReactorRules = null) -> String:
 	var name := r.display_name if r != null else "Reactor"
@@ -205,6 +239,8 @@ static func capture_notice(t: int, r: ReactorRules) -> String:
 	var text := "%s captured the %s: +%d gold each and %d empowered waves" % [Game.team_name(t), r.display_name, r.gold_each, r.waves]
 	if r.gold_per_sec > 0.0:
 		text += ", +%s gold/s each until reform" % str(r.gold_per_sec).trim_suffix(".0")
+	if r.structure_damage_bonus > 0.0:
+		text += ", +%d%% structure damage until it reopens" % roundi(r.structure_damage_bonus * 100.0)
 	if r.reveal_radius > 0.0:
 		text += ", and it reveals enemies near it"
 	return text

@@ -170,10 +170,13 @@ func _run() -> void:
 		_check(me.gold > gold_before, "selling at the fountain pays us (gold %d -> %d)" % [gold_before, me.gold])
 
 	var key := ""
+	var aim := me.global_position + Vector3(4.0, 0.0, 0.0)
 	for k in me.ability_order:
-		# Skip abilities that need something on the ground first (Gather
-		# needs Accretor's debris), so the cast below can go through.
-		if me.abilities[k].kind == "gather":
+		# Skip abilities that can't go off at an empty spot (Gather needs
+		# Accretor's debris, Tow Cable needs an ally in range, and so on) or
+		# that are held to charge, so the cast below can go through. The draft
+		# gives this test a random Voyager.
+		if not _castable_here(me, k, aim):
 			continue
 		if me.can_level_ability(k):
 			key = k
@@ -185,13 +188,13 @@ func _run() -> void:
 		_check(me.ability_rank(key) == rank + 1, "learning %s reached the server (rank %d)" % [key, me.ability_rank(key)])
 	else:
 		for k in me.ability_order:
-			if me.ability_rank(k) > 0:
+			if me.ability_rank(k) > 0 and _castable_here(me, k, aim):
 				key = k
-		_check(key != "", "an ability is learned (by us or the bot before us)")
+		_check(key != "", "an ability that can go off here is learned (by us or the bot before us)")
 	if key != "":
 		await _wait(0.2)
 		_check(me.can_cast(key), "%s is ready to cast (mana %.0f)" % [key, me.mana])
-		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		me.cast(key, aim)
 		# Shown at once, before any answer could come back from the server.
 		_check(me.cooldowns.get(key, 0.0) > 0.0, "casting %s starts its cooldown on screen at once" % key)
 		await _wait(0.5)
@@ -284,7 +287,7 @@ func _run() -> void:
 		while not me.can_cast(key) and waited < wait_cap:
 			await _wait(0.2)
 			waited += 0.2
-		me.cast(key, me.global_position + Vector3(4.0, 0.0, 0.0))
+		me.cast(key, aim)
 		await _wait(0.5)
 		var mana_before := me.mana
 		_check(not me.at_fountain() and me.mana < me.max_mana, "out of the fountain with mana spent (%.0f / %.0f)" % [me.mana, me.max_mana])
@@ -711,3 +714,10 @@ func _test_predicted_windup(me) -> void:
 		me.stop()
 	else:
 		print("SKIP  no enemy minion to test the predicted wind-up")
+
+
+## True when ability `k` can go off at `aim` with nobody around: not held to
+## charge, and nothing it needs (an ally, a pet, debris, a mark) is missing.
+func _castable_here(me, k: String, aim: Vector3) -> bool:
+	var a: AbilityData = me.abilities[k]
+	return a != null and not a.is_charged() and AbilityRunner.why_no_target(me, a, aim) == ""

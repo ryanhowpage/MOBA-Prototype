@@ -21,12 +21,17 @@ extends Resource
 @export var radius := 6.0
 ## Seconds of uncontested standing in the ring to capture it.
 @export var capture_seconds := 20.0
+## Each Voyager after the first that a team has alone in the ring charges it
+## this much faster (0.25: two Voyagers x1.25, three x1.5).
+@export var charge_per_extra_voyager := 0.0
 ## Charge a team loses per second while it isn't charging (nobody in the
 ## ring, or another team charging). Contested rings (two or more teams in
 ## it) freeze every team's charge.
 @export var decay_per_second := 1.5
 ## Seconds after a capture until the reactor opens again.
 @export var reform_seconds := 180.0
+## Every team gets a feed line this many seconds before it opens (0: none).
+@export var warning_seconds := 0.0
 
 @export_group("Reward")
 ## Gold paid to every champion of the capturing team (not skimmed into the pool).
@@ -39,6 +44,9 @@ extends Resource
 @export var waves := 3
 @export var minion_hp_mult := 1.35
 @export var minion_damage_mult := 1.35
+## While the captor holds it (until it opens again), the captor's units deal
+## this much more damage to towers, gates and cores (0.15: +15%).
+@export var structure_damage_bonus := 0.0
 ## While the captor holds it (until it opens again), enemy units within this
 ## many meters of it are revealed. 0: no reveal.
 @export var reveal_radius := 0.0

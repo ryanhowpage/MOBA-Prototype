@@ -49,6 +49,8 @@ func _build_visual() -> void:
 
 ## In a 3v3v3 final duel gates take more damage (Game.structure_damage_taken_mult).
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	if Game.team_systems != null:
+		amount *= Game.team_systems.attacker_structure_mult(source)
 	return super.take_damage(amount * Game.structure_damage_taken_mult(), source, kind)
 
 
