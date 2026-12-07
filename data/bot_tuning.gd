@@ -13,6 +13,7 @@ extends Resource
 
 const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
+static var _by_team := {}
 
 ## Distance in meters used to check for enemy Voyagers during a clear.
 @export var camp_threat_range := 14.0
@@ -344,7 +345,39 @@ static func get_rules() -> BotTuning:
 ## Sets a value by name (the sim's --tune=name=value). Returns false if
 ## there is no such value.
 static func override(key: String, value: String) -> bool:
-	var r := get_rules()
+	return _set_value(get_rules(), key, value)
+
+
+static func for_team(team: int) -> BotTuning:
+	if _by_team.has(team):
+		return _by_team[team]
+	return get_rules()
+
+
+## The sim applies global overrides first, then duplicates the effective resource once per team.
+static func override_team(team: int, key: String, value: String) -> bool:
+	if team < 0 or team > 2:
+		return false
+	var rules := for_team(team)
+	var valid := false
+	for property in rules.get_property_list():
+		if property.name == key and property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			match property.type:
+				TYPE_BOOL: valid = value in ["true", "false", "1", "0"]
+				TYPE_INT: valid = value.is_valid_int()
+				TYPE_FLOAT: valid = value.is_valid_float() and is_finite(value.to_float())
+			break
+	if not valid:
+		return false
+	if not _by_team.has(team):
+		rules = rules.duplicate() as BotTuning
+	if not _set_value(rules, key, value):
+		return false
+	_by_team[team] = rules
+	return true
+
+
+static func _set_value(r: BotTuning, key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
