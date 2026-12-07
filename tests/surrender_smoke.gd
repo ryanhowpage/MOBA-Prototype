@@ -130,6 +130,12 @@ func _run_banner() -> void:
 	net._surrender_state({"active": true, "by": "Ana", "yes": 3, "no": 1, "needed": 4, "voters": 5, "left": 40.0, "mine": "yes"})
 	await get_tree().process_frame
 	_check(box._yes.disabled and not box._no.disabled and box._sub.text.contains("You voted yes"), "after voting yes: Vote Yes greys out, Vote No stays")
+	var was_place: String = Display.portrait_place
+	Display.portrait_place = "right"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(panel.offset_right < -16.0 - AllyPortraits.VSIZE.x, "with ally portraits on the right, the box moves left of them")
+	Display.portrait_place = was_place
 	Game.paused = true
 	await get_tree().create_timer(0.3).timeout
 	_check(box._title.text.contains("40"), "the countdown stops while the match is paused: %s" % box._title.text)

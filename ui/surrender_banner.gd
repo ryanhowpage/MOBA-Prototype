@@ -108,6 +108,20 @@ func start_vote() -> void:
 		scene.surrender()
 
 
+## Ally portraits placed on the right edge (Settings > Camera) sit in the
+## same band: move the box and the button left of them.
+func _dodge_portraits() -> void:
+	var right := 16.0
+	if Display.portrait_place == "right":
+		right = 12.0 + AllyPortraits.VSIZE.x + 12.0
+	if is_equal_approx(_panel.offset_right, -right):
+		return
+	_panel.offset_right = -right
+	_panel.offset_left = -right - SIZE.x
+	_start.offset_right = -right
+	_start.offset_left = -right - 96.0
+
+
 func vote(yes: bool) -> void:
 	if net != null:
 		net.send_surrender(yes)
@@ -126,6 +140,7 @@ func _process(delta: float) -> void:
 	var on := bool(s.get("active", false)) and not Game.game_over \
 		and not (net != null and Game.is_eliminated(net.my_team))
 	_panel.visible = on
+	_dodge_portraits()
 	_start.visible = not on and Game.match_time >= _earliest and scene != null \
 		and scene.has_method("can_surrender") and scene.can_surrender()
 	if not on:
