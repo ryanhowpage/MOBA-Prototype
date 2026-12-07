@@ -6,6 +6,7 @@ from datetime import datetime
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import random
 import re
@@ -156,10 +157,9 @@ def mean(rows):
     return statistics.mean(row["score"] for row in rows)
 
 
-def report(out, current, best, rows, stage):
-    lines = ["# Bot tuning report", "", stage, "", "| Setting | Current | Candidate | Change |",
-             "| --- | ---: | ---: | ---: |"]
-    for k, v in best.items():
+def section(current, values, rows, label):
+    lines = [f"| Setting | Current | {label} | Change |", "| --- | ---: | ---: | ---: |"]
+    for k, v in values.items():
         lines.append(f"| {k} | {current[k]} | {v} | {v-current[k]:+.5g} |")
     if rows:
         wins = sum(r["game"]["winner"] == r["side"] for r in rows)
@@ -167,11 +167,34 @@ def report(out, current, best, rows, stage):
         win_rate = f"{wins / decided:.1%}" if decided else "no decided games"
         lines.extend(["", f"{len(rows)} games. Mean score {mean(rows):.3f}. "
                       f"Win rate against baseline: {win_rate}.", "",
-                      "| Deaths per team per game | Candidate | Baseline |", "| --- | ---: | ---: |"])
+                      f"| Deaths per team per game | {label} | Baseline |", "| --- | ---: | ---: |"])
         for cause in rows[0]["game"]["deaths_by"]:
             rates = [statistics.mean(r["game"]["deaths_by"][cause][r["side"] ^ i] for r in rows)
                      for i in (0, 1)]
             lines.append(f"| {cause} | {rates[0]:.2f} | {rates[1]:.2f} |")
+    return lines
+
+
+def candidate_rows(games, values):
+    """Every finished game of `values`, kept only in complete side-swapped pairs."""
+    rows = [row for row in games.cache.values() if row["values"] == values]
+    return [row for pair in complete_pairs(rows).values() for row in pair]
+
+
+def report(out, current, best, rows, stage, games=None, promoted=None, promoted_round=None):
+    """report.md. A promoted candidate (the values in best.tres-patch.txt) always leads;
+    the unvalidated training leader gets its own section below it."""
+    lines = ["# Bot tuning report", ""]
+    if promoted:
+        lines += [f"Promoted at round {promoted_round}. These values match best.tres-patch.txt.", ""]
+        lines += section(current, promoted, candidate_rows(games, promoted) if games else [], "Promoted")
+        if best != promoted:
+            lines += ["", "## Training leader (not validated, not in best.tres-patch.txt)", "", stage, ""]
+            lines += section(current, best, rows, "Leader")
+        else:
+            lines += ["", stage]
+    else:
+        lines += [stage, ""] + section(current, best, rows, "Candidate")
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
@@ -218,7 +241,9 @@ def nightly(args, started, settings, current, best, games, rounds, promoted, not
         groups.setdefault(row["candidate"], []).append(row)
     groups = {key: [row for pair in complete_pairs(group).values() for row in pair]
               for key, group in groups.items()}
-    rows = next((group for group in groups.values() if group and group[0]["values"] == best), [])
+    target = promoted_values or best
+    rows = next((group for group in groups.values() if group and group[0]["values"] == target), [])
+    leader_rows = next((group for group in groups.values() if group and group[0]["values"] == best), [])
     groups = {key: group for key, group in groups.items() if len(group) >= 6}
     decided = sum(r["game"]["winner"] >= 0 for r in rows)
     wins = sum(r["game"]["winner"] == r["side"] for r in rows)
@@ -233,12 +258,17 @@ def nightly(args, started, settings, current, best, games, rounds, promoted, not
         "rounds": rounds, "jobs": args.jobs, "minutes_cap": args.minutes,
         "promoted_values": promoted_values, "promoted_at_round": promoted_at_round,
         "baseline": team_metrics(rows, 1),
-        "best": dict(team_metrics(rows, 0), games=len(rows), promoted=promoted,
+        "best": dict(team_metrics(rows, 0), games=len(rows), promoted=promoted_values is not None,
                      score_mean=mean(rows) if rows else None, score_ci95=paired_interval(rows),
                      win_rate_ci95=wilson(wins, decided)),
         "changes": [{"name": k, "current": current[k], "best": v,
                      "range": [settings[k]["min"], settings[k]["max"]]}
-                    for k, v in best.items() if v != current[k]],
+                    for k, v in target.items() if v != current[k]],
+        "leader": None if best == target else {
+            "games": len(leader_rows), "score_mean": mean(leader_rows) if leader_rows else None,
+            "validated": False,
+            "changes": [{"name": k, "current": current[k], "best": v}
+                        for k, v in best.items() if v != current[k]]},
         "top_candidates": [{"id": ident, "games": len(group), "score_mean": mean(group),
                             "values": group[0]["values"]} for ident, group in ranking[:5]],
         "notes": notes + games.errors,
@@ -268,6 +298,11 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--publish-dir", type=Path, help="Publish a dated copy of nightly.json here")
     args = p.parse_args()
+    if os.name == "nt":
+        # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX, inherited
+        # by every Godot child, so a crashed sim exits instead of waiting on a dialog.
+        import ctypes
+        ctypes.windll.kernel32.SetErrorMode(0x8003)
     started = datetime.now().astimezone()
     if not all(map(math.isfinite, (args.hours, args.minutes))) or min(args.jobs, args.hours, args.minutes) <= 0 or (args.rounds is not None and args.rounds < 1):
         p.error("Budgets and job count must be positive.")
@@ -292,7 +327,7 @@ def main():
     try:
         start_played, start_errors = games.played, len(games.errors)
         rows = games.play(best, range(1, 5))
-        report(args.out, current, best, rows, stage)
+        report(args.out, current, best, rows, stage, games, promoted, promoted_round)
         n = 0
         while args.rounds is None or n < args.rounds:
             n += 1
@@ -316,7 +351,8 @@ def main():
                 break
             best, rows = leader, leader_rows
             report_rows = [row for pair in complete_pairs(rows).values() for row in pair]
-            report(args.out, current, best, report_rows, f"Round {n}, training results. {stage}")
+            report(args.out, current, best, report_rows, f"Round {n}, training results. {stage}",
+                   games, promoted, promoted_round)
             if test is not None:
                 delta = paired_deltas(test, control)
                 if len(delta) < 3:
@@ -333,7 +369,7 @@ def main():
                 print(stage, flush=True)
                 valid_control = complete_pairs(control)
                 matched = [row for seed, pair in complete_pairs(test).items() if seed in valid_control for row in pair]
-                report(args.out, current, best, matched, stage)
+                report(args.out, current, best, matched, stage, games, promoted, promoted_round)
             completed = n
             start_played, start_errors = games.played, len(games.errors)
     except TimeoutError:
