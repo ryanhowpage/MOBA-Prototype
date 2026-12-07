@@ -6,7 +6,7 @@ extends Node
 ## taken and match length. Used to tune core/bot_ai.gd and core/jungle_ai.gd.
 ## Run from the project folder (fixed fps runs far faster than real time):
 ##   godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30
-## Options: --minutes=N (cap in game minutes, default 30; stops when a core
+## Options: --minutes=N (cap in game minutes, default 55; stops when a core
 ##   falls)  --out=path.json (also write the summary there)
 ##   --items=path.json (every champion's item buys and sells with timings)
 ##   --trace=S (a line every S game seconds on what each bot is doing)
@@ -42,7 +42,7 @@ const MERGE_DIST := 20.0
 const OBJECTIVE_FIGHT_DIST := 18.0
 const CONTEST_DIST := 16.0
 
-var _minutes := 30.0
+var _minutes := 55.0
 var _out := ""
 var _verbose := false
 var _verbose_every := 60

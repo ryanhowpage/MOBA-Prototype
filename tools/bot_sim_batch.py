@@ -12,9 +12,9 @@ Options:
   --seeds N        roster seeds to play (each twice), default 20
   --first N        first seed, default 1 (to add more seeds to an earlier run)
   --jobs N         sims at once, default 2
-  --minutes N      game-minute cap per sim, default 35
+  --minutes N      game-minute cap per sim, default 55
   --out PATH       also write every sim's summary and the table as JSON
-  --timeout S      wall seconds before a sim is killed, default 1800
+  --timeout S      wall seconds before a sim is killed, default 3000
   --feature A,B    Voyagers (data file names) to test: each seed puts two of
                    them on opposite teams, rotating through the list
 """
@@ -60,9 +60,9 @@ def main():
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--first", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--minutes", type=float, default=35.0)
+    ap.add_argument("--minutes", type=float, default=55.0)
     ap.add_argument("--out", default="")
-    ap.add_argument("--timeout", type=float, default=1800.0)
+    ap.add_argument("--timeout", type=float, default=3000.0)
     ap.add_argument("--feature", default="", help="comma list of Voyagers to put in every seed (two a seed, opposite teams)")
     args = ap.parse_args()
 
