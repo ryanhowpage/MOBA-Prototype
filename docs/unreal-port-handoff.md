@@ -1,5 +1,7 @@
 # Unreal Engine port: handoff
 
+Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See `docs/gameplay.md` for combat and reward values.
+
 For the agent starting the port of **Ryan's Relay** from Godot to Unreal Engine.
 This is a starting map, not a spec: the Godot code on the DEV branch
 (`beta/nebula-touched`, protocol 80, which main matches as of 2026-12-03) is the

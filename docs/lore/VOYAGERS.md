@@ -286,6 +286,18 @@ He keeps one launch code he never uses: the pod knows a way home he hasn't found
 
 **Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
 
+## The Drone Druid, Keeper of the Swarm
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter / Mage | Drifter | Drifter grove-barges | None yet |
+
+**In-game lore:** A gardener-monk from the Drifter grove-barges tends the war's minion drones.
+
+Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.
+
+Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.
+
 ## Drydock, The Mobile Yard
 
 | Class | Faction | Base | Bonds |

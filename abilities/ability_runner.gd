@@ -342,6 +342,8 @@ static func is_area_hit(a: AbilityData) -> bool:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
+	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
+		return "No enemy Voyager within 15 m"
 	if caster.get("zerus") != null:
 		var reason: String = caster.zerus.blocked(caster, a, point)
 		if reason != "":
@@ -1403,6 +1405,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		_ when a.brood_slot > 0 or a.kind == "brood_shift":
+			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):

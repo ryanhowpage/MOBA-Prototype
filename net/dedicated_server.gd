@@ -249,7 +249,9 @@ signal disconnected
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
 ## 96 adds the surrender vote (rpc_surrender, _surrender_state).
-const PROTOCOL_VERSION := 96
+## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
+## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
+const PROTOCOL_VERSION := 98
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -504,6 +506,7 @@ var _team_view := {}
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
+var _broods_by_team := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -733,6 +736,14 @@ func attach_world(w) -> void:
 	var ts = Game.team_systems
 	if ts != null:
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
+		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+		ts.gate_fight_started.connect(func(t, who): _notice_all("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+		ts.gate_fight_ended.connect(func(w):
+			if w < 0:
+				_notice_all("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+			else:
+				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -1708,6 +1719,7 @@ func _build_tick_view() -> void:
 	_caps_by_team.clear()
 	_pack_cache.clear()
 	_describe_cache.clear()
+	_broods_by_team.clear()
 	_team_view.clear()
 	var teams_wanted := {}
 	for peer_id in _peers:
@@ -2052,9 +2064,14 @@ func _describe(u) -> Dictionary:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
 		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
+	elif u is AlliedHauler:
+		d.kind = "allied_hauler"
+		d.max_hp = u.max_hp
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		if is_instance_valid(u.druid_spawn_owner):
+			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:
 		d.kind = "fountain_turret"
 	elif u is Tower:
@@ -2200,7 +2217,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2356,6 +2373,23 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _brood_state(team: int) -> Dictionary:
+	if _broods_by_team.has(team):
+		return _broods_by_team[team]
+	var rows := {}
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive or not Game.can_see(team, unit):
+			continue
+		if unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty():
+			rows[_id_of(unit)] = [unit.druid_brood]
+		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time):
+			var focus = unit.druid_focus_target
+			var owner = unit.druid_claim_owner
+			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
+	_broods_by_team[team] = rows
+	return rows
+
+
 func _zerus_state(team: int, viewer) -> Dictionary:
 	var out := {}
 	for c in Game.units:
@@ -3314,7 +3348,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

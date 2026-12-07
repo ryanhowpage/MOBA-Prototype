@@ -121,13 +121,6 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
-	# The Relay gate arena deck: offline TeamSystems builds it, which a client
-	# doesn't run. It draws the floor, walls and exit portals and sets
-	# Game.arena_rect, which movement orders and the camera clamp to.
-	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
-		var arena := RelayArena.new()
-		arena.setup(TEAM_RULES)
-		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
@@ -438,9 +431,13 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"allied_hauler":
+			u = AlliedHauler.new()
+			u.configure_ship(team, d.max_hp)
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
 		"truss":
 			u = TrussBuild.new()
 			var life := float(d.get("life", -1.0))
@@ -644,6 +641,7 @@ func _on_watch(state: Dictionary) -> void:
 			u.sight_cap_time = 1.0 if _sight_caps.has(id) else 0.0
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
+	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
 	_apply_reactor(state.get("reactor", {}))
@@ -924,6 +922,7 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
+	_apply_broods(me.get("broods", {}))
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
@@ -1531,6 +1530,34 @@ func _on_effects(effects: Array) -> void:
 ## A teammate's ping from the server (core/pings.gd draws it).
 func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
 	Pings.ensure().show_remote(type, pos, sender, label)
+
+
+var _brood_minions := {}
+
+func _apply_broods(states: Dictionary) -> void:
+	for id in _brood_minions:
+		if not states.has(id) and is_instance_valid(_units.get(id)):
+			var m = _units[id]
+			m.druid_buff_until = 0.0
+			m.druid_claim_until = 0.0
+			m.druid_focus_until = 0.0
+			m.druid_focus_target = null
+			m.druid_claim_owner = null
+	_brood_minions.clear()
+	for id in states:
+		var u = _units.get(id)
+		var row: Array = states[id]
+		if u is Champion:
+			DroneDruidKit.shift(u, int(row[0]))
+		elif u is Minion:
+			_brood_minions[id] = true
+			u.druid_buff_until = row[0]
+			u.druid_claim_until = row[1]
+			u.druid_focus_until = row[2]
+			u.druid_focus_target = _units.get(row[3])
+			if is_instance_valid(u.druid_focus_target):
+				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
+			u.druid_claim_owner = _units.get(row[4])
 
 
 func _apply_zerus(states: Dictionary) -> void:
