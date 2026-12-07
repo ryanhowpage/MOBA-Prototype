@@ -53,6 +53,11 @@ const RECIPES := {
 	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
 	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
+	"klaxon:Q": ["CE343C", "FF4B4B", "steam", "rings", "burst", "wave"],
+	"klaxon:W": ["8F1D1D", "FFC04A", "steam", "hex", "ring", ""],
+	"klaxon:E": ["BB2832", "FFE7A3", "steam", "cracks", "wings", ""],
+	"klaxon:R": ["EE3D38", "FF9A50", "steam", "rings", "pillar", ""],
+	"passive:klaxon": ["A5262D", "FF4B4B", "steam", "", "crown", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
 	"payload:Q": ["A4B86A", "FF3B30", "designator", "reticle", "ring", ""],

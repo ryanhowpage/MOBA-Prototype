@@ -281,6 +281,10 @@ var beam_aim := Vector3.ZERO
 var beam_channel_left := 0.0
 ## Lagrange's Transfer Orbit wind-up (OrbitKit): seconds left (rooted, no
 ## attacks or casts), what it lands beside, the ability and its landing ring.
+var red_light_time := 0.0
+var red_light_absorbed := 0.0
+var alert_time := 0.0
+var klaxon_charge: AbilityData
 var orbit_windup := 0.0
 var orbit_target = null
 var orbit_ability: AbilityData = null
@@ -1315,6 +1319,12 @@ func _simulate(delta: float) -> void:
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
 
+	if red_light_time > 0.0:
+		KlaxonKit.tick_brace(self, delta)
+	if alert_time > 0.0:
+		_tick_status(delta)
+		KlaxonKit.tick_alert(self, delta)
+		return
 	if lock_time > 0.0 or flare_time > 0.0:
 		DuelKits.tick(self, delta)
 	if TorqueKit.owns(self) and not puppet:
@@ -1500,7 +1510,7 @@ func order_move(p: Vector3) -> void:
 		_order_after_dash = null  # the newest order wins once the dash ends
 	attack_move_dest = null
 	_attack_move_pick = null
-	if not alive or dashing or orbit_windup > 0.0:
+	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0:
 		return
 	if is_beam_channeling():
 		# Channeling a beam roots you: a move order steers the beam instead.
@@ -1516,7 +1526,7 @@ func order_attack(t) -> void:
 	if alive and dashing and t != null:
 		_order_after_dash = {"kind": "attack", "value": t}
 		return
-	if not alive or dashing or t == null or orbit_windup > 0.0:
+	if not alive or dashing or t == null or orbit_windup > 0.0 or alert_time > 0.0:
 		return
 	attack_move_dest = null
 	_attack_move_pick = null
@@ -1597,7 +1607,7 @@ func _tick_attack_move() -> void:
 			attack_target = null
 	if attack_target != null:
 		return
-	if scatter_time > 0.0 or orbit_windup > 0.0:
+	if scatter_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0:
 		return
 	var t = attack_move_candidate()
 	if t != null:
@@ -1637,6 +1647,8 @@ func order_swap_slots(a: int, b: int) -> bool:
 ## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
 ## attacks, recall or channels.
 func order_use_consumable(item_id: String) -> bool:
+	if alert_time > 0.0:
+		return false
 	var it := Shop.get_item(item_id)
 	var ok := inventory != null and it != null and inventory.use_consumable(it)
 	Game.emit_fx("consumable_use" if ok else "order_failed", self, null, {"item": it})
@@ -1656,6 +1668,8 @@ func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 
 
 func order_place_ward(p: Vector3) -> bool:
+	if alert_time > 0.0:
+		return false
 	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
 		return false
 	var it: ItemData = inventory.ward_item()
@@ -1688,6 +1702,8 @@ func order_place_ward(p: Vector3) -> bool:
 ## Plants a Null Buoy from consumable `item_id` at `p` (pulled in to the
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
+	if alert_time > 0.0:
+		return false
 	var it := Shop.get_item(item_id)
 	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
 			or inventory.why_cannot_use(it) != "":
@@ -1731,6 +1747,8 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 
 
 func start_recall() -> void:
+	if alert_time > 0.0:
+		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
 	stop()
@@ -1762,6 +1780,8 @@ func can_start_interaction() -> bool:
 
 
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
+	if alert_time > 0.0:
+		return false
 	if not can_start_interaction():
 		return false
 	stop()
@@ -1799,7 +1819,7 @@ func can_cast(key: String) -> bool:
 	if ranks.get(key, 0) <= 0 or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
+	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
@@ -2087,6 +2107,8 @@ func active_item(index: int) -> ItemData:
 ## Item actives work while silenced (they are not abilities), but not while
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
+	if alert_time > 0.0:
+		return false
 	var it := active_item(index)
 	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
 		return false
@@ -2183,6 +2205,8 @@ func spell_cooldown(index: int) -> float:
 ## abilities: silence doesn't stop them, and System Purge works while
 ## stunned. Revive works only while dead; every other spell only while alive.
 func why_cannot_spell(index: int) -> String:
+	if alert_time > 0.0:
+		return "Winding up Red Alert"
 	var s := spell(index)
 	if s == null:
 		return "No spell on that key"
@@ -2842,6 +2866,7 @@ func apply_heal_over_time(total: float, duration: float, source = null) -> void:
 
 ## Dashes to `dest`. `on_arrive` (optional) runs once on arrival.
 func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability: AbilityData = null) -> void:
+	klaxon_charge = null
 	_leap_left = 0.0
 	_dash_heal = heal_ability
 	_dash_healed_units.clear()
@@ -3030,6 +3055,15 @@ func _tick_dash(delta: float) -> void:
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
 	var d := to.length()
 	var step := _dash_speed * delta
+	if klaxon_charge != null:
+		var finish := global_position.move_toward(_dash_target, step)
+		if KlaxonKit.charge_step(self, finish):
+			return
+		if d <= step:
+			var charge := klaxon_charge
+			klaxon_charge = null
+			global_position = _dash_target
+			KlaxonKit.pile_on(self, charge)
 	if d <= step:
 		global_position = _dash_target
 		if _leap_left > 0.00001:
@@ -3953,6 +3987,12 @@ func _on_death(killer) -> void:
 	spin = 0.0
 	clutch_time = 0.0
 	redline_time = 0.0
+	klaxon_charge = null
+	alert_time = 0.0
+	red_light_time = 0.0
+	red_light_absorbed = 0.0
+	drawn_fire_time = 0.0
+	drawn_fire_source = null
 	if DrogueKit.owns(self):
 		DrogueKit.on_death(self)
 	if StowawayKit.owns(self) or stow_carrier != null:

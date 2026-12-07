@@ -246,6 +246,8 @@ var flock_stacks := 0
 var flock_time := 0.0
 ## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
 ## on its own while taunt_time lasts.
+var drawn_fire_source = null
+var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
 ## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
@@ -394,6 +396,13 @@ func _simulate(delta: float) -> void:
 func _tick_status(delta: float) -> bool:
 	if not alive:
 		return false
+	if drawn_fire_time > 0.0:
+		var grace_delta := delta
+		if is_instance_valid(drawn_fire_source) and taunt_by == drawn_fire_source and taunt_by.alive:
+			grace_delta = maxf(0.0, delta - taunt_time)
+		drawn_fire_time = maxf(0.0, drawn_fire_time - grace_delta)
+		if drawn_fire_time <= 0.0:
+			drawn_fire_source = null
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -864,6 +873,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = amount
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
+		# A Truss construct credits its maker, even when the maker is elsewhere.
+		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
+			dmg *= 1.0 + drawn_fire_source.data.passive.amount
+	if self is Champion and self.red_light_time > 0.0:
+		var prevented: float = dmg * self.abilities.W.damage_cut_pct
+		self.red_light_absorbed += prevented
+		dmg -= prevented
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
 	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)

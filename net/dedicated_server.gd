@@ -2131,6 +2131,8 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
 	if TorqueKit.owns(c):
 		state["spin"] = roundi(c.spin)
+	if KlaxonKit.owns(c):
+		state["alert_time"] = c.alert_time
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until

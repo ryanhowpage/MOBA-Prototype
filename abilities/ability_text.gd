@@ -116,6 +116,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Pierces enemies."
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
+		"siren_pulse":
+			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
+		"red_light":
+			s = "Brace for %s s, reducing incoming damage by %s%%. At the end, deal %d%% of the damage prevented to enemies within %s m." % [dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0), roundi(a.pulse_share * 100.0), rad]
+		"all_hands":
+			s = "Charge up to %s m. Stop on the first enemy Voyager, dealing %s kinetic damage and taunting it for %s s." % [rng, dmg, _ranked(a, "taunt_duration", "taunt_per_rank", rank)]
+		"red_alert":
+			s = "Sound the alarm for 0.75 s, then taunt enemy Voyagers within %s m for %s s. Gain 15 Kinetic and Energy Resist for %s s per Voyager taunted." % [rad, _ranked(a, "taunt_duration", "taunt_per_rank", rank), dur]
 		"paint":
 			s = "Paints a spot up to %s m away; %s s later a strike from orbit hits every enemy within %s m of it for %s damage. Recast within %s s to paint up to %d spots in all. Spots never hit the same enemy twice at once, and a later strike of the same cast on the same enemy deals %d%%." % [rng, _n(a.delay), rad, dmg, _n(a.recast_window), a.paint_spots, roundi(a.paint_repeat_mult * 100.0)]
 		"overwatch":

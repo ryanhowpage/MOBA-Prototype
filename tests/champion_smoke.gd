@@ -662,6 +662,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = is_equal_approx(VelaKit.move_bonus(p), 0.5 * pd.tw_ms_per_as)
 			p.timed_stats.erase("smoke_as")
 			p.recalculate_stats()
+		"drawn_fire":
+			ok = KlaxonKit.taunt(p, enemy, 1.0) and enemy.drawn_fire_source == p
+			enemy.taunt_time = 0.0
+			enemy.taunt_by = null
 		"designator":
 			var hp0: float = enemy.hp
 			PayloadKit.paint_target(p, enemy)
@@ -1995,6 +1999,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
 		"redline":
 			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"siren_pulse":
+			_check(enemy.hp < hp_before and enemy.is_slowed(), label + ": hits and slows the line")
+		"red_light":
+			_check(p.red_light_time > 0.0, label + ": braces")
+		"all_hands":
+			await _wait(0.5)
+			_check(enemy.taunt_by == p, label + ": taunts on contact")
+		"red_alert":
+			await _wait(a.delay + 0.1)
+			_check(enemy.taunt_by == p, label + ": taunts after the warning")
 		"pod_spike":
 			await _wait(0.4)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])

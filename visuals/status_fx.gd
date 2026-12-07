@@ -31,7 +31,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"nightmarked", "magnetized",
 	"overclocked",
 	"eclipsed", "shield_locked", "drop_marked",
-	"stowed", "stow_carrying", "clutch", "redline"]
+	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -67,6 +67,8 @@ const KNOCKED_BIT := 1 << 2
 const PRESSURIZED_BIT := 1 << 1
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
+	"red_light": [8, "red_light_time"],
+	"drawn_fire": [9, "drawn_fire_time"],
 	"frosted": [0, "coma_frost"],
 	# Photon, Albedo, Mirage (bits 12-15).
 	"focused": [12, "mirror_focus_time"],
@@ -153,6 +155,7 @@ const COLORS := {
 	"clutch": Color("FFB000"), "redline": Color("FF6200"),
 	"drop_marked": Color("FF8A3D"),
 	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
+	"red_light": Color("C62932"), "drawn_fire": Color("FF5C58"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -850,6 +853,8 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": Color(0.15, 0.1, 0.25, 0.8), "box": Vector3(0.4, 0.05, 0.4) * sc,
 				"pos": chest + Vector3(0, 0.5 * sc, 0), "amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN,
 				"spread": 10.0, "size": 0.08})
+		"red_light", "drawn_fire":
+			_emit(n, {"tex": "ring" if id == "red_light" else "spark", "col": c, "pos": head, "amount": 4, "life": 0.45, "speed": 0.0, "size": 0.8})
 		"shield_locked":
 			# Kessler Syndrome: cracked cyan shards circling the chest (no
 			# shield can form).

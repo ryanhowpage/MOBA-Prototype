@@ -278,6 +278,12 @@ Torque ran the deepest drill on a Kestrel mining rig until its core failed. The 
 
 He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him.
 
+## Klaxon, The Alarm
+
+Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire, it kept every worker's eyes on it and walked them all to the exits.
+
+Now it walks into fights the same way and makes sure the enemy only looks at it.
+
 ## Drogue, The Drop-Pod Jumper
 
 | Class | Faction | Base | Bonds |

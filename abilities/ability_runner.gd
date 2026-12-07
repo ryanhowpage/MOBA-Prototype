@@ -723,6 +723,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"siren_pulse", "red_light", "all_hands", "red_alert":
+			KlaxonKit.execute(caster, a, point, dir)
 		"midnight":
 			if caster.clocks == null:
 				caster.clocks = ClockMarks.new()

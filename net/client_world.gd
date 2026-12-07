@@ -935,6 +935,8 @@ func _apply_private(me: Dictionary) -> void:
 		c.stow_mark_until = float(me.get("bo_rc", 0.0))
 	if me.has("spin"):
 		c.spin = float(me.spin)
+	if me.has("alert_time"):
+		c.alert_time = float(me.alert_time)
 	if me.has("orbit_ready") and DrogueKit.owns(c):
 		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
 		c.drogue_blackout = bool(me.get("blackout", false))
