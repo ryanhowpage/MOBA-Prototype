@@ -39,6 +39,10 @@ var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
+var _match_hud: Hud = null
+## Offline surrender (core/surrender_vote.gd): the player is the only voter,
+## so a vote passes as soon as the rules allow one.
+var _surrender: SurrenderVote = null
 
 
 func _ready() -> void:
@@ -141,6 +145,7 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	_match_hud = hud
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
@@ -156,6 +161,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Esc: back to the main menu before the match starts. In a match it opens
 	# Settings (Leave Match is a button there); open panels, the shop and
 	# targeting see Esc first and close or cancel instead.
+	elif _started and Keybinds.pressed(event, "surrender"):
+		get_viewport().set_input_as_handled()
+		surrender()
 	elif event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		if not _started:
@@ -172,6 +180,29 @@ func leave_match() -> void:
 	open_leave_prompt()
 	if _leave != null:
 		_leave.fail()
+
+
+## Ctrl+F or Settings > Surrender: the player's team gives up, once the
+## match clock passes SurrenderRules.earliest_seconds. Not in the Practice
+## Range (Leave Match ends it).
+func surrender() -> void:
+	if not can_surrender() or Game.player == null:
+		return
+	if _surrender == null:
+		_surrender = SurrenderVote.new()
+	var team: int = Game.player.team
+	var why := _surrender.start(team, 1, PlayerProfile.player_name(), Game.match_time)
+	if why == "" and _surrender.evaluate(team, [1], Game.match_time) == SurrenderVote.Result.PASSED:
+		if _match_hud != null:
+			_match_hud.notice("%s team surrendered." % Game.team_name(team), Game.team_color(team))
+		Game.eliminate_team(team, SurrenderVote.winner_credit(team))
+	elif why != "" and _match_hud != null:
+		_match_hud.notice(why, DarkRelay.UI_LINE)
+
+
+## Settings shows Surrender only in a running match (not the Practice Range).
+func can_surrender() -> bool:
+	return _started and not Game.game_over and Game.practice == null
 
 
 ## Settings > Quit To Desktop.

@@ -70,6 +70,8 @@ const ACTIONS := [
 	["scoreboard", "Scoreboard (hold)", "Interface", "match"],
 	["toggle_controls", "Controls reminder", "Interface", "match"],
 	["pause_match", "Pause / resume (online tournament)", "Interface", "match"],
+	["surrender", "Surrender: start vote / vote yes", "Interface", "match"],
+	["surrender_no", "Surrender: vote no", "Interface", "match"],
 	["playtest_note", "Playtest note (with screenshot)", "Interface", "match"],
 	["practice_panel", "Practice Range panel", "Interface", "match"],
 	["audio_settings", "Settings", "Interface", "match"],
