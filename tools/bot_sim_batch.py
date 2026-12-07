@@ -38,7 +38,7 @@ def wilson(wins, games, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def run_one(args, seed, swap):
+def run_one(args, seed, swap, extra_flags=()):
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
            "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
            "--roster-seed=%d" % seed]
@@ -48,6 +48,7 @@ def run_one(args, seed, swap):
         cmd.append("--feature=" + args.feature)
         if args.solo:
             cmd.append("--feature-solo")
+    cmd.extend(extra_flags)
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
     except subprocess.TimeoutExpired:
