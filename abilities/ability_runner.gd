@@ -259,8 +259,7 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	DuelKits.on_cast(caster, a)
 	if a.self_shield_hp_ratio > 0.0:
-		caster.shield += caster.max_hp * a.self_shield_hp_ratio
-		caster.shield_time = maxf(caster.shield_time, 2.5)
+		caster.add_shield(caster.max_hp * a.self_shield_hp_ratio, 2.5, caster)
 		# Shown and heard (Null's Blink shield): a shell flash on the caster.
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 
@@ -776,10 +775,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_apply_empower(caster, a)
 		"shield":
-			var before: float = caster.shield
-			caster.shield = scaled_damage(caster, a)
-			caster.shield_time = a.duration
-			MatchStats.record_shield(caster, caster, caster.shield - before)
+			# Through grant_shield: cuts apply, and a bigger shield isn't shrunk.
+			caster.grant_shield(scaled_damage(caster, a), a.duration, caster)
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
