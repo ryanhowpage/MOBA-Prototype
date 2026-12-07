@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Competition Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tournament organiser's binder index, plain and quick to scan.
+   IDEA: the contents page of the Delta Cup binder.
+   PICTURE: the list of documents itself, each with its status.
+   COLOUR and TYPE: Relay neon night like the format and rulebook sheets; Chakra Petch + Inter.
+   LAYOUT: title, then one row per document in a single column. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#090d20);--panel:light-dark(#ffffff,#131a36);--ink:light-dark(#121833,#e8ecff);--mute:light-dark(#4a557a,#9aa6d6);--line:light-dark(#c9d0ea,#2a3563);--up:#14b8a6;--lo:#f59e0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px);max-width:980px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Chakra Petch",sans-serif;margin:0 0 8px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:70ch}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center}
+b{font:700 18px/1.2 "Chakra Petch",sans-serif}
+small{grid-column:1;color:var(--mute);font-size:14px}
+.st{grid-row:1/3;grid-column:2;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--c);color:var(--c);white-space:nowrap}
+a{color:inherit}
+@media(max-width:600px){li{grid-template-columns:minmax(0,1fr)}.st{grid-row:auto;grid-column:1;justify-self:start}}
+</style></head><body>
+<main class="band">
+<h1>Competition Docs</h1>
+<p class="lede">Everything for the Delta Cup, the first major tournament (March 2027). The tabs in the Competition section hold copies of the visual pages. The links below open the live documents, which may be newer.</p>
+<ul id="docs"></ul>
+</main>
+<script>
+{
+const docs = [
+  ['Delta Cup Rulebook (full text)', 'Every rule, with open points for Ryan. Graphic version in the Rulebook tab.', 'https://claude.ai/artifact/L7iXYEiExrUfaCsFopn1ab', 'Draft', 'var(--lo)'],
+  ['Delta Cup Rulebook (graphic)', 'One-page rules sheet.', 'https://claude.ai/artifact/FDWaFDfLiGphafUNKXk67j', 'Draft', 'var(--lo)'],
+  ['Delta Cup Format', 'Stage 1 Delta rotation, Spire play-in, Stage 2 bracket.', 'https://claude.ai/artifact/X9DJdBqiR7eJTZRJM3R5Te', 'Current', 'var(--up)'],
+  ['Tournament Server Plan', 'The 8 vCPU event box, locked build, load test.', 'https://claude.ai/artifact/9E4pzGjkFLEXFqkDA2hsH1', 'Plan', 'var(--mute)'],
+  ['Signup Sheet Plan', 'Website team signup mockup and rules.', 'https://claude.ai/artifact/5isBvsfuM7FugMUp26QVHS', 'Plan', 'var(--mute)'],
+  ['Competition Client Plan', 'Older plan for tournament features in the client (2026-11-29).', null, 'Older', 'var(--mute)'],
+  ['Broadcast Overlays', 'Draft overlay and stream graphics.', null, 'In progress', 'var(--lo)']
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('docs').innerHTML = docs.map(([t, d, u, s, c]) =>
+  `<li><b>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t)}</b><small>${esc(d)}</small><span class="st" style="--c:${c}">${esc(s)}</span></li>`).join('');
+}
+</script>
+</body></html>

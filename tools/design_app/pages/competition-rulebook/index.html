@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delta Cup Rulebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the official rule sheet pinned up at a LAN event, clear and firm.
+   IDEA: a printed one-page rules poster handed to every team at check-in, matching the Delta Cup format sheet.
+   PICTURE: the event route drawn as one path, Delta to Spire play-in to Relay Prime bracket, then the draft order as team-coloured chips.
+   COLOUR and TYPE: Relay neon night, team blue/red/green, teal upper bracket, amber lower, magenta grand final; Chakra Petch + Inter.
+   LAYOUT: title band with key figures, route figure full width, then rule panels in a two-column grid that stacks on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#090d20);--panel:light-dark(#ffffff,#131a36);--ink:light-dark(#121833,#e8ecff);--mute:light-dark(#4a557a,#9aa6d6);--line:light-dark(#c9d0ea,#2a3563);--blue:#4d8cff;--red:#ff5247;--green:#3fc46a;--up:#14b8a6;--lo:#f59e0b;--gf:light-dark(#b21d84,#ff5fc8);--open:light-dark(#9a5b00,#ffc35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header.band{padding-bottom:6px}
+h1{font:700 clamp(32px,5vw,50px)/1.05 "Chakra Petch",sans-serif;margin:0 0 8px;text-wrap:balance}
+h2{font:700 22px/1.15 "Chakra Petch",sans-serif;margin:0 0 10px}
+h3{font:600 16px/1.3 Inter,sans-serif;margin:14px 0 6px}
+p{margin:0 0 8px}
+.lede{color:var(--mute);max-width:70ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:18px}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.fig b{display:block;font:700 clamp(24px,3vw,32px)/1.1 "Chakra Petch",sans-serif;white-space:nowrap}
+.fig span{color:var(--mute);font-size:14px}
+.route{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto minmax(0,1.3fr);gap:10px;align-items:stretch;margin-top:20px}
+.stop{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-top:5px solid var(--c)}
+.stop .map{font:700 20px/1.1 "Chakra Petch",sans-serif}
+.stop .fmt{color:var(--mute);font-size:14px;margin-bottom:8px}
+.arrow{align-self:center;font:700 26px "Chakra Petch",sans-serif;color:var(--mute)}
+.seed{display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.dot{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.wide{grid-column:1/-1}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:34px;padding:0 8px;border-radius:8px;font:700 15px Inter,sans-serif;color:#fff;background:var(--c)}
+.chip.ban{background:transparent;color:var(--c);border:2px dashed var(--c)}
+.sep{color:var(--mute);font-size:13px;padding:0 4px}
+ul{margin:4px 0 0;padding-left:20px}
+li{margin:3px 0}
+.open{color:var(--open);font-weight:600}
+.ladder{display:grid;gap:6px}
+.rung{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.rung i{font-style:normal;font:700 15px "Chakra Petch",sans-serif;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;background:color-mix(in srgb,var(--red) calc(var(--k)*20%),var(--mute))}
+.rung small{display:block;color:var(--mute);font-size:13px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px;margin:5px 0}
+.bar div{height:14px;border-radius:4px;background:var(--gf)}
+.bar span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+footer{color:var(--mute);font-size:13px}
+a{color:inherit}
+@media(max-width:860px){.route{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg);justify-self:center}}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:5px 4px}}
+</style></head><body>
+<header class="band">
+<h1>Delta Cup Rulebook</h1>
+<p class="lede">The rules for the first major tournament, March 2027: 12 teams, all three maps, every game refereed on a locked build. Official matches have no pause time limit, so refs can review footage before play resumes. Lines in <span class="open">amber</span> are still open.</p>
+<div class="figs">
+<div class="fig"><b>12</b><span>teams, rosters of 5 to 7</span></div>
+<div class="fig"><b>3 maps</b><span>Delta, Spire, Relay Prime</span></div>
+<div class="fig"><b>Unlimited</b><span>pause time in official matches</span></div>
+<div class="fig"><b>$5,000</b><span>prize pool</span></div>
+</div>
+</header>
+
+<section class="band" style="padding-top:8px">
+<h2>The route to the trophy</h2>
+<div class="route" id="route"></div>
+</section>
+
+<section class="band grid" style="padding-top:0">
+<div class="panel">
+<h2>Stage 1 scoring</h2>
+<div class="scroll"><table><thead><tr><th>Per game</th><th class="n">Rounds 1 to 3</th><th class="n">Round 4</th></tr></thead><tbody id="pts"></tbody></table></div>
+<ul>
+<li>Core credit goes to the team with the most structure damage on it.</li>
+<li>2nd and 3rd go by elimination order.</li>
+<li>Tiebreakers: points, 1st places, cores, shared game, time survived.</li>
+<li>Round 4 lobbies are seated by standings; the highest standing picks base first.</li>
+</ul>
+</div>
+
+<div class="panel">
+<h2>Draft</h2>
+<h3>The Delta (3v3v3): 2 bans, 3 picks each</h3>
+<div class="chips" id="delta"></div>
+<p style="font-size:14px;color:var(--mute)">Blue base is A, Red is B, Green is C. B's first pick comes before bans, so it cannot be banned. Fresh draft every game.</p>
+<h3>Relay Prime and The Spire (5v5)</h3>
+<ul>
+<li>5 bans per team: 3 each, 6 picks, 2 each, 4 picks.</li>
+<li>First Selection (side or first pick): higher seed in game 1, then the loser; 8th place in play-in game 1.</li>
+<li>Team-only fearless within a series.</li>
+<li>Picks 65 s, bans 30 s, 60 s reserve. Hover locks in; never random. Nothing hovered on a pick: the draft pauses for a ref.</li>
+</ul>
+</div>
+
+<div class="panel wide">
+<h2>Pauses, disconnects and remakes</h2>
+<div class="scroll"><table><thead><tr><th>Who</th><th class="n">Pauses per game</th><th>Time limit</th><th>Who resumes</th></tr></thead><tbody id="pause"></tbody></table></div>
+<div class="grid" style="margin-top:10px">
+<ul>
+<li>Team pauses are for disconnects, hardware, bugs or health; say why at once. No strategy pauses.</li>
+<li>Refs may review footage and replays during any pause.</li>
+<li>A dropped player's seat is held; they rejoin on the same Voyager with the same items and gold. Never a bot.</li>
+</ul>
+<ul>
+<li>No chronobreaks or rollbacks.</li>
+<li>Remake before 3:00 and before the first Voyager kill.</li>
+<li>Later, a remake only if a ref rules the bug truly game-breaking. Every other bug is played through.</li>
+<li>A ref may set the winner if a game can't be finished fairly.</li>
+</ul>
+</div>
+</div>
+
+<div class="panel">
+<h2>Match day</h2>
+<ul>
+<li>Rosters lock and the patch freezes one week before the event.</li>
+<li>One locked build on tournament servers in Chicago.</li>
+<li>Teams check in one hour before their first match.</li>
+<li>Each game has 1 admin (ref). Ryan is the head ref.</li>
+<li>Disconnect waits are up to the ref; extreme cases go to the head ref.</li>
+</ul>
+</div>
+
+<div class="panel">
+<h2>Fair play in 3v3v3</h2>
+<ul>
+<li>No deals, truces or talk between teams.</li>
+<li>No throwing or kingmaking, even once your placement is settled.</li>
+<li>Eliminated players see only a delayed feed.</li>
+<li>Refs review replays where kingmaking is suspected.</li>
+<li>No cheats, bug abuse, account sharing, ghosting or harassment.</li>
+</ul>
+</div>
+
+<div class="panel">
+<h2>Penalty guide</h2>
+<div class="ladder" id="ladder"></div>
+</div>
+
+<div class="panel">
+<h2>Prizes</h2>
+<div id="prize"></div>
+<p style="font-size:14px;color:var(--mute);margin-top:8px">9th to 12th and the play-in loser receive no prize.</p>
+</div>
+
+<div class="panel wide">
+<h2>Still open</h2>
+<ul id="open" class="open"></ul>
+</div>
+</section>
+
+<footer class="band">Draft rulebook, 2026-12-06. Full text: <a href="https://claude.ai/artifact/L7iXYEiExrUfaCsFopn1ab">Delta Cup Competitive Rulebook</a>. Format sheet: <a href="https://claude.ai/artifact/X9DJdBqiR7eJTZRJM3R5Te">Delta Cup Format</a>.</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const stops = [
+  {c:'var(--blue)', map:'The Delta', fmt:'Stage 1 · 3v3v3 · 4 rounds · Bo1', rows:[['var(--up)','Places 1 to 4: upper bracket'],['var(--lo)','Places 5 to 8: lower bracket'],['var(--mute)','Places 9 to 12: out']]},
+  {c:'var(--lo)', map:'The Spire', fmt:'Last-chance play-in · 5v5 · Bo3', rows:[['var(--lo)','Round 4 lobby D winner v 8th'],['var(--lo)','Winner takes seed 8'],['var(--mute)','D winner already top 8: 9th plays']]},
+  {c:'var(--gf)', map:'Relay Prime', fmt:'Stage 2 · 5v5 · double elimination', rows:[['var(--up)','All series Bo3'],['var(--gf)','Grand final Bo5'],['var(--gf)','Upper winner starts 1-0 up']]}
+];
+$('route').innerHTML = stops.map((s,i) => (i?'<div class="arrow" aria-hidden="true">→</div>':'') +
+  `<div class="stop" style="--c:${s.c}"><div class="map">${s.map}</div><div class="fmt">${s.fmt}</div>` +
+  s.rows.map(r => `<div class="seed" style="--c:${r[0]}"><span class="dot"></span>${r[1]}</div>`).join('') + '</div>').join('');
+
+$('pts').innerHTML = [['1st place','2','4'],['2nd place','1','2'],['3rd place','0','0'],['Reactor capture (max 1 per game)','+1','+1'],['Each enemy core destroyed','+1','+1']]
+  .map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('');
+
+const col = {A:'var(--blue)',B:'var(--red)',C:'var(--green)'};
+const steps = [['Pick','B',0],['Bans','ABCCBA',1],['Picks','ACCBA',0],['Picks','BAC',0]];
+$('delta').innerHTML = steps.map(([label,seq,ban]) => `<span class="sep">${label}</span>` +
+  [...seq].map(t => `<span class="chip${ban?' ban':''}" style="--c:${col[t]}" title="${ban?'Ban':'Pick'} ${t}">${t}</span>`).join('')).join('');
+
+$('pause').innerHTML = [['Each team','3','None','The team that paused, or a ref'],['Ref','Unlimited','None','A ref'],['Disconnect (automatic)','Free','None','A ref']]
+  .map(r => `<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('');
+
+$('ladder').innerHTML = [['Warning','Pausing without a valid reason'],['Loss of a ban or pause','Repeated late check-in'],['Point loss (Stage 1) or game loss (Stage 2)','Talk between teams in a game'],['Series or round forfeit','Throwing or kingmaking'],['Disqualification and prize forfeit','Cheating, collusion, account sharing']]
+  .map((r,i) => `<div class="rung" style="--k:${i+1}"><i>${i+1}</i><div>${r[0]}<small>${r[1]}</small></div></div>`).join('');
+
+const prizes = [['1st',2000],['2nd',1000],['3rd',600],['4th',400],['5th to 6th',250],['7th to 8th',150],['Stage 1 top seed',200]];
+$('prize').innerHTML = prizes.map(([p,v]) => `<div class="bar"><span>${p}</span><div style="width:${v/20}%"></div><span>$${v.toLocaleString('en-US')}${/to/.test(p)?' each':''}</span></div>`).join('');
+
+$('open').innerHTML = ['Stage 2 bracket seeding and pairings','Substitution notice and signup deadline','Late or no-show forfeit and setup time','Appeal window']
+  .map(t => `<li>${t}</li>`).join('');
+}
+</script>
+</body></html>
