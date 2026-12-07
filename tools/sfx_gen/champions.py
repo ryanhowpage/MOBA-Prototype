@@ -3109,7 +3109,8 @@ def dd_passive(P):  # Hive Tending: a soft warm hive hum with pollen sparkle
 
 
 BESPOKE_PROFILES["drone_druid"] = dict(pitch=1.0, wave="sine", band=(300, 5000), grit=0, tail=0.3)
-BESPOKE["drone_druid"] = {"q1": dd_q1, "q2": dd_q2, "q3": dd_q3, "w1": dd_w1, "w2": dd_w2, "w3": dd_w3,
+# q/w/e are the Bramble brood's sounds (the plain slots every Voyager has).
+BESPOKE["drone_druid"] = {"q": dd_q1, "w": dd_w1, "e": dd_e1, "q1": dd_q1, "q2": dd_q2, "q3": dd_q3, "w1": dd_w1, "w2": dd_w2, "w3": dd_w3,
                           "e1": dd_e1, "e2": dd_e2, "e3": dd_e3, "r": dd_r, "attack": dd_attack,
                           "death": dd_death, "passive": dd_passive}
 
