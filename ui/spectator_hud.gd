@@ -174,9 +174,10 @@ func _process(delta: float) -> void:
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	if _graph.visible:
 		_graph.queue_redraw()
-	_scores.visible = InputMap.has_action("spectate_scoreboard") and Input.is_action_pressed("spectate_scoreboard")
+	_scores.visible = not (get_viewport().gui_get_focus_owner() is LineEdit) \
+		and InputMap.has_action("spectate_scoreboard") and Input.is_action_pressed("spectate_scoreboard")
 	if _post_game != null:
-		_post_game.visible = not _scores.visible
+		_post_game.visible = not _scores.is_visible_in_tree()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -232,7 +233,7 @@ func _place_stream() -> void:
 	if not _stream_set:
 		_stream_on = StreamBar.wanted(c)
 	# The Tab scoreboard and the post-game screen go over the bar.
-	_stream.visible = _stream_on and not _scores.visible and _post_game == null
+	_stream.visible = _stream_on and not _scores.is_visible_in_tree() and _post_game == null
 	var drop := 0.0
 	if _stream_on:
 		_stream.comp = c
@@ -556,7 +557,11 @@ func _on_match_ended(winner_team: int) -> void:
 	if net != null:
 		_post_game.next_draft_in = net.results_time
 	_post_game.set_rows(rows)
-	add_child(_post_game)
+	# Results stay visible when the spectator hides the broadcast HUD.
+	var results_layer := CanvasLayer.new()
+	results_layer.layer = layer + 1
+	add_child(results_layer)
+	results_layer.add_child(_post_game)
 	var h := _post_game.height()
 	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 
