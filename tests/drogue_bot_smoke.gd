@@ -11,6 +11,8 @@ extends Node
 ##    one whose shield or Kinetic Resist keeps it out of reach.
 ## 6. Ripcord dives onto or behind a target only when healthy and not
 ##    outnumbered there.
+## 7. Pod Spike's reach doubles with High Orbit ready (Drop never), and an
+##    airborne Drogue gives no orders.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -130,6 +132,19 @@ func _run() -> void:
 	_put(coil, spot + Vector3(-2.0, 0, -1.0))
 	await _frames(1)
 	_check(not bot._ripcord_dive_ok(spot, 1.0), "not into two guards with no ally near")
+
+	print("\n== High Orbit and the air")
+	var spike: AbilityData = drogue.abilities["Q"]
+	drogue.drogue_combat_at = Game.match_time
+	_check(is_equal_approx(bot._cast_reach("Q", spike), spike.cast_range), "Pod Spike reaches its normal range in combat")
+	drogue.drogue_combat_at = -1000.0
+	_check(is_equal_approx(bot._cast_reach("Q", spike), spike.cast_range * drogue.data.passive.range_mult), "and High Orbit's longer range once it is ready")
+	_check(is_equal_approx(bot._cast_reach("R", drogue.abilities["R"]), drogue.abilities["R"].cast_range), "Drop is never boosted")
+	drogue.stop()
+	drogue.jump_time = 1.0
+	var acted: bool = bot._think_common()
+	_check(acted and bot.note == "cast" and drogue.move_target == null, "an airborne Drogue gives no orders until he lands")
+	drogue.jump_time = 0.0
 
 
 func _open_spot(brain) -> Vector3:
