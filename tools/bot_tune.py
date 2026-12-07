@@ -103,38 +103,53 @@ class Games:
                      if v != self.current[k]]
             game = run_one(args, seed, bool(side), ["--team-metrics", *flags])
             if "error" in game:
-                raise RuntimeError(f"Seed {seed}, side {side}: {game['error']}")
+                raise RuntimeError(game["error"])
             return dict(candidate=ident, values=values, seed=seed, side=side,
                         score=score(game, side, self.weights), game=game)
 
         with ThreadPoolExecutor(max_workers=self.args.jobs) as pool, self.path.open("a", encoding="utf8") as log:
             pending = {pool.submit(simulate, key): key for key in keys if key not in self.cache}
             expired = False
-            first_error = None
             for future in as_completed(pending):
                 if future.cancelled():
                     continue
                 try:
                     row = future.result()
-                except TimeoutError:
-                    expired = True
                 except Exception as exc:
-                    _, seed, side = pending[future]
-                    self.errors.append(f"Seed {seed}, side {side}: {exc}")
-                    first_error = exc
+                    if isinstance(exc, TimeoutError) and time.monotonic() >= self.deadline:
+                        expired = True
+                    else:
+                        _, seed, side = pending[future]
+                        self.errors.append(f"Seed {seed}, side {side}: {exc}")
                 else:
                     log.write(json.dumps(row) + "\n")
                     log.flush()
                     self.cache[pending[future]] = row
                     self.played += 1
-                if expired or first_error:
+                if expired:
                     for remaining in pending:
                         remaining.cancel()
-            if expired or (first_error and time.monotonic() >= self.deadline):
+            if expired:
                 raise TimeoutError
-            if first_error:
-                raise first_error
-        return [self.cache[key] for key in keys]
+        return [self.cache[key] for key in keys if key in self.cache]
+
+
+def complete_pairs(rows):
+    pairs = {}
+    for row in rows:
+        pairs.setdefault(row["seed"], {})[row["side"]] = row
+    return {seed: [sides[0], sides[1]] for seed, sides in pairs.items() if 0 in sides and 1 in sides}
+
+
+def paired_deltas(test, control):
+    left, right = complete_pairs(test), complete_pairs(control)
+    return [mean(pair) - mean(right[seed]) for seed, pair in left.items() if seed in right]
+
+
+def error_limit_exceeded(games, start_played, start_errors):
+    errors = len(games.errors) - start_errors
+    attempts = games.played - start_played + errors
+    return errors * 4 > attempts
 
 
 def mean(rows):
@@ -197,11 +212,14 @@ def paired_interval(rows):
     return [center - margin, center + margin]
 
 
-def nightly(args, started, settings, current, best, games, rounds, promoted, notes):
+def nightly(args, started, settings, current, best, games, rounds, promoted, notes, promoted_values=None, promoted_at_round=None):
     groups = {}
     for row in games.cache.values():
         groups.setdefault(row["candidate"], []).append(row)
-    rows = next((group for group in groups.values() if group[0]["values"] == best), [])
+    groups = {key: [row for pair in complete_pairs(group).values() for row in pair]
+              for key, group in groups.items()}
+    rows = next((group for group in groups.values() if group and group[0]["values"] == best), [])
+    groups = {key: group for key, group in groups.items() if len(group) >= 6}
     decided = sum(r["game"]["winner"] >= 0 for r in rows)
     wins = sum(r["game"]["winner"] == r["side"] for r in rows)
     ranking = sorted(groups.items(), key=lambda item: (-mean(item[1]), item[0]))
@@ -213,6 +231,7 @@ def nightly(args, started, settings, current, best, games, rounds, promoted, not
         "git_commit": revision.stdout.strip() or None,
         "games_played": games.played, "games_errored": len(games.errors),
         "rounds": rounds, "jobs": args.jobs, "minutes_cap": args.minutes,
+        "promoted_values": promoted_values, "promoted_at_round": promoted_at_round,
         "baseline": team_metrics(rows, 1),
         "best": dict(team_metrics(rows, 0), games=len(rows), promoted=promoted,
                      score_mean=mean(rows) if rows else None, score_ci95=paired_interval(rows),
@@ -264,36 +283,59 @@ def main():
     patch = args.out / "best.tres-patch.txt"
     patch.touch(exist_ok=True)
     completed = 0
-    promoted = None
+    promoted = dict(line.split(" = ", 1) for line in patch.read_text().splitlines() if line.strip())
+    promoted = {k: json.loads(v) for k, v in promoted.items()} or None
+    previous_digest = args.out / "nightly.json"
+    previous = json.loads(previous_digest.read_text()) if previous_digest.exists() else {}
+    promoted_round = previous.get("promoted_at_round") if previous.get("promoted_values") == promoted else None
     notes = []
     try:
+        start_played, start_errors = games.played, len(games.errors)
         rows = games.play(best, range(1, 5))
         report(args.out, current, best, rows, stage)
         n = 0
         while args.rounds is None or n < args.rounds:
             n += 1
+            if n > 1 and len(rows) < 8:
+                rows = games.play(best, range(1, 5))
             candidates = [mutate(best, space["settings"], rng) for _ in range(6)]
+            leader, leader_rows = best, rows
             for candidate in candidates:
                 result = games.play(candidate, range(1, 5))
-                if mean(result) > mean(rows):
-                    best, rows = candidate, result
-            report(args.out, current, best, rows, f"Round {n}, training results. {stage}")
+                delta = paired_deltas(result, leader_rows)
+                if len(delta) >= 3 and statistics.mean(delta) > 0:
+                    leader, leader_rows = candidate, result
+            test = control = None
             if n % 3 == 0:
                 seeds = range(1000 + n * 6, 1006 + n * 6)
-                test = games.play(best, seeds)
+                test = games.play(leader, seeds)
                 control = games.play(current, seeds)
-                # Each roster is one independent observation (two swapped games).
-                delta = [mean(test[i:i+2]) - mean(control[i:i+2]) for i in range(0, 12, 2)]
-                margin = 2.571 * statistics.stdev(delta) / math.sqrt(len(delta))
-                lo, hi = statistics.mean(delta) - margin, statistics.mean(delta) + margin
-                outcome = "Promoted" if lo > 0 else "Did not promote"
-                stage = f"{outcome} at round {n}. Paired 95% interval [{lo:.3f}, {hi:.3f}]."
+            if error_limit_exceeded(games, start_played, start_errors):
+                notes.append(f"Round {n} aborted: more than 25% of attempted games errored.")
+                print(notes[-1], flush=True)
+                break
+            best, rows = leader, leader_rows
+            report_rows = [row for pair in complete_pairs(rows).values() for row in pair]
+            report(args.out, current, best, report_rows, f"Round {n}, training results. {stage}")
+            if test is not None:
+                delta = paired_deltas(test, control)
+                if len(delta) < 3:
+                    stage = f"Round {n}: fewer than three complete validation pairs."
+                else:
+                    critical = {3: 4.303, 4: 3.183, 5: 2.777, 6: 2.571}[len(delta)]
+                    margin = critical * statistics.stdev(delta) / math.sqrt(len(delta))
+                    lo, hi = statistics.mean(delta) - margin, statistics.mean(delta) + margin
+                    outcome = "Promoted" if lo > 0 else "Did not promote"
+                    stage = f"{outcome} at round {n}. Paired 95% interval [{lo:.3f}, {hi:.3f}]."
+                    if lo > 0:
+                        patch.write_text("".join(f"{k} = {json.dumps(v)}\n" for k, v in best.items()))
+                        promoted, promoted_round = best.copy(), n
                 print(stage, flush=True)
-                promoted = best if lo > 0 else None
-                if lo > 0:
-                    patch.write_text("".join(f"{k} = {json.dumps(v)}\n" for k, v in best.items()))
-                report(args.out, current, best, test, stage)
+                valid_control = complete_pairs(control)
+                matched = [row for seed, pair in complete_pairs(test).items() if seed in valid_control for row in pair]
+                report(args.out, current, best, matched, stage)
             completed = n
+            start_played, start_errors = games.played, len(games.errors)
     except TimeoutError:
         notes.append("Time budget reached.")
         if not (args.out / "report.md").exists():
@@ -301,7 +343,7 @@ def main():
         print("Time budget reached. Completed games are saved.")
     finally:
         nightly(args, started, space["settings"], current, best, games, completed,
-                promoted == best, notes)
+                promoted == best, notes, promoted, promoted_round)
 
 
 if __name__ == "__main__":
