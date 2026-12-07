@@ -1,0 +1,19 @@
+[Unit]
+Description=Tournament signup API (relaymoba.com/tournament)
+After=network-online.target
+
+[Service]
+User=moba
+Group=moba
+EnvironmentFile=/etc/moba/events.env
+ExecStart=/usr/bin/python3 -u /usr/local/bin/relay-events
+Restart=always
+RestartSec=3
+StateDirectory=relay-events
+ProtectSystem=strict
+ReadWritePaths=/var/lib/relay-events
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
