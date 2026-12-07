@@ -146,6 +146,11 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	if Game.practice == null:
+		# The clickable Surrender button (a lone player's vote passes at once).
+		var vote_box := SurrenderBanner.new()
+		vote_box.scene = self
+		add_child(vote_box)
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
