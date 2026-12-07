@@ -85,7 +85,6 @@ static func recast(c, a: AbilityData, point: Vector3) -> bool:
 		return false
 	c.payload_paint_left -= 1
 	place_spot(c, a, point)
-	Game.emit_fx("cast", c, null, {"ability": a, "key": a.key, "point": point})
 	return true
 
 

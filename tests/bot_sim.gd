@@ -19,6 +19,7 @@ extends Node
 ## The summary lists each team's Voyagers under "rosters" (data file names)
 ## and what each one holds at the end under "inventories", which
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
+##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -85,6 +86,8 @@ var _activity_n := 0
 var _beacon_open_samples := 0
 ## Voyager deaths to enemy Voyagers while outnumbered within 12 m.
 var _deaths_outnumbered := 0
+var _outnumbered_by_team := [0, 0, 0]
+var _team_metrics := false
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
 var _trace_next := 0.0
@@ -107,6 +110,7 @@ var _item_events: Array = []
 
 
 func _ready() -> void:
+	var team_flags := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--minutes="):
 			_minutes = a.get_slice("=", 1).to_float()
@@ -138,10 +142,22 @@ func _ready() -> void:
 			_verbose = true
 			if a.contains("="):
 				_verbose_every = maxi(1, a.get_slice("=", 1).to_int())
+		elif a.begins_with("--tune-team="):
+			team_flags.append(a.trim_prefix("--tune-team="))
+		elif a == "--team-metrics":
+			_team_metrics = true
 		elif a.begins_with("--tune="):
 			var kv := a.trim_prefix("--tune=")
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
+	for flag in team_flags:
+		var team_text := flag.get_slice(":", 0)
+		var kv := flag.get_slice(":", 1)
+		var valid := flag.count(":") == 1 and kv.count("=") == 1 and team_text.is_valid_int()
+		if not valid or not BotTuning.override_team(team_text.to_int(), kv.get_slice("=", 0), kv.get_slice("=", 1)):
+			push_error("Invalid --tune-team override: " + flag)
+			get_tree().quit(1)
+			return
 	if _spire:
 		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
 	_start.call_deferred()
@@ -164,8 +180,10 @@ func _start() -> void:
 				print("SIM FAIL: bad --roster " + _roster_spec)
 				get_tree().quit(1)
 				return
-		elif _roster_seed >= 0:
-			_pick_random_rosters()
+		elif _roster_seed >= 0 and not _pick_random_rosters():
+			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
+			get_tree().quit(1)
+			return
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -271,6 +289,7 @@ func _on_unit_died(u, killer) -> void:
 						foes += 1
 			if foes > allies:
 				_deaths_outnumbered += 1
+				_outnumbered_by_team[u.team] += 1
 			_kill_log.append({"t": Game.match_time, "team": kc.team, "pos": u.global_position})
 		for t in Game.units:
 			if is_instance_valid(t) and t.alive and t is Tower and t.team != u.team \
@@ -585,6 +604,8 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
+	if _team_metrics:
+		summary["deaths_outnumbered_by_team"] = _outnumbered_by_team.slice(0, nt)
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
 		% [minutes, wall_s, _winner, str(summary.kills), str(deaths_by), str(summary.stray_credited), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
 		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
@@ -672,9 +693,11 @@ func _write_items() -> void:
 
 ## --roster-seed: ten different Voyagers, five a side, the same ten for the
 ## same seed. --swap-sides trades the two teams.
-func _pick_random_rosters() -> void:
+func _pick_random_rosters() -> bool:
 	var pool: Array = ChampionSelect.find_champions()
 	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+	if _size < 1 or pool.size() < _size * 2:
+		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _roster_seed
 	for i in range(pool.size() - 1, 0, -1):
@@ -690,6 +713,8 @@ func _pick_random_rosters() -> void:
 			if d.resource_path.get_file().get_basename() == solo:
 				others.insert(0, d)
 				break
+		if others.size() < _size * 2 or others[0].resource_path.get_file().get_basename() != solo:
+			return false
 		pool = others
 	elif _feature.size() >= 2:
 		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
@@ -711,6 +736,7 @@ func _pick_random_rosters() -> void:
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+	return true
 
 
 ## --roster: the two named teams (data file names), five a side or --team-size

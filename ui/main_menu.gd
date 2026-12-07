@@ -791,7 +791,9 @@ func _on_connected() -> void:
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
 	_connect_left = -1.0
-	if info.get("phase", "") == DedicatedServer.PHASE_MATCH:
+	var ph: String = info.get("phase", "")
+	# Mid-match, and for spectators on the results screen, _welcome follows.
+	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
 		_status.text = "Joining The Match In Progress..."
 		return
 	get_tree().change_scene_to_file(LOBBY_SCENE)

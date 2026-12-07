@@ -667,13 +667,12 @@ func siege_active(team: int) -> bool:
 ## left) if this wave spawns reinforced. Fills `mults` with the hp and damage
 ## multipliers.
 func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
-	var got := _take_wave_boost(team, mults)
 	if siege_active(team):
-		# The Leviathan siege: every wave while it runs, the stronger of the two.
+		# Save finite wave boosts for after the siege.
 		mults["hp"] = maxf(float(mults.get("hp", 1.0)), rules.siege_minion_hp_mult)
 		mults["damage"] = maxf(float(mults.get("damage", 1.0)), rules.siege_minion_damage_mult)
 		return true
-	return got
+	return _take_wave_boost(team, mults)
 
 
 func _take_wave_boost(team: int, mults: Dictionary) -> bool:

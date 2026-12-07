@@ -55,6 +55,7 @@ const VOYAGER_SHARE := 0.3
 const SPREAD_CELL := 2.0
 static var _grid := {}
 static var _grid_frame := -1
+static var _grid_puppets := false
 ## Voyagers that collide with minions this frame (see collides_with_minions).
 static var _voyagers: Array = []
 
@@ -194,8 +195,8 @@ func _collide_with_units(delta: float) -> void:
 ## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
 ## stealthed (minions shuffling round an empty spot would give it away).
 static func collides_with_minions(c) -> bool:
-	return c.alive and not c.puppet and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis()
+	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis()
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up
@@ -209,7 +210,7 @@ static func voyager_anchored(c) -> bool:
 ## overlaps: half the overlap from each minion for a minion, VOYAGER_SHARE of
 ## it for a Voyager. Before easing and capping (see apply_crowd_push).
 static func crowd_push(u) -> Vector2:
-	_refresh_grid()
+	_refresh_grid(u.puppet)
 	var p: Vector3 = u.global_position
 	var is_minion: bool = u is Minion
 	var share := 0.5 if is_minion else VOYAGER_SHARE
@@ -226,7 +227,7 @@ static func crowd_push(u) -> Vector2:
 					continue
 				# A Voyager hidden from an enemy minion's team (fog, brush)
 				# passes it untouched, so the wave never shows where it is.
-				if not is_minion and o.team != u.team and not Game.can_see(o.team, u):
+				if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
 					continue
 				push += _pair_push(u, o, share)
 	return push
@@ -247,8 +248,8 @@ static func _pair_push(u, o, share: float) -> Vector2:
 	else:
 		# Exactly on top of each other: split along a fixed direction picked
 		# from the pair's ids, opposite for each.
-		var a: int = u.get_instance_id()
-		var b: int = o.get_instance_id()
+		var a: int = u.get_meta("net_id", u.get_instance_id())
+		var b: int = o.get_meta("net_id", o.get_instance_id())
 		var ang := float((a ^ b) % 628) * 0.01
 		n = Vector2(cos(ang), sin(ang))
 		if a < b:
@@ -270,15 +271,18 @@ static func apply_crowd_push(u, push: Vector2, delta: float) -> void:
 
 ## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
 ## that collide, once per frame.
-static func _refresh_grid() -> void:
+static func _refresh_grid(puppets: bool) -> void:
 	var f := Engine.get_process_frames()
-	if f == _grid_frame:
+	if f == _grid_frame and puppets == _grid_puppets:
 		return
 	_grid_frame = f
+	_grid_puppets = puppets
 	_grid.clear()
 	_voyagers.clear()
 	for u in Game.units:
-		if not is_instance_valid(u) or u.puppet:
+		if not is_instance_valid(u) or u.puppet != puppets:
+			continue
+		if puppets and (u.is_queued_for_deletion() or not u.get_meta("net_seen", false)):
 			continue
 		if u is Champion:
 			if collides_with_minions(u):

@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Enemy waves in the local collision neighborhood that can see this Voyager.
+var collision_teams := 0
+
 var net: DedicatedServer = null
 ## Base teleport (T, 5v5), from the server's private state: why it can't
 ## start now ("" if it can) and the destinations ({"pos", "label"}) to light
@@ -330,6 +333,8 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if not alive or orbit_windup > 0.0:
 		return
 	if beam_channel_left > 0.0:
@@ -393,6 +398,8 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
 		return
 	_order_delay = 0.0
@@ -697,6 +704,10 @@ func order_stat_point(index: int) -> bool:
 		return false
 	net.send_stat_point(index)
 	return true
+
+
+func can_bump_enemy_wave(enemy_team: int) -> bool:
+	return (collision_teams & (1 << enemy_team)) != 0
 
 
 func order_forge_pick(index: int) -> bool:
