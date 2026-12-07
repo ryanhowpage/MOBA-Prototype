@@ -98,14 +98,30 @@ func _run() -> void:
 	var why := ""
 	var gold := me.gold
 	var shared := pool.available(blue)
-	_engage(me)
+	var cannon := Minion.new()
+	cannon.configure("cannon", blue)
+	cannon.druid_spawn_owner = me
+	Game.world.add_child(cannon)
+	cannon.global_position = ts.beast.home
+	cannon.set_process(false)
+	ts.beast.take_damage(1.0, cannon)
+	_check(ts.gate_entered[blue].has(me), "a spawned minion enters its owner in the fight")
+	_put(me, ts.beast.home + Vector3(2, 0, 0))
 	_check(ts.gate_state == "fight" and me.gold == gold and pool.available(blue) == shared, "first hit starts a free fight")
 	_engage(foe)
-	_engage(ally)
+	cannon.druid_claim_owner = ally
+	ts.beast.take_damage(1.0, cannon)
+	_check(ts.gate_entered[blue].has(ally), "a Commandeered cannon enters its current commander")
+	_put(ally, ts.beast.home + Vector3(2, 0, 0))
 
 	print("\n== Winning")
 	var foe_relic_before = foe.relic
-	ts.beast.take_damage(1e7, me)
+	_engage(allies[1])
+	ts.beast.take_damage(1e7, cannon)
+	_check(me.stats.objectives == 1 and ally.stats.objectives == 1, "the spawning and commanding Voyagers each earn one objective")
+	_check(allies[1].stats.objectives == 1 and allies[2].stats.objectives == 0, "only participating teammates earn an objective")
+	_check(foe.stats.objectives == 0, "an opposing hitter earns no objective")
+	cannon.queue_free()
 	await _frames(3)
 	_check(ts.gate_state == "reforming" and ts.gate_wins[blue] == 1, "the blue killing blow wins it; the creature will reform")
 	_check(ts.near_gate(me) and ts.near_gate(ally) and ts.near_gate(foe), "participants stay at the river pit after a win")
@@ -151,8 +167,14 @@ func _run() -> void:
 	_check(ts.gate_state == "reforming" and not Game.in_arena(me.global_position) and me.relic_tier == 1, "after 90 s the fight ends without a reward")
 	await _skip(rules.gate_reform_seconds + 1.0)
 	_engage(me)
-	ts.beast.take_damage(1e7, me)
+	_engage(foe)
+	var wave_minion := Minion.new()
+	wave_minion.configure("cannon", blue)
+	Game.world.add_child(wave_minion)
+	ts.beast.take_damage(1e7, wave_minion)
+	wave_minion.queue_free()
 	await _frames(3)
+	_check(me.stats.objectives == 2 and foe.stats.objectives == 0, "a lane minion finish credits only recent hitters on its team")
 	_check(me.relic_tier == 2 and not me.relic_choice_pending, "a second win upgrades your relic to tier 2")
 	for i in 3:
 		Relics.award(me, 10.0)

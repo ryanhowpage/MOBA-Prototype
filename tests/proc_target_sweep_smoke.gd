@@ -78,6 +78,12 @@ func check_gate() -> void:
 	decoy.maker = c
 	check(TeamSystems.gate_winner(decoy) == Game.TEAM_RED, "a decoy's kill wins the gate for its maker's team")
 	check(TeamSystems.gate_winner(null) == -1, "no killer wins nothing")
+	var minion := Minion.new()
+	minion.team = Game.TEAM_BLUE
+	check(TeamSystems.gate_winner(minion) == Game.TEAM_BLUE, "a lane minion wins for its team")
+	minion.team = Game.TEAM_NEUTRAL
+	check(TeamSystems.gate_winner(minion) == -1, "a neutral killer wins nothing")
+	minion.free()
 	pet.free()
 	decoy.free()
 	await clear()
