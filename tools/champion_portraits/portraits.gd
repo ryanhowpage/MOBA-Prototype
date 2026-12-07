@@ -10,9 +10,19 @@ extends Node
 ## Add `-- only=epoch,lagrange` to redraw just those champions.
 ## A champion without a portrait still works: ChampionIcons draws a badge.
 ## PORTRAITS_ONLY=bivouac,flashpoint (data file names) redraws just those.
+## Broadcast headshots (the larger copies the stream draft overlay shows on
+## pick and ban cards) come from the same camera at 256 px:
+##   godot --path . res://tools/champion_portraits/portraits.tscn -- broadcast
+## which writes art/portraits_broadcast/<champion file>.png. Every Voyager
+## needs both; tests/portraits_smoke.gd fails when one is missing.
 
 const OUT_DIR := "res://art/portraits/"
 const SIZE := 128
+const BROADCAST_DIR := "res://art/portraits_broadcast/"
+const BROADCAST_SIZE := 256
+
+var _out_dir := OUT_DIR
+var _size := SIZE
 ## Neutral rim color, so a portrait reads the same on any team's row.
 const RIM := Color(0.62, 0.66, 0.78)
 
@@ -25,9 +35,12 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	if OS.get_cmdline_user_args().has("broadcast"):
+		_out_dir = BROADCAST_DIR
+		_size = BROADCAST_SIZE
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(SIZE * 2, SIZE * 2)
+	_vp.size = Vector2i(_size * 2, _size * 2)
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
 	_vp.msaa_3d = Viewport.MSAA_4X
@@ -82,9 +95,9 @@ func _run() -> void:
 		shot.convert(Image.FORMAT_RGBA8)
 		var img := _backdrop(d.color_tint, shot.get_width())
 		img.blend_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i.ZERO)
-		img.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
+		img.resize(_size, _size, Image.INTERPOLATE_LANCZOS)
 		var file: String = d.resource_path.get_file().get_basename() + ".png"
-		img.save_png(ProjectSettings.globalize_path(OUT_DIR + file))
+		img.save_png(ProjectSettings.globalize_path(_out_dir + file))
 		print("saved ", file)
 		count += 1
 		m.queue_free()
