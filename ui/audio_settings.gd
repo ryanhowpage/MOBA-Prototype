@@ -31,6 +31,8 @@ var _gold_popups: CheckBox
 var _match_heading: Label
 var _match_row: HBoxContainer
 var _leave_match: Button
+## Match row: start a surrender vote (or vote yes), when the scene allows it.
+var _surrender: Button
 ## Settings > Camera switches, key -> CheckBox.
 var _camera_boxes := {}
 ## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
@@ -216,6 +218,8 @@ func _ready() -> void:
 	var resume := _row_button("Resume", "SettingsResume")
 	resume.tooltip_text = "Close Settings and keep playing."
 	resume.pressed.connect(func() -> void: set_open(false))
+	_surrender = _row_button("Surrender", "SettingsSurrender")
+	_surrender.pressed.connect(_on_surrender)
 	_leave_match = _row_button("Leave Match", "SettingsLeaveMatch")
 	_leave_match.pressed.connect(_on_leave_match)
 	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
@@ -270,6 +274,13 @@ func _on_leave_match() -> void:
 		scene.leave_match()
 
 
+func _on_surrender() -> void:
+	var scene := _match_scene()
+	set_open(false)
+	if scene != null and scene.has_method("surrender"):
+		scene.surrender()
+
+
 func _on_quit_to_desktop() -> void:
 	var scene := _match_scene()
 	if scene != null:
@@ -304,6 +315,9 @@ func set_open(open: bool) -> void:
 		_match_row.visible = scene != null
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
+		_surrender.visible = scene != null and scene.has_method("can_surrender") and scene.can_surrender()
+		_surrender.tooltip_text = "Start a surrender vote for your team, or vote yes on the one running (%s). Available from %s on the match clock." \
+			% [Keybinds.label("surrender"), SurrenderVote.clock((load(SurrenderRules.PATH) as SurrenderRules).earliest_seconds)]
 		_fit()
 	else:
 		Audio.save_settings()
