@@ -14,6 +14,15 @@ func in_half(p: Vector2) -> bool:
 	return (p.x + p.y < 0.0) == (position.x < 0.0) and absf(p.x - p.y) * sqrt(0.5) <= river_width * 0.5
 
 
+func clamp_swim_position(p: Vector3, radius: float) -> Vector3:
+	var axis := PrismKoiBrain.ALONG
+	var cross_river := Vector3(-axis.z, 0.0, axis.x)
+	var side := signf(position.x)
+	var along := side * maxf(radius, side * p.dot(axis))
+	var margin := maxf(0.0, river_width * 0.5 - radius)
+	return Game.clamp_to_map(axis * along + cross_river * clampf(p.dot(cross_river), -margin, margin))
+
+
 ## Pick a river waypoint only when following the boosted channel saves travel time.
 ## Both legs go through ordinary wall routing; an obstructed shortcut is skipped.
 static func route_via(team: int, start: Vector3, goal: Vector3, radius: float) -> Vector3:

@@ -165,6 +165,12 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	return super(amount, source, kind)
 
 
+func _move_toward(target: Vector3, delta: float) -> void:
+	super(target, delta)
+	if brain is PrismKoiBrain and camp is PrismKoiCamp:
+		global_position = camp.clamp_swim_position(global_position, radius)
+
+
 func _on_damaged(amount: float, source) -> void:
 	# The hit burst comes from the "hit" event (visuals/camp_fx.gd).
 	if source == null or not is_instance_valid(source) or source.team == team:

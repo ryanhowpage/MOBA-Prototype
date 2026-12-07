@@ -24,6 +24,11 @@ func _run() -> void:
 	check(koi.size() == 2, "two river halves")
 	var c: PrismKoiCamp = koi[0]
 	var other: PrismKoiCamp = koi[1]
+	for site in koi:
+		var center := Vector2(site.position.x, site.position.z)
+		var along := Vector2.ONE.normalized()
+		check(not Game.walls.crosses(center - along * 4.0, center + along * 4.0, 2.0), "a four-meter-wide river path passes the Koi")
+		check(SightBlockers.current().cloud_at(center) == -1, "Koi spot is clear of gas")
 	for camp in Game.map_info.camps:
 		check(camp.data.first_spawn_seconds == (195.0 if camp is PrismKoiCamp else 30.0), "first spawn: " + camp.data.display_name)
 	Game.match_time = 195.0
@@ -40,7 +45,13 @@ func _run() -> void:
 	check(fish.attack_target == null and fish.attack_damage == 0.0 and fish.move_speed == 6.0, "darts without attacking")
 	var aim: Vector3 = fish.move_target
 	check(c.in_half(Vector2(aim.x, aim.z)), "dart stays inside its river half")
+	for step in 10:
+		fish._move_toward(aim, 0.1)
+		check(c.in_half(Vector2(fish.position.x, fish.position.z)), "dart movement stays within the river")
 	Game.match_time += 8.1
+	fish._think(0.1)
+	check(fish.move_target == fish.home and fish.hp < fish.max_hp, "leash returns the injured Koi before healing")
+	fish.global_position = fish.home
 	fish._think(0.1)
 	check(fish.hp == fish.max_hp, "heals on returning home after eight seconds")
 	var base_speed := me.current_move_speed()
