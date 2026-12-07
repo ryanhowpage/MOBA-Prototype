@@ -25,7 +25,7 @@ class LobbyTests(unittest.TestCase):
         self.addCleanup(self.server.shutdown)
 
     def write_status(self, port, age=0, players=0):
-        row = dict(port=port, name="Match 2", phase="lobby", players=players, spectators=0,
+        row = dict(port=port, name=f"Match {port - 7779}", phase="lobby", players=players, spectators=0,
                    max_players=10, map="prime", team_size=5, protocol=89, build="test",
                    started_at=1234, updated=time.time() - age)
         (self.dir / f"{port}.json").write_text(json.dumps(row))
@@ -78,7 +78,18 @@ class LobbyTests(unittest.TestCase):
 
     def test_reuse(self):
         self.write_status(7781)
-        self.assertEqual(self.query({"map": "prime", "team_size": 2})[1]["port"], 7781)
+        self.assertEqual(self.query({"map": "prime", "team_size": 5})[1]["port"], 7781)
+
+    def test_incompatible_empty_lobby(self):
+        self.write_status(7781)
+        for body in [dict(map="spire", team_size=5), dict(map="prime", team_size=2)]:
+            with self.subTest(body=body), self.assertRaises(module["Refusal"]) as refusal:
+                self.lobby.create(body)
+            self.assertEqual(refusal.exception.status, 429)
+
+    def test_listing_preserves_launch_name(self):
+        self.write_status(7782)
+        self.assertEqual([m["name"] for m in self.lobby.listing()["matches"]], ["Match 1", "Match 3"])
 
     def test_draining_lobby_cannot_be_reused(self):
         self.write_status(7781)
@@ -106,7 +117,7 @@ class LobbyTests(unittest.TestCase):
 
     def test_rate(self):
         self.write_status(7781)
-        body = {"map": "prime", "team_size": 2}
+        body = {"map": "prime", "team_size": 5}
         self.assertEqual(self.query(body)[0], 200)
         self.assertEqual(self.query(body)[0], 429)
 
