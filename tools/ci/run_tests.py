@@ -144,6 +144,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("charge_online_client"), "--voyager=shear")],
 	"charge_null_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=null")],
+	"drone_druid_online": [srv(t("charge_online_server"), "--map=prime"), run(t("drone_druid_online_client"))],
 	"payload_online": [srv(t("charge_online_server"), "--map=prime"), run(t("payload_online_client"))],
 	"recaptured_tower_online": [srv(t("recaptured_tower_online_server"), "--map=prime", "--team-size=5"),
 		run(t("recaptured_tower_online_client"))],
@@ -157,6 +158,7 @@ ONLINE: dict[str, list[dict]] = {
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
 # *_smoke scenes that only make sense against a server (run through ONLINE).

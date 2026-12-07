@@ -82,6 +82,8 @@ extends Resource
 @export_group("Abilities")
 ## AbilityData resources, in Q, W, E, R order. R is the ultimate.
 @export var abilities: Array = []
+## Hornet and Carapace Q/W/E, in brood order.
+@export var brood_variants: Array[AbilityData] = []
 ## Always-on effect (PassiveData). Optional.
 @export var passive: PassiveData = null
 ## A pet that fights beside this champion (Goobler's the Pickler). Optional; see

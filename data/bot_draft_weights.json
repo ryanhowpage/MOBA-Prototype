@@ -2834,6 +2834,7 @@
 	"games": 281,
 	"learn": 4.0,
 	"strength": {
+		"drone_druid": 0.0,
 		"strafe": 0.0,
 		"truss": 0.0,
 		"vela": 0.0,

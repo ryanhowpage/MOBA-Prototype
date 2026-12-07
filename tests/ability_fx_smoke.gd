@@ -254,7 +254,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(a.delay + 0.1)
 		await _frames(3)
 		var cast_ev := _event("cast", p)
-		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
+		_check(ok and cast_ev.get("st", "") == "%s:%s%s" % [id, k, str(a.brood_slot) if a.brood_slot > 0 else ""], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
 		if a.projectile_windup > 0.0:
 			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)

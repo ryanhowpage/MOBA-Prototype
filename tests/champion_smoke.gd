@@ -875,6 +875,15 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			if ok:
 				img.take_damage(100.0, enemy)
 				_check(not img.alive or img.is_queued_for_deletion(), label + ": a hit on the afterimage is wasted and breaks it")
+		"hive_tending":
+			var minion := Minion.new()
+			minion.configure("melee", p.team)
+			Game.world.add_child(minion)
+			minion.global_position = me
+			minion.hp = minion.max_hp * 0.5
+			DroneDruidKit.tick(p, 0.25)
+			ok = minion.hp > minion.max_hp * 0.5 and minion.current_move_speed() > minion.move_speed
+			minion.queue_free()
 		"dug_in":
 			for t in TrussBuild.of(p):
 				t._end(null)
@@ -1185,6 +1194,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		var braced := AbilityRunner.scaled_damage(p, a)
 		p.resist_bonus_time = 0.0
 		_check(braced > plain + 1.0, label + ": grows with bonus resists (%d -> %d)" % [int(plain), int(braced)])
+	var brood_before: int = p.druid_brood
+	var brood_minion: Minion
+	if a.brood_slot > 0 and a.key != "Q":
+		brood_minion = Minion.new()
+		brood_minion.configure(DroneDruidKit.KINDS[brood_before], p.team)
+		game.world.add_child(brood_minion)
+		brood_minion.global_position = me
+		if a.key == "E":
+			await _wait(0.3)  # Update team vision after placing the target.
 	var perm_before: float = p.permanent_max_hp
 	var max_hp_before: float = p.max_hp
 	var ok: bool = p.cast(a.key, target)
@@ -1975,6 +1993,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"pod_spike":
 			await _wait(0.4)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"sprout", "hornet_nest", "carapace_hatch":
+			var spawned: Array = game.world.get_children().filter(func(n): return n is Minion and n.druid_spawn_owner == p and n.kind == DroneDruidKit.KINDS[brood_before])
+			_check(not spawned.is_empty(), label + ": spawned a minion of the active brood")
+		"thornhide", "stinger_frenzy", "commandeer":
+			_check(brood_minion.druid_buff_until > Game.match_time or brood_minion.druid_claim_owner == p, label + ": allied minion received the brood command")
+			brood_minion.queue_free()
+		"overrun", "crossfire", "bombard":
+			_check(brood_minion.druid_focus_target == enemy, label + ": allied minion focuses the aimed Voyager")
+			brood_minion.queue_free()
+		"brood_shift":
+			_check(p.druid_brood == (brood_before + 1) % 3, label + ": selected the next brood")
 		"radar_blackout":
 			_check(p.stealthed and p.drogue_blackout, label + ": goes unseen")
 			DrogueKit.break_stealth(p)

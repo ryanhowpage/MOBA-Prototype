@@ -372,6 +372,10 @@ func _base_segments(map: String, bases: Dictionary) -> Array:
 
 
 ## No brush (Game.clouds) inside a base wall or off the deck.
+## How far past a lane's edge the river counts as its mouth (_brush_clear).
+const RIVER_MOUTH := 6.0
+
+
 func _brush_clear(map: String, bases: Dictionary) -> void:
 	var bad := 0
 	for poly in Game.clouds:
@@ -388,6 +392,34 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 				elif Game.flat_dist(p, c) < r + 0.5:
 					bad += 1
 	_check(not Game.clouds.is_empty() and bad == 0, "%s: all %d brush patches are on the deck and outside the base walls" % [map, Game.clouds.size()])
+	# Brush stays off the lane plating and (Relay Prime) out of the river
+	# where it meets a lane, so nobody standing on a lane or in a river mouth
+	# goes invisible. Brush out in the river (away from lanes) is on purpose.
+	# Edges are sampled every 0.5 m, so a patch can't cross a lane between
+	# its corners.
+	var on_lane := 0
+	var river_half := -1.0
+	if map == "prime":
+		river_half = (Game.map_info["layout"] as MapLayout).river_width * 0.5
+	for poly in Game.clouds:
+		for i in poly.size():
+			var a: Vector2 = poly[i]
+			var b: Vector2 = poly[(i + 1) % poly.size()]
+			var n := int(ceil(a.distance_to(b) / 0.5))
+			for k in n + 1:
+				var q := a.lerp(b, float(k) / maxf(n, 1))
+				var p := Vector3(q.x, 0, q.y)
+				var near_lane := false
+				for l in Game.lanes:
+					var d: float = l.distance_to(p)
+					if d < l.width * 0.5:
+						on_lane += 1
+						print("  %s: brush at %s is on the %s lane" % [map, p, l.name])
+					near_lane = near_lane or d < l.width * 0.5 + RIVER_MOUTH
+				if river_half > 0.0 and near_lane and absf(q.x - q.y) * 0.70710678 < river_half:
+					on_lane += 1
+					print("  %s: brush at %s is in a river mouth" % [map, p])
+	_check(on_lane == 0, "%s: no brush patch reaches onto a lane%s" % [map, " or a river mouth" if river_half > 0.0 else ""])
 
 
 ## Behind each base (toward the deck's corner) the wall leaves no walled-off
@@ -432,10 +464,10 @@ func _tier2_midpoint(map: String) -> void:
 	_check(worst <= 0.5, "%s: every tier 2 tower is halfway between tier 1 and tier 3 along its lane (%d checked, worst %.2f m off)" % [map, checked, worst])
 
 
-## Relay Prime: the side lanes run EDGE m from the rim (outside the bases), so
-## there's no walkable deck outside them beyond that margin, and the six
+## Relay Prime: the side lanes run along the rim outside the bases, at most EDGE m
+## of deck outside them, and the six
 ## outer-strip camps are where the layout puts them, clear of blocks.
-const EDGE := 3.5
+const EDGE := 0.7
 func _prime_lanes_out(map: String) -> void:
 	if map != "prime":
 		return

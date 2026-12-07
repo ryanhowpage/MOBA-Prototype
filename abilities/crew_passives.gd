@@ -100,7 +100,7 @@ static func echo(receiver, amount: float, kind: String) -> void:
 	if kind == "heal":
 		t.heal(share, receiver)
 	else:
-		t.grant_shield(t.shield + share if t.shield > 0.0 else share, maxf(t.shield_time, 2.5), receiver)
+		t.add_shield(share, 2.5, receiver)
 
 
 ## Ansible's Ping (link_heal_share): heals the caster's Linked ally for a

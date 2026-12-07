@@ -102,16 +102,11 @@ static func eclipse_cap(c) -> float:
 static func add_eclipse(c, amount: float) -> void:
 	if amount <= 0.0 or not c.alive:
 		return
-	amount *= c.shield_gain_mult()
-	var cap := eclipse_cap(c)
 	var before: float = c.shield
-	if before >= cap:
-		c.shield_time = maxf(c.shield_time, c.passive_value("fade_after"))
-		return
-	c.shield = minf(cap, before + amount)
-	c.shield_time = maxf(c.shield_time, c.passive_value("fade_after"))
-	MatchStats.record_shield(c, c, c.shield - before)
-	if before <= 0.0:
+	# Through add_shield: cuts apply and pay their owner; a locked gain
+	# doesn't refresh the fade timer.
+	var gained: float = c.add_shield(amount, c.passive_value("fade_after"), c, eclipse_cap(c), false)
+	if before <= 0.0 and gained > 0.0:
 		Game.emit_fx("passive", c, null, {"effect": "penumbra"})
 
 
@@ -327,8 +322,7 @@ static func _debris_splash(k, target, prevented: float, shield_gain: bool) -> vo
 		_splashing = true
 		for u in allies:
 			if shield_gain:
-				u.shield += share * u.shield_gain_mult()
-				u.shield_time = maxf(u.shield_time, 2.0)
+				u.add_shield(share, 2.0, k)
 			else:
 				u.heal(share, k)
 		_splashing = false

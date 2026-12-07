@@ -1,6 +1,7 @@
 extends "res://tests/charge_online_client.gd"
 
 var _world: ClientWorld
+var _marked := false
 
 
 func _ready() -> void:
@@ -18,7 +19,9 @@ func _run() -> void:
 
 func _check_mark(effects: Array) -> void:
 	for event in effects:
-		if event.get("e") == "signal_marked":
+		# The server marks again every 2 s; check the first one only.
+		if event.get("e") == "signal_marked" and not _marked:
+			_marked = true
 			_check(event.k == "ev" and event.s == _net.my_champ_id and event.u > 0 and event.u != event.s, "server identified Hush and the marked enemy")
 			_check(event.st == "hush:W_mark" and is_equal_approx(event.dur, 1.0), "client received Dead Air's one-second visual")
 			# ClientWorld connects its replay handler during deferred boot.

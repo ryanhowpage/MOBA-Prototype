@@ -121,13 +121,6 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
-	# The Relay gate arena deck: offline TeamSystems builds it, which a client
-	# doesn't run. It draws the floor, walls and exit portals and sets
-	# Game.arena_rect, which movement orders and the camera clamp to.
-	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
-		var arena := RelayArena.new()
-		arena.setup(TEAM_RULES)
-		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
@@ -166,11 +159,20 @@ func _boot() -> void:
 	_apply_roster(net.last_roster)
 	if watching:
 		_build_spectator_view()
+		# Delayed spectators (never referees) see when play will appear; a
+		# server notice sent with the welcome would arrive before this scene.
+		if _spec_hud != null and net.display_spectator_delay > 0.0 and not bool(net.lobby.get("referee", false)) \
+				and net.winner_team < 0:
+			_spec_hud.notice("Spectator delay is on: the match appears in %d s." % ceili(net.display_spectator_delay), DarkRelay.UI_LINE)
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	var banner := PauseBanner.new()
 	banner.net = net
 	add_child(banner)
+	if not watching and not net.replaying:
+		var vote_box := SurrenderBanner.new()
+		vote_box.net = net
+		add_child(vote_box)
 	_started = true
 	if not net.replaying:
 		net.send_loaded()
@@ -197,6 +199,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
 		net.send_pause(not Game.paused)
+	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
+		get_viewport().set_input_as_handled()
+		if Keybinds.pressed(event, "surrender"):
+			surrender()
+		else:
+			_vote_surrender(false)
+
+
+## Ctrl+F or Settings > Surrender: start a surrender vote for our team, or
+## vote yes on the one running. The server checks the rules
+## (data/surrender_rules.tres) and says why not.
+func surrender() -> void:
+	_vote_surrender(true)
+
+
+func _vote_surrender(yes: bool) -> void:
+	if Game.game_over or net.replaying or Game.spectating:
+		return
+	net.send_surrender(yes)
+
+
+## Settings shows Surrender only for a player in a running match.
+func can_surrender() -> bool:
+	return not Game.game_over and not Game.spectating and net != null and not net.replaying \
+		and not Game.is_eliminated(net.my_team)
 
 
 ## Settings > Leave Match: leave the server and go to the main menu. If the
@@ -315,6 +342,8 @@ func _move_player(delta: float) -> void:
 		me.predict_step(delta)
 	elif me.can_predict_chase():
 		me.predict_chase_step(delta)
+	if not Game.paused and not Game.game_over and me.move_speed > 0.0:
+		me._collide_with_units(delta)
 	# A dash or knockback is the server's alone: catch up with it quickly so
 	# it doesn't look sluggish on our screen.
 	var rate := CORRECTION_FAST if me.dashing or me.knocked or _correction.length() > 1.5 else CORRECTION
@@ -402,9 +431,13 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"allied_hauler":
+			u = AlliedHauler.new()
+			u.configure_ship(team, d.max_hp)
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
 		"truss":
 			u = TrussBuild.new()
 			var life := float(d.get("life", -1.0))
@@ -608,6 +641,7 @@ func _on_watch(state: Dictionary) -> void:
 			u.sight_cap_time = 1.0 if _sight_caps.has(id) else 0.0
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
+	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
 	_apply_reactor(state.get("reactor", {}))
@@ -869,6 +903,8 @@ func _apply_private(me: Dictionary) -> void:
 		return
 	var c := player
 	var restat := false
+	c.stealthed = bool(me.get("stealthed", false))
+	c.collision_teams = int(me.get("collision_teams", 0))
 	c.passive_stacks = int(me.get("stacks", 0))
 	c.passive_stack_left = float(me.get("sleft", 0.0))
 	c.attack_counter = int(me.get("acount", 0))
@@ -891,6 +927,7 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
+	_apply_broods(me.get("broods", {}))
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
@@ -1498,6 +1535,34 @@ func _on_effects(effects: Array) -> void:
 ## A teammate's ping from the server (core/pings.gd draws it).
 func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
 	Pings.ensure().show_remote(type, pos, sender, label)
+
+
+var _brood_minions := {}
+
+func _apply_broods(states: Dictionary) -> void:
+	for id in _brood_minions:
+		if not states.has(id) and is_instance_valid(_units.get(id)):
+			var m = _units[id]
+			m.druid_buff_until = 0.0
+			m.druid_claim_until = 0.0
+			m.druid_focus_until = 0.0
+			m.druid_focus_target = null
+			m.druid_claim_owner = null
+	_brood_minions.clear()
+	for id in states:
+		var u = _units.get(id)
+		var row: Array = states[id]
+		if u is Champion:
+			DroneDruidKit.shift(u, int(row[0]))
+		elif u is Minion:
+			_brood_minions[id] = true
+			u.druid_buff_until = row[0]
+			u.druid_claim_until = row[1]
+			u.druid_focus_until = row[2]
+			u.druid_focus_target = _units.get(row[3])
+			if is_instance_valid(u.druid_focus_target):
+				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
+			u.druid_claim_owner = _units.get(row[4])
 
 
 func _apply_zerus(states: Dictionary) -> void:

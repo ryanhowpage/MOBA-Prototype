@@ -151,12 +151,12 @@ func _run() -> void:
 	_check(buoy2 != null and not Game.vision.is_visible_to(Game.TEAM_BLUE, walled) and walled.blind_time <= 0.0,
 		"a ward behind a jungle block is neither seen nor blinded")
 
-	# Static cloud: the top-lane cloud spans x -54.8..-51.6, z 8..14.
-	_put(foe, Vector3(-53.2, 0, 11.0))
+	# Static cloud: the top-lane strip cloud, an octagon of radius 2.5 round (-60.5, 10).
+	_put(foe, Vector3(-60.5, 0, 10.0))
 	foe.cloud_exposed_until = 0.0
 	foe.revealed_until = 0.0
 	if buoy2 != null:
-		buoy2.global_position = Vector3(-53.2, 0, 17.0)
+		buoy2.global_position = Vector3(-66.5, 0, 10.0)
 		Game.vision.rebuild()
 		_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the buoy sees into a static cloud in range")
 

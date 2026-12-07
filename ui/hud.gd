@@ -289,6 +289,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "Esc or %s: settings, key bindings, Leave Match and Quit To Desktop" % _k("audio_settings"),
+		"%s: surrender vote / vote yes   %s: vote no" % [_k("surrender"), _k("surrender_no")],
 		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 
@@ -504,8 +505,9 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
-	ts.gate_ready.connect(func(): notice("The Relay gate is ready: %s at the gate to start the fight" % _k("interact"), ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
+	ts.hauler_notice.connect(func(message): notice(message, ThreeLaneMap.PIT_GLOW))
+	ts.gate_ready.connect(func(): notice("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+	ts.gate_fight_started.connect(func(t, who): notice("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
