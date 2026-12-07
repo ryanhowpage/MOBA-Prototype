@@ -335,6 +335,8 @@ uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
 uniform float height = 1.6;
+// Top face brightness: base + noise. The light palette uses darker tops.
+uniform vec2 top_tone = vec2(0.7, 0.35);
 varying vec3 world_pos;
 #NOISE
 #AA
@@ -359,7 +361,7 @@ void fragment() {
 	// Top: darker worn plating with faint grid seams.
 	vec2 g = fract(world_pos.xz / 3.0);
 	float gseam = aa_soft_line(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
-	vec3 top_col = hull_col * (0.7 + 0.35 * fbm(world_pos.xz * 0.15));
+	vec3 top_col = hull_col * (top_tone.x + top_tone.y * fbm(world_pos.xz * 0.15));
 	top_col = mix(top_col, seam_col, gseam * 0.6);
 	col = mix(col, top_col, top);
 	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - (height - 0.08)));
@@ -933,6 +935,8 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	m.shader = _shader(BLOCK_SHADER)
 	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_BLOCK if layout.light_palette else DarkRelay.HULL.darkened(0.12))
 	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_BLOCK_SEAM if layout.light_palette else DarkRelay.VOID)
+	if layout.light_palette:
+		m.set_shader_parameter("top_tone", Vector2(0.32, 0.12))
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
 	_register_fog(m)
