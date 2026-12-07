@@ -495,9 +495,12 @@ func _connect_team_systems() -> void:
 	if reactor != null and not reactor.visual_only:
 		reactor.opened.connect(func(): notice(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 		reactor.captured.connect(func(t): notice(CaptureReactor.capture_notice(t, reactor.rules), Game.team_color(t)))
+		reactor.opening_soon.connect(func(): notice(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts == null:
 		return
+	ts.objective_soon.connect(func(kind): notice(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
+	ts.siege_started.connect(func(t): notice(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
@@ -507,7 +510,7 @@ func _connect_team_systems() -> void:
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
-			notice("%s won the Relay gate fight: relics for everyone who went in" % Game.team_name(w), Game.team_color(w)))
+			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
 	ts.buff_ended.connect(func(t, b):
 		if champ != null and is_instance_valid(champ) and t == champ.team:

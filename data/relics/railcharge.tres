@@ -9,5 +9,5 @@ display_name = "Railcharge"
 champion_class = "Marksman"
 description = "Every fifth attack pierces: the nearest enemy within 4 m behind your target takes {a}% of the hit."
 color = Color(1, 0.8, 0.35, 1)
-amount = PackedFloat32Array(40, 55, 70)
+amount = PackedFloat32Array(50, 65, 80)
 radius = 4.0
