@@ -2172,6 +2172,17 @@ static func _item_ids(c) -> Array:
 
 ## Only the owning player sees their own gold, mana, cooldowns, skill points
 ## and quest progress.
+func _wave_collision_teams(c) -> int:
+	var mask := 0
+	if not c.alive or c.stealthed:
+		return mask
+	# Report only teams with a visible minion near our collision grid cells.
+	for u in Game.visible_enemies_near(c.team, c.global_position, 2.0 * Minion.SPREAD_CELL):
+		if u is Minion and u.alive and Game.is_team(u.team) and c.can_bump_enemy_wave(u.team):
+			mask |= 1 << u.team
+	return mask
+
+
 func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
 	var burst := {}
@@ -2179,7 +2190,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		if c.is_burst_recast(key):
 			burst[key] = [c.burst_window_left(key), c.burst_gap_left(key)]
 	var state := {
-		"burst": burst,
+		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
 		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,

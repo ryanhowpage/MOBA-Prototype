@@ -71,6 +71,21 @@ func _ready() -> void:
 	client._move_player(1.0 / 60.0)
 	check(me.position.x < origin.x, "the local Voyager predicts the push from a visible minion")
 	me.position = origin
+	me.veil_time = 1.0
+	client._move_player(1.0 / 60.0)
+	check(me.position == origin, "Veil suppresses predicted minion collision")
+	me.veil_time = 0.0
+	me.stealthed = true
+	client._move_player(1.0 / 60.0)
+	check(me.position == origin, "stealth suppresses predicted minion collision")
+	me.stealthed = false
+	creep.team = foe.team
+	client._move_player(1.0 / 60.0)
+	check(me.position == origin, "a visible enemy wave cannot bump a player it cannot see")
+	me.collision_teams = 1 << foe.team
+	client._move_player(1.0 / 60.0)
+	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
+	me.position = origin
 	creep.free()
 	client.net.free()
 	client.free()

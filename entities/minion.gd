@@ -196,7 +196,7 @@ func _collide_with_units(delta: float) -> void:
 ## stealthed (minions shuffling round an empty spot would give it away).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis()
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis()
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up
@@ -227,7 +227,7 @@ static func crowd_push(u) -> Vector2:
 					continue
 				# A Voyager hidden from an enemy minion's team (fog, brush)
 				# passes it untouched, so the wave never shows where it is.
-				if not is_minion and o.team != u.team and not Game.can_see(o.team, u):
+				if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
 					continue
 				push += _pair_push(u, o, share)
 	return push
