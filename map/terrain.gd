@@ -78,6 +78,7 @@ uniform vec2 deck_half = vec2(0.0);
 // Relay Prime: how far the base corners of the map_half square are pulled
 // out (the deck is a kite, see Terrain.kite_bounds). Zero: the square.
 uniform float corner_pull = 0.0;
+uniform float river_corner_round = 0.0;
 varying vec3 world_pos;
 #NOISE
 #AA
@@ -166,16 +167,18 @@ void fragment() {
 	vec2 eh = deck_half.x > 0.0 ? deck_half : vec2(map_half);
 	float edge = max(abs(p.x) - eh.x, abs(p.y) - eh.y);
 	if (corner_pull > 0.0) {
-		// Relay Prime's kite: the square with its two base corners pulled
-		// out along the diagonal. Distance outside its four edges.
-		float b = map_half;
-		float k = map_half + corner_pull;
-		vec2 v[4] = vec2[4](vec2(-b, -b), vec2(k, -k), vec2(b, b), vec2(-k, k));
-		edge = -1e9;
-		for (int i = 0; i < 4; i++) {
-			vec2 e = v[(i + 1) % 4] - v[i];
-			vec2 n = normalize(vec2(e.y, -e.x));
-			edge = max(edge, dot(p - v[i], n));
+		// Fold the kite onto one quadrant in its diagonal axes. The river
+		// tip is on x, the base tip on y, with a straight edge between.
+		vec2 q = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70710678;
+		float river_tip = map_half * 1.41421356;
+		vec2 normal = normalize(vec2(map_half + corner_pull, map_half));
+		edge = dot(q - vec2(river_tip, 0.0), normal);
+		if (river_corner_round > 0.0) {
+			// The fillet center lies one radius inward from the straight edge.
+			vec2 radial = q - vec2(river_tip - river_corner_round / normal.x, 0.0);
+			if (radial.x * normal.y >= radial.y * normal.x) {
+				edge = length(radial) - river_corner_round;
+			}
 		}
 	}
 	col *= 1.0 - 0.35 * smoothstep(-3.0, 0.5, edge);
@@ -613,7 +616,8 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 	if layout.base_wall_radius > 0.0:
 		m.set_shader_parameter("plaza_radius", layout.base_wall_radius)
 	m.set_shader_parameter("river_half", layout.river_width * 0.5)
-	m.set_shader_parameter("map_half", layout.map_half)
+	m.set_shader_parameter("map_half", layout.map_half + RIM_INSET if layout.base_corner_pull > 0.0 else layout.map_half)
+	m.set_shader_parameter("river_corner_round", layout.river_corner_round)
 	m.set_shader_parameter("corner_pull", layout.base_corner_pull)
 	m.set_shader_parameter("ring_front_only", layout.base_corner_pull > 0.0)
 	deck.material_override = m

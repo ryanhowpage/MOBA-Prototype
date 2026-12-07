@@ -143,6 +143,10 @@ func _rim_nodes() -> void:
 	# per-frame push out of terrain stop units right at the wall.
 	var layout: MapLayout = Game.map_info["layout"]
 	var b: PackedVector2Array = Game.map_bounds
+	var deck := rim.get_parent().get_node("Deck") as MeshInstance3D
+	var material := deck.material_override as ShaderMaterial
+	_check(material.get_shader_parameter("river_corner_round") == layout.river_corner_round and material.get_shader_parameter("map_half") == layout.map_half + Terrain.RIM_INSET,
+		"deck shading follows the rounded river corners at the inner rim")
 	var want := Terrain.kite_bounds(layout)
 	var bounds_ok := b.size() == want.size() and b.size() >= 4 and layout.base_corner_pull > 0.0
 	for i in mini(b.size(), want.size()):
