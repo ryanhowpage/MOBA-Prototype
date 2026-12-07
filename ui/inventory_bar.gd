@@ -58,8 +58,19 @@ func _ready() -> void:
 	_slots.append(made[Inventory.WARD_SLOT])
 
 
+## An item slot whose tooltip is the styled DarkRelay.tooltip with the
+## item's picture beside it.
+class SlotButton extends Button:
+	var icon_tex: Texture2D
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		if for_text.strip_edges() == "":
+			return null
+		return DarkRelay.tooltip(for_text, icon_tex)
+
+
 func _make_slot(slot: int) -> Dictionary:
-	var b := Button.new()
+	var b := SlotButton.new()
 	b.custom_minimum_size = SLOT_SIZE
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_contents = true
@@ -167,6 +178,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var icon: TextureRect = s["icon"]
 	icon.texture = it.icon if it != null else null
 	icon.visible = icon.texture != null
+	(b as SlotButton).icon_tex = icon.texture
 	var has_active := it != null and it.active != null
 	var consumable: bool = it != null and it.is_consumable()
 	var cd_left := inv.active_cooldown(it) if has_active or consumable else 0.0
@@ -193,11 +205,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var tip_shown := b.is_hovered()
 	var tip := it.display_name
 	if tip_shown:
-		var stats := it.stat_text()
-		if stats != "":
-			tip += "\n" + stats
-		if it.identity != "":
-			tip += "\n" + it.identity
+		tip = TooltipFormat.item_text(it)
 		if has_active:
 			tip += "\nActive (%s): %s" % [Hud._k(_slot_action(slot)), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	if consumable:

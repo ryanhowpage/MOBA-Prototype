@@ -97,6 +97,7 @@
  "minimap_online": 19.7,
  "minimap_smoke": 16.7,
  "minion_lane_smoke": 57.1,
+ "minion_spread_smoke": 60.0,
  "molten_breach_fx_smoke": 12.8,
  "molten_breach_smoke": 18.6,
  "monolith_rework_smoke": 3.4,

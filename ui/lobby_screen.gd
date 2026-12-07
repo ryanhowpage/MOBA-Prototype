@@ -53,6 +53,12 @@ var _time_left := 0.0
 
 var _title: Label
 var _status: Label
+## Big bar under the status during the draft, in the acting team's color:
+## "RED TEAM IS BANNING", "YOUR TURN TO BAN", "BLUE TEAM IS PICKING".
+var _turn_banner: PanelContainer
+var _turn_label: Label
+## True while the banner asks the local player to act (it pulses).
+var _turn_mine := false
 var _bans: RichTextLabel
 var _teams_row: HBoxContainer
 var _team_boxes: Array = []
@@ -118,6 +124,8 @@ func _boot() -> void:
 
 
 func _process(delta: float) -> void:
+	if _turn_banner != null and _turn_banner.visible:
+		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _time_left > 0.0:
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
@@ -203,6 +211,15 @@ func _build() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", COL_WARN)
 	col.add_child(_status)
+	_turn_banner = PanelContainer.new()
+	_turn_banner.name = "TurnBanner"
+	_turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_banner.visible = false
+	_turn_label = DarkRelay.label("", 26)
+	_turn_label.name = "TurnLabel"
+	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turn_banner.add_child(_turn_label)
+	col.add_child(_turn_banner)
 	_watchers = DarkRelay.label("", 16)
 	_watchers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_watchers.add_theme_color_override("font_color", COL_DIM)
@@ -749,24 +766,6 @@ func _my_spectator_name(names: Array) -> String:
 	return mine if names.has(mine) else ""
 
 
-## Who is banning right now, e.g. "Blue and Red teams are banning (bans
-## show when the turn ends)" or "Red team is banning". Teams ban at once.
-func _banning_text(st: Dictionary) -> String:
-	var teams := []
-	for a in st.get("active", []):
-		if a[2] >= 0 and not teams.has(a[0]):
-			teams.append(a[0])
-	teams.sort()
-	var names: Array = teams.map(func(t): return Game.team_name(t) if t < TEAM_NAMES.size() else "Team %d" % t)
-	if names.is_empty():
-		return "Teams are banning"
-	var mine: int = net.lobby.get("team", -1)
-	if names.size() == 1:
-		return ("Your team is banning" if teams[0] == mine else "%s is banning" % _team_title(teams[0]))
-	var list: String = ", ".join(names.slice(0, names.size() - 1)) + " and " + names[names.size() - 1]
-	return "%s teams are banning at the same time (bans show when the turn ends)" % list
-
-
 func _draw_teams(drafting: bool) -> void:
 	var l := net.lobby
 	var seats: Array = l.get("seats", [])
@@ -788,8 +787,12 @@ func _draw_teams(drafting: bool) -> void:
 		var turn: String = acting.get(t, "") if drafting else ""
 		box.head.text = _team_title(t) + ("   ·   " + turn if turn != "" else "")
 		box.head.add_theme_color_override("font_color", col)
-		box.panel.add_theme_stylebox_override("panel", _team_style(col,
-			3 if turn != "" or (st.get("picking_team", -1) == t and drafting) else 1))
+		var lit: bool = drafting and (turn != "" or st.get("picking_team", -1) == t or st.get("banning_team", -1) == t)
+		var sb := _team_style(col, 4 if lit else 1)
+		if lit:
+			# The acting team's column glows in its color.
+			sb.bg_color = Color(DarkRelay.HULL, 0.95).lerp(col, 0.22)
+		box.panel.add_theme_stylebox_override("panel", sb)
 		for c in box.seats.get_children():
 			c.queue_free()
 		for s in seats[t].size():
@@ -849,9 +852,91 @@ func _draw_bans() -> void:
 		for b in bans[t]:
 			names.append("hidden" if b == "?" else ("—" if b == "" else _name_of(b)))
 		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
-		parts.append("[color=#%s]%s bans:[/color] %s" % [col.to_html(false), Game.team_name(t),
-			", ".join(names) if not names.is_empty() else "none"])
+		var now := ""
+		if t in _banning_teams(net.draft_state):
+			now = " [b][color=#%s]« banning now[/color][/b]" % col.lightened(0.3).to_html(false)
+		parts.append("[b][color=#%s]%s bans:[/color][/b] %s%s" % [col.to_html(false), Game.team_name(t),
+			", ".join(names) if not names.is_empty() else "none", now])
 	_bans.text = "[center]%s[/center]" % "      ".join(parts)
+
+
+## Teams whose ban we can see is under way: the tournament's banning team,
+## else every team with an open ban slot we're shown (our own in standard
+## drafts, where other teams' bans stay hidden).
+func _banning_teams(st: Dictionary) -> Array:
+	if st.get("phase", "") != Draft.PHASE_BAN:
+		return []
+	var bt: int = st.get("banning_team", -1)
+	if bt >= 0:
+		return [bt]
+	var teams := []
+	for a in st.get("active", []):
+		if a[2] >= 0 and not teams.has(a[0]):
+			teams.append(a[0])
+	return teams
+
+
+## The turn banner: who acts now, in their team's color, with the timer.
+## Standard drafts ban all at once, so the banner says so.
+func _draw_turn_banner() -> void:
+	var st := net.draft_state if net != null else {}
+	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and not st.is_empty() and not st.get("spire", false)
+	_turn_banner.visible = show
+	_turn_mine = false
+	if not show:
+		return
+	var mine: int = net.lobby.get("team", -1)
+	var act = _my_action()
+	var secs := ceili(_time_left)
+	var text := ""
+	var col := DarkRelay.UI_LINE
+	match st.get("phase", ""):
+		Draft.PHASE_BAN:
+			var bt: int = st.get("banning_team", -1)
+			if act != null:
+				text = "YOUR TURN TO BAN"
+				col = _banner_color(mine)
+				_turn_mine = true
+			elif bt >= 0:
+				text = ("YOUR TEAM IS BANNING" if bt == mine else "%s IS BANNING" % _team_title(bt).to_upper())
+				col = _banner_color(bt)
+			else:
+				var teams := _banning_teams(st)
+				if teams.has(mine):
+					text = "YOUR TEAM IS BANNING"
+					col = _banner_color(mine)
+				else:
+					text = "BAN PHASE: ALL TEAMS BAN AT ONCE"
+					col = DarkRelay.NEBULA.lightened(0.25)
+		Draft.PHASE_PICK:
+			var pt: int = st.get("picking_team", -1)
+			if act != null:
+				text = "YOUR TURN TO PICK"
+				col = _banner_color(mine)
+				_turn_mine = true
+			elif pt >= 0:
+				text = ("YOUR TEAM IS PICKING" if pt == mine else "%s IS PICKING" % _team_title(pt).to_upper())
+				col = _banner_color(pt)
+		_:
+			text = "DRAFT COMPLETE"
+			col = COL_DIM
+	if text == "":
+		_turn_banner.visible = false
+		return
+	if secs > 0 and st.get("phase", "") in [Draft.PHASE_BAN, Draft.PHASE_PICK]:
+		text += "   ·   %d s" % secs
+	_turn_label.text = text
+	_turn_label.add_theme_color_override("font_color", col.lightened(0.45))
+	var sb := DarkRelay.panel_style(col, 3, 8)
+	sb.bg_color = Color(DarkRelay.HULL, 0.96).lerp(col, 0.35)
+	sb.set_content_margin_all(8)
+	_turn_banner.add_theme_stylebox_override("panel", sb)
+
+
+func _banner_color(t: int) -> Color:
+	if t < 0:
+		return DarkRelay.UI_LINE
+	return Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
 
 
 func _draw_cards() -> void:
@@ -904,6 +989,7 @@ func _draw_spells() -> void:
 func _update_banner() -> void:
 	if net == null:
 		return
+	_draw_turn_banner()
 	var l := net.lobby
 	match _phase():
 		DedicatedServer.PHASE_LOBBY:
@@ -924,20 +1010,18 @@ func _update_banner() -> void:
 				return
 			var act = _my_action()
 			match st.get("phase", ""):
+				# The turn banner below names the team and the timer; the
+				# status line only says what to do.
 				Draft.PHASE_BAN:
 					var bt: int = st.get("banning_team", -1)
 					if act != null:
-						_status.text = "Your turn: ban a Voyager  (%d s)" % secs
+						_status.text = "Click a Voyager, then press Ban  (Enter)"
 					elif bt >= 0:
-						_status.text = "%s is banning  (%d s)" % [_team_title(bt), secs]
+						_status.text = ""
 					else:
-						_status.text = "%s  (%d s)" % [_banning_text(st), secs]
+						_status.text = "Every team bans at the same time. Bans show when the turn ends."
 				Draft.PHASE_PICK:
-					var t: int = st.get("picking_team", -1)
-					if act != null:
-						_status.text = "Your turn: pick your Voyager  (%d s)" % secs
-					elif t >= 0:
-						_status.text = "%s is picking  (%d s)" % [_team_title(t), secs]
+					_status.text = "Click a Voyager, then press Lock In  (Enter)" if act != null else ""
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
 			if st.get("pick_paused", false) and not st.active.is_empty():
