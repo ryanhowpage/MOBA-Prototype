@@ -3009,10 +3009,9 @@ func _try_spells(hp_ratio: float) -> bool:
 		var sp: SpellData = champ.spells[i]
 		var t = SpellRunner.claw_target(champ, champ.global_position, sp.cast_range)
 		var mine = champ.attack_target
-		if mine != null and is_instance_valid(mine) and mine.alive and (mine.is_monster or mine is Minion) and mine.team != champ.team:
+		if SpellRunner.can_claw(champ, mine, sp.cast_range):
 			t = mine
-		if t != null and Game.flat_dist(champ.global_position, t.global_position) <= sp.cast_range + champ.radius + t.radius \
-				and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
+		if t != null and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
 			return champ.use_spell(i, t.global_position)
 	return false
 

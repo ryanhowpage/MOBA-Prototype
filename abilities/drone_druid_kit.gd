@@ -49,7 +49,7 @@ static func nearby(c) -> Array:
 	var out := []
 	var r := radius(c)
 	for u in Game.units:
-		if u is Minion and u.alive and u.team == c.team and Game.flat_dist(c.global_position, u.global_position) <= r:
+		if u is Minion and not (u is AlliedHauler) and u.alive and u.team == c.team and Game.flat_dist(c.global_position, u.global_position) <= r:
 			out.append(u)
 	return out
 

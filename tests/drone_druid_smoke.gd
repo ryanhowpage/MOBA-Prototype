@@ -40,6 +40,14 @@ func _ready() -> void:
 		check(is_equal_approx(m.max_hp, plain.max_hp * 1.1) and m.xp_value == plain.xp_value, "shared Q rank scales health and retains XP")
 		plain.free()
 		m.position = Vector3.RIGHT * 3
+		var hauler: AlliedHauler
+		if i == 2:
+			hauler = AlliedHauler.new()
+			hauler.configure_ship(c.team, 4500.0)
+			add_child(hauler)
+			hauler.position = Vector3.RIGHT * 4
+			var claw = SpellRunner.claw_target(foe, hauler.position, 15.0)
+			check(claw is Minion and claw != hauler, "Salvage Claw skips the enemy Hauler and selects a nearby lane minion")
 		c.cooldowns.W = 0.0
 		c.cooldowns.E = 0.0
 		check(c.cast("W", c.position) and c.cast("E", foe.position), "active brood buffs and focus cast")
@@ -50,6 +58,19 @@ func _ready() -> void:
 			check(m.current_attack_speed() > m.attack_speed, "Stinger Frenzy grants attack speed")
 		else:
 			check(m.druid_claim_owner == c and m.shield > 0.0, "Commandeer claims and Bombard shields cannon")
+			check(hauler.druid_claim_owner == null and hauler.shield == 0.0 and hauler.druid_focus_target == null, "Commandeer and Bombard leave the allied Hauler alone")
+			var bot := BotAI.new()
+			bot.champ = foe
+			foe.set_spells([load("res://data/spells/salvage_claw.tres")])
+			foe.attack_target = hauler
+			hauler.hp = 1.0
+			check(foe.can_use_spell(0) and not bot._try_spells(1.0) and foe.spell_cooldown(0) == 0.0, "a bot attacking a low-health Hauler saves Salvage Claw")
+			bot.free()
+			foe.attack_target = null
+			c.mana = 0.0
+			c._on_any_unit_died(hauler, null)
+			check(c.mana == 0.0 and c.druid_mana_ready <= Game.match_time, "a Hauler death does not trigger Hive Tending mana")
+			hauler.free()
 		var w: float = c.cooldowns.W
 		var e: float = c.cooldowns.E
 		c.cooldowns.R = 0.0
