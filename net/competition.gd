@@ -156,10 +156,10 @@ func set_rules(rules: Dictionary) -> bool:
 		series_length = int(rules.series)
 		reset_series()
 		changed = true
-	if rules.get("official") is bool and rules.official != _official_override:
+	if rules.get("official") is bool and rules.official != official:
 		_official_override = rules.official
 		changed = true
-	if rules.get("fearless") is bool and rules.fearless != _fearless_override:
+	if rules.get("fearless") is bool and rules.fearless != fearless:
 		_fearless_override = rules.fearless
 		changed = true
 	if rules.has("pauses") and bool(rules.pauses) != pauses_always:

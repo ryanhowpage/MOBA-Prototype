@@ -45,6 +45,8 @@ var net: DedicatedServer
 var _champions: Array = []
 var _by_path := {}
 var _selected := ""
+## Draft phase of the last state, so a ban choice is dropped when picks start.
+var _last_draft_phase := ""
 var _time_left := 0.0
 
 var _title: Label
@@ -595,6 +597,12 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
+	var draft_phase := str(state.get("phase", ""))
+	if draft_phase != _last_draft_phase:
+		# A Voyager chosen to ban must not carry over as the pick choice.
+		if _last_draft_phase == "ban":
+			_selected = ""
+		_last_draft_phase = draft_phase
 	# Our pick is locked or taken by someone else: drop the selection.
 	if _selected != "" and (_taken().has(_selected) or _series_locked(_selected)):
 		_selected = ""

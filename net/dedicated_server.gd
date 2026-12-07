@@ -1042,6 +1042,11 @@ func rpc_remake(reason := "") -> void:
 	_remaking = true
 	_stop_recording()
 	_spec_queue.clear()
+	# Clearing the delay queue dropped the remake notice for delayed spectators.
+	if spectator_delay > 0.0:
+		for id in _spectators:
+			if id != RECORDER_ID and not _referees.has(id):
+				_notice.rpc_id(id, "The referee remade the match. Picks and sides stay the same.", DarkRelay.UI_LINE)
 	world = null
 	_load_left = -1.0
 	get_tree().reload_current_scene()
@@ -2740,6 +2745,13 @@ func _on_match_ended(team: int) -> void:
 	var result := _result_info(team, rows)
 	if _referee_result:
 		result.decided_by = "referee"
+	# A referee can end the match during a pause: lift it so the pause banner
+	# doesn't cover the results screen.
+	comp.paused = false
+	comp.paused_team = -1
+	comp.paused_by = ""
+	comp.resume_left = -1.0
+	Game.paused = false
 	var path := comp.write_result(result)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
