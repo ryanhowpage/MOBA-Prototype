@@ -2242,6 +2242,17 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, enemy.global_position)
 				if enemy.is_champion and dist <= a.cast_range * 0.6 and champ.charges_ready(k) >= maxi(a.charges, 1):
 					return champ.cast(k, _predict(0.4))
+				# Cover an exposed turret with a spare mine while holding the lane.
+				if champ.charges_ready(k) == a.charges:
+					var mines := TripwireMine.of(champ)
+					if mines.size() >= a.max_builds:
+						continue
+					for turret in TrussBuild.of(champ, "turret"):
+						var spot: Vector3 = turret.global_position
+						if Game.flat_dist(champ.global_position, spot) > a.cast_range:
+							continue
+						if not mines.any(func(m): return Game.flat_dist(m.global_position, spot) <= a.trigger_radius):
+							return champ.cast(k, spot)
 			"keystone":
 				# Two or more enemy Voyagers bunched in reach, or holding our
 				# position when hurt.
