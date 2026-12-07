@@ -65,6 +65,14 @@ func _start() -> void:
 	_check(not hud.is_empty(), "the spectator HUD is built")
 	var before := {}
 	var player: ReplayPlayer = get_tree().root.get_node_or_null(ReplayPlayer.NODE_NAME)
+	if player != null and not hud.is_empty():
+		var spectator: SpectatorHud = hud[0]
+		await _until(func(): return spectator._board.size.y > 0.0, 2.0)
+		var board := spectator._board.get_global_rect()
+		var strip := player._strip.get_global_rect()
+		_check(board.has_area() and strip.has_area() and board.end.y < strip.position.y,
+			"scoreboard %s clears the playback controls %s" % [board, strip])
+		_check(spectator._help.get_global_rect().end.y <= board.position.y, "spectator help %s stays above the scoreboard %s" % [spectator._help.get_global_rect(), board])
 	_press(KEY_BRACKETRIGHT)
 	_check(Engine.time_scale > 1.0, "] speeds up (%.1fx)" % Engine.time_scale)
 	var moved := await _until(func():

@@ -277,9 +277,13 @@ func _place_board() -> void:
 	var s := clampf((vp.x - reserve) / full.x, 0.55, 1.0)
 	_board.size = full
 	_board.scale = Vector2(s, s)
-	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y - full.y * s - 8.0)
-	_help.offset_top = -full.y * s - 8.0 - 22.0
-	_help.offset_bottom = -full.y * s - 8.0 - 2.0
+	var bottom_margin := 8.0
+	if net != null and net.replaying:
+		bottom_margin += ReplayPlayer.STRIP_HEIGHT
+	var board_top := -full.y * s - bottom_margin
+	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
+	_help.offset_top = board_top - 22.0
+	_help.offset_bottom = board_top - 2.0
 	_help.offset_left = 16.0
 	_help.offset_right = -corner
 
