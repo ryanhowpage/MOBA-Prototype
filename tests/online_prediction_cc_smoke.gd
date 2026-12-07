@@ -53,6 +53,28 @@ func _ready() -> void:
 	me.recall_left = -1.0
 	Game.match_time = 100.0
 
+	var client := ClientWorld.new()
+	client.net = RecordingServer.new()
+	client.player = me
+	client._targets[client.net.my_champ_id] = me.position
+	var creep := Minion.new()
+	creep.configure("melee", me.team)
+	creep.puppet = true
+	creep.set_meta("net_seen", true)
+	add_child(creep)
+	creep.position = me.position + Vector3(0.2, 0, 0)
+	var origin := me.position
+	me.scatter_time = 1.0
+	client._move_player(1.0 / 60.0)
+	check(me.position == origin, "Scatter passes through minions during prediction")
+	me.scatter_time = 0.0
+	client._move_player(1.0 / 60.0)
+	check(me.position.x < origin.x, "the local Voyager predicts the push from a visible minion")
+	me.position = origin
+	creep.free()
+	client.net.free()
+	client.free()
+
 	me.predict_target = Vector3(10, 0, 0)
 	check(me.can_predict_move(), "a free Voyager predicts its walk")
 	# A puppet learns a root from the "rooted" event (FxDirector sets root_until).
