@@ -108,6 +108,11 @@ func _ready() -> void:
 	c.mana = c.max_mana
 	check(c.cast("R", t.position), "Drop casts on an enemy Voyager in range")
 	check(c.jump_time > 0.0 and c.in_stasis() and t.drop_marked_until > Game.match_time, "Drogue leaves the map and the target is marked")
+	c.order_attack(t)
+	var previous_move = c.move_target
+	c.order_move(Vector3.LEFT * 5.0)
+	c.order_attack_move(Vector3.RIGHT * 5.0)
+	check(c.attack_target == t and c.move_target == previous_move and c.attack_move_dest == null, "airborne move orders preserve the Drop target")
 	t.position = Vector3(10.0, 0.0, 2.0)
 	DrogueKit.track_drop(c)
 	c._tick_long_jump(2.0)

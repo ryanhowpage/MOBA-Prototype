@@ -106,8 +106,8 @@ func _ready() -> void:
 			group = row[2]
 			list.add_child(_heading(group))
 		list.add_child(_make_row(row[0]))
+	list.add_child(_heading("Fixed"))
 	for action in Keybinds.FIXED:
-		list.add_child(_heading("Fixed"))
 		var r := HBoxContainer.new()
 		r.add_child(_small(Keybinds.FIXED[action], COL_DIM))
 		list.add_child(r)

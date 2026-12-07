@@ -110,7 +110,10 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 		return
 	if a.kind in ["area", "field", "engage_dash", "repulse"]:
 		var r: RelicData = caster.relic
-		target.apply_slow(r.at(r.amount, t) / 100.0, r.at(r.duration, t))
+		var duration := r.at(r.duration, t)
+		target.apply_slow(r.at(r.amount, t) / 100.0, duration)
+		if not target.is_structure:
+			target.mark_cc(caster, duration, false)
 
 
 ## `champ` released an attack at `target` (Railcharge counts them).
@@ -176,7 +179,7 @@ static func use_active(champ) -> String:
 		return "No relic yet: win one at the Relay gate"
 	if not champ.relic.active:
 		return "%s is passive" % champ.relic.display_name
-	if not champ.alive or champ.is_stunned():
+	if not champ.alive or champ.is_stunned() or champ.in_stasis():
 		return "Can't use it right now"
 	var left: float = champ.relic_ready_at - Game.match_time
 	if left > 0.0:

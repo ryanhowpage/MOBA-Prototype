@@ -1,0 +1,114 @@
+{
+  "settings": {
+    "aggression": {
+      "type": "float",
+      "min": 0.6,
+      "max": 1.4
+    },
+    "trade_odds": {
+      "type": "float",
+      "min": 0.57,
+      "max": 1.33
+    },
+    "all_in_odds": {
+      "type": "float",
+      "min": 0.45,
+      "max": 1.05
+    },
+    "all_in_seconds": {
+      "type": "float",
+      "min": 2.1,
+      "max": 4.9
+    },
+    "retreat_hp": {
+      "type": "float",
+      "min": 0.18,
+      "max": 0.42
+    },
+    "retreat_hp_winning": {
+      "type": "float",
+      "min": 0.108,
+      "max": 0.252
+    },
+    "stay_odds": {
+      "type": "float",
+      "min": 0.69,
+      "max": 1.61
+    },
+    "disengage_odds": {
+      "type": "float",
+      "min": 0.36,
+      "max": 0.84
+    },
+    "disengage_hp": {
+      "type": "float",
+      "min": 0.42,
+      "max": 0.98
+    },
+    "fall_back_range": {
+      "type": "float",
+      "min": 7.8,
+      "max": 18.2
+    },
+    "fall_back_odds": {
+      "type": "float",
+      "min": 0.372,
+      "max": 0.868
+    },
+    "tower_dive_seconds": {
+      "type": "float",
+      "min": 1.2,
+      "max": 2.8
+    },
+    "tower_dive_min_hp": {
+      "type": "float",
+      "min": 0.36,
+      "max": 0.84
+    },
+    "minion_aggro_count": {
+      "type": "int",
+      "min": 2,
+      "max": 4
+    },
+    "minion_aggro_hp": {
+      "type": "float",
+      "min": 0.33,
+      "max": 0.77
+    },
+    "minion_flee_hp": {
+      "type": "float",
+      "min": 0.18,
+      "max": 0.42
+    },
+    "recall_safe_dist": {
+      "type": "float",
+      "min": 8.4,
+      "max": 19.6
+    },
+    "reset_hp": {
+      "type": "float",
+      "min": 0.27,
+      "max": 0.63
+    },
+    "camp_threat_hp": {
+      "type": "float",
+      "min": 0.3,
+      "max": 0.7
+    },
+    "monster_leave_hp": {
+      "type": "float",
+      "min": 0.18,
+      "max": 0.42
+    }
+  },
+  "weights": {
+    "win": 10,
+    "kills": 1,
+    "tower": -1.5,
+    "minion": -1.5,
+    "monster": -1.5,
+    "voyager": -1,
+    "outnumbered": -0.5,
+    "structures": 0.5
+  }
+}
