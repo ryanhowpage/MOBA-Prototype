@@ -53,7 +53,7 @@ var _bonds: Label
 var _lore: Label
 var _backstory: Label
 var _blurb: Label
-var _keys: HBoxContainer
+var _keys: HFlowContainer
 var _ability_panel: PanelContainer
 var _ability_title: Label
 var _ability_icon: TextureRect
@@ -190,8 +190,8 @@ func _build() -> void:
 	_blurb = _wrapped(15, COL_DIM)
 	text.add_child(_blurb)
 	text.add_child(_heading("Abilities"))
-	_keys = HBoxContainer.new()
-	_keys.add_theme_constant_override("separation", 6)
+	_keys = HFlowContainer.new()
+	_keys.add_theme_constant_override("h_separation", 6)
 	text.add_child(_keys)
 	_ability_panel = PanelContainer.new()
 	text.add_child(_ability_panel)
@@ -412,19 +412,8 @@ func step_champion(step: int) -> void:
 
 ## The passive (when the champion has one) then the abilities in key order.
 func _entries() -> Array:
-	var out := []
 	var d := champion()
-	if d == null:
-		return out
-	if d.passive != null:
-		out.append(d.passive)
-	for a in d.abilities:
-		if a != null:
-			out.append(a)
-	for a in d.abilities:
-		if a != null and a.form_variant != null:
-			out.append(a.form_variant)
-	return out
+	return d.inspection_entries() if d != null else []
 
 
 ## Steps to the next (+1) or previous (-1) ability, wrapping around.
@@ -488,7 +477,7 @@ func _draw_ability() -> void:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
-		for line in _talent_lines_for(_key_of(a)):
+		for line in _talent_lines_for(a.key if a.brood_slot > 0 else _key_of(a)):
 			_ability_body.text += "\n" + line
 		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
 	else:
@@ -567,6 +556,8 @@ func _fill_overview(entries: Array, tint: Color) -> void:
 
 func _key_of(e) -> String:
 	if e is AbilityData:
+		if e.brood_slot > 0:
+			return e.key + str(e.brood_slot)
 		for base in champion().abilities:
 			if base != null and base.form_variant == e:
 				return "C" + e.key
