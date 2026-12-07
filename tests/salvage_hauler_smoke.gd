@@ -59,7 +59,27 @@ func _run() -> void:
 			lane.structures[foe.team][0].alive = false
 	_check(ts.hauler_lane(me.team) == top, "a side lane with more enemy towers takes priority")
 	for lane in Game.lanes:
-		lane.structures[foe.team][0].alive = true
+		for structure in lane.structures[foe.team]:
+			if structure is Tower:
+				structure.alive = structure == lane.structures[foe.team][1]
+	_check(ts.hauler_lane(me.team).name == "Middle", "one original enemy tower per lane breaks the tie toward Middle")
+	var blue_outer: Tower = top.structures[me.team][0]
+	blue_outer.take_damage(1e7, foe)
+	var ruin: TowerRuin = ts.ruins.back()
+	foe.gold += ruin.next_cost()
+	ruin._finish_recapture(foe)
+	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")
+	var plan := BotTeamPlan.new()
+	plan.team = foe.team
+	var middle_outer: Tower = escort.lane.structures[foe.team][0]
+	middle_outer.alive = true
+	Game.vision.rebuild()
+	plan._pick_objective(BotTuning.get_rules())
+	_check(not Game.can_see(foe.team, escort) and plan.objective == "hauler_defend" and plan.pos == middle_outer.global_position, "defenders rally to their outer tower while the Hauler is hidden")
+	escort.global_position = middle_outer.global_position + Vector3.RIGHT
+	Game.vision.rebuild()
+	plan._pick_objective(BotTuning.get_rules())
+	_check(Game.can_see(foe.team, escort) and plan.pos == escort.global_position, "defenders track the Hauler when it enters sight")
 	var dummy := Unit.new()
 	dummy.team = foe.team
 	dummy.max_hp = 1000

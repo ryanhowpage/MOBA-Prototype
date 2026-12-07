@@ -121,7 +121,15 @@ func _pick_objective(tune: BotTuning) -> void:
 		pos = camp.global_position
 	elif is_instance_valid(ts.allied_hauler) and ts.allied_hauler.alive:
 		objective = "hauler_escort" if ts.allied_hauler.team == team else "hauler_defend"
-		pos = ts.allied_hauler.global_position
+		var ship: AlliedHauler = ts.allied_hauler
+		if Game.can_see(team, ship):
+			pos = ship.global_position
+		else:
+			pos = ship.lane.team_point(team, 0.0)
+			for structure in ship.lane.structures[team]:
+				if is_instance_valid(structure) and structure.alive:
+					pos = structure.global_position
+					break
 	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or ts.hauler.hp < ts.hauler.max_hp):
 		objective = "hauler"
 		pos = ts.hauler.global_position

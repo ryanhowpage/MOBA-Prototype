@@ -286,6 +286,10 @@ func _on_unit_died(u, killer) -> void:
 	r.rules = rules
 	r.origin_team = u.team
 	r.origin_tier = u.tier
+	for lane in Game.lanes:
+		if u in lane.structures[u.team]:
+			r.lane = lane
+			break
 	var info = Game.map_info.get(u.team)
 	if info is Dictionary and info.has("core_towers"):
 		r.core_tower_index = info["core_towers"].find(u)
@@ -708,10 +712,14 @@ func _tick_hauler() -> void:
 func hauler_lane(team: int):
 	var best = null
 	var most := -1
+	var rebuilt := held_ruins(1 - team)
 	for lane in Game.lanes:
 		var count := 0
 		for tower in lane.structures[1 - team]:
 			if is_instance_valid(tower) and tower is Tower and tower.alive:
+				count += 1
+		for ruin in rebuilt:
+			if ruin.lane == lane:
 				count += 1
 		if count > most or (count == most and lane.name == "Middle"):
 			most = count
