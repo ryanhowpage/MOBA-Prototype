@@ -285,6 +285,8 @@ var red_light_time := 0.0
 var red_light_absorbed := 0.0
 var alert_time := 0.0
 var klaxon_charge: AbilityData
+## Klaxon: Red Alert's warning ring, freed if the windup is cancelled.
+var alert_ring: Node3D
 var orbit_windup := 0.0
 var orbit_target = null
 var orbit_ability: AbilityData = null
@@ -1322,7 +1324,7 @@ func _simulate(delta: float) -> void:
 	if red_light_time > 0.0:
 		KlaxonKit.tick_brace(self, delta)
 	if alert_time > 0.0 and (in_stasis() or is_stunned() or knocked):
-		alert_time = 0.0
+		KlaxonKit.cancel_alert(self)
 	if alert_time > 0.0:
 		_tick_status(delta)
 		KlaxonKit.tick_alert(self, delta)
@@ -3793,7 +3795,7 @@ func _on_any_unit_died(u, killer) -> void:
 
 func _on_stunned() -> void:
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.
-	alert_time = 0.0
+	KlaxonKit.cancel_alert(self)
 	if TorqueKit.owns(self):
 		torque_stunned_until = Game.match_time + stun_time
 	cancel_recall()
@@ -3807,7 +3809,7 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
-	alert_time = 0.0
+	KlaxonKit.cancel_alert(self)
 	klaxon_charge = null
 	if clocks != null:
 		clocks.cancel_midnights()
@@ -3866,7 +3868,7 @@ func _on_shield_expired(left: float) -> void:
 
 
 func _on_knocked() -> void:
-	alert_time = 0.0
+	KlaxonKit.cancel_alert(self)
 	cancel_recall()
 	cancel_dash()
 	move_target = null
@@ -4014,7 +4016,7 @@ func _on_death(killer) -> void:
 	clutch_time = 0.0
 	redline_time = 0.0
 	klaxon_charge = null
-	alert_time = 0.0
+	KlaxonKit.cancel_alert(self)
 	red_light_time = 0.0
 	red_light_absorbed = 0.0
 	drawn_fire_time = 0.0

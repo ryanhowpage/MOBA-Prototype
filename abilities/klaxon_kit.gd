@@ -49,6 +49,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			ring.show_all = true
 			Game.world.add_child(ring)
 			ring.global_position = c.global_position
+			c.alert_ring = ring
 
 
 ## Find the earliest contact on the entire step, including a dash's final frame.
@@ -105,6 +106,15 @@ static func tick_brace(c, delta: float) -> void:
 	if damage > 0.0:
 		for e in pulse_targets(c, w.radius):
 			AbilityRunner.hit(c, e, damage, w)
+
+
+## Cancels Red Alert's windup (stun, knock, stasis, death): no taunt, and
+## the warning ring goes away.
+static func cancel_alert(c) -> void:
+	c.alert_time = 0.0
+	if c.alert_ring != null and is_instance_valid(c.alert_ring):
+		c.alert_ring.queue_free()
+	c.alert_ring = null
 
 
 static func tick_alert(c, delta: float) -> void:

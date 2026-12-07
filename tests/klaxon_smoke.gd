@@ -68,8 +68,10 @@ func _ready() -> void:
 	off.position = Vector3.FORWARD * 12.0
 	# A stun during the warning cancels Red Alert: no taunt.
 	AbilityRunner.execute(c, c.abilities.R, c.position)
+	var ring = c.alert_ring
 	c.apply_stun(0.1)
 	check(c.alert_time == 0.0 and not first.is_taunted(), "A stun cancels Red Alert's warning")
+	check(ring != null and (not is_instance_valid(ring) or ring.is_queued_for_deletion()) and c.alert_ring == null, "A cancelled Red Alert removes its warning ring")
 	c.stun_time = 0.0
 	AbilityRunner.execute(c, c.abilities.R, c.position)
 	check(not c.can_cast("Q") and not first.is_taunted(), "Red Alert locks actions during its warning")
