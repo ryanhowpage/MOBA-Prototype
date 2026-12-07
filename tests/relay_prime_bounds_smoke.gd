@@ -138,12 +138,13 @@ func _rim_nodes() -> void:
 	if rim == null:
 		return
 	# Game.map_bounds is the wall's inner face (Relay Prime's kite: the
-	# square with its two base corners pulled out), so every clamp and the
+	# square with its two base corners pulled out and its two river corners
+	# rounded to follow the side lanes' bends), so every clamp and the
 	# per-frame push out of terrain stop units right at the wall.
 	var layout: MapLayout = Game.map_info["layout"]
 	var b: PackedVector2Array = Game.map_bounds
 	var want := Terrain.kite_bounds(layout)
-	var bounds_ok := b.size() == 4 and layout.base_corner_pull > 0.0
+	var bounds_ok := b.size() == want.size() and b.size() >= 4 and layout.base_corner_pull > 0.0
 	for i in mini(b.size(), want.size()):
 		if b[i].distance_to(want[i]) > 0.01:
 			bounds_ok = false
@@ -171,9 +172,9 @@ func _rim_nodes() -> void:
 				print("  %s at %s, length %.1f, height %.1f" % [c.name, p, box.size.x, box.size.y])
 		elif c.name.begins_with("EdgeLine"):
 			lines += 1
-	_check(walls == 4, "four wall runs round the deck (%d)" % walls)
+	_check(walls == b.size(), "a wall run along each edge of the bounds (%d of %d)" % [walls, b.size()])
 	_check(faces_ok, "each wall's inner face is on its edge of the bounds, at least 1.2 m tall, corner to corner")
-	_check(lines == 4, "a glowing edge line runs along the foot of each wall (%d)" % lines)
+	_check(lines == b.size(), "a glowing edge line runs along the foot of each wall (%d)" % lines)
 
 
 ## The x of the map's right-hand edge (the wall's inner face) at depth z.
