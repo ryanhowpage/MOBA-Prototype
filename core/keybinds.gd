@@ -101,6 +101,7 @@ const ACTIONS := [
 	["spectate_gold_graph", "Gold graph", "Spectator", "spectate"],
 	["spectate_scoreboard", "Full scoreboard (hold)", "Spectator", "spectate"],
 	["spectate_hide_hud", "Hide HUD", "Spectator", "spectate"],
+	["spectate_broadcast", "Broadcast overlay (draft board, stream bar)", "Spectator", "spectate"],
 ]
 
 ## The spectate follow actions, in list order (number keys 1-9, then 0).

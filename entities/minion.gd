@@ -396,6 +396,12 @@ static func _pair_push(u, o, share: float) -> Vector2:
 	var dl := d.length()
 	if dl >= want:
 		return Vector2.ZERO
+	if u.team == o.team and not Game.clouds.is_empty() and (u is Champion or o is Champion):
+		var voyager = u if u is Champion else o
+		var pos: Vector3 = voyager.global_position
+		# Observer-independent: a hidden ward must never change how allies move.
+		if voyager.cloud_exposed_until <= Game.match_time and SightBlockers.current().cloud_at(Vector2(pos.x, pos.z)) >= 0:
+			return Vector2.ZERO
 	var n: Vector2
 	if dl > 0.001:
 		n = d / dl
