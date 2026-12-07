@@ -222,8 +222,11 @@ func _test_tournament_ban_timeout() -> void:
 	d.start()
 	_check(d.lock(0, 0, _pool[0]) == "", "first tournament ban locks")
 	d.hover(1, 0, _pool[0])
+	var turn_before := d.turn
 	d.tick(_rules.tournament_ban_time + 0.1)
 	_check(not d.bans[1].has(_pool[0]), "timeout skips an opposing tournament ban")
+	_check(d.turn > turn_before and d.reserve[1] == _rules.tournament_reserve,
+		"a missed ban moves on at once and leaves the pick reserve full (%.1f s)" % d.reserve[1])
 
 
 func _test_tournament_delta() -> void:

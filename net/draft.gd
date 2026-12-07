@@ -272,7 +272,9 @@ func tick(delta: float) -> void:
 				_bot_act(slot)
 	if phase != PHASE_BAN and phase != PHASE_PICK:
 		return  # a bot's lock finished the draft
-	if tournament and time_left <= 0.0:
+	# The reserve only stretches picks: a tournament ban that runs out is
+	# skipped at once and never eats into the team's pick reserve.
+	if tournament and phase == PHASE_PICK and time_left <= 0.0:
 		var team: int = turns[turn].team
 		var overflow := -time_left
 		time_left = 0.0

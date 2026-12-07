@@ -52,10 +52,18 @@ func _ready() -> void:
 		var delay_control := make_delay_control(net)
 		add_child(delay_control)
 		delay_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-		delay_control.offset_left = -244
-		delay_control.offset_right = -12
-		delay_control.offset_top = -78
-		delay_control.offset_bottom = -42
+		# Just above the minimap in the bottom-right corner (the HUDs put it
+		# at -246..-16, or -112..-16 on one-lane maps), never on top of it.
+		var bottom := -minimap_top() + 8.0
+		delay_control.offset_left = -246
+		delay_control.offset_right = -16
+		delay_control.offset_top = -bottom - 36
+		delay_control.offset_bottom = -bottom
+
+
+## How far up from the bottom edge the HUD minimap reaches (positive pixels).
+static func minimap_top() -> float:
+	return 246.0 if Game.lanes.size() > 1 else 112.0
 
 
 ## The same referee control works between games and during a live match.
