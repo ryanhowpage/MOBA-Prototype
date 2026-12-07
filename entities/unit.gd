@@ -163,10 +163,12 @@ var overclock_time := 0.0
 var jam_time := 0.0
 var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
-## Seconds of immunity to new stuns, slows and silences (System Purge).
+## Torque's Redline: seconds left of immunity to slows and roots.
 var redline_time := 0.0
+## Torque's Lug Wrench: stun to apply when this unit's drag ends, and who dragged it.
 var wrench_stun := 0.0
 var wrench_source: WeakRef
+## Seconds of immunity to new stuns, slows and silences (System Purge).
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
 ## reveal on it from any team, for status visuals. Which teams see it is in

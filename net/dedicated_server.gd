@@ -249,7 +249,10 @@ signal disconnected
 ## 96: Stowaway: Stow's and Breakout's recast windows, the Free Ride crit and
 ##     the Breakout mark in private state; "stowed" and "stow_carrying"
 ##     (FLAGS2 bits 6 and 7).
-const PROTOCOL_VERSION := 96
+## 97: Torque and Klaxon: Flywheel spin and Red Alert's windup in private
+##     state; "clutch", "redline", "red_light" and "drawn_fire" (FLAGS2 bits
+##     10, 21, 8 and 9).
+const PROTOCOL_VERSION := 97
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"

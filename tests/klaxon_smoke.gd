@@ -41,7 +41,7 @@ func _ready() -> void:
 	check(not c.dashing and first.taunt_by == c and not next.is_taunted(), "All Hands stops on the first Voyager even on one long frame")
 	check(is_equal_approx(first.take_damage(50.0, ally, Unit.DMG_TRUE), 56.0), "Allied Voyager damage benefits from Drawn Fire")
 	check(is_equal_approx(first.take_damage(50.0, c, Unit.DMG_TRUE), 50.0), "Klaxon's damage is excluded")
-		var turret_hit := AbilityData.new()
+	var turret_hit := AbilityData.new()
 	turret_hit.kind = "arc_turret"
 	turret_hit.damage_type = "true"
 	var before_construct := first.hp
