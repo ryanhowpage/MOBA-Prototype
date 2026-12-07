@@ -455,6 +455,8 @@ func state_for(team: int) -> Dictionary:
 func _enter_turn(i: int) -> void:
 	pick_paused_at_timeout = false
 	turn = i
+	if phase == PHASE_BAN and turns[i].phase != PHASE_BAN:
+		_clear_ban_hovers()
 	phase = turns[i].phase
 	time_left = (rules.tournament_ban_time if tournament else rules.ban_time) if phase == PHASE_BAN else rules.pick_time
 	if tournament and phase == PHASE_PICK:
@@ -507,7 +509,6 @@ func _apply(slot: Dictionary, champ: ChampionData) -> void:
 	if slot.ban >= 0:
 		bans[slot.team][slot.ban] = champ
 		_done_bans[_key(slot)] = true
-		_clear_ban_hovers(slot.team)
 	else:
 		var seat: Dictionary = seats[slot.team][slot.seat]
 		seat.pick = champ
@@ -517,11 +518,12 @@ func _apply(slot: Dictionary, champ: ChampionData) -> void:
 
 
 ## A ban hover must never become a pick later (a timed-out pick locks the
-## hover), so a decided ban clears the hovers of that team's unpicked seats.
-func _clear_ban_hovers(team: int) -> void:
-	for s in team_size:
-		if seats[team][s].pick == null:
-			seats[team][s].hover = null
+## hover), so leaving a ban phase clears every unpicked seat's hover.
+func _clear_ban_hovers() -> void:
+	for t in team_count:
+		for s in team_size:
+			if seats[t][s].pick == null:
+				seats[t][s].hover = null
 
 
 func _slot_open(slot: Dictionary) -> bool:
@@ -594,7 +596,6 @@ func _timeout_act(slot: Dictionary) -> void:
 
 func _skip_ban(slot: Dictionary) -> void:
 	_done_bans[_key(slot)] = true
-	_clear_ban_hovers(slot.team)
 	_bot_wait.erase(_key(slot))
 	changed.emit()
 
