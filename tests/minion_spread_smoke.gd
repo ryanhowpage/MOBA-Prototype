@@ -117,6 +117,36 @@ func _run() -> void:
 	player.move_target = null
 	await get_tree().process_frame
 
+	# 2b. A stealthed Voyager passes an enemy minion untouched (no tell), and a
+	# rooted one stays put while an allied minion steps out of it.
+	var here: Vector3 = player.global_position
+	var foe := Minion.new()
+	foe.configure("melee", Game.TEAM_RED if player.team != Game.TEAM_RED else Game.TEAM_BLUE)
+	foe.acquire_range = 0.0
+	world.add_child(foe)
+	foe.global_position = here + Vector3(0.3, 0.0, 0.0)
+	foe.apply_stun(30.0)
+	player.stealthed = true
+	var foe_at: Vector3 = foe.global_position
+	await _hold_still(player, 0.5)
+	_check(Game.flat_dist(foe.global_position, foe_at) < 0.01 and Game.flat_dist(player.global_position, here) < 0.01, "a stealthed Voyager doesn't bump enemy minions (minion moved %.2f m)" % Game.flat_dist(foe.global_position, foe_at))
+	player.stealthed = false
+	foe.queue_free()
+	await get_tree().process_frame
+	var mate := Minion.new()
+	mate.configure("melee", player.team)
+	mate.acquire_range = 0.0
+	world.add_child(mate)
+	mate.global_position = here + Vector3(0.3, 0.0, 0.0)
+	mate.apply_stun(30.0)
+	player.apply_root(5.0)
+	await _hold_still(player, 0.5)
+	var sep: float = Game.flat_dist(player.global_position, mate.global_position) / ((player.radius + mate.radius) * 0.9)
+	_check(Game.flat_dist(player.global_position, here) < 0.01 and sep > 0.9, "a rooted Voyager isn't shoved; the minion steps out (Voyager moved %.2f m, gap %.0f%% of contact)" % [Game.flat_dist(player.global_position, here), sep * 100.0])
+	mate.queue_free()
+	player.root_until = 0.0
+	await get_tree().process_frame
+
 	# 3. Bot match: sample how often two minions, or a minion and a Voyager, stand stacked.
 	Engine.time_scale = SPEED
 	var pairs := 0
@@ -155,6 +185,16 @@ func _run() -> void:
 	_check(vpairs > 100, "Voyagers stood near minions to watch (%d close pairs)" % vpairs)
 	var vshare := float(vstacked) / maxf(1.0, float(vpairs))
 	_check(vshare < 0.02, "in a bot match Voyagers don't stand inside minions (%d of %d close pairs overlap by half, %.1f%%)" % [vstacked, vpairs, vshare * 100.0])
+
+
+## Waits `seconds` of game time with `u` given no orders.
+func _hold_still(u, seconds: float) -> void:
+	var waited := 0.0
+	while waited < seconds:
+		waited += get_process_delta_time()
+		u.move_target = null
+		u.attack_target = null
+		await get_tree().process_frame
 
 
 func _minions() -> Array:
