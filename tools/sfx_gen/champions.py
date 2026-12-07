@@ -3083,6 +3083,143 @@ OWN_DEATH["vela"] = d_vela
 PASSIVES.update({"roche": {"passive": p_roche_passive}, "vela": {"passive": p_vela_passive}})
 
 
+# ------------------------------------------------------------------ Torque and Klaxon
+# Torque (Kestrel juggernaut): heavy steel, a flywheel whir that rises with
+# stored spin, ratchets and a giant spanner. Klaxon (Kestrel alarm robot):
+# sirens, horn blasts, relay clicks and heavy metal footfalls. Kept in one
+# block (PROFILES/PASSIVES updated here) so it merges cleanly next to other kits.
+
+def m_flywheel(P, s):  # Torque: a short rising flywheel whir and a ratchet click
+    whir = osc(sweep(90, 160, 0.16), shape="saw") * env(int(SR * 0.16), 0.02, 0.06, 0.5, 0.06) * 0.18
+    click = bandpass(noise(0.02), 1500, 6000) * perc(int(SR * 0.02), decay=0.005) * 0.4
+    return mix(lp2(whir, 1200), at(click, 0.1))
+
+
+def m_siren(P, s):  # Klaxon: a short two-tone siren whoop
+    whoop = osc(sweep(600, 950, 0.14), shape="square") * env(int(SR * 0.14), 0.01, 0.05, 0.6, 0.05) * 0.12
+    return lp2(whoop, 2600)
+
+
+def _clang(g=1.0, f=1.0, d=0.35):
+    """A heavy steel clang: low thud plus inharmonic ring."""
+    n = int(SR * d)
+    body = osc(sweep(150 * f, 60 * f, d), shape="sine") * perc(n, decay=0.1) * 0.9
+    ring = mix(*[osc(np.full(n, 420.0 * f * r), shape="sine") * perc(n, decay=0.18 / r) * (0.22 / r) for r in (1.0, 1.47, 2.09)])
+    hit = bandpass(noise(0.05), 600, 5000) * perc(int(SR * 0.05), decay=0.012) * 0.6
+    return mix(body, ring, hit) * g
+
+
+def _ratchet(g=1.0, clicks=6, rate=0.035, f0=2500.0):
+    return mix(*[at(bandpass(noise(0.015), f0 * 0.6, f0 * 2.0) * perc(int(SR * 0.015), decay=0.004) * 0.45, rate * k) for k in range(clicks)]) * g
+
+
+def _whir(d, f0, f1, g=1.0):
+    n = int(SR * d)
+    return lp2(osc(sweep(f0, f1, d), shape="saw") * env(n, 0.03, d * 0.3, 0.7, d * 0.35), 1500) * 0.25 * g
+
+
+def _horn(d=0.5, f=330.0, g=1.0):
+    """An alarm horn blast: a buzzy chord of square tones."""
+    n = int(SR * d)
+    tone = mix(*[osc(np.full(n, f * r), shape="square") * 0.12 for r in (1.0, 1.26, 1.5)])
+    return lp2(tone * env(n, 0.01, 0.05, 0.85, 0.08), 3200) * g
+
+
+def _siren(d=0.8, lo=520.0, hi=880.0, cycles=2, g=1.0):
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f = lo + (hi - lo) * (0.5 - 0.5 * np.cos(2 * np.pi * cycles * t / d))
+    return lp2(osc(f, shape="square") * env(n, 0.02, 0.1, 0.8, 0.1) * 0.16, 2800) * g
+
+
+def k_torque_spanner_swing(P, d):  # Spanner Swing: a heavy whoosh, then a clang
+    swoosh = bandpass(noise(0.25), sweep(300, 900, 0.25), sweep(1500, 3500, 0.25)) * env(int(SR * 0.25), 0.05, 0.1, 0.5, 0.08) * 0.45
+    return space(mix(swoosh, at(_clang(1.0, 0.9), 0.2), at(_whir(0.3, 160, 70, 0.6), 0.2)), P["tail"] + 0.1, 1.0)
+
+
+def k_torque_clutch(P, d):  # Clutch: a lever slams and the gears lock with a ratchet
+    lever = _clang(0.7, 1.4, 0.25)
+    lock = mix(_ratchet(0.8, 5, 0.03), at(osc(sweep(90, 60, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.6, 0.15))
+    return space(mix(lever, at(lock, 0.06)), P["tail"] + 0.1, 0.9)
+
+
+def k_torque_lug_wrench(P, d):  # Lug Wrench: the jaw bites with a clank, then a winch hauls back
+    bite = _clang(0.8, 1.2, 0.2)
+    haul = mix(_ratchet(0.7, 8, 0.04, 1800.0), _whir(0.4, 120, 220, 0.6))
+    return space(mix(bite, at(haul, 0.1)), P["tail"] + 0.1, 0.9)
+
+
+def k_torque_redline(P, d):  # Redline: the flywheel screams up to overdrive with a grinding roar
+    spool = _whir(1.0, 80, 520, 1.2)
+    grind = bandpass(noise(1.0), 300, 2400) * env(int(SR * 1.0), 0.2, 0.3, 0.6, 0.3) * 0.25
+    stamp = osc(sweep(110, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.9
+    return space(mix(spool, grind, at(stamp, 0.35), at(_clang(0.5, 0.7), 0.35)), P["tail"] + 0.2, 1.2)
+
+
+def a_torque(P):  # Torque's spanner blow: a short swish and a thick clang
+    return space(mix(bandpass(noise(0.08), 400, 2500) * env(int(SR * 0.08), 0.01, 0.03, 0.4, 0.03) * 0.3, at(_clang(0.65, 1.0, 0.25), 0.05)), P["tail"], 0.8)
+
+
+def d_torque(P):  # Torque's death: the flywheel winds down and he crashes forward
+    wind = _whir(1.0, 200, 30, 1.0)
+    crash = mix(_clang(0.9, 0.6, 0.45), bandpass(noise(0.2), 200, 1800) * perc(int(SR * 0.2), decay=0.06) * 0.6)
+    return space(mix(wind, at(crash, 0.7)), P["tail"] + 0.25, 1.3)
+
+
+def p_torque_passive(P):  # Flywheel: a ratcheting wind-up as spin is stored
+    return space(mix(_ratchet(0.6, 4, 0.05, 2000.0), _whir(0.25, 100, 180, 0.5)), 0.15, 0.6)
+
+
+def k_klaxon_siren_pulse(P, d):  # Siren Pulse: a hard horn blast down the line
+    return space(mix(_horn(0.45, 300.0, 1.0), at(_horn(0.2, 360.0, 0.5), 0.3)), P["tail"] + 0.15, 1.1)
+
+
+def k_klaxon_red_light(P, d):  # Red Light: relays click and a low steady warning tone braces
+    clicks = mix(*[at(bandpass(noise(0.012), 2000, 7000) * perc(int(SR * 0.012), decay=0.003) * 0.5, 0.05 * k) for k in range(3)])
+    tone = lp2(osc(np.full(int(SR * 0.6), 220.0), shape="square") * env(int(SR * 0.6), 0.03, 0.1, 0.7, 0.2) * 0.14, 1400)
+    return space(mix(clicks, at(tone, 0.12), at(_clang(0.4, 1.3, 0.2), 0.12)), P["tail"] + 0.1, 0.9)
+
+
+def k_klaxon_all_hands(P, d):  # All Hands: heavy charging footfalls under a rising whoop
+    steps = mix(*[at(osc(sweep(120, 50, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.6, 0.12 * k) for k in range(4)])
+    return space(mix(steps, _siren(0.5, 500.0, 900.0, 1, 0.8), at(k_dash(P, 0.3) * 0.6, 0.05)), P["tail"] + 0.1, 1.0)
+
+
+def k_klaxon_red_alert(P, d):  # Red Alert: a full wailing siren that ends in a horn blast
+    return space(mix(_siren(1.2, 480.0, 960.0, 3, 1.0), at(_horn(0.5, 260.0, 1.0), 1.15), at(_clang(0.6, 0.7), 1.15)), P["tail"] + 0.25, 1.3)
+
+
+def a_klaxon(P):  # Klaxon's hammer-fist punch: a metal thump and a relay click
+    thump = osc(sweep(140, 60, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.06) * 0.8
+    return space(mix(thump, bandpass(noise(0.04), 500, 3500) * perc(int(SR * 0.04), decay=0.01) * 0.5, at(_ratchet(0.3, 1), 0.08)), P["tail"], 0.8)
+
+
+def d_klaxon(P):  # Klaxon's death: the siren slurs down and cuts out, then a heavy crash
+    n = int(SR * 0.9)
+    t = np.arange(n) / SR
+    slur = lp2(osc(700.0 * np.exp(-t * 2.2), shape="square") * env(n, 0.01, 0.2, 0.7, 0.2) * 0.14, 2200)
+    crash = mix(_clang(0.9, 0.6, 0.45), bandpass(noise(0.2), 200, 1800) * perc(int(SR * 0.2), decay=0.06) * 0.6)
+    return space(mix(slur, at(crash, 0.8)), P["tail"] + 0.25, 1.3)
+
+
+def p_klaxon_passive(P):  # Drawn Fire: a short alarm chirp on a taunted target
+    chirp = lambda f: lp2(osc(sweep(f, f * 1.4, 0.07), shape="square") * perc(int(SR * 0.07), decay=0.025) * 0.15, 2600)
+    return space(mix(chirp(700.0), at(chirp(900.0), 0.1)), 0.2, 0.6)
+
+
+PROFILES.update({
+    "torque": dict(pitch=0.65, wave="saw", band=(300, 4000), grit=3, tail=0.22, motif=m_flywheel, mg=0.8),
+    "klaxon": dict(pitch=0.75, wave="square", band=(400, 5000), grit=2, tail=0.25, motif=m_siren, mg=0.8),
+})
+OWN_ABILITIES["torque"] = {"Q": (k_torque_spanner_swing, 0.7), "W": (k_torque_clutch, 0.6), "E": (k_torque_lug_wrench, 0.7), "R": (k_torque_redline, 1.5)}
+OWN_ABILITIES["klaxon"] = {"Q": (k_klaxon_siren_pulse, 0.8), "W": (k_klaxon_red_light, 0.8), "E": (k_klaxon_all_hands, 0.8), "R": (k_klaxon_red_alert, 1.9)}
+OWN_ATTACK["torque"] = a_torque
+OWN_ATTACK["klaxon"] = a_klaxon
+OWN_DEATH["torque"] = d_torque
+OWN_DEATH["klaxon"] = d_klaxon
+PASSIVES.update({"torque": {"passive": p_torque_passive}, "klaxon": {"passive": p_klaxon_passive}})
+
+
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
     path = os.path.join(root, "data", cid + ".tres")

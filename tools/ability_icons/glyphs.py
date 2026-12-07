@@ -1623,6 +1623,83 @@ GLYPHS.update({
   + L('<path d="M20,64 L10,56 M108,64 L118,56 M64,62 L64,52"/>', 2.6, CRT),
 })
 
+# Torque: Kestrel juggernaut. A flywheel (ACC rim) and a giant spanner (WHT).
+SPANNER = "M58,112 L64,46 L54,36 L56,20 L66,30 L76,30 L86,20 L88,36 L78,46 L72,112 Z"
+def WHEEL(cx, cy, r, w=3):
+    return (S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', w) + RING(cx, cy, r - 5, 2.4, "ACC")
+            + L(f'<path d="M{cx - r + 6},{cy} L{cx + r - 6},{cy} M{cx},{cy - r + 6} L{cx},{cy + r - 6}"/>', 2, "WHT")
+            + DOT(cx, cy, 4))
+GLYPHS.update({
+# Flywheel: a big flywheel with spin arrows winding it up.
+"torque_passive":
+  HALO(64, 64, 36) + WHEEL(64, 64, 34, 3.5)
+  + L('<path d="M64,64 m-44,-12 a46,46 0 0 1 30,-34"/>', 3, "ACC") + arrow(40, 22, 52, 18, 3, "ACC", 7)
+  + L('<path d="M64,64 m44,12 a46,46 0 0 1 -30,34"/>', 3, "ACC") + arrow(88, 106, 76, 110, 3, "ACC", 7),
+# Spanner Swing: a spanner sweeping a wide arc.
+"torque_q":
+  S('<path d="M30,100 L84,40 L80,26 L92,22 L98,34 L106,40 L102,52 L90,48 L36,106 Z"/>', 3)
+  + L('<path d="M22,62 Q30,24 72,18"/>', 4, "ACC") + L('<path d="M16,82 Q18,44 50,26"/>', 2.6, "ACC")
+  + L('<path d="M98,74 L110,80 M92,88 L104,98"/>', 2.4, "WHT"),
+# Clutch: a lever pulled down beside a locked gear.
+"torque_w":
+  HALO(72, 70, 30)
+  + S(f'<path d="{hexa(72, 70, 28)[9:-3]}"/>', 3)
+  + RING(72, 70, 12, 3, "ACC") + DOT(72, 70, 4)
+  + L('<path d="M28,30 L42,88"/>', 4, "WHT") + DOT(28, 30, 7, "ACC")
+  + L('<path d="M34,100 L50,100 M100,30 L108,22 M104,44 L114,42"/>', 2.4, "ACC"),
+# Lug Wrench: the spanner jaw hooks an enemy and hauls it back.
+"torque_e":
+  S('<path d="M20,96 L70,58 L66,46 L76,40 L84,50 L96,50 L104,40 L110,54 L100,66 L88,66 L28,104 Z"/>', 3)
+  + RING(94, 34, 12, 2.6, "WHT")
+  + arrow(104, 92, 56, 110, 3.5, "ACC", 9)
+  + L('<path d="M110,82 L118,76 M112,100 L120,98"/>', 2.2, "ACC"),
+# Redline: the flywheel overspun, a tachometer needle in the red.
+"torque_r":
+  HALO(64, 70, 40)
+  + L('<path d="M20,90 A46,46 0 0 1 108,90"/>', 4, "WHT")
+  + L('<path d="M86,46 A46,46 0 0 1 108,90"/>', 6, "ACC")
+  + L('<path d="M64,90 L98,56"/>', 4, "ACC") + DOT(64, 90, 7)
+  + L('<path d="M26,62 L34,66 M44,40 L50,48 M64,32 L64,42"/>', 2.4, "WHT")
+  + F(star(104, 28, 10, 4, 6), "ACC"),
+})
+
+# Klaxon: Kestrel alarm robot. A beacon dome and horns (WHT), red alarm waves (ACC).
+GLYPHS.update({
+# Drawn Fire: a target reticle locked on, alarm arcs pulsing off it.
+"klaxon_passive":
+  HALO(64, 64, 26)
+  + RING(64, 64, 22, 3, "WHT") + DOT(64, 64, 6, "ACC")
+  + L('<path d="M64,30 L64,44 M64,84 L64,98 M30,64 L44,64 M84,64 L98,64"/>', 3, "WHT")
+  + L('<path d="M22,40 A50,50 0 0 1 40,20 M106,40 A50,50 0 0 0 88,20 M22,88 A50,50 0 0 0 40,108 M106,88 A50,50 0 0 1 88,108"/>', 3, "ACC"),
+# Siren Pulse: a horn blasting sound waves down a line.
+"klaxon_q":
+  S('<path d="M14,54 L34,54 L58,36 L58,92 L34,74 L14,74 Z"/>', 3)
+  + L('<path d="M70,46 Q78,64 70,82"/>', 3.5, "ACC")
+  + L('<path d="M84,36 Q96,64 84,92"/>', 3, "ACC")
+  + L('<path d="M98,28 Q114,64 98,100"/>', 2.6, "ACC"),
+# Red Light: a beacon locked solid red behind a raised guard.
+"klaxon_w":
+  HALO(64, 50, 28)
+  + S('<path d="M40,64 Q40,26 64,26 Q88,26 88,64 Z"/>', 3)
+  + F('<path d="M48,62 Q48,36 64,36 Q80,36 80,62 Z"/>', "ACC")
+  + S('<rect x="32" y="64" width="64" height="12" rx="3"/>', 3)
+  + S('<path d="M30,86 L98,86 L94,110 L34,110 Z"/>', 3)
+  + L('<path d="M22,40 L30,44 M106,40 L98,44 M64,12 L64,20"/>', 2.6, "WHT"),
+# All Hands: a heavy shoulder charge with speed lines into a reticle.
+"klaxon_e":
+  S('<path d="M38,40 L74,40 L82,58 L74,90 L38,90 L30,64 Z"/>', 3)
+  + L('<path d="M10,50 L26,50 M6,66 L24,66 M10,82 L26,82"/>', 3, "WHT")
+  + RING(102, 64, 14, 3, "ACC") + DOT(102, 64, 4, "ACC")
+  + L('<path d="M82,64 L88,64"/>', 3, "ACC"),
+# Red Alert: a spinning beacon throwing red rings across the ground.
+"klaxon_r":
+  f'<ellipse cx="64" cy="96" rx="52" ry="16" fill="none" stroke="ACC" stroke-width="3" filter="url(#g1)"/>'
+  + f'<ellipse cx="64" cy="96" rx="34" ry="10" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="6 4" filter="url(#g1)"/>'
+  + HALO(64, 50, 24)
+  + S('<path d="M48,70 Q48,34 64,34 Q80,34 80,70 Z"/><rect x="42" y="70" width="44" height="10" rx="3"/>', 3)
+  + L('<path d="M64,34 L64,18 M40,40 L26,28 M88,40 L102,28 M34,60 L18,58 M94,60 L110,58"/>', 3, "ACC"),
+})
+
 # Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
 SIL = "#E8F0F2"
 GLYPHS.update({
