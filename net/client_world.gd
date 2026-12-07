@@ -172,6 +172,7 @@ func _boot() -> void:
 	if not watching and not net.replaying:
 		var vote_box := SurrenderBanner.new()
 		vote_box.net = net
+		vote_box.scene = self
 		add_child(vote_box)
 	_started = true
 	if not net.replaying:
