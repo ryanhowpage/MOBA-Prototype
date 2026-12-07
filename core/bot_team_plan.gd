@@ -72,7 +72,7 @@ func update(bots: Array) -> void:
 		return
 	_next_update = now + UPDATE_EVERY
 	_remember_visible_economy()
-	var tune := BotTuning.get_rules()
+	var tune := BotTuning.for_team(team)
 	var was := objective
 	_pick_objective(tune)
 	if objective == "":
@@ -393,7 +393,7 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 
 ## Its side lost the fight at the objective: everyone stays away a while.
 func give_up() -> void:
-	backoff_until = Game.match_time + BotTuning.get_rules().give_up_seconds
+	backoff_until = Game.match_time + BotTuning.for_team(team).give_up_seconds
 
 
 ## Members of the squad (alive) within `r` of the objective.
