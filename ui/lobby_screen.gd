@@ -59,6 +59,7 @@ var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
 var _spire_panel := preload("res://ui/spire_select.gd").new()
+var _resume_draft: Button
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
@@ -95,6 +96,8 @@ func _ready() -> void:
 
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
+	var delay_control := PauseBanner.make_delay_control(net)
+	_comp_row.add_sibling(delay_control)
 	if not net.is_client():
 		_back_to_menu("Not Connected To A Server.")
 		return
@@ -308,6 +311,9 @@ func _build() -> void:
 	buttons.add_child(_start_btn)
 	_lock_btn = _button("Lock In  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
+	_resume_draft = _button("Resume Draft", func(): net.send_pause(false))
+	_resume_draft.hide()
+	buttons.add_child(_resume_draft)
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating))
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
@@ -590,7 +596,7 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
 	# Our pick is locked or taken by someone else: drop the selection.
-	if _selected != "" and _taken().has(_selected):
+	if _selected != "" and (_taken().has(_selected) or _series_locked(_selected)):
 		_selected = ""
 	_refresh()
 
@@ -686,6 +692,7 @@ func _refresh() -> void:
 	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
 	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and (l.get("admin", false) and not l.get("referees", []).is_empty() if l.get("comp", {}).get("draft") == "tournament" else _is_leader())
+	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
 	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
@@ -772,6 +779,10 @@ func _draw_teams(drafting: bool) -> void:
 			var seat: Dictionary = seats[t][s]
 			var you: bool = t == l.get("team", -1) and s == l.get("seat", -1)
 			var who: String = seat.name if seat.peer != 0 else "Bot"
+			if seat.get("held", false):
+				who = seat.name + " (disconnected)"
+			elif seat.peer == 0 and l.get("comp", {}).get("draft") == "tournament":
+				who = "Open"
 			if you:
 				who += " (you)"
 			var line := ""
@@ -912,6 +923,9 @@ func _update_banner() -> void:
 						_status.text = "%s is picking  (%d s)" % [_team_title(t), secs]
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
+			if st.get("pick_paused", false) and not st.active.is_empty():
+				var pending: Array = st.active[0]
+				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name
 			if st.get("tournament", false):
 				var reserves: Array = st.get("reserve", [])
 				for t in reserves.size():

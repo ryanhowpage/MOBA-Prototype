@@ -2,6 +2,22 @@
 set -eu
 case "$INST" in main|beta) ;; *) exit 2;; esac
 cd "/opt/moba/$INST"
-exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64 --headless -- --server "--port=$1" \
+port=$1
+set --
+[ "${TOURNAMENT:-false}" != true ] || set -- "$@" --tournament
+[ -z "${SERIES:-}" ] || set -- "$@" "--series=$SERIES"
+[ -z "${TEAM_NAMES:-}" ] || set -- "$@" "--team-names=$TEAM_NAMES"
+[ -z "${PASSWORD:-}" ] || set -- "$@" "--password=$PASSWORD"
+[ -z "${ADMIN_PASSWORD:-}" ] || set -- "$@" "--admin-password=$ADMIN_PASSWORD"
+[ -z "${SPECTATOR_DELAY:-}" ] || set -- "$@" "--spectator-delay=$SPECTATOR_DELAY"
+case "${OFFICIAL:-}" in
+    true) set -- "$@" --official ;;
+    false) set -- "$@" --no-official ;;
+esac
+case "${FEARLESS:-}" in
+    true) set -- "$@" --fearless ;;
+    false) set -- "$@" --no-fearless ;;
+esac
+exec /usr/bin/stdbuf -oL -eL ./MOBA.x86_64 --headless -- --server "--port=$port" \
     "--map=$MAP" "--team-size=$TEAM_SIZE" "--max-players=10" "--match-name=$MATCH_NAME" \
-    "--status-file=/run/moba/$1.json" "--exit-when-idle=$IDLE_EXIT" --record
+    "--status-file=/run/moba/$1.json" "--exit-when-idle=$IDLE_EXIT" --record "$@"

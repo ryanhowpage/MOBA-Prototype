@@ -24,7 +24,7 @@ func _start() -> void:
 			_port = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--results-dir="):
 			_results_dir = a.get_slice("=", 1)
-	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+	get_tree().create_timer(395.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
@@ -48,6 +48,10 @@ func _partner() -> void:
 	pilot.press_start = false
 	add_child(pilot)
 	_net.start_client("127.0.0.1", _port)
+	var long_pause := await _until(func(): return _net.lobby.get("comp", {}).get("pause_elapsed", 0.0) > 300.0, 350.0)
+	_check(long_pause and Game.paused, "official team pause stays frozen past 300 seconds")
+	_net.send_pause(false)
+	_check(await _until(func(): return _notices.has("Only the pausing team or a referee can resume an official match."), 4.0), "opponent cannot resume an official pause")
 	var held := await _until(func():
 		for row in _net.lobby.get("seats", []):
 			for seat in row:
@@ -87,11 +91,14 @@ func _run() -> void:
 
 	_net.send_start()
 	_check(await _until(func(): return _notices.has("Every seat must be filled for a tournament match"), 5.0), "empty seats refuse referee start")
+	_net.leave()
+	await get_tree().create_timer(0.5).timeout
+	_net.join_password = "pw"
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
 	pilot.press_start = false
 	add_child(pilot)
-	pilot._on_lobby(_net.lobby)
+	_net.start_client("127.0.0.1", _port)
 	if not await _until(func(): return _net.my_champ_id != 0, 120.0):
 		_check(false, "the draft finished and gave us a Voyager")
 		_finish()
@@ -109,7 +116,7 @@ func _run() -> void:
 	var me := int(_net.my_champ_id)
 	_net.send_pause(true)
 	var paused := await _until(func(): return _net.lobby.get("comp", {}).get("paused", false), 5.0)
-	_check(paused and Game.paused, "the referee pauses the match")
+	_check(paused and Game.paused, "the team pauses the official match")
 	await get_tree().create_timer(0.5).timeout
 	var before := _positions()
 	var t0: float = _net._private_whole.get("match_time", 0.0)
@@ -123,6 +130,8 @@ func _run() -> void:
 	_check(moved == 0, "nothing moves while paused (%d of %d units moved)" % [moved, before.size()])
 	var t1: float = _net._private_whole.get("match_time", 0.0)
 	_check(absf(t1 - t0) < 0.2, "the match clock stops (%.1f -> %.1f)" % [t0, t1])
+	var past_budget := await _until(func(): return _net.lobby.comp.pause_elapsed >= 305.0, 340.0)
+	_check(past_budget and Game.paused and _net.lobby.comp.resume_left < 0.0, "official pause has no automatic resume")
 	_net.send_pause(false)
 	var resumed := await _until(func(): return not _net.lobby.get("comp", {}).get("paused", true), 8.0)
 	_check(resumed and not Game.paused, "resume counts down and play starts again")
@@ -136,6 +145,7 @@ func _run() -> void:
 	_check(moved > 0, "units move again after the pause (%d)" % moved)
 	_check(me != 0, "")
 
+	_net.join_password = "ref"
 	var original_team := _net.my_team
 	var original_seat: int = _net.lobby.seat
 	_net.leave()

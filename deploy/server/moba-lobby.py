@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """List game instances and allocate one systemd service per extra match."""
 import json
+import math
 import os
+import re
+import tempfile
 import subprocess
 import threading
 import time
@@ -18,6 +21,49 @@ class Refusal(Exception):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
+                "password": str, "admin_password": str, "fearless": bool}
+
+
+def match_options(body):
+    options = {}
+    for key, expected in OPTION_TYPES.items():
+        if key not in body:
+            continue
+        value = body[key]
+        if key == "spectator_delay":
+            if type(value) not in expected or not 0 <= value <= 600 or not math.isfinite(value):
+                raise Refusal(400, "Invalid spectator_delay")
+        elif type(value) is not expected:
+            raise Refusal(400, f"Invalid {key}")
+        if key == "team_names":
+            if len(value) > (3 if body["map"] == "delta" else 2) or not all(
+                    isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
+                raise Refusal(400, "Invalid team_names")
+            value = ",".join(value)
+        elif key == "series" and value not in (1, 3, 5):
+            raise Refusal(400, "Invalid series")
+        elif expected is str and not all(ch.isprintable() for ch in value):
+            raise Refusal(400, f"Invalid {key}")
+        options[key.upper()] = str(value).lower() if expected is bool else str(value)
+    return options
+
+
+def write_match_env(path, values):
+    # systemd EnvironmentFile double quotes preserve spaces. Escape literal
+    # quotes and backslashes. Replace the old config with a private file.
+    fd, name = tempfile.mkstemp(dir=path.parent)
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            for key, value in values.items():
+                escaped = value.replace('\\', '\\\\').replace('"', '\\"')
+                stream.write(f'{key}="{escaped}"\n')
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class Lobby:
@@ -52,7 +98,7 @@ class Lobby:
         extras = [m for m in matches if m["port"] != self.default]
         for number, match in enumerate(extras, 2):
             match["name"] = f"Match {number}"
-        reusable = [m for m in extras if not self.draining(m["port"])]
+        reusable = [m for m in extras if not self.draining(m["port"]) and not self.configured(m["port"])]
         used_ports = {m["port"] for m in matches}
         free = any(p not in used_ports and not self.draining(p) for p in self.ports)
         return dict(build=default.get("build", ""), protocol=default.get("protocol", 0),
@@ -86,18 +132,28 @@ class Lobby:
     def draining(self, port):
         return (self.directory / f"{port}.drain").exists()
 
+    def configured(self, port):
+        try:
+            lines = (self.directory / f"{port}.env").read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return False
+        return any(line.partition("=")[0].lower() in OPTION_TYPES for line in lines)
+
     def create(self, body):
-        if not isinstance(body, dict) or set(body) != {"map", "team_size"}:
+        if not isinstance(body, dict) or not {"map", "team_size"} <= body.keys() or body.keys() - {"map", "team_size"} - OPTION_TYPES.keys():
             raise Refusal(400, "Expected map and team_size")
         map_id, size = body["map"], body["team_size"]
         if not isinstance(map_id, str) or type(size) is not int or not 1 <= size <= MAP_SIZES.get(map_id, 0):
             raise Refusal(400, "Invalid Map Or Team Size")
+        options = match_options(body)
         with self.allocation():
             matches = self.listing()["matches"]
             if not any(m["port"] == self.default for m in matches):
                 raise Refusal(503, "Default Match Unavailable")
-            empty = self.empty([m for m in matches if m["port"] != self.default and not self.draining(m["port"])])
-            if empty:
+            empty = self.empty([m for m in matches if m["port"] != self.default and not self.draining(m["port"]) and not self.configured(m["port"])])
+            # A running match cannot change its flags or credentials. Keep
+            # configured instances out of the generic reuse pool as well.
+            if empty and not options:
                 return {"port": empty["port"], "name": empty["name"]}
             used = {m["port"] for m in matches}
             if len(matches) >= self.cap:
@@ -111,7 +167,7 @@ class Lobby:
             number = next(n for n in range(2, len(matches) + 3) if f"Match {n}" not in names)
             name = f"Match {number}"
             env = self.directory / f"{port}.env"
-            env.write_text(f"MAP={map_id}\nTEAM_SIZE={size}\nMATCH_NAME='{name}'\n")
+            write_match_env(env, {"MAP": map_id, "TEAM_SIZE": str(size), "MATCH_NAME": name, **options})
             unit = f"moba-match@{port}"
             deadline = time.monotonic() + 25
             try:
