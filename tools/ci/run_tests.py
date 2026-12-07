@@ -94,6 +94,7 @@ ONLINE: dict[str, list[dict]] = {
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_smoke": [srv(SERVER), bg(t("client_smoke"), "--stay=40"), run(t("spectator_smoke"))],
+	"watch_bots_smoke": [srv(SERVER), run(t("watch_bots_smoke"))],
 	# client_smoke only plays the match being recorded (its own checks stop
 	# when the quick-end server ends the match), so it runs in the background
 	# and the test waits for the server to save the replay.
@@ -151,7 +152,7 @@ ONLINE: dict[str, list[dict]] = {
 SERVER_ONLY = {
 	"server_smoke", "client_smoke", "combat_text_online_smoke", "delta_online_smoke",
 	"map_choice_smoke", "team_buff_online_smoke", "restart_smoke", "spectator_smoke",
-	"replay_smoke", "replay_share_smoke", "tournament_online_smoke",
+	"replay_smoke", "replay_share_smoke", "tournament_online_smoke", "watch_bots_smoke",
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.

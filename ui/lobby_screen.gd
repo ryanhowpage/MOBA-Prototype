@@ -21,6 +21,8 @@ extends Control
 ## draft shows as no team sees it, so bans stay hidden until the ban turn
 ## ends. Clicking a free seat, or Play, takes a seat again (lobby only).
 ## When the match starts a spectator opens the match view like a player.
+## With no player seated, a spectator gets Watch Bots in place of Start Now:
+## every seat is a bot, the full draft runs, and the spectators watch it.
 ##
 ## Competition row (net/competition.gd), under the map row: the draft format
 ## (Standard or Tournament: one ban at a time, two ban phases), the series
@@ -679,7 +681,14 @@ func _refresh() -> void:
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
-	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and _is_leader()
+	# Watch Bots: a spectator in a lobby with no player seated starts a match
+	# of bots only (the server's rpc_lobby_start), to watch the draft and match.
+	var watch_bots: bool = watching and bool(l.get("can_watch_bots", false))
+	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and (_is_leader() or watch_bots)
+	_start_btn.text = "Watch Bots" if watch_bots else "Start Now"
+	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
+	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
+		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
 	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
