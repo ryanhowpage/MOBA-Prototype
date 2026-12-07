@@ -16,6 +16,8 @@ extends CanvasLayer
 
 const NODE_NAME := "ReplayPlayer"
 const CLIENT_SCENE := "res://net/client.tscn"
+## Space below the spectator scoreboard reserved for the playback controls.
+const STRIP_HEIGHT := 30.0
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 ## The DedicatedServer client handlers a replay may call.
 const HANDLERS := ["_lobby", "_draft", "_welcome", "_spawn", "_gone", "_snapshot", "_roster",
@@ -65,8 +67,8 @@ func _ready() -> void:
 	_strip.anchor_right = 1.0
 	_strip.anchor_top = 1.0
 	_strip.anchor_bottom = 1.0
-	_strip.offset_top = -58
-	_strip.offset_bottom = -36
+	_strip.offset_top = -STRIP_HEIGHT
+	_strip.offset_bottom = -8
 	_strip.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_strip.add_theme_constant_override("outline_size", 5)
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
