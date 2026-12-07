@@ -75,7 +75,7 @@ extends Node
 ##   Spire; The Delta is three teams of up to three, default three) and
 ##   --team-size the champions per team on it; the lobby leader can change
 ##   both between matches.
-##   --quick-draft (short lobby countdown, instant bot picks: for testing)
+##   --quick-draft (short lobby countdown, instant bot picks, no bot bans: for testing)
 
 signal connected_to_server
 ## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
@@ -647,6 +647,9 @@ func _read_args() -> void:
 				draft_rules.final_time = 0.5
 				draft_rules.spire_personal_time = 0.5
 				draft_rules.bot_pick_delay = 0.0
+				# No bot bans either: a test client's Voyager (often a strong
+				# one, like the autopilot's Flashpoint) must never be banned.
+				draft_rules.bot_ban_top = 0
 				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
 
 
