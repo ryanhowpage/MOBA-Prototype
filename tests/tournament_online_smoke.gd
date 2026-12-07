@@ -60,6 +60,8 @@ func _partner() -> void:
 		return false, 100.0)
 	_check(held and Game.paused, "disconnect holds the named seat and pauses the match")
 	await _until(func(): return _net.winner_team >= 0, 60.0)
+	# Keep the results session occupied while the referee reconnects as a spectator.
+	await _until(func(): return "Results Spectator" in _net.lobby.get("spectators", []), 10.0)
 	_finish()
 
 
@@ -157,6 +159,7 @@ func _run() -> void:
 	var drafts := _drafts.size()
 	_net.rpc_remake.rpc_id(1)
 	_check(await _until(func(): return _welcomes > welcomes, 10.0) and _drafts.size() == drafts and int(_net.lobby.comp.games) == 0, "remake starts the same matchup without draft or series credit")
+	await get_tree().create_timer(1.5).timeout
 	_net.rpc_set_winner.rpc_id(1, original_team)
 	# The referee decision counts exactly once.
 	if not await _until(func(): return _net.winner_team >= 0, 60.0):
@@ -176,6 +179,22 @@ func _run() -> void:
 			_check(parsed is Dictionary and parsed.get("decided_by") == "referee" and parsed.fearless and parsed.used_voyagers[original_team].has(pilot.locked) and parsed.teams[0].name == "Comets" and parsed.draft.format == "tournament"
 				and parsed.teams[0].players.size() >= 1 and parsed.draft.picks.size() == int(_net.lobby.get("team_count", 2)) and parsed.teams.size() == parsed.draft.picks.size(),
 				"it names the teams, the draft and every player")
+	var duration := _net.final_match_seconds
+	_check(duration > 0.0, "match result includes the elapsed game time")
+	_net.leave()
+	PlayerProfile._cached = "Results Spectator"
+	_net.join_password = "pw"
+	_net.want_spectate = true
+	_net.start_client("127.0.0.1", _port)
+	var received := await _until(func(): return _net.watch_ready and _net.winner_team >= 0, 8.0)
+	_check(received and is_equal_approx(_net.final_match_seconds, duration),
+		"a late spectator receives the same final duration as a player")
+	if received:
+		var world: ClientWorld = (load("res://net/client.tscn") as PackedScene).instantiate()
+		add_child(world)
+		var shown := await _until(func(): return world._spec_hud != null and world._spec_hud._post_game != null, 3.0)
+		_check(shown and is_equal_approx(world._spec_hud._post_game.match_seconds, duration),
+			"the spectator results screen displays the completed match clock")
 	_finish()
 
 

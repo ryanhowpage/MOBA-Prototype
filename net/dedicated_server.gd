@@ -252,8 +252,9 @@ signal disconnected
 ## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
 ## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
 ## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
-## 100 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
-const PROTOCOL_VERSION := 100
+## 100 includes the final match clock in results for late spectators.
+## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
+const PROTOCOL_VERSION := 101
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -522,6 +523,7 @@ var _private_key_seq := {}
 ## kept but not shown).
 var _private_have_whole := false
 var last_roster: Array = []
+var final_match_seconds := 0.0
 var winner_team := -1
 ## Client: our team's surrender vote, as SurrenderVote.view() gives it
 ## ({active: false} or {} when none is running).
@@ -2960,11 +2962,12 @@ func _on_match_ended(team: int) -> void:
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
-	_last_result = [team, rows]
+	var duration := Game.match_time
+	_last_result = [team, rows, duration]
 	for id in _peers:
-		_match_over.rpc_id(id, team, rows, draft_rules.results_time)
+		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)
 	for id in _watchers():
-		_send(id, &"_match_over", [team, rows, draft_rules.results_time])
+		_send(id, &"_match_over", [team, rows, draft_rules.results_time, duration])
 	phase = PHASE_RESULTS
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
@@ -3328,8 +3331,8 @@ func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	_assign_ids()
 	if newcomer:
 		_welcome.rpc_id(peer_id, 0, -1)
-		if phase == PHASE_RESULTS and _last_result.size() == 2:
-			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0))
+		if phase == PHASE_RESULTS and _last_result.size() == 3:
+			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0), _last_result[2])
 	else:
 		_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
@@ -3950,6 +3953,7 @@ func _clear_client_state() -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 
@@ -4126,6 +4130,7 @@ func _lobby(info: Dictionary) -> void:
 		_private_key_seq = {}
 		_private_have_whole = false
 		winner_team = -1
+		final_match_seconds = 0.0
 		final_stats = []
 	lobby_received.emit(info)
 
@@ -4153,6 +4158,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 	my_champ_id = champ_id
@@ -4342,7 +4348,8 @@ func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _match_over(team: int, stats: Array, results_seconds: float) -> void:
+func _match_over(team: int, stats: Array, results_seconds: float, duration: float) -> void:
+	final_match_seconds = duration
 	final_stats = stats
 	results_time = results_seconds
 	winner_team = team
