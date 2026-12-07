@@ -75,6 +75,9 @@ func close() -> void:
 func tick() -> void:
 	if _file == null or Game.world == null or Game.match_time < _next_sample:
 		return
+	# Vision is built by the simulation. Wait for it without advancing its cache.
+	if Game.vision == null or Game.vision.serial == 0:
+		return
 	var now: float = Game.match_time
 	_next_sample = (floorf(now / SAMPLE_SECONDS) + 1.0) * SAMPLE_SECONDS
 	var visible_by_team := {}
@@ -106,7 +109,7 @@ func tick() -> void:
 			c.decision_order.connect(observer)
 		if not c.alive:
 			continue
-		var inferred: int = _orders.get(c, Choice.HOLD)
+		var inferred := _inferred_choice(c)
 		var bot = bots.get(c)
 		var row := [now, c.team, c.data.resource_path.get_file().get_basename(), bot != null, c.level,
 			_features(c, visible_by_team[c.team], fronts[c.team]), _label(bot) if bot != null else inferred]
@@ -117,6 +120,10 @@ func tick() -> void:
 	if now - _last_flush >= CHUNK_SECONDS:
 		_flush_chunk()
 		_last_flush = now
+
+
+func _inferred_choice(c: Champion) -> int:
+	return _orders.get(c, Choice.RECALL if c.is_recalling() else Choice.HOLD)
 
 
 func _order(kind: StringName, value: Variant, c: Champion) -> void:
@@ -135,6 +142,7 @@ func _order(kind: StringName, value: Variant, c: Champion) -> void:
 				elif value is Minion or value.is_monster:
 					choice = Choice.FARM
 		&"cast", &"move":
+			var aim: Vector3 = value.point if kind == &"cast" else value
 			var home: Vector3 = Game.map_info.get(c.team, {}).get("fountain", c.spawn_point)
 			for u in Game.units:
 				if not is_instance_valid(u) or not u.alive or u.team == c.team:
@@ -148,7 +156,7 @@ func _order(kind: StringName, value: Variant, c: Champion) -> void:
 					break
 				if not u.is_champion:
 					continue
-				if kind == &"cast" and Game.flat_dist(value, u.global_position) <= u.radius + 1.0:
+				if kind == &"cast" and _aims_at(c, u, aim, value.ability):
 					choice = Choice.FIGHT
 					break
 				if kind == &"move" and Game.flat_dist(c.global_position, u.global_position) <= 16.0:
@@ -167,6 +175,25 @@ func _order(kind: StringName, value: Variant, c: Champion) -> void:
 	_orders[c] = choice
 
 
+static func _aims_at(c: Champion, enemy: Champion, aim: Vector3, ability: AbilityData) -> bool:
+	if Game.flat_dist(aim, enemy.global_position) <= enemy.radius + 1.0:
+		return true
+	if ability.kind not in ["skillshot", "channel_beam", "laser"]:
+		return false
+	var origin := c.global_position
+	var direction := origin.direction_to(aim)
+	if direction.is_zero_approx():
+		return false
+	var along := (enemy.global_position - origin).dot(direction)
+	if along < 0.0 or along > ability.cast_range:
+		return false
+	var travel := along / ability.speed if ability.kind == "skillshot" and ability.speed > 0 else 0.0
+	var predicted := enemy.global_position + enemy.velocity * (ability.delay + travel)
+	var projected := (predicted - origin).dot(direction)
+	return projected >= 0 and projected <= ability.cast_range and Game.flat_dist(
+		predicted, origin + direction * projected) <= enemy.radius + ability.width
+
+
 static func _objective_unit(u) -> bool:
 	return u is RelayBeast or u is SalvageDrone or (u is Monster and is_instance_valid(u.camp) and u.camp.is_major)
 
@@ -176,6 +203,29 @@ static func _label(bot) -> int:
 		return Choice.RECALL
 	if bot.champ.at_fountain():
 		return Choice.HOLD
+	if bot is JungleAI and bot.withdrawing:
+		return Choice.RETREAT
+	var action := _activity_choice(bot.note)
+	if action in [Choice.RECALL, Choice.RETREAT, Choice.OBJECTIVE]:
+		return action
+	var subaction: String = bot.note.trim_prefix("push_")
+	if subaction in ["cast", "ability"]:
+		var c: Champion = bot.champ
+		if c.is_channeling():
+			return Choice.HOLD
+		var target = bot.enemy
+		if not is_instance_valid(target) or not target.alive or not Game.can_see(c.team, target):
+			return Choice.HOLD
+		if c.dashing and c._dash_target.distance_to(c.spawn_point) < c.global_position.distance_to(c.spawn_point) \
+				and c._dash_target.distance_to(target.global_position) > c.global_position.distance_to(target.global_position):
+			return Choice.RETREAT
+		if target.is_champion:
+			return Choice.FIGHT
+		if _objective_unit(target):
+			return Choice.OBJECTIVE
+		if target.is_structure:
+			return Choice.PUSH
+		return Choice.FARM if target is Minion or target.is_monster else Choice.HOLD
 	if bot is JungleAI:
 		if is_instance_valid(bot.gank_target):
 			return Choice.FIGHT
@@ -184,14 +234,14 @@ static func _label(bot) -> int:
 			return Choice.OBJECTIVE
 		if (is_instance_valid(target) and target.is_monster) or is_instance_valid(bot.camp):
 			return Choice.FARM
-	return _activity_choice(bot.note)
+	return action
 
 
 static func _activity_choice(note: String) -> int:
 	if note != "push_wave":
 		note = note.trim_prefix("push_")
 	match note:
-		"fight", "cast", "ability", "trade", "press", "all_in", "dive_peel", "gank":
+		"fight", "trade", "press", "all_in", "dive_peel", "gank":
 			return Choice.FIGHT
 		"last_hit", "shove", "push_wave", "camp_hit", "camp_walk":
 			return Choice.FARM

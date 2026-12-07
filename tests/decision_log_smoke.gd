@@ -60,7 +60,7 @@ func _check_orders(log: DecisionLog) -> String:
 	c._tick_attack_move()
 	if c.attack_target != foe or log._orders.get(c) != DecisionLog.Choice.FIGHT:
 		return "attack-move did not record its acquired Voyager"
-	c.decision_order.emit(&"cast", foe.global_position)
+	c._record_cast_order(foe.global_position, AbilityData.new())
 	c.start_beam_channel(null, foe.global_position, AbilityData.new())
 	if log._orders.get(c) != DecisionLog.Choice.FIGHT:
 		return "starting the beam replaced the cast intent"
@@ -68,6 +68,34 @@ func _check_orders(log: DecisionLog) -> String:
 	c.stop()
 	if log._orders.get(c) != DecisionLog.Choice.HOLD:
 		return "an explicit stop did not replace the cast intent"
+	c.start_recall()
+	log._orders.clear()
+	if log._inferred_choice(c) != DecisionLog.Choice.RECALL:
+		return "ongoing recall fell back to hold"
+	c.cancel_recall()
+	c.global_position = Vector3.ZERO
+	foe.global_position = Vector3(6, 0, 2)
+	foe.velocity = Vector3(0, 0, -2)
+	var projectile := AbilityData.new()
+	projectile.kind = "skillshot"
+	projectile.speed = 6.0
+	projectile.cast_range = 10.0
+	if not DecisionLog._aims_at(c, foe, Vector3(10, 0, 0), projectile):
+		return "leading skillshot missed the predicted Voyager position"
+	var jungle := JungleAI.new()
+	jungle.champ = c
+	jungle.gank_target = foe
+	jungle.note = "objective"
+	var objective := DecisionLog._label(jungle)
+	jungle.note = "cast"
+	c.channel_left = 2.0
+	var transit := DecisionLog._label(jungle)
+	c.channel_left = -1.0
+	jungle.withdrawing = true
+	var retreat := DecisionLog._label(jungle)
+	jungle.free()
+	if objective != DecisionLog.Choice.OBJECTIVE or transit != DecisionLog.Choice.HOLD or retreat != DecisionLog.Choice.RETREAT:
+		return "stale gank target replaced the jungle decision"
 	return ""
 
 

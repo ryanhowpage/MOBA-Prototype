@@ -1920,7 +1920,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
-		decision_order.emit(&"cast", target_point)
+		_record_cast_order(target_point, a)
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2020,7 +2020,7 @@ func _tick_charge(delta: float) -> void:
 ## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
-	decision_order.emit(&"cast", target_point)
+	_record_cast_order(target_point, a)
 	var pet_was_up := pet_up()
 	if drogue_blackout:
 		DrogueKit.break_stealth(self)
@@ -2092,6 +2092,11 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+
+
+func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
+	if decision_order.has_connections():
+		decision_order.emit(&"cast", {"point": point, "ability": ability})
 
 
 # ------------------------------------------------------------ item actives
