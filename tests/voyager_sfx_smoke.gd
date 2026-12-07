@@ -111,11 +111,29 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		var stow_minion: Minion = null
+		if a.kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			_put(enemy, at + Vector3(1.6, 0, 0))
+			aim = enemy.global_position
+			await _wait(0.3)
+		if a.kind == "stow":
+			# Stow rides a lane minion: give her one to dive into.
+			stow_minion = Minion.new()
+			stow_minion.configure("melee", p.team)
+			stow_minion.acquire_range = 0.0
+			p.get_parent().add_child(stow_minion)
+			stow_minion.global_position = at + Vector3(-1.5, 0, 0)
+			stow_minion.set_process(false)
+			aim = stow_minion.global_position
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
 			p.release_charge(aim)
 		await _frames(3)
+		if stow_minion != null:
+			StowawayKit.leave(p, false)
+			stow_minion.queue_free()
 		if a.kind == "phase_change":
 			await _wait(a.delay + 0.1)
 		var want := "champions/%s_%s" % [id, Audio.form_slot(p, k.to_lower())]
