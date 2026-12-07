@@ -1224,7 +1224,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
-	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0:
+	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
+			and _spectators.is_empty() and _held_seats.is_empty():
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
 		return
@@ -3142,8 +3143,6 @@ func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 		_welcome.rpc_id(peer_id, 0, -1)
 		if phase == PHASE_RESULTS and _last_result.size() == 2:
 			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0))
-		elif spectator_delay > 0.0 and not _referees.has(peer_id):
-			_notice.rpc_id(peer_id, "Spectator delay is on: the match appears in %d s." % ceili(spectator_delay), DarkRelay.UI_LINE)
 	else:
 		_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
@@ -3193,6 +3192,9 @@ func _held_name_for(nm: String) -> String:
 	if nm == "" or _held_seats.has(nm):
 		return nm
 	var want := nm.to_lower()
+	for held in _held_seats:
+		if str(held).to_lower() == want:
+			return str(held)
 	for held in _held_seats:
 		var h := str(held).to_lower()
 		var cut := h.rfind(" ")

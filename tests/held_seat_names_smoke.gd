@@ -16,6 +16,7 @@ func _ready() -> void:
 	var s := DedicatedServer.new()
 	s._held_seats = {"Alice 2": [0, 1], "Bob": [1, 0]}
 	check(s._held_name_for("Bob") == "Bob", "a held name matches itself")
+	check(s._held_name_for("bob") == "Bob", "an unsuffixed held name matches in any case")
 	check(s._held_name_for("Alice") == "Alice 2", "Alice finds the seat held as Alice 2")
 	check(s._held_name_for("alice") == "Alice 2", "case doesn't matter")
 	check(s._held_name_for("Alicia") == "Alicia", "a different name finds nothing")
