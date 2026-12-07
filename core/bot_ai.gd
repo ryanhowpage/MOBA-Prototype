@@ -40,7 +40,10 @@ extends Node
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
 
-var champ = null
+var champ = null:
+	set(value):
+		champ = value
+		tune = BotTuning.for_team(value.team) if value != null else BotTuning.get_rules()
 ## The enemy champion it is currently focused on, re-picked every decision.
 var enemy = null
 ## Offset across the lane where it holds behind its wave, so teammates spread out.
