@@ -489,7 +489,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	var a: AbilityData = abilities.get(key)
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
-	if a != null and AbilityRunner.why_no_target(self, a, target_point) != "":
+	var recasting: bool = _recast_until.get(key, 0.0) > Game.match_time
+	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)

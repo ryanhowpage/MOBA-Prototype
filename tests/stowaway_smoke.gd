@@ -97,6 +97,13 @@ func _ready() -> void:
 	c.order_move(Vector3(-5, 0, 0))
 	await get_tree().process_frame
 	check(Game.flat_dist(c.global_position, m1.global_position) < 0.05, "move orders don't pull her out")
+	c.start_recall()
+	check(not c.is_recalling() and not c.can_start_interaction(), "no Recall or channels from inside a minion")
+	check(c.why_cannot_spell(0) != "", "no utility spells from inside a minion")
+	# Grounded, a recast can't hop (it would leave instead), so check the rule directly.
+	c.apply_grounded(0.5)
+	check(c.is_grounded() and c.can_cast("W") and not c.abilities.W.recast_moves_caster() and c.abilities.R.recast_moves_caster(), "grounded keeps Stow's recast (to leave) and blocks Breakout's burst")
+	c.grounded_time = 0.0
 
 	# Hop to another minion within 3 m (once), then a recast leaves.
 	check(c.cast("W", m2.global_position) and c.stow_carrier == m2 and c.stow_hops_left == 0, "a recast hops to another minion within 3 m")

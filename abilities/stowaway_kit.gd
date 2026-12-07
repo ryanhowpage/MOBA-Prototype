@@ -55,7 +55,9 @@ static func carrier_near(c, from: Vector3, point: Vector3, reach: float, exclude
 
 ## Jump Ship's reach right now: longer from inside a minion.
 static func leap_range(c, a: AbilityData) -> float:
-	return a.stowed_cast_range if stowed(c) else a.cast_range
+	# Online puppets don't know their carrier; the stowed flag (stow_left) does.
+	var riding: bool = stowed(c) or float(c.get("stow_left") if c.get("stow_left") != null else 0.0) > 0.0
+	return a.stowed_cast_range if riding else a.cast_range
 
 
 ## The marked Breakout target while the mark lasts, else null.
@@ -177,6 +179,7 @@ static func enter(c, a: AbilityData, m) -> void:
 	c.stow_until = Game.match_time + a.duration
 	c.stow_hops_left = a.hops
 	c.stow_ability = a
+	c.cancel_recall()
 	c.targetable = false
 	c.attack_target = null
 	c.move_target = null
@@ -191,7 +194,8 @@ static func enter(c, a: AbilityData, m) -> void:
 static func recast(c, a: AbilityData, point: Vector3) -> bool:
 	if not stowed(c):
 		return false
-	if c.stow_hops_left > 0:
+	# Grounded or rooted, she can only leave the minion in place.
+	if c.stow_hops_left > 0 and not c.is_grounded():
 		var m = carrier_near(c, c.stow_carrier.global_position, point, a.hop_range, c.stow_carrier)
 		if m != null and Game.flat_dist(m.global_position, point) <= 1.5 + m.radius:
 			c.stow_hops_left -= 1
