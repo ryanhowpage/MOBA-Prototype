@@ -122,6 +122,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "+%s%% attack speed for %s s. Meanwhile every strike you call lands %s s sooner, pending ones too." % [_ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), dur, _n(a.strike_cut)]
 		"evac":
 			s = "Dash %s m and leave a %s m zone where you started for %s s. Enemies inside are slowed by %d%% for %s s." % [rng, rad, dur, roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"spanner_swing":
+			s = "Swing through a 150-degree arc within %s m, dealing %s kinetic damage plus all stored spin to each enemy hit." % [rng, dmg]
+		"clutch":
+			s = "For %s s, block new crowd control, take 20%% less damage and walk 20%% faster toward nearby enemy Voyagers." % dur
+		"lug_wrench":
+			s = "Grab an enemy within %s m for %s kinetic damage plus stored spin. Pull it 2.5 m behind you over 0.5 s, then stun it on arrival." % [rng, dmg]
+		"redline":
+			s = "For %s s, ignore slows and roots, gain 15%% attack speed and double Flywheel capacity. Each attack deals %s kinetic damage plus one quarter of your spin in a %s m shockwave." % [dur, dmg, rad]
 		"pod_spike":
 			s = "Strike a %s m line in front of you for %s damage. Enemies whose back you stand in are hit again for %d%%." % [rng, dmg, roundi(a.back_hit_share * 100.0)]
 		"radar_blackout":

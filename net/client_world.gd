@@ -612,6 +612,10 @@ func _on_watch(state: Dictionary) -> void:
 		_apply_zerus(state.zerus_watch)
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
+	for id in state.get("torque_spins", {}):
+		var torque = _units.get(id)
+		if torque is Champion:
+			torque.spin = float(state.torque_spins[id])
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():
@@ -929,6 +933,8 @@ func _apply_private(me: Dictionary) -> void:
 		var mt = _units.get(int(me.get("bo_t", -1)))
 		c.stow_mark_target = mt if mt != null and is_instance_valid(mt) else null
 		c.stow_mark_until = float(me.get("bo_rc", 0.0))
+	if me.has("spin"):
+		c.spin = float(me.spin)
 	if me.has("orbit_ready") and DrogueKit.owns(c):
 		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
 		c.drogue_blackout = bool(me.get("blackout", false))

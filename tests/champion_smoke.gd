@@ -670,6 +670,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		"free_ride":
 			p.stow_crit_until = Game.match_time + pd.exit_crit_window
 			ok = is_equal_approx(p._forced_crit_mult(enemy), pd.exit_crit_mult) and p.stow_crit_until <= 0.0
+		"flywheel":
+			p.spin = 0.0
+			TorqueKit.damaged(p, 50.0, enemy)
+			ok = is_equal_approx(p.spin, 10.0)
 		"high_orbit":
 			p.drogue_combat_at = -100.0
 			var ready: bool = DrogueKit.orbit_ready(p)
@@ -1186,7 +1190,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		stow_minion.global_position = me - fwd * 1.5
 		stow_minion.set_process(false)
 		target = stow_minion.global_position
-	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
+	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1985,6 +1989,12 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, me) > 0.5, label + ": dashes away")
 			for n in zones:
 				n.queue_free()
+		"spanner_swing", "lug_wrench":
+			_check(enemy.hp < hp_before, label + ": deals damage on hit")
+		"clutch":
+			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
+		"redline":
+			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
 		"pod_spike":
 			await _wait(0.4)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])

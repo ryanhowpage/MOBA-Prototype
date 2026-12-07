@@ -96,6 +96,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
+		if a.kind == "lug_wrench":
+			_put(enemy, at + Vector3.RIGHT * 1.5)
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		_heard.clear()
 		_events.clear()

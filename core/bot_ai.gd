@@ -2436,6 +2436,23 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
+			"spanner_swing":
+				var aim = TorqueKit.swing_aim(champ, a)
+				if aim != null:
+					return champ.cast(k, aim)
+			"clutch":
+				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
+					return champ.cast(k, champ.global_position)
+			"lug_wrench":
+				var lowest = null
+				for unit in TorqueKit.targets(champ, champ.global_position, a.cast_range, true):
+					if unit.is_champion and (lowest == null or unit.hp < lowest.hp):
+						lowest = unit
+				if lowest != null:
+					return champ.cast(k, lowest.global_position)
+			"redline":
+				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
+					return champ.cast(k, champ.global_position)
 			"pod_spike":
 				if dist <= a.cast_range + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)

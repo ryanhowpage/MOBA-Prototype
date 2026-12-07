@@ -272,6 +272,12 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 **Ties:** Drydock and Crucible hold Kestrel's foundry front; Vigil's shards and Crucible's glass resonate.
 
+## Torque, The Drill Rig
+
+Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.
+
+He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him.
+
 ## Drogue, The Drop-Pod Jumper
 
 | Class | Faction | Base | Bonds |

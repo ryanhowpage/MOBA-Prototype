@@ -62,6 +62,11 @@ const RECIPES := {
 	"passive:payload": ["8A9A5B", "FF3B30", "designator", "", "crown", ""],
 	"passive:payload/paint": ["B0C078", "FF3B30", "designator", "", "ring", ""],
 	"passive:payload/strike": ["E8F0C0", "FF3B30", "designator", "", "nova", ""],
+	"torque:Q": ["7A4A12", "FFB000", "steam", "spokes", "burst", ""],
+	"torque:W": ["AA660F", "FFBA32", "steam", "hex", "ring", ""],
+	"torque:E": ["D78921", "FFDC78", "steam", "cracks", "implode", ""],
+	"torque:R": ["FF9D00", "FFE688", "steam", "spokes", "nova", ""],
+	"passive:torque": ["AB631C", "FFB000", "steam", "", "spiral", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],

@@ -2129,6 +2129,8 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["paint_rc"] = c._recast_until.get("Q", 0.0)
 		state["paint_left"] = c.payload_paint_left
 		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
+	if TorqueKit.owns(c):
+		state["spin"] = roundi(c.spin)
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
@@ -2144,6 +2146,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.
+static func _torque_spins() -> Dictionary:
+	var spins := {}
+	for u in Game.units:
+		if u is Champion and TorqueKit.owns(u) and u.has_meta("net_id"):
+			spins[u.get_meta("net_id")] = roundi(u.spin)
+	return spins
+
+
 static func _breach_surges(team: int) -> Dictionary:
 	var result := {}
 	for u in Game.units:
@@ -3166,7 +3176,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		"pool_gold": pool, "pool_unlocked": unlocked, "torque_spins": _torque_spins(), "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

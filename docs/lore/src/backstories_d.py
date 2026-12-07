@@ -1,6 +1,7 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
+"torque": dict(base="Kestrel mining rig", ties="Kestrel deep-core mining crews.", story=["Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.", "He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him."]),
 "summit": dict(
 	base="Prime Gate",
 	ties="Surveys landing sites for Home.",

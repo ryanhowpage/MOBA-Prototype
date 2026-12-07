@@ -418,6 +418,10 @@ var payload_paint_hits := {}
 var payload_strike_hit: AbilityData = null
 ## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
 ## Orbit), Radar Blackout's empowered attack, and Drop's target.
+var spin := 0.0
+var spin_combat_at := -100.0
+var torque_stunned_until := -100.0
+var clutch_time := 0.0
 var drogue_combat_at := -100.0
 var drogue_orbit_shown := false
 var drogue_blackout := false
@@ -1313,6 +1317,8 @@ func _simulate(delta: float) -> void:
 
 	if lock_time > 0.0 or flare_time > 0.0:
 		DuelKits.tick(self, delta)
+	if TorqueKit.owns(self) and not puppet:
+		TorqueKit.tick(self, delta)
 	if eclipse_kit:
 		EclipseKits.tick(self, delta)
 	if drogue_drop_target != null:
@@ -3560,6 +3566,8 @@ func _on_attack_landed(target, amount: float) -> void:
 		zerus.attack_landed(self, target)
 	if VelaKit.owns(self):
 		VelaKit.attack_landed(self, target)
+	if redline_time > 0.0:
+		TorqueKit.attack_landed(self, target)
 	if drogue_blackout:
 		DrogueKit.attack_landed(self, target)
 	# Razorwire Plating on the target wounds us before our lifesteal heals.
@@ -3639,6 +3647,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if amount > 0.0 and TorqueKit.owns(self):
+		spin_combat_at = Game.match_time
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
@@ -3743,6 +3753,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	if TorqueKit.owns(self):
+		torque_stunned_until = Game.match_time + stun_time
 	cancel_recall()
 	if inventory != null and not puppet:
 		inventory.on_hard_cc()
@@ -3897,6 +3909,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 
 func _on_damaged(_amount: float, _source) -> void:
 	cancel_recall()
+	if TorqueKit.owns(self):
+		TorqueKit.damaged(self, _amount, _source)
 	if _amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, _source)
 	if _amount > 0.0:
@@ -3936,6 +3950,9 @@ func _on_death(killer) -> void:
 		recalculate_stats()
 	if PayloadKit.owns(self):
 		PayloadKit.on_death(self)
+	spin = 0.0
+	clutch_time = 0.0
+	redline_time = 0.0
 	if DrogueKit.owns(self):
 		DrogueKit.on_death(self)
 	if StowawayKit.owns(self) or stow_carrier != null:

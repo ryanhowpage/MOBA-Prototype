@@ -222,7 +222,7 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(4, 0, 0))
+		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana

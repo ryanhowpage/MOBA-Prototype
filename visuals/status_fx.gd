@@ -31,7 +31,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"nightmarked", "magnetized",
 	"overclocked",
 	"eclipsed", "shield_locked", "drop_marked",
-	"stowed", "stow_carrying"]
+	"stowed", "stow_carrying", "clutch", "redline"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -101,6 +101,8 @@ const FLAGS2 := {
 	"eclipsed": [22, "heal_block_time"],
 	"shield_locked": [23, "shield_lock_time"],
 	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"clutch": [10, "clutch_time"],
+	"redline": [21, "redline_time"],
 	"drop_marked": [20, "drop_marked_until"],
 	# Stowaway riding inside a minion (on her), and the minion carrying her
 	# (bits 6-7 of the Sable/Ferrite/Redshift block, which they left unused).
@@ -148,6 +150,7 @@ const COLORS := {
 	"fed": Color("9C8CFF"),
 	"night": Color("5F7BFF"),
 	"dual": Color("FFE6A0"),
+	"clutch": Color("FFB000"), "redline": Color("FF6200"),
 	"drop_marked": Color("FF8A3D"),
 	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
@@ -927,6 +930,8 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "petal", "col": Color(c, 0.5), "sphere": 0.45 * sc, "pos": chest * 0.6, "amount": 8,
 				"life": 0.8, "speed": 0.35, "dir": Vector3.UP, "spread": 25.0, "size": 0.12})
 			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.32, "shard", head + Vector3(0, 0.3, 0)))
+		"clutch", "redline":
+			_emit(n, {"tex": "ring" if id == "clutch" else "slash", "col": c, "pos": head, "amount": 4, "life": 0.5, "speed": 0.0, "size": 0.8})
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.

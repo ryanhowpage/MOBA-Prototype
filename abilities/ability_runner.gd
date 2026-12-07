@@ -349,6 +349,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
+		return "No enemy in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
@@ -1413,6 +1415,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		"spanner_swing", "clutch", "lug_wrench", "redline":
+			TorqueKit.execute(caster, a, point, dir)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
 		_ when StowawayKit.handles(a.kind):
