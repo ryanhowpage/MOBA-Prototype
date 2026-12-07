@@ -11,6 +11,7 @@ UNIT=moba-server@$INST
 PORT=$(sed -n 's/^PORT=//p' "/etc/moba/$INST.env")
 [[ "$PORT" =~ ^[0-9]+$ ]]
 pending="$DIR/pending.sha256"
+extra_drains="$DIR/drained-extra-ports"
 bin="$DIR/MOBA.x86_64"
 occupancy() {
     if python3 - "/run/moba/$PORT.json" <<'PY'
@@ -45,7 +46,7 @@ if [[ "$NEW" != --resume ]]; then
     fi
     # Persist the transaction before renaming the staged binary on this filesystem.
     [[ "$NEW" == "$bin.staged" ]] || mv "$NEW" "$bin.staged"
-    rm -f "$DIR/drain.sent"
+    rm -f "$DIR/drain.sent" "$extra_drains"
     invocation > "$DIR/previous.invocation"
     echo "$want" > "$pending.tmp"
     mv "$pending.tmp" "$pending"
@@ -69,7 +70,10 @@ if [[ ! -e "$DIR/drain.sent" ]]; then
     while read -r unit _; do
         [[ "$unit" =~ ^moba-match@([0-9]+)\.service$ ]] || continue
         marker=/run/moba/${BASH_REMATCH[1]}.drain
-        touch "$marker"
+        if [[ ! -e "$marker" ]]; then
+            echo "${BASH_REMATCH[1]}" >> "$extra_drains"
+            touch "$marker"
+        fi
         if ! systemctl is-active --quiet "$unit"; then
             state=$(systemctl show "$unit" -p ActiveState --value)
             [[ "$state" != inactive && "$state" != failed ]] || rm -f "$marker"
@@ -112,7 +116,7 @@ for _ in {1..30}; do
         journalctl -u "$UNIT" "_SYSTEMD_INVOCATION_ID=$current" -o cat | grep -F "listening on UDP $PORT," >/dev/null; then
         echo "$want" > "$DIR/build.sha256.tmp"
         mv "$DIR/build.sha256.tmp" "$DIR/build.sha256"
-        rm -f "$pending" "$DIR/drain.sent" "$DIR/failed.sha256" "$DIR/previous.invocation"
+        rm -f "$pending" "$extra_drains" "$DIR/drain.sent" "$DIR/failed.sha256" "$DIR/previous.invocation"
         echo "$UNIT is listening on the new build"
         exit 0
     fi
@@ -121,11 +125,18 @@ done
 if [[ -s "$bin.previous" ]]; then
     cp "$bin.previous" "$bin.rollback"
     mv "$bin.rollback" "$bin"
+    flock 9
+    if [[ -f "$extra_drains" ]]; then
+        while read -r extra; do
+            [[ "$extra" =~ ^[0-9]+$ ]] && rm -f "/run/moba/$extra.drain"
+        done < "$extra_drains"
+    fi
+    flock -u 9
     # The failed build never listened, so nobody is on it: replace it now.
     rm -f "/run/moba/$PORT.drain"
     sudo /usr/bin/systemctl restart "$UNIT" || true
 fi
 echo "$want" > "$DIR/failed.sha256"
-rm -f "$pending" "$DIR/drain.sent" "$DIR/previous.invocation"
+rm -f "$pending" "$extra_drains" "$DIR/drain.sent" "$DIR/previous.invocation"
 echo "$UNIT failed its health check" >&2
 exit 1

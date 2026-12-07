@@ -324,6 +324,9 @@ extends Resource
 ## `cap` stacks; a lost stack lingers stack_duration seconds.
 @export var stack_nrg := 0.0
 @export var stack_nrg_per_level := 0.0
+## Dug In modifiers for paid tower ruin recaptures, independent of stacks.
+@export var ruin_cost_mult := 1.0
+@export var ruin_channel_mult := 1.0
 ## flock_mark: share of the target's missing health added to the pop.
 @export var missing_hp_share := 0.0
 ## escort_aura: seconds before the same ally can be escorted again.
