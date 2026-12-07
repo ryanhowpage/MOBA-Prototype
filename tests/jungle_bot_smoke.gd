@@ -187,6 +187,9 @@ func _run() -> void:
 		extra += 5.0
 	if extra > 0.0 and _majors_killed > 0:
 		print("INFO  first major camp fell %d s after 9:00" % int(extra))
+	# A cell still on the ground (even one dropped just before 9:00) gets
+	# 20 s for a bot to reach it.
+	if not Game.team_systems.cells.is_empty():
 		await _wait(20.0)
 	var majors_taken := 0
 	for c in Game.map_info["camps"]:
@@ -203,8 +206,9 @@ func _run() -> void:
 		if is_instance_valid(u) and u.is_champion:
 			print("INFO  %s %s level %d, %d gold" % ["blue" if u.team == 0 else "red", u.data.display_name, u.level, u.gold])
 	print("INFO  jungle bot channels: %s" % str(_channels))
-	# A major camp drops a relay cell or, on some maps, salvage ("Salvaging").
-	_check(_channels.get("Picking up", 0) + _channels.get("Salvaging", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell (or salvage) after a major camp")
+	# A major camp always drops a relay cell ("Picking up"); "Salvaging" is
+	# only river salvage drones, so it doesn't count here.
+	_check(_channels.get("Picking up", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell after a major camp")
 	var ganks := 0
 	for j in junglers:
 		ganks += 1 if j._next_gank_at > 0.0 else 0
