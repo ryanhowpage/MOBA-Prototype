@@ -649,8 +649,17 @@ func _check_grounding() -> void:
 	if it == null or champ.hp > champ.max_hp * it.param("hp_threshold", 0.3):
 		return
 	_grounding_cooldown = it.param("cooldown", 60.0)
+	var amount: float = it.param("shield", 100.0) + it.param("shield_per_level", 10.0) * champ.level
+	# Shield locks and shielding cuts (Kessler, Umbra) apply as to any shield.
+	var mult: float = champ.shield_gain_mult()
+	if mult < 1.0:
+		var prevented := amount * (1.0 - mult)
+		amount -= prevented
+		champ._note_cut(prevented, true)
+		if amount <= 0.0:
+			return
 	_grounding_kind = _dtype(str(it.effect_params.get("damage_type", "energy")))
-	_grounding_shield = it.param("shield", 100.0) + it.param("shield_per_level", 10.0) * champ.level
+	_grounding_shield = amount
 	_grounding_until = Game.match_time + it.param("duration", 3.0)
 	_fx(champ, it)
 
@@ -663,9 +672,25 @@ func absorb_typed(dmg: float, kind: int) -> float:
 	if Game.match_time >= _grounding_until:
 		_grounding_shield = 0.0
 		return dmg
-	var absorbed := minf(_grounding_shield, dmg)
+	# Roche's Fracture Line deals double to shields, this one included.
+	var ps = Unit.pending_source
+	var mult := 2.0 if (ps is AbilityData and ps.shield_double) else 1.0
+	var absorbed := minf(_grounding_shield, dmg * mult)
 	_grounding_shield -= absorbed
-	return dmg - absorbed
+	return dmg - absorbed / mult
+
+
+## What is left of a "grounding" shield that blocks `kind` damage (0 if none).
+func typed_shield(kind: int) -> float:
+	if _grounding_shield <= 0.0 or kind != _grounding_kind or Game.match_time >= _grounding_until:
+		return 0.0
+	return _grounding_shield
+
+
+## The champion died: item shields and damage cuts from this life end.
+func on_death() -> void:
+	_grounding_shield = 0.0
+	_dash_guard_until.clear()
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit

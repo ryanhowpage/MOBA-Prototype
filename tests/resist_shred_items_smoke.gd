@@ -112,6 +112,20 @@ func _run() -> void:
 		me.respawn() if me.has_method("respawn") else null
 	me.alive = true
 
+	print("\n== Dielectric Scope edge cases")
+	_equip(me, ["dielectric_scope"])
+	me.inventory._grounding_cooldown = 0.0
+	me.heal_cuts["test_cut"] = {"pct": 0.5, "until": Game.match_time + 5.0, "shields": true, "heals": false}
+	me.hp = me.max_hp * 0.25
+	me.inventory.on_damaged(foe, 1.0)
+	var full: float = 100.0 + 10.0 * me.level
+	_check(is_equal_approx(me.inventory.typed_shield(Unit.DMG_ENERGY), full * 0.5), "shielding cuts shrink it (%.0f of %.0f)" % [me.inventory.typed_shield(Unit.DMG_ENERGY), full])
+	me.heal_cuts.erase("test_cut")
+	_check(me.inventory.typed_shield(Unit.DMG_KINETIC) == 0.0, "it reports nothing for kinetic hits")
+	me.inventory.on_death()
+	_check(me.inventory.typed_shield(Unit.DMG_ENERGY) == 0.0, "death clears it")
+	me.hp = me.max_hp
+
 	print("\n== Slipguard and Arcguard")
 	_equip(me, ["slipguard_blade", "arcguard_blade"])
 	_check(is_equal_approx(me.inventory.incoming_mult(Unit.DMG_KINETIC), 1.0), "no cut before a dash")
@@ -120,6 +134,10 @@ func _run() -> void:
 	_check(is_equal_approx(me.inventory.incoming_mult(Unit.DMG_KINETIC), 0.85), "kinetic damage cut 15%% after a dash (%.2f)" % me.inventory.incoming_mult(Unit.DMG_KINETIC))
 	_check(is_equal_approx(me.inventory.incoming_mult(Unit.DMG_ENERGY), 0.85), "energy cut 15% too with both blades")
 	_check(is_equal_approx(me.inventory.incoming_mult(Unit.DMG_TRUE), 1.0), "true damage isn't cut")
+	me.inventory.on_death()
+	_check(is_equal_approx(me.inventory.incoming_mult(Unit.DMG_KINETIC), 1.0), "death clears the dash cut")
+	me.inventory._dash_guard_until["slipguard_blade"] = Game.match_time + 2.0
+	me.inventory._dash_guard_until["arcguard_blade"] = Game.match_time + 2.0
 	_equip(me, ["slipguard_blade"])
 	me.inventory._dash_guard_ready.clear()
 	me.inventory._dash_guard_until.clear()

@@ -842,7 +842,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
+	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
 	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
 		stat_hitters[src] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
@@ -892,6 +892,12 @@ func _incoming_kind_mult(_kind: int) -> float:
 ## Overridden.
 func _absorb_kind_shield(dmg: float, _kind: int) -> float:
 	return dmg
+
+
+## Amount of a shield that blocks only `kind` damage (Champion:
+## Dielectric Scope). Overridden.
+func _kind_shield(_kind: int) -> float:
+	return 0.0
 
 
 ## After every hit that landed (Albedo reflects energy damage). Overridden.
