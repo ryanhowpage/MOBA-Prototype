@@ -150,6 +150,10 @@ func _run() -> void:
 	var f_users := []
 	var legacy_keys_free := true
 	for action in InputMap.get_actions():
+		# Spectator keys are their own scope (spectating, WASD pans), so they
+		# never clash with a player's spells.
+		if Keybinds.scope_of(action) == "spectate":
+			continue
 		for ev in InputMap.action_get_events(action):
 			if ev is InputEventKey and not ev.ctrl_pressed and not ev.alt_pressed:
 				if ev.physical_keycode in [KEY_Z, KEY_X]:
