@@ -1321,6 +1321,8 @@ func _simulate(delta: float) -> void:
 
 	if red_light_time > 0.0:
 		KlaxonKit.tick_brace(self, delta)
+	if alert_time > 0.0 and (in_stasis() or is_stunned() or knocked):
+		alert_time = 0.0
 	if alert_time > 0.0:
 		_tick_status(delta)
 		KlaxonKit.tick_alert(self, delta)
@@ -3789,6 +3791,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.
+	alert_time = 0.0
 	if TorqueKit.owns(self):
 		torque_stunned_until = Game.match_time + stun_time
 	cancel_recall()
@@ -3802,6 +3806,8 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
+	alert_time = 0.0
+	klaxon_charge = null
 	if clocks != null:
 		clocks.cancel_midnights()
 	_clear_slow_aura()
@@ -3859,6 +3865,7 @@ func _on_shield_expired(left: float) -> void:
 
 
 func _on_knocked() -> void:
+	alert_time = 0.0
 	cancel_recall()
 	cancel_dash()
 	move_target = null
@@ -3867,6 +3874,7 @@ func _on_knocked() -> void:
 ## Interrupt movement without firing the arrival callback at the new position.
 func cancel_dash() -> void:
 	dashing = false
+	klaxon_charge = null
 	_leap_left = 0.0
 	_dash_heal = null
 	_dash_healed_units.clear()

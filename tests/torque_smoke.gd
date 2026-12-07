@@ -88,6 +88,13 @@ func _ready() -> void:
 	c.apply_stun(1.0)
 	check(not c.is_rooted() and not c.is_slowed() and c.stun_time > 0.0, "Redline blocks slows and roots but permits stun")
 	before = c.spin
+	var far_spot := Node3D.new()
+	add_child(far_spot)
+	far_spot.global_position = Vector3(40, 0, 40)
+	far_spot.set("team", 1)
+	TorqueKit.attack_landed(c, far_spot)
+	check(is_equal_approx(c.spin, before), "Redline keeps its spin when no one is in the shockwave")
+	far_spot.queue_free()
 	hp0 = enemy.hp
 	TorqueKit.attack_landed(c, enemy)
 	check(is_equal_approx(c.spin, before * 0.75) and enemy.hp < hp0, "Each landed attack releases one quarter in a shockwave")

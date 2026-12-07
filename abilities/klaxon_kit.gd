@@ -57,6 +57,8 @@ static func charge_step(c, finish: Vector3) -> bool:
 	var start: Vector3 = c.global_position
 	var travel := finish - start
 	var length := travel.length()
+	if length <= 0.0001:
+		return false
 	var dir := travel.normalized()
 	var best = null
 	var earliest := INF
@@ -77,7 +79,7 @@ static func charge_step(c, finish: Vector3) -> bool:
 			earliest = touch
 	if best == null:
 		return false
-	c.global_position = start + dir * earliest
+	c.global_position = Game.push_out_of_rocks(start + dir * earliest, c.radius, start)
 	c.dashing = false
 	c.klaxon_charge = null
 	AbilityRunner.hit(c, best, AbilityRunner.scaled_damage(c, a), a)

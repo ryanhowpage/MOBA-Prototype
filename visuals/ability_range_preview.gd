@@ -12,7 +12,7 @@ const COL_SHAPE := Color(DarkRelay.UI_LINE, 0.22)
 const COL_EDGE := Color(DarkRelay.UI_LINE, 0.9)
 
 ## Kinds drawn as a strip from the Voyager out to cast_range.
-const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram"]
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "siren_pulse", "all_hands"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
 const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
 
@@ -53,7 +53,7 @@ func _build() -> void:
 		add_child(_ring(reach, COL_RANGE, 0.05))
 	_shape = Node3D.new()
 	add_child(_shape)
-	if a.kind == "cone" and a.rectangle_width <= 0.0:
+	if a.kind in ["cone", "spanner_swing"] and a.rectangle_width <= 0.0:
 		_shape.add_child(_fan(reach, a.cone_angle))
 	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
 		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)

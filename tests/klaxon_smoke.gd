@@ -66,6 +66,11 @@ func _ready() -> void:
 	KlaxonKit.tick_brace(c, 2.0)
 	check(is_equal_approx(hp0 - first.hp, 10.5), "Red Light deals 30 percent of the damage absorbed")
 	off.position = Vector3.FORWARD * 12.0
+	# A stun during the warning cancels Red Alert: no taunt.
+	AbilityRunner.execute(c, c.abilities.R, c.position)
+	c.apply_stun(0.1)
+	check(c.alert_time == 0.0 and not first.is_taunted(), "A stun cancels Red Alert's warning")
+	c.stun_time = 0.0
 	AbilityRunner.execute(c, c.abilities.R, c.position)
 	check(not c.can_cast("Q") and not first.is_taunted(), "Red Alert locks actions during its warning")
 	KlaxonKit.tick_alert(c, 0.74)

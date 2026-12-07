@@ -94,10 +94,15 @@ static func attack_landed(c, target) -> void:
 	if c.redline_time <= 0.0 or not is_instance_valid(target):
 		return
 	var a: AbilityData = c.abilities.R
+	# No one in the shockwave (a tower, a ward, a target the attack killed
+	# alone): keep the spin.
+	var victims := targets(c, target.global_position, a.radius)
+	if victims.is_empty():
+		return
 	var released: float = c.spin * 0.25
 	c.spin -= released
 	var damage := AbilityRunner.scaled_damage(c, a) + released
-	for e in targets(c, target.global_position, a.radius):
+	for e in victims:
 		AbilityRunner.hit(c, e, damage, a)
 
 
