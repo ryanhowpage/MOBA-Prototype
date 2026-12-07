@@ -13,6 +13,8 @@ extends Node
 ##     ban turn runs);
 ##   - the match welcomes us with no Voyager, the real client scene builds the
 ##     spectator HUD and a free camera, and there is no Game.player;
+##   - the bottom scoreboard has a row per Voyager with its number key, a
+##     click follows, and Ctrl+Shift+wheel zooms past the wheel's range;
 ##   - every team's Voyagers, towers and cores arrive, and enemies stay drawn
 ##     with no fog (vision: all teams);
 ##   - V switches to one team's vision and hides an enemy Voyager that team
@@ -245,6 +247,45 @@ func _run() -> void:
 	var hidden := not hud.visible
 	hud._unhandled_input(_key(KEY_U))
 	_check(hidden and hud.visible, "U hides the HUD and brings it back")
+
+	# The bottom scoreboard replaced the top-left list: a row per Voyager,
+	# its number key on the row, and a click on a row follows it.
+	var board: SpectatorScoreboard = hud._board
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var vp := hud.get_viewport().get_visible_rect().size
+	_check(board != null and board.visible and not ("_list" in hud), "the spectator scoreboard is up and the top-left list is gone")
+	var board_bottom := board.position.y + board.size.y * board.scale.y
+	_check(absf(board_bottom - (vp.y - 8.0)) < 1.0 and absf(board.position.x + board.size.x * board.scale.x / 2.0 - vp.x / 2.0) < 1.0,
+		"it sits centered along the bottom of the screen (bottom %.0f of %.0f)" % [board_bottom, vp.y])
+	_check(board._row_hits.size() == hud._order.size() and hud._order.size() > 0,
+		"one row per Voyager (%d of %d)" % [board._row_hits.size(), hud._order.size()])
+	_check(SpectatorScoreboard.key_label(0) == "1" and SpectatorScoreboard.key_label(9) == "0", "rows show their number keys (1 ... 0)")
+	if hud._order.size() >= 3:
+		var pick = hud._order[2]
+		var rect: Rect2 = Rect2()
+		for h in board._row_hits:
+			if h[1] == pick:
+				rect = h[0]
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = rect.get_center()
+		board._gui_input(click)
+		_check(hud.following == pick, "clicking a row follows that Voyager (%s)" % SpectatorHud._name_of(pick))
+		hud._unhandled_input(_key(KEY_SPACE))
+	_check(hud._help.text.contains("Ctrl+Shift+wheel") and hud._help.text.begins_with("1-0"), "the help line lists the spectator keys")
+	# Ctrl+Shift+wheel zooms past the plain wheel's range.
+	var z0 := cam.zoom
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.ctrl_pressed = true
+	wheel.shift_pressed = true
+	for i in 30:
+		cam._unhandled_input(wheel)
+	_check(cam.zoom > CameraRig.ZOOM_RANGE.y, "Ctrl+Shift+wheel zooms the spectator camera out past the wheel's limit (%.2f, was %.2f)" % [cam.zoom, z0])
+	cam.zoom = z0
 
 	var t0 := Game.match_time
 	await get_tree().create_timer(1.5).timeout
