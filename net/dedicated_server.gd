@@ -404,6 +404,8 @@ var _draft_sync_left := 0.0
 ## Team that picks first in the next draft (alternates every match).
 var _first_team := -1
 ## Seconds left to wait for clients to load the match, or -1 once started.
+var _match_picks: Array = []
+var _match_spells: Array = []
 var _load_left := -1.0
 var _players_joined := 0
 ## peer ids that connected but haven't said hello yet -> seconds connected
@@ -1008,6 +1010,8 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 	var peer_id := _admin_sender()
 	if peer_id == 0 or phase != PHASE_LOBBY:
 		return
+	if rules.has("fearless") and not _referees.has(peer_id):
+		return
 	if comp.set_rules(rules):
 		Game.team_labels = comp.team_names.duplicate()
 		_forced_start = false
@@ -1290,6 +1294,8 @@ func _start_draft() -> void:
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
 	draft.tournament = tournament
+	draft.fearless = comp.fearless
+	draft.team_locks = comp.used_voyagers.duplicate(true)
 	var fixed_bases := tournament and current_map() == MatchSetup.MAP_DELTA
 	if fixed_bases:
 		_first_team = 0
@@ -1334,8 +1340,8 @@ func _send_draft() -> void:
 func _on_draft_finished() -> void:
 	if draft == null or phase != PHASE_DRAFT:
 		return
-	var picks := draft.picks()
-	var spells := draft.spells()
+	_match_picks = draft.picks()
+	_match_spells = draft.spells()
 	_match_draft = _draft_summary(draft)
 	comp.on_match_start()
 	Game.paused = false
@@ -1343,7 +1349,7 @@ func _on_draft_finished() -> void:
 	phase = PHASE_MATCH
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
-	_scene.start_drafted_match(seats_per_team(), picks, spells, current_map())
+	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map())
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
@@ -2604,7 +2610,7 @@ func _on_match_ended(team: int) -> void:
 	for id in _watchers():
 		_send(id, &"_match_over", [team, rows, draft_rules.results_time])
 	phase = PHASE_RESULTS
-	var series_line := comp.on_match_won(team)
+	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
 	var path := comp.write_result(_result_info(team, rows))
@@ -2628,6 +2634,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 		"finished_at": Time.get_datetime_string_from_system(true), "map": current_map(),
 		"map_name": MatchSetup.map_title(current_map()), "team_size": seats_per_team(),
 		"duration_seconds": Game.match_time, "winner": winner, "winner_name": comp.display_name(winner),
+		"fearless": comp.fearless, "used_voyagers": comp.used_voyagers.duplicate(true),
 		"draft": _match_draft, "series": {"length": comp.series_length, "game": comp.games_played,
 			"wins": comp.series_wins.duplicate(), "over": comp.series_over},
 		"pauses": {"used": comp.pauses_used.duplicate(), "seconds": comp.pause_seconds_used.duplicate()},

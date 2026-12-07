@@ -24,6 +24,9 @@ extends RefCounted
 ##     referee (pause and resume any time, change every lobby setting).
 ## Server options: --tournament (tournament draft and pauses), --pauses,
 ## --series=3, --team-names=Name1,Name2[,Name3], --password=X,
+## --fearless / --no-fearless override team-only pick locks (on by default in
+## tournament best-of-three and best-of-five series). Held seats remain human.
+## Referees can remake before three minutes and the first kill, or set a winner.
 ## --admin-password=Y, --results-dir=PATH (default user://results).
 
 const FORMAT_STANDARD := "standard"
@@ -40,6 +43,11 @@ var team_names: Array = ["", "", ""]
 var series_length := 1
 var series_wins: Array = [0, 0, 0]
 var series_over := false
+var used_voyagers: Array = [[], [], []]
+var _fearless_override = null
+var fearless: bool:
+	get:
+		return draft_format == FORMAT_TOURNAMENT and (series_length > 1 if _fearless_override == null else bool(_fearless_override))
 var games_played := 0
 var pauses_per_team := 3
 var pause_budget := 300.0
@@ -65,6 +73,8 @@ func read_arg(key: String, value: String) -> bool:
 	match key:
 		"tournament":
 			draft_format = FORMAT_TOURNAMENT
+		"fearless", "no-fearless":
+			_fearless_override = key == "fearless"
 		"pauses":
 			pauses_always = true
 		"series":
@@ -128,6 +138,9 @@ func set_rules(rules: Dictionary) -> bool:
 		series_length = int(rules.series)
 		reset_series()
 		changed = true
+	if rules.get("fearless") is bool and rules.fearless != _fearless_override:
+		_fearless_override = rules.fearless
+		changed = true
 	if rules.has("pauses") and bool(rules.pauses) != pauses_always:
 		pauses_always = bool(rules.pauses)
 		changed = true
@@ -141,6 +154,7 @@ func set_rules(rules: Dictionary) -> bool:
 
 
 func reset_series() -> void:
+	used_voyagers = [[], [], []]
 	series_wins = [0, 0, 0]
 	series_over = false
 	games_played = 0
@@ -230,12 +244,18 @@ func tick(delta: float) -> String:
 
 ## Counts a finished game toward the series. Returns a line for everyone
 ## ("Team wins the series 2-1"), or "".
-func on_match_won(team: int) -> String:
+func on_match_won(team: int, picks: Array = []) -> String:
+	if draft_format == FORMAT_TOURNAMENT:
+		for t in picks.size():
+			for champ in picks[t]:
+				if champ != null and champ.resource_path not in used_voyagers[t]:
+					used_voyagers[t].append(champ.resource_path)
 	games_played += 1
 	if team < 0 or team >= series_wins.size():
 		return ""
 	series_wins[team] += 1
 	if series_length <= 1:
+		series_over = draft_format == FORMAT_TOURNAMENT
 		return ""
 	if series_wins[team] >= wins_needed():
 		series_over = true
@@ -259,7 +279,7 @@ func display_name(team: int) -> String:
 
 ## What every client is told (inside the lobby message, under "comp").
 func state() -> Dictionary:
-	return {"draft": draft_format, "team_names": team_names.duplicate(),
+	return {"fearless": fearless, "draft": draft_format, "team_names": team_names.duplicate(),
 		"series": series_length, "series_wins": series_wins.duplicate(), "series_over": series_over,
 		"games": games_played, "pauses_allowed": pauses_allowed(), "pauses_per_team": pauses_per_team,
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
