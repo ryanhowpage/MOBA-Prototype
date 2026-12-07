@@ -21,6 +21,10 @@ extends BotAI
 
 ## Level from which it takes the major camps (relay cells).
 @export var major_camp_level := 4
+
+var _river_target: PrismKoiCamp
+var _river_deadline := 0.0
+var _next_river_attempt := 0.0
 ## Level from which it takes the Salvage drones on its own. With an allied
 ## champion at the pit it starts at `drone_level_with_help`.
 @export var drone_level := 9
@@ -106,22 +110,8 @@ func _think() -> void:
 		gank_target = null
 		_think_lane(hp_ratio)
 		return
-	if is_instance_valid(camp) and camp is PrismKoiCamp and _enemy_champion_count_near(camp.global_position, 12.0) >= 2:
-		camp = null
-		_retreat()
+	if _river_objective(hp_ratio):
 		return
-	if is_instance_valid(camp) and camp is PrismKoiCamp and (hp_ratio <= 0.5 or _enemy_champion_count_near(camp.global_position, 12.0) > 0):
-		camp = null
-	if hp_ratio > 0.5:
-		var koi = _safe_koi()
-		if koi != null:
-			camp = koi
-			var fish = _weakest(camp.monsters)
-			if fish == null:
-				champ.order_move(camp.global_position)
-			else:
-				_fight_monster(fish)
-			return
 	if _try_gank(hp_ratio):
 		return
 	if _try_pick_up():
@@ -203,6 +193,45 @@ func _own_side(p: Vector3) -> bool:
 		if Game.flat_dist(p, Game.map_info[t]["fountain"]) < d_own:
 			return false
 	return true
+
+
+func _river_objective(hp_ratio: float) -> bool:
+	if is_instance_valid(_river_target):
+		var enemies := _enemy_champion_count_near(_river_target.global_position, 12.0)
+		if enemies >= 2:
+			_leave_river()
+			_retreat()
+			return true
+		if hp_ratio <= 0.5 or enemies > 0 or not _river_target.shown_up(champ.team) or Game.match_time >= _river_deadline:
+			_leave_river()
+			return false
+	else:
+		if hp_ratio <= 0.5 or Game.match_time < _next_river_attempt:
+			return false
+		# Finish a camp already under attack before crossing into the river.
+		if is_instance_valid(camp) and camp.is_alive() and _weakest(camp.monsters) != null:
+			return false
+		_river_target = _safe_koi()
+		if _river_target == null:
+			return false
+		_river_deadline = Game.match_time + _travel_time(_river_target.global_position) + gank_give_up
+	camp = _river_target
+	var fish = _weakest(camp.monsters)
+	if fish == null:
+		champ.order_move(camp.global_position)
+	else:
+		# Continue a productive chase while the fish is taking damage.
+		if fish.brain is PrismKoiBrain:
+			_river_deadline = maxf(_river_deadline, fish.brain.last_hit + gank_give_up)
+		_fight_monster(fish)
+	return true
+
+
+func _leave_river() -> void:
+	# Go back to the jungle circuit until the next spawn window.
+	_next_river_attempt = Game.match_time + _river_target.respawn_s
+	_river_target = null
+	camp = null
 
 
 func _safe_koi():
@@ -428,15 +457,23 @@ func _jungle_target(hp_ratio: float):
 	var drones = _drone_target(hp_ratio)
 	var best = null
 	var best_score := INF
+	var home_major = null
+	var major_score := INF
 	for c in _camps():
 		if not is_instance_valid(c) or not c.shown_up(champ.team) or not _can_take(c):
 			continue
 		if _contested(c.global_position) or not _can_clear(c.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m)), c.data):
 			continue
 		var score: float = _route_cost(c)
+		if Game.map_info.has("koi") and c.is_major and c.side == champ.team and score < major_score:
+			home_major = c
+			major_score = score
 		if score < best_score:
 			best_score = score
 			best = c
+	if home_major != null:
+		best = home_major
+		best_score = major_score
 	if drones != null:
 		var destination: Vector3 = drones if drones is Vector3 else drones.global_position
 		if best == null or _travel_time(destination) - 5.0 < best_score:
@@ -445,7 +482,7 @@ func _jungle_target(hp_ratio: float):
 		return null
 	# A camp about to spawn on the way beats a far one that is up: go wait there.
 	var soon = _next_camp()
-	if soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
+	if home_major == null and soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
 		return null
 	camp = best
 	return _weakest(best.monsters)
