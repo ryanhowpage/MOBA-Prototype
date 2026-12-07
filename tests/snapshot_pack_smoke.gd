@@ -29,7 +29,7 @@ func _check(ok: bool, what: String) -> void:
 func _q(id: int, x: float, z: float, facing: float, hp: float, max_hp: float, flags: int, shield: float, level: int, mana := 0, flags2 := 0) -> Array:
 	var D := DedicatedServer
 	return [id, roundi(x * D.POS_SCALE), roundi(z * D.POS_SCALE), roundi(wrapf(facing, -PI, PI) * D.ANGLE_SCALE),
-		D._points(hp), maxi(1, roundi(max_hp)), flags, D._points(shield), level, mana, flags2]
+		D._points(hp), maxi(1, roundi(max_hp)), flags, D._points(shield), level, mana, flags2, 0]
 
 
 func _run() -> void:
@@ -37,8 +37,8 @@ func _run() -> void:
 	var cache := {}
 	var a := _q(70001, -83.4567, 41.25, 2.5, 612.5, 1180.0, (1 << 20) | 1 | 64, 35.0, 18, 200, (1 << 31) | 5)
 	var bytes := D._pack_row(a, D.ROW_ALL)
-	_check(bytes.size() == 28, "a whole row with a big id packs into %d bytes (24 before flags2 in protocol 45)" % bytes.size())
-	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 26, "a small id saves two more bytes")
+	_check(bytes.size() == 29, "a whole row with a big id packs into %d bytes including appearance" % bytes.size())
+	_check(D._pack_row(_q(12, 1, 1, 0, 100, 100, 1, 0, 0), D.ROW_ALL).size() == 27, "a small id saves two more bytes")
 	var rows := D.unpack_rows(bytes, cache)
 	_check(rows.size() == 1, "one row comes back")
 	var r: Array = rows[0]
@@ -74,6 +74,11 @@ func _run() -> void:
 	_check(D._changed_mask(f2, a) == 512, "a flags2 change sets the tenth mask bit")
 	var r4: Array = D.unpack_rows(D._pack_row(f2, 512), cache)[0]
 	_check(D._pack_row(f2, 512).size() == 10 and r4[10] == (1 << 28) and r4[6] == a[6], "a flags2-only row is 10 bytes and keeps the first flags")
+
+	var appearance := f2.duplicate()
+	appearance[11] = 150
+	var appearance_mask := D._changed_mask(appearance, f2)
+	_check(appearance_mask == 1024 and D.unpack_rows(D._pack_row(appearance, appearance_mask), cache)[0][11] == 150, "appearance-only delta carries the full Tidal Mass bank")
 
 	# A partial row for a unit we have no whole row for is skipped.
 	var c := _q(9, 1, 1, 0, 100, 100, 1, 0, 0)

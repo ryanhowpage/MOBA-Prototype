@@ -101,6 +101,7 @@ var _in_passive_heal := false
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
 var wound_strength := 0.0
+var _wound_times := {} # Remaining duration by strength.
 ## Healing and shield cuts from Voyager kits (Umbra's Penumbra and Full
 ## Eclipse, Kessler's Debris Field and Kessler Syndrome), keyed by source:
 ## key -> {"pct", "until" (Game.match_time), "heals", "shields", "owner"}.
@@ -413,6 +414,7 @@ var roche_tether_tick := 0.0
 ## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
 var vela_move_time := 0.0
 var vela_sail_ready := false
+var vela_remote_solar := false # Public Solar Sail appearance on remote puppets.
 var vela_solar_stacks := 0
 var vela_last_pos := Vector3.ZERO
 ## Payload (PayloadKit): Paint spots left in this cast, the cast's serial,
@@ -1257,6 +1259,13 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+		for strength in _wound_times.keys():
+			_wound_times[strength] -= delta
+			if _wound_times[strength] <= 0.0:
+				_wound_times.erase(strength)
+		if wounded_time <= 0.0 and not _wound_times.is_empty():
+			wound_strength = _wound_times.keys().max()
+			wounded_time = _wound_times[wound_strength]
 	if not heal_cuts.is_empty() or heal_block_time > 0.0 or shield_lock_time > 0.0:
 		_tick_heal_cuts()
 	if burn_time > 0.0:
@@ -3444,8 +3453,13 @@ func attack_reach_bonus() -> float:
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
 func apply_wounds(strength: float, duration: float) -> void:
-	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)
-	wounded_time = maxf(wounded_time, duration)
+	if duration <= 0.0:
+		return
+	if wounded_time <= 0.0:
+		_wound_times.clear()
+	_wound_times[strength] = maxf(_wound_times.get(strength, 0.0), duration)
+	wound_strength = _wound_times.keys().max()
+	wounded_time = _wound_times[wound_strength]
 
 
 ## Adds (or refreshes) a healing and/or shield cut of `pct` (0-1; 1 blocks
@@ -4062,6 +4076,7 @@ func _on_death(killer) -> void:
 	haste_time = 0.0
 	amplify_time = 0.0
 	wounded_time = 0.0
+	_wound_times.clear()
 	heal_cuts.clear()
 	heal_block_time = 0.0
 	shield_lock_time = 0.0
