@@ -17,6 +17,8 @@ Options:
   --timeout S      wall seconds before a sim is killed, default 1800
   --feature A,B    Voyagers (data file names) to test: each seed puts two of
                    them on opposite teams, rotating through the list
+  --solo           with --feature: one featured Voyager a seed (rotating),
+                   the other nine random and none of the featured ones
 """
 import argparse
 import json
@@ -44,6 +46,8 @@ def run_one(args, seed, swap):
         cmd.append("--swap-sides")
     if args.feature:
         cmd.append("--feature=" + args.feature)
+        if args.solo:
+            cmd.append("--feature-solo")
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
     except subprocess.TimeoutExpired:
@@ -64,6 +68,7 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--timeout", type=float, default=1800.0)
     ap.add_argument("--feature", default="", help="comma list of Voyagers to put in every seed (two a seed, opposite teams)")
+    ap.add_argument("--solo", action="store_true", help="with --feature: one featured Voyager a seed, against random Voyagers")
     args = ap.parse_args()
 
     jobs = [(s, sw) for s in range(args.first, args.first + args.seeds) for sw in (False, True)]

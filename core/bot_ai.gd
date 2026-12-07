@@ -199,6 +199,10 @@ func _think_common() -> bool:
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		note = "support"
 		return true
+	# An allied supply crate (Capcom) lying close by that it can use: grab it.
+	if not champ.at_fountain() and _try_grab_crate(champ.hp / champ.max_hp):
+		note = "crate"
+		return true
 
 	# An enemy tower at its ramp cap is shooting a teammate next to it: step
 	# out of the splash.
@@ -2044,6 +2048,12 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.radius + enemy.radius - 0.2 and (hp_ratio < 0.6 or a.damage > 0.0 or taunts):
 					return champ.cast(k, champ.global_position)
 			"haste":
+				if a.ghost and _is_escort():
+					# An escort's ghosting speed burst (Heat Fade) is its way out:
+					# a diver on it, or hurt with an enemy Voyager close.
+					if (enemy.is_champion and dist < 3.0 and enemy.attack_target == champ) or (hp_ratio < 0.45 and _enemy_champion_near(champ, 6.0)):
+						return champ.cast(k, champ.global_position)
+					continue
 				# Speed up to chase, or to catch up an ally to the fight.
 				if dist <= 9.0 and not champ.in_attack_range(enemy) and hp_ratio > 0.4:
 					return champ.cast(k, champ.global_position)
@@ -2057,8 +2067,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if dist <= a.cast_range:
 					return champ.cast(k, enemy.global_position)
 			"planet_align":
-				# Fire the planets once an enemy is in reach of at least one.
-				for p in PlanetOrbiter.planets_of(champ):
+				# Fire the planets once an enemy Voyager is in reach of one
+				# (planets go for Voyagers first), or the focused enemy is.
+				var planets := PlanetOrbiter.planets_of(champ)
+				var voyager_shots := 0
+				for p in planets:
+					if _enemy_champion_count_near(p.global_position, a.radius) > 0:
+						voyager_shots += 1
+				if voyager_shots > 0:
+					return champ.cast(k, champ.global_position)
+				for p in planets:
 					if Game.flat_dist(p.global_position, enemy.global_position) <= a.radius:
 						return champ.cast(k, champ.global_position)
 			"planet_spin":
@@ -2235,9 +2253,10 @@ func _try_abilities(hp_ratio: float) -> bool:
 						and _numbers_advantage() >= 0 and not _in_enemy_tower_range(enemy.global_position, 1.0):
 					return champ.cast(k, _predict(dist / maxf(a.speed, 0.1)))
 			"route_line":
-				# Draw Route toward the fight so allies stand on it.
+				# Draw Route toward the fight, along the line that puts the
+				# most allies (and enemy Voyagers, for the toll) on it.
 				if enemy.is_champion and dist <= 9.0:
-					return champ.cast(k, enemy.global_position)
+					return champ.cast(k, _route_aim(a, enemy.global_position))
 			"waypoint":
 				if champ._recast_until.get(k, 0.0) > Game.match_time:
 					# Jump back to the marker when the fight turns.
@@ -3198,6 +3217,8 @@ func _try_support() -> bool:
 		if best != null:
 			return champ.cast("W", best.global_position)
 		return _under_fire(champ) and champ.cast("W", champ.global_position)
+	if CrewPassives.has_effect(champ, "harmony") and _try_harmony():
+		return true
 	for k in champ.ability_order:
 		if not champ.can_cast(k):
 			continue
@@ -3239,7 +3260,7 @@ func _try_support() -> bool:
 								and _numbers_advantage_at(e.global_position) >= 0:
 							return champ.cast(k, e.global_position)
 			"ally_shield":
-				var t = _shield_target(maxf(a.cast_range, a.ally_radius))
+				var t = _ally_shield_pick(a)
 				if t != null:
 					return champ.cast(k, t.global_position)
 			"guard_allies":
@@ -3247,15 +3268,17 @@ func _try_support() -> bool:
 				if champ.hp > champ.max_hp * 0.4 and _threatened_ally(a.ally_radius) != null:
 					return champ.cast(k, champ.global_position)
 			"supply_drop":
-				# Crates for hurt allies even with no enemy in sight.
+				# Crates for allies who need the next crate's kind, even with no
+				# enemy in sight; landing where they will be when it lands.
 				if not a.drop_all:
-					var t = _hurt_ally(a.cast_range, 0.65)
-					if t != null:
-						return champ.cast(k, t.global_position)
+					var spot = _crate_for_ally(a)
+					if spot != null:
+						return champ.cast(k, spot)
 			"belt_lend":
-				# Oort's Lend Belt: hand the shards to a hurt ally under fire.
-				var t = _shield_target(a.cast_range)
-				if t != null and t != champ:
+				# Oort's Lend Belt: hand the shards (while it has some) to the
+				# ally enemy Voyagers are shooting at, damage dealers first.
+				var t = _belt_target(a)
+				if t != null:
 					return champ.cast(k, t.global_position)
 			"storm":
 				# Gyre's storms: wrap the ally (or itself) an enemy Voyager is on.
@@ -3287,9 +3310,12 @@ func _try_support() -> bool:
 				if pt != null and _enemy_champion_near(pt, 6.0) and (pt.hp < pt.max_hp * 0.5 or champ.hp < champ.max_hp * 0.4):
 					return champ.cast(k, pt.global_position)
 			"ally_swap":
-				# Swap a low ally out of danger while healthy, or swap away ourselves when low.
+				# Swap a low ally out of danger while healthy (only if where we
+				# stand is safer than where they stand), or swap away ourselves when low.
 				var t = _ally_in_danger(a.cast_range, 0.35, 4.0)
-				if t != null and champ.hp > champ.max_hp * 0.6 and Game.flat_dist(t.global_position, champ.global_position) > 3.0:
+				if t != null and champ.hp > champ.max_hp * 0.6 and Game.flat_dist(t.global_position, champ.global_position) > 3.0 \
+						and _enemy_champion_count_near(champ.global_position, 5.0) < _enemy_champion_count_near(t.global_position, 5.0) \
+						and not _in_enemy_tower_range(t.global_position, 0.0):
 					return champ.cast(k, t.global_position)
 				if champ.hp < champ.max_hp * 0.3 and _enemy_champion_near(champ, 4.0):
 					var safe = _hurt_ally(a.cast_range, 1.01)
@@ -3503,12 +3529,326 @@ func _crate_spot(a: AbilityData):
 		if _enemy_champions_within(10.0) >= 1 and (_hurt_ally(6.0, 0.6) != null or champ.hp < champ.max_hp * 0.5):
 			return champ.global_position
 		return null
-	var t = _hurt_ally(a.cast_range, 0.8)
-	if t != null:
-		return t.global_position
+	var spot = _crate_for_ally(a, 0.8)
+	if spot != null:
+		return spot
 	if _enemy_champions_within(9.0) >= 1:
-		return champ.global_position
+		# A fight is starting: at the feet of the ally nearest the enemy (they
+		# can use it soonest), else its own.
+		var front = null
+		var front_d := INF
+		for u in Game.units:
+			if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+				continue
+			if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range:
+				continue
+			var d: float = Game.flat_dist(u.global_position, enemy.global_position) if _enemy_valid() else INF
+			if d < front_d and d <= 9.0:
+				front_d = d
+				front = u
+		return _lead(front, a.delay) if front != null else champ.global_position
 	return null
+
+
+## Where `u` will stand in `seconds` at its current velocity.
+func _lead(u, seconds: float) -> Vector3:
+	var v = u.get("velocity")
+	return Game.clamp_to_map(u.global_position + (v if v is Vector3 else Vector3.ZERO) * seconds)
+
+
+## Drop Crate (Capcom): where the next crate goes for an ally who can use its
+## kind (Manifest cycles heal, shield, speed), led to where they will be when
+## it lands. Heal: the most hurt ally below `heal_below`. Shield: an ally
+## under fire (_shield_target), else a hurt one. Speed: an ally low with an
+## enemy Voyager on it (or itself), dropped ahead of them. Null if no one.
+func _crate_for_ally(a: AbilityData, heal_below := 0.65):
+	var kind = champ.get("supply_next")
+	var t = null
+	var lead := a.delay + 0.15
+	match (int(kind) if kind != null else 0):
+		1:
+			t = _shield_target(a.cast_range)
+			if t == null:
+				t = _hurt_ally(a.cast_range, heal_below)
+		2:
+			t = _ally_in_danger(a.cast_range, 0.4, 6.0)
+			if t == null and champ.hp < champ.max_hp * 0.4 and _enemy_champion_near(champ, 6.0):
+				t = champ
+			lead = a.delay + 0.5
+		_:
+			t = _hurt_ally(a.cast_range, heal_below)
+	if t == null:
+		return null
+	var spot := _lead(t, lead)
+	if Game.flat_dist(spot, champ.global_position) > a.cast_range:
+		spot = t.global_position
+	return spot
+
+
+## Walks over an allied supply crate (Capcom) within 6 m that it can use: a
+## heal when hurt, a shield or speed crate in a fight or when low. Leaves it
+## to a nearer ally, and skips crates under an enemy tower or where enemy
+## Voyagers outnumber its team. True if it gave the order.
+func _try_grab_crate(hp_ratio: float) -> bool:
+	if champ.is_winding_up() or champ.dashing:
+		return false
+	var crates := Pickup.near(champ.global_position, 6.0, ["crate_heal", "crate_shield", "crate_speed"], champ)
+	if crates.is_empty():
+		return false
+	var fight := _enemy_champion_near(champ, 10.0)
+	for c in crates:
+		var d: float = Game.flat_dist(champ.global_position, c.global_position)
+		if c.time_left() < d / maxf(champ.current_move_speed(), 0.5) + 0.2:
+			continue
+		var want := false
+		match c.kind:
+			"crate_heal":
+				want = hp_ratio < 0.85
+			"crate_shield":
+				want = fight or hp_ratio < 0.6
+			"crate_speed":
+				want = fight or hp_ratio < 0.5
+		if not want:
+			continue
+		var nearer := false
+		for u in Game.units:
+			if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+				continue
+			if Game.flat_dist(u.global_position, c.global_position) < d and (c.kind != "crate_heal" or u.hp / maxf(u.max_hp, 1.0) <= hp_ratio + 0.1):
+				nearer = true
+				break
+		if nearer or _in_enemy_tower_range(c.global_position, 0.5):
+			continue
+		if _enemy_champion_count_near(c.global_position, 4.0) > _ally_champions_near(c.global_position, 4.0) + 1:
+			continue
+		champ.order_move(c.global_position)
+		return true
+	return false
+
+
+## Ground distance from `p` to the segment `a`-`b`.
+func _seg_dist(p: Vector3, a: Vector3, b: Vector3) -> float:
+	var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var ap := Vector3(p.x - a.x, 0.0, p.z - a.z)
+	var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	return (ap - ab * t).length()
+
+
+## Draw Route (Meridian): the cursor point that lays the route over the most
+## allies (damage dealers count more) and enemy Voyagers (the toll), trying
+## `toward` (the enemy) and every ally in reach who has an enemy Voyager near.
+func _route_aim(a: AbilityData, toward: Vector3) -> Vector3:
+	var origin: Vector3 = champ.global_position
+	var cands: Array = [toward]
+	for u in Game.units:
+		if u != champ and is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and Game.flat_dist(u.global_position, origin) <= a.cast_range and _enemy_champion_near(u, 8.0):
+			cands.append(u.global_position)
+	var best_pt := toward
+	var best := -1.0
+	var half: float = a.trail_width * 0.5 + 0.4
+	for c in cands:
+		var dir := Vector3(c.x - origin.x, 0.0, c.z - origin.z)
+		if dir.length() < 0.5:
+			continue
+		var end: Vector3 = origin + dir.normalized() * a.cast_range
+		var score := 0.0
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.alive and u.is_champion):
+				continue
+			if _seg_dist(u.global_position, origin, end) > half:
+				continue
+			if u.team == champ.team:
+				score += 1.5 if _is_carry(u) else 1.0
+			elif Game.can_see(champ.team, u):
+				score += 0.7
+		if score > best:
+			best = score
+			best_pt = end
+	return best_pt
+
+
+## A spot on an allied line that helps whoever stands on it (Meridian's
+## routes give speed and cut damage, Prime Meridian shields allies who
+## cross it) within 2.5 m, from which `e` stays in reach (or no farther than
+## now). Null when it already stands on one, is mid-attack, or none fits.
+func _route_spot(e):
+	if champ.is_winding_up() or not e.is_champion:
+		return null
+	var reach: float = champ.attack_range + champ.radius + e.radius
+	var now_d: float = Game.flat_dist(champ.global_position, e.global_position)
+	for line in LineHazard.live:
+		if not is_instance_valid(line) or line.visual_only or line.team != champ.team or line.time_left() < 0.8:
+			continue
+		var src = line.caster
+		var hastes: bool = line.ally_haste > 0.0 or (src != null and is_instance_valid(src) and CrewPassives.has_effect(src, "route_haste"))
+		var shields: bool = line.cross_shield > 0.0 and not line._touched.has(champ)
+		if not (line.ally_damage_cut > 0.0 or hastes or shields):
+			continue
+		if line.touches(champ) and not shields:
+			return null
+		var ab := Vector3(line.b.x - line.a.x, 0.0, line.b.z - line.a.z)
+		var ap := Vector3(champ.global_position.x - line.a.x, 0.0, champ.global_position.z - line.a.z)
+		var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var spot: Vector3 = line.a + ab * t
+		spot.y = champ.global_position.y
+		if Game.flat_dist(spot, champ.global_position) > 2.5:
+			continue
+		if Game.flat_dist(spot, e.global_position) > maxf(reach, now_d + 0.5) or _in_enemy_tower_range(spot, 0.5):
+			continue
+		return spot
+	return null
+
+
+## Who an ally shield goes to. A team shield on the ultimate (Bastion
+## Protocol) waits for a real fight: two allies under fire around its target,
+## or one nearly dead. A shield that frees allies (Polaris Ward) goes first to
+## an ally slowed or locked down under fire. Mirage shields the ally nearest
+## death whose Shimmer is ready, so it can save them. Otherwise
+## _shield_target; then Orrery hands a planet to an ally trading hits while
+## Align is up, and Ansible with no Linked ally links one in a fight.
+func _ally_shield_pick(a: AbilityData):
+	if a.is_ultimate() and a.ally_radius > 0.0:
+		var best = null
+		var best_n := 0
+		for u in Game.units:
+			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+				continue
+			if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range + u.radius:
+				continue
+			var n := 0
+			var urgent := false
+			for v in Game.units:
+				if not (is_instance_valid(v) and v.alive and v.is_champion and v.team == champ.team):
+					continue
+				if Game.flat_dist(u.global_position, v.global_position) > a.ally_radius + v.radius or not _under_fire(v):
+					continue
+				n += 1
+				if v.hp < v.max_hp * 0.35:
+					urgent = true
+			if (n >= 2 or urgent) and n > best_n:
+				best_n = n
+				best = u
+		return best
+	var allies: Array = []
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and Game.flat_dist(u.global_position, champ.global_position) <= a.cast_range + u.radius:
+			allies.append(u)
+	if a.removes_slows or a.cleanses:
+		for u in allies:
+			if (u.is_stunned() or u.is_rooted() or u.is_silenced() or (a.removes_slows and u.is_slowed())) \
+					and _under_fire(u) and _enemy_champion_near(u, 6.0):
+				return u
+	if CrewPassives.has_effect(champ, "lethal_decoy"):
+		var save = null
+		var low := 0.45
+		var ready: Dictionary = champ.get("_shimmer_ready") if champ.get("_shimmer_ready") is Dictionary else {}
+		for u in allies:
+			var r: float = u.hp / maxf(u.max_hp, 1.0)
+			if r < low and _under_fire(u) and Game.match_time >= float(ready.get(u, 0.0)):
+				low = r
+				save = u
+		if save != null:
+			return save
+	var t = _shield_target(maxf(a.cast_range, a.ally_radius))
+	if t != null:
+		return t
+	if CrewPassives.has_effect(champ, "planet_model") and _align_ready():
+		return _ally_fighting_champion(a.cast_range)
+	if CrewPassives.has_effect(champ, "paired") and CrewPassives.link_of(champ) == null:
+		var f = _ally_fighting_champion(a.cast_range)
+		if f != champ:
+			return f
+	return null
+
+
+## Orrery: true if Align (kind "planet_align") is ready to cast.
+func _align_ready() -> bool:
+	for k in champ.ability_order:
+		if champ.abilities[k].kind == "planet_align" and champ.can_cast(k):
+			return true
+	return false
+
+
+## Lend Belt (Oort): the ally enemy Voyagers can shoot at, while the belt has
+## shards: under fire or hurt, with damage dealers and more shooters first.
+## Kept when Oort itself is the hurt one under fire and the ally is not.
+func _belt_target(a: AbilityData):
+	var belt = champ.get("belt")
+	if belt == null or not is_instance_valid(belt) or belt.alive_count() <= 0:
+		return null
+	var best = null
+	var best_score := 0.0
+	for u in Game.units:
+		if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if Game.flat_dist(u.global_position, champ.global_position) > a.cast_range + u.radius:
+			continue
+		var shooters := _enemy_champion_count_near(u.global_position, 10.0)
+		if shooters == 0:
+			continue
+		var fire := _under_fire(u)
+		var ratio: float = u.hp / maxf(u.max_hp, 1.0)
+		if not fire and ratio > 0.75:
+			continue
+		var score: float = shooters + (1.0 if fire else 0.0) + (1.0 if _is_carry(u) else 0.0) + 1.0 - ratio
+		if score > best_score:
+			best_score = score
+			best = u
+	if best != null and _under_fire(champ) and champ.hp < champ.max_hp * 0.5 and best.hp > best.max_hp * 0.5:
+		return null
+	return best
+
+
+## Cadence's Harmony: two of her abilities on one ally inside the window
+## give it attack and move speed. Finishes a combo on an ally in a fight
+## who has one of Carrier / Tempo from her (gives the other), or starts one
+## with Tempo on the ally hitting an enemy Voyager hardest when both are up.
+## True if it cast.
+func _try_harmony() -> bool:
+	var p: PassiveData = champ.data.passive
+	var q_key := ""
+	var w_key := ""
+	for k in champ.ability_order:
+		var ab: AbilityData = champ.abilities[k]
+		if ab.kind == "bounce_signal":
+			q_key = k
+		elif ab.kind == "haste" and ab.cast_range > 0.0:
+			w_key = k
+	if q_key == "" or w_key == "":
+		return false
+	var q_ok: bool = champ.can_cast(q_key)
+	var w_ok: bool = champ.can_cast(w_key)
+	if not q_ok and not w_ok:
+		return false
+	var qa: AbilityData = champ.abilities[q_key]
+	var wa: AbilityData = champ.abilities[w_key]
+	var start = null
+	var start_score := -INF
+	for u in Game.units:
+		if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+			continue
+		if not _enemy_champion_near(u, 8.0):
+			continue
+		var d: float = Game.flat_dist(champ.global_position, u.global_position)
+		var pend := ComboTracker.pending(champ, u, maxf(p.combo_window - 0.3, 0.5))
+		if pend.has(q_key) and not pend.has(w_key) and w_ok and d <= wa.cast_range + u.radius:
+			return champ.cast(w_key, u.global_position)
+		if pend.has(w_key) and not pend.has(q_key) and q_ok and d <= qa.cast_range + u.radius:
+			return champ.cast(q_key, u.global_position)
+		var t = u.attack_target
+		if q_ok and w_ok and d <= minf(qa.cast_range, wa.cast_range) and t != null and is_instance_valid(t) and t.alive \
+				and t.is_champion and t.team != champ.team and u.in_attack_range(t):
+			var score: float = u.attack_damage + u.ability_power * 0.6
+			if _is_carry(u):
+				score *= 1.3
+			if score > start_score:
+				start_score = score
+				start = u
+	if start != null:
+		return champ.cast(w_key, start.global_position)
+	return false
 
 
 ## Another allied champion within `max_range` that is stunned with an enemy
@@ -4014,6 +4354,12 @@ func _fight(e, hp_ratio: float) -> void:
 				if not champ.is_winding_up() and Game.flat_dist(champ.global_position, spot) > 1.0:
 					champ.order_move(spot)
 				return
+	# An allied route (Meridian's Draw Route, Waypoint route or Prime
+	# Meridian) right next to it that still keeps `e` in reach: fight from on it.
+	var on_route = _route_spot(e)
+	if on_route != null:
+		champ.order_move(on_route)
+		return
 	if champ.attack_target != e:
 		champ.order_attack(e)
 

@@ -12,7 +12,8 @@ extends Node
 ##   --trace=S (a line every S game seconds on what each bot is doing)
 ##   --verbose (a line a minute; --verbose=S for every S game seconds)  --tune=name=value (try another data/bot_tuning.tres value; repeatable)
 ##   --feature=a,b (with --roster-seed: two of these Voyagers on opposite
-##   teams every seed, rotating)  --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
+##   teams every seed, rotating; add --feature-solo for one of them a seed
+##   against random Voyagers)  --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
 ##   so the same N always gives the same two teams)  --swap-sides (with
 ##   --roster-seed: the same two teams on the other sides, to cancel side bias)
 ## The summary lists each team's Voyagers under "rosters" (data file names)
@@ -68,6 +69,10 @@ var _roster_spec := ""
 ## Each seed puts two of them on opposite teams, rotating through the list,
 ## so every featured Voyager plays often and both sides with --swap-sides.
 var _feature: PackedStringArray = PackedStringArray()
+## --feature-solo: with --feature, seed N puts only feature[N % n] in the
+## match (on the first team; --swap-sides moves it to the second), against
+## random Voyagers, so its win rate isn't measured against another featured one.
+var _feature_solo := false
 ## Monsters each champion killed (works without post-game stats).
 var _monsters := {}
 var _first_drone_contest := -1.0
@@ -117,6 +122,8 @@ func _ready() -> void:
 			_swap_sides = true
 		elif a.begins_with("--feature="):
 			_feature = a.get_slice("=", 1).split(",", false)
+		elif a == "--feature-solo":
+			_feature_solo = true
 		elif a == "--delta":
 			_delta = true
 		elif a == "--spire":
@@ -675,7 +682,16 @@ func _pick_random_rosters() -> void:
 		var tmp = pool[i]
 		pool[i] = pool[j]
 		pool[j] = tmp
-	if _feature.size() >= 2:
+	if _feature_solo and _feature.size() >= 1:
+		# One featured Voyager a seed, the other nine random (no other featured one).
+		var solo: String = _feature[_roster_seed % _feature.size()]
+		var others := pool.filter(func(d): return not _feature.has(d.resource_path.get_file().get_basename()))
+		for d in pool:
+			if d.resource_path.get_file().get_basename() == solo:
+				others.insert(0, d)
+				break
+		pool = others
+	elif _feature.size() >= 2:
 		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
 		var n := _feature.size()
 		var want := [_feature[_roster_seed % n], _feature[(_roster_seed + 1) % n]]
