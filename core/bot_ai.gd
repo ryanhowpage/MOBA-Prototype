@@ -343,6 +343,10 @@ func _think_lane(hp_ratio: float) -> void:
 			note = "ability"
 			return
 
+	if _ability_delay <= 0.0 and not champ.data.brood_variants.is_empty() and not _enemy_valid() and _try_brood():
+		_ability_delay = 1.0
+		return
+
 	# Nobody to stop it: the tower comes before the minions.
 	# So it does on a push call while its minions tank the tower: the tower is
 	# why the team is there.
@@ -1794,7 +1798,56 @@ func _try_burst_followup(hp_ratio: float) -> bool:
 	return false
 
 
+func _try_brood() -> bool:
+	var wave := DroneDruidKit.nearby(champ)
+	var counts := [0, 0, 0]
+	var fighting := [0, 0, 0]
+	for m in wave:
+		var i := DroneDruidKit.KINDS.find(m.kind)
+		if i >= 0:
+			counts[i] += 1
+			if is_instance_valid(m.attack_target):
+				fighting[i] += 1
+	var desired := 0
+	var spot: Vector3 = champ.global_position
+	var push = _siege_structure()
+	if is_instance_valid(push):
+		desired = 2
+		spot = push.global_position
+	elif counts[1] > counts[0]:
+		desired = 1
+	if champ.druid_brood != desired and champ.can_cast("R"):
+		return champ.cast("R", spot)
+	var brood: int = champ.druid_brood
+	var prey = null
+	var best := INF
+	for u in Game.visible_enemies_near(champ.team, champ.global_position, 15.0):
+		if not u.is_champion or Game.flat_dist(champ.global_position, u.global_position) > 15.0:
+			continue
+		if _in_enemy_tower_range(u.global_position, 0.0) and (not is_instance_valid(push) or _minions_tanking(push) < 2):
+			continue
+		var score: float = u.hp / u.max_hp - (0.5 if u.is_rooted() or u.is_stunned() else 0.0)
+		if score < best:
+			prey = u
+			best = score
+	if champ.can_cast("W") and ((brood == 2 and counts[2] > 0) or fighting[brood] >= 3 or (prey != null and counts[brood] >= 3)):
+		return champ.cast("W", spot)
+	if prey != null and counts[brood] >= 3 and champ.can_cast("E"):
+		return champ.cast("E", prey.global_position)
+	if champ.can_cast("Q"):
+		if prey != null:
+			spot = prey.global_position
+		elif not is_instance_valid(push):
+			var lane = _lane()
+			if lane != null:
+				spot = lane.team_point(champ.team, lane.team_progress(champ.team, spot) + 3.0)
+		return champ.cast("Q", spot)
+	return false
+
+
 func _try_abilities(hp_ratio: float) -> bool:
+	if not champ.data.brood_variants.is_empty():
+		return _try_brood()
 	if champ.zerus != null:
 		return champ.zerus.bot_cast(champ, enemy)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
