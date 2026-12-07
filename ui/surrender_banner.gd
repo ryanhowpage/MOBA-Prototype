@@ -6,10 +6,23 @@ extends CanvasLayer
 ## and Vote Yes / Vote No buttons. The keys (surrender, surrender_no) are
 ## handled by net/client_world.gd. Redraws from the state the server sends
 ## (DedicatedServer.surrender_state) and counts down between messages.
+##
+## Between votes, once the match clock passes SurrenderRules.earliest_seconds,
+## a small Surrender button sits in the same spot: clicking it starts a vote
+## (scene.surrender(), the same as Ctrl+F). Offline (core/main.gd) there is
+## no net and only that button shows, since a lone player's vote passes at once.
+## Both panels join HUD_CLICK_GROUP, so a click on them never moves the Voyager.
 
 const SIZE := Vector2(330, 118)
+## Hud.mouse_over_ui() treats Controls in this group as click-taking panels.
+const HUD_CLICK_GROUP := "hud_click_panel"
 
 var net: DedicatedServer = null
+## The match scene (core/main.gd or net/client_world.gd), for surrender()
+## and can_surrender(). Defaults to the parent.
+var scene: Node = null
+var _start: Button
+var _earliest := 900.0
 var _panel: PanelContainer
 var _title: Label
 var _sub: Label
@@ -60,9 +73,39 @@ func _ready() -> void:
 	_no.pressed.connect(func() -> void: vote(false))
 	row.add_child(_no)
 	_panel.visible = false
+	_panel.add_to_group(HUD_CLICK_GROUP)
+	_start = Button.new()
+	_start.name = "SurrenderStart"
+	_start.text = "Surrender"
+	_start.focus_mode = Control.FOCUS_NONE
+	_start.tooltip_text = "Start a surrender vote for your team (%s)." % Keybinds.label("surrender")
+	_start.add_theme_font_size_override("font_size", 13)
+	_start.pressed.connect(start_vote)
+	add_child(_start)
+	_start.anchor_left = 1.0
+	_start.anchor_right = 1.0
+	_start.anchor_top = 0.42
+	_start.anchor_bottom = 0.42
+	_start.offset_left = -112.0
+	_start.offset_right = -16.0
+	_start.offset_top = -15.0
+	_start.offset_bottom = 15.0
+	_start.visible = false
+	_start.add_to_group(HUD_CLICK_GROUP)
+	var rules := load(SurrenderRules.PATH) as SurrenderRules
+	if rules != null:
+		_earliest = rules.earliest_seconds
+	if scene == null:
+		scene = get_parent()
 	if net != null:
 		net.surrender_received.connect(func(_s: Dictionary) -> void: _sync())
 	_sync()
+
+
+## The Surrender button: start a vote (or vote yes), like Ctrl+F.
+func start_vote() -> void:
+	if scene != null and scene.has_method("surrender"):
+		scene.surrender()
 
 
 func vote(yes: bool) -> void:
@@ -83,6 +126,8 @@ func _process(delta: float) -> void:
 	var on := bool(s.get("active", false)) and not Game.game_over \
 		and not (net != null and Game.is_eliminated(net.my_team))
 	_panel.visible = on
+	_start.visible = not on and Game.match_time >= _earliest and scene != null \
+		and scene.has_method("can_surrender") and scene.can_surrender()
 	if not on:
 		return
 	# The vote clock is the match clock, which stops while paused.

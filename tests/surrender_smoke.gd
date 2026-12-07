@@ -5,8 +5,9 @@ extends Node
 ## time, a vote passes at 4 of 5 yes, fails as soon as passing is out of
 ## reach or time runs out, the retry wait, votes changing, players who left
 ## not counting, tournaments, and what each voter's client is shown. Then an
-## offline 1v1 match: Surrender is refused before the earliest time, and
-## afterwards the player's team loses straight away (the other team wins).
+## offline 1v1 match: no Surrender button and no surrender before the
+## earliest time; afterwards the button shows, counts as a HUD panel, and a
+## real click on it makes the player's team lose (the other team wins).
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -163,21 +164,50 @@ func _run_offline() -> void:
 	_check(scene.can_surrender(), "Settings offers Surrender in a running match")
 	var won := [-2]
 	Game.match_ended.connect(func(t: int) -> void: won[0] = t)
+	var start: Button = scene.find_child("SurrenderStart", true, false)
+	_check(start != null, "the match has a Surrender button")
 	Game.match_time = 30.0
+	for i in 3:
+		await get_tree().process_frame
+	_check(start != null and not start.visible, "no Surrender button before 15:00")
 	scene.surrender()
 	_check(not Game.game_over, "Surrender before 15:00 does nothing")
 	Game.match_time = 901.0
-	var ev := InputEventKey.new()
-	ev.physical_keycode = KEY_F
-	ev.keycode = KEY_F
-	ev.ctrl_pressed = true
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	Input.flush_buffered_events()
+	for i in 3:
+		await get_tree().process_frame
+	_check(start != null and start.visible, "the Surrender button shows from 15:00")
+	if start != null:
+		var at := start.get_global_rect().get_center()
+		Input.warp_mouse(at)
+		_motion(at)
+		await get_tree().process_frame
+		var hud: Hud = scene._match_hud
+		_check(hud != null and hud.mouse_over_ui(), "the HUD counts the button as a panel, so the click doesn't move the Voyager")
+		_click(at, true)
+		_click(at, false)
 	for i in 5:
 		await get_tree().process_frame
 	var mine: int = Game.player.team
-	_check(Game.game_over and won[0] == 1 - mine, "Ctrl+F after 15:00 surrenders: the other team wins (winner %d)" % won[0])
+	_check(Game.game_over and won[0] == 1 - mine, "clicking Surrender after 15:00 surrenders: the other team wins (winner %d)" % won[0])
 	_check(Game.is_eliminated(mine), "the surrendering team is out")
 	_check(not scene.can_surrender(), "no Surrender once the match is over")
 	_finish()
+
+
+func _motion(pos: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = pos
+	e.global_position = pos
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _click(pos: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = pos
+	e.global_position = pos
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
