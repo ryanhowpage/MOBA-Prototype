@@ -180,8 +180,10 @@ func _druid_orders() -> bool:
 
 func current_move_speed() -> float:
 	var speed := super.current_move_speed()
+	# Commandeered cannons walk at The Drone Druid's speed, still scaled by
+	# their own slows, roots and haste (super already returns 0 when rooted).
 	if is_instance_valid(druid_claim_owner):
-		speed = druid_claim_owner.current_move_speed()
+		speed = druid_claim_owner.current_move_speed() * speed / maxf(move_speed, 0.01)
 	if Game.match_time < druid_tended_until:
 		speed *= 1.0 + druid_tended_speed
 	if Game.match_time < druid_focus_until:

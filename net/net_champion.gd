@@ -274,6 +274,11 @@ func _count_down(delta: float) -> void:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# The Drone Druid: Q cooldowns of the broods he isn't in keep ticking.
+	if data != null and not data.brood_variants.is_empty():
+		for i in druid_q_cooldowns.size():
+			if i != druid_brood:
+				druid_q_cooldowns[i] = maxf(0.0, druid_q_cooldowns[i] - delta)
 	# The passive's cooldown shade and stack timer bar on the HUD.
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	passive_stack_left = maxf(0.0, passive_stack_left - delta)

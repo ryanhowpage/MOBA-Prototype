@@ -123,6 +123,14 @@ func _ready() -> void:
 	c.attack_target = foe
 	cannon._druid_orders()
 	check(cannon.attack_target == foe, "claimed cannon mirrors owner's attack target")
+	var walk := cannon.current_move_speed()
+	check(is_equal_approx(walk, c.current_move_speed() * ((1.0 + cannon.druid_tended_speed) if Game.match_time < cannon.druid_tended_until else 1.0)), "claimed cannon walks at the Drone Druid's speed")
+	cannon.apply_slow(0.5, 2.0)
+	check(cannon.current_move_speed() < walk * 0.6, "a slow still slows a claimed cannon")
+	cannon.apply_root(2.0)
+	check(cannon.current_move_speed() == 0.0, "a root still stops a claimed cannon")
+	cannon.slow_time = 0.0
+	cannon.root_until = 0.0
 	var original := Lane.new("Original", PackedVector3Array([Vector3(-10, 0, 0), Vector3(10, 0, 0)]))
 	var nearest := Lane.new("Nearest", PackedVector3Array([Vector3(-10, 0, 8), Vector3(10, 0, 8)]))
 	Game.lanes = [original, nearest]
