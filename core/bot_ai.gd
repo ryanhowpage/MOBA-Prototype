@@ -3996,35 +3996,34 @@ static func _power(u) -> Vector2:
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
 func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
-	return fight_odds_at(champ, p, tune.minion_odds_weight, r, vs_team, towers, enemy_towers)
-
-
-## Shared by the bot planner and observer-limited decision logging.
-static func fight_odds_at(observer, p: Vector3, minion_weight: float, r := 12.0,
-		vs_team := -1, towers := true, enemy_towers := true, visible_units: Variant = null) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
-	for u in (Game.units if visible_units == null else visible_units):
+	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive):
 			continue
 		var d: float = Game.flat_dist(u.global_position, p)
-		if vs_team >= 0 and u.team != observer.team and u.team != vs_team:
+		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
 			continue
 		if u.is_champion or u is Minion:
 			if d > r:
 				continue
-			var weight: float = minion_weight if u is Minion else 1.0
-			if u.team == observer.team:
+			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
+			if u.team == champ.team:
 				mine += _power(u) * weight
-			elif visible_units != null or Game.can_see(observer.team, u):
+			elif Game.can_see(champ.team, u):
 				theirs += _power(u) * weight
 		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
-			if u.team == observer.team:
+			if u.team == champ.team:
 				mine += _power(u)
 			elif enemy_towers:
 				theirs += _power(u)
-	if observer.alive and Game.flat_dist(observer.global_position, p) > r:
-		mine += _power(observer)
+	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
+		mine += _power(champ)
+	return fight_odds_from_power(mine, theirs)
+
+
+## Square-law odds shared by planning and decision logging.
+static func fight_odds_from_power(mine: Vector2, theirs: Vector2) -> float:
 	if theirs.x <= 0.0 or theirs.y <= 0.0:
 		return 9.0
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
