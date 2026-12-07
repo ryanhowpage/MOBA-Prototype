@@ -606,6 +606,9 @@ const RECIPES := {
 	"item:reaper_coil": ["9C7BFF", "C8FF8A", "dusk", "", "spiral", ""],
 	"item:nightfall_shard": ["7A5CFF", "E36BFF", "void", "", "burst", ""],
 	"item:bailout_harness": ["9C7BFF", "FFE070", "jets", "", "wings", ""],
+	"item:dielectric_scope": ["C4F25A", "8AE8FF", "static", "", "ring", ""],
+	"item:slipguard_blade": ["9C7BFF", "C8F0FF", "haze", "", "ring", ""],
+	"item:arcguard_blade": ["9C7BFF", "8AE8FF", "arcs", "", "ring", ""],
 	"item:ghost_vane": ["9C7BFF", "E8ECF4", "haze", "", "wings", ""],
 
 	"spell:barrier_pulse": ["8AD8FF", "FFFFFF", "hexes", "rings", "ring", ""],

@@ -12,7 +12,7 @@ assist_window = 10.0
 assist_gold_share = 0.5
 kill_credit_window = 15.0
 sell_ratio = 0.7
-max_active_items = 2
+max_active_items = 6
 starting_consumables = {
 "Enchanter": ["plasma_ampoule", "nanogel_injector", "plasma_ampoule"],
 "Mage": ["plasma_ampoule", "nanogel_injector", "plasma_ampoule"],

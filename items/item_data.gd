@@ -179,13 +179,24 @@ extends Resource
 ##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
 ##                  completed build offers two random permanent stats (see
 ##                  ForgeRules, data/items/forge_rules.tres).
+##   grounding:     dropping below `hp_threshold` health gives a shield of
+##                  `shield` + `shield_per_level` x level that absorbs only
+##                  `damage_type` ("kinetic" or "energy") damage, for
+##                  `duration` s, at most every `cooldown` s.
+##   dash_guard:    starting a dash or blink cuts `damage_type` damage you
+##                  take by `reduction` for `duration` s, at most every
+##                  `cooldown` s (each item on its own cooldown).
+##   enemy_aura:    enemy Voyagers within `radius` m get `stats` (e.g.
+##                  {"armor": -8.0}) while in range, as timed stats under
+##                  `key`. Copies of one key never stack, and a bigger
+##                  effect already under that key wins until it runs out.
 ##   none:          no passive.
 ##
 ## Actives: pressing the slot key for an item with `active` set runs its AbilityData through
 ## AbilityRunner, like a champion ability, with no mana cost and a fixed
 ## cooldown (ability haste does not shorten it). The cooldown starts ready
 ## when the item is bought. ShopRules.max_active_items caps how many a
-## champion can hold.
+## champion can hold (6, every item slot, so in practice no cap).
 ##
 ## Consumables: tier "consumable" items take one item slot as a stack
 ## (Inventory.counts) of up to `max_stack`. They give no stats while held and
