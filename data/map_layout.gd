@@ -64,6 +64,8 @@ extends Resource
 @export var super_minion_damage_mult := 1.5
 
 @export_group("River and objectives")
+@export var koi_spots := PackedVector2Array()
+@export var koi_camp: CampData
 @export var river_width := 10.0
 ## Salvage drones (objective A) and the Relay gate (objective B), each in a
 ## pit on the river.

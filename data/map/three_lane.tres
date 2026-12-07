@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MapLayout" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="MapLayout" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://data/map_layout.gd" id="1_layout"]
 [ext_resource type="Resource" path="res://data/map/minor_camp.tres" id="2_minor"]
@@ -6,6 +6,8 @@
 [ext_resource type="Resource" path="res://data/map/overclock_sentinel_camp.tres" id="4_sentinel"]
 [ext_resource type="Resource" path="res://data/map/raider_pack_camp.tres" id="5_raider"]
 [ext_resource type="Resource" path="res://data/map/scrap_scouts_camp.tres" id="6_scouts"]
+
+[ext_resource type="Resource" path="res://data/map/prism_koi_camp.tres" id="7_koi"]
 
 [resource]
 script = ExtResource("1_layout")
@@ -33,6 +35,8 @@ tower_early_seconds = 360.0
 super_minion_hp_mult = 1.6
 super_minion_damage_mult = 1.5
 river_width = 10.0
+koi_spots = PackedVector2Array(-45, -45, 45, 45)
+koi_camp = ExtResource("7_koi")
 salvage_pit = Vector2(28.8, 28.8)
 relay_pit = Vector2(-28.8, -28.8)
 pit_radius = 7.0

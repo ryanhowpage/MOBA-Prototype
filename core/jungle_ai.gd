@@ -106,6 +106,20 @@ func _think() -> void:
 		gank_target = null
 		_think_lane(hp_ratio)
 		return
+	if camp is PrismKoiCamp and _enemy_champion_count_near(camp.global_position, 12.0) >= 2:
+		camp = null
+		_retreat()
+		return
+	if hp_ratio > 0.5:
+		var koi = _safe_koi()
+		if koi != null:
+			camp = koi
+			var fish = _weakest(camp.monsters)
+			if fish == null:
+				champ.order_move(camp.global_position)
+			else:
+				_fight_monster(fish)
+			return
 	if _try_gank(hp_ratio):
 		return
 	if _try_pick_up():
@@ -136,7 +150,7 @@ func _think() -> void:
 		return
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.
-	var opening: bool = Game.match_time < opening_wait_until
+	var opening: bool = Game.match_time < (30.0 if Game.map_info.has("koi") else opening_wait_until)
 	if next != null and (opening or _known_wait(next) <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)):
 		var spot: Vector3 = _waiting_spot(next)
 		if Game.flat_dist(champ.global_position, spot) > 0.8:
@@ -189,7 +203,22 @@ func _own_side(p: Vector3) -> bool:
 	return true
 
 
+func _safe_koi():
+	var best = null
+	var distance := INF
+	for c in Game.map_info.get("koi", []):
+		if not c.shown_up(champ.team) or _enemy_champion_count_near(c.global_position, 12.0) > 0:
+			continue
+		var travel := Game.flat_dist(champ.global_position, c.global_position)
+		if travel < distance:
+			best = c
+			distance = travel
+	return best
+
+
 func _can_take(c) -> bool:
+	if c is PrismKoiCamp:
+		return false  # The dedicated objective check handles these.
 	if c.is_major and champ.level < major_camp_level:
 		return false
 	if _buff_held(c):
@@ -242,7 +271,10 @@ func _known_wait(c) -> float:
 
 
 func _route_cost(c) -> float:
-	var t := maxf(_travel_time(c.global_position), _known_wait(c))
+	var travel := _travel_time(c.global_position)
+	if PrismKoiCamp.current_at(champ.team, champ.global_position.lerp(c.global_position, 0.5)):
+		travel /= 1.3
+	var t := maxf(travel, _known_wait(c))
 	if not _own_side(c.global_position):
 		t += tune.far_side_seconds
 	if c.is_major:

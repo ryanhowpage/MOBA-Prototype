@@ -92,6 +92,7 @@ Key invariants:
   Distances use the ground plane (`Game.flat_dist`, ignores Y). Movement is
   not physics-driven. In Unreal, keep a deterministic server tick and avoid
   relying on Chaos physics for gameplay.
+- On Relay Prime, spawn ordinary jungle camps at 30 seconds. Replicate both Prism Koi river camps, their independent respawns, dart state, and the territorial River Current and Wake Beacon timers. See `entities/prism_koi_camp.gd` and `entities/prism_koi_brain.gd`.
 - **Units on clients are puppets** (`Unit.puppet`): they never simulate.
 - **`Game.emit_fx(kind, unit, pos, info)`** is how the simulation tells
   audio/VFX something happened. The simulation never waits on presentation.

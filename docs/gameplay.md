@@ -22,6 +22,8 @@ Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended
 
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
 
+Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
+
 Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../data/map)
 
 Bots consider the nearby minion wave before trading and check tower coverage at the spot they would attack from. When a jungler decides whether to start or continue a clear, it considers incoming damage and visible enemy Voyagers. Injured bots also retreat from monsters that are attacking them.

@@ -26,6 +26,8 @@ func point_seen(team: int, pos: Vector2, radius := 0.0) -> bool:
 	if Game.match_time < reveal_all_until[team]:
 		return true
 	var blockers := SightBlockers.current()
+	if blockers.cloud_at(pos) == -1 and PrismKoiCamp.beacon_sees(team, pos):
+		return true
 	var cloud := blockers.cloud_at(pos)
 	for source in sight_sources(team):
 		var origin := Vector2(source.global_position.x, source.global_position.z)

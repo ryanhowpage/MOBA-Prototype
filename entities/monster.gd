@@ -12,6 +12,7 @@ var camp = null
 var _resetting := false
 var _model_id := "minor_a"
 var _lead := false
+var koi_flee_until := -1.0
 ## Per-creature behavior (entities/monster_brains.gd), or null for the default.
 var brain = null
 ## Its camp's data (null on an online puppet): buff and pulse numbers.
@@ -31,6 +32,8 @@ func configure(d: CampData, lead: bool) -> void:
 	camp_data = d
 	var mult := d.lead_scale if lead else 1.0
 	max_hp = d.max_hp * mult
+	if d.model_id == "prism_koi":
+		max_hp += 35.0 * floorf(Game.match_time / 60.0)
 	hp = max_hp
 	armor = d.armor
 	energy_resist = d.energy_resist
@@ -156,6 +159,12 @@ func _think(delta: float) -> void:
 	move_target = null
 
 
+func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
+	if brain is PrismKoiBrain and brain.flee_until > Game.match_time:
+		amount *= 0.7
+	return super(amount, source, kind)
+
+
 func _on_damaged(amount: float, source) -> void:
 	# The hit burst comes from the "hit" event (visuals/camp_fx.gd).
 	if source == null or not is_instance_valid(source) or source.team == team:
@@ -172,7 +181,7 @@ func _on_damaged(amount: float, source) -> void:
 
 ## Starts fighting `u` unless it is already busy with someone.
 func take_aggro(u) -> void:
-	if _resetting:
+	if _resetting or brain is PrismKoiBrain:
 		return
 	if attack_target == null or not is_instance_valid(attack_target) or not attack_target.alive:
 		attack_target = u

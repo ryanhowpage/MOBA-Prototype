@@ -50,6 +50,7 @@ var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+var _river_current: Label
 ## 5v5: your relic and its active, under the buff strip; the pick window.
 var _relic: Label
 var _relic_picker: RelicPicker
@@ -153,6 +154,14 @@ func _ready() -> void:
 	_objectives.champ = champ
 	add_child(_objectives)
 	_anchor(_objectives, 0.0, 0.0, 0.0, 0.0, 16, 8, 16 + ObjectiveTimersPanel.WIDTH, 144)
+	if Game.map_info.has("koi"):
+		_river_current = Label.new()
+		_river_current.text = "≋  River Current   +30% move speed"
+		_river_current.modulate = Color("cdb4ff")
+		_river_current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_river_current.visible = false
+		add_child(_river_current)
+		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
 		_buffs = TeamBuffBar.new()
@@ -433,6 +442,8 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
+	if _river_current != null:
+		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
@@ -502,6 +513,7 @@ func _connect_team_systems() -> void:
 		return
 	ts.objective_soon.connect(func(kind): notice(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 	ts.siege_started.connect(func(t): notice(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
+	ts.koi_captured.connect(func(t): notice("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))

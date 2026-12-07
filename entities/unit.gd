@@ -1294,6 +1294,8 @@ func current_move_speed() -> float:
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
+	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
+		s *= 1.3
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s
@@ -1532,7 +1534,10 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
+	var toward := target
+	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
+		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
+	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim

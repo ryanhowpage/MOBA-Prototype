@@ -18,6 +18,6 @@ move_speed = 3.9
 radius = 0.45
 gold = 24
 xp = 45.0
-first_spawn_seconds = 60.0
+first_spawn_seconds = 30.0
 respawn_seconds = 75.0
 leash_radius = 8.0

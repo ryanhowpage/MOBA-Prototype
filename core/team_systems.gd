@@ -7,6 +7,7 @@ extends Node
 ## data/team_rules.tres.
 
 ## A Salvage drone pack spawned; `count` is how many have spawned so far.
+signal koi_captured(team: int)
 signal drones_spawned(count)
 ## A team picked up a pack's salvage.
 signal drones_taken(team, packs)

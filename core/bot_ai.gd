@@ -94,6 +94,8 @@ var note := ""
 
 
 func _ready() -> void:
+	if is_instance_valid(champ):
+		champ.set_meta("route_bot", weakref(self))
 	_rng.randomize()
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
 
@@ -127,6 +129,14 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if _think_common():
 		return
+	if lane != null and (lane.name.to_lower() in ["middle", "mid"] or _is_escort()):
+		for c in Game.map_info.get("koi", []):
+			if Game.flat_dist(champ.global_position, c.global_position) > 25.0 or not c.shown_up(champ.team):
+				continue
+			var foes := _enemy_champion_count_near(c.global_position, 12.0)
+			if foes == 1 and not _needs_retreat(champ.hp / champ.max_hp):
+				champ.order_move(c.global_position)
+				return
 	_think_lane(champ.hp / champ.max_hp)
 
 
