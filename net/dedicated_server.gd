@@ -255,7 +255,8 @@ signal disconnected
 ## 100 includes the final match clock in results for late spectators.
 ## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
 ## 102 sends dead Voyagers' respawn timers to spectators and replays.
-const PROTOCOL_VERSION := 102
+## 103: the draft state carries the whole turn order ("order") for the broadcast board.
+const PROTOCOL_VERSION := 103
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"

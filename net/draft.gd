@@ -448,7 +448,12 @@ func state_for(team: int) -> Dictionary:
 	var visible_locks := []
 	for t in team_count:
 		visible_locks.append(team_locks[t].duplicate() if fearless and t < team_locks.size() and (team < 0 or t == team) else [])
-	return {"pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
+	# The whole turn order, so a broadcast board (ui/broadcast_draft.gd) can
+	# draw every step ahead: [phase, [team of each slot]] per turn.
+	var order: Array = []
+	for tr in turns:
+		order.append([tr.phase, tr.slots.map(func(sl): return int(sl.team))])
+	return {"order": order, "pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
 		"banning_team": turns[turn].team if phase == PHASE_BAN and tournament else -1,
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}

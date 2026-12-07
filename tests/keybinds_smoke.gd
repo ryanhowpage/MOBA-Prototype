@@ -109,6 +109,8 @@ func _run() -> void:
 			and Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_free_camera") == "Space"
 			and Keybinds.label("spectate_scoreboard") == "Tab" and Keybinds.labels("spectate_pan_up").contains("W"),
 			"spectate defaults are the old hotkeys (1-0, Space, V, Tab, WASD)")
+	_check(Keybinds.label("spectate_broadcast") == "B" and Keybinds.scope_of("spectate_broadcast") == "spectate",
+			"B switches the broadcast overlay, in the Spectator keys")
 	_check(Keybinds.scope_of("spectate_vision") == "spectate" and Keybinds.conflict("spectate_vision", Keybinds.binding("ping")) == "",
 			"spectate keys are their own scope: V is vision and ping without a clash")
 	Keybinds.bind("ping", 0, _ev(KEY_J), false)
