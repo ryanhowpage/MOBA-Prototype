@@ -370,6 +370,26 @@ extends Resource
 @export var brood_extra_spawn := false
 @export var brood_sting := false
 @export var brood_trample := false
+## The Drone Druid's brood numbers (data, not code): Q spawn health bonus
+## (brood_health_pct, +per rank), R Brood Maturity per R rank (on R), W buff
+## KIN / health / attack speed with NRG ratios, E focus bonus damage, Bombard
+## shield, Crossfire splash share. Durations use `duration`, ranges `radius`.
+@export var brood_health_pct_per_rank := 0.0
+@export var brood_maturity_pct := 0.0
+@export var brood_kin := 0.0
+@export var brood_kin_per_rank := 0.0
+@export var brood_kin_ratio := 0.0
+@export var brood_hp := 0.0
+@export var brood_hp_per_rank := 0.0
+@export var brood_hp_ratio := 0.0
+@export var brood_as_pct := 0.0
+@export var brood_as_pct_per_rank := 0.0
+@export var brood_focus_pct := 0.0
+@export var brood_focus_pct_per_rank := 0.0
+@export var brood_shield := 0.0
+@export var brood_shield_per_rank := 0.0
+@export var brood_shield_ratio := 0.0
+@export var brood_splash_pct := 0.0
 @export_multiline var kit_text := ""
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
@@ -1279,6 +1299,12 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.replay_share = replay_share + replay_share_per_rank * n
 	c.build_hp = build_hp + build_hp_per_rank * n
 	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
+	c.brood_health_pct = brood_health_pct + brood_health_pct_per_rank * n
+	c.brood_kin = brood_kin + brood_kin_per_rank * n
+	c.brood_hp = brood_hp + brood_hp_per_rank * n
+	c.brood_as_pct = brood_as_pct + brood_as_pct_per_rank * n
+	c.brood_focus_pct = brood_focus_pct + brood_focus_pct_per_rank * n
+	c.brood_shield = brood_shield + brood_shield_per_rank * n
 	if night_variant != null:
 		c.night_variant = night_variant.at_rank(r, mods)
 	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n

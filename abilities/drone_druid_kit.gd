@@ -25,25 +25,40 @@ static func tick(c, delta: float) -> void:
 	c.druid_aura_elapsed += delta
 	if c.druid_aura_elapsed < 0.25:
 		return
+	var p: PassiveData = c.data.passive
 	for m in nearby(c):
 		var elapsed := minf(c.druid_aura_elapsed, Game.match_time - m.druid_healed_at)
 		m.druid_tended_until = Game.match_time + 0.3
-		m.hp = minf(m.max_hp, m.hp + m.max_hp * 0.02 * maxf(elapsed, 0.0))
+		m.druid_tended_speed = p.move_speed_pct
+		m.hp = minf(m.max_hp, m.hp + m.max_hp * p.regen_pct * maxf(elapsed, 0.0))
 		m.druid_healed_at = Game.match_time
 	c.druid_aura_elapsed = 0.0
 
+## Brood Maturity: R's per-rank bonus times R ranks learned (0 before level 6).
+static func maturity(c) -> float:
+	var r = c.abilities.get("R")
+	return (r.brood_maturity_pct if r != null else 0.0) * int(c.ranks.get("R", 0))
+
+
+## "Nearby" for every spell and Hive Tending: the passive's radius (15 m).
+static func radius(c) -> float:
+	return c.data.passive.radius if c.data != null and c.data.passive != null else RADIUS
+
+
 static func nearby(c) -> Array:
 	var out := []
+	var r := radius(c)
 	for u in Game.units:
-		if u is Minion and u.alive and u.team == c.team and Game.flat_dist(c.global_position, u.global_position) <= RADIUS:
+		if u is Minion and u.alive and u.team == c.team and Game.flat_dist(c.global_position, u.global_position) <= r:
 			out.append(u)
 	return out
 
 static func focus_target(c, point: Vector3):
 	var best = null
 	var distance := INF
-	for u in Game.visible_enemies_near(c.team, c.global_position, RADIUS):
-		if u.is_champion and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= RADIUS:
+	var r := radius(c)
+	for u in Game.visible_enemies_near(c.team, c.global_position, r):
+		if u.is_champion and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r:
 			var d := Game.flat_dist(point, u.global_position)
 			if d < distance:
 				best = u
@@ -67,9 +82,8 @@ static func spawn(c, point: Vector3) -> void:
 	m.lane_z = randf_range(-1.2, 1.2)
 	m.gold_value = roundi(m.gold_value * Game.mode_rules().minion_gold_mult)
 	m.druid_spawn_owner = c
-	var growth := 0.1 * (int(c.ranks.Q) - 1)
-	growth += c.abilities.Q.brood_health_pct
-	var maturity := 0.15 * int(c.ranks.R)
+	var growth: float = c.abilities.Q.brood_health_pct
+	var maturity := maturity(c)
 	m.max_hp *= (1.0 + growth) * (1.0 + maturity)
 	m.hp = m.max_hp
 	m.attack_damage *= 1.0 + maturity
