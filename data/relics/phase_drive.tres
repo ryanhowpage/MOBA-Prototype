@@ -9,4 +9,4 @@ display_name = "Phase Drive"
 champion_class = "Assassin"
 description = "After a takedown you're hidden for {c} s (enemies within 2.5 m still see you)."
 color = Color(0.6, 0.6, 1, 1)
-duration = PackedFloat32Array(1, 1.5, 2)
+duration = PackedFloat32Array(1.5, 2, 2.5)

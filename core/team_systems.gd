@@ -23,6 +23,12 @@ signal gate_fight_started(team, champ)
 ## A Relay gate fight ended: `winner` is the team that landed the killing
 ## blow, or -1 if time ran out.
 signal gate_fight_ended(winner)
+## A neutral objective is coming up in TeamRules.objective_warning_seconds:
+## `kind` is "drones", "drones_gate" (the pack that also opens the gate) or
+## "gate" (the creature reforming). See soon_notice().
+signal objective_soon(kind)
+## `team` won a late Relay gate fight and starts the Leviathan siege.
+signal siege_started(team)
 
 var rules: TeamRules
 var ruins: Array = []
@@ -75,6 +81,11 @@ var gate_wins := [0, 0, 0]
 var beast: RelayBeast = null
 var arena: RelayArena = null
 var _gate_label: Label3D = null
+## Per team: match time its Leviathan siege ends (0: none yet).
+var siege_until := [0.0, 0.0, 0.0]
+## Warnings already given: the drone pack number and the gate open time.
+var _drone_warned := 0
+var _gate_warned_for := -1.0
 
 
 func _ready() -> void:
@@ -108,6 +119,10 @@ func _process(delta: float) -> void:
 		if drone_timer <= 0.0:
 			drone_timer = -1.0
 			_spawn_drones()
+		elif drone_timer <= rules.objective_warning_seconds and _drone_warned <= drone_packs_spawned:
+			_drone_warned = drone_packs_spawned + 1
+			var opens_gate := gate_state == "closed" and drone_packs_spawned == 1
+			objective_soon.emit("drones_gate" if opens_gate else "drones")
 	for t in Game.teams():
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
@@ -193,12 +208,22 @@ func _on_drone_died(d, _killer) -> void:
 	drop.global_position = Vector3(d.global_position.x, 0.0, d.global_position.z)
 
 
+## Gold the current pack's salvage pays: [per Voyager, to the pool]. Later
+## packs pay more (TeamRules.drop_gold_each_step / drop_gold_pool_step).
+func drop_reward(pack := -1) -> Array:
+	if pack < 0:
+		pack = drone_packs_spawned
+	var steps := clampi(pack - 1, 0, rules.drop_growth_packs)
+	return [rules.drop_gold_each + rules.drop_gold_each_step * steps, rules.drop_gold_pool + rules.drop_gold_pool_step * steps]
+
+
 func _on_drop_picked(champ) -> void:
 	var t: int = champ.team
+	var reward := drop_reward()
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
-			Game.award_gold(u, rules.drop_gold_each, false)
-	Game.pool.add(t, rules.drop_gold_pool)
+			Game.award_gold(u, reward[0], false)
+	Game.pool.add(t, reward[1])
 	packs_taken[t] += 1
 	drones_taken.emit(t, packs_taken[t])
 	if packs_taken[t] >= rules.packs_to_unlock and _unlock_at[t] > Game.match_time:
@@ -603,10 +628,41 @@ func structure_damage_mult(team: int) -> float:
 	return 1.0
 
 
+## Damage multiplier for structures hit by `source`'s team: the Leviathan
+## siege and a held Reactor (ReactorRules.structure_damage_bonus).
+func attacker_structure_mult(source) -> float:
+	if source == null or not is_instance_valid(source):
+		return 1.0
+	var t = source.get("team")
+	if t == null or not Game.is_team(int(t)):
+		return 1.0
+	var m := 1.0
+	if siege_active(int(t)):
+		m *= rules.siege_structure_damage_mult
+	if reactor != null and reactor.holds(int(t)):
+		m *= 1.0 + reactor.rules.structure_damage_bonus
+	return m
+
+
+## True while `team`'s Leviathan siege runs.
+func siege_active(team: int) -> bool:
+	return Game.is_team(team) and Game.match_time < siege_until[team]
+
+
 ## Called once per wave per team by the wave spawner: true (and one fewer
 ## left) if this wave spawns reinforced. Fills `mults` with the hp and damage
 ## multipliers.
 func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
+	var got := _take_wave_boost(team, mults)
+	if siege_active(team):
+		# The Leviathan siege: every wave while it runs, the stronger of the two.
+		mults["hp"] = maxf(float(mults.get("hp", 1.0)), rules.siege_minion_hp_mult)
+		mults["damage"] = maxf(float(mults.get("damage", 1.0)), rules.siege_minion_damage_mult)
+		return true
+	return got
+
+
+func _take_wave_boost(team: int, mults: Dictionary) -> bool:
 	var b = active_buff[team]
 	if reinforced_waves[team] <= 0 or b == null or b.effect != "wave":
 		# A reactor capture (The Delta) empowers waves too.
@@ -644,6 +700,7 @@ func _build_relay_gate() -> void:
 func _tick_relay_gate() -> void:
 	if gate_state == "off":
 		return
+	_warn_gate()
 	match gate_state:
 		"closed":
 			if second_pack_passed():
@@ -658,6 +715,53 @@ func _tick_relay_gate() -> void:
 		_gate_label.text = gate_status_text()
 
 
+## The creature's next forming time, if it is on a known clock: reforming,
+## or closed without drones (with drones the pack warning covers it).
+func _warn_gate() -> void:
+	if rules.objective_warning_seconds <= 0.0:
+		return
+	var at := -1.0
+	if gate_state == "reforming":
+		at = gate_reform_at
+	elif gate_state == "closed" and not drones_on:
+		at = second_pack_time()
+	if at < 0.0 or at == _gate_warned_for or at - Game.match_time > rules.objective_warning_seconds:
+		return
+	_gate_warned_for = at
+	if at > Game.match_time:
+		objective_soon.emit("gate")
+
+
+## Feed line for an objective_soon `kind`.
+static func soon_notice(kind: String, seconds: float, team_count := 2) -> String:
+	var s := int(round(seconds))
+	match kind:
+		"drones_gate":
+			return "Salvage drones spawn in %d s, and the Relay gate opens with them: group up" % s
+		"drones":
+			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
+		"gate":
+			return "The Relay gate creature forms in %d s: group up" % s
+	return ""
+
+
+## Feed line when `w` wins a Relay gate fight (`ts.gate_wins` already counts it).
+static func gate_won_notice(w: int, ts) -> String:
+	var won := 0
+	for n in ts.gate_wins:
+		won += n
+	var gold: int = ts.gate_win_gold(won)
+	if gold > 0:
+		return "%s won the Relay gate fight: relics for everyone who went in, +%d gold each" % [Game.team_name(w), gold]
+	return "%s won the Relay gate fight: relics for everyone who went in" % Game.team_name(w)
+
+
+## Feed line when `t` starts the Leviathan siege.
+static func siege_notice(t: int, r: TeamRules) -> String:
+	return "%s won the Leviathan siege: stronger waves and +%d%% structure damage for %d s" % [
+		Game.team_name(t), roundi((r.siege_structure_damage_mult - 1.0) * 100.0), int(r.siege_seconds)]
+
+
 ## One line for the label over the gate (and the HUD).
 func gate_status_text() -> String:
 	match gate_state:
@@ -666,9 +770,13 @@ func gate_status_text() -> String:
 				return "Relay gate\nopens at %s" % _open_clock()
 			return "Relay gate\nopens with the 2nd Salvage drone pack"
 		"ready":
+			if rules.gate_start_cost <= 0:
+				return "Relay gate ready\nG: start the fight"
 			return "Relay gate ready\nG: start the fight (%d per player)" % rules.gate_start_cost
 		"fight":
 			var who := Game.team_name(gate_starting_team)
+			if rules.gate_start_cost <= 0 and rules.gate_follow_cost <= 0:
+				return "%s fight: %d s\nG: enter (free)" % [who, ceili(gate_fight_ends_at - Game.match_time)]
 			return "%s fight: %d s\nG: enter (%s %d, %s %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, "other teams" if Game.team_count > 2 else "other team", rules.gate_follow_cost]
 		"reforming":
 			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
@@ -710,7 +818,7 @@ func why_cannot_enter(champ) -> String:
 			return "The creature reforms in %d s" % ceili(gate_reform_at - Game.match_time)
 	if champ.carried_cell != null:
 		return "Can't take a relay cell through the gate"
-	if not Game.pool.can_afford(champ, gate_entry_cost(champ)):
+	if gate_entry_cost(champ) > 0 and not Game.pool.can_afford(champ, gate_entry_cost(champ)):
 		return "Entering costs %d (pool first, then yours)" % gate_entry_cost(champ)
 	return ""
 
@@ -733,7 +841,7 @@ func use_gate(champ) -> String:
 func _finish_enter(champ) -> void:
 	if not is_instance_valid(champ) or not champ.alive or why_cannot_enter(champ) != "":
 		return
-	if not Game.pool.pay(champ, gate_entry_cost(champ)):
+	if gate_entry_cost(champ) > 0 and not Game.pool.pay(champ, gate_entry_cost(champ)):
 		return
 	if gate_state == "ready":
 		_start_fight(champ)
@@ -795,6 +903,11 @@ static func gate_winner(killer) -> int:
 	return -1
 
 
+## Gold each winner gets for the `nth` gate fight won this match (from 1).
+func gate_win_gold(nth: int) -> int:
+	return rules.gate_win_gold_each + rules.gate_win_gold_step * maxi(0, nth - 1)
+
+
 ## Ends the running fight: everyone still in the arena comes back out of the
 ## gate, the winners (if any) get relics, and the creature reforms later.
 func _end_fight(winner: int) -> void:
@@ -807,11 +920,21 @@ func _end_fight(winner: int) -> void:
 		if is_instance_valid(u) and u.is_champion and u.alive and Game.in_arena(u.global_position):
 			_move_champ(u, gate_exit_point(u.team))
 	if Game.is_team(winner):
+		var won_before := 0
+		for w in gate_wins:
+			won_before += w
 		gate_wins[winner] += 1
 		for c in gate_entered[winner]:
 			if is_instance_valid(c):
 				Relics.award(c, rules.relic_pick_seconds)
+		var gold := gate_win_gold(won_before + 1)
+		if gold > 0:
+			for u in _team_champions(winner):
+				Game.award_gold(u, gold, false)
 		Game.emit_fx("relay_gate_taken", null, _gate_pos(), {"team": winner})
+		if rules.siege_from_win > 0 and won_before + 1 >= rules.siege_from_win:
+			siege_until[winner] = Game.match_time + rules.siege_seconds
+			siege_started.emit(winner)
 	gate_state = "reforming"
 	gate_reform_at = Game.match_time + rules.gate_reform_seconds
 	gate_starting_team = -1

@@ -101,6 +101,15 @@ func _run() -> void:
 	r.tick(1.0)
 	_check(r.charge[Game.TEAM_GREEN] > 0.9 and r.charge[Game.TEAM_BLUE] < before - rules.decay_per_second * 2.0, "green charging alone makes blue's charge leak")
 
+	print("\n== More Voyagers charge faster")
+	r.charge = [0.0, 0.0, 0.0]
+	_place(ts, [])
+	var trio := _champs(Game.TEAM_BLUE)
+	for i in trio.size():
+		trio[i].global_position = r.global_position + Vector3(0.8 * (i - 1), 0, 0.5)
+	r.tick(2.0)
+	_check(r.voyagers_in_ring(Game.TEAM_BLUE) == trio.size() and absf(r.charge[Game.TEAM_BLUE] - 2.0 * r.charge_rate(trio.size())) < 0.05, "%d blue Voyagers charge x%.2f (%.2f s in 2 s)" % [trio.size(), r.charge_rate(trio.size()), r.charge[Game.TEAM_BLUE]])
+	_check(r.charge_rate(1) == 1.0, "one Voyager charges at the normal rate")
 	print("\n== Capture")
 	_place(ts, [Game.TEAM_BLUE])
 	for i in 40:
@@ -118,6 +127,11 @@ func _run() -> void:
 	_check(ts.take_reinforced_wave(Game.TEAM_BLUE, mults) and absf(mults.get("hp", 0.0) - rules.minion_hp_mult) < 0.001, "blue's next waves come out empowered")
 	_check(not ts.take_reinforced_wave(Game.TEAM_RED, {}), "red's waves stay normal")
 	_check(r.charge.all(func(c): return c == 0.0), "every team's charge resets")
+	var blue1: Champion = champs[0]
+	var red1: Champion = _champs(Game.TEAM_RED)[0]
+	_check(r.holds(Game.TEAM_BLUE) and absf(ts.attacker_structure_mult(blue1) - (1.0 + rules.structure_damage_bonus)) < 0.001 and absf(ts.attacker_structure_mult(red1) - 1.0) < 0.001, "while blue holds it, blue deals +%d%% damage to structures" % roundi(rules.structure_damage_bonus * 100.0))
+	var warned := [0]
+	r.opening_soon.connect(func(): warned[0] += 1)
 
 	print("\n== Reforms")
 	var wallets := {}
@@ -132,17 +146,19 @@ func _run() -> void:
 		r.tick(0.125)
 		if step == 7:
 			for c in champs:
-				_check(c.gold == wallets[c] + 3, "captor earns 3 gold in the first second")
+				_check(c.gold == wallets[c] + int(rules.gold_per_sec), "captor earns %d gold in the first second" % int(rules.gold_per_sec))
 	# The last step straddles reform by half a second.
 	Game.match_time += 0.625
 	r.tick(0.625)
 	Game.match_time += 1.0
 	r.tick(1.0)
 	for c in wallets:
-		var expected := 540 if c.team == Game.TEAM_BLUE else 0
+		var expected := int(rules.gold_per_sec * rules.reform_seconds) if c.team == Game.TEAM_BLUE else 0
 		_check(c.gold == wallets[c] + expected, "team %d Voyager earns %d ongoing gold" % [c.team, expected])
 	_check(Game.pool.gold == pools, "ongoing income bypasses all three pools")
 	_check(r.state == "ready", "it opens again %d s after the capture" % int(rules.reform_seconds))
+	_check(rules.warning_seconds <= 0.0 or warned[0] == 1, "every team is warned once, %d s before it reopens (%d warnings)" % [int(rules.warning_seconds), warned[0]])
+	_check(not r.holds(Game.TEAM_BLUE) and absf(ts.attacker_structure_mult(blue1) - 1.0) < 0.001, "the structure bonus ends when it reopens")
 
 	print("\n== Online state")
 	var copy := CaptureReactor.new()
