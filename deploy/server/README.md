@@ -122,6 +122,51 @@ without Ryan's PC. It never shares a machine with LIVE.
   `deploy/server/` runs as root on the DEV box when asked. LIVE has no such
   service.
 
+## Event (tournament) server
+
+A third, separate Vultr instance hosts tournaments such as the Delta Cup
+(March 2027). It is planned as **CPU Optimized, 8 vCPU / 16 GB** (dedicated
+vCPU, $0.238/h or $160/mo) in Chicago, and is switched on only for events.
+It never shares a machine with LIVE or DEV.
+
+- **Create it:** a new instance (Chicago, Ubuntu 24.04, CPU Optimized
+  8 vCPU / 16 GB) with these two lines as Cloud-Init User-Data:
+
+  ```
+  #!/bin/bash
+  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-event.sh | bash
+  ```
+
+  Then put its IP in `event-host.txt`.
+- **Locked build:** the box installs only what is published to the release
+  `server-event`, and only the *Deploy event server* workflow
+  (`deploy-event-server.yml`, run by hand with input `ref`) publishes there.
+  Merges to main or DEV and LIVE deploys never change it. Lock a build by
+  tagging the commit the players' client is on (for example
+  `event-delta-cup-2027`) and running the workflow with that tag. The
+  server and the players' client must have the same protocol, so lock it
+  from main at the client version players have, and hold main's protocol
+  steady during event week.
+- **On the box:** the instance is `event` (`moba-server@event`,
+  `/opt/moba/event`, `/etc/moba/event.env`), default match UDP 7777 on The
+  Delta, lobby service TCP 7780, extra matches UDP 7781-7796.
+- **Settings:** `event.env` lives in the repository and replaces the box's
+  copy whenever `cloud-init-event.sh` runs (as root, it is safe to rerun).
+  `LOBBY_MAX_MATCHES` in it becomes `MAX_MATCHES` in `/etc/moba/lobby.env`;
+  it starts at 6 (one match per vCPU, two spare) until the capacity test.
+- **Capacity test:** first boot puts `server_capacity.sh` in
+  `/home/moba`. With no players on the box:
+
+  ```sh
+  sudo -u moba bash -c 'cd ~ && bash server_capacity.sh --max 10 --out ~/capacity.json'
+  ```
+
+  Set `LOBBY_MAX_MATCHES` in `event.env` to the CAPACITY_BOTS_ONLY result
+  minus one (headroom for real players and spectators), merge, and rerun
+  `cloud-init-event.sh` as root on the box.
+- **Replays:** `event.env` records every match and shares the newest 500
+  on TCP 7777.
+
 ## Match directory
 
 The default match keeps its usual UDP port (7777 on LIVE, 7778 on DEV).
