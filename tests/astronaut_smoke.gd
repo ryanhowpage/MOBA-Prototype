@@ -69,6 +69,10 @@ func _champ(team: int, file: String):
 
 
 func _place(u, pos: Vector3) -> void:
+	# A unit left near a tower by an earlier check can die before the next
+	# one (Coil did, about 1 run in 4): bring it back first.
+	if not u.alive and u.has_method("revive_now"):
+		u.revive_now()
 	u.global_position = pos
 	u._last_pos = pos
 	u.stop()
