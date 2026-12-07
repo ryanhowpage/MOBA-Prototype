@@ -1467,6 +1467,8 @@ var _order_after_dash = null
 
 
 func order_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if dashing:
 		_order_after_dash = null  # the newest order wins once the dash ends
 	attack_move_dest = null
@@ -1516,6 +1518,8 @@ func stop() -> void:
 ## walk on once it dies or leaves range. Given mid-dash, it starts when the
 ## dash ends.
 func order_attack_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if alive and dashing:
 		_order_after_dash = {"kind": "attack_move", "value": p}
 		return
@@ -1880,6 +1884,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if a.kind == "paint":
+			cancel_recall()
+			cancel_attack()
+			_notify_cast(key, a, target_point)
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2008,16 +2016,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
-	seen_abilities[key] = true
-	if a.kind != "phase_change":
-		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
-		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
-	if inventory != null:
-		inventory.on_cast(a)
-	expose_from_cloud()
-	if model != null:
-		model.cast_key = key
-		model.on_cast(a.kind)
+	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
 	_recast_point = target_point
@@ -2044,6 +2043,19 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		_recast_until[key] = Game.match_time + a.replant_window
 	_passive_event("ability_cast", null)
 	return true
+
+
+func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
+	seen_abilities[key] = true
+	if a.kind != "phase_change":
+		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
+		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
+	if inventory != null:
+		inventory.on_cast(a)
+	expose_from_cloud()
+	if model != null:
+		model.cast_key = key
+		model.on_cast(a.kind)
 
 
 # ------------------------------------------------------------ item actives
@@ -3051,6 +3063,14 @@ func _tick_combat(delta: float) -> void:
 	super._tick_combat(delta)
 
 
+func _count_passive_attack(p: PassiveData) -> bool:
+	attack_counter += 1
+	if attack_counter < maxi(p.count, 1) or passive_cooldown_left > 0.0:
+		return false
+	attack_counter = 0
+	return true
+
+
 func _release_attack(t) -> void:
 	if not is_instance_valid(t):
 		return
@@ -3071,10 +3091,8 @@ func _release_attack(t) -> void:
 		VelaKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
-	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
-		attack_counter += 1
-		if attack_counter >= maxi(p.count, 1) and passive_cooldown_left <= 0.0:
-			attack_counter = 0
+	if p != null and p.trigger == "attack_count" and p.effect != "designator" and t != null and not t.is_structure:
+		if _count_passive_attack(p):
 			fire = true
 			if p.effect == "bonus_damage":
 				# Rides on this attack instead of landing separately.
@@ -3518,7 +3536,11 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
-	if VelaKit.owns(self):
+	var p: PassiveData = data.passive if data != null else null
+	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure:
+		if _count_passive_attack(p):
+			_fire_passive(p, target)
+	if amount > 0.0 and VelaKit.owns(self):
 		VelaKit.attack_landed(self, target)
 	if drogue_blackout:
 		DrogueKit.attack_landed(self, target)
@@ -3541,7 +3563,6 @@ func _on_attack_landed(target, amount: float) -> void:
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
-			var p: PassiveData = data.passive
 			target.take_damage(bonus, self, p.damage_type_id())
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
