@@ -165,7 +165,7 @@ const $ = id => document.getElementById(id);
 const stops = [
   {c:'var(--blue)', map:'The Delta', fmt:'Stage 1 · 3v3v3 · 4 rounds · Bo1', rows:[['var(--up)','Places 1 to 4: upper bracket'],['var(--lo)','Places 5 to 8: lower bracket'],['var(--mute)','Places 9 to 12: out']]},
   {c:'var(--lo)', map:'The Spire', fmt:'Last-chance play-in · 5v5 · Bo3', rows:[['var(--lo)','Round 4 lobby D winner v 8th'],['var(--lo)','Winner takes seed 8'],['var(--mute)','D winner already top 8: 9th plays']]},
-  {c:'var(--gf)', map:'Relay Prime', fmt:'Stage 2 · 5v5 · double elimination', rows:[['var(--up)','All series Bo3'],['var(--gf)','Grand final Bo5'],['var(--gf)','Upper winner starts 1-0 up']]}
+  {c:'var(--gf)', map:'Relay Prime', fmt:'Stage 2 · 5v5 · double elimination', rows:[['var(--up)','Top seed picks its upper bracket opponent'],['var(--up)','All series Bo3'],['var(--gf)','Grand final Bo5'],['var(--gf)','Upper winner starts 1-0 up']]}
 ];
 $('route').innerHTML = stops.map((s,i) => (i?'<div class="arrow" aria-hidden="true">→</div>':'') +
   `<div class="stop" style="--c:${s.c}"><div class="map">${s.map}</div><div class="fmt">${s.fmt}</div>` +
@@ -188,7 +188,7 @@ $('ladder').innerHTML = [['Warning','Pausing without a valid reason'],['Loss of 
 const prizes = [['1st',2000],['2nd',1000],['3rd',600],['4th',400],['5th to 6th',250],['7th to 8th',150],['Stage 1 top seed',200]];
 $('prize').innerHTML = prizes.map(([p,v]) => `<div class="bar"><span>${p}</span><div style="width:${v/20}%"></div><span>$${v.toLocaleString('en-US')}${/to/.test(p)?' each':''}</span></div>`).join('');
 
-$('open').innerHTML = ['Stage 2 bracket seeding and pairings','Substitution notice and signup deadline','Late or no-show forfeit and setup time','Appeal window']
+$('open').innerHTML = ['Lower bracket pairings','Substitution notice and signup deadline','Late or no-show forfeit and setup time','Appeal window']
   .map(t => `<li>${t}</li>`).join('');
 }
 </script>
