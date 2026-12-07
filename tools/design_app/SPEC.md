@@ -18,20 +18,6 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Voyager Rework Sheet | `rework/` | Loads `voyagers.json` next to it with `fetch`. Needs "Send To Claude". |
 | Item Rework Sheet | `item-rework/` | Loads `items.json` next to it (built by `gen/item_rework_data.py`). Needs "Send To Claude" (kind `item-rework`). |
 
-### Competition section (Ryan, 2026-12-06)
-
-A separate sidebar section, below the tools, for tournament documents. These tabs
-are not reorderable. Pages are copies of the published artifacts; the index page
-links to the live versions.
-
-| Tab label | Folder |
-| --- | --- |
-| Rulebook | `competition-rulebook/` |
-| Delta Cup Format | `competition-format/` |
-| Signup Sheet Plan | `competition-signup/` |
-| Competition Client Plan | `competition-client/` |
-| All Competition Docs | `competition-docs/` |
-
 Do not change page layout or balance numbers. Page edits are limited to the
 Send To Claude button and a tiny bridge script.
 
