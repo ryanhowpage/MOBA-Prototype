@@ -358,6 +358,7 @@ func _process(delta: float) -> void:
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
 		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
+			_collide_with_units(delta)
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
@@ -483,6 +484,12 @@ func _tick_status(delta: float) -> bool:
 
 
 ## Instant travel has no intervening walk frames.
+## Unit collision: steps out of units it overlaps. Off by default; minions
+## and Voyagers use it (see Minion._collide_with_units).
+func _collide_with_units(_delta: float) -> void:
+	pass
+
+
 func teleport_to(at: Vector3) -> void:
 	global_position = Game.push_out_of_rocks(at, radius, global_position)
 	teleport_parity = not teleport_parity
