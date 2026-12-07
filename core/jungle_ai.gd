@@ -106,7 +106,7 @@ func _think() -> void:
 		gank_target = null
 		_think_lane(hp_ratio)
 		return
-	if camp is PrismKoiCamp and _enemy_champion_count_near(camp.global_position, 12.0) >= 2:
+	if is_instance_valid(camp) and camp is PrismKoiCamp and _enemy_champion_count_near(camp.global_position, 12.0) >= 2:
 		camp = null
 		_retreat()
 		return
@@ -207,7 +207,7 @@ func _safe_koi():
 	var best = null
 	var distance := INF
 	for c in Game.map_info.get("koi", []):
-		if not c.shown_up(champ.team) or _enemy_champion_count_near(c.global_position, 12.0) > 0:
+		if not is_instance_valid(c) or not _camps().has(c) or not c.shown_up(champ.team) or _enemy_champion_count_near(c.global_position, 12.0) > 0:
 			continue
 		var travel := Game.flat_dist(champ.global_position, c.global_position)
 		if travel < distance:
