@@ -92,8 +92,9 @@ func configure(t: int, tower_tier := 0) -> void:
 	attack_damage = TowerRules.per_tier(rules.tower_damage, tier, 150.0)
 	attack_damage_type = DMG_ENERGY
 	attack_range = TowerRules.per_tier(rules.tower_range, tier, 6.5)
-	# Sees a little past its reach (9 m for a 6.5 m tower).
-	sight_radius = maxf(9.0, attack_range + 2.5)
+	# 9 m sight covers every tier's reach (range + radius), so vision stays
+	# the same for every tower.
+	sight_radius = maxf(9.0, attack_range + 1.0)
 	attack_speed = rules.tower_attack_speed
 	windup_fraction = 0.1
 	projectile_speed = 18.0
