@@ -116,11 +116,18 @@ func _run() -> void:
 	print("\n== Tower ruins")
 	var top: Lane = Game.lanes[0]
 	var outer: Tower = top.structures[Game.TEAM_BLUE][0]
+	var tr := TowerRules.get_rules()
+	var inner_t: Tower = top.structures[Game.TEAM_BLUE][1]
+	var core_t: Tower = Game.map_info[Game.TEAM_BLUE]["core_towers"][0]
+	_check(outer.tier == TowerRules.OUTER and inner_t.tier == TowerRules.INNER and core_t.tier == TowerRules.CORE, "towers know their tier (outer, inner, core)")
+	_check(is_equal_approx(inner_t.attack_damage, tr.tower_damage[1]) and is_equal_approx(inner_t.attack_range, tr.tower_range[1]) and is_equal_approx(core_t.max_hp, tr.tower_hp[2]), "inner and core towers use their tier's numbers (%.1f dmg, %.1f m; core %.0f hp)" % [inner_t.attack_damage, inner_t.attack_range, core_t.max_hp])
+	_check(inner_t.attack_damage > outer.attack_damage and core_t.attack_range > inner_t.attack_range, "deeper towers hit harder and reach further")
 	var spot := outer.global_position
 	outer.take_damage(99999.0, red_champ)
 	await _frames()
 	var ruin: TowerRuin = Game.team_systems.nearest_ruin(spot, 0.5)
 	_check(ruin != null, "a destroyed tower leaves a ruin")
+	_check(ruin != null and ruin.origin_tier == TowerRules.OUTER, "the ruin remembers it held an outer tower")
 	_check(ruin.next_cost() == 300 and is_equal_approx(ruin.next_strength(), 0.4), "first flip: 300 gold at 40%")
 	pool.gold[Game.TEAM_BLUE] = 200.0
 	me.gold = 50

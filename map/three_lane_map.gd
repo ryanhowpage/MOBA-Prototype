@@ -160,7 +160,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 			var chain: Array = []
 			for d in dists:
 				var tower := Tower.new()
-				tower.configure(t)
+				tower.configure(t, TowerRules.OUTER if chain.is_empty() else TowerRules.INNER)
 				if not chain.is_empty():
 					tower.prerequisite = chain.back()
 				parent.add_child(tower)
@@ -182,7 +182,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		var core_towers: Array = []
 		for p in layout.core_towers:
 			var ct := Tower.new()
-			ct.configure(t)
+			ct.configure(t, TowerRules.CORE)
 			ct.prerequisite = gates
 			ct.prerequisite_any = true
 			parent.add_child(ct)
