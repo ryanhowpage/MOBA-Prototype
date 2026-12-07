@@ -114,7 +114,10 @@ func _run() -> void:
 	var pend := ComboTracker.pending(cad.champ, vesper, 4.0)
 	_check(pend.has(tempo_key), "Tempo touched Vesper (pending %s)" % str(pend))
 	var cast2: bool = cad._try_harmony()
-	await _frames(20)
+	# Carrier flies to Vesper: wait up to 3 s of game time for it to land.
+	var until: float = Game.match_time + 3.0
+	while vesper.harmony_time <= 0.0 and Game.match_time < until:
+		await get_tree().process_frame
 	_check(cast2 and cad.champ.cooldowns.get(carrier_key, 0.0) > 0.0, "then follows with Carrier on the same ally")
 	_check(vesper.harmony_time > 0.0, "and Vesper gets Harmony")
 	vesper.attack_target = null
