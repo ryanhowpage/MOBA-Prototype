@@ -13,6 +13,8 @@ func _run() -> void:
 	var ts: TeamSystems = Game.team_systems
 	var me: Champion = Game.player
 	_check(Game.map_info.pits.hauler == Vector3(-14, 0, -14) and Game.map_info.layout.hauler_pit_radius == 5, "Hauler has its own five-meter river pit")
+	var markers := Minimap.pit_markers(Game.map_info.pits)
+	_check(markers.get(Game.map_info.pits.hauler) == Game.map_info.layout.hauler_pit_radius and markers.get(Game.map_info.pits.relay) == Game.map_info.layout.pit_radius, "minimap marks the Hauler and Leviathan pits at their own radii")
 	var foe = ts._team_champions(1 - me.team)[0]
 	Game.match_time = 780.0
 	for pack in 2:

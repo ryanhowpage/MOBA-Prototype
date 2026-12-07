@@ -172,6 +172,7 @@ func _boot() -> void:
 	if not watching and not net.replaying:
 		var vote_box := SurrenderBanner.new()
 		vote_box.net = net
+		vote_box.scene = self
 		add_child(vote_box)
 	_started = true
 	if not net.replaying:
@@ -774,6 +775,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if r.size() > 11 and VelaKit.owns(u):
+					u.vela_sail_ready = (int(r[11]) & 1) != 0
+					u.vela_remote_solar = (int(r[11]) & 2) != 0
+				elif r.size() > 11 and RocheKit.owns(u):
+					u.roche_bank = float(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -929,8 +935,14 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
+	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
+	if me.has("druid_brood") and not awaiting_shift:
+		c.pending_brood_shift = 0
+		DroneDruidKit.shift(c, int(me.druid_brood))
+		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
 	for k in me.cooldowns:
-		c.cooldowns[k] = me.cooldowns[k]
+		if not awaiting_shift or k not in ["Q", "R"]:
+			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
 		restat = true
@@ -1549,7 +1561,7 @@ func _apply_broods(states: Dictionary) -> void:
 	for id in states:
 		var u = _units.get(id)
 		var row: Array = states[id]
-		if u is Champion:
+		if u is Champion and u != player:
 			DroneDruidKit.shift(u, int(row[0]))
 		elif u is Minion:
 			_brood_minions[id] = true
@@ -1718,6 +1730,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 # ------------------------------------------------------------ match flow
 
 func _on_match_over(winner_team: int) -> void:
+	Game.match_time = net.final_match_seconds
 	Game.end_match(winner_team)
 
 

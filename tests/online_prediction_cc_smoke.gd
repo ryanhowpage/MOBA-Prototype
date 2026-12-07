@@ -24,7 +24,7 @@ class RecordingServer extends DedicatedServer:
 	func send_recall() -> void:
 		pass
 
-	func send_cast(_key: String, _point: Vector3) -> void:
+	func send_cast(_key: String, _point: Vector3, _shift_request := 0) -> void:
 		pass
 
 	func send_attack(target_id: int) -> void:

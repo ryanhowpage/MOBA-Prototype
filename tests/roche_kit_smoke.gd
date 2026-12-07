@@ -199,6 +199,32 @@ func _ready() -> void:
 		f._process(0.3)
 	check(ally.stun_time > 0.0, "only the first time")
 
+	var target := voyager("glass", Game.TEAM_RED, Vector3(6, 0, 0))
+	target.energy_resist = 0.0
+	target.inventory._grounding_kind = Unit.DMG_ENERGY
+	target.inventory._grounding_shield = 200.0
+	target.inventory._grounding_until = Game.match_time + 5.0
+	var amounts := {}
+	var capture := func(kind: String, unit, _pos: Vector3, info: Dictionary):
+		if unit == target and kind in ["hit", "crit"]:
+			amounts[kind] = info.amount
+	Game.fx.connect(capture)
+	var energy_before: float = c.stats.damage_to_champions[Unit.DMG_ENERGY]
+	hp0 = target.hp
+	AbilityRunner.hit(c, target, 100.0, c.abilities.Q)
+	check(near(target.hp, hp0) and near(target._kind_shield(Unit.DMG_ENERGY), 0.0), "energy shield absorbs the entire Fracture Line hit")
+	check(near(c.stats.damage_to_champions[Unit.DMG_ENERGY] - energy_before, 200.0) and near(amounts.get("hit", -1.0), 200.0), "stats and hit text count all 200 shield points")
+	target.hp = 50.0
+	target.shield = 100.0
+	energy_before = c.stats.damage_to_champions[Unit.DMG_ENERGY]
+	Unit.pending_source = c.abilities.Q
+	Unit.pending_crit = Crits.SPELL
+	target.take_damage(200.0, c, Unit.DMG_ENERGY)
+	Unit.pending_source = null
+	Unit.pending_crit = Crits.NONE
+	check(near(c.stats.damage_to_champions[Unit.DMG_ENERGY] - energy_before, 150.0) and near(amounts.get("hit", -1.0), 150.0) and near(amounts.get("crit", -1.0), 150.0), "stats, hit text and crit text exclude overkill")
+	Game.fx.disconnect(capture)
+
 	c._on_death(null)
 	check(c.roche_bank == 0.0 and c.roche_tether == null, "death empties the bank and drops the tether")
 	print("Roche kit failures: ", failures)

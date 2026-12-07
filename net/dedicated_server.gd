@@ -251,7 +251,10 @@ signal disconnected
 ## 96 adds the surrender vote (rpc_surrender, _surrender_state).
 ## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
 ## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
-const PROTOCOL_VERSION := 98
+## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
+## 100 includes the final match clock in results for late spectators.
+## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
+const PROTOCOL_VERSION := 101
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -298,7 +301,7 @@ const MAX_ITEM_ID_LENGTH := 64
 const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
-## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2].
+## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2, appearance].
 ## flags2 is a second u32 of status bits (StatusFx.FLAGS2), since `flags` is full.
 ## On the wire each row is packed into bytes (see _pack_row): the net id, a
 ## bit mask, then only the fields that changed since the last row this peer
@@ -307,11 +310,11 @@ const CHAMPION_DIR := "res://data/"
 ## sent whole every FULL_EVERY ticks in case a packet was lost. A message
 ## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
 ## get whole rows back as arrays through `snapshot_received`.
-const ROW_SIZE := 11
+const ROW_SIZE := 12
 const SNAPSHOT_BYTES := 1000
 const POS_SCALE := 32.0
 const ANGLE_SCALE := 10000.0
-const ROW_ALL := 0x3FF
+const ROW_ALL := 0x7FF
 ## Private state (gold, cooldowns...) goes out every this many ticks: only
 ## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
 const PRIVATE_EVERY := 3
@@ -499,7 +502,7 @@ var known_units := {}
 ## fields can be filled in.
 var _snap_rows := {}
 ## Server, rebuilt each tick by _build_tick_view: net id -> quantized row;
-## team -> units that team is sent; packed rows by id * 1024 + mask; spawn
+## team -> units that team is sent; packed rows by id and field mask; spawn
 ## descriptions by net id.
 var _rows_now := {}
 var _team_view := {}
@@ -520,6 +523,7 @@ var _private_key_seq := {}
 ## kept but not shown).
 var _private_have_whole := false
 var last_roster: Array = []
+var final_match_seconds := 0.0
 var winner_team := -1
 ## Client: our team's surrender vote, as SurrenderVote.view() gives it
 ## ({active: false} or {} when none is running).
@@ -1831,7 +1835,7 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 ## _pack_row, shared by every peer this tick that needs the same fields of
 ## the same row (teammates usually do).
 func _packed_row(row: Array, mask: int) -> PackedByteArray:
-	var key: int = row[0] * 1024 + mask
+	var key: int = row[0] * (ROW_ALL + 1) + mask
 	var bytes: PackedByteArray = _pack_cache.get(key, PackedByteArray())
 	if bytes.is_empty():
 		bytes = _pack_row(row, mask)
@@ -1917,6 +1921,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	if state.has("druid_brood"):
+		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
 	var sends: int = p.get("private_sends", 0)
 	p.private_sends = sends + 1
 	var last: Dictionary = p.get("private_last", {})
@@ -1949,18 +1955,27 @@ static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
 
 
 ## A snapshot row rounded to what the wire carries:
-## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2]. Health and
+## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2, appearance]. Health and
 ## shield are whole points, rounded up so a living unit never shows 0. Mana
 ## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
 		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), _points(u.hp), maxi(1, roundi(u.max_hp)), _flags_of(u),
-		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u)]
+		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u), _appearance_byte(u)]
 
 
 ## Health or shield as whole points for the wire (rounded up, 0..65535).
 static func _points(v: float) -> int:
 	return clampi(ceili(v - 0.001), 0, 65535)
+
+
+static func _appearance_byte(u) -> int:
+	if u is Champion:
+		if VelaKit.owns(u):
+			return int(u.vela_sail_ready) | (int(VelaKit.solar_on(u)) << 1)
+		if RocheKit.owns(u):
+			return clampi(roundi(u.roche_bank), 0, 255)
+	return 0
 
 
 static func _mana_byte(u) -> int:
@@ -1981,10 +1996,10 @@ static func _changed_mask(row: Array, last: Array) -> int:
 ## Bytes for one row: the id (u16 below 32768, otherwise two u16 with the
 ## top bit set on the first), u16 mask, then the masked fields: x and z as
 ## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp u16, flags u32,
-## shield u16, level u8, mana u8 (share of max in 1/255ths), flags2 u32.
+## shield u16, level u8, mana u8 (share of max in 1/255ths), flags2 u32, appearance u8.
 static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(28)
+	b.resize(29)
 	var id: int = row[0]
 	var at := 0
 	if id < 0x8000:
@@ -2013,6 +2028,8 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 		b.encode_u8(at, row[9]); at += 1
 	if mask & 512:
 		b.encode_u32(at, row[10]); at += 4
+	if mask & 1024:
+		b.encode_u8(at, row[11]); at += 1
 	b.resize(at)
 	return b
 
@@ -2284,6 +2301,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
+	if not c.data.brood_variants.is_empty():
+		state["druid_brood"] = c.druid_brood
+		state["druid_q_cooldowns"] = c.druid_q_cooldowns.duplicate()
 	return state
 
 
@@ -2942,11 +2962,12 @@ func _on_match_ended(team: int) -> void:
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
-	_last_result = [team, rows]
+	var duration := Game.match_time
+	_last_result = [team, rows, duration]
 	for id in _peers:
-		_match_over.rpc_id(id, team, rows, draft_rules.results_time)
+		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)
 	for id in _watchers():
-		_send(id, &"_match_over", [team, rows, draft_rules.results_time])
+		_send(id, &"_match_over", [team, rows, draft_rules.results_time, duration])
 	phase = PHASE_RESULTS
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
@@ -3310,8 +3331,8 @@ func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	_assign_ids()
 	if newcomer:
 		_welcome.rpc_id(peer_id, 0, -1)
-		if phase == PHASE_RESULTS and _last_result.size() == 2:
-			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0))
+		if phase == PHASE_RESULTS and _last_result.size() == 3:
+			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0), _last_result[2])
 	else:
 		_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
@@ -3656,7 +3677,12 @@ func rpc_stop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_cast(key: String, pos: Vector2) -> void:
+func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+	# A rejected shift also needs an acknowledgement, including while paused.
+	if is_server and key == "R" and shift_request > 0:
+		var peer_id := multiplayer.get_remote_sender_id()
+		if _peers.has(peer_id):
+			_peers[peer_id]["druid_shift_ack"] = shift_request
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
@@ -3927,6 +3953,7 @@ func _clear_client_state() -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 
@@ -3977,7 +4004,7 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
-func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
+func send_cast(key: String, p: Vector3, shift_request := 0) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request)
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
@@ -4103,6 +4130,7 @@ func _lobby(info: Dictionary) -> void:
 		_private_key_seq = {}
 		_private_have_whole = false
 		winner_team = -1
+		final_match_seconds = 0.0
 		final_stats = []
 	lobby_received.emit(info)
 
@@ -4130,6 +4158,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 	my_champ_id = champ_id
@@ -4191,7 +4220,7 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
-			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0, 0]
+			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0, 0, 0]
 		else:
 			r = r.duplicate()
 		if mask & 1:
@@ -4214,6 +4243,8 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 			r[9] = packed.decode_u8(at); at += 1
 		if mask & 512:
 			r[10] = packed.decode_u32(at); at += 4
+		if mask & 1024:
+			r[11] = packed.decode_u8(at); at += 1
 		if whole or cache.has(id):
 			cache[id] = r
 			rows.append(r)
@@ -4317,7 +4348,8 @@ func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _match_over(team: int, stats: Array, results_seconds: float) -> void:
+func _match_over(team: int, stats: Array, results_seconds: float, duration: float) -> void:
+	final_match_seconds = duration
 	final_stats = stats
 	results_time = results_seconds
 	winner_team = team

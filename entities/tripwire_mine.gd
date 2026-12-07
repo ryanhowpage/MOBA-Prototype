@@ -8,6 +8,8 @@ extends Ward
 ## enemy who sees it breaks it (Ward.take_damage). It doesn't give vision
 ## beyond a small circle, and towers, minions and abilities ignore it.
 
+const PLACEMENT_RADIUS := 0.35
+
 var ability: AbilityData = null
 var maker = null
 var armed := false
@@ -35,7 +37,7 @@ func setup(side: int, who, a: AbilityData, instant: bool) -> void:
 	attack_damage = 0.0
 	attack_range = 0.0
 	move_speed = 0.0
-	radius = 0.35
+	radius = PLACEMENT_RADIUS
 	bar_width = 0.5
 	bar_height_offset = 0.9
 	_arm_left = 0.0 if instant else a.arm_time

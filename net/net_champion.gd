@@ -494,6 +494,9 @@ func _drop_held_attack_move() -> void:
 	_ordered_usec = 0
 
 
+var pending_brood_shift := 0
+
+
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
@@ -510,14 +513,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 		clear_move_intent()
 	else:
 		_drop_held_attack_move()
+	var shift_request := 0
+	if a.kind == "brood_shift":
+		shift_request = maxi(1, Time.get_ticks_usec())
+		pending_brood_shift = shift_request
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
 			if net != null:
-				net.send_cast(key, target_point))
+				net.send_cast(key, target_point, shift_request))
 	else:
-		net.send_cast(key, target_point)
+		net.send_cast(key, target_point, shift_request)
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
