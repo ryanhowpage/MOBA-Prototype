@@ -148,6 +148,17 @@ func _ready() -> void:
 	foe.slow_time = 0.0
 	check(c.cast("E", foe.position), "Tidebind casts")
 	check(c.roche_tether == foe, "Tidebind tethers the enemy Voyager")
+	var tether_fx := {"unit": c, "tgt": foe, "st": "passive:roche", "pe": "tether"}
+	AbilityFx.passive(tether_fx)
+	var beam := c.get_node_or_null("TidebindBeam") as AbilityFx.Tether
+	check(beam != null, "legacy Tidebind event attaches a beam without a duration")
+	if beam != null:
+		Game.paused = true
+		beam._process(c.abilities.E.duration + 1.0)
+		Game.paused = false
+		check(not beam.is_queued_for_deletion() and near(beam.remaining, c.abilities.E.duration, 0.001), "paused tether retains its ability duration")
+		beam._process(0.25)
+		check(near(beam.remaining, c.abilities.E.duration - 0.25, 0.001), "tether countdown resumes with play")
 	ticks(c, 1.05)
 	check(near(foe.shield, 130.0, 1.0) and near(c.shield, 70.0, 1.0), "first second drains 35%% into Roche (%.0f / %.0f)" % [foe.shield, c.shield])
 	ticks(c, 1.6)

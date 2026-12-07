@@ -721,7 +721,6 @@ func order_forge_pick(index: int) -> bool:
 	if index < 0 or index >= forge_offer.size():
 		return false
 	net.send_forge_pick(index)
-	forge_offer = []
 	return true
 
 
