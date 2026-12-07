@@ -41,6 +41,11 @@ func why_not_start(team: int, now: float, tournament := false) -> String:
 	return ""
 
 
+## Drops `team`'s running vote without a result (the team is already out).
+func cancel(team: int) -> void:
+	_votes.erase(team)
+
+
 ## Starts a vote for `team` with `voter` voting yes. Returns why not, or "".
 func start(team: int, voter: int, voter_name: String, now: float, tournament := false) -> String:
 	var why := why_not_start(team, now, tournament)

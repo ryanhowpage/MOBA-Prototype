@@ -1102,7 +1102,13 @@ func _surrender_process(delta: float) -> void:
 	if resend:
 		_surrender_sync_left = 1.0
 	for team in Game.teams():
-		if surrender.active(team):
+		if not surrender.active(team):
+			continue
+		if Game.is_eliminated(team):
+			# Its core fell during the vote (3v3v3): drop the vote, no result.
+			surrender.cancel(team)
+			_send_surrender_state(team, _surrender_voters(team))
+		else:
 			_settle_surrender(team, resend)
 
 

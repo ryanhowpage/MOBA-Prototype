@@ -80,11 +80,14 @@ func _sync() -> void:
 
 func _process(delta: float) -> void:
 	var s := _state()
-	var on := bool(s.get("active", false)) and not Game.game_over
+	var on := bool(s.get("active", false)) and not Game.game_over \
+		and not (net != null and Game.is_eliminated(net.my_team))
 	_panel.visible = on
 	if not on:
 		return
-	_left = maxf(0.0, _left - delta)
+	# The vote clock is the match clock, which stops while paused.
+	if not Game.paused:
+		_left = maxf(0.0, _left - delta)
 	_title.text = "Surrender?  %d s" % ceili(_left)
 	var mine := str(s.get("mine", ""))
 	var lines := ["%s started a vote" % str(s.get("by", "A teammate")),

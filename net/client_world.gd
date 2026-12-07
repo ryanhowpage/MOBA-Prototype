@@ -224,7 +224,8 @@ func _vote_surrender(yes: bool) -> void:
 
 ## Settings shows Surrender only for a player in a running match.
 func can_surrender() -> bool:
-	return not Game.game_over and not Game.spectating and net != null and not net.replaying
+	return not Game.game_over and not Game.spectating and net != null and not net.replaying \
+		and not Game.is_eliminated(net.my_team)
 
 
 ## Settings > Leave Match: leave the server and go to the main menu. If the

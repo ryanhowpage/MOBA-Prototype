@@ -202,7 +202,8 @@ func surrender() -> void:
 
 ## Settings shows Surrender only in a running match (not the Practice Range).
 func can_surrender() -> bool:
-	return _started and not Game.game_over and Game.practice == null
+	return _started and not Game.game_over and Game.practice == null \
+		and Game.player != null and not Game.is_eliminated(Game.player.team)
 
 
 ## Settings > Quit To Desktop.

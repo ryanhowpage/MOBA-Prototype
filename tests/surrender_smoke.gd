@@ -95,6 +95,11 @@ func _test_votes() -> void:
 	solo.start(1, 7, "Solo", 950.0)
 	_check(solo.evaluate(1, [7], 950.0) == SurrenderVote.Result.PASSED, "a lone human surrenders straight away")
 
+	var c := SurrenderVote.new(_rules())
+	c.start(2, 31, "G", 1000.0)
+	c.cancel(2)
+	_check(not c.active(2) and c.start(2, 31, "G", 1001.0) == "", "a cancelled vote (team knocked out) leaves no retry wait")
+
 	# Tournaments and the off switch.
 	var r := _rules()
 	var tv := SurrenderVote.new(r)
@@ -124,6 +129,17 @@ func _run_banner() -> void:
 	net._surrender_state({"active": true, "by": "Ana", "yes": 3, "no": 1, "needed": 4, "voters": 5, "left": 40.0, "mine": "yes"})
 	await get_tree().process_frame
 	_check(box._yes.disabled and not box._no.disabled and box._sub.text.contains("You voted yes"), "after voting yes: Vote Yes greys out, Vote No stays")
+	Game.paused = true
+	await get_tree().create_timer(0.3).timeout
+	_check(box._title.text.contains("40"), "the countdown stops while the match is paused: %s" % box._title.text)
+	Game.paused = false
+	net.my_team = 0
+	Game.eliminated = [0]
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not panel.visible, "hidden once our team is knocked out (3v3v3)")
+	Game.eliminated = []
+	await get_tree().process_frame
 	net._surrender_state({"active": false})
 	await get_tree().process_frame
 	_check(not panel.visible, "hides when the vote ends")
