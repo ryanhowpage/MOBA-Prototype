@@ -122,7 +122,8 @@ func _run() -> void:
 	# Custom tooltips (DarkRelay.tooltip: scoreboard items, HUD abilities).
 	var custom := DarkRelay.tooltip(tagged)
 	_check(custom.find_child("NewBadge", true, false) != null, "a custom tooltip gets the NEW badge")
-	var inner: Label = custom.find_children("*", "Label", true, false).filter(func(x): return x.text == plain).front() if not custom.find_children("*", "Label", true, false).filter(func(x): return x.text == plain).is_empty() else null
+	var bodies: Array = custom.find_children("*", "RichTextLabel", true, false).filter(func(x): return x.get_meta("plain_text", "") == plain)
+	var inner: RichTextLabel = bodies.front() if not bodies.is_empty() else null
 	_check(inner != null, "its text has no marker")
 	custom.free()
 

@@ -241,6 +241,15 @@ class PortPool:
 
 WINDOWS = os.name == "nt"
 
+if WINDOWS:
+	import ctypes
+
+	# Child processes inherit the error mode, so a crashing headless Godot
+	# exits with an error code instead of opening a crash or error dialog
+	# on the desktop. SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX |
+	# SEM_NOOPENFILEERRORBOX.
+	ctypes.windll.kernel32.SetErrorMode(0x8003)
+
 
 def _stop(proc: subprocess.Popen) -> None:
 	"""Stops a step and, on Linux and macOS, anything it started (its

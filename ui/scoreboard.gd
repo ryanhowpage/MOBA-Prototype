@@ -323,19 +323,25 @@ func _draw_items(font: Font, c, at: Vector2) -> void:
 		x += w + 4
 
 
-## Hovering an item box shows the item's name, owner, stats and what it does.
+## Hovering an item box shows the item's name, owner (and whether they are
+## an enemy), each stat on its own line, what the item does and its price.
 func _get_tooltip(at_position: Vector2) -> String:
 	for b in _item_boxes:
 		if (b[0] as Rect2).has_point(at_position):
 			var it: ItemData = b[1]
-			var tip := "%s  (%s)" % [it.display_name, b[2].unit_name]
-			var stats := it.stat_text()
-			if stats != "":
-				tip += "\n" + stats
-			if it.identity != "":
-				tip += "\n" + it.identity
-			return NewContent.tag_item(tip, it)
+			var owner: String = b[2].unit_name
+			if _is_enemy(b[2]):
+				owner += ", enemy"
+			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
 	return ""
+
+
+## True when `c` is on another team than the local player's Voyager.
+func _is_enemy(c) -> bool:
+	var me = Game.player
+	if me == null or not is_instance_valid(me):
+		return false
+	return c.team != me.team
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

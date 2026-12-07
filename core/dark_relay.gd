@@ -96,26 +96,41 @@ const TOOLTIP_MAX_W := 620.0
 
 ## A readable tooltip body: `text` at TOOLTIP_FONT, wrapped at TOOLTIP_MAX_W
 ## (narrower when every line is short), with `icon` beside it if given.
-## Return it from a Control's _make_custom_tooltip.
+## The text is styled by TooltipFormat (bold title and numbers, current rank
+## in gold, KIN/NRG/heal/shield/crowd control colored); the plain text stays
+## in the "plain_text" meta. Return it from a Control's _make_custom_tooltip.
 static func tooltip(text: String, icon: Texture2D = null) -> Control:
 	# Recently added content (core/new_content.gd): the NEW badge on top.
 	if NewContent.has_tag(text):
 		return NewContent.wrap(tooltip(NewContent.strip(text), icon))
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", TOOLTIP_FONT)
-	l.add_theme_constant_override("line_spacing", 3)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("bold_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("italics_font_size", TOOLTIP_FONT)
+	l.add_theme_constant_override("line_separation", 4)
+	l.add_theme_color_override("default_color", TooltipFormat.COL_BODY)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.set_meta("plain_text", text)
+	l.text = TooltipFormat.bbcode(text)
 	var font := ThemeDB.fallback_font
 	var widest := 0.0
-	for line in text.split("\n"):
-		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TOOLTIP_FONT).x)
-	l.custom_minimum_size.x = minf(widest + 6.0, TOOLTIP_MAX_W)
+	var lines := text.split("\n")
+	for i in lines.size():
+		# The title is drawn bigger (and may carry a key badge).
+		var fs := TooltipFormat.TITLE_SIZE if i == 0 else TOOLTIP_FONT
+		widest = maxf(widest, font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (24.0 if i == 0 else 0.0))
+	l.custom_minimum_size.x = minf(widest + 12.0, TOOLTIP_MAX_W)
 	if icon == null:
 		return l
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(AbilityIcons.rect(icon, 56))
+	var pic := AbilityIcons.rect(icon, 56)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(pic)
 	row.add_child(l)
 	return row
 
