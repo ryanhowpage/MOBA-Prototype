@@ -110,6 +110,8 @@ func _think() -> void:
 		camp = null
 		_retreat()
 		return
+	if is_instance_valid(camp) and camp is PrismKoiCamp and (hp_ratio <= 0.5 or _enemy_champion_count_near(camp.global_position, 12.0) > 0):
+		camp = null
 	if hp_ratio > 0.5:
 		var koi = _safe_koi()
 		if koi != null:
@@ -204,16 +206,25 @@ func _own_side(p: Vector3) -> bool:
 
 
 func _safe_koi():
+	# Choose the safer half even if its fish is down. Crossing the whole map
+	# for the second fish abandons the ordinary jungle route.
 	var best = null
-	var distance := INF
+	var best_cost := INF
 	for c in Game.map_info.get("koi", []):
-		if not is_instance_valid(c) or not _camps().has(c) or not c.shown_up(champ.team) or _enemy_champion_count_near(c.global_position, 12.0) > 0:
+		if not is_instance_valid(c) or not _camps().has(c):
+			continue
+		var nearest_enemy := INF
+		for e in _visible_enemies():
+			if e.is_champion:
+				nearest_enemy = minf(nearest_enemy, Game.flat_dist(e.global_position, c.global_position))
+		if nearest_enemy <= 12.0:
 			continue
 		var travel := Game.flat_dist(champ.global_position, c.global_position)
-		if travel < distance:
+		var cost := travel - minf(nearest_enemy, 25.0)
+		if cost < best_cost:
 			best = c
-			distance = travel
-	return best
+			best_cost = cost
+	return best if best != null and best.shown_up(champ.team) else null
 
 
 func _can_take(c) -> bool:
