@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-case "$INST" in main|beta) ;; *) exit 2;; esac
+case "$INST" in main|beta|event) ;; *) exit 2;; esac
 cd "/opt/moba/$INST"
 port=$1
 set --

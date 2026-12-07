@@ -9,7 +9,7 @@
 # check is not retried until a newer one appears.
 set -euo pipefail
 INST="$1"
-case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
+case "$INST" in main|beta|event) ;; *) echo "instance must be main, beta or event"; exit 2;; esac
 REPO="${MOBA_REPO:-ryanhowpage/MOBA-Prototype}"
 DIR=/opt/moba/$INST
 URL="https://github.com/$REPO/releases/download/server-$INST"

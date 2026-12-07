@@ -178,12 +178,7 @@ TIMEOUTS: dict[str, float] = {
 
 # Tests that are known broken or too slow for every pull request, with why.
 # Take a test out of this list once it passes again.
-SKIP: dict[str, str] = {
-	"map_5v5_smoke": "fails on DEV (2026-12-06): the player's attack order on a jungle monster "
-		"2 m away doesn't hurt it within 2 s",
-	"passive_hud_online": "fails on DEV (2026-12-06): online, the player never gets into range "
-		"of enemy minions to attack them",
-}
+SKIP: dict[str, str] = {}
 
 
 def all_tests() -> dict[str, list[dict]]:

@@ -5,7 +5,7 @@ set -euo pipefail
 INST=$1
 NEW=$2
 WAIT=${3:-900}
-case "$INST" in main|beta) ;; *) exit 2;; esac
+case "$INST" in main|beta|event) ;; *) exit 2;; esac
 DIR=/opt/moba/$INST
 UNIT=moba-server@$INST
 PORT=$(sed -n 's/^PORT=//p' "/etc/moba/$INST.env")

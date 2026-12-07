@@ -1,0 +1,4 @@
+# Public address of the tournament (event) server, a separate Vultr instance
+# (CPU Optimized, 8 vCPU / 16 GB), UDP 7777. Not created yet: put its IP on
+# the line below once Ryan creates the box. Not secret.
+none

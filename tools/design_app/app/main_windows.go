@@ -26,6 +26,9 @@ type tab struct{ path, label string }
 
 var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "Item Codex"}, {"voyager-codex", "Voyager Codex"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
 
+// competitionTabs are the tournament documents, shown in their own sidebar section.
+var competitionTabs = []tab{{"competition-rulebook", "Rulebook"}, {"competition-format", "Delta Cup Format"}, {"competition-signup", "Signup Sheet Plan"}, {"competition-client", "Competition Client Plan"}, {"competition-docs", "All Competition Docs"}}
+
 func message(s string, style uint32) int32 {
 	title, _ := windows.UTF16PtrFromString("Relay Design Tools")
 	msg, _ := windows.UTF16PtrFromString(s)
@@ -88,10 +91,14 @@ func run() error {
 	defer w.Destroy()
 	mux := http.NewServeMux()
 	ui := template.Must(template.New("shell").Parse(shell))
-	labels := make([]map[string]string, 0, len(tabs))
-	for _, t := range tabs {
-		labels = append(labels, map[string]string{"Path": t.path, "Label": t.label})
+	list := func(ts []tab) []map[string]string {
+		out := make([]map[string]string, 0, len(ts))
+		for _, t := range ts {
+			out = append(out, map[string]string{"Path": t.path, "Label": t.label})
+		}
+		return out
 	}
+	labels := map[string]any{"Tools": list(tabs), "Competition": list(competitionTabs)}
 	mux.HandleFunc("GET /{$}", func(rw http.ResponseWriter, r *http.Request) {
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		ui.Execute(rw, labels)

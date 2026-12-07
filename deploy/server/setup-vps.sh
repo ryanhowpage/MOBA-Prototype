@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh Ubuntu 24.04 server (a Vultr instance) for
 # Ryan's Relay. Run as root from this folder:
-#   sudo bash setup-vps.sh ["<admin public key>"] [main|beta]
+#   sudo bash setup-vps.sh ["<admin public key>"] [main|beta|event]
 # It creates the `moba` user (the servers and updates run as it), the build folder
 # /opt/moba/<instance>, the settings /etc/moba/<instance>.env,
 # installs the moba-server@ systemd service and the moba-update@ timers that
 # pull new builds from GitHub, lets `moba` restart only the game service, and
 # opens SSH plus the instance's UDP port in the firewall.
-# A box runs one instance: LIVE is `main` (UDP 7777, the default) and the BETA
-# test server is `beta` (UDP 7778) on its own, separate box. The other
-# instance is switched off here, so the two never share a machine.
+# A box runs one instance: LIVE is `main` (UDP 7777, the default), the BETA
+# test server is `beta` (UDP 7778) on its own, separate box, and the
+# tournament box is `event` (UDP 7777, a locked build from the server-event
+# release). The other instances are switched off here, so they never share a
+# machine.
 # Safe to run again: it keeps existing settings files.
 set -euo pipefail
 cd "$(dirname "$0")"
 PUBKEY="${1:-}"
 INST="${2:-main}"
-case "$INST" in main) OTHER=beta;; beta) OTHER=main;; *) echo "instance must be main or beta"; exit 2;; esac
+case "$INST" in main) OTHERS="beta event";; beta) OTHERS="main event";; event) OTHERS="main beta";; *) echo "instance must be main, beta or event"; exit 2;; esac
 PORT=$(grep -E '^PORT=' "$INST.env" | cut -d= -f2)
 
 id moba >/dev/null 2>&1 || useradd --create-home --shell /bin/bash moba
@@ -33,8 +35,13 @@ install -m 755 moba-match.sh /usr/local/bin/moba-match
 install -m 644 moba-match@.service moba-lobby.service /etc/systemd/system/
 install -m 644 moba-tmpfiles.conf /etc/tmpfiles.d/moba.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/moba.conf
-if [ ! -f /etc/moba/lobby.env ] || [ "$INST" = beta ]; then
+if [ ! -f /etc/moba/lobby.env ] || [ "$INST" = beta ] || [ "${MOBA_ENV_FROM_REPO:-}" = 1 ]; then
 	sed -e "s/^INST=.*/INST=$INST/" -e "s/^DEFAULT_PORT=.*/DEFAULT_PORT=$PORT/" lobby.env >/etc/moba/lobby.env
+	# An instance may set its own match cap (event.env does: a bigger box).
+	CAP=$(sed -n 's/^LOBBY_MAX_MATCHES=//p' "$INST.env")
+	if [ -n "$CAP" ]; then
+		sed -i "s/^MAX_MATCHES=.*/MAX_MATCHES=$CAP/" /etc/moba/lobby.env
+	fi
 fi
 install -m 755 deploy-instance.sh /usr/local/bin/moba-deploy
 install -m 755 update-instance.sh /usr/local/bin/moba-update
@@ -72,7 +79,7 @@ if command -v ufw >/dev/null; then
 	if grep -qE '^EXTRA_ARGS=.*--replay-share' /etc/moba/$INST.env; then
 		ufw allow $PORT/tcp comment "Ryans Relay $INST replays"
 	fi
-	if [ "$INST" = main ]; then
+	if [ "$INST" != beta ]; then
 		ufw delete allow 7778/udp >/dev/null 2>&1 || true
 	fi
 	ufw --force enable
@@ -83,7 +90,9 @@ systemctl enable moba-lobby.service >/dev/null
 # Stateless HTTP: restarting it picks up new code and settings without touching matches.
 systemctl restart moba-lobby.service
 # One instance per box: make sure the other one stays off.
-systemctl disable --now moba-update@$OTHER.timer moba-server@$OTHER >/dev/null 2>&1 || true
+for other in $OTHERS; do
+	systemctl disable --now moba-update@$other.timer moba-server@$other >/dev/null 2>&1 || true
+done
 for inst in $INST; do
 	systemctl enable moba-server@$inst >/dev/null
 	# Pulls each new build from GitHub; the first run installs the current one.
