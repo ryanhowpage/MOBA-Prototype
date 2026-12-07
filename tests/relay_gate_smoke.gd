@@ -104,6 +104,15 @@ func _run() -> void:
 	_check(ts.gate_state == "ready", "the gate opens when the second drone pack spawns")
 
 	print("\n== Entering and leaving")
+	_check(rules.gate_start_cost == 0 and rules.gate_follow_cost == 0, "the shipped gate is free to enter")
+	var me_broke := me.gold
+	pool.gold[blue] = 0.0
+	me.gold = 0
+	_check(ts.why_cannot_enter(me) == "", "with free entry, a Voyager with no gold can go in")
+	me.gold = me_broke
+	# The rest of this section checks the paid path, so give the gate a price.
+	rules.gate_start_cost = 300
+	rules.gate_follow_cost = 150
 	pool.gold[blue] = 200.0
 	me.gold = 500
 	why = await _use_gate(me)
@@ -166,6 +175,8 @@ func _run() -> void:
 	puppet.free()
 	srv_ally.remove_meta("human_peer")
 
+	rules.gate_start_cost = 0
+	rules.gate_follow_cost = 0
 	print("\n== Time limit and repeat wins")
 	await _skip(rules.gate_reform_seconds + 1.0)
 	_check(ts.gate_state == "ready", "the creature reforms 3 min after the fight")
@@ -185,6 +196,29 @@ func _run() -> void:
 	for i in 3:
 		Relics.award(me, 10.0)
 	_check(me.relic_tier == 3, "tiers cap at 3")
+
+	print("\n== Gate gold and the Leviathan siege")
+	var wins := 0
+	for w in ts.gate_wins:
+		wins += w
+	_check(ts.gate_win_gold(1) == rules.gate_win_gold_each and ts.gate_win_gold(3) == rules.gate_win_gold_each + 2 * rules.gate_win_gold_step, "later gate wins pay more gold (%d, then %d)" % [ts.gate_win_gold(1), ts.gate_win_gold(3)])
+	_check(not ts.siege_active(blue) or wins >= rules.siege_from_win, "no siege before win %d" % rules.siege_from_win)
+	while wins < rules.siege_from_win:
+		await _skip(rules.gate_reform_seconds + 1.0)
+		_put(me, ts.gate_exit_point(blue))
+		await _use_gate(me)
+		var g_before := ally.gold
+		ts.beast.take_damage(1e7, me)
+		await _frames(3)
+		wins += 1
+		_check(ally.gold - g_before >= ts.gate_win_gold(wins), "win %d pays every blue Voyager %d gold, even ones outside" % [wins, ts.gate_win_gold(wins)])
+	_check(ts.siege_active(blue) and not ts.siege_active(red), "win %d starts blue's Leviathan siege" % rules.siege_from_win)
+	var smults := {}
+	_check(ts.take_reinforced_wave(blue, smults) and absf(float(smults.get("hp", 0.0)) - rules.siege_minion_hp_mult) < 0.001, "blue's waves spawn stronger during the siege")
+	_check(not ts.take_reinforced_wave(red, {}), "red's waves stay normal")
+	_check(absf(ts.attacker_structure_mult(me) - rules.siege_structure_damage_mult) < 0.001 and absf(ts.attacker_structure_mult(foe) - 1.0) < 0.001, "blue deals x%.2f damage to structures" % rules.siege_structure_damage_mult)
+	await _skip(rules.siege_seconds + 1.0)
+	_check(not ts.siege_active(blue), "the siege ends after %d s" % int(rules.siege_seconds))
 
 	print("\n== Relic effects")
 	_put(me, Vector3(0, 0, 10))
@@ -208,13 +242,16 @@ func _run() -> void:
 	give.call("momentum_core")
 	var ad0 := me.attack_damage
 	Relics.on_damaged(me, 400.0)
-	_check(is_equal_approx(me.attack_damage - ad0, 10.0), "Momentum Core: 400 damage taken -> +10 KIN (%.1f)" % (me.attack_damage - ad0))
+	var mc: RelicData = me.relic
+	var want_kin := floorf(minf(mc.at(mc.amount, 1), 400.0 / mc.at(mc.amount_b, 1)))
+	_check(is_equal_approx(me.attack_damage - ad0, want_kin), "Momentum Core: 400 damage taken -> +%d KIN (%.1f)" % [want_kin, me.attack_damage - ad0])
 	await _skip(5.0)
 	_check(is_equal_approx(me.attack_damage, ad0), "Momentum Core: it fades after 4 s")
 	give.call("hull_plating")
 	me.shield = 0.0
 	Relics.on_damaged(me, 500.0)
-	_check(is_equal_approx(me.shield, 40.0), "Hull Plating: 8%% of 500 damage comes back as a shield (%.0f)" % me.shield)
+	var hp_r: RelicData = me.relic
+	_check(is_equal_approx(me.shield, 500.0 * hp_r.at(hp_r.amount, 1) / 100.0), "Hull Plating: %d%% of 500 damage comes back as a shield (%.0f)" % [hp_r.at(hp_r.amount, 1), me.shield])
 	give.call("phase_drive")
 	_put(foe, Vector3(9, 0, 10))
 	_put(foe2, Vector3(10, 0, 10))
@@ -236,7 +273,8 @@ func _run() -> void:
 	give.call("bastion_field")
 	var ar0 := ally.armor
 	Relics.on_support(me, ally, "shield")
-	_check(is_equal_approx(ally.armor - ar0, 8.0), "Bastion Field: shielding gives nearby allies +8 armor")
+	var bf: RelicData = me.relic
+	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)), "Bastion Field: shielding gives nearby allies +%d Kinetic Resist" % bf.at(bf.amount, 1))
 	give.call("gravity_anchor")
 	var d0 := Game.flat_dist(me.global_position, foe.global_position)
 	why = Relics.use_active(me)

@@ -173,11 +173,14 @@ func _run() -> void:
 
 	print("\n== Salvage drones")
 	var ts = Game.team_systems
+	var soon := []
+	ts.objective_soon.connect(func(kind): soon.append(kind))
 	_check(ts.drone_timer > 300.0, "first pack is scheduled for 6:00 (%.0f s left)" % ts.drone_timer)
 	ts.drone_timer = 0.05
 	await _wait(0.2)
 	var pit: Vector3 = Game.map_info["pits"]["salvage"]
 	_check(ts.drones_alive() == rules.drone_count and ts.drone_packs_spawned == 1, "%d drones spawn" % ts.drones_alive())
+	_check(rules.objective_warning_seconds <= 0.0 or soon == ["drones"], "every team is warned before the pack spawns (%s)" % str(soon))
 	_check(ts.drones.all(func(d): return Game.flat_dist(d.global_position, pit) < 4.0), "they sit in the Salvage pit")
 	_teleport(me, pit + Vector3(3.5, 0, 0))
 	await _frames()
@@ -223,6 +226,10 @@ func _run() -> void:
 	ts.drone_timer = 0.05
 	await _wait(0.2)
 	_check(ts.drone_packs_spawned == 2, "second pack spawns")
+	var r2: Array = ts.drop_reward()
+	_check(r2[0] == rules.drop_gold_each + rules.drop_gold_each_step and r2[1] == rules.drop_gold_pool + rules.drop_gold_pool_step, "the second pack pays more (%d each, %d pool)" % [r2[0], r2[1]])
+	var r_far: Array = ts.drop_reward(99)
+	_check(r_far[0] == rules.drop_gold_each + rules.drop_gold_each_step * rules.drop_growth_packs, "pack growth stops after %d steps" % rules.drop_growth_packs)
 	for d in ts.drones.duplicate():
 		d.take_damage(99999.0, me)
 	await _frames()
