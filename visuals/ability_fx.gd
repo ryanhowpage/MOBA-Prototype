@@ -469,6 +469,22 @@ static func passive(ev: Dictionary) -> void:
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
+	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":
+		var old = u.get_node_or_null("TidebindBeam")
+		if old != null:
+			u.remove_child(old)
+			old.queue_free()
+		var target = ev.get("tgt")
+		if pe == "tether" and _ok(target):
+			var beam_fx := Tether.new()
+			beam_fx.name = "TidebindBeam"
+			beam_fx.caster = u
+			beam_fx.shot = target
+			beam_fx.color = FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe)).accent
+			beam_fx.held = true
+			beam_fx.remaining = float(ev["dur"])
+			u.add_child(beam_fx)
+		return
 	if pe.begins_with("horizon_tick_"):
 		var aura = u.find_child("EventHorizon", true, false)
 		var target = ev.get("tgt")
@@ -2376,6 +2392,8 @@ static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float,
 	mi.position = pos + Vector3(0, 0.07, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
 	root.add_child(mi)
+	if life <= 0.0: # A delayed strike drives this ring from its own clock.
+		return mi
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -3028,6 +3046,8 @@ class FieldGlow extends Node3D:
 
 ## The line from a hook's or grapple's head back to the caster's hand.
 class Tether extends MeshInstance3D:
+	var held := false
+	var remaining := 0.0
 	var shot: Node3D
 	var caster: Node3D
 	var color := Color.WHITE
@@ -3049,12 +3069,20 @@ class Tether extends MeshInstance3D:
 		_mat.set_shader_parameter("scroll", -3.0)
 		material_override = _mat
 
-	func _process(_delta: float) -> void:
-		if shot == null or not is_instance_valid(shot) or caster == null or not is_instance_valid(caster):
+	func _process(delta: float) -> void:
+		if not is_instance_valid(shot) or not is_instance_valid(caster):
 			queue_free()
 			return
+		if held:
+			remaining -= delta
+			if remaining <= 0.0 or not caster.get("alive") or not shot.get("alive"):
+				queue_free()
+				return
+			if not AbilityFx.viewer_sees(caster) or not AbilityFx.viewer_sees(shot):
+				visible = false
+				return
 		var a: Vector3 = caster.global_position + Vector3(0, 1.0, 0)
-		var b: Vector3 = shot.global_position
+		var b: Vector3 = shot.global_position + (Vector3.UP if held else Vector3.ZERO)
 		var len := a.distance_to(b)
 		visible = len > 0.1
 		if not visible:

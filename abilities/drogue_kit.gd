@@ -42,13 +42,20 @@ static func note_combat(c, other) -> void:
 			Game.emit_fx("passive", c, null, {"effect": "spent"})
 
 
+## Read-only reach for hover previews and casting.
+static func cast_range(c, key: String, a: AbilityData) -> float:
+	if key in ["Q", "E"] and orbit_ready(c):
+		return a.cast_range * c.data.passive.range_mult
+	return a.cast_range
+
+
 ## The ability to cast for `key`: Q or E with High Orbit's range when ready
 ## (and the buff is spent). R and everything else pass through unchanged.
 static func boosted(c, key: String, a: AbilityData) -> AbilityData:
 	if key not in ["Q", "E"] or not orbit_ready(c):
 		return a
 	var b := a.duplicate()
-	b.cast_range = a.cast_range * c.data.passive.range_mult
+	b.cast_range = cast_range(c, key, a)
 	# Spending it: the next boost needs another full out-of-combat wait.
 	c.drogue_combat_at = Game.match_time
 	Game.emit_fx("passive", c, null, {"effect": "boost"})

@@ -241,6 +241,12 @@ static func _pair_push(u, o, share: float) -> Vector2:
 	var dl := d.length()
 	if dl >= want:
 		return Vector2.ZERO
+	if u.team == o.team and (u is Champion or o is Champion):
+		var voyager = u if u is Champion else o
+		var minion = o if u is Champion else u
+		for observer in Game.teams():
+			if observer != u.team and Game.can_see(observer, minion) and not Game.can_see(observer, voyager):
+				return Vector2.ZERO
 	var n: Vector2
 	if dl > 0.001:
 		n = d / dl

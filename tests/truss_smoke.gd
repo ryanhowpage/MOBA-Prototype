@@ -279,5 +279,11 @@ func _ready() -> void:
 	await wait(t.data.passive.stack_duration + 0.5)
 	check(t.passive_stacks == 0 and t.alive and t.hp >= 1.0, "a lost stack drops after 2 s without killing (hp %.1f)" % t.hp)
 
+	var base_hp := t.max_hp
+	cast(t, "Q", t.global_position)
+	await wait(0.6)
+	check(t.max_hp > base_hp, "Dug In adds health before death")
+	t.die(null)
+	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
