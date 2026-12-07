@@ -3621,10 +3621,14 @@ func _try_grab_crate(hp_ratio: float) -> bool:
 		for u in Game.units:
 			if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
 				continue
-			if Game.flat_dist(u.global_position, c.global_position) < d and (c.kind != "crate_heal" or u.hp / maxf(u.max_hp, 1.0) <= hp_ratio + 0.1):
+			if c.kind == "crate_heal":
+				var ally_hp: float = u.hp / maxf(u.max_hp, 1.0)
+				if ally_hp >= 0.85 or ally_hp > hp_ratio + 0.1:
+					continue
+			if Game.flat_dist(u.global_position, c.global_position) < d:
 				nearer = true
 				break
-		if nearer or _in_enemy_tower_range(c.global_position, 0.5):
+		if nearer or _in_enemy_tower_range(c.global_position, champ.radius + 0.5):
 			continue
 		if _enemy_champion_count_near(c.global_position, 4.0) > _ally_champions_near(c.global_position, 4.0):
 			continue
@@ -3848,7 +3852,7 @@ func _try_harmony() -> bool:
 		if pend.has(w_key) and not pend.has(q_key) and q_ok and d <= qa.cast_range + u.radius:
 			return champ.cast(q_key, u.global_position)
 		var t = u.attack_target
-		if q_ok and w_ok and d <= minf(qa.cast_range, wa.cast_range) and t != null and is_instance_valid(t) and t.alive \
+		if q_ok and w_ok and d <= minf(qa.cast_range, wa.cast_range) + u.radius and t != null and is_instance_valid(t) and t.alive \
 				and t.is_champion and t.team != champ.team and u.in_attack_range(t):
 			var score: float = u.attack_damage + u.ability_power * 0.6
 			if _is_carry(u):

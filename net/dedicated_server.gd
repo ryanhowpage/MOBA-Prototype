@@ -711,7 +711,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [

@@ -184,9 +184,11 @@ func _collide_with_units(delta: float) -> void:
 		return
 	var push := crowd_push(self)
 	for c in _voyagers:
-		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+		if is_instance_valid(c) and collides_with_minions(c):
 			# An anchored Voyager doesn't budge: the minion steps all the way out.
-			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
+			var offset := _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
+			if offset != Vector2.ZERO and _visible_collision(self, c):
+				push += offset
 	apply_crowd_push(self, push, delta)
 
 
@@ -226,10 +228,19 @@ static func crowd_push(u) -> Vector2:
 					continue
 				# A Voyager hidden from an enemy minion's team (fog, brush)
 				# passes it untouched, so the wave never shows where it is.
-				if not is_minion and o.team != u.team and not Game.can_see(o.team, u):
-					continue
-				push += _pair_push(u, o, share)
+				var offset := _pair_push(u, o, share)
+				if offset != Vector2.ZERO and (is_minion or _visible_collision(o, u)):
+					push += offset
 	return push
+
+
+static func _visible_collision(minion, voyager) -> bool:
+	if minion.team != voyager.team:
+		return Game.can_see(minion.team, voyager)
+	for observer in Game.teams():
+		if observer != minion.team and Game.can_see(observer, minion) and not Game.can_see(observer, voyager):
+			return false
+	return true
 
 
 ## `share` of the overlap between `u` and `o`, pointing away from `o`.
