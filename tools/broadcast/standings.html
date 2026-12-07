@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Delta Cup standings and bracket</title>
+<!--
+  The stream's bracket and standings page (Delta Cup "Standings" scene), from
+  the approved overlay mockup. Add it to Streamlabs as a Browser Source:
+  Local File = this file, width 1920, height 1080. It reads event.js next to
+  it every 10 seconds, so saving event.js updates the stream. See README.md.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0b0f1a; --panel:#121a2b; --panel2:#0e1424; --line:#26324c; --txt:#eef2f9; --mut:#9aa6bc; --gold:#f5b84a;
+          --blue:#4c8dff; --out:#6b7689; --head:"Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif; }
+  html, body { margin:0; background:transparent; }
+  #root { width:1920px; height:1080px; position:relative; overflow:hidden; background:var(--bg); color:var(--txt);
+          font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif; transform-origin:0 0; }
+  .h { font-family:var(--head); font-weight:700; }
+  .mut { color:var(--mut); }
+  .top { position:absolute; left:0; top:0; width:1920px; height:108px; box-sizing:border-box; padding:0 40px; display:flex;
+         align-items:center; justify-content:space-between; background:var(--panel2); border-bottom:1px solid var(--line); }
+  .logo { display:flex; align-items:center; gap:14px; }
+  .mark { width:50px; height:50px; box-sizing:border-box; border:2px solid var(--gold); display:flex; align-items:center; justify-content:center; }
+  .chips span { padding:6px 12px; font-size:14px; margin-left:10px; }
+  .stand { position:absolute; left:40px; top:150px; width:780px; display:flex; flex-direction:column; gap:8px; }
+  .grid { display:grid; grid-template-columns:44px 1fr 70px 60px 60px 60px 60px 60px 60px; align-items:center; }
+  .row { height:46px; padding:0 14px; font-size:16px; }
+  .row:nth-child(odd) { background:var(--panel); } .row:nth-child(even) { background:var(--panel2); }
+  .legend { display:flex; gap:22px; font-size:13px; color:var(--mut); margin-top:6px; }
+  .legend i { display:inline-block; width:12px; height:12px; margin-right:6px; vertical-align:-1px; }
+  .br { position:absolute; left:880px; top:150px; width:1000px; display:flex; flex-direction:column; gap:18px; }
+  .cols { display:flex; gap:20px; }
+  .col { display:flex; flex-direction:column; gap:10px; }
+  .col > span { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); }
+  .col > div { height:300px; display:flex; flex-direction:column; justify-content:space-around; }
+  .m { box-sizing:border-box; border:1px solid var(--line); background:var(--panel); }
+  .m.live { border:2px solid var(--gold); }
+  .m .tag { display:flex; justify-content:space-between; padding:4px 10px; font-size:11px; letter-spacing:.06em; color:var(--mut); border-bottom:1px solid var(--line); }
+  .m .t { display:flex; justify-content:space-between; padding:6px 10px; font-size:15px; }
+  .m .t + .t { border-top:1px solid var(--line); }
+  .m .t.ph span:first-child { color:var(--mut); }
+  .m .t.win span { color:var(--txt); font-weight:600; } .m .t.lose span { color:var(--mut); }
+  .foot { position:absolute; left:40px; bottom:24px; font-size:13px; color:var(--mut); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const COLS = { upper:"#4c8dff", lower:"#f5b84a", out:"#6b7689" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const num = v => (v === null || v === undefined || v === "") ? null : Number(v);
+
+// Ranks Stage 1: points, then first places, then cores; "order" forces a place.
+function standings(teams) {
+  const rows = teams.map((t, i) => {
+    const r = (t.rounds || []).slice(0, 4);
+    while (r.length < 4) r.push(null);
+    const pts = r.reduce((a, v) => a + (num(v) || 0), 0);
+    return { name: t.name || "", rounds: r, pts, wins: num(t.wins) || 0, cores: num(t.cores) || 0, order: num(t.order), i };
+  });
+  rows.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || b.pts - a.pts || b.wins - a.wins || b.cores - a.cores || a.i - b.i);
+  return rows;
+}
+
+function zone(rank) { return rank <= 4 ? COLS.upper : rank <= 8 ? COLS.lower : COLS.out; }
+
+function standRows(teams) {
+  const rows = standings(teams);
+  const out = [];
+  for (let i = 0; i < 12; i++) {
+    const t = rows[i];
+    const cell = v => num(v) === null ? '<span class="mut">–</span>' : `<span>${num(v)}</span>`;
+    out.push(`<div class="grid row" style="border-left:4px solid ${zone(i + 1)}">
+      <span class="h" style="font-size:22px">${i + 1}</span>
+      <span style="font-weight:600">${t ? esc(t.name) : '<span class="mut">TBD</span>'}</span>
+      <span class="h" style="font-size:22px">${t ? t.pts : "–"}</span>
+      ${t ? t.rounds.map(cell).join("") : '<span class="mut">–</span>'.repeat(4)}
+      ${t ? cell(t.wins) + cell(t.cores) : '<span class="mut">–</span>'.repeat(2)}</div>`);
+  }
+  return out.join("");
+}
+
+// Default labels for empty bracket slots.
+const SLOTS = {
+  US1:["Seed 1","Seed 1's pick (2-4)"], US2:["Other seed","Other seed"], UF:["Winner US1","Winner US2"],
+  GF:["Upper winner (1–0 up)","Lower winner"], PI:["Lobby D winner","8th place"],
+  LR1a:["Seed 5","Seed 5's pick (6-8)"], LR1b:["Seed","Seed"], LR2a:["Loser US1","Lower seed LR1 winner"],
+  LR2b:["Loser US2","Other LR1 winner"], LS:["Winner LR2a","Winner LR2b"], LF:["Loser UF","Winner LS"],
+};
+
+function match(id, m, w) {
+  m = m || {};
+  const [da, db] = SLOTS[id] || ["TBD", "TBD"];
+  const sa = num(m.sa), sb = num(m.sb);
+  const done = m.done || false;
+  const side = (name, def, s, o) => {
+    const cls = !name ? "ph" : (done && s !== null && o !== null ? (s > o ? "win" : "lose") : "");
+    return `<div class="t ${cls}"><span>${esc(name || def)}</span><span class="h">${s === null ? "–" : s}</span></div>`;
+  };
+  return `<div class="m${m.live ? " live" : ""}" style="width:${w}px">
+    <div class="tag"><span>${id}</span>${m.live ? '<span style="color:var(--gold);font-weight:600">LIVE</span>' : ""}</div>
+    ${side(m.a, da, sa, sb)}${side(m.b, db, sb, sa)}</div>`;
+}
+
+function col(title, items) { return `<div class="col"><span>${title}</span><div>${items.join("")}</div></div>`; }
+
+function render() {
+  const d = window.DELTA_CUP || {};
+  const s2 = d.stage2 || {};
+  const next = d.next || {};
+  const M = (id, w = 220) => match(id, s2[id], w);
+  document.getElementById("root").innerHTML = `
+  <div class="top">
+    <div class="logo"><div class="mark"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3 L28 26 L2 26 Z" fill="none" stroke="#f5b84a" stroke-width="2.5"/><circle cx="15" cy="19" r="2.6" fill="#f5b84a"/></svg></div>
+      <div><div class="h" style="font-size:36px;line-height:1">${esc(d.title || "DELTA CUP")}</div><div class="mut" style="font-size:14px;letter-spacing:.06em">${esc(d.subtitle || "")}</div></div></div>
+    <div class="chips">${next.label ? `<span style="background:var(--gold);color:#0b0f1a;font-weight:600">${esc(next.label)}</span>` : ""}${next.time ? `<span style="border:1px solid var(--line);color:var(--mut)">${esc(next.time)}</span>` : ""}</div>
+  </div>
+  <div class="stand">
+    <span class="h" style="font-size:28px;letter-spacing:.04em">STAGE 1 · THE DELTA STANDINGS</span>
+    <span class="mut" style="font-size:14px">Points 2/1/0 per lobby (round 4 doubled) · +1 Reactor capture · +1 per core destroyed</span>
+    <div class="grid mut" style="padding:0 14px 0 18px;font-size:12px;letter-spacing:.06em;text-transform:uppercase">
+      <span>#</span><span>Team</span><span>Pts</span><span>R1</span><span>R2</span><span>R3</span><span>R4 ×2</span><span>Wins</span><span>Cores</span></div>
+    <div>${standRows((d.stage1 || {}).teams || [])}</div>
+    <div class="legend"><span><i style="background:${COLS.upper}"></i>1–4 upper bracket</span>
+      <span><i style="background:${COLS.lower}"></i>5–8 lower bracket (8th via Spire play-in)</span>
+      <span><i style="background:${COLS.out}"></i>9–12 out</span></div>
+  </div>
+  <div class="br">
+    <span class="h" style="font-size:28px;letter-spacing:.04em">STAGE 2 · RELAY PRIME DOUBLE ELIMINATION</span>
+    <span style="font-size:13px;letter-spacing:.1em;color:${COLS.upper};font-weight:600">UPPER BRACKET</span>
+    <div class="cols">${col("Upper semifinals · Bo3", [M("US1"), M("US2")])}${col("Upper final · Bo3", [M("UF")])}
+      ${col("Grand final · Bo5", [M("GF", 240)])}${col("Play-in · The Spire Bo3", [M("PI")])}</div>
+    <span style="font-size:13px;letter-spacing:.1em;color:${COLS.lower};font-weight:600">LOWER BRACKET</span>
+    <div class="cols">${col("Lower round 1 · Bo3", [M("LR1a"), M("LR1b")])}${col("Lower round 2 · Bo3", [M("LR2a"), M("LR2b")])}
+      ${col("Lower semifinal · Bo3", [M("LS")])}${col("Lower final · Bo3", [M("LF")])}</div>
+  </div>
+  ${d.footer ? `<div class="foot">${esc(d.footer)}</div>` : ""}`;
+}
+
+// Re-reads event.js every 10 s (a script tag, so it works from a local file).
+function reload() {
+  const s = document.createElement("script");
+  s.src = "event.js?t=" + Date.now();
+  s.onload = () => { render(); s.remove(); };
+  s.onerror = () => s.remove();
+  document.head.appendChild(s);
+}
+
+// Fit the 1920x1080 page to smaller windows (browser preview).
+function fit() {
+  const k = Math.min(1, window.innerWidth / 1920, window.innerHeight / 1080) || 1;
+  document.getElementById("root").style.transform = k < 1 ? `scale(${k})` : "";
+}
+window.addEventListener("resize", fit);
+fit();
+reload();
+setInterval(reload, 10000);
+</script>
+</body>
+</html>
