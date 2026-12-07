@@ -6,19 +6,23 @@ A team's second Salvage drone pack kill calls the Salvage Hauler to the river in
 
 Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The neutral Hauler returns six minutes after its death.
 
-At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. After a kill or timeout the creature reforms in three minutes.
+At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Drone Druids earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes.
 
 ## Voyager kits and stats
 
 | Voyager | Current behavior |
 | --- | --- |
 | Coil | Charged Fist dashes up to 4 m toward the cursor, resets the attack timer and empowers the next attack. Its base cooldown is 9 s. |
+| Drone Druid | The Voyager browser and draft hover card show the Hornet and Carapace brood abilities alongside the base kit. |
+| Drogue | When High Orbit is ready, the range previews for Q and E show their extended reach. The passive panel shows when the boost is available. |
 | Hush | Dead Signal adds 20 energy damage, plus 5 per additional level and 20% NRG, on ability hits against a Voyager with no allied Voyager within 5 m. Minions do not count. Feedback Spike deals 70 energy damage, plus 35 per additional rank and 60% NRG. Dead Air deals 60 energy damage, plus 30 per additional rank and 45% NRG. It silences and slows by 30% for 1 s. Its own hit and Hush's follow-up ability hits for 1 s trigger Dead Signal even beside allied Voyagers. Long Silence extends both the silence and slow to 1.5 s. Dropout deals 175 energy damage, plus 100 per additional rank and 70% NRG, and caps victims' sight at 3 m for 3 s. Signal Jump blinks up to 6 m and strikes the nearest enemy within 3 m for 50 energy damage, plus 25 per additional rank and 40% NRG. A Voyager kill or assist within 3 s restores one use, including one charge with Ghost Signal. Long Feedback at level 20 extends Feedback Spike from 8 m to 10 m. |
 | Monolith | Grav Well pulls nearby enemies on cast. Its slow field follows Monolith for 1.5 s. |
 | Null | Fade hits a 30-degree, 3 m cone for 55/85/115/145 +50% KIN kinetic damage and slows enemies by 30% for 1.5 s. Its 0.6 m center strip adds 25/40/55/70 +15% KIN true damage. Event Void holds 1/2/3 charges at levels 6/12/18. Each costs 100 mana. Casts must be at least 1 s apart and within 5 s of the previous cast. Spending the last charge or letting the window expire starts the 80/75/70 s cooldown. All charges return together. At level 20, Event Horizon adds a charge or Quick Collapse makes follow-ups free and increases their damage by 20%. |
+| Payload | The strike reticle follows the shorter time to impact while Overwatch is active. |
+| Roche | The passive panel shows stored Tidal Mass. Tidebind draws a beam between Roche and the target while the tether holds, including during pauses. |
 | Shear | Shear starts with 620 health and 59 Kinetic. Spin Cut and Finishing Cut deal 55 and 46 base damage respectively. Finishing Cut stuns. The Smoldering Cut talent adds 60 burn damage over 3 s. Molten Breach deals 147 base damage and leaves a seam that deals 32 damage per second. |
 | Solstice | Sunbolt deals 85 base damage in Day and 53 in Night. Noon deals 43 in either stance and Twilight deals 53. Her ultimate combines both stances for 6 s, grants 30 NRG and shortens cooldowns on abilities cast during the stance by 10%. On cast she also gains 15% move speed and a shield for 3 s. The shield scales with rank and NRG. |
-| Truss | Dug In reduces the price and channel time of paid tower rebuilds by 25%, even with no nearby constructs. Power Cells still give a free rebuild at their usual range and channel time. Arc Turrets scan while idle. When a turret fires, its head follows the target and a green bolt marks each shot from muzzle to impact. |
+| Truss | Dug In reduces the price and channel time of paid tower rebuilds by 25%, even with no nearby constructs. Power Cells still give a free rebuild at their usual range and channel time. Truss loses the bonus health and energy power from Dug In on death. When its Tripwire charges are full, a Truss bot can place a mine by an exposed Arc Turret. Arc Turrets scan while idle. When a turret fires, its head follows the target and a green bolt marks each shot from muzzle to impact. |
 
 Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribute their burn damage over 3 s.
 
@@ -35,5 +39,7 @@ Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta aw
 Bots consider the nearby minion wave before trading and check tower coverage at the spot they would attack from. When a jungler decides whether to start or continue a clear, it considers incoming damage and visible enemy Voyagers. Injured bots also retreat from monsters that are attacking them.
 
 Drogue bots check their health, enemy tower coverage and the Voyagers near the landing spot before diving with Drop or Ripcord. They reserve Drop for targets already low on health or close to a lethal hit after shields and damage resistance. When slowed near an enemy, they use Ripcord to retreat if the dive is unsafe.
+
+In tournament drafts, spectators see the broadcast board for the map. Referees start in the lobby view. The Broadcast overlay key (B by default) switches between the two views during draft and toggles the event score bar during play. Hiding the HUD leaves the stream bar visible and still allows spectators to see the results. The spectator scoreboard shows the remaining respawn time when joining live or watching a replay that recorded the timers.
 
 Environmental finishes record both the unit that landed the killing blow and the Voyager who receives kill credit. By default, a recent enemy Voyager hit can earn credit for a tower or minion finish. A decoy kill belongs to its maker.
