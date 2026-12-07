@@ -184,9 +184,12 @@ static func _label(bot) -> int:
 			return Choice.OBJECTIVE
 		if (is_instance_valid(target) and target.is_monster) or is_instance_valid(bot.camp):
 			return Choice.FARM
-	var note: String = bot.note
-	if note.begins_with("push_") and note != "push_wave":
-		return Choice.PUSH
+	return _activity_choice(bot.note)
+
+
+static func _activity_choice(note: String) -> int:
+	if note != "push_wave":
+		note = note.trim_prefix("push_")
 	match note:
 		"fight", "cast", "ability", "trade", "press", "all_in", "dive_peel", "gank":
 			return Choice.FIGHT

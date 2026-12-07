@@ -1530,6 +1530,11 @@ func order_attack(t) -> void:
 
 func stop() -> void:
 	decision_order.emit(&"hold", null)
+	stop_motion()
+
+
+## Abilities can root the caster without issuing a new player or bot order.
+func stop_motion() -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = null
@@ -1603,6 +1608,7 @@ func _tick_attack_move() -> void:
 	if t != null:
 		attack_target = t
 		_attack_move_pick = t
+		decision_order.emit(&"attack", t)
 		return
 	_attack_move_pick = null
 	if move_target == null:
@@ -1733,7 +1739,7 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
-	stop()
+	stop_motion()
 	recall_left = recall_time()
 	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
@@ -1765,7 +1771,7 @@ func can_start_interaction() -> bool:
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if not can_start_interaction():
 		return false
-	stop()
+	stop_motion()
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
@@ -4528,7 +4534,7 @@ func is_beam_channeling() -> bool:
 ## Quasar (kind "channel_beam"): roots her for the beam's wind-up and duration.
 func start_beam_channel(beam, point: Vector3, a: AbilityData) -> void:
 	cancel_recall()
-	stop()
+	stop_motion()
 	beam_node = beam
 	beam_aim = point
 	beam_channel_left = a.delay + a.duration + 0.05

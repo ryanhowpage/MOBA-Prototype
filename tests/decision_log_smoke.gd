@@ -26,14 +26,49 @@ func _run() -> void:
 	while Game.match_time - start < 11.0:
 		log.tick()
 		await get_tree().process_frame
+	var result := _check_orders(log)
 	log.close()
-	var result := _validate(path, Game.match_time - start)
+	if result == "":
+		result = _validate(path, Game.match_time - start)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	if result != "":
 		_fail(result)
 		return
 	print("PASS decision_log_smoke")
 	get_tree().quit(0)
+
+
+func _check_orders(log: DecisionLog) -> String:
+	var expected := {"push_all_in": DecisionLog.Choice.FIGHT, "push_fall_back": DecisionLog.Choice.RETREAT,
+		"push_last_hit": DecisionLog.Choice.FARM, "push_push_wave": DecisionLog.Choice.FARM,
+		"push_wave": DecisionLog.Choice.FARM, "push_walk": DecisionLog.Choice.HOLD,
+		"push_hold": DecisionLog.Choice.HOLD, "push_siege": DecisionLog.Choice.PUSH}
+	for note in expected:
+		if DecisionLog._activity_choice(note) != expected[note]:
+			return "incorrect group push label: " + note
+	var c: Champion = Game.player
+	var foe: Champion
+	for u in Game.units:
+		if u is Champion and u.team != c.team and u.alive:
+			foe = u
+			break
+	if foe == null:
+		return "missing attack-move target"
+	foe.global_position = c.global_position
+	Game.vision.rebuild()
+	c.order_attack_move(c.global_position + Vector3.RIGHT)
+	c._tick_attack_move()
+	if c.attack_target != foe or log._orders.get(c) != DecisionLog.Choice.FIGHT:
+		return "attack-move did not record its acquired Voyager"
+	c.decision_order.emit(&"cast", foe.global_position)
+	c.start_beam_channel(null, foe.global_position, AbilityData.new())
+	if log._orders.get(c) != DecisionLog.Choice.FIGHT:
+		return "starting the beam replaced the cast intent"
+	c.end_beam_channel()
+	c.stop()
+	if log._orders.get(c) != DecisionLog.Choice.HOLD:
+		return "an explicit stop did not replace the cast intent"
+	return ""
 
 
 func _validate(path: String, elapsed: float) -> String:
