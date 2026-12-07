@@ -2,7 +2,7 @@ extends Node
 ## Headless test for item actives. Run from the project folder:
 ##   godot --headless --path . res://tests/active_items_smoke.tscn
 ## 1. Ion Lance, Burst Capacitor and Amplifier Array load with actives, and
-##    the shop allows at most ShopRules.max_active_items (2) of them.
+##    there is no cap on how many (ShopRules.max_active_items covers every slot).
 ## 2. Active items fire from their inventory slot keys; each has
 ##    a fixed cooldown that ability haste doesn't shorten and that survives
 ##    selling and rebuying.
@@ -10,8 +10,7 @@ extends Node
 ##    Burst Capacitor gives attack and move speed, Amplifier Array gives an
 ##    ally attack speed and bonus damage on attacks and ability hits.
 ## 4. Actives work while silenced but not while stunned or dead.
-## 5. Bots skip an active item on their build once they hold the limit, and
-##    use their actives in a fight.
+## 5. Bots aren't held back from a third active, and use their actives in a fight.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -86,7 +85,7 @@ func _run() -> void:
 	for it in [lance, burst, amp]:
 		_check(it != null and it.active != null and it.active.cooldown > 0.0 and it.icon != null,
 				"%s loads with an active and an icon" % (it.id if it != null else "?"))
-	_check(Shop.rules().max_active_items == 2, "two active items allowed")
+	_check(Shop.rules().max_active_items >= Inventory.ITEM_SLOTS, "no active-item cap (every slot may hold one)")
 	_check(not InputMap.has_action("item_active_1") and not InputMap.has_action("item_active_2"), "legacy active actions are absent")
 
 	await _start_match()
@@ -104,16 +103,17 @@ func _run() -> void:
 	_check(me.order_buy("amplifier_array"), "buy Amplifier Array")
 	_check(me.order_buy("burst_capacitor"), "buy Burst Capacitor")
 	var why := Shop.why_cannot_buy(me, lance)
-	_check(why.contains("active") and not me.order_buy("ion_lance"), "third active refused (%s)" % why)
+	_check(why == "" and me.order_buy("ion_lance"), "a third active buys (%s)" % why)
 	_check(me.order_buy("blazing_codex"), "a passive item still buys")
-	_check(me.inventory.active_items() == [amp, burst], "held actives follow slot order")
+	_check(me.inventory.active_items() == [amp, burst, lance], "held actives follow slot order")
 	var hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0]
-	hud._shop._select(lance, -1)
+	hud._shop._select(Shop.get_item("phase_blinker"), -1)
 	_check(hud._shop._d_desc.text.contains("its slot's key"), "an unowned active describes its slot key")
 	hud._shop._select(burst, -1)
 	_check(hud._shop._d_desc.text.contains("Active (2)"), "an owned active shows its actual slot key")
 	_check(me.can_use_active(0) and me.can_use_active(1), "both start ready")
-	_check(not me.can_use_active(2), "no third button")
+	_check(me.can_use_active(2), "the third active is ready too")
+	_check(not me.can_use_active(3), "no fourth button without a fourth active")
 
 	print("\n== Burst Capacitor (slot key)")
 	_put(me, Vector3(0, me.global_position.y, 0))
@@ -196,9 +196,7 @@ func _run() -> void:
 			bot = u
 			break
 	_give(bot, ["ion_lance", "burst_capacitor"])
-	_check(Shop.active_limit_reached(bot.inventory, amp), "a bot holding two actives is at the limit")
-	var target := Shop.next_build_target(bot)
-	_check(target == null or target.active == null, "its next build target isn't a third active (%s)" % (target.id if target != null else "none"))
+	_check(not Shop.active_limit_reached(bot.inventory, amp), "a bot holding two actives can still buy a third")
 	_check(Shop.active_limit_reached(bot.inventory, amp, [bot.inventory.slots.find(lance)]) == false,
 			"a slot about to be consumed doesn't count")
 

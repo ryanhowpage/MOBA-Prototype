@@ -806,7 +806,7 @@ func _split_active() -> bool:
 func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if not alive or in_stasis() or can_parry_hit(src):
 		return 0.0
-	amount = _modified_damage(amount, src)
+	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		amount *= 1.0 - guard_share
 	if _split_active():
@@ -826,7 +826,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		src.mark_cc(self, parry_stun, true)
 		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
 		return 0.0
-	amount = _modified_damage(amount, src)
+	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
@@ -849,9 +849,10 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
+	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
 	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
 		stat_hitters[src] = Game.match_time
+	dmg = _absorb_kind_shield(dmg, kind)
 	var had_shield := shield > 0.0
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
@@ -885,6 +886,25 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		hp = 0.0
 		die(source)
 	return dealt
+
+
+## Multiplier on incoming damage of type `kind` before resists (Champion:
+## item cuts such as Slipguard Blade's). Overridden.
+func _incoming_kind_mult(_kind: int) -> float:
+	return 1.0
+
+
+## What is left of `dmg` (after resists) of type `kind` once a shield that
+## blocks only that type has taken its part (Champion: Dielectric Scope).
+## Overridden.
+func _absorb_kind_shield(dmg: float, _kind: int) -> float:
+	return dmg
+
+
+## Amount of a shield that blocks only `kind` damage (Champion:
+## Dielectric Scope). Overridden.
+func _kind_shield(_kind: int) -> float:
+	return 0.0
 
 
 ## After every hit that landed (Albedo reflects energy damage). Overridden.
