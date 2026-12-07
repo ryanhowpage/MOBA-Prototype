@@ -10,8 +10,9 @@ Signups and roster edits close at the deadline (roster lock); check-in runs
 for EVENTS_CHECKIN_MINUTES before the first match. An admin finalizes the
 field after check-in and exports teams.json for the event service.
 
-Nothing is accepted while EVENTS_ENABLED is not "1", so the service can be
-deployed and tested before signups launch. See README.md for endpoints.
+Nothing is accepted until signups are switched on (EVENTS_ENABLED=1, or
+POST /v1/admin/open from the launch button), so the service can be deployed
+and tested before signups launch. See README.md for endpoints.
 """
 import hashlib
 import hmac
@@ -165,11 +166,22 @@ class Events:
     def finalized(self):
         return self.db.execute("SELECT value FROM meta WHERE key='final'").fetchone() is not None
 
+    def is_open(self):
+        """Signups are switched on by EVENTS_ENABLED=1 or by POST /v1/admin/open (the launch button)."""
+        row = self.db.execute("SELECT value FROM meta WHERE key='enabled'").fetchone()
+        return row["value"] == "1" if row else self.enabled
+
+    def set_open(self, value):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('enabled', ?)", ("1" if value else "0",))
+            self.log(None, "signups_opened" if value else "signups_closed")
+            return self.overview()
+
     def phase(self):
         now = self.clock()
         if self.finalized():
             return "final"
-        if not self.enabled:
+        if not self.is_open():
             return "not_open"
         if self.open_at is not None and now < self.open_at:
             return "upcoming"
@@ -627,6 +639,10 @@ class Handler(BaseHTTPRequestHandler):
             result = events.admin_listing()
         elif route == ("GET", "/v1/admin/export"):
             result = events.export()
+        elif route == ("POST", "/v1/admin/open"):
+            result = events.set_open(True)
+        elif route == ("POST", "/v1/admin/close"):
+            result = events.set_open(False)
         elif route == ("POST", "/v1/admin/finalize"):
             result = events.finalize()
         elif match and not match.group(1):

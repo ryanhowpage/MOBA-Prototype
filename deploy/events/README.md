@@ -2,7 +2,8 @@
 
 Backs the team signup page at relaymoba.com/tournament. One Python file, standard
 library only, SQLite storage. **Not deployed yet**, and it refuses signups until
-`EVENTS_ENABLED=1`.
+they're switched on (`EVENTS_ENABLED=1`, or the launch button calling
+`POST /v1/admin/open`).
 
 ## Rules it enforces
 
@@ -48,6 +49,7 @@ library only, SQLite storage. **Not deployed yet**, and it refuses signups until
 | `PUT /v1/admin/teams/<id>` | admin key | edit any time; `"checked_in": true/false` too |
 | `DELETE /v1/admin/teams/<id>` | admin key | remove a team |
 | `PUT /v1/admin/teams/<id>/logo` | admin key | upload a logo any time before finalize |
+| `POST /v1/admin/open` | admin key | switch signups on (the launch button calls this); `/v1/admin/close` switches them off |
 | `POST /v1/admin/finalize` | admin key | fix the field and return teams.json |
 | `GET /v1/admin/export` | admin key | teams.json (final field, or current berths) |
 
@@ -73,14 +75,21 @@ python3 -m unittest deploy/events/test_relay_events.py   # from the repo root, o
 EVENTS_ENABLED=1 EVENTS_DB=/tmp/events.db python3 deploy/events/relay-events.py   # http://127.0.0.1:7790
 ```
 
-## Deploy (when Ryan says launch)
+## Setup and launch
 
-1. On the Chicago event box: copy `relay-events.py` to `/usr/local/bin/relay-events`,
-   `relay-events.service` to `/etc/systemd/system/`, and `events.env.example` to
-   `/etc/moba/events.env` (fill in the dates and admin key, `chmod 600`).
-2. Point `events.relaymoba.com` at the box and put Caddy in front:
-   `events.relaymoba.com { reverse_proxy 127.0.0.1:7790 }` (Caddy gets the HTTPS certificate).
-3. `systemctl enable --now relay-events`, check `curl https://events.relaymoba.com/v1/event`.
-4. Set `EVENTS_ENABLED=1` and restart when signups should open, then merge the site page.
+One-time setup (signups stay closed afterwards):
+
+1. Add a DNS A record `events.relaymoba.com` pointing at the box (the LIVE box in
+   Chicago is enough: the API is tiny).
+2. On the box, as root: `curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/events/install.sh | bash -s main`.
+   It installs the API and Caddy (HTTPS), and prints a new admin key.
+3. Save that key as the `EVENTS_ADMIN_KEY` Actions secret in relaymoba-site.
+4. Optional: set `EVENTS_DEADLINE` and `EVENTS_FIRST_MATCH` in `/etc/moba/events.env`,
+   then `systemctl restart relay-events`.
+
+Launch: in relaymoba-site, Actions > "Launch The Delta Cup signups" > Run workflow
+(type LAUNCH). It checks the API is up, publishes the signup page (merges the page
+PR, adds the nav link) and opens signups. To close signups again:
+`curl -X POST -H "Authorization: Bearer <key>" https://events.relaymoba.com/v1/admin/close`.
 
 Back up `/var/lib/relay-events/` (the SQLite file and `logos/`) before the deadline.

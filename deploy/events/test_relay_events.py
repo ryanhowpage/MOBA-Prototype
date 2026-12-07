@@ -164,6 +164,15 @@ class EventsTests(unittest.TestCase):
         self.assertEqual([t["name"] for t in listing["teams"]], ["Team 1", "Team 3", "Team 5"])
         self.assertEqual(self.call("DELETE", f"/v1/teams/{teams[0]['id']}", token=teams[0]["token"])[0], 409)
 
+    def test_launch_button_opens_signups(self):
+        self.events.enabled = False
+        self.assertEqual(self.call("GET", "/v1/event")[1]["phase"], "not_open")
+        self.assertEqual(self.call("POST", "/v1/admin/open")[0], 403)
+        status, body, _ = self.call("POST", "/v1/admin/open", token=ADMIN)
+        self.assertEqual((status, body["phase"]), (200, "open"))
+        self.register(1)
+        self.assertEqual(self.call("POST", "/v1/admin/close", token=ADMIN)[1]["phase"], "not_open")
+
     def test_disabled_and_admin_auth(self):
         self.events.enabled = False
         self.assertEqual(self.call("POST", "/v1/teams", team(1))[1]["error"], "Signups Are Not Open Yet")
