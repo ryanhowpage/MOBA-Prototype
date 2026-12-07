@@ -40,6 +40,8 @@ extends RefCounted
 signal changed
 ## Emitted once, when the final look ends.
 signal finished
+## Emitted once per unresolved seat when a tournament pick clock expires.
+signal pick_paused(player_name: String)
 
 const PHASE_WAITING := "waiting"
 const PHASE_BAN := "ban"
@@ -68,6 +70,10 @@ var time_left := 0.0
 var _first_pick_turn := 0
 ## Sequential, visible bans in two phases (see the top of this file).
 var tournament := false
+var fearless := false
+var team_locks: Array = []
+var reserve: Array = []
+var pick_paused_at_timeout := false
 ## slot key -> seconds until that bot locks, for the bot slots of this turn
 var _bot_wait := {}
 ## Ban slot keys that have been decided (a skipped ban stays null in `bans`,
@@ -93,6 +99,8 @@ func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 		_rng.seed = rng_seed
 	else:
 		_rng.randomize()
+	reserve.resize(team_count)
+	reserve.fill(rules.tournament_reserve if tournament else 0.0)
 	seats.clear()
 	bans.clear()
 	_done_bans.clear()
@@ -161,6 +169,16 @@ func _build_tournament_turns(first_team: int) -> void:
 		order.append((first_team + i) % team_count)
 	var reverse: Array = order.duplicate()
 	reverse.reverse()
+	if team_count == 3 and team_size == 3:
+		_first_pick_turn = 0
+		var next := [0, 0, 0]
+		_append_pick(order[1], next)
+		for b in n_bans:
+			for t in (order if b % 2 == 0 else reverse):
+				turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
+		for relative in [0, 2, 2, 1, 0, 1, 0, 2]:
+			_append_pick(order[relative], next)
+		return
 	# Phase one: teams take turns banning, first team first.
 	for b in first_phase:
 		for t in order:
@@ -188,6 +206,19 @@ func _build_tournament_turns(first_team: int) -> void:
 		for b in range(first_phase, n_bans):
 			for t in reverse:
 				turns.append({"phase": PHASE_BAN, "team": t, "slots": [{"team": t, "seat": -1, "ban": b}]})
+
+
+func _append_pick(team: int, next: Array) -> void:
+	var slot := {"team": team, "seat": next[team], "ban": -1}
+	next[team] += 1
+	if not turns.is_empty() and turns[-1].phase == PHASE_PICK and turns[-1].team == team:
+		turns[-1].slots.append(slot)
+	else:
+		turns.append({"phase": PHASE_PICK, "team": team, "slots": [slot]})
+
+
+func _locked(team: int, champ: ChampionData) -> bool:
+	return tournament and fearless and champ != null and team < team_locks.size() and champ.resource_path in team_locks[team]
 
 
 ## Marks a seat as played by a person (`peer`), or gives it back to a bot. A
@@ -221,7 +252,7 @@ func is_done() -> bool:
 
 ## Advances timers and bot locks. Call every frame on the server.
 func tick(delta: float) -> void:
-	if phase == PHASE_WAITING or phase == PHASE_DONE:
+	if phase == PHASE_WAITING or phase == PHASE_DONE or pick_paused_at_timeout:
 		return
 	time_left -= delta
 	if phase == PHASE_FINAL:
@@ -239,11 +270,34 @@ func tick(delta: float) -> void:
 				_bot_act(slot)
 	if phase != PHASE_BAN and phase != PHASE_PICK:
 		return  # a bot's lock finished the draft
+	if tournament and time_left <= 0.0:
+		var team: int = turns[turn].team
+		var overflow := -time_left
+		time_left = 0.0
+		reserve[team] = maxf(0.0, reserve[team] - overflow)
+		if reserve[team] > 0.0:
+			return
 	if time_left <= 0.0:
 		for slot in turns[turn].slots:
 			if _slot_open(slot):
 				_timeout_act(slot)
+		if tournament and phase == PHASE_PICK:
+			for slot in active_slots():
+				pick_paused_at_timeout = true
+				pick_paused.emit(seats[slot.team][slot.seat].name)
+			if pick_paused_at_timeout:
+				changed.emit()
 	_advance_if_complete()
+
+
+## Restart the current pick turn after a referee resolves the interruption.
+func resume_pick() -> bool:
+	if not pick_paused_at_timeout:
+		return false
+	pick_paused_at_timeout = false
+	time_left = rules.tournament_pick_time
+	changed.emit()
+	return true
 
 
 ## The player in (team, seat) shows interest in `champ` (or null to clear).
@@ -253,7 +307,9 @@ func hover(team: int, seat: int, champ: ChampionData) -> String:
 		return "No such seat."
 	if phase == PHASE_DONE:
 		return "The draft is over."
-	if seats[team][seat].pick != null:
+	if phase != PHASE_BAN and _locked(team, champ):
+		return "Played earlier in this series."
+	if seats[team][seat].pick != null and not (tournament and phase == PHASE_BAN):
 		return "You already picked."
 	seats[team][seat].hover = champ
 	changed.emit()
@@ -275,6 +331,8 @@ func lock(team: int, seat: int, champ: ChampionData) -> String:
 		# are seen as they land, so each Voyager can be banned once.
 		if not _can_ban(team, champ):
 			return "That Voyager is already banned."
+	elif _locked(team, champ):
+		return "Played earlier in this series."
 	elif not is_free(champ):
 		return "That Voyager is taken or banned."
 	_apply(slot, champ)
@@ -383,7 +441,10 @@ func state_for(team: int) -> Dictionary:
 		if slot.team == team or phase == PHASE_PICK or tournament:
 			var who: int = slot.seat if slot.ban < 0 else _ban_seat(slot.team, slot.ban)
 			active.append([slot.team, who, slot.ban])
-	return {"phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
+	var visible_locks := []
+	for t in team_count:
+		visible_locks.append(team_locks[t].duplicate() if fearless and t < team_locks.size() and (team < 0 or t == team) else [])
+	return {"pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
 		"banning_team": turns[turn].team if phase == PHASE_BAN and tournament else -1,
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}
@@ -392,9 +453,14 @@ func state_for(team: int) -> Dictionary:
 # ------------------------------------------------------------------ internals
 
 func _enter_turn(i: int) -> void:
+	pick_paused_at_timeout = false
 	turn = i
+	if phase == PHASE_BAN and turns[i].phase != PHASE_BAN:
+		_clear_ban_hovers()
 	phase = turns[i].phase
 	time_left = (rules.tournament_ban_time if tournament else rules.ban_time) if phase == PHASE_BAN else rules.pick_time
+	if tournament and phase == PHASE_PICK:
+		time_left = rules.tournament_pick_time
 	_bot_wait.clear()
 	_plan_bots(false)
 	changed.emit()
@@ -402,6 +468,7 @@ func _enter_turn(i: int) -> void:
 
 
 func _enter_final() -> void:
+	pick_paused_at_timeout = false
 	phase = PHASE_FINAL
 	time_left = rules.final_time if rules != null else 0.0
 	_bot_wait.clear()
@@ -411,6 +478,8 @@ func _enter_final() -> void:
 ## Queues a lock for every open slot of this turn that a bot plays. `now`
 ## makes them act at once (a player just left mid-turn).
 func _plan_bots(now: bool) -> void:
+	if tournament:
+		return
 	for slot in turns[turn].slots:
 		if not _slot_open(slot) or _slot_is_human(slot):
 			continue
@@ -446,6 +515,15 @@ func _apply(slot: Dictionary, champ: ChampionData) -> void:
 		seat.hover = null
 	_bot_wait.erase(_key(slot))
 	changed.emit()
+
+
+## A ban hover must never become a pick later (a timed-out pick locks the
+## hover), so leaving a ban phase clears every unpicked seat's hover.
+func _clear_ban_hovers() -> void:
+	for t in team_count:
+		for s in team_size:
+			if seats[t][s].pick == null:
+				seats[t][s].hover = null
 
 
 func _slot_open(slot: Dictionary) -> bool:
@@ -497,6 +575,9 @@ func _can_ban(team: int, champ: ChampionData) -> bool:
 
 func _timeout_act(slot: Dictionary) -> void:
 	if slot.ban >= 0:
+		if tournament:
+			_skip_ban(slot)
+			return
 		var seat := _ban_seat(slot.team, slot.ban)
 		var h = seats[slot.team][seat].hover if seat >= 0 else null
 		if h != null and _can_ban(slot.team, h):
@@ -506,6 +587,10 @@ func _timeout_act(slot: Dictionary) -> void:
 			_skip_ban(slot)
 		return
 	var hov = seats[slot.team][slot.seat].hover
+	if tournament:
+		if hov != null and _in_pool(hov) and is_free(hov) and not _locked(slot.team, hov):
+			_apply(slot, hov)
+		return
 	_apply(slot, hov if hov != null and is_free(hov) else _random_free())
 
 

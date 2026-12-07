@@ -51,7 +51,30 @@ class LobbyTests(unittest.TestCase):
             return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
         with patch("subprocess.run", side_effect=systemctl):
             self.assertEqual(self.query({"map": "delta", "team_size": 3}), (200, {"port": 7781, "name": "Match 2"}))
-        self.assertIn("MAP=delta", (self.dir / "7781.env").read_text())
+        self.assertIn('MAP="delta"', (self.dir / "7781.env").read_text())
+
+    def test_event_options(self):
+        body = dict(map="delta", team_size=3, tournament=True, official=False, spectator_delay=120.5, series=5, fearless=False,
+                    team_names=["Blue", "O'Brien", "Green"], password="match=test", admin_password="ref test")
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+        with patch("subprocess.run", side_effect=systemctl):
+            self.assertEqual(self.query(body), (200, {"port": 7781, "name": "Match 2"}))
+        env = (self.dir / "7781.env").read_text().splitlines()
+        for line in ['TOURNAMENT="true"', 'OFFICIAL="false"', 'SPECTATOR_DELAY="120.5"', 'SERIES="5"', 'FEARLESS="false"', 'PASSWORD="match=test"',
+                     'ADMIN_PASSWORD="ref test"', "TEAM_NAMES=\"Blue,O'Brien,Green\""]:
+            self.assertIn(line, env)
+        self.assertFalse(self.lobby.listing()["can_create"])
+        with self.assertRaises(module["Refusal"]):
+            self.lobby.create({"map": "delta", "team_size": 3})
+
+    def test_invalid_event_options(self):
+        for key, value in [("spectator_delay", 601), ("spectator_delay", True), ("spectator_delay", -1), ("official", 1), ("series", True), ("series", 2), ("tournament", 1), ("fearless", "yes"),
+                           ("team_names", ["A", 2]), ("password", "line\nbreak"), ("admin_password", False)]:
+            with self.subTest(key=key, value=value), self.assertRaises(module["Refusal"]):
+                self.lobby.create({"map": "prime", "team_size": 1, key: value})
 
     def test_reuse(self):
         self.write_status(7781)

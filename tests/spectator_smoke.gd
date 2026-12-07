@@ -46,9 +46,46 @@ func _start() -> void:
 	_net = DedicatedServer.instance(get_tree())
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.draft_received.connect(func(st): _draft_states.append(st))
+	var referee := "--delay-referee" in OS.get_cmdline_user_args()
+	var observer := "--delay-observer" in OS.get_cmdline_user_args()
+	if referee or observer:
+		PlayerProfile._cached = "Delay Ref" if referee else "Delay Observer"
+		_net.join_password = "ref" if referee else ""
 	_net.want_spectate = true
 	_check(_net.start_client("127.0.0.1", port) == OK, "client starts (%d)" % port)
-	_run()
+	if referee or observer:
+		_test_live_delay(referee)
+	else:
+		_run()
+
+
+func _test_live_delay(referee: bool) -> void:
+	var stamps := []
+	_net.lobby_received.connect(func(info: Dictionary):
+		stamps.append([float(info.comp.spectator_delay), Time.get_ticks_msec()]))
+	if not await _until(func(): return _net.watch_ready and "Delay Observer" in _net.lobby.spectators and "Delay Ref" in _net.lobby.spectators, 80.0):
+		_check(false, "both spectators joined a live match")
+		_finish()
+		return
+	if referee:
+		_net.send_lobby_rules({"spectator_delay": 120.0})
+		_check(await _until(func(): return _net.lobby.comp.spectator_delay == 120.0, 3.0), "spectating referee receives the live rule change immediately")
+		await get_tree().create_timer(4.0).timeout
+		_net.send_lobby_rules({"spectator_delay": 0.0})
+	else:
+		var active := await _until(func(): return _net.display_spectator_delay == 120.0, 8.0)
+		_check(active and _net.lobby.comp.spectator_delay == 0.0, "spectator sees delay setting while game updates remain queued")
+	var saw_delay := await _until(func(): return stamps.any(func(entry): return entry[0] == 120.0), 12.0)
+	_check(saw_delay, "delay-on update delivered during the test")
+	var delayed_at := -1
+	for entry in stamps:
+		if entry[0] == 120.0:
+			delayed_at = entry[1]
+	if saw_delay:
+		_check(await _until(func(): return stamps[-1][0] == 0.0, 8.0), "delay disabled live")
+		if not referee:
+			_check(stamps[-1][1] - delayed_at < 1500, "turning delay off immediately flushes the older queued update")
+	_finish()
 
 
 func _run() -> void:
