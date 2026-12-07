@@ -85,8 +85,14 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_unregister_barrier()
+
+
+func _unregister_barrier() -> void:
+	if not barriers.has(self):
+		return
 	barriers.erase(self)
-	if kind == "blast" and _up and Game != null:
+	if kind == "blast" and Game != null:
 		Game.invalidate_walk_obstacles()
 
 
@@ -283,6 +289,8 @@ func _raise_ring() -> void:
 
 
 func _finish() -> void:
+	# A cast later in this frame must see the expired wall as clear ground.
+	_unregister_barrier()
 	if kind == "star" and not visual_only and ability != null and ability.stun_duration > 0.0:
 		var src = caster if (caster != null and is_instance_valid(caster)) else null
 		for e in Game.enemies_of(team):
