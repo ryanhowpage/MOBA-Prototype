@@ -35,6 +35,22 @@ var _retarget_time := 0.0
 var _chase_from = null          ## Vector3 where the current chase began, or null.
 var _regroup_left := 0.0
 
+## Unit collision between minions: overlapping minions (any team) push each
+## other apart so a wave spreads out instead of stacking in one spot. Each
+## frame a minion moves itself half the overlap with every minion it touches
+## (the other one does its half), eased in by SPREAD_RATE so crowds settle
+## smoothly instead of jittering, and never into a rock or past a lane wall.
+## SPREAD_FILL lets bodies overlap a little, so a melee crowd can still close
+## on its target.
+const SPREAD_FILL := 0.9
+const SPREAD_RATE := 10.0
+## Most a minion is shoved per second by crowding, in meters.
+const SPREAD_MAX_SPEED := 4.0
+## Grid cell size for the crowd lookup, in meters (larger than any minion pair).
+const SPREAD_CELL := 2.0
+static var _grid := {}
+static var _grid_frame := -1
+
 
 func configure(k: String, t: int) -> void:
 	kind = k
@@ -154,6 +170,71 @@ func show_death() -> void:
 	var a := CreepAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
 		a.die_in(world)
+
+
+func _simulate(delta: float) -> void:
+	super._simulate(delta)
+	if alive and not knocked and delta > 0.0:
+		_spread_from_crowd(delta)
+
+
+## Pushes this minion out of any minion it overlaps (see SPREAD_FILL).
+func _spread_from_crowd(delta: float) -> void:
+	_refresh_grid()
+	var p := global_position
+	var cx := floori(p.x / SPREAD_CELL)
+	var cz := floori(p.z / SPREAD_CELL)
+	var push := Vector2.ZERO
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var cell = _grid.get(Vector2i(gx, gz))
+			if cell == null:
+				continue
+			for o in cell:
+				if o == self or not is_instance_valid(o) or not o.alive:
+					continue
+				var op: Vector3 = o.global_position
+				var d := Vector2(p.x - op.x, p.z - op.z)
+				var want: float = (radius + o.radius) * SPREAD_FILL
+				var dl := d.length()
+				if dl >= want:
+					continue
+				var n: Vector2
+				if dl > 0.001:
+					n = d / dl
+				else:
+					# Exactly on top of each other: split along a fixed
+					# direction picked from the pair's ids, opposite for each.
+					var ang := float((get_instance_id() ^ o.get_instance_id()) % 628) * 0.01
+					n = Vector2(cos(ang), sin(ang))
+					if get_instance_id() < o.get_instance_id():
+						n = -n
+				push += n * (want - dl) * 0.5
+	if push == Vector2.ZERO:
+		return
+	push *= minf(1.0, SPREAD_RATE * delta)
+	var cap := SPREAD_MAX_SPEED * delta
+	if push.length() > cap:
+		push = push.normalized() * cap
+	var to := Vector3(p.x + push.x, p.y, p.z + push.y)
+	global_position = Game.slide_past_rocks(p, to, radius)
+
+
+## Buckets every live minion by SPREAD_CELL square, once per frame.
+static func _refresh_grid() -> void:
+	var f := Engine.get_process_frames()
+	if f == _grid_frame:
+		return
+	_grid_frame = f
+	_grid.clear()
+	for u in Game.units:
+		if is_instance_valid(u) and u is Minion and u.alive and not u.puppet:
+			var k := Vector2i(floori(u.global_position.x / SPREAD_CELL), floori(u.global_position.z / SPREAD_CELL))
+			var cell = _grid.get(k)
+			if cell == null:
+				_grid[k] = [u]
+			else:
+				cell.append(u)
 
 
 func _think(delta: float) -> void:
