@@ -689,14 +689,12 @@ func collect_debris() -> void:
 		return
 	var per := p.amount_for(self)
 	if passive_stacks >= maxi(p.count, 1):
-		# Full: the shield just lasts longer.
-		shield_time = maxf(shield_time, p.duration)
+		# Full: the shield just lasts longer (not while shield-locked).
+		if shield_gain_mult() > 0.0:
+			shield_time = maxf(shield_time, p.duration)
 	else:
 		passive_stacks += 1
-		shield += per
-		shield_time = maxf(shield_time, p.duration)
-		MatchStats.record_shield(self, self, per)
-		Game.emit_fx("shield_gain", self, null, {"source": self, "amount": per})
+		add_shield(per, p.duration, self)
 	passive_stack_left = p.duration
 	Game.emit_fx("passive", self, null, {"effect": "accrete"})
 
@@ -3410,9 +3408,12 @@ func heal(amount: float, source = null) -> void:
 		return
 	var cut := heal_cut_pct()
 	if cut > 0.0:
-		var prevented := amount * minf(cut, 1.0)
-		amount -= prevented
-		_note_cut(prevented, false)
+		var cut_amount := amount * (1.0 - minf(cut, 1.0))
+		# Only healing that would have landed counts as stopped (regen on
+		# full health stops nothing).
+		var missing := maxf(0.0, max_hp - hp)
+		_note_cut(minf(amount, missing) - minf(cut_amount, missing), false)
+		amount = cut_amount
 		if amount <= 0.0:
 			return
 	var before := hp
@@ -3503,7 +3504,7 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 	if prevented <= 0.0:
 		return
 	var e := _strongest_cut(shield_gain)
-	if e.is_empty() or (not shield_gain and wounded_time > 0.0 and wound_strength >= float(e.pct)):
+	if e.is_empty() or (not shield_gain and wounded_time > 0.0 and wound_strength > float(e.pct)):
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
