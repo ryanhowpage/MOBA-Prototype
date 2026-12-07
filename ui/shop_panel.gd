@@ -427,7 +427,7 @@ func _refresh_forge() -> void:
 
 func _on_forge_pick(i: int) -> void:
 	if champ != null and champ.order_forge_pick(i):
-		_refresh_forge()
+		_forge_box.visible = false
 
 
 # ------------------------------------------------------ search, filters

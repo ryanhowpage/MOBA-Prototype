@@ -275,7 +275,7 @@ func _process(delta: float) -> void:
 				u.reset_model_motion()
 		else:
 			u.global_position = u.global_position.lerp(t, k)
-		if not Game.paused and (u is Ward or (u is ScanProbe and u.sight_radius > 0.0)):
+		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
 			u.life = maxf(0.0, u.life - delta)
@@ -290,7 +290,7 @@ func _process(delta: float) -> void:
 						and not u.get_meta("net_seen", true):
 					u.alive = true
 					u.hp = u.max_hp
-		elif u is Champion and not Game.paused and u.recall_left > 0.0:
+		elif u is Champion and u.recall_left > 0.0:
 			# Puppets don't simulate: count recall down here between updates,
 			# held above 0 until the snapshot clears the recalling flag.
 			u.recall_left = maxf(0.0, u.recall_left - delta)
@@ -328,7 +328,7 @@ func _move_player(delta: float) -> void:
 	_history.append([now, me.global_position])
 	while _history.size() > 2 and now - _history[0][0] > HISTORY_TIME * 1000000.0:
 		_history.pop_front()
-	if not Game.paused and me.recall_left > 0.0:
+	if me.recall_left > 0.0:
 		me.recall_left = maxf(0.0, me.recall_left - delta)
 
 
