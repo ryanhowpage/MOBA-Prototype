@@ -60,15 +60,10 @@ func _start() -> void:
 	await _shot("relay_pit.png")
 
 	var ts: TeamSystems = Game.team_systems
-	if ts != null and ts.arena != null:
-		var c: Vector3 = ts.arena.center
-		ts.drone_packs_spawned = 2
-		Game.pool.gold[Game.TEAM_BLUE] = 1000.0
-		ts._finish_enter(me)
+	if ts != null:
+		Game.match_time = TeamSystems.GATE_FIRST_SPAWN
 		await _frames(20)
-		cam.look_at_from_position(c + Vector3(0, 30, 24), c, Vector3.UP)
-		await _frames(10)
-		await _shot("arena.png")
+		await _shot("leviathan.png")
 	get_tree().quit()
 
 

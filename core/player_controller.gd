@@ -150,6 +150,10 @@ func _mouse() -> Vector2:
 ## edge arrow is under the cursor, or the minimap spot under it.
 func cast_point(key: String) -> Vector3:
 	var a: AbilityData = champ.abilities.get(key) if champ != null else null
+	if a != null and a.brood_slot > 0 and key == "Q" and hud != null:
+		var map_point = hud.minimap_point(_mouse())
+		if map_point is Vector3:
+			return map_point
 	if OrbitKit.is_global(a) and hud != null:
 		var m := _mouse()
 		var u = hud.ally_under(m)

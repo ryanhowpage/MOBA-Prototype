@@ -146,6 +146,11 @@ func _start_match() -> void:
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	if Game.practice == null:
+		# The clickable Surrender button (a lone player's vote passes at once).
+		var vote_box := SurrenderBanner.new()
+		vote_box.scene = self
+		add_child(vote_box)
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 	_started = true
@@ -271,6 +276,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			map_info = TriangleMap.build(self, TRIANGLE)
 		else:
 			map_info = ThreeLaneMap.build(self, THREE_LANE)
+			_apply_map_palette(THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
@@ -280,6 +286,16 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			Game.team_systems = ts
 	else:
 		map_info = LaneMap.build(self)
+
+
+## The lighter map palette (MapLayout.light_palette) also lifts the space
+## background and the ambient light, so the pale deck isn't lit like the dark one.
+func _apply_map_palette(layout: MapLayout) -> void:
+	if _env == null or not layout.light_palette:
+		return
+	_env.background_color = DarkRelay.LIGHT_SPACE
+	_env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
+	_env.ambient_light_energy = DarkRelay.LIGHT_AMBIENT_ENERGY
 
 
 func _team_size() -> int:

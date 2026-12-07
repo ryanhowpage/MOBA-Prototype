@@ -482,7 +482,7 @@ static func passive(ev: Dictionary) -> void:
 			beam_fx.shot = target
 			beam_fx.color = FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe)).accent
 			beam_fx.held = true
-			beam_fx.remaining = float(ev["dur"])
+			beam_fx.remaining = float(ev.dur) if ev.has("dur") else u.abilities.E.duration
 			u.add_child(beam_fx)
 		return
 	if pe.begins_with("horizon_tick_"):
@@ -3074,7 +3074,8 @@ class Tether extends MeshInstance3D:
 			queue_free()
 			return
 		if held:
-			remaining -= delta
+			if not Game.paused:
+				remaining -= delta
 			if remaining <= 0.0 or not caster.get("alive") or not shot.get("alive"):
 				queue_free()
 				return

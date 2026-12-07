@@ -101,6 +101,7 @@ var _in_passive_heal := false
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
 var wound_strength := 0.0
+var _wound_times := {} # Remaining duration by strength.
 ## Healing and shield cuts from Voyager kits (Umbra's Penumbra and Full
 ## Eclipse, Kessler's Debris Field and Kessler Syndrome), keyed by source:
 ## key -> {"pct", "until" (Game.match_time), "heals", "shields", "owner"}.
@@ -129,6 +130,11 @@ var inventory: Inventory = null
 var build_path: Array = []
 
 var abilities := {}       ## key -> AbilityData at its current rank (what casts use)
+var druid_brood := 0
+var druid_q_cooldowns := [0.0, 0.0, 0.0]
+var druid_aura_elapsed := 0.0
+var druid_mana_ready := 0.0
+
 var base_abilities := {}  ## key -> AbilityData from the champion's data (rank 1)
 var ability_order := []   ## keys in Q, W, E, R order
 var ranks := {}           ## key -> rank learned (0 = not learned yet)
@@ -408,6 +414,7 @@ var roche_tether_tick := 0.0
 ## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
 var vela_move_time := 0.0
 var vela_sail_ready := false
+var vela_remote_solar := false # Public Solar Sail appearance on remote puppets.
 var vela_solar_stacks := 0
 var vela_last_pos := Vector3.ZERO
 ## Payload (PayloadKit): Paint spots left in this cast, the cast's serial,
@@ -508,6 +515,8 @@ var magnet_shield_until := 0.0
 
 func apply_data(d: ChampionData, t: int) -> void:
 	data = d
+	if not d.brood_variants.is_empty():
+		attack_damage_type = DMG_ENERGY
 	team = t
 	is_champion = true
 	stats = MatchStats.new()
@@ -682,14 +691,12 @@ func collect_debris() -> void:
 		return
 	var per := p.amount_for(self)
 	if passive_stacks >= maxi(p.count, 1):
-		# Full: the shield just lasts longer.
-		shield_time = maxf(shield_time, p.duration)
+		# Full: the shield just lasts longer (not while shield-locked).
+		if shield_gain_mult() > 0.0:
+			shield_time = maxf(shield_time, p.duration)
 	else:
 		passive_stacks += 1
-		shield += per
-		shield_time = maxf(shield_time, p.duration)
-		MatchStats.record_shield(self, self, per)
-		Game.emit_fx("shield_gain", self, null, {"source": self, "amount": per})
+		add_shield(per, p.duration, self)
 	passive_stack_left = p.duration
 	Game.emit_fx("passive", self, null, {"effect": "accrete"})
 
@@ -1177,6 +1184,8 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if data != null and not data.brood_variants.is_empty():
+		DroneDruidKit.tick(self, delta)
 	if RocheKit.owns(self):
 		RocheKit.tick(self, delta)
 	if VelaKit.owns(self):
@@ -1250,6 +1259,13 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+		for strength in _wound_times.keys():
+			_wound_times[strength] -= delta
+			if _wound_times[strength] <= 0.0:
+				_wound_times.erase(strength)
+		if wounded_time <= 0.0 and not _wound_times.is_empty():
+			wound_strength = _wound_times.keys().max()
+			wounded_time = _wound_times[wound_strength]
 	if not heal_cuts.is_empty() or heal_block_time > 0.0 or shield_lock_time > 0.0:
 		_tick_heal_cuts()
 	if burn_time > 0.0:
@@ -1372,6 +1388,10 @@ func _simulate(delta: float) -> void:
 ## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
 ## can push through a wave, slowed, but never stands inside one. While held
 ## in place (Minion.voyager_anchored) the minions step around it instead.
+func can_bump_enemy_wave(enemy_team: int) -> bool:
+	return Game.can_see(enemy_team, self)
+
+
 func _collide_with_units(delta: float) -> void:
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
@@ -1467,6 +1487,8 @@ var _order_after_dash = null
 
 
 func order_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if dashing:
 		_order_after_dash = null  # the newest order wins once the dash ends
 	attack_move_dest = null
@@ -1516,6 +1538,8 @@ func stop() -> void:
 ## walk on once it dies or leaves range. Given mid-dash, it starts when the
 ## dash ends.
 func order_attack_move(p: Vector3) -> void:
+	if jump_time > 0.0 and DrogueKit.owns(self):
+		return
 	if alive and dashing:
 		_order_after_dash = {"kind": "attack_move", "value": p}
 		return
@@ -1765,7 +1789,7 @@ func can_cast(key: String) -> bool:
 		return false
 	if is_taunted():
 		return false
-	if ranks.get(key, 0) <= 0 or is_charging():
+	if (ranks.get(key, 0) <= 0 and abilities[key].kind != "brood_shift") or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
@@ -1880,6 +1904,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if a.kind == "paint":
+			cancel_recall()
+			cancel_attack()
+			_notify_cast(key, a, target_point)
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2008,16 +2036,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
-	seen_abilities[key] = true
-	if a.kind != "phase_change":
-		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
-		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
-	if inventory != null:
-		inventory.on_cast(a)
-	expose_from_cloud()
-	if model != null:
-		model.cast_key = key
-		model.on_cast(a.kind)
+	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
 	_recast_point = target_point
@@ -2044,6 +2063,21 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		_recast_until[key] = Game.match_time + a.replant_window
 	_passive_event("ability_cast", null)
 	return true
+
+
+func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
+	seen_abilities[key] = true
+	if a.kind != "phase_change":
+		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
+		if a.brood_slot > 0:
+			cast_key += str(a.brood_slot)
+		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
+	if inventory != null:
+		inventory.on_cast(a)
+	expose_from_cloud()
+	if model != null:
+		model.cast_key = key
+		model.on_cast(a.kind)
 
 
 # ------------------------------------------------------------ item actives
@@ -2415,6 +2449,8 @@ func _refresh_ability(key: String) -> void:
 			bonus = minf(bonus, base.sample_range_cap)
 		mods["cast_range"] = float(mods.get("cast_range", 0.0)) + bonus
 	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
+	if a.brood_cooldown_cut > 0.0:
+		a.cooldown *= 1.0 - a.brood_cooldown_cut
 	var old: AbilityData = abilities.get(key)
 	abilities[key] = a
 	if a.is_burst():
@@ -3051,6 +3087,14 @@ func _tick_combat(delta: float) -> void:
 	super._tick_combat(delta)
 
 
+func _count_passive_attack(p: PassiveData) -> bool:
+	attack_counter += 1
+	if attack_counter < maxi(p.count, 1) or passive_cooldown_left > 0.0:
+		return false
+	attack_counter = 0
+	return true
+
+
 func _release_attack(t) -> void:
 	if not is_instance_valid(t):
 		return
@@ -3071,10 +3115,8 @@ func _release_attack(t) -> void:
 		VelaKit.prepare_attack(self)
 	var p: PassiveData = data.passive if data != null else null
 	var fire := false
-	if p != null and p.trigger == "attack_count" and t != null and not t.is_structure:
-		attack_counter += 1
-		if attack_counter >= maxi(p.count, 1) and passive_cooldown_left <= 0.0:
-			attack_counter = 0
+	if p != null and p.trigger == "attack_count" and p.effect != "designator" and t != null and not t.is_structure:
+		if _count_passive_attack(p):
 			fire = true
 			if p.effect == "bonus_damage":
 				# Rides on this attack instead of landing separately.
@@ -3375,9 +3417,12 @@ func heal(amount: float, source = null) -> void:
 		return
 	var cut := heal_cut_pct()
 	if cut > 0.0:
-		var prevented := amount * minf(cut, 1.0)
-		amount -= prevented
-		_note_cut(prevented, false)
+		var cut_amount := amount * (1.0 - minf(cut, 1.0))
+		# Only healing that would have landed counts as stopped (regen on
+		# full health stops nothing).
+		var missing := maxf(0.0, max_hp - hp)
+		_note_cut(minf(amount, missing) - minf(cut_amount, missing), false)
+		amount = cut_amount
 		if amount <= 0.0:
 			return
 	var before := hp
@@ -3408,8 +3453,13 @@ func attack_reach_bonus() -> float:
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
 func apply_wounds(strength: float, duration: float) -> void:
-	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)
-	wounded_time = maxf(wounded_time, duration)
+	if duration <= 0.0:
+		return
+	if wounded_time <= 0.0:
+		_wound_times.clear()
+	_wound_times[strength] = maxf(_wound_times.get(strength, 0.0), duration)
+	wound_strength = _wound_times.keys().max()
+	wounded_time = _wound_times[wound_strength]
 
 
 ## Adds (or refreshes) a healing and/or shield cut of `pct` (0-1; 1 blocks
@@ -3468,7 +3518,7 @@ func _note_cut(prevented: float, shield_gain: bool) -> void:
 	if prevented <= 0.0:
 		return
 	var e := _strongest_cut(shield_gain)
-	if e.is_empty() or (not shield_gain and wounded_time > 0.0 and wound_strength >= float(e.pct)):
+	if e.is_empty() or (not shield_gain and wounded_time > 0.0 and wound_strength > float(e.pct)):
 		return
 	var o = e.get("owner")
 	if o != null and is_instance_valid(o):
@@ -3518,7 +3568,11 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
-	if VelaKit.owns(self):
+	var p: PassiveData = data.passive if data != null else null
+	if amount > 0.0 and p != null and p.effect == "designator" and is_instance_valid(target) and not target.is_structure:
+		if _count_passive_attack(p):
+			_fire_passive(p, target)
+	if amount > 0.0 and VelaKit.owns(self):
 		VelaKit.attack_landed(self, target)
 	if drogue_blackout:
 		DrogueKit.attack_landed(self, target)
@@ -3541,7 +3595,6 @@ func _on_attack_landed(target, amount: float) -> void:
 	if not _charged_landing.is_empty():
 		var bonus: float = _charged_landing.pop_front()
 		if bonus > 0.0 and target != null and is_instance_valid(target) and target.alive and target.team != team:
-			var p: PassiveData = data.passive
 			target.take_damage(bonus, self, p.damage_type_id())
 			if p.slow_pct > 0.0 and p.duration > 0.0 and is_instance_valid(target) and target.alive:
 				target.apply_slow(p.slow_pct, p.duration)
@@ -3679,6 +3732,9 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
+	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
+		mana = minf(max_mana, mana + max_mana * data.passive.amount)
+		druid_mana_ready = Game.match_time + 1.0
 	if clocks != null:
 		clocks.active.erase(u)
 	if zerus != null:
@@ -3841,7 +3897,8 @@ func die(killer) -> void:
 	death_finisher = killer if is_instance_valid(killer) else null
 	var credited = kill_credit_for(death_finisher)
 	var decoy_kill: bool = death_finisher is Decoy and is_instance_valid(death_finisher.maker)
-	last_kill_credited = credited != death_finisher and not decoy_kill
+	var pet_kill: bool = death_finisher is Pet and is_instance_valid(death_finisher.owner_champ)
+	last_kill_credited = credited != death_finisher and not (decoy_kill or pet_kill)
 	super.die(credited)
 
 
@@ -3850,6 +3907,8 @@ func kill_credit_for(killer):
 	var k = killer if (killer != null and is_instance_valid(killer)) else null
 	if k is Decoy and k.maker != null and is_instance_valid(k.maker):
 		return k.maker
+	if k is Pet and is_instance_valid(k.owner_champ):
+		return k.owner_champ
 	if k != null and (k.is_champion or k.is_pet):
 		return killer
 	var window: float = Shop.rules().kill_credit_window
@@ -4022,6 +4081,7 @@ func _on_death(killer) -> void:
 	haste_time = 0.0
 	amplify_time = 0.0
 	wounded_time = 0.0
+	_wound_times.clear()
 	heal_cuts.clear()
 	heal_block_time = 0.0
 	shield_lock_time = 0.0

@@ -4,14 +4,17 @@ extends CanvasLayer
 ## server welcomes us with no Voyager). Read-only, like the player HUD: the
 ## top bar, minimap, kill feed, Tab scoreboard and post-game screen, plus
 ## what only a spectator needs:
-##   - a list of every Voyager down the left side, grouped by team. Click one,
-##     or press its number (1-9, then 0 for the tenth), to follow it;
+##   - a broadcast-style scoreboard along the bottom (ui/spectator_scoreboard.gd):
+##     every Voyager with portrait, level, health, K/D/A, CS and items, and
+##     each team's kills, gold and towers. Click a row, or press its number
+##     (1-9, then 0 for the tenth; shown on the row), to follow it;
 ##   - free camera: Space, or pan with the arrow keys, WASD or the screen edge
-##     (panning stops following);
+##     (panning stops following); Ctrl+Shift+wheel zooms much further than
+##     the plain wheel (core/camera_rig.gd);
 ##   - V steps through the fog of war: all teams (no fog), then each team's
 ##     own vision, so a caster can show what one side knows;
-##   - a panel for the followed Voyager: level, health, mana, score, gold and
-##     items;
+##   - a panel for the followed Voyager (top left): level, health, mana,
+##     score, gold and items;
 ##   - O: the auto director, which follows the Voyager in the biggest fight
 ##     (enemies close by, low health, recent deaths) and only cuts away when
 ##     another fight is clearly bigger and the shot has run a few seconds.
@@ -20,15 +23,15 @@ extends CanvasLayer
 ##     line in 5v5, each team against the average in 3v3v3);
 ##   - U: hide the whole HUD for a clean broadcast shot (U again brings it
 ##     back).
+## Every key here is a Spectator action in Settings > Key bindings (scope
+## "spectate", core/keybinds.gd), rebindable apart from the player's keys;
+## the letters above are the defaults.
 ## The server sends a spectator every unit with no fog. Team vision is worked
 ## out on this client from the units' positions (core/vision.gd), the same
 ## rules the server uses, so it can differ from the server's for a moment.
 
-const LIST_WIDTH := 250.0
-const ROW_H := 24.0
 const FOLLOW_SIZE := Vector2(460, 104)
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const NUMBER_KEYS := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
 ## The director looks for fights this often (seconds), this far around each
 ## Voyager, holds a shot at least this long, and cuts only to a fight this
 ## much bigger.
@@ -50,13 +53,13 @@ var _top: TopBar
 var _minimap: Minimap
 var _feed: KillFeed
 var _scores: Scoreboard
-var _list: Control
+var _board: SpectatorScoreboard
 var _follow_panel: Control
 var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
-## Voyagers in list order (team by team), rebuilt every frame.
+## Voyagers in number key order (team by team), rebuilt every frame.
 var _order: Array = []
 ## The auto director is driving the camera.
 var director := false
@@ -67,6 +70,8 @@ var _graph: Control
 ## [match seconds, {team: net worth}] samples for the gold graph.
 var gold_history: Array = []
 var _gold_left := 0.0
+## Keybinds.version the help line was written for.
+var _help_version := -1
 
 
 func _ready() -> void:
@@ -92,23 +97,20 @@ func _ready() -> void:
 	add_child(_feed)
 	_anchor(_feed, 1.0, 0.0, 1.0, 0.0, -420, 16, -16, 186)
 
-	_list = Control.new()
-	_list.draw.connect(_draw_list)
-	_list.gui_input.connect(_on_list_input)
-	add_child(_list)
-	_anchor(_list, 0.0, 0.0, 0.0, 0.0, 16, 16, 16 + LIST_WIDTH, 16 + 400)
+	_board = SpectatorScoreboard.new()
+	_board.voyager_clicked.connect(set_follow)
+	add_child(_board)
 
 	_follow_panel = Control.new()
 	_follow_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_follow_panel.draw.connect(_draw_follow)
 	add_child(_follow_panel)
-	_anchor(_follow_panel, 0.5, 1.0, 0.5, 1.0, -FOLLOW_SIZE.x / 2.0, -16 - FOLLOW_SIZE.y - 22, FOLLOW_SIZE.x / 2.0, -38)
+	_anchor(_follow_panel, 0.0, 0.0, 0.0, 0.0, 16, 16, 16 + FOLLOW_SIZE.x, 16 + FOLLOW_SIZE.y)
 
 	_help = _label(13)
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.text = "1-9, 0 or click a name: follow   Space, arrows or WASD: free camera   O: auto director   V: vision   I: gold graph   U: hide HUD   Tab: scoreboard   Esc: leave"
-	_anchor(_help, 0.0, 1.0, 1.0, 1.0, 16, -30, -270, -8)
+	_anchor(_help, 0.0, 1.0, 1.0, 1.0, 16, -30, -16, -8)
 
 	_graph = Control.new()
 	_graph.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,10 +146,10 @@ func _process(delta: float) -> void:
 			set_follow(null)
 		cam.follow = following
 		cam.locked = following != null
-	var rows := _order.size() + Scoreboard.display_teams().size()
-	_list.custom_minimum_size = Vector2(LIST_WIDTH, rows * ROW_H + 8)
-	_list.offset_bottom = _list.offset_top + rows * ROW_H + 8
-	_list.queue_redraw()
+	_place_board()
+	if _help_version != Keybinds.version:
+		_help_version = Keybinds.version
+		_help.text = help_text()
 	_follow_panel.visible = following != null
 	_follow_panel.queue_redraw()
 	var shot := "following " + _name_of(following) if following != null else "free camera"
@@ -158,37 +160,72 @@ func _process(delta: float) -> void:
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	if _graph.visible:
 		_graph.queue_redraw()
-	_scores.visible = Input.is_action_pressed("scoreboard")
+	_scores.visible = InputMap.has_action("spectate_scoreboard") and Input.is_action_pressed("spectate_scoreboard")
 	if _post_game != null:
 		_post_game.visible = not _scores.visible
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
+	if not ((event is InputEventKey or event is InputEventMouseButton) and event.pressed and not event.is_echo()):
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
-	var k: int = event.physical_keycode
-	var i := NUMBER_KEYS.find(k)
-	if i >= 0 and not event.ctrl_pressed and not event.alt_pressed:
-		if i < _order.size():
-			set_follow(_order[i])
-		get_viewport().set_input_as_handled()
-	elif k == KEY_O:
+	for i in Keybinds.SPECTATE_FOLLOW.size():
+		if Keybinds.pressed(event, Keybinds.SPECTATE_FOLLOW[i]):
+			if i < _order.size():
+				set_follow(_order[i])
+			get_viewport().set_input_as_handled()
+			return
+	if Keybinds.pressed(event, "spectate_director"):
 		set_director(not director)
-		get_viewport().set_input_as_handled()
-	elif k == KEY_I:
+	elif Keybinds.pressed(event, "spectate_gold_graph"):
 		_graph.visible = not _graph.visible
-		get_viewport().set_input_as_handled()
-	elif k == KEY_U:
+	elif Keybinds.pressed(event, "spectate_hide_hud"):
 		set_hud_hidden(visible)
-		get_viewport().set_input_as_handled()
-	elif k == KEY_SPACE:
+	elif Keybinds.pressed(event, "spectate_free_camera"):
 		set_follow(null)
-		get_viewport().set_input_as_handled()
-	elif k == KEY_V:
+	elif Keybinds.pressed(event, "spectate_vision"):
 		cycle_vision()
-		get_viewport().set_input_as_handled()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## The key reminder along the bottom, from the current Spectator binds.
+func help_text() -> String:
+	var k := func(action: String) -> String: return Keybinds.short_label(action, "-")
+	var first: String = k.call(Keybinds.SPECTATE_FOLLOW[0])
+	var last: String = k.call(Keybinds.SPECTATE_FOLLOW[Keybinds.SPECTATE_FOLLOW.size() - 1])
+	var pan := "/".join(["spectate_pan_up", "spectate_pan_left", "spectate_pan_down", "spectate_pan_right"].map(k))
+	return "%s-%s or click a row: follow   %s: free camera   %s: pan   Ctrl+Shift+wheel: zoom   %s: auto director   %s: vision   %s: gold graph   %s: hide HUD   %s: scoreboard   Esc: leave" % [
+		first, last, k.call("spectate_free_camera"), pan, k.call("spectate_director"), k.call("spectate_vision"),
+		k.call("spectate_gold_graph"), k.call("spectate_hide_hud"), k.call("spectate_scoreboard")]
+
+
+## Centers the bottom scoreboard between the screen edges (clear of the
+## minimap in the corner), shrinking it on narrow screens, and keeps the help
+## line just above it.
+func _place_board() -> void:
+	_board.order = _order
+	_board.following = following
+	var full := SpectatorScoreboard.size_for(Scoreboard.display_teams(), _order)
+	var vp := get_viewport().get_visible_rect().size
+	# The minimap's corner (wider on one-lane maps), kept free on both sides
+	# so the scoreboard stays centered.
+	var corner := -_minimap.offset_left + 16.0
+	var reserve := corner * 2.0
+	var s := clampf((vp.x - reserve) / full.x, 0.55, 1.0)
+	_board.size = full
+	_board.scale = Vector2(s, s)
+	var bottom_margin := 8.0
+	if net != null and net.replaying:
+		bottom_margin += ReplayPlayer.STRIP_HEIGHT
+	var board_top := -full.y * s - bottom_margin
+	_board.position = Vector2((vp.x - full.x * s) / 2.0, vp.y + board_top)
+	_help.offset_top = board_top - 22.0
+	_help.offset_bottom = board_top - 2.0
+	_help.offset_left = 16.0
+	_help.offset_right = -corner
 
 
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either
@@ -345,8 +382,8 @@ func _voyagers() -> Array:
 func _panning() -> bool:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
-	for k in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_W, KEY_A, KEY_S, KEY_D]:
-		if Input.is_key_pressed(k):
+	for action in ["spectate_pan_up", "spectate_pan_down", "spectate_pan_left", "spectate_pan_right"]:
+		if InputMap.has_action(action) and Input.is_action_pressed(action):
 			return true
 	return false
 
@@ -359,37 +396,6 @@ static func _name_of(c) -> String:
 
 
 # ------------------------------------------------------------- drawing
-
-func _draw_list() -> void:
-	var font := _list.get_theme_default_font()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.5), 1, 10)
-	box.bg_color.a = 0.82
-	_list.draw_style_box(box, Rect2(Vector2.ZERO, _list.size))
-	var y := 4.0
-	var n := 0
-	for t in Scoreboard.display_teams():
-		var col := Game.team_color(t)
-		var out := Game.eliminated.has(t)
-		_list.draw_string(font, Vector2(10, y + 17), Game.team_name(t) + (" (out)" if out else ""),
-			HORIZONTAL_ALIGNMENT_LEFT, LIST_WIDTH - 20, 13, col.lightened(0.25))
-		y += ROW_H
-		for c in _order:
-			if c.team != t:
-				continue
-			var key := str((n + 1) % 10) if n < 10 else " "
-			if c == following:
-				_list.draw_rect(Rect2(4, y + 1, LIST_WIDTH - 8, ROW_H - 2), Color(col, 0.28))
-			var name_col := Color(1, 1, 1) if c.alive else COL_DIM
-			_list.draw_string(font, Vector2(10, y + 17), key, HORIZONTAL_ALIGNMENT_LEFT, 14, 13, COL_DIM)
-			_list.draw_string(font, Vector2(28, y + 17), SpectatorHud._short(_name_of(c), 22),
-				HORIZONTAL_ALIGNMENT_LEFT, 150, 14, name_col)
-			var score := "%d  %d/%d/%d" % [c.level, c.kills, c.deaths, c.assists]
-			if not c.alive and c.respawn_left > 0.0:
-				score = "%ds" % int(ceilf(c.respawn_left))
-			_list.draw_string(font, Vector2(170, y + 17), score, HORIZONTAL_ALIGNMENT_RIGHT, LIST_WIDTH - 180, 13, COL_DIM)
-			y += ROW_H
-			n += 1
-
 
 func _draw_follow() -> void:
 	var c = following
@@ -406,7 +412,7 @@ func _draw_follow() -> void:
 	_bar(Vector2(14, 34), w - 28, c.hp / maxf(c.max_hp, 1.0), Color(0.35, 0.85, 0.4),
 		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else "respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))))
 	if c.uses_mana():
-		_bar(Vector2(14, 52), w - 28, c.net_mana_ratio, Color(0.35, 0.6, 1.0), "")
+		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), Color(0.35, 0.6, 1.0), "")
 	var items: Array = []
 	for slot in Inventory.ITEM_SLOTS:
 		var it = c.inventory.get_slot(slot) if c.inventory != null else null
@@ -471,22 +477,6 @@ func _bar(at: Vector2, w: float, ratio: float, col: Color, text: String) -> void
 
 static func _short(s: String, n: int) -> String:
 	return s if s.length() <= n else s.left(n - 1) + "…"
-
-
-func _on_list_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-		return
-	var y := 4.0
-	for t in Scoreboard.display_teams():
-		y += ROW_H
-		for c in _order:
-			if c.team != t:
-				continue
-			if event.position.y >= y and event.position.y < y + ROW_H:
-				set_follow(c)
-				_list.accept_event()
-				return
-			y += ROW_H
 
 
 # ------------------------------------------------------------ match end

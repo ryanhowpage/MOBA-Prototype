@@ -156,6 +156,19 @@ func _visible(u) -> bool:
 	return true
 
 
+## Pit centers and their world-space radii, including shared Delta pockets only once.
+static func pit_markers(pits: Dictionary) -> Dictionary:
+	var markers := {}
+	for key in ["salvage", "relay", "reactor"]:
+		if pits.has(key):
+			markers[pits[key]] = pits.radius
+	for p in pits.get("pockets", []):
+		markers[p] = pits.radius
+	if pits.has("hauler"):
+		markers[pits.hauler] = pits.hauler_radius
+	return markers
+
+
 func _draw() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
 	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
@@ -202,16 +215,9 @@ func _draw() -> void:
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
-	var pit_spots: Array = []
-	for key in ["salvage", "relay", "reactor"]:
-		if pits.has(key):
-			pit_spots.append(pits[key])
-	# 3v3v3: every drone pocket (the "salvage" spot is one of them).
-	for p in pits.get("pockets", []):
-		if not pit_spots.has(p):
-			pit_spots.append(p)
-	for p in pit_spots:
-		draw_arc(to_map(p), pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	var markers := pit_markers(pits)
+	for spot in markers:
+		draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
 	# Relay cells on the ground (offline TeamSystems' cells; online the
 	# client's copies, which only hold ground cells our team can see), and
 	# online, a carrier we can't see where the server says it is.
@@ -261,6 +267,8 @@ func _draw() -> void:
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+		elif u is AlliedHauler:
+			_diamond(p, 6.0, col)
 		elif u is SignalBeacon:
 			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:

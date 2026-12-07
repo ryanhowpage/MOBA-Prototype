@@ -168,7 +168,11 @@ const SPELL_SOUNDS := {
 	"turn_the_tide": "cast_ally_shield", "tidebind": "cast_skillshot", "roche_limit": "cast_field",
 	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",
 	# Truss (his own truss_q/w/e/r files play first).
-	"arc_turret": "cast_area", "blast_wall": "cast_field", "tripwire": "cast_area", "keystone": "cast_field"}
+	"arc_turret": "cast_area", "blast_wall": "cast_field", "tripwire": "cast_area", "keystone": "cast_field",
+	# The Drone Druid (his own drone_druid_q1..e3/r files play first, by brood).
+	"sprout": "cast_area", "hornet_nest": "cast_area", "carapace_hatch": "cast_area",
+	"thornhide": "cast_ally_shield", "stinger_frenzy": "cast_haste", "commandeer": "cast_field",
+	"overrun": "cast_engage_dash", "crossfire": "cast_skillshot", "bombard": "cast_ally_shield", "brood_shift": "cast_blink"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -390,6 +394,8 @@ func champion_sound(champ, slot: String) -> String:
 ## is switching INTO, so the form must be set before the cast fx fires.
 ## Shroud Form and every other Voyager keep the plain slot.
 func form_slot(unit, slot: String) -> String:
+	if is_instance_valid(unit) and unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty() and slot in ["q", "w", "e"]:
+		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
 	if unit.get("zerus") == null and unit is Champion:

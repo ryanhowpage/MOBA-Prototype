@@ -1,5 +1,7 @@
 # Unreal Engine port: handoff
 
+Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See `docs/gameplay.md` for combat and reward values.
+
 For the agent starting the port of **Ryan's Relay** from Godot to Unreal Engine.
 This is a starting map, not a spec: the Godot code on the DEV branch
 (`beta/nebula-touched`, protocol 80, which main matches as of 2026-12-03) is the
@@ -92,6 +94,7 @@ Key invariants:
   Distances use the ground plane (`Game.flat_dist`, ignores Y). Movement is
   not physics-driven. In Unreal, keep a deterministic server tick and avoid
   relying on Chaos physics for gameplay.
+- For paid tower rebuilds, apply Truss’s Dug In cost and channel multipliers from the passive asset. Round the discounted gold cost to the nearest integer and base the kill reward on what was paid. Power Cells keep their ordinary free recapture.
 - **Units on clients are puppets** (`Unit.puppet`): they never simulate.
 - **`Game.emit_fx(kind, unit, pos, info)`** is how the simulation tells
   audio/VFX something happened. The simulation never waits on presentation.

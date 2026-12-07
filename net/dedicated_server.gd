@@ -75,7 +75,7 @@ extends Node
 ##   Spire; The Delta is three teams of up to three, default three) and
 ##   --team-size the champions per team on it; the lobby leader can change
 ##   both between matches.
-##   --quick-draft (short lobby countdown, instant bot picks: for testing)
+##   --quick-draft (short lobby countdown, instant bot picks, no bot bans: for testing)
 
 signal connected_to_server
 ## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
@@ -249,7 +249,12 @@ signal disconnected
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
 ## 96 adds the surrender vote (rpc_surrender, _surrender_state).
-const PROTOCOL_VERSION := 96
+## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
+## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
+## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
+## 100 includes the final match clock in results for late spectators.
+## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
+const PROTOCOL_VERSION := 101
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -296,7 +301,7 @@ const MAX_ITEM_ID_LENGTH := 64
 const MAX_TEAM_SIZE := 5
 const CHAMPION_DIR := "res://data/"
 
-## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2].
+## Snapshot row layout: [net_id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2, appearance].
 ## flags2 is a second u32 of status bits (StatusFx.FLAGS2), since `flags` is full.
 ## On the wire each row is packed into bytes (see _pack_row): the net id, a
 ## bit mask, then only the fields that changed since the last row this peer
@@ -305,11 +310,11 @@ const CHAMPION_DIR := "res://data/"
 ## sent whole every FULL_EVERY ticks in case a packet was lost. A message
 ## holds at most SNAPSHOT_BYTES bytes so it fits in one UDP packet. Clients
 ## get whole rows back as arrays through `snapshot_received`.
-const ROW_SIZE := 11
+const ROW_SIZE := 12
 const SNAPSHOT_BYTES := 1000
 const POS_SCALE := 32.0
 const ANGLE_SCALE := 10000.0
-const ROW_ALL := 0x3FF
+const ROW_ALL := 0x7FF
 ## Private state (gold, cooldowns...) goes out every this many ticks: only
 ## the keys that changed, with all of it every PRIVATE_FULL_EVERY sends.
 const PRIVATE_EVERY := 3
@@ -418,6 +423,9 @@ var _draft_sync_left := 0.0
 ## Team that picks first in the next draft (alternates every match).
 var _first_team := -1
 var _held_seats := {}  # player name -> [team, seat]
+## The finished match's result, [winner team, stats rows], so a spectator
+## who arrives during the results screen still gets the post-game summary.
+var _last_result: Array = []
 var _remaking := false
 var _structure_damage: Array = []  # defended team -> attacking team -> damage
 var _reactor_captures := [0, 0, 0]
@@ -494,13 +502,14 @@ var known_units := {}
 ## fields can be filled in.
 var _snap_rows := {}
 ## Server, rebuilt each tick by _build_tick_view: net id -> quantized row;
-## team -> units that team is sent; packed rows by id * 1024 + mask; spawn
+## team -> units that team is sent; packed rows by id and field mask; spawn
 ## descriptions by net id.
 var _rows_now := {}
 var _team_view := {}
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
+var _broods_by_team := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -514,6 +523,7 @@ var _private_key_seq := {}
 ## kept but not shown).
 var _private_have_whole := false
 var last_roster: Array = []
+var final_match_seconds := 0.0
 var winner_team := -1
 ## Client: our team's surrender vote, as SurrenderVote.view() gives it
 ## ({active: false} or {} when none is running).
@@ -647,6 +657,9 @@ func _read_args() -> void:
 				draft_rules.final_time = 0.5
 				draft_rules.spire_personal_time = 0.5
 				draft_rules.bot_pick_delay = 0.0
+				# No bot bans either: a test client's Voyager (often a strong
+				# one, like the autopilot's Flashpoint) must never be banned.
+				draft_rules.bot_ban_top = 0
 				draft_rules.results_time = minf(draft_rules.results_time, 10.0)
 
 
@@ -726,7 +739,15 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
+		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+		ts.gate_fight_started.connect(func(t, who): _notice_all("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+		ts.gate_fight_ended.connect(func(w):
+			if w < 0:
+				_notice_all("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+			else:
+				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -1289,7 +1310,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if _spectators.has(peer_id):
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
-		if _human_count() == 0 and _spectators.is_empty():
+		# Held tournament seats keep the match for the players reconnecting.
+		if _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
 				draft = null
@@ -1336,7 +1358,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
-	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0:
+	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
+			and _spectators.is_empty() and _held_seats.is_empty():
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
 		return
@@ -1700,6 +1723,7 @@ func _build_tick_view() -> void:
 	_caps_by_team.clear()
 	_pack_cache.clear()
 	_describe_cache.clear()
+	_broods_by_team.clear()
 	_team_view.clear()
 	var teams_wanted := {}
 	for peer_id in _peers:
@@ -1811,7 +1835,7 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 ## _pack_row, shared by every peer this tick that needs the same fields of
 ## the same row (teammates usually do).
 func _packed_row(row: Array, mask: int) -> PackedByteArray:
-	var key: int = row[0] * 1024 + mask
+	var key: int = row[0] * (ROW_ALL + 1) + mask
 	var bytes: PackedByteArray = _pack_cache.get(key, PackedByteArray())
 	if bytes.is_empty():
 		bytes = _pack_row(row, mask)
@@ -1897,6 +1921,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	if state.has("druid_brood"):
+		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
 	var sends: int = p.get("private_sends", 0)
 	p.private_sends = sends + 1
 	var last: Dictionary = p.get("private_last", {})
@@ -1929,18 +1955,27 @@ static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
 
 
 ## A snapshot row rounded to what the wire carries:
-## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2]. Health and
+## [id, x, z, facing, hp, max_hp, flags, shield, level, mana, flags2, appearance]. Health and
 ## shield are whole points, rounded up so a living unit never shows 0. Mana
 ## is the share of a champion's mana left, in 1/255ths (0 for other units).
 static func _quantize_row(id: int, u) -> Array:
 	return [id, roundi(u.global_position.x * POS_SCALE), roundi(u.global_position.z * POS_SCALE),
 		roundi(wrapf(u.rotation.y, -PI, PI) * ANGLE_SCALE), _points(u.hp), maxi(1, roundi(u.max_hp)), _flags_of(u),
-		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u)]
+		_points(u.shield), u.level if u.is_champion else 0, _mana_byte(u), StatusFx.extra_flags2(u), _appearance_byte(u)]
 
 
 ## Health or shield as whole points for the wire (rounded up, 0..65535).
 static func _points(v: float) -> int:
 	return clampi(ceili(v - 0.001), 0, 65535)
+
+
+static func _appearance_byte(u) -> int:
+	if u is Champion:
+		if VelaKit.owns(u):
+			return int(u.vela_sail_ready) | (int(VelaKit.solar_on(u)) << 1)
+		if RocheKit.owns(u):
+			return clampi(roundi(u.roche_bank), 0, 255)
+	return 0
 
 
 static func _mana_byte(u) -> int:
@@ -1961,10 +1996,10 @@ static func _changed_mask(row: Array, last: Array) -> int:
 ## Bytes for one row: the id (u16 below 32768, otherwise two u16 with the
 ## top bit set on the first), u16 mask, then the masked fields: x and z as
 ## s16 (1/32 m), facing s16 (1/10000 rad), hp and max_hp u16, flags u32,
-## shield u16, level u8, mana u8 (share of max in 1/255ths), flags2 u32.
+## shield u16, level u8, mana u8 (share of max in 1/255ths), flags2 u32, appearance u8.
 static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 	var b := PackedByteArray()
-	b.resize(28)
+	b.resize(29)
 	var id: int = row[0]
 	var at := 0
 	if id < 0x8000:
@@ -1993,6 +2028,8 @@ static func _pack_row(row: Array, mask: int) -> PackedByteArray:
 		b.encode_u8(at, row[9]); at += 1
 	if mask & 512:
 		b.encode_u32(at, row[10]); at += 4
+	if mask & 1024:
+		b.encode_u8(at, row[11]); at += 1
 	b.resize(at)
 	return b
 
@@ -2044,9 +2081,14 @@ func _describe(u) -> Dictionary:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
 		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
+	elif u is AlliedHauler:
+		d.kind = "allied_hauler"
+		d.max_hp = u.max_hp
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		if is_instance_valid(u.druid_spawn_owner):
+			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:
 		d.kind = "fountain_turret"
 	elif u is Tower:
@@ -2172,6 +2214,17 @@ static func _item_ids(c) -> Array:
 
 ## Only the owning player sees their own gold, mana, cooldowns, skill points
 ## and quest progress.
+func _wave_collision_teams(c) -> int:
+	var mask := 0
+	if not c.alive or c.stealthed:
+		return mask
+	# Report only teams with a visible minion near our collision grid cells.
+	for u in Game.visible_enemies_near(c.team, c.global_position, 2.0 * Minion.SPREAD_CELL):
+		if u is Minion and u.alive and Game.is_team(u.team) and c.can_bump_enemy_wave(u.team):
+			mask |= 1 << u.team
+	return mask
+
+
 func _private_state(c, caps: Variant = null) -> Dictionary:
 	var inv: Inventory = c.inventory
 	var burst := {}
@@ -2179,9 +2232,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		if c.is_burst_recast(key):
 			burst[key] = [c.burst_window_left(key), c.burst_gap_left(key)]
 	var state := {
-		"burst": burst,
+		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2248,6 +2301,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
+	if not c.data.brood_variants.is_empty():
+		state["druid_brood"] = c.druid_brood
+		state["druid_q_cooldowns"] = c.druid_q_cooldowns.duplicate()
 	return state
 
 
@@ -2337,6 +2393,23 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _brood_state(team: int) -> Dictionary:
+	if _broods_by_team.has(team):
+		return _broods_by_team[team]
+	var rows := {}
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive or not Game.can_see(team, unit):
+			continue
+		if unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty():
+			rows[_id_of(unit)] = [unit.druid_brood]
+		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time):
+			var focus = unit.druid_focus_target
+			var owner = unit.druid_claim_owner
+			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
+	_broods_by_team[team] = rows
+	return rows
+
+
 func _zerus_state(team: int, viewer) -> Dictionary:
 	var out := {}
 	for c in Game.units:
@@ -2889,10 +2962,12 @@ func _on_match_ended(team: int) -> void:
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
+	var duration := Game.match_time
+	_last_result = [team, rows, duration]
 	for id in _peers:
-		_match_over.rpc_id(id, team, rows, draft_rules.results_time)
+		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)
 	for id in _watchers():
-		_send(id, &"_match_over", [team, rows, draft_rules.results_time])
+		_send(id, &"_match_over", [team, rows, draft_rules.results_time, duration])
 	phase = PHASE_RESULTS
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
@@ -2964,6 +3039,10 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
 	_held_seats.clear()
+	_last_result = []
+	# Delayed packets from the old match would fire in the new lobby, and new
+	# lobby packets would queue behind them.
+	_spec_queue.clear()
 	_stop_recording()
 	_watch_bots = false
 	Game.paused = false
@@ -3130,7 +3209,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
-	var held_name := PlayerProfile.sanitize(player_name)
+	var held_name := _held_name_for(PlayerProfile.sanitize(player_name))
 	var rejoining := false
 	if _tournament() and phase != PHASE_LOBBY:
 		rejoining = _held_seats.has(held_name) and phase in [PHASE_MATCH, PHASE_DRAFT]
@@ -3160,7 +3239,9 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 			draft.set_human(seat[0], seat[1], true, peer_id, _peers[peer_id].name)
 			_send_draft()
 		PHASE_MATCH:
-			_peers[peer_id].loaded = true
+			# During the spawn hold, wait for the client's own rpc_loaded so the
+			# match doesn't unfreeze before it has loaded.
+			_peers[peer_id].loaded = _load_left < 0.0
 			_assign_champion(peer_id)
 
 
@@ -3190,13 +3271,18 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
+	var joining_match := (phase == PHASE_MATCH or phase == PHASE_RESULTS) and world != null
+	if joining_match:
+		# Straight away, not through the delay queue: otherwise a delayed
+		# newcomer waits on the main menu for the whole delay.
+		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
 	_broadcast_lobby()
 	match phase:
 		PHASE_DRAFT:
 			_send_draft()
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
-				_welcome_spectator(peer_id)
+				_welcome_spectator(peer_id, true)
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
@@ -3235,13 +3321,20 @@ func _reset_spectator(sp: Dictionary) -> void:
 
 ## Sends a spectator into the running match: a welcome with no champion
 ## (net id 0, team -1); the full view starts on the next tick.
-func _welcome_spectator(peer_id: int) -> void:
+## `newcomer`: just joined, so the welcome (and, on the results screen, the
+## result) skips the delay queue; the match view itself still arrives late.
+func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	_delay_setting.rpc_id(peer_id, spectator_delay)
 	var sp: Dictionary = _spectators[peer_id]
 	_reset_spectator(sp)
 	sp.welcomed = true
 	_assign_ids()
-	_send(peer_id, &"_welcome", [0, -1])
+	if newcomer:
+		_welcome.rpc_id(peer_id, 0, -1)
+		if phase == PHASE_RESULTS and _last_result.size() == 3:
+			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0), _last_result[2])
+	else:
+		_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
 
 
@@ -3276,10 +3369,32 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
+
+
+## The held tournament seat a reconnecting `name` takes: its own, or one
+## held under that name with a " 2", " 3"... suffix (_unique_name gave it
+## one because the name was taken). Returns `name` when none is held.
+func _held_name_for(nm: String) -> String:
+	if nm == "" or _held_seats.has(nm):
+		return nm
+	var want := nm.to_lower()
+	for held in _held_seats:
+		if str(held).to_lower() == want:
+			return str(held)
+	for held in _held_seats:
+		var h := str(held).to_lower()
+		var cut := h.rfind(" ")
+		if cut <= 0 or not h.substr(cut + 1).is_valid_int():
+			continue
+		var base := h.left(cut)
+		# A long name may have been shortened to fit the suffix.
+		if want == base or (h.length() >= PlayerProfile.MAX_LENGTH - 1 and want.begins_with(base)):
+			return str(held)
+	return nm
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
@@ -3562,7 +3677,12 @@ func rpc_stop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_cast(key: String, pos: Vector2) -> void:
+func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+	# A rejected shift also needs an acknowledgement, including while paused.
+	if is_server and key == "R" and shift_request > 0:
+		var peer_id := multiplayer.get_remote_sender_id()
+		if _peers.has(peer_id):
+			_peers[peer_id]["druid_shift_ack"] = shift_request
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
@@ -3833,6 +3953,7 @@ func _clear_client_state() -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 
@@ -3883,7 +4004,7 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
-func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
+func send_cast(key: String, p: Vector3, shift_request := 0) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request)
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
@@ -4009,6 +4130,7 @@ func _lobby(info: Dictionary) -> void:
 		_private_key_seq = {}
 		_private_have_whole = false
 		winner_team = -1
+		final_match_seconds = 0.0
 		final_stats = []
 	lobby_received.emit(info)
 
@@ -4036,6 +4158,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	final_match_seconds = 0.0
 	surrender_state = {}
 	final_stats = []
 	my_champ_id = champ_id
@@ -4097,7 +4220,7 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 		var r: Array = cache.get(id, [])
 		var whole := mask == ROW_ALL
 		if r.is_empty():
-			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0, 0]
+			r = [id, 0.0, 0.0, 0.0, 0.0, 1.0, 0, 0.0, 0, 0, 0, 0]
 		else:
 			r = r.duplicate()
 		if mask & 1:
@@ -4120,6 +4243,8 @@ static func unpack_rows(packed: PackedByteArray, cache: Dictionary) -> Array:
 			r[9] = packed.decode_u8(at); at += 1
 		if mask & 512:
 			r[10] = packed.decode_u32(at); at += 4
+		if mask & 1024:
+			r[11] = packed.decode_u8(at); at += 1
 		if whole or cache.has(id):
 			cache[id] = r
 			rows.append(r)
@@ -4223,7 +4348,8 @@ func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _match_over(team: int, stats: Array, results_seconds: float) -> void:
+func _match_over(team: int, stats: Array, results_seconds: float, duration: float) -> void:
+	final_match_seconds = duration
 	final_stats = stats
 	results_time = results_seconds
 	winner_team = team

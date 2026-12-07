@@ -376,7 +376,7 @@ func _draw_ability(font: Font, i: int) -> void:
 			_text(font, Vector2(r.get_center().x + 5, r.end.y + 15), str(ceili(inactive)), 9, shade, 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 	var border := COL_READY
-	if rank <= 0:
+	if rank <= 0 and a.kind != "brood_shift":
 		# Not learned yet: dimmed, with the level it unlocks at.
 		draw_rect(r, Color(0, 0, 0, 0.6))
 		var need: int = champ.next_rank_level(key)

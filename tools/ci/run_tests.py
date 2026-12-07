@@ -144,6 +144,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("charge_online_client"), "--voyager=shear")],
 	"charge_null_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=null")],
+	"drone_druid_online": [srv(t("charge_online_server"), "--map=prime"), run(t("drone_druid_online_client"))],
 	"payload_online": [srv(t("charge_online_server"), "--map=prime"), run(t("payload_online_client"))],
 	"recaptured_tower_online": [srv(t("recaptured_tower_online_server"), "--map=prime", "--team-size=5"),
 		run(t("recaptured_tower_online_client"))],
