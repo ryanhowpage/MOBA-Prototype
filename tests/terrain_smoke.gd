@@ -387,6 +387,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 	_check(ok == total, "walked across every wall and round every block (%d of %d)%s" % [ok, total, "" if worst == "" else ": " + worst])
 
 	# A move order onto a wall or block edge stops at its face; landing inside pushes out.
+	_keep_cores()
 	var w0: Vector4 = segs[1 if layout.walls.size() > 0 else layout.walls.size() * 4]
 	var m0 := Vector3((w0.x + w0.z) * 0.5, 0, (w0.y + w0.w) * 0.5)
 	var d0 := Vector3(w0.z - w0.x, 0, w0.w - w0.y).normalized()
@@ -419,6 +420,15 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 ## Walks `me` from `from` to `to`. Returns how long it took over the
 ## straight-line time, or -1 if it didn't arrive within `slack` times that
 ## (plus 3 s) or went inside a wall or block on the way.
+## Minion waves keep pushing while the bots stand still for the walking
+## checks; on a slow machine they can take a core and end the match, which
+## freezes every unit. Keep the cores topped up until the bot match.
+func _keep_cores() -> void:
+	for u in Game.units:
+		if u is CoreStructure and u.alive:
+			u.hp = u.max_hp
+
+
 func _walk(me: Champion, from: Vector3, to: Vector3, slack: float) -> float:
 	me.global_position = from
 	me._last_pos = from
@@ -432,6 +442,7 @@ func _walk(me: Champion, from: Vector3, to: Vector3, slack: float) -> float:
 		await _wait(0.1)
 		t += 0.1
 		me.hp = me.max_hp
+		_keep_cores()
 		if _inside_wall(me.global_position, me.radius):
 			entered = true
 	if Game.flat_dist(me.global_position, to) <= 0.3 and not entered:
