@@ -97,6 +97,18 @@ func _run() -> void:
 	_check(inv.ward_charges == int(lens.param("start_charges", 1.0)),
 			"after a long wait a ward item starts with its usual charges (%d)" % inv.ward_charges)
 	Game.match_time = t0
+	_swap(me, "scout_ward")
+	inv._tick_ward_charges(0.016)
+	inv.ward_charges = 1
+	inv.ward_recharge_left = 40.0
+	_swap(me, "sweeper_lens")
+	inv._tick_ward_charges(0.016)
+	_swap(me, "scout_ward")
+	inv._tick_ward_charges(0.016)
+	_check(inv.ward_charges == 1 and absf(inv.ward_recharge_left - 40.0) < 0.1,
+			"the second Scout Ward charge keeps its partial recharge across swaps")
+	_swap(me, "sweeper_lens")
+	inv._tick_ward_charges(0.016)
 	# Full charges carry as the new item's usual start, like before.
 	inv.ward_charges = int(lens.param("charges", 2.0))
 	_swap(me, "scout_ward")
