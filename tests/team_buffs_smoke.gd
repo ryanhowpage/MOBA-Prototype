@@ -148,6 +148,10 @@ func _run() -> void:
 	main._wave_timer = 9999.0  # no natural waves mixed in
 	why = ts.activate_buff(me, ts.buff_by_id("reinforced_wave"))
 	_check(why == "" and ts.reinforced_waves[blue] == 3, "Reinforced Wave queues 3 waves")
+	ts.siege_until[blue] = Game.match_time + 10.0
+	var siege_wave := {}
+	_check(ts.take_reinforced_wave(blue, siege_wave) and ts.reinforced_waves[blue] == 3, "siege waves preserve purchased wave charges")
+	ts.siege_until[blue] = 0.0
 	var seen := {}
 	for u in Game.units:
 		seen[u.get_instance_id()] = true

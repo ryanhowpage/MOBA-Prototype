@@ -70,6 +70,7 @@ var _charged_ward: ItemData = null
 ## The last ward item's charges when it left the ward slot ({charges, left,
 ## at}), so swapping ward items doesn't refill them. Empty until then.
 var _ward_saved := {}
+var _ward_extra_ready_at := -1.0
 ## Seconds since the champion last dealt or took damage (for "roaming").
 var _out_of_combat := 0.0
 var _roaming_active := false
@@ -499,6 +500,10 @@ func _tick_ward_charges(delta: float) -> void:
 			# Remember where the old item's charges stood, so a free swap at
 			# the fountain (sell, buy the other ward item, swap back) can't
 			# hand out fresh charges.
+			if _charged_ward.id == "scout_ward":
+				_ward_extra_ready_at = Game.match_time + ward_recharge_left if ward_charges == 1 else -1.0
+			elif ward_charges == 0:
+				_ward_extra_ready_at = -1.0
 			_ward_saved = {"charges": ward_charges, "left": ward_recharge_left, "at": Game.match_time}
 		_charged_ward = it
 		if it == null:
@@ -520,6 +525,8 @@ func _tick_ward_charges(delta: float) -> void:
 					left = recharge
 				ward_charges = charges
 				ward_recharge_left = left - waited if charges < start else recharge
+			if it.id == "scout_ward" and ward_charges == 1 and _ward_extra_ready_at >= 0.0:
+				ward_recharge_left = clampf(_ward_extra_ready_at - Game.match_time, 0.0, recharge)
 		champ.inventory_changed.emit(champ)
 	if it == null:
 		return

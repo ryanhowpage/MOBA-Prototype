@@ -42,6 +42,12 @@ extends Resource
 ## Bots wait this long before locking, so their picks can be followed on
 ## screen. 0 picks instantly.
 @export var bot_pick_delay := 1.0
+## Seconds before a bot team's first ban lands (each later ban waits half as
+## long again), so a Watch Bots draft shows its ban phase.
+@export var bot_ban_delay := 1.5
+## A team with no humans bans one of this many strongest free Voyagers (by
+## the learned sim strength in bot_draft_weights). 0 turns bot bans off.
+@export var bot_ban_top := 5
 ## Chance a bot picks a Voyager that forms a pair bond (data/synergies/)
 ## with one its team already has, when one is free. 0 never looks.
 @export_range(0.0, 1.0) var bot_bond_chance := 0.5
