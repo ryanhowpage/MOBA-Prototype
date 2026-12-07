@@ -9,5 +9,5 @@ display_name = "Resonance Prism"
 champion_class = "Enchanter"
 description = "Your heals and shields also give +{a}% move speed for {c} s."
 color = Color(0.5, 1, 0.75, 1)
-amount = PackedFloat32Array(10, 15, 20)
-duration = PackedFloat32Array(2, 2, 2.5)
+amount = PackedFloat32Array(15, 20, 25)
+duration = PackedFloat32Array(2.5, 2.5, 3)
