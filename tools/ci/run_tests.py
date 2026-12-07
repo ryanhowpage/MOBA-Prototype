@@ -110,9 +110,11 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
 	"tournament_online_smoke": [
-		srv(QUICK_END, "--end-after=30", "--tournament", "--series=3", "--password=pw",
+		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
 			"--admin-password=ref", "--results-dir={tmp}/results"),
-		run(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		wait(r"tournament start refused for empty seats"),
+		run(t("tournament_online_smoke"), "--partner"),
 	],
 	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
 	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],

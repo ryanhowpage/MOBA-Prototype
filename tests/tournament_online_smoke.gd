@@ -1,17 +1,8 @@
 extends Node
-## Smoke test for the competition framework online. Start the quick-end test
-## server with tournament rules, then run this:
-##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7777 --quick-draft --end-after=30 \
-##     --tournament --series=3 --password=pw --admin-password=ref --results-dir=/tmp/relay_results &
-##   godot --headless --path . res://tests/tournament_online_smoke.tscn -- --port=7777 --results-dir=/tmp/relay_results
-## It checks: a wrong password is refused; the admin password makes us a
-## referee; the lobby carries the tournament rules; team names set from the
-## lobby reach every client (Game.team_labels); the draft is the tournament
-## format (one ban at a time, seen by all); in the match a pause (F9's
-## message) freezes the world and the clock and refuses orders, and resuming
-## counts down and unfreezes it; the match result counts toward the best of 3
-## and a JSON result file with the team names and draft is written.
-## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+## Two-player tournament integration test. Run with tools/ci/run_tests.py
+## --only tournament_online_smoke so the server and both clients share a port.
+## The referee attempts to start before the second player joins, then tests
+## disconnect, rejoin, pause, remake and the final JSON decision.
 
 var _failures := 0
 var _net: DedicatedServer
@@ -19,6 +10,8 @@ var _port := DedicatedServer.DEFAULT_PORT
 var _results_dir := ""
 var _rejected := ""
 var _drafts: Array = []
+var _welcomes := 0
+var _notices: Array = []
 
 
 func _ready() -> void:
@@ -37,11 +30,37 @@ func _start() -> void:
 	_net = DedicatedServer.instance(get_tree())
 	_net.rejected.connect(func(reason): _rejected = reason)
 	_net.draft_received.connect(func(st): if not st.is_empty(): _drafts.append(st))
-	_net.welcomed.connect(func(_c, _t): _net.send_loaded())
-	_run()
+	_net.welcomed.connect(func(_c, _t):
+		_welcomes += 1
+		_net.send_loaded())
+	_net.notice_received.connect(func(message, _color): _notices.append(message))
+	if "--partner" in OS.get_cmdline_user_args():
+		_partner()
+	else:
+		_run()
+
+
+func _partner() -> void:
+	PlayerProfile._cached = "Second Player"
+	_net.join_password = "pw"
+	var pilot := DraftAutopilot.new()
+	pilot.net = _net
+	pilot.press_start = false
+	add_child(pilot)
+	_net.start_client("127.0.0.1", _port)
+	var held := await _until(func():
+		for row in _net.lobby.get("seats", []):
+			for seat in row:
+				if seat.get("held", false) and seat.name == "Ref Player":
+					return true
+		return false, 100.0)
+	_check(held and Game.paused, "disconnect holds the named seat and pauses the match")
+	await _until(func(): return _net.winner_team >= 0, 60.0)
+	_finish()
 
 
 func _run() -> void:
+	PlayerProfile._cached = "Ref Player"
 	# Wrong password first.
 	_net.join_password = "nope"
 	_net.start_client("127.0.0.1", _port)
@@ -66,8 +85,11 @@ func _run() -> void:
 	await _until(func(): return _net.lobby.get("comp", {}).get("team_names", [""])[0] == "Comets", 5.0)
 	_check(Game.team_name(0) == "Comets" and Game.team_name(1) == "Void Eaters", "team names reach the client (%s / %s)" % [Game.team_name(0), Game.team_name(1)])
 
+	_net.send_start()
+	_check(await _until(func(): return _notices.has("Every seat must be filled for a tournament match"), 5.0), "empty seats refuse referee start")
 	var pilot := DraftAutopilot.new()
 	pilot.net = _net
+	pilot.press_start = false
 	add_child(pilot)
 	pilot._on_lobby(_net.lobby)
 	if not await _until(func(): return _net.my_champ_id != 0, 120.0):
@@ -104,6 +126,7 @@ func _run() -> void:
 	_net.send_pause(false)
 	var resumed := await _until(func(): return not _net.lobby.get("comp", {}).get("paused", true), 8.0)
 	_check(resumed and not Game.paused, "resume counts down and play starts again")
+	_net.send_move(Vector3.ZERO)
 	await get_tree().create_timer(2.0).timeout
 	var later := _positions()
 	moved = 0
@@ -113,7 +136,19 @@ func _run() -> void:
 	_check(moved > 0, "units move again after the pause (%d)" % moved)
 	_check(me != 0, "")
 
-	# The quick-end server ends the match: result, series and file.
+	var original_team := _net.my_team
+	var original_seat: int = _net.lobby.seat
+	_net.leave()
+	await get_tree().create_timer(2.0).timeout
+	_net.start_client("127.0.0.1", _port)
+	_check(await _until(func(): return _net.my_champ_id != 0, 10.0) and _net.my_champ_id == me and _net.my_team == original_team and _net.lobby.seat == original_seat, "rejoins the same Voyager and seat")
+	_check(Game.paused, "rejoin keeps the referee pause")
+	var welcomes := _welcomes
+	var drafts := _drafts.size()
+	_net.rpc_remake.rpc_id(1)
+	_check(await _until(func(): return _welcomes > welcomes, 10.0) and _drafts.size() == drafts and int(_net.lobby.comp.games) == 0, "remake starts the same matchup without draft or series credit")
+	_net.rpc_set_winner.rpc_id(1, original_team)
+	# The referee decision counts exactly once.
 	if not await _until(func(): return _net.winner_team >= 0, 60.0):
 		_check(false, "the match ended")
 		_finish()
@@ -128,7 +163,7 @@ func _run() -> void:
 		if files.size() >= 1:
 			files.sort()
 			var parsed = JSON.parse_string(FileAccess.get_file_as_string(_results_dir + "/" + files[-1]))
-			_check(parsed is Dictionary and parsed.teams[0].name == "Comets" and parsed.draft.format == "tournament"
+			_check(parsed is Dictionary and parsed.get("decided_by") == "referee" and parsed.fearless and parsed.used_voyagers[original_team].has(pilot.locked) and parsed.teams[0].name == "Comets" and parsed.draft.format == "tournament"
 				and parsed.teams[0].players.size() >= 1 and parsed.draft.picks.size() == int(_net.lobby.get("team_count", 2)) and parsed.teams.size() == parsed.draft.picks.size(),
 				"it names the teams, the draft and every player")
 	_finish()

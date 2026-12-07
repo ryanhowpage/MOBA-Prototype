@@ -685,7 +685,7 @@ func _refresh() -> void:
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
-	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and _is_leader()
+	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and (l.get("admin", false) and not l.get("referees", []).is_empty() if l.get("comp", {}).get("draft") == "tournament" else _is_leader())
 	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
@@ -885,7 +885,7 @@ func _update_banner() -> void:
 			elif _status.text.begins_with("Draft starts"):
 				_status.text = ""
 			if _status.text == "":
-				_status.text = "Press Ready when you're set. Bots fill every empty seat."
+				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:

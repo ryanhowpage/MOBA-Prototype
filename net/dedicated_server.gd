@@ -244,7 +244,8 @@ signal disconnected
 ## 92: Roche's private Tidal Mass bank ("tide_bank").
 ## 93: Payload and Drogue: paint pips, Overwatch, High Orbit and Radar Blackout
 ##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
-const PROTOCOL_VERSION := 93
+## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
+const PROTOCOL_VERSION := 94
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -404,6 +405,10 @@ var _draft_sync_left := 0.0
 ## Team that picks first in the next draft (alternates every match).
 var _first_team := -1
 ## Seconds left to wait for clients to load the match, or -1 once started.
+var _held_seats := {}  # player name -> [team, seat]
+var _remaking := false
+var _referee_result := false
+var _voyager_killed := false
 var _match_picks: Array = []
 var _match_spells: Array = []
 var _load_left := -1.0
@@ -632,6 +637,10 @@ func world_ready(w) -> void:
 	_restart_left = -1.0
 	if _seats.is_empty():
 		_build_seats()
+	if _remaking:
+		_remaking = false
+		_begin_drafted_match()
+		return
 	if phase != PHASE_LOBBY:
 		phase = PHASE_LOBBY
 	_broadcast_lobby()
@@ -850,7 +859,7 @@ func _server_tick(delta: float) -> void:
 		_load_left -= delta
 		if _load_left < 0.0 or _all_loaded():
 			_load_left = -1.0
-			world.process_mode = Node.PROCESS_MODE_INHERIT
+			world.process_mode = Node.PROCESS_MODE_DISABLED if comp.paused else Node.PROCESS_MODE_INHERIT
 	if comp.paused:
 		_pause_process(delta)
 	_tick += 1
@@ -1003,6 +1012,33 @@ func rpc_pause(on: bool) -> void:
 	_broadcast_lobby()
 
 
+func _match_referee() -> bool:
+	return _tournament() and phase == PHASE_MATCH and not _remaking and is_instance_valid(world) and not Game.game_over and _referees.has(_admin_sender())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_remake() -> void:
+	if not _match_referee():
+		return
+	if Game.match_time >= 180.0 or _voyager_killed:
+		_notice.rpc_id(multiplayer.get_remote_sender_id(), "Remakes require less than three minutes and no Voyager kills.", DarkRelay.UI_LINE)
+		return
+	_notice_everyone("The referee remade the match. Picks and sides stay the same.", DarkRelay.UI_LINE)
+	_remaking = true
+	_stop_recording()
+	_spec_queue.clear()
+	world = null
+	_load_left = -1.0
+	get_tree().reload_current_scene()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_set_winner(team: int) -> void:
+	if _match_referee() and team >= 0 and team < team_count():
+		_referee_result = true
+		Game.end_match(team)
+
+
 ## Tournament settings from a referee (or the leader with no referee): any of
 ## {draft, series, team_names, pauses} (Competition.set_rules). Lobby only.
 @rpc("any_peer", "call_remote", "reliable")
@@ -1102,6 +1138,19 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	var champ = p.champ
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
+	if _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
+		_held_seats[p.name] = [p.team, p.seat]
+		if is_instance_valid(champ):
+			champ.stop()
+			champ.remove_meta("human_peer")
+		if phase == PHASE_DRAFT:
+			draft.set_human(p.team, p.seat, true, 0, p.name)
+		elif not _remaking:
+			_pause_for_disconnect(p.name)
+		if peer_id == _leader:
+			_pick_leader()
+		_broadcast_lobby()
+		return
 	if champ != null and is_instance_valid(champ) and world != null:
 		champ.stop()
 		champ.player_name = ""
@@ -1147,7 +1196,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		for seat in _seats[t].size():
 			var id: int = _seats[t][seat]
 			var p: Dictionary = _peers.get(id, {})
-			row.append({"peer": id, "name": p.get("name", ""), "ready": p.get("ready", false)})
+			var held_name = _held_seats.find_key([t, seat])
+			row.append({"held": held_name != null, "peer": id, "name": held_name if held_name != null else p.get("name", ""), "ready": p.get("ready", false)})
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
 	var watchers: Array = []
@@ -1263,6 +1313,11 @@ func _update_countdown() -> void:
 			all_ready = false
 	if _human_count() == 0:
 		_forced_start = false
+	if _tournament() and _human_count() < team_count() * seats_per_team():
+		if all_ready:
+			_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
+		_countdown = -1.0
+		return
 	if (all_ready or _forced_start) and _human_count() > 0:
 		if _countdown < 0.0:
 			_countdown = draft_rules.lobby_countdown
@@ -1271,7 +1326,7 @@ func _update_countdown() -> void:
 
 
 func _lobby_process(delta: float) -> void:
-	if autoplay_bots and _human_count() == 0 and is_instance_valid(_scene) and not _seats.is_empty():
+	if autoplay_bots and not _tournament() and _human_count() == 0 and is_instance_valid(_scene) and not _seats.is_empty():
 		_start_draft()
 		return
 	if _countdown < 0.0:
@@ -1286,6 +1341,9 @@ func _lobby_process(delta: float) -> void:
 func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
+	if _tournament() and _human_count() != team_count() * seats_per_team():
+		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
+		return
 	if _first_team < 0:
 		_first_team = randi() % team_count()
 	_first_team %= team_count()
@@ -1343,6 +1401,29 @@ func _on_draft_finished() -> void:
 	_match_picks = draft.picks()
 	_match_spells = draft.spells()
 	_match_draft = _draft_summary(draft)
+	draft = null
+	_begin_drafted_match()
+
+
+func _tournament() -> bool:
+	return comp.draft_format == Competition.FORMAT_TOURNAMENT
+
+
+func _pause_for_disconnect(player_name: String) -> void:
+	var reason := player_name + " disconnected"
+	if not comp.paused:
+		comp.try_pause(-1, reason, true)
+	else:
+		comp.paused_team = -1
+		comp.paused_by = reason
+		comp.resume_left = -1.0
+	_set_frozen(true)
+	_notice_everyone(reason, DarkRelay.UI_LINE)
+
+
+func _begin_drafted_match() -> void:
+	_referee_result = false
+	_voyager_killed = false
 	comp.on_match_start()
 	Game.paused = false
 	draft = null
@@ -1355,6 +1436,9 @@ func _on_draft_finished() -> void:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		_load_left = draft_rules.load_timeout
+	if not _held_seats.is_empty():
+		_pause_for_disconnect(str(_held_seats.keys()[0]))
+		_broadcast_lobby()
 	print("DedicatedServer: draft done, match starts on %s" % MatchSetup.map_title(current_map()))
 
 
@@ -2585,6 +2669,8 @@ func _on_unit_died(u, killer) -> void:
 		return
 	if not (u.is_champion or u.is_structure):
 		return
+	if u.is_champion:
+		_voyager_killed = true
 	var vid := _id_of(u)
 	if vid == 0:
 		return
@@ -2613,7 +2699,10 @@ func _on_match_ended(team: int) -> void:
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
-	var path := comp.write_result(_result_info(team, rows))
+	var result := _result_info(team, rows)
+	if _referee_result:
+		result.decided_by = "referee"
+	var path := comp.write_result(result)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_broadcast_lobby()
@@ -2644,6 +2733,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## Ends the results screen: everyone keeps their seat, ready flags clear, and
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
+	_held_seats.clear()
 	_stop_recording()
 	Game.paused = false
 	comp.on_match_start()
@@ -2809,6 +2899,11 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
+	var held_name := PlayerProfile.sanitize(player_name)
+	var rejoining := false
+	if _tournament() and phase != PHASE_LOBBY:
+		rejoining = _held_seats.has(held_name) and phase in [PHASE_MATCH, PHASE_DRAFT]
+		seat = _held_seats[held_name] if rejoining else []
 	if seat.is_empty():
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
@@ -2817,6 +2912,10 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
+	if rejoining:
+		_peers[peer_id].name = held_name
+		_held_seats.erase(held_name)
+		_notice_everyone(held_name + " reconnected", DarkRelay.UI_LINE)
 	_take_seat(peer_id, seat[0], seat[1])
 	# No leader, or one who is no longer here: the newcomer leads.
 	if _leader == 0 or not _peers.has(_leader):
@@ -2962,6 +3061,8 @@ func _unique_name(raw: String, fallback: String) -> String:
 		taken[str(_peers[id].get("name", "")).to_lower()] = true
 	for id in _spectators:
 		taken[str(_spectators[id].get("name", "")).to_lower()] = true
+	for held_name in _held_seats:
+		taken[str(held_name).to_lower()] = true
 	var candidate := base
 	var n := 2
 	while taken.has(candidate.to_lower()):
@@ -3047,6 +3148,13 @@ func rpc_lobby_start() -> void:
 	var peer_id := _admin_sender()
 	if peer_id == 0 or phase != PHASE_LOBBY or _human_count() == 0:
 		return
+	if _tournament():
+		if not _referees.has(peer_id):
+			return
+		if _human_count() != team_count() * seats_per_team():
+			print("DedicatedServer: tournament start refused for empty seats")
+			_notice.rpc_id(peer_id, "Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
+			return
 	_forced_start = true
 	_update_countdown()
 	_broadcast_lobby()
