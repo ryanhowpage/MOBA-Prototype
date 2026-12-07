@@ -970,6 +970,8 @@ func _setup_input() -> void:
 	_add_key("audio_settings", KEY_F10)
 	_add_key("toggle_controls", KEY_F2)
 	_add_key("pause_match", KEY_F9)
+	_add_key("surrender", KEY_F, true)
+	_add_key("surrender_no", KEY_F, true, false, true)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("practice_panel", KEY_F4)
 	_add_key("toggle_fullscreen", KEY_F11)
