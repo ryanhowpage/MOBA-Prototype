@@ -404,6 +404,10 @@ var _leader := 0
 var _countdown := -1.0
 ## The leader pressed Start, so the countdown runs even if not all are ready.
 var _forced_start := false
+## Watch Bots: a spectator started a match with no player seated, so every
+## seat is a bot and the spectators watch the whole draft and match. Cleared
+## when a player takes a seat and when the lobby comes back after the match.
+var _watch_bots := false
 var draft: Draft = null
 var _draft_dirty := false
 var _draft_sync_left := 0.0
@@ -1167,8 +1171,18 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_referees.erase(peer_id)
 	if _spectators.has(peer_id):
 		_spectators.erase(peer_id)
-		_broadcast_lobby()
 		print("DedicatedServer: spectator %d left" % peer_id)
+		if _human_count() == 0 and _spectators.is_empty():
+			if phase == PHASE_DRAFT:
+				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
+				draft = null
+				phase = PHASE_LOBBY
+			elif phase == PHASE_MATCH or phase == PHASE_RESULTS:
+				print("DedicatedServer: nobody left to watch the bot match; back to the lobby")
+				_back_to_lobby.call_deferred()
+				return
+		_update_countdown()
+		_broadcast_lobby()
 		return
 	if not _peers.has(peer_id):
 		return
@@ -1248,7 +1262,19 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
 		"countdown": _countdown, "in_match": phase == PHASE_MATCH,
-		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names()}
+		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
+		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots}
+
+
+## True if spectator `peer_id` may start a match of bots only (Watch Bots):
+## the lobby has no player seated, and a referee (when one is online) is the
+## only one who can. Never in a tournament-format lobby.
+func _may_watch_bots(peer_id: int) -> bool:
+	if phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
+		return false
+	if comp.draft_format == Competition.FORMAT_TOURNAMENT:
+		return false
+	return _referees.is_empty() or _referees.has(peer_id)
 
 
 ## True if `peer_id` may change lobby settings, start, and pause or resume
@@ -1351,12 +1377,16 @@ func _update_countdown() -> void:
 			all_ready = false
 	if _human_count() == 0:
 		_forced_start = false
+	else:
+		_watch_bots = false
+	if _spectators.is_empty() or comp.draft_format == Competition.FORMAT_TOURNAMENT:
+		_watch_bots = false
 	if _tournament() and _human_count() < team_count() * seats_per_team():
 		if all_ready:
 			_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		_countdown = -1.0
 		return
-	if (all_ready or _forced_start) and _human_count() > 0:
+	if ((all_ready or _forced_start) and _human_count() > 0) or _watch_bots:
 		if _countdown < 0.0:
 			_countdown = draft_rules.lobby_countdown
 	else:
@@ -1379,6 +1409,7 @@ func _lobby_process(delta: float) -> void:
 func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
+	_watch_bots = false
 	if _tournament() and _human_count() != team_count() * seats_per_team():
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
@@ -2811,6 +2842,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 func _back_to_lobby() -> void:
 	_held_seats.clear()
 	_stop_recording()
+	_watch_bots = false
 	Game.paused = false
 	comp.on_match_start()
 	world = null
@@ -3219,9 +3251,23 @@ func rpc_lobby_ready(on: bool) -> void:
 	_broadcast_lobby()
 
 
-## The lobby leader starts the countdown without waiting for everyone.
+## The lobby leader starts the countdown without waiting for everyone. With
+## no player seated, a spectator's Start is Watch Bots (_may_watch_bots): an
+## all-bot match with the full draft, for the spectators to watch.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_lobby_start() -> void:
+	if is_server and phase == PHASE_LOBBY and _human_count() == 0:
+		var watcher := multiplayer.get_remote_sender_id()
+		var sp: Dictionary = _spectators.get(watcher, {})
+		if not _may_watch_bots(watcher) or sp.tokens < 1.0 or _watch_bots:
+			return
+		sp.tokens -= 1.0
+		_watch_bots = true
+		_update_countdown()
+		_broadcast_lobby()
+		_notice_everyone("%s started a match of bots to watch" % sp.name, DarkRelay.UI_LINE)
+		print("DedicatedServer: %s starts Watch Bots" % sp.name)
+		return
 	var peer_id := _admin_sender()
 	if peer_id == 0 or phase != PHASE_LOBBY or _human_count() == 0:
 		return
