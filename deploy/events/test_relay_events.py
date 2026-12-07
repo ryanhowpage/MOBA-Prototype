@@ -174,7 +174,7 @@ class EventsTests(unittest.TestCase):
         self.addCleanup(events.db.close)
         events.rate_limit("1.2.3.4", gap=0)
         with self.assertRaises(module["Refusal"]):
-            for _ in range(25):
+            for _ in range(35):
                 events.rate_limit("1.2.3.4", gap=0)
 
 

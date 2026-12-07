@@ -163,7 +163,7 @@ class Events:
             raise Refusal(409, messages.get(phase, "Not Allowed Now"))
 
     # ---- rate limit -----------------------------------------------------
-    def rate_limit(self, ip, per_hour=20, gap=1.0):
+    def rate_limit(self, ip, per_hour=30, gap=0.5):
         now = time.monotonic()
         with self.rate_lock:
             if len(self.calls) > 5000:
