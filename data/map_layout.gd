@@ -117,6 +117,13 @@ extends Resource
 @export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
+## If above 0, loose scrap only lands within this many meters of a jungle
+## block or lane wall, so it sits in small piles along the walls instead of
+## spread over the open floor (Relay Prime).
+@export var debris_wall_hug := 0.0
+## Lighter map palette (DarkRelay.LIGHT_*) instead of the dark one: pale
+## deck and lanes, darker blocks and walls, brighter team lane edges.
+@export var light_palette := false
 ## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.
 @export var terrain_seed := 7
 

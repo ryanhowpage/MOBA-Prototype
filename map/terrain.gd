@@ -69,6 +69,8 @@ uniform vec2 red_base = vec2(50.0, -50.0);
 // Third base (The Delta). Far off the map by default: no green plaza.
 uniform vec2 green_base = vec2(100000.0);
 uniform float plaza_radius = 16.0;
+// Relay Prime: draw only the map-facing half of each base ring.
+uniform bool ring_front_only = false;
 uniform float river_half = 5.0;
 uniform float map_half = 58.0;
 // Rectangular deck (The Spire): half-extents in x and z. Zero: the map_half square.
@@ -149,6 +151,12 @@ void fragment() {
 	col = mix(col, col * 1.3 + red_col * 0.025, in_r);
 	float ring_b = aa_soft_line(0.05, 0.16, abs(db - plaza_radius));
 	float ring_r = aa_soft_line(0.05, 0.16, abs(dr - plaza_radius));
+	// Only the map-facing half of each ring, where the base wall stands: the
+	// half behind the base would run past the fountain into the rim corner.
+	if (ring_front_only) {
+	ring_b *= smoothstep(-0.05, 0.05, dot(p - blue_base, -blue_base) / max(length(p - blue_base) * length(blue_base), 0.001));
+	ring_r *= smoothstep(-0.05, 0.05, dot(p - red_base, -red_base) / max(length(p - red_base) * length(red_base), 0.001));
+	}
 	float dg = distance(p, green_base);
 	float in_g = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, dg);
 	col = mix(col, col * 1.3 + green_col * 0.025, in_g);
@@ -591,8 +599,8 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 	deck.position.y = 0.002
 	var m := ShaderMaterial.new()
 	m.shader = _shader(DECK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.32))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_DECK if layout.light_palette else DarkRelay.HULL.darkened(0.32))
+	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_DECK_SEAM if layout.light_palette else DarkRelay.VOID)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
@@ -605,6 +613,7 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 	m.set_shader_parameter("river_half", layout.river_width * 0.5)
 	m.set_shader_parameter("map_half", layout.map_half)
 	m.set_shader_parameter("corner_pull", layout.base_corner_pull)
+	m.set_shader_parameter("ring_front_only", layout.base_corner_pull > 0.0)
 	deck.material_override = m
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(deck)
@@ -682,7 +691,10 @@ const RIM_HEIGHT := 1.8
 ## rim_wall). Game.map_bounds is set to its inner face in ThreeLaneMap.build.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
 	if layout.base_corner_pull > 0.0:
-		rim_wall_poly(root, kite_bounds(layout))
+		if layout.light_palette:
+			rim_wall_poly(root, kite_bounds(layout), DarkRelay.LIGHT_WALL, DarkRelay.LIGHT_WALL_SEAM)
+		else:
+			rim_wall_poly(root, kite_bounds(layout))
 	else:
 		rim_wall(root, Vector2(layout.map_half, layout.map_half))
 
@@ -690,14 +702,19 @@ static func _rim(root: Node3D, layout: MapLayout) -> void:
 ## rim_wall round any convex outline (clockwise on screen) given at the
 ## wall's inner face: Relay Prime's kite. Same plated wall, foot line and
 ## glowing pylons as rim_wall.
-static func rim_wall_poly(root: Node3D, inner: PackedVector2Array) -> Node3D:
+## `hull` and `seam` color the wall; left transparent, the dark palette's.
+static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color(0, 0, 0, 0), seam := Color(0, 0, 0, 0)) -> Node3D:
+	if hull.a == 0.0:
+		hull = DarkRelay.HULL.lightened(0.04)
+	if seam.a == 0.0:
+		seam = DarkRelay.VOID
 	var rim := Node3D.new()
 	rim.name = "RimWall"
 	root.add_child(rim)
 	var m := ShaderMaterial.new()
 	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.lightened(0.04))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", hull)
+	m.set_shader_parameter("seam_col", seam)
 	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
 	m.set_shader_parameter("height", RIM_HEIGHT)
 	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
@@ -865,8 +882,8 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 	var t := layout.wall_thickness
 	var m := ShaderMaterial.new()
 	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.08))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_WALL if layout.light_palette else DarkRelay.HULL.darkened(0.08))
+	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_WALL_SEAM if layout.light_palette else DarkRelay.VOID)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
 	m.set_shader_parameter("half_thick", t * 0.5)
@@ -914,8 +931,8 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	var h := layout.block_height
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.12))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_BLOCK if layout.light_palette else DarkRelay.HULL.darkened(0.12))
+	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_BLOCK_SEAM if layout.light_palette else DarkRelay.VOID)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
 	_register_fog(m)
@@ -1057,17 +1074,23 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(w.x, w.y), Vector2(w.z, w.w))) < layout.wall_thickness * 0.5 + 0.9:
 				on_wall = true
 				break
+		var nearest := INF
 		for poly in layout.blocks:
 			if Geometry2D.is_point_in_polygon(p, poly):
 				on_wall = true
 				break
 			for i in poly.size():
-				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])) < 0.9:
+				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]))
+				nearest = minf(nearest, d)
+				if d < 0.9:
 					on_wall = true
 					break
 			if on_wall:
 				break
 		if on_wall:
+			continue
+		# Piles along the walls, not litter over the open floor.
+		if layout.debris_wall_hug > 0.0 and nearest > layout.debris_wall_hug:
 			continue
 		var ok := true
 		for c in camps:

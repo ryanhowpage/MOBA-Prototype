@@ -33,6 +33,7 @@ uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform float half_width = 4.5;
+uniform float edge_glow = 1.1;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -73,7 +74,7 @@ void fragment() {
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
-	vec3 glow = team * strip * fade * 1.1;
+	vec3 glow = team * strip * fade * edge_glow;
 	float mid = aa_soft_line(0.06, 0.12, abs(side));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
@@ -147,7 +148,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		centers[t] = layout.world(layout.base_center(), t)
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i), layout.light_palette)
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -260,8 +261,8 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
 	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
-	neb.set_shader_parameter("void_col", DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
+	neb.set_shader_parameter("void_col", DarkRelay.LIGHT_SPACE if layout.light_palette else DarkRelay.VOID)
+	neb.set_shader_parameter("haze_col", DarkRelay.LIGHT_HAZE if layout.light_palette else DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
 	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
 	ground.position.y = Terrain.NEBULA_DEPTH
@@ -276,8 +277,8 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
 	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
-	rmat.set_shader_parameter("deep_col", DarkRelay.VOID.lightened(0.04))
-	rmat.set_shader_parameter("flow_col", DarkRelay.NEBULA)
+	rmat.set_shader_parameter("deep_col", DarkRelay.LIGHT_RIVER if layout.light_palette else DarkRelay.VOID.lightened(0.04))
+	rmat.set_shader_parameter("flow_col", DarkRelay.LIGHT_RIVER_FLOW if layout.light_palette else DarkRelay.NEBULA)
 	rmat.set_shader_parameter("river_len", rlen)
 	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
 	river.material_override = rmat
@@ -316,7 +317,7 @@ static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -
 
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, light := false) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
@@ -324,8 +325,10 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	mat.shader.code = ShaderAA.code(LANE_SHADER)
-	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.set_shader_parameter("hull_col", DarkRelay.LIGHT_LANE if light else DarkRelay.HULL)
+	mat.set_shader_parameter("seam_col", DarkRelay.LIGHT_LANE_SEAM if light else DarkRelay.VOID)
+	# Brighter team edge strips on the light palette, so they still read.
+	mat.set_shader_parameter("edge_glow", 2.0 if light else 1.1)
 	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
 	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)
