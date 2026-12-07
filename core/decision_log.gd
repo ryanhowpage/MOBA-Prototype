@@ -77,6 +77,23 @@ func tick() -> void:
 		return
 	var now: float = Game.match_time
 	_next_sample = (floorf(now / SAMPLE_SECONDS) + 1.0) * SAMPLE_SECONDS
+	var visible_by_team := {}
+	var fronts := {}
+	for team in Game.team_count:
+		visible_by_team[team] = []
+		fronts[team] = {}
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive:
+			continue
+		if not (unit.is_champion or unit is Tower or unit is Minion):
+			continue
+		for team in Game.team_count:
+			if Game.can_see(team, unit):
+				visible_by_team[team].append(unit)
+		if unit is Minion and unit.lane != null and fronts.has(unit.team):
+			var team_fronts: Dictionary = fronts[unit.team]
+			var progress: float = unit.lane.team_progress(unit.team, unit.global_position)
+			team_fronts[unit.lane] = maxf(team_fronts.get(unit.lane, -INF), progress)
 	var bots := {}
 	for node in Game.world.get_children():
 		if node is BotAI and is_instance_valid(node.champ) and not node.is_queued_for_deletion():
@@ -92,7 +109,7 @@ func tick() -> void:
 		var inferred: int = _orders.get(c, Choice.HOLD)
 		var bot = bots.get(c)
 		var row := [now, c.team, c.data.resource_path.get_file().get_basename(), bot != null, c.level,
-			_features(c), _label(bot) if bot != null else inferred]
+			_features(c, visible_by_team[c.team], fronts[c.team]), _label(bot) if bot != null else inferred]
 		if bot != null:
 			row.append(inferred)
 		_rows.append(row)
@@ -120,7 +137,11 @@ func _order(kind: StringName, value: Variant, c: Champion) -> void:
 		&"cast", &"move":
 			var home: Vector3 = Game.map_info.get(c.team, {}).get("fountain", c.spawn_point)
 			for u in Game.units:
-				if not is_instance_valid(u) or not u.alive or u.team == c.team or not Game.can_see(c.team, u):
+				if not is_instance_valid(u) or not u.alive or u.team == c.team:
+					continue
+				if not u.is_champion and (kind != &"move" or not _objective_unit(u)):
+					continue
+				if not Game.can_see(c.team, u):
 					continue
 				if kind == &"move" and _objective_unit(u) and Game.flat_dist(value, u.global_position) <= 3.0:
 					choice = Choice.OBJECTIVE
@@ -182,7 +203,7 @@ static func _label(bot) -> int:
 	return Choice.HOLD
 
 
-func _features(c: Champion) -> PackedFloat32Array:
+func _features(c: Champion, visible: Array, fronts: Dictionary) -> PackedFloat32Array:
 	var p := c.global_position
 	var values := PackedFloat32Array([c.hp / maxf(c.max_hp, 1), c.mana / maxf(c.max_mana, 1), c.level / 18.0])
 	for key in ["Q", "W", "E", "R"]:
@@ -200,9 +221,9 @@ func _features(c: Champion) -> PackedFloat32Array:
 	var own_wave := 0
 	var enemy_wave := 0
 	var lane = Game.nearest_lane(p)
-	var front := -INF
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.alive or u == c or not Game.can_see(c.team, u):
+	var front: float = fronts.get(lane, -INF)
+	for u in visible:
+		if u == c:
 			continue
 		var d := Game.flat_dist(u.global_position, p)
 		var allied: bool = u.team == c.team
@@ -222,8 +243,6 @@ func _features(c: Champion) -> PackedFloat32Array:
 		elif u is Minion:
 			if allied:
 				own_wave += int(d <= 8.0)
-				if lane != null and u.lane == lane:
-					front = maxf(front, lane.team_progress(c.team, u.global_position))
 			else:
 				enemy_wave += int(d <= 8.0)
 	for group in [enemies, allies]:
@@ -235,7 +254,7 @@ func _features(c: Champion) -> PackedFloat32Array:
 	for i in 2:
 		values.append(allies[i][0] / 20.0 if i < allies.size() else -1.0)
 		values.append(allies[i][1].hp / maxf(allies[i][1].max_hp, 1) if i < allies.size() else -1.0)
-	var odds := BotAI.fight_odds_at(c, p, BotTuning.for_team(c.team).minion_odds_weight, 12.0, -1, true, true, true)
+	var odds := BotAI.fight_odds_at(c, p, BotTuning.for_team(c.team).minion_odds_weight, 12.0, -1, true, true, visible)
 	values.append_array(PackedFloat32Array([near_enemies, near_allies, odds,
 		enemy_tower / 20.0 if is_finite(enemy_tower) else -1.0, int(tower_threat),
 		own_tower / 20.0 if is_finite(own_tower) else -1.0, own_wave, enemy_wave,

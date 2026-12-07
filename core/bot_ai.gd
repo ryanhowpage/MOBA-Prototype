@@ -4001,10 +4001,10 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 
 ## Shared by the bot planner and observer-limited decision logging.
 static func fight_odds_at(observer, p: Vector3, minion_weight: float, r := 12.0,
-		vs_team := -1, towers := true, enemy_towers := true, visible_towers_only := false) -> float:
+		vs_team := -1, towers := true, enemy_towers := true, visible_units: Variant = null) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
-	for u in Game.units:
+	for u in (Game.units if visible_units == null else visible_units):
 		if not (is_instance_valid(u) and u.alive):
 			continue
 		var d: float = Game.flat_dist(u.global_position, p)
@@ -4016,12 +4016,12 @@ static func fight_odds_at(observer, p: Vector3, minion_weight: float, r := 12.0,
 			var weight: float = minion_weight if u is Minion else 1.0
 			if u.team == observer.team:
 				mine += _power(u) * weight
-			elif Game.can_see(observer.team, u):
+			elif visible_units != null or Game.can_see(observer.team, u):
 				theirs += _power(u) * weight
 		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
 			if u.team == observer.team:
 				mine += _power(u)
-			elif enemy_towers and (not visible_towers_only or Game.can_see(observer.team, u)):
+			elif enemy_towers:
 				theirs += _power(u)
 	if observer.alive and Game.flat_dist(observer.global_position, p) > r:
 		mine += _power(observer)
