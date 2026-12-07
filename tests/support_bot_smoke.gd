@@ -9,9 +9,9 @@ extends Node
 ## 3. Mirage's Heat Haze goes to the ally nearest death under fire, so
 ##    Shimmer can save them, and not to one whose Shimmer was just used.
 ## 4. A hurt bot walks over an allied heal crate close by; a healthy one
-##    leaves it.
+##    leaves it, and nobody walks off for a crate still falling.
 ## 5. A bot fighting next to an allied route steps onto it (keeping its
-##    target in reach); one already on it stays.
+##    target in reach), not while rooted; one already on it stays.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -186,6 +186,16 @@ func _run() -> void:
 		"a hurt bot walks over to it")
 	crate.queue_free()
 	vesper.stop()
+	var falling := Pickup.new()
+	falling.kind = "crate_heal"
+	falling.team = vesper.team
+	falling.delay = 1.0
+	falling.duration = 8.0
+	Game.world.add_child(falling)
+	falling.global_position = base + Vector3(3.0, 0, 0)
+	await _frames(1)
+	_check(not ves_bot._try_grab_crate(0.5), "but not one still falling (it keeps fighting until it lands)")
+	falling.queue_free()
 
 	print("\n== Routes")
 	_put(coil, base + Vector3(vesper.attack_range * 0.6, 0, 0))
@@ -202,6 +212,9 @@ func _run() -> void:
 	await _frames(1)
 	var spot = ves_bot._route_spot(coil)
 	_check(spot != null and line.seg_dist(spot) < 0.3, "a bot fighting next to an allied route steps onto it")
+	vesper.apply_root(1.0)
+	_check(ves_bot._route_spot(coil) == null, "but not while rooted (it keeps attacking)")
+	vesper.cleanse(0.0)
 	_put(vesper, base + Vector3(0, 0, 1.5))
 	await _frames(1)
 	_check(ves_bot._route_spot(coil) == null, "and stays put once on it")

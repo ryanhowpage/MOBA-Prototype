@@ -199,10 +199,6 @@ func _think_common() -> bool:
 		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
 		note = "support"
 		return true
-	# An allied supply crate (Capcom) lying close by that it can use: grab it.
-	if not champ.at_fountain() and _try_grab_crate(champ.hp / champ.max_hp):
-		note = "crate"
-		return true
 
 	# An enemy tower at its ramp cap is shooting a teammate next to it: step
 	# out of the splash.
@@ -218,6 +214,10 @@ func _think_common() -> bool:
 	if _try_disengage(hp_ratio):
 		return true
 	if _try_attack_dome():
+		return true
+	# An allied supply crate (Capcom) lying close by that it can use: grab it.
+	if not champ.at_fountain() and _try_grab_crate(hp_ratio):
+		note = "crate"
 		return true
 	# Hurt with nobody around to fight: go heal instead of holding the lane hurt.
 	if _wants_reset(hp_ratio):
@@ -3585,20 +3585,27 @@ func _crate_for_ally(a: AbilityData, heal_below := 0.65):
 	return spot
 
 
-## Walks over an allied supply crate (Capcom) within 6 m that it can use: a
-## heal when hurt, a shield or speed crate in a fight or when low. Leaves it
-## to a nearer ally, and skips crates under an enemy tower or where enemy
-## Voyagers outnumber its team. True if it gave the order.
+## Walks over an allied supply crate (Capcom) within 6 m that has landed and
+## that it can use: a heal when hurt, a shield or speed crate in a fight or
+## when low. Leaves it to a nearer ally, and skips crates under an enemy tower
+## or with more enemy Voyagers by them than its other allies. Never while
+## rooted, mid-attack, retreating, or already standing on it. Runs after the
+## splash dodge and disengage checks. True if it gave the order.
 func _try_grab_crate(hp_ratio: float) -> bool:
-	if champ.is_winding_up() or champ.dashing:
+	if champ.is_winding_up() or champ.dashing or champ.is_rooted() or _needs_retreat(hp_ratio):
 		return false
 	var crates := Pickup.near(champ.global_position, 6.0, ["crate_heal", "crate_shield", "crate_speed"], champ)
 	if crates.is_empty():
 		return false
 	var fight := _enemy_champion_near(champ, 10.0)
+	var speed: float = champ.current_move_speed()
+	if speed <= 0.1:
+		return false
 	for c in crates:
+		if not c.is_landed():
+			continue
 		var d: float = Game.flat_dist(champ.global_position, c.global_position)
-		if c.time_left() < d / maxf(champ.current_move_speed(), 0.5) + 0.2:
+		if d <= c.pickup_radius + champ.radius or c.time_left() < d / speed + 0.2:
 			continue
 		var want := false
 		match c.kind:
@@ -3619,7 +3626,7 @@ func _try_grab_crate(hp_ratio: float) -> bool:
 				break
 		if nearer or _in_enemy_tower_range(c.global_position, 0.5):
 			continue
-		if _enemy_champion_count_near(c.global_position, 4.0) > _ally_champions_near(c.global_position, 4.0) + 1:
+		if _enemy_champion_count_near(c.global_position, 4.0) > _ally_champions_near(c.global_position, 4.0):
 			continue
 		champ.order_move(c.global_position)
 		return true
@@ -3670,13 +3677,13 @@ func _route_aim(a: AbilityData, toward: Vector3) -> Vector3:
 
 ## A spot on an allied line that helps whoever stands on it (Meridian's
 ## routes give speed and cut damage, Prime Meridian shields allies who
-## cross it) within 2.5 m, from which `e` stays in reach (or no farther than
-## now). Null when it already stands on one, is mid-attack, or none fits.
+## cross it) within 2.5 m, from which `e` is in attack reach and that it can
+## stand on (not pushed off it by a rock). Null when it already stands on
+## one, is mid-attack or rooted, or none fits.
 func _route_spot(e):
-	if champ.is_winding_up() or not e.is_champion:
+	if champ.is_winding_up() or champ.is_rooted() or not e.is_champion:
 		return null
 	var reach: float = champ.attack_range + champ.radius + e.radius
-	var now_d: float = Game.flat_dist(champ.global_position, e.global_position)
 	for line in LineHazard.live:
 		if not is_instance_valid(line) or line.visual_only or line.team != champ.team or line.time_left() < 0.8:
 			continue
@@ -3692,9 +3699,12 @@ func _route_spot(e):
 		var t := clampf(ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 		var spot: Vector3 = line.a + ab * t
 		spot.y = champ.global_position.y
+		spot = Game.push_out_of_rocks(spot, champ.radius)
+		if line.seg_dist(spot) > line.width * 0.5 + champ.radius * 0.6:
+			continue
 		if Game.flat_dist(spot, champ.global_position) > 2.5:
 			continue
-		if Game.flat_dist(spot, e.global_position) > maxf(reach, now_d + 0.5) or _in_enemy_tower_range(spot, 0.5):
+		if Game.flat_dist(spot, e.global_position) > reach or _in_enemy_tower_range(spot, 0.5):
 			continue
 		return spot
 	return null
