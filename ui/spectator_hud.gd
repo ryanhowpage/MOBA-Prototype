@@ -231,7 +231,8 @@ func _place_stream() -> void:
 	var c: Dictionary = net.lobby.get("comp", {}) if net != null else {}
 	if not _stream_set:
 		_stream_on = StreamBar.wanted(c)
-	_stream.visible = _stream_on
+	# The Tab scoreboard and the post-game screen go over the bar.
+	_stream.visible = _stream_on and not _scores.visible and _post_game == null
 	var drop := 0.0
 	if _stream_on:
 		_stream.comp = c
@@ -252,6 +253,8 @@ func _place_stream() -> void:
 	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
+	_graph.offset_top = push + 180
+	_graph.offset_bottom = push + 180 + GRAPH_SIZE.y
 	var bar := TopBar.bar_size()
 	_top.offset_top = drop
 	_top.offset_bottom = drop + bar.y

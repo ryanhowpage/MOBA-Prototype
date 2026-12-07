@@ -162,7 +162,8 @@ func _input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var at := ""
 	var mouse := get_viewport().get_mouse_position()
-	if _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
+	var board_up := _broadcast != null and _broadcast.visible
+	if not board_up and _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
 			if card.visible and card.mouse_filter != Control.MOUSE_FILTER_IGNORE and card.get_global_rect().has_point(mouse):
@@ -178,8 +179,9 @@ func _update_hover() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if net != null and net.spectating and Keybinds.pressed(event, "spectate_broadcast") \
-			and BroadcastDraft.can_show(net.draft_state):
+	if net != null and net.spectating and _phase() == DedicatedServer.PHASE_DRAFT \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit) \
+			and Keybinds.pressed(event, "spectate_broadcast") and BroadcastDraft.can_show(net.draft_state):
 		get_viewport().set_input_as_handled()
 		_broadcast_on = not _broadcast_on
 		_broadcast_set = true

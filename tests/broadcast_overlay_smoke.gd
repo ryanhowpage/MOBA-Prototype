@@ -94,6 +94,15 @@ func _test_five_v_five() -> void:
 		"5v5 tournament draft opens on bans with one chip per slot")
 	var plain := _board(_draft(2, 5, false).state_for(-1))
 	_check(plain.steps().labels[0][0] == "ban", "a standard draft opens on bans too (%s)" % [plain.steps().labels])
+	var live: Array = plain.steps().steps.filter(func(x): return x[1] == "ban").map(func(x): return x[2])
+	_check(not live.is_empty() and live.all(func(x): return x == "now"),
+		"a standard draft's simultaneous ban turn is all live (%s)" % [live])
+	# A tournament ban clock running out never shows the pick reserve draining.
+	var ban := _board(d.state_for(-1))
+	var t0: int = int(ban.state.get("banning_team", -1))
+	ban._since = float(ban.state.time_left) + 5.0
+	_check(ban.state.phase == Draft.PHASE_BAN and is_equal_approx(ban.reserve_now(t0), float(ban.state.reserve[t0])),
+		"a ban that runs out leaves the reserve alone (%.1f)" % ban.reserve_now(t0))
 
 
 func _test_names_and_clock() -> void:

@@ -91,9 +91,16 @@ func reserve_now(team: int) -> float:
 		return 0.0
 	var r := float(res[team])
 	var over := _since - float(state.get("time_left", 0.0))
-	if over > 0.0 and _acting_team() == team and state.get("tournament", false) and not state.get("pick_paused", false):
+	if over > 0.0 and _reserve_counts(team):
 		r -= over
 	return maxf(0.0, r)
+
+
+## True when `team`'s reserve is the clock that runs out next: its own
+## tournament pick turn (a ban that runs out is skipped and never touches it).
+func _reserve_counts(team: int) -> bool:
+	return team >= 0 and team == _acting_team() and state.get("tournament", false) \
+			and str(state.get("phase", "")) == Draft.PHASE_PICK and not state.get("pick_paused", false)
 
 
 func team_name(t: int) -> String:
@@ -183,8 +190,13 @@ func steps() -> Dictionary:
 			if finished or i < turn:
 				status = "done"
 			elif i == turn:
+				# A standard draft's simultaneous ban turn lists no open
+				# slots to spectators (bans stay hidden): all of it is live.
 				var total := teams.count(t)
-				status = "done" if seen[t] <= total - int(open.get(t, 0)) else "now"
+				if kind == Draft.PHASE_BAN and open.is_empty():
+					status = "now"
+				else:
+					status = "done" if seen[t] <= total - int(open.get(t, 0)) else "now"
 			out.append([t, kind, status, kinds.size() - 1])
 			if kind == "pick":
 				picked[t] = int(picked.get(t, 0)) + 1
@@ -345,7 +357,7 @@ func _reserve_bar(at: Vector2, w: float, team: int) -> void:
 	var col := Game.team_color(team)
 	var full := maxf(1.0, _reserve_full())
 	var r := reserve_now(team)
-	var active := _acting_team() == team and time_now() <= 0.0 and r > 0.0
+	var active := _reserve_counts(team) and time_now() <= 0.0 and r > 0.0
 	_text(at + Vector2(0, 14), "In reserve" if active else "Reserve", 13, GOLD if active else MUT, w / 2.0)
 	_text(at + Vector2(w / 2.0, 14), clock(r), 16, TXT, w / 2.0, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w, 6)), Color(0.114, 0.153, 0.251))
@@ -364,7 +376,7 @@ func _timer_box(r: Rect2, title: String, title_col: Color) -> void:
 	var t := time_now()
 	var team := _acting_team()
 	var shown := t
-	if t <= 0.0 and state.get("tournament", false) and team >= 0 and reserve_now(team) > 0.0:
+	if t <= 0.0 and _reserve_counts(team) and reserve_now(team) > 0.0:
 		shown = reserve_now(team)
 		title = "RESERVE"
 		title_col = GOLD
