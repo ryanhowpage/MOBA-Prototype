@@ -30,6 +30,10 @@ func _run() -> void:
 				found = true
 		_check(found and c.cooldowns.Q > 0.0, "server replicated spawn, owner and cooldown")
 		_check(c.cast("R", point), "request brood shift")
+		world._apply_broods({_net.my_champ_id: [brood]})
+		_check(c.druid_brood == brood + 1, "a delayed public snapshot preserves the predicted shift")
+		c.druid_q_cooldowns[brood] = 0.0
 		await _wait(0.8)
+		_check(c.pending_brood_shift == 0 and c.druid_q_cooldowns[brood] > 0.0, "private acknowledgement restores the previous brood's Q cooldown")
 		_check(c.druid_brood == brood + 1 and c.abilities.W.brood_slot == brood + 2, "confirmed brood and spell set")
 	_finish()
