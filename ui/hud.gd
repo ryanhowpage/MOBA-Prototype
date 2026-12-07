@@ -289,6 +289,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "Esc or %s: settings, key bindings, Leave Match and Quit To Desktop" % _k("audio_settings"),
+		"%s: surrender vote / vote yes   %s: vote no" % [_k("surrender"), _k("surrender_no")],
 		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 
