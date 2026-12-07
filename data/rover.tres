@@ -149,7 +149,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Bedrock Anchor"
-description = "You take 15% less damage again while anchored (45% in all)."
+description = "You take 15% less damage again while anchored (55% in all)."
 ability_mods = {"R": {"damage_cut_pct": 0.15}}
 bot_weight = 0.8
 
