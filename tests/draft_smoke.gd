@@ -108,6 +108,9 @@ func _test_order() -> void:
 			teams.append([tr.team, tr.slots.size()])
 	_check(teams == [[1, 1], [0, 2], [1, 2], [0, 2], [1, 2], [0, 1]], "red first: turns group double picks (%s)" % str(teams))
 	_check(d.turns[0].phase == Draft.PHASE_BAN and d.turns[0].slots.size() == 4, "5v5 has one ban turn with 2 bans per team")
+	var order: Array = d.state_for(-1).get("order", [])
+	_check(order.size() == d.turns.size() and order[0] == [Draft.PHASE_BAN, [0, 0, 1, 1]] and order[1] == [Draft.PHASE_PICK, [1]],
+		"spectators get the whole turn order for the broadcast board (%s)" % [order.slice(0, 2)])
 
 
 func _test_all_bots_5v5() -> void:

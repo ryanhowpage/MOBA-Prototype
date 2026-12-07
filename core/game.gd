@@ -995,6 +995,7 @@ func _setup_input() -> void:
 	_add_key("spectate_gold_graph", KEY_I)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)
+	_add_key("spectate_broadcast", KEY_B)
 	# The player's own keys (Settings > Key bindings) replace these defaults.
 	# Headless runs (the dedicated server, smoke tests) keep the defaults.
 	Keybinds.capture_defaults()

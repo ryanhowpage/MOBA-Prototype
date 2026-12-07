@@ -12,6 +12,7 @@ extends RefCounted
 
 const DIR := "res://art/abilities/"
 const PORTRAIT_DIR := "res://art/portraits/"
+const BROADCAST_DIR := "res://art/portraits_broadcast/"
 ## Side of the generated badges, in pixels.
 const BADGE := 48
 
@@ -46,6 +47,20 @@ static func portrait(d: ChampionData) -> Texture2D:
 	if not _cache.has(key):
 		var path := PORTRAIT_DIR + id + ".png"
 		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else _badge(d.color_tint, false)
+	return _cache[key]
+
+
+## Voyager `d`'s 256 px broadcast headshot (art/portraits_broadcast/, made by
+## tools/champion_portraits with `-- broadcast`), for the broadcast draft
+## board; the 128 px portrait when there is none.
+static func broadcast_portrait(d: ChampionData) -> Texture2D:
+	if d == null:
+		return null
+	var id := d.resource_path.get_file().get_basename()
+	var key := "broadcast:" + id
+	if not _cache.has(key):
+		var path := BROADCAST_DIR + id + ".png"
+		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else portrait(d)
 	return _cache[key]
 
 

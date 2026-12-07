@@ -93,6 +93,12 @@ var _scroll: ScrollContainer
 var _hover := ""
 var _hover_card: ChampionHoverCard
 var _spell_picker: SpellPicker
+## The broadcast draft board laid over the lobby for spectators during a
+## draft (ui/broadcast_draft.gd). The spectate_broadcast key (B) switches it
+## off and on; it starts on, except for referees, who need the lobby buttons.
+var _broadcast: BroadcastDraft
+var _broadcast_on := true
+var _broadcast_set := false
 
 
 func _ready() -> void:
@@ -172,6 +178,13 @@ func _update_hover() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if net != null and net.spectating and Keybinds.pressed(event, "spectate_broadcast") \
+			and BroadcastDraft.can_show(net.draft_state):
+		get_viewport().set_input_as_handled()
+		_broadcast_on = not _broadcast_on
+		_broadcast_set = true
+		_refresh()
+		return
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
 		_back_to_menu("")
@@ -738,6 +751,7 @@ func _refresh() -> void:
 		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
 		_lock_btn.text = "Lock In  (Enter)"
+	_draw_broadcast(drafting and not spire and watching)
 	_draw_teams(drafting)
 	_draw_spectators()
 	if drafting:
@@ -746,6 +760,42 @@ func _refresh() -> void:
 		_draw_detail()
 		_draw_spells()
 	_update_banner()
+
+
+## The broadcast board over the lobby while a spectator watches a draft.
+func _draw_broadcast(show: bool) -> void:
+	if not _broadcast_set:
+		_broadcast_on = not net.lobby.get("referee", false)
+	var on := show and _broadcast_on and BroadcastDraft.can_show(net.draft_state)
+	if not on:
+		if _broadcast != null:
+			_broadcast.visible = false
+		return
+	if _broadcast == null:
+		_broadcast = BroadcastDraft.new()
+		_broadcast.name = "BroadcastDraft"
+		_broadcast.by_path = _by_path
+		add_child(_broadcast)
+	var was_hidden := not _broadcast.visible
+	_broadcast.visible = true
+	_broadcast.comp = net.lobby.get("comp", {})
+	_broadcast.subtitle = _broadcast_subtitle()
+	if _broadcast.state != net.draft_state:
+		_broadcast.set_state(net.draft_state)
+	if was_hidden:
+		_broadcast.show_hint("%s: lobby view (Voyager list, spectators)" % Keybinds.short_label("spectate_broadcast"))
+
+
+## "RELAY PRIME · TOURNAMENT DRAFT · BO3" for the board's header.
+func _broadcast_subtitle() -> String:
+	var l := net.lobby
+	var parts: Array = [MatchSetup.map_name(l.get("team_size", 0), str(l.get("map", "")))]
+	var c: Dictionary = l.get("comp", {})
+	parts.append("Tournament draft" if c.get("draft", "") == "tournament" else "Draft")
+	var series: int = int(c.get("series", 1))
+	if series > 1:
+		parts.append("Game %d · Bo%d" % [int(c.get("games", 0)) + 1, series])
+	return "  ·  ".join(parts).to_upper()
 
 
 ## Who is spectating, on the line under the status.

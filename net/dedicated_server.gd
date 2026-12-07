@@ -252,7 +252,8 @@ signal disconnected
 ## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
 ## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
 ## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
-const PROTOCOL_VERSION := 99
+## 100: the draft state carries the whole turn order ("order") for the broadcast board.
+const PROTOCOL_VERSION := 100
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
