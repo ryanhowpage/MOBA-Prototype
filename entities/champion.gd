@@ -3881,6 +3881,11 @@ func die(killer) -> void:
 		clocks.cancel_midnights()
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
+	if alive and timed_stats.erase("dug_in"):
+		passive_stacks = 0
+		passive_stack_left = 0.0
+		dug_in_check = 0.0
+		recalculate_stats()
 	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
 		if not breach_surge_ends.is_empty():
 			breach_surge_ends.clear()

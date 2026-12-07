@@ -298,5 +298,12 @@ func _ready() -> void:
 	check(ruin.has_tower() and ruin.paid == 225 and t.gold == 0, "Truss pays 225 and the tower records the discounted payment (wallet %d, paid %d)" % [t.gold, ruin.paid])
 	Shop.rules().passive_gold = income
 
+	var base_hp := t.max_hp
+	cast(t, "Q", t.global_position)
+	await wait(0.6)
+	check(t.max_hp > base_hp, "Dug In adds health before death")
+	t.die(null)
+	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
+
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)
