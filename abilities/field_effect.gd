@@ -69,9 +69,12 @@ func _tick() -> void:
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
 		var can_proc: bool = e.is_proc_target()
+		var affects_enemy: bool = dps > 0.0 or ability.slow_pct > 0.0 or ability.stun_duration > 0.0 \
+				or ability.silence_duration > 0.0 or ability.ground_duration > 0.0 \
+				or (e.is_champion and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
+		if can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
+			Game.synergies.on_ability_hit(src, e, ability)
 		if dps > 0.0:
-			if can_proc and Game.synergies != null and not _stunned.has(e):
-				Game.synergies.on_ability_hit(src, e, ability)
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
 			var crit_here: bool = crit and can_proc
 			if crit_here:

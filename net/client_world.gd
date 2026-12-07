@@ -166,11 +166,20 @@ func _boot() -> void:
 	_apply_roster(net.last_roster)
 	if watching:
 		_build_spectator_view()
+		# Delayed spectators (never referees) see when play will appear; a
+		# server notice sent with the welcome would arrive before this scene.
+		if _spec_hud != null and net.display_spectator_delay > 0.0 and not bool(net.lobby.get("referee", false)) \
+				and net.winner_team < 0:
+			_spec_hud.notice("Spectator delay is on: the match appears in %d s." % ceili(net.display_spectator_delay), DarkRelay.UI_LINE)
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	var banner := PauseBanner.new()
 	banner.net = net
 	add_child(banner)
+	if not watching and not net.replaying:
+		var vote_box := SurrenderBanner.new()
+		vote_box.net = net
+		add_child(vote_box)
 	_started = true
 	if not net.replaying:
 		net.send_loaded()
@@ -197,6 +206,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
 		net.send_pause(not Game.paused)
+	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
+		get_viewport().set_input_as_handled()
+		if Keybinds.pressed(event, "surrender"):
+			surrender()
+		else:
+			_vote_surrender(false)
+
+
+## Ctrl+F or Settings > Surrender: start a surrender vote for our team, or
+## vote yes on the one running. The server checks the rules
+## (data/surrender_rules.tres) and says why not.
+func surrender() -> void:
+	_vote_surrender(true)
+
+
+func _vote_surrender(yes: bool) -> void:
+	if Game.game_over or net.replaying or Game.spectating:
+		return
+	net.send_surrender(yes)
+
+
+## Settings shows Surrender only for a player in a running match.
+func can_surrender() -> bool:
+	return not Game.game_over and not Game.spectating and net != null and not net.replaying \
+		and not Game.is_eliminated(net.my_team)
 
 
 ## Settings > Leave Match: leave the server and go to the main menu. If the
