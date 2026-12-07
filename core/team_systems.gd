@@ -872,11 +872,7 @@ func near_gate(champ) -> bool:
 
 
 func _on_beast_engaged(attacker) -> void:
-	var champ = attacker
-	if attacker.is_pet:
-		champ = attacker.get("owner_champ")
-	elif attacker is Decoy:
-		champ = attacker.maker
+	var champ = _gate_actor(attacker)
 	if not is_instance_valid(champ) or not Game.is_team(champ.team):
 		return
 	if gate_state == "ready":
@@ -894,18 +890,25 @@ func _on_beast_died(_b, killer) -> void:
 	_end_fight.call_deferred(winner)
 
 
-## The team that wins the Relay Gate when `killer` lands the killing blow on
-## the creature: a Voyager's team, or the team of the Voyager who owns the pet
-## or made the decoy that landed it. -1 for anything else.
+## Resolve the Voyager participating through a summon, or the team unit itself.
+static func _gate_actor(unit):
+	if not is_instance_valid(unit):
+		return null
+	if unit.is_pet:
+		return unit.get("owner_champ")
+	if unit is Decoy:
+		return unit.maker
+	if unit is Minion:
+		if is_instance_valid(unit.druid_claim_owner):
+			return unit.druid_claim_owner
+		if is_instance_valid(unit.druid_spawn_owner):
+			return unit.druid_spawn_owner
+	return unit
+
+
 static func gate_winner(killer) -> int:
-	var c = killer
-	if c != null and is_instance_valid(c) and c.is_pet:
-		c = c.get("owner_champ")
-	elif c is Decoy:
-		c = c.maker
-	if c != null and is_instance_valid(c) and c.is_champion:
-		return c.team
-	return -1
+	var actor = _gate_actor(killer)
+	return actor.team if is_instance_valid(actor) and Game.is_team(actor.team) else -1
 
 
 ## Gold each winner gets for the `nth` gate fight won this match (from 1).
