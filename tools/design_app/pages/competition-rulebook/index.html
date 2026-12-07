@@ -60,7 +60,7 @@ a{color:inherit}
 </style></head><body>
 <header class="band">
 <h1>Delta Cup Rulebook</h1>
-<p class="lede">The rules for the first major tournament, March 2027: 12 teams, all three maps, every game refereed on a locked build. Official matches have no pause time limit, so refs can review footage before play resumes. Lines in <span class="open">amber</span> are still open.</p>
+<p class="lede">The rules for the first major tournament, March 2027: 12 teams, all three maps, every game refereed on a locked build. Official matches have no pause time limit, so refs can review footage before play resumes.</p>
 <div class="figs">
 <div class="fig"><b>12</b><span>teams, rosters of 5 to 7</span></div>
 <div class="fig"><b>3 maps</b><span>Delta, Spire, Relay Prime</span></div>
@@ -155,8 +155,12 @@ a{color:inherit}
 </div>
 
 <div class="panel wide">
-<h2>Still open</h2>
-<ul id="open" class="open"></ul>
+<h2>Brackets and substitutions</h2>
+<ul>
+<li>Upper bracket: the top seed picks its opponent from seeds 2 to 4; the other two play each other.</li>
+<li>Lower bracket: seed 5 picks its opponent from seeds 6 to 8 (the play-in winner is seed 8). The loser of the top seed's upper semifinal meets the lower-seeded round 1 winner.</li>
+<li>Subs come in between games only. The captain tells the ref before setup for the next game; the sub must be on the locked roster.</li>
+</ul>
 </div>
 </section>
 
@@ -191,8 +195,7 @@ $('ladder').innerHTML = [['Warning','Pausing without a valid reason'],['Loss of 
 const prizes = [['1st',2000],['2nd',1000],['3rd',600],['4th',400],['5th to 6th',250],['7th to 8th',150],['Stage 1 top seed',200]];
 $('prize').innerHTML = prizes.map(([p,v]) => `<div class="bar"><span>${p}</span><div style="width:${v/20}%"></div><span>$${v.toLocaleString('en-US')}${/to/.test(p)?' each':''}</span></div>`).join('');
 
-$('open').innerHTML = ['Lower bracket pairings','Substitution notice']
-  .map(t => `<li>${t}</li>`).join('');
+
 }
 </script>
 </body></html>
