@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tournament signup mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: the relay station terminal again, now taking team registrations: short, sure, a little ceremonial.
+   IDEA: a station docking manifest. Twelve berths on the deck, each team claims one; overflow queues in orbit.
+   PICTURE: the berth board (12 slots filling, waitlist beyond) beside the working registration form.
+   COLOUR and TYPE: relaymoba.com's own indigo void, blue-team cyan for action, red for errors, gold for waitlist; Chakra Petch + Inter.
+   LAYOUT: site nav, mockup-state switch, berth board + form, team page preview, confirmed teams, then the plan. */
+:root{color-scheme:dark;--bg:#0a0c1a;--deck:#121530;--deck2:#191d40;--line:#2a2f5c;--ink:#eef1fb;--body:#b9c0dc;--dim:#8a92b8;--cyan:#4fc3f7;--red:#ff5d73;--gold:#ffc857;--ok:#5ee0a0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Chakra Petch',Verdana,sans-serif;line-height:1.05;margin:0;text-wrap:balance;font-weight:700}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px}
+p{margin:0}a{color:var(--cyan)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--body);max-width:64ch;margin-top:10px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+nav{position:sticky;top:0;z-index:20;background:rgba(10,12,26,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:10px max(5vw,16px);max-width:none}
+.brand{font:700 20px 'Chakra Petch',sans-serif;display:flex;gap:10px;align-items:center}
+.brand i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#7dd6fb,#1b4f8a 60%,#0a0c1a);box-shadow:0 0 14px rgba(79,195,247,.6)}
+.links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-left:auto;color:var(--body)}.links span{padding:8px 0}.links .on{color:var(--ink);border-bottom:2px solid var(--cyan)}
+.mock{background:var(--gold);color:#1a1300;font-size:14px;padding:8px max(5vw,16px);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.mock b{font-weight:600}.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:36px;border-radius:8px;border:1px solid #6b5300;background:transparent;color:#1a1300;font:500 14px Inter;padding:0 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#1a1300;color:var(--gold)}
+.hero{background:radial-gradient(ellipse 70% 90% at 85% 0%,rgba(79,195,247,.16),transparent 60%),radial-gradient(ellipse 50% 70% at 0% 100%,rgba(255,93,115,.10),transparent 60%),var(--bg)}
+.stages{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.stage{background:var(--deck);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px;color:var(--body)}.stage b{display:block;color:var(--ink);font:600 16px 'Chakra Petch'}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,36px);margin-top:28px;align-items:start}
+.panel{background:var(--deck);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
+.count{font:700 clamp(40px,6vw,64px)/1 'Chakra Petch';margin-top:6px}.count small{font-size:.4em;color:var(--dim);font-weight:600}
+.berths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.berth{aspect-ratio:1.5;border-radius:10px;border:1px dashed var(--line);display:grid;place-items:center;font-size:13px;color:var(--dim);text-align:center;padding:4px;line-height:1.2}
+.berth.full{border:1px solid rgba(79,195,247,.5);background:linear-gradient(160deg,rgba(79,195,247,.22),rgba(79,195,247,.05));color:var(--ink);font-weight:600}
+.berth.pend{border:1px solid rgba(255,255,255,.18);color:var(--body)}
+.orbit{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;color:var(--dim)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap;border:1px solid var(--line);color:var(--body)}
+.chip.g{border-color:rgba(255,200,87,.55);color:var(--gold)}.chip.c{border-color:rgba(94,224,160,.5);color:var(--ok)}.chip.r{border-color:rgba(255,93,115,.5);color:var(--red)}
+.facts{margin:16px 0 0;padding:0;list-style:none;font-size:14px;color:var(--body);display:grid;gap:6px}.facts b{color:var(--ink);font-weight:600}
+form h3{margin:22px 0 10px}form h3:first-of-type{margin-top:4px}
+.f{display:grid;gap:4px;margin-bottom:12px}
+label{font-weight:500;font-size:15px}.hint{font-size:13px;color:var(--dim)}
+input[type=text]{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deck2);color:var(--ink);font:16px Inter;padding:0 12px}
+input[aria-invalid=true]{border-color:var(--red)}
+.err{font-size:13px;color:var(--red);min-height:0}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9em);gap:12px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font:500 13px Inter;color:var(--dim);padding:0 6px 6px}
+td{padding:4px 6px;vertical-align:top}td:first-child{font-size:13px;color:var(--dim);white-space:nowrap;padding-top:14px}
+td .err{display:block;margin-top:2px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:10px;font:600 16px/1 Inter;border:1px solid transparent;cursor:pointer}
+.btn.pri{background:var(--cyan);color:#06121c;box-shadow:0 0 24px rgba(79,195,247,.35)}.btn.pri:hover{background:#7dd6fb}
+.btn.sec{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.22);color:var(--ink)}
+.btn.disc{background:#5865f2;color:#fff}
+.btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.signed{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--body)}
+.av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#5865f2,#4fc3f7)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--body);margin:14px 0}.check input{width:22px;height:22px;margin-top:1px;accent-color:var(--cyan)}
+.result{margin-top:16px;border-radius:12px;padding:14px 16px;border:1px solid var(--line);background:var(--deck2)}.result h3{margin:0 0 6px}
+.closed{padding:30px 10px;text-align:center;color:var(--body)}
+.team{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:18px}
+.tc{background:var(--deck);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.tc b{font:600 17px 'Chakra Petch'}.tc p{font-size:13px;color:var(--dim)}
+.roster{display:grid;gap:8px;margin-top:14px}.rp{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;background:var(--deck2);border-radius:10px;font-size:15px}
+.plan h3{margin:26px 0 8px}.plan p,.plan li{color:var(--body);max-width:72ch}.plan ul,.plan ol{padding-left:20px;margin:6px 0}.plan li{margin:4px 0}
+.vt{margin-top:8px;font-size:15px}.vt th,.vt td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;color:var(--body)}.vt td:first-child{color:var(--ink);font-size:15px;padding-top:8px;white-space:normal}
+pre{overflow-x:auto;background:var(--deck2);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--body)}
+.q{background:var(--deck);border:1px solid rgba(255,200,87,.4);border-radius:14px;padding:16px 20px;margin-top:18px}
+.foot{font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr)}.berths{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rt thead{display:none}.rt tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.rt td{padding:3px 0}.rt td:first-child{padding-top:0}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--dim)}}
+@media(prefers-reduced-motion:no-preference){.berth.full{animation:dock .5s ease-out both}@keyframes dock{from{transform:translateY(6px);opacity:0}}}
+</style>
+</head>
+<body>
+<nav aria-label="Main"><div class="wrap">
+  <span class="brand"><i></i>Ryan's Relay</span>
+  <div class="links"><span>Modes</span><span>The Codex</span><span>Build Creator</span><span>Patch Notes</span><span class="on">Tournament</span><span>Discord</span></div>
+</div></nav>
+<div class="mock"><b>Mockup, not live.</b> Preview the page as:
+  <div class="seg" id="seg">
+    <button data-s="open" aria-pressed="true">Slots open</button>
+    <button data-s="full" aria-pressed="false">Full, waitlist</button>
+    <button data-s="closed" aria-pressed="false">Signups closed</button>
+  </div><span>Sample teams and names below are made up.</span>
+</div>
+
+<header class="band hero"><div class="wrap">
+  <h1>March 2027 Tournament: team signup</h1>
+  <p class="lead">Twelve teams. Every map. Register a roster of 5 to 7 players, get every player to accept their invite, and your team takes a berth.</p>
+  <div class="stages">
+    <div class="stage"><b>Stage 1 · The Delta</b>3v3v3 group stage, 4 rounds, 3 players per game</div>
+    <div class="stage"><b>Play-in · The Spire</b>Last chance Bo3, 5v5, for seed 8</div>
+    <div class="stage"><b>Stage 2 · Relay Prime</b>5v5 double elimination, Bo3, final Bo5</div>
+  </div>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="bh">
+      <h3 id="bh">Berths</h3>
+      <div class="count" id="count"></div>
+      <div class="berths" id="berths"></div>
+      <div class="orbit" id="orbit"></div>
+      <ul class="facts">
+        <li><b>Signups close</b> date to be set · <b>Roster lock</b> 7 days before Stage 1</li>
+        <li><b>A berth is claimed</b> when 5 players have accepted, first come first served</li>
+        <li><b>Check-in</b> opens 60 min before Stage 1, closes 15 min before</li>
+        <li><b>Sign-in</b> with Discord, so each player is one real person on one team</li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="rh" id="reg">
+      <div id="closedMsg" class="closed" hidden><h3>Signups are closed</h3><p style="margin-top:8px">All 12 berths are locked in. Waitlist teams are on standby until check-in ends.</p></div>
+      <form id="form" novalidate>
+        <h3 id="rh">1 · Sign in</h3>
+        <div id="signin"><button type="button" class="btn disc" id="discord">Sign in with Discord</button>
+          <p class="hint" style="margin-top:6px">We only read your Discord username. You become the team captain.</p></div>
+        <h3>2 · Team</h3>
+        <div class="row2">
+          <div class="f"><label for="tname">Team name</label><input type="text" id="tname" maxlength="24" autocomplete="off"><span class="hint">3 to 20 characters. Shown in game. Letters, digits, spaces, - _ . ' &amp;</span><span class="err" id="e-tname"></span></div>
+          <div class="f"><label for="tag">Tag</label><input type="text" id="tag" maxlength="6" autocomplete="off"><span class="hint">2 to 4, A to Z, 0 to 9</span><span class="err" id="e-tag"></span></div>
+        </div>
+        <h3>3 · Roster</h3>
+        <p class="hint" style="margin-bottom:8px">5 players required, up to 2 subs. Each gets an invite link and must accept. IGN is the in-game name they play under.</p>
+        <table class="rt"><thead><tr><th>Slot</th><th>IGN</th><th>Discord username</th></tr></thead><tbody id="roster"></tbody></table>
+        <label class="check"><input type="checkbox" id="rules"> <span>I've read the tournament rules, and every player on this roster agreed to join.</span></label>
+        <span class="err" id="e-rules"></span>
+        <button class="btn pri" id="submit" type="submit">Register team</button>
+        <div id="result" aria-live="polite"></div>
+      </form>
+    </section>
+  </div>
+</div></header>
+
+<section class="band" style="background:var(--deck)"><div class="wrap">
+  <h2>After you register: your team page</h2>
+  <p class="lead">The captain shares the invite link. Each player signs in, confirms their IGN, and accepts. Five accepts claims the berth.</p>
+  <div class="panel" style="margin-top:18px;background:var(--bg)">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+      <h3>Nebula Five <span style="color:var(--dim);font-size:15px">[NB5]</span></h3><span class="chip g">4 of 5 accepted · berth not claimed yet</span>
+    </div>
+    <div class="roster" id="tp"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px"><button class="btn sec" type="button" id="copy">Copy invite link</button><button class="btn sec" type="button">Edit roster</button><button class="btn sec" type="button">Withdraw team</button></div>
+    <p class="hint" id="copied" style="margin-top:6px" aria-live="polite"></p>
+  </div>
+  <h2 style="margin-top:36px">Registered teams</h2>
+  <div class="team" id="teams"></div>
+</div></section>
+
+<section class="band plan"><div class="wrap">
+  <h2>Plan</h2>
+  <p class="lead">relaymoba.com is a static GitHub Pages site, so signups need a small service behind it. Planning only: nothing is built or merged.</p>
+
+  <h3>1. Pieces</h3>
+  <ul>
+    <li><b>relaymoba.com/tournament</b>: this page, a new static page in relaymoba-site. It reads berths and teams from the API and posts the form.</li>
+    <li><b>Signup API</b> ("relay-events"): one Python file with SQLite, same style as the existing lobby service, served over HTTPS at a subdomain such as events.relaymoba.com on a small Vultr box (or the lobby box).</li>
+    <li><b>Sign-in with Discord</b>: the game has no accounts yet. The IGN is a local name (3 to 16 characters, not unique), so Discord is what proves one person = one player. The community already lives there.</li>
+    <li><b>Admin view</b> for Ryan: approve, rename, remove, move waitlist, export. Relay Keeper posts "berths left" to Discord and DMs captains on waitlist moves.</li>
+  </ul>
+
+  <h3>2. Signup flow</h3>
+  <ol>
+    <li>Captain signs in with Discord, enters team name, tag, and 5 to 7 players (captain is player 1).</li>
+    <li>The team starts as <b>Pending</b>. The API makes one invite link per team.</li>
+    <li>Each player signs in, checks their IGN, and accepts. A player can belong to only one team.</li>
+    <li>At 5 accepts the team is <b>Confirmed</b>. If fewer than 12 teams are confirmed it takes a berth, otherwise it joins the waitlist in order of confirmation.</li>
+    <li>Changes after roster lock need admin approval (one emergency sub swap).</li>
+  </ol>
+
+  <h3>3. Validation (form and server both check)</h3>
+  <table class="vt stack"><thead><tr><th>Field</th><th>Rule</th></tr></thead><tbody>
+    <tr><td>Team name</td><td>3 to 20 characters after trimming; the same characters the game allows for team names (letters, digits, space - _ . ' &amp;); at least one letter or digit; unique ignoring case; not Blue, Red, Green, Neutral, Admin; profanity list; admin can rename.</td></tr>
+    <tr><td>Tag</td><td>2 to 4 of A to Z and 0 to 9, unique.</td></tr>
+    <tr><td>IGN</td><td>Same rule as the game: 3 to 16 characters, letters, digits, space - _ . and one letter or digit; unique in the event, ignoring case.</td></tr>
+    <tr><td>Discord</td><td>Proved by sign-in, never typed for yourself. One team per Discord account. Typed usernames on the form are only for matching invites.</td></tr>
+    <tr><td>Roster</td><td>5 required, 7 max; no duplicates; captain on roster; team must keep 5 accepted to hold a berth (48 h grace if someone leaves).</td></tr>
+    <tr><td>Abuse</td><td>Rate limit per IP and per account; signups only while open; every change logged.</td></tr>
+  </tbody></table>
+
+  <h3>4. Cap, waitlist, check-in</h3>
+  <ul>
+    <li>12 berths, claimed by confirmation time. A team that drops below 5 accepts or withdraws frees its berth, and waitlist #1 moves in automatically and is told on Discord.</li>
+    <li>Check-in opens 60 minutes before Stage 1 and closes 15 minutes before. A team that misses it loses its berth to the first waitlist team that checked in as standby.</li>
+    <li>Waitlist teams keep their place until check-in ends, then the list closes.</li>
+  </ul>
+
+  <h3>5. Feeding the bracket and event service</h3>
+  <p>At check-in close the API freezes a <b>teams.json</b> that the tournament event service (tournament mode phase 2) reads:</p>
+<pre>{"event":"march-2027","locked_at":"2027-03-..","teams":[
+  {"id":"t07","name":"Nebula Five","tag":"NB5","seed_draw":7,
+   "captain":"Vexa","players":[{"ign":"Vexa","join_code":"..."}, ...],
+   "subs":[{"ign":"Pilot Nine","join_code":"..."}]}, ...]}</pre>
+  <ul>
+    <li><b>Stage 1</b>: the 12 teams are drawn into the 4-round Delta rotation (lobbies A to D). For each game the captain picks which 3 roster players play.</li>
+    <li><b>Lobbies</b>: the event service asks the lobby service for a match with the three team names and a password. Today that endpoint takes only map and team size, so it needs team names and rules added; team names already flow into the game's competition rules (20 character limit, same characters).</li>
+    <li><b>Seats</b>: each player gets a personal join code, so only rostered players can sit in a team's seats and IGNs can't be faked.</li>
+    <li><b>Results</b>: the game server already writes match results as JSON. The event service posts them back, updates Delta standings, runs the Spire play-in, and seeds Stage 2 (1 to 4 upper bracket, 5 to 8 lower). The public page shows standings and the bracket.</li>
+  </ul>
+
+  <h3>6. Build steps (after Ryan's go)</h3>
+  <ol>
+    <li>Static page + API + Discord sign-in, tested on a preview branch (medium usage).</li>
+    <li>Admin view, waitlist moves, check-in, Relay Keeper hooks (medium).</li>
+    <li>teams.json export and lobby/results link, as part of tournament mode phase 2 (covered by that phase's estimate).</li>
+  </ol>
+
+  <div class="q"><h3 style="margin-top:0">Open questions for Ryan</h3>
+  <ol>
+    <li>Sign in with Discord: OK as the player identity?</li>
+    <li>Signup open and close dates, and the roster lock (7 days before is the draft)?</li>
+    <li>Who can enter: any region, or one server region? Minimum age (13+ to match Discord)?</li>
+    <li>Team tag: keep it, or team name only?</li>
+    <li>Stage 1 draw: random draw, or signup order?</li>
+    <li>Subs: may any roster player swap in between games, and between Stage 1 games too?</li>
+    <li>Event name for the page title?</li>
+  </ol></div>
+</div></section>
+<footer class="band foot"><div class="wrap">Mockup for relaymoba.com/tournament · plan only, not live · format from the Delta Cup format page.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sample=[["Nebula Five","NB5",4],["Ion Drift","ION",5],["Spire Rats","RAT",6],["Delta Force 3","DF3",5],["Kestrel Wing","KST",7],["Blast Wall","BWL",5],["Void Couriers","VOC",6],["Quiet Orbit","QOB",5],["Static & Co","STC",5],["Rimeheart","RMH",6],["Payload Pals","PLP",5],["Night Shift","NSH",7],["Coil Crew","CCR",5],["Low Gravity","LOG",6]];
+const takenIgn=["vexa","pilot nine","orbitkid","mira","dash.exe"];
+const reserved=["blue","red","green","neutral","admin"];
+let state="open",signed=false;
+const confirmedCount=()=>state==="open"?8:12;
+function board(){
+  const n=confirmedCount(),pend=state==="open"?2:0;
+  $('count').innerHTML=`${n} <small>of 12 berths claimed</small>`;
+  let h="";for(let i=0;i<12;i++){
+    if(i<n)h+=`<div class="berth full" style="animation-delay:${i*40}ms">${esc(sample[i+1][0])}</div>`;
+    else if(i<n+pend)h+=`<div class="berth pend">Pending<br>${i-n+3}/5 accepted</div>`;
+    else h+=`<div class="berth">Open</div>`;}
+  $('berths').innerHTML=h;
+  $('orbit').innerHTML=state==="open"?'Waitlist: empty':'Waitlist: '+[sample[13],sample[0]].map((t,i)=>`<span class="chip g">#${i+1} ${esc(t[0])}</span>`).join('');
+  $('form').hidden=state==="closed";$('closedMsg').hidden=state!=="closed";
+  $('submit').textContent=state==="full"?"Join the waitlist":"Register team";
+  $('result').innerHTML="";
+  $('teams').innerHTML=sample.slice(1,n+1).map(t=>`<div class="tc"><b>${esc(t[0])}</b> <span style="color:var(--dim)">[${esc(t[1])}]</span><p>${t[2]} players · berth claimed</p></div>`).join('')+(pend?`<div class="tc"><b>${esc(sample[0][0])}</b> <span style="color:var(--dim)">[${esc(sample[0][1])}]</span><p>Pending · 4 of 5 accepted</p></div>`:'');
+}
+function rosterRows(){
+  let h="";for(let i=0;i<7;i++){const lbl=i===0?"1 · Captain":i<5?`${i+1}`:`Sub ${i-4}`;
+    h+=`<tr><td>${lbl}</td><td><input type="text" id="ign${i}" aria-label="IGN, slot ${i+1}" maxlength="20" autocomplete="off" placeholder="${i<5?'Required':'Optional'}"><span class="err" id="e-ign${i}"></span></td><td><input type="text" id="dc${i}" aria-label="Discord username, slot ${i+1}" maxlength="32" autocomplete="off" ${i===0?'readonly placeholder="Sign in first"':''}><span class="err" id="e-dc${i}"></span></td></tr>`;}
+  $('roster').innerHTML=h;
+}
+const collapse=s=>s.trim().split(/\s+/).filter(Boolean).join(" ");
+function teamErr(v){const s=collapse(v);if(!s)return"Enter a team name.";
+  if(s.length<3)return"At least 3 characters.";if(s.length>20)return`At most 20 characters (now ${s.length}).`;
+  if(/[^A-Za-z0-9 \-_.'&]/.test(s))return"Only letters, digits, spaces and - _ . ' & are allowed.";
+  if(!/[A-Za-z0-9]/.test(s))return"Needs at least one letter or digit.";
+  if(reserved.includes(s.toLowerCase()))return"That name is reserved by the game.";
+  if(sample.some(t=>t[0].toLowerCase()===s.toLowerCase()))return"Another team already has that name.";return"";}
+function tagErr(v){const s=v.trim().toUpperCase();if(!s)return"Enter a tag.";if(!/^[A-Z0-9]{2,4}$/.test(s))return"2 to 4 letters or digits.";
+  if(sample.some(t=>t[1]===s))return"That tag is taken.";return"";}
+function ignErr(v,i,all){const s=collapse(v);if(!s)return i<5?"Required.":"";
+  if(s.length<3||s.length>16)return"3 to 16 characters.";if(/[^A-Za-z0-9 \-_.]/.test(s))return"Letters, digits, spaces and - _ . only.";
+  if(!/[A-Za-z0-9]/.test(s))return"Needs a letter or digit.";
+  if(all.slice(0,i).some(x=>x.toLowerCase()===s.toLowerCase()))return"Already on this roster.";
+  if(takenIgn.includes(s.toLowerCase()))return"This player is on another team.";return"";}
+function dcErr(v,i,ign,all){const s=v.trim().toLowerCase();if(!s)return ign?"Needed to send the invite.":"";
+  if(!/^[a-z0-9_.]{2,32}$/.test(s)||s.includes(".."))return"2 to 32 of a to z, 0 to 9, _ and .";
+  if(all.slice(0,i).includes(s))return"Already on this roster.";return"";}
+function setErr(id,msg){const e=$('e-'+id),inp=$(id);if(e)e.textContent=msg;if(inp)inp.setAttribute('aria-invalid',msg?'true':'false');return!msg;}
+function validate(show){let ok=true;const chk=(id,msg)=>{if(show||$(id).value)ok=setErr(id,msg)&&ok;else ok=ok&&!msg;};
+  chk('tname',teamErr($('tname').value));chk('tag',tagErr($('tag').value));
+  const igns=[],dcs=[];
+  for(let i=0;i<7;i++){const iv=$('ign'+i).value,dv=$('dc'+i).value;
+    const ie=ignErr(iv,i,igns);igns.push(collapse(iv));const de=dcErr(dv,i,collapse(iv),dcs);dcs.push(dv.trim().toLowerCase());
+    if(show||iv)ok=setErr('ign'+i,ie)&&ok;else ok=ok&&!ie;
+    if(show||dv)ok=setErr('dc'+i,de)&&ok;else ok=ok&&!de;}
+  if(!signed){ok=false;}
+  return ok;}
+$('form').addEventListener('input',()=>validate(false));
+$('form').addEventListener('submit',e=>{e.preventDefault();
+  const ok=validate(true),rulesOk=$('rules').checked;$('e-rules').textContent=rulesOk?"":"Tick this to register.";
+  if(!signed){$('result').innerHTML='<div class="result"><h3>Sign in first</h3><p>Use the Discord button in step 1.</p></div>';return;}
+  if(!ok||!rulesOk){$('result').innerHTML='<div class="result"><h3 style="color:var(--red)">Fix the marked fields</h3></div>';return;}
+  const name=esc(collapse($('tname').value)),subs=[5,6].filter(i=>$('ign'+i).value.trim()).length;
+  $('result').innerHTML=state==="full"
+    ?`<div class="result"><h3>${name} is on the waitlist at #3</h3><p>Invites sent to ${4+subs} players. Once 5 accept, you hold waitlist #3 and move up if a team drops before check-in ends.</p></div>`
+    :`<div class="result"><h3>${name} is registered: pending</h3><p>Invites sent to ${4+subs} players. When 5 have accepted, you take berth 9 of 12 if it's still open.</p></div>`;});
+$('discord').addEventListener('click',()=>{signed=true;
+  $('signin').innerHTML='<div class="signed"><span class="av"></span><span>Signed in as <b style="color:var(--ink)">vexa_plays</b> · captain</span></div>';
+  $('dc0').value="vexa_plays";$('ign0').value="Vexa2";validate(false);});
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state=b.dataset.s;
+  for(const x of $('seg').children)x.setAttribute('aria-pressed',x===b);board();});
+const tp=[["Vexa","vexa_plays","Captain","c"],["Mira","mira.wav","Accepted","c"],["OrbitKid","orbitkid","Accepted","c"],["Dash.exe","dash_exe","Accepted","c"],["Lowkey","lowkey_7","Invite sent","g"],["Pilot Nine","pilot9","Sub · accepted","c"]];
+$('tp').innerHTML=tp.map(p=>`<div class="rp"><span><b>${esc(p[0])}</b> <span style="color:var(--dim)">@${esc(p[1])}</span></span><span class="chip ${p[3]}">${esc(p[2])}</span></div>`).join('');
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText("https://relaymoba.com/tournament/join#NB5-sample");$('copied').textContent="Invite link copied (sample link).";}catch(_){$('copied').textContent="Copy isn't allowed here. Link: relaymoba.com/tournament/join#NB5-sample";}});
+rosterRows();board();
+}
+</script>
+</body>
+</html>

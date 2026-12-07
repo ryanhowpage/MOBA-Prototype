@@ -2,7 +2,7 @@
 
 Download the [latest DEV build of RelayDesignTools.exe](https://github.com/ryanhowpage/MOBA-Prototype/releases/download/design-tools-latest/RelayDesignTools.exe) and launch it on Windows x64. The app uses Microsoft Edge WebView2 and offers the Microsoft download page if the runtime is missing.
 
-The sidebar opens the ten tools. The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
+The sidebar opens the ten tools. A Competition section below them holds the Delta Cup documents: the rulebook graphic, format sheet, signup sheet plan, competition client plan and an index of every competition doc. The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
 
 When the app finds a local relay mailbox, **Send To Claude** delivers the current form summary or rework order to the local relay. The subject includes the release timing from that summary. The relay sync helper delivers queued requests when running.
 
