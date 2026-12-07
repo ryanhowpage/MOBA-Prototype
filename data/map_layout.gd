@@ -124,6 +124,10 @@ extends Resource
 ## Lighter map palette (DarkRelay.LIGHT_*) instead of the dark one: pale
 ## deck and lanes, darker blocks and walls, brighter team lane edges.
 @export var light_palette := false
+## Relay Prime: radius of the rim wall's rounded river corners (top-left and
+## bottom-right), at the wall's inner face. 0: sharp kite corners. Set so the
+## rim runs parallel to the top and bottom lanes' round bends.
+@export var river_corner_round := 0.0
 ## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.
 @export var terrain_seed := 7
 

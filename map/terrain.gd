@@ -670,14 +670,47 @@ static func deck_outline(layout: MapLayout) -> PackedVector2Array:
 ## The square of half-side `half` with its two base corners (blue's at -x +z,
 ## red's at +x -z) pulled `pull` further out along the diagonal: Relay
 ## Prime's kite. Clockwise on screen, like rim_bounds. pull 0: the square.
-static func kite(half: float, pull: float) -> PackedVector2Array:
+static func kite(half: float, pull: float, corner_round := 0.0) -> PackedVector2Array:
 	var k := half + pull
-	return PackedVector2Array([Vector2(-half, -half), Vector2(k, -k), Vector2(half, half), Vector2(-k, k)])
+	var pts := PackedVector2Array([Vector2(-half, -half), Vector2(k, -k), Vector2(half, half), Vector2(-k, k)])
+	if corner_round <= 0.0:
+		return pts
+	# Round the two river corners (index 0 and 2) with arcs of radius `corner_round`,
+	# so the rim follows the bends of the top and bottom lanes.
+	var out := PackedVector2Array()
+	for i in pts.size():
+		if i % 2 == 1:
+			out.append(pts[i])
+			continue
+		out.append_array(fillet(pts[(i + 3) % 4], pts[i], pts[(i + 1) % 4], corner_round))
+	return out
+
+
+## The corner at `v` (between edges from `prev` and to `next`) replaced by a
+## circular arc of radius `r` tangent to both edges, as points from the
+## `prev` side to the `next` side, about every LaneRibbon.ARC_STEP radians.
+static func fillet(prev: Vector2, v: Vector2, next: Vector2, r: float) -> PackedVector2Array:
+	var a := (prev - v).normalized()
+	var b := (next - v).normalized()
+	var alpha := acos(clampf(a.dot(b), -1.0, 1.0))
+	if alpha < 0.02 or alpha > PI - 0.02:
+		return PackedVector2Array([v])
+	var t := r / tan(alpha * 0.5)
+	var center := v + (a + b).normalized() * (r / sin(alpha * 0.5))
+	var p0 := v + a * t
+	var p1 := v + b * t
+	var a0 := (p0 - center).angle()
+	var sweep := wrapf((p1 - center).angle() - a0, -PI, PI)
+	var steps := maxi(2, ceili(absf(sweep) / LaneRibbon.ARC_STEP))
+	var out := PackedVector2Array()
+	for k in steps + 1:
+		out.append(center + Vector2.from_angle(a0 + sweep * float(k) / steps) * r)
+	return out
 
 
 ## Game.map_bounds for a three-lane layout: the rim wall's inner face.
 static func kite_bounds(layout: MapLayout) -> PackedVector2Array:
-	return kite(layout.map_half + RIM_INSET, layout.base_corner_pull)
+	return kite(layout.map_half + RIM_INSET, layout.base_corner_pull, layout.river_corner_round)
 
 
 ## How far the rim wall's inner face stands outside map_half. Voyagers'
@@ -761,8 +794,9 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 		l.position = Vector3(lc.x, 0.03, lc.y)
 		l.rotation.y = rot
 		rim.add_child(l)
-		# Pylons about every 17 m along the wall's center line, one per corner.
-		var steps := maxi(1, roundi(d.length() / 17.0))
+		# Pylons about every 17 m along the wall's center line, one per corner
+		# (none on the short pieces of a rounded corner).
+		var steps := maxi(1, roundi(d.length() / 17.0)) if d.length() > 4.0 else 0
 		for k in steps:
 			var p := a.lerp(b, float(k) / steps) + out * RIM_THICK * 0.5
 			var pyl := MeshInstance3D.new()

@@ -272,7 +272,20 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()
 	var rlen := layout.map_half * 2.0 * sqrt(2.0)
-	river.mesh = _river_mesh(rlen, layout.river_width, Game.map_bounds)
+	var river_clip := Game.map_bounds
+	if layout.river_corner_round > 0.0 and Game.lanes.size() == 3:
+		# Relay Prime: the river stops under the middle of the top and bottom
+		# lanes instead of running out past them to the rim wall.
+		var loop := PackedVector2Array()
+		for v in Game.lanes[0].points:
+			loop.append(Vector2(v.x, v.z))
+		var back: PackedVector3Array = Game.lanes[2].points
+		for k in range(back.size() - 1, -1, -1):
+			loop.append(Vector2(back[k].x, back[k].z))
+		var cut := Geometry2D.intersect_polygons(river_clip, loop)
+		if cut.size() == 1:
+			river_clip = cut[0]
+	river.mesh = _river_mesh(rlen, layout.river_width, river_clip)
 	river.position.y = 0.005
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
