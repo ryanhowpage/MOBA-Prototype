@@ -8,12 +8,14 @@ button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{b
 aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:block;visibility:hidden;pointer-events:none}nav button{position:relative;touch-action:pan-y}nav button::before,nav button::after{position:absolute;left:0;right:0;height:3px;background:#79d7da;pointer-events:none}
 nav .drop-before::before{content:"";top:-4px}nav .drop-after::after{content:"";bottom:-4px}
 #reset-order{align-self:flex-start;font-size:13px;text-decoration:underline;padding:2px 9px}
+h2{font-size:13px;font-weight:600;color:#bfd0dc;margin:8px 0 0;padding:0 9px}#competition{display:grid;gap:4px}
 </style>
-<aside><h1>Relay Design Tools</h1><nav aria-label="Design tools" title="Drag to reorder or press Alt+Up or Alt+Down">{{range .}}<button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="reset-order">Reset order</button><button id="sync">Sync</button><p id="status" role="status"></p></aside>
+<aside><h1>Relay Design Tools</h1><nav aria-label="Design tools" title="Drag to reorder or press Alt+Up or Alt+Down">{{range .Tools}}<button aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" data-path="{{.Path}}">{{.Label}}</button>{{end}}</nav><button id="reset-order">Reset order</button><h2>Competition</h2><div id="competition" role="group" aria-label="Competition">{{range .Competition}}<button data-path="{{.Path}}">{{.Label}}</button>{{end}}</div><button id="sync">Sync</button><p id="status" role="status"></p></aside>
 <main></main>
 <script>
 window.relayDesignTools = true;
 const pane = document.querySelector('main'), buttons = Array.from(document.querySelectorAll('nav button'));
+const allTabs = buttons.concat(Array.from(document.querySelectorAll('#competition button')));
 const frames = new Map(), stale = new Set();
 let visible;
 function refreshFrame(frame) {
@@ -25,7 +27,7 @@ function openTab(button) {
   let frame = frames.get(button);
   if (visible && visible === frame) return;
   if (visible) visible.hidden = true;
-  for (const tab of buttons) tab.removeAttribute('aria-current');
+  for (const tab of allTabs) tab.removeAttribute('aria-current');
   button.setAttribute('aria-current','page');
   if (!frame) {
     frame = document.createElement('iframe');
@@ -39,7 +41,7 @@ function openTab(button) {
   frame.hidden = false;
   visible = frame;
 }
-for (const tab of buttons) tab.onclick = () => openTab(tab);
+for (const tab of allTabs) tab.onclick = () => openTab(tab);
 const nav = document.querySelector('nav');
 const orderKey = 'shell-tab-order';
 function saveOrder() {

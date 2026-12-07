@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Competition client plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a plain planning memo, calm and exact, every decision and open question kept.
+   IDEA: a printed tournament rulebook crossed with an engineering spec.
+   PICTURE: the life of one tournament series, stage by stage, with the observer feed below.
+   COLOUR and TYPE: white, ink, one deep teal; Libre Caslon titles, Inter text.
+   LAYOUT: one reading column, section links, ruled tables, phases at the end. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e7ecec);--mute:light-dark(#555b63,#9aa6a8);--rule:light-dark(#d9dcdf,#26333a);--teal:light-dark(#0b5d63,#5fc2c9);--soft:light-dark(#eef5f5,#13232a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(28px,5vw,64px) max(5vw,16px) 80px}
+h1,h2{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}
+h2{font-size:26px;margin:56px 0 14px;padding-top:18px;border-top:1px solid var(--rule)}
+h3{font-size:17px;margin:26px 0 6px;font-weight:600}
+p,li{max-width:70ch}
+.meta{color:var(--mute);font-size:14px;margin:12px 0 26px}
+.lead{font-size:19px;line-height:1.5}
+.call{background:var(--soft);border-left:3px solid var(--teal);padding:16px 20px;margin:22px 0}
+.call p{margin:.3em 0}
+nav.scroll{display:flex;gap:6px 18px;overflow-x:auto;white-space:nowrap;padding:12px 0;border-block:1px solid var(--rule);font-size:14px;margin:26px 0 0;background:var(--bg)}
+nav a{color:var(--teal);text-decoration:none;flex:none}nav a:hover{text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+html{scroll-padding-top:72px}
+a{color:var(--teal)}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;font-size:14px;color:var(--mute)}
+td:first-child{font-weight:500;white-space:nowrap;padding-right:16px}
+.ok{color:var(--teal);font-weight:600}.no{color:#b3412f;font-weight:600}
+:root[data-theme=dark] .no{color:#f08a76}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .no{color:#f08a76}}
+.flow{margin:30px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+.stage{flex:1 1 140px;border:1.5px solid var(--ink);padding:12px 12px 14px;background:var(--bg);position:relative}
+.stage b{display:block;font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:18px;margin-bottom:4px}
+.stage span{font-size:13.5px;color:var(--mute);line-height:1.4;display:block}
+.stage.key{background:#0b5d63;border-color:#0b5d63;color:#fff}.stage.key span{color:#d8eeee}
+.arrow{align-self:center;color:var(--teal);font-size:20px;flex:none}
+.loop{font-size:13.5px;color:var(--teal);margin:8px 0 14px;text-align:right}
+.side{display:flex;flex-wrap:wrap;gap:10px}
+.side .stage{border-style:dashed}
+.cap{font-size:13.5px;color:var(--mute);margin-top:8px}
+@media(max-width:600px){.row{flex-direction:column}.arrow{transform:rotate(90deg);align-self:flex-start;margin-left:20px}.loop{text-align:left}}
+.ph{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 18px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.ph b{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;color:var(--teal)}
+.ph ul{margin:0;padding-left:1.1em}
+@media(max-width:600px){.ph{grid-template-columns:1fr}table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:400}.stack td:empty{display:none}}
+ol.q li{margin-bottom:8px}
+code{font-size:.9em;background:var(--soft);padding:1px 5px;overflow-wrap:anywhere}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Competition client: build it as a Tournament mode in the main client, on pinned tournament servers</h1>
+<p class="meta">Draft plan for review · 29 November 2026 · no code yet</p>
+
+<p class="lead">The game already has the hard part of a competitive build: the server is authoritative and only sends each team what it can see. What is missing is everything a tournament organiser needs around the match: private lobbies, a locked version, a proper draft format, pauses and remakes, spectators, replays, a referee and a result file. This plan adds those as a Tournament mode inside the one main client, served by a separate tournament server process that does not auto-update.</p>
+
+<div class="call">
+<p><b>Recommendation.</b> No separate exe. Players, casters and referees all run the normal client and pick Tournament from the menu. Tournament servers run the same build with a <code>--tournament</code> flag, are pinned to a release tag, and never pull from main mid-event.</p>
+<p><b>First milestone.</b> Phase 1 below (match codes, pinned server, tournament draft, pause and remake, result file) is enough to run a real community scrim night.</p>
+</div>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#flow">Series flow</a><a href="#today">What exists</a><a href="#client">One client or two</a><a href="#lobby">Lobbies</a><a href="#patch">Locked patch</a><a href="#draft">Draft</a><a href="#rules">Match rules</a><a href="#spectate">Spectators</a><a href="#replays">Replays</a><a href="#referee">Referee</a><a href="#integrity">Integrity</a><a href="#results">Results</a><a href="#phases">Phases</a><a href="#questions">Questions</a>
+</nav>
+
+<section id="flow">
+<h2>One tournament series, start to finish</h2>
+<div class="flow">
+<div class="row">
+<div class="stage"><b>Match code</b><span>Referee creates a private lobby; captains join with a code and a team password.</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="stage"><b>Check-in</b><span>Named players take fixed seats. Version and content hash checked.</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="stage key"><b>Tournament draft</b><span>Side choice, then sequential bans and picks with reserve time.</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="stage key"><b>Match</b><span>Pauses, remake window, held seats on disconnect.</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="stage"><b>Result</b><span>Referee confirms. JSON result and replay saved.</span></div>
+</div>
+<p class="loop">↺ Next game of a Bo3 or Bo5: sides swap or loser chooses, back to the draft</p>
+<div class="side">
+<div class="stage"><b>Observer feed</b><span>Full vision, delayed by a set time, sent only to observer seats.</span></div>
+<div class="stage"><b>Caster tools</b><span>Free camera, player cams, fog toggle, overlays.</span></div>
+<div class="stage"><b>Referee panel</b><span>Pause, remake, swap, force result, audit log. Works in every stage.</span></div>
+</div>
+<p class="cap">Solid boxes are the series itself; dashed boxes run alongside it. Teal stages need the most new work.</p>
+</div>
+</section>
+
+<section id="today">
+<h2>What the code already gives us</h2>
+<p>From reading <code>net/dedicated_server.gd</code>, <code>net/draft.gd</code> and <code>data/draft_rules.tres</code> on main:</p>
+<table class="stack">
+<thead><tr><th>Area</th><th>Today</th><th>Gap for competition</th></tr></thead>
+<tbody>
+<tr><td>Authority</td><td><span class="ok">Strong.</span> Clients only send orders; the server checks each one and runs the whole simulation.</td><td>None at the core. Keep it this way.</td></tr>
+<tr><td>Fog of war</td><td><span class="ok">Strong.</span> Each client gets only units its team can see, so map hacks have nothing to read.</td><td>Observers need a separate full-vision feed.</td></tr>
+<tr><td>Order spam</td><td>Token bucket: 20 orders a second, burst of 30.</td><td>Log rejected orders for the referee.</td></tr>
+<tr><td>Versioning</td><td><code>PROTOCOL_VERSION</code> check on hello.</td><td>Doesn't catch a changed champion or item file. Add a content hash.</td></tr>
+<tr><td>Lobby</td><td>One lobby per server process. First player in is leader and can force Start. Seats auto-assigned.</td><td><span class="no">No codes, passwords, names or fixed seats.</span></td></tr>
+<tr><td>Draft</td><td>Blind simultaneous bans (1 or 2 per team), then snake picks. 25 s bans, 30 s picks. Bots fill empty seats. Seedable RNG.</td><td>Competitive drafts are sequential and visible. Bots must be off.</td></tr>
+<tr><td>Disconnects</td><td>A bot takes the champion at once. Rejoining takes any free seat as "Player N".</td><td><span class="no">No held seat, no reconnect to the same champion, no pause.</span></td></tr>
+<tr><td>Spectating</td><td><span class="no">None.</span></td><td>Observer role and delay.</td></tr>
+<tr><td>Replays</td><td><span class="no">None.</span></td><td>Record the server's stream.</td></tr>
+<tr><td>Updates</td><td>Live server auto-updates from main.</td><td><span class="no">Unsafe mid-event.</span> Tournament servers must be pinned.</td></tr>
+<tr><td>Modes online</td><td>A code comment says online matches only know blue and red so far (the draft already handles three teams).</td><td>Confirm 3v3v3 online status before promising it for events.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="client">
+<h2>One client, not a separate exe</h2>
+<p>The standing rule is one main client for 5v5, 3v3v3 and The Spire. The competition client should follow it. Nothing in the list above needs code the main client can't carry, and a second exe means a second build to keep in step, which is exactly where version drift happens at events.</p>
+<table>
+<thead><tr><th>Option</th><th>For</th><th>Against</th></tr></thead>
+<tbody>
+<tr><td>Tournament mode in main client (recommended)</td><td>One build, one download. Scrims and practice use the same code as events. Fits the rule.</td><td>Tournament menus must stay hidden or clearly marked for casual players.</td></tr>
+<tr><td>Separate exe</td><td>Can strip casual features and lock settings hard.</td><td>Breaks the one-client rule. Two builds to test and ship.</td></tr>
+</tbody>
+</table>
+<p>The difference lives on the server side instead: the same server binary started with <code>--tournament</code> turns off auto-update, bots, mid-match joins and the leader's force-start, and turns on codes, the referee role and recording. If a locked-down build is ever needed for a LAN, it can be the same exe with a <code>--tournament-only</code> launch flag. Any exe names keep to the existing rule and never include "5v5-3v3v3".</p>
+</section>
+
+<section id="lobby">
+<h2>Private lobbies and match codes</h2>
+<ul>
+<li>A referee creates a match from the referee panel and gets a short code (for example <code>K7QD-2M</code>) plus one password per team.</li>
+<li>Players enter the code, choose their team with its password, and type a display name. Seats are fixed once checked in; the server remembers each player by a per-match token, so a reconnect goes back to the same seat and champion.</li>
+<li>Observer and referee seats join with their own passwords and never count toward teams.</li>
+<li>Today one server process runs one lobby. For a small event that's fine: run several tournament processes on different ports on the Vultr box, one per match. A lobby router that runs many matches in one process can come later.</li>
+<li>Captains set ready; only the referee starts the draft.</li>
+</ul>
+</section>
+
+<section id="patch">
+<h2>Locked patch and roster</h2>
+<ul>
+<li>Each event names a release tag (for example <code>tournament-2026.12</code>). Tournament servers build from that tag and stay on it until the event ends.</li>
+<li>On hello the client sends its protocol version and a hash of the champion, item and map data. A mismatch is refused with the tag name, so players know which build to get.</li>
+<li>The event config lists the legal champion pool. Champions that are disabled, on the BETA branch (Nebula-Touched content) or newly released can be left out. Nothing from <code>beta/nebula-touched</code> appears in competition until it merges to main and an event opts in.</li>
+<li>The event config also fixes the mode, map, team size, draft format and series length, so a referee can't start the wrong thing.</li>
+</ul>
+</section>
+
+<section id="draft">
+<h2>Tournament draft</h2>
+<p><code>Draft</code> is already a clean state machine with no networking, so a new turn list fits without touching the server code much. Proposal for a new tournament format beside the existing casual one:</p>
+<h3>5v5 (Relay Prime)</h3>
+<ul>
+<li>Side choice first: higher seed, coin flip, or loser of the previous game picks.</li>
+<li>Ban phase 1: A B A B A B, one at a time and visible.</li>
+<li>Pick phase 1: A, B B, A A, B.</li>
+<li>Ban phase 2: B A B A.</li>
+<li>Pick phase 2: B, A A, B.</li>
+<li>Each turn has its own timer plus a per-team reserve (for example 60 s across the draft). A timed-out ban is skipped; a timed-out pick uses the hover, else the referee decides (no random pick in competition).</li>
+<li>Swap phase at the end: teammates trade champions before load-in.</li>
+</ul>
+<h3>3v3v3 (The Delta)</h3>
+<ul>
+<li>Sequential bans one per team in rotation, two rounds, then snake picks starting with the team chosen by seed. The existing three-team snake order already covers the picks.</li>
+</ul>
+<h3>The Spire</h3>
+<ul>
+<li>Format to be decided with Ryan (see questions). Default to the 5v5 format scaled to its team size.</li>
+</ul>
+<h3>Series options</h3>
+<ul>
+<li>Bo1, Bo3 or Bo5. Optional fearless rule: a champion a team played earlier in the series is locked for that team.</li>
+<li>Broadcast draft overlay for casters: picks, bans, timers and reserve, from the observer feed.</li>
+</ul>
+</section>
+
+<section id="rules">
+<h2>Pause, remake and disconnect rules</h2>
+<p>The server needs a real pause: freeze the simulation tick, keep sending snapshots so clients stay connected, and show a pause banner with who paused and the time left.</p>
+<table class="stack">
+<thead><tr><th>Rule</th><th>Proposed default</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Team pause</td><td>3 pauses per team per game, 5 minutes total</td><td>Takes effect at once. Either team can resume after 30 s with a 5 s countdown.</td></tr>
+<tr><td>Disconnect pause</td><td>Automatic when a player drops</td><td>The champion stands still and is invulnerable only if the event chooses that; otherwise it just stops. No bot takes over in competition.</td></tr>
+<tr><td>Referee pause</td><td>Unlimited</td><td>Only the referee can resume.</td></tr>
+<tr><td>Remake</td><td>Before 3:00 of game time, before first champion kill</td><td>Referee confirms. Same draft, same sides.</td></tr>
+<tr><td>Reconnect</td><td>Same seat, same champion, same items</td><td>Uses the per-match token from check-in.</td></tr>
+<tr><td>Bug restore</td><td>Not in phase 1</td><td>Restoring a game state is hard; the event rules can call for a remake or a replay instead.</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="spectate">
+<h2>Spectator and caster mode</h2>
+<ul>
+<li>A new observer role on the server. Observers get every unit, every team's vision and every scoreboard, which is a third feed beside the per-team ones.</li>
+<li>The observer feed is buffered on the server and sent with a delay set per event (for example 2 minutes for online events, 0 for a LAN with no audience in the room). Team clients never get the observer feed, so ghosting off the broadcast is the only risk the delay has to cover.</li>
+<li>Caster client, inside the main client: free camera, follow any player, fog view per team or none, toggleable HUD panels (team gold, items, objective timers, kill feed), and a clean mode for broadcast capture.</li>
+<li>A small separate overlay screen (or a local web page) can come later for stream graphics.</li>
+</ul>
+</section>
+
+<section id="replays">
+<h2>Replays</h2>
+<p>The game sim isn't built to be deterministic, so the simple route is to record what the observer feed already sends: spawns, snapshots, effects, deaths and roster updates, with tick numbers, written to one compressed file per game.</p>
+<ul>
+<li>Playback reuses <code>net/client_world.gd</code>, which already draws the world from these messages. A replay player feeds it from the file instead of the network, with play, pause, speed and seek (seek by jumping to the nearest full snapshot; the server already sends every unit at least every 15 ticks).</li>
+<li>Replays are tied to the release tag. Old replays need the old build; that is acceptable for a first version.</li>
+<li>Referees can mark moments in the replay during the game (disputes, bugs).</li>
+</ul>
+</section>
+
+<section id="referee">
+<h2>Referee and admin panel</h2>
+<p>A referee role in the main client, unlocked with the event's referee password. Every action is written to an audit log with game time.</p>
+<ul>
+<li>Create match, show codes and passwords, see who has checked in.</li>
+<li>Move or kick players, lock seats, start the draft, restart a draft turn.</li>
+<li>Pause and resume, approve a remake, end the game with a chosen winner (for forfeits and disputes).</li>
+<li>See connection health per player: ping, packet loss, rejected orders.</li>
+<li>Confirm the result before it is exported.</li>
+</ul>
+<p>The same commands should also work from the server console, so a headless server can be run without a referee client in an emergency.</p>
+</section>
+
+<section id="integrity">
+<h2>Integrity and anti-cheat</h2>
+<ul>
+<li><b>Keep:</b> server authority, fog-filtered snapshots and order rate limits. These rule out map hacks, speed hacks and item hacks by design.</li>
+<li><b>Add:</b> content hash on hello, per-match player tokens, observer delay, and a server log of every order with timestamps so a referee can review suspicious play after the fact.</li>
+<li><b>Limits:</b> input scripting and macros can't be fully stopped by a server-authoritative design. The order log makes them reviewable; client-side anti-cheat software is out of scope for now.</li>
+<li><b>Admin safety:</b> referee and observer passwords are per event and never travel in the match code.</li>
+</ul>
+</section>
+
+<section id="results">
+<h2>Results, stats export and brackets</h2>
+<p>At the end of each game the tournament server writes one JSON file and can optionally post it to a web address set in the event config.</p>
+<table class="stack">
+<thead><tr><th>Group</th><th>Fields</th></tr></thead>
+<tbody>
+<tr><td>Match</td><td>Event, match code, release tag, mode, map, game number in series, start time, duration, winner, remake or forfeit flag.</td></tr>
+<tr><td>Draft</td><td>Sides, bans and picks in order, time used per turn.</td></tr>
+<tr><td>Per player</td><td>Name, team, champion, kills, deaths, assists, level, gold, items, damage dealt and taken, healing, objectives.</td></tr>
+<tr><td>Timeline</td><td>Kills and objectives with game time, team gold every minute.</td></tr>
+<tr><td>Admin</td><td>Pauses with who and how long, referee actions, replay file name.</td></tr>
+</tbody>
+</table>
+<p>Bracket sites like start.gg and Challonge take results through their own APIs. Phase 3 can add a small adapter that reads the JSON and reports the score; until then the referee enters scores by hand from the result screen.</p>
+</section>
+
+<section id="phases">
+<h2>Phases</h2>
+<div class="ph"><b>Phase 1</b><ul><li>Tournament server flag, pinned to a release tag, no auto-update, no bots, no mid-match joins.</li><li>Match codes, team passwords, names, fixed seats, reconnect to the same champion.</li><li>Tournament draft format for 5v5, side choice, Bo1/Bo3/Bo5.</li><li>Pause, disconnect pause and remake.</li><li>JSON result file. Referee commands from the server console.</li></ul></div>
+<div class="ph"><b>Phase 2</b><ul><li>Observer role with full vision and delay.</li><li>Caster camera and HUD toggles, draft overlay.</li><li>Referee panel in the client, audit log, connection health.</li><li>Content hash check and order log.</li><li>3v3v3 and The Spire draft formats.</li></ul></div>
+<div class="ph"><b>Phase 3</b><ul><li>Replay recording and playback with seek.</li><li>Fearless draft option.</li><li>Bracket adapter and result webhook.</li><li>Many matches per server process.</li></ul></div>
+</section>
+
+<section id="questions">
+<h2>Questions for Ryan</h2>
+<ol class="q">
+<li>Is "competition client" meant as an esports or tournament build, as read here, or something else (for example ranked matchmaking)?</li>
+<li>Which modes should be competitive first? This plan assumes 5v5 on Relay Prime, then 3v3v3 and The Spire.</li>
+<li>Is a mode in the main client right, or do you want a separate locked exe for LAN events?</li>
+<li>What draft should The Spire use, and what team size?</li>
+<li>Online events with an audience, LAN events, or both? That sets the default observer delay.</li>
+<li>Should tournament servers run on the same Vultr box as the live server, or a separate one during events?</li>
+</ol>
+</section>
+
+</div>
+</body>
+</html>
