@@ -118,3 +118,20 @@ func attack_style() -> String:
 
 func class_and_style() -> String:
 	return "%s · %s" % [champion_class, attack_style()]
+
+
+## Abilities in the order shown by the browser and draft hover card.
+func inspection_entries() -> Array:
+	var entries := []
+	if passive != null:
+		entries.append(passive)
+	for ability in abilities:
+		if ability != null:
+			entries.append(ability)
+	for ability in abilities:
+		if ability != null and ability.form_variant != null:
+			entries.append(ability.form_variant)
+	for ability in brood_variants:
+		if ability != null:
+			entries.append(ability)
+	return entries
