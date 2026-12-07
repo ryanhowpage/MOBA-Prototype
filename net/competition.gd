@@ -13,8 +13,8 @@ extends RefCounted
 ##     a fresh one.
 ##   - Pauses: in a tournament draft match (or with --pauses), each team may
 ##     pause `pauses_per_team` times a game, for at most `pause_budget`
-##     seconds in all. The pausing team or a referee can resume at any time;
-##     the other team after `pause_min` seconds. Resuming counts down
+##     seconds in all in unofficial matches. The pausing team or a referee can resume at any time;
+##     in unofficial matches the other team may resume after `pause_min` seconds. Resuming counts down
 ##     RESUME_COUNTDOWN seconds first. A team out of pause time is resumed.
 ##   - Results: every finished match is written as JSON to `results_dir`
 ##     (format, map, team names, draft, winner, series score, every player's
@@ -24,6 +24,14 @@ extends RefCounted
 ##     referee (pause and resume any time, change every lobby setting).
 ## Server options: --tournament (tournament draft and pauses), --pauses,
 ## --series=3, --team-names=Name1,Name2[,Name3], --password=X,
+## --spectator-delay=SECONDS buffers the spectator feed (0 to 600). A
+## referee can change it live. Zero flushes the queue. Referees watch live.
+## --official removes the team pause time budget and opponent resume right.
+## It defaults on for tournament matches. Teams keep their pause count.
+## --fearless / --no-fearless override team-only pick locks (on by default in
+## tournament best-of-three and best-of-five series). Held seats remain human.
+## Referees can remake before three minutes and the first kill, or at any
+## time for a game-breaking bug. A referee may also set a winner.
 ## --admin-password=Y, --results-dir=PATH (default user://results).
 
 const FORMAT_STANDARD := "standard"
@@ -40,7 +48,17 @@ var team_names: Array = ["", "", ""]
 var series_length := 1
 var series_wins: Array = [0, 0, 0]
 var series_over := false
+var used_voyagers: Array = [[], [], []]
+var _official_override = null
+var official: bool:
+	get:
+		return draft_format == FORMAT_TOURNAMENT if _official_override == null else bool(_official_override)
+var _fearless_override = null
+var fearless: bool:
+	get:
+		return draft_format == FORMAT_TOURNAMENT and (series_length > 1 if _fearless_override == null else bool(_fearless_override))
 var games_played := 0
+var spectator_delay := 0.0
 var pauses_per_team := 3
 var pause_budget := 300.0
 var pause_min := 30.0
@@ -65,6 +83,12 @@ func read_arg(key: String, value: String) -> bool:
 	match key:
 		"tournament":
 			draft_format = FORMAT_TOURNAMENT
+		"spectator-delay":
+			spectator_delay = clampf(value.to_float(), 0.0, 600.0)
+		"official", "no-official":
+			_official_override = key == "official"
+		"fearless", "no-fearless":
+			_fearless_override = key == "fearless"
 		"pauses":
 			pauses_always = true
 		"series":
@@ -121,12 +145,22 @@ func wins_needed() -> int:
 ## true if anything changed.
 func set_rules(rules: Dictionary) -> bool:
 	var changed := false
+	var delay = rules.get("spectator_delay")
+	if (delay is float or delay is int) and is_finite(float(delay)) and delay >= 0 and delay <= 600 and float(delay) != spectator_delay:
+		spectator_delay = float(delay)
+		changed = true
 	if rules.has("draft") and str(rules.draft) in FORMATS and str(rules.draft) != draft_format:
 		draft_format = str(rules.draft)
 		changed = true
 	if rules.has("series") and int(rules.series) in SERIES_LENGTHS and int(rules.series) != series_length:
 		series_length = int(rules.series)
 		reset_series()
+		changed = true
+	if rules.get("official") is bool and rules.official != official:
+		_official_override = rules.official
+		changed = true
+	if rules.get("fearless") is bool and rules.fearless != fearless:
+		_fearless_override = rules.fearless
 		changed = true
 	if rules.has("pauses") and bool(rules.pauses) != pauses_always:
 		pauses_always = bool(rules.pauses)
@@ -141,6 +175,7 @@ func set_rules(rules: Dictionary) -> bool:
 
 
 func reset_series() -> void:
+	used_voyagers = [[], [], []]
 	series_wins = [0, 0, 0]
 	series_over = false
 	games_played = 0
@@ -164,7 +199,7 @@ func on_match_start() -> void:
 
 
 func pauses_allowed() -> bool:
-	return draft_format == FORMAT_TOURNAMENT or pauses_always
+	return official or draft_format == FORMAT_TOURNAMENT or pauses_always
 
 
 ## `who` on `team` (-1 for a referee) asks to pause. Returns "" or why not.
@@ -178,7 +213,7 @@ func try_pause(team: int, who: String, admin: bool) -> String:
 			return "Only players and referees can pause."
 		if pauses_used[team] >= pauses_per_team:
 			return "Your team has used all %d pauses this game." % pauses_per_team
-		if pause_seconds_used[team] >= pause_budget:
+		if not official and pause_seconds_used[team] >= pause_budget:
 			return "Your team has no pause time left."
 		pauses_used[team] += 1
 	paused = true
@@ -198,6 +233,8 @@ func try_resume(team: int, admin: bool) -> String:
 	if not admin:
 		if paused_team < 0:
 			return "A referee paused the match; only a referee can resume it."
+		if official and team != paused_team:
+			return "Only the pausing team or a referee can resume an official match."
 		if team != paused_team and pause_elapsed < pause_min:
 			return "The other team can resume after %d s." % int(pause_min)
 	resume_left = RESUME_COUNTDOWN
@@ -222,7 +259,7 @@ func tick(delta: float) -> String:
 	pause_elapsed += delta
 	if paused_team >= 0:
 		pause_seconds_used[paused_team] += delta
-		if pause_seconds_used[paused_team] >= pause_budget:
+		if not official and pause_seconds_used[paused_team] >= pause_budget:
 			resume_left = RESUME_COUNTDOWN
 			return "out_of_time"
 	return ""
@@ -230,12 +267,18 @@ func tick(delta: float) -> String:
 
 ## Counts a finished game toward the series. Returns a line for everyone
 ## ("Team wins the series 2-1"), or "".
-func on_match_won(team: int) -> String:
+func on_match_won(team: int, picks: Array = []) -> String:
+	if draft_format == FORMAT_TOURNAMENT:
+		for t in picks.size():
+			for champ in picks[t]:
+				if champ != null and champ.resource_path not in used_voyagers[t]:
+					used_voyagers[t].append(champ.resource_path)
 	games_played += 1
 	if team < 0 or team >= series_wins.size():
 		return ""
 	series_wins[team] += 1
 	if series_length <= 1:
+		series_over = draft_format == FORMAT_TOURNAMENT
 		return ""
 	if series_wins[team] >= wins_needed():
 		series_over = true
@@ -259,13 +302,44 @@ func display_name(team: int) -> String:
 
 ## What every client is told (inside the lobby message, under "comp").
 func state() -> Dictionary:
-	return {"draft": draft_format, "team_names": team_names.duplicate(),
+	return {"spectator_delay": spectator_delay, "official": official, "fearless": fearless, "draft": draft_format, "team_names": team_names.duplicate(),
 		"series": series_length, "series_wins": series_wins.duplicate(), "series_over": series_over,
 		"games": games_played, "pauses_allowed": pauses_allowed(), "pauses_per_team": pauses_per_team,
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
 		"paused": paused, "paused_team": paused_team, "paused_by": paused_by,
 		"pause_elapsed": pause_elapsed, "resume_left": resume_left,
 		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate()}
+
+
+## A referee can remake freely before three minutes and the first kill.
+## Later remakes require the explicit game-breaking bug reason.
+static func remake_allowed(seconds: float, voyager_killed: bool, reason: String) -> bool:
+	return reason == "bug" or (seconds < 180.0 and not voyager_killed)
+
+
+## Save an abandoned match separately from scored results, plus an audit
+## entry naming the referee. A failed audit leaves no partial result file.
+func write_bug_remake(info: Dictionary, referee: String) -> bool:
+	info.winner = null
+	info.winner_name = ""
+	info.erase("placement")
+	info.decided_by = "remake"
+	info.remake_reason = "bug"
+	info.referee = referee
+	var path := write_result(info)
+	if path.is_empty():
+		return false
+	var audit_path := results_dir.path_join("remakes.jsonl")
+	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(audit_path) else FileAccess.WRITE
+	var audit := FileAccess.open(audit_path, mode)
+	if audit == null:
+		DirAccess.remove_absolute(path)
+		return false
+	audit.seek_end()
+	audit.store_line(JSON.stringify({"at": info.finished_at, "result": path.get_file(),
+		"match_time": info.duration_seconds, "reason": info.remake_reason, "referee": referee}))
+	audit.close()
+	return true
 
 
 ## Writes one finished match to results_dir as JSON. Returns the file path,
@@ -277,6 +351,8 @@ func write_result(info: Dictionary) -> String:
 		return ""
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
 	var path := "%s/match_%s_g%d.json" % [dir, stamp, games_played]
+	if info.get("decided_by") == "remake":
+		path = "%s/remake_%s_%d.json" % [dir, stamp, Time.get_ticks_usec()]
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_warning("Competition: can't write %s" % path)

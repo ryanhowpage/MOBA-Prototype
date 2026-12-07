@@ -161,13 +161,38 @@ everyone goes back to the lobby (same seats) for the next draft.
   Multiplayer screen's Password field); `--admin-password=Y` makes whoever
   joins with it a **referee**, who can change every lobby setting, start, and
   pause or resume at any time (with no referee online the lobby leader holds
-  those rights). In the lobby the competition row sets the draft (Standard
+  lobby settings rights). In the lobby the competition row sets the draft (Standard
   or Tournament), the series length and team names, and resets the series.
-  **Pause:** F9 (rebindable) pauses a match for your team: 3 pauses and 5
-  minutes a team per game in a tournament draft (`--pauses` allows them in
-  standard drafts too, `--pause-seconds=N` changes the time). The world and
+  Tournament matches require a player in every seat. All players can ready up,
+  or a referee can start a full lobby. On The Delta, Red picks once before the
+  visible bans. Blue, Red and Green ban in that order and then in reverse.
+  Picks continue Blue, Green twice, Red, Blue, Red, Blue, Green.
+  Every tournament pick turn lasts 65 seconds, with 60 seconds of reserve
+  per team each draft. An expired pick locks a legal hover. With no legal
+  hover, the draft pauses until the player locks or a referee selects Resume
+  Draft to restart the pick timer. Fearless teams must use different Voyagers
+  across finished games.
+  Fearless defaults on in tournament best-of-three and best-of-five series.
+  Use `--fearless` or `--no-fearless` to override it.
+  A disconnect holds the seat under the player's name and pauses an active
+  match. Rejoin with that name and the match password. A referee can resume,
+  remake with the same picks, spells and sides before three minutes and the
+  first Voyager kill, or declare a winner. At any time, a referee can remake
+  for a game-breaking bug with reason `bug`. The server writes a separate
+  result and a `remakes.jsonl` audit entry. A remake earns no series credit.
+  Delta results include placement, reactor captures and cores credited by
+  total damage to the eliminated team's towers, gates and core.
+  Referees can set Spectator Delay between matches or live (0 to 600 seconds).
+  Set it to zero to flush queued updates and use the broadcast stream's own
+  delay. Spectating referees always receive a live view.
+  **Pause:** F9 pauses a match for your team. Tournament games are official
+  by default. Each team has three pauses with unlimited time. Only that team
+  or a referee can resume. Use `--official` to enable these rules explicitly
+  or `--no-official` to use the five-minute team budget. In unofficial games,
+  `--pauses` enables pauses in standard draft and `--pause-seconds=N` sets
+  the team budget. The world and
   the clock freeze and orders are refused; the pausing team resumes at any
-  time, the other team after 30 s, and play restarts after a 3 s count. A
+  time, the other team after 30 s in unofficial matches, and play restarts after a 3 s count. A
   referee's pause only a referee can lift. **Results:** every finished match
   is written as JSON (map, team names, draft picks and bans, winner, series
   score, pauses and every player's stats) to `--results-dir` (default the

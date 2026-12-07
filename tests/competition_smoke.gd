@@ -27,6 +27,8 @@ func _ready() -> void:
 	_test_names_and_passwords()
 	_test_pauses()
 	_test_series_and_results()
+	_test_bug_remake()
+	_test_delta_result()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -83,16 +85,18 @@ func _test_visible_bans() -> void:
 
 func _test_full_draft(teams: int, size: int) -> void:
 	var d := _new(teams, size)
-	d.set_human(0, 0, true, 11, "Human")
+	for team in teams:
+		for seat in size:
+			d.set_human(team, seat, true, 10 + team * size + seat)
 	d.start()
 	var t := 0.0
 	while not d.is_done() and t < 2000.0:
 		var act := d.active_slots()
 		for slot in act:
-			if slot.team == 0 and (slot.ban >= 0 or slot.seat == 0):
-				for c in _pool:
-					if d.is_free(c) and d.lock(0, 0, c) == "":
-						break
+			var seat: int = slot.ban % size if slot.ban >= 0 else slot.seat
+			for c in _pool:
+				if d.is_free(c) and d.lock(slot.team, seat, c) == "":
+					break
 		d.tick(0.5)
 		t += 0.5
 	_check(d.is_done(), "%d teams of %d: the tournament draft finishes" % [teams, size])
@@ -114,11 +118,11 @@ func _test_full_draft(teams: int, size: int) -> void:
 
 func _test_order_delta() -> void:
 	var d := _new(3, 3)
-	var want := "bA bB bC pA pB pCC pB pA bC bB bA pB pC"
+	var want := "pB bA bB bC bC bB bA pA pCC pB pA pB pA pC"
 	var got := _order_text(d)
 	# Bans: 2 each for three Voyagers a team (1 per phase).
 	_check(d.bans[0].size() == 2, "The Delta: two bans each")
-	_check(got.begins_with("bA bB bC pA pB pCC pB pA bC bB bA"), "The Delta order: %s" % got)
+	_check(got == want, "The Delta order: %s" % got)
 
 
 func _test_names_and_passwords() -> void:
@@ -159,6 +163,7 @@ func _test_pauses() -> void:
 		_tick(c, Competition.RESUME_COUNTDOWN + 0.2)
 	_check(c.try_pause(0, "A", false) != "", "a team has %d pauses a game" % c.pauses_per_team)
 	c.on_match_start()
+	c.set_rules({"official": false})
 	c.pause_budget = 10.0
 	c.try_pause(1, "B", false)
 	var said := ""
@@ -177,6 +182,16 @@ func _tick(c: Competition, seconds: float) -> void:
 
 
 func _test_series_and_results() -> void:
+	var series := Competition.new()
+	series.read_arg("series", "3")
+	series.read_arg("tournament", "")
+	_check(series.fearless and series.official, "tournament series defaults")
+	series.on_match_won(0, [[_pool[0]], [_pool[1]]])
+	_check(series.used_voyagers[0] == [_pool[0].resource_path], "finished picks belong to their team slot")
+	series.reset_series()
+	_check(series.used_voyagers == [[], [], []], "a fresh series clears every lock")
+	series.read_arg("no-fearless", "")
+	_check(not series.fearless and series.set_rules({"fearless": true}) and series.fearless, "server and referee fearless overrides")
 	var c := Competition.new()
 	c.series_length = 3
 	c.team_names = ["Comets", "Void Eaters", ""]
@@ -192,3 +207,33 @@ func _test_series_and_results() -> void:
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	_check(parsed is Dictionary and int(parsed.winner) == 0, "and reads back as JSON")
 	DirAccess.remove_absolute(path)
+
+
+func _test_bug_remake() -> void:
+	_check(Competition.remake_allowed(179.9, false, "") and not Competition.remake_allowed(180.0, false, ""), "early remake ends at three minutes")
+	_check(not Competition.remake_allowed(1.0, true, "") and Competition.remake_allowed(900.0, true, "bug"), "only a bug reason permits a late remake")
+	var c := Competition.new()
+	c.results_dir = "user://test_bug_remake_%d" % Time.get_ticks_usec()
+	var info := {"finished_at": "test", "duration_seconds": 900.0, "winner": -1}
+	_check(c.write_bug_remake(info, "Ref"), "bug remake writes its result and audit entry")
+	var audit = JSON.parse_string(FileAccess.get_file_as_string(c.results_dir.path_join("remakes.jsonl")))
+	if audit is Dictionary:
+		var result = JSON.parse_string(FileAccess.get_file_as_string(c.results_dir.path_join(audit.result)))
+		_check(audit.reason == "bug" and audit.referee == "Ref" and result.remake_reason == "bug" and result.winner == null and c.games_played == 0, "bug remake has an audit trail and no scored game")
+	for file in DirAccess.get_files_at(c.results_dir):
+		DirAccess.remove_absolute(c.results_dir.path_join(file))
+	DirAccess.remove_absolute(c.results_dir)
+
+
+func _test_delta_result() -> void:
+	var server := DedicatedServer.new()
+	server.map_id = MatchSetup.MAP_DELTA
+	server._structure_damage = [{}, {0: 20.0, 2: 80.0}, {0: 75.0, 1: 25.0}]
+	server._reactor_captures = [2, 0, 1]
+	Game.eliminated = [1, 2]
+	var result := server._result_info(0, [])
+	_check(result.placement == [0, 2, 1], "first eliminated places last on The Delta")
+	_check(result.teams[2].cores_credited == 1 and result.teams[0].cores_credited == 1 and result.teams[1].cores_credited == 0, "each core belongs to the highest structure damage team")
+	_check(result.teams[0].reactor_captures == 2 and result.teams[2].reactor_captures == 1, "Delta results preserve reactor counts")
+	Game.eliminated.clear()
+	server.free()
