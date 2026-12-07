@@ -106,5 +106,13 @@ func _ready() -> void:
 	EclipseKits.add_eclipse(umbra, 100.0)
 	check(is_zero_approx(umbra.shield) and is_zero_approx(umbra.shield_time), "Eclipse under a lock adds nothing and doesn't refresh (%.1f, %.1f s)" % [umbra.shield, umbra.shield_time])
 
+	# At the cap under a lock, a stacking shield doesn't last longer.
+	reset(glass)
+	glass.shield = 50.0
+	glass.shield_time = 1.0
+	glass.add_heal_cut("test_cut", 1.0, 5.0, null, true, true)
+	glass.add_shield(20.0, 4.0, glass, 50.0)
+	check(is_equal_approx(glass.shield_time, 1.0), "a locked stacking shield at its cap isn't refreshed (%.1f s)" % glass.shield_time)
+
 	print("FAILED: %d failure(s)" % failures if failures > 0 else "ALL PASSED")
 	get_tree().quit(1 if failures > 0 else 0)

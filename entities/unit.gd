@@ -952,12 +952,14 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive:
 		return 0.0
+	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:
-		shield_time = maxf(shield_time, duration)
+		if mult > 0.0:
+			shield_time = maxf(shield_time, duration)
 		return 0.0
 	var raw := minf(amount, room)
-	var gained := minf(amount * shield_gain_mult(), room)
+	var gained := minf(amount * mult, room)
 	if gained < raw:
 		_note_cut(raw - gained, true)
 	if gained <= 0.0:
@@ -967,7 +969,18 @@ func add_shield(amount: float, duration: float, source = null, cap := INF, show 
 	MatchStats.record_shield(source, self, gained)
 	if show:
 		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": gained})
+	if linked_time > 0.0 and not _echoing:
+		# Paired: Ansible's Linked ally gets a share, as with grant_shield.
+		# The guard stops two paired Voyagers echoing back and forth.
+		_echoing = true
+		CrewPassives.echo(self, gained, "shield")
+		_echoing = false
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
 	return gained
+
+
+static var _echoing := false
 
 
 func _on_damaged(_amount: float, _source) -> void:

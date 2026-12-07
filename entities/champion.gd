@@ -682,8 +682,9 @@ func collect_debris() -> void:
 		return
 	var per := p.amount_for(self)
 	if passive_stacks >= maxi(p.count, 1):
-		# Full: the shield just lasts longer.
-		shield_time = maxf(shield_time, p.duration)
+		# Full: the shield just lasts longer (not while shield-locked).
+		if shield_gain_mult() > 0.0:
+			shield_time = maxf(shield_time, p.duration)
 	else:
 		passive_stacks += 1
 		add_shield(per, p.duration, self)
