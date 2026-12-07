@@ -18,6 +18,28 @@ extends Resource
 ## per stack), and a 2.5 m splash for half the shot (135).
 
 const PATH := "res://data/tower_rules.tres"
+const OUTER := 0
+const INNER := 1
+const CORE := 2
+
+
+## `arr`'s value for `tier` (clamped to the last entry).
+static func per_tier(arr: PackedFloat32Array, tier: int, fallback: float) -> float:
+	if arr.is_empty():
+		return fallback
+	return arr[clampi(tier, 0, arr.size() - 1)]
+
+@export_group("Tower stats")
+## Per tier, in order [outer, inner, core]: a tower's health, energy damage per
+## shot and attack range (meters). Inner towers are every lane tower behind
+## the first; core towers guard the core. Deeper towers are tougher so a team
+## that's behind can hold its base and fight back.
+@export var tower_hp := PackedFloat32Array([2500.0, 2500.0, 2500.0])
+@export var tower_damage := PackedFloat32Array([150.0, 150.0, 150.0])
+@export var tower_range := PackedFloat32Array([6.5, 6.5, 6.5])
+@export var tower_armor := 40.0
+@export var tower_energy_resist := 40.0
+@export var tower_attack_speed := 0.85
 
 @export_group("Structure rewards")
 ## Gold value of a fresh tower. Recaptured towers use their separate reward.

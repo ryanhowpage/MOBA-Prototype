@@ -94,7 +94,7 @@ static func build(parent: Node3D) -> Dictionary:
 		outer.global_position = Vector3(side * OUTER_X, 0, 0)
 
 		var inner := Tower.new()
-		inner.configure(t)
+		inner.configure(t, TowerRules.INNER)
 		inner.prerequisite = outer
 		parent.add_child(inner)
 		inner.global_position = Vector3(side * INNER_X, 0, 0)
@@ -112,7 +112,7 @@ static func build(parent: Node3D) -> Dictionary:
 		var core_towers: Array = []
 		for z in [-CORE_TOWER_Z, CORE_TOWER_Z]:
 			var ct := Tower.new()
-			ct.configure(t)
+			ct.configure(t, TowerRules.CORE)
 			ct.prerequisite = gate
 			parent.add_child(ct)
 			ct.global_position = Vector3(side * CORE_TOWER_X, 0, z)
