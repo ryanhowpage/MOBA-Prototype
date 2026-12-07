@@ -1579,6 +1579,50 @@ GLYPHS.update({
 })
 
 
+
+# Stowaway: Drifter wave ambusher. Crate slats (CRT), magenta knife glow (accent).
+CRT = "#C9B8D6"
+HOOD = "M0,-22 Q16,-22 18,-4 L18,14 L-18,14 L-18,-4 Q-16,-22 0,-22 Z"
+KNIFE = "M0,0 L6,-34 Q18,-44 14,-56 Q10,-44 -2,-38 L-6,0 Z"
+GLYPHS.update({
+# Free Ride: a hooded figure curled inside an open cargo crate, eye-lights glowing.
+"stowaway_passive":
+  S('<path d="M22,62 L106,62 L100,108 L28,108 Z"/>', 3)
+  + L('<path d="M30,76 L98,76 M32,92 L96,92"/>', 2, CRT)
+  + G(S(f'<path d="{HOOD}"/>', 3), "translate(64,48) scale(0.95)")
+  + DOT(58, 46, 2.6, "ACC") + DOT(70, 46, 2.6, "ACC")
+  + L('<path d="M22,62 L12,48 M106,62 L116,48"/>', 3, CRT),
+# Gut Hook: a hooked knife with two magenta crescent slashes.
+"stowaway_q":
+  G(S(f'<path d="{KNIFE}"/>', 2.4), "translate(36,112) rotate(28) scale(1.5)")
+  + L('<path d="M58,30 Q92,34 100,66"/>', 4, "ACC")
+  + L('<path d="M50,46 Q80,52 86,80"/>', 3, "ACC")
+  + L('<path d="M60,24 L56,18 M102,70 L108,74"/>', 2, "WHT"),
+# Stow: a round hatch slamming shut over a crouched figure.
+"stowaway_w":
+  HALO(64, 64, 42)
+  + S('<circle cx="64" cy="64" r="34"/>', 3)
+  + f'<g opacity="0.5">{S("<path d=\"M50,80 Q50,58 64,56 Q78,58 78,80 Z\"/>", 2)}</g>'
+  + L('<path d="M30,64 L98,64"/>', 4, "ACC")
+  + L('<path d="M64,30 L64,40 M40,40 L46,46 M88,40 L82,46"/>', 2.4, "WHT")
+  + DOT(64, 64, 5, "WHT"),
+# Jump Ship: a figure leaping out of a crate along a magenta arc.
+"stowaway_e":
+  S('<path d="M10,84 L50,84 L50,116 L10,116 Z"/>', 3)
+  + L('<path d="M14,96 L46,96 M14,106 L46,106"/>', 2, CRT)
+  + L('<path d="M32,80 Q52,22 96,40"/>', 3.5, "ACC")
+  + G(S(f'<path d="{HOOD}"/>', 3), "translate(92,44) rotate(30) scale(0.7)")
+  + L('<path d="M20,80 L14,70 M44,80 L52,70"/>', 2.4, "WHT"),
+# Breakout: a crate bursting apart under a target reticle.
+"stowaway_r":
+  RING(64, 34, 18, 3, "ACC") + L('<path d="M64,10 L64,20 M64,48 L64,58 M40,34 L50,34 M78,34 L88,34"/>', 2.4, "WHT")
+  + S('<path d="M30,76 L54,70 L52,100 L28,104 Z"/>', 3)
+  + S('<path d="M74,70 L98,76 L100,104 L76,100 Z"/>', 3)
+  + L('<path d="M34,86 L50,82 M78,82 L94,86"/>', 2, CRT)
+  + F(star(64, 82, 14, 5, 8), "ACC")
+  + L('<path d="M20,64 L10,56 M108,64 L118,56 M64,62 L64,52"/>', 2.6, CRT),
+})
+
 # Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
 SIL = "#E8F0F2"
 GLYPHS.update({

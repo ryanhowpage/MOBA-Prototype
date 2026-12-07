@@ -68,6 +68,13 @@ const RECIPES := {
 	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
 	"drogue:R": ["4A5260", "FF8A3D", "reentry", "sigil", "nova", ""],
 	"passive:drogue": ["5A6474", "FFB070", "reentry", "", "ring", ""],
+	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
+	# hook-knife crescents, hatch slams and bursting crates.
+	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
+	"stowaway:W": ["8A5A9C", "E07BFF", "cargo", "", "implode", ""],
+	"stowaway:E": ["C45BE6", "FFFFFF", "cargo", "", "wings", ""],
+	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "reticle", "nova", ""],
+	"passive:stowaway": ["9A4AB8", "F0A8FF", "cargo", "", "ring", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],

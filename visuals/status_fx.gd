@@ -30,7 +30,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"overclocked",
-	"eclipsed", "shield_locked", "drop_marked"]
+	"eclipsed", "shield_locked", "drop_marked",
+	"stowed", "stow_carrying"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -101,6 +102,10 @@ const FLAGS2 := {
 	"shield_locked": [23, "shield_lock_time"],
 	# Drogue's Drop coming down on this unit (its warning ring follows it).
 	"drop_marked": [20, "drop_marked_until"],
+	# Stowaway riding inside a minion (on her), and the minion carrying her
+	# (bits 6-7 of the Sable/Ferrite/Redshift block, which they left unused).
+	"stowed": [6, "stow_left"],
+	"stow_carrying": [7, "stow_carry_left"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -144,6 +149,7 @@ const COLORS := {
 	"night": Color("5F7BFF"),
 	"dual": Color("FFE6A0"),
 	"drop_marked": Color("FF8A3D"),
+	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -277,7 +283,32 @@ static func active(u) -> Dictionary:
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
+	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
+		on.erase("stow_carrying")
 	return on
+
+
+## Stowaway's carrier shimmer shows to her team (and spectators), and to an
+## enemy only when its own Voyager stands within STOW_SHIMMER_RANGE.
+const STOW_SHIMMER_RANGE := 6.0
+static func sees_stow(m) -> bool:
+	var viewer := Game.viewer_team()
+	if viewer < 0:
+		return true
+	var rider = m.get("stow_rider")
+	if rider != null and is_instance_valid(rider):
+		if rider.team == viewer:
+			return true
+	else:
+		# A puppet minion doesn't know its rider: an allied Voyager shown as
+		# stowed right on top of it is hers.
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.team == viewer and c.get("stow_left") != null \
+					and c.stow_left > 0.0 and Game.flat_dist(c.global_position, m.global_position) <= 1.0:
+				return true
+	var me = Game.player
+	return me != null and is_instance_valid(me) and me.alive \
+		and Game.flat_dist(me.global_position, m.global_position) <= STOW_SHIMMER_RANGE + m.radius
 
 
 ## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
@@ -885,6 +916,17 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"stowed":
+			# Stowaway inside a minion (her allies see it): a faint magenta
+			# ring where she hides.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 0.9,
+				"speed": 0.0, "size": 1.2 * sc})
+		"stow_carrying":
+			# The minion carrying Stowaway: a faint magenta shimmer rising off
+			# it and a small hatch glint over its head (readable combat).
+			_emit(n, {"tex": "petal", "col": Color(c, 0.5), "sphere": 0.45 * sc, "pos": chest * 0.6, "amount": 8,
+				"life": 0.8, "speed": 0.35, "dir": Vector3.UP, "spread": 25.0, "size": 0.12})
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.32, "shard", head + Vector3(0, 0.3, 0)))
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.

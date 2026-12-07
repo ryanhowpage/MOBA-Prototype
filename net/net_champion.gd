@@ -489,7 +489,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	var a: AbilityData = abilities.get(key)
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
-	if a != null and AbilityRunner.why_no_target(self, a, target_point) != "":
+	var recasting: bool = _recast_until.get(key, 0.0) > Game.match_time
+	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
@@ -632,7 +633,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		mana -= burst_mana_cost(key, a)
 	if a.is_burst():
 		_spend_burst(key, a)
-	elif a.charges <= 1 and not (a.kind == "paint" and _recast_until.get(key, 0.0) > Game.match_time):
+	elif a.charges <= 1 and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.kind == "paint" and a.recast_window > 0.0:

@@ -101,6 +101,10 @@ var stealthed := false
 ## Drogue's Drop is coming down on this unit until this match time (its
 ## warning ring follows it; synced as a status flag).
 var drop_marked_until := 0.0
+## Stowaway's Stow (StowawayKit): the Voyager riding inside this minion, and
+## seconds left on the ride (synced as a status flag: the carrier shimmers).
+var stow_rider = null
+var stow_carry_left := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -698,12 +702,22 @@ func _release_attack(t) -> void:
 	# The whole attack crits, empowered bonus included. Rolled now so a
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
-	if crit:
+	var forced := _forced_crit_mult(t)
+	if forced > 0.0:
+		crit = true
+		dmg *= maxf(forced, Crits.attack_mult(self))
+	elif crit:
 		dmg *= Crits.attack_mult(self)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	_deliver_attack(t, dmg, instant, echoes, empowered, crit)
+
+
+## A guaranteed crit for this attack (its multiplier, spent), or 0 for none
+## (Stowaway's Free Ride).
+func _forced_crit_mult(_t) -> float:
+	return 0.0
 
 
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:

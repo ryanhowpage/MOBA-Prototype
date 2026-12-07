@@ -470,6 +470,13 @@ def m_reentry(P, s):  # Drogue: a scorching re-entry rush with ember crackle and
     return mix(rush, crackle, at(flap, 0.26))
 
 
+def m_cargo(P, s):  # Stowaway: a hollow crate knock and a soft cloth rustle
+    knock = mix(osc(sweep(320, 180, 0.09), shape="sine") * perc(int(SR * 0.09), decay=0.03) * 0.5,
+                bandpass(noise(0.05), 500, 2500) * perc(int(SR * 0.05), decay=0.012) * 0.35)
+    rustle = bandpass(noise(0.18), 2500, 8000) * env(int(SR * 0.18), 0.02, 0.06, 0.4, 0.08) * 0.18
+    return mix(knock, at(rustle, 0.05))
+
+
 def _epoch_bell(f, d, decay):
     """A struck bell at fundamental f: inharmonic partials, the high ones
     dying first, so it rings rather than beeps."""
@@ -606,6 +613,7 @@ PROFILES = {
     "kessler":  dict(pitch=1.0, wave="fm", fmr=2.7, band=(1200, 8000), grit=2, tail=0.25, motif=m_scrap, mg=0.85),
     "payload":  dict(pitch=1.1, wave="fm", fmr=2.4, band=(1800, 8000), grit=2, tail=0.25, motif=m_designator, mg=0.85),
     "drogue":   dict(pitch=0.7, wave="saw", band=(600, 4500), grit=4, tail=0.2, motif=m_reentry, mg=0.85),
+    "stowaway": dict(pitch=1.25, wave="tri", band=(1500, 8000), grit=1, tail=0.18, motif=m_cargo, mg=0.8),
 }
 
 
@@ -1954,12 +1962,98 @@ def d_drogue(P):  # Drogue's death: the harness vents smoke, the chute spills ou
     return space(mix(vent, at(fall, 0.1), at(thud, 0.45), cloth), P["tail"] + 0.15, 1.2)
 
 
+def _slice(g=1.0, f0=5200.0):
+    """A wet knife slice: a bright swish with a short tearing edge."""
+    swish = bandpass(noise(0.09), sweep(f0 * 0.5, f0, 0.09), sweep(f0, f0 * 1.8, 0.09)) * env(int(SR * 0.09), 0.004, 0.03, 0.4, 0.04) * 0.6
+    tear = lp2(noise(0.05), 1800) * perc(int(SR * 0.05), decay=0.015) * 0.45
+    return mix(swish, at(tear, 0.03)) * g
+
+
+def _hatch(g=1.0, pitch=1.0):
+    """A metal hatch slam: a low clang with a ringing edge."""
+    clang = mix(osc(sweep(180 * pitch, 70 * pitch, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.08) * 0.9,
+                osc(np.full(int(SR * 0.35), 610.0 * pitch), shape="tri") * perc(int(SR * 0.35), decay=0.12) * 0.18,
+                bandpass(noise(0.06), 700, 4000) * perc(int(SR * 0.06), decay=0.015) * 0.6)
+    return clang * g
+
+
+def _crate(g=1.0):
+    """A crate bursting open: a cracking crunch and splinters tumbling."""
+    crack = mix(bandpass(noise(0.12), 400, 3500) * perc(int(SR * 0.12), decay=0.03) * 0.9,
+                osc(sweep(200, 60, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.05) * 0.7)
+    splinters = mix(*[at(bandpass(noise(0.02), 1500, 7000) * perc(int(SR * 0.02), decay=0.006) * 0.4, 0.06 + 0.035 * k + 0.011 * (k % 3)) for k in range(7)])
+    return mix(crack, splinters) * g
+
+
+def k_stowaway_gut_hook(P, d):  # Gut Hook: two quick wet slices
+    return mix(_slice(1.0, 5200.0), at(_slice(0.9, 4300.0), 0.2))
+
+
+def k_stowaway_stow(P, d):  # Stow: a quick dive whoosh, then a metal hatch slams shut
+    dive = bandpass(noise(0.18), sweep(1200, 400, 0.18), sweep(5000, 2000, 0.18)) * env(int(SR * 0.18), 0.02, 0.06, 0.5, 0.06) * 0.4
+    return space(mix(dive, at(_hatch(1.0), 0.16)), P["tail"] + 0.1, 0.9)
+
+
+def k_stowaway_jump_ship(P, d):  # Jump Ship: the hatch bursts open and she whooshes out
+    burst = mix(_hatch(0.7, 1.3), bandpass(noise(0.05), 2000, 9000) * perc(int(SR * 0.05), decay=0.01) * 0.5)
+    return mix(burst, at(k_dash(P, 0.3) * 0.9, 0.05))
+
+
+def k_stowaway_breakout(P, d):  # Breakout: a tracking beep lock, then a crate crash as she bursts out
+    beeps = mix(*[at(osc(np.full(int(SR * 0.06), f), shape="sine") * env(int(SR * 0.06), 0.003, 0.02, 0.6, 0.02) * 0.3, t)
+                  for f, t in ((1400.0, 0.0), (1400.0, 0.14), (2100.0, 0.28))])
+    return space(mix(beeps, at(_crate(1.0), 0.45), at(k_dash(P, 0.25) * 0.6, 0.5)), P["tail"] + 0.15, 1.1)
+
+
+def a_stowaway(P):  # Stowaway's knife slash: a light swish and a nick
+    return space(_slice(0.75, 6000.0), P["tail"], 0.6)
+
+
+def d_stowaway(P):  # Stowaway's death: she curls up, cloth rustles, the suit's lights click off one by one
+    rustle = bandpass(noise(0.4), 1500, 6000) * env(int(SR * 0.4), 0.02, 0.15, 0.4, 0.2) * 0.3
+    thud = osc(sweep(140, 50, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.08) * 0.5
+    clicks = mix(*[at(osc(np.full(int(SR * 0.05), f), shape="sine") * env(int(SR * 0.05), 0.002, 0.02, 0.4, 0.02) * 0.2, 0.45 + 0.18 * k)
+                   for k, f in enumerate((1800.0, 1300.0, 900.0))])
+    return space(mix(rustle, at(thud, 0.2), clicks), P["tail"] + 0.2, 1.2)
+
+
+def p_stowaway_passive(P):  # Free Ride: a soft heartbeat while she rides
+    beat = lambda g: osc(sweep(70, 45, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * g
+    return space(mix(beat(0.6), at(beat(0.4), 0.22)), 0.15, 0.6)
+
+
+def p_stowaway_exit(P):  # leaving a minion: a hatch pops open
+    return space(_hatch(0.55, 1.5), 0.15, 0.6)
+
+
+def p_stowaway_hop(P):  # hopping minion to minion: a soft scuttle and a lighter hatch
+    scuttle = mix(*[at(bandpass(noise(0.03), 1000, 4000) * perc(int(SR * 0.03), decay=0.008) * 0.3, 0.04 * k) for k in range(4)])
+    return space(mix(scuttle, at(_hatch(0.45, 1.2), 0.15)), 0.15, 0.6)
+
+
+def p_stowaway_crit(P):  # Free Ride crit: a bright magenta zing on the hit
+    zing = osc(sweep(2400, 4800, 0.12), shape="tri") * env(int(SR * 0.12), 0.003, 0.04, 0.4, 0.05) * 0.3
+    return space(mix(_slice(0.8, 7000.0), at(zing, 0.01)), 0.15, 0.6)
+
+
+def p_stowaway_mark(P):  # Breakout's mark: a short tracking chirp
+    chirp = osc(sweep(1200, 2200, 0.1), shape="sine") * env(int(SR * 0.1), 0.004, 0.03, 0.5, 0.04) * 0.3
+    return space(mix(chirp, at(chirp * 0.7, 0.13)), 0.15, 0.6)
+
+
+def p_stowaway_burst(P):  # Breakout's burst: the crate crashes open
+    return space(_crate(1.0), 0.25, 0.9)
+
+
 OWN_ABILITIES["payload"] = {"Q": (k_payload_paint, 0.9), "W": (k_payload_overwatch, 0.65), "E": (k_payload_evac, 0.7), "R": (k_payload_danger_close, 2.4)}
 OWN_ABILITIES["drogue"] = {"Q": (k_drogue_pod_spike, 0.4), "W": (k_drogue_radar_blackout, 0.8), "E": (k_drogue_ripcord, 0.45), "R": (k_drogue_drop, 2.4)}
 OWN_ATTACK["payload"] = a_payload
 OWN_ATTACK["drogue"] = a_drogue
 OWN_DEATH["payload"] = d_payload
 OWN_DEATH["drogue"] = d_drogue
+OWN_ABILITIES["stowaway"] = {"Q": (k_stowaway_gut_hook, 0.4), "W": (k_stowaway_stow, 0.6), "E": (k_stowaway_jump_ship, 0.5), "R": (k_stowaway_breakout, 1.3)}
+OWN_ATTACK["stowaway"] = a_stowaway
+OWN_DEATH["stowaway"] = d_stowaway
 
 
 def ability(P, kind, ult=False, own=None):
@@ -2461,6 +2555,8 @@ PASSIVES = {
     # after Slide Step and every shot in Overclock).
     "payload": {"passive_paint": p_payload_paint, "passive_strike": p_payload_strike_small},
     "drogue": {"passive_ready": p_drogue_passive},
+    "stowaway": {"passive": p_stowaway_passive, "passive_exit": p_stowaway_exit, "passive_hop": p_stowaway_hop,
+                 "passive_crit": p_stowaway_crit, "passive_mark": p_stowaway_mark, "passive_burst": p_stowaway_burst},
     "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
                "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }

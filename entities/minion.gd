@@ -192,10 +192,11 @@ func _collide_with_units(delta: float) -> void:
 
 ## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
 ## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
-## stealthed (minions shuffling round an empty spot would give it away).
+## stealthed (minions shuffling round an empty spot would give it away), nor
+## while riding inside one (Stowaway's Stow).
 static func collides_with_minions(c) -> bool:
 	return c.alive and not c.puppet and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis()
+		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_carrier == null
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up

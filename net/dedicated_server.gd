@@ -246,7 +246,10 @@ signal disconnected
 ##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
-const PROTOCOL_VERSION := 95
+## 96: Stowaway: Stow's and Breakout's recast windows, the Free Ride crit and
+##     the Breakout mark in private state; "stowed" and "stow_carrying"
+##     (FLAGS2 bits 6 and 7).
+const PROTOCOL_VERSION := 96
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -2129,6 +2132,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
+	if StowawayKit.owns(c):
+		# Stow's recast window (hop or leave), the Free Ride crit, and
+		# Breakout's mark (shown to her alone online) and its recast window.
+		state["stow_rc"] = c._recast_until.get("W", 0.0)
+		state["stow_crit"] = c.stow_crit_until
+		var mt = StowawayKit.mark_target(c)
+		state["bo_t"] = _id_of(mt) if mt != null else -1
+		state["bo_rc"] = c._recast_until.get("R", 0.0) if mt != null and c.stow_bursts_left > 0 else 0.0
 	return state
 
 

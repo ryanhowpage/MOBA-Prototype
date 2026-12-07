@@ -822,6 +822,22 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 **Ties:** Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.
 
+## Stowaway, The Hidden Passenger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | None yet |
+
+**In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
+
+Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.
+
+The Drifters don't ask how she gets in. They ask her to get in somewhere for them.
+
+**Kit:** Stow hides her inside a lane minion of either team and rides it toward the enemy. Jump Ship leaps out onto a target and silences it, Gut Hook stabs twice (harder on slowed targets), and Breakout marks an enemy Voyager so she can burst from any minion near it. Free Ride heals her while she rides and makes her first hit after leaving a minion crit. Clearing the wave she hides in is the counterplay.
+
+**Ties:** The Drifters hire her to get inside places; she has never once paid for passage.
+
 ## Strafe, The Double Tap
 
 | Class | Faction | Base | Bonds |

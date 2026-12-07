@@ -243,9 +243,24 @@ func _test_champion(d: ChampionData) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		var stow_minion: Minion = null
+		if a.kind in ["gut_hook", "jump_ship"]:
+			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+			_place(enemy, me + Vector3(1.6, 0, 0))
+			await get_tree().create_timer(0.3).timeout
+		if a.kind == "stow":
+			# Stow rides a lane minion: give her one to dive into.
+			stow_minion = Minion.new()
+			stow_minion.configure("melee", p.team)
+			stow_minion.acquire_range = 0.0
+			p.get_parent().add_child(stow_minion)
+			stow_minion.global_position = me + Vector3(-1.5, 0, 0)
+			stow_minion.set_process(false)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
+		if stow_minion != null:
+			aim = stow_minion.global_position
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -253,6 +268,9 @@ func _test_champion(d: ChampionData) -> void:
 		if a.kind == "phase_change":
 			await _wait(a.delay + 0.1)
 		await _frames(3)
+		if stow_minion != null:
+			StowawayKit.leave(p, false)
+			stow_minion.queue_free()
 		var cast_ev := _event("cast", p)
 		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
 		if a.projectile_windup > 0.0:
