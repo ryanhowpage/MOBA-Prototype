@@ -15,6 +15,8 @@ extends Unit
 ## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
 @warning_ignore("unused_signal")
 signal inventory_changed(champ)
+## Accepted orders, observed by the optional server/sim decision recorder.
+signal decision_order(kind: StringName, value: Variant)
 
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
@@ -1503,6 +1505,7 @@ func order_move(p: Vector3) -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = walk_destination(p)
+	decision_order.emit(&"move", move_target)
 
 
 func order_attack(t) -> void:
@@ -1517,6 +1520,7 @@ func order_attack(t) -> void:
 		beam_aim = t.global_position
 		return
 	cancel_recall()
+	decision_order.emit(&"attack", t)
 	if attack_target == t:
 		return
 	cancel_attack()
@@ -1525,6 +1529,7 @@ func order_attack(t) -> void:
 
 
 func stop() -> void:
+	decision_order.emit(&"hold", null)
 	cancel_attack()
 	attack_target = null
 	move_target = null
@@ -1730,6 +1735,7 @@ func start_recall() -> void:
 		return
 	stop()
 	recall_left = recall_time()
+	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 
 
@@ -1908,6 +1914,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
+		decision_order.emit(&"cast", target_point)
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2007,6 +2014,7 @@ func _tick_charge(delta: float) -> void:
 ## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
+	decision_order.emit(&"cast", target_point)
 	var pet_was_up := pet_up()
 	if drogue_blackout:
 		DrogueKit.break_stealth(self)

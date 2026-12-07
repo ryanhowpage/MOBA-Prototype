@@ -1,0 +1,244 @@
+class_name DecisionLog
+extends RefCounted
+## Records anonymous server-side Voyager decisions in independently readable chunks.
+
+const MAGIC := "RRDLOG"
+const FORMAT := 1
+const SAMPLE_SECONDS := 0.2
+const CHUNK_SECONDS := 10.0
+const FEATURE_NAMES := [
+	"hp_share", "mana_share", "level_over_18", "q_ready", "w_ready", "e_ready",
+	"r_ready", "summoner_1_ready", "summoner_2_ready", "gold_over_3000",
+	"enemy_1_distance", "enemy_1_hp", "enemy_1_level_diff",
+	"enemy_2_distance", "enemy_2_hp", "enemy_2_level_diff",
+	"enemy_3_distance", "enemy_3_hp", "enemy_3_level_diff",
+	"ally_1_distance", "ally_1_hp", "ally_2_distance", "ally_2_hp",
+	"enemies_within_12", "allies_within_12", "fight_odds", "enemy_tower_distance",
+	"in_enemy_tower_range", "allied_tower_distance", "allied_minions_within_8",
+	"enemy_minions_within_8", "lane_distance_to_front_minion", "game_minute_over_40",
+	"is_3v3v3",
+]
+
+var _next_sample := 0.0
+var _orders := {}
+var _three_teams_of_three := false
+
+enum Choice { FIGHT, FARM, PUSH, HOLD, RETREAT, RECALL, OBJECTIVE }
+
+var _file: FileAccess
+var _rows: Array = []
+var _last_flush := 0.0
+
+
+func open(path: String, protocol: int, build: String, map: String, team_size: int,
+		team_count: int) -> bool:
+	close()
+	_file = FileAccess.open(path, FileAccess.WRITE)
+	if _file == null:
+		push_warning("DecisionLog: cannot open %s (%s)" % [path, FileAccess.get_open_error()])
+		return false
+	_file.store_var(MAGIC)
+	_file.store_var(FORMAT)
+	_file.store_var({"format": FORMAT, "protocol": protocol, "build": build, "map": map,
+		"team_size": team_size, "team_count": team_count, "feature_names": FEATURE_NAMES,
+		"unseen": -1, "started_at": Time.get_datetime_string_from_system(true)})
+	_file.flush()
+	_last_flush = 0.0
+	_next_sample = 0.0
+	_three_teams_of_three = team_count == 3 and team_size == 3
+	return true
+
+
+func _flush_chunk() -> void:
+	if _rows.is_empty():
+		return
+	var raw := var_to_bytes(_rows)
+	_file.store_var({"size": raw.size(), "data": raw.compress(FileAccess.COMPRESSION_ZSTD)})
+	_file.flush()
+	_rows.clear()
+
+
+func close() -> void:
+	if _file != null:
+		for c in Game.units:
+			if is_instance_valid(c) and c is Champion:
+				var observer := _order.bind(c)
+				if c.decision_order.is_connected(observer):
+					c.decision_order.disconnect(observer)
+		_orders.clear()
+		_flush_chunk()
+		_file.close()
+		_file = null
+
+
+
+func tick() -> void:
+	if _file == null or Game.world == null or Game.match_time < _next_sample:
+		return
+	var now: float = Game.match_time
+	_next_sample = (floorf(now / SAMPLE_SECONDS) + 1.0) * SAMPLE_SECONDS
+	var bots := {}
+	for node in Game.world.get_children():
+		if node is BotAI and is_instance_valid(node.champ) and not node.is_queued_for_deletion():
+			bots[node.champ] = node
+	for c in Game.units:
+		if not is_instance_valid(c) or not c is Champion:
+			continue
+		var observer := _order.bind(c)
+		if not c.decision_order.is_connected(observer):
+			c.decision_order.connect(observer)
+		if not c.alive:
+			continue
+		var inferred: int = _orders.get(c, Choice.HOLD)
+		var bot = bots.get(c)
+		var row := [now, c.team, c.data.resource_path.get_file().get_basename(), bot != null, c.level,
+			_features(c), _label(bot) if bot != null else inferred]
+		if bot != null:
+			row.append(inferred)
+		_rows.append(row)
+	_orders.clear()
+	if now - _last_flush >= CHUNK_SECONDS:
+		_flush_chunk()
+		_last_flush = now
+
+
+func _order(kind: StringName, value: Variant, c: Champion) -> void:
+	var choice := Choice.HOLD
+	match kind:
+		&"recall":
+			choice = Choice.RECALL
+		&"attack":
+			if is_instance_valid(value) and Game.can_see(c.team, value) and value.team != c.team:
+				if value.is_champion:
+					choice = Choice.FIGHT
+				elif _objective_unit(value):
+					choice = Choice.OBJECTIVE
+				elif value.is_structure:
+					choice = Choice.PUSH
+				elif value is Minion or value.is_monster:
+					choice = Choice.FARM
+		&"cast", &"move":
+			var home: Vector3 = Game.map_info.get(c.team, {}).get("fountain", c.spawn_point)
+			for u in Game.units:
+				if not is_instance_valid(u) or not u.alive or u.team == c.team or not Game.can_see(c.team, u):
+					continue
+				if kind == &"move" and _objective_unit(u) and Game.flat_dist(value, u.global_position) <= 3.0:
+					choice = Choice.OBJECTIVE
+					break
+				if not u.is_champion:
+					continue
+				if kind == &"cast" and Game.flat_dist(value, u.global_position) <= u.radius + 1.0:
+					choice = Choice.FIGHT
+					break
+				if kind == &"move" and Game.flat_dist(c.global_position, u.global_position) <= 16.0:
+					var step := c.global_position.move_toward(value, 0.1)
+					if Game.flat_dist(step, home) < Game.flat_dist(c.global_position, home):
+						choice = Choice.RETREAT
+			if kind == &"move":
+				var ts = Game.team_systems
+				if ts != null and ts.gate_state in ["ready", "fight"]:
+					var pit = Game.map_info.get("pits", {}).get("relay")
+					if pit is Vector3 and Game.flat_dist(value, pit) <= 3.0:
+						choice = Choice.OBJECTIVE
+				var reactor = Game.reactor()
+				if reactor != null and reactor.state == "ready" and Game.flat_dist(value, reactor.global_position) <= 3.0:
+					choice = Choice.OBJECTIVE
+	_orders[c] = choice
+
+
+static func _objective_unit(u) -> bool:
+	return u is RelayBeast or u is SalvageDrone or (u is Monster and is_instance_valid(u.camp) and u.camp.is_major)
+
+
+static func _label(bot) -> int:
+	if bot.champ.is_recalling():
+		return Choice.RECALL
+	if bot.champ.at_fountain():
+		return Choice.HOLD
+	if bot is JungleAI:
+		if is_instance_valid(bot.gank_target):
+			return Choice.FIGHT
+		var target = bot.champ.attack_target
+		if is_instance_valid(target) and _objective_unit(target):
+			return Choice.OBJECTIVE
+		if (is_instance_valid(target) and target.is_monster) or is_instance_valid(bot.camp):
+			return Choice.FARM
+	var note: String = bot.note
+	if note.begins_with("push_") and note != "push_wave":
+		return Choice.PUSH
+	match note:
+		"fight", "cast", "ability", "trade", "press", "all_in", "dive_peel", "gank":
+			return Choice.FIGHT
+		"last_hit", "shove", "push_wave", "camp_hit", "camp_walk":
+			return Choice.FARM
+		"siege", "attack_dome":
+			return Choice.PUSH
+		"retreat", "fall_back", "disengage", "tower_step_out", "minion_step_out", "dodge_splash", "heal_dash":
+			return Choice.RETREAT
+		"recall", "recall_shop", "recall_reset":
+			return Choice.RECALL
+		"pickup", "objective", "crate":
+			return Choice.OBJECTIVE
+	return Choice.HOLD
+
+
+func _features(c: Champion) -> PackedFloat32Array:
+	var p := c.global_position
+	var values := PackedFloat32Array([c.hp / maxf(c.max_hp, 1), c.mana / maxf(c.max_mana, 1), c.level / 18.0])
+	for key in ["Q", "W", "E", "R"]:
+		values.append(int(c.can_cast(key)))
+	for index in 2:
+		values.append(int(c.can_use_spell(index)))
+	values.append(c.gold / 3000.0)
+	var allies := []
+	var enemies := []
+	var near_allies := 0
+	var near_enemies := 0
+	var own_tower := INF
+	var enemy_tower := INF
+	var tower_threat := false
+	var own_wave := 0
+	var enemy_wave := 0
+	var lane = Game.nearest_lane(p)
+	var front := -INF
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or u == c or not Game.can_see(c.team, u):
+			continue
+		var d := Game.flat_dist(u.global_position, p)
+		var allied: bool = u.team == c.team
+		if u.is_champion:
+			if allied:
+				allies.append([d, u])
+				near_allies += int(d <= 12.0)
+			else:
+				enemies.append([d, u])
+				near_enemies += int(d <= 12.0)
+		elif u is Tower:
+			if allied:
+				own_tower = minf(d, own_tower)
+			else:
+				enemy_tower = minf(d, enemy_tower)
+				tower_threat = tower_threat or u.in_attack_range(c)
+		elif u is Minion:
+			if allied:
+				own_wave += int(d <= 8.0)
+				if lane != null and u.lane == lane:
+					front = maxf(front, lane.team_progress(c.team, u.global_position))
+			else:
+				enemy_wave += int(d <= 8.0)
+	for group in [enemies, allies]:
+		group.sort_custom(func(a, b): return a[0] < b[0])
+	for i in 3:
+		values.append(enemies[i][0] / 20.0 if i < enemies.size() else -1.0)
+		values.append(enemies[i][1].hp / maxf(enemies[i][1].max_hp, 1) if i < enemies.size() else -1.0)
+		values.append((enemies[i][1].level - c.level) / 18.0 if i < enemies.size() else -1.0)
+	for i in 2:
+		values.append(allies[i][0] / 20.0 if i < allies.size() else -1.0)
+		values.append(allies[i][1].hp / maxf(allies[i][1].max_hp, 1) if i < allies.size() else -1.0)
+	var odds := BotAI.fight_odds_at(c, p, BotTuning.for_team(c.team).minion_odds_weight, 12.0, -1, true, true, true)
+	values.append_array(PackedFloat32Array([near_enemies, near_allies, odds,
+		enemy_tower / 20.0 if is_finite(enemy_tower) else -1.0, int(tower_threat),
+		own_tower / 20.0 if is_finite(own_tower) else -1.0, own_wave, enemy_wave,
+		absf(front - lane.team_progress(c.team, p)) / 20.0 if is_finite(front) else -1.0,
+		Game.match_time / 2400.0, int(_three_teams_of_three)]))
+	return values

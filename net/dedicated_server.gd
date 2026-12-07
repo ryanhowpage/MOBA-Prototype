@@ -384,6 +384,8 @@ var _share: ReplayShare = null
 var _spec_queue: Array = []
 ## Replay recording (--record): the recorder, its view state like a
 ## spectator's, and the effects of ticks it skipped.
+var record_decisions := false
+var _decisions: DecisionLog
 var record_replays := false
 var replay_dir := "user://replays"
 var _rec: ReplayRecorder = null
@@ -635,6 +637,8 @@ func _read_args() -> void:
 				idle_timeout = maxi(value.to_int(), 0)
 			"match-name":
 				match_name = value
+			"decision-log":
+				record_decisions = value != "false"
 			"replay-dir":
 				replay_dir = value if value != "" else replay_dir
 				record_replays = true
@@ -770,6 +774,26 @@ func attach_world(w) -> void:
 		_welcome_spectator(peer_id)
 	if record_replays:
 		_start_recording()
+	if record_decisions:
+		_start_decisions()
+
+
+func _start_decisions() -> void:
+	if DirAccess.make_dir_recursive_absolute(replay_dir) != OK and not DirAccess.dir_exists_absolute(replay_dir):
+		push_warning("Cannot create decision-log directory: " + replay_dir)
+		return
+	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
+	var stem := replay_dir.path_join("replay_%s_%s-%d" % [stamp, current_map(), port])
+	if _rec != null:
+		stem = _rec.path.get_basename()
+	var path := stem + ".dlog"
+	var suffix := 2
+	while FileAccess.file_exists(path):
+		path = "%s-%d.dlog" % [stem, suffix]
+		suffix += 1
+	_decisions = DecisionLog.new()
+	if not _decisions.open(path, PROTOCOL_VERSION, BuildInfo.label(), current_map(), seats_per_team(), team_count()):
+		_decisions = null
 
 
 ## Starts a replay file for the match that just started (--record).
@@ -794,6 +818,17 @@ func _start_recording() -> void:
 
 
 func _stop_recording() -> void:
+	if _decisions != null:
+		_decisions.close()
+		_decisions = null
+		if replay_keep > 0:
+			var files := []
+			for filename in DirAccess.get_files_at(replay_dir):
+				if filename.begins_with("replay_") and filename.get_extension() == "dlog":
+					files.append(filename)
+			files.sort()
+			for i in maxi(0, files.size() - replay_keep):
+				DirAccess.remove_absolute(replay_dir.path_join(files[i]))
 	if _rec != null:
 		_rec.close()
 		print("DedicatedServer: replay saved (%d messages)" % _rec.count)
@@ -832,6 +867,8 @@ func _process(delta: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_server_tick(delta)
+	if _decisions != null:
+		_decisions.tick()
 	_flush()
 	net_usec = Time.get_ticks_usec() - t0
 	var now := Time.get_ticks_msec()

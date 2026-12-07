@@ -97,7 +97,14 @@ var note := ""
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_set_temperament(-1)
+
+
+func _set_temperament(sim_seed: int) -> void:
+	if sim_seed < 0:
+		_rng.randomize()
+	else:
+		_rng.seed = sim_seed
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
 
 
@@ -3971,7 +3978,7 @@ func _threatened_ally(max_range: float):
 # ------------------------------------------------------------ fight odds
 
 ## Rough fighting weight of a unit: its health times its damage per second.
-func _power(u) -> Vector2:
+static func _power(u) -> Vector2:
 	var hp: float = maxf(0.0, u.hp) + u.shield
 	# Crits count at their average (core/crits.gd).
 	var dps: float = u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u)
@@ -3989,29 +3996,35 @@ func _power(u) -> Vector2:
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
 func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
+	return fight_odds_at(champ, p, tune.minion_odds_weight, r, vs_team, towers, enemy_towers)
+
+
+## Shared by the bot planner and observer-limited decision logging.
+static func fight_odds_at(observer, p: Vector3, minion_weight: float, r := 12.0,
+		vs_team := -1, towers := true, enemy_towers := true, visible_towers_only := false) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive):
 			continue
 		var d: float = Game.flat_dist(u.global_position, p)
-		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
+		if vs_team >= 0 and u.team != observer.team and u.team != vs_team:
 			continue
 		if u.is_champion or u is Minion:
 			if d > r:
 				continue
-			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
-			if u.team == champ.team:
+			var weight: float = minion_weight if u is Minion else 1.0
+			if u.team == observer.team:
 				mine += _power(u) * weight
-			elif Game.can_see(champ.team, u):
+			elif Game.can_see(observer.team, u):
 				theirs += _power(u) * weight
 		elif towers and u is Tower and d <= u.attack_range + u.radius + 1.0:
-			if u.team == champ.team:
+			if u.team == observer.team:
 				mine += _power(u)
-			elif enemy_towers:
+			elif enemy_towers and (not visible_towers_only or Game.can_see(observer.team, u)):
 				theirs += _power(u)
-	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
-		mine += _power(champ)
+	if observer.alive and Game.flat_dist(observer.global_position, p) > r:
+		mine += _power(observer)
 	if theirs.x <= 0.0 or theirs.y <= 0.0:
 		return 9.0
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
