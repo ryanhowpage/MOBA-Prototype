@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for bot lineups and the jungle bot. Run from the project folder:
-##   godot --headless --path . res://tests/jungle_bot_smoke.tscn
+##   godot --headless --fixed-fps 15 --path . res://tests/jungle_bot_smoke.tscn
 ## Checks that MatchSetup.lineup_for() applies bot champion picks (swapping
 ## instead of duplicating), that the select screen's Bots rows feed those
 ## picks and lanes through, then plays a 5v5 with a picked champion and lane
@@ -8,8 +8,6 @@ extends Node
 ## jungle bots get JungleAI, clear camps for gold and XP, stay off the lanes
 ## while camps are up, and take a major camp's relay cell once strong enough.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
-
-const SPEED := 8.0
 
 var _failures := 0
 ## jungle bot -> monsters it killed
@@ -27,7 +25,6 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
-	Engine.time_scale = 1.0
 	Game.picked_bot_champions = [[], [], []]
 	Game.picked_bot_lanes = [[], [], []]
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -41,7 +38,8 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _wait(game_seconds: float) -> void:
-	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
+	# Advance on the simulation clock. Wall time varies with the cost of each frame.
+	await get_tree().create_timer(game_seconds).timeout
 
 
 ## Whether a champion's class can clear camps fast enough for the jungle checks.
@@ -143,7 +141,6 @@ func _run() -> void:
 	Game.fx.connect(_on_fx)
 	Game.player.set_process(false)
 
-	Engine.time_scale = SPEED
 	# Sample where the jungle bots are while camps are up (from 1:05 to 2:30).
 	await _wait(65.0)
 	var in_jungle := {}

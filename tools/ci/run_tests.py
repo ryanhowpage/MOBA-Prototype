@@ -175,6 +175,7 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
+	"jungle_bot_smoke": 420,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }
@@ -296,7 +297,12 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	with open(log_path, "w") as log:
 		def start(step: dict, idx: int) -> tuple[subprocess.Popen, Path]:
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
-			cmd = [godot, "--headless", "--path", str(ROOT), step["scene"]]
+			cmd = [godot, "--headless", "--path", str(ROOT)]
+			# Jungle combat advances per rendered frame. Use a fixed simulation step
+			# so CI load changes runtime without changing attack and movement timing.
+			if name == "jungle_bot_smoke":
+				cmd += ["--fixed-fps", "15"]
+			cmd.append(step["scene"])
 			if args:
 				cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)
