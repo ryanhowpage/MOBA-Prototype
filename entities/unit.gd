@@ -848,13 +848,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
-	# Post-game stats: what landed, without overkill.
-	var available := maxf(0.0, hp) + shield + _kind_shield(kind)
-	var reported := dealt
+	var typed_before := _kind_shield(kind)
+	var shield_before := shield
 	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
 		stat_hitters[src] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
-	var had_shield := shield > 0.0
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
 		# a shield absorbs deals double to it.
@@ -863,10 +861,12 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
-		reported += absorbed - absorbed / mult
-	MatchStats.record_damage(src, self, minf(reported, available), maxf(0.0, amount - dealt), kind)
+	# Report the shield points actually removed and the non-overkill health damage.
+	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
+	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
 		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})

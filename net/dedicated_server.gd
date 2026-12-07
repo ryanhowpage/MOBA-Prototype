@@ -247,7 +247,7 @@ signal disconnected
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
 ## 96: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
-const PROTOCOL_VERSION := 96
+const PROTOCOL_VERSION := 99
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
