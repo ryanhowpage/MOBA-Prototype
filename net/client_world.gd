@@ -933,8 +933,14 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
+	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
+	if me.has("druid_brood") and not awaiting_shift:
+		c.pending_brood_shift = 0
+		DroneDruidKit.shift(c, int(me.druid_brood))
+		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
 	for k in me.cooldowns:
-		c.cooldowns[k] = me.cooldowns[k]
+		if not awaiting_shift or k not in ["Q", "R"]:
+			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
 		restat = true
@@ -1553,7 +1559,7 @@ func _apply_broods(states: Dictionary) -> void:
 	for id in states:
 		var u = _units.get(id)
 		var row: Array = states[id]
-		if u is Champion:
+		if u is Champion and u != player:
 			DroneDruidKit.shift(u, int(row[0]))
 		elif u is Minion:
 			_brood_minions[id] = true
