@@ -27,6 +27,8 @@ extends Resource
 @export var decay_per_second := 1.5
 ## Seconds after a capture until the reactor opens again.
 @export var reform_seconds := 180.0
+## Every team gets a feed line this many seconds before it opens (0: none).
+@export var warning_seconds := 0.0
 
 @export_group("Reward")
 ## Gold paid to every champion of the capturing team (not skimmed into the pool).
@@ -39,6 +41,9 @@ extends Resource
 @export var waves := 3
 @export var minion_hp_mult := 1.35
 @export var minion_damage_mult := 1.35
+## While the captor holds it (until it opens again), the captor's units deal
+## this much more damage to towers, gates and cores (0.15: +15%).
+@export var structure_damage_bonus := 0.0
 ## While the captor holds it (until it opens again), enemy units within this
 ## many meters of it are revealed. 0: no reveal.
 @export var reveal_radius := 0.0

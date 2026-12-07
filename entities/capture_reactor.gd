@@ -23,6 +23,8 @@ extends Node3D
 signal captured(team)
 ## The reactor opened (first time or after reforming).
 signal opened()
+## It opens in ReactorRules.warning_seconds (see soon_notice()).
+signal opening_soon()
 
 var rules: ReactorRules
 var state := "closed"
@@ -40,6 +42,8 @@ var captures := [0, 0, 0]
 var waves_left := [0, 0, 0]
 ## True on an online client: never simulates, only shows apply_state().
 var visual_only := false
+## The opens_at the last opening_soon warning was for.
+var _warned_for := -1.0
 
 var _ring: MeshInstance3D = null
 var _ring_mat: StandardMaterial3D = null
@@ -81,6 +85,10 @@ func tick(delta: float) -> void:
 				for u in Game.units:
 					if is_instance_valid(u) and u.is_champion and u.team == last_captor:
 						Game.award_gold(u, held * rules.gold_per_sec, false)
+			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
+					and opens_at - Game.match_time <= rules.warning_seconds:
+				_warned_for = opens_at
+				opening_soon.emit()
 			if Game.match_time >= opens_at:
 				state = "ready"
 				charge = [0.0, 0.0, 0.0]
@@ -153,6 +161,11 @@ func _capture(t: int) -> void:
 	captured.emit(t)
 
 
+## True while `team` holds it (captured it and it hasn't reopened yet).
+func holds(team: int) -> bool:
+	return state == "reforming" and last_captor == team and Game.is_team(team) and not Game.is_eliminated(team)
+
+
 ## Fills `mults` for `team`'s next wave if a capture still empowers it
 ## (main.gd asks through TeamSystems.take_reinforced_wave).
 func take_wave(team: int, mults: Dictionary) -> bool:
@@ -193,6 +206,11 @@ func status_text() -> String:
 	return "%s ready\nstand in the ring to capture" % name
 
 
+## Feed line shortly before it opens.
+static func soon_notice(r: ReactorRules) -> String:
+	return "The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)]
+
+
 ## Feed line when it opens.
 static func open_notice(r: ReactorRules = null) -> String:
 	var name := r.display_name if r != null else "Reactor"
@@ -205,6 +223,8 @@ static func capture_notice(t: int, r: ReactorRules) -> String:
 	var text := "%s captured the %s: +%d gold each and %d empowered waves" % [Game.team_name(t), r.display_name, r.gold_each, r.waves]
 	if r.gold_per_sec > 0.0:
 		text += ", +%s gold/s each until reform" % str(r.gold_per_sec).trim_suffix(".0")
+	if r.structure_damage_bonus > 0.0:
+		text += ", +%d%% structure damage until it reopens" % roundi(r.structure_damage_bonus * 100.0)
 	if r.reveal_radius > 0.0:
 		text += ", and it reveals enemies near it"
 	return text
