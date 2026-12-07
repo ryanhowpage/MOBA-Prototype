@@ -21,6 +21,9 @@ extends Resource
 @export var radius := 6.0
 ## Seconds of uncontested standing in the ring to capture it.
 @export var capture_seconds := 20.0
+## Each Voyager after the first that a team has alone in the ring charges it
+## this much faster (0.25: two Voyagers x1.25, three x1.5).
+@export var charge_per_extra_voyager := 0.0
 ## Charge a team loses per second while it isn't charging (nobody in the
 ## ring, or another team charging). Contested rings (two or more teams in
 ## it) freeze every team's charge.

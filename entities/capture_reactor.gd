@@ -109,7 +109,7 @@ func _tick_capture(delta: float) -> void:
 		charging = present[0]
 	for t in Game.teams():
 		if t == charging:
-			charge[t] = minf(rules.capture_seconds, charge[t] + delta)
+			charge[t] = minf(rules.capture_seconds, charge[t] + delta * charge_rate(voyagers_in_ring(t)))
 		elif present.size() < 2:
 			# Nobody here, or another team charging alone: this team's charge leaks.
 			charge[t] = maxf(0.0, charge[t] - rules.decay_per_second * delta)
@@ -126,6 +126,22 @@ func _reveal_near() -> void:
 		if is_instance_valid(u) and u.alive and u.team != last_captor and not u.is_structure \
 				and Game.flat_dist(u.global_position, global_position) <= rules.reveal_radius:
 			u.reveal_to(last_captor, 0.6)
+
+
+## How fast a team with `n` Voyagers alone in the ring charges it (1 for one
+## Voyager; ReactorRules.charge_per_extra_voyager more for each extra one).
+func charge_rate(n: int) -> float:
+	return 1.0 + rules.charge_per_extra_voyager * maxi(0, n - 1)
+
+
+## Living, targetable Voyagers of `team` in the ring.
+func voyagers_in_ring(team: int) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.alive and u.targetable and u.team == team \
+				and Game.flat_dist(u.global_position, global_position) <= rules.radius + u.radius * 0.5:
+			n += 1
+	return n
 
 
 ## Teams (in Game.teams() order) with a living, targetable Voyager in the ring.

@@ -101,6 +101,15 @@ func _run() -> void:
 	r.tick(1.0)
 	_check(r.charge[Game.TEAM_GREEN] > 0.9 and r.charge[Game.TEAM_BLUE] < before - rules.decay_per_second * 2.0, "green charging alone makes blue's charge leak")
 
+	print("\n== More Voyagers charge faster")
+	r.charge = [0.0, 0.0, 0.0]
+	_place(ts, [])
+	var trio := _champs(Game.TEAM_BLUE)
+	for i in trio.size():
+		trio[i].global_position = r.global_position + Vector3(0.8 * (i - 1), 0, 0.5)
+	r.tick(2.0)
+	_check(r.voyagers_in_ring(Game.TEAM_BLUE) == trio.size() and absf(r.charge[Game.TEAM_BLUE] - 2.0 * r.charge_rate(trio.size())) < 0.05, "%d blue Voyagers charge x%.2f (%.2f s in 2 s)" % [trio.size(), r.charge_rate(trio.size()), r.charge[Game.TEAM_BLUE]])
+	_check(r.charge_rate(1) == 1.0, "one Voyager charges at the normal rate")
 	print("\n== Capture")
 	_place(ts, [Game.TEAM_BLUE])
 	for i in 40:

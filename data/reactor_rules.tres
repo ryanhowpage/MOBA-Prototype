@@ -9,6 +9,7 @@ open_seconds = 480.0
 radius = 6.0
 capture_seconds = 20.0
 decay_per_second = 1.5
+charge_per_extra_voyager = 0.25
 reform_seconds = 180.0
 gold_each = 150
 gold_per_sec = 1.0
