@@ -48,5 +48,17 @@ func _ready() -> void:
 	hit_then_minion.take_damage(5, hitter, Unit.DMG_TRUE)
 	hit_then_minion.take_damage(hit_then_minion.max_hp * 2, minion, Unit.DMG_TRUE)
 	check(not hit_then_minion.alive and hit_then_minion.last_kill_credited and hitter.kills == 2, "a minion finish after Voyager damage credits that Voyager")
+	var pet := Pet.new()
+	pet.is_pet = true
+	pet.team = hitter.team
+	pet.owner_champ = hitter
+	add_child(pet)
+	var pet_victim := spawn("glass", 1)
+	var reported := []
+	pet_victim.died.connect(func(_unit, killer): reported.append(killer))
+	pet_victim.bounty = 100
+	pet_victim.die(pet)
+	check(reported == [hitter] and pet_victim.last_shutdown > 0, "pet shutdown reports its owner to the kill feed")
+	check(pet_victim.death_finisher == pet and not pet_victim.last_kill_credited, "pet remains the actual finisher")
 	rules.credit_last_enemy_hitter = saved
 	get_tree().quit(1 if failures else 0)

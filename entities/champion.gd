@@ -1381,6 +1381,10 @@ func _simulate(delta: float) -> void:
 ## Minion.VOYAGER_SHARE of the overlap (the minions yield the rest), so it
 ## can push through a wave, slowed, but never stands inside one. While held
 ## in place (Minion.voyager_anchored) the minions step around it instead.
+func can_bump_enemy_wave(enemy_team: int) -> bool:
+	return Game.can_see(enemy_team, self)
+
+
 func _collide_with_units(delta: float) -> void:
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
@@ -3873,7 +3877,8 @@ func die(killer) -> void:
 	death_finisher = killer if is_instance_valid(killer) else null
 	var credited = kill_credit_for(death_finisher)
 	var decoy_kill: bool = death_finisher is Decoy and is_instance_valid(death_finisher.maker)
-	last_kill_credited = credited != death_finisher and not decoy_kill
+	var pet_kill: bool = death_finisher is Pet and is_instance_valid(death_finisher.owner_champ)
+	last_kill_credited = credited != death_finisher and not (decoy_kill or pet_kill)
 	super.die(credited)
 
 
@@ -3882,6 +3887,8 @@ func kill_credit_for(killer):
 	var k = killer if (killer != null and is_instance_valid(killer)) else null
 	if k is Decoy and k.maker != null and is_instance_valid(k.maker):
 		return k.maker
+	if k is Pet and is_instance_valid(k.owner_champ):
+		return k.owner_champ
 	if k != null and (k.is_champion or k.is_pet):
 		return killer
 	var window: float = Shop.rules().kill_credit_window

@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Enemy waves in the local collision neighborhood that can see this Voyager.
+var collision_teams := 0
+
 var net: DedicatedServer = null
 ## Base teleport (T, 5v5), from the server's private state: why it can't
 ## start now ("" if it can) and the destinations ({"pos", "label"}) to light
@@ -708,6 +711,10 @@ func order_stat_point(index: int) -> bool:
 		return false
 	net.send_stat_point(index)
 	return true
+
+
+func can_bump_enemy_wave(enemy_team: int) -> bool:
+	return (collision_teams & (1 << enemy_team)) != 0
 
 
 func order_forge_pick(index: int) -> bool:
