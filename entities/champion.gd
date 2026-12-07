@@ -3778,6 +3778,16 @@ func cancel_dash() -> void:
 
 
 ## Perihelion's and Equinox's passives and Orbit Lock (DuelKits).
+## An item shield that blocks one damage type (Inventory.absorb_typed).
+func _absorb_kind_shield(dmg: float, kind: int) -> float:
+	return inventory.absorb_typed(dmg, kind) if inventory != null else dmg
+
+
+## Item cuts to one damage type (Inventory.incoming_mult).
+func _incoming_kind_mult(kind: int) -> float:
+	return inventory.incoming_mult(kind) if inventory != null else 1.0
+
+
 func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
