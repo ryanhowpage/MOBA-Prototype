@@ -102,13 +102,11 @@ func _pose(delta: float) -> void:
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	# Low crouch at rest, rising a little to a quick, light step.
-	hips.position.y -= lerpf(0.14, 0.06, run)
+	hips.position.y -= lerpf(0.08, 0.05, run)
 	torso.rotation.x += lerpf(0.35, 0.22, run)
 	head.rotation = Vector3(-torso.rotation.x * 0.7, 0, 0)
 	arm_r.rotation = Vector3(lerpf(-0.6, -0.35, run) + gait_wave() * 0.3 * run, 0.0, -0.15)
 	arm_l.rotation = Vector3(lerpf(-0.6, -0.35, run) - gait_wave() * 0.3 * run, 0.0, 0.15)
-	leg_l.rotation.x -= 0.25 * still
-	leg_r.rotation.x -= 0.25 * still
 	# Idle: glances left, then right, knives ready.
 	var cycle := fmod(time, 4.0)
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
