@@ -54,7 +54,7 @@ func _ready() -> void:
 		delay_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 		# Just above the minimap in the bottom-right corner (the HUDs put it
 		# at -246..-16, or -112..-16 on one-lane maps), never on top of it.
-		var bottom := -minimap_top() + 8.0
+		var bottom := minimap_top() + 8.0
 		delay_control.offset_left = -246
 		delay_control.offset_right = -16
 		delay_control.offset_top = -bottom - 36

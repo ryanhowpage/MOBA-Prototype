@@ -210,7 +210,10 @@ func _place_board() -> void:
 	_board.following = following
 	var full := SpectatorScoreboard.size_for(Scoreboard.display_teams(), _order)
 	var vp := get_viewport().get_visible_rect().size
-	var reserve := 262.0 * 2.0  # the minimap's corner on both sides keeps it centered
+	# The minimap's corner (wider on one-lane maps), kept free on both sides
+	# so the scoreboard stays centered.
+	var corner := -_minimap.offset_left + 16.0
+	var reserve := corner * 2.0
 	var s := clampf((vp.x - reserve) / full.x, 0.55, 1.0)
 	_board.size = full
 	_board.scale = Vector2(s, s)
@@ -218,7 +221,7 @@ func _place_board() -> void:
 	_help.offset_top = -full.y * s - 8.0 - 22.0
 	_help.offset_bottom = -full.y * s - 8.0 - 2.0
 	_help.offset_left = 16.0
-	_help.offset_right = -16.0 - 262.0
+	_help.offset_right = -corner
 
 
 ## Follows `c` (a Voyager), or frees the camera where it is (null). Either

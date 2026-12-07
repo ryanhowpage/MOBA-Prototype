@@ -148,7 +148,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 	for idx in Inventory.ITEM_SLOTS + 1:
 		var slot := idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		if slot == Inventory.WARD_SLOT:
-			d += 6.0
+			d += 4.0
 		_item(font, c, slot, Rect2(_x(side, d, ITEM), y + (ROW_H - 2 - ITEM) / 2.0, ITEM, ITEM))
 		d += ITEM + 2.0
 

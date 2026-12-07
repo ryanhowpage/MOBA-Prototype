@@ -275,6 +275,16 @@ func _run() -> void:
 		_check(hud.following == pick, "clicking a row follows that Voyager (%s)" % SpectatorHud._name_of(pick))
 		hud._unhandled_input(_key(KEY_SPACE))
 	_check(hud._help.text.contains("Ctrl+Shift+wheel") and hud._help.text.begins_with("1-0"), "the help line lists the spectator keys")
+	# The referee's Spectator Delay box sits just above the minimap, on screen.
+	var banners := world.find_children("*", "PauseBanner", false, false)
+	var delay_box: Control = null
+	if not banners.is_empty():
+		for ch in banners[0].get_children():
+			if ch is HBoxContainer:
+				delay_box = ch
+	_check(delay_box != null and delay_box.offset_bottom < 0.0 and delay_box.offset_top < delay_box.offset_bottom
+		and delay_box.offset_bottom <= -PauseBanner.minimap_top(),
+		"the Spectator Delay box sits above the minimap (%s)" % (str(delay_box.offset_top) + ".." + str(delay_box.offset_bottom) if delay_box != null else "missing"))
 	# Ctrl+Shift+wheel zooms past the plain wheel's range.
 	var z0 := cam.zoom
 	var wheel := InputEventMouseButton.new()
