@@ -271,11 +271,8 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()
 	var rlen := layout.map_half * 2.0 * sqrt(2.0)
-	var rplane := PlaneMesh.new()
-	rplane.size = Vector2(rlen, layout.river_width)
-	river.mesh = rplane
+	river.mesh = _river_mesh(rlen, layout.river_width, Game.map_bounds)
 	river.position.y = 0.005
-	river.rotation.y = atan2(-1.0, 1.0)
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
 	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
@@ -286,6 +283,35 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	river.material_override = rmat
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
+
+
+## The river's strip (corner to corner along z = x), cut off at the rim
+## wall's inner face (`bounds`) so its ends never hang past the wall. UVs as
+## a PlaneMesh of size (rlen, width) laid along the river: UV.x along it,
+## UV.y across.
+static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -> ArrayMesh:
+	var u := Vector2(1, 1).normalized()
+	var w := Vector2(-1, 1).normalized()
+	var hl := rlen * 0.5
+	var hw := width * 0.5
+	var rect := PackedVector2Array([-u * hl - w * hw, u * hl - w * hw, u * hl + w * hw, -u * hl + w * hw])
+	var polys: Array = [rect]
+	if bounds.size() >= 3:
+		polys = Geometry2D.intersect_polygons(rect, bounds)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for poly in polys:
+		var idx := Geometry2D.triangulate_polygon(poly)
+		for t in range(0, idx.size(), 3):
+			var tri := [poly[idx[t]], poly[idx[t + 1]], poly[idx[t + 2]]]
+			# Same facing as the deck's triangles (Terrain._deck).
+			if (tri[1] - tri[0]).cross(tri[2] - tri[0]) < 0.0:
+				tri.reverse()
+			for p in tri:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(p.dot(u) / rlen + 0.5, p.dot(w) / width + 0.5))
+				st.add_vertex(Vector3(p.x, 0.0, p.y))
+	return st.commit()
 
 
 ## One unbroken ribbon of plating per lane, with round bends

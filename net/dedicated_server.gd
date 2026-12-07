@@ -100,6 +100,8 @@ signal notice_received(text: String, color: Color)
 ## A teammate's ping (core/pings.gd). Only your own team's pings arrive.
 signal ping_received(type: int, pos: Vector3, sender: String, label: String)
 signal match_over(winner_team: int)
+## Client: this team's surrender vote changed (see surrender_state).
+signal surrender_received(state: Dictionary)
 ## Spectators: the match clock and team state (see _watch_state).
 signal watch_received(state: Dictionary)
 signal disconnected
@@ -246,7 +248,8 @@ signal disconnected
 ##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
-const PROTOCOL_VERSION := 95
+## 96 adds the surrender vote (rpc_surrender, _surrender_state).
+const PROTOCOL_VERSION := 96
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -420,6 +423,15 @@ var _structure_damage: Array = []  # defended team -> attacking team -> damage
 var _reactor_captures := [0, 0, 0]
 var _referee_result := false
 var _voyager_killed := false
+## This match's surrender votes (core/surrender_vote.gd), made at match start.
+var surrender: SurrenderVote = null
+## A team surrendered, so the result file says decided_by "surrender".
+var _surrender_result := false
+## Seconds until the running votes' state goes out to their teams again.
+var _surrender_sync_left := 0.0
+## Teams whose players were last sent a running vote, so they get one
+## "no vote" message when it ends.
+var _surrender_shown := {}
 var _match_picks: Array = []
 var _match_spells: Array = []
 ## Seconds left to wait for clients to load the match, or -1 once started.
@@ -503,6 +515,9 @@ var _private_key_seq := {}
 var _private_have_whole := false
 var last_roster: Array = []
 var winner_team := -1
+## Client: our team's surrender vote, as SurrenderVote.view() gives it
+## ({active: false} or {} when none is running).
+var surrender_state := {}
 ## Client: every champion's post-game stats row (MatchStats.summary_rows),
 ## MVP scored by the server, sent with the match result. Empty until then.
 var final_stats: Array = []
@@ -876,6 +891,8 @@ func _server_tick(delta: float) -> void:
 			world.process_mode = Node.PROCESS_MODE_DISABLED if comp.paused else Node.PROCESS_MODE_INHERIT
 	if comp.paused:
 		_pause_process(delta)
+	elif _load_left < 0.0:
+		_surrender_process(delta)
 	_tick += 1
 	_assign_ids()
 	var effects := _collect_effects()
@@ -1027,6 +1044,105 @@ func rpc_pause(on: bool) -> void:
 		_notice_everyone("%s: resuming in %d" % [d.name, int(Competition.RESUME_COUNTDOWN)], DarkRelay.UI_LINE)
 	_pause_sync_left = 0.0
 	_broadcast_lobby()
+
+
+## Ctrl+F / Ctrl+Shift+F (Settings > Surrender): start a surrender vote for
+## the sender's team or vote yes (`yes`), or vote no. Only players seated in
+## a running, unpaused match; the rules are data/surrender_rules.tres.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_surrender(yes: bool) -> void:
+	if not is_server:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id):
+		return
+	var d: Dictionary = _peers[peer_id]
+	if d.tokens < 1.0:
+		return
+	d.tokens -= 1.0
+	var team := int(d.get("team", -1))
+	if phase != PHASE_MATCH or world == null or Game.game_over or _load_left >= 0.0 or surrender == null \
+			or not Game.is_team(team) or Game.is_eliminated(team):
+		_notice.rpc_id(peer_id, "You can only surrender during a match.", DarkRelay.UI_LINE)
+		return
+	if comp.paused:
+		_notice.rpc_id(peer_id, "You can't surrender while the match is paused.", DarkRelay.UI_LINE)
+		return
+	var why := ""
+	if surrender.active(team):
+		why = surrender.cast(team, peer_id, yes)
+	elif yes:
+		why = surrender.start(team, peer_id, str(d.name), Game.match_time, _tournament())
+		if why == "":
+			print("DedicatedServer: %s started a surrender vote for %s" % [d.name, Game.team_name(team)])
+	else:
+		why = "No surrender vote is running."
+	if why != "":
+		_notice.rpc_id(peer_id, why, DarkRelay.UI_LINE)
+		return
+	_settle_surrender(team)
+
+
+## The players who vote on `team`'s surrender: its connected humans.
+func _surrender_voters(team: int) -> Array:
+	var out: Array = []
+	for id in _peers:
+		if int(_peers[id].get("team", -1)) == team:
+			out.append(id)
+	return out
+
+
+## Each server tick of a running match: settle votes that are due (time up,
+## a voter left) and refresh the vote banner once a second.
+func _surrender_process(delta: float) -> void:
+	if surrender == null or Game.game_over:
+		return
+	_surrender_sync_left -= delta
+	var resend := _surrender_sync_left <= 0.0
+	if resend:
+		_surrender_sync_left = 1.0
+	for team in Game.teams():
+		if not surrender.active(team):
+			continue
+		if Game.is_eliminated(team):
+			# Its core fell during the vote (3v3v3): drop the vote, no result.
+			surrender.cancel(team)
+			_send_surrender_state(team, _surrender_voters(team))
+		else:
+			_settle_surrender(team, resend)
+
+
+## Settles `team`'s vote if it can and tells its players. Passed: the team
+## is out (Game.eliminate_team ends a two-team match). `send` also sends the
+## current state when nothing was settled.
+func _settle_surrender(team: int, send := true) -> void:
+	var voters := _surrender_voters(team)
+	var t := surrender.tally(team, voters)
+	match surrender.evaluate(team, voters, Game.match_time):
+		SurrenderVote.Result.PASSED:
+			_send_surrender_state(team, voters)
+			print("DedicatedServer: %s surrendered (%d of %d yes)" % [Game.team_name(team), t.yes, t.voters])
+			_notice_everyone("%s team surrendered." % Game.team_name(team), Game.team_color(team))
+			_surrender_result = Game.alive_teams().size() <= 2
+			Game.eliminate_team(team, SurrenderVote.winner_credit(team))
+			return
+		SurrenderVote.Result.FAILED:
+			_send_surrender_state(team, voters)
+			var line := "Surrender vote failed: %d yes, %d no (%d needed)." % [t.yes, t.no, t.needed]
+			for id in voters:
+				_notice.rpc_id(id, line, DarkRelay.UI_LINE)
+			return
+	if send or not surrender.active(team):
+		_send_surrender_state(team, voters)
+
+
+func _send_surrender_state(team: int, voters: Array) -> void:
+	var on := surrender.active(team)
+	if not on and not _surrender_shown.get(team, false):
+		return
+	_surrender_shown[team] = on
+	for id in voters:
+		_surrender_state.rpc_id(id, surrender.view(team, voters, Game.match_time, id))
 
 
 func _match_referee() -> bool:
@@ -1497,6 +1613,9 @@ func _begin_drafted_match() -> void:
 	_reactor_captures = [0, 0, 0]
 	_referee_result = false
 	_voyager_killed = false
+	surrender = SurrenderVote.new()
+	_surrender_result = false
+	_surrender_shown = {}
 	comp.on_match_start()
 	Game.paused = false
 	draft = null
@@ -2781,6 +2900,8 @@ func _on_match_ended(team: int) -> void:
 	var result := _result_info(team, rows)
 	if _referee_result:
 		result.decided_by = "referee"
+	elif _surrender_result:
+		result.decided_by = "surrender"
 	# A referee can end the match during a pause: lift it so the pause banner
 	# doesn't cover the results screen.
 	comp.paused = false
@@ -3712,6 +3833,7 @@ func _clear_client_state() -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	surrender_state = {}
 	final_stats = []
 
 
@@ -3747,6 +3869,7 @@ func _on_server_gone() -> void:
 func send_seat(team: int, seat: int) -> void: rpc_lobby_seat.rpc_id(1, team, seat)
 func send_spectate(on: bool) -> void: rpc_lobby_spectate.rpc_id(1, on)
 func send_pause(on: bool) -> void: rpc_pause.rpc_id(1, on)
+func send_surrender(yes: bool) -> void: rpc_surrender.rpc_id(1, yes)
 func send_lobby_rules(rules: Dictionary) -> void: rpc_lobby_rules.rpc_id(1, rules)
 func send_series_reset() -> void: rpc_series_reset.rpc_id(1)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
@@ -3913,6 +4036,7 @@ func _welcome(champ_id: int, team: int) -> void:
 	_private_have_whole = false
 	last_roster = []
 	winner_team = -1
+	surrender_state = {}
 	final_stats = []
 	my_champ_id = champ_id
 	my_team = team
@@ -4083,6 +4207,14 @@ func _props(props: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _notice(text: String, color: Color) -> void:
 	notice_received.emit(text, color)
+
+
+## Our team's surrender vote (SurrenderVote.view()), sent when it changes and
+## once a second while it runs.
+@rpc("authority", "call_remote", "reliable")
+func _surrender_state(state: Dictionary) -> void:
+	surrender_state = state
+	surrender_received.emit(state)
 
 
 @rpc("authority", "call_remote", "reliable")
