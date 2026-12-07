@@ -254,8 +254,9 @@ signal disconnected
 ## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
 ## 100 includes the final match clock in results for late spectators.
 ## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
-## 102: the draft state carries the whole turn order ("order") for the broadcast board.
-const PROTOCOL_VERSION := 102
+## 102 sends dead Voyagers' respawn timers to spectators and replays.
+## 103: the draft state carries the whole turn order ("order") for the broadcast board.
+const PROTOCOL_VERSION := 103
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -3363,10 +3364,15 @@ func _watch_state() -> Dictionary:
 		pool.append(Game.pool.available(t) if Game.pool != null and t < Game.pool.gold.size() else 0)
 		unlocked.append(Game.pool.items_unlocked[t] if Game.pool != null and t < Game.pool.items_unlocked.size() else false)
 	var reveals := {}
+	var respawns := {}
 	for u in Game.units:
-		if is_instance_valid(u) and u.has_meta("net_id") and u.revealed_until > Game.match_time:
+		if not is_instance_valid(u) or not u.has_meta("net_id"):
+			continue
+		if u.revealed_until > Game.match_time:
 			reveals[_id_of(u)] = u.reveal_team_until.duplicate()
-	return {"caps": _sight_caps(-1), "reveals": reveals,
+		if u is Champion and not u.alive:
+			respawns[_id_of(u)] = u.respawn_left
+	return {"caps": _sight_caps(-1), "reveals": reveals, "respawns": respawns,
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
