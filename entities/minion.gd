@@ -59,6 +59,146 @@ static var _grid_frame := -1
 static var _voyagers: Array = []
 
 
+var druid_spawn_owner = null
+var druid_spawn_maturity := 0.0
+var druid_claim_owner = null
+var druid_claim_until := 0.0
+var druid_tended_until := 0.0
+var druid_healed_at := -INF
+var druid_buff_until := 0.0
+var druid_buff_hp := 0.0
+var druid_buff_kin := 0.0
+var druid_buff_as := 0.0
+var druid_claim_hp := 0.0
+var druid_claim_kin := 0.0
+var druid_iron_herd := false
+var druid_hornet_sting := false
+var druid_focus_target = null
+var druid_focus_until := 0.0
+var druid_focus_bonus := 0.0
+var druid_trample := false
+
+func druid_buff(c) -> void:
+	var rank := int(c.ranks.W)
+	if kind == "cannon":
+		var maturity := 0.15 * int(c.ranks.R)
+		var base_hp := (max_hp - druid_claim_hp) / (1.0 + druid_spawn_maturity)
+		var base_kin := (attack_damage - druid_claim_kin) / (1.0 + druid_spawn_maturity)
+		var bonus := maxf(0.0, maturity - druid_spawn_maturity)
+		_set_druid_claim_stats(base_hp * (bonus + float(c.abilities.W.brood_health_pct)), base_kin * bonus)
+		druid_claim_owner = c
+		druid_claim_until = Game.match_time + c.abilities.W.buff_duration
+		return
+	druid_buff_until = Game.match_time + 8.0
+	if kind == "melee":
+		var extra_hp := 40.0 + rank * 40.0 + 0.4 * float(c.ability_power)
+		max_hp += extra_hp - druid_buff_hp
+		hp = clampf(hp + maxf(0.0, extra_hp - druid_buff_hp), 0.0, max_hp)
+		druid_buff_hp = extra_hp
+		druid_buff_kin = 4.0 + 4.0 * rank + 0.1 * c.ability_power
+		druid_iron_herd = c.abilities.W.damage_cut_pct > 0.0
+	else:
+		druid_buff_as = 0.2 + 0.1 * rank
+		druid_buff_kin = 3.0 + 3.0 * rank + 0.1 * c.ability_power
+		druid_hornet_sting = c.abilities.W.brood_sting
+
+func _set_druid_claim_stats(extra_hp: float, extra_kin: float) -> void:
+	max_hp += extra_hp - druid_claim_hp
+	hp = clampf(hp + maxf(0.0, extra_hp - druid_claim_hp), 0.0, max_hp)
+	attack_damage += extra_kin - druid_claim_kin
+	druid_claim_hp = extra_hp
+	druid_claim_kin = extra_kin
+
+func druid_focus(c, target) -> void:
+	var rank := int(c.ranks.E)
+	var duration := float(c.abilities.E.duration)
+	druid_focus_target = target
+	druid_focus_until = Game.match_time + duration
+	druid_focus_bonus = 0.1 + 0.05 * rank
+	druid_trample = kind == "melee" and c.abilities.E.brood_trample
+	if kind == "cannon":
+		druid_focus_bonus = 0.1 + 0.1 * rank
+		grant_shield(60.0 + 60.0 * rank + 0.5 * c.ability_power, duration, c)
+	attack_target = target
+
+func _tick_status(delta: float) -> bool:
+	if druid_buff_until > 0.0 and druid_buff_until <= Game.match_time:
+		max_hp -= druid_buff_hp
+		hp = minf(hp, max_hp)
+		druid_buff_hp = 0.0
+		druid_buff_kin = 0.0
+		druid_buff_as = 0.0
+		druid_iron_herd = false
+		druid_hornet_sting = false
+		druid_buff_until = 0.0
+	if druid_claim_until > 0.0 and (not is_instance_valid(druid_claim_owner) or not druid_claim_owner.alive or Game.match_time >= druid_claim_until):
+		druid_claim_owner = null
+		druid_claim_until = 0.0
+		_set_druid_claim_stats(0.0, 0.0)
+		set_lane(DroneDruidKit.nearest_team_lane(team, global_position))
+		attack_target = null
+	return super._tick_status(delta)
+
+func _druid_orders() -> bool:
+	if druid_focus_until > 0.0:
+		if Game.match_time < druid_focus_until and is_instance_valid(druid_focus_target) and druid_focus_target.alive and druid_focus_target.targetable and Game.can_see(team, druid_focus_target) and (is_instance_valid(druid_claim_owner) or lane == null or maxf(lane.distance_to(global_position), lane.distance_to(druid_focus_target.global_position)) <= 12.0):
+			attack_target = druid_focus_target
+			attack_target.set_meta("druid_focus_end", Game.match_time + 0.2)
+			if druid_trample and in_attack_range(attack_target):
+				var attackers := 0
+				for m in Game.units:
+					if m is Minion and m.alive and m.team == team and m.kind == "melee" and m.attack_target == attack_target and m.in_attack_range(attack_target):
+						attackers += 1
+				if attackers >= 3:
+					attack_target.apply_slow(0.15, 0.25)
+			return true
+		attack_target = null
+		druid_focus_target = null
+		druid_focus_until = 0.0
+	if is_instance_valid(druid_claim_owner):
+		var target = druid_claim_owner.attack_target
+		if not is_instance_valid(target) or not target.alive or not target.targetable or not Game.can_see(team, target):
+			target = _pick_target()
+		attack_target = target
+		if target == null:
+			var behind: Vector3 = -druid_claim_owner.global_transform.basis.z.normalized()
+			move_target = walk_destination(druid_claim_owner.global_position + behind * 2.0)
+		return true
+	return false
+
+func current_move_speed() -> float:
+	var speed := super.current_move_speed()
+	if is_instance_valid(druid_claim_owner):
+		speed = druid_claim_owner.current_move_speed()
+	if Game.match_time < druid_tended_until:
+		speed *= 1.1
+	if kind == "melee" and Game.match_time < druid_focus_until:
+		speed *= 1.2
+	return speed
+
+func current_attack_speed() -> float:
+	return super.current_attack_speed() * (1.0 + druid_buff_as)
+
+func _attack_damage_against(t) -> float:
+	var amount := super._attack_damage_against(t) + druid_buff_kin
+	if Game.match_time < druid_focus_until and (t == druid_focus_target or kind == "cannon"):
+		amount *= 1.0 + druid_focus_bonus
+	return amount
+
+func _incoming_kind_mult(damage_kind: int) -> float:
+	return super._incoming_kind_mult(damage_kind) * (0.85 if druid_iron_herd else 1.0)
+
+func _on_attack_landed(t, amount: float) -> void:
+	if amount <= 0.0 or not is_instance_valid(t):
+		return
+	if druid_hornet_sting and t.is_champion:
+		t.apply_slow(0.1, 1.0)
+	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
+		for other in Game.visible_enemies_near(team, t.global_position, 1.5):
+			if other != t and Game.flat_dist(t.global_position, other.global_position) <= 1.5:
+				other.take_damage(_attack_damage_against(t) * 0.5, self, attack_damage_type)
+
+
 func configure(k: String, t: int) -> void:
 	kind = k
 	team = t
@@ -293,6 +433,8 @@ static func _refresh_grid() -> void:
 
 
 func _think(delta: float) -> void:
+	if _druid_orders():
+		return
 	_regroup_left = maxf(0.0, _regroup_left - delta)
 	if attack_target != null and is_instance_valid(attack_target) and not _may_fight(attack_target):
 		# Leashed: drop the target and head back to the lane for a moment.
@@ -322,7 +464,7 @@ func _think(delta: float) -> void:
 ## A target already in attack range is always fine while the minion is in
 ## its lane, and structures are always fine (some stand off the lane's ends).
 func _may_fight(e) -> bool:
-	if lane == null or e.is_structure:
+	if lane == null or e.is_structure or is_instance_valid(druid_claim_owner):
 		return true
 	var leash: float = lane.width * 0.5 + leash_margin
 	if _lane_offset(global_position) > leash:

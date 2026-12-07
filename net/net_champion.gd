@@ -648,6 +648,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 			payload_paint_left = maxi(payload_paint_left - 1, 0)
 			if payload_paint_left <= 0:
 				_recast_until.erase(key)
+	if a.kind == "brood_shift":
+		DroneDruidKit.shift(self, (druid_brood + 1) % 3)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.
 		return

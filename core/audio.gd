@@ -390,6 +390,8 @@ func champion_sound(champ, slot: String) -> String:
 ## is switching INTO, so the form must be set before the cast fx fires.
 ## Shroud Form and every other Voyager keep the plain slot.
 func form_slot(unit, slot: String) -> String:
+	if is_instance_valid(unit) and unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty() and slot in ["q", "w", "e"]:
+		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
 	if unit.get("zerus") == null and unit is Champion:

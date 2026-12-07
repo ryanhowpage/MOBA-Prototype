@@ -25,6 +25,8 @@ static func champion(d: ChampionData, entry) -> Texture2D:
 		return null
 	var champ_id := d.resource_path.get_file().get_basename()
 	var slot := "passive" if entry is PassiveData else String(entry.key).to_lower()
+	if entry is AbilityData and entry.brood_slot > 0:
+		slot += str(entry.brood_slot)
 	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize"]:
 		slot = "c" + slot
 	return _load("%s_%s" % [champ_id, slot])

@@ -504,6 +504,7 @@ var _team_view := {}
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
+var _broods_by_team := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -1705,6 +1706,7 @@ func _build_tick_view() -> void:
 	_caps_by_team.clear()
 	_pack_cache.clear()
 	_describe_cache.clear()
+	_broods_by_team.clear()
 	_team_view.clear()
 	var teams_wanted := {}
 	for peer_id in _peers:
@@ -2052,6 +2054,8 @@ func _describe(u) -> Dictionary:
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		if is_instance_valid(u.druid_spawn_owner):
+			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:
 		d.kind = "fountain_turret"
 	elif u is Tower:
@@ -2186,7 +2190,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst,
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2342,6 +2346,23 @@ static func _restores_state(inv: Inventory) -> Dictionary:
 
 ## 5v5: where the tower ruins are (and whether a tower stands on each), and
 ## the salvage drop if one is on the ground. Empty on the single lane.
+func _brood_state(team: int) -> Dictionary:
+	if _broods_by_team.has(team):
+		return _broods_by_team[team]
+	var rows := {}
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive or not Game.can_see(team, unit):
+			continue
+		if unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty():
+			rows[_id_of(unit)] = [unit.druid_brood]
+		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time):
+			var focus = unit.druid_focus_target
+			var owner = unit.druid_claim_owner
+			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
+	_broods_by_team[team] = rows
+	return rows
+
+
 func _zerus_state(team: int, viewer) -> Dictionary:
 	var out := {}
 	for c in Game.units:
@@ -3300,7 +3321,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "zerus_watch": _zerus_state(-1, null),
+		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

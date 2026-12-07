@@ -129,6 +129,11 @@ var inventory: Inventory = null
 var build_path: Array = []
 
 var abilities := {}       ## key -> AbilityData at its current rank (what casts use)
+var druid_brood := 0
+var druid_q_cooldowns := [0.0, 0.0, 0.0]
+var druid_aura_elapsed := 0.0
+var druid_mana_ready := 0.0
+
 var base_abilities := {}  ## key -> AbilityData from the champion's data (rank 1)
 var ability_order := []   ## keys in Q, W, E, R order
 var ranks := {}           ## key -> rank learned (0 = not learned yet)
@@ -508,6 +513,8 @@ var magnet_shield_until := 0.0
 
 func apply_data(d: ChampionData, t: int) -> void:
 	data = d
+	if not d.brood_variants.is_empty():
+		attack_damage_type = DMG_ENERGY
 	team = t
 	is_champion = true
 	stats = MatchStats.new()
@@ -1177,6 +1184,8 @@ func _simulate(delta: float) -> void:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	if zerus != null:
 		zerus.tick(self, delta)
+	if data != null and not data.brood_variants.is_empty():
+		DroneDruidKit.tick(self, delta)
 	if RocheKit.owns(self):
 		RocheKit.tick(self, delta)
 	if VelaKit.owns(self):
@@ -1769,7 +1778,7 @@ func can_cast(key: String) -> bool:
 		return false
 	if is_taunted():
 		return false
-	if ranks.get(key, 0) <= 0 or is_charging():
+	if (ranks.get(key, 0) <= 0 and abilities[key].kind != "brood_shift") or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0:
@@ -2049,6 +2058,8 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
 	if a.kind != "phase_change":
 		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
+		if a.brood_slot > 0:
+			cast_key += str(a.brood_slot)
 		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
 	if inventory != null:
 		inventory.on_cast(a)
@@ -2427,6 +2438,8 @@ func _refresh_ability(key: String) -> void:
 			bonus = minf(bonus, base.sample_range_cap)
 		mods["cast_range"] = float(mods.get("cast_range", 0.0)) + bonus
 	var a: AbilityData = base.at_rank(ranks.get(key, 0), mods)
+	if a.brood_cooldown_cut > 0.0:
+		a.cooldown *= 1.0 - a.brood_cooldown_cut
 	var old: AbilityData = abilities.get(key)
 	abilities[key] = a
 	if a.is_burst():
@@ -3700,6 +3713,9 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
+	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.RADIUS:
+		mana = minf(max_mana, mana + max_mana * 0.01)
+		druid_mana_ready = Game.match_time + 1.0
 	if clocks != null:
 		clocks.active.erase(u)
 	if zerus != null:

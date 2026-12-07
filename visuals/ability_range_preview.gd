@@ -46,7 +46,7 @@ func _build() -> void:
 	var a := ability
 	if a == null:
 		return
-	if a.kind in ["hot_mags", "twin_overclock", "empower"]:
+	if (a.brood_slot > 0 and a.key == "Q") or a.kind in ["hot_mags", "twin_overclock", "empower", "brood_shift"]:
 		return
 	var reach := a.cast_range
 	if reach > 0.0 and not a.kind in SELF_KINDS:
