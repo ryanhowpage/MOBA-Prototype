@@ -2987,6 +2987,133 @@ OWN_DEATH["vela"] = d_vela
 PASSIVES.update({"roche": {"passive": p_roche_passive}, "vela": {"passive": p_vela_passive}})
 
 
+# ---- The Drone Druid (Drifter minion-wave Enchanter): every sound bespoke.
+# Insect drones (thorny bees, wasps, beetles), a wooden trellis staff, root
+# cracks and pod hatches, a honey-lantern chime. Kept in one block.
+
+def dd_buzz(f, d, pw=0.25, wob=38.0, cut=2400.0, amp=0.35):
+    n = int(SR * d)
+    tone = osc(f if not np.isscalar(f) else np.full(n, float(f)), shape="square", pw=pw)[:n]
+    am = 0.65 + 0.35 * np.sin(phase(np.full(n, wob)))
+    return lp2(tone * am, cut) * amp
+
+
+def dd_swarm(f0, f1, d, count=5, cut=2600.0, amp=0.3):
+    parts = []
+    for k in range(count):
+        det = 1.0 + 0.045 * (k - count / 2)
+        parts.append(at(dd_buzz(sweep(f0 * det, f1 * det, d), d, 0.2 + 0.03 * k, 30 + 7 * k, cut, 1.0) * env(int(SR * d), 0.04, 0.2, 0.6, 0.2), 0.012 * k))
+    return mix(*parts) * amp
+
+
+def dd_crack(f=110.0, amp=0.6):
+    snap = bandpass(noise(0.05), 900, 5000) * perc(int(SR * 0.05), decay=0.01) * 0.7
+    thump = osc(sweep(f * 1.8, f * 0.6, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.06) * 0.8
+    splint = mix(*[at(bandpass(noise(0.02), 1500, 6000) * perc(int(SR * 0.02), decay=0.005) * 0.4, 0.03 + 0.025 * k) for k in range(4)])
+    return mix(snap, thump, splint) * amp
+
+
+def dd_hatch(f=380.0, amp=0.5):
+    d = 0.22
+    bloop = osc(sweep(f, f * 2.1, d), shape="sine") * env(int(SR * d), 0.01, 0.08, 0.3, 0.1)
+    pop = lp2(noise(0.03), 3000) * perc(int(SR * 0.03), decay=0.008) * 0.6
+    return mix(bloop, at(pop, 0.16)) * amp
+
+
+def dd_rustle(d=0.35, lo=1500, hi=7000, amp=0.25):
+    n = int(SR * d)
+    grain = bandpass(noise(d), lo, hi) * (0.4 + 0.6 * np.abs(np.sin(np.linspace(0, 9 * np.pi, n))))
+    return grain * env(n, 0.03, 0.1, 0.5, 0.15) * amp
+
+
+def dd_chime(freqs, d=0.6, amp=0.22):
+    return mix(*[at(osc(np.full(int(SR * d), float(f)), shape="sine") * perc(int(SR * d), decay=0.22), 0.05 * i) for i, f in enumerate(freqs)]) * amp
+
+
+def dd_q1(P):  # Sprout: staff planted, roots crack, a leafy pod opens and a small drone buzzes off
+    return space(mix(dd_crack(120), at(dd_rustle(0.35), 0.06), at(dd_hatch(420), 0.22), at(dd_buzz(sweep(260, 320, 0.4), 0.4, amp=0.2) * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2), 0.38)), 0.25)
+
+
+def dd_q2(P):  # Hornet Nest: papery nest tear, then a sharp wasp whine
+    tear = dd_rustle(0.3, 2500, 9000, 0.35)
+    wasp = dd_buzz(sweep(520, 760, 0.5), 0.5, pw=0.15, wob=60, cut=4200, amp=0.22) * env(int(SR * 0.5), 0.02, 0.1, 0.6, 0.2)
+    return space(mix(dd_crack(150, 0.45), at(tear, 0.04), at(dd_hatch(560, 0.4), 0.2), at(wasp, 0.32)), 0.22)
+
+
+def dd_q3(P):  # Carapace Hatch: a heavy egg-shell crack and a deep beetle drone
+    shell = mix(*[at(dd_crack(70 + 10 * k, 0.5), 0.09 * k) for k in range(3)])
+    beetle = dd_buzz(sweep(90, 120, 0.7), 0.7, pw=0.35, wob=18, cut=900, amp=0.4) * env(int(SR * 0.7), 0.08, 0.2, 0.6, 0.3)
+    return space(mix(shell, at(dd_hatch(200, 0.45), 0.3), at(beetle, 0.42)), 0.3, 1.2)
+
+
+def dd_w1(P):  # Thornhide: a rising buzz with a bark creak, thorns bristle
+    creak = lp2(osc(sweep(140, 90, 0.4), shape="saw"), 900) * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2) * 0.25
+    bristle = mix(*[at(bandpass(noise(0.02), 3000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.35, 0.3 + 0.03 * k) for k in range(6)])
+    return space(mix(dd_swarm(240, 380, 0.6, 4, 2000, 0.3), creak, bristle, at(dd_chime([523, 784], 0.4, 0.12), 0.05)), 0.25)
+
+
+def dd_w2(P):  # Stinger Frenzy: a fast, climbing wasp frenzy
+    frenzy = dd_swarm(480, 900, 0.65, 6, 5000, 0.28)
+    ticks = mix(*[at(osc(np.full(int(SR * 0.015), 3200.0), shape="square") * perc(int(SR * 0.015), decay=0.004) * 0.12, 0.05 * k) for k in range(10)])
+    return space(mix(frenzy, ticks, dd_chime([659, 988], 0.4, 0.12)), 0.22)
+
+
+def dd_w3(P):  # Commandeer: a low herding horn and a brass yoke clank
+    horn = lp2(osc(np.full(int(SR * 0.8), 98.0), shape="saw") + 0.5 * osc(np.full(int(SR * 0.8), 147.0), shape="saw"), 1200) * env(int(SR * 0.8), 0.12, 0.2, 0.7, 0.3) * 0.3
+    clank = fm(np.full(int(SR * 0.35), 420.0), 2.76, 4.0) * perc(int(SR * 0.35), decay=0.08) * 0.35
+    return space(mix(horn, at(clank, 0.12), at(dd_buzz(sweep(100, 130, 0.6), 0.6, 0.35, 18, 900, 0.25), 0.25)), 0.3, 1.2)
+
+
+def dd_e1(P):  # Overrun: the staff points, a low swarm roar charges forward
+    roar = dd_swarm(170, 260, 0.8, 6, 1800, 0.4)
+    stomp = mix(*[at(osc(sweep(90, 50, 0.1), shape="sine") * perc(int(SR * 0.1), decay=0.04) * 0.4, 0.15 + 0.12 * k) for k in range(4)])
+    return space(mix(at(roar, 0.03), stomp, dd_chime([392], 0.3, 0.12)), 0.25)
+
+
+def dd_e2(P):  # Crossfire: a horn call, then a volley of stinger zips
+    call = lp2(osc(sweep(330, 440, 0.25), shape="saw"), 2400) * env(int(SR * 0.25), 0.02, 0.1, 0.6, 0.1) * 0.22
+    zips = mix(*[at(osc(sweep(2800 - 150 * k, 900, 0.09), shape="sine") * perc(int(SR * 0.09), decay=0.03) * 0.2, 0.2 + 0.045 * k) for k in range(8)])
+    return space(mix(call, zips, at(dd_swarm(520, 700, 0.4, 3, 4500, 0.15), 0.18)), 0.2)
+
+
+def dd_e3(P):  # Bombard: a deep war-horn and a shield thrum, then a cannon thud
+    horn = lp2(osc(np.full(int(SR * 0.6), 73.0), shape="saw"), 900) * env(int(SR * 0.6), 0.1, 0.2, 0.6, 0.2) * 0.3
+    shield = osc(sweep(300, 600, 0.4), shape="sine") * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2) * 0.18
+    boom = lp2(noise(0.4), 300) * perc(int(SR * 0.4), decay=0.12) * 0.7
+    return space(mix(horn, at(shield, 0.1), at(boom, 0.45)), 0.3, 1.3)
+
+
+def dd_r(P):  # Brood Shift: a staff tap, the lantern chime and the drones changing pitch
+    tap = lp2(noise(0.03), 2500) * perc(int(SR * 0.03), decay=0.006) * 0.6
+    morph = dd_buzz(sweep(200, 520, 0.45), 0.45, 0.25, 40, 3000, 0.25) * env(int(SR * 0.45), 0.02, 0.1, 0.5, 0.2)
+    return space(mix(tap, at(dd_chime([587, 880, 1175], 0.6, 0.2), 0.02), at(morph, 0.08)), 0.3)
+
+
+def dd_attack(P):  # attack: a staff flick launches a small drone with a zip
+    flick = bandpass(noise(0.04), 600, 3000) * perc(int(SR * 0.04), decay=0.01) * 0.4
+    drone = dd_buzz(sweep(420, 900, 0.18), 0.18, 0.2, 55, 3500, 0.3) * perc(int(SR * 0.18), decay=0.08)
+    return space(mix(flick, at(drone, 0.01)), 0.12)
+
+
+def dd_death(P):  # death: the drones scatter in all directions, the staff falls, the lantern goes dark
+    scatter = mix(*[at(dd_buzz(sweep(300 + 60 * k, 120 + 40 * k, 0.6), 0.6, 0.2, 30 + 9 * k, 2500, 0.15) * env(int(SR * 0.6), 0.01, 0.2, 0.3, 0.3), 0.04 * k) for k in range(6)])
+    staff = mix(lp2(noise(0.06), 1800) * perc(int(SR * 0.06), decay=0.02) * 0.5, at(lp2(noise(0.05), 1400) * perc(int(SR * 0.05), decay=0.02) * 0.3, 0.12))
+    dim = osc(sweep(880, 220, 0.9), shape="sine") * env(int(SR * 0.9), 0.01, 0.3, 0.3, 0.4) * 0.15
+    return space(mix(scatter, at(staff, 0.5), at(dim, 0.3)), 0.35, 1.2)
+
+
+def dd_passive(P):  # Hive Tending: a soft warm hive hum with pollen sparkle
+    hum = dd_swarm(180, 190, 0.8, 3, 1200, 0.2)
+    sparkle = mix(*[at(osc(np.full(int(SR * 0.08), f), shape="sine") * perc(int(SR * 0.08), decay=0.03) * 0.08, 0.1 + 0.15 * i) for i, f in enumerate([2093.0, 2637.0, 3136.0])])
+    return space(mix(hum, sparkle), 0.25)
+
+
+BESPOKE_PROFILES["drone_druid"] = dict(pitch=1.0, wave="sine", band=(300, 5000), grit=0, tail=0.3)
+BESPOKE["drone_druid"] = {"q1": dd_q1, "q2": dd_q2, "q3": dd_q3, "w1": dd_w1, "w2": dd_w2, "w3": dd_w3,
+                          "e1": dd_e1, "e2": dd_e2, "e3": dd_e3, "r": dd_r, "attack": dd_attack,
+                          "death": dd_death, "passive": dd_passive}
+
+
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""
     path = os.path.join(root, "data", cid + ".tres")
