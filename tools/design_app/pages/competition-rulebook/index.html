@@ -121,7 +121,7 @@ a{color:inherit}
 <div class="panel">
 <h2>Match day</h2>
 <ul>
-<li>Rosters lock and the patch freezes one week before the event.</li>
+<li>Signups close, rosters lock and the patch freezes one week before the event.</li>
 <li>One locked build on tournament servers in Chicago.</li>
 <li>Teams check in one hour before their first match.</li>
 <li>Each game has 1 admin (ref). Ryan is the head ref.</li>
@@ -188,7 +188,7 @@ $('ladder').innerHTML = [['Warning','Pausing without a valid reason'],['Loss of 
 const prizes = [['1st',2000],['2nd',1000],['3rd',600],['4th',400],['5th to 6th',250],['7th to 8th',150],['Stage 1 top seed',200]];
 $('prize').innerHTML = prizes.map(([p,v]) => `<div class="bar"><span>${p}</span><div style="width:${v/20}%"></div><span>$${v.toLocaleString('en-US')}${/to/.test(p)?' each':''}</span></div>`).join('');
 
-$('open').innerHTML = ['Lower bracket pairings','Substitution notice and signup deadline','Late or no-show forfeit and setup time','Appeal window']
+$('open').innerHTML = ['Lower bracket pairings','Substitution notice','Late or no-show forfeit and setup time','Appeal window']
   .map(t => `<li>${t}</li>`).join('');
 }
 </script>
