@@ -253,8 +253,9 @@ signal disconnected
 ## 98 adds The Drone Druid: his brood in the public state and minion brood buff/focus/claim flags.
 ## 99: public Voyager appearance byte for Vela's sails and Roche's Tidal Mass.
 ## 100 includes the final match clock in results for late spectators.
-## 101: the draft state carries the whole turn order ("order") for the broadcast board.
-const PROTOCOL_VERSION := 101
+## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
+## 102: the draft state carries the whole turn order ("order") for the broadcast board.
+const PROTOCOL_VERSION := 102
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1921,6 +1922,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	if state.has("druid_brood"):
+		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
 	var sends: int = p.get("private_sends", 0)
 	p.private_sends = sends + 1
 	var last: Dictionary = p.get("private_last", {})
@@ -2299,6 +2302,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
+	if not c.data.brood_variants.is_empty():
+		state["druid_brood"] = c.druid_brood
+		state["druid_q_cooldowns"] = c.druid_q_cooldowns.duplicate()
 	return state
 
 
@@ -3672,7 +3678,12 @@ func rpc_stop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_cast(key: String, pos: Vector2) -> void:
+func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+	# A rejected shift also needs an acknowledgement, including while paused.
+	if is_server and key == "R" and shift_request > 0:
+		var peer_id := multiplayer.get_remote_sender_id()
+		if _peers.has(peer_id):
+			_peers[peer_id]["druid_shift_ack"] = shift_request
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
@@ -3994,7 +4005,7 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
-func send_cast(key: String, p: Vector3) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z))
+func send_cast(key: String, p: Vector3, shift_request := 0) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request)
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))
