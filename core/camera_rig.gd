@@ -3,7 +3,8 @@ extends Camera3D
 ## Fixed-angle camera. Locked to the player by default (Y toggles; keys are
 ## the defaults, remappable in Settings > Key bindings).
 ## When unlocked, move the mouse to a screen edge to pan. Hold Space to
-## center on your champion. Mouse wheel zooms.
+## center on your champion. Mouse wheel zooms (spectators: Ctrl+Shift+wheel
+## zooms further, see key_pan).
 ## Left-click or drag on the minimap to look somewhere else: while locked the
 ## camera goes back to your champion when you let go; while unlocked it stays.
 ##
@@ -21,10 +22,15 @@ const EDGE_PAN_SPEED := 22.0
 
 var follow = null
 var locked := true
-## Spectators: the arrow keys and WASD pan too (a player's WASD may be bound
-## to other actions, so only spectators get it).
+## Spectators (and replays): the spectate pan keys move the camera (WASD and
+## the arrows by default, Settings > Key bindings > Spectator; a player's WASD
+## is bound to other actions, so only spectators get it), and Ctrl+Shift+wheel
+## zooms over the much wider SPECTATOR_ZOOM range.
 var key_pan := false
 var zoom := 1.0
+## The mouse wheel's zoom range, and the spectators' Ctrl+Shift+wheel range.
+const ZOOM_RANGE := Vector2(0.6, 1.5)
+const SPECTATOR_ZOOM := Vector2(0.35, 2.4)
 var _focus := Vector3.ZERO
 ## Seconds a locked camera takes to glide back to the champion.
 const GLIDE_TIME := 0.3
@@ -66,12 +72,40 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-		zoom = clampf(zoom - 0.08, 0.6, 1.5)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		zoom = clampf(zoom + 0.08, 0.6, 1.5)
-	elif Keybinds.pressed(event, "toggle_camera_lock"):
+	if event is InputEventMouseButton and event.pressed:
+		var step := wheel_zoom_step(event)
+		if step != 0:
+			zoom = zoom_after(zoom, step, key_pan and event.ctrl_pressed and event.shift_pressed)
+			return
+	if not key_pan and Keybinds.pressed(event, "toggle_camera_lock"):
 		locked = not locked
+
+
+## -1 for a wheel notch in (up), 1 out (down), 0 for anything else. Some
+## systems turn Shift+wheel into a sideways wheel, so with Shift held the
+## sideways wheel counts too (left in, right out).
+static func wheel_zoom_step(event: InputEventMouseButton) -> int:
+	match event.button_index:
+		MOUSE_BUTTON_WHEEL_UP:
+			return -1
+		MOUSE_BUTTON_WHEEL_DOWN:
+			return 1
+		MOUSE_BUTTON_WHEEL_LEFT:
+			return -1 if event.shift_pressed else 0
+		MOUSE_BUTTON_WHEEL_RIGHT:
+			return 1 if event.shift_pressed else 0
+	return 0
+
+
+## The zoom after one wheel notch (`step` -1 in, 1 out). `wide` (a spectator's
+## Ctrl+Shift+wheel) steps 10% at a time over SPECTATOR_ZOOM; the plain wheel
+## keeps to ZOOM_RANGE but never snaps a wide zoom back, it just steps from it.
+static func zoom_after(current: float, step: int, wide: bool) -> float:
+	if wide:
+		return clampf(current * (1.1 if step > 0 else 1.0 / 1.1), SPECTATOR_ZOOM.x, SPECTATOR_ZOOM.y)
+	var lo := minf(ZOOM_RANGE.x, current)
+	var hi := maxf(ZOOM_RANGE.y, current)
+	return clampf(current + 0.08 * step, lo, hi)
 
 
 func _process(delta: float) -> void:
@@ -96,7 +130,7 @@ func _process(delta: float) -> void:
 		_looked_away = false
 	# Space typed into a text box (the shop search) must not grab the camera.
 	var typing := _typing()
-	if has_follow and (locked or (Input.is_action_pressed("center_camera") and not typing)):
+	if has_follow and (locked or (not key_pan and Input.is_action_pressed("center_camera") and not typing)):
 		var target: Vector3 = follow.global_position
 		var jumped: bool = _last_follow_pos is Vector3 and Game.flat_dist(target, _last_follow_pos) > JUMP_DISTANCE
 		if Display.camera_option("smooth_return") and (jumped or _looked_away) \
@@ -126,10 +160,8 @@ func _process(delta: float) -> void:
 		elif m.y >= vsize.y - EDGE_PAN_MARGIN:
 			pan.z += 1.0
 		if key_pan and not typing:
-			pan.x += float(Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)) \
-				- float(Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A))
-			pan.z += float(Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S)) \
-				- float(Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W))
+			pan.x += float(_held("spectate_pan_right")) - float(_held("spectate_pan_left"))
+			pan.z += float(_held("spectate_pan_down")) - float(_held("spectate_pan_up"))
 			pan = pan.limit_length(1.0)
 		_focus += pan * EDGE_PAN_SPEED * delta
 		_focus = Game.clamp_to_map(_focus)
@@ -149,6 +181,11 @@ func _look(p: Vector3, has_follow: bool) -> void:
 	_apply()
 
 
+## True while a key bound to `action` is held (false for an unknown action).
+static func _held(action: String) -> bool:
+	return InputMap.has_action(action) and Input.is_action_pressed(action)
+
+
 func _typing() -> bool:
 	return get_viewport().gui_get_focus_owner() is LineEdit
 
@@ -157,7 +194,9 @@ func _typing() -> bool:
 ## a held ally portrait or ally key, the held alert key, then a teleport
 ## landing preview.
 func look_target():
-	if follow == null or not is_instance_valid(follow) or watch == null:
+	# A spectator camera reads only the Spectator keys, never the player's
+	# ally / alert keys.
+	if follow == null or not is_instance_valid(follow) or watch == null or key_pan:
 		return null
 	if portrait_look != null:
 		if is_instance_valid(portrait_look) and (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()):

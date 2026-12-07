@@ -96,8 +96,6 @@ class Lobby:
         if default:
             default["name"] = "Match 1"
         extras = [m for m in matches if m["port"] != self.default]
-        for number, match in enumerate(extras, 2):
-            match["name"] = f"Match {number}"
         reusable = [m for m in extras if not self.draining(m["port"]) and not self.configured(m["port"])]
         used_ports = {m["port"] for m in matches}
         free = any(p not in used_ports and not self.draining(p) for p in self.ports)
@@ -150,7 +148,9 @@ class Lobby:
             matches = self.listing()["matches"]
             if not any(m["port"] == self.default for m in matches):
                 raise Refusal(503, "Default Match Unavailable")
-            empty = self.empty([m for m in matches if m["port"] != self.default and not self.draining(m["port"]) and not self.configured(m["port"])])
+            empty = self.empty(m for m in matches
+                               if m["port"] != self.default and m["map"] == map_id and m["team_size"] == size
+                               and not self.draining(m["port"]) and not self.configured(m["port"]))
             # A running match cannot change its flags or credentials. Keep
             # configured instances out of the generic reuse pool as well.
             if empty and not options:
@@ -164,7 +164,14 @@ class Lobby:
             if len(occupied) >= self.cap or port is None:
                 raise Refusal(429, "Server Full")
             names = {m["name"] for m in matches}
-            number = next(n for n in range(2, len(matches) + 3) if f"Match {n}" not in names)
+            # A live unit may temporarily lack a fresh status. Reserve its launch name too.
+            for busy in occupied - used:
+                try:
+                    config = (self.directory / f"{busy}.env").read_text(encoding="utf-8")
+                except FileNotFoundError:
+                    continue
+                names.update(re.findall(r'^MATCH_NAME="?(Match [0-9]+)"?$', config, re.MULTILINE))
+            number = next(n for n in range(2, len(names) + 3) if f"Match {n}" not in names)
             name = f"Match {number}"
             env = self.directory / f"{port}.env"
             write_match_env(env, {"MAP": map_id, "TEAM_SIZE": str(size), "MATCH_NAME": name, **options})

@@ -379,7 +379,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind in ["target_shot", "light_delay", "drop"] and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay", "drop", "tidebind"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
