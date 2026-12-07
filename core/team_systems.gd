@@ -607,8 +607,7 @@ func activate_buff(champ, buff: TeamBuffData) -> String:
 			for c in _team_champions(t):
 				if c.alive:
 					var amt: float = buff.shield_base + buff.shield_per_level * (c.level - 1)
-					c.shield = maxf(c.shield, amt)
-					c.shield_time = maxf(c.shield_time, buff.duration)
+					c.grant_shield(amt, buff.duration)
 		"sweep":
 			if Game.vision != null:
 				Game.vision.reveal_all_until[t] = Game.match_time + buff.reveal_seconds

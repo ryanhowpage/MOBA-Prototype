@@ -464,10 +464,10 @@ func _tier2_midpoint(map: String) -> void:
 	_check(worst <= 0.5, "%s: every tier 2 tower is halfway between tier 1 and tier 3 along its lane (%d checked, worst %.2f m off)" % [map, checked, worst])
 
 
-## Relay Prime: the side lanes run EDGE m from the rim (outside the bases), so
-## there's no walkable deck outside them beyond that margin, and the six
+## Relay Prime: the side lanes run along the rim outside the bases, at most EDGE m
+## of deck outside them, and the six
 ## outer-strip camps are where the layout puts them, clear of blocks.
-const EDGE := 3.5
+const EDGE := 0.7
 func _prime_lanes_out(map: String) -> void:
 	if map != "prime":
 		return

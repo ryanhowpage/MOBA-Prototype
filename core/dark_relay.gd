@@ -30,6 +30,24 @@ const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
 
+## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
+## deck and lane plating so units, towers and ability circles read clearly for
+## spectators, with darker jungle blocks and walls for contrast.
+const LIGHT_SPACE := Color("2B3550")      ## Background and the nebula below the deck.
+const LIGHT_HAZE := Color("6A5A9E")       ## Nebula haze below the deck.
+const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
+const LIGHT_DECK_SEAM := Color("3A4560")
+const LIGHT_LANE := Color("5C6884")       ## Lane plating.
+const LIGHT_LANE_SEAM := Color("48536E")
+const LIGHT_BLOCK := Color("2A3554")      ## Jungle blocks.
+const LIGHT_BLOCK_SEAM := Color("1A2238")
+const LIGHT_WALL := Color("3E4C70")       ## Rim and lane walls.
+const LIGHT_WALL_SEAM := Color("262F48")
+const LIGHT_RIVER := Color("5A4C92")      ## River depth.
+const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
+const LIGHT_AMBIENT_ENERGY := 0.95
+
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
 static func hull_mat(tint := HULL) -> StandardMaterial3D:

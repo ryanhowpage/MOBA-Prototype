@@ -162,10 +162,7 @@ static func on_damaged(champ, amount: float) -> void:
 	if t > 0:
 		var r: RelicData = champ.relic
 		var cap: float = champ.max_hp * r.at(r.amount_b, t) / 100.0
-		var before: float = champ.shield
-		champ.shield = minf(maxf(champ.shield, cap), champ.shield + amount * r.at(r.amount, t) / 100.0)
-		MatchStats.record_shield(champ, champ, champ.shield - before)
-		champ.shield_time = maxf(champ.shield_time, r.at(r.duration, t))
+		champ.add_shield(amount * r.at(r.amount, t) / 100.0, r.at(r.duration, t), champ, cap, false)
 
 
 ## `champ` took part in a takedown.
