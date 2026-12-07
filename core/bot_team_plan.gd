@@ -125,12 +125,22 @@ func _pick_objective(tune: BotTuning) -> void:
 		if Game.can_see(team, ship):
 			pos = ship.global_position
 		else:
-			pos = ship.lane.team_point(team, 0.0)
-			for structure in ship.lane.structures[team]:
+			# Rally at our most forward standing tower on that lane,
+			# rebuilt ruin towers included, until the ship is spotted.
+			var home: Vector3 = ship.lane.team_point(team, 0.0)
+			pos = home
+			var best_d := -1.0
+			var posts: Array = ship.lane.structures[team].duplicate()
+			for ruin in ts.held_ruins(team):
+				if ruin.lane == ship.lane:
+					posts.append(ruin.tower)
+			for structure in posts:
 				if is_instance_valid(structure) and structure.alive:
-					pos = structure.global_position
-					break
-	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or ts.hauler.hp < ts.hauler.max_hp):
+					var d := Game.flat_dist(structure.global_position, home)
+					if d > best_d:
+						best_d = d
+						pos = structure.global_position
+	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or (ts.hauler.hp < ts.hauler.max_hp and Game.can_see(team, ts.hauler))):
 		objective = "hauler"
 		pos = ts.hauler.global_position
 	elif drones_soon and not (gate and ts.gate_state == "fight"):

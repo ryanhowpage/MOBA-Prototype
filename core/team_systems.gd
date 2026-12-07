@@ -841,7 +841,7 @@ static func siege_notice(t: int, r: TeamRules) -> String:
 func gate_status_text() -> String:
 	match gate_state:
 		"closed":
-			return "Relay Leviathan\\nforms at 18:00"
+			return "Relay Leviathan\nforms at 18:00"
 		"ready":
 			return "Relay Leviathan ready"
 		"fight":
