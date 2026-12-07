@@ -52,6 +52,7 @@ var _feed: KillFeed
 var _scores: Scoreboard
 var _list: Control
 var _follow_panel: Control
+var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
@@ -69,6 +70,7 @@ var _gold_left := 0.0
 
 
 func _ready() -> void:
+	net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	_top = TopBar.new()
 	add_child(_top)
 	var bar := TopBar.bar_size()
@@ -151,7 +153,9 @@ func _process(delta: float) -> void:
 	var shot := "following " + _name_of(following) if following != null else "free camera"
 	if director:
 		shot = "auto director" + (", " + _name_of(following) if following != null else "")
-	_status.text = "Spectating   %s   Vision: %s" % [shot, vision_label()]
+	var delay := net.display_spectator_delay if net != null else 0.0
+	var delay_text := "off" if delay == 0.0 else "%s s" % str(delay).trim_suffix(".0")
+	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	if _graph.visible:
 		_graph.queue_redraw()
 	_scores.visible = Input.is_action_pressed("scoreboard")
@@ -488,7 +492,6 @@ func _on_list_input(event: InputEvent) -> void:
 # ------------------------------------------------------------ match end
 
 func _on_match_ended(winner_team: int) -> void:
-	var net = get_tree().root.get_node_or_null(DedicatedServer.NODE_NAME)
 	var rows: Array = net.final_stats if net != null and not net.final_stats.is_empty() \
 		else MatchStats.summary_rows(winner_team)
 	_post_game = PostGameScreen.new()

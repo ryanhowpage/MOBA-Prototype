@@ -93,7 +93,16 @@ ONLINE: dict[str, list[dict]] = {
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
-	"spectator_smoke": [srv(SERVER), bg(t("client_smoke"), "--stay=40"), run(t("spectator_smoke"))],
+	"spectator_delay_online": [
+		srv(SERVER, "--admin-password=ref"),
+		bg(t("client_smoke"), "--stay=45"),
+		par(t("spectator_smoke"), "--delay-observer"),
+		run(t("spectator_smoke"), "--delay-referee"),
+	],
+	"spectator_smoke": [
+		srv(SERVER), par(t("spectator_smoke")),
+		wait(r"moves to the spectators"), bg(t("client_smoke"), "--stay=40"),
+	],
 	"watch_bots_smoke": [srv(SERVER), run(t("watch_bots_smoke"))],
 	# client_smoke only plays the match being recorded (its own checks stop
 	# when the quick-end server ends the match), so it runs in the background
@@ -111,9 +120,11 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
 	"tournament_online_smoke": [
-		srv(QUICK_END, "--end-after=30", "--tournament", "--series=3", "--password=pw",
+		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
 			"--admin-password=ref", "--results-dir={tmp}/results"),
-		run(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		wait(r"tournament start refused for empty seats"),
+		run(t("tournament_online_smoke"), "--partner"),
 	],
 	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
 	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
@@ -162,6 +173,7 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
+	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }
 

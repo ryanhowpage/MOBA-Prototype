@@ -48,6 +48,35 @@ func _ready() -> void:
 	if net != null:
 		net.lobby_received.connect(func(_i: Dictionary) -> void: _sync())
 	_sync()
+	if net != null:
+		var delay_control := make_delay_control(net)
+		add_child(delay_control)
+		delay_control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		delay_control.offset_left = -244
+		delay_control.offset_right = -12
+		delay_control.offset_top = -78
+		delay_control.offset_bottom = -42
+
+
+## The same referee control works between games and during a live match.
+static func make_delay_control(server: DedicatedServer) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(DarkRelay.label("Spectator Delay", 15))
+	var seconds := SpinBox.new()
+	seconds.max_value = 600.0
+	seconds.step = 0.1
+	seconds.suffix = "s"
+	seconds.tooltip_text = "Zero turns off the in-game spectator delay."
+	row.add_child(seconds)
+	seconds.value_changed.connect(func(value): server.send_lobby_rules({"spectator_delay": value}))
+	var sync := func(info: Dictionary):
+		row.visible = info.get("referee", false)
+		seconds.set_value_no_signal(float(info.get("comp", {}).get("spectator_delay", 0.0)))
+	server.lobby_received.connect(sync)
+	row.tree_exiting.connect(func(): server.lobby_received.disconnect(sync), CONNECT_ONE_SHOT)
+	sync.call(server.lobby)
+	return row
 
 
 func _sync() -> void:
@@ -79,7 +108,9 @@ func _process(delta: float) -> void:
 	_title.add_theme_color_override("font_color", Game.team_color(team).lightened(0.3) if team >= 0 else DarkRelay.UI_LINE)
 	var by := str(c.get("paused_by", ""))
 	var lines: Array = []
-	if team >= 0:
+	if c.get("official", false):
+		lines.append("%s paused (%s). Official match: no time limit" % [by, _clock(_elapsed)])
+	elif team >= 0:
 		lines.append("%s (%s) paused  ·  %s  ·  %s of %s's pause time left" % [by, Game.team_name(team), _clock(_elapsed), _clock(_left), Game.team_name(team)])
 	else:
 		lines.append("Referee %s paused  ·  %s" % [by, _clock(_elapsed)])
@@ -88,6 +119,8 @@ func _process(delta: float) -> void:
 		lines.append("Only a referee can resume.")
 	elif net != null and net.my_team == team:
 		lines.append("%s: resume" % key)
+	elif c.get("official", false):
+		lines.append("Only the pausing team or a referee can resume.")
 	else:
 		var wait := maxf(0.0, float(c.get("pause_min", 0.0)) - _elapsed)
 		lines.append(("%s: resume" % key) if wait <= 0.0 else "Your team can resume in %d s (%s)" % [ceili(wait), key])
