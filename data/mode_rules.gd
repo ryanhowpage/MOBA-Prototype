@@ -24,13 +24,13 @@ extends Resource
 ## so lanes and jungles are worth fighting over.
 @export var minion_gold_mult := 1.0
 ## False turns the Salvage drones off for the mode (The Delta): no packs
-## spawn, the Relay gate and base teleport open at the time the second pack
+## spawn, the base teleport opens at the time the second pack
 ## would have spawned, and pool items unlock at `pool_unlock_seconds`.
 @export var salvage_drones := true
 ## Without Salvage drones: match time at which every team can buy items with
 ## pool gold.
 @export var pool_unlock_seconds := 1080.0
-## False removes the Relay gate (and with it the arena fight and the relics
+## False removes the Relay Leviathan (and with it the fight and the relics
 ## it awards) from the mode (The Delta).
 @export var relay_gate := true
 ## The capture reactor at the map's center (data/reactor_rules.gd), or null

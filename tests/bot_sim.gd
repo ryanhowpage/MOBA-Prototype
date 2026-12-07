@@ -320,8 +320,8 @@ func _live_objectives() -> Array:
 			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
 		if ts.gate_state in ["ready", "fight"]:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
-		if ts.gate_state == "fight" and ts.arena != null:
-			out.append({"key": "arena%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.arena.global_position})
+		if ts.gate_state == "fight" and is_instance_valid(ts.beast):
+			out.append({"key": "leviathan%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.beast.global_position})
 	# The capture objective (The Delta's Reactor, The Spire's Beacon) while open.
 	var r := Game.reactor()
 	if r != null and r.state == "ready":

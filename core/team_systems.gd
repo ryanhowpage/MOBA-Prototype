@@ -17,15 +17,16 @@ signal buff_started(team, buff, champ)
 ## `team`'s buff ran out.
 signal buff_ended(team, buff)
 ## The Relay gate's creature has formed: a fight can start.
+const GATE_FIRST_SPAWN := 1080.0
+signal hauler_notice(message: String)
 signal gate_ready()
-## `team` started a Relay gate fight (`champ` went in first).
+## `team` started a Relay Leviathan fight with the first hit.
 signal gate_fight_started(team, champ)
 ## A Relay gate fight ended: `winner` is the team that landed the killing
 ## blow, or -1 if time ran out.
 signal gate_fight_ended(winner)
 ## A neutral objective is coming up in TeamRules.objective_warning_seconds:
-## `kind` is "drones", "drones_gate" (the pack that also opens the gate) or
-## "gate" (the creature reforming). See soon_notice().
+## `kind` is "drones" or "gate". See soon_notice().
 signal objective_soon(kind)
 ## `team` won a late Relay gate fight and starts the Leviathan siege.
 signal siege_started(team)
@@ -39,9 +40,14 @@ var beacons: Array = []
 
 ## Salvage drones. False on modes without them (ModeRules.salvage_drones):
 ## then drone_timer stays INF and second_pack_time() stands in for the
-## second pack where the Relay gate and base teleport wait for it.
+## second pack for the base teleport clock.
 var drones_on := true
 var drone_packs_spawned := 0
+var packs_killed := [0, 0, 0]
+var hauler_at := INF
+var hauler: SalvageHauler
+var allied_hauler: AlliedHauler
+var allied_expires := INF
 ## Packs each team has taken.
 var packs_taken := [0, 0, 0]
 var drones: Array = []
@@ -66,7 +72,7 @@ var buff_ready_at: Array = [{}, {}, {}]
 ## Per team: reinforced waves still to spawn (Reinforced Wave).
 var reinforced_waves := [0, 0, 0]
 
-## Relay gate (objective B): "closed" until the second drone pack spawns,
+## Relay gate (objective B): "closed" until 18:00,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
 ## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
@@ -74,7 +80,7 @@ var gate_state := "closed"
 var gate_starting_team := -1
 var gate_fight_ends_at := 0.0
 var gate_reform_at := 0.0
-## Per team: champions who entered the arena during the running fight.
+## Per team: Voyagers who participated in the running fight.
 var gate_entered: Array = [[], [], []]
 ## Fights won per team this match.
 var gate_wins := [0, 0, 0]
@@ -121,8 +127,7 @@ func _process(delta: float) -> void:
 			_spawn_drones()
 		elif drone_timer <= rules.objective_warning_seconds and _drone_warned <= drone_packs_spawned:
 			_drone_warned = drone_packs_spawned + 1
-			var opens_gate := gate_state == "closed" and drone_packs_spawned == 1
-			objective_soon.emit("drones_gate" if opens_gate else "drones")
+			objective_soon.emit("drones")
 	for t in Game.teams():
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
@@ -130,6 +135,7 @@ func _process(delta: float) -> void:
 		if active_buff[t] != null and Game.match_time >= buff_ends_at[t]:
 			_end_buff(t)
 	_tick_relay_gate()
+	_tick_hauler()
 
 
 # ---------------------------------------------------------- Salvage drones
@@ -192,7 +198,7 @@ func drones_alive() -> int:
 	return n
 
 
-func _on_drone_died(d, _killer) -> void:
+func _on_drone_died(d, killer) -> void:
 	if drones_alive() > 0:
 		# The next-to-last kill marks the final drone, which carries the reward.
 		if drones_alive() == 1:
@@ -200,6 +206,11 @@ func _on_drone_died(d, _killer) -> void:
 				if is_instance_valid(o) and o.alive:
 					o.is_last = true
 		return
+	if Game.map_info.get("pits", {}).has("hauler") and is_instance_valid(killer) and Game.is_team(killer.team):
+		packs_killed[killer.team] += 1
+		if packs_killed[killer.team] == 2 and hauler_at == INF and not is_instance_valid(hauler):
+			hauler_at = Game.match_time + 60.0
+			hauler_notice.emit("Salvage Hauler docking in 60 s")
 	drop = SalvageDrop.new()
 	drop.rules = rules
 	drop.on_picked = _on_drop_picked
@@ -275,6 +286,10 @@ func _on_unit_died(u, killer) -> void:
 	r.rules = rules
 	r.origin_team = u.team
 	r.origin_tier = u.tier
+	for lane in Game.lanes:
+		if u in lane.structures[u.team]:
+			r.lane = lane
+			break
 	var info = Game.map_info.get(u.team)
 	if info is Dictionary and info.has("core_towers"):
 		r.core_tower_index = info["core_towers"].find(u)
@@ -328,8 +343,6 @@ func interact(champ) -> String:
 			if why_drop == "":
 				drop.start_pickup(champ)
 			return why_drop
-	if near_gate(champ) or near_arena_exit(champ):
-		return use_gate(champ)
 	var r = nearest_ruin(champ.global_position, rules.recapture_range + champ.radius)
 	if r != null:
 		var why: String = r.why_cannot_recapture(champ)
@@ -678,14 +691,74 @@ func _team_champions(t: int) -> Array:
 
 # -------------------------------------------------------------- Relay gate
 
+func _tick_hauler() -> void:
+	if Game.match_time >= allied_expires:
+		if is_instance_valid(allied_hauler):
+			allied_hauler.queue_free()
+		allied_hauler = null
+		allied_expires = INF
+	if Game.match_time >= hauler_at:
+		hauler_at = INF
+		hauler = SalvageHauler.new()
+		hauler.configure_hauler(Game.match_time)
+		hauler.home = Game.map_info.pits.hauler
+		hauler.died.connect(_hauler_taken)
+		Game.world.add_child(hauler)
+		hauler.global_position = hauler.home
+
+
+func hauler_lane(team: int):
+	var best = null
+	var most := -1
+	var rebuilt := held_ruins(1 - team)
+	for lane in Game.lanes:
+		var count := 0
+		for tower in lane.structures[1 - team]:
+			if is_instance_valid(tower) and tower is Tower and tower.alive:
+				count += 1
+		for ruin in rebuilt:
+			if ruin.lane == lane:
+				count += 1
+		if count > most or (count == most and lane.name == "Middle"):
+			most = count
+			best = lane
+	return best
+
+
+func _hauler_taken(ship, killer) -> void:
+	hauler = null
+	hauler_at = Game.match_time + 360.0
+	if not is_instance_valid(killer) or not Game.is_team(killer.team):
+		return
+	var t: int = killer.team
+	for c in _team_champions(t):
+		Game.award_gold(c, 150, false)
+		c.gain_xp(300)
+	hauler_notice.emit("%s defeated the Salvage Hauler" % Game.team_name(t))
+	allied_hauler = AlliedHauler.new()
+	allied_hauler.configure_ship(t, ship.max_hp * 0.75)
+	allied_hauler.set_lane(hauler_lane(t))
+	allied_hauler.died.connect(_allied_hauler_died)
+	Game.world.add_child(allied_hauler)
+	allied_hauler.global_position = Game.map_info[t].fountain
+	allied_expires = Game.match_time + 120.0
+
+
+func _allied_hauler_died(ship, killer) -> void:
+	allied_hauler = null
+	allied_expires = INF
+	hauler_notice.emit("%s's Hauler was destroyed" % Game.team_name(ship.team))
+	if is_instance_valid(killer) and killer.team == 1 - ship.team:
+		var winners := _team_champions(killer.team)
+		for i in winners.size():
+			Game.award_gold(winners[i], floori(100.0 / winners.size()) + int(i < 100 % winners.size()), false)
+
+
 func _gate_pos() -> Vector3:
 	return Game.map_info.get("pits", {}).get("relay", Vector3.ZERO)
 
 
 func _build_relay_gate() -> void:
-	arena = RelayArena.new()
-	arena.setup(rules)
-	Game.world.add_child(arena)
 	_gate_label = Label3D.new()
 	_gate_label.font_size = 64
 	_gate_label.outline_size = 10
@@ -702,9 +775,13 @@ func _tick_relay_gate() -> void:
 	_warn_gate()
 	match gate_state:
 		"closed":
-			if second_pack_passed():
+			if Game.match_time >= GATE_FIRST_SPAWN:
 				_form_creature()
 		"fight":
+			if is_instance_valid(beast):
+				for fighter in beast._fighters():
+					if Game.flat_dist(fighter.global_position, _gate_pos()) <= rules.gate_use_range + fighter.radius and not gate_entered[fighter.team].has(fighter):
+						gate_entered[fighter.team].append(fighter)
 			if Game.match_time >= gate_fight_ends_at:
 				_end_fight(-1)
 		"reforming":
@@ -722,8 +799,8 @@ func _warn_gate() -> void:
 	var at := -1.0
 	if gate_state == "reforming":
 		at = gate_reform_at
-	elif gate_state == "closed" and not drones_on:
-		at = second_pack_time()
+	elif gate_state == "closed":
+		at = GATE_FIRST_SPAWN
 	if at < 0.0 or at == _gate_warned_for or at - Game.match_time > rules.objective_warning_seconds:
 		return
 	_gate_warned_for = at
@@ -735,8 +812,6 @@ func _warn_gate() -> void:
 static func soon_notice(kind: String, seconds: float, team_count := 2) -> String:
 	var s := int(round(seconds))
 	match kind:
-		"drones_gate":
-			return "Salvage drones spawn in %d s, and the Relay gate opens with them: group up" % s
 		"drones":
 			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
 		"gate":
@@ -751,8 +826,8 @@ static func gate_won_notice(w: int, ts) -> String:
 		won += n
 	var gold: int = ts.gate_win_gold(won)
 	if gold > 0:
-		return "%s won the Relay gate fight: relics for everyone who went in, +%d gold each" % [Game.team_name(w), gold]
-	return "%s won the Relay gate fight: relics for everyone who went in" % Game.team_name(w)
+		return "%s won the Relay gate fight: relics for everyone who fought, +%d gold each" % [Game.team_name(w), gold]
+	return "%s won the Relay gate fight: relics for everyone who fought" % Game.team_name(w)
 
 
 ## Feed line when `t` starts the Leviathan siege.
@@ -765,18 +840,11 @@ static func siege_notice(t: int, r: TeamRules) -> String:
 func gate_status_text() -> String:
 	match gate_state:
 		"closed":
-			if not drones_on:
-				return "Relay gate\nopens at %s" % _open_clock()
-			return "Relay gate\nopens with the 2nd Salvage drone pack"
+			return "Relay Leviathan\nforms at 18:00"
 		"ready":
-			if rules.gate_start_cost <= 0:
-				return "Relay gate ready\nG: start the fight"
-			return "Relay gate ready\nG: start the fight (%d per player)" % rules.gate_start_cost
+			return "Relay Leviathan ready"
 		"fight":
-			var who := Game.team_name(gate_starting_team)
-			if rules.gate_start_cost <= 0 and rules.gate_follow_cost <= 0:
-				return "%s fight: %d s\nG: enter (free)" % [who, ceili(gate_fight_ends_at - Game.match_time)]
-			return "%s fight: %d s\nG: enter (%s %d, %s %d)" % [who, ceili(gate_fight_ends_at - Game.match_time), who.to_lower(), rules.gate_start_cost, "other teams" if Game.team_count > 2 else "other team", rules.gate_follow_cost]
+			return "Relay Leviathan: %d s" % ceili(gate_fight_ends_at - Game.match_time)
 		"reforming":
 			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
 	return ""
@@ -785,6 +853,14 @@ func gate_status_text() -> String:
 func _form_creature() -> void:
 	gate_state = "ready"
 	gate_starting_team = -1
+	gate_entered = [[], [], []]
+	beast = RelayBeast.new()
+	beast.configure_beast(rules)
+	beast.home = _gate_pos()
+	beast.engaged.connect(_on_beast_engaged)
+	beast.died.connect(_on_beast_died)
+	Game.world.add_child(beast)
+	beast.global_position = beast.home
 	Game.emit_fx("relay_gate_spawn", null, _gate_pos())
 	gate_ready.emit()
 
@@ -795,91 +871,21 @@ func near_gate(champ) -> bool:
 	return not Game.in_arena(champ.global_position) and Game.flat_dist(champ.global_position, _gate_pos()) <= rules.gate_use_range + champ.radius
 
 
-func near_arena_exit(champ) -> bool:
-	return arena != null and Game.in_arena(champ.global_position) and Game.flat_dist(champ.global_position, arena.spawn_point(champ.team)) <= rules.gate_use_range + champ.radius
-
-
-## What one entry costs `champ` right now.
-func gate_entry_cost(champ) -> int:
-	if gate_state == "fight" and champ.team != gate_starting_team:
-		return rules.gate_follow_cost
-	return rules.gate_start_cost
-
-
-## Why `champ` can't go through the gate into the arena now, or "".
-func why_cannot_enter(champ) -> String:
-	match gate_state:
-		"closed":
-			if not drones_on:
-				return "The Relay gate opens at %s" % _open_clock()
-			return "The Relay gate opens when the second Salvage drone pack spawns"
-		"reforming":
-			return "The creature reforms in %d s" % ceili(gate_reform_at - Game.match_time)
-	if champ.carried_cell != null:
-		return "Can't take a relay cell through the gate"
-	if gate_entry_cost(champ) > 0 and not Game.pool.can_afford(champ, gate_entry_cost(champ)):
-		return "Entering costs %d (pool first, then yours)" % gate_entry_cost(champ)
-	return ""
-
-
-## G at the gate (enter, paying each time) or at your arena exit portal
-## (leave, free). Both are short channels that damage cancels.
-func use_gate(champ) -> String:
-	if near_arena_exit(champ):
-		if not champ.start_channel(rules.gate_channel, "Leaving", _finish_leave.bind(champ)):
-			return "Can't leave right now"
-		return ""
-	var why := why_cannot_enter(champ)
-	if why != "":
-		return why
-	if not champ.start_channel(rules.gate_channel, "Entering", _finish_enter.bind(champ)):
-		return "Can't enter right now"
-	return ""
-
-
-func _finish_enter(champ) -> void:
-	if not is_instance_valid(champ) or not champ.alive or why_cannot_enter(champ) != "":
-		return
-	if gate_entry_cost(champ) > 0 and not Game.pool.pay(champ, gate_entry_cost(champ)):
+func _on_beast_engaged(attacker) -> void:
+	var champ = attacker
+	if attacker.is_pet:
+		champ = attacker.get("owner_champ")
+	elif attacker is Decoy:
+		champ = attacker.maker
+	if not is_instance_valid(champ) or not Game.is_team(champ.team):
 		return
 	if gate_state == "ready":
-		_start_fight(champ)
-	var t: int = champ.team
-	if not gate_entered[t].has(champ):
-		gate_entered[t].append(champ)
-	_move_champ(champ, arena.spawn_point(t))
-
-
-func _finish_leave(champ) -> void:
-	if is_instance_valid(champ) and champ.alive and Game.in_arena(champ.global_position):
-		_move_champ(champ, gate_exit_point(champ.team))
-
-
-## Where `team` comes out of the gate on the map: just in front of it, on
-## that team's side.
-func gate_exit_point(team: int) -> Vector3:
-	return _arrival_point(_gate_pos(), Game.map_info[team]["fountain"])
-
-
-func _move_champ(champ, p: Vector3) -> void:
-	champ.cancel_recall()
-	champ.teleport_to(p)
-	champ._last_pos = p
-	champ.stop()
-
-
-func _start_fight(champ) -> void:
-	gate_state = "fight"
-	gate_starting_team = champ.team
-	gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
-	gate_entered = [[], [], []]
-	beast = RelayBeast.new()
-	beast.configure_beast(rules)
-	beast.home = arena.center
-	beast.died.connect(_on_beast_died)
-	Game.world.add_child(beast)
-	beast.global_position = arena.center
-	gate_fight_started.emit(champ.team, champ)
+		gate_state = "fight"
+		gate_starting_team = champ.team
+		gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
+		gate_fight_started.emit(champ.team, champ)
+	if champ.is_champion and not gate_entered[champ.team].has(champ):
+		gate_entered[champ.team].append(champ)
 
 
 func _on_beast_died(_b, killer) -> void:
@@ -907,17 +913,13 @@ func gate_win_gold(nth: int) -> int:
 	return rules.gate_win_gold_each + rules.gate_win_gold_step * maxi(0, nth - 1)
 
 
-## Ends the running fight: everyone still in the arena comes back out of the
-## gate, the winners (if any) get relics, and the creature reforms later.
+## Award the winning team and schedule the next on-map fight.
 func _end_fight(winner: int) -> void:
 	if gate_state != "fight":
 		return
 	if beast != null and is_instance_valid(beast):
 		beast.queue_free()
 	beast = null
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.alive and Game.in_arena(u.global_position):
-			_move_champ(u, gate_exit_point(u.team))
 	if Game.is_team(winner):
 		var won_before := 0
 		for w in gate_wins:

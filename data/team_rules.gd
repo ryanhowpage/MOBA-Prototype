@@ -102,15 +102,14 @@ extends Resource
 @export var objective_warning_seconds := 0.0
 
 @export_group("Relay gate")
-## Per entry into the arena while a fight runs: the team that started it pays
-## `gate_start_cost`, the other team `gate_follow_cost`. Pool gold first.
-@export var gate_start_cost := 300
-@export var gate_follow_cost := 150
+## Legacy resource fields. The on-map fight has no entry charge.
+@export var gate_start_cost := 0
+@export var gate_follow_cost := 0
 ## Entering or leaving takes a short channel next to the gate or the arena's
 ## exit portal (damage cancels it).
 @export var gate_channel := 1.0
 @export var gate_use_range := 4.5
-## How long a fight lasts before everyone is sent back with nothing.
+## How long a fight lasts before the creature disappears without a winner.
 @export var gate_fight_seconds := 90.0
 ## After a fight ends (won or not) the creature reforms this much later.
 @export var gate_reform_seconds := 180.0
