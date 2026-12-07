@@ -185,6 +185,8 @@ func _one(setup: MatchSetup, s: SynergyData) -> void:
 		await _frames(5)
 		_check(not fired.is_empty(), "Evac's damage-free field triggers Forward Base")
 		fired.clear()
+		while b.dashing:
+			await get_tree().process_frame
 	if s.display_name == "Pinned For The Kill":
 		t.mark_cc(a, 4.0, true)
 		var lance := Shop.get_item("ion_lance").active
