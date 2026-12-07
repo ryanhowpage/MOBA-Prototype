@@ -68,6 +68,20 @@ func _run() -> void:
 	_check(puppet.sight_cap_time > 0.0 and is_equal_approx(puppet.sight_cap, 2.3), "watch applies the exact cap to an existing puppet")
 	watch._on_watch({"reveals": {}, "caps": {}})
 	_check(not puppet.is_revealed_to(0) and puppet.sight_cap_time == 0.0, "omitted reveals and caps clear")
+	# A late spectator missed the death event and starts with a fresh puppet.
+	var observed := Champion.new()
+	var id: int = player.get_meta("net_id")
+	watch._units[id] = observed
+	player.alive = false
+	player.respawn_left = 7.25
+	watch._on_watch(server._watch_state())
+	_check(is_equal_approx(observed.respawn_left, 7.25), "late spectator receives the remaining respawn time")
+	watch._on_watch({})
+	_check(is_equal_approx(observed.respawn_left, 7.25), "older watch packets preserve the event countdown")
+	player.alive = true
+	watch._on_watch(server._watch_state())
+	_check(observed.respawn_left == 0.0, "respawning clears the spectator countdown")
+	observed.free()
 	watch.free()
 	puppet.free()
 	server.free()

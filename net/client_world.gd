@@ -634,6 +634,9 @@ func _on_watch(state: Dictionary) -> void:
 		var u = _units[id]
 		if not is_instance_valid(u):
 			continue
+		# Older recordings have only the countdown started by the death event.
+		if u is Champion and state.has("respawns"):
+			u.respawn_left = float(state.respawns.get(id, 0.0))
 		if state.has("reveals"):
 			var times: Array = state.reveals.get(id, [0.0, 0.0, 0.0])
 			u.reveal_team_until = times
