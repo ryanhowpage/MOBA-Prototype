@@ -12,13 +12,14 @@ const COL_SHAPE := Color(DarkRelay.UI_LINE, 0.22)
 const COL_EDGE := Color(DarkRelay.UI_LINE, 0.9)
 
 ## Kinds drawn as a strip from the Voyager out to cast_range.
-const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram"]
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
 const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
 
 var champ = null
 var ability: AbilityData = null
 var _shape: Node3D
+var _reach := 0.0
 
 
 func setup(c, a: AbilityData) -> void:
@@ -36,6 +37,11 @@ func _process(_delta: float) -> void:
 		visible = false
 		return
 	visible = true
+	if ability != null and ability.kind in ["pod_spike", "ripcord"] and _reach != DrogueKit.cast_range(champ, ability.key, ability):
+		for child in get_children():
+			remove_child(child)
+			child.queue_free()
+		_build()
 	var p: Vector3 = champ.global_position
 	global_position = Vector3(p.x, 0.04, p.z)
 	if _shape != null:
@@ -48,7 +54,8 @@ func _build() -> void:
 		return
 	if a.kind in ["hot_mags", "twin_overclock", "empower"]:
 		return
-	var reach := a.cast_range
+	var reach := DrogueKit.cast_range(champ, a.key, a)
+	_reach = reach
 	if reach > 0.0 and not a.kind in SELF_KINDS:
 		add_child(_ring(reach, COL_RANGE, 0.05))
 	_shape = Node3D.new()

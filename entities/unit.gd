@@ -849,7 +849,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
 	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
+	var available := maxf(0.0, hp) + shield + _kind_shield(kind)
+	var reported := dealt
 	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
 		stat_hitters[src] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
@@ -862,11 +863,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+		reported += absorbed - absorbed / mult
+	MatchStats.record_damage(src, self, minf(reported, available), maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
-		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
+		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:

@@ -198,6 +198,7 @@ static func _throw_mine(caster, a: AbilityData, at: Vector3) -> void:
 	var mines := TripwireMine.of(caster)
 	while mines.size() >= cap:
 		mines.pop_front().die(null)
+	at = Game.push_out_of_rocks(at, TripwireMine.PLACEMENT_RADIUS)
 	var m := TripwireMine.new()
 	m.setup(caster.team, caster, a, in_field(caster, at))
 	m.position = Game.world.to_local(at)
@@ -224,6 +225,7 @@ static func mine_blast(m: TripwireMine) -> void:
 static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 	for old in TrussBuild.of(caster, "pylon"):
 		old._end(null)
+	at = Game.push_out_of_rocks(at, 0.8)
 	Game.emit_fx("truss_keystone", caster, at, {"ability": a, "source": caster, "delay": a.delay, "r": a.field_radius})
 	var world_ref: WeakRef = weakref(Game.world)
 	var caster_ref: WeakRef = weakref(caster)
@@ -242,7 +244,7 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 		for e in Game.enemies_of(c.team):
 			if e.is_ward or not e.alive:
 				continue
-			if Game.flat_dist(e.global_position, at) <= a.radius + e.radius:
+			if Game.flat_dist(e.global_position, p.global_position) <= a.radius + e.radius:
 				AbilityRunner.hit(c, e, dmg, a)
 		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": a.radius}))
 
