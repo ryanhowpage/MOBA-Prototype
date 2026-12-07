@@ -210,13 +210,9 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
-	# The Relay gate portal stands in its pit (visual only for now).
-	var gate := NpcModels.relay_gate()
-	parent.add_child(gate)
-	gate.global_position = relay
-	gate.scale = Vector3.ONE * 0.8
-	gate.look_at(Vector3(0, 0, 0), Vector3.UP, true)
-	result["pits"] = {"salvage": salvage, "relay": relay, "radius": layout.pit_radius}
+	var hauler := layout.world(layout.hauler_pit, Game.TEAM_BLUE)
+	_pit(parent, hauler, layout.hauler_pit_radius, "SALVAGE HAULER")
+	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": hauler, "radius": layout.pit_radius}
 
 	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
 	var camps: Array = []

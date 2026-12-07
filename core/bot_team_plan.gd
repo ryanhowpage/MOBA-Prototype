@@ -2,8 +2,8 @@ class_name BotTeamPlan
 extends RefCounted
 ## One per team: the call its bots share about the neutral objectives on
 ## Relay Prime and The Delta. It picks what the team goes for (the Salvage drones from a
-## little before they spawn, the Relay gate once the pool can pay for a
-## group, or a major camp of theirs an enemy is taking) and which bots go: a
+## little before they spawn, the Relay Leviathan at 18:00,
+## or a major camp of theirs an enemy is taking) and which bots go: a
 ## few early (the jungle bot first, then whoever is closest and healthy),
 ## the whole team later on. When the enemy shows up at the objective it
 ## pulls in allies near enough to help, and when its side is clearly losing
@@ -112,18 +112,19 @@ func _pick_objective(tune: BotTuning) -> void:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var drones_soon: bool = ts.drones_alive() > 0 or (ts.drone_timer > 0.0 and ts.drone_timer <= tune.rally_lead) \
 			or (ts.drop != null and is_instance_valid(ts.drop))
-	var pool: int = Game.pool.available(team)
-	var gate := false
-	if ts.gate_state == "ready":
-		gate = pool >= Game.rules.gate_start_cost * tune.gate_pool_entries
-	elif ts.gate_state == "fight":
-		gate = pool >= (Game.rules.gate_follow_cost if ts.gate_starting_team != team else Game.rules.gate_start_cost)
+	var gate: bool = ts.gate_state in ["ready", "fight"] or (ts.gate_state == "closed" and Game.match_time >= TeamSystems.GATE_FIRST_SPAWN - tune.rally_lead)
 	# An enemy taking one of its major camps (it can see them there).
 	var camp = _major_under_attack()
 	if camp != null:
 		objective = "defend_major"
 		target_camp = camp
 		pos = camp.global_position
+	elif is_instance_valid(ts.allied_hauler) and ts.allied_hauler.alive:
+		objective = "hauler_escort" if ts.allied_hauler.team == team else "hauler_defend"
+		pos = ts.allied_hauler.global_position
+	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or ts.hauler.hp < ts.hauler.max_hp):
+		objective = "hauler"
+		pos = ts.hauler.global_position
 	elif drones_soon and not (gate and ts.gate_state == "fight"):
 		objective = "drones"
 		# On The Delta each pack moves to the next pocket.

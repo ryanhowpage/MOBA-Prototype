@@ -2,9 +2,7 @@ extends Node
 ## Paired online test for Relay Prime sync (a real server, 5v5 default map):
 ##   godot --headless --path . res://net/server.tscn -- --port=N --quick-draft --map=prime --team-size=5 &
 ##   godot --headless --path . res://tests/relay_prime_online_client.tscn -- --port=N
-## Checks the client builds the Relay gate arena (floor, walls, portals) and
-## knows where it is (Game.arena_rect), so a move order or the camera inside
-## the arena stays in it instead of clamping back to the main map.
+## Checks both river pits exist online and movement uses main-map bounds.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 var net: DedicatedServer
 var world: ClientWorld
@@ -59,12 +57,6 @@ func run() -> void:
 
 func _check_arena() -> void:
 	var arenas := world.get_children().filter(func(n): return n is RelayArena)
-	check(arenas.size() == 1, "the client builds the Relay gate arena (%d found)" % arenas.size())
-	check(Game.arena_rect.size != Vector2.ZERO, "Game.arena_rect is set on the client (%s)" % Game.arena_rect)
-	if Game.arena_rect.size == Vector2.ZERO:
-		return
-	var mid := Vector3(Game.arena_rect.get_center().x, 0.0, Game.arena_rect.get_center().y)
-	var inside := mid + Vector3(2.0, 0.0, -1.5)
-	check(Game.in_arena(mid), "the arena's middle counts as in the arena")
-	check(Game.flat_dist(Game.clamp_to_map(inside), inside) < 0.01,
-		"a move order inside the arena isn't clamped back to the main map")
+	check(arenas.is_empty(), "the client keeps the fight on the main map")
+	check(Game.arena_rect.size == Vector2.ZERO, "the client camera has no arena bounds")
+	check(Game.map_info.pits.has("relay") and Game.map_info.pits.has("hauler"), "both objective pits exist online")

@@ -296,59 +296,15 @@ func _relay_nodes() -> void:
 		_check(Game.flat_dist(pit.global_position, relay) < 0.1, "the pit floor sits on the Relay gate pit")
 	_check(get_tree().root.find_child("RelayPitEdge", true, false) != null, "the Relay gate pit has a raised edge")
 	var ts: TeamSystems = Game.team_systems
-	_check(ts != null and ts.arena != null, "the Relay gate arena exists")
-	if ts == null or ts.arena == null:
-		return
-	var floor_mi := ts.arena.find_child("ArenaFloor", true, false) as MeshInstance3D
-	_check(floor_mi != null, "the arena has its own floor")
-	if floor_mi != null:
-		var fm := floor_mi.material_override as ShaderMaterial
-		_check(fm != null and fm.shader.code == RelayArena.FLOOR_SHADER, "the arena floor uses the Relay floor shader")
-		var size: Vector2 = (floor_mi.mesh as PlaneMesh).size
-		_check(size.x >= Game.arena_rect.size.x and size.y >= Game.arena_rect.size.y, "the arena floor covers the whole fighting area")
-		_check(Game.flat_dist(floor_mi.global_position, ts.arena.center) < 0.1, "the arena floor is centered on the arena")
-	var edge := ts.arena.find_child("ArenaEdge", true, false)
-	_check(edge != null, "the arena has a raised edge")
-	if edge != null:
-		var lips := 0
-		var ok := true
-		var half: float = Game.arena_rect.size.x * 0.5
-		for c in edge.get_children():
-			if c.name.begins_with("Lip"):
-				lips += 1
-				var off: Vector3 = c.global_position - ts.arena.center
-				var inner := maxf(absf(off.x), absf(off.z)) - ((c as MeshInstance3D).mesh as BoxMesh).size.z * 0.5
-				if inner < half or inner > half + 0.8:
-					ok = false
-		_check(lips == 4, "the edge runs round all four sides (%d)" % lips)
-		_check(ok, "its inner face stands just past where movement in the arena stops")
+	_check(ts != null and ts.arena == null, "the on-map fight builds no separate arena")
 
 
 func _arena() -> void:
-	print("\n== Nobody leaves the Relay gate arena")
-	var ts: TeamSystems = Game.team_systems
-	if ts == null or ts.arena == null:
-		_check(false, "no arena to test")
-		return
-	var me: Champion = Game.player
-	_place(me, ts.arena.center)
-	_check(Game.in_arena(me.global_position), "the player stands in the arena")
-	var c: Vector3 = ts.arena.center
-	var half: float = Game.arena_rect.size.x * 0.5
-	me.order_move(c + Vector3(half + 20.0, 0, 3.0))
-	_escapes = 0
-	await _watch(5.0, "arena walk")
-	_check(_escapes == 0 and _in_arena_rect(me.global_position) and me.global_position.x > c.x + half - 1.5, "walking out stops at the arena's edge (%s)" % me.global_position)
-	var blink := AbilityData.new()
-	blink.kind = "blink"
-	blink.cast_range = 40.0
-	AbilityRunner.execute(me, blink, c + Vector3(0, 0, -half - 30.0))
-	await _frames(2)
-	_check(_in_arena_rect(me.global_position), "a blink out of the arena lands inside it (%s)" % me.global_position)
-	me.knock_to(c + Vector3(-half - 30.0, 0, 0), 25.0)
-	await _watch(2.0, "arena knock")
-	_check(_in_arena_rect(me.global_position), "a knockback out of the arena stops inside it (%s)" % me.global_position)
-	_place(me, Game.map_info[Game.TEAM_BLUE]["fountain"])
+	var pit: Vector3 = Game.map_info.pits.relay
+	_place(Game.player, pit)
+	_check(Game.arena_rect.size == Vector2.ZERO and not Game.in_arena(pit), "the pit uses main-map bounds")
+	_check(Game.flat_dist(Game.clamp_to_map(pit), pit) < 0.01, "the gate spot lies inside the map")
+	_place(Game.player, Game.map_info[Game.TEAM_BLUE]["fountain"])
 
 
 # -------------------------------------------------------------- every Voyager

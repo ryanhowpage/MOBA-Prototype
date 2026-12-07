@@ -89,11 +89,6 @@ func _process(delta: float) -> void:
 	if away != null:
 		_look(away, has_follow)
 		return
-	# Jumping between the map and the Relay gate arena takes the camera along.
-	if has_follow and Game.in_arena(follow.global_position) != Game.in_arena(_focus):
-		_focus = follow.global_position
-		_glide_left = 0.0
-		_looked_away = false
 	# Space typed into a text box (the shop search) must not grab the camera.
 	var typing := _typing()
 	if has_follow and (locked or (Input.is_action_pressed("center_camera") and not typing)):

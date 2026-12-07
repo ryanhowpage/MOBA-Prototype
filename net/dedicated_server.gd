@@ -249,7 +249,8 @@ signal disconnected
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
 ## 96 adds the surrender vote (rpc_surrender, _surrender_state).
-const PROTOCOL_VERSION := 96
+## 97 adds allied_hauler units, the Hauler clock and the on-map Leviathan.
+const PROTOCOL_VERSION := 97
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -727,6 +728,14 @@ func attach_world(w) -> void:
 	var ts = Game.team_systems
 	if ts != null:
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
+		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+		ts.gate_fight_started.connect(func(t, who): _notice_all("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+		ts.gate_fight_ended.connect(func(w):
+			if w < 0:
+				_notice_all("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+			else:
+				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -2044,6 +2053,9 @@ func _describe(u) -> Dictionary:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
 		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
+	elif u is AlliedHauler:
+		d.kind = "allied_hauler"
+		d.max_hp = u.max_hp
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind

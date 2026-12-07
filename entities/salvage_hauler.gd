@@ -1,0 +1,72 @@
+class_name SalvageHauler
+extends Monster
+## A stationary armored cargo ship. Threat is actual damage over five seconds.
+
+var hits: Array = []
+var last_damage := -INF
+var next_slam := INF
+
+
+func configure_hauler(at: float) -> void:
+	team = Game.TEAM_NEUTRAL
+	is_monster = true
+	unit_name = "Salvage Hauler"
+	_model_id = "salvage_hauler"
+	max_hp = 6000.0 + 150.0 * maxf(0.0, floorf(at / 60.0) - 12.0)
+	hp = max_hp
+	armor = 40.0
+	energy_resist = 40.0
+	attack_damage = 90.0
+	radius = 1.8
+	bar_width = 4.0
+	bar_height_offset = 4.0
+	gold_value = 0
+	xp_value = 0
+
+
+func _on_damaged(amount: float, source) -> void:
+	if amount <= 0 or not is_instance_valid(source) or not Game.is_team(source.team):
+		return
+	hits.append([Game.match_time, weakref(source), amount])
+	last_damage = Game.match_time
+	if next_slam == INF:
+		next_slam = last_damage + 4.0
+
+
+func _think(_delta: float) -> void:
+	attack_target = null
+	move_target = null
+	if last_damage == -INF:
+		return
+	if Game.match_time >= last_damage + 10.0:
+		hp = max_hp
+		hits.clear()
+		last_damage = -INF
+		next_slam = INF
+		return
+	while not hits.is_empty() and hits[0][0] < Game.match_time - 5.0:
+		hits.pop_front()
+	if Game.match_time < next_slam or hits.is_empty():
+		return
+	var totals := {}
+	var target = null
+	var best := 0.0
+	for hit in hits:
+		var u = hit[1].get_ref()
+		if u == null or not u.alive or not u.targetable:
+			continue
+		totals[u] = totals.get(u, 0.0) + hit[2]
+		if totals[u] > best:
+			best = totals[u]
+			target = u
+	if target != null:
+		next_slam = Game.match_time + 4.0
+		slam(self, target.global_position)
+
+
+static func slam(ship, at: Vector3) -> void:
+	Game.emit_fx("beast_slam", ship, at, {"r": 3.0})
+	for u in Game.units.duplicate():
+		if is_instance_valid(u) and u.alive and u.targetable and Game.is_team(u.team) and u.team != ship.team and Game.flat_dist(at, u.global_position) <= 3.0 + u.radius:
+			var mult := 2.0 if u.is_structure and Game.is_team(ship.team) else 1.0
+			u.take_damage(ship.attack_damage * mult, ship, DMG_KINETIC)
