@@ -144,6 +144,9 @@ func _ready() -> void:
 	check(is_equal_approx(VelaKit.reach_bonus(c), 1.5), "Solar Sail adds 1.5 m of reach")
 	var foe := dummy(c.position + Vector3.RIGHT * 2.0)
 	var hp0 := foe.hp
+	foe.parry_time = 1.0
+	shoot(c, foe)._process(1.0)
+	check(foe.parry_time == 0.0 and foe.hp == hp0 and c.vela_solar_stacks == 0, "parry blocks Solar Sail damage and stack")
 	VelaKit.attack_landed(c, foe)
 	var on_hit := 20.0 + 0.15 * c.attack_damage
 	check(is_equal_approx(hp0 - foe.hp, on_hit) and c.vela_solar_stacks == 1, "a Voyager hit deals %.1f energy and gives a stack (%.1f)" % [on_hit, hp0 - foe.hp])

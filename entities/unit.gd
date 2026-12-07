@@ -921,7 +921,7 @@ func _on_lethal(_killer) -> bool:
 ## Raises this unit's shield to at least `amount` for at least `duration`
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
-func grant_shield(amount: float, duration: float, source = null) -> void:
+func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var prevented := amount * (1.0 - mult)
@@ -930,7 +930,7 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 		if amount <= 0.0:
 			return
 	var before := shield
-	shield = maxf(shield, amount)
+	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
 	if shield - before > 0.0:
