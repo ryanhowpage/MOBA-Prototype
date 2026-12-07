@@ -171,7 +171,8 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | Relay cells (Power, Signal) | Charged buoy cells pried out of camp nests: power to re-light a ruin, signal to boost a tower |
 | Base teleport | Short hops between your own relay pads |
 | Team buffs | Station protocols: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
-| Relay gate and arena | The Prime Gate's inner chamber, where the Relay leviathan nests |
+| Relay Leviathan | The Shroud creature emerges from the Prime Gate to defend the river approach. Its charge feeds the relic fragments released when it falls. |
+| Salvage Hauler | An armored cargo ship drawn to the wreck fields by the drones' salvage operations. A team that captures its cargo can send a Hauler down a channel under its colors. |
 | Relics | Fragments of gate technology freed when the leviathan falls |
 | The Reactor (The Delta) | The derelict reactor at the junction's heart |
 

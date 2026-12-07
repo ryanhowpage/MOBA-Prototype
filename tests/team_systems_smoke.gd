@@ -208,6 +208,7 @@ func _run() -> void:
 	ts.drones[rules.drone_count - 1].take_damage(99999.0, me)
 	await _frames()
 	_check(ts.drop != null, "the last drone drops salvage")
+	_check(ts.packs_killed[me.team] == 1 and ts.hauler_at == INF, "one final blow counts one pack toward the Hauler")
 	# Red steals it.
 	var reds := []
 	for u in Game.units:

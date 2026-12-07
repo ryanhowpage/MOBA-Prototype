@@ -27,6 +27,8 @@ var core_tower_index := -1
 ## The tier of the tower that stood here (TowerRules.OUTER, INNER or CORE);
 ## a tower recaptured here starts from that tier's numbers.
 var origin_tier := 0
+## Original lane, or null for a core tower.
+var lane: Lane
 var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D

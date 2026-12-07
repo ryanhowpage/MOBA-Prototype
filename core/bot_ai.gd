@@ -188,10 +188,6 @@ func _think_common() -> bool:
 	if champ.is_burst_recast("R") and champ.can_cast("R") and _try_burst_followup(hp_ratio):
 		note = "cast"
 		return true
-	# 5v5 Relay gate: fight in the arena, or go through the gate.
-	if Game.in_arena(champ.global_position):
-		_arena_think(hp_ratio)
-		return true
 	enemy = _pick_enemy()
 	# Spells never wait for an attack to finish, so they don't end the think.
 	_try_spells(hp_ratio)
@@ -1056,42 +1052,6 @@ func _try_team_buff(hp_ratio: float) -> bool:
 		return false
 	return ts.activate_buff(champ, b) == ""
 
-
-## In the Relay gate arena: fight an enemy champion that's close and weaker,
-## otherwise the creature; leave through its exit portal when low.
-func _arena_think(hp_ratio: float) -> void:
-	var ts = Game.team_systems
-	if ts == null:
-		return
-	if _needs_retreat(hp_ratio) or ts.beast == null or not is_instance_valid(ts.beast):
-		var exit: Vector3 = ts.arena.spawn_point(champ.team)
-		if ts.near_arena_exit(champ):
-			ts.use_gate(champ)
-		else:
-			champ.order_move(exit)
-		return
-	# The enemy team in the arena comes first while the odds allow: whoever
-	# wins the fight there takes the creature.
-	enemy = ts.beast
-	var best_d := 9.0
-	for e in _visible_enemies():
-		if e.is_champion and e.alive and Game.in_arena(e.global_position):
-			var d: float = Game.flat_dist(champ.global_position, e.global_position)
-			if d < best_d and _wants_fight(e, tune.contest_odds):
-				best_d = d
-				enemy = e
-	if not Game.can_see(champ.team, enemy):
-		enemy = null
-		champ.order_move(ts.arena.center)
-		return
-	if _support_delay <= 0.0 and _try_support():
-		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
-		return
-	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-		_ability_delay = _rng.randf_range(0.8, 1.6)
-		return
-	if champ.attack_target != enemy:
-		champ.order_attack(enemy)
 
 
 ## Teleports to the destination nearest its hold point if that saves a long
@@ -4282,6 +4242,20 @@ func _try_objective(hp_ratio: float) -> bool:
 	match plan.objective:
 		"drones":
 			return _do_drones(plan, hp_ratio)
+		"hauler", "hauler_defend":
+			var target = Game.team_systems.hauler if plan.objective == "hauler" else Game.team_systems.allied_hauler
+			if is_instance_valid(target) and Game.can_see(champ.team, target):
+				_hit_monster(target)
+			else:
+				champ.order_move(plan.pos)
+			return true
+		"hauler_escort":
+			var ship = Game.team_systems.allied_hauler
+			if is_instance_valid(ship) and is_instance_valid(ship.attack_target) and Game.can_see(champ.team, ship.attack_target):
+				champ.order_attack(ship.attack_target)
+			else:
+				champ.order_move(plan.pos)
+			return true
 		"gate":
 			return _do_gate(plan)
 		"reactor":
@@ -4418,18 +4392,11 @@ func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 ## The Relay gate: gathers its group there and goes in together; once a
 ## fight is running, follows its team (or the enemy's) in.
 func _do_gate(plan: BotTeamPlan) -> bool:
-	var ts = Game.team_systems
-	if ts.why_cannot_enter(champ) != "":
-		return false
-	var gate: Vector3 = ts.gate_exit_point(champ.team)
-	if not ts.near_gate(champ):
-		champ.order_move(gate)
-		return true
-	if ts.gate_state == "ready" and plan.members_near(9.0) < mini(2, plan.alive_members()):
-		champ.stop()
-		return true
-	if not champ.is_channeling():
-		ts.use_gate(champ)
+	var beast = Game.team_systems.beast
+	if is_instance_valid(beast) and Game.can_see(champ.team, beast):
+		_hit_monster(beast)
+	else:
+		champ.order_move(plan.pos)
 	return true
 
 
