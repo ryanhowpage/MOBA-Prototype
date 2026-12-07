@@ -574,8 +574,9 @@ static func _prop_material(albedo: Color, glow := Color.BLACK, energy := 0.0, st
 
 static func _deck(root: Node3D, layout: MapLayout) -> void:
 	# The deck plate: the playable outline (a square, or Relay Prime's kite)
-	# grown by DECK_MARGIN, so it runs under the rim wall.
-	var outline := kite(layout.map_half + DECK_MARGIN, layout.base_corner_pull)
+	# out to the rim wall's outer face, so it runs under the wall and nothing
+	# hangs past it.
+	var outline := deck_outline(layout)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
@@ -639,6 +640,20 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 		s.position = Vector3(mid.x, -0.8, mid.y)
 		s.rotation.y = atan2(-d.y, d.x)
 		root.add_child(s)
+
+
+## The deck's outline: the rim wall's inner face (kite_bounds) grown by the
+## wall's thickness, so the deck ends flush with the wall's outer face.
+## Clockwise on screen, like kite.
+static func deck_outline(layout: MapLayout) -> PackedVector2Array:
+	var inner := kite_bounds(layout)
+	var grown := Geometry2D.offset_polygon(inner, RIM_THICK, Geometry2D.JOIN_MITER)
+	if grown.is_empty():
+		return kite(layout.map_half + RIM_INSET + RIM_THICK, layout.base_corner_pull)
+	var out: PackedVector2Array = grown[0]
+	if Geometry2D.is_polygon_clockwise(out) != Geometry2D.is_polygon_clockwise(inner):
+		out.reverse()
+	return out
 
 
 ## The square of half-side `half` with its two base corners (blue's at -x +z,
