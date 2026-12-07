@@ -35,6 +35,29 @@ var _retarget_time := 0.0
 var _chase_from = null          ## Vector3 where the current chase began, or null.
 var _regroup_left := 0.0
 
+## Unit collision: overlapping minions (any team) push each other apart so
+## a wave spreads out instead of stacking in one spot, and minions and
+## Voyagers bump each other too. Each frame a unit moves itself its share of
+## the overlap with every unit it touches: half between two minions, and
+## between a minion and a Voyager the minion yields VOYAGER_SHARE's
+## complement, so a Voyager can shoulder through a wave (slowed) instead of
+## being walled in. Pushes are eased in by SPREAD_RATE so crowds settle
+## smoothly instead of jittering, capped at SPREAD_MAX_SPEED, and never go
+## into a rock or past a lane wall. SPREAD_FILL lets bodies overlap a little,
+## so a melee crowd can still close on its target.
+const SPREAD_FILL := 0.9
+const SPREAD_RATE := 20.0
+## Most a unit is shoved per second by crowding, in meters.
+const SPREAD_MAX_SPEED := 4.0
+## A Voyager's share of the overlap with a minion (the minion takes the rest).
+const VOYAGER_SHARE := 0.3
+## Grid cell size for the crowd lookup, in meters (larger than any pair).
+const SPREAD_CELL := 2.0
+static var _grid := {}
+static var _grid_frame := -1
+## Voyagers that collide with minions this frame (see collides_with_minions).
+static var _voyagers: Array = []
+
 
 func configure(k: String, t: int) -> void:
 	kind = k
@@ -154,6 +177,119 @@ func show_death() -> void:
 	var a := CreepAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
 		a.die_in(world)
+
+
+func _collide_with_units(delta: float) -> void:
+	if in_stasis():
+		return
+	var push := crowd_push(self)
+	for c in _voyagers:
+		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+			# An anchored Voyager doesn't budge: the minion steps all the way out.
+			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
+	apply_crowd_push(self, push, delta)
+
+
+## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
+## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
+## stealthed (minions shuffling round an empty spot would give it away).
+static func collides_with_minions(c) -> bool:
+	return c.alive and not c.puppet and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
+		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis()
+
+
+## Whether Voyager `c` is held in place (recalling, channeling, winding up
+## Transfer Orbit, rooted or stunned): minions bump off it without moving it.
+static func voyager_anchored(c) -> bool:
+	return c.is_recalling() or c.is_channeling() or c.is_beam_channeling() or c.orbit_windup > 0.0 \
+		or c.is_rooted() or c.is_stunned()
+
+
+## How far `u` should move (on the ground plane) to get out of the minions it
+## overlaps: half the overlap from each minion for a minion, VOYAGER_SHARE of
+## it for a Voyager. Before easing and capping (see apply_crowd_push).
+static func crowd_push(u) -> Vector2:
+	_refresh_grid()
+	var p: Vector3 = u.global_position
+	var is_minion: bool = u is Minion
+	var share := 0.5 if is_minion else VOYAGER_SHARE
+	var cx := floori(p.x / SPREAD_CELL)
+	var cz := floori(p.z / SPREAD_CELL)
+	var push := Vector2.ZERO
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var cell = _grid.get(Vector2i(gx, gz))
+			if cell == null:
+				continue
+			for o in cell:
+				if o == u or not is_instance_valid(o) or not o.alive:
+					continue
+				# A Voyager hidden from an enemy minion's team (fog, brush)
+				# passes it untouched, so the wave never shows where it is.
+				if not is_minion and o.team != u.team and not Game.can_see(o.team, u):
+					continue
+				push += _pair_push(u, o, share)
+	return push
+
+
+## `share` of the overlap between `u` and `o`, pointing away from `o`.
+static func _pair_push(u, o, share: float) -> Vector2:
+	var p: Vector3 = u.global_position
+	var op: Vector3 = o.global_position
+	var d := Vector2(p.x - op.x, p.z - op.z)
+	var want: float = (u.radius + o.radius) * SPREAD_FILL
+	var dl := d.length()
+	if dl >= want:
+		return Vector2.ZERO
+	var n: Vector2
+	if dl > 0.001:
+		n = d / dl
+	else:
+		# Exactly on top of each other: split along a fixed direction picked
+		# from the pair's ids, opposite for each.
+		var a: int = u.get_instance_id()
+		var b: int = o.get_instance_id()
+		var ang := float((a ^ b) % 628) * 0.01
+		n = Vector2(cos(ang), sin(ang))
+		if a < b:
+			n = -n
+	return n * (want - dl) * share
+
+
+## Moves `u` by `push`, eased in, capped and slid past rocks and lane walls.
+static func apply_crowd_push(u, push: Vector2, delta: float) -> void:
+	if push == Vector2.ZERO or delta <= 0.0:
+		return
+	push *= minf(1.0, SPREAD_RATE * delta)
+	var cap := SPREAD_MAX_SPEED * delta
+	if push.length() > cap:
+		push = push.normalized() * cap
+	var p: Vector3 = u.global_position
+	u.global_position = Game.slide_past_rocks(p, Vector3(p.x + push.x, p.y, p.z + push.y), u.radius)
+
+
+## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
+## that collide, once per frame.
+static func _refresh_grid() -> void:
+	var f := Engine.get_process_frames()
+	if f == _grid_frame:
+		return
+	_grid_frame = f
+	_grid.clear()
+	_voyagers.clear()
+	for u in Game.units:
+		if not is_instance_valid(u) or u.puppet:
+			continue
+		if u is Champion:
+			if collides_with_minions(u):
+				_voyagers.append(u)
+		elif u is Minion and u.alive:
+			var k := Vector2i(floori(u.global_position.x / SPREAD_CELL), floori(u.global_position.z / SPREAD_CELL))
+			var cell = _grid.get(k)
+			if cell == null:
+				_grid[k] = [u]
+			else:
+				cell.append(u)
 
 
 func _think(delta: float) -> void:
