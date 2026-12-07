@@ -57,7 +57,7 @@ Tokens and the admin key go in `Authorization: Bearer ...`. Phases reported by
 teams.json, for the event service (tournament mode phase 2):
 
 ```json
-{"event": "march-2027", "name": "March 2027 Tournament", "final": true,
+{"event": "delta-cup-2027", "name": "The Delta Cup", "final": true,
  "generated_at": "...", "teams": [
   {"id": "T1a2b3c4d", "name": "Nebula Five", "tricode": "NB5", "color": "#4FC3F7",
    "logo": "/v1/teams/T1a2b3c4d/logo?v=1", "signup_order": 4,
