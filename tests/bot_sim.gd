@@ -180,8 +180,10 @@ func _start() -> void:
 				print("SIM FAIL: bad --roster " + _roster_spec)
 				get_tree().quit(1)
 				return
-		elif _roster_seed >= 0:
-			_pick_random_rosters()
+		elif _roster_seed >= 0 and not _pick_random_rosters():
+			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
+			get_tree().quit(1)
+			return
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -691,9 +693,11 @@ func _write_items() -> void:
 
 ## --roster-seed: ten different Voyagers, five a side, the same ten for the
 ## same seed. --swap-sides trades the two teams.
-func _pick_random_rosters() -> void:
+func _pick_random_rosters() -> bool:
 	var pool: Array = ChampionSelect.find_champions()
 	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+	if _size < 1 or pool.size() < _size * 2:
+		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _roster_seed
 	for i in range(pool.size() - 1, 0, -1):
@@ -709,6 +713,8 @@ func _pick_random_rosters() -> void:
 			if d.resource_path.get_file().get_basename() == solo:
 				others.insert(0, d)
 				break
+		if others.size() < _size * 2 or others[0].resource_path.get_file().get_basename() != solo:
+			return false
 		pool = others
 	elif _feature.size() >= 2:
 		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
@@ -730,6 +736,7 @@ func _pick_random_rosters() -> void:
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+	return true
 
 
 ## --roster: the two named teams (data file names), five a side or --team-size
