@@ -1287,7 +1287,7 @@ func _update_countdown() -> void:
 		_forced_start = false
 	else:
 		_watch_bots = false
-	if _spectators.is_empty():
+	if _spectators.is_empty() or comp.draft_format == Competition.FORMAT_TOURNAMENT:
 		_watch_bots = false
 	if ((all_ready or _forced_start) and _human_count() > 0) or _watch_bots:
 		if _countdown < 0.0:
@@ -1312,6 +1312,7 @@ func _lobby_process(delta: float) -> void:
 func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
+	_watch_bots = false
 	if _first_team < 0:
 		_first_team = randi() % team_count()
 	_first_team %= team_count()
