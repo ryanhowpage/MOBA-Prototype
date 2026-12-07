@@ -163,7 +163,10 @@ func _run() -> void:
 	for j in junglers:
 		var c = j.champ
 		_check(in_jungle.get(c, 0) >= samples / 2, "%s jungle bot spends its time off the lanes (%d of %d samples)" % ["blue" if c.team == Game.TEAM_BLUE else "red", in_jungle.get(c, 0), samples])
-	await _wait(120.0)
+	# Checked at 5:00: at 4:30 a slow clearer such as Accretor sat right on
+	# the level 3/4 line and passed or failed by frame timing alone (both
+	# before and after the Dec 7 minion collision change).
+	await _wait(150.0)
 	for j in junglers:
 		var c = j.champ
 		var side := "blue" if c.team == Game.TEAM_BLUE else "red"
@@ -171,10 +174,20 @@ func _run() -> void:
 		_check(c.level >= 4, "%s jungle bot leveled up from camps (level %d)" % [side, c.level])
 	# Keep playing to 9:00 for the major camps (level 4+ and strong enough alone).
 	for j in junglers:
-		print("INFO  %s jungle bot could solo a major camp at 4:30: %s" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp)])
-	await _wait(270.0)
+		print("INFO  %s jungle bot could solo a major camp at 5:00: %s" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp)])
+	await _wait(240.0)
 	for j in junglers:
 		print("INFO  %s jungle bot could solo a major camp at 9:00: %s (level %d)" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp), j.champ.level])
+	# Junglers reach solo strength around 9:00 (level 5), so a major is
+	# sometimes still up then. Play on up to 90 s more for the first one, and
+	# give the bot 20 s to pick up its drop.
+	var extra := 0.0
+	while _majors_killed == 0 and Game.team_systems.cells.is_empty() and extra < 90.0:
+		await _wait(5.0)
+		extra += 5.0
+	if extra > 0.0 and _majors_killed > 0:
+		print("INFO  first major camp fell %d s after 9:00" % int(extra))
+		await _wait(20.0)
 	var majors_taken := 0
 	for c in Game.map_info["camps"]:
 		if c.is_major and not c.is_alive():
@@ -190,7 +203,8 @@ func _run() -> void:
 		if is_instance_valid(u) and u.is_champion:
 			print("INFO  %s %s level %d, %d gold" % ["blue" if u.team == 0 else "red", u.data.display_name, u.level, u.gold])
 	print("INFO  jungle bot channels: %s" % str(_channels))
-	_check(_channels.get("Picking up", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell (or salvage) after a major camp")
+	# A major camp drops a relay cell or, on some maps, salvage ("Salvaging").
+	_check(_channels.get("Picking up", 0) + _channels.get("Salvaging", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell (or salvage) after a major camp")
 	var ganks := 0
 	for j in junglers:
 		ganks += 1 if j._next_gank_at > 0.0 else 0
