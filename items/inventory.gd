@@ -86,6 +86,17 @@ var _bailout_cooldown := 0.0
 var _reactive_cooldown := 0.0
 var _chime_cooldown := 0.0
 var _double_tap_cooldown := 0.0
+## "dash_guard": per item id, when its damage cut ends and when it can fire again.
+var _dash_guard_until := {}
+var _dash_guard_ready := {}
+## "grounding" (Dielectric Scope): a shield that absorbs only one damage
+## type, its amount, type, end time and cooldown.
+var _grounding_shield := 0.0
+var _grounding_kind := Unit.DMG_ENERGY
+var _grounding_until := 0.0
+var _grounding_cooldown := 0.0
+## The last dash or blink start (Unit.last_dash_at) the dash guards have seen.
+var _dash_seen := -100.0
 ## [time, amount] of recent damage from enemy Voyagers (reactive).
 var _recent_hits: Array = []
 var _momentum := 0.0
@@ -393,6 +404,9 @@ func tick(delta: float) -> void:
 	_quest_hit_cooldown = maxf(0.0, _quest_hit_cooldown - delta)
 	_tick_quest_passive(delta)
 	_last_stand_cooldown = maxf(0.0, _last_stand_cooldown - delta)
+	_grounding_cooldown = maxf(0.0, _grounding_cooldown - delta)
+	if _grounding_shield > 0.0 and Game.match_time >= _grounding_until:
+		_grounding_shield = 0.0
 	_energy_burst_cooldown = maxf(0.0, _energy_burst_cooldown - delta)
 	_frost_cooldown = maxf(0.0, _frost_cooldown - delta)
 	_tick_starless(delta)
@@ -614,6 +628,7 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	_on_damaged_more(source, taken)
 	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
 		_stack_resists()
+	_check_grounding()
 	if _last_stand_cooldown > 0.0:
 		return
 	var it := find_effect("last_stand")
@@ -622,6 +637,60 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	_last_stand_cooldown = it.param("cooldown", 60.0)
 	var amount: float = it.param("shield", 150.0) + it.param("shield_per_level", 15.0) * champ.level
 	champ.grant_shield(amount, it.param("duration", 3.0), champ)
+
+
+## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
+## health gives a shield of `shield` + `shield_per_level` x level that
+## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
+func _check_grounding() -> void:
+	if _grounding_cooldown > 0.0:
+		return
+	var it := find_effect("grounding")
+	if it == null or champ.hp > champ.max_hp * it.param("hp_threshold", 0.3):
+		return
+	_grounding_cooldown = it.param("cooldown", 60.0)
+	var amount: float = it.param("shield", 100.0) + it.param("shield_per_level", 10.0) * champ.level
+	# Shield locks and shielding cuts (Kessler, Umbra) apply as to any shield.
+	var mult: float = champ.shield_gain_mult()
+	if mult < 1.0:
+		var prevented := amount * (1.0 - mult)
+		amount -= prevented
+		champ._note_cut(prevented, true)
+		if amount <= 0.0:
+			return
+	_grounding_kind = _dtype(str(it.effect_params.get("damage_type", "energy")))
+	_grounding_shield = amount
+	_grounding_until = Game.match_time + it.param("duration", 3.0)
+	_fx(champ, it)
+
+
+## Damage `dmg` (after resists) of type `kind` landing on this champion,
+## less what a "grounding" shield absorbs. Called before ordinary shields.
+func absorb_typed(dmg: float, kind: int) -> float:
+	if _grounding_shield <= 0.0 or kind != _grounding_kind or dmg <= 0.0:
+		return dmg
+	if Game.match_time >= _grounding_until:
+		_grounding_shield = 0.0
+		return dmg
+	# Roche's Fracture Line deals double to shields, this one included.
+	var ps = Unit.pending_source
+	var mult := 2.0 if (ps is AbilityData and ps.shield_double) else 1.0
+	var absorbed := minf(_grounding_shield, dmg * mult)
+	_grounding_shield -= absorbed
+	return dmg - absorbed / mult
+
+
+## What is left of a "grounding" shield that blocks `kind` damage (0 if none).
+func typed_shield(kind: int) -> float:
+	if _grounding_shield <= 0.0 or kind != _grounding_kind or Game.match_time >= _grounding_until:
+		return 0.0
+	return _grounding_shield
+
+
+## The champion died: item shields and damage cuts from this life end.
+func on_death() -> void:
+	_grounding_shield = 0.0
+	_dash_guard_until.clear()
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit
@@ -1222,6 +1291,7 @@ func _tick_new_passives(delta: float) -> void:
 		return
 	_tick_recovery(delta)
 	_tick_momentum(delta)
+	_tick_dash_guards()
 	_aura_tick -= delta
 	if _aura_tick <= 0.0:
 		_aura_tick = 0.25
@@ -1269,7 +1339,37 @@ func _tick_momentum(delta: float) -> void:
 		champ.add_timed_stats("item_momentum", {"move_speed": it.param("max_move_speed", 0.6) * shown}, 3600.0)
 
 
+## "dash_guard" (Slipguard Blade, Arcguard Blade): starting a dash or blink
+## starts a short cut to one damage type, then a cooldown.
+func _tick_dash_guards() -> void:
+	if champ.last_dash_at <= _dash_seen:
+		return
+	_dash_seen = champ.last_dash_at
+	var now := Game.match_time
+	for it in find_effects("dash_guard"):
+		if now < float(_dash_guard_ready.get(it.id, -1.0)):
+			continue
+		_dash_guard_until[it.id] = now + it.param("duration", 2.0)
+		_dash_guard_ready[it.id] = now + it.param("cooldown", 12.0)
+		_fx(champ, it)
+
+
+## Damage of type `kind` (Unit.DMG_*) this champion takes is multiplied by
+## this, before resists. "dash_guard" cuts its damage type while it holds.
+func incoming_mult(kind: int) -> float:
+	var mult := 1.0
+	if _dash_guard_until.is_empty():
+		return mult
+	var now := Game.match_time
+	for it in find_effects("dash_guard"):
+		if now < float(_dash_guard_until.get(it.id, -1.0)) \
+				and kind == _dtype(str(it.effect_params.get("damage_type", "kinetic"))):
+			mult *= 1.0 - it.param("reduction", 0.15)
+	return mult
+
+
 func _tick_auras() -> void:
+	_tick_enemy_auras()
 	for it in find_effects("aura"):
 		var stats: Dictionary = it.effect_params.get("stats", {})
 		for u in Game.units:
@@ -1283,6 +1383,33 @@ func _tick_auras() -> void:
 	elif bonded != null and is_instance_valid(bonded) and bonded.alive \
 			and Game.flat_dist(bonded.global_position, champ.global_position) <= bond_it.param("radius", 8.0):
 		bonded.add_timed_stats("item_bond", bond_it.effect_params.get("stats", {}), 0.5)
+
+
+## "enemy_aura" (Rustbloom Plating, Staticbloom Mantle): enemy Voyagers
+## within `radius` m get `stats` (negative resists) for 0.5 s, refreshed
+## every tick. Every copy shares timed-stat `key`, so two auras of the same
+## key don't stack, and a bigger strip already under that key (Codito's
+## Cloak uses "item_energy_shred") is left alone until it runs out.
+func _tick_enemy_auras() -> void:
+	for it in find_effects("enemy_aura"):
+		var stats: Dictionary = it.effect_params.get("stats", {})
+		var key: String = str(it.effect_params.get("key", "item_enemy_aura_" + it.id))
+		var strength := 0.0
+		for v in stats.values():
+			strength += absf(float(v))
+		for u in Game.units:
+			if not _enemy_champ(u) or not u.alive or not u.has_method("add_timed_stats"):
+				continue
+			if Game.flat_dist(u.global_position, champ.global_position) > it.param("radius", 4.0):
+				continue
+			var held = u.timed_stats.get(key)
+			if held != null and float(held.get("until", 0.0)) > Game.match_time + 0.5:
+				var had := 0.0
+				for v in (held.get("stats", {}) as Dictionary).values():
+					had += absf(float(v))
+				if had > strength:
+					continue
+			u.add_timed_stats(key, stats, 0.5)
 
 
 func _tick_immolate(step: float) -> void:

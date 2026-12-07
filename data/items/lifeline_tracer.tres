@@ -14,6 +14,7 @@ recipe = ["sight_rail", "cloth_vest"]
 identity = "Crit with a lifeline"
 description = "A tracer rig with an emergency medical loop.\n\nDropping below 30% health gives +20% lifesteal and +0.4 move speed for 3 s. 60 s cooldown."
 unique = true
+unique_group = "lifeline"
 crit_chance = 0.25
 attack_speed_pct = 0.2
 armor = 20.0
