@@ -180,19 +180,30 @@ func show_death() -> void:
 
 
 func _collide_with_units(delta: float) -> void:
+	if in_stasis():
+		return
 	var push := crowd_push(self)
 	for c in _voyagers:
-		if is_instance_valid(c) and c.alive:
-			push += _pair_push(self, c, 1.0 - VOYAGER_SHARE)
+		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+			# An anchored Voyager doesn't budge: the minion steps all the way out.
+			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
 	apply_crowd_push(self, push, delta)
 
 
 ## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
-## knocked, in stasis or ghosted (ghost_time: shots and units pass through),
-## nor while riding inside one (Stowaway's Stow).
+## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
+## stealthed (minions shuffling round an empty spot would give it away), nor
+## while riding inside one (Stowaway's Stow).
 static func collides_with_minions(c) -> bool:
 	return c.alive and not c.puppet and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and not c.in_stasis() and c.stow_carrier == null
+		and c.ghost_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_carrier == null
+
+
+## Whether Voyager `c` is held in place (recalling, channeling, winding up
+## Transfer Orbit, rooted or stunned): minions bump off it without moving it.
+static func voyager_anchored(c) -> bool:
+	return c.is_recalling() or c.is_channeling() or c.is_beam_channeling() or c.orbit_windup > 0.0 \
+		or c.is_rooted() or c.is_stunned()
 
 
 ## How far `u` should move (on the ground plane) to get out of the minions it
@@ -201,7 +212,8 @@ static func collides_with_minions(c) -> bool:
 static func crowd_push(u) -> Vector2:
 	_refresh_grid()
 	var p: Vector3 = u.global_position
-	var share := 0.5 if u is Minion else VOYAGER_SHARE
+	var is_minion: bool = u is Minion
+	var share := 0.5 if is_minion else VOYAGER_SHARE
 	var cx := floori(p.x / SPREAD_CELL)
 	var cz := floori(p.z / SPREAD_CELL)
 	var push := Vector2.ZERO
@@ -211,8 +223,13 @@ static func crowd_push(u) -> Vector2:
 			if cell == null:
 				continue
 			for o in cell:
-				if o != u and is_instance_valid(o) and o.alive:
-					push += _pair_push(u, o, share)
+				if o == u or not is_instance_valid(o) or not o.alive:
+					continue
+				# A Voyager hidden from an enemy minion's team (fog, brush)
+				# passes it untouched, so the wave never shows where it is.
+				if not is_minion and o.team != u.team and not Game.can_see(o.team, u):
+					continue
+				push += _pair_push(u, o, share)
 	return push
 
 
