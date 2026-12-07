@@ -1725,7 +1725,7 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 
 
 func start_recall() -> void:
-	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
+	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
 	stop()
 	recall_left = recall_time()
@@ -1752,7 +1752,7 @@ func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
 		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
 		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
-		and jump_time <= 0.0 and (zerus == null or not zerus.winding_up())
+		and jump_time <= 0.0 and stow_left <= 0.0 and (zerus == null or not zerus.winding_up())
 
 
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
@@ -2188,6 +2188,8 @@ func why_cannot_spell(index: int) -> String:
 		return "" if not alive else "Revive works only while you're dead"
 	if not alive:
 		return "You're dead"
+	if stow_left > 0.0:
+		return "Leave the minion first"
 	if dashing or (knocked and s.kind != "cleanse"):
 		return "Busy"
 	if in_stasis():
