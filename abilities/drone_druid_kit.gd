@@ -89,7 +89,8 @@ static func spawn(c, point: Vector3) -> void:
 	m.attack_damage *= 1.0 + maturity
 	m.druid_spawn_maturity = maturity
 	Game.world.add_child(m)
-	m.global_position = point
+	# Never hatch inside a rock, wall or tower if he targets one.
+	m.global_position = Game.push_out_of_rocks(point, m.radius)
 
 static func execute(c, a: AbilityData, point: Vector3) -> void:
 	if a.key == "R":
