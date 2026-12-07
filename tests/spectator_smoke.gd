@@ -302,6 +302,22 @@ func _run() -> void:
 	_check(Game.match_time > t0 and Game.match_time > 1.0, "the match clock comes from the server (%.1f s)" % Game.match_time)
 	if _stay > 0.0:
 		await get_tree().create_timer(_stay).timeout
+	hud.set_hud_hidden(true)
+	hud._on_match_ended(Game.TEAM_BLUE)
+	Input.action_press("spectate_scoreboard")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud._post_game.is_visible_in_tree(), "a match ending with the HUD hidden still shows results")
+	hud.set_hud_hidden(false)
+	await get_tree().process_frame
+	_check(hud._scores.is_visible_in_tree() and not hud._post_game.is_visible_in_tree(), "holding the scoreboard key shows scores over results")
+	var field := LineEdit.new()
+	hud.add_child(field)
+	field.grab_focus()
+	await get_tree().process_frame
+	_check(not hud._scores.is_visible_in_tree() and hud._post_game.is_visible_in_tree(), "scoreboard input leaves results visible while editing text")
+	Input.action_release("spectate_scoreboard")
+	field.queue_free()
 	_finish()
 
 
