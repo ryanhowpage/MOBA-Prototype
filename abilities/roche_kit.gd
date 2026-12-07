@@ -117,7 +117,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 			c.roche_tether = t
 			c.roche_tether_left = a.duration
 			c.roche_tether_tick = 1.0
-			Game.emit_fx("passive", c, null, {"effect": "tether", "target": t, "dur": a.duration})
+			Game.emit_fx("passive", c, null, {"effect": "tether", "target": t})
 		"roche_limit":
 			var at: Vector3 = c.global_position
 			var base := AbilityRunner.scaled_damage(c, a)
