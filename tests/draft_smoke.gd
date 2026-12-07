@@ -15,6 +15,7 @@ func _ready() -> void:
 	_pool = ChampionSelect.find_champions()
 	_check(_pool.size() >= 15, "enough Voyagers for a 5v5 draft (%d)" % _pool.size())
 	_test_spire()
+	_test_tournament_delta()
 	_test_order()
 	_test_all_bots_5v5()
 	_test_humans_5v5()
@@ -204,6 +205,31 @@ func _test_tournament_ban_timeout() -> void:
 	d.hover(1, 0, _pool[0])
 	d.tick(_rules.tournament_ban_time + 0.1)
 	_check(not d.bans[1].has(_pool[0]), "timeout skips an opposing tournament ban")
+
+
+func _test_tournament_delta() -> void:
+	var d := Draft.new()
+	d.tournament = true
+	d.fearless = true
+	d.team_locks = [[], [_pool[0].resource_path], []]
+	d.setup(_rules, 3, 3, _pool)
+	d.set_human(1, 0, true, 11)
+	d.start()
+	var order := []
+	for step in d.turns:
+		var team := "ABC"[int(step.team)]
+		order.append(("b" if step.phase == Draft.PHASE_BAN else "p") + team.repeat(step.slots.size()))
+	_check(" ".join(order) == "pB bA bB bC bC bB bA pA pCC pB pA pB pA pC", "Delta tournament order")
+	_check(d.time_left == 65.0, "fearless pick timer")
+	_check(d.hover(1, 0, _pool[0]) != "" and d.lock(1, 0, _pool[0]) != "", "team cannot hover or lock an earlier pick")
+	_check(d.state_for(0).team_locks[1].is_empty() and not d.state_for(-1).team_locks[1].is_empty(), "series lock visibility")
+	d.tick(70.0)
+	_check(d.time_left == 0.0 and d.reserve == [60.0, 55.0, 60.0], "only the active team spends reserve")
+	d.tick(60.0)
+	_check(d.turn == 0 and d.picks()[1][0] == null, "no random pick after timeout")
+	d.hover(1, 0, _pool[1])
+	d.tick(1.0)
+	_check(d.turn == 0 and d.lock(1, 0, _pool[1]) == "", "wait for a manual lock after timeout")
 
 
 func _test_timeouts() -> void:

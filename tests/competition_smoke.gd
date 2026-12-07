@@ -83,16 +83,18 @@ func _test_visible_bans() -> void:
 
 func _test_full_draft(teams: int, size: int) -> void:
 	var d := _new(teams, size)
-	d.set_human(0, 0, true, 11, "Human")
+	for team in teams:
+		for seat in size:
+			d.set_human(team, seat, true, 10 + team * size + seat)
 	d.start()
 	var t := 0.0
 	while not d.is_done() and t < 2000.0:
 		var act := d.active_slots()
 		for slot in act:
-			if slot.team == 0 and (slot.ban >= 0 or slot.seat == 0):
-				for c in _pool:
-					if d.is_free(c) and d.lock(0, 0, c) == "":
-						break
+			var seat: int = slot.ban % size if slot.ban >= 0 else slot.seat
+			for c in _pool:
+				if d.is_free(c) and d.lock(slot.team, seat, c) == "":
+					break
 		d.tick(0.5)
 		t += 0.5
 	_check(d.is_done(), "%d teams of %d: the tournament draft finishes" % [teams, size])
@@ -114,11 +116,11 @@ func _test_full_draft(teams: int, size: int) -> void:
 
 func _test_order_delta() -> void:
 	var d := _new(3, 3)
-	var want := "bA bB bC pA pB pCC pB pA bC bB bA pB pC"
+	var want := "pB bA bB bC bC bB bA pA pCC pB pA pB pA pC"
 	var got := _order_text(d)
 	# Bans: 2 each for three Voyagers a team (1 per phase).
 	_check(d.bans[0].size() == 2, "The Delta: two bans each")
-	_check(got.begins_with("bA bB bC pA pB pCC pB pA bC bB bA"), "The Delta order: %s" % got)
+	_check(got == want, "The Delta order: %s" % got)
 
 
 func _test_names_and_passwords() -> void:

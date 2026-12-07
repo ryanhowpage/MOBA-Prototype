@@ -1290,8 +1290,12 @@ func _start_draft() -> void:
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
 	draft.tournament = tournament
+	var fixed_bases := tournament and current_map() == MatchSetup.MAP_DELTA
+	if fixed_bases:
+		_first_team = 0
 	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
-	_first_team = (_first_team + 1) % team_count()
+	if not fixed_bases:
+		_first_team = (_first_team + 1) % team_count()
 	for id in _peers:
 		var p: Dictionary = _peers[id]
 		draft.set_human(p.team, p.seat, true, id, p.name)

@@ -29,6 +29,8 @@ extends Resource
 @export var tournament_bans_by_team_size := PackedInt32Array([0, 1, 1, 2, 3, 5])
 ## Seconds for each single ban in a tournament draft.
 @export var tournament_ban_time := 30.0
+@export var tournament_pick_time := 65.0
+@export var tournament_reserve := 60.0
 
 @export_group("Picks")
 ## Seconds for each pick turn. A team picking two in a row shares one timer,

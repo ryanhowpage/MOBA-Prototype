@@ -483,8 +483,14 @@ func _apply_filter() -> void:
 		_refresh()
 
 
+func _series_locked(path: String) -> bool:
+	var team: int = net.lobby.get("team", -1)
+	var locks: Array = net.draft_state.get("team_locks", [])
+	return net.draft_state.get("phase") != Draft.PHASE_BAN and team >= 0 and team < locks.size() and path in locks[team]
+
+
 func _focus_card(path: String) -> void:
-	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path:
+	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path):
 		_selected = path
 		net.send_hover(path)
 		_refresh()
@@ -493,7 +499,7 @@ func _focus_card(path: String) -> void:
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating:
+	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path):
 		return
 	_selected = path
 	net.send_hover(path)
@@ -825,14 +831,16 @@ func _draw_cards() -> void:
 	for path in _cards:
 		var card: PanelContainer = _cards[path]
 		var d: ChampionData = _by_path[path]
-		var gone := taken.has(path)
+		var locked := _series_locked(path)
+		card.tooltip_text = "Played earlier in this series" if locked else ""
+		var gone := taken.has(path) or locked
 		var on: bool = path == _selected
 		var sb := DarkRelay.panel_style(d.color_tint if on else Color(DarkRelay.HULL_EDGE), 3 if on else 1)
 		sb.bg_color = Color(DarkRelay.HULL, 0.95).lightened(0.08 if on else 0.0)
 		sb.set_content_margin_all(6)
 		card.add_theme_stylebox_override("panel", sb)
 		card.modulate = Color(1, 1, 1, 0.3) if gone else Color.WHITE
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone else Control.MOUSE_FILTER_STOP
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone and not locked else Control.MOUSE_FILTER_STOP
 		card.focus_mode = Control.FOCUS_NONE if gone or net.spectating else Control.FOCUS_ALL
 
 
@@ -904,6 +912,11 @@ func _update_banner() -> void:
 						_status.text = "%s is picking  (%d s)" % [_team_title(t), secs]
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
+			if st.get("tournament", false):
+				var reserves: Array = st.get("reserve", [])
+				for t in reserves.size():
+					var seconds := ceili(reserves[t])
+					_status.text += "   %s Reserve %d:%02d" % [_team_title(t), seconds / 60, seconds % 60]
 		DedicatedServer.PHASE_MATCH:
 			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)), str(l.get("map", "")))
 		DedicatedServer.PHASE_RESULTS:
