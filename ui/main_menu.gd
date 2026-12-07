@@ -63,6 +63,9 @@ const BETA_SERVER_PORT := 7778
 const LIVE_SERVER := "149.28.122.181"
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
+## How long Host Game keeps retrying its own server. A slow or busy computer
+## can take longer than CONNECT_TIMEOUT to boot it and open the port.
+const HOST_START_TIMEOUT := 60.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
 const LOGO_FADE := 1.4
@@ -123,6 +126,8 @@ var _single_button: Button
 var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
+## Seconds Host Game still waits for its own server to answer (-1: not hosting).
+var _host_wait_left := -1.0
 var _menu_center: CenterContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
@@ -553,9 +558,13 @@ func _caption(text: String) -> Label:
 
 
 func _process(delta: float) -> void:
+	if _host_wait_left >= 0.0:
+		_host_wait_left -= delta
 	if _connect_left >= 0.0:
 		_connect_left -= delta
-		if _connect_left < 0.0:
+		if _connect_left < 0.0 and _hosted_server_starting():
+			_retry_hosted()
+		elif _connect_left < 0.0:
 			_fail("Couldn't Reach %s:%d. Check The Address And Port, And That The Server Is Running." % [_address.text.strip_edges(), int(_port.value)])
 
 
@@ -776,14 +785,29 @@ func _on_host() -> void:
 		return
 	_address.text = "127.0.0.1"
 	_save_config("127.0.0.1", port)
-	# The server takes a moment to open its port; ENet keeps retrying meanwhile.
+	# The server takes a moment to open its port; ENet keeps retrying meanwhile,
+	# and on a slow computer we reconnect until HOST_START_TIMEOUT runs out.
 	await get_tree().create_timer(1.0).timeout
+	_host_wait_left = HOST_START_TIMEOUT
 	_on_connect()
 	_status.text = "Hosting On Port %d. Friends Join Your Address (LAN Or Tailscale) And Port %d.\nConnecting..." % [port, port]
 
 
+## True while our own hosted server is still booting and worth waiting for.
+func _hosted_server_starting() -> bool:
+	return _host_wait_left > 0.0 and _net.hosted_pid > 0 and OS.is_process_running(_net.hosted_pid)
+
+
+## Drops the attempt that timed out and connects to our hosted server again.
+func _retry_hosted() -> void:
+	_net.leave()
+	_on_connect()
+	_status.text = "Waiting For Your Server To Start..."
+
+
 func _on_connected() -> void:
 	_connect_left = -1.0
+	_host_wait_left = -1.0
 	_status.text = "Connected. Waiting For The Server..."
 
 
@@ -791,6 +815,7 @@ func _on_connected() -> void:
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
 	_connect_left = -1.0
+	_host_wait_left = -1.0
 	var ph: String = info.get("phase", "")
 	# Mid-match, and for spectators on the results screen, _welcome follows.
 	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
@@ -808,7 +833,9 @@ func _on_rejected(reason: String) -> void:
 
 
 func _on_disconnected() -> void:
-	if _join_box.visible:
+	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
+		_retry_hosted()
+	elif _join_box.visible:
 		_fail("Disconnected From The Server.")
 
 
@@ -820,6 +847,7 @@ func _fail(message: String) -> void:
 
 func _cancel_connect() -> void:
 	_connect_left = -1.0
+	_host_wait_left = -1.0
 	if _net != null:
 		_net.leave()
 		_net.stop_local_server()
