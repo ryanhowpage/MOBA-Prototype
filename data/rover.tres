@@ -44,7 +44,7 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Winch Line"
 kind = "hook"
-cooldown = 13.0
+cooldown = 11.0
 mana_cost = 55.0
 damage = 40.0
 ap_ratio = 0.3
@@ -69,7 +69,7 @@ radius = 4.0
 delay = 0.5
 duration = 1.25
 duration_per_rank = 0.25
-damage_cut_pct = 0.3
+damage_cut_pct = 0.4
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
@@ -149,7 +149,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Bedrock Anchor"
-description = "You take 15% less damage again while anchored (45% in all)."
+description = "You take 15% less damage again while anchored (55% in all)."
 ability_mods = {"R": {"damage_cut_pct": 0.15}}
 bot_weight = 0.8
 

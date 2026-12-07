@@ -138,7 +138,7 @@ Combat text: `visuals/combat_text.gd`.
 
 ### 4.3 Voyagers and kits
 
-63 Voyagers, each = `data/<name>.tres` (stats, abilities, passive, pet,
+70 Voyagers, each = `data/<name>.tres` (stats, abilities, passive, pet,
 talents, lore, `color_tint`, `color_mark`) + `entities/models/<name>.gd`
 (procedural body + animation) + optional `abilities/<name>_kit.gd` and
 `visuals/<name>_fx.gd` for unique mechanics (Zerus, Strafe, Epoch, Bivouac,
@@ -328,7 +328,7 @@ fine for UI and VFX glue.
 ## 9. Risks of moving from Godot to Unreal
 
 - **No assets to import for models and VFX.** Everything visual is code. This
-  is the largest content cost (63 Voyagers, NPCs, maps, ~300 ability VFX).
+  is the largest content cost (70 Voyagers, NPCs, maps, ~300 ability VFX).
 - **Ability breadth.** ~110 kinds with many special fields and per-Voyager
   kit scripts; easy to lose edge cases. Use `champion_smoke`/`talents_smoke`
   as acceptance criteria.
