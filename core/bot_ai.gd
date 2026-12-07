@@ -2459,6 +2459,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
 					return champ.cast(k, enemy.global_position)
+			"gut_hook":
+				if not StowawayKit.stowed(champ) and dist <= a.cast_range + enemy.radius - 0.1:
+					return champ.cast(k, enemy.global_position)
+			"stow":
+				# Ride the wave toward an enemy Voyager; hop to the minion closest
+				# to it. Leaving is Jump Ship's job (or the ride running out).
+				if enemy.is_champion and hp_ratio > 0.3:
+					var ride = StowawayKit.bot_carrier(champ, a, enemy)
+					if ride != null:
+						return champ.cast(k, ride.global_position)
+			"jump_ship":
+				# Pounce from a minion (or on foot when healthy) on an enemy Voyager.
+				if enemy.is_champion and dist <= StowawayKit.leap_range(champ, a) + enemy.radius - 0.2 \
+						and (StowawayKit.stowed(champ) or hp_ratio > 0.45) and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, enemy.global_position)
+			"breakout":
+				# Mark a hurt enemy Voyager near a wave, then burst when a minion is close to it.
+				if StowawayKit.mark_target(champ) != null:
+					var mt = StowawayKit.mark_target(champ)
+					if champ.stow_bursts_left > 0 and StowawayKit.burst_minion(champ, a, mt) != null and hp_ratio > 0.3:
+						return champ.cast(k, mt.global_position)
+				elif enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.6 and hp_ratio > 0.35 \
+						and StowawayKit.burst_minion(champ, a, enemy) != null:
+					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
 				if dist <= a.cast_range + a.radius * 0.5:

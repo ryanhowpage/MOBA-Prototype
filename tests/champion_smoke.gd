@@ -667,6 +667,9 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			PayloadKit.paint_target(p, enemy)
 			await _wait(pd.strike_delay + 0.4)
 			ok = enemy.hp < hp0 - 1.0
+		"free_ride":
+			p.stow_crit_until = Game.match_time + pd.exit_crit_window
+			ok = is_equal_approx(p._forced_crit_mult(enemy), pd.exit_crit_mult) and p.stow_crit_until <= 0.0
 		"high_orbit":
 			p.drogue_combat_at = -100.0
 			var ready: bool = DrogueKit.orbit_ready(p)
@@ -1173,7 +1176,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
 	if a.kind == "even_scales":
 		p.hp = p.max_hp * 0.4
-	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot"]:
+	var stow_minion: Minion = null
+	if a.kind == "stow":
+		# Stow needs a lane minion to ride: an allied melee minion beside her.
+		stow_minion = Minion.new()
+		stow_minion.configure("melee", p.team)
+		stow_minion.acquire_range = 0.0
+		game.world.add_child(stow_minion)
+		stow_minion.global_position = me - fwd * 1.5
+		stow_minion.set_process(false)
+		target = stow_minion.global_position
+	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1981,6 +1994,22 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"ripcord":
 			await _wait(0.4)
 			_check(_flat(p.global_position, me) > 0.5, label + ": dashes")
+		"gut_hook":
+			await _wait(0.4)
+			_check(enemy.hp < hp_before, label + ": stabs the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"stow":
+			_check(StowawayKit.stowed(p) and not p.targetable, label + ": rides inside the minion")
+			_check(p.cast(a.key, enemy.global_position) and not StowawayKit.stowed(p) and p.targetable, label + ": a recast leaves it")
+			if is_instance_valid(stow_minion):
+				stow_minion.queue_free()
+		"jump_ship":
+			await _wait(0.5)
+			_check(enemy.hp < hp_before and enemy.is_silenced(), label + ": leaps on the enemy and silences it")
+			enemy.silence_time = 0.0
+		"breakout":
+			_check(StowawayKit.mark_target(p) == enemy, label + ": marks the enemy Voyager")
+			p.stow_mark_target = null
+			p._recast_until.erase(a.key)
 		"drop":
 			_check(p.jump_time > 0.0 and p.in_stasis(), label + ": launches into orbit")
 			_check(enemy.drop_marked_until > Game.match_time, label + ": the target sees the warning")

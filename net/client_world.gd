@@ -918,6 +918,17 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
 			elif c.timed_stats.erase("overwatch"):
 				restat = true
+	if me.has("stow_rc") and StowawayKit.owns(c):
+		for pair in [["W", "stow_rc"], ["R", "bo_rc"]]:
+			var until := float(me.get(pair[1], 0.0))
+			if until > Game.match_time:
+				c._recast_until[pair[0]] = until
+			else:
+				c._recast_until.erase(pair[0])
+		c.stow_crit_until = float(me.get("stow_crit", 0.0))
+		var mt = _units.get(int(me.get("bo_t", -1)))
+		c.stow_mark_target = mt if mt != null and is_instance_valid(mt) else null
+		c.stow_mark_until = float(me.get("bo_rc", 0.0))
 	if me.has("orbit_ready") and DrogueKit.owns(c):
 		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
 		c.drogue_blackout = bool(me.get("blackout", false))

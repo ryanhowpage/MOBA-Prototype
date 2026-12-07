@@ -387,6 +387,9 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
+	why = StowawayKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
@@ -415,6 +418,10 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
+	if a.kind == "stow":
+		return StowawayKit.recast(caster, a, point)
+	if a.kind == "breakout":
+		return StowawayKit.burst(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -1408,6 +1415,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			PayloadKit.execute(caster, a, point, dir)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
+		_ when StowawayKit.handles(a.kind):
+			StowawayKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):

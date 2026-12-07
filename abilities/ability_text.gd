@@ -128,6 +128,18 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Become unseen for %s s (attacking or casting ends it). Your next attack within %s s slows by %d%% for %s s." % [dur, _n(a.buff_duration), roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
 		"ripcord":
 			s = "Remove every slow on you, then dash %s m. Stuns and roots stay." % rng
+		"gut_hook":
+			s = "Stab the enemy nearest the cursor within %s m twice for %s damage each. The second stab deals %d%% more to a slowed target." % [rng, dmg, roundi(a.slowed_bonus * 100.0)]
+			if a.slow_pct > 0.0:
+				s += " The first stab slows by %d%% for %s s." % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"stow":
+			s = "Dive into a lane minion (either team, not cannon or super) within %s m and ride it for up to %s s, hidden from enemies and untargetable. Recast to hop to another minion within %s m (%s per Stow) or to leave. If the minion dies you pop out and are stunned for %s s." % [rng, dur, _n(a.hop_range), "once" if a.hops <= 1 else "%d times" % a.hops, _n(a.stun_duration)]
+		"jump_ship":
+			s = "Leap onto the enemy nearest the cursor within %s m (%s m from inside a minion) for %s damage, silencing it for %s s." % [rng, _n(a.stowed_cast_range), dmg, _n(a.silence_duration)]
+		"breakout":
+			s = "Mark the enemy Voyager nearest the cursor within %s m for %s s. %s while it's marked, recast to burst out of a minion within %s m of it straight onto it for %s damage. A takedown on it refunds %d%% of the cooldown." % [rng, dur, "Once" if a.bursts <= 1 else "%d times" % a.bursts, _n(a.burst_range), dmg, roundi(a.mark_takedown_refund * 100.0)]
+			if a.takedown_camo > 0.0:
+				s += " That takedown also gives %s s of camouflage." % _n(a.takedown_camo)
 		"drop":
 			s = "Leave the map for %s s while a warning ring follows the enemy Voyager nearest the cursor within %s m, then land on it for %s damage within %s m. If it vanishes, you land where it was last seen." % [_n(a.flight_time), rng, dmg, rad]
 		"pin_shot":

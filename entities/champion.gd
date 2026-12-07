@@ -425,6 +425,20 @@ var drogue_blackout_until := 0.0
 var drogue_drop_target = null
 var drogue_drop_last := Vector3.ZERO
 var drogue_drop_ability: AbilityData = null
+## Stowaway (StowawayKit): the minion she rides (null when out), when the ride
+## ends, seconds left (synced as the "stowed" flag), hops left, the Stow
+## ability, when the Free Ride crit runs out, and Breakout's marked target,
+## mark end, bursts left and ability.
+var stow_carrier = null
+var stow_until := 0.0
+var stow_left := 0.0
+var stow_hops_left := 0
+var stow_ability: AbilityData = null
+var stow_crit_until := 0.0
+var stow_mark_target = null
+var stow_mark_until := 0.0
+var stow_bursts_left := 0
+var stow_mark_ability: AbilityData = null
 var last_attack_target = null
 var last_attack_at := -100.0
 ## The last enemy champion that damaged this champion, and when (a pet
@@ -1002,6 +1016,9 @@ func _process(delta: float) -> void:
 	if _cd_label != null:
 		_cd_label.visible = alive and not hidden_in_peak_drop()
 		_cd_label.text = _seen_cooldown_text()
+	if model != null and alive and StowawayKit.owns(self) and (stow_left > 0.0) == model.visible:
+		# Inside a minion (Stow): the carrier's shimmer shows instead.
+		model.visible = stow_left <= 0.0
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
@@ -1300,6 +1317,8 @@ func _simulate(delta: float) -> void:
 		EclipseKits.tick(self, delta)
 	if drogue_drop_target != null:
 		DrogueKit.track_drop(self)
+	if stow_carrier != null or stow_mark_target != null:
+		StowawayKit.tick(self, delta)
 	if jump_time > 0.0:
 		_tick_long_jump(delta)
 		return
@@ -1366,6 +1385,11 @@ func _simulate(delta: float) -> void:
 			beam_channel_left = 0.0
 
 	super._simulate(delta)
+	if stow_carrier != null:
+		# Riding a minion: no walking or attacking until she leaves it.
+		attack_target = null
+		move_target = null
+		cancel_attack()
 
 
 ## Unit collision with minions: steps out of minions it overlaps, taking
@@ -1764,6 +1788,8 @@ func can_cast(key: String) -> bool:
 		return false
 	if is_taunted():
 		return false
+	if stow_left > 0.0 and key == "Q":
+		return false
 	if ranks.get(key, 0) <= 0 or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
@@ -1879,7 +1905,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
-		if not PayloadKit.keeps_recast(self, a):
+		if not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
 	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
@@ -2056,7 +2082,7 @@ func active_item(index: int) -> ItemData:
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
 	var it := active_item(index)
-	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned():
+	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
 		return false
 	return inventory.active_cooldown(it) <= 0.0
 
@@ -2502,6 +2528,8 @@ func _heal_near_target(p: PassiveData, target) -> void:
 func on_takedown(victim) -> void:
 	if StrafeKit.owns(self):
 		StrafeKit.takedown(self)
+	if stow_mark_target != null:
+		StowawayKit.on_takedown(self, victim)
 	_passive_event("takedown", victim)
 	if Game.match_time <= _reset_until:
 		for k in _reset_keys:
@@ -2526,6 +2554,8 @@ func on_takedown(victim) -> void:
 func on_assist(victim) -> void:
 	if StrafeKit.owns(self):
 		StrafeKit.takedown(self)
+	if stow_mark_target != null:
+		StowawayKit.on_takedown(self, victim)
 	var p: PassiveData = data.passive if data != null else null
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
@@ -2835,7 +2865,11 @@ func start_long_jump(dest: Vector3, seconds: float) -> void:
 	move_target = null
 
 
+## Also true while Stowaway rides inside a minion (stow_left, a puppet's
+## "stowed" flag): out of enemy sight, off the minimap, no bars or name.
 func hidden_in_peak_drop() -> bool:
+	if stow_left > 0.0:
+		return true
 	return jump_time > 0.0 and abilities.get("R") != null and abilities.R.warning_lead > 0.0
 
 
@@ -3048,6 +3082,13 @@ func _tick_combat(delta: float) -> void:
 			_attack_cooldown = 1.0 / current_attack_speed()
 			_release_attack(t)
 	super._tick_combat(delta)
+
+
+## Free Ride: the first attack after leaving a minion crits.
+func _forced_crit_mult(t) -> float:
+	if stow_crit_until <= 0.0 or t == null or not is_instance_valid(t) or not t.is_proc_target(true):
+		return 0.0
+	return StowawayKit.spend_crit(self)
 
 
 func _release_attack(t) -> void:
@@ -3897,6 +3938,8 @@ func _on_death(killer) -> void:
 		PayloadKit.on_death(self)
 	if DrogueKit.owns(self):
 		DrogueKit.on_death(self)
+	if StowawayKit.owns(self) or stow_carrier != null:
+		StowawayKit.on_death(self)
 	_clear_slow_aura()
 	cancel_charge()
 	lock_time = 0.0

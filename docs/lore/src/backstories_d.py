@@ -126,4 +126,11 @@ BACK = {
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
 	]),
+"stowaway": dict(
+	base="Wherever the freight goes; the Drifter barges carry her without knowing it",
+	ties="The Drifters hire her to get inside places; she has never once paid for passage.",
+	story=[
+		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
+		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
+	]),
 }
