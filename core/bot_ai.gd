@@ -121,6 +121,12 @@ func _physics_process(delta: float) -> void:
 	if _decide > 0.0:
 		return
 	_decide = 0.2
+	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
+	# set, so give no orders (moves, items, casts) until it lands. Checked
+	# here so no bot's decisions (lane or jungle) run first.
+	if champ.jump_time > 0.0:
+		note = "cast"
+		return
 	_think()
 
 
@@ -148,8 +154,7 @@ func _think_common() -> bool:
 				champ.update_charge_aim(aim)
 		note = "cast"
 		return true
-	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
-	# set, so give no orders (moves, items, casts) until it lands.
+	# Airborne bots never get here (see _physics_process); kept for direct calls.
 	if champ.jump_time > 0.0:
 		note = "cast"
 		return true
@@ -2464,9 +2469,12 @@ func _try_abilities(hp_ratio: float) -> bool:
 				else:
 					# Close the gap on an enemy Voyager just out of reach, like
 					# any dash, when the dive is safe and the fight looks good.
+					# Ripcord stops at its range, so judge the dive where it lands.
 					var reach_r: float = champ.attack_range + champ.radius + enemy.radius
+					var landing := _ripcord_landing(k, a, enemy.global_position)
 					if enemy.is_champion and dist > reach_r + 1.0 and dist <= _cast_reach(k, a) + reach_r \
-							and _ripcord_dive_ok(enemy.global_position, hp_ratio) and _wants_fight(enemy, tune.trade_odds):
+							and _ripcord_dive_ok(landing, hp_ratio) and _ripcord_dive_ok(enemy.global_position, hp_ratio) \
+							and _wants_fight(enemy, tune.trade_odds):
 						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
@@ -2864,6 +2872,13 @@ func _drop_worth(a: AbilityData, dist: float, hp_ratio: float) -> bool:
 ## Drogue's Ripcord onto or behind a target at `spot`: only while he is
 ## above half health, `spot` is outside enemy tower range, and the enemies
 ## around it don't outnumber his allies there.
+## Where Ripcord aimed at `target` lands: it stops at its (High Orbit) range.
+func _ripcord_landing(k: String, a: AbilityData, target: Vector3) -> Vector3:
+	var origin: Vector3 = champ.global_position
+	var d := minf(Game.flat_dist(origin, target), _cast_reach(k, a))
+	return Game.clamp_near(origin, origin + origin.direction_to(target) * d)
+
+
 func _ripcord_dive_ok(spot: Vector3, hp_ratio: float) -> bool:
 	if hp_ratio <= 0.5 or _in_enemy_tower_range(spot, 0.0):
 		return false
