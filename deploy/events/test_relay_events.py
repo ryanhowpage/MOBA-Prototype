@@ -14,8 +14,18 @@ ADMIN = "admin-secret"
 
 
 def team(n, size=5):
-    return dict(name=f"Team {n}", tag=f"T{n}", players=[
+    return dict(name=f"Team {n}", tricode=f"T{n}X", color="4fc3f7", players=[
         dict(ign=f"Player {n}-{i}", discord=f"p{n}_{i}") for i in range(size)])
+
+
+def png(w, h):
+    return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + b"\x08\x06\x00\x00\x00" + b"x" * 40
+
+
+def jpeg(w, h):
+    app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof = b"\xff\xc0\x00\x11\x08" + h.to_bytes(2, "big") + w.to_bytes(2, "big") + b"\x03" + b"\x01\x22\x00" * 3
+    return b"\xff\xd8" + app0 + sof + b"\xff\xd9"
 
 
 class EventsTests(unittest.TestCase):
@@ -26,7 +36,7 @@ class EventsTests(unittest.TestCase):
         self.events = module["Events"](dict(
             EVENTS_DB=str(Path(temp.name) / "events.db"), EVENTS_ENABLED="1", EVENTS_CAP="3",
             EVENTS_DEADLINE="2027-01-15T08:00:00+00:00", EVENTS_FIRST_MATCH="2027-01-22T08:00:00+00:00",
-            EVENTS_ADMIN_KEY=ADMIN, EVENTS_NAME="Test Cup"), clock=lambda: self.now)
+            EVENTS_ADMIN_KEY=ADMIN, EVENTS_NAME="Test Cup", EVENTS_LOGO_DIR=str(Path(temp.name) / "logos")), clock=lambda: self.now)
         self.addCleanup(self.events.db.close)
         self.events.deadline, self.events.first_match = DEADLINE, FIRST_MATCH
         self.events.rate_limit = lambda *a, **k: None
@@ -75,7 +85,8 @@ class EventsTests(unittest.TestCase):
     def test_validation(self):
         cases = [
             (dict(name="AB"), "name"), (dict(name="X" * 21), "name"), (dict(name="Bad<Name>"), "name"),
-            (dict(name="Blue"), "name"), (dict(tag="TOOLONG"), "tag"), (dict(tag="a!"), "tag"),
+            (dict(name="Blue"), "name"), (dict(tricode="TOOLONG"), "tricode"), (dict(tricode="a!"), "tricode"), (dict(tricode="X"), "tricode"),
+            (dict(color="blue"), "color"), (dict(color="#12345"), "color"),
             (dict(players=team(9)["players"][:4]), "players"), (dict(players=team(9, 8)["players"]), "players"),
         ]
         for change, field in cases:
@@ -92,7 +103,7 @@ class EventsTests(unittest.TestCase):
     def test_unique_across_teams(self):
         self.register(1)
         self.assertEqual(self.call("POST", "/v1/teams", {**team(2), "name": "team 1"})[0], 409)
-        self.assertEqual(self.call("POST", "/v1/teams", {**team(2), "tag": "t1"})[0], 409)
+        self.assertEqual(self.call("POST", "/v1/teams", {**team(2), "tricode": "t1x"})[0], 409)
         clash = team(2)
         clash["players"][3]["ign"] = "player 1-0"
         status, body, _ = self.call("POST", "/v1/teams", clash)
@@ -144,9 +155,11 @@ class EventsTests(unittest.TestCase):
         status, export, _ = self.call("POST", "/v1/admin/finalize", token=ADMIN)
         self.assertEqual(status, 200)
         self.assertTrue(export["final"])
-        self.assertEqual([t["name"] for t in export["teams"]], ["Team 1", "Team 3", "Team 5"])
-        self.assertEqual(export["teams"][0]["captain"], "Player 1-0")
-        self.assertEqual(len(export["teams"][0]["players"]), 5)
+        self.assertEqual(sorted(t["name"] for t in export["teams"]), ["Team 1", "Team 3", "Team 5"])
+        self.assertEqual(sorted(t["stage1_draw"] for t in export["teams"]), [1, 2, 3])
+        self.assertEqual([t["stage1_draw"] for t in export["teams"]], [1, 2, 3])   # listed in draw order
+        first = next(t for t in export["teams"] if t["name"] == "Team 1")
+        self.assertEqual((first["captain"], len(first["players"]), first["tricode"]), ("Player 1-0", 5, "T1X"))
         _, listing, _ = self.call("GET", "/v1/teams")
         self.assertEqual([t["name"] for t in listing["teams"]], ["Team 1", "Team 3", "Team 5"])
         self.assertEqual(self.call("DELETE", f"/v1/teams/{teams[0]['id']}", token=teams[0]["token"])[0], 409)
@@ -164,6 +177,48 @@ class EventsTests(unittest.TestCase):
         _, _, headers = self.call("GET", "/v1/event", origin="https://evil.example")
         self.assertNotIn("Access-Control-Allow-Origin", headers)
 
+    def test_tricode_examples(self):
+        for code in ("TSM", "100T", "c9"):
+            n = len(self.events.active_ids()) + 1
+            status, body, _ = self.call("POST", "/v1/teams", {**team(n), "tricode": code})
+            self.assertEqual((status, body.get("tricode")), (200, code.upper()))
+
+    def put_image(self, team_id, data, token, kind="image/png", admin=False):
+        conn = HTTPConnection(*self.server.server_address)
+        path = f"/v1/{'admin/' if admin else ''}teams/{team_id}/logo"
+        conn.request("PUT", path, data, {"Content-Type": kind, "Authorization": "Bearer " + token})
+        response = conn.getresponse()
+        result = response.status, json.loads(response.read())
+        conn.close()
+        return result
+
+    def test_color_and_logo(self):
+        t = self.register(1)
+        self.assertEqual(t["color"], "#4FC3F7")
+        self.assertIsNone(t["logo"])
+        status, body = self.put_image(t["id"], png(512, 512), t["token"])
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body["logo"].startswith(f"/v1/teams/{t['id']}/logo?v=1"))
+        conn = HTTPConnection(*self.server.server_address)
+        conn.request("GET", body["logo"])
+        response = conn.getresponse()
+        self.assertEqual((response.status, response.getheader("Content-Type"), response.read()),
+                         (200, "image/png", png(512, 512)))
+        conn.close()
+        self.assertEqual(self.put_image(t["id"], jpeg(300, 300), t["token"], "image/jpeg")[0], 200)
+        self.assertEqual(self.call("GET", "/v1/teams")[1]["teams"][0]["logo"][-3:], "v=2")
+        self.assertEqual(self.put_image(t["id"], png(512, 400), t["token"])[1]["field"], "logo")   # not square
+        self.assertEqual(self.put_image(t["id"], png(128, 128), t["token"])[0], 400)             # too small
+        self.assertEqual(self.put_image(t["id"], b"GIF89a" + b"0" * 40, t["token"], "image/png")[0], 400)
+        self.assertEqual(self.put_image(t["id"], png(512, 512), "wrong")[0], 403)
+        self.assertEqual(self.put_image(t["id"], png(512, 512), t["token"], "image/gif")[0], 415)
+        self.assertEqual(self.put_image(t["id"], png(512, 512) + b"0" * (1024 * 1024), t["token"])[0], 413)
+        self.now = DEADLINE + 1                                   # locked: captain can't, admin can
+        self.assertEqual(self.put_image(t["id"], png(512, 512), t["token"])[0], 409)
+        self.assertEqual(self.put_image(t["id"], png(512, 512), ADMIN, admin=True)[0], 200)
+        export = self.call("GET", "/v1/admin/export", token=ADMIN)[1]
+        self.assertEqual((export["teams"][0]["color"], export["teams"][0]["logo"][-3:]), ("#4FC3F7", "v=3"))
+
     def test_bad_requests(self):
         self.assertEqual(self.call("POST", "/v1/teams", ["x"])[0], 400)
         self.assertEqual(self.call("GET", "/v1/nope")[0], 404)
@@ -174,7 +229,7 @@ class EventsTests(unittest.TestCase):
         self.addCleanup(events.db.close)
         events.rate_limit("1.2.3.4", gap=0)
         with self.assertRaises(module["Refusal"]):
-            for _ in range(35):
+            for _ in range(45):
                 events.rate_limit("1.2.3.4", gap=0)
 
 

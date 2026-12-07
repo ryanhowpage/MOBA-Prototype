@@ -2,7 +2,7 @@
 """Tournament signup service for relaymoba.com/tournament.
 
 One file, standard library only, SQLite storage (same style as moba-lobby).
-Captains register a team (name, tag, 5 to 7 players with IGN + Discord
+Captains register a team (name, tri code, 5 to 7 players with IGN + Discord
 username) and get a private edit token instead of an account. The first
 EVENTS_CAP active teams by signup order hold berths; the rest are the
 waitlist, which moves up automatically when a team withdraws or is removed.
@@ -33,10 +33,13 @@ IGN_MIN, IGN_MAX = 3, 16               # core/player_profile.gd
 RESERVED_NAMES = {"blue", "red", "green", "neutral", "admin"}
 TEAM_NAME_CHARS = re.compile(r"^[A-Za-z0-9 \-_.'&]+$")
 IGN_CHARS = re.compile(r"^[A-Za-z0-9 \-_.]+$")
-TAG_RE = re.compile(r"^[A-Z0-9]{2,4}$")
+TRICODE_RE = re.compile(r"^[A-Z0-9]{2,4}$")  # TSM, 100T, C9
 DISCORD_RE = re.compile(r"^[a-z0-9_.]{2,32}$")
-TEAM_PATH = re.compile(r"^/v1/(admin/)?teams/(T[0-9a-f]{8})(/checkin)?$")
+TEAM_PATH = re.compile(r"^/v1/(admin/)?teams/(T[0-9a-f]{8})(/checkin|/logo)?$")
+COLOR_RE = re.compile(r"^#[0-9A-F]{6}$")
 MAX_BODY = 8192
+# Team logo: square PNG or JPG, 256x256 to 2048x2048, 1 MB max (512x512 PNG recommended).
+LOGO_MIN, LOGO_MAX, LOGO_BYTES = 256, 2048, 1024 * 1024
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS teams (
@@ -44,16 +47,20 @@ CREATE TABLE IF NOT EXISTS teams (
     id TEXT UNIQUE NOT NULL,
     name TEXT NOT NULL,
     name_key TEXT NOT NULL,
-    tag TEXT NOT NULL,
+    tricode TEXT NOT NULL,
     token_hash TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active',
     created_at REAL NOT NULL,
     updated_at REAL NOT NULL,
     checked_in_at REAL,
-    final_slot INTEGER
+    final_slot INTEGER,
+    draw INTEGER,
+    color TEXT NOT NULL DEFAULT '',
+    logo TEXT,
+    logo_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS teams_name ON teams(name_key) WHERE status = 'active';
-CREATE UNIQUE INDEX IF NOT EXISTS teams_tag ON teams(tag) WHERE status = 'active';
+CREATE UNIQUE INDEX IF NOT EXISTS teams_tricode ON teams(tricode) WHERE status = 'active';
 CREATE TABLE IF NOT EXISTS players (
     team_id TEXT NOT NULL,
     slot INTEGER NOT NULL,
@@ -97,6 +104,26 @@ def collapse(raw):
     return " ".join(str(raw).split())
 
 
+def image_size(data):
+    """(kind, width, height) of PNG or JPEG bytes, or None when it's neither."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        return "png", int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                return None
+            marker = data[i + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            length = int.from_bytes(data[i + 2:i + 4], "big")
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                return "jpg", int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
+            i += 2 + length
+    return None
+
+
 def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -120,6 +147,7 @@ class Events:
         if blocklist and Path(blocklist).exists():
             self.blocked = [w.strip().lower() for w in Path(blocklist).read_text().splitlines()
                             if w.strip() and not w.startswith("#")]
+        self.logo_dir = Path(settings.get("EVENTS_LOGO_DIR") or Path(settings.get("EVENTS_DB", "events.db")).parent / "logos")
         self.lock = threading.RLock()  # one SQLite connection: every request runs under it
         self.rate_lock = threading.Lock()
         self.calls = {}
@@ -163,7 +191,7 @@ class Events:
             raise Refusal(409, messages.get(phase, "Not Allowed Now"))
 
     # ---- rate limit -----------------------------------------------------
-    def rate_limit(self, ip, per_hour=30, gap=0.5):
+    def rate_limit(self, ip, per_hour=40, gap=0.0):
         now = time.monotonic()
         with self.rate_lock:
             if len(self.calls) > 5000:
@@ -192,10 +220,15 @@ class Events:
         if name.lower() in RESERVED_NAMES:
             raise Refusal(400, "That Name Is Reserved By The Game", "name")
         self.check_blocked(name, "name")
-        tag = str(body.get("tag", "")).strip().upper()
-        if not TAG_RE.match(tag):
-            raise Refusal(400, "Tags Are 2 To 4 Letters Or Digits", "tag")
-        self.check_blocked(tag, "tag")
+        code = str(body.get("tricode", "")).strip().upper()
+        if not TRICODE_RE.match(code):
+            raise Refusal(400, "Tri Codes Are 3 (Or 2 To 4) Letters Or Digits, Like TSM, 100T Or C9", "tricode")
+        self.check_blocked(code, "tricode")
+        color = str(body.get("color", "")).strip().upper()
+        if not color.startswith("#"):
+            color = "#" + color
+        if not COLOR_RE.match(color):
+            raise Refusal(400, "Team Color Must Be A Hex Code Like #4FC3F7", "color")
         roster = body.get("players")
         if not isinstance(roster, list) or not ROSTER_MIN <= len(roster) <= ROSTER_MAX:
             raise Refusal(400, f"Rosters Need {ROSTER_MIN} To {ROSTER_MAX} Players", "players")
@@ -222,9 +255,9 @@ class Events:
         if self.db.execute(f"SELECT 1 FROM teams WHERE status='active' AND name_key=?{' AND id != ?' if exclude else ''}",
                            (name.lower(), *args)).fetchone():
             raise Refusal(409, "Another Team Already Has That Name", "name")
-        if self.db.execute(f"SELECT 1 FROM teams WHERE status='active' AND tag=?{' AND id != ?' if exclude else ''}",
-                           (tag, *args)).fetchone():
-            raise Refusal(409, "That Tag Is Taken", "tag")
+        if self.db.execute(f"SELECT 1 FROM teams WHERE status='active' AND tricode=?{' AND id != ?' if exclude else ''}",
+                           (code, *args)).fetchone():
+            raise Refusal(409, "That Tri Code Is Taken", "tricode")
         for i, (ign, discord) in enumerate(players):
             if self.db.execute(f"SELECT 1 FROM players WHERE ign_key=? AND team_id IN ({active})",
                                (ign.lower(), *args)).fetchone():
@@ -232,7 +265,7 @@ class Events:
             if self.db.execute(f"SELECT 1 FROM players WHERE discord=? AND team_id IN ({active})",
                                (discord, *args)).fetchone():
                 raise Refusal(409, f"@{discord} Is Already On Another Team", f"players.{i}.discord")
-        return name, tag, players
+        return name, code, color, players
 
     # ---- standings ------------------------------------------------------
     def active_ids(self):
@@ -273,12 +306,55 @@ class Events:
     def describe(self, row, private=False):
         status, position = self.place(row["id"])
         roster = self.roster(row["id"])
-        out = dict(id=row["id"], name=row["name"], tag=row["tag"], status=status, position=position,
+        out = dict(id=row["id"], name=row["name"], tricode=row["tricode"], status=status, position=position,
                    size=len(roster), checked_in=row["checked_in_at"] is not None,
-                   players=[p["ign"] for p in roster])
+                   players=[p["ign"] for p in roster], color=row["color"], logo=self.logo_path(row))
         if private:
             out.update(players=roster, registered_at=iso(row["created_at"]), checked_in_at=iso(row["checked_in_at"]))
         return out
+
+    @staticmethod
+    def logo_path(row):
+        """API path of the team's logo (versioned so browsers refetch after a change), or None."""
+        return f"/v1/teams/{row['id']}/logo?v={row['logo_version']}" if row["logo"] else None
+
+    def set_logo(self, team_id, data, token=None, admin=False):
+        with self.lock:
+            if admin:
+                self.team_row(team_id)
+                if self.finalized():
+                    raise Refusal(409, "The Field Is Final")
+            else:
+                self.authorize(team_id, token)
+                self.require_phase("open")
+            size = image_size(data)
+            if size is None:
+                raise Refusal(400, "Logos Must Be PNG Or JPG", "logo")
+            kind, width, height = size
+            if width != height:
+                raise Refusal(400, f"Logos Must Be Square (This One Is {width}x{height})", "logo")
+            if not LOGO_MIN <= width <= LOGO_MAX:
+                raise Refusal(400, f"Logos Must Be {LOGO_MIN}x{LOGO_MIN} To {LOGO_MAX}x{LOGO_MAX}", "logo")
+            self.logo_dir.mkdir(parents=True, exist_ok=True)
+            tmp = self.logo_dir / f"{team_id}.tmp"
+            tmp.write_bytes(data)
+            tmp.replace(self.logo_dir / f"{team_id}.{kind}")
+            for old in self.logo_dir.glob(f"{team_id}.*"):
+                if old.suffix not in (f".{kind}",):
+                    old.unlink(missing_ok=True)
+            self.db.execute("UPDATE teams SET logo=?, logo_version=logo_version+1, updated_at=? WHERE id=?",
+                            (kind, self.clock(), team_id))
+            self.log(team_id, "logo", f"{width}x{height} {kind}")
+            return self.describe(self.team_row(team_id), private=True)
+
+    def logo(self, team_id):
+        row = self.db.execute("SELECT logo FROM teams WHERE id=?", (team_id,)).fetchone()
+        if row is None or not row["logo"]:
+            raise Refusal(404, "No Logo")
+        path = self.logo_dir / f"{team_id}.{row['logo']}"
+        if not path.exists():
+            raise Refusal(404, "No Logo")
+        return ("image/png" if row["logo"] == "png" else "image/jpeg"), path.read_bytes()
 
     # ---- public API -----------------------------------------------------
     def overview(self):
@@ -299,7 +375,7 @@ class Events:
     def register(self, body):
         with self.lock:
             self.require_phase("open")
-            name, tag, players = self.clean_team(body)
+            name, code, color, players = self.clean_team(body)
             token = secrets.token_urlsafe(24)
             now = self.clock()
             self.db.execute("BEGIN IMMEDIATE")
@@ -308,8 +384,8 @@ class Events:
                     team_id = "T" + secrets.token_hex(4)
                     if not self.db.execute("SELECT 1 FROM teams WHERE id=?", (team_id,)).fetchone():
                         break
-                self.db.execute("INSERT INTO teams (id,name,name_key,tag,token_hash,created_at,updated_at) "
-                                "VALUES (?,?,?,?,?,?,?)", (team_id, name, name.lower(), tag, hash_token(token), now, now))
+                self.db.execute("INSERT INTO teams (id,name,name_key,tricode,color,token_hash,created_at,updated_at) "
+                                "VALUES (?,?,?,?,?,?,?,?)", (team_id, name, name.lower(), code, color, hash_token(token), now, now))
                 self.write_roster(team_id, players)
                 self.log(team_id, "registered", name)
                 self.db.execute("COMMIT")
@@ -336,11 +412,11 @@ class Events:
                 self.require_phase("open")
             elif self.finalized():
                 raise Refusal(409, "The Field Is Final")
-            name, tag, players = self.clean_team(body, exclude=team_id)
+            name, code, color, players = self.clean_team(body, exclude=team_id)
             self.db.execute("BEGIN IMMEDIATE")
             try:
-                self.db.execute("UPDATE teams SET name=?, name_key=?, tag=?, updated_at=? WHERE id=?",
-                                (name, name.lower(), tag, self.clock(), team_id))
+                self.db.execute("UPDATE teams SET name=?, name_key=?, tricode=?, color=?, updated_at=? WHERE id=?",
+                                (name, name.lower(), code, color, self.clock(), team_id))
                 self.write_roster(team_id, players)
                 if admin and "checked_in" in body:
                     self.db.execute("UPDATE teams SET checked_in_at=? WHERE id=?",
@@ -391,7 +467,7 @@ class Events:
         teams = []
         for r in rows:
             item = self.describe(r, private=True) if r["status"] == "active" else dict(
-                id=r["id"], name=r["name"], tag=r["tag"], status=r["status"], players=self.roster(r["id"]))
+                id=r["id"], name=r["name"], tricode=r["tricode"], status=r["status"], players=self.roster(r["id"]))
             item["final_slot"] = r["final_slot"]
             teams.append(item)
         log = [dict(at=iso(l["at"]), team=l["team_id"], action=l["action"], detail=l["detail"])
@@ -411,8 +487,10 @@ class Events:
             field = sorted(checked[: self.cap], key=lambda r: r["seq"])
             self.db.execute("BEGIN IMMEDIATE")
             try:
+                draw = list(range(1, len(field) + 1))
+                secrets.SystemRandom().shuffle(draw)   # Stage 1 draw is random (Ryan, 12/7)
                 for slot, r in enumerate(field, 1):
-                    self.db.execute("UPDATE teams SET final_slot=? WHERE id=?", (slot, r["id"]))
+                    self.db.execute("UPDATE teams SET final_slot=?, draw=? WHERE id=?", (slot, draw[slot - 1], r["id"]))
                 self.db.execute("INSERT INTO meta VALUES ('final', ?)", (str(self.clock()),))
                 self.log(None, "finalized", f"{len(field)} teams")
                 self.db.execute("COMMIT")
@@ -422,15 +500,18 @@ class Events:
             return self.export()
 
     def export(self):
-        """teams.json for the event service: the final field if fixed, else the current berths."""
+        """teams.json for the event service: the final field if fixed, else the current berths.
+        stage1_draw is the random Stage 1 draw (1..12), set when the field is finalized."""
         if self.finalized():
-            rows = list(self.db.execute("SELECT * FROM teams WHERE final_slot IS NOT NULL ORDER BY final_slot"))
+            rows = list(self.db.execute("SELECT * FROM teams WHERE final_slot IS NOT NULL ORDER BY draw"))
         else:
             rows = list(self.db.execute("SELECT * FROM teams WHERE status='active' ORDER BY seq LIMIT ?", (self.cap,)))
         teams = []
         for seed, r in enumerate(rows, 1):
             roster = self.roster(r["id"])
-            teams.append(dict(id=r["id"], name=r["name"], tag=r["tag"], signup_seed=seed,
+            teams.append(dict(id=r["id"], name=r["name"], tricode=r["tricode"], color=r["color"],
+                              logo=self.logo_path(r), signup_order=seed,
+                              stage1_draw=r["draw"],
                               captain=roster[0]["ign"] if roster else None,
                               players=roster[:ROSTER_MIN], subs=roster[ROSTER_MIN:],
                               checked_in=r["checked_in_at"] is not None))
@@ -456,6 +537,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(encoded)))
         self.end_headers()
         self.wfile.write(encoded)
+
+    def send_image(self, content_type, data):
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "public, max-age=300")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def image_body(self):
+        if self.headers.get_content_type() not in ("image/png", "image/jpeg"):
+            raise Refusal(415, "Logos Must Be PNG Or JPG", "logo")
+        length = int(self.headers.get("Content-Length", "-1"))
+        if not 0 < length <= LOGO_BYTES:
+            raise Refusal(413, "Logos Must Be 1 MB Or Smaller", "logo")
+        self.connection.settimeout(15)
+        return self.rfile.read(length)
 
     def client_ip(self):
         # Behind Caddy every request comes from 127.0.0.1; trust its header then.
@@ -496,7 +596,10 @@ class Handler(BaseHTTPRequestHandler):
                 events.rate_limit(self.client_ip())
             with events.lock:
                 result = self.route(method, path)
-            self.send_json(200, result)
+            if isinstance(result, tuple):
+                self.send_image(*result)
+            else:
+                self.send_json(200, result)
         except Refusal as exc:
             body = dict(error=str(exc))
             if exc.field:
@@ -505,7 +608,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError, TypeError):
             self.send_json(400, dict(error="Invalid JSON Request"))
         except sqlite3.IntegrityError:
-            self.send_json(409, dict(error="That Name Or Tag Was Just Taken"))
+            self.send_json(409, dict(error="That Name Or Tri Code Was Just Taken"))
 
     def route(self, method, path):
         events = self.server.events
@@ -527,10 +630,14 @@ class Handler(BaseHTTPRequestHandler):
         elif route == ("POST", "/v1/admin/finalize"):
             result = events.finalize()
         elif match and not match.group(1):
-            team_id, checkin = match.group(2), match.group(3)
-            if checkin and method == "POST":
+            team_id, sub = match.group(2), match.group(3)
+            if sub == "/checkin" and method == "POST":
                 result = events.checkin(team_id, self.bearer())
-            elif checkin:
+            elif sub == "/logo" and method == "GET":
+                result = events.logo(team_id)
+            elif sub == "/logo" and method == "PUT":
+                result = events.set_logo(team_id, self.image_body(), token=self.bearer())
+            elif sub:
                 raise Refusal(405, "Method Not Allowed")
             elif method == "GET":
                 result = events.team(team_id, self.bearer())
@@ -540,6 +647,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = events.withdraw(team_id, token=self.bearer())
             else:
                 raise Refusal(405, "Method Not Allowed")
+        elif match and match.group(1) and match.group(3) == "/logo" and method == "PUT":
+            result = events.set_logo(match.group(2), self.image_body(), admin=True)
         elif match and match.group(1) and not match.group(3):
             team_id = match.group(2)
             if method == "PUT":

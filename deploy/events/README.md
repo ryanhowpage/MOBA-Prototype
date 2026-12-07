@@ -8,7 +8,12 @@ library only, SQLite storage. **Not deployed yet**, and it refuses signups until
 
 - Team name 3 to 20 characters (letters, digits, space and `- _ . ' &`, the same
   set `net/competition.gd` allows for in-game team names), unique ignoring case,
-  not Blue, Red, Green, Neutral or Admin. Tag 2 to 4 of A-Z and 0-9, unique.
+  not Blue, Red, Green, Neutral or Admin. Tri code (team abbreviation like TSM,
+  100T, C9): 3 letters or digits, 2 to 4 allowed, unique.
+- Team color: a hex code like `#4FC3F7` (required).
+- Team logo (optional at signup, can be added until roster lock): square PNG or
+  JPG, 256x256 to 2048x2048, 1 MB max; 512x512 PNG with a transparent background
+  recommended. Stored in `EVENTS_LOGO_DIR` (default `logos/` next to the database).
 - Roster of 5 to 7 players. IGN follows `core/player_profile.gd` (3 to 16
   characters, letters, digits, space and `- _ .`). Each IGN and Discord username
   can be on only one active team. Player 1 is the captain.
@@ -23,7 +28,8 @@ library only, SQLite storage. **Not deployed yet**, and it refuses signups until
   Waitlist teams may check in as standby.
 - `POST /v1/admin/finalize` (after the deadline) fixes the field: checked-in berth
   teams keep their place, and each berth of a team that didn't check in goes to
-  the next checked-in waitlist team.
+  the next checked-in waitlist team, then draws a random Stage 1 order
+  (`stage1_draw`, 1 to 12; teams.json lists teams in draw order).
 
 ## Endpoints
 
@@ -33,12 +39,15 @@ library only, SQLite storage. **Not deployed yet**, and it refuses signups until
 | `GET /v1/teams` | anyone | teams with status, position and IGNs (no Discord names) |
 | `POST /v1/teams` | anyone, while open | register; returns the team and its `token` |
 | `GET /v1/teams/<id>` | edit token | full roster with Discord names |
-| `PUT /v1/teams/<id>` | edit token, while open | change name, tag, roster (keeps signup place) |
+| `PUT /v1/teams/<id>` | edit token, while open | change name, tri code, roster (keeps signup place) |
 | `DELETE /v1/teams/<id>` | edit token | withdraw |
 | `POST /v1/teams/<id>/checkin` | edit token, check-in window | check in |
+| `PUT /v1/teams/<id>/logo` | edit token, while open | upload logo (body = PNG/JPG bytes, `Content-Type: image/png` or `image/jpeg`) |
+| `GET /v1/teams/<id>/logo` | anyone | the logo image |
 | `GET /v1/admin/teams` | admin key | every team, Discord names, last 200 log lines |
 | `PUT /v1/admin/teams/<id>` | admin key | edit any time; `"checked_in": true/false` too |
 | `DELETE /v1/admin/teams/<id>` | admin key | remove a team |
+| `PUT /v1/admin/teams/<id>/logo` | admin key | upload a logo any time before finalize |
 | `POST /v1/admin/finalize` | admin key | fix the field and return teams.json |
 | `GET /v1/admin/export` | admin key | teams.json (final field, or current berths) |
 
@@ -50,7 +59,9 @@ teams.json, for the event service (tournament mode phase 2):
 ```json
 {"event": "march-2027", "name": "March 2027 Tournament", "final": true,
  "generated_at": "...", "teams": [
-  {"id": "T1a2b3c4d", "name": "Nebula Five", "tag": "NB5", "signup_seed": 1,
+  {"id": "T1a2b3c4d", "name": "Nebula Five", "tricode": "NB5", "color": "#4FC3F7",
+   "logo": "/v1/teams/T1a2b3c4d/logo?v=1", "signup_order": 4,
+   "stage1_draw": 1,
    "captain": "Vexa", "players": [{"ign": "Vexa", "discord": "vexa_plays"}],
    "subs": [], "checked_in": true}]}
 ```
@@ -72,4 +83,4 @@ EVENTS_ENABLED=1 EVENTS_DB=/tmp/events.db python3 deploy/events/relay-events.py 
 3. `systemctl enable --now relay-events`, check `curl https://events.relaymoba.com/v1/event`.
 4. Set `EVENTS_ENABLED=1` and restart when signups should open, then merge the site page.
 
-Back up `/var/lib/relay-events/events.db` (one SQLite file) before the deadline.
+Back up `/var/lib/relay-events/` (the SQLite file and `logos/`) before the deadline.
