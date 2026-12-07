@@ -49,6 +49,7 @@ func _ready() -> void:
 	# Laser Designator: the 3rd landed attack paints; the strike follows the unit.
 	for i in 3:
 		c._release_attack(t)
+		check(c.attack_counter == i and strikes().is_empty(), "Laser Designator waits for impact")
 		for p in get_children().filter(func(n): return n is Projectile and not n.is_queued_for_deletion()):
 			p._process(1.0)
 	var painted := strikes()
@@ -65,9 +66,14 @@ func _ready() -> void:
 	t.position = Vector3.RIGHT * 4.0
 
 	# Paint: three spots per cast, then the cooldown.
+	c.inventory.add(Shop.get_item("primer_gauntlet"))
 	var spot := t.position
 	check(c.cast("Q", spot), "Paint casts")
-	check(c.cast("Q", spot) and c.cast("Q", spot), "Paint recasts twice")
+	for i in 2:
+		c.inventory._primed_until = 0.0
+		c.recall_left = 1.0
+		check(c.cast("Q", spot) and not c.is_recalling(), "Paint recast %d interrupts recall" % (i + 1))
+		check(c.inventory._primed_until > Game.match_time, "Paint recast primes the gauntlet")
 	check(strikes().size() == 3, "three spots are placed")
 	check(not c.cast("Q", spot), "a fourth spot is refused (cooldown)")
 	# Overlap: all three resolve at once on the same unit, only one hits.

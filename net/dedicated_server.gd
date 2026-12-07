@@ -418,6 +418,9 @@ var _draft_sync_left := 0.0
 ## Team that picks first in the next draft (alternates every match).
 var _first_team := -1
 var _held_seats := {}  # player name -> [team, seat]
+## The finished match's result, [winner team, stats rows], so a spectator
+## who arrives during the results screen still gets the post-game summary.
+var _last_result: Array = []
 var _remaking := false
 var _structure_damage: Array = []  # defended team -> attacking team -> damage
 var _reactor_captures := [0, 0, 0]
@@ -729,7 +732,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river", ThreeLaneMap.PIT_GLOW))
+		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.siege_started.connect(func(t): _notice_all(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
 		ts.drones_taken.connect(func(t, n): _notice_all("%s took the salvage (%d / %d)" % [
@@ -1292,7 +1295,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if _spectators.has(peer_id):
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
-		if _human_count() == 0 and _spectators.is_empty():
+		# Held tournament seats keep the match for the players reconnecting.
+		if _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
 				draft = null
@@ -1339,7 +1343,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
-	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0:
+	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
+			and _spectators.is_empty() and _held_seats.is_empty():
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
 		return
@@ -2892,6 +2897,7 @@ func _on_match_ended(team: int) -> void:
 	# Post-game stats come from the server's simulation, scored once here so
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
+	_last_result = [team, rows]
 	for id in _peers:
 		_match_over.rpc_id(id, team, rows, draft_rules.results_time)
 	for id in _watchers():
@@ -2967,6 +2973,10 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
 	_held_seats.clear()
+	_last_result = []
+	# Delayed packets from the old match would fire in the new lobby, and new
+	# lobby packets would queue behind them.
+	_spec_queue.clear()
 	_stop_recording()
 	_watch_bots = false
 	Game.paused = false
@@ -3133,7 +3143,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 	if not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
-	var held_name := PlayerProfile.sanitize(player_name)
+	var held_name := _held_name_for(PlayerProfile.sanitize(player_name))
 	var rejoining := false
 	if _tournament() and phase != PHASE_LOBBY:
 		rejoining = _held_seats.has(held_name) and phase in [PHASE_MATCH, PHASE_DRAFT]
@@ -3163,7 +3173,9 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 			draft.set_human(seat[0], seat[1], true, peer_id, _peers[peer_id].name)
 			_send_draft()
 		PHASE_MATCH:
-			_peers[peer_id].loaded = true
+			# During the spawn hold, wait for the client's own rpc_loaded so the
+			# match doesn't unfreeze before it has loaded.
+			_peers[peer_id].loaded = _load_left < 0.0
 			_assign_champion(peer_id)
 
 
@@ -3193,13 +3205,18 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
+	var joining_match := (phase == PHASE_MATCH or phase == PHASE_RESULTS) and world != null
+	if joining_match:
+		# Straight away, not through the delay queue: otherwise a delayed
+		# newcomer waits on the main menu for the whole delay.
+		_lobby.rpc_id(peer_id, _lobby_state(peer_id))
 	_broadcast_lobby()
 	match phase:
 		PHASE_DRAFT:
 			_send_draft()
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
-				_welcome_spectator(peer_id)
+				_welcome_spectator(peer_id, true)
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
@@ -3238,13 +3255,20 @@ func _reset_spectator(sp: Dictionary) -> void:
 
 ## Sends a spectator into the running match: a welcome with no champion
 ## (net id 0, team -1); the full view starts on the next tick.
-func _welcome_spectator(peer_id: int) -> void:
+## `newcomer`: just joined, so the welcome (and, on the results screen, the
+## result) skips the delay queue; the match view itself still arrives late.
+func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	_delay_setting.rpc_id(peer_id, spectator_delay)
 	var sp: Dictionary = _spectators[peer_id]
 	_reset_spectator(sp)
 	sp.welcomed = true
 	_assign_ids()
-	_send(peer_id, &"_welcome", [0, -1])
+	if newcomer:
+		_welcome.rpc_id(peer_id, 0, -1)
+		if phase == PHASE_RESULTS and _last_result.size() == 2:
+			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0))
+	else:
+		_send(peer_id, &"_welcome", [0, -1])
 	_roster_left = 0.0
 
 
@@ -3283,6 +3307,28 @@ func _watch_state() -> Dictionary:
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
+
+
+## The held tournament seat a reconnecting `name` takes: its own, or one
+## held under that name with a " 2", " 3"... suffix (_unique_name gave it
+## one because the name was taken). Returns `name` when none is held.
+func _held_name_for(nm: String) -> String:
+	if nm == "" or _held_seats.has(nm):
+		return nm
+	var want := nm.to_lower()
+	for held in _held_seats:
+		if str(held).to_lower() == want:
+			return str(held)
+	for held in _held_seats:
+		var h := str(held).to_lower()
+		var cut := h.rfind(" ")
+		if cut <= 0 or not h.substr(cut + 1).is_valid_int():
+			continue
+		var base := h.left(cut)
+		# A long name may have been shortened to fit the suffix.
+		if want == base or (h.length() >= PlayerProfile.MAX_LENGTH - 1 and want.begins_with(base)):
+			return str(held)
+	return nm
 
 
 ## `raw` cleaned up (PlayerProfile.sanitize), or `fallback` if it isn't a
