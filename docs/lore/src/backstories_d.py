@@ -1,6 +1,7 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
+"drone_druid": dict(base="Drifter grove-barges", ties="Tends the war's minion drones.", story=["Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.", 'Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.']),
 "summit": dict(
 	base="Prime Gate",
 	ties="Surveys landing sites for Home.",

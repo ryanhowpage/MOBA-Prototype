@@ -153,6 +153,10 @@ if __name__ == "__main__":
     root, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
     info = read_data(root)
+    # Icons that aren't a data slot (brood spells such as The Drone Druid's
+    # q1..e3) take their slot, accent and badge from EXTRA_INFO in glyphs.py.
+    for n, v in EXTRA_INFO.items():
+        info.setdefault(n, v)
     names = sys.argv[3:] or [n for n in info if n in GLYPHS]
     missing = [n for n in info if n not in GLYPHS]
     for n in names:

@@ -129,7 +129,10 @@ func _run() -> void:
 		for u in Game.units:
 			if not is_instance_valid(u) or not u.alive or u.is_structure or u.move_speed <= 0.0:
 				continue
-			if _inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius) or _inside_tower(u.global_position, u.radius):
+			# Mid-dash, mid-jump or knocked back, a unit may pass over terrain by
+			# design; it steps back out when it lands (Unit._process).
+			var airborne: bool = u.knocked or u.get("dashing") == true or float(u.get("jump_time") if u.get("jump_time") != null else 0.0) > 0.0
+			if not airborne and (_inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius) or _inside_tower(u.global_position, u.radius)):
 				inside += 1
 				if inside <= 3:
 					print("  %s inside at %s" % [u.unit_name, u.global_position])

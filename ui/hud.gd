@@ -505,8 +505,9 @@ func _connect_team_systems() -> void:
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
-	ts.gate_ready.connect(func(): notice("The Relay gate is ready: %s at the gate to start the fight" % _k("interact"), ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
+	ts.hauler_notice.connect(func(message): notice(message, ThreeLaneMap.PIT_GLOW))
+	ts.gate_ready.connect(func(): notice("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+	ts.gate_fight_started.connect(func(t, who): notice("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)

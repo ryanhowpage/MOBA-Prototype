@@ -21,6 +21,9 @@ extends Champion
 
 const MOVE_SEND_RATE := 10.0
 
+## Enemy waves in the local collision neighborhood that can see this Voyager.
+var collision_teams := 0
+
 var net: DedicatedServer = null
 ## Base teleport (T, 5v5), from the server's private state: why it can't
 ## start now ("" if it can) and the destinations ({"pos", "label"}) to light
@@ -274,6 +277,11 @@ func _count_down(delta: float) -> void:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
+	# The Drone Druid: Q cooldowns of the broods he isn't in keep ticking.
+	if data != null and not data.brood_variants.is_empty():
+		for i in druid_q_cooldowns.size():
+			if i != druid_brood:
+				druid_q_cooldowns[i] = maxf(0.0, druid_q_cooldowns[i] - delta)
 	# The passive's cooldown shade and stack timer bar on the HUD.
 	passive_cooldown_left = maxf(0.0, passive_cooldown_left - delta)
 	passive_stack_left = maxf(0.0, passive_stack_left - delta)
@@ -648,6 +656,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 			payload_paint_left = maxi(payload_paint_left - 1, 0)
 			if payload_paint_left <= 0:
 				_recast_until.erase(key)
+	if a.kind == "brood_shift":
+		DroneDruidKit.shift(self, (druid_brood + 1) % 3)
 	if zerus != null:
 		# Let the server's form transition select the cast sound and effects.
 		return
@@ -701,6 +711,10 @@ func order_stat_point(index: int) -> bool:
 		return false
 	net.send_stat_point(index)
 	return true
+
+
+func can_bump_enemy_wave(enemy_team: int) -> bool:
+	return (collision_teams & (1 << enemy_team)) != 0
 
 
 func order_forge_pick(index: int) -> bool:

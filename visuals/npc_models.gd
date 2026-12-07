@@ -166,6 +166,8 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 			m = RaiderModel.build(leader)
 		"sentinel":
 			m = SentinelModel.build()
+		"salvage_hauler":
+			m = salvage_hauler(LOOT)
 		"relay_beast":
 			# The Relay leviathan (online its puppet is a plain Monster).
 			m = relay_beast()
@@ -354,6 +356,23 @@ static func _hollow_warden() -> Node3D:
 
 ## A Salvage drone: a big derelict mining drone with clamp arms. The last one
 ## of the group (`is_last`) carries the gold: a lit cargo pod and a beacon.
+static func salvage_hauler(accent: Color) -> Node3D:
+	var rig := Rig.new()
+	var body := _pivot(rig, "Body", Vector3(0, 1.1, 0))
+	var hull := _hull(DarkRelay.HULL, accent, 0.04, 2.0)
+	var cargo := _hull(Color("89683e"), accent, 0.05, 1.8)
+	_mi(body, _box(1.5, 0.45, 3.3), hull)
+	_mi(body, _box(1.1, 0.65, 0.6), hull, Vector3(0, 0.43, 1.22))
+	_mi(body, _box(0.95, 0.12, 0.07), DarkRelay.glow_mat(accent, 2.0), Vector3(0, 0.55, 1.55))
+	for side in [-1, 1]:
+		_mi(body, _box(0.35, 0.55, 2.9), hull, Vector3(side * 0.87, 0, 0))
+		_thruster(body, accent, Vector3(side * 0.84, -0.27, -1.12), 0.28)
+		for row in 3:
+			_mi(body, _box(0.56, 0.5, 0.58), cargo, Vector3(side * 0.34, 0.44, row * 0.69 - 1.2))
+	rig.anim(body, "bob", 0.06, 1.1)
+	return rig
+
+
 static func salvage_drone(is_last := false) -> Node3D:
 	var rig := Rig.new()
 	var accent := LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
