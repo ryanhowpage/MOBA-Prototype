@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/arcguard_blade.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "arcguard_blade"
+display_name = "Arcguard Blade"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["tungsten_slug", "iron_edge", "faraday_weave"]
+identity = "Dive through energy fire"
+description = "A blade wound with an insulating arc coil that flares on the move.\n\nAfter you dash or blink, take 15% less energy damage for 2 s. 12 s cooldown."
+unique = true
+attack_damage = 30.0
+flat_armor_pen = 10.0
+energy_resist = 25.0
+effect = "dash_guard"
+effect_params = {"damage_type": "energy", "reduction": 0.15, "duration": 2.0, "cooldown": 12.0}
