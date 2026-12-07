@@ -397,7 +397,7 @@ func _run() -> void:
 	var dmg0 := mid_outer.attack_damage
 	var rng0 := mid_outer.attack_range
 	_check(ts.interact_notice(me) == "Allied tower overloaded", "G next to an allied tower confirms overload")
-	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > 80.0, "the tower is overloaded: +50%% damage and range for 90 s")
+	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > rules.overload_seconds - 10.0, "the tower is overloaded: +50%% damage and range for %d s" % int(rules.overload_seconds))
 	_check((DedicatedServer._flags_of(mid_outer) & DedicatedServer.FLAG_UNIT_MODE) != 0, "the online snapshot marks an overloaded tower")
 	mid_outer.overload_time = 0.05
 	await _wait(0.2)
