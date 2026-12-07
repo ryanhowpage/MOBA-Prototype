@@ -13,8 +13,9 @@ Godot exits 0.
 
 Online tests: ONLINE lists each test as steps. "server" steps start in the
 background and must print the DedicatedServer "listening" line before the
-next step starts; "bg" steps start in the background; "wait" steps wait for
-a line in the server's output; "run" steps are waited for and must exit 0. Every background process is stopped at the end.
+next step starts; "bg" steps start in the background; "par" steps start in
+the background and must exit 0 by the end; "wait" steps wait for a line in
+the server's output; "run" steps are waited for and must exit 0. Every background process is stopped at the end.
 {port} and {tmp} in arguments are replaced with a free port and a scratch
 folder for that test.
 
@@ -69,6 +70,11 @@ def wait(pattern: str) -> dict:
 	return {"kind": "wait", "pattern": pattern}
 
 
+def par(scene: str, *args: str) -> dict:
+	"""Starts in the background like bg, but must exit 0 by the end."""
+	return {"kind": "par", "scene": scene, "args": ["--port={port}", *args]}
+
+
 def bg(scene: str, *args: str) -> dict:
 	return {"kind": "bg", "scene": scene, "args": ["--port={port}", *args]}
 
@@ -109,6 +115,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
 	],
 	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
+	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
 	"passive_hud_online": [srv(SERVER, "--map=prime"),
 		run(t("passive_hud_online_client"), "--champion=res://data/beepis.tres")],
 	"roadmap_online": [srv(SERVER, "--map=prime"), run(t("roadmap_online_client"))],
@@ -121,6 +128,10 @@ ONLINE: dict[str, list[dict]] = {
 	"forge_core_online": [srv(t("forge_core_server")), run(t("forge_core_client"))],
 	"bonds_online": [srv(t("bonds_online_server")), run(t("bonds_online_client"))],
 	"charge_online": [srv(t("charge_online_server"), "--map=prime"), run(t("charge_online_client"))],
+	"charge_shear_online": [srv(t("charge_online_server"), "--map=prime"),
+		run(t("charge_online_client"), "--voyager=shear")],
+	"charge_null_online": [srv(t("charge_online_server"), "--map=prime"),
+		run(t("charge_online_client"), "--voyager=null")],
 	"payload_online": [srv(t("charge_online_server"), "--map=prime"), run(t("payload_online_client"))],
 	"recaptured_tower_online": [srv(t("recaptured_tower_online_server"), "--map=prime", "--team-size=5"),
 		run(t("recaptured_tower_online_client"))],
@@ -147,6 +158,8 @@ SERVER_ONLY = {
 EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 
 # Tests that need longer than --timeout (seconds per attempt).
+# Any test also gets at least 2.5x its time in test_times.json, so a slow
+# runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }
@@ -167,6 +180,9 @@ def all_tests() -> dict[str, list[dict]]:
 		name = path.stem
 		if name not in SERVER_ONLY:
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
+	# status_file_smoke starts its own server; give it its own port.
+	if "status_file_smoke" in tests:
+		tests["status_file_smoke"] = [{"kind": "run", "scene": t("status_file_smoke"), "args": ["--port={port}"]}]
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
@@ -214,18 +230,34 @@ class PortPool:
 			return p
 
 
+WINDOWS = os.name == "nt"
+
+
 def _stop(proc: subprocess.Popen) -> None:
-	if proc.poll() is not None:
+	"""Stops a step and, on Linux and macOS, anything it started (its
+	process group), even when the step itself already exited: some tests
+	launch their own server and could leave it holding a port."""
+	if WINDOWS:
+		if proc.poll() is None:
+			proc.terminate()
+			try:
+				proc.wait(5)
+			except subprocess.TimeoutExpired:
+				proc.kill()
+				proc.wait()
 		return
-	try:
-		os.killpg(proc.pid, signal.SIGTERM)
-		proc.wait(5)
-	except Exception:
+	for sig in (signal.SIGTERM, signal.SIGKILL):
 		try:
-			os.killpg(proc.pid, signal.SIGKILL)
-		except Exception:
-			pass
-		proc.wait()
+			os.killpg(proc.pid, sig)
+		except (ProcessLookupError, PermissionError):
+			break
+		try:
+			proc.wait(5)
+		except subprocess.TimeoutExpired:
+			continue
+		# The leader is gone; give the rest of the group a moment, then
+		# make sure nothing in it survives.
+		time.sleep(0.2)
 
 
 def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path,
@@ -235,7 +267,11 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	deadline = t0 + timeout
 	tmp = Path(tempfile.mkdtemp(prefix="moba-%s-" % name))
 	env = dict(os.environ, XDG_DATA_HOME=str(tmp / "userdata"), XDG_CONFIG_HOME=str(tmp / "config"))
+	if WINDOWS:
+		env["APPDATA"] = str(tmp / "appdata")  # where user:// lives on Windows
 	background: list[subprocess.Popen] = []
+	checked: list[tuple[subprocess.Popen, str]] = []  # "par" steps
+	started: list[subprocess.Popen] = []
 	reason = ""
 	ok = True
 	with open(log_path, "w") as log:
@@ -248,9 +284,14 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 			log.write("$ %s\n" % " ".join(cmd))
 			log.flush()
 			f = open(out, "w")
-			p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
-				start_new_session=True)
+			if WINDOWS:
+				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
+					creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+			else:
+				p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT,
+					start_new_session=True)
 			f.close()
+			started.append(p)
 			return p, out
 
 		outs: list[tuple[str, Path]] = []
@@ -259,6 +300,10 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				if step["kind"] == "wait":
 					server_out = outs[0][1]
 					while not re.search(step["pattern"], server_out.read_text(errors="replace")):
+						if background and background[0].poll() is not None:
+							ok, reason = False, "server exited with %s before %r" % (
+								background[0].returncode, step["pattern"])
+							break
 						if time.monotonic() > deadline:
 							ok, reason = False, "timed out waiting for %r" % step["pattern"]
 							break
@@ -270,6 +315,8 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 				outs.append((step["scene"], out))
 				if step["kind"] in ("server", "bg"):
 					background.append(proc)
+				elif step["kind"] == "par":
+					checked.append((proc, step["scene"]))
 				if step["kind"] == "server":
 					while not LISTEN_RE.search(out.read_text(errors="replace")):
 						if proc.poll() is not None:
@@ -291,8 +338,17 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 					if code != 0:
 						ok, reason = False, "exit code %d (%s)" % (code, step["scene"])
 						break
+			for proc, scene in checked if ok else []:
+				try:
+					code = proc.wait(max(1.0, deadline - time.monotonic()))
+				except subprocess.TimeoutExpired:
+					ok, reason = False, "timed out after %d s (%s)" % (timeout, scene)
+					break
+				if code != 0:
+					ok, reason = False, "exit code %d (%s)" % (code, scene)
+					break
 		finally:
-			for p in background:
+			for p in started:
 				_stop(p)
 			for scene, out in outs:
 				log.write("\n===== %s =====\n" % scene)
@@ -353,7 +409,7 @@ def main() -> int:
 		for attempt in range(1 + a.retries):
 			log_path = logs / ("%s%s.log" % (name, "" if attempt == 0 else ".retry%d" % attempt))
 			ok, secs, why = run_test(name, tests[name], a.godot, ports.take(), log_path,
-				TIMEOUTS.get(name, a.timeout))
+				max(TIMEOUTS.get(name, a.timeout), 2.5 * times.get(name, 0.0)))
 			attempts.append({"ok": ok, "seconds": round(secs, 1), "reason": why, "log": str(log_path)})
 			with print_lock:
 				print("%s %-40s %6.1f s%s" % ("PASS" if ok else ("FAIL" if attempt == a.retries else "RETRY"),
