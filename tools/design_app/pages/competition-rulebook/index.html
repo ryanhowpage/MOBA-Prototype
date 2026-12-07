@@ -124,6 +124,9 @@ a{color:inherit}
 <li>Signups close, rosters lock and the patch freezes one week before the event.</li>
 <li>One locked build on tournament servers in Chicago.</li>
 <li>Teams check in one hour before their first match.</li>
+<li>10 minutes of grace for late teams. Then: Stage 1, the missing team takes 3rd with 0 points; play-in and Stage 2, each 10 minutes costs a game and 20 minutes forfeits the series.</li>
+<li>5 minutes of setup before each draft; 10-minute break between games in a series.</li>
+<li>Appeals within 15 minutes of the game, always before the next one starts. The head ref's ruling is final.</li>
 <li>Each game has 1 admin (ref). Ryan is the head ref.</li>
 <li>Disconnect waits are up to the ref; extreme cases go to the head ref.</li>
 </ul>
@@ -188,7 +191,7 @@ $('ladder').innerHTML = [['Warning','Pausing without a valid reason'],['Loss of 
 const prizes = [['1st',2000],['2nd',1000],['3rd',600],['4th',400],['5th to 6th',250],['7th to 8th',150],['Stage 1 top seed',200]];
 $('prize').innerHTML = prizes.map(([p,v]) => `<div class="bar"><span>${p}</span><div style="width:${v/20}%"></div><span>$${v.toLocaleString('en-US')}${/to/.test(p)?' each':''}</span></div>`).join('');
 
-$('open').innerHTML = ['Lower bracket pairings','Substitution notice','Late or no-show forfeit and setup time','Appeal window']
+$('open').innerHTML = ['Lower bracket pairings','Substitution notice']
   .map(t => `<li>${t}</li>`).join('');
 }
 </script>
