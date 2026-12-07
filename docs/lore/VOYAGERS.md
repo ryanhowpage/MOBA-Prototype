@@ -2,16 +2,6 @@
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
-## The Drone Druid, Keeper of the Swarm
-
-| Class | Faction | Base |
-| --- | --- | --- |
-| Enchanter / Mage | Drifter | Drifter grove-barges |
-
-Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.
-
-Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.
-
 ## Accretor, The Gathering Orbit
 
 | Class | Faction | Base | Bonds |
@@ -295,6 +285,18 @@ The Drifters found Drogue still strapped into a pod on a dead orbit, alive and c
 He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.
 
 **Ties:** The Drifters found him adrift in a dead pod; he keeps one launch code he never uses.
+
+## The Drone Druid, Keeper of the Swarm
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Enchanter / Mage | Drifter | Drifter grove-barges | None yet |
+
+**In-game lore:** A gardener-monk from the Drifter grove-barges tends the war's minion drones.
+
+Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.
+
+Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.
 
 ## Drydock, The Mobile Yard
 

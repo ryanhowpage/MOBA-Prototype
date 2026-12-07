@@ -249,7 +249,7 @@ signal disconnected
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
 ## 95 sends each tower's tier (outer, inner, core) to clients.
 ## 96 adds the surrender vote (rpc_surrender, _surrender_state).
-const PROTOCOL_VERSION := 96
+const PROTOCOL_VERSION := 97
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
