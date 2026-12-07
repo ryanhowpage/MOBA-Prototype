@@ -245,7 +245,8 @@ signal disconnected
 ## 93: Payload and Drogue: paint pips, Overwatch, High Orbit and Radar Blackout
 ##     in private state, the Drop warning (FLAGS2 bit 20) and "sid" on "dstrike".
 ## 94 adds tournament reserves, fearless locks, held seats and referee decisions.
-const PROTOCOL_VERSION := 94
+## 95 sends each tower's tier (outer, inner, core) to clients.
+const PROTOCOL_VERSION := 95
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1931,6 +1932,7 @@ func _describe(u) -> Dictionary:
 		d.kind = "fountain_turret"
 	elif u is Tower:
 		d.kind = "tower"
+		d.tier = u.tier
 		if u.is_recaptured:
 			# Brought back at a ruin: not counted in the top bar's tower pips.
 			d.recaptured = true

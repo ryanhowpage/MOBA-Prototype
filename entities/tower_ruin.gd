@@ -24,6 +24,9 @@ var origin_team := -1
 ## the core again (it takes the old tower's place in the core's
 ## prerequisites). An enemy's tower here never does.
 var core_tower_index := -1
+## The tier of the tower that stood here (TowerRules.OUTER, INNER or CORE);
+## a tower recaptured here starts from that tier's numbers.
+var origin_tier := 0
 var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
@@ -111,7 +114,7 @@ func _finish_recapture(champ, cell = null) -> void:
 	elif not Game.pool.pay(champ, cost):
 		return
 	var t := Tower.new()
-	t.configure(champ.team)
+	t.configure(champ.team, origin_tier)
 	t.make_recaptured(self, next_strength())
 	t.position = position
 	get_parent().add_child(t)

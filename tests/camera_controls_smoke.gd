@@ -151,7 +151,7 @@ func _run() -> void:
 	_opt("smooth_return", true)
 
 	print("\n== Alerts and trouble")
-	a0.global_position = Vector3(45, 0, -45)
+	a0.global_position = Vector3(45, 0, -20)  # clear of enemy tower range
 	await _frames(2)
 	a0.hp = a0.max_hp * 0.2
 	await _frames(2)

@@ -4,6 +4,9 @@
 
 [resource]
 script = ExtResource("1_rules")
+tower_hp = PackedFloat32Array(2500, 2500, 2750)
+tower_damage = PackedFloat32Array(150, 172.5, 187.5)
+tower_range = PackedFloat32Array(6.5, 7, 7.5)
 tower_gold = 150
 gate_gold = 100
 ramp_per_stack = 0.4
