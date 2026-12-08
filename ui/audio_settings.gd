@@ -183,6 +183,8 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	box.add_child(grid)
 	for bus in Audio.BUSES:
+		if bus == "Voice" and not _has_voice_files():
+			continue  # Hidden until voice lines exist (audio/voice/ only has a README).
 		var l := Label.new()
 		l.text = LABELS[bus]
 		l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
@@ -349,3 +351,9 @@ func _input(event: InputEvent) -> void:
 	if _panel.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu")):
 		set_open(false)
 		get_viewport().set_input_as_handled()
+
+
+## True once audio/voice/ holds a champion or announcer folder (voice lines live in subfolders).
+func _has_voice_files() -> bool:
+	var dir := DirAccess.open(Audio.VOICE_DIR)
+	return dir != null and dir.get_directories().size() > 0
