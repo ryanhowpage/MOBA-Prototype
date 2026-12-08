@@ -471,7 +471,7 @@ func _draw_follow() -> void:
 	_follow_panel.draw_string(font, Vector2(14, 24), _name_of(c), HORIZONTAL_ALIGNMENT_LEFT, w - 120, 17, col.lightened(0.3))
 	_follow_panel.draw_string(font, Vector2(w - 110, 24), "level %d" % c.level, HORIZONTAL_ALIGNMENT_RIGHT, 96, 15, Color(1, 1, 1))
 	_bar(Vector2(14, 34), w - 28, c.hp / maxf(c.max_hp, 1.0), Color(0.35, 0.85, 0.4),
-		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else "respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))))
+		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else Scoreboard.respawn_label(c.team, c.respawn_left, "s"))
 	if c.uses_mana():
 		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), Color(0.35, 0.6, 1.0), "")
 	var items: Array = []
