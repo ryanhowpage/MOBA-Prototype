@@ -26,6 +26,11 @@ static func tick(c, delta: float) -> void:
 	if c.druid_aura_elapsed < 0.25:
 		return
 	var p: PassiveData = c.data.passive
+	if p.move_speed_pct <= 0.0 and p.regen_pct <= 0.0:
+		# Hive Tending no longer heals or speeds up minions (12/7); the aura
+		# stays in code so the numbers can come back from data.
+		c.druid_aura_elapsed = 0.0
+		return
 	for m in nearby(c):
 		var elapsed := minf(c.druid_aura_elapsed, Game.match_time - m.druid_healed_at)
 		m.druid_tended_until = Game.match_time + 0.3

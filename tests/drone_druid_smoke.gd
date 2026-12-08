@@ -81,14 +81,56 @@ func _ready() -> void:
 	var melee: Minion = minions()[0]
 	melee.hp /= 2.0
 	var hp0 := melee.hp
+	var speed0 := melee.current_move_speed()
 	DroneDruidKit.tick(c, 0.25)
-	check(is_equal_approx(melee.hp - hp0, melee.max_hp * 0.005) and melee.current_move_speed() > melee.move_speed, "nearby minions regenerate and gain speed")
+	check(melee.hp == hp0 and melee.current_move_speed() == speed0 and melee.druid_tended_until <= Game.match_time, "Hive Tending no longer heals or speeds up nearby minions")
 	check(c.druid_q_cooldowns[1] < old, "inactive Q cooldown ticks")
 	# Death mana is rate-limited across the whole wave.
 	c.mana = 0.0
 	c._on_any_unit_died(melee, null)
 	c._on_any_unit_died(melee, null)
 	check(is_equal_approx(c.mana, 0.01 * c.max_mana), "one mana restoration per second")
+	# Hive Tending gold: a full wave of allied minions near him, each landing a kill.
+	var wave: Array = []
+	for i in 8:
+		var ally := Minion.new()
+		ally.configure(DroneDruidKit.KINDS[i % 3], c.team)
+		add_child(ally)
+		ally.global_position = c.global_position + Vector3(float(i) - 3.5, 0, 2)
+		wave.append(ally)
+	var gold0: int = c.gold
+	for ally in wave:
+		var prey := Minion.new()
+		prey.configure("melee", Game.TEAM_RED)
+		add_child(prey)
+		prey.global_position = ally.global_position + Vector3.FORWARD
+		prey.take_damage(prey.hp + 99999.0, ally, Unit.DMG_TRUE)
+		check(not prey.alive, "an allied minion's hit kills the enemy minion")
+	check(c.gold - gold0 == 80, "a full wave's kills near him pay 10 gold each (got %d)" % (c.gold - gold0))
+	var far := Minion.new()
+	far.configure("melee", c.team)
+	add_child(far)
+	far.global_position = c.global_position + Vector3.RIGHT * 16
+	var far_prey := Minion.new()
+	far_prey.configure("melee", Game.TEAM_RED)
+	add_child(far_prey)
+	far_prey.global_position = far.global_position + Vector3.RIGHT
+	gold0 = c.gold
+	far_prey.take_damage(far_prey.hp + 99999.0, far, Unit.DMG_TRUE)
+	check(not far_prey.alive and c.gold == gold0, "kills by allied minions beyond 15 m pay nothing")
+	var enemy_killer := Minion.new()
+	enemy_killer.configure("melee", Game.TEAM_RED)
+	add_child(enemy_killer)
+	enemy_killer.global_position = c.global_position + Vector3.LEFT
+	c._on_any_unit_died(wave[0], enemy_killer)
+	check(c.gold == gold0, "enemy minion kills near him pay nothing")
+	var decoy := SignalBeacon.new()
+	decoy.team = Game.TEAM_RED
+	c._on_any_unit_died(decoy, wave[1])
+	check(c.gold == gold0, "minion kills on beacons, constructs and decoys pay nothing")
+	decoy.free()
+	for n in wave + [far, enemy_killer]:
+		n.free()
 	var caster: Minion = minions()[1]
 	var cannon: Minion = minions()[2]
 	var other := voyager("glass", Game.TEAM_RED)

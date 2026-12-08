@@ -174,13 +174,12 @@ damage = 0
 [sub_resource type="Resource" id="passive"]
 script = ExtResource("3_passive")
 display_name = "Hive Tending"
-description = "Allied minions within 15 m move 10% faster and recover 2% of their max health per second. An allied minion dying within 15 m restores 1% of your max mana, once per second."
+description = "You gain 10 gold each time an allied minion within 15 m of you lands a kill. An allied minion dying within 15 m restores 1% of your max mana, once per second."
 trigger = "always"
 effect = "hive_tending"
 radius = 15.0
-move_speed_pct = 0.1
-regen_pct = 0.02
 amount = 0.01
+minion_kill_gold = 10.0
 
 [sub_resource type="Resource" id="option_0"]
 script = ExtResource("t_opt")
