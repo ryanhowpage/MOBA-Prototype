@@ -880,10 +880,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			minion.configure("melee", p.team)
 			Game.world.add_child(minion)
 			minion.global_position = me
-			minion.hp = minion.max_hp * 0.5
-			DroneDruidKit.tick(p, 0.25)
-			ok = minion.hp > minion.max_hp * 0.5 and minion.current_move_speed() > minion.move_speed
+			var prey := Minion.new()
+			prey.configure("melee", enemy.team)
+			Game.world.add_child(prey)
+			prey.global_position = me + Vector3.RIGHT
+			var gold0: int = p.gold
+			prey.take_damage(prey.hp + 99999.0, minion, Unit.DMG_TRUE)
+			ok = p.gold - gold0 == int(p.data.passive.minion_kill_gold)
 			minion.queue_free()
+			if is_instance_valid(prey):
+				prey.queue_free()
 		"dug_in":
 			for t in TrussBuild.of(p):
 				t._end(null)
