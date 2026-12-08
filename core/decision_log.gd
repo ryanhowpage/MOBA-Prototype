@@ -27,6 +27,7 @@ var _three_teams_of_three := false
 
 enum Choice { FIGHT, FARM, PUSH, HOLD, RETREAT, RECALL, OBJECTIVE }
 
+var had_leaver := false
 var _file: FileAccess
 var _rows: Array = []
 var _last_flush := 0.0
@@ -45,6 +46,7 @@ func open(path: String, protocol: int, build: String, map: String, team_size: in
 		"team_size": team_size, "team_count": team_count, "feature_names": FEATURE_NAMES,
 		"unseen": -1, "started_at": Time.get_datetime_string_from_system(true)})
 	_file.flush()
+	had_leaver = false
 	_last_flush = 0.0
 	_next_sample = 0.0
 	_three_teams_of_three = team_count == 3 and team_size == 3
@@ -60,7 +62,7 @@ func _flush_chunk() -> void:
 	_rows.clear()
 
 
-func close() -> void:
+func close(winner: int = -1) -> void:
 	if _file != null:
 		if _tree != null:
 			_tree.node_added.disconnect(_track_target)
@@ -74,6 +76,7 @@ func close() -> void:
 					c.decision_order.disconnect(observer)
 		_orders.clear()
 		_flush_chunk()
+		_file.store_var({"result": {"winner": winner, "seconds": Game.match_time, "leaver": had_leaver}})
 		_file.close()
 		_file = null
 

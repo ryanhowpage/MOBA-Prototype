@@ -110,6 +110,10 @@ func _validate(path: String, elapsed: float) -> String:
 	var chunks := 0
 	while f.get_position() < f.get_length():
 		var chunk: Dictionary = f.get_var()
+		if chunk.has("result"):
+			if f.get_position() != f.get_length() or not chunk.result.has("winner"):
+				return "invalid result footer"
+			break
 		var data: PackedByteArray = chunk.data.decompress(chunk.size, FileAccess.COMPRESSION_ZSTD)
 		var entries = bytes_to_var(data)
 		if not entries is Array or entries.is_empty():

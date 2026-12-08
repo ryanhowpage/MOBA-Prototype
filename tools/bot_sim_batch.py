@@ -24,6 +24,8 @@ Progress goes to sim-progress/<run>.json and the relay dashboard (see sim_progre
 """
 import argparse
 import json
+import shlex
+from pathlib import Path
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -52,6 +54,10 @@ def run_one(args, seed, swap, extra_flags=()):
         cmd.append("--feature=" + args.feature)
         if args.solo:
             cmd.append("--feature-solo")
+    if getattr(args, "decision_log_dir", None):
+        stem = f"seed{seed}" + ("_swap" if swap else "")
+        cmd.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
+    cmd.extend(getattr(args, "extra", ()))
     cmd.extend(extra_flags)
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
@@ -75,7 +81,12 @@ def main():
     ap.add_argument("--feature", default="", help="comma list of Voyagers to put in every seed (two a seed, opposite teams)")
     ap.add_argument("--solo", action="store_true", help="with --feature: one featured Voyager a seed, against random Voyagers")
     ap.add_argument("--label", default="", help="name shown on the sim progress dashboard")
+    ap.add_argument("--decision-log-dir", type=Path, help="write a decision log per match")
+    ap.add_argument("--extra", default="", help="quoted additional sim flags")
     args = ap.parse_args()
+    args.extra = shlex.split(args.extra)
+    if args.decision_log_dir:
+        args.decision_log_dir.mkdir(parents=True, exist_ok=True)
 
     jobs = [(s, sw) for s in range(args.first, args.first + args.seeds) for sw in (False, True)]
     results = []

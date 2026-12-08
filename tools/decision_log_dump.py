@@ -30,6 +30,23 @@ class VariantReader:
         tag = self.number("I")
         kind = tag & 255
         wide = bool(tag & (1 << 16))
+        if kind == 0:
+            return None
+        if kind in (5, 9, 12, 20):
+            count = {5: 2, 9: 3, 12: 4, 20: 4}[kind]
+            fmt = "d" if wide and kind != 20 else "f"
+            return tuple(self.number(fmt) for _ in range(count))
+        if kind in (30, 31, 33):
+            fmt = {30: "i", 31: "q", 33: "d"}[kind]
+            count = self.number("I")
+            return [v[0] for v in struct.iter_unpack("<" + fmt, self.take(count * struct.calcsize(fmt)))]
+        if kind == 34:
+            values = []
+            for _ in range(self.number("I")):
+                size = self.number("I")
+                values.append(bytes(self.take(size)).rstrip(b"\0").decode("utf-8"))
+                self.take(-size % 4)
+            return values
         if kind == 1:
             return bool(self.number("I"))
         if kind == 2:
@@ -62,6 +79,13 @@ def records(stream):
         yield VariantReader(data).value()
 
 
+def chunk_rows(chunk, decompress, path):
+    raw = decompress(chunk["data"])
+    if len(raw) != chunk["size"]:
+        raise ValueError(f"{path}: chunk size mismatch")
+    return VariantReader(raw).value()
+
+
 def dump(paths, output, decompress):
     writer = csv.writer(output, lineterminator="\n")
     names = None
@@ -83,10 +107,9 @@ def dump(paths, output, decompress):
             elif names != features:
                 raise ValueError(f"{path}: features differ from previous match")
             for chunk in values:
-                raw = decompress(chunk["data"])
-                if len(raw) != chunk["size"]:
-                    raise ValueError(f"{path}: chunk size mismatch")
-                for row in VariantReader(raw).value():
+                if "result" in chunk:
+                    continue
+                for row in chunk_rows(chunk, decompress, path):
                     t, team, champion, bot, level, vector, choice = row[:7]
                     if len(vector) != len(names) or len(row) != 7 + int(bot):
                         raise ValueError(f"{path}: invalid row")
