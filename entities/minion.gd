@@ -474,12 +474,41 @@ func _think(delta: float) -> void:
 		attack_target = picked
 	if attack_target == null:
 		_chase_from = null
-		if lane != null:
+		var guard = _core_guard_target()
+		if guard != null:
+			move_target = guard.global_position
+		elif lane != null:
 			move_target = _lane_walk_point()
 		else:
 			move_target = Vector3(global_position.x + lane_dir * 4.0, 0.0, lane_z)
 	elif _chase_from == null:
 		_chase_from = global_position
+
+
+## In the enemy base past its lane's end, while the enemy core is still
+## protected: the nearest standing structure the core waits on (its core
+## towers), so the wave walks over and kills both before it turns on the
+## core instead of idling beside a core it can't hurt. Null otherwise.
+func _core_guard_target():
+	if lane == null:
+		return null
+	if lane.team_progress(team, global_position) < lane.length() - 3.0:
+		return null
+	var info = Game.map_info.get(lane.enemy_of(team))
+	if not (info is Dictionary):
+		return null
+	var core = info.get("core")
+	if not is_instance_valid(core) or not core.alive or core.targetable or not (core.prerequisite is Array):
+		return null
+	var best = null
+	var best_d := INF
+	for s in core.prerequisite:
+		if is_instance_valid(s) and s.alive and s.targetable:
+			var d: float = Game.flat_dist(global_position, s.global_position)
+			if d < best_d:
+				best_d = d
+				best = s
+	return best
 
 
 ## Whether it may go on fighting (or start fighting) `e` without leaving

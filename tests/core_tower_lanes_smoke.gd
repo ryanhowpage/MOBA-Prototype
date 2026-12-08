@@ -8,6 +8,9 @@ extends Node
 ## minions walk from the gate to the core passes inside a core tower's reach,
 ## then sends an enemy minion through the open gate and checks that a core
 ## tower shoots it or it attacks a core tower before it reaches the core.
+## Last, with the core tower nearest a side lane already down, a minion from
+## that lane must walk over to the other core tower and attack it (the core
+## can't be hit until both fall), not idle beside the core.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPEED := 4.0
@@ -121,6 +124,43 @@ func _run() -> void:
 			_check(engaged, "%s minion from the %s lane fights a %s core tower (got within %.1f m of the core)" % [_tn(enemy), lane.name, _tn(t), closest])
 			if is_instance_valid(m):
 				m.queue_free()
+
+	# 3. The near core tower is down: the wave goes after the far one.
+	for t in Game.teams():
+		var info: Dictionary = Game.map_info[t]
+		var core = info["core"]
+		var lane = Game.lanes[0]
+		var enemy: int = lane.enemy_of(t)
+		var end: Vector3 = lane.team_point(t, 0.0)
+		var cts: Array = info["core_towers"].duplicate()
+		cts.sort_custom(func(a, b): return Game.flat_dist(a.global_position, end) < Game.flat_dist(b.global_position, end))
+		var far = cts[1]
+		if cts[0].alive:
+			cts[0].take_damage(1e9, null, Unit.DMG_TRUE)
+		await get_tree().process_frame
+		var m := Minion.new()
+		m.configure("melee", enemy)
+		m.set_lane(lane)
+		get_tree().current_scene.add_child(m)
+		# Behind the core, out of the far tower's pick-up range: only knowing
+		# the core waits on that tower sends the minion over to it.
+		var away: Vector3 = (core.global_position - far.global_position)
+		away.y = 0.0
+		m.global_position = core.global_position + away.normalized() * 3.5
+		var hit := false
+		var w := 0.0
+		while w < WALK_TIME and not hit:
+			await _wait(0.1)
+			w += 0.1
+			if not is_instance_valid(m) or not m.alive:
+				break
+			m.hp = m.max_hp
+			_clear_others(m)
+			hit = m.attack_target == far
+		_check(not core.targetable, "%s core still protected with one core tower up" % _tn(t))
+		_check(hit, "%s minion behind the %s core walks over and attacks the far core tower (%.1f m away at the end)" % [_tn(enemy), _tn(t), Game.flat_dist(m.global_position, far.global_position) if is_instance_valid(m) else -1.0])
+		if is_instance_valid(m):
+			m.queue_free()
 
 
 ## Removes every other minion and parks every Voyager in its fountain, so
