@@ -116,6 +116,8 @@ def refresh_codex(path, group, dev, live):
                 cards.append(card)
             if group == "voyagers":
                 merge_voyager(card, row)
+                if not card.get("bl") and row.get("bl"):
+                    card["bl"] = row["bl"]
                 fill_voyager_art(card)
             else:
                 card.update(row)
@@ -147,9 +149,33 @@ def refresh_codex(path, group, dev, live):
                           "fac": "faction", "prof": "damage profile", "back": "backstory",
                           "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
                           "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
-                          "buy": "purchasable", "up": "upgrade", "body": "description"}
+                          "buy": "purchasable", "up": "upgrade", "body": "description",
+                          "b": "base stats", "bl": "recommended builds"}
                 card["chg"] = [labels.get(key, key) for key in sorted(after)
                                if before.get(key) != after[key]] or None
+    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    path.write_text(source[:start] + data + source[end:], encoding="utf-8")
+
+
+def refresh_build_creator(path, dev):
+    """Add Voyagers that are on DEV but missing from the committed Build Creator snapshot."""
+    source = path.read_text(encoding="utf-8")
+    marker = '<script id="data" type="application/json">'
+    start = source.index(marker) + len(marker)
+    end = source.index("</script>", start)
+    page = json.loads(source[start:end])
+    have = {card["id"] for card in page["voy"]}
+    for ident, row in sorted(dev["voyagers"].items()):
+        if ident in have or "b" not in row:
+            continue
+        card = dict(id=ident, n=row["n"], cls=row["cls"], title=row["title"], prof=row["prof"],
+                    por="", pas=dict(row["pas"]) if row["pas"] else None,
+                    ab=[{k: a[k] for k in ("key", "name", "text", "cd", "mana", "dtype")} for a in row["ab"]],
+                    b=row["b"], bl=[dict(name=b["name"], tag=b["tag"], items=[i[:2] for i in b["items"]])
+                                    for b in row.get("bl", [])])
+        fill_voyager_art(card)
+        page["voy"].append(card)
+    page["voy"].sort(key=lambda card: card["n"].lower())
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     path.write_text(source[:start] + data + source[end:], encoding="utf-8")
 
@@ -182,6 +208,8 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
             refresh_codex(out / directory / "index.html", group, dev, live)
             if live is not None:
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
+        if dev is not None:
+            refresh_build_creator(out / "build-creator" / "index.html", dev)
     files = {}
     for path in sorted(out.rglob("*")):
         if path.is_file():
