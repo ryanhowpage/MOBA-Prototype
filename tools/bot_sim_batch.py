@@ -83,7 +83,13 @@ def main():
     ap.add_argument("--label", default="", help="name shown on the sim progress dashboard")
     ap.add_argument("--decision-log-dir", type=Path, help="write a decision log per match")
     ap.add_argument("--extra", default="", help="quoted additional sim flags")
-    args = ap.parse_args()
+    # argparse treats a single quoted --tune-team flag as another option.
+    argv = sys.argv[1:]
+    if "--extra" in argv:
+        index = argv.index("--extra")
+        if index + 1 < len(argv):
+            argv[index:index+2] = ["--extra=" + argv[index+1]]
+    args = ap.parse_args(argv)
     args.extra = shlex.split(args.extra)
     if args.decision_log_dir:
         args.decision_log_dir.mkdir(parents=True, exist_ok=True)
