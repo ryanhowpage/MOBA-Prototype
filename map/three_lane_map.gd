@@ -91,6 +91,8 @@ render_mode unshaded, shadows_disabled;
 
 uniform vec3 deep_col : source_color;
 uniform vec3 flow_col : source_color;
+uniform vec4 top_current = vec4(0.0);
+uniform vec4 bottom_current = vec4(0.0);
 uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 
@@ -110,6 +112,8 @@ void fragment() {
 	vec3 col = mix(deep_col, flow_col, 0.22 + n * 0.4);
 	float edge = smoothstep(half_width - 0.5, half_width - 0.2, abs(l.y)) * bank;
 	col += flow_col * edge * 0.9;
+	vec4 current = l.x < 0.0 ? top_current : bottom_current;
+	col = mix(col, current.rgb, current.a);
 	ALBEDO = col;
 	ALPHA = bank * 0.9;
 }
@@ -235,6 +239,13 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 				var c := _camp(parent, layout.world(layout.extra_camps[i], t), layout.extra_camp_data[i], false)
 				c.side = t
 				camps.append(c)
+	var koi: Array = []
+	for spot in layout.koi_spots:
+		var c := _camp(parent, Vector3(spot.x, 0, spot.y), layout.koi_camp, false)
+		(c as PrismKoiCamp).river_width = layout.river_width
+		koi.append(c)
+		camps.append(c)
+	result["koi"] = koi
 	result["camps"] = camps
 
 	Game.map_info = result
@@ -242,7 +253,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 
 
 static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> JungleCamp:
-	var c := JungleCamp.new()
+	var c := PrismKoiCamp.new() if d.model_id == "prism_koi" else JungleCamp.new()
 	c.setup(d, major)
 	parent.add_child(c)
 	c.global_position = pos
@@ -291,6 +302,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	rmat.set_shader_parameter("river_len", rlen)
 	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
 	river.material_override = rmat
+	river.add_to_group("prime_river")
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
 

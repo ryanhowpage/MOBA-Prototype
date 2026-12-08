@@ -717,6 +717,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
+		if u is Monster and u.model_id() == "prism_koi":
+			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
 		var flags2: int = r[10] if r.size() > 10 else 0
 		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
@@ -1585,6 +1587,14 @@ func _apply_zerus(states: Dictionary) -> void:
 
 
 func _on_props(props: Dictionary) -> void:
+	var koi: Array = Game.map_info.get("koi", [])
+	var states: Array = props.get("koi", [])
+	for i in mini(koi.size(), states.size()):
+		var c: PrismKoiCamp = koi[i]
+		c.owner_team = states[i][0]
+		c.current_until = states[i][1]
+		c.beacon_until = states[i][2]
+		c.death_spot = states[i][3]
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
