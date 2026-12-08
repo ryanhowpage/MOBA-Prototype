@@ -4353,41 +4353,66 @@ func _try_objective(hp_ratio: float) -> bool:
 
 
 ## Answering a split push (BotTeamPlan.split_answerers): walks to the own
-## structure a lone enemy is at, then plays that structure's lane from there
-## (trading, clearing the wave, falling back under the tower when outmatched).
+## structure a lone enemy is at. There it fights the enemy while the odds
+## around it allow (the structure's tower counts), clears the wave, hits the
+## enemy minions at the structure, and otherwise holds just behind it.
 func _try_answer_split(hp_ratio: float) -> bool:
 	if not tune.split_answer or champ.carried_cell != null or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
+		return false
+	# 3v3v3's late group phase plays one lane together (_group_lane).
+	if _group_lane() != null:
 		return false
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())
 	if not plan.answers_split(champ):
 		return false
 	var s = plan.split_structure
-	if not is_instance_valid(s):
-		return false
-	if Game.flat_dist(champ.global_position, s.global_position) > 14.0:
+	var sp: Vector3 = s.global_position
+	if Game.flat_dist(champ.global_position, sp) > 14.0:
 		note = "answer_split"
 		# On the way: deal with a beatable enemy Voyager in the way.
 		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
 				and _wants_fight(enemy, tune.trade_odds):
 			_fight(enemy, hp_ratio)
 		elif not champ.is_winding_up():
-			champ.order_move(_rally_point(s.global_position, 4.0))
+			champ.order_move(_rally_point(sp, 4.0))
 		return true
-	var own_lane = lane
-	lane = _structure_lane(s)
-	_think_lane(hp_ratio)
-	lane = own_lane
-	note = "answer_split_" + note
+	var foe = null
+	var foe_d := 14.0
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and e.targetable:
+			var d: float = Game.flat_dist(e.global_position, sp)
+			if d < foe_d:
+				foe_d = d
+				foe = e
+	if foe != null:
+		if not _in_enemy_tower_range(foe.global_position, 1.0) and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
+			note = "answer_split_fight"
+			_fight(foe, hp_ratio)
+		else:
+			note = "answer_split_hold"
+			champ.order_move(_rally_point(sp, 3.0))
+		return true
+	if _try_wave_clear():
+		note = "answer_split_wave_clear"
+		return true
+	var m = null
+	var m_d := 12.0
+	for e in _visible_enemies():
+		if e is Minion and e.alive and not _in_enemy_tower_range(e.global_position, 1.0):
+			var d: float = Game.flat_dist(e.global_position, sp)
+			if d < m_d:
+				m_d = d
+				m = e
+	if m != null:
+		note = "answer_split_minions"
+		if champ.attack_target != m:
+			champ.order_attack(m)
+		return true
+	note = "answer_split_hold"
+	if not champ.is_winding_up():
+		champ.order_move(_rally_point(sp, 3.0))
 	return true
-
-
-## The lane own structure `s` stands on (the nearest lane for one on none).
-func _structure_lane(s):
-	for l in Game.lanes:
-		if l.structures[champ.team].has(s):
-			return l
-	return Game.nearest_lane(s.global_position)
 
 
 ## Clears a big enemy wave with damage abilities: at least
@@ -4689,41 +4714,63 @@ func _retreat() -> void:
 
 
 ## Where to walk next on the way to `dest` without crossing an enemy tower's
-## reach (lane and ruin towers): inside one, the nearest way out that still
-## leads toward `dest`; outside, a point around the edge of a tower whose
-## reach the straight line to `dest` cuts through. `dest` itself when no
-## tower is in the way (or `dest` is inside the reach, where it means to go).
+## reach (lane and ruin towers). The tower it stands inside comes first (the
+## nearest blocking one otherwise). Inside: the nearest way out that still
+## leads toward `dest`. Outside: a point on a ring just past the reach that
+## it can walk to in a straight line, the one the straight line to `dest`
+## clears if any, otherwise the one nearest `dest` (never the point it
+## already stands on), so each step goes on around the tower. `dest` itself
+## when no tower is in the way, or when `dest` is inside the reach.
 func _tower_detour(dest: Vector3) -> Vector3:
 	var me: Vector3 = champ.global_position
 	var reach_cap: float = Game.flat_dist(me, dest) + 10.0
+	var block = null
+	var block_d := INF
+	var block_inside := false
 	for t in Game.enemies_of(champ.team):
-		if not (t is Tower and t.alive):
+		if not (is_instance_valid(t) and t is Tower and t.alive):
 			continue
 		var c: Vector3 = t.global_position
-		if Game.flat_dist(me, c) > reach_cap:
+		var d: float = Game.flat_dist(me, c)
+		if d > reach_cap:
 			continue
 		var r: float = t.attack_range + t.radius + champ.radius + 0.5
 		if Game.flat_dist(dest, c) < r:
 			continue
-		var inside: bool = Game.flat_dist(me, c) < r
+		var inside: bool = d < r
 		if not inside and _seg_dist(c, me, dest) >= r:
 			continue
-		var best = null
-		var best_cost := INF
-		for i in 16:
-			var ang: float = TAU * i / 16.0
-			var p: Vector3 = Game.clamp_to_map(c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0))
-			if Game.flat_dist(p, c) < r or _in_enemy_tower_range(p, champ.radius + 0.5):
-				continue
-			if not inside and _seg_dist(c, me, p) < r - 0.3:
-				continue
-			var cost: float = Game.flat_dist(me, p) * (3.0 if inside else 1.0) + Game.flat_dist(p, dest)
+		if (inside and not block_inside) or (inside == block_inside and d < block_d):
+			block = t
+			block_d = d
+			block_inside = inside
+	if block == null:
+		return dest
+	var c: Vector3 = block.global_position
+	var r: float = block.attack_range + block.radius + champ.radius + 0.5
+	var best = null
+	var best_cost := INF
+	var best_clear := false
+	for i in 16:
+		var ang: float = TAU * i / 16.0
+		var p: Vector3 = Game.clamp_to_map(c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0))
+		if Game.flat_dist(p, c) < r or _in_enemy_tower_range(p, champ.radius + 0.5):
+			continue
+		if block_inside:
+			var cost: float = Game.flat_dist(me, p) * 3.0 + Game.flat_dist(p, dest)
 			if cost < best_cost:
 				best_cost = cost
 				best = p
-		if best != null:
-			return best
-	return dest
+			continue
+		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
+			continue
+		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
+		var cost2: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
+		if (clear and not best_clear) or (clear == best_clear and cost2 < best_cost):
+			best = p
+			best_cost = cost2
+			best_clear = clear
+	return best if best != null else dest
 
 
 ## Other living allied Voyagers within `r` of this bot.

@@ -3,7 +3,8 @@ extends Node
 ## Run from the project folder:
 ##   godot --headless --path . res://tests/bot_retreat_smoke.tscn
 ## 1. Retreating past an enemy tower, a bot walks around its reach instead of
-##    through it (BotAI._tower_detour); inside the reach it steps out first.
+##    through it (BotAI._tower_detour), step by step until the way home is
+##    clear; inside the reach it steps out first.
 ## 2. A big enemy wave at its own tower with no enemy Voyager near: it casts
 ##    a damage ability on the wave (BotAI._try_wave_clear); not with an enemy
 ##    Voyager next to it.
@@ -107,6 +108,26 @@ func _run() -> void:
 	var w: Vector3 = bot._tower_detour(home)
 	_check(Game.flat_dist(w, c) >= r and w != home, "retreating, it walks to a point outside the tower's reach first (%.1f m out, reach %.1f)" % [Game.flat_dist(w, c), r])
 	_check(bot._seg_dist(c, from, w) >= r - 0.3, "the walk to that point stays out of the reach")
+	# Step by step from there: every leg stays out of the reach, it keeps
+	# moving (never handed the point it stands on) and gets clear in a few.
+	var at: Vector3 = from
+	var legs_ok := true
+	var moved := true
+	var steps := 0
+	while steps < 20:
+		w = bot._tower_detour(home)
+		if w == home:
+			break
+		if Game.flat_dist(w, at) < 0.5:
+			moved = false
+		if bot._seg_dist(c, at, w) < r - 0.3:
+			legs_ok = false
+		_put(me, w)
+		await _frames(1)
+		at = me.global_position
+		steps += 1
+	_check(moved and legs_ok, "each step goes on around the tower without entering its reach")
+	_check(steps < 20 and bot._seg_dist(c, at, home) >= r - 0.3, "in %d steps it has a clear line home" % steps)
 	_put(me, Game.push_out_of_rocks(c + back * (r * 0.5), me.radius))
 	await _frames(2)
 	w = bot._tower_detour(home)

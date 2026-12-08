@@ -73,7 +73,7 @@ func has(champ) -> bool:
 
 ## True if `champ` is one of the bots sent to answer a split push.
 func answers_split(champ) -> bool:
-	return split_structure != null and split_answerers.has(champ)
+	return is_instance_valid(split_structure) and split_structure.alive and split_answerers.has(champ)
 
 
 func update(bots: Array) -> void:
