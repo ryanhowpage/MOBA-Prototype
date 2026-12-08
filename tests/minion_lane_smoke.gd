@@ -9,6 +9,7 @@ extends Node
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SPEED := 6.0
+const BAIT_WALK := 24.0
 ## How far past a lane's edge a minion may ever be seen, in meters. The
 ## minion leash allows Minion.leash_margin past the edge for a fight, plus a
 ## little for the minion's own size and sliding around rocks.
@@ -74,31 +75,53 @@ func _run() -> void:
 	var player = Game.player
 	player.max_hp = 1.0e6
 	player.hp = player.max_hp
-	var bait = _pick_minion(Game.TEAM_RED)
-	_check(bait != null, "found a red minion in the middle of a lane to bait")
+	var bait: Minion
+	var start: Vector3
+	var side: Vector3
+	for m in _minions():
+		if m.team != Game.TEAM_RED or _past_edge(m) > 0.0:
+			continue
+		var lane: Lane = m.lane
+		var s := lane.progress(m.global_position)
+		if s <= 15.0 or s >= lane.length() - 15.0:
+			continue
+		for direction in [lane.normal_at(s), -lane.normal_at(s)]:
+			start = m.global_position + direction * 2.0
+			var end: Vector3 = start + direction * BAIT_WALK
+			if not Game.push_out_of_rocks(end, player.radius).is_equal_approx(end):
+				continue
+			if m._lane_offset(end) <= lane.width * 0.5 + m.leash_margin + m.attack_range + m.radius + player.radius:
+				continue
+			bait = m
+			side = direction
+			break
+		if bait != null:
+			break
+	_check(bait != null, "found a red lane minion with an open jungle destination")
 	if bait != null:
-		# The bait is healed every frame below: its wave may be mid-fight.
-		var lane = bait.lane
-		var s: float = lane.progress(bait.global_position)
-		var side: Vector3 = lane.normal_at(s)
 		player.move_target = null
 		player.attack_target = null
-		player.global_position = bait.global_position + side * 2.0
+		player.global_position = start
 		bait.attack_target = player
 		var furthest := 0.0
 		var walk := 0.0
-		while walk < 24.0 and is_instance_valid(bait) and bait.alive:
+		while walk < BAIT_WALK and is_instance_valid(bait) and bait.alive:
 			await get_tree().process_frame
 			if not is_instance_valid(bait):
 				break
 			var step := 3.0 * get_process_delta_time()
-			walk += step
-			player.global_position += side * step
+			walk = minf(walk + step, BAIT_WALK)
+			# Follow the scripted path even if collisions displaced the Voyager last frame.
+			player.global_position = start + side * walk
 			bait.hp = bait.max_hp
 			player.move_target = null
 			player.attack_target = null
 			furthest = maxf(furthest, _past_edge(bait))
+		# Let the simulation observe the final target position before checking its decision.
+		await get_tree().process_frame
+		_check(is_instance_valid(bait) and bait.alive, "the baited minion survived the chase")
 		if is_instance_valid(bait) and bait.alive:
+			_check(bait._lane_offset(player.global_position) > bait.lane.width * 0.5 + bait.leash_margin and not bait.in_attack_range(player), "the Voyager reached the jungle beyond both leash and attack range")
 			_check(furthest <= STRAY_ALLOWANCE, "a baited minion stops chasing at the lane's edge (got %.1f m past it)" % furthest)
 			_check(bait.attack_target != player, "the baited minion gives up on the Voyager in the jungle")
 			await _wait(3.0)
