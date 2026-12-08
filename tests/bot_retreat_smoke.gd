@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --path . res://tests/bot_retreat_smoke.tscn
 ## 1. Retreating past an enemy tower, a bot walks around its reach instead of
 ##    through it (BotAI._tower_detour), step by step until the way home is
-##    clear; inside the reach it steps out first.
+##    clear; already inside the reach it just heads home.
 ## 2. A big enemy wave at its own tower with no enemy Voyager near: it casts
 ##    a damage ability on the wave (BotAI._try_wave_clear); not with an enemy
 ##    Voyager next to it.
@@ -130,8 +130,7 @@ func _run() -> void:
 	_check(steps < 20 and bot._seg_dist(c, at, home) >= r - 0.3, "in %d steps it has a clear line home" % steps)
 	_put(me, Game.push_out_of_rocks(c + back * (r * 0.5), me.radius))
 	await _frames(2)
-	w = bot._tower_detour(home)
-	_check(Game.flat_dist(w, c) >= r and Game.flat_dist(w, me.global_position) < r * 1.6, "inside the reach, it steps out by a short way (%.1f m)" % Game.flat_dist(w, me.global_position))
+	_check(bot._tower_detour(home) == home, "inside the reach, it takes its usual way home (the quickest way out)")
 	_check(bot._tower_detour(c + back * 0.5) == c + back * 0.5, "a spot inside the reach it means to go to is left as is")
 
 	# 2. Abilities on a big wave at its own tower.

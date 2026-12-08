@@ -4726,19 +4726,21 @@ func _retreat() -> void:
 
 
 ## Where to walk next on the way to `dest` without crossing an enemy tower's
-## reach (lane and ruin towers). The tower it stands inside comes first (the
-## nearest blocking one otherwise). Inside: the nearest way out that still
-## leads toward `dest`. Outside: a point on a ring just past the reach that
-## it can walk to in a straight line, the one the straight line to `dest`
-## clears if any, otherwise the one nearest `dest` (never the point it
-## already stands on), so each step goes on around the tower. `dest` itself
-## when no tower is in the way, or when `dest` is inside the reach.
+## reach (lane and ruin towers): when the straight line to `dest` cuts
+## through the reach of a tower it is not already inside (the nearest such
+## tower), a point on a ring just past that reach that it can walk to in a
+## straight line, on open ground: the one whose line to `dest` clears the
+## tower if any, otherwise the one nearest `dest` (never the point it stands
+## on), so each step goes on around the tower. `dest` itself when no tower
+## is in the way, when `dest` is inside the reach, when no ring point is open
+## (lane walls flank a tower's reach), or when it already stands inside a
+## reach: its usual way home is then the quickest way out (stepping out
+## sideways ran bots into the lane walls beside the tower).
 func _tower_detour(dest: Vector3) -> Vector3:
 	var me: Vector3 = champ.global_position
 	var reach_cap: float = Game.flat_dist(me, dest) + 10.0
 	var block = null
 	var block_d := INF
-	var block_inside := false
 	for t in Game.enemies_of(champ.team):
 		if not (is_instance_valid(t) and t is Tower and t.alive):
 			continue
@@ -4747,15 +4749,13 @@ func _tower_detour(dest: Vector3) -> Vector3:
 		if d > reach_cap:
 			continue
 		var r: float = t.attack_range + t.radius + champ.radius + 0.5
-		if Game.flat_dist(dest, c) < r:
+		if d < r:
+			return dest
+		if Game.flat_dist(dest, c) < r or _seg_dist(c, me, dest) >= r:
 			continue
-		var inside: bool = d < r
-		if not inside and _seg_dist(c, me, dest) >= r:
-			continue
-		if (inside and not block_inside) or (inside == block_inside and d < block_d):
+		if d < block_d:
 			block = t
 			block_d = d
-			block_inside = inside
 	if block == null:
 		return dest
 	var c: Vector3 = block.global_position
@@ -4765,22 +4765,17 @@ func _tower_detour(dest: Vector3) -> Vector3:
 	var best_clear := false
 	for i in 16:
 		var ang: float = TAU * i / 16.0
-		var p: Vector3 = Game.clamp_to_map(c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0))
-		if Game.flat_dist(p, c) < r or _in_enemy_tower_range(p, champ.radius + 0.5):
-			continue
-		if block_inside:
-			var cost: float = Game.flat_dist(me, p) * 3.0 + Game.flat_dist(p, dest)
-			if cost < best_cost:
-				best_cost = cost
-				best = p
+		var raw: Vector3 = c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0)
+		var p: Vector3 = Game.push_out_of_rocks(Game.clamp_to_map(raw), champ.radius)
+		if Game.flat_dist(p, raw) > 0.3 or _in_enemy_tower_range(p, champ.radius + 0.5):
 			continue
 		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
 			continue
 		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
-		var cost2: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
-		if (clear and not best_clear) or (clear == best_clear and cost2 < best_cost):
+		var cost: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
+		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
 			best = p
-			best_cost = cost2
+			best_cost = cost
 			best_clear = clear
 	return best if best != null else dest
 
