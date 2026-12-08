@@ -78,7 +78,7 @@ func _tick() -> void:
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
 			var crit_here: bool = crit and can_proc
 			if crit_here:
-				amount *= Crits.spell_mult(src)
+				amount *= Crits.spell_mult_on(src, e)
 			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
 			var was_source = Unit.pending_source
 			Unit.pending_source = ability
