@@ -45,6 +45,7 @@
  "consumables_smoke": 8.7,
  "core_movement_regression": 3.2,
  "core_protection_smoke": 10.1,
+ "core_tower_lanes_smoke": 12.0,
  "corvid_reform_refund_smoke": 3.2,
  "corvid_scatter_move_smoke": 7.8,
  "crit_delta_smoke": 5.9,
