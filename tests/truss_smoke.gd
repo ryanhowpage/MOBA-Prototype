@@ -78,7 +78,7 @@ func _ready() -> void:
 	var turrets := TrussBuild.of(t, "turret")
 	check(turrets.size() == 2 and not turrets.has(first), "a third turret replaces the oldest (%d standing)" % turrets.size())
 	var tur: TrussBuild = turrets.back()
-	check(is_equal_approx(tur.max_hp, 320.0), "turret health at rank 4 is 320 (%.0f)" % tur.max_hp)
+	check(is_equal_approx(tur.max_hp, 350.0), "turret health at rank 4 is 350 (%.0f)" % tur.max_hp)
 	var hp0 := tur.hp
 	var minion := Minion.new()
 	minion.configure("melee", Game.TEAM_RED)
