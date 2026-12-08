@@ -1833,8 +1833,8 @@ func _try_brood() -> bool:
 		spot = push.global_position
 	elif counts[1] > counts[0]:
 		desired = 1
-	if champ.druid_brood != desired and champ.can_cast("R"):
-		return champ.cast("R", spot)
+	if champ.druid_brood != desired and champ.can_cast("Q"):
+		return champ.cast("Q", spot)
 	var brood: int = champ.druid_brood
 	var prey = null
 	var best := INF
@@ -1851,14 +1851,14 @@ func _try_brood() -> bool:
 		return champ.cast("W", spot)
 	if prey != null and counts[brood] >= 3 and champ.can_cast("E"):
 		return champ.cast("E", prey.global_position)
-	if champ.can_cast("Q"):
+	if champ.can_cast("R"):
 		if prey != null:
 			spot = prey.global_position
 		elif not is_instance_valid(push):
 			var lane = _lane()
 			if lane != null:
 				spot = lane.team_point(champ.team, lane.team_progress(champ.team, spot) + 3.0)
-		return champ.cast("Q", spot)
+		return champ.cast("R", spot)
 	return false
 
 

@@ -154,7 +154,7 @@ func _test_champion(d: ChampionData) -> void:
 
 	# Skill points: one at level 1, nothing learned, Ctrl+Q learns Q.
 	var first: String = p.ability_order[0]
-	_check(p.level == 1 and p.skill_points == 1 and p.ability_rank(first) == 0 and not p.can_cast(first), "starts at level 1 with 1 skill point and nothing learned")
+	_check(p.level == 1 and p.skill_points == 1 and p.ability_rank(first) == 0 and (not p.can_cast(first) or p.abilities[first].kind == "brood_shift"), "starts at level 1 with 1 skill point and nothing learned")
 	if p.abilities.has("R"):
 		_check(not p.can_level_ability("R"), "R can't be learned at level 1")
 	else:
@@ -1202,7 +1202,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		_check(braced > plain + 1.0, label + ": grows with bonus resists (%d -> %d)" % [int(plain), int(braced)])
 	var brood_before: int = p.druid_brood
 	var brood_minion: Minion
-	if a.brood_slot > 0 and a.key != "Q":
+	if a.brood_slot > 0 and not DroneDruidKit.is_spawn(a):
 		brood_minion = Minion.new()
 		brood_minion.configure(DroneDruidKit.KINDS[brood_before], p.team)
 		game.world.add_child(brood_minion)

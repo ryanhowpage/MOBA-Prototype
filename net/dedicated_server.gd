@@ -256,8 +256,9 @@ signal disconnected
 ## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
 ## 102 sends dead Voyagers' respawn timers to spectators and replays.
 ## 103: the draft state carries the whole turn order ("order") for the broadcast board.
-## 104: Prism Koi river current and Wake Beacon state.
-const PROTOCOL_VERSION := 104
+## 104: The Drone Druid's reworked Q/R state.
+## 105: Prism Koi river current and Wake Beacon state.
+const PROTOCOL_VERSION := 105
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -3730,7 +3731,7 @@ func rpc_stop() -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
 	# A rejected shift also needs an acknowledgement, including while paused.
-	if is_server and key == "R" and shift_request > 0:
+	if is_server and shift_request > 0:
 		var peer_id := multiplayer.get_remote_sender_id()
 		if _peers.has(peer_id):
 			_peers[peer_id]["druid_shift_ack"] = shift_request
