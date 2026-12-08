@@ -291,6 +291,20 @@ class RelayKeeper(discord.Client):
                     else:
                         links = await self.send_text(ch, text, ping=False)
                     result = " ".join(links)
+                elif kind == "delete":
+                    # Remove the bot's own earlier posts by message id (only messages Relay Keeper wrote).
+                    ch = layout.channel(g, op["channel"])
+                    gone = 0
+                    for mid in op.get("messages", []):
+                        try:
+                            msg = await ch.fetch_message(int(mid))
+                        except discord.NotFound:
+                            continue
+                        if msg.author.id != self.user.id:
+                            raise ValueError(f"message {mid} was not posted by Relay Keeper")
+                        await msg.delete()
+                        gone += 1
+                    result = f"deleted {gone} message(s) in #{ch.name}"
                 elif kind == "match_board":
                     # Point the matches purpose at a channel and (re)post the sign-up board there.
                     ch = layout.channel(g, op["channel"])
