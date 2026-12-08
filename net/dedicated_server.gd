@@ -1369,6 +1369,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		return
 	var p: Dictionary = _peers[peer_id]
 	var champ = p.champ
+	if phase == PHASE_MATCH and _decisions != null and is_instance_valid(champ):
+		_decisions.had_leaver = true
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
 	if _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
@@ -3010,6 +3012,8 @@ func _on_match_ended(team: int) -> void:
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
 	var duration := Game.match_time
+	if _decisions != null:
+		_decisions.close(team)
 	_last_result = [team, rows, duration]
 	for id in _peers:
 		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)

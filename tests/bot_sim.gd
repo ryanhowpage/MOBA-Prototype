@@ -236,7 +236,7 @@ func _start() -> void:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	if decisions != null:
-		decisions.close()
+		decisions.close(_winner)
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
