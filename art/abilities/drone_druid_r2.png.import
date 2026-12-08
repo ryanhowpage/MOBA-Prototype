@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://do1r0xy4b7wfq"
-path="res://.godot/imported/drone_druid_q3.png-a6f6a9df44941d7b9efe0ba1e9e9941e.ctex"
+uid="uid://b017jkbgn6wvl"
+path="res://.godot/imported/drone_druid_r2.png-488d93a9bbce6d6ae3cd9aaf0cf50bfe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/abilities/drone_druid_q3.png"
-dest_files=["res://.godot/imported/drone_druid_q3.png-a6f6a9df44941d7b9efe0ba1e9e9941e.ctex"]
+source_file="res://art/abilities/drone_druid_r2.png"
+dest_files=["res://.godot/imported/drone_druid_r2.png-488d93a9bbce6d6ae3cd9aaf0cf50bfe.ctex"]
 
 [params]
 

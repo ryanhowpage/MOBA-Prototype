@@ -25,19 +25,22 @@ func _ready() -> void:
 	foe.position = Vector3.RIGHT * 8
 	c.max_mana = 10000.0
 	c.mana = c.max_mana
+	var spot := Game.clamp_to_map(Vector3(40, 0, 30))
+	check(c.ranks.Q == 0 and c.can_cast("Q"), "Brood Shift (Q) is free to use at level one")
+	check(c.ranks.R == 0 and not c.can_cast("R"), "spawns (R) need an R rank")
 	for key in ["Q", "W", "E"]:
 		c.ranks[key] = 2
 		c._refresh_ability(key)
-	var spot := Game.clamp_to_map(Vector3(40, 0, 30))
-	check(c.ranks.R == 0 and c.can_cast("R"), "Brood Shift is free to learn at level one")
+	c.ranks.R = 1
+	c._refresh_ability("R")
 	for i in 3:
-		check(c.druid_brood == i and c.abilities.Q.brood_slot == i + 1, "active brood and Q agree")
-		check(c.can_cast("Q") and c.cast("Q", spot), "each brood has an independent spawn")
+		check(c.druid_brood == i and c.abilities.R.brood_slot == i + 1, "active brood and R agree")
+		check(c.can_cast("R") and c.cast("R", spot), "each brood has an independent spawn")
 		var m: Minion = minions().back()
 		check(m.kind == DroneDruidKit.KINDS[i] and m.position == spot and m.druid_spawn_owner == c, "global spawn kind, point and owner")
 		var plain := Minion.new()
 		plain.configure(m.kind, c.team)
-		check(is_equal_approx(m.max_hp, plain.max_hp * 1.1) and m.xp_value == plain.xp_value, "shared Q rank scales health and retains XP")
+		check(is_equal_approx(m.max_hp, plain.max_hp * 1.25 * 1.1) and is_equal_approx(m.attack_damage, plain.attack_damage * 1.2 * 1.1) and m.xp_value == plain.xp_value, "R rank and Q Brood Maturity scale spawns and keep XP")
 		plain.free()
 		m.position = Vector3.RIGHT * 3
 		var hauler: AlliedHauler
@@ -73,10 +76,10 @@ func _ready() -> void:
 			hauler.free()
 		var w: float = c.cooldowns.W
 		var e: float = c.cooldowns.E
-		c.cooldowns.R = 0.0
-		check(c.cast("R", c.position), "Brood Shift cycles")
+		c.cooldowns.Q = 0.0
+		check(c.cast("Q", c.position), "Brood Shift cycles")
 		check(c.cooldowns.W == w and c.cooldowns.E == e, "W and E share cooldowns across broods")
-	check(c.druid_brood == 0 and c.cooldowns.Q > 0.0, "returning to Bramble restores Q cooldown")
+	check(c.druid_brood == 0 and c.cooldowns.R > 0.0, "returning to Bramble restores its spawn cooldown")
 	var old: float = c.druid_q_cooldowns[1]
 	var melee: Minion = minions()[0]
 	melee.hp /= 2.0
@@ -84,7 +87,21 @@ func _ready() -> void:
 	var speed0 := melee.current_move_speed()
 	DroneDruidKit.tick(c, 0.25)
 	check(melee.hp == hp0 and melee.current_move_speed() == speed0 and melee.druid_tended_until <= Game.match_time, "Hive Tending no longer heals or speeds up nearby minions")
-	check(c.druid_q_cooldowns[1] < old, "inactive Q cooldown ticks")
+	check(c.druid_q_cooldowns[1] < old, "inactive spawn cooldown ticks")
+	# Brood Shift passive: current-brood minions nearby take 15% less Voyager damage at Q rank 2.
+	var off_brood: Minion = minions()[1]
+	off_brood.position = c.position + Vector3.LEFT
+	melee.position = c.position + Vector3.RIGHT
+	DroneDruidKit.tick(c, 0.25)
+	check(melee.druid_guard_until > Game.match_time and is_equal_approx(melee.druid_guard_pct, 0.15), "Brood Shift guards nearby current-brood minions")
+	check(off_brood.druid_guard_until <= Game.match_time, "other broods' minions are not guarded")
+	var hp_g := melee.hp
+	melee.take_damage(100.0, foe, Unit.DMG_TRUE)
+	check(is_equal_approx(hp_g - melee.hp, 85.0), "guarded minion takes 15%% less damage from a Voyager (took %.1f)" % (hp_g - melee.hp))
+	hp_g = melee.hp
+	melee.take_damage(10.0, off_brood, Unit.DMG_TRUE)
+	check(is_equal_approx(hp_g - melee.hp, 10.0), "the guard ignores damage from non-Voyagers")
+	melee.hp = hp0
 	# Death mana is rate-limited across the whole wave.
 	c.mana = 0.0
 	c._on_any_unit_died(melee, null)
@@ -153,11 +170,11 @@ func _ready() -> void:
 		c._refresh_ability(key)
 	var count := minions().size()
 	c.mana = c.max_mana
-	c.cooldowns.Q = 0.0
-	c.cast("Q", c.position)
+	c.cooldowns.R = 0.0
+	c.cast("R", c.position)
 	check(minions().size() == count + 2, "Big Brood spawns a pair")
 	var grown: Minion = minions().back()
-	check(is_equal_approx(grown.max_hp, 455.0 * 1.25 * 1.3) and is_equal_approx(grown.attack_damage, 12.0 * 1.3), "Deep Roots and Brood Maturity scale spawned units")
+	check(is_equal_approx(grown.max_hp, 455.0 * 1.65 * 1.1) and is_equal_approx(grown.attack_damage, 12.0 * 1.35 * 1.1), "R rank 2, Deep Roots and Brood Maturity scale spawned units (hp %.1f, dmg %.2f)" % [grown.max_hp, grown.attack_damage])
 	c.cooldowns.W = 0.0
 	c.cast("W", c.position)
 	check(is_equal_approx(grown._incoming_kind_mult(Unit.DMG_ENERGY), 0.85), "Iron Herd grants Thornhide reduction")
@@ -171,7 +188,7 @@ func _ready() -> void:
 	c.talent_picks = {10: 1, 15: 1, 20: 1, 25: 1}
 	for key in c.ability_order:
 		c._refresh_ability(key)
-	check(is_equal_approx(c.abilities.Q.cooldown, 18.0 * 0.85), "Quick Hatch shortens the ranked Q cooldown")
+	check(is_equal_approx(c.abilities.R.cooldown, 17.0 * 0.85), "Quick Hatch shortens the ranked spawn cooldown")
 	DroneDruidKit.shift(c, 1)
 	caster.position = c.position
 	caster.druid_buff(c)
