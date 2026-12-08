@@ -7,7 +7,7 @@ extends Node
 ##    clear; already inside the reach it just heads home.
 ## 2. A big enemy wave at its own tower with no enemy Voyager near: it casts
 ##    a damage ability on the wave (BotAI._try_wave_clear); not with an enemy
-##    Voyager next to it.
+##    Voyager next to it when escorted wave clear is disabled.
 ## 3. A lone enemy at one of its towers with no ally near: the team sends its
 ##    closest healthy bot (BotTeamPlan split answer).
 ## 4. Low with a monster hitting it hard, it leaves before the flat health
@@ -167,7 +167,10 @@ func _run() -> void:
 			break
 	_put(foe, Game.push_out_of_rocks(me.global_position + fwd * 3.0, foe.radius))
 	await _frames(2)
-	_check(not bot._try_wave_clear(), "with an enemy Voyager next to it, it keeps its abilities")
+	var escort_odds := bot.tune.wave_clear_escort_odds
+	bot.tune.wave_clear_escort_odds = 0.0
+	_check(not bot._try_wave_clear(), "with escorted wave clear disabled, a nearby Voyager protects the wave")
+	bot.tune.wave_clear_escort_odds = escort_odds
 	me.mana = me.max_mana * 0.1
 	_put(foe, Game.push_out_of_rocks(park + Vector3(0, 0, -30), foe.radius))
 	await _frames(2)

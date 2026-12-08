@@ -51,6 +51,7 @@ var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold
 ## fewer enemies than a defend call needs are at, with no ally Voyager near
 ## it, and the bots sent there (outside any squad).
 var split_structure = null
+var minion_siege := false
 var split_answerers: Array = []
 
 
@@ -106,25 +107,36 @@ func update(bots: Array) -> void:
 ## healthy bots within tune.split_answer_range, one per enemy there and at
 ## most two (never one hitting a monster, nor the jungle bot before
 ## full_group_minute), taking them out of the squad only while it keeps two
-## members and isn't fighting at its objective.
+## members and isn't fighting at its objective. Without a Voyager push, one
+## defender answers the largest qualifying wave at an uncovered structure.
 func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	split_structure = null
+	minion_siege = false
 	if not tune.split_answer:
 		split_answerers.clear()
 		return
 	var best = null
 	var best_n := 0
-	var foes := Game.visible_enemies_of(team).filter(func(e): return e.is_champion and e.alive)
+	var best_minions := 0
+	var foes := Game.visible_enemies_of(team).filter(func(e): return e.alive and (e.is_champion or (tune.siege_answer_minions > 0 and e is Minion)))
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.is_structure and u.team == team and u.targetable) or u is FountainTurret:
 			continue
 		if objective == "defend_structure" and target_structure == u:
 			continue
 		var n := 0
+		var minions := 0
 		for e in foes:
-			if Game.flat_dist(e.global_position, u.global_position) <= 12.0:
+			if Game.flat_dist(e.global_position, u.global_position) > 12.0:
+				continue
+			if e.is_champion:
 				n += 1
-		if n == 0 or n <= best_n:
+			else:
+				minions += 1
+		if n == 0:
+			if best_n > 0 or minions < tune.siege_answer_minions or minions <= best_minions:
+				continue
+		elif n <= best_n:
 			continue
 		var covered := false
 		for c in Game.units:
@@ -135,16 +147,21 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		if not covered:
 			best = u
 			best_n = n
+			best_minions = minions
 	if best == null:
 		split_answerers.clear()
 		return
 	split_structure = best
+	minion_siege = best_n == 0
 	var keep := []
 	for c in split_answerers:
 		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
 			keep.append(c)
+	var want := clampi(best_n, 1, 2)
+	if minion_siege and keep.size() > want:
+		keep.sort_custom(func(a, b): return Game.flat_dist(a.global_position, best.global_position) < Game.flat_dist(b.global_position, best.global_position))
+		keep = keep.slice(0, want)
 	split_answerers = keep
-	var want := mini(best_n, 2)
 	if split_answerers.size() >= want:
 		return
 	var squad_alive := alive_members()
