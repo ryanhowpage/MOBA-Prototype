@@ -13,6 +13,8 @@ static func scaled_damage(caster, a: AbilityData) -> float:
 	var dmg: float = a.damage + a.ad_ratio * caster.attack_damage + a.ap_ratio * caster.ability_power
 	if a.kind in ["skillshot", "ally_shield"] and a.bonus_hp_ratio > 0.0 and caster.has_method("bonus_health"):
 		dmg += a.bonus_hp_ratio * caster.bonus_health()
+	if a.bonus_hp_damage > 0.0 and caster.has_method("bonus_health"):
+		dmg += a.bonus_hp_damage * caster.bonus_health()
 	if a.bonus_ad_ratio > 0.0 and caster.has_method("bonus_attack_damage"):
 		dmg += a.bonus_ad_ratio * caster.bonus_attack_damage()
 	if a.max_hp_ratio > 0.0:
@@ -62,7 +64,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var kinetic := a != null and a.attack_crit
 	var crit := base > 0.0 and (Crits.roll_attack(src, target) if kinetic else Crits.roll_spell(src, target))
 	if crit:
-		amount *= Crits.attack_mult(src) if kinetic else Crits.spell_mult(src)
+		amount *= Crits.attack_mult_on(src, target) if kinetic else Crits.spell_mult_on(src, target)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if not control_leap and src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()
@@ -221,6 +223,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 		return
 	var champ_hit: bool = target.is_champion
 	DuelKits.on_hit(src, target, a, dealt)
+	EclipseKits.on_hit(src, target, a, dealt)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
 		src.heal(dealt * a.drain_pct, src)
 		Game.emit_fx("buffed", src, null, {"ability": a, "source": src})
@@ -243,7 +246,7 @@ static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: fl
 ## (buff_duration with move_speed_pct / attack_speed_pct) and a shield worth
 ## self_shield_hp_ratio of the caster's max health.
 static func _apply_cast_buffs(caster, a: AbilityData) -> void:
-	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy"]) \
+	if a.buff_duration > 0.0 and not (a.kind in ["haste", "ally_amplify", "ally_shield", "ally_heal", "ally_pull", "pet_frenzy", "turn_the_tide"]) \
 			and (a.move_speed_pct > 0.0 or a.attack_speed_pct > 0.0):
 		caster.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.buff_duration, a.haste_fades)
 		Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
@@ -256,8 +259,7 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	DuelKits.on_cast(caster, a)
 	if a.self_shield_hp_ratio > 0.0:
-		caster.shield += caster.max_hp * a.self_shield_hp_ratio
-		caster.shield_time = maxf(caster.shield_time, 2.5)
+		caster.add_shield(caster.max_hp * a.self_shield_hp_ratio, 2.5, caster)
 		# Shown and heard (Null's Blink shield): a shell flash on the caster.
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 
@@ -328,7 +330,7 @@ static func ally_amount(caster, t, amount: float) -> float:
 ## from them (Champion.SPELL_DRAIN_AREA_SHARE).
 const AREA_KINDS := ["area", "field", "cone", "wave", "storm", "flashover", "burnout", "beam",
 		"channel_beam", "trail_charge", "repulse", "dome", "corridor", "laser", "lens", "anchor",
-		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock"]
+		"gather", "fortify", "flare_aura", "ram", "dock_ring", "planet_spin", "grand_orrery", "orbit_lock", "arc_turret", "blast_wall", "tripwire", "keystone"]
 
 
 static func is_area_hit(a: AbilityData) -> bool:
@@ -340,6 +342,8 @@ static func is_area_hit(a: AbilityData) -> bool:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
+	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
+		return "No enemy Voyager within 15 m"
 	if caster.get("zerus") != null:
 		var reason: String = caster.zerus.blocked(caster, a, point)
 		if reason != "":
@@ -374,11 +378,14 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind in ["target_shot", "light_delay"] and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay", "drop", "tidebind"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
 	var why := OrbitKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
+	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
 	return DuelKits.why_no_target(caster, a, point)
@@ -407,6 +414,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "paint":
+		return PayloadKit.recast(caster, a, point)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -768,10 +777,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_apply_empower(caster, a)
 		"shield":
-			var before: float = caster.shield
-			caster.shield = scaled_damage(caster, a)
-			caster.shield_time = a.duration
-			MatchStats.record_shield(caster, caster, caster.shield - before)
+			# Through grant_shield: cuts apply, and a bigger shield isn't shrunk.
+			caster.grant_shield(scaled_damage(caster, a), a.duration, caster)
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
@@ -1388,10 +1395,24 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		_ when DuelKits.handles(a.kind):
 			DuelKits.execute(caster, a, point, dir)
+		_ when EclipseKits.handles(a.kind):
+			EclipseKits.execute(caster, a, point, dir)
 		"slide_step", "hot_mags", "twin_overclock":
 			StrafeKit.execute(caster, a, point, dir)
+		_ when RocheKit.handles(a.kind):
+			RocheKit.execute(caster, a, point, dir)
+		_ when VelaKit.handles(a.kind):
+			VelaKit.execute(caster, a, point, dir)
+		_ when PayloadKit.handles(a.kind):
+			PayloadKit.execute(caster, a, point, dir)
+		_ when a.brood_slot > 0 or a.kind == "brood_shift":
+			DroneDruidKit.execute(caster, a, point)
+		_ when DrogueKit.handles(a.kind):
+			DrogueKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
+		_ when TrussKit.handles(a.kind):
+			TrussKit.execute(caster, a, point, dir)
 	_apply_cast_buffs(caster, a)
 
 

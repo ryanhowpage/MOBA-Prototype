@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delta Cup · Referee Desk</title><link rel="stylesheet" href="/static/style.css"></head><body>
+<header><h1>Referee Desk</h1><span id="eventName" class="tag"></span></header><main>
+<p id="error" class="error" role="alert"></p>
+<form id="login" class="panel"><label>Admin key<input id="key" type="password" autocomplete="off" required></label><button>Sign In</button></form>
+<div id="desk" hidden><section><h2>Needs A Decision</h2><div id="steps" class="grid"></div></section>
+<section><div class="bar"><h2>Matches</h2><div id="rounds" class="actions"></div></div><div id="matches" class="matches"></div></section>
+<section><h2>Result Files</h2><div id="results" class="grid"></div></section>
+<details><summary>Import Teams</summary><label>Teams file<input type="file" id="file" accept=".json,application/json"></label>
+<label>Paste teams.json<textarea id="source"></textarea></label><button id="preview">Preview Teams</button><div id="importPreview"></div></details>
+<details><summary>Recent Activity</summary><ol id="audit"></ol></details><div class="actions"><button id="logout">Sign Out</button></div></div>
+<dialog id="dialog"><form id="action"><h2 id="heading"></h2><div id="fields"></div><p class="error" id="actionError" role="alert"></p>
+<div class="actions"><button id="submit">Confirm</button><button type="button" id="cancel">Cancel</button></div></form></dialog></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function el(tag,text,cls) {
+  const node=document.createElement(tag);
+  if(text!=null) node.textContent=text;
+  if(cls) node.className=cls;
+  return node;
+}
+function button(label,fn) {
+  const b=el("button",label);
+  b.type="button";
+  b.onclick=async()=>{b.disabled=true;try {await fn()} catch(e){$("error").textContent=e.message} finally{b.disabled=false}};
+  return b;
+}
+function select(label,options) {
+  const wrapper=el("label",label), field=el("select");
+  for(const [value,text] of options) field.add(new Option(text,value));
+  wrapper.append(field);
+  return {wrapper,field};
+}
+let key=sessionStorage.getItem("bracket-key") || "", state={}, generation=0, busy=false;
+const names=new Map(), orderCache=new Map(), signatures=new Map();
+const teamName=id=>names.get(id)||id||"TBD";
+function signedIn(on) {$("login").hidden=on;$("desk").hidden=!on}
+function clearSession() {
+  generation++; key="";sessionStorage.removeItem("bracket-key");state={};names.clear();orderCache.clear();signatures.clear();
+  for(const id of ["steps","rounds","matches","results","audit","eventName","importPreview","fields"]) $(id).replaceChildren();
+  $("source").value="";$("file").value="";$("dialog").close();signedIn(false);
+}
+async function api(path,payload) {
+  const options={method:payload===undefined?"GET":"POST",cache:"no-store",redirect:"error",headers:{Authorization:"Bearer "+key}};
+  if(payload!==undefined){options.headers["Content-Type"]="application/json";options.body=JSON.stringify(payload)}
+  const response=await fetch("/v1/admin/"+path,options);
+  const data=await response.json();
+  if(!response.ok){if(response.status===401 || response.status===403 || (response.status===429 && path==="event")) clearSession();throw Error(data.error || "Request failed ("+response.status+")")}
+  return data;
+}
+async function refresh() {
+  if(!key)return;
+  const version=++generation;
+  try {
+    const data=await api("event");
+    if(version!==generation)return;
+    state=data;sessionStorage.setItem("bracket-key",key);signedIn(true);render();
+  } catch(e){if(version===generation || !key)$("error").textContent=e.message}
+}
+async function post(path,body) {
+  if(busy)throw Error("An action is already pending.");
+  busy=true;generation++;
+  try {await api(path,body);$("error").textContent="";await refresh()} finally {busy=false}
+}
+function ask(title,fields,submit) {
+  $("heading").textContent=title;$("fields").replaceChildren(...fields);$("actionError").textContent="";
+  $("action").onsubmit=async e=>{
+    e.preventDefault();$("submit").disabled=true;
+    try {await submit();$("dialog").close()} catch(err){$("actionError").textContent=err.message;$("error").textContent=err.message}
+    finally {$("submit").disabled=false}
+  };
+  $("dialog").showModal();
+}
+function stepCard(s) {
+  const card=el("article");card.append(el("h3",s.label));
+  const choices=el("div",null,"actions");
+  const send=choice=>post("step",{kind:s.kind,match:s.match,team:s.team,choice});
+  if(["tiebreak","forfeit_order"].includes(s.kind)) {
+    const id=JSON.stringify([s.kind,s.match,s.team,s.options]);
+    const order=orderCache.get(id) || [...s.options];orderCache.set(id,order);
+    const list=el("ol");
+    function draw(){
+      list.replaceChildren();
+      order.forEach((v,i)=>{
+        const li=el("li"),row=el("div",null,"actions");row.append(el("span",teamName(v)));
+        for(const [label,dir] of [["Move Up",-1],["Move Down",1]]) {
+          const b=button(label,()=>{[order[i],order[i+dir]]=[order[i+dir],order[i]];draw()});
+          b.disabled=i+dir<0 || i+dir>=order.length;row.append(b);
+        }
+        li.append(row);list.append(li);
+      });
+    }
+    draw();card.append(list);choices.append(button("Submit Order",()=>send(order)));
+  } else for(const v of s.options) {
+    const label=names.get(v) || String(v).replace(/(^|[ _-])\w/g,c=>c.toUpperCase());
+    choices.append(button(label,()=>send(v)));
+  }
+  card.append(choices);return card;
+}
+function matchCard(m) {
+  const card=el("article",null,m.live || m.status==="live"?"live":""), head=el("div",null,"bar");
+  head.append(el("h3",m.id+" · Bo"+m.series),el("span",m.status+(m.live?" · On Stream":""),"tag"));card.append(head);
+  (m.teams||[]).forEach((id,i)=>{
+    const row=el("div",null,"row"), side=["Blue","Red","Green"][i];
+    row.append(el("small",side,side.toLowerCase()),el("strong",teamName(id)),el("span",m.wins?.[i]??0,"score"));card.append(row);
+  });
+  const controls=el("div",null,"actions"), match=m.id;
+  if(m.status==="ready")controls.append(button("Start",()=>post("start",{match})));
+  if(m.status==="live")controls.append(button("Recreate Lobby",()=>ask("Recreate Lobby",[el("p","Replace the lobby and its passwords for "+match+"?")],()=>post("recreate",{match}))));
+  if(m.status==="live" || m.live)controls.append(button(m.live?"End Broadcast":"Go Live",()=>post("live",{match,live:!m.live})));
+  if(m.status!=="done" && m.teams?.filter(Boolean).length>=2)controls.append(button("Set Winner",()=>{
+    const decision=select("Decision",[["winner","Award win"],["forfeit","Record no-show"]]);
+    const winner=select("Winning team",m.teams.filter(Boolean).map(id=>[id,teamName(id)]));
+    decision.field.onchange=()=>{winner.wrapper.firstChild.textContent=decision.field.value==="forfeit"?"Forfeiting team":"Winning team"};
+    const reason=el("input"),label=el("label","Reason");reason.required=true;label.append(reason);
+    const fields=m.stage==="stage1"?[decision.wrapper,winner.wrapper,label]:[winner.wrapper,label];
+    ask("Set Winner · "+match,fields,()=>{
+      if(!reason.value.trim())throw Error("Enter a reason.");
+      let explanation=reason.value.trim();
+      if(m.stage==="stage1"){
+        if(decision.field.value==="forfeit") explanation="Forfeit: "+explanation;
+        else if(/^(forfeit|no[- ]show)/i.test(explanation)) throw Error("Choose Record no-show and select the forfeiting team.");
+      }
+      return post("result",{match,winner:winner.field.value,reason:explanation});
+    });
+  }));
+  card.append(controls);
+  if(m.connect)card.append(el("p",m.connect));
+  for(const [label,secret] of [["Player password",m.password],["Referee password",m.admin_password]])if(secret){
+    const row=el("div",null,"row");row.append(el("small",label),el("code",secret),button("Copy",async()=>{
+      if(navigator.clipboard && window.isSecureContext)await navigator.clipboard.writeText(secret);
+      else {
+        const tmp=el("textarea");tmp.value=secret;card.append(tmp);tmp.select();
+        try {if(!document.execCommand("copy"))throw Error("Copy unavailable. Select and copy the displayed password.")} finally {tmp.remove()}
+      }
+    }));card.append(row);
+  }
+  const gameNumber=(m.games||[]).length+1, answers=m.first_selection?.[gameNumber];
+  const step=(state.pending_steps||[]).find(s=>s.match===match && s.kind==="first_selection");
+  const chooser=answers?.first_selection?.team || step?.team;
+  if(m.status!=="done" && chooser)card.append(el("p","Next game: "+teamName(chooser)+" has First Selection"));
+  if(m.status!=="done" && answers?.first_pick && typeof answers.swap_sides==="boolean")
+    card.append(el("p","In the lobby: Swap Sides "+(answers.swap_sides?"yes":"no")+", First Pick: "+teamName(answers.first_pick)));
+  for(const entry of m.games||[]) {
+    const game=typeof entry==="string"?entry:entry.key;
+    const row=el("div",null,"row");row.append(el("code",game),button("Void",()=>ask("Void Game",[el("p","Void "+game+" in "+match+"?")],()=>post("void",{match,game}))));card.append(row);
+  }
+  return card;
+}
+function resultCard(r){
+  const card=el("article");card.append(el("h3",r.file),el("p",r.status+(r.error?" · "+r.error:"")));
+  card.append(button("Assign",()=>{
+    const sel=select("Match",(state.matches||[]).filter(m=>m.status==="live").map(m=>[m.id,m.id]));
+    ask("Assign Result",[el("p",r.file),sel.wrapper],()=>{
+      if(!sel.field.value)throw Error("Choose a live match.");
+      return post("unmatched",{file:r.file,action:"assign",match:sel.field.value});
+    });
+  }),button("Ignore",()=>ask("Ignore Result",[el("p",r.file)],()=>post("unmatched",{file:r.file,action:"ignore"}))));
+  return card;
+}
+function update(id,data,build) {
+  const signature=JSON.stringify(data);
+  if(signatures.get(id)===signature)return;
+  $(id).replaceChildren(...build());signatures.set(id,signature);
+}
+function render() {
+  const teams=state.teams||[], matches=state.matches||[], steps=state.pending_steps||[];
+  names.clear();teams.forEach(t=>names.set(t.id,t.name));
+  $("eventName").textContent=state.name||"";
+  update("steps",[steps,teams],()=>steps.length?steps.map(stepCard):[el("p","No decisions pending.","muted")]);
+  const readyRounds=[...new Set(matches.filter(m=>m.stage==="stage1" && m.status==="ready").map(m=>Number(m.id.match(/^S1R(\d+)/)?.[1])))];
+  update("rounds",readyRounds,()=>readyRounds.map(round=>button("Start Round "+round,()=>post("start",{round}))));
+  update("matches",[matches,steps,teams],()=>matches.map(matchCard));
+  const results=state.results||[];
+  update("results",results,()=>results.length?results.map(resultCard):[el("p","No result files need attention.","muted")]);
+  update("audit",state.audit||[],()=>(state.audit||[]).map(a=>el("li",typeof a==="string"?a:JSON.stringify(a))));
+}
+$("login").onsubmit=async e=>{e.preventDefault();key=$("key").value.trim();$("key").value="";$("error").textContent="";await refresh()};
+$("logout").onclick=clearSession;$("cancel").onclick=()=>$("dialog").close();
+$("source").oninput=()=>$("importPreview").replaceChildren();
+$("file").onchange=async()=>{const f=$("file").files[0];if(f){$("source").value=await f.text();$("source").oninput()}};
+$("preview").onclick=()=>{
+  $("importPreview").replaceChildren();$("error").textContent="";
+  try {
+    const payload=JSON.parse($("source").value),teams=payload.teams;
+    if(!Array.isArray(teams)||teams.length!==12 || new Set(teams.map(t=>t.stage1_draw)).size!==12 ||
+      teams.some(t=>!t.name || !Number.isInteger(t.stage1_draw) || t.stage1_draw<1 || t.stage1_draw>12))
+      throw Error("Import requires 12 named teams with distinct slots 1–12.");
+    const list=el("ol");[...teams].sort((a,b)=>a.stage1_draw-b.stage1_draw).forEach(t=>list.append(el("li",t.name)));
+    const draft=payload.final!==true;
+    $("importPreview").append(list,button(draft?"Confirm Draft Import":"Confirm Import",async()=>{
+      await post("import",draft?{...payload,allow_draft:true}:payload);
+      $("source").value="";$("file").value="";$("importPreview").replaceChildren();
+    }));
+  } catch(e){$("error").textContent=e.message}
+};
+signedIn(false);
+async function poll(){if(!busy)await refresh();setTimeout(poll,5000)}
+poll();
+</script></body></html>

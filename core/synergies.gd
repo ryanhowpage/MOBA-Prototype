@@ -72,7 +72,7 @@ func rebuild() -> void:
 						bond.fires = o.fires
 				bonds.append(bond)
 	for bond in bonds:
-		if bond.data.trigger == "passive":
+		if bond.data.trigger == "passive" and bond.data.out_of_combat <= 0.0:
 			_set_on(bond, true)
 
 
@@ -85,6 +85,9 @@ func _find(list: Array, d: ChampionData):
 
 func _process(_delta: float) -> void:
 	for bond in bonds:
+		if bond.data.trigger == "passive" and bond.data.out_of_combat > 0.0:
+			_tick_out_of_combat(bond)
+			continue
 		if bond.data.trigger != "proximity":
 			continue
 		var a = bond.a
@@ -95,8 +98,32 @@ func _process(_delta: float) -> void:
 			_set_on(bond, on)
 
 
+## Out-of-combat passive bonds: each champion's stats switch on its own
+## out-of-combat timer, so `bond.ooc` holds which of the two has them.
+func _tick_out_of_combat(bond: Dictionary) -> void:
+	if not bond.has("ooc"):
+		bond.ooc = {}
+	var any := false
+	for c in [bond.a, bond.b]:
+		if not is_instance_valid(c):
+			continue
+		var on: bool = c.alive and c.inventory != null \
+				and c.inventory._out_of_combat >= bond.data.out_of_combat
+		if on != bool(bond.ooc.get(c, false)):
+			bond.ooc[c] = on
+			if on:
+				c.synergy_stats[bond.data.display_name] = bond.data.stats
+			else:
+				c.synergy_stats.erase(bond.data.display_name)
+			c.recalculate_stats()
+		any = any or on
+	bond.on = any
+
+
 func _set_on(bond: Dictionary, on: bool) -> void:
 	bond.on = on
+	if not on:
+		bond.erase("ooc")
 	for c in [bond.a, bond.b]:
 		if not is_instance_valid(c):
 			continue
@@ -125,8 +152,10 @@ func hud_rows(champ) -> Array:
 		var partner = b.b if b.a == champ else b.a
 		var pname: String = partner.data.display_name if is_instance_valid(partner) and partner.data != null else ""
 		var on: bool = b.on if s.trigger != "combo" else Game.match_time >= float(b.ready_at)
+		if s.trigger == "passive" and s.out_of_combat > 0.0:
+			on = bool(b.get("ooc", {}).get(champ, false))
 		out.append([s.display_name, s.trigger, on, int(b.get("fires", 0)), s.description, pname,
-				s.stats if (b.on and s.trigger != "combo") else {}])
+				s.stats if (on and s.trigger != "combo") else {}])
 	return out
 
 

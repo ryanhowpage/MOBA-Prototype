@@ -205,10 +205,12 @@ extends Resource
 ##                your abilities within combo_window seconds gets
 ##                attack_speed_pct and move_speed_pct for `duration` (Cadence;
 ##                abilities/combo_tracker.gd).
+## dug_in (with "always"): bonus max health and NRG per own construct nearby
+##                (Truss; abilities/truss_kit.gd, stack_nrg fields below).
 @export var display_name := "Passive"
 @export_multiline var description := ""
 @export_enum("always", "attack_count", "ability_hit", "ability_cast", "low_health", "takedown", "charged_attack", "enemy_dash", "pack_hunt", "flock_mark", "support_or_damage", "attack_stacks", "flux", "mirror_attack", "energy_taken", "ally_lethal", "stack_marks", "magnetize", "afterimage") var trigger: String = "always"
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -243,6 +245,9 @@ extends Resource
 @export_group("Effect")
 @export var amount := 0.0
 @export var amount_per_level := 0.0
+## hive_tending: gold you get each time an allied minion within `radius` of
+## you lands a kill (enemy minion, monster or Voyager). 0 = none.
+@export var minion_kill_gold := 0.0
 ## Added to `amount` for each field sample collected.
 @export var amount_per_sample := 0.0
 @export var ad_ratio := 0.0
@@ -270,6 +275,14 @@ extends Resource
 ## mark_target: share of the marked target's max health each attack adds.
 @export var target_max_hp_ratio := 0.0
 ## Double Shot's share of attack damage and delay after the original attack.
+## designator (Payload, trigger attack_count): the painted target takes
+## `amount` (+ ratios) as ability damage strike_delay s later, wherever it is.
+@export var strike_delay := 1.0
+## high_orbit (Drogue, trigger always): after out_of_combat s without dealing
+## or taking damage from enemy Voyagers or towers, the next Q or E has
+## range_mult times its range (R is never boosted).
+@export var out_of_combat := 6.0
+@export var range_mult := 2.0
 @export var second_shot_share := 0.5
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
@@ -309,6 +322,14 @@ extends Resource
 @export var per_ally_cooldown := 0.0
 
 @export_group("New Voyagers (BETA)")
+## dug_in (Truss): per own construct within `radius`, +amount (+amount_per_level
+## per level) max health and +stack_nrg (+stack_nrg_per_level) NRG, up to
+## `cap` stacks; a lost stack lingers stack_duration seconds.
+@export var stack_nrg := 0.0
+@export var stack_nrg_per_level := 0.0
+## Dug In modifiers for paid tower ruin recaptures, independent of stacks.
+@export var ruin_cost_mult := 1.0
+@export var ruin_channel_mult := 1.0
 ## flock_mark: share of the target's missing health added to the pop.
 @export var missing_hp_share := 0.0
 ## escort_aura: seconds before the same ally can be escorted again.
@@ -393,6 +414,41 @@ extends Resource
 @export var sample_rush_time_cap := 10.0
 ## Sample count -> {ability key -> {AbilityData field -> change}}.
 @export var milestones: Dictionary = {}
+
+@export_group("Roche (DEV)")
+## tidal_tithe: the theft aura's reach and cut, and the Tidal Mass bank's cap,
+## drain per second and the seconds out of combat before it drains.
+@export var tithe_radius := 0.0
+@export var tithe_pct := 0.0
+@export var bank_cap := 0.0
+@export var bank_drain := 0.0
+@export var bank_idle := 4.0
+
+@export_group("Vela (DEV)")
+## trade_wind: move speed per point of bonus attack speed (0.1 = +1% per +10%),
+## capped at tw_cap.
+@export var tw_ms_per_as := 0.0
+@export var tw_cap := 0.0
+## Full Sail: seconds of moving after an attack before the next one is
+## empowered, its extra reach, and its bonus damage (+ share of KIN).
+@export var sail_ready_time := 3.0
+@export var sail_range := 0.0
+@export var sail_damage := 0.0
+@export var sail_ad_ratio := 0.0
+@export_group("Umbra and Kessler")
+## penumbra: the healing and shield cut on enemy Voyagers within `radius`,
+## the Eclipse shield per enemy per second (amount + bonus_hp_ratio x bonus
+## health), its cap (cap + cap_hp_ratio x bonus health), seconds out of
+## combat before it fades, and the damage cut on allies within ally_radius
+## while it holds.
+@export var cut_pct := 0.0
+@export var bonus_hp_ratio := 0.0
+@export var cap_hp_ratio := 0.0
+@export var fade_after := 4.0
+@export var ally_radius := 4.0
+@export var ally_damage_cut := 0.0
+## cascade: shards held at most (talents raise it) and their lifetime use
+## count and stack_duration; each shard adds amount + ap_ratio x Energy.
 
 
 ## The effect's number for `champ` right now.

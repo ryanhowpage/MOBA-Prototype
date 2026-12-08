@@ -167,7 +167,7 @@ def main():
     ap.add_argument("--batches", type=int, default=1)
     ap.add_argument("--drafts", type=int, default=15, help="drafts per batch (each played twice)")
     ap.add_argument("--jobs", type=int, default=4)
-    ap.add_argument("--minutes", type=float, default=35.0)
+    ap.add_argument("--minutes", type=float, default=55.0)
     ap.add_argument("--timeout", type=float, default=3600.0)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--state", default="")

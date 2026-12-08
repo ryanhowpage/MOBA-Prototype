@@ -55,6 +55,11 @@ extends Resource
 @export var drop_lifetime := 45.0
 @export var drop_gold_each := 150
 @export var drop_gold_pool := 250
+## Each later pack pays this much more than the one before (per Voyager and
+## to the pool), for up to `drop_growth_packs` steps.
+@export var drop_gold_each_step := 0
+@export var drop_gold_pool_step := 0
+@export var drop_growth_packs := 4
 ## Taking this many packs unlocks buying items with pool gold. The other team
 ## unlocks it `unlock_delay` seconds later; both unlock at `unlock_fallback`.
 @export var packs_to_unlock := 3
@@ -91,16 +96,20 @@ extends Resource
 ## Only one buff per team runs at a time either way.
 @export var buff_cooldown := 180.0
 
+@export_group("Objective warnings")
+## Every team gets a feed line this many seconds before a Salvage drone pack
+## spawns and before the Relay gate creature forms (0: no warning).
+@export var objective_warning_seconds := 0.0
+
 @export_group("Relay gate")
-## Per entry into the arena while a fight runs: the team that started it pays
-## `gate_start_cost`, the other team `gate_follow_cost`. Pool gold first.
-@export var gate_start_cost := 300
-@export var gate_follow_cost := 150
+## Legacy resource fields. The on-map fight has no entry charge.
+@export var gate_start_cost := 0
+@export var gate_follow_cost := 0
 ## Entering or leaving takes a short channel next to the gate or the arena's
 ## exit portal (damage cancels it).
 @export var gate_channel := 1.0
 @export var gate_use_range := 4.5
-## How long a fight lasts before everyone is sent back with nothing.
+## How long a fight lasts before the creature disappears without a winner.
 @export var gate_fight_seconds := 90.0
 ## After a fight ends (won or not) the creature reforms this much later.
 @export var gate_reform_seconds := 180.0
@@ -124,6 +133,20 @@ extends Resource
 ## After a win, a player has this long to pick a relic before the first of
 ## their loadout is chosen for them.
 @export var relic_pick_seconds := 20.0
+## Gold for every Voyager on the winning team: `gate_win_gold_each`, plus
+## `gate_win_gold_step` for each fight won before it this match (any team).
+@export var gate_win_gold_each := 0
+@export var gate_win_gold_step := 0
+
+@export_group("Leviathan siege")
+## From this gate win of the match on (counting every team's wins; 0: never),
+## the winning team gets a siege buff for `siege_seconds`: its minion waves
+## spawn stronger and its units deal more damage to structures.
+@export var siege_from_win := 0
+@export var siege_seconds := 150.0
+@export var siege_minion_hp_mult := 1.4
+@export var siege_minion_damage_mult := 1.4
+@export var siege_structure_damage_mult := 1.25
 
 @export_group("Base teleport")
 ## Channel time inside your fountain before you arrive.

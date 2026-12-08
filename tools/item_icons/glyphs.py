@@ -675,3 +675,24 @@ GLYPHS.update({
   + L('<path d="M58,56 L74,40"/>', 2.6, "ACC")
   + DOT(58, 56, 4) + HALO(58, 56, 16)),
 })
+
+# ---- 6 Dec 2026: carry and assassin resist items, tank shred auras
+GLYPHS.update({
+"dielectric_scope": ("completed", "marksman",
+  reticle(64, 64, 32) + S('<path d="M64,40 L70,58 L62,58 L68,88 L56,64 L64,64 Z"/>')
+  + L('<path d="M40,104 L88,104 M48,112 L80,112"/>', 3)),
+"slipguard_blade": ("completed", "assassin",
+  S('<path d="M34,96 L88,34 L98,30 L94,40 L40,102 Z"/><path d="M28,90 L34,84 L52,102 L46,108 Z"/>')
+  + L('<path d="M22,48 Q34,30 54,26"/>', 4, "ACC") + L('<path d="M74,90 Q94,86 104,68"/>', 2.4)),
+"arcguard_blade": ("completed", "assassin",
+  S('<path d="M34,96 L88,34 L98,30 L94,40 L40,102 Z"/><path d="M28,90 L34,84 L52,102 L46,108 Z"/>')
+  + L('<path d="M24,30 L36,44 L28,48 L42,62"/>', 3.4, "ACC") + L('<path d="M74,88 L86,96 L82,84 L98,90"/>', 2.6)),
+"rustbloom_plating": ("completed", "tank",
+  S('<path d="M64,26 L96,38 L94,72 Q90,94 64,104 Q38,94 34,72 L32,38 Z"/>')
+  + L('<circle cx="64" cy="66" r="44" stroke-dasharray="3 7"/>', 2.4, "ACC")
+  + DOT(54, 58, 5, "ACC") + DOT(74, 72, 4, "ACC") + DOT(62, 84, 3, "ACC")),
+"staticbloom_mantle": ("completed", "tank",
+  S('<path d="M64,24 L84,32 L98,98 Q82,90 64,102 Q46,90 30,98 L44,32 Z"/>')
+  + L('<circle cx="64" cy="64" r="46" stroke-dasharray="3 7"/>', 2.4, "ACC")
+  + L('<path d="M68,42 L58,62 L68,62 L58,84"/>', 3.4)),
+})

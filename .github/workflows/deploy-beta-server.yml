@@ -4,12 +4,15 @@
 # deploy/server/beta-host.txt, UDP 7778) checks that release every two minutes
 # and installs it. LIVE (release server-main, deploy-server.yml) is separate
 # and is never touched by this workflow.
-# Run by hand, naming the branch or commit to build:
+# Runs on every push to beta/nebula-touched. Or run by hand, naming the branch or commit to build:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/deploy-beta-server.yml/dispatches \
 #     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
 name: Deploy DEV server
 
 on:
+  # Every merge to DEV deploys automatically; the queue below keeps deploys in order.
+  push:
+    branches: [beta/nebula-touched]
   workflow_dispatch:
     inputs:
       ref:
@@ -34,11 +37,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref_name }}
 
       - name: Refuse the LIVE line
         env:
-          BUILD_REF: ${{ inputs.ref }}
+          BUILD_REF: ${{ inputs.ref || github.ref_name }}
         run: |
           set -euo pipefail
           if [ "$BUILD_REF" = "main" ] || [ "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]; then
@@ -95,7 +98,7 @@ jobs:
       - name: Publish to the server-${{ env.INSTANCE }} release
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_REF: ${{ inputs.ref }}
+          BUILD_REF: ${{ inputs.ref || github.ref_name }}
         run: |
           set -euo pipefail
           tag=server-$INSTANCE
@@ -110,3 +113,4 @@ jobs:
             --target "$sha" --prerelease --latest=false \
             --title "Server build ($INSTANCE)" --notes "$notes"
           echo "::notice::Published ${sha::7} (protocol ${proto}) to $tag; the BETA server installs it within a few minutes."
+

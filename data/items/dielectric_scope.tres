@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/dielectric_scope.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "dielectric_scope"
+display_name = "Dielectric Scope"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["sight_rail", "faraday_weave"]
+identity = "Crit that grounds energy"
+description = "A scope whose housing bleeds stray charge into the ground.\n\nDropping below 30% health gives a shield of 100 (+10 per level) that absorbs only energy damage, for 3 s. 60 s cooldown."
+unique = true
+unique_group = "lifeline"
+crit_chance = 0.25
+attack_speed_pct = 0.2
+energy_resist = 20.0
+effect = "grounding"
+effect_params = {"hp_threshold": 0.3, "shield": 100.0, "shield_per_level": 10.0, "damage_type": "energy", "duration": 3.0, "cooldown": 60.0}

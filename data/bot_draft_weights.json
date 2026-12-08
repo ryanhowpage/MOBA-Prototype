@@ -2834,7 +2834,11 @@
 	"games": 281,
 	"learn": 4.0,
 	"strength": {
+		"drone_druid": 0.0,
 		"strafe": 0.0,
+		"truss": 0.0,
+		"vela": 0.0,
+		"roche": 0.0,
 		"accretor": -0.14,
 		"albedo": -0.0686,
 		"ansible": -0.15,
@@ -2893,7 +2897,9 @@
 		"tachyon": 0.0789,
 		"vesper": 0.3082,
 		"vigil": -0.0094,
-		"wane": -0.0217
+		"wane": -0.0217,
+		"umbra": 0.0,
+		"kessler": 0.0
 	},
 	"synergy": {
 		"accretor|albedo": -0.1457,

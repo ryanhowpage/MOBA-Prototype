@@ -1,0 +1,184 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Pod Spike"
+kind = "pod_spike"
+damage = 80
+damage_per_rank = 35
+ad_ratio = 0.7
+damage_type = "kinetic"
+cooldown = 6
+cooldown_per_rank = -0.5
+mana_cost = 30
+cast_range = 3
+width = 1.2
+back_hit_share = 0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Radar Blackout"
+kind = "radar_blackout"
+damage = 0.0
+cooldown = 10
+cooldown_per_rank = -1
+mana_cost = 40
+duration = 1.5
+buff_duration = 3
+slow_pct = 0.4
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Ripcord"
+kind = "ripcord"
+damage = 0.0
+cooldown = 11
+cooldown_per_rank = -1
+mana_cost = 40
+cast_range = 4
+speed = 20
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Drop"
+kind = "drop"
+damage = 200
+damage_per_rank = 100
+ad_ratio = 1.0
+damage_type = "kinetic"
+cooldown = 90
+cooldown_per_rank = -15
+mana_cost = 100
+cast_range = 18
+radius = 1.5
+flight_time = 1.25
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "High Orbit"
+description = "After 6 s without dealing or taking damage from enemy Voyagers or towers, your next Pod Spike or Ripcord reaches twice as far. Drop is never extended."
+trigger = "always"
+effect = "high_orbit"
+out_of_combat = 6
+range_mult = 2
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Spike"
+description = "Pod Spike reaches 0.5 m farther."
+ability_mods = {"Q": {"cast_range": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Spike"
+description = "Pod Spike's cooldown is 1 s shorter."
+ability_mods = {"Q": {"cooldown": -1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Blackout"
+description = "Radar Blackout keeps you unseen 0.5 s longer."
+ability_mods = {"W": {"duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Heavy Foil"
+description = "Radar Blackout's slow is 10% stronger."
+ability_mods = {"W": {"slow_pct": 0.1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Long Ripcord"
+description = "Ripcord dashes 1.5 m farther."
+ability_mods = {"E": {"cast_range": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Fast Ripcord"
+description = "Ripcord's cooldown is 2 s shorter."
+ability_mods = {"E": {"cooldown": -2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "High Altitude"
+description = "Drop reaches 4 m farther."
+ability_mods = {"R": {"cast_range": 4}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Hard Burn"
+description = "Drop lands 0.25 s sooner."
+ability_mods = {"R": {"flight_time": -0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.23, 0.25, 0.28, 1)
+display_name = "Drogue"
+title = "The Drop-Pod Jumper"
+champion_class = "Assassin"
+faction = "Drifter"
+color_mark = "stripes"
+lore = "Drogue rides a salvaged drop pod that should have burned up years ago. He goes up, comes down on one target, and walks away before the ring fades."
+backstory = "The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.\n\nHe keeps one launch code he never uses: the pod knows a way home he hasn't found yet."
+description = "Pick-off assassin. High Orbit doubles the reach of his next Pod Spike or Ripcord after he stays out of fights, Pod Spike hits a second time from behind, Radar Blackout hides him and slows with his next attack, Ripcord shakes off slows, and Drop sends him out of sight onto one enemy Voyager after a warning ring they can see."
+max_hp = 560
+hp_per_level = 90
+hp_regen = 1.5
+max_mana = 300
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 64
+ad_per_level = 3.3
+attack_speed = 0.7
+attack_range = 1.6
+windup_fraction = 0.2
+projectile_speed = 0
+armor = 25
+armor_per_level = 3.8
+energy_resist = 30
+energy_resist_per_level = 1.25
+move_speed = 3.95
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

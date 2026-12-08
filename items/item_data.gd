@@ -156,6 +156,8 @@ extends Resource
 ##                  `max_hp_pct` of max health per second.
 ##   attacker_slow: enemy Voyagers whose basic attacks hit you lose
 ##                  `attack_speed_pct` attack speed for `duration` s.
+##   crit_guard:    critical hits (attack and spell) deal `crit_damage_cut`
+##                  less damage to you, never less than a normal hit.
 ##   slow_ground:   when you slow an enemy, they are also grounded for
 ##                  `ground_duration` s (at most every `cooldown` s each).
 ##   unyielding:    when stunned or rooted, gain `resist` Kinetic and Energy
@@ -179,13 +181,24 @@ extends Resource
 ##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
 ##                  completed build offers two random permanent stats (see
 ##                  ForgeRules, data/items/forge_rules.tres).
+##   grounding:     dropping below `hp_threshold` health gives a shield of
+##                  `shield` + `shield_per_level` x level that absorbs only
+##                  `damage_type` ("kinetic" or "energy") damage, for
+##                  `duration` s, at most every `cooldown` s.
+##   dash_guard:    starting a dash or blink cuts `damage_type` damage you
+##                  take by `reduction` for `duration` s, at most every
+##                  `cooldown` s (each item on its own cooldown).
+##   enemy_aura:    enemy Voyagers within `radius` m get `stats` (e.g.
+##                  {"armor": -8.0}) while in range, as timed stats under
+##                  `key`. Copies of one key never stack, and a bigger
+##                  effect already under that key wins until it runs out.
 ##   none:          no passive.
 ##
 ## Actives: pressing the slot key for an item with `active` set runs its AbilityData through
 ## AbilityRunner, like a champion ability, with no mana cost and a fixed
 ## cooldown (ability haste does not shorten it). The cooldown starts ready
 ## when the item is bought. ShopRules.max_active_items caps how many a
-## champion can hold.
+## champion can hold (6, every item slot, so in practice no cap).
 ##
 ## Consumables: tier "consumable" items take one item slot as a stack
 ## (Inventory.counts) of up to `max_stack`. They give no stats while held and
@@ -279,7 +292,7 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var max_hp_pct := 0.0
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

@@ -20,6 +20,8 @@ extends Node
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 ## Statuses only a pet carries: checked on a pet instead of a champion.
+var _status_koi: PrismKoiCamp
+
 const PET_STATUSES := ["frenzied", "enlarged"]
 
 var _failures := 0
@@ -254,7 +256,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(a.delay + 0.1)
 		await _frames(3)
 		var cast_ev := _event("cast", p)
-		_check(ok and cast_ev.get("st", "") == "%s:%s" % [id, k], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
+		_check(ok and cast_ev.get("st", "") == "%s:%s%s" % [id, k, str(a.brood_slot) if a.brood_slot > 0 else ""], "%s %s (%s) casts with recipe %s" % [k, a.display_name, a.kind, cast_ev.get("st", "none")])
 		if a.projectile_windup > 0.0:
 			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)
@@ -613,6 +615,12 @@ func _test_statuses() -> void:
 	await _wait(0.6)
 	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
 	_check(pet_sfx != null, "pets get their status effects")
+	_status_koi = PrismKoiCamp.new()
+	_status_koi.position = Vector3(-45, 0, -45)
+	_status_koi.owner_team = u.team
+	var had_koi := Game.map_info.has("koi")
+	var original_koi: Array = Game.map_info.get("koi", [])
+	Game.map_info["koi"] = original_koi + [_status_koi]
 	for id in StatusFx.IDS:
 		var who = pet if id in PET_STATUSES else u
 		var fx: StatusFx = pet_sfx if id in PET_STATUSES else sfx
@@ -634,6 +642,12 @@ func _test_statuses() -> void:
 		await _frames(2)
 		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
 	_clear(u)
+	if had_koi:
+		Game.map_info["koi"] = original_koi
+	else:
+		Game.map_info.erase("koi")
+	_status_koi.free()
+	_status_koi = null
 	pet.queue_free()
 
 
@@ -647,6 +661,9 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"river_current":
+			if is_instance_valid(_status_koi):
+				_status_koi.current_until = Game.match_time + t
 		"linked":
 			u.linked_time = t
 		"harmony":
@@ -671,6 +688,14 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.burn_time = t
 		"wounds":
 			u.wounded_time = t
+		"eclipsed", "shield_locked":
+			# Umbra's Full Eclipse blocks healing and shields; Kessler
+			# Syndrome blocks shields only (Champion.add_heal_cut).
+			u.heal_cuts.clear()
+			u.heal_block_time = 0.0
+			u.shield_lock_time = 0.0
+			if on:
+				u.add_heal_cut("test", 1.0, t, null, id == "eclipsed", true)
 		"jammed":
 			u.jam_time = t
 		"haste":

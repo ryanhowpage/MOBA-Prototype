@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Prism Koi"
+model_id = "prism_koi"
+count = 1
+lead_scale = 1.0
+max_hp = 700.0
+armor = 20.0
+energy_resist = 20.0
+attack_damage = 0.0
+move_speed = 3.0
+radius = 0.6
+gold = 70
+xp = 120.0
+first_spawn_seconds = 195.0
+respawn_seconds = 150.0

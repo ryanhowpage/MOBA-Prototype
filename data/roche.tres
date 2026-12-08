@@ -1,0 +1,200 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Fracture Line"
+kind = "skillshot"
+cooldown = 8.0
+cooldown_per_rank = -0.5
+mana_cost = 50.0
+damage = 80.0
+damage_per_rank = 35.0
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 11.0
+speed = 22.0
+width = 0.7
+heal_cut_pct = 0.4
+heal_cut_duration = 3.0
+shield_double = true
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Turn the Tide"
+kind = "turn_the_tide"
+cooldown = 13.0
+cooldown_per_rank = -1.0
+mana_cost = 60.0
+damage = 70.0
+damage_per_rank = 30.0
+ap_ratio = 0.4
+cast_range = 7.0
+duration = 2.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Tidebind"
+kind = "tidebind"
+damage = 0.0
+cooldown = 14.0
+cooldown_per_rank = -1.0
+mana_cost = 55.0
+cast_range = 6.0
+leash_range = 8.0
+duration = 2.5
+shield_drain_pct = 0.35
+shield_drain_pct_per_rank = 0.05
+slow_pct = 0.3
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Roche Limit"
+kind = "roche_limit"
+cooldown = 90.0
+mana_cost = 120.0
+damage = 150.0
+damage_per_rank = 100.0
+ap_ratio = 0.6
+damage_type = "energy"
+radius = 7.0
+duration = 5.0
+pull_distance = 2.0
+shatter_cap = 250.0
+shatter_ap_ratio = 0.8
+kit_zone = "roche_limit"
+zone_cut_pct = 0.5
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Tidal Tithe"
+description = "Enemy Voyagers within 6 m lose 25% of the healing and shielding they receive. Roche steals it: about twice a second it goes to the lowest-health allied Voyager near Roche (healing as healing, shields as a 2.5 s shield) and fills the Tidal Mass bank (up to 150; drains 10 per second after 4 s out of combat). Healing and shield cuts never stack: a stronger wound on the target applies instead, and then nothing is stolen. Fountain healing is never stolen."
+trigger = "always"
+effect = "tidal_tithe"
+tithe_radius = 6.0
+tithe_pct = 0.25
+bank_cap = 150.0
+bank_drain = 10.0
+bank_idle = 4.0
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Tithe"
+description = "Tidal Tithe reaches 7.5 m."
+passive_mods = {"tithe_radius": 1.5}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Riptide"
+description = "Fracture Line's wound cuts healing by 60%."
+ability_mods = {"Q": {"heal_cut_pct": 0.2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Spring Tide"
+description = "Tidal Mass holds up to 225."
+passive_mods = {"bank_cap": 75.0}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "High Water"
+description = "Tidebind's slow is 45%."
+ability_mods = {"E": {"slow_pct": 0.15}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Ebb"
+description = "Turn the Tide also gives 20% move speed for 2 s."
+ability_mods = {"W": {"move_speed_pct": 0.2, "buff_duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Moonpull"
+description = "Roche Limit pulls 3 m."
+ability_mods = {"R": {"pull_distance": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "King Tide"
+description = "Roche Limit lasts 2 s longer."
+ability_mods = {"R": {"duration": 2.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Lunar Tether"
+description = "Tidebind lasts 3.5 s."
+ability_mods = {"E": {"duration": 1.0}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.624, 0.831, 0.812, 1)
+display_name = "Roche"
+title = "The Tidal Limit"
+champion_class = "Enchanter"
+faction = "Halcyon"
+color_mark = "waves"
+lore = "A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew."
+backstory = "Roche flew salvage runs through the shattered moon fields, the rings left where a moon came too close to its planet and was torn apart. Out there nothing is wasted: every scrap of power drifting loose belongs to whoever can catch it.\n\nRoche learned to catch it mid-fight, pulling the energy out of an enemy's repairs and shields and passing it to the crew. A broken ring of moon debris orbits them now, filling with light every time they take something back. Halcyon calls it salvage. The other side calls it theft."
+story_role = "The salvager"
+description = "Anti-heal enchanter. Stand near the fight and quietly drain the enemy's healing and shields into your own team: Tidal Tithe steals, Turn the Tide spends what you stole as a shield, Tidebind drains a shield into yours, and Roche Limit pulls enemies in and steals half of everything inside."
+max_hp = 560
+hp_per_level = 85
+hp_regen = 1.4
+max_mana = 420
+mana_per_level = 28
+mana_regen = 4.6
+mana_regen_per_level = 0.2
+attack_damage = 48
+ad_per_level = 2.5
+attack_speed = 0.65
+attack_range = 5.0
+windup_fraction = 0.2
+projectile_speed = 22
+armor = 22
+armor_per_level = 3.6
+energy_resist = 30
+energy_resist_per_level = 1.0
+move_speed = 3.8
+sight_radius = 10
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

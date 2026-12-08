@@ -116,11 +116,18 @@ func _run() -> void:
 	print("\n== Tower ruins")
 	var top: Lane = Game.lanes[0]
 	var outer: Tower = top.structures[Game.TEAM_BLUE][0]
+	var tr := TowerRules.get_rules()
+	var inner_t: Tower = top.structures[Game.TEAM_BLUE][1]
+	var core_t: Tower = Game.map_info[Game.TEAM_BLUE]["core_towers"][0]
+	_check(outer.tier == TowerRules.OUTER and inner_t.tier == TowerRules.INNER and core_t.tier == TowerRules.CORE, "towers know their tier (outer, inner, core)")
+	_check(is_equal_approx(inner_t.attack_damage, tr.tower_damage[1]) and is_equal_approx(inner_t.attack_range, tr.tower_range[1]) and is_equal_approx(core_t.max_hp, tr.tower_hp[2]), "inner and core towers use their tier's numbers (%.1f dmg, %.1f m; core %.0f hp)" % [inner_t.attack_damage, inner_t.attack_range, core_t.max_hp])
+	_check(inner_t.attack_damage > outer.attack_damage and core_t.attack_range > inner_t.attack_range, "deeper towers hit harder and reach further")
 	var spot := outer.global_position
 	outer.take_damage(99999.0, red_champ)
 	await _frames()
 	var ruin: TowerRuin = Game.team_systems.nearest_ruin(spot, 0.5)
 	_check(ruin != null, "a destroyed tower leaves a ruin")
+	_check(ruin != null and ruin.origin_tier == TowerRules.OUTER, "the ruin remembers it held an outer tower")
 	_check(ruin.next_cost() == 300 and is_equal_approx(ruin.next_strength(), 0.4), "first flip: 300 gold at 40%")
 	pool.gold[Game.TEAM_BLUE] = 200.0
 	me.gold = 50
@@ -128,12 +135,19 @@ func _run() -> void:
 	await _frames()
 	_check(Game.team_systems.interact(me) != "", "can't recapture with 250 gold (pool + own)")
 	me.gold = 500
-	_check(Game.team_systems.interact(me) == "" and me.is_channeling(), "G starts the recapture channel")
+	_check(Game.team_systems.interact(me) == "" and me.is_channeling() and is_equal_approx(me.channel_time, 4.0), "G starts the recapture channel")
 	await _wait(1.0)
 	me.take_damage(10.0, red_champ)
 	_check(not me.is_channeling() and not ruin.has_tower(), "damage cancels the channel, nothing paid (%d own, %d pool)" % [me.gold, pool.available(Game.TEAM_BLUE)])
+	_teleport(me, spot)
+	var check_footprint := func(kind, _unit, _pos, _info):
+		if kind == "ruin_recapture":
+			var clearance := Game.flat_dist(me.global_position, spot)
+			_check(clearance >= ruin.tower.radius + me.radius - 0.01, "the rebuilt tower clears its occupied footprint immediately")
+	Game.fx.connect(check_footprint)
 	Game.team_systems.interact(me)
 	await _wait(rules.recapture_channel + 0.3)
+	Game.fx.disconnect(check_footprint)
 	_check(ruin.has_tower() and ruin.holder == Game.TEAM_BLUE, "the channel finishes: blue's tower is back online")
 	_check(pool.available(Game.TEAM_BLUE) == 0 and me.gold == 400, "paid 300: 200 from the pool, 100 own (pool %d, own %d)" % [pool.available(Game.TEAM_BLUE), me.gold])
 	var t1: Tower = ruin.tower
@@ -173,11 +187,14 @@ func _run() -> void:
 
 	print("\n== Salvage drones")
 	var ts = Game.team_systems
+	var soon := []
+	ts.objective_soon.connect(func(kind): soon.append(kind))
 	_check(ts.drone_timer > 300.0, "first pack is scheduled for 6:00 (%.0f s left)" % ts.drone_timer)
 	ts.drone_timer = 0.05
 	await _wait(0.2)
 	var pit: Vector3 = Game.map_info["pits"]["salvage"]
 	_check(ts.drones_alive() == rules.drone_count and ts.drone_packs_spawned == 1, "%d drones spawn" % ts.drones_alive())
+	_check(rules.objective_warning_seconds <= 0.0 or soon == ["drones"], "every team is warned before the pack spawns (%s)" % str(soon))
 	_check(ts.drones.all(func(d): return Game.flat_dist(d.global_position, pit) < 4.0), "they sit in the Salvage pit")
 	_teleport(me, pit + Vector3(3.5, 0, 0))
 	await _frames()
@@ -198,6 +215,7 @@ func _run() -> void:
 	ts.drones[rules.drone_count - 1].take_damage(99999.0, me)
 	await _frames()
 	_check(ts.drop != null, "the last drone drops salvage")
+	_check(ts.packs_killed[me.team] == 1 and ts.hauler_at == INF, "one final blow counts one pack toward the Hauler")
 	# Red steals it.
 	var reds := []
 	for u in Game.units:
@@ -223,6 +241,10 @@ func _run() -> void:
 	ts.drone_timer = 0.05
 	await _wait(0.2)
 	_check(ts.drone_packs_spawned == 2, "second pack spawns")
+	var r2: Array = ts.drop_reward()
+	_check(r2[0] == rules.drop_gold_each + rules.drop_gold_each_step and r2[1] == rules.drop_gold_pool + rules.drop_gold_pool_step, "the second pack pays more (%d each, %d pool)" % [r2[0], r2[1]])
+	var r_far: Array = ts.drop_reward(99)
+	_check(r_far[0] == rules.drop_gold_each + rules.drop_gold_each_step * rules.drop_growth_packs, "pack growth stops after %d steps" % rules.drop_growth_packs)
 	for d in ts.drones.duplicate():
 		d.take_damage(99999.0, me)
 	await _frames()
@@ -376,7 +398,10 @@ func _run() -> void:
 	var strength := empty_ruin.next_strength()
 	var gold0 := me.gold
 	var pool0 := pool.available(Game.TEAM_BLUE)
-	_check(ts.interact(me) == "" and me.is_channeling(), "G at an empty ruin starts a free recapture")
+	var regular_data := me.data
+	me.data = load("res://data/truss.tres")
+	_check(ts.interact(me) == "" and is_equal_approx(me.channel_time, 4.0), "a Power Cell gives Truss the usual free four-second recapture")
+	me.data = regular_data
 	await _wait(rules.recapture_channel + 0.3)
 	_check(empty_ruin.holder == Game.TEAM_BLUE and empty_ruin.flips == flips0 + 1 and me.gold == gold0 and pool.available(Game.TEAM_BLUE) == pool0, "free recapture at the current tier, flip count up, no gold spent")
 	_check(is_equal_approx(empty_ruin.tower.max_hp, 2500.0 * strength), "at that flip's strength (%.0f%%)" % (strength * 100.0))
@@ -390,7 +415,7 @@ func _run() -> void:
 	var dmg0 := mid_outer.attack_damage
 	var rng0 := mid_outer.attack_range
 	_check(ts.interact_notice(me) == "Allied tower overloaded", "G next to an allied tower confirms overload")
-	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > 80.0, "the tower is overloaded: +50%% damage and range for 90 s")
+	_check(is_equal_approx(mid_outer.attack_damage, dmg0 * 1.5) and is_equal_approx(mid_outer.attack_range, rng0 * 1.5) and mid_outer.overload_time > rules.overload_seconds - 10.0, "the tower is overloaded: +50%% damage and range for %d s" % int(rules.overload_seconds))
 	_check((DedicatedServer._flags_of(mid_outer) & DedicatedServer.FLAG_UNIT_MODE) != 0, "the online snapshot marks an overloaded tower")
 	mid_outer.overload_time = 0.05
 	await _wait(0.2)

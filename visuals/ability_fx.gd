@@ -107,6 +107,10 @@ const MOTIFS := {
 	# Summit: chunky scree that drops hard, with snow flakes drifting after it.
 	"scree": {"tex": "square", "tex2": "flake", "g": Vector3(0, -9, 0), "size": 0.17, "life": 1.0, "speed": 3.4, "spin": true, "damping": 0.4},
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
+	# Payload: designator crosshair glints and red dots.
+	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
+	# Drogue: re-entry embers streaking down, scorched slashes.
+	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
 	# Epoch: ivory clock hands flung out spinning, slowing to a stop, with
 	# small dial rings.
@@ -114,6 +118,11 @@ const MOTIFS := {
 	# Zerus: violet Shroud dust that hangs and drifts back in, with dark
 	# smoke behind it.
 	"shroud": {"tex": "dot", "tex2": "smoke", "dark2": true, "g": Vector3(0, 0.15, 0), "size": 0.13, "life": 1.3, "speed": 1.2, "damping": 1.6, "radial": -1.5, "grow": 1.5},
+	# Roche: moon-ring chips drawn inward like a tide, with silver dust.
+	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
+	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
+	# and floaty, streaming off rather than falling.
+	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -217,6 +226,12 @@ static func cast(ev: Dictionary) -> void:
 			"bivouac:E":
 				_bivouac_cast(ev, u, rec)
 		return
+	# A hidden Null's Event Void: no take-off flash where it can't be seen,
+	# only the charge count (the shards hide with Null) and a landing it may
+	# dash into sight with (visuals/null_fx.gd).
+	if ev.get("st", "") == "null:R" and not viewer_sees(u):
+		NullFx.cast_unseen(ev, u, rec)
+		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
@@ -250,6 +265,10 @@ static func cast(ev: Dictionary) -> void:
 			# Zerus: Wick's thread, the Seep streak, Inversion's collapse
 			# and the Phase Change ring (visuals/zerus_fx.gd).
 			ZerusFx.cast(ev, u, rec, root)
+		"null:R":
+			# Event Void's charges, landing implosion and closing horizon
+			# (visuals/null_fx.gd).
+			NullFx.cast(ev, u, rec, root)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
@@ -460,6 +479,22 @@ static func passive(ev: Dictionary) -> void:
 	if not _ok(u):
 		return
 	var pe: String = ev.get("pe", "")
+	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":
+		var old = u.get_node_or_null("TidebindBeam")
+		if old != null:
+			u.remove_child(old)
+			old.queue_free()
+		var target = ev.get("tgt")
+		if pe == "tether" and _ok(target):
+			var beam_fx := Tether.new()
+			beam_fx.name = "TidebindBeam"
+			beam_fx.caster = u
+			beam_fx.shot = target
+			beam_fx.color = FxCatalog.recipe(FxCatalog.passive_key(ev.st, pe)).accent
+			beam_fx.held = true
+			beam_fx.remaining = float(ev.dur) if ev.has("dur") else u.abilities.E.duration
+			u.add_child(beam_fx)
+		return
 	if pe.begins_with("horizon_tick_"):
 		var aura = u.find_child("EventHorizon", true, false)
 		var target = ev.get("tgt")
@@ -2367,6 +2402,8 @@ static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float,
 	mi.position = pos + Vector3(0, 0.07, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
 	root.add_child(mi)
+	if life <= 0.0: # A delayed strike drives this ring from its own clock.
+		return mi
 	var tw := mi.create_tween().set_parallel()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -3019,6 +3056,8 @@ class FieldGlow extends Node3D:
 
 ## The line from a hook's or grapple's head back to the caster's hand.
 class Tether extends MeshInstance3D:
+	var held := false
+	var remaining := 0.0
 	var shot: Node3D
 	var caster: Node3D
 	var color := Color.WHITE
@@ -3040,12 +3079,21 @@ class Tether extends MeshInstance3D:
 		_mat.set_shader_parameter("scroll", -3.0)
 		material_override = _mat
 
-	func _process(_delta: float) -> void:
-		if shot == null or not is_instance_valid(shot) or caster == null or not is_instance_valid(caster):
+	func _process(delta: float) -> void:
+		if not is_instance_valid(shot) or not is_instance_valid(caster):
 			queue_free()
 			return
+		if held:
+			if not Game.paused:
+				remaining -= delta
+			if remaining <= 0.0 or not caster.get("alive") or not shot.get("alive"):
+				queue_free()
+				return
+			if not AbilityFx.viewer_sees(caster) or not AbilityFx.viewer_sees(shot):
+				visible = false
+				return
 		var a: Vector3 = caster.global_position + Vector3(0, 1.0, 0)
-		var b: Vector3 = shot.global_position
+		var b: Vector3 = shot.global_position + (Vector3.UP if held else Vector3.ZERO)
 		var len := a.distance_to(b)
 		visible = len > 0.1
 		if not visible:

@@ -19,6 +19,9 @@ var _last_voyager_shot_at := -100.0
 var shot_stage := -1
 ## Overloaded by a Power Cell: seconds left (bonus damage and range meanwhile).
 var overload_time := 0.0
+## Which tower this is (TowerRules.OUTER, INNER or CORE): deeper towers have
+## more health, damage and range (data/tower_rules.tres).
+var tier := 0
 var _base_damage := 0.0
 var _base_range := 0.0
 var _base_sight := 0.0
@@ -76,25 +79,29 @@ func make_recaptured(r, strength: float) -> void:
 	gold_value = 0
 
 
-func configure(t: int) -> void:
+func configure(t: int, tower_tier := 0) -> void:
 	team = t
+	tier = tower_tier
 	unit_name = "Tower"
 	is_structure = true
-	sight_radius = 9.0
-	max_hp = 2500.0
+	var rules := TowerRules.get_rules()
+	max_hp = TowerRules.per_tier(rules.tower_hp, tier, 2500.0)
 	hp = max_hp
-	armor = 40.0
-	energy_resist = 40.0
-	attack_damage = 150.0
+	armor = rules.tower_armor
+	energy_resist = rules.tower_energy_resist
+	attack_damage = TowerRules.per_tier(rules.tower_damage, tier, 150.0)
 	attack_damage_type = DMG_ENERGY
-	attack_range = 6.5
-	attack_speed = 0.85
+	attack_range = TowerRules.per_tier(rules.tower_range, tier, 6.5)
+	# 9 m sight covers every tier's reach (range + radius), so vision stays
+	# the same for every tower.
+	sight_radius = maxf(9.0, attack_range + 1.0)
+	attack_speed = rules.tower_attack_speed
 	windup_fraction = 0.1
 	projectile_speed = 18.0
 	projectile_origin_height = 4.5
 	move_speed = 0.0
 	radius = 1.0
-	gold_value = TowerRules.get_rules().tower_gold
+	gold_value = rules.tower_gold
 	bar_width = 2.2
 	bar_height_offset = 5.6
 
@@ -201,6 +208,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	amount *= Game.structure_damage_taken_mult()
 	if Game.team_systems != null:
 		amount *= Game.team_systems.structure_damage_mult(team)
+		amount *= Game.team_systems.attacker_structure_mult(source)
 	return super.take_damage(amount, source, kind)
 
 

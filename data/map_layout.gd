@@ -64,10 +64,14 @@ extends Resource
 @export var super_minion_damage_mult := 1.5
 
 @export_group("River and objectives")
+@export var koi_spots := PackedVector2Array()
+@export var koi_camp: CampData
 @export var river_width := 10.0
 ## Salvage drones (objective A) and the Relay gate (objective B), each in a
 ## pit on the river.
 @export var salvage_pit := Vector2(24, 24)
+@export var hauler_pit := Vector2(-14, -14)
+@export var hauler_pit_radius := 5.0
 @export var relay_pit := Vector2(-24, -24)
 @export var pit_radius := 7.0
 
@@ -117,6 +121,17 @@ extends Resource
 @export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
+## If above 0, loose scrap only lands within this many meters of a jungle
+## block or lane wall, so it sits in small piles along the walls instead of
+## spread over the open floor (Relay Prime).
+@export var debris_wall_hug := 0.0
+## Lighter map palette (DarkRelay.LIGHT_*) instead of the dark one: pale
+## deck and lanes, darker blocks and walls, brighter team lane edges.
+@export var light_palette := false
+## Relay Prime: radius of the rim wall's rounded river corners (top-left and
+## bottom-right), at the wall's inner face. 0: sharp kite corners. Set so the
+## rim runs parallel to the top and bottom lanes' round bends.
+@export var river_corner_round := 0.0
 ## Seed for where the scrap and the rocks' shapes fall, so the map looks the same every match.
 @export var terrain_seed := 7
 

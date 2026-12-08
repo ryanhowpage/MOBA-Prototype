@@ -1,5 +1,7 @@
 # Unreal Engine port: handoff
 
+Relay Prime needs two distinct river objectives. Replicate the public spawn timers, Hauler captures and allied lane push. Start the Leviathan's 90-second fight on the first hit at its gate position from 18:00 onward. Preserve main-map movement and camera bounds throughout the fight. See `docs/gameplay.md` for combat and reward values.
+
 For the agent starting the port of **Ryan's Relay** from Godot to Unreal Engine.
 This is a starting map, not a spec: the Godot code on the DEV branch
 (`beta/nebula-touched`, protocol 80, which main matches as of 2026-12-03) is the
@@ -92,6 +94,8 @@ Key invariants:
   Distances use the ground plane (`Game.flat_dist`, ignores Y). Movement is
   not physics-driven. In Unreal, keep a deterministic server tick and avoid
   relying on Chaos physics for gameplay.
+- On Relay Prime, spawn ordinary jungle camps at 30 seconds. Replicate both Prism Koi river camps, their independent respawns, dart state, and the territorial River Current and Wake Beacon timers. See `entities/prism_koi_camp.gd` and `entities/prism_koi_brain.gd`.
+- For paid tower rebuilds, apply Truss’s Dug In cost and channel multipliers from the passive asset. Round the discounted gold cost to the nearest integer and base the kill reward on what was paid. Power Cells keep their ordinary free recapture.
 - **Units on clients are puppets** (`Unit.puppet`): they never simulate.
 - **`Game.emit_fx(kind, unit, pos, info)`** is how the simulation tells
   audio/VFX something happened. The simulation never waits on presentation.
@@ -138,7 +142,7 @@ Combat text: `visuals/combat_text.gd`.
 
 ### 4.3 Voyagers and kits
 
-63 Voyagers, each = `data/<name>.tres` (stats, abilities, passive, pet,
+70 Voyagers, each = `data/<name>.tres` (stats, abilities, passive, pet,
 talents, lore, `color_tint`, `color_mark`) + `entities/models/<name>.gd`
 (procedural body + animation) + optional `abilities/<name>_kit.gd` and
 `visuals/<name>_fx.gd` for unique mechanics (Zerus, Strafe, Epoch, Bivouac,
@@ -328,7 +332,7 @@ fine for UI and VFX glue.
 ## 9. Risks of moving from Godot to Unreal
 
 - **No assets to import for models and VFX.** Everything visual is code. This
-  is the largest content cost (63 Voyagers, NPCs, maps, ~300 ability VFX).
+  is the largest content cost (70 Voyagers, NPCs, maps, ~300 ability VFX).
 - **Ability breadth.** ~110 kinds with many special fields and per-Voyager
   kit scripts; easy to lose edge cases. Use `champion_smoke`/`talents_smoke`
   as acceptance criteria.

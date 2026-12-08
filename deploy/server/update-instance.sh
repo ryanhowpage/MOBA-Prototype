@@ -9,10 +9,17 @@
 # check is not retried until a newer one appears.
 set -euo pipefail
 INST="$1"
-case "$INST" in main|beta) ;; *) echo "instance must be main or beta"; exit 2;; esac
+case "$INST" in main|beta|event) ;; *) echo "instance must be main, beta or event"; exit 2;; esac
 REPO="${MOBA_REPO:-ryanhowpage/MOBA-Prototype}"
 DIR=/opt/moba/$INST
 URL="https://github.com/$REPO/releases/download/server-$INST"
+
+# Both manual and timer updates use the same transaction.
+exec 8>"$DIR/update.lock"
+flock -n 8 || exit 0
+if [[ -f "$DIR/pending.sha256" ]]; then
+	exec /usr/local/bin/moba-deploy "$INST" --resume 0
+fi
 
 want=$(curl -fsSL --max-time 30 "$URL/MOBA.x86_64.sha256" 2>/dev/null | awk '{print $1}') || true
 [ -n "$want" ] || exit 0    # no release yet, or it is being replaced right now
@@ -30,10 +37,4 @@ if [ "$got" != "$want" ]; then
 	rm -f "$tmp"
 	exit 1
 fi
-if /usr/local/bin/moba-deploy "$INST" "$tmp"; then
-	echo "$want" > "$DIR/build.sha256"
-	rm -f "$DIR/failed.sha256"
-else
-	echo "$want" > "$DIR/failed.sha256"
-	exit 1
-fi
+exec /usr/local/bin/moba-deploy "$INST" "$tmp"

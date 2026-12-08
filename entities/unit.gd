@@ -98,6 +98,9 @@ var puppet := false
 # reveal_radius of an enemy. Structures are always visible.
 var sight_radius := 0.0
 var stealthed := false
+## Drogue's Drop is coming down on this unit until this match time (its
+## warning ring follows it; synced as a status flag).
+var drop_marked_until := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -355,6 +358,7 @@ func _process(delta: float) -> void:
 		# Landing from a dash, blink or knockback inside a rock, or past the
 		# map's edge (Game.map_bounds; The Spire has no rocks): step back out.
 		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
+			_collide_with_units(delta)
 			_push_out_of_rocks()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither.
@@ -480,6 +484,12 @@ func _tick_status(delta: float) -> bool:
 
 
 ## Instant travel has no intervening walk frames.
+## Unit collision: steps out of units it overlaps. Off by default; minions
+## and Voyagers use it (see Minion._collide_with_units).
+func _collide_with_units(_delta: float) -> void:
+	pass
+
+
 func teleport_to(at: Vector3) -> void:
 	global_position = Game.push_out_of_rocks(at, radius, global_position)
 	teleport_parity = not teleport_parity
@@ -689,7 +699,7 @@ func _release_attack(t) -> void:
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
 	if crit:
-		dmg *= Crits.attack_mult(self)
+		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
@@ -796,7 +806,7 @@ func _split_active() -> bool:
 func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if not alive or in_stasis() or can_parry_hit(src):
 		return 0.0
-	amount = _modified_damage(amount, src)
+	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		amount *= 1.0 - guard_share
 	if _split_active():
@@ -816,7 +826,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		src.mark_cc(self, parry_stun, true)
 		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
 		return 0.0
-	amount = _modified_damage(amount, src)
+	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		var moved := amount * guard_share
 		amount -= moved
@@ -838,20 +848,30 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
-	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield), maxf(0.0, amount - dealt), kind)
-	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
-		stat_hitters[src] = Game.match_time
-	var had_shield := shield > 0.0
+	var typed_before := _kind_shield(kind)
+	var shield_before := shield
+	if (is_structure or is_monster) and dealt > 0.0:
+		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
+		if is_instance_valid(hitter) and hitter.is_champion:
+			stat_hitters[hitter] = Game.match_time
+	dmg = _absorb_kind_shield(dmg, kind)
 	if shield > 0.0:
-		var absorbed := minf(shield, dmg)
+		# Fracture Line (Roche): after parries and resists, the part of the hit
+		# a shield absorbs deals double to it.
+		var ps = Unit.pending_source
+		var mult := 2.0 if (ps is AbilityData and ps.shield_double) else 1.0
+		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
-		dmg -= absorbed
+		dmg -= absorbed / mult
+	# Report the shield points actually removed and the non-overkill health damage.
+	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
+	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
-		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
+		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
@@ -873,6 +893,25 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	return dealt
 
 
+## Multiplier on incoming damage of type `kind` before resists (Champion:
+## item cuts such as Slipguard Blade's). Overridden.
+func _incoming_kind_mult(_kind: int) -> float:
+	return 1.0
+
+
+## What is left of `dmg` (after resists) of type `kind` once a shield that
+## blocks only that type has taken its part (Champion: Dielectric Scope).
+## Overridden.
+func _absorb_kind_shield(dmg: float, _kind: int) -> float:
+	return dmg
+
+
+## Amount of a shield that blocks only `kind` damage (Champion:
+## Dielectric Scope). Overridden.
+func _kind_shield(_kind: int) -> float:
+	return 0.0
+
+
 ## After every hit that landed (Albedo reflects energy damage). Overridden.
 func _after_hit(_dealt: float, _src, _kind: int) -> void:
 	pass
@@ -887,9 +926,18 @@ func _on_lethal(_killer) -> bool:
 ## Raises this unit's shield to at least `amount` for at least `duration`
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
-func grant_shield(amount: float, duration: float, source = null) -> void:
+func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
+	var mult := shield_gain_mult()
+	if mult < 1.0:
+		var cut_amount := amount * mult
+		# Shields don't stack, so only the part that would have raised the
+		# shield counts as stopped (a small shield on a big one stops nothing).
+		_note_cut(maxf(0.0, amount - shield) - maxf(0.0, cut_amount - shield), true)
+		amount = cut_amount
+		if amount <= 0.0:
+			return
 	var before := shield
-	shield = maxf(shield, amount)
+	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
 	if shield - before > 0.0:
@@ -901,7 +949,56 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 		source.on_support_or_damage(self)
 
 
+## Adds `amount` on top of the current shield (the stacking shields: Blink's
+## shell, Hull Plating, debris, Debris Field and Paired payouts), up to `cap`
+## in all. Shield cuts and the shield lock apply, and the cutter hears about
+## what they stopped. At the cap the shield just lasts longer; a cut that
+## leaves nothing doesn't refresh it. Returns the shield actually added.
+func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
+	if amount <= 0.0 or not alive:
+		return 0.0
+	var mult := shield_gain_mult()
+	var room := maxf(0.0, cap - shield)
+	if room <= 0.0:
+		if mult > 0.0:
+			shield_time = maxf(shield_time, duration)
+		return 0.0
+	var raw := minf(amount, room)
+	var gained := minf(amount * mult, room)
+	if gained < raw:
+		_note_cut(raw - gained, true)
+	if gained <= 0.0:
+		return 0.0
+	shield += gained
+	shield_time = maxf(shield_time, duration)
+	MatchStats.record_shield(source, self, gained)
+	if show:
+		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": gained})
+	if linked_time > 0.0 and not _echoing:
+		# Paired: Ansible's Linked ally gets a share, as with grant_shield.
+		# The guard stops two paired Voyagers echoing back and forth.
+		_echoing = true
+		CrewPassives.echo(self, gained, "shield")
+		_echoing = false
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
+	return gained
+
+
+static var _echoing := false
+
+
 func _on_damaged(_amount: float, _source) -> void:
+	pass
+
+
+## Share of a shield gain that lands (Champion: kit shield cuts). Overridden.
+func shield_gain_mult() -> float:
+	return 1.0
+
+
+## Hears about healing or shield a cut prevented (Champion). Overridden.
+func _note_cut(_prevented: float, _shield_gain: bool) -> void:
 	pass
 
 
@@ -1243,6 +1340,8 @@ func current_move_speed() -> float:
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
+	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
+		s *= 1.3
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s
@@ -1481,7 +1580,10 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
+	var toward := target
+	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
+		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
+	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim

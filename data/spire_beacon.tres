@@ -20,3 +20,4 @@ waves = 2
 minion_hp_mult = 1.3
 minion_damage_mult = 1.3
 reveal_radius = 14.0
+warning_seconds = 45.0

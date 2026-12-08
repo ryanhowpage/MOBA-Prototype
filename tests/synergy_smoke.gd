@@ -7,7 +7,7 @@ extends Node
 ## stun. Prints PASS/FAIL lines; exits 1 on any failure.
 
 ## Voyagers that ship before their pair bonds are designed (bonds go to Ryan for approval).
-const BONDS_PENDING := []
+const BONDS_PENDING := ["drone_druid"]
 var _failures := 0
 
 
@@ -243,7 +243,7 @@ func _run() -> void:
 	_check(fired.size() == 1, "only the partner's stun sets it up")
 
 	print("\n== Every bond's bonus reaches the stats")
-	var prop := {"attack_speed_pct": "attack_speed"}
+	var prop := {"attack_speed_pct": "attack_speed", "move_speed_pct": "move_speed"}
 	var dead := []
 	for bond in Synergies.load_all():
 		if bond.trigger == "combo":

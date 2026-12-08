@@ -1,0 +1,21 @@
+[Unit]
+Description=MOBA extra match on UDP %i
+After=network-online.target systemd-tmpfiles-setup.service
+
+[Service]
+Type=simple
+User=moba
+Group=moba
+EnvironmentFile=/etc/moba/lobby.env
+EnvironmentFile=/run/moba/%i.env
+UnsetEnvironment=LOBBY_EVENT_KEY
+ExecStartPre=/usr/bin/rm -f /run/moba/%i.drain
+ExecStart=/usr/local/bin/moba-match %i
+ExecStopPost=/usr/bin/rm -f /run/moba/%i.json /run/moba/%i.drain
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/moba/results
+ReadWritePaths=/run/moba /home/moba
+PrivateTmp=true

@@ -87,7 +87,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			outer.global_position = lane.team_point(t, dists[0])
 
 			var inner := Tower.new()
-			inner.configure(t)
+			inner.configure(t, TowerRules.INNER)
 			inner.prerequisite = outer
 			parent.add_child(inner)
 			inner.global_position = lane.team_point(t, dists[1])
@@ -109,7 +109,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		var core_towers: Array = []
 		for p in layout.core_towers:
 			var ct := Tower.new()
-			ct.configure(t)
+			ct.configure(t, TowerRules.CORE)
 			ct.prerequisite = gates
 			ct.prerequisite_any = true
 			parent.add_child(ct)

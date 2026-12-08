@@ -31,6 +31,16 @@ func _check(ok: bool, what: String) -> void:
 		_failures += 1
 
 
+## True when every monster in camp `c` is alive, at home, full health and
+## not walking back from a pull.
+func _camp_untouched(c) -> bool:
+	for m in c.monsters:
+		if not (is_instance_valid(m) and m.alive) or m.is_resetting() or m.hp < m.max_hp \
+				or Game.flat_dist(m.global_position, m.home) > 1.0:
+			return false
+	return true
+
+
 func _wait(game_seconds: float) -> void:
 	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
 
@@ -60,7 +70,7 @@ func _run() -> void:
 	_check(pits.has("salvage") and pits.has("relay"), "both objective pits exist")
 	var river_off: float = absf(pits["salvage"].x - pits["salvage"].z) + absf(pits["relay"].x - pits["relay"].z)
 	_check(river_off < 0.01 and pits["salvage"].distance_to(pits["relay"]) > 30.0, "pits sit on the river, on opposite sides of the map")
-	var camps: Array = Game.map_info["camps"]
+	var camps: Array = Game.map_info["camps"].filter(func(c): return not c is PrismKoiCamp)
 	var majors := camps.filter(func(c): return c.is_major).size()
 	var layout: MapLayout = Game.map_info["layout"]
 	var extra := layout.extra_camps.size() * 2
@@ -114,9 +124,14 @@ func _run() -> void:
 	_check(all_up, "every camp has spawned by 1:35")
 	var player: Champion = Game.player
 	var camp: JungleCamp = null
+	# Pick an untouched minor camp: a jungle bot may be fighting another one,
+	# and a monster walking home after a pull ignores our attacks.
 	for c in camps:
-		if not c.is_major and c.is_alive() and (camp == null or c.global_position.x - c.global_position.z < 0):
+		if not c.is_major and c.is_alive() and _camp_untouched(c) and (camp == null or c.global_position.x - c.global_position.z < 0):
 			camp = c
+	_check(camp != null, "an untouched minor camp is up")
+	if camp == null:
+		return
 	var mon: Monster = camp.monsters[0]
 	player.global_position = mon.home + Vector3(2.0, 0, 0)
 	player._last_pos = player.global_position
@@ -124,7 +139,10 @@ func _run() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	player.order_attack(mon)
-	await _wait(2.0)
+	# Up to 4 game seconds: a slow machine runs fewer frames per second.
+	var hit_by := Game.match_time + 4.0
+	while mon.hp >= mon.max_hp and Game.match_time < hit_by:
+		await get_tree().process_frame
 	_check(mon.hp < mon.max_hp, "the player's attacks hurt a monster (%.0f / %.0f)" % [mon.hp, mon.max_hp])
 	var mates_aggro := true
 	for m in camp.monsters:

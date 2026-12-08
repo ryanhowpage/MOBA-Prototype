@@ -36,6 +36,11 @@ static func id_of(camp) -> String:
 static func draw(canvas: CanvasItem, c: Vector2, camp) -> void:
 	var up: bool = camp.shown_up(Game.viewer_team()) if camp.has_method("shown_up") else camp.is_alive()
 	match id_of(camp):
+		"prism_koi":
+			var color := Color("b476ff")
+			color.a = 0.9 if up else 0.4
+			var pts := PackedVector2Array([c + Vector2(4, 0), c + Vector2(1, -2), c + Vector2(-2, 0), c + Vector2(-4, -2), c + Vector2(-4, 2), c + Vector2(-2, 0), c + Vector2(1, 2), c + Vector2(4, 0)])
+			canvas.draw_polyline(pts, color, 1.2)
 		"scrap_scout":
 			_scout(canvas, c, up)
 		"raider":

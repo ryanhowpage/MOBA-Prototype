@@ -10,5 +10,7 @@ results_time = 30.0
 bans_by_team_size = PackedInt32Array(0, 1, 1, 1, 2, 2)
 ban_time = 25.0
 pick_time = 30.0
+tournament_pick_time = 65.0
+tournament_reserve = 60.0
 final_time = 10.0
 bot_pick_delay = 1.0

@@ -63,6 +63,9 @@ const BETA_SERVER_PORT := 7778
 const LIVE_SERVER := "149.28.122.181"
 const LIVE_SERVER_PORT := 7777
 const CONNECT_TIMEOUT := 8.0
+## How long Host Game keeps retrying its own server. A slow or busy computer
+## can take longer than CONNECT_TIMEOUT to boot it and open the port.
+const HOST_START_TIMEOUT := 60.0
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 ## Seconds the logo takes to fade in on the first menu of a launch.
 const LOGO_FADE := 1.4
@@ -95,6 +98,8 @@ static var notice := ""
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
 var _join_box: VBoxContainer
+var _directory := preload("res://ui/match_directory.gd").new()
+static var _cli_join_checked := false
 var _address: LineEdit
 var _name: LineEdit
 var _name_hint: Label
@@ -121,6 +126,8 @@ var _single_button: Button
 var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
+## Seconds Host Game still waits for its own server to answer (-1: not hosting).
+var _host_wait_left := -1.0
 var _menu_center: CenterContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
@@ -156,6 +163,22 @@ func _setup_net() -> void:
 	_net.welcomed.connect(_on_welcomed)
 	_net.rejected.connect(_on_rejected)
 	_net.disconnected.connect(_on_disconnected)
+	if not _cli_join_checked:
+		_cli_join_checked = true
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--join=") or arg.begins_with("--spectate="):
+				var address := arg.get_slice("=", 1)
+				var split := address.rfind(":")
+				var port_text := address.substr(split + 1)
+				if split < 1 or not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+					_show_join()
+					_status.text = "Enter A Server Address And Port."
+					return
+				_address.text = address.left(split).trim_prefix("[").trim_suffix("]")
+				_port.value = int(port_text)
+				_show_join()
+				_on_connect(arg.begins_with("--spectate="))
+				return
 
 
 func _build() -> void:
@@ -248,7 +271,14 @@ func _build() -> void:
 	_join_box = VBoxContainer.new()
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
-	col.add_child(_join_box)
+	var join_scroll := ScrollContainer.new()
+	join_scroll.custom_minimum_size = Vector2(440, 360)
+	join_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(join_scroll)
+	join_scroll.add_child(_join_box)
+	_join_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	join_scroll.visible = false
+	_join_box.visibility_changed.connect(func(): join_scroll.visible = _join_box.visible)
 	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
@@ -267,6 +297,16 @@ func _build() -> void:
 	_address.custom_minimum_size = Vector2(360, 40)
 	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
 	_join_box.add_child(_address)
+	_join_box.add_child(_directory)
+	_address.text_changed.connect(_directory.set_host)
+	_directory.notice.connect(func(message: String): _status.text = message)
+	_directory.create_pressed.connect(func():
+		if not _connect.disabled and _name_ok():
+			_directory.submit(_host_map_id(), mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))))
+	_directory.selected.connect(func(port: int, match_name: String, spectate: bool):
+		if not _connect.disabled:
+			_port.value = port
+			_on_connect(spectate, match_name))
 	_join_box.add_child(_caption("Password (Only If The Server Has One)"))
 	_password = LineEdit.new()
 	_password.secret = true
@@ -518,9 +558,13 @@ func _caption(text: String) -> Label:
 
 
 func _process(delta: float) -> void:
+	if _host_wait_left >= 0.0:
+		_host_wait_left -= delta
 	if _connect_left >= 0.0:
 		_connect_left -= delta
-		if _connect_left < 0.0:
+		if _connect_left < 0.0 and _hosted_server_starting():
+			_retry_hosted()
+		elif _connect_left < 0.0:
 			_fail("Couldn't Reach %s:%d. Check The Address And Port, And That The Server Is Running." % [_address.text.strip_edges(), int(_port.value)])
 
 
@@ -663,7 +707,9 @@ func _fetch_replays() -> void:
 func _show_join() -> void:
 	_main_box.visible = false
 	_replay_box.visible = false
+	_join_box.get_parent().show()
 	_join_box.visible = true
+	_directory.set_host(_address.text)
 	_connect.disabled = false
 	_spectate.disabled = false
 	_host.disabled = false
@@ -692,9 +738,10 @@ func _name_ok() -> bool:
 	return true
 
 
-func _on_connect(spectate := false) -> void:
+func _on_connect(spectate := false, match_name := "") -> void:
 	if not _name_ok():
 		return
+	_net.match_name = match_name
 	_net.want_spectate = spectate
 	_net.join_password = _password.text
 	var address := _address.text.strip_edges()
@@ -733,19 +780,37 @@ func _on_host() -> void:
 		return
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
-	if _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed) == 0:
+	var server_pid := _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed)
+	if server_pid == 0:
 		_status.text = "Couldn't Start A Server."
 		return
 	_address.text = "127.0.0.1"
 	_save_config("127.0.0.1", port)
-	# The server takes a moment to open its port; ENet keeps retrying meanwhile.
+	# The server takes a moment to open its port; ENet keeps retrying meanwhile,
+	# and on a slow computer we reconnect until HOST_START_TIMEOUT runs out.
 	await get_tree().create_timer(1.0).timeout
+	if _net.hosted_pid != server_pid:
+		return
+	_host_wait_left = HOST_START_TIMEOUT
 	_on_connect()
 	_status.text = "Hosting On Port %d. Friends Join Your Address (LAN Or Tailscale) And Port %d.\nConnecting..." % [port, port]
 
 
+## True while our own hosted server is still booting and worth waiting for.
+func _hosted_server_starting() -> bool:
+	return _host_wait_left > 0.0 and _net.hosted_pid > 0 and OS.is_process_running(_net.hosted_pid)
+
+
+## Drops the attempt that timed out and connects to our hosted server again.
+func _retry_hosted() -> void:
+	_net.leave()
+	_on_connect()
+	_status.text = "Waiting For Your Server To Start..."
+
+
 func _on_connected() -> void:
 	_connect_left = -1.0
+	_host_wait_left = -1.0
 	_status.text = "Connected. Waiting For The Server..."
 
 
@@ -753,7 +818,10 @@ func _on_connected() -> void:
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
 	_connect_left = -1.0
-	if info.get("phase", "") == DedicatedServer.PHASE_MATCH:
+	_host_wait_left = -1.0
+	var ph: String = info.get("phase", "")
+	# Mid-match, and for spectators on the results screen, _welcome follows.
+	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
 		_status.text = "Joining The Match In Progress..."
 		return
 	get_tree().change_scene_to_file(LOBBY_SCENE)
@@ -768,7 +836,9 @@ func _on_rejected(reason: String) -> void:
 
 
 func _on_disconnected() -> void:
-	if _join_box.visible:
+	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
+		_retry_hosted()
+	elif _join_box.visible:
 		_fail("Disconnected From The Server.")
 
 
@@ -780,6 +850,7 @@ func _fail(message: String) -> void:
 
 func _cancel_connect() -> void:
 	_connect_left = -1.0
+	_host_wait_left = -1.0
 	if _net != null:
 		_net.leave()
 		_net.stop_local_server()

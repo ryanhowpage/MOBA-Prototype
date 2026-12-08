@@ -53,6 +53,9 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
+## (Overwatch shortened it) moves the existing warning instead of adding one.
+var _strikes := {}
 ## Sight caps on our team's units (net id -> meters), from the private state.
 var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
@@ -118,13 +121,6 @@ func _boot() -> void:
 			n.free()
 		elif n is JungleCamp:
 			n.data = null
-	# The Relay gate arena deck: offline TeamSystems builds it, which a client
-	# doesn't run. It draws the floor, walls and exit portals and sets
-	# Game.arena_rect, which movement orders and the camera clamp to.
-	if Game.map_id != MatchSetup.MAP_SPIRE and Game.mode_rules().relay_gate:
-		var arena := RelayArena.new()
-		arena.setup(TEAM_RULES)
-		add_child(arena)
 	# A spectator is sent every unit, so team vision is worked out here with
 	# the offline rules; a player's comes from what the server sends.
 	var vision = Vision.new() if watching else ClientVision.new()
@@ -163,11 +159,21 @@ func _boot() -> void:
 	_apply_roster(net.last_roster)
 	if watching:
 		_build_spectator_view()
+		# Delayed spectators (never referees) see when play will appear; a
+		# server notice sent with the welcome would arrive before this scene.
+		if _spec_hud != null and net.display_spectator_delay > 0.0 and not bool(net.lobby.get("referee", false)) \
+				and net.winner_team < 0:
+			_spec_hud.notice("Spectator delay is on: the match appears in %d s." % ceili(net.display_spectator_delay), DarkRelay.UI_LINE)
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	var banner := PauseBanner.new()
 	banner.net = net
 	add_child(banner)
+	if not watching and not net.replaying:
+		var vote_box := SurrenderBanner.new()
+		vote_box.net = net
+		vote_box.scene = self
+		add_child(vote_box)
 	_started = true
 	if not net.replaying:
 		net.send_loaded()
@@ -194,6 +200,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
 		net.send_pause(not Game.paused)
+	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
+		get_viewport().set_input_as_handled()
+		if Keybinds.pressed(event, "surrender"):
+			surrender()
+		else:
+			_vote_surrender(false)
+
+
+## Ctrl+F or Settings > Surrender: start a surrender vote for our team, or
+## vote yes on the one running. The server checks the rules
+## (data/surrender_rules.tres) and says why not.
+func surrender() -> void:
+	_vote_surrender(true)
+
+
+func _vote_surrender(yes: bool) -> void:
+	if Game.game_over or net.replaying or Game.spectating:
+		return
+	net.send_surrender(yes)
+
+
+## Settings shows Surrender only for a player in a running match.
+func can_surrender() -> bool:
+	return not Game.game_over and not Game.spectating and net != null and not net.replaying \
+		and not Game.is_eliminated(net.my_team)
 
 
 ## Settings > Leave Match: leave the server and go to the main menu. If the
@@ -272,6 +303,8 @@ func _process(delta: float) -> void:
 				u.reset_model_motion()
 		else:
 			u.global_position = u.global_position.lerp(t, k)
+		if Game.paused:
+			continue
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
@@ -279,7 +312,7 @@ func _process(delta: float) -> void:
 		elif u is Champion and not u.alive:
 			# Puppets don't simulate: count a dead Voyager's respawn down here
 			# (the scoreboard and spectator HUD show it).
-			if not Game.is_eliminated(u.team) and not Game.paused:
+			if not Game.is_eliminated(u.team):
 				u.respawn_left = maxf(0.0, u.respawn_left - delta)
 				# An enemy respawning in our fog gets no snapshot to say so:
 				# count it alive again (fog still hides it until it's seen).
@@ -312,6 +345,8 @@ func _move_player(delta: float) -> void:
 		me.predict_step(delta)
 	elif me.can_predict_chase():
 		me.predict_chase_step(delta)
+	if not Game.paused and not Game.game_over and me.move_speed > 0.0:
+		me._collide_with_units(delta)
 	# A dash or knockback is the server's alone: catch up with it quickly so
 	# it doesn't look sluggish on our screen.
 	var rate := CORRECTION_FAST if me.dashing or me.knocked or _correction.length() > 1.5 else CORRECTION
@@ -325,7 +360,7 @@ func _move_player(delta: float) -> void:
 	_history.append([now, me.global_position])
 	while _history.size() > 2 and now - _history[0][0] > HISTORY_TIME * 1000000.0:
 		_history.pop_front()
-	if me.recall_left > 0.0:
+	if me.recall_left > 0.0 and not Game.paused:
 		me.recall_left = maxf(0.0, me.recall_left - delta)
 
 
@@ -399,15 +434,35 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"allied_hauler":
+			u = AlliedHauler.new()
+			u.configure_ship(team, d.max_hp)
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
+		"truss":
+			u = TrussBuild.new()
+			var life := float(d.get("life", -1.0))
+			u.configure(team, str(d.get("role", "turret")), d.max_hp, life if life >= 0.0 else INF)
+			u.sight_radius = float(d.get("sight", u.sight_radius))
+			if float(d.get("fr", 0.0)) > 0.0:
+				u.ability = AbilityData.new()
+				u.ability.field_radius = float(d.fr)
+		"mine":
+			var ma := AbilityData.new()
+			ma.mine_life = float(d.get("max_life", 60.0))
+			ma.trigger_radius = float(d.get("tr", 1.2))
+			ma.arm_time = 0.0
+			u = TripwireMine.new()
+			u.setup(team, null, ma, true)
+			u.life = float(d.get("life", ma.mine_life))
 		"shelter":
 			u = ShelterDome.new()
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
-			u.configure(team)
+			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
 			u = FountainTurret.new()
@@ -581,6 +636,9 @@ func _on_watch(state: Dictionary) -> void:
 		var u = _units[id]
 		if not is_instance_valid(u):
 			continue
+		# Older recordings have only the countdown started by the death event.
+		if u is Champion and state.has("respawns"):
+			u.respawn_left = float(state.respawns.get(id, 0.0))
 		if state.has("reveals"):
 			var times: Array = state.reveals.get(id, [0.0, 0.0, 0.0])
 			u.reveal_team_until = times
@@ -589,6 +647,7 @@ func _on_watch(state: Dictionary) -> void:
 			u.sight_cap_time = 1.0 if _sight_caps.has(id) else 0.0
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
+	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
 	_apply_reactor(state.get("reactor", {}))
@@ -658,6 +717,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
+		if u is Monster and u.model_id() == "prism_koi":
+			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
 		var flags2: int = r[10] if r.size() > 10 else 0
 		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
@@ -719,6 +780,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if r.size() > 11 and VelaKit.owns(u):
+					u.vela_sail_ready = (int(r[11]) & 1) != 0
+					u.vela_remote_solar = (int(r[11]) & 2) != 0
+				elif r.size() > 11 and RocheKit.owns(u):
+					u.roche_bank = float(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -845,6 +911,8 @@ func _apply_private(me: Dictionary) -> void:
 		return
 	var c := player
 	var restat := false
+	c.stealthed = bool(me.get("stealthed", false))
+	c.collision_teams = int(me.get("collision_teams", 0))
 	c.passive_stacks = int(me.get("stacks", 0))
 	c.passive_stack_left = float(me.get("sleft", 0.0))
 	c.attack_counter = int(me.get("acount", 0))
@@ -867,12 +935,19 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_breach_surges(me.get("breach_surges", {}))
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
+	_apply_broods(me.get("broods", {}))
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
+	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
+	if me.has("druid_brood") and not awaiting_shift:
+		c.pending_brood_shift = 0
+		DroneDruidKit.shift(c, int(me.druid_brood))
+		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
 	for k in me.cooldowns:
-		c.cooldowns[k] = me.cooldowns[k]
+		if not awaiting_shift or k not in ["Q", "R"]:
+			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
 		restat = true
@@ -882,6 +957,26 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("paint_n") and PayloadKit.owns(c):
+		c.attack_counter = int(me.paint_n)
+		c.payload_paint_left = int(me.get("paint_left", 0))
+		var rc := float(me.get("paint_rc", 0.0))
+		if rc > Game.match_time and c.payload_paint_left > 0:
+			c._recast_until["Q"] = rc
+		else:
+			c._recast_until.erase("Q")
+		# Overwatch: attack speed on the client's own copy too.
+		var w: AbilityData = c.abilities.get("W")
+		var watch_end := float(me.get("watch_end", 0.0))
+		if w != null and w.kind == "overwatch":
+			if watch_end > Game.match_time:
+				restat = restat or not c.timed_stats.has("overwatch")
+				c.timed_stats["overwatch"] = {"until": watch_end, "stats": {"attack_speed_pct": w.attack_speed_pct}}
+			elif c.timed_stats.erase("overwatch"):
+				restat = true
+	if me.has("orbit_ready") and DrogueKit.owns(c):
+		c.drogue_combat_at = -100.0 if me.orbit_ready else Game.match_time
+		c.drogue_blackout = bool(me.get("blackout", false))
 	if me.has("tally") and StrafeKit.owns(c):
 		restat = restat or c.strafe_tally != int(me.tally)
 		c.strafe_tally = int(me.tally)
@@ -896,6 +991,18 @@ func _apply_private(me: Dictionary) -> void:
 				c.timed_stats[a.kind] = {"until": ends, "stats": bonus}
 			elif c.timed_stats.erase(a.kind):
 				restat = true
+	if me.has("tide_bank") and RocheKit.owns(c):
+		c.roche_bank = float(me.tide_bank)
+	if me.has("sail") and VelaKit.owns(c):
+		# Vela: Full Sail and Solar Sail drive her reach and move speed, which
+		# the client's range ring and walk prediction read.
+		c.vela_sail_ready = bool(me.sail)
+		c.vela_solar_stacks = int(me.solar)
+		var solar_end := float(me.solar_end)
+		if solar_end > Game.match_time:
+			c.timed_stats[VelaKit.SOLAR_KEY] = {"until": solar_end, "stats": {}}
+		else:
+			c.timed_stats.erase(VelaKit.SOLAR_KEY)
 	var corona = me.get("corona", null)
 	if corona is Dictionary and float(corona.get("until", 0.0)) > Game.match_time:
 		restat = restat or not c.timed_stats.has("solstice_corona")
@@ -1183,6 +1290,12 @@ func _on_effects(effects: Array) -> void:
 				add_child(cone)
 				cone.global_position = Vector3(fx.x, 0.0, fx.z)
 			"dstrike":
+				var sid: int = int(fx.get("sid", 0))
+				var known = _strikes.get(sid) if sid != 0 else null
+				if known != null and is_instance_valid(known) and not known._landed:
+					# Resent after Overwatch cut its delay: land at the new time.
+					known.delay = known._time + float(fx.get("dl", 0.5))
+					continue
 				var ds := DelayedStrike.new()
 				ds.team = fx.team
 				ds.mode = "unit" if fx.get("unit", false) else "point"
@@ -1199,6 +1312,11 @@ func _on_effects(effects: Array) -> void:
 					continue
 				add_child(ds)
 				ds.global_position = Vector3(fx.x, 0.0, fx.z)
+				if sid != 0:
+					for k in _strikes.keys():
+						if not is_instance_valid(_strikes[k]):
+							_strikes.erase(k)
+					_strikes[sid] = ds
 			"beam":
 				var bm := BeamEffect.new()
 				bm.team = fx.team
@@ -1250,6 +1368,7 @@ func _on_effects(effects: Array) -> void:
 				c.radius = fx.r
 				c.delay = fx.delay
 				c.duration = fx.dur
+				c.spent = fx.get("sp", false)
 				c.fx_style = fx.get("st", "")
 				c.caster = _units.get(fx.get("src", 0))
 				c.target = _units.get(fx.get("dst", 0))
@@ -1258,7 +1377,7 @@ func _on_effects(effects: Array) -> void:
 					c.ability.radius = fx.sr
 				c.visual_only = true
 				add_child(c)
-				if not (c.kind in ["wall", "fence"]):
+				if not (c.kind in ["wall", "fence", "blast"]):
 					c.global_position = Vector3(fx.x, 0.0, fx.z)
 			"line":
 				var l := LineHazard.new()
@@ -1432,6 +1551,34 @@ func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -
 	Pings.ensure().show_remote(type, pos, sender, label)
 
 
+var _brood_minions := {}
+
+func _apply_broods(states: Dictionary) -> void:
+	for id in _brood_minions:
+		if not states.has(id) and is_instance_valid(_units.get(id)):
+			var m = _units[id]
+			m.druid_buff_until = 0.0
+			m.druid_claim_until = 0.0
+			m.druid_focus_until = 0.0
+			m.druid_focus_target = null
+			m.druid_claim_owner = null
+	_brood_minions.clear()
+	for id in states:
+		var u = _units.get(id)
+		var row: Array = states[id]
+		if u is Champion and u != player:
+			DroneDruidKit.shift(u, int(row[0]))
+		elif u is Minion:
+			_brood_minions[id] = true
+			u.druid_buff_until = row[0]
+			u.druid_claim_until = row[1]
+			u.druid_focus_until = row[2]
+			u.druid_focus_target = _units.get(row[3])
+			if is_instance_valid(u.druid_focus_target):
+				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
+			u.druid_claim_owner = _units.get(row[4])
+
+
 func _apply_zerus(states: Dictionary) -> void:
 	for id in states:
 		var c = _units.get(id)
@@ -1440,6 +1587,14 @@ func _apply_zerus(states: Dictionary) -> void:
 
 
 func _on_props(props: Dictionary) -> void:
+	var koi: Array = Game.map_info.get("koi", [])
+	var states: Array = props.get("koi", [])
+	for i in mini(koi.size(), states.size()):
+		var c: PrismKoiCamp = koi[i]
+		c.owner_team = states[i][0]
+		c.current_until = states[i][1]
+		c.beacon_until = states[i][2]
+		c.death_spot = states[i][3]
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
@@ -1588,6 +1743,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 # ------------------------------------------------------------ match flow
 
 func _on_match_over(winner_team: int) -> void:
+	Game.match_time = net.final_match_seconds
 	Game.end_match(winner_team)
 
 

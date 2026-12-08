@@ -12,6 +12,7 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Item Gold Ledger | `ledger/` | `const ITEMS=[...]` is built from `data/items/*.tres`. |
 | DEV Item Codex | `item-codex/` | Data in `<script id="data" type="application/json">`. |
 | DEV Voyager Codex | `voyager-codex/` | Same pattern. |
+| Voyager Changelist | `changelist/` | Every Voyager's changes from the LIVE and DEV patch notes, with buff / nerf / adjustment / rework counts. `changes.json` is rebuilt by `gen/changelist_data.py` on each build (needs full git history for LIVE marks and the git trail; falls back to the committed copy). |
 | Build Creator | `build-creator/` | Same pattern. Saves builds in localStorage. |
 | New Item Form | `new-item/` | Needs "Send To Claude" (below). |
 | New Voyager Form | `new-voyager/` | Needs "Send To Claude". |

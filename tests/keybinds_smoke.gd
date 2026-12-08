@@ -16,6 +16,9 @@ extends Node
 ##    clears; "Reset all" needs two clicks; keys don't leak to the match.
 ## 7. In a match: remapped keys learn a rank, open the shop and fire a spell,
 ##    and the controls reminder and item bar show the new keys.
+## 8. Spectator keys: their own section and scope (defaults 1-0, Space, V,
+##    Tab, WASD...), rebinding the player's keys leaves them alone, and the
+##    spectator's Ctrl+Shift+wheel zoom range.
 ## Saves go to a scratch file, never the player's own keybinds.cfg.
 ## Exits 1 on any failure.
 
@@ -101,8 +104,52 @@ func _run() -> void:
 	_check(Keybinds.pressed(_ev(KEY_Q, false, true), "ability_q"), "Shift+Q still casts Q")
 	_check(not Keybinds.pressed(_ev(KEY_Q, false, false, false), "ability_q"), "a release isn't a press")
 
+	print("\n== Spectator keys")
+	_check(Keybinds.label("spectate_follow_1") == "1" and Keybinds.label("spectate_follow_10") == "0"
+			and Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_free_camera") == "Space"
+			and Keybinds.label("spectate_scoreboard") == "Tab" and Keybinds.labels("spectate_pan_up").contains("W"),
+			"spectate defaults are the old hotkeys (1-0, Space, V, Tab, WASD)")
+	_check(Keybinds.label("spectate_broadcast") == "B" and Keybinds.scope_of("spectate_broadcast") == "spectate",
+			"B switches the broadcast overlay, in the Spectator keys")
+	_check(Keybinds.scope_of("spectate_vision") == "spectate" and Keybinds.conflict("spectate_vision", Keybinds.binding("ping")) == "",
+			"spectate keys are their own scope: V is vision and ping without a clash")
+	Keybinds.bind("ping", 0, _ev(KEY_J), false)
+	Keybinds.bind("scoreboard", 0, _ev(KEY_K), false)
+	_check(Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_scoreboard") == "Tab",
+			"rebinding the player's ping and scoreboard leaves the spectator's keys alone")
+	var note := Keybinds.bind("spectate_vision", 0, _ev(KEY_J), false)
+	_check(_phys("spectate_vision") == KEY_J and _phys("ping") == KEY_J and note == "",
+			"a spectate key can take a key the player uses (%s)" % note)
+	note = Keybinds.bind("spectate_director", 0, _ev(KEY_J), false)
+	_check(_phys("spectate_director") == KEY_J and _phys("spectate_vision") == KEY_O and note.contains("Vision"),
+			"two spectate keys swap like any other (%s)" % note)
+	_check(Keybinds.pressed(_ev(KEY_J), "spectate_director") and not Keybinds.pressed(_ev(KEY_J), "spectate_vision"),
+			"the swapped key presses the new action")
+	for a in ["ping", "scoreboard", "spectate_vision", "spectate_director"]:
+		Keybinds.reset_action(a, false)
+	_check(_phys("spectate_vision") == KEY_V and _phys("ping") == KEY_V and _phys("spectate_director") == KEY_O, "reset puts V and O back")
+	var wide_in := CameraRig.zoom_after(1.0, -1, true)
+	var far := 1.0
+	for i in 40:
+		far = CameraRig.zoom_after(far, 1, true)
+	var near := 1.0
+	for i in 40:
+		near = CameraRig.zoom_after(near, -1, true)
+	_check(wide_in < 1.0 and far == CameraRig.SPECTATOR_ZOOM.y and near == CameraRig.SPECTATOR_ZOOM.x
+			and far > CameraRig.ZOOM_RANGE.y and near < CameraRig.ZOOM_RANGE.x,
+			"Ctrl+Shift+wheel zooms %.2f to %.2f, past the wheel's %.2f to %.2f" % [near, far, CameraRig.ZOOM_RANGE.x, CameraRig.ZOOM_RANGE.y])
+	_check(is_equal_approx(CameraRig.zoom_after(far, -1, false), far - 0.08) and CameraRig.zoom_after(far, 1, false) == far
+			and CameraRig.zoom_after(1.5, 1, false) == 1.5, "the plain wheel steps from a wide zoom without snapping back")
+	var side := InputEventMouseButton.new()
+	side.button_index = MOUSE_BUTTON_WHEEL_LEFT
+	side.shift_pressed = true
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_WHEEL_UP
+	_check(CameraRig.wheel_zoom_step(side) == -1 and CameraRig.wheel_zoom_step(up) == -1,
+			"Shift+wheel arriving as a sideways wheel still zooms")
+
 	print("\n== Conflicts")
-	var note := Keybinds.bind("spell_1", 0, _ev(KEY_F), false)
+	note = Keybinds.bind("spell_1", 0, _ev(KEY_F), false)
 	_check(_phys("spell_1") == KEY_F and _phys("spell_2") == KEY_D, "F on spell 1 swaps spell 2 to D")
 	_check(note.contains("Utility spell 2") and note.contains("D"), "the swap is explained (%s)" % note)
 	note = Keybinds.bind("ability_q", 1, _ev(KEY_K), false)
@@ -192,8 +239,8 @@ func _menu_checks() -> void:
 	for row in Keybinds.rows():
 		if not groups.has(row[2]):
 			groups.append(row[2])
-	_check(groups.has("Abilities") and groups.has("Camera") and groups.has("Leveling, talents and stats") and groups.has("Interface"),
-			"grouped: abilities, leveling and talents, spells and items, camera, interface")
+	_check(groups.has("Abilities") and groups.has("Camera") and groups.has("Leveling, talents and stats") and groups.has("Interface") and groups.has("Spectator"),
+			"grouped: abilities, leveling and talents, spells and items, camera, interface, spectator")
 	var q_btn: Button = menu._rows["ability_q"]["buttons"][0]
 	_check(q_btn.text == "Q", "the Q row shows Q (%s)" % q_btn.text)
 	q_btn.pressed.emit()

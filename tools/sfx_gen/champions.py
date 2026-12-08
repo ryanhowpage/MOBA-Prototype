@@ -444,6 +444,32 @@ def m_clockwork(P, s):  # Epoch: a brass escapement tick-tock with a small glass
     return mix(tick * 0.6, at(tock * 0.5, 0.11), at(ping, 0.02))
 
 
+def m_corona(P, s):  # Umbra: a low eclipse hum with a bright gold shimmer on top
+    d = 0.3
+    hum = osc(np.full(int(SR * d), 70.0), shape="sine") * env(int(SR * d), 0.03, 0.1, 0.6, 0.12) * 0.5
+    shim = fm(np.full(int(SR * d), 2400.0), 1.5, 0.8) * env(int(SR * d), 0.02, 0.1, 0.4, 0.12) * 0.12
+    return mix(hum, shim)
+
+
+def m_scrap(P, s):  # Kessler: tumbling scrap clinks with a magnetic hum
+    clink = lambda f, g: fm(np.full(int(SR * 0.09), f), 2.7, 1.2) * perc(int(SR * 0.09), decay=0.025) * g
+    hum = osc(np.full(int(SR * 0.25), 120.0), shape="saw") * env(int(SR * 0.25), 0.02, 0.1, 0.5, 0.1) * 0.06
+    return mix(hum, clink(2100.0, 0.35), at(clink(2900.0, 0.28), 0.07), at(clink(1700.0, 0.25), 0.15))
+def m_designator(P, s):  # Payload: a laser designator lock chirp and an uplink blip from orbit
+    n = int(SR * 0.12)
+    chirp = osc(sweep(1800, 3600, 0.12), shape="sine") * env(n, 0.003, 0.05, 0.4, 0.04) * 0.5
+    blip = osc(np.full(int(SR * 0.05), 4200.0), shape="square", pw=0.3) * env(int(SR * 0.05), 0.002, 0.02, 0.5, 0.02) * 0.15
+    return mix(chirp, at(blip, 0.13), at(blip * 0.7, 0.2))
+
+
+def m_reentry(P, s):  # Drogue: a scorching re-entry rush with ember crackle and chute cloth flap
+    d = 0.35
+    rush = bandpass(noise(d), sweep(600, 2400, d), sweep(2500, 7000, d)) * env(int(SR * d), 0.02, 0.15, 0.4, 0.12) * 0.45
+    crackle = mix(*[at(bandpass(noise(0.012), 3000, 9000) * perc(int(SR * 0.012), decay=0.003) * 0.4, 0.03 + 0.041 * k + 0.013 * (k % 3)) for k in range(7)])
+    flap = lp2(noise(0.08), 900) * perc(int(SR * 0.08), decay=0.02) * 0.5
+    return mix(rush, crackle, at(flap, 0.26))
+
+
 def _epoch_bell(f, d, decay):
     """A struck bell at fundamental f: inharmonic partials, the high ones
     dying first, so it rings rather than beeps."""
@@ -576,6 +602,10 @@ PROFILES = {
     "epoch":    dict(pitch=1.0, wave="fm", fmr=3.5, band=(2500, 9000), grit=0, tail=0.35, motif=m_clockwork, mg=0.85),
     "orrery":   dict(pitch=0.9, wave="fm", fmr=2.0, band=(1500, 6000), grit=0, tail=0.3, motif=m_orbits, mg=0.9),
     "strafe":   dict(pitch=1.0, wave="square", band=(1500, 7000), grit=3, tail=0.12, motif=m_smg, mg=0.8),
+    "umbra":    dict(pitch=0.6, wave="fm", fmr=1.5, band=(300, 3500), grit=1, tail=0.4, motif=m_corona, mg=0.85),
+    "kessler":  dict(pitch=1.0, wave="fm", fmr=2.7, band=(1200, 8000), grit=2, tail=0.25, motif=m_scrap, mg=0.85),
+    "payload":  dict(pitch=1.1, wave="fm", fmr=2.4, band=(1800, 8000), grit=2, tail=0.25, motif=m_designator, mg=0.85),
+    "drogue":   dict(pitch=0.7, wave="saw", band=(600, 4500), grit=4, tail=0.2, motif=m_reentry, mg=0.85),
 }
 
 
@@ -1700,6 +1730,238 @@ OWN_ATTACK["strafe"] = a_strafe_right
 OWN_DEATH["strafe"] = d_strafe
 
 
+# ---- Umbra (Drifter eclipse Warden) and Kessler (Kestrel debris Mage)
+
+def _crackle(d, n, lo=3000, hi=9000, g=0.4):
+    return mix(*[at(bandpass(noise(0.012), lo, hi) * perc(int(SR * 0.012), decay=0.003) * g, d * k / n + 0.007 * (k % 3)) for k in range(n)])
+
+
+def k_umbra_corona_snap(P, d):  # Corona Snap: a backhand whoosh into a solar crackle snap
+    whoosh = bandpass(noise(0.18), sweep(500, 2500, 0.18), sweep(1500, 6000, 0.18)) * env(int(SR * 0.18), 0.03, 0.08, 0.4, 0.05) * 0.4
+    snap = mix(osc(sweep(300, 70, 0.15), shape="sine") * perc(int(SR * 0.15), decay=0.04) * 0.8,
+               bandpass(noise(0.05), 1500, 8000) * perc(int(SR * 0.05), decay=0.01) * 0.6)
+    return mix(whoosh, at(snap, 0.15), at(_crackle(0.25, 8), 0.17))
+
+
+def k_umbra_totality(P, d):  # Totality: a deep gong with a bright shimmer as the shield splits
+    n = int(SR * 1.2)
+    gong = mix(fm(np.full(n, 110.0), 1.41, 1.6) * perc(n, decay=0.45) * 0.5, osc(np.full(n, 55.0), shape="sine") * perc(n, decay=0.5) * 0.4)
+    shim = fm(sweep(1800, 3200, 0.7), 2.0, 0.6) * env(int(SR * 0.7), 0.05, 0.2, 0.4, 0.3) * 0.15
+    return mix(gong, at(shim, 0.05))
+
+
+def k_umbra_eclipse_step(P, d):  # Eclipse Step: a whoosh into shadow, a muffled thud on arrival
+    thud = lp2(mix(osc(sweep(160, 45, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.07), noise(0.1) * perc(int(SR * 0.1), decay=0.02) * 0.5), 900)
+    return mix(k_dash(P, 0.3) * 0.8, at(thud, 0.26))
+
+
+def k_umbra_full_eclipse(P, d):  # Full Eclipse: a sucked-in silence, then a heavy boom and a ringing rim
+    suck = bandpass(noise(0.5), sweep(6000, 300, 0.5), sweep(9000, 800, 0.5)) * env(int(SR * 0.5), 0.3, 0.1, 0.6, 0.08) * 0.3
+    boom = mix(osc(sweep(90, 26, 1.2), shape="sine") * perc(int(SR * 1.2), decay=0.45) * 1.1,
+               bandpass(noise(0.7), 80, 1800) * perc(int(SR * 0.7), decay=0.25) * 0.7)
+    rim = fm(np.full(int(SR * 1.3), 660.0), 1.5, 1.0) * perc(int(SR * 1.3), decay=0.5) * 0.12
+    return mix(suck, at(boom, 0.62), at(rim, 0.64))
+
+
+def a_umbra(P):  # Umbra's gauntlet strike: a heavy plated punch with a faint corona fizz
+    hit = mix(osc(sweep(200, 60, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.035) * 0.8,
+              bandpass(noise(0.05), 600, 4000) * perc(int(SR * 0.05), decay=0.01) * 0.5)
+    return space(mix(hit, at(_crackle(0.1, 3, g=0.25), 0.02)), P["tail"], 0.8)
+
+
+def p_umbra_passive(P):  # Penumbra: a low hum that rises as the Eclipse shield builds
+    d = 0.9
+    hum = osc(sweep(60, 120, d), shape="sine") * env(int(SR * d), 0.2, 0.2, 0.6, 0.3) * 0.45
+    shim = fm(sweep(1600, 2600, d), 1.5, 0.5) * env(int(SR * d), 0.3, 0.2, 0.4, 0.3) * 0.08
+    return space(mix(hum, shim), 0.2, 0.6)
+
+
+def d_umbra(P):  # Umbra's death: the corona flickers out and he sinks into shadow
+    flick = mix(*[at(fm(np.full(int(SR * 0.08), 2200.0 - 300 * k), 1.5, 0.8) * perc(int(SR * 0.08), decay=0.03) * (0.25 - 0.04 * k), 0.1 * k) for k in range(5)])
+    sink = V(P, sweep(220, 40, 1.0)) * env(int(SR * 1.0), 0.01, 0.4, 0.3, 0.4) * 0.3
+    thud = osc(sweep(120, 35, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.12) * 0.7
+    return space(mix(flick, at(sink, 0.2), at(thud, 0.75)), P["tail"] + 0.1, 1.2)
+
+
+def k_kessler_shrapnel(P, d):  # Shrapnel Burst: a rising whistle, then a crunching burst of scrap
+    whistle = osc(sweep(900, 2600, 0.4), shape="sine") * env(int(SR * 0.4), 0.05, 0.1, 0.6, 0.02) * 0.2
+    burst = mix(bandpass(noise(0.3), 800, 7000) * perc(int(SR * 0.3), decay=0.07) * 0.7,
+                osc(sweep(160, 50, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.09) * 0.7, _crackle(0.3, 10, 2000, 8000, 0.35))
+    return mix(whistle, at(burst, 0.4))
+
+
+def k_kessler_debris_field(P, d):  # Debris Field: a grinding metal swirl that spins up and settles
+    dd = 0.9
+    swirl = bandpass(noise(dd), 900, 5000) * env(int(SR * dd), 0.1, 0.3, 0.5, 0.3) * (0.6 + 0.4 * np.sin(np.linspace(0, 40, int(SR * dd)))) * 0.35
+    grind = osc(sweep(90, 140, dd), shape="saw") * env(int(SR * dd), 0.1, 0.3, 0.5, 0.3) * 0.08
+    return mix(swirl, grind, at(m_scrap(P, 1.0) * 0.6, 0.15))
+
+
+def k_kessler_clear_orbit(P, d):  # Clear Orbit: a magnetic snap, then a shield hum
+    snap = mix(bandpass(noise(0.03), 2500, 10000) * perc(int(SR * 0.03), decay=0.006) * 0.8,
+               osc(sweep(1600, 500, 0.06), shape="tri") * perc(int(SR * 0.06), decay=0.015) * 0.4)
+    hum = fm(np.full(int(SR * 0.6), 330.0), 2.0, 0.7) * env(int(SR * 0.6), 0.05, 0.2, 0.5, 0.25) * 0.2
+    return mix(snap, at(hum, 0.04))
+
+
+def k_kessler_syndrome(P, d):  # Kessler Syndrome: a glove clap, then a crack per bounce rising in pitch
+    clap = mix(bandpass(noise(0.04), 1000, 6000) * perc(int(SR * 0.04), decay=0.008) * 0.8,
+               osc(sweep(400, 120, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.02) * 0.5)
+    crack = lambda f: mix(bandpass(noise(0.05), 2000, 11000) * perc(int(SR * 0.05), decay=0.01) * 0.6,
+                          fm(np.full(int(SR * 0.12), f), 2.7, 1.0) * perc(int(SR * 0.12), decay=0.04) * 0.2)
+    return mix(clap, *[at(crack(700.0 * 1.18 ** k), 0.12 + 0.17 * k) for k in range(5)])
+
+
+def a_kessler(P):  # Kessler's scrap bolt: a magnetic flick and a small metal ping
+    flick = osc(sweep(2400, 900, 0.07), shape="sine") * perc(int(SR * 0.07), decay=0.02) * 0.35
+    ping = fm(np.full(int(SR * 0.1), 2600.0), 2.7, 1.0) * perc(int(SR * 0.1), decay=0.03) * 0.25
+    return space(mix(flick, at(ping, 0.02), bandpass(noise(0.03), 2000, 8000) * perc(int(SR * 0.03), decay=0.006) * 0.3), P["tail"], 0.8)
+
+
+def p_kessler_passive(P):  # Cascade: a metallic clink as a shard joins her orbit
+    return space(m_scrap(P, 1.0), 0.15, 0.6)
+
+
+def d_kessler(P):  # Kessler's death: the scrap ring scatters and clatters down, the glove hum dies
+    clat = mix(*[at(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.012) * 0.5, 0.05 + 0.09 * k + 0.02 * (k % 2)) for k in range(7)])
+    hum = osc(sweep(140, 40, 0.9), shape="saw") * env(int(SR * 0.9), 0.01, 0.3, 0.4, 0.4) * 0.08
+    thud = osc(sweep(120, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.6
+    return space(mix(hum, clat, at(thud, 0.7)), P["tail"] + 0.15, 1.2)
+
+
+OWN_ABILITIES["umbra"] = {"Q": (k_umbra_corona_snap, 0.5), "W": (k_umbra_totality, 1.2), "E": (k_umbra_eclipse_step, 0.6), "R": (k_umbra_full_eclipse, 2.0)}
+OWN_ABILITIES["kessler"] = {"Q": (k_kessler_shrapnel, 0.8), "W": (k_kessler_debris_field, 0.9), "E": (k_kessler_clear_orbit, 0.7), "R": (k_kessler_syndrome, 1.2)}
+OWN_ATTACK["umbra"] = a_umbra
+OWN_ATTACK["kessler"] = a_kessler
+OWN_DEATH["umbra"] = d_umbra
+OWN_DEATH["kessler"] = d_kessler
+# ---- Payload (Kestrel orbital spotter) and Drogue (Drifter drop-pod assassin)
+
+def _whistle_thump(P, d=0.7, f0=2600, f1=500, boom=1.0):
+    """An incoming round: a falling whistle, then a thump with a dirt spray."""
+    w = osc(sweep(f0, f1, d * 0.6), shape="sine") * env(int(SR * d * 0.6), 0.05, 0.1, 0.6, 0.05) * 0.25
+    thump = osc(sweep(140, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * boom
+    dirt = bandpass(noise(0.3), 400, 3000) * perc(int(SR * 0.3), decay=0.08) * 0.5 * boom
+    return mix(w, at(mix(thump, dirt), d * 0.6))
+
+
+def k_payload_paint(P, d):  # Paint: a designator lock tone, a beam flick, a distant strike
+    lock = osc(sweep(2200, 3300, 0.1), shape="sine") * env(int(SR * 0.1), 0.003, 0.04, 0.5, 0.03) * 0.5
+    flick = bandpass(noise(0.05), 3000, 9000) * perc(int(SR * 0.05), decay=0.01) * 0.4
+    return mix(lock, at(flick, 0.08), at(_whistle_thump(P, 0.6, boom=0.6), 0.25))
+
+
+def k_payload_overwatch(P, d):  # Overwatch: the mast extends with a servo, uplink handshake beeps
+    servo = V(P, sweep(300, 900, 0.3)) * env(int(SR * 0.3), 0.02, 0.1, 0.5, 0.1) * 0.25
+    beep = lambda f: osc(np.full(int(SR * 0.07), f), shape="square", pw=0.4) * env(int(SR * 0.07), 0.002, 0.03, 0.6, 0.02) * 0.22
+    return mix(servo, at(beep(1600.0), 0.28), at(beep(2400.0), 0.38), at(beep(3200.0), 0.48), at(beep(3200.0), 0.56))
+
+
+def k_payload_evac(P, d):  # Evac: a boot skid into a dive roll, then a smoke canister pop and hiss
+    skid = bandpass(noise(0.2), 600, sweep(4000, 1200, 0.2)) * env(int(SR * 0.2), 0.005, 0.1, 0.3, 0.08) * 0.5
+    roll = k_dash(P, 0.3) * 0.7
+    pop = mix(osc(sweep(500, 120, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.02) * 0.8,
+              bandpass(noise(0.04), 1000, 5000) * perc(int(SR * 0.04), decay=0.008) * 0.5)
+    hiss = bandpass(noise(0.6), 2500, 9000) * env(int(SR * 0.6), 0.03, 0.2, 0.4, 0.3) * 0.3
+    return mix(skid, roll, at(pop, 0.05), at(hiss, 0.08))
+
+
+def k_payload_danger_close(P, d):  # Danger Close: a rising charge hum, then a deep orbital crack
+    w = 1.5
+    hum = osc(sweep(80, 420, w), shape="saw") * env(int(SR * w), 0.2, 0.3, 0.8, 0.05) * 0.18
+    hum = lp2(hum, sweep(400, 3500, w))
+    tick = lambda: osc(np.full(int(SR * 0.04), 2800.0), shape="square", pw=0.3) * perc(int(SR * 0.04), decay=0.01) * 0.2
+    ticks = mix(*[at(tick(), t) for t in (0.0, 0.5, 0.9, 1.15, 1.32, 1.43)])
+    crack = mix(bandpass(noise(0.12), 2000, 12000) * perc(int(SR * 0.12), decay=0.02) * 0.9,
+                osc(sweep(90, 28, 0.9), shape="sine") * perc(int(SR * 0.9), decay=0.35) * 1.0,
+                bandpass(noise(0.8), 150, 1500) * perc(int(SR * 0.8), decay=0.3) * 0.6)
+    return mix(hum, ticks, at(crack, w))
+
+
+def a_payload(P):  # Payload's rifle: a sharp designator-rifle crack with a short lens whine
+    crack = mix(bandpass(noise(0.08), 1500, 9000) * perc(int(SR * 0.08), decay=0.015) * 0.8,
+                osc(sweep(260, 90, 0.1), shape="sine") * perc(int(SR * 0.1), decay=0.03) * 0.6)
+    whine = osc(sweep(3400, 2600, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.05) * 0.12
+    return space(mix(crack, whine), P["tail"], 0.8)
+
+
+def p_payload_paint(P):  # Laser Designator: the 3rd attack paints a target, a laser chirp
+    return space(m_designator(P, 1.0), 0.15, 0.6)
+
+
+def p_payload_strike_small(P):  # Laser Designator strike: a short whistle-thump on the painted unit
+    return space(_whistle_thump(P, 0.45, 3000, 800, 0.55), 0.2, 0.8)
+
+
+def d_payload(P):  # Payload's death: the designator clatters down, the mast sparks and folds, the uplink drops out
+    clatter = mix(*[at(bandpass(noise(0.05), 1200, 6000) * perc(int(SR * 0.05), decay=0.012) * 0.6, t) for t in (0.0, 0.11, 0.2)])
+    spark = mix(*[at(bandpass(noise(0.02), 4000, 11000) * perc(int(SR * 0.02), decay=0.004) * 0.5, 0.3 + 0.05 * k) for k in range(5)])
+    fold = V(P, sweep(700, 90, 0.6)) * env(int(SR * 0.6), 0.01, 0.3, 0.3, 0.2) * 0.3
+    drop = osc(sweep(2400, 300, 0.5), shape="sine") * env(int(SR * 0.5), 0.005, 0.2, 0.4, 0.2) * 0.15
+    return space(mix(clatter, at(spark, 0.0), at(fold, 0.35), at(drop, 0.7)), P["tail"] + 0.15, 1.2)
+
+
+def k_drogue_pod_spike(P, d):  # Pod Spike: a pneumatic piston thunk, and a second hammer-blow
+    def thunk(g):
+        return mix(osc(sweep(220, 60, 0.15), shape="sine") * perc(int(SR * 0.15), decay=0.04) * g,
+                   bandpass(noise(0.05), 800, 5000) * perc(int(SR * 0.05), decay=0.01) * 0.6 * g,
+                   bandpass(noise(0.1), 3000, 9000) * env(int(SR * 0.1), 0.002, 0.04, 0.2, 0.04) * 0.25 * g)
+    return mix(thunk(1.0), at(thunk(0.75), 0.16))
+
+
+def k_drogue_radar_blackout(P, d):  # Radar Blackout: canisters pop, foil flutters, the radar hum cuts out
+    pops = mix(*[at(mix(osc(sweep(600, 150, 0.06), shape="sine") * perc(int(SR * 0.06), decay=0.015) * 0.6,
+                        bandpass(noise(0.03), 1500, 6000) * perc(int(SR * 0.03), decay=0.006) * 0.4), t) for t in (0.0, 0.06, 0.11)])
+    flutter = bandpass(noise(0.7), 4000, 11000) * env(int(SR * 0.7), 0.05, 0.2, 0.5, 0.3) * (0.5 + 0.5 * np.sin(np.linspace(0, 60, int(SR * 0.7)))) * 0.3
+    radar = osc(np.full(int(SR * 0.3), 1200.0), shape="sine") * env(int(SR * 0.3), 0.01, 0.0, 1.0, 0.01) * 0.12
+    return mix(pops, at(flutter, 0.08), radar)
+
+
+def k_drogue_ripcord(P, d):  # Ripcord: a cord snap, then a whoosh as he kicks off
+    snap = mix(bandpass(noise(0.03), 2000, 10000) * perc(int(SR * 0.03), decay=0.005) * 0.9,
+               osc(sweep(1400, 400, 0.05), shape="tri") * perc(int(SR * 0.05), decay=0.012) * 0.4)
+    cloth = lp2(noise(0.15), 1200) * perc(int(SR * 0.15), decay=0.04) * 0.4
+    return mix(snap, at(cloth, 0.03), at(k_dash(P, 0.32) * 0.8, 0.06))
+
+
+def k_drogue_drop(P, d):  # Drop: a launch roar, a re-entry scream, then a heavy landing boom and chute pop
+    roar = bandpass(noise(0.5), 80, 1500) * env(int(SR * 0.5), 0.01, 0.2, 0.5, 0.2) * 0.8
+    scream = mix(bandpass(noise(0.75), sweep(4000, 900, 0.75), sweep(8000, 2500, 0.75)) * env(int(SR * 0.75), 0.15, 0.1, 0.8, 0.02) * 0.45,
+                 osc(sweep(3000, 700, 0.75), shape="saw") * env(int(SR * 0.75), 0.2, 0.1, 0.6, 0.02) * 0.06)
+    boom = mix(osc(sweep(110, 30, 1.0), shape="sine") * perc(int(SR * 1.0), decay=0.35) * 1.1,
+               bandpass(noise(0.6), 100, 2500) * perc(int(SR * 0.6), decay=0.2) * 0.8)
+    chute = lp2(noise(0.18), 1500) * env(int(SR * 0.18), 0.01, 0.06, 0.4, 0.08) * 0.5
+    return mix(roar, at(scream, 0.4), at(boom, 1.25), at(chute, 1.4))
+
+
+def a_drogue(P):  # Drogue's forearm-piton jab: a short pneumatic hiss and a dull metal hit
+    hit = mix(osc(sweep(260, 90, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.025) * 0.7,
+              bandpass(noise(0.04), 900, 5000) * perc(int(SR * 0.04), decay=0.008) * 0.5)
+    hiss = bandpass(noise(0.06), 3000, 9000) * perc(int(SR * 0.06), decay=0.02) * 0.2
+    return space(mix(hiss, at(hit, 0.02)), P["tail"], 0.7)
+
+
+def p_drogue_passive(P):  # High Orbit ready: a soft altimeter double beep
+    beep = lambda f: osc(np.full(int(SR * 0.08), f), shape="sine") * env(int(SR * 0.08), 0.004, 0.03, 0.6, 0.03) * 0.35
+    return space(mix(beep(1320.0), at(beep(1760.0), 0.12)), 0.2, 0.6)
+
+
+def d_drogue(P):  # Drogue's death: the harness vents smoke, the chute spills out over him
+    vent = bandpass(noise(0.9), 1500, 7000) * env(int(SR * 0.9), 0.01, 0.3, 0.4, 0.4) * 0.4
+    fall = V(P, sweep(300, 50, 0.6)) * env(int(SR * 0.6), 0.01, 0.3, 0.3, 0.2) * 0.3
+    cloth = mix(*[at(lp2(noise(0.12), 1000) * perc(int(SR * 0.12), decay=0.04) * 0.4, 0.5 + 0.13 * k) for k in range(3)])
+    thud = osc(sweep(120, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.6
+    return space(mix(vent, at(fall, 0.1), at(thud, 0.45), cloth), P["tail"] + 0.15, 1.2)
+
+
+OWN_ABILITIES["payload"] = {"Q": (k_payload_paint, 0.9), "W": (k_payload_overwatch, 0.65), "E": (k_payload_evac, 0.7), "R": (k_payload_danger_close, 2.4)}
+OWN_ABILITIES["drogue"] = {"Q": (k_drogue_pod_spike, 0.4), "W": (k_drogue_radar_blackout, 0.8), "E": (k_drogue_ripcord, 0.45), "R": (k_drogue_drop, 2.4)}
+OWN_ATTACK["payload"] = a_payload
+OWN_ATTACK["drogue"] = a_drogue
+OWN_DEATH["payload"] = d_payload
+OWN_DEATH["drogue"] = d_drogue
+
+
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
     # short dash whoosh leads into the kind's own sound.
@@ -2126,8 +2388,52 @@ def p_breach_surge(P):  # Shear, Breach Surge stack: a molten whoosh rising into
     return space(mix(rise, motor, glint), P["tail"])
 
 
+def k_null_event_void(P, d):  # Null, Event Void opener: space rips open (reversed suck), a low drop, a dash whoosh into the tear
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(400, 7000, d)) * np.linspace(0, 1, n) ** 2.5 * 0.5
+    rip = bandpass(noise(0.18), 1500, 8000) * perc(int(SR * 0.18), decay=0.05) * 0.5
+    drop = drive(osc(sweep(140, 38, 0.5), shape="sine"), 2.2) * perc(int(SR * 0.5), decay=0.16) * 0.7
+    tone = V(P, sweep(220, 70, 0.45)) * env(int(SR * 0.45), 0.005, 0.15, 0.3, 0.2) * 0.3
+    return mix(suck, at(mix(rip, drop, tone), d * 0.85))
+
+
+def p_null_r_recast(P):  # Null, Event Void recast: a tighter tear, a shorter suck and a void snap
+    d = 0.22
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(600, 8000, d)) * np.linspace(0, 1, n) ** 2 * 0.45
+    snap = mix(bandpass(noise(0.08), 2500, 9000) * perc(int(SR * 0.08), decay=0.02) * 0.6,
+               fm(sweep(900, 300, 0.2), 0.71, 2.5) * perc(int(SR * 0.2), decay=0.06) * 0.35)
+    thump = drive(osc(sweep(120, 45, 0.3), shape="sine"), 2) * perc(int(SR * 0.3), decay=0.09) * 0.6
+    return space(mix(suck, at(mix(snap, thump), d * 0.9)), P["tail"] * 0.8, 0.9)
+
+
+def p_null_r_quick(P):  # Null, Quick Collapse recast: the same tear, white-hot: a searing sizzle and a bright crack
+    d = 0.18
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(1200, 10000, d)) * np.linspace(0, 1, n) ** 2 * 0.4
+    crack = mix(highpass(noise(0.1), 4000) * perc(int(SR * 0.1), decay=0.025) * 0.7,
+                fm(sweep(1800, 600, 0.15), 1.41, 3.0) * perc(int(SR * 0.15), decay=0.05) * 0.35)
+    sizzle = crush(bandpass(noise(0.35), 3000, 11000), 5, 3) * env(int(SR * 0.35), 0.005, 0.1, 0.3, 0.2) * 0.25
+    thump = drive(osc(sweep(150, 55, 0.25), shape="sine"), 2.5) * perc(int(SR * 0.25), decay=0.08) * 0.55
+    return space(mix(suck, at(mix(crack, sizzle, thump), d * 0.9)), P["tail"] * 0.7, 0.9)
+
+
+def p_null_r_final(P):  # Null, Event Void's last charge: the horizon slams shut, everything sucked in, then a deep boom rolls out
+    d = 0.3
+    n = int(SR * d)
+    inhale = lp2(noise(d), sweep(8000, 300, d)) * np.linspace(1, 0.2, n) * 0.4
+    shut = drive(osc(sweep(70, 24, 1.1), shape="sine"), 3) * perc(int(SR * 1.1), decay=0.35) * 0.9
+    roll = lp2(noise(0.9), sweep(2500, 120, 0.9)) * perc(int(SR * 0.9), decay=0.25) * 0.5
+    ring = V(P, sweep(110, 55, 0.9)) * env(int(SR * 0.9), 0.01, 0.3, 0.3, 0.4) * 0.25
+    return space(mix(inhale, at(mix(shut, roll, ring), d * 0.8)), P["tail"] + 0.2, 1.4)
+
+
+OWN_ABILITIES["null"] = {"R": (k_null_event_void, 0.4)}
+
+
 # Sounds written at a lower peak than the rest (so they sit under combat).
-QUIET = {"monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
+QUIET = {"umbra_passive": 0.55,  # repeats while the shield builds
+         "monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
          "monolith_horizon_tick_3": 0.38, "monolith_horizon_tick_4": 0.42,
          "monolith_q_hum": 0.42, "beepis_passive_double_shot": 0.4, "shear_r_trail": 0.5,
          "shear_passive_molten_heal": 0.45, "shear_e_heal": 0.6, "shear_w_stun": 0.75,
@@ -2144,6 +2450,12 @@ def p_static_crack(P):
 
 
 PASSIVES = {
+    "umbra": {"passive": p_umbra_passive},
+    "kessler": {"passive": p_kessler_passive},
+    # Not passives: Event Void's recast, Quick Collapse and last-charge
+    # sounds (core/audio.gd _play_null_r), written with the passive sounds
+    # so SLOTS=passive regenerates them.
+    "null": {"r_recast": p_null_r_recast, "r_quick": p_null_r_quick, "r_final": p_null_r_final},
     "hush": {"e_hit": p_static_crack},
     "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},
@@ -2194,6 +2506,8 @@ PASSIVES = {
     # Strafe's attack alternates guns: <id>_attack is the Right gun (lower),
     # attack_left the Left gun (higher), attack_both both at once (the shot
     # after Slide Step and every shot in Overclock).
+    "payload": {"passive_paint": p_payload_paint, "passive_strike": p_payload_strike_small},
+    "drogue": {"passive_ready": p_drogue_passive},
     "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
                "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }
@@ -2589,6 +2903,264 @@ OWN_DEATHS = {"epoch": d_epoch}
 
 
 # ------------------------------------------------------------------ data
+
+
+# ---- Roche (Halcyon tidal Enchanter) and Vela (Halcyon sail-rigged Marksman)
+# Kept in one block (PROFILES/PASSIVES updated here) so it merges cleanly next to other kits.
+
+def m_tide(P, s):  # Roche: a glassy moon shimmer over a soft wave swell
+    d = 0.32
+    swell = lp2(noise(d), sweep(300, 1400, d)) * np.sin(np.linspace(0, np.pi, int(SR * d))) ** 2 * 0.35
+    glint = osc(np.full(int(SR * 0.14), 2637.0), shape="sine") * perc(int(SR * 0.14), decay=0.05) * 0.25
+    return mix(swell, at(glint, 0.12), at(glint * 0.6, 0.2))
+
+
+def m_canvas(P, s):  # Vela: a taut canvas snap and a short wind gust
+    snap = mix(bandpass(noise(0.03), 600, 3000) * perc(int(SR * 0.03), decay=0.006) * 0.7,
+               osc(sweep(260, 120, 0.05), shape="sine") * perc(int(SR * 0.05), decay=0.015) * 0.5)
+    gust = bandpass(noise(0.25), sweep(800, 2400, 0.25), sweep(2000, 5000, 0.25)) * env(int(SR * 0.25), 0.05, 0.1, 0.3, 0.08) * 0.3
+    return mix(snap, at(gust, 0.03))
+
+
+PROFILES.update({
+    "roche": dict(pitch=0.85, wave="fm", fmr=1.5, band=(800, 6000), grit=0, tail=0.35, motif=m_tide, mg=0.85),
+    "vela":  dict(pitch=1.15, wave="sine", band=(1500, 8000), grit=0, tail=0.2, motif=m_canvas, mg=0.8),
+})
+
+
+def _glass_crack(amt=1.0):
+    cr = mix(*[at(bandpass(noise(0.02), 2500, 10000) * perc(int(SR * 0.02), decay=0.004) * 0.5 * amt, 0.011 * k + 0.004 * (k % 2)) for k in range(6)])
+    ring = osc(np.full(int(SR * 0.3), 3520.0), shape="sine") * perc(int(SR * 0.3), decay=0.08) * 0.15 * amt
+    return mix(cr, ring)
+
+
+def _wave(d=0.6, lo=200, hi=1600, g=0.5):
+    n = int(SR * d)
+    return lp2(noise(d), sweep(lo, hi, d) * np.sin(np.linspace(0, np.pi, n)) + lo) * np.sin(np.linspace(0, np.pi, n)) ** 1.6 * g
+
+
+def k_roche_fracture(P, d):  # Fracture Line: a shard flicked forward with a whoosh, glass crack on impact
+    flick = k_skillshot(P, 0.25) * 0.6
+    whoosh = bandpass(noise(0.2), sweep(1200, 5000, 0.2), 9000) * perc(int(SR * 0.2), decay=0.06) * 0.4
+    return mix(flick, whoosh, at(_glass_crack(1.0), 0.2))
+
+
+def k_roche_turn(P, d):  # Turn the Tide: a wave swell rising, then a bright shield chime
+    chime = mix(V(P, 1318.0, 0.5) * perc(int(SR * 0.5), decay=0.18) * 0.35, V(P, 1976.0, 0.5) * perc(int(SR * 0.5), decay=0.14) * 0.22)
+    return mix(_wave(0.55, 180, 1800, 0.55), at(chime, 0.4))
+
+
+def k_roche_tidebind(P, d):  # Tidebind: a chain of small rock clinks, then a low tether hum
+    clinks = mix(*[at(bandpass(noise(0.025), 1800, 6000) * perc(int(SR * 0.025), decay=0.006) * 0.5, 0.05 * k) for k in range(5)])
+    hum = V(P, 110.0, 0.6) * env(int(SR * 0.6), 0.08, 0.2, 0.5, 0.2) * 0.3
+    return mix(clinks, at(hum, 0.2))
+
+
+def k_roche_limit(P, d):  # Roche Limit: a deep tidal roar, shield-shatter cracks, a sustained ring hum
+    roar = _wave(1.6, 60, 900, 0.7)
+    sub = osc(sweep(70, 38, 1.4), shape="sine") * env(int(SR * 1.4), 0.1, 0.5, 0.4, 0.5) * 0.6
+    hum = V(P, 165.0, 1.6) * env(int(SR * 1.6), 0.3, 0.4, 0.5, 0.6) * 0.22
+    cracks = mix(at(_glass_crack(0.9), 0.35), at(_glass_crack(0.7), 0.55), at(_glass_crack(0.6), 0.8))
+    return space(mix(roar, sub, at(hum, 0.4), cracks), 0.35, 1.3)
+
+
+def a_roche(P):  # Roche's attack: a small debris shard bolt with a stony tick
+    zap = V(P, sweep(1400, 500, 0.16)) * perc(int(SR * 0.16), decay=0.05) * 0.45
+    tick = bandpass(noise(0.02), 1500, 5000) * perc(int(SR * 0.02), decay=0.005) * 0.5
+    return space(mix(zap, tick), 0.15)
+
+
+def d_roche(P):  # Roche's death: the ring collapses into falling rubble
+    fall = V(P, sweep(400, 60, 0.9)) * env(int(SR * 0.9), 0.01, 0.4, 0.3, 0.3) * 0.3
+    rubble = mix(*[at(bandpass(noise(0.05), 300, 3000) * perc(int(SR * 0.05), decay=0.015) * (0.6 - 0.06 * k), 0.25 + 0.09 * k + 0.02 * (k % 3)) for k in range(8)])
+    return space(mix(fall, _glass_crack(0.8), rubble, at(_wave(0.8, 80, 600, 0.3), 0.3)), P["tail"] + 0.15, 1.2)
+
+
+def p_roche_passive(P):  # Tidal Tithe payout: a soft tidal shimmer
+    return space(m_tide(P, 0) * 0.7, 0.2)
+
+
+def k_vela_sail_shot(P, d):  # Sail Shot: a whip-crack rifle report with a rising whistle
+    crack = mix(bandpass(noise(0.04), 1500, 9000) * perc(int(SR * 0.04), decay=0.008) * 0.9,
+                osc(sweep(400, 90, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.7)
+    whistle = osc(sweep(1800, 4200, 0.35), shape="sine") * env(int(SR * 0.35), 0.02, 0.1, 0.5, 0.15) * 0.2
+    return space(mix(crack, at(whistle, 0.03)), 0.2)
+
+
+def k_vela_unfurl(P, d):  # Unfurl: a big canvas boom, then a wind rush that fades out
+    boom = mix(lp2(noise(0.12), 700) * perc(int(SR * 0.12), decay=0.04) * 0.9, osc(sweep(140, 60, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.07) * 0.6)
+    rush = bandpass(noise(1.1), sweep(2000, 600, 1.1), sweep(6000, 2000, 1.1)) * env(int(SR * 1.1), 0.04, 0.3, 0.4, 0.6) * 0.4
+    return mix(boom, at(rush, 0.05))
+
+
+def k_vela_tack(P, d):  # Tack: a rope zip and a boot skid
+    zipr = bandpass(noise(0.18), sweep(1500, 6000, 0.18), 9000) * env(int(SR * 0.18), 0.005, 0.1, 0.3, 0.05) * 0.5
+    skid = bandpass(noise(0.2), 500, sweep(3500, 1000, 0.2)) * env(int(SR * 0.2), 0.005, 0.1, 0.3, 0.08) * 0.45
+    return mix(zipr, at(k_dash(P, 0.3) * 0.5, 0.05), at(skid, 0.15))
+
+
+def k_vela_solar(P, d):  # Solar Sail: a swelling solar hum with a bright chime as the sail lights
+    n = int(SR * 1.6)
+    hum = mix(V(P, 220.0, 1.6), V(P, 330.0, 1.6) * 0.6, V(P, 440.0, 1.6) * 0.3) * env(n, 0.6, 0.4, 0.5, 0.5) * 0.28
+    shimmer = bandpass(noise(1.6), 5000, 11000) * env(n, 0.8, 0.3, 0.3, 0.4) * 0.12
+    chime = mix(V(P, 1760.0, 0.6) * perc(int(SR * 0.6), decay=0.2) * 0.3, V(P, 2637.0, 0.6) * perc(int(SR * 0.6), decay=0.15) * 0.2)
+    return space(mix(hum, shimmer, at(chime, 0.55), at(m_canvas(P, 0) * 0.6, 0.0)), 0.3, 1.2)
+
+
+def a_vela(P):  # Vela's attack: a crisp rifle shot with a short tracer zip
+    shot = mix(bandpass(noise(0.03), 1200, 8000) * perc(int(SR * 0.03), decay=0.007) * 0.8,
+               osc(sweep(320, 100, 0.08), shape="sine") * perc(int(SR * 0.08), decay=0.03) * 0.5)
+    zipr = osc(sweep(3000, 1500, 0.1), shape="sine") * perc(int(SR * 0.1), decay=0.04) * 0.12
+    return space(mix(shot, at(zipr, 0.01)), 0.12)
+
+
+def d_vela(P):  # Vela's death: the sails fold and drift down, a last fading gust
+    folds = mix(*[at(lp2(noise(0.1), 1100) * perc(int(SR * 0.1), decay=0.03) * 0.5, 0.06 + 0.14 * k) for k in range(4)])
+    fall = V(P, sweep(600, 120, 0.9)) * env(int(SR * 0.9), 0.01, 0.4, 0.3, 0.3) * 0.25
+    gust = bandpass(noise(1.0), 400, 2500) * env(int(SR * 1.0), 0.1, 0.3, 0.3, 0.5) * 0.3
+    return space(mix(folds, fall, at(gust, 0.3)), P["tail"] + 0.15, 1.2)
+
+
+def p_vela_passive(P):  # Trade Wind step / Full Sail ready: a soft canvas snap
+    return space(m_canvas(P, 0) * 0.6, 0.15)
+
+
+OWN_ABILITIES["roche"] = {"Q": (k_roche_fracture, 0.5), "W": (k_roche_turn, 0.9), "E": (k_roche_tidebind, 0.8), "R": (k_roche_limit, 1.8)}
+OWN_ABILITIES["vela"] = {"Q": (k_vela_sail_shot, 0.4), "W": (k_vela_unfurl, 1.2), "E": (k_vela_tack, 0.45), "R": (k_vela_solar, 1.8)}
+OWN_ATTACK["roche"] = a_roche
+OWN_ATTACK["vela"] = a_vela
+OWN_DEATH["roche"] = d_roche
+OWN_DEATH["vela"] = d_vela
+PASSIVES.update({"roche": {"passive": p_roche_passive}, "vela": {"passive": p_vela_passive}})
+
+
+# ---- The Drone Druid (Drifter minion-wave Enchanter): every sound bespoke.
+# Insect drones (thorny bees, wasps, beetles), a wooden trellis staff, root
+# cracks and pod hatches, a honey-lantern chime. Kept in one block.
+
+def dd_buzz(f, d, pw=0.25, wob=38.0, cut=2400.0, amp=0.35):
+    n = int(SR * d)
+    tone = osc(f if not np.isscalar(f) else np.full(n, float(f)), shape="square", pw=pw)[:n]
+    am = 0.65 + 0.35 * np.sin(phase(np.full(n, wob)))
+    return lp2(tone * am, cut) * amp
+
+
+def dd_swarm(f0, f1, d, count=5, cut=2600.0, amp=0.3):
+    parts = []
+    for k in range(count):
+        det = 1.0 + 0.045 * (k - count / 2)
+        parts.append(at(dd_buzz(sweep(f0 * det, f1 * det, d), d, 0.2 + 0.03 * k, 30 + 7 * k, cut, 1.0) * env(int(SR * d), 0.04, 0.2, 0.6, 0.2), 0.012 * k))
+    return mix(*parts) * amp
+
+
+def dd_crack(f=110.0, amp=0.6):
+    snap = bandpass(noise(0.05), 900, 5000) * perc(int(SR * 0.05), decay=0.01) * 0.7
+    thump = osc(sweep(f * 1.8, f * 0.6, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.06) * 0.8
+    splint = mix(*[at(bandpass(noise(0.02), 1500, 6000) * perc(int(SR * 0.02), decay=0.005) * 0.4, 0.03 + 0.025 * k) for k in range(4)])
+    return mix(snap, thump, splint) * amp
+
+
+def dd_hatch(f=380.0, amp=0.5):
+    d = 0.22
+    bloop = osc(sweep(f, f * 2.1, d), shape="sine") * env(int(SR * d), 0.01, 0.08, 0.3, 0.1)
+    pop = lp2(noise(0.03), 3000) * perc(int(SR * 0.03), decay=0.008) * 0.6
+    return mix(bloop, at(pop, 0.16)) * amp
+
+
+def dd_rustle(d=0.35, lo=1500, hi=7000, amp=0.25):
+    n = int(SR * d)
+    grain = bandpass(noise(d), lo, hi) * (0.4 + 0.6 * np.abs(np.sin(np.linspace(0, 9 * np.pi, n))))
+    return grain * env(n, 0.03, 0.1, 0.5, 0.15) * amp
+
+
+def dd_chime(freqs, d=0.6, amp=0.22):
+    return mix(*[at(osc(np.full(int(SR * d), float(f)), shape="sine") * perc(int(SR * d), decay=0.22), 0.05 * i) for i, f in enumerate(freqs)]) * amp
+
+
+def dd_q1(P):  # Sprout: staff planted, roots crack, a leafy pod opens and a small drone buzzes off
+    return space(mix(dd_crack(120), at(dd_rustle(0.35), 0.06), at(dd_hatch(420), 0.22), at(dd_buzz(sweep(260, 320, 0.4), 0.4, amp=0.2) * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2), 0.38)), 0.25)
+
+
+def dd_q2(P):  # Hornet Nest: papery nest tear, then a sharp wasp whine
+    tear = dd_rustle(0.3, 2500, 9000, 0.35)
+    wasp = dd_buzz(sweep(520, 760, 0.5), 0.5, pw=0.15, wob=60, cut=4200, amp=0.22) * env(int(SR * 0.5), 0.02, 0.1, 0.6, 0.2)
+    return space(mix(dd_crack(150, 0.45), at(tear, 0.04), at(dd_hatch(560, 0.4), 0.2), at(wasp, 0.32)), 0.22)
+
+
+def dd_q3(P):  # Carapace Hatch: a heavy egg-shell crack and a deep beetle drone
+    shell = mix(*[at(dd_crack(70 + 10 * k, 0.5), 0.09 * k) for k in range(3)])
+    beetle = dd_buzz(sweep(90, 120, 0.7), 0.7, pw=0.35, wob=18, cut=900, amp=0.4) * env(int(SR * 0.7), 0.08, 0.2, 0.6, 0.3)
+    return space(mix(shell, at(dd_hatch(200, 0.45), 0.3), at(beetle, 0.42)), 0.3, 1.2)
+
+
+def dd_w1(P):  # Thornhide: a rising buzz with a bark creak, thorns bristle
+    creak = lp2(osc(sweep(140, 90, 0.4), shape="saw"), 900) * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2) * 0.25
+    bristle = mix(*[at(bandpass(noise(0.02), 3000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.35, 0.3 + 0.03 * k) for k in range(6)])
+    return space(mix(dd_swarm(240, 380, 0.6, 4, 2000, 0.3), creak, bristle, at(dd_chime([523, 784], 0.4, 0.12), 0.05)), 0.25)
+
+
+def dd_w2(P):  # Stinger Frenzy: a fast, climbing wasp frenzy
+    frenzy = dd_swarm(480, 900, 0.65, 6, 5000, 0.28)
+    ticks = mix(*[at(osc(np.full(int(SR * 0.015), 3200.0), shape="square") * perc(int(SR * 0.015), decay=0.004) * 0.12, 0.05 * k) for k in range(10)])
+    return space(mix(frenzy, ticks, dd_chime([659, 988], 0.4, 0.12)), 0.22)
+
+
+def dd_w3(P):  # Commandeer: a low herding horn and a brass yoke clank
+    horn = lp2(osc(np.full(int(SR * 0.8), 98.0), shape="saw") + 0.5 * osc(np.full(int(SR * 0.8), 147.0), shape="saw"), 1200) * env(int(SR * 0.8), 0.12, 0.2, 0.7, 0.3) * 0.3
+    clank = fm(np.full(int(SR * 0.35), 420.0), 2.76, 4.0) * perc(int(SR * 0.35), decay=0.08) * 0.35
+    return space(mix(horn, at(clank, 0.12), at(dd_buzz(sweep(100, 130, 0.6), 0.6, 0.35, 18, 900, 0.25), 0.25)), 0.3, 1.2)
+
+
+def dd_e1(P):  # Overrun: the staff points, a low swarm roar charges forward
+    roar = dd_swarm(170, 260, 0.8, 6, 1800, 0.4)
+    stomp = mix(*[at(osc(sweep(90, 50, 0.1), shape="sine") * perc(int(SR * 0.1), decay=0.04) * 0.4, 0.15 + 0.12 * k) for k in range(4)])
+    return space(mix(at(roar, 0.03), stomp, dd_chime([392], 0.3, 0.12)), 0.25)
+
+
+def dd_e2(P):  # Crossfire: a horn call, then a volley of stinger zips
+    call = lp2(osc(sweep(330, 440, 0.25), shape="saw"), 2400) * env(int(SR * 0.25), 0.02, 0.1, 0.6, 0.1) * 0.22
+    zips = mix(*[at(osc(sweep(2800 - 150 * k, 900, 0.09), shape="sine") * perc(int(SR * 0.09), decay=0.03) * 0.2, 0.2 + 0.045 * k) for k in range(8)])
+    return space(mix(call, zips, at(dd_swarm(520, 700, 0.4, 3, 4500, 0.15), 0.18)), 0.2)
+
+
+def dd_e3(P):  # Bombard: a deep war-horn and a shield thrum, then a cannon thud
+    horn = lp2(osc(np.full(int(SR * 0.6), 73.0), shape="saw"), 900) * env(int(SR * 0.6), 0.1, 0.2, 0.6, 0.2) * 0.3
+    shield = osc(sweep(300, 600, 0.4), shape="sine") * env(int(SR * 0.4), 0.05, 0.1, 0.5, 0.2) * 0.18
+    boom = lp2(noise(0.4), 300) * perc(int(SR * 0.4), decay=0.12) * 0.7
+    return space(mix(horn, at(shield, 0.1), at(boom, 0.45)), 0.3, 1.3)
+
+
+def dd_r(P):  # Brood Shift: a staff tap, the lantern chime and the drones changing pitch
+    tap = lp2(noise(0.03), 2500) * perc(int(SR * 0.03), decay=0.006) * 0.6
+    morph = dd_buzz(sweep(200, 520, 0.45), 0.45, 0.25, 40, 3000, 0.25) * env(int(SR * 0.45), 0.02, 0.1, 0.5, 0.2)
+    return space(mix(tap, at(dd_chime([587, 880, 1175], 0.6, 0.2), 0.02), at(morph, 0.08)), 0.3)
+
+
+def dd_attack(P):  # attack: a staff flick launches a small drone with a zip
+    flick = bandpass(noise(0.04), 600, 3000) * perc(int(SR * 0.04), decay=0.01) * 0.4
+    drone = dd_buzz(sweep(420, 900, 0.18), 0.18, 0.2, 55, 3500, 0.3) * perc(int(SR * 0.18), decay=0.08)
+    return space(mix(flick, at(drone, 0.01)), 0.12)
+
+
+def dd_death(P):  # death: the drones scatter in all directions, the staff falls, the lantern goes dark
+    scatter = mix(*[at(dd_buzz(sweep(300 + 60 * k, 120 + 40 * k, 0.6), 0.6, 0.2, 30 + 9 * k, 2500, 0.15) * env(int(SR * 0.6), 0.01, 0.2, 0.3, 0.3), 0.04 * k) for k in range(6)])
+    staff = mix(lp2(noise(0.06), 1800) * perc(int(SR * 0.06), decay=0.02) * 0.5, at(lp2(noise(0.05), 1400) * perc(int(SR * 0.05), decay=0.02) * 0.3, 0.12))
+    dim = osc(sweep(880, 220, 0.9), shape="sine") * env(int(SR * 0.9), 0.01, 0.3, 0.3, 0.4) * 0.15
+    return space(mix(scatter, at(staff, 0.5), at(dim, 0.3)), 0.35, 1.2)
+
+
+def dd_passive(P):  # Hive Tending: a soft warm hive hum with pollen sparkle
+    hum = dd_swarm(180, 190, 0.8, 3, 1200, 0.2)
+    sparkle = mix(*[at(osc(np.full(int(SR * 0.08), f), shape="sine") * perc(int(SR * 0.08), decay=0.03) * 0.08, 0.1 + 0.15 * i) for i, f in enumerate([2093.0, 2637.0, 3136.0])])
+    return space(mix(hum, sparkle), 0.25)
+
+
+BESPOKE_PROFILES["drone_druid"] = dict(pitch=1.0, wave="sine", band=(300, 5000), grit=0, tail=0.3)
+# r/w/e are the Bramble brood's sounds (the plain slots every Voyager has); q is Brood Shift.
+BESPOKE["drone_druid"] = {"r": dd_q1, "w": dd_w1, "e": dd_e1, "r1": dd_q1, "r2": dd_q2, "r3": dd_q3, "w1": dd_w1, "w2": dd_w2, "w3": dd_w3,
+                          "e1": dd_e1, "e2": dd_e2, "e3": dd_e3, "q": dd_r, "attack": dd_attack,
+                          "death": dd_death, "passive": dd_passive}
+
 
 def read_kit(root, cid):
     """{Q: kind, W: kind, ...} and whether the attack is ranged, from data/<id>.tres."""

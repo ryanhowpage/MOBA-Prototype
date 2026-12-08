@@ -34,6 +34,7 @@ uniform vec4 fog_sources[128];
 uniform int fog_count = 0;
 uniform vec3 fog_domes[32];
 uniform int fog_dome_count = 0;
+uniform vec2 koi_reach = vec2(0.0);
 uniform bool fog_swept = false;
 uniform float fog_alpha = 0.0;
 uniform vec3 fog_col : source_color = vec3(0.04, 0.06, 0.1);
@@ -82,6 +83,8 @@ float fog_lit(vec2 p) {
 	}
 	if (fog_swept) { return 1.0; }
 	int here_cloud = fog_cloud_at(p);
+	float reach = p.x + p.y < 0.0 ? koi_reach.x : koi_reach.y;
+	if (here_cloud == 0 && reach > 0.0 && abs(p.x - p.y) * 0.70710678 <= reach) { return 1.0; }
 	bool walls = fog_mask_rect.w > 0.5;
 	float lit = 0.0;
 	for (int i = 0; i < fog_count; i++) {
@@ -246,12 +249,17 @@ func _process(_delta: float) -> void:
 	var discs := VisionDome.hidden_discs(vt)
 	var count_discs := mini(32, discs.size())
 	discs.resize(32)
+	var koi_reach := Vector2.ZERO
+	for camp in Game.map_info.get("koi", []):
+		if camp.owner_team == vt and Game.match_time < camp.beacon_until:
+			koi_reach[0 if camp.position.x < 0 else 1] = camp.river_width * 0.5
 	var swept: bool = "reveal_all_until" in Game.vision and Game.match_time < Game.vision.reveal_all_until[vt]
 	for material in [_mat] + tinted:
 		if is_instance_valid(material):
 			material.set_shader_parameter("fog_domes", discs)
 			material.set_shader_parameter("fog_dome_count", count_discs)
 			material.set_shader_parameter("fog_swept", swept)
+			material.set_shader_parameter("koi_reach", koi_reach)
 	var pts := FogOverlay.collect_sources(vt, blk)
 	if pts.size() > MAX_SOURCES:
 		pts = _nearest_sources(pts, _view_center())

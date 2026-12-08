@@ -238,6 +238,18 @@ func _check_match() -> void:
 			break
 	_check(_near(hp0 - target.hp, 150.0) and _crits.size() == 1, "it lands as a crit even after crit chance drops (%.1f)" % (hp0 - target.hp))
 
+	print("\n== Crit guard (Hullplate Armor)")
+	var plain_mult: float = Crits.spell_mult(mage)
+	_check(_near(Crits.taken_mult(mark), 1.0), "a Voyager without Hullplate Armor takes full crits")
+	var plate_slot: int = mark.inventory.add(Shop.get_item("bulwark_plate"))
+	_check(plate_slot >= 0 and _near(Crits.taken_mult(mark), 0.7), "Hullplate Armor cuts crit damage taken by 30%% (%.2f)" % Crits.taken_mult(mark))
+	_check(_near(Crits.spell_mult_on(mage, mark), maxf(1.0, plain_mult * 0.7)), "a crit on the holder deals %.3fx instead of %.3fx" % [Crits.spell_mult_on(mage, mark), plain_mult])
+	_check(_near(Crits.spell_mult_on(mage, target), plain_mult), "a crit on a minion is unchanged")
+	if plate_slot >= 0:
+		mark.inventory.clear_slot(plate_slot)
+	mark.recalculate_stats()
+	_check(_near(Crits.taken_mult(mark), 1.0), "selling it removes the cut")
+
 	print("\n== Spells")
 	target.armor = 0.0
 	mark.crit_chance = 1.0

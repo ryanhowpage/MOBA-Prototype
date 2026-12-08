@@ -29,7 +29,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"linked", "harmony", "broadcasting", "orbit_spin",
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
-	"overclocked"]
+	"river_current", "overclocked",
+	"eclipsed", "shield_locked", "drop_marked"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -93,6 +94,13 @@ const FLAGS2 := {
 	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
 	# shipped without using.
 	"overclocked": [11, "overclock_time"],
+	# Umbra's Full Eclipse (no healing or shielding at all) and Kessler
+	# Syndrome (no shield gains). Bits 22-23 of the Oort/Gyre/Cinder block,
+	# which they shipped without using.
+	"eclipsed": [22, "heal_block_time"],
+	"shield_locked": [23, "shield_lock_time"],
+	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"drop_marked": [20, "drop_marked_until"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -135,6 +143,7 @@ const COLORS := {
 	"fed": Color("9C8CFF"),
 	"night": Color("5F7BFF"),
 	"dual": Color("FFE6A0"),
+	"drop_marked": Color("FF8A3D"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -144,7 +153,9 @@ const COLORS := {
 	# online (StackMarks / Magnetize note_shown), not snapshot bits.
 	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
+	"river_current": Color("aa88ff"),
 	"overclocked": Color("FFA238"),
+	"eclipsed": Color("FFC857"), "shield_locked": Color("39D0FF"),
 }
 
 var unit: Node3D
@@ -180,6 +191,15 @@ static func active(u) -> Dictionary:
 	var on := {}
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return on
+	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
+		on["river_current"] = true
+	if u is Minion:
+		if u.druid_buff_until > Game.match_time:
+			on["guarded" if u.kind == "melee" else "frenzied"] = true
+		if u.druid_claim_until > Game.match_time:
+			on["linked"] = true
+	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
+		on["marked"] = true
 	if u.is_stunned():
 		on["stun"] = true
 	if u.is_slowed():
@@ -192,7 +212,7 @@ static func active(u) -> Dictionary:
 		on["shield"] = true
 	if _num(u, "burn_time") > 0.0:
 		on["burn"] = true
-	if _num(u, "wounded_time") > 0.0:
+	if _num(u, "wounded_time") > 0.0 or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
 		on["wounds"] = true
 	if u.jam_time > 0.0:
 		on["jammed"] = true
@@ -261,6 +281,9 @@ static func active(u) -> Dictionary:
 			on[id] = true
 	if u.is_champion and u.timed_stats.has("twin_overclock"):
 		on["overclocked"] = true
+	# A full healing block (Full Eclipse) shows as its own look, not as wounds.
+	if on.has("eclipsed"):
+		on.erase("wounds")
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
@@ -772,6 +795,8 @@ func _build(id: String) -> Node3D:
 				pips.add_child(blade)
 			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
 				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
+		"river_current":
+			_emit(n, {"tex": "star", "col": c, "pos": head, "amount": 3, "ring": [0.18 * sc, 0.3 * sc]})
 		"overclocked":
 			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
 			# opposite ways at the waist, heat sparks rising off the shoulders.
@@ -785,6 +810,40 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": c.lightened(0.2), "box": Vector3(0.35, 0.05, 0.15) * sc,
 				"pos": chest + Vector3(0, 0.35 * sc, 0), "amount": 8, "life": 0.6, "speed": 1.4, "dir": Vector3.UP,
 				"spread": 15.0, "size": 0.07, "world": true})
+		"eclipsed":
+			# Umbra's Full Eclipse: a black disc over the head with a gold
+			# corona ring, and dark motes sinking into the body (no healing).
+			var disc := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.22 * sc
+			cm.bottom_radius = 0.22 * sc
+			cm.height = 0.02
+			disc.mesh = cm
+			disc.material_override = DarkRelay.glow_mat(Color(0.05, 0.04, 0.08), 0.2)
+			disc.position = head + Vector3(0, 0.6, 0)
+			disc.rotation_degrees = Vector3(90, 0, 0)
+			n.add_child(disc)
+			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "ring": [0.26 * sc, 0.28 * sc], "pos": head + Vector3(0, 0.6, 0),
+				"amount": 10, "life": 0.5, "speed": 0.0, "size": 0.08})
+			_emit(n, {"tex": "spark", "col": Color(0.15, 0.1, 0.25, 0.8), "box": Vector3(0.4, 0.05, 0.4) * sc,
+				"pos": chest + Vector3(0, 0.5 * sc, 0), "amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN,
+				"spread": 10.0, "size": 0.08})
+		"shield_locked":
+			# Kessler Syndrome: cracked cyan shards circling the chest (no
+			# shield can form).
+			var spin2 := AbilityFx.Spin.new()
+			spin2.rate = -3.0
+			n.add_child(spin2)
+			for i in 3:
+				var shard := MeshInstance3D.new()
+				var pm := PrismMesh.new()
+				pm.size = Vector3(0.1, 0.16, 0.04)
+				shard.mesh = pm
+				shard.material_override = DarkRelay.glow_mat(c, 2.5)
+				var ang := TAU * float(i) / 3.0
+				shard.position = Vector3(cos(ang) * 0.5 * sc, 0.0, sin(ang) * 0.5 * sc)
+				spin2.add_child(shard)
+			spin2.position = chest
 		"magnetized":
 			# Ferrite's magnetize: rust-orange field rings pulling in toward the
 			# body and two small pole caps orbiting the chest.
@@ -838,6 +897,14 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"drop_marked":
+			# Drogue's Drop is coming down here: a wide ember warning ring that
+			# keeps closing in at the feet and a falling streak overhead.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.85), "pos": Vector3(0, 0.07, 0), "amount": 4, "life": 0.6,
+				"speed": 0.0, "size": 3.2})
+			_emit(n, {"tex": "slash", "col": c, "box": Vector3(0.2, 0.1, 0.2), "pos": head + Vector3(0, 2.5, 0), "amount": 6,
+				"life": 0.5, "speed": 5.0, "dir": Vector3.DOWN, "spread": 6.0, "size": 0.3})
+			n.add_child(Pulse.new())
 		"taunted":
 			# Parsec's Bulwark: a red-orange crosshair over the head and an
 			# angry ring at the feet; this unit can only go for the taunter.

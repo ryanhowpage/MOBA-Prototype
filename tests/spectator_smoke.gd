@@ -13,6 +13,8 @@ extends Node
 ##     ban turn runs);
 ##   - the match welcomes us with no Voyager, the real client scene builds the
 ##     spectator HUD and a free camera, and there is no Game.player;
+##   - the bottom scoreboard has a row per Voyager with its number key, a
+##     click follows, and Ctrl+Shift+wheel zooms past the wheel's range;
 ##   - every team's Voyagers, towers and cores arrive, and enemies stay drawn
 ##     with no fog (vision: all teams);
 ##   - V switches to one team's vision and hides an enemy Voyager that team
@@ -46,9 +48,46 @@ func _start() -> void:
 	_net = DedicatedServer.instance(get_tree())
 	_net.rejected.connect(func(reason): _check(false, "server rejected us: " + reason))
 	_net.draft_received.connect(func(st): _draft_states.append(st))
+	var referee := "--delay-referee" in OS.get_cmdline_user_args()
+	var observer := "--delay-observer" in OS.get_cmdline_user_args()
+	if referee or observer:
+		PlayerProfile._cached = "Delay Ref" if referee else "Delay Observer"
+		_net.join_password = "ref" if referee else ""
 	_net.want_spectate = true
 	_check(_net.start_client("127.0.0.1", port) == OK, "client starts (%d)" % port)
-	_run()
+	if referee or observer:
+		_test_live_delay(referee)
+	else:
+		_run()
+
+
+func _test_live_delay(referee: bool) -> void:
+	var stamps := []
+	_net.lobby_received.connect(func(info: Dictionary):
+		stamps.append([float(info.comp.spectator_delay), Time.get_ticks_msec()]))
+	if not await _until(func(): return _net.watch_ready and "Delay Observer" in _net.lobby.spectators and "Delay Ref" in _net.lobby.spectators, 80.0):
+		_check(false, "both spectators joined a live match")
+		_finish()
+		return
+	if referee:
+		_net.send_lobby_rules({"spectator_delay": 120.0})
+		_check(await _until(func(): return _net.lobby.comp.spectator_delay == 120.0, 3.0), "spectating referee receives the live rule change immediately")
+		await get_tree().create_timer(4.0).timeout
+		_net.send_lobby_rules({"spectator_delay": 0.0})
+	else:
+		var active := await _until(func(): return _net.display_spectator_delay == 120.0, 8.0)
+		_check(active and _net.lobby.comp.spectator_delay == 0.0, "spectator sees delay setting while game updates remain queued")
+	var saw_delay := await _until(func(): return stamps.any(func(entry): return entry[0] == 120.0), 12.0)
+	_check(saw_delay, "delay-on update delivered during the test")
+	var delayed_at := -1
+	for entry in stamps:
+		if entry[0] == 120.0:
+			delayed_at = entry[1]
+	if saw_delay:
+		_check(await _until(func(): return stamps[-1][0] == 0.0, 8.0), "delay disabled live")
+		if not referee:
+			_check(stamps[-1][1] - delayed_at < 1500, "turning delay off immediately flushes the older queued update")
+	_finish()
 
 
 func _run() -> void:
@@ -209,11 +248,76 @@ func _run() -> void:
 	hud._unhandled_input(_key(KEY_U))
 	_check(hidden and hud.visible, "U hides the HUD and brings it back")
 
+	# The bottom scoreboard replaced the top-left list: a row per Voyager,
+	# its number key on the row, and a click on a row follows it.
+	var board: SpectatorScoreboard = hud._board
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var vp := hud.get_viewport().get_visible_rect().size
+	_check(board != null and board.visible and not ("_list" in hud), "the spectator scoreboard is up and the top-left list is gone")
+	var board_bottom := board.position.y + board.size.y * board.scale.y
+	_check(absf(board_bottom - (vp.y - 8.0)) < 1.0 and absf(board.position.x + board.size.x * board.scale.x / 2.0 - vp.x / 2.0) < 1.0,
+		"it sits centered along the bottom of the screen (bottom %.0f of %.0f)" % [board_bottom, vp.y])
+	_check(board._row_hits.size() == hud._order.size() and hud._order.size() > 0,
+		"one row per Voyager (%d of %d)" % [board._row_hits.size(), hud._order.size()])
+	_check(SpectatorScoreboard.key_label(0) == "1" and SpectatorScoreboard.key_label(9) == "0", "rows show their number keys (1 ... 0)")
+	if hud._order.size() >= 3:
+		var pick = hud._order[2]
+		var rect: Rect2 = Rect2()
+		for h in board._row_hits:
+			if h[1] == pick:
+				rect = h[0]
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = rect.get_center()
+		board._gui_input(click)
+		_check(hud.following == pick, "clicking a row follows that Voyager (%s)" % SpectatorHud._name_of(pick))
+		hud._unhandled_input(_key(KEY_SPACE))
+	_check(hud._help.text.contains("Ctrl+Shift+wheel") and hud._help.text.begins_with("1-0"), "the help line lists the spectator keys")
+	# The referee's Spectator Delay box sits just above the minimap, on screen.
+	var banners := world.find_children("*", "PauseBanner", false, false)
+	var delay_box: Control = null
+	if not banners.is_empty():
+		for ch in banners[0].get_children():
+			if ch is HBoxContainer:
+				delay_box = ch
+	_check(delay_box != null and delay_box.offset_bottom < 0.0 and delay_box.offset_top < delay_box.offset_bottom
+		and delay_box.offset_bottom <= -PauseBanner.minimap_top(),
+		"the Spectator Delay box sits above the minimap (%s)" % (str(delay_box.offset_top) + ".." + str(delay_box.offset_bottom) if delay_box != null else "missing"))
+	# Ctrl+Shift+wheel zooms past the plain wheel's range.
+	var z0 := cam.zoom
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.ctrl_pressed = true
+	wheel.shift_pressed = true
+	for i in 30:
+		cam._unhandled_input(wheel)
+	_check(cam.zoom > CameraRig.ZOOM_RANGE.y, "Ctrl+Shift+wheel zooms the spectator camera out past the wheel's limit (%.2f, was %.2f)" % [cam.zoom, z0])
+	cam.zoom = z0
+
 	var t0 := Game.match_time
 	await get_tree().create_timer(1.5).timeout
 	_check(Game.match_time > t0 and Game.match_time > 1.0, "the match clock comes from the server (%.1f s)" % Game.match_time)
 	if _stay > 0.0:
 		await get_tree().create_timer(_stay).timeout
+	hud.set_hud_hidden(true)
+	hud._on_match_ended(Game.TEAM_BLUE)
+	Input.action_press("spectate_scoreboard")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(hud._post_game.is_visible_in_tree(), "a match ending with the HUD hidden still shows results")
+	hud.set_hud_hidden(false)
+	await get_tree().process_frame
+	_check(hud._scores.is_visible_in_tree() and not hud._post_game.is_visible_in_tree(), "holding the scoreboard key shows scores over results")
+	var field := LineEdit.new()
+	hud.add_child(field)
+	field.grab_focus()
+	await get_tree().process_frame
+	_check(not hud._scores.is_visible_in_tree() and hud._post_game.is_visible_in_tree(), "scoreboard input leaves results visible while editing text")
+	Input.action_release("spectate_scoreboard")
+	field.queue_free()
 	_finish()
 
 

@@ -1,6 +1,7 @@
 # Ryan's Relay dedicated server. Each VPS runs one instance:
 #   moba-server@main  -> /opt/moba/main, settings in /etc/moba/main.env (port 7777), the LIVE box
 #   moba-server@beta  -> /opt/moba/beta, settings in /etc/moba/beta.env (port 7778), the BETA test box
+#   moba-server@event -> /opt/moba/event, settings in /etc/moba/event.env (port 7777), the tournament box
 # Installed by setup-vps.sh. Start / stop / logs:
 #   sudo systemctl restart moba-server@main
 #   journalctl -u moba-server@main -f
@@ -20,14 +21,17 @@ EnvironmentFile=/etc/moba/%i.env
 # replays.
 # stdbuf: print each log line straight away, so the journal (and the deploy
 # health check) sees it.
-ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS} $EXTRA_ARGS
+ExecStartPre=/usr/bin/rm -f /run/moba/${PORT}.drain
+ExecStopPost=/usr/bin/rm -f /run/moba/${PORT}.json /run/moba/${PORT}.drain
+ExecStart=/usr/bin/stdbuf -oL -eL /opt/moba/%i/MOBA.x86_64 --headless -- --server --port=${PORT} --status-file=/run/moba/${PORT}.json --map=${MAP} --team-size=${TEAM_SIZE} --max-players=${MAX_PLAYERS} --results-dir=${RESULTS_DIR} $EXTRA_ARGS
 Restart=always
 RestartSec=3
 # The server only needs its own folder.
 NoNewPrivileges=true
 ProtectSystem=strict
 # Godot keeps its user:// data under /home/moba/.local/share.
-ReadWritePaths=/opt/moba/%i /home/moba
+ReadWritePaths=-/var/lib/moba/results
+ReadWritePaths=/opt/moba/%i /home/moba /run/moba
 PrivateTmp=true
 
 [Install]

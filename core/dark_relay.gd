@@ -30,6 +30,24 @@ const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
 
+## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
+## deck and lane plating so units, towers and ability circles read clearly for
+## spectators, with darker jungle blocks and walls for contrast.
+const LIGHT_SPACE := Color("2B3550")      ## Background and the nebula below the deck.
+const LIGHT_HAZE := Color("6A5A9E")       ## Nebula haze below the deck.
+const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
+const LIGHT_DECK_SEAM := Color("3A4560")
+const LIGHT_LANE := Color("5C6884")       ## Lane plating.
+const LIGHT_LANE_SEAM := Color("48536E")
+const LIGHT_BLOCK := Color("2A3554")      ## Jungle blocks.
+const LIGHT_BLOCK_SEAM := Color("1A2238")
+const LIGHT_WALL := Color("3E4C70")       ## Rim and lane walls.
+const LIGHT_WALL_SEAM := Color("262F48")
+const LIGHT_RIVER := Color("5A4C92")      ## River depth.
+const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
+const LIGHT_AMBIENT_ENERGY := 0.95
+
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
 static func hull_mat(tint := HULL) -> StandardMaterial3D:
@@ -96,26 +114,41 @@ const TOOLTIP_MAX_W := 620.0
 
 ## A readable tooltip body: `text` at TOOLTIP_FONT, wrapped at TOOLTIP_MAX_W
 ## (narrower when every line is short), with `icon` beside it if given.
-## Return it from a Control's _make_custom_tooltip.
+## The text is styled by TooltipFormat (bold title and numbers, current rank
+## in gold, KIN/NRG/heal/shield/crowd control colored); the plain text stays
+## in the "plain_text" meta. Return it from a Control's _make_custom_tooltip.
 static func tooltip(text: String, icon: Texture2D = null) -> Control:
 	# Recently added content (core/new_content.gd): the NEW badge on top.
 	if NewContent.has_tag(text):
 		return NewContent.wrap(tooltip(NewContent.strip(text), icon))
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", TOOLTIP_FONT)
-	l.add_theme_constant_override("line_spacing", 3)
+	var l := RichTextLabel.new()
+	l.bbcode_enabled = true
+	l.fit_content = true
+	l.scroll_active = false
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("normal_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("bold_font_size", TOOLTIP_FONT)
+	l.add_theme_font_size_override("italics_font_size", TOOLTIP_FONT)
+	l.add_theme_constant_override("line_separation", 4)
+	l.add_theme_color_override("default_color", TooltipFormat.COL_BODY)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.set_meta("plain_text", text)
+	l.text = TooltipFormat.bbcode(text)
 	var font := ThemeDB.fallback_font
 	var widest := 0.0
-	for line in text.split("\n"):
-		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, TOOLTIP_FONT).x)
-	l.custom_minimum_size.x = minf(widest + 6.0, TOOLTIP_MAX_W)
+	var lines := text.split("\n")
+	for i in lines.size():
+		# The title is drawn bigger (and may carry a key badge).
+		var fs := TooltipFormat.TITLE_SIZE if i == 0 else TOOLTIP_FONT
+		widest = maxf(widest, font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + (24.0 if i == 0 else 0.0))
+	l.custom_minimum_size.x = minf(widest + 12.0, TOOLTIP_MAX_W)
 	if icon == null:
 		return l
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(AbilityIcons.rect(icon, 56))
+	var pic := AbilityIcons.rect(icon, 56)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(pic)
 	row.add_child(l)
 	return row
 

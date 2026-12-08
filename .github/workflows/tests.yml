@@ -1,0 +1,78 @@
+# Runs the headless Godot test suite (offline smoke tests and online
+# server + client tests) on every pull request to DEV (beta/nebula-touched)
+# and main. The tests are split into parallel shards by run time; the
+# "Tests passed" job is the one check to mark required in branch protection.
+# Runner and test list: tools/ci/run_tests.py. A failing test is re-run once
+# (load flakes) and passes the check if the retry passes.
+name: Tests
+
+on:
+  pull_request:
+    branches: [beta/nebula-touched, main]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.1"
+  SHARDS: "6"
+
+jobs:
+  shard:
+    name: Shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Import assets
+        run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
+
+      - name: Run tests
+        run: |
+          python3 tools/ci/run_tests.py --godot ~/godot-editor/godot \
+            --shard ${{ matrix.shard }}/${SHARDS} --jobs 3 --logs test-logs \
+            --results test-logs/results.json
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-shard-${{ matrix.shard }}
+          path: test-logs
+          retention-days: 14
+
+  result:
+    name: Tests passed
+    if: always()
+    needs: shard
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check every shard passed
+        run: |
+          echo "Shards: ${{ needs.shard.result }}"
+          test "${{ needs.shard.result }}" = "success"

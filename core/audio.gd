@@ -157,7 +157,22 @@ const SPELL_SOUNDS := {
 	"channel_beam": "cast_area", "replay": "cast_haste", "dual_stance": "cast_haste",
 	# Sable, Ferrite and Redshift.
 	"mark_step": "cast_blink", "nightfall": "cast_area", "rail_slide": "cast_engage_dash",
-	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field"}
+	"slip": "cast_dash", "image_swap": "cast_blink", "target_shot": "cast_skillshot", "midnight": "cast_field", "light_delay": "cast_field",
+	# Umbra and Kessler (each also has its own sound per ability).
+	"totality": "cast_shield", "eclipse_step": "cast_engage_dash", "full_eclipse": "cast_field",
+	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot",
+	# Payload and Drogue (their own <id>_q/w/e/r files play first).
+	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
+	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
+	# Roche and Vela (their own <id>_q/w/e/r files play first).
+	"turn_the_tide": "cast_ally_shield", "tidebind": "cast_skillshot", "roche_limit": "cast_field",
+	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",
+	# Truss (his own truss_q/w/e/r files play first).
+	"arc_turret": "cast_area", "blast_wall": "cast_field", "tripwire": "cast_area", "keystone": "cast_field",
+	# The Drone Druid (his own drone_druid_r1..e3/q files play first, by brood).
+	"sprout": "cast_area", "hornet_nest": "cast_area", "carapace_hatch": "cast_area",
+	"thornhide": "cast_ally_shield", "stinger_frenzy": "cast_haste", "commandeer": "cast_field",
+	"overrun": "cast_engage_dash", "crossfire": "cast_skillshot", "bombard": "cast_ally_shield", "brood_shift": "cast_blink"}
 
 var enabled := true
 ## Sounds farther than this from the listener are skipped (tests raise it).
@@ -379,6 +394,8 @@ func champion_sound(champ, slot: String) -> String:
 ## is switching INTO, so the form must be set before the cast fx fires.
 ## Shroud Form and every other Voyager keep the plain slot.
 func form_slot(unit, slot: String) -> String:
+	if is_instance_valid(unit) and unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty() and slot in ["r", "w", "e"]:
+		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
 	if unit.get("zerus") == null and unit is Champion:
@@ -496,7 +513,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
-			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
+			var burst := FxDirector.burst_info(unit, a, str(info.get("key", ""))) if a != null and a.burst_window > 0.0 else {}
+			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos, burst)
 		"attack":
 			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")))
 		"monster_spawn":
@@ -560,6 +578,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"shelter_end":
 			if _heard_at(unit, pos):
 				play_at("champions/bivouac_" + str(info.fx_key), pos)
+		"truss_bolt", "truss_mine_blast":
+			play_truss(kind, unit, pos)
 		"monolith_cue":
 			play_monolith_cue(unit, str(info.get("fx_key", "")), pos)
 		"hooked":
@@ -662,29 +682,71 @@ func play_monolith_cue(unit, cue: String, pos: Vector3) -> void:
 			play_at(sound, pos)
 
 
-func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
+## The mix entry (volume, cooldown) and generic sound for an ability `kind`:
+## its SPELL_SOUNDS stand-in, else cast_<kind>; no kind counts as a skillshot.
+static func cast_mix_key(kind: String) -> String:
+	if kind == "":
+		return "cast_skillshot"
+	return SPELL_SOUNDS.get(kind, "cast_" + kind)
+
+
+## `burst`: a burst ultimate's charge info (FxDirector.burst_info, or the
+## server's event carrying the same bn/bt/qc keys).
+func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	if own == "champions/null_r" and burst.has("bn"):
+		_play_null_r(unit, burst, pos)
+		play_voice_for(unit, "ultimate")
+		return
 	if kind == "empower" and unit != null and unit.abilities.has(key) and unit.abilities[key].empower_dash_distance > 0.0:
 		play_at("cast_dash", pos)
 	if own == "champions/monolith_w":
 		play_at(champion_sound(unit, "w_speed"), pos)
 	if own != "":
 		# The champion's own cast; its ultimate already has the big swell.
-		play_at(own, pos, 0.0, "cast_" + (kind if kind != "" else "skillshot"))
+		play_at(own, pos, 0.0, cast_mix_key(kind))
 	else:
 		if kind != "":
-			play_at(SPELL_SOUNDS.get(kind, "cast_" + kind), pos)
+			play_at(cast_mix_key(kind), pos)
 		if key == "R":
 			play_at("cast_ult", pos)
 	if key == "R":
 		play_voice_for(unit, "ultimate")
 
 
+## Null's Event Void: the opener's tear, then a recast whose pitch climbs
+## with each charge (the white-hot Quick Collapse version on free recasts),
+## and the horizon slamming shut on the last charge.
+func _play_null_r(unit, burst: Dictionary, pos: Vector3) -> void:
+	var bn := int(burst.get("bn", 1))
+	var bt := int(burst.get("bt", 1))
+	if bn <= 1:
+		play_at("champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+	else:
+		var recast := champion_sound(unit, "r_quick" if burst.get("qc", false) else "r_recast")
+		var p = play_at(recast if recast != "" else "champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+		if p != null:
+			p.pitch_scale = 1.0 + 0.08 * float(bn - 2)
+	if bn >= bt and bt > 1:
+		var fin := champion_sound(unit, "r_final")
+		if fin != "":
+			play_at(fin, pos, 0.0, "cast_ult")
+
+
 ## A passive firing on `unit`: its own sound for effect `pe`
 ## (champions/chorus_passive_damage_enemies), else its passive sound
 ## (champions/ballast_passive), else nothing: most passives stay quiet.
+## Truss's turret bolt (quiet: it fires every second) and mine blast.
+func play_truss(kind: String, unit, pos: Vector3) -> void:
+	if kind == "truss_bolt":
+		if unit != null and is_instance_valid(unit) and _heard(unit):
+			play_at("champions/truss_bolt", pos, -6.0)
+	elif _heard_at(null, pos):
+		play_at("champions/truss_mine", pos)
+
+
 func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe in ["clock", "strike"] and FxCatalog.champion_id(unit) == "epoch":
 		if _heard_at(info.get("target"), pos):
@@ -883,6 +945,9 @@ func play_net_event(ev: Dictionary) -> void:
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
 		return
+	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
+		play_truss(str(ev.e), ev.get("unit"), event_pos)
+		return
 	if ev.get("e") == "creep_died":
 		if _heard_at(null, event_pos):
 			play_at("minion_death", event_pos)
@@ -897,7 +962,7 @@ func play_net_event(ev: Dictionary) -> void:
 		"cast":
 			var st: String = ev.get("st", "")
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
-			play_cast(u, key, ev.get("ak", ""), pos)
+			play_cast(u, key, ev.get("ak", ""), pos, ev)
 		"attack":
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")

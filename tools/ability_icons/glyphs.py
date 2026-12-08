@@ -651,9 +651,15 @@ GLYPHS.update({
   + S('<path d="M80,80 L88,80 L88,88 L80,88 Z"/>', 2).replace('<g ', '<g opacity="0.4" ')
   + F('<rect x="96" y="66" width="5" height="5"/><rect x="64" y="96" width="4" height="4"/>', "ACC"),
 "null_r":
-  HALO(64, 64, 40) + '<circle cx="64" cy="64" r="28" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + RING(64, 64, 40, 1.6, "ACC", "2 6")
-  + S('<path d="M18,108 L100,24 L110,18 L104,28 L24,112 Z"/>', 3) + L('<path d="M30,100 L98,30"/>', 2),
+  # Event Void: a tear in space with the burst's charges orbiting it (three
+  # void shards, one lit brighter for the next recast) and the dash slicing in.
+  HALO(64, 66, 38) + '<circle cx="64" cy="66" r="24" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
+  + RING(64, 66, 34, 1.6, "ACC", "3 5") + RING(64, 66, 13, 2, "WHT")
+  + S('<path d="M64,14 L72,24 L64,34 L56,24 Z"/>', 2.6)
+  + S('<path d="M22,40 L32,46 L28,58 L18,52 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + S('<path d="M106,40 L110,52 L100,58 L96,46 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + F('<path d="M64,19 L68,24 L64,29 L60,24 Z"/>', "WHT")
+  + S('<path d="M16,112 L92,40 L102,34 L96,44 L22,116 Z"/>', 2.6) + L('<path d="M28,104 L90,46"/>', 2),
 
 # ---------------------------------------------------------------- Rime
 "rime_passive":
@@ -802,13 +808,13 @@ GLYPHS.update({
 "wane_passive":
   L('<path d="M22,64 Q64,30 106,64 Q64,98 22,64 Z"/>', 4) + F('<circle cx="64" cy="64" r="12"/>', "ACC")
   + L('<path d="M30,96 L98,32"/>', 4, "WHT"),
-# Vigil: Halcyon fighter of crystal shards.
-"vigil_q":
+# Vigil: Halcyon fighter of crystal shards. Q = Close the Gap (dash), E = Shard Lash.
+"vigil_e":
   S('<path d="M20,90 Q50,70 70,50 L104,24"/>', 4)
   + F('<path d="M98,18 L110,22 L104,34 Z M74,40 L84,44 L78,54 Z M50,62 L60,66 L54,76 Z"/>', "ACC"),
 "vigil_w":
   S(f'<path d="{SHIELD}"/>', 4) + F('<path d="M64,34 L78,58 L64,92 L50,58 Z"/>', "ACC") + L('<path d="M50,58 L78,58"/>', 2.4),
-"vigil_e":
+"vigil_q":
   F('<path d="M22,56 L66,56 L66,44 L92,64 L66,84 L66,72 L22,72 Z"/>', "ACC") + DASHES(40).replace("ACC", "WHT")
   + RING(100, 64, 10, 2.4, "WHT"),
 "vigil_r":
@@ -1502,4 +1508,310 @@ GLYPHS.update({
   + L('<path d="M64,62 L64,74"/>', 3)
   + f'<circle cx="64" cy="88" r="14" fill="none" stroke="#FF4A3A" stroke-width="6" filter="url(#g1)"/>'
   + RING(64, 88, 14, 1.6, "WHT"),
+})
+
+
+# Payload: Kestrel orbital spotter. Designator red dots (RED) and sky columns.
+RED = "#FF4A3A"
+SAT = ('<rect x="-6" y="-5" width="12" height="10" rx="1"/>'
+       '<rect x="-22" y="-3" width="13" height="6"/><rect x="9" y="-3" width="13" height="6"/>')
+GLYPHS.update({
+# Laser Designator: a red dot inside a three-segment ring, a thin strike column dropping on it.
+"payload_passive":
+  HALO(64, 74, 30)
+  + L('<path d="M64,74 m-26,0 a26,26 0 0,1 22,-25.7 M68,48.3 a26,26 0 0,1 21.5,30 M86,86 a26,26 0 0,1 -44,0"/>', 4, "ACC")
+  + DOT(64, 74, 6, RED)
+  + L('<path d="M64,8 L64,40"/>', 5, "WHT") + L('<path d="M58,8 L58,30 M70,8 L70,30"/>', 1.6, "ACC"),
+# Paint: three red dots in a triangle, each in its own ground ring.
+"payload_q":
+  RING(64, 38, 14, 2.6, "ACC", "5 3") + DOT(64, 38, 5, RED)
+  + RING(36, 86, 14, 2.6, "ACC", "5 3") + DOT(36, 86, 5, RED)
+  + RING(92, 86, 14, 2.6, "ACC", "5 3") + DOT(92, 86, 5, RED)
+  + L('<path d="M64,38 L36,86 L92,86 Z"/>', 1.4, RED),
+# Overwatch: an antenna mast with signal arcs reaching up to the sky.
+"payload_w":
+  S('<path d="M58,110 L70,110 L66,48 L62,48 Z"/>', 3)
+  + S('<rect x="48" y="96" width="32" height="14" rx="2"/>', 3)
+  + DOT(64, 44, 5, RED)
+  + L('<path d="M48,34 A22,22 0 0,1 80,34 M38,24 A36,36 0 0,1 90,24 M28,14 A50,50 0 0,1 100,14"/>', 3, "ACC"),
+# Evac: an arrow diving out of a smoke circle.
+"payload_e":
+  S('<ellipse cx="42" cy="84" rx="30" ry="14"/>', 3)
+  + L('<path d="M22,78 Q32,70 42,78 Q52,70 62,78"/>', 2.2, "WHT")
+  + arrow(48, 76, 110, 34, 4.5, "WHT", 12)
+  + L('<path d="M58,82 L80,68 M64,92 L88,76"/>', 2, "ACC"),
+# Danger Close: a satellite above a beam hitting a warning ring.
+"payload_r":
+  G(S(SAT, 3), "translate(64,22)")
+  + L('<path d="M64,30 L64,92"/>', 8, "WHT") + L('<path d="M54,34 L54,88 M74,34 L74,88"/>', 2, RED)
+  + f'<ellipse cx="60" cy="96" rx="36" ry="11" fill="none" stroke="{RED}" stroke-width="4" stroke-dasharray="7 4" filter="url(#g1)"/>'
+  + F(star(64, 96, 12, 4, 8), "ACC"),
+})
+
+
+# Drogue: Drifter drop-pod assassin. Re-entry embers (EMB), white chute cloth.
+EMB = "#FF9A4A"
+POD = "M-14,-18 L14,-18 L20,6 Q0,22 -20,6 Z"
+GLYPHS.update({
+# High Orbit: a planet arc with a pod riding high above it.
+"drogue_passive":
+  HALO(64, 112, 40)
+  + L('<path d="M16,112 Q64,72 112,112"/>', 4, "ACC")
+  + L('<path d="M20,96 Q64,52 108,96"/>', 1.6, "WHT")
+  + G(S(f'<path d="{POD}"/>', 3), "translate(64,40) scale(0.9)")
+  + L('<path d="M46,58 L40,68 M64,62 L64,74 M82,58 L88,68"/>', 2, EMB),
+# Pod Spike: a forearm piton with a double impact mark.
+"drogue_q":
+  S('<path d="M10,80 L56,58 L64,72 L18,94 Z"/>', 3)
+  + F('<path d="M56,58 L98,48 L64,72 Z"/>', "WHT")
+  + F(star(98, 48, 14, 5, 8), EMB)
+  + RING(98, 48, 18, 2.4, "ACC") + RING(98, 48, 24, 1.6, "ACC", "4 4"),
+# Radar Blackout: a silhouette fading into a scatter of foil strips.
+"drogue_w":
+  f'<g opacity="0.45">{S("<circle cx=\"56\" cy=\"36\" r=\"12\"/><path d=\"M38,108 L42,60 Q56,50 70,60 L74,108 Z\"/>", 3)}</g>'
+  + L('<path d="M84,30 L94,36 M98,52 L110,50 M88,70 L96,80 M104,88 L114,94 M22,48 L30,40 M18,78 L28,82 M80,102 L88,112"/>', 3, "WHT")
+  + L('<path d="M92,20 L100,22 M108,70 L116,66 M14,62 L20,58"/>', 2.4, "ACC"),
+# Ripcord: a severed cord with an arrow kicking away.
+"drogue_e":
+  L('<path d="M20,14 Q30,40 24,60 M44,14 Q40,40 46,58"/>', 3, "WHT")
+  + L('<path d="M18,70 L52,50"/>', 3, EMB)
+  + L('<path d="M24,74 Q30,94 22,112 M48,66 Q56,90 50,110"/>', 3, "WHT")
+  + arrow(58, 88, 112, 60, 4.5, "ACC", 12),
+# Drop: a pod with a flame trail diving onto a reticle.
+"drogue_r":
+  L('<path d="M14,10 L56,58 M26,6 L62,50 M8,22 L50,64"/>', 3, EMB)
+  + G(S(f'<path d="{POD}"/>', 3), "translate(62,58) rotate(-42)")
+  + RING(80, 88, 16, 3, "ACC") + L('<path d="M80,66 L80,76 M80,100 L80,110 M58,88 L68,88 M92,88 L102,88"/>', 2.6, "WHT"),
+})
+
+
+# Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
+SIL = "#E8F0F2"
+GLYPHS.update({
+# Tidal Tithe: a moon over a wave, a thin stream drawn up into the moon.
+"roche_passive":
+  HALO(64, 42, 24) + S('<circle cx="64" cy="42" r="18"/>', 3)
+  + L('<path d="M56,36 a4,4 0 1,0 0.1,0 M72,48 a3,3 0 1,0 0.1,0"/>', 1.6, "WHT")
+  + L('<path d="M14,92 Q30,76 46,92 Q62,108 78,92 Q94,76 110,92"/>', 4, "ACC")
+  + L('<path d="M14,104 Q30,90 46,104 Q62,118 78,104"/>', 2, "WHT")
+  + L('<path d="M64,84 Q58,72 64,62"/>', 2, SIL) + DOT(64, 62, 2.4, SIL),
+# Fracture Line: a jagged crack thrown forward, a shard bursting on impact.
+"roche_q":
+  L('<path d="M14,108 L34,90 L30,80 L52,66 L48,56 L76,40"/>', 4, "WHT")
+  + L('<path d="M34,90 L44,96 M52,66 L62,72"/>', 2, "ACC")
+  + G(S('<path d="M0,-16 L6,-4 L4,14 L-4,14 L-6,-4 Z"/>', 3), "translate(84,34) rotate(55)")
+  + F(star(94, 28, 14, 5, 7), "ACC") + RING(94, 28, 20, 2, "ACC", "4 4"),
+# Turn the Tide: a wave curling back into a shield.
+"roche_w":
+  S(f'<path d="{SHIELD}"/>', 3)
+  + L('<path d="M36,72 Q48,48 70,52 Q86,56 80,70 Q74,80 64,74"/>', 4, "ACC")
+  + L('<path d="M40,88 Q56,80 72,88 Q84,94 92,86"/>', 2.4, "WHT"),
+# Tidebind: a small moon tethered to a figure, particles flowing back along the tether.
+"roche_e":
+  HALO(28, 40, 16) + S('<circle cx="28" cy="40" r="12"/>', 3)
+  + L('<path d="M38,46 Q64,52 82,70"/>', 3, "ACC")
+  + DOT(52, 50, 2.6, SIL) + DOT(66, 56, 2.6, SIL)
+  + S('<circle cx="92" cy="58" r="9"/><path d="M78,108 L82,74 Q92,68 102,74 L106,108 Z"/>', 3),
+# Roche Limit: a planet whose ring tears apart into fragments, pull arrows inward.
+"roche_r":
+  HALO(64, 60, 36) + S('<circle cx="64" cy="60" r="16"/>', 3)
+  + G(L('<path d="M22,60 A42,14 0 0,1 46,48 M82,48 A42,14 0 0,1 106,60 M102,68 A42,14 0 0,1 78,73 M50,73 A42,14 0 0,1 26,68"/>', 4, "ACC")
+      + F('<path d="M60,44 l4,-4 l3,5 Z M112,52 l4,-2 l1,5 Z M12,66 l5,-2 l0,5 Z M66,78 l4,1 l-2,4 Z"/>', "WHT"), "rotate(-22 64 60)")
+  + arrow(16, 22, 34, 36, 2.6, "WHT", 7) + arrow(112, 22, 94, 36, 2.6, "WHT", 7),
+})
+
+
+# Vela: Halcyon sail-rigged Marksman. Pale-blue foil sails with sun-gold seams (GOLD).
+GOLD = "#F2C14E"
+def sail(x, y, k=1.0):
+    """A triangular light-sail, mast at x from y up 58*|k|; k<0 mirrors it left (absolute coords: no transform, so the glow filter isn't clipped)."""
+    return f'<path d="M{x},{y} L{x},{y - 58 * abs(k):g} Q{x + 30 * k:g},{y - 34 * abs(k):g} {x + 38 * k:g},{y} Z"/>'
+GLYPHS.update({
+# Trade Wind: a sail with speed lines streaming behind it.
+"vela_passive":
+  S(sail(56, 98), 3)
+  + L('<path d="M58,92 Q76,68 84,96"/>', 2, GOLD)
+  + L('<path d="M54,104 L100,104"/>', 3, "WHT")
+  + L('<path d="M14,52 L42,52 M10,66 L40,66 M18,80 L44,80"/>', 2.6, "ACC"),
+# Sail Shot: a lance of light piercing three rings.
+"vela_q":
+  RING(36, 64, 12, 2.4, "ACC") + RING(62, 64, 12, 2.4, "ACC") + RING(88, 64, 12, 2.4, "ACC")
+  + L('<path d="M10,64 L116,64"/>', 6, "WHT") + L('<path d="M10,64 L116,64"/>', 2, "ACC")
+  + F('<path d="M116,64 L102,56 L104,64 L102,72 Z"/>', "WHT")
+  + DOT(36, 64, 2.4, GOLD) + DOT(62, 64, 2.4, GOLD) + DOT(88, 64, 2.4, GOLD),
+# Unfurl: two sails spreading wide from a back rig, wind trails thinning out.
+"vela_w":
+  S(sail(68, 92), 3)
+  + S(sail(60, 92, -1), 3)
+  + L('<path d="M64,94 L64,108"/>', 3, "WHT")
+  + L('<path d="M70,80 Q90,60 100,92 M58,80 Q38,60 28,92"/>', 1.8, GOLD)
+  + L('<path d="M14,100 L30,100 M18,112 L28,112"/>', 2.2, "ACC"),
+# Tack: a zig-zag course with an arrow head, a short wake arc.
+"vela_e":
+  L('<path d="M18,104 L46,76 L34,58 L70,40"/>', 4, "WHT")
+  + arrow(70, 40, 100, 26, 4, "ACC", 11)
+  + L('<path d="M14,112 Q30,104 44,110"/>', 2, GOLD),
+# Solar Sail: a glowing sail turned to a sun, a gold range ring at its foot.
+"vela_r":
+  HALO(90, 30, 18) + F(star(90, 30, 14, 9, 12), GOLD) + DOT(90, 30, 7, "WHT")
+  + S(sail(36, 100), 3)
+  + L('<path d="M40,90 Q56,70 68,96"/>', 1.8, GOLD)
+  + f'<ellipse cx="54" cy="106" rx="36" ry="9" fill="none" stroke="{GOLD}" stroke-width="3" stroke-dasharray="6 4" filter="url(#g1)"/>',
+})
+
+
+# Umbra: Drifter eclipse Warden. Black disc (VOID) ringed by a gold corona (ACC).
+def ECL(cx, cy, r, w=4):
+    return (f'<circle cx="{cx}" cy="{cy}" r="{r + 6}" fill="url(#core)" opacity="0.7"/>'
+            + f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="VOID" stroke="ACC" stroke-width="{w}" filter="url(#g1)"/>')
+GLYPHS.update({
+# Penumbra: an eclipse disc with motes drifting in to it from three sides.
+"umbra_passive":
+  ECL(64, 64, 22)
+  + RING(64, 64, 40, 2, "ACC", "3 5")
+  + DOT(20, 40, 3.5) + DOT(108, 44, 3.5) + DOT(64, 112, 3.5)
+  + L('<path d="M26,44 L40,52 M102,48 L88,54 M64,106 L64,92"/>', 2, "ACC"),
+# Corona Snap: a crescent of flame sweeping across.
+"umbra_q":
+  S('<path d="M22,96 A48,48 0 0,1 100,26 A38,38 0 0,0 34,98 Z"/>', 3.5)
+  + L('<path d="M30,92 A42,42 0 0,1 96,32"/>', 2.2, "WHT")
+  + F(star(100, 26, 12, 4, 6), "ACC") + F(star(22, 96, 8, 3, 6), "ACC"),
+# Totality: a full eclipse throwing rays out all round.
+"umbra_w":
+  L(''.join(f'<path d="M{64 + 30 * c:.1f},{64 + 30 * s:.1f} L{64 + 52 * c:.1f},{64 + 52 * s:.1f}"/>'
+            for c, s in [(1, 0), (.707, .707), (0, 1), (-.707, .707), (-1, 0), (-.707, -.707), (0, -1), (.707, -.707)]), 4, "ACC")
+  + ECL(64, 64, 24, 5),
+# Eclipse Step: a dark disc sliding across a sun, with a motion streak.
+"umbra_e":
+  DOT(80, 60, 30, "ACC") + f'<circle cx="80" cy="60" r="30" fill="url(#core)"/>'
+  + '<circle cx="66" cy="64" r="26" fill="VOID" stroke="WHT" stroke-width="2"/>'
+  + L('<path d="M10,58 L36,58 M14,72 L40,72 M20,86 L44,84"/>', 3, "WHT"),
+# Full Eclipse: a black dome with a burning rim and stars inside.
+"umbra_r":
+  f'<path d="M14,98 A50,50 0 0,1 114,98 Z" fill="VOID" stroke="ACC" stroke-width="5" filter="url(#g1)"/>'
+  + L('<path d="M8,100 L120,100"/>', 4, "ACC")
+  + F(star(46, 74, 4, 1.5, 4)) + F(star(78, 62, 5, 2, 4)) + F(star(90, 84, 3, 1, 4)) + F(star(60, 54, 3, 1, 4))
+  + L('<path d="M64,18 L64,34 M30,30 L38,42 M98,30 L90,42"/>', 3, "ACC"),
+})
+
+
+# Kessler: Kestrel debris Mage. Scrap shards (WHT) linked by cyan streaks (ACC).
+def SHARD(x, y, s=1.0, rot=0):
+    return G(S('<path d="M-6,-8 L7,-5 L5,7 L-7,5 Z"/>', 2.5), f"translate({x},{y}) rotate({rot}) scale({s})")
+GLYPHS.update({
+# Cascade: a debris ring orbiting a bright core.
+"kessler_passive":
+  HALO(64, 64, 22) + DOT(64, 64, 7)
+  + f'<ellipse cx="64" cy="64" rx="46" ry="20" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="6 4" transform="rotate(-20 64 64)" filter="url(#g1)"/>'
+  + SHARD(22, 78, 1.1, 20) + SHARD(104, 50, 1.1, -30) + SHARD(84, 86, 0.9, 60) + SHARD(42, 40, 0.9, -10),
+# Shrapnel Burst: a cluster exploding over a target circle.
+"kessler_q":
+  RING(64, 92, 26, 2.6, "ACC", "6 4")
+  + F(star(64, 60, 18, 7, 9), "ACC")
+  + SHARD(28, 34, 1, 30) + SHARD(100, 30, 1, -20) + SHARD(24, 74, 0.9, 70) + SHARD(104, 72, 0.9, 10)
+  + L('<path d="M54,52 L34,38 M74,52 L94,36 M52,66 L30,74 M76,66 L98,72"/>', 2, "WHT"),
+# Debris Field: a swirl of fragments over a ground disc.
+"kessler_w":
+  f'<ellipse cx="64" cy="90" rx="50" ry="16" fill="url(#tint)" stroke="ACC" stroke-width="2.4" filter="url(#g1)"/>'
+  + L('<path d="M64,74 m-34,0 a34,14 0 1,1 68,0 M44,60 a20,9 0 1,1 40,0"/>', 2.4, "WHT")
+  + SHARD(34, 72, 0.9, 10) + SHARD(94, 70, 0.9, 50) + SHARD(64, 46, 1, -30) + SHARD(80, 56, 0.7, 20),
+# Clear Orbit: a ring of shards closing around a shield.
+"kessler_e":
+  S('<path d="M64,30 L92,40 Q92,80 64,100 Q36,80 36,40 Z"/>', 3.5)
+  + L('<path d="M64,42 L64,86 M48,58 L80,58"/>', 2.2, "WHT")
+  + RING(64, 64, 48, 2, "ACC", "4 6")
+  + SHARD(18, 60, 0.9, 0) + SHARD(110, 66, 0.9, 40) + SHARD(64, 16, 0.9, 80) + SHARD(64, 112, 0.9, 20),
+# Kessler Syndrome: a branching collision chain between impact sparks.
+"kessler_r":
+  L('<path d="M14,108 L44,72 L80,84 L98,44 M44,72 L52,34 M80,84 L114,104"/>', 4, "ACC")
+  + L('<path d="M14,108 L44,72 L80,84 L98,44"/>', 1.6, "WHT")
+  + F(star(44, 72, 10, 3.5, 6)) + F(star(80, 84, 10, 3.5, 6)) + F(star(98, 44, 12, 4, 6), "ACC")
+  + F(star(52, 34, 7, 2.5, 6)) + F(star(114, 104, 7, 2.5, 6)) + SHARD(14, 108, 1.1, 30),
+})
+
+# Retouch pass (2026-12-06 icon sweep): shrink glyphs that ran into the frame
+# edge or under the damage badge. "edge" scales about the center; "badge"
+# scales toward the top left, away from the bottom-right badge.
+_EDGE, _BADGE = "translate(8.96,8.96) scale(0.86)", "translate(6,6) scale(0.86)"
+for _n, _t in {
+	"rover_q": _EDGE, "rivet_q": _EDGE, "magnetar_r": _EDGE, "vesper_r": _EDGE,
+	"summit_w": _EDGE, "summit_r": _BADGE, "summit_e": _BADGE, "coil_w": _BADGE,
+	"astronaut_e": _BADGE, "monolith_e": _BADGE,
+}.items():
+	GLYPHS[_n] = G(GLYPHS[_n], _t)
+
+
+# The Drone Druid: Drifter minion-wave Enchanter. Each brood's spells use its
+# own accent (green Bramble melee, amber Hornet ranged, copper Carapace cannon);
+# the passive and Brood Shift keep his moss green. Brood spells are not read
+# from data/ slots, so EXTRA_INFO gives their slot, accent and badge.
+DD_GREEN, DD_AMBER, DD_COPPER, DD_HONEY = "#8CFF5A", "#FFC23A", "#FF8A4A", "#FFD27A"
+EXTRA_INFO = {}
+for _b, _acc in ((1, DD_GREEN), (2, DD_AMBER), (3, DD_COPPER)):
+    for _k in "RWE":
+        EXTRA_INFO[f"drone_druid_{_k.lower()}{_b}"] = (_k, _acc, "")
+EXTRA_INFO["drone_druid_passive"] = ("P", DD_GREEN, "")
+EXTRA_INFO["drone_druid_q"] = ("Q", DD_GREEN, "")
+GLYPHS.update({
+# Hive Tending: a honeycomb hive with a leaf and orbiting drone dots.
+"drone_druid_passive":
+  HALO(64, 64, 30) + S(hexa(56, 60, 16), 3) + S(hexa(84, 60, 16), 3) + S(hexa(70, 84, 16), 3)
+  + F(f'<path d="{LEAF}" transform="translate(70,84) rotate(30)"/>', "WHT")
+  + RING(64, 64, 46, 1.6, "ACC", "3 7") + DOT(22, 50, 3.5, DD_HONEY) + DOT(106, 72, 3.5, DD_HONEY) + DOT(60, 18, 3, DD_HONEY),
+# Brood Shift: three brood dots (green, amber, copper) chasing each other around a cycle.
+"drone_druid_q":
+  HALO(64, 64, 34)
+  + L('<path d="M64,26 A38,38 0 0,1 97,83 M90,91 A38,38 0 0,1 33,86 M30,78 A38,38 0 0,1 56,27"/>', 3.4, "WHT")
+  + DOT(64, 26, 9, DD_GREEN) + DOT(97, 83, 9, DD_AMBER) + DOT(31, 83, 9, DD_COPPER)
+  + F(hexa(64, 64, 10), "ACC"),
+# Sprout: a pod splitting open on the ground with two leaves rising.
+"drone_druid_r1":
+  S('<path d="M34,96 Q64,108 94,96 L88,84 Q64,92 40,84 Z"/>', 3)
+  + S('<path d="M46,86 Q42,58 64,50 Q86,58 82,86 Q64,94 46,86 Z"/>', 3)
+  + L('<path d="M64,86 L64,40"/>', 3.2, "WHT")
+  + F(f'<path d="{LEAF}" transform="translate(64,44) rotate(-50) scale(0.9)"/>', "WHT")
+  + F(f'<path d="{LEAF}" transform="translate(64,40) rotate(45) scale(0.9)"/>', "ACC"),
+# Hornet Nest: a hanging paper nest with banded layers and a wasp leaving.
+"drone_druid_r2":
+  L('<path d="M58,10 L58,24"/>', 3, "WHT")
+  + S('<ellipse cx="58" cy="64" rx="30" ry="40"/>', 3)
+  + L('<path d="M32,46 Q58,54 84,46 M29,64 Q58,72 87,64 M32,82 Q58,90 84,82"/>', 2, "ACC")
+  + F('<ellipse cx="58" cy="96" rx="8" ry="5"/>', "#0B0F1A")
+  + F('<ellipse cx="100" cy="34" rx="7" ry="4.5"/>', "WHT") + L('<path d="M94,28 L90,22 M100,28 L104,22"/>', 1.6, "ACC"),
+# Carapace Hatch: a large egg with a jagged crack and a glow inside.
+"drone_druid_r3":
+  HALO(64, 66, 30) + S('<path d="M64,18 Q94,24 96,70 Q94,104 64,108 Q34,104 32,70 Q34,24 64,18 Z"/>', 3.4)
+  + L('<path d="M34,66 L46,58 L54,70 L64,56 L74,72 L84,58 L95,66"/>', 3.2, "WHT")
+  + L('<path d="M44,40 Q48,32 56,28"/>', 2, "ACC"),
+# Thornhide: a shield bristling with thorns.
+"drone_druid_w1":
+  S(f'<path d="{SHIELD}"/>', 3.4)
+  + L('<path d="M30,40 L18,32 M98,40 L110,32 M32,70 L18,72 M96,70 L110,72 M46,94 L38,106 M82,94 L90,106 M64,20 L64,8"/>', 3, "ACC")
+  + L('<path d="M64,34 L64,90 M64,50 L50,40 M64,50 L78,40 M64,68 L48,58 M64,68 L80,58"/>', 2.6, "WHT"),
+# Stinger Frenzy: a stinger with speed lines and attack-speed chevrons.
+"drone_druid_w2":
+  S('<path d="M30,40 Q60,30 92,62 L108,78 L86,72 Q54,64 30,40 Z"/>', 3)
+  + L('<path d="M44,44 L52,54 M58,44 L64,58 M72,50 L76,64"/>', 2.2, "WHT")
+  + L('<path d="M14,70 L40,70 M10,82 L34,82 M18,94 L46,94"/>', 2.6, "ACC")
+  + L('<path d="M58,98 L66,90 L74,98 M58,110 L66,102 L74,110"/>', 3, "WHT"),
+# Commandeer: a yoke ring around a cannon minion, a lead line back to him.
+"drone_druid_w3":
+  RING(64, 58, 34, 4, "ACC") + RING(64, 58, 26, 1.6, "WHT", "4 4")
+  + S('<rect x="50" y="48" width="28" height="22" rx="5"/>', 3) + L('<path d="M78,56 L92,52"/>', 4, "WHT")
+  + L('<path d="M64,92 Q60,104 40,112"/>', 2.6, "WHT") + DOT(38, 112, 4.5, "ACC"),
+# Overrun: forward-charging chevrons swarming a marked target.
+"drone_druid_e1":
+  L('<path d="M14,40 L34,64 L14,88 M34,40 L54,64 L34,88 M54,40 L74,64 L54,88"/>', 5, "ACC")
+  + RING(96, 64, 16, 3, "WHT") + DOT(96, 64, 5, "WHT")
+  + L('<path d="M96,40 L96,48 M96,80 L96,88 M120,64 L112,64"/>', 2.4, "WHT"),
+# Crossfire: crossed stinger arrows over a target with a splash ring.
+"drone_druid_e2":
+  RING(64, 64, 22, 2.4, "ACC", "4 4") + DOT(64, 64, 6, "WHT")
+  + arrow(18, 106, 58, 70, 3.6, "WHT", 10) + arrow(110, 106, 70, 70, 3.6, "WHT", 10) + arrow(64, 12, 64, 50, 3.6, "ACC", 10),
+# Bombard: a cannonball under a shield arc, flying at a target.
+"drone_druid_e3":
+  L('<path d="M24,60 A42,42 0 0,1 72,22"/>', 4, "ACC")
+  + HALO(52, 62, 22) + S('<circle cx="52" cy="62" r="18"/>', 3.4) + L('<path d="M44,56 Q48,50 56,50"/>', 2.2, "WHT")
+  + L('<path d="M74,72 L96,84"/>', 2.6, "WHT").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 5"')
+  + RING(100, 90, 9, 2.6, "WHT"),
 })

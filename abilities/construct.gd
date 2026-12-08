@@ -22,6 +22,10 @@ extends Node3D
 ##           leash_range from the target (see DuelKits).
 ##   "scales" Equinox's Even Scales: a beam from `caster` to `target` that
 ##           keeps their health shares within `amount` of each other.
+##   "blast" Truss's Blast Wall: a segment from `a` to `b` that blocks walking
+##           (Game's walk circles), dashes and blinks for EVERY team, the
+##           builder too, and stops only the first skillshot from either
+##           team that reaches it (never attacks). See TrussKit.
 ##   "delay" Redshift's Light Delay: a closing red ring on `target`; when it
 ##           ends the caster reappears behind the target and hits it for
 ##           `amount`, more for each Slip hit on it meanwhile (note_slip).
@@ -53,6 +57,8 @@ var _next_tick := 0.0
 var _up := false
 ## wall: which side of the line the builder stood on (+1 / -1).
 var _side := 1.0
+## blast: true once it has stopped its one skillshot.
+var spent := false
 ## star: allies already shielded. flock: passes done.
 var _reached := {}
 var _passes_done := 0
@@ -66,7 +72,7 @@ var _accent := Color.WHITE
 func _ready() -> void:
 	if fx_style == "" and caster != null and is_instance_valid(caster) and ability != null:
 		fx_style = FxCatalog.key_for(caster, ability)
-	if kind in ["wall", "fence"]:
+	if kind in ["wall", "fence", "blast"]:
 		var mid := (a + b) * 0.5
 		if caster != null and is_instance_valid(caster):
 			_side = signf(_cross(b - a, caster.global_position - a))
@@ -79,7 +85,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_unregister_barrier()
+
+
+func _unregister_barrier() -> void:
+	if not barriers.has(self):
+		return
 	barriers.erase(self)
+	if kind == "blast" and Game != null:
+		Game.invalidate_walk_obstacles()
 
 
 func _process(delta: float) -> void:
@@ -106,12 +120,16 @@ func _go_up() -> void:
 	_next_tick = _time
 	if _root != null:
 		_root.visible = true
-	if kind in ["wall", "ring", "fence"]:
+	if kind in ["wall", "ring", "fence", "blast"]:
 		barriers.append(self)
+	if kind == "blast":
+		Game.invalidate_walk_obstacles()
 	if visual_only:
 		return
 	if kind == "ring":
 		_raise_ring()
+	if kind == "blast":
+		TrussKit.wall_rise(self)
 
 
 ## The time left for an online client joining partway.
@@ -168,7 +186,7 @@ func _tick() -> void:
 			for e in Game.enemies_of(team):
 				if is_instance_valid(e) and e.alive and e.is_champion and _seg_dist(e.global_position) <= 0.5 + e.radius:
 					RouteToll.try_toll(src, e)
-		"flock", "delay":
+		"flock", "delay", "blast":
 			pass
 		"scales":
 			_even_scales()
@@ -271,6 +289,8 @@ func _raise_ring() -> void:
 
 
 func _finish() -> void:
+	# A cast later in this frame must see the expired wall as clear ground.
+	_unregister_barrier()
 	if kind == "star" and not visual_only and ability != null and ability.stun_duration > 0.0:
 		var src = caster if (caster != null and is_instance_valid(caster)) else null
 		for e in Game.enemies_of(team):
@@ -343,9 +363,20 @@ static func moving_toward(u, point: Vector3) -> bool:
 ## wall, or crosses into an enemy ring from outside.
 ## `visual` is true for an online client's drawn shots, which stop at the
 ## drawn walls the same way.
-static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false) -> bool:
+static func blocks(shot_team: int, from: Vector3, to: Vector3, visual := false, attack := false) -> bool:
 	for c in barriers:
-		if not is_instance_valid(c) or c.team == shot_team or c.visual_only != visual or not c._up:
+		if not is_instance_valid(c) or c.visual_only != visual or not c._up:
+			continue
+		if c.kind == "blast":
+			# Truss's Blast Wall: the first skillshot of any team, never attacks.
+			if not attack and not c.spent and _segments_cross(from, to, c.a, c.b):
+				c.spent = true
+				if not visual:
+					# Clients mark their drawn copy too (FxDirector "truss_wall_spent").
+					Game.emit_fx("truss_wall_spent", null, (c.a + c.b) * 0.5, {"r": c.line_angle()})
+				return true
+			continue
+		if c.team == shot_team:
 			continue
 		if c.kind == "wall":
 			if c.ability != null and not c.ability.blocks_shots:
@@ -371,18 +402,61 @@ static func spark_at(pos: Vector3, col: Color) -> void:
 ## Where a dash of team `dash_team` from `from` toward `dest` stops: just short
 ## of the first enemy wall that blocks dashes (Reinforced), or `dest`.
 static func clip_dash(dash_team: int, from: Vector3, dest: Vector3) -> Vector3:
+	var best := INF
 	for c in barriers:
-		if not is_instance_valid(c) or c.team == dash_team or not (c.kind in ["wall", "fence"]) or not c._up:
+		if not is_instance_valid(c) or not (c.kind in ["wall", "fence", "blast"]) or not c._up:
+			continue
+		if c.team == dash_team and c.kind != "blast":
 			continue
 		if c.kind == "wall" and (c.ability == null or not c.ability.blocks_dashes):
 			continue
 		if _segments_cross(from, dest, c.a, c.b):
-			var t := _cross_t(from, dest, c.a, c.b)
-			var d := dest - from
-			d.y = 0.0
-			var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
-			return Vector3(stop.x, dest.y, stop.z)
-	return dest
+			best = minf(best, _cross_t(from, dest, c.a, c.b))
+	return _stop_short(from, dest, best)
+
+
+## Where a blink from `from` to `dest` stops: short of the nearest Blast Wall
+## it would cross (every team), or `dest`.
+static func clip_blink(from: Vector3, dest: Vector3) -> Vector3:
+	var best := INF
+	for c in barriers:
+		if not is_instance_valid(c) or c.kind != "blast" or not c._up or c.visual_only:
+			continue
+		if _segments_cross(from, dest, c.a, c.b):
+			best = minf(best, _cross_t(from, dest, c.a, c.b))
+	return _stop_short(from, dest, best)
+
+
+## Just short of fraction `t` along from -> dest (dest itself when t is INF).
+static func _stop_short(from: Vector3, dest: Vector3, t: float) -> Vector3:
+	if t == INF:
+		return dest
+	var d := dest - from
+	d.y = 0.0
+	var stop := from + d * maxf(0.0, t - 0.6 / maxf(d.length(), 0.6))
+	return Vector3(stop.x, dest.y, stop.z)
+
+
+## The wall line's heading (radians, 0..PI), so two walls can be told apart.
+func line_angle() -> float:
+	return fposmod(atan2(b.z - a.z, b.x - a.x), PI)
+
+
+## A client's drawn Blast Wall at `mid` along heading `angle` was spent on
+## the server: mark the one closest match (never two walls for one shot).
+static func mark_spent_near(mid: Vector3, angle: float) -> void:
+	var best: Construct = null
+	var best_score := INF
+	for c in barriers:
+		if not is_instance_valid(c) or c.kind != "blast" or not c.visual_only or c.spent:
+			continue
+		var turn := absf(angle_difference(c.line_angle() * 2.0, angle * 2.0)) * 0.5
+		var score := Game.flat_dist((c.a + c.b) * 0.5, mid) + turn
+		if score < best_score and score < 0.6:
+			best = c
+			best_score = score
+	if best != null:
+		best.spent = true
 
 
 static func _cross(u: Vector3, v: Vector3) -> float:
@@ -405,6 +479,30 @@ static func _cross_t(p1: Vector3, p2: Vector3, q1: Vector3, q2: Vector3) -> floa
 	if absf(den) < 0.0001:
 		return 1.0
 	return clampf(_cross(q1 - p1, s) / den, 0.0, 1.0)
+
+
+func seg_dist(p: Vector3) -> float:
+	return _seg_dist(p)
+
+
+## blast: circles along the wall as (x, z, radius) for Game's walk circles,
+## so units walk round it like a row of rocks.
+func walk_circles() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var n := maxi(2, int(ceil(Game.flat_dist(a, b) / 0.45)) + 1)
+	for i in n:
+		var p := a.lerp(b, float(i) / float(n - 1))
+		out.append(Vector3(p.x, p.z, 0.32))
+	return out
+
+
+## Every standing Blast Wall's walk circles.
+static func blast_circles() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for c in barriers:
+		if is_instance_valid(c) and c.kind == "blast" and c._up and not c.is_queued_for_deletion():
+			out.append_array(c.walk_circles())
+	return out
 
 
 func _seg_dist(p: Vector3) -> float:
@@ -512,6 +610,23 @@ func _build_visual() -> void:
 			_beam.material_override = DarkRelay.glow_mat(_col, 3.0)
 			_beam.top_level = true
 			_root.add_child(_beam)
+		"blast":
+			# Blast Wall: riveted steel panels with hazard stripes, slammed up
+			# out of the deck, and a team band at the foot.
+			var blen := Game.flat_dist(a, b)
+			var bdir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+			_root.rotation.y = atan2(bdir.x, bdir.z) + PI / 2.0
+			var panels := maxi(3, int(round(blen / 1.25)))
+			var pw := blen / float(panels)
+			for i in panels:
+				var x := -blen / 2.0 + pw * (float(i) + 0.5)
+				var h := 1.9 if i % 2 == 0 else 2.2
+				_box(Vector3(pw - 0.06, h, 0.28), Vector3(x, h / 2.0, 0), DarkRelay.hull_mat(Color(0.24, 0.42, 0.32)))
+				for k in 2:
+					var stripe := _box(Vector3(pw * 0.7, 0.14, 0.3), Vector3(x, 0.45 + k * 0.9, 0), DarkRelay.glow_mat(_accent, 1.6))
+					stripe.rotation.z = 0.5
+			_box(Vector3(blen, 0.12, 0.42), Vector3(0, 0.06, 0), DarkRelay.glow_mat(tc, 1.4))
+			_box(Vector3(blen, 0.08, 0.32), Vector3(0, 2.0, 0), DarkRelay.glow_mat(_col, 2.2))
 		"fence":
 			# Survey fence: short stakes, a taut glowing line between them and
 			# hazard tape low down, in the builder's colors (no panel: shots pass).

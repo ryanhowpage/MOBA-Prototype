@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/rustbloom_plating.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "rustbloom_plating"
+display_name = "Rustbloom Plating"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["hull_mesh", "cloth_vest"]
+identity = "Rusts nearby Kinetic Resist"
+description = "Plating seeded with a hungry oxide that spreads to anything close.\n\nAura: enemy Voyagers within 4 m lose 8 Kinetic Resist. Two Rustbloom auras don't stack."
+unique = true
+unique_group = "shred_aura"
+max_hp = 250.0
+armor = 35.0
+effect = "enemy_aura"
+effect_params = {"radius": 4.0, "key": "item_kinetic_shred", "stats": {"armor": -8.0}}

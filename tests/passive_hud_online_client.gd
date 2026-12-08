@@ -38,7 +38,7 @@ func _start() -> void:
 			address = a.get_slice("=", 1)
 		elif a.begins_with("--champion="):
 			_champion = a.get_slice("=", 1)
-	get_tree().create_timer(150.0).timeout.connect(func() -> void:
+	get_tree().create_timer(210.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
 	_net = DedicatedServer.instance(get_tree())
@@ -149,12 +149,19 @@ func _run() -> void:
 		return
 	if p.effect == "double_shot":
 		me.order_level_ability("Q")
-		await _wait(0.5)
+		var deadline := get_tree().create_timer(p.duration)
+		while me.ability_rank("Q") == 0 and deadline.time_left > 0.0:
+			await get_tree().process_frame
+		_check(me.ability_rank("Q") > 0, "the server confirms Rail Spike is learned")
 		_check(me.cast("Q", me.global_position + Vector3.RIGHT), "Rail Spike casts to arm Courier's Rhythm")
-		await _wait(0.5)
+		# The reliable passive effect can arrive after the local cast prediction.
+		deadline = get_tree().create_timer(p.duration)
+		while float(me.get_meta("rhythm_until", 0.0)) <= Game.match_time and deadline.time_left > 0.0:
+			await get_tree().process_frame
 		_check(float(me.get_meta("rhythm_until", 0.0)) > Game.match_time, "the server shows Courier's Rhythm armed on our puppet")
 
-	# Attack enemy minions for up to 60 s (bots keep playing around us).
+	# Attack enemy minions for up to 110 s (bots keep playing around us). On
+	# Relay Prime the walk from the fountain to the first wave takes about 55 s.
 	var counters := {}
 	var max_stacks := 0
 	var max_stack_left := 0.0
@@ -167,7 +174,7 @@ func _run() -> void:
 		me.order_level_ability("Q")
 		await _wait(0.5)
 		_check(me.ability_rank("Q") >= 1, "Q learned for %s" % p.display_name)
-	while t < (90.0 if by_ability else 60.0):
+	while t < (90.0 if by_ability else 110.0):
 		await get_tree().process_frame
 		var dt := get_process_delta_time()
 		t += dt

@@ -152,6 +152,28 @@ func _run() -> void:
 		for a in d.abilities:
 			if a.form_variant != null:
 				want += 1
+		for variant in d.brood_variants:
+			if variant != null:
+				want += 1
+		if d.resource_path == "res://data/drone_druid.tres":
+			var hover := ChampionHoverCard.new()
+			add_child(hover)
+			hover.show_for(d, Rect2())
+			for variant in d.brood_variants:
+				var slot := br._entries().find(variant)
+				_check(slot >= 0, "browser includes " + variant.display_name)
+				if slot >= 0:
+					br._keys.get_child(slot).pressed.emit()
+					_check(br.shown_entry() == variant, "browser selects " + variant.display_name)
+			for step in hover._entries().size():
+				hover.cycle(1)
+				var entry = hover._entries()[hover._slot]
+				if entry is PassiveData:
+					_check(hover._ability_title.text == "Passive  " + entry.display_name, "hover shows the Drone Druid passive")
+				elif entry is AbilityData and entry in d.brood_variants:
+					_check(hover._ability_title.text.contains(entry.display_name), "hover shows " + entry.display_name)
+			_check(hover._entries() == br._entries(), "hover cycles through the full browser list")
+			hover.queue_free()
 		if n != want or br._keys.get_child_count() != n:
 			problems.append("ability keys %d/%d" % [br._keys.get_child_count(), want])
 		if br._overview.get_child_count() != want:

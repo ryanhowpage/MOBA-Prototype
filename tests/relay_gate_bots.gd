@@ -1,8 +1,7 @@
 extends Node
 ## Headless soak for bots and the Relay gate. Run from the project folder:
 ##   godot --headless --path . res://tests/relay_gate_bots.tscn
-## Starts a 5v5 with bots, opens the gate with rich pools and checks that
-## bots start a fight, go in, and damage the creature. Exits 1 on failure.
+## At 18:00, bots with no entry fee gather and fight the on-map creature.
 
 var _failures := 0
 
@@ -35,8 +34,7 @@ func _run() -> void:
 	var ts: TeamSystems = Game.team_systems
 	# The player stands aside in the fountain; bots play both teams.
 	Game.player.global_position = Game.map_info[Game.TEAM_BLUE]["fountain"]
-	ts.drone_packs_spawned = 2
-	Game.pool.gold = [3000.0, 3000.0]
+	Game.match_time = TeamSystems.GATE_FIRST_SPAWN
 	Engine.time_scale = 4.0
 	var started := false
 	var entered := 0
@@ -49,7 +47,7 @@ func _run() -> void:
 			started = true
 			var n := 0
 			for u in Game.units:
-				if u.is_champion and Game.in_arena(u.global_position):
+				if u.is_champion and u.alive and Game.flat_dist(u.global_position, ts._gate_pos()) < 12:
 					n += 1
 			entered = maxi(entered, n)
 			if ts.beast != null and is_instance_valid(ts.beast) and ts.beast.hp < ts.beast.max_hp:
@@ -57,6 +55,6 @@ func _run() -> void:
 		if ts.gate_wins[0] + ts.gate_wins[1] > 0:
 			break
 	_check(started, "bots start a Relay gate fight")
-	_check(entered >= 2, "bots go into the arena (%d at once)" % entered)
+	_check(entered >= 2, "bots gather at the on-map Leviathan")
 	_check(damaged or ts.gate_wins[0] + ts.gate_wins[1] > 0, "bots damage the creature")
 	print("  wins: blue %d, red %d; relics: %s" % [ts.gate_wins[0], ts.gate_wins[1], ", ".join(Game.units.filter(func(u): return u.is_champion and u.relic != null).map(func(u): return "%s %s" % [u.unit_name, u.relic.display_name]))])

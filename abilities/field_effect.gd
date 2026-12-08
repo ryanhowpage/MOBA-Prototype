@@ -69,13 +69,16 @@ func _tick() -> void:
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
 		var can_proc: bool = e.is_proc_target()
+		var affects_enemy: bool = dps > 0.0 or ability.slow_pct > 0.0 or ability.stun_duration > 0.0 \
+				or ability.silence_duration > 0.0 or ability.ground_duration > 0.0 \
+				or (e.is_champion and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
+		if can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
+			Game.synergies.on_ability_hit(src, e, ability)
 		if dps > 0.0:
-			if can_proc and Game.synergies != null and not _stunned.has(e):
-				Game.synergies.on_ability_hit(src, e, ability)
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
 			var crit_here: bool = crit and can_proc
 			if crit_here:
-				amount *= Crits.spell_mult(src)
+				amount *= Crits.spell_mult_on(src, e)
 			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
 			var was_source = Unit.pending_source
 			Unit.pending_source = ability
@@ -103,3 +106,5 @@ func _tick() -> void:
 			e.apply_silence(maxf(ability.silence_duration, TICK + 0.1))
 		if ability.ground_duration > 0.0:
 			e.apply_grounded(maxf(ability.ground_duration, TICK + 0.1))
+	if ability.kit_zone != "":
+		EclipseKits.field_tick(self, TICK)

@@ -16,7 +16,8 @@ extends Node
 const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passive", "stasis", "amplified",
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
-	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end"]
+	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -106,6 +107,23 @@ static func owner_of(a) -> Object:
 	return null
 
 
+## A burst ultimate's cast (Null's Event Void): which charge it spent (bn),
+## how many the burst holds (bt), its recast window (bw), and qc on a free
+## Quick Collapse recast. Read after the cast spent its charge, so the
+## caster's charges left say where in the burst it is. Additive keys for
+## visuals/null_fx.gd and core/audio.gd; an older client ignores them.
+static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
+	var bt := maxi(a.charges, 1)
+	var bn := bt
+	if a.is_burst() and caster != null and is_instance_valid(caster) and caster.get("charges") is Dictionary:
+		var left := int(caster.charges.get(key, 0))
+		bn = clampi(bt - left, 1, bt)
+	var out := {"bn": bn, "bt": bt, "bw": a.burst_window}
+	if a.burst_free_recasts and bn > 1:
+		out["qc"] = true
+	return out
+
+
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
@@ -113,6 +131,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
+	if kind.begins_with("truss_"):
+		# Truss's constructs (visuals/truss_fx.gd): the bolt's target and the
+		# pulse or blast radius.
+		ev["tgt"] = info.get("target")
+		ev["r"] = float(info.get("r", 0.0))
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
@@ -179,6 +202,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["ar"] = a.radius
 			if a.width > 0.0:
 				ev["aw"] = a.width
+		if kind == "cast" and a is AbilityData and a.burst_window > 0.0:
+			ev.merge(burst_info(caster, a, str(info.get("key", ""))))
 		if kind == "axe_drop_strike":
 			ev["width"] = a.rectangle_width
 		ev["dl"] = a.delay
@@ -306,6 +331,17 @@ static func play(ev: Dictionary) -> void:
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"truss_bolt":
+			var tu = ev.get("unit")
+			var tt = ev.get("tgt")
+			if tu != null and is_instance_valid(tu):
+				var to: Vector3 = tt.global_position if AbilityFx.viewer_sees(tt) else Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+				TrussFx.bolt(tu, tt if AbilityFx.viewer_sees(tt) else null, to)
+		"truss_wall_spent":
+			Construct.mark_spent_near(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), float(ev.get("r", 0.0)))
+		"truss_pulse", "truss_mine_blast", "truss_keystone_land":
+			var col := TrussFx.ARC if ev.e != "truss_keystone_land" else TrussFx.AMBER
+			TrussFx.shock(Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), maxf(0.5, float(ev.get("r", 2.0))), col)
 		"attack":
 			# Online: a minion puppet strikes when the server says it fired
 			# (offline Minion._release_attack already did).

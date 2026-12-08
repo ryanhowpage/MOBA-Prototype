@@ -21,6 +21,8 @@ extends Control
 ## draft shows as no team sees it, so bans stay hidden until the ban turn
 ## ends. Clicking a free seat, or Play, takes a seat again (lobby only).
 ## When the match starts a spectator opens the match view like a player.
+## With no player seated, a spectator gets Watch Bots in place of Start Now:
+## every seat is a bot, the full draft runs, and the spectators watch it.
 ##
 ## Competition row (net/competition.gd), under the map row: the draft format
 ## (Standard or Tournament: one ban at a time, two ban phases), the series
@@ -45,10 +47,18 @@ var net: DedicatedServer
 var _champions: Array = []
 var _by_path := {}
 var _selected := ""
+## Draft phase of the last state, so a ban choice is dropped when picks start.
+var _last_draft_phase := ""
 var _time_left := 0.0
 
 var _title: Label
 var _status: Label
+## Big bar under the status during the draft, in the acting team's color:
+## "RED TEAM IS BANNING", "YOUR TURN TO BAN", "BLUE TEAM IS PICKING".
+var _turn_banner: PanelContainer
+var _turn_label: Label
+## True while the banner asks the local player to act (it pulses).
+var _turn_mine := false
 var _bans: RichTextLabel
 var _teams_row: HBoxContainer
 var _team_boxes: Array = []
@@ -59,6 +69,7 @@ var _detail: RichTextLabel
 var _ready_btn: Button
 var _start_btn: Button
 var _spire_panel := preload("res://ui/spire_select.gd").new()
+var _resume_draft: Button
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
 var _spectate_btn: Button
@@ -70,6 +81,10 @@ var _draft_pick: OptionButton
 var _series_pick: OptionButton
 var _name_edits: Array = []
 var _reset_series_btn: Button
+var _selection_row := HBoxContainer.new()
+var _swap_sides := Button.new()
+var _first_pick := Button.new()
+var _pick_info := Label.new()
 var _comp_info: Label
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
@@ -82,6 +97,12 @@ var _scroll: ScrollContainer
 var _hover := ""
 var _hover_card: ChampionHoverCard
 var _spell_picker: SpellPicker
+## The broadcast draft board laid over the lobby for spectators during a
+## draft (ui/broadcast_draft.gd). The spectate_broadcast key (B) switches it
+## off and on; it starts on, except for referees, who need the lobby buttons.
+var _broadcast: BroadcastDraft
+var _broadcast_on := true
+var _broadcast_set := false
 
 
 func _ready() -> void:
@@ -95,6 +116,8 @@ func _ready() -> void:
 
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
+	var delay_control := PauseBanner.make_delay_control(net)
+	_comp_row.add_sibling(delay_control)
 	if not net.is_client():
 		_back_to_menu("Not Connected To A Server.")
 		return
@@ -111,6 +134,8 @@ func _boot() -> void:
 
 
 func _process(delta: float) -> void:
+	if _turn_banner != null and _turn_banner.visible:
+		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _time_left > 0.0:
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
@@ -141,7 +166,8 @@ func _input(event: InputEvent) -> void:
 func _update_hover() -> void:
 	var at := ""
 	var mouse := get_viewport().get_mouse_position()
-	if _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
+	var board_up := _broadcast != null and _broadcast.visible
+	if not board_up and _scroll.is_visible_in_tree() and _scroll.get_global_rect().has_point(mouse):
 		for path in _cards:
 			var card: PanelContainer = _cards[path]
 			if card.visible and card.mouse_filter != Control.MOUSE_FILTER_IGNORE and card.get_global_rect().has_point(mouse):
@@ -157,6 +183,14 @@ func _update_hover() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if net != null and net.spectating and _phase() == DedicatedServer.PHASE_DRAFT \
+			and not (get_viewport().gui_get_focus_owner() is LineEdit) \
+			and Keybinds.pressed(event, "spectate_broadcast") and BroadcastDraft.can_show(net.draft_state):
+		get_viewport().set_input_as_handled()
+		_broadcast_on = not _broadcast_on
+		_broadcast_set = true
+		_refresh()
+		return
 	if event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
 		_back_to_menu("")
@@ -196,6 +230,15 @@ func _build() -> void:
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.add_theme_color_override("font_color", COL_WARN)
 	col.add_child(_status)
+	_turn_banner = PanelContainer.new()
+	_turn_banner.name = "TurnBanner"
+	_turn_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_banner.visible = false
+	_turn_label = DarkRelay.label("", 26)
+	_turn_label.name = "TurnLabel"
+	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_turn_banner.add_child(_turn_label)
+	col.add_child(_turn_banner)
 	_watchers = DarkRelay.label("", 16)
 	_watchers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_watchers.add_theme_color_override("font_color", COL_DIM)
@@ -308,6 +351,9 @@ func _build() -> void:
 	buttons.add_child(_start_btn)
 	_lock_btn = _button("Lock In  (Enter)", _lock)
 	buttons.add_child(_lock_btn)
+	_resume_draft = _button("Resume Draft", func(): net.send_pause(false))
+	_resume_draft.hide()
+	buttons.add_child(_resume_draft)
 	_spectate_btn = _button("Spectate", func() -> void: net.send_spectate(not net.spectating))
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
@@ -364,6 +410,14 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_comp_info = DarkRelay.label("", 15)
 	_comp_info.add_theme_color_override("font_color", COL_DIM)
 	_comp_row.add_child(_comp_info)
+	col.add_child(_selection_row)
+	_selection_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_selection_row.add_child(_pick_info)
+	_selection_row.add_child(_swap_sides)
+	_selection_row.add_child(_first_pick)
+	_swap_sides.text = "Swap Sides"
+	_swap_sides.pressed.connect(func(): net.send_lobby_rules({"swap_sides": true}))
+	_first_pick.pressed.connect(func(): net.send_lobby_rules({"first_team": 1 - int(net.lobby.first_team)}))
 
 
 func _send_team_names() -> void:
@@ -380,6 +434,13 @@ func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
 	_comp_row.visible = lobby_phase and not c.is_empty()
+	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
+	if _selection_row.visible:
+		var first_name := Game.team_name(int(net.lobby.first_team))
+		_pick_info.text = "%s drafts first" % first_name
+		_first_pick.text = "First Pick: %s" % first_name
+		_first_pick.visible = net.lobby.get("referee", false)
+		_swap_sides.visible = _first_pick.visible
 	if not _comp_row.visible:
 		return
 	var admin := _is_leader()
@@ -483,8 +544,14 @@ func _apply_filter() -> void:
 		_refresh()
 
 
+func _series_locked(path: String) -> bool:
+	var team: int = net.lobby.get("team", -1)
+	var locks: Array = net.draft_state.get("team_locks", [])
+	return net.draft_state.get("phase") != Draft.PHASE_BAN and team >= 0 and team < locks.size() and path in locks[team]
+
+
 func _focus_card(path: String) -> void:
-	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path:
+	if net != null and not net.spectating and _phase() == DedicatedServer.PHASE_DRAFT and _selected != path and not _series_locked(path):
 		_selected = path
 		net.send_hover(path)
 		_refresh()
@@ -493,7 +560,7 @@ func _focus_card(path: String) -> void:
 func _on_card_input(event: InputEvent, path: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating:
+	if _phase() != DedicatedServer.PHASE_DRAFT or net.spectating or _series_locked(path):
 		return
 	_selected = path
 	net.send_hover(path)
@@ -583,8 +650,14 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
+	var draft_phase := str(state.get("phase", ""))
+	if draft_phase != _last_draft_phase:
+		# A Voyager chosen to ban must not carry over as the pick choice.
+		if _last_draft_phase == "ban":
+			_selected = ""
+		_last_draft_phase = draft_phase
 	# Our pick is locked or taken by someone else: drop the selection.
-	if _selected != "" and _taken().has(_selected):
+	if _selected != "" and (_taken().has(_selected) or _series_locked(_selected)):
 		_selected = ""
 	_refresh()
 
@@ -661,6 +734,8 @@ func _refresh() -> void:
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager draft  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
+	if net.match_name != "" and net.match_name != "Match":
+		_title.text = net.match_name + "  ·  " + _title.text
 	_draw_settings()
 	_draw_comp()
 	_grid.get_parent().get_parent().visible = drafting
@@ -677,7 +752,15 @@ func _refresh() -> void:
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
 	_ready_btn.visible = phase == DedicatedServer.PHASE_LOBBY and not watching
-	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and _is_leader()
+	# Watch Bots: a spectator in a lobby with no player seated starts a match
+	# of bots only (the server's rpc_lobby_start), to watch the draft and match.
+	var watch_bots: bool = watching and bool(l.get("can_watch_bots", false))
+	_start_btn.visible = phase == DedicatedServer.PHASE_LOBBY and ((l.get("admin", false) and not l.get("referees", []).is_empty() if l.get("comp", {}).get("draft") == "tournament" else _is_leader()) or watch_bots)
+	_start_btn.text = "Watch Bots" if watch_bots else "Start Now"
+	_start_btn.disabled = watch_bots and bool(l.get("watch_bots", false))
+	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
+		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
+	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
 	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
@@ -689,6 +772,7 @@ func _refresh() -> void:
 		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
 		_lock_btn.text = "Lock In  (Enter)"
+	_draw_broadcast(drafting and not spire and watching)
 	_draw_teams(drafting)
 	_draw_spectators()
 	if drafting:
@@ -697,6 +781,42 @@ func _refresh() -> void:
 		_draw_detail()
 		_draw_spells()
 	_update_banner()
+
+
+## The broadcast board over the lobby while a spectator watches a draft.
+func _draw_broadcast(show: bool) -> void:
+	if not _broadcast_set:
+		_broadcast_on = not net.lobby.get("referee", false)
+	var on := show and _broadcast_on and BroadcastDraft.can_show(net.draft_state)
+	if not on:
+		if _broadcast != null:
+			_broadcast.visible = false
+		return
+	if _broadcast == null:
+		_broadcast = BroadcastDraft.new()
+		_broadcast.name = "BroadcastDraft"
+		_broadcast.by_path = _by_path
+		add_child(_broadcast)
+	var was_hidden := not _broadcast.visible
+	_broadcast.visible = true
+	_broadcast.comp = net.lobby.get("comp", {})
+	_broadcast.subtitle = _broadcast_subtitle()
+	if _broadcast.state != net.draft_state:
+		_broadcast.set_state(net.draft_state)
+	if was_hidden:
+		_broadcast.show_hint("%s: lobby view (Voyager list, spectators)" % Keybinds.short_label("spectate_broadcast"))
+
+
+## "RELAY PRIME · TOURNAMENT DRAFT · BO3" for the board's header.
+func _broadcast_subtitle() -> String:
+	var l := net.lobby
+	var parts: Array = [MatchSetup.map_name(l.get("team_size", 0), str(l.get("map", "")))]
+	var c: Dictionary = l.get("comp", {})
+	parts.append("Tournament draft" if c.get("draft", "") == "tournament" else "Draft")
+	var series: int = int(c.get("series", 1))
+	if series > 1:
+		parts.append("Game %d · Bo%d" % [int(c.get("games", 0)) + 1, series])
+	return "  ·  ".join(parts).to_upper()
 
 
 ## Who is spectating, on the line under the status.
@@ -715,24 +835,6 @@ func _draw_spectators() -> void:
 func _my_spectator_name(names: Array) -> String:
 	var mine := PlayerProfile.sanitize(PlayerProfile.player_name())
 	return mine if names.has(mine) else ""
-
-
-## Who is banning right now, e.g. "Blue and Red teams are banning (bans
-## show when the turn ends)" or "Red team is banning". Teams ban at once.
-func _banning_text(st: Dictionary) -> String:
-	var teams := []
-	for a in st.get("active", []):
-		if a[2] >= 0 and not teams.has(a[0]):
-			teams.append(a[0])
-	teams.sort()
-	var names: Array = teams.map(func(t): return Game.team_name(t) if t < TEAM_NAMES.size() else "Team %d" % t)
-	if names.is_empty():
-		return "Teams are banning"
-	var mine: int = net.lobby.get("team", -1)
-	if names.size() == 1:
-		return ("Your team is banning" if teams[0] == mine else "%s is banning" % _team_title(teams[0]))
-	var list: String = ", ".join(names.slice(0, names.size() - 1)) + " and " + names[names.size() - 1]
-	return "%s teams are banning at the same time (bans show when the turn ends)" % list
 
 
 func _draw_teams(drafting: bool) -> void:
@@ -756,14 +858,22 @@ func _draw_teams(drafting: bool) -> void:
 		var turn: String = acting.get(t, "") if drafting else ""
 		box.head.text = _team_title(t) + ("   ·   " + turn if turn != "" else "")
 		box.head.add_theme_color_override("font_color", col)
-		box.panel.add_theme_stylebox_override("panel", _team_style(col,
-			3 if turn != "" or (st.get("picking_team", -1) == t and drafting) else 1))
+		var lit: bool = drafting and (turn != "" or st.get("picking_team", -1) == t or st.get("banning_team", -1) == t)
+		var sb := _team_style(col, 4 if lit else 1)
+		if lit:
+			# The acting team's column glows in its color.
+			sb.bg_color = Color(DarkRelay.HULL, 0.95).lerp(col, 0.22)
+		box.panel.add_theme_stylebox_override("panel", sb)
 		for c in box.seats.get_children():
 			c.queue_free()
 		for s in seats[t].size():
 			var seat: Dictionary = seats[t][s]
 			var you: bool = t == l.get("team", -1) and s == l.get("seat", -1)
 			var who: String = seat.name if seat.peer != 0 else "Bot"
+			if seat.get("held", false):
+				who = seat.name + " (disconnected)"
+			elif seat.peer == 0 and l.get("comp", {}).get("draft") == "tournament":
+				who = "Open"
 			if you:
 				who += " (you)"
 			var line := ""
@@ -813,9 +923,91 @@ func _draw_bans() -> void:
 		for b in bans[t]:
 			names.append("hidden" if b == "?" else ("—" if b == "" else _name_of(b)))
 		var col := Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
-		parts.append("[color=#%s]%s bans:[/color] %s" % [col.to_html(false), Game.team_name(t),
-			", ".join(names) if not names.is_empty() else "none"])
+		var now := ""
+		if t in _banning_teams(net.draft_state):
+			now = " [b][color=#%s]« banning now[/color][/b]" % col.lightened(0.3).to_html(false)
+		parts.append("[b][color=#%s]%s bans:[/color][/b] %s%s" % [col.to_html(false), Game.team_name(t),
+			", ".join(names) if not names.is_empty() else "none", now])
 	_bans.text = "[center]%s[/center]" % "      ".join(parts)
+
+
+## Teams whose ban we can see is under way: the tournament's banning team,
+## else every team with an open ban slot we're shown (our own in standard
+## drafts, where other teams' bans stay hidden).
+func _banning_teams(st: Dictionary) -> Array:
+	if st.get("phase", "") != Draft.PHASE_BAN:
+		return []
+	var bt: int = st.get("banning_team", -1)
+	if bt >= 0:
+		return [bt]
+	var teams := []
+	for a in st.get("active", []):
+		if a[2] >= 0 and not teams.has(a[0]):
+			teams.append(a[0])
+	return teams
+
+
+## The turn banner: who acts now, in their team's color, with the timer.
+## Standard drafts ban all at once, so the banner says so.
+func _draw_turn_banner() -> void:
+	var st := net.draft_state if net != null else {}
+	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and not st.is_empty() and not st.get("spire", false)
+	_turn_banner.visible = show
+	_turn_mine = false
+	if not show:
+		return
+	var mine: int = net.lobby.get("team", -1)
+	var act = _my_action()
+	var secs := ceili(_time_left)
+	var text := ""
+	var col := DarkRelay.UI_LINE
+	match st.get("phase", ""):
+		Draft.PHASE_BAN:
+			var bt: int = st.get("banning_team", -1)
+			if act != null:
+				text = "YOUR TURN TO BAN"
+				col = _banner_color(mine)
+				_turn_mine = true
+			elif bt >= 0:
+				text = ("YOUR TEAM IS BANNING" if bt == mine else "%s IS BANNING" % _team_title(bt).to_upper())
+				col = _banner_color(bt)
+			else:
+				var teams := _banning_teams(st)
+				if teams.has(mine):
+					text = "YOUR TEAM IS BANNING"
+					col = _banner_color(mine)
+				else:
+					text = "BAN PHASE: ALL TEAMS BAN AT ONCE"
+					col = DarkRelay.NEBULA.lightened(0.25)
+		Draft.PHASE_PICK:
+			var pt: int = st.get("picking_team", -1)
+			if act != null:
+				text = "YOUR TURN TO PICK"
+				col = _banner_color(mine)
+				_turn_mine = true
+			elif pt >= 0:
+				text = ("YOUR TEAM IS PICKING" if pt == mine else "%s IS PICKING" % _team_title(pt).to_upper())
+				col = _banner_color(pt)
+		_:
+			text = "DRAFT COMPLETE"
+			col = COL_DIM
+	if text == "":
+		_turn_banner.visible = false
+		return
+	if secs > 0 and st.get("phase", "") in [Draft.PHASE_BAN, Draft.PHASE_PICK]:
+		text += "   ·   %d s" % secs
+	_turn_label.text = text
+	_turn_label.add_theme_color_override("font_color", col.lightened(0.45))
+	var sb := DarkRelay.panel_style(col, 3, 8)
+	sb.bg_color = Color(DarkRelay.HULL, 0.96).lerp(col, 0.35)
+	sb.set_content_margin_all(8)
+	_turn_banner.add_theme_stylebox_override("panel", sb)
+
+
+func _banner_color(t: int) -> Color:
+	if t < 0:
+		return DarkRelay.UI_LINE
+	return Game.team_color(t) if t <= Game.TEAM_RED else Color(0.45, 0.9, 0.5)
 
 
 func _draw_cards() -> void:
@@ -823,14 +1015,16 @@ func _draw_cards() -> void:
 	for path in _cards:
 		var card: PanelContainer = _cards[path]
 		var d: ChampionData = _by_path[path]
-		var gone := taken.has(path)
+		var locked := _series_locked(path)
+		card.tooltip_text = "Played earlier in this series" if locked else ""
+		var gone := taken.has(path) or locked
 		var on: bool = path == _selected
 		var sb := DarkRelay.panel_style(d.color_tint if on else Color(DarkRelay.HULL_EDGE), 3 if on else 1)
 		sb.bg_color = Color(DarkRelay.HULL, 0.95).lightened(0.08 if on else 0.0)
 		sb.set_content_margin_all(6)
 		card.add_theme_stylebox_override("panel", sb)
 		card.modulate = Color(1, 1, 1, 0.3) if gone else Color.WHITE
-		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone else Control.MOUSE_FILTER_STOP
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone and not locked else Control.MOUSE_FILTER_STOP
 		card.focus_mode = Control.FOCUS_NONE if gone or net.spectating else Control.FOCUS_ALL
 
 
@@ -866,6 +1060,7 @@ func _draw_spells() -> void:
 func _update_banner() -> void:
 	if net == null:
 		return
+	_draw_turn_banner()
 	var l := net.lobby
 	match _phase():
 		DedicatedServer.PHASE_LOBBY:
@@ -875,7 +1070,7 @@ func _update_banner() -> void:
 			elif _status.text.begins_with("Draft starts"):
 				_status.text = ""
 			if _status.text == "":
-				_status.text = "Press Ready when you're set. Bots fill every empty seat."
+				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:
@@ -886,22 +1081,28 @@ func _update_banner() -> void:
 				return
 			var act = _my_action()
 			match st.get("phase", ""):
+				# The turn banner below names the team and the timer; the
+				# status line only says what to do.
 				Draft.PHASE_BAN:
 					var bt: int = st.get("banning_team", -1)
 					if act != null:
-						_status.text = "Your turn: ban a Voyager  (%d s)" % secs
+						_status.text = "Click a Voyager, then press Ban  (Enter)"
 					elif bt >= 0:
-						_status.text = "%s is banning  (%d s)" % [_team_title(bt), secs]
+						_status.text = ""
 					else:
-						_status.text = "%s  (%d s)" % [_banning_text(st), secs]
+						_status.text = "Every team bans at the same time. Bans show when the turn ends."
 				Draft.PHASE_PICK:
-					var t: int = st.get("picking_team", -1)
-					if act != null:
-						_status.text = "Your turn: pick your Voyager  (%d s)" % secs
-					elif t >= 0:
-						_status.text = "%s is picking  (%d s)" % [_team_title(t), secs]
+					_status.text = "Click a Voyager, then press Lock In  (Enter)" if act != null else ""
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
+			if st.get("pick_paused", false) and not st.active.is_empty():
+				var pending: Array = st.active[0]
+				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name
+			if st.get("tournament", false):
+				var reserves: Array = st.get("reserve", [])
+				for t in reserves.size():
+					var seconds := ceili(reserves[t])
+					_status.text += "   %s Reserve %d:%02d" % [_team_title(t), seconds / 60, seconds % 60]
 		DedicatedServer.PHASE_MATCH:
 			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)), str(l.get("map", "")))
 		DedicatedServer.PHASE_RESULTS:

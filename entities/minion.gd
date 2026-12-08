@@ -35,6 +35,193 @@ var _retarget_time := 0.0
 var _chase_from = null          ## Vector3 where the current chase began, or null.
 var _regroup_left := 0.0
 
+## Unit collision: overlapping minions (any team) push each other apart so
+## a wave spreads out instead of stacking in one spot, and minions and
+## Voyagers bump each other too. Each frame a unit moves itself its share of
+## the overlap with every unit it touches: half between two minions, and
+## between a minion and a Voyager the minion yields VOYAGER_SHARE's
+## complement, so a Voyager can shoulder through a wave (slowed) instead of
+## being walled in. Pushes are eased in by SPREAD_RATE so crowds settle
+## smoothly instead of jittering, capped at SPREAD_MAX_SPEED, and never go
+## into a rock or past a lane wall. SPREAD_FILL lets bodies overlap a little,
+## so a melee crowd can still close on its target.
+const SPREAD_FILL := 0.9
+const SPREAD_RATE := 20.0
+## Most a unit is shoved per second by crowding, in meters.
+const SPREAD_MAX_SPEED := 4.0
+## A Voyager's share of the overlap with a minion (the minion takes the rest).
+const VOYAGER_SHARE := 0.3
+## Grid cell size for the crowd lookup, in meters (larger than any pair).
+const SPREAD_CELL := 2.0
+static var _grid := {}
+static var _grid_frame := -1
+static var _grid_puppets := false
+## Voyagers that collide with minions this frame (see collides_with_minions).
+static var _voyagers: Array = []
+
+
+var druid_spawn_owner = null
+var druid_spawn_maturity := 0.0
+var druid_claim_owner = null
+var druid_claim_until := 0.0
+var druid_tended_until := 0.0
+var druid_tended_speed := 0.0
+## Brood Shift passive: less damage from Voyagers until druid_guard_until.
+var druid_guard_until := 0.0
+var druid_guard_pct := 0.0
+var druid_healed_at := -INF
+var druid_buff_until := 0.0
+var druid_buff_hp := 0.0
+var druid_buff_kin := 0.0
+var druid_buff_as := 0.0
+var druid_claim_hp := 0.0
+var druid_claim_kin := 0.0
+var druid_iron_herd := false
+var druid_hornet_sting := false
+var druid_focus_target = null
+var druid_focus_until := 0.0
+var druid_focus_bonus := 0.0
+var druid_trample := false
+var druid_trample_slow := 0.0
+var druid_focus_speed := 0.0
+var druid_splash_pct := 0.0
+var druid_splash_radius := 0.0
+var druid_damage_cut := 0.0
+var druid_sting_slow := 0.0
+
+func druid_buff(c) -> void:
+	var w: AbilityData = c.abilities.W
+	if kind == "cannon":
+		var maturity := DroneDruidKit.maturity(c)
+		var base_hp := (max_hp - druid_claim_hp) / (1.0 + druid_spawn_maturity)
+		var base_kin := (attack_damage - druid_claim_kin) / (1.0 + druid_spawn_maturity)
+		var bonus := maxf(0.0, maturity - druid_spawn_maturity)
+		_set_druid_claim_stats(base_hp * (bonus + float(w.brood_health_pct)), base_kin * bonus)
+		druid_claim_owner = c
+		druid_claim_until = Game.match_time + w.buff_duration
+		return
+	druid_buff_until = Game.match_time + w.duration
+	if kind == "melee":
+		var extra_hp := w.brood_hp + w.brood_hp_ratio * float(c.ability_power)
+		max_hp += extra_hp - druid_buff_hp
+		hp = clampf(hp + maxf(0.0, extra_hp - druid_buff_hp), 0.0, max_hp)
+		druid_buff_hp = extra_hp
+		druid_buff_kin = w.brood_kin + w.brood_kin_ratio * c.ability_power
+		druid_iron_herd = w.damage_cut_pct > 0.0
+		druid_damage_cut = w.damage_cut_pct
+	else:
+		druid_buff_as = w.brood_as_pct
+		druid_buff_kin = w.brood_kin + w.brood_kin_ratio * c.ability_power
+		druid_hornet_sting = w.brood_sting
+		druid_sting_slow = w.slow_pct
+
+func _set_druid_claim_stats(extra_hp: float, extra_kin: float) -> void:
+	max_hp += extra_hp - druid_claim_hp
+	hp = clampf(hp + maxf(0.0, extra_hp - druid_claim_hp), 0.0, max_hp)
+	attack_damage += extra_kin - druid_claim_kin
+	druid_claim_hp = extra_hp
+	druid_claim_kin = extra_kin
+
+func druid_focus(c, target) -> void:
+	var e: AbilityData = c.abilities.E
+	var duration := float(e.duration)
+	druid_focus_target = target
+	druid_focus_until = Game.match_time + duration
+	druid_focus_bonus = e.brood_focus_pct
+	druid_focus_speed = e.move_speed_pct
+	druid_trample = kind == "melee" and e.brood_trample
+	druid_trample_slow = e.slow_pct
+	druid_splash_pct = e.brood_splash_pct
+	druid_splash_radius = e.radius
+	if kind == "cannon":
+		grant_shield(e.brood_shield + e.brood_shield_ratio * c.ability_power, duration, c)
+	attack_target = target
+
+func _tick_status(delta: float) -> bool:
+	if druid_buff_until > 0.0 and druid_buff_until <= Game.match_time:
+		max_hp -= druid_buff_hp
+		hp = minf(hp, max_hp)
+		druid_buff_hp = 0.0
+		druid_buff_kin = 0.0
+		druid_buff_as = 0.0
+		druid_iron_herd = false
+		druid_hornet_sting = false
+		druid_buff_until = 0.0
+	if druid_claim_until > 0.0 and (not is_instance_valid(druid_claim_owner) or not druid_claim_owner.alive or Game.match_time >= druid_claim_until):
+		druid_claim_owner = null
+		druid_claim_until = 0.0
+		_set_druid_claim_stats(0.0, 0.0)
+		set_lane(DroneDruidKit.nearest_team_lane(team, global_position))
+		attack_target = null
+	return super._tick_status(delta)
+
+func _druid_orders() -> bool:
+	if druid_focus_until > 0.0:
+		if Game.match_time < druid_focus_until and is_instance_valid(druid_focus_target) and druid_focus_target.alive and druid_focus_target.targetable and Game.can_see(team, druid_focus_target) and (is_instance_valid(druid_claim_owner) or lane == null or maxf(lane.distance_to(global_position), lane.distance_to(druid_focus_target.global_position)) <= 12.0):
+			attack_target = druid_focus_target
+			attack_target.set_meta("druid_focus_end", Game.match_time + 0.2)
+			if druid_trample and in_attack_range(attack_target):
+				var attackers := 0
+				for m in Game.units:
+					if m is Minion and m.alive and m.team == team and m.kind == "melee" and m.attack_target == attack_target and m.in_attack_range(attack_target):
+						attackers += 1
+				if attackers >= 3:
+					attack_target.apply_slow(druid_trample_slow, 0.25)
+			return true
+		attack_target = null
+		druid_focus_target = null
+		druid_focus_until = 0.0
+	if is_instance_valid(druid_claim_owner):
+		var target = druid_claim_owner.attack_target
+		if not is_instance_valid(target) or not target.alive or not target.targetable or not Game.can_see(team, target):
+			target = _pick_target()
+		attack_target = target
+		if target == null:
+			var behind: Vector3 = -druid_claim_owner.global_transform.basis.z.normalized()
+			move_target = walk_destination(druid_claim_owner.global_position + behind * 2.0)
+		return true
+	return false
+
+func current_move_speed() -> float:
+	var speed := super.current_move_speed()
+	# Commandeered cannons walk at The Drone Druid's speed, still scaled by
+	# their own slows, roots and haste (super already returns 0 when rooted).
+	if is_instance_valid(druid_claim_owner):
+		speed = druid_claim_owner.current_move_speed() * speed / maxf(move_speed, 0.01)
+	if Game.match_time < druid_tended_until:
+		speed *= 1.0 + druid_tended_speed
+	if Game.match_time < druid_focus_until:
+		speed *= 1.0 + druid_focus_speed
+	return speed
+
+func current_attack_speed() -> float:
+	return super.current_attack_speed() * (1.0 + druid_buff_as)
+
+func _attack_damage_against(t) -> float:
+	var amount := super._attack_damage_against(t) + druid_buff_kin
+	if Game.match_time < druid_focus_until and (t == druid_focus_target or kind == "cannon"):
+		amount *= 1.0 + druid_focus_bonus
+	return amount
+
+func _modified_damage(amount: float, src) -> float:
+	amount = super._modified_damage(amount, src)
+	if Game.match_time < druid_guard_until and src != null and is_instance_valid(src) and src.is_champion and src.team != team:
+		amount *= 1.0 - druid_guard_pct
+	return amount
+
+func _incoming_kind_mult(damage_kind: int) -> float:
+	return super._incoming_kind_mult(damage_kind) * (1.0 - druid_damage_cut if druid_iron_herd else 1.0)
+
+func _on_attack_landed(t, amount: float) -> void:
+	if amount <= 0.0 or not is_instance_valid(t):
+		return
+	if druid_hornet_sting and t.is_champion:
+		t.apply_slow(druid_sting_slow, 1.0)
+	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
+		for other in Game.visible_enemies_near(team, t.global_position, druid_splash_radius):
+			if other != t and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
+				other.take_damage(_attack_damage_against(t) * druid_splash_pct, self, attack_damage_type)
+
 
 func configure(k: String, t: int) -> void:
 	kind = k
@@ -156,7 +343,131 @@ func show_death() -> void:
 		a.die_in(world)
 
 
+func _collide_with_units(delta: float) -> void:
+	if in_stasis():
+		return
+	var push := crowd_push(self)
+	for c in _voyagers:
+		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+			# An anchored Voyager doesn't budge: the minion steps all the way out.
+			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
+	apply_crowd_push(self, push, delta)
+
+
+## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
+## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
+## stealthed (minions shuffling round an empty spot would give it away).
+static func collides_with_minions(c) -> bool:
+	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis()
+
+
+## Whether Voyager `c` is held in place (recalling, channeling, winding up
+## Transfer Orbit, rooted or stunned): minions bump off it without moving it.
+static func voyager_anchored(c) -> bool:
+	return c.is_recalling() or c.is_channeling() or c.is_beam_channeling() or c.orbit_windup > 0.0 \
+		or c.is_rooted() or c.is_stunned()
+
+
+## How far `u` should move (on the ground plane) to get out of the minions it
+## overlaps: half the overlap from each minion for a minion, VOYAGER_SHARE of
+## it for a Voyager. Before easing and capping (see apply_crowd_push).
+static func crowd_push(u) -> Vector2:
+	_refresh_grid(u.puppet)
+	var p: Vector3 = u.global_position
+	var is_minion: bool = u is Minion
+	var share := 0.5 if is_minion else VOYAGER_SHARE
+	var cx := floori(p.x / SPREAD_CELL)
+	var cz := floori(p.z / SPREAD_CELL)
+	var push := Vector2.ZERO
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var cell = _grid.get(Vector2i(gx, gz))
+			if cell == null:
+				continue
+			for o in cell:
+				if o == u or not is_instance_valid(o) or not o.alive:
+					continue
+				# A Voyager hidden from an enemy minion's team (fog, brush)
+				# passes it untouched, so the wave never shows where it is.
+				if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
+					continue
+				push += _pair_push(u, o, share)
+	return push
+
+
+## `share` of the overlap between `u` and `o`, pointing away from `o`.
+static func _pair_push(u, o, share: float) -> Vector2:
+	var p: Vector3 = u.global_position
+	var op: Vector3 = o.global_position
+	var d := Vector2(p.x - op.x, p.z - op.z)
+	var want: float = (u.radius + o.radius) * SPREAD_FILL
+	var dl := d.length()
+	if dl >= want:
+		return Vector2.ZERO
+	if u.team == o.team and not Game.clouds.is_empty() and (u is Champion or o is Champion):
+		var voyager = u if u is Champion else o
+		var pos: Vector3 = voyager.global_position
+		# Observer-independent: a hidden ward must never change how allies move.
+		if voyager.cloud_exposed_until <= Game.match_time and SightBlockers.current().cloud_at(Vector2(pos.x, pos.z)) >= 0:
+			return Vector2.ZERO
+	var n: Vector2
+	if dl > 0.001:
+		n = d / dl
+	else:
+		# Exactly on top of each other: split along a fixed direction picked
+		# from the pair's ids, opposite for each.
+		var a: int = u.get_meta("net_id", u.get_instance_id())
+		var b: int = o.get_meta("net_id", o.get_instance_id())
+		var ang := float((a ^ b) % 628) * 0.01
+		n = Vector2(cos(ang), sin(ang))
+		if a < b:
+			n = -n
+	return n * (want - dl) * share
+
+
+## Moves `u` by `push`, eased in, capped and slid past rocks and lane walls.
+static func apply_crowd_push(u, push: Vector2, delta: float) -> void:
+	if push == Vector2.ZERO or delta <= 0.0:
+		return
+	push *= minf(1.0, SPREAD_RATE * delta)
+	var cap := SPREAD_MAX_SPEED * delta
+	if push.length() > cap:
+		push = push.normalized() * cap
+	var p: Vector3 = u.global_position
+	u.global_position = Game.slide_past_rocks(p, Vector3(p.x + push.x, p.y, p.z + push.y), u.radius)
+
+
+## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
+## that collide, once per frame.
+static func _refresh_grid(puppets: bool) -> void:
+	var f := Engine.get_process_frames()
+	if f == _grid_frame and puppets == _grid_puppets:
+		return
+	_grid_frame = f
+	_grid_puppets = puppets
+	_grid.clear()
+	_voyagers.clear()
+	for u in Game.units:
+		if not is_instance_valid(u) or u.puppet != puppets:
+			continue
+		if puppets and (u.is_queued_for_deletion() or not u.get_meta("net_seen", false)):
+			continue
+		if u is Champion:
+			if collides_with_minions(u):
+				_voyagers.append(u)
+		elif u is Minion and u.alive:
+			var k := Vector2i(floori(u.global_position.x / SPREAD_CELL), floori(u.global_position.z / SPREAD_CELL))
+			var cell = _grid.get(k)
+			if cell == null:
+				_grid[k] = [u]
+			else:
+				cell.append(u)
+
+
 func _think(delta: float) -> void:
+	if _druid_orders():
+		return
 	_regroup_left = maxf(0.0, _regroup_left - delta)
 	if attack_target != null and is_instance_valid(attack_target) and not _may_fight(attack_target):
 		# Leashed: drop the target and head back to the lane for a moment.
@@ -172,12 +483,41 @@ func _think(delta: float) -> void:
 		attack_target = picked
 	if attack_target == null:
 		_chase_from = null
-		if lane != null:
+		var guard = _core_guard_target()
+		if guard != null:
+			move_target = guard.global_position
+		elif lane != null:
 			move_target = _lane_walk_point()
 		else:
 			move_target = Vector3(global_position.x + lane_dir * 4.0, 0.0, lane_z)
 	elif _chase_from == null:
 		_chase_from = global_position
+
+
+## In the enemy base past its lane's end, while the enemy core is still
+## protected: the nearest standing structure the core waits on (its core
+## towers), so the wave walks over and kills both before it turns on the
+## core instead of idling beside a core it can't hurt. Null otherwise.
+func _core_guard_target():
+	if lane == null:
+		return null
+	if lane.team_progress(team, global_position) < lane.length() - 3.0:
+		return null
+	var info = Game.map_info.get(lane.enemy_of(team))
+	if not (info is Dictionary):
+		return null
+	var core = info.get("core")
+	if not is_instance_valid(core) or not core.alive or core.targetable or not (core.prerequisite is Array):
+		return null
+	var best = null
+	var best_d := INF
+	for s in core.prerequisite:
+		if is_instance_valid(s) and s.alive and s.targetable:
+			var d: float = Game.flat_dist(global_position, s.global_position)
+			if d < best_d:
+				best_d = d
+				best = s
+	return best
 
 
 ## Whether it may go on fighting (or start fighting) `e` without leaving
@@ -186,7 +526,7 @@ func _think(delta: float) -> void:
 ## A target already in attack range is always fine while the minion is in
 ## its lane, and structures are always fine (some stand off the lane's ends).
 func _may_fight(e) -> bool:
-	if lane == null or e.is_structure:
+	if lane == null or e.is_structure or is_instance_valid(druid_claim_owner):
 		return true
 	var leash: float = lane.width * 0.5 + leash_margin
 	if _lane_offset(global_position) > leash:

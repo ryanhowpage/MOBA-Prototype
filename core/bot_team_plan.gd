@@ -2,8 +2,8 @@ class_name BotTeamPlan
 extends RefCounted
 ## One per team: the call its bots share about the neutral objectives on
 ## Relay Prime and The Delta. It picks what the team goes for (the Salvage drones from a
-## little before they spawn, the Relay gate once the pool can pay for a
-## group, or a major camp of theirs an enemy is taking) and which bots go: a
+## little before they spawn, the Relay Leviathan at 18:00,
+## or a major camp of theirs an enemy is taking) and which bots go: a
 ## few early (the jungle bot first, then whoever is closest and healthy),
 ## the whole team later on. When the enemy shows up at the objective it
 ## pulls in allies near enough to help, and when its side is clearly losing
@@ -47,6 +47,12 @@ var backoff_until := -INF
 var _next_update := -INF
 var _next_select := -INF
 var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold.
+## Answering a split push (BotTuning.split_answer): the own structure that
+## fewer enemies than a defend call needs are at, with no ally Voyager near
+## it, and the bots sent there (outside any squad).
+var split_structure = null
+var minion_siege := false
+var split_answerers: Array = []
 
 
 ## The plan for `team` in the current match (a new match makes new plans).
@@ -66,27 +72,130 @@ func has(champ) -> bool:
 	return objective != "" and squad.has(champ) and Game.match_time >= backoff_until
 
 
+## True if `champ` is one of the bots sent to answer a split push.
+func answers_split(champ) -> bool:
+	return is_instance_valid(split_structure) and split_structure.alive and split_answerers.has(champ)
+
+
 func update(bots: Array) -> void:
 	var now: float = Game.match_time
 	if now < _next_update:
 		return
 	_next_update = now + UPDATE_EVERY
 	_remember_visible_economy()
-	var tune := BotTuning.get_rules()
+	var tune := BotTuning.for_team(team)
 	var was := objective
 	_pick_objective(tune)
 	if objective == "":
 		squad.clear()
+	else:
+		enemies_there = 0
+		for e in Game.visible_enemies_of(team):
+			if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
+				enemies_there += 1
+		if objective != was or now >= _next_select:
+			_next_select = now + RESELECT_EVERY
+			_select_squad(bots, tune)
+		if enemies_there > 0 and not squad.is_empty():
+			_call_help(bots, tune)
+	_pick_split_answer(bots, tune)
+
+
+## A split push: one or two enemy Voyagers at one of its structures (fewer
+## than a defend call needs, or the team is busy with another call) and no
+## ally Voyager within tune.split_answer_cover of it. Sends the closest
+## healthy bots within tune.split_answer_range, one per enemy there and at
+## most two (never one hitting a monster, nor the jungle bot before
+## full_group_minute), taking them out of the squad only while it keeps two
+## members and isn't fighting at its objective. Without a Voyager push, one
+## defender answers the largest qualifying wave at an uncovered structure.
+func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
+	split_structure = null
+	minion_siege = false
+	if not tune.split_answer:
+		split_answerers.clear()
 		return
-	enemies_there = 0
-	for e in Game.visible_enemies_of(team):
-		if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
-			enemies_there += 1
-	if objective != was or now >= _next_select:
-		_next_select = now + RESELECT_EVERY
-		_select_squad(bots, tune)
-	if enemies_there > 0 and not squad.is_empty():
-		_call_help(bots, tune)
+	var best = null
+	var best_n := 0
+	var best_minions := 0
+	var foes := Game.visible_enemies_of(team).filter(func(e): return e.alive and (e.is_champion or (tune.siege_answer_minions > 0 and e is Minion)))
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_structure and u.team == team and u.targetable) or u is FountainTurret:
+			continue
+		if objective == "defend_structure" and target_structure == u:
+			continue
+		var n := 0
+		var minions := 0
+		for e in foes:
+			if Game.flat_dist(e.global_position, u.global_position) > 12.0:
+				continue
+			if e.is_champion:
+				n += 1
+			else:
+				minions += 1
+		if n == 0:
+			if best_n > 0 or minions < tune.siege_answer_minions or minions <= best_minions:
+				continue
+		elif n <= best_n:
+			continue
+		var covered := false
+		for c in Game.units:
+			if is_instance_valid(c) and c.alive and c.is_champion and c.team == team and not split_answerers.has(c) \
+					and Game.flat_dist(c.global_position, u.global_position) <= tune.split_answer_cover:
+				covered = true
+				break
+		if not covered:
+			best = u
+			best_n = n
+			best_minions = minions
+	if best == null:
+		split_answerers.clear()
+		return
+	split_structure = best
+	minion_siege = best_n == 0
+	var keep := []
+	for c in split_answerers:
+		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
+			keep.append(c)
+	var want := clampi(best_n, 1, 2)
+	if minion_siege and keep.size() > want:
+		keep.sort_custom(func(a, b): return Game.flat_dist(a.global_position, best.global_position) < Game.flat_dist(b.global_position, best.global_position))
+		keep = keep.slice(0, want)
+	split_answerers = keep
+	if split_answerers.size() >= want:
+		return
+	var squad_alive := alive_members()
+	var cands := []
+	for b in bots:
+		var c = b.champ
+		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c) or c.carried_cell != null:
+			continue
+		if c.hp < c.max_hp * tune.squad_min_hp:
+			continue
+		# Not off a camp it is clearing, and the jungle bot keeps farming
+		# until full_group_minute (the lane bots near it handle it), as for a
+		# defend call.
+		var hitting = c.attack_target
+		if is_instance_valid(hitting) and hitting.is_monster:
+			continue
+		if b is JungleAI and Game.match_time < tune.full_group_minute * 60.0:
+			continue
+		var d: float = Game.flat_dist(c.global_position, best.global_position)
+		if d > tune.split_answer_range:
+			continue
+		if objective != "" and squad.has(c):
+			if squad_alive <= 2 or enemies_there > 0:
+				continue
+			d += 15.0
+		cands.append([d, c])
+	cands.sort_custom(func(a, b): return a[0] < b[0])
+	for x in cands:
+		if split_answerers.size() >= want:
+			break
+		split_answerers.append(x[1])
+		if squad.has(x[1]):
+			squad.erase(x[1])
+			squad_alive -= 1
 
 
 func _pick_objective(tune: BotTuning) -> void:
@@ -112,18 +221,37 @@ func _pick_objective(tune: BotTuning) -> void:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	var drones_soon: bool = ts.drones_alive() > 0 or (ts.drone_timer > 0.0 and ts.drone_timer <= tune.rally_lead) \
 			or (ts.drop != null and is_instance_valid(ts.drop))
-	var pool: int = Game.pool.available(team)
-	var gate := false
-	if ts.gate_state == "ready":
-		gate = pool >= Game.rules.gate_start_cost * tune.gate_pool_entries
-	elif ts.gate_state == "fight":
-		gate = pool >= (Game.rules.gate_follow_cost if ts.gate_starting_team != team else Game.rules.gate_start_cost)
+	var gate: bool = ts.gate_state in ["ready", "fight"] or (ts.gate_state == "closed" and Game.match_time >= TeamSystems.GATE_FIRST_SPAWN - tune.rally_lead)
 	# An enemy taking one of its major camps (it can see them there).
 	var camp = _major_under_attack()
 	if camp != null:
 		objective = "defend_major"
 		target_camp = camp
 		pos = camp.global_position
+	elif is_instance_valid(ts.allied_hauler) and ts.allied_hauler.alive:
+		objective = "hauler_escort" if ts.allied_hauler.team == team else "hauler_defend"
+		var ship: AlliedHauler = ts.allied_hauler
+		if Game.can_see(team, ship):
+			pos = ship.global_position
+		else:
+			# Rally at our most forward standing tower on that lane,
+			# rebuilt ruin towers included, until the ship is spotted.
+			var home: Vector3 = ship.lane.team_point(team, 0.0)
+			pos = home
+			var best_d := -1.0
+			var posts: Array = ship.lane.structures[team].duplicate()
+			for ruin in ts.held_ruins(team):
+				if ruin.lane == ship.lane:
+					posts.append(ruin.tower)
+			for structure in posts:
+				if is_instance_valid(structure) and structure.alive:
+					var d := Game.flat_dist(structure.global_position, home)
+					if d > best_d:
+						best_d = d
+						pos = structure.global_position
+	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or (ts.hauler.hp < ts.hauler.max_hp and Game.can_see(team, ts.hauler))):
+		objective = "hauler"
+		pos = ts.hauler.global_position
 	elif drones_soon and not (gate and ts.gate_state == "fight"):
 		objective = "drones"
 		# On The Delta each pack moves to the next pocket.
@@ -349,7 +477,7 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive:
+		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c):
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
@@ -384,7 +512,7 @@ func _jungler_stays(b, tune: BotTuning) -> bool:
 func _call_help(bots: Array, tune: BotTuning) -> void:
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune):
+		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune) or answers_split(c):
 			continue
 		if c.hp >= c.max_hp * tune.squad_min_hp and c.carried_cell == null \
 				and Game.flat_dist(c.global_position, pos) <= tune.help_range:
@@ -393,7 +521,7 @@ func _call_help(bots: Array, tune: BotTuning) -> void:
 
 ## Its side lost the fight at the objective: everyone stays away a while.
 func give_up() -> void:
-	backoff_until = Game.match_time + BotTuning.get_rules().give_up_seconds
+	backoff_until = Game.match_time + BotTuning.for_team(team).give_up_seconds
 
 
 ## Members of the squad (alive) within `r` of the objective.

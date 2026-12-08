@@ -12,17 +12,25 @@ Options:
   --seeds N        roster seeds to play (each twice), default 20
   --first N        first seed, default 1 (to add more seeds to an earlier run)
   --jobs N         sims at once, default 2
-  --minutes N      game-minute cap per sim, default 35
+  --minutes N      game-minute cap per sim, default 55
   --out PATH       also write every sim's summary and the table as JSON
-  --timeout S      wall seconds before a sim is killed, default 1800
+  --timeout S      wall seconds before a sim is killed, default 3000
   --feature A,B    Voyagers (data file names) to test: each seed puts two of
                    them on opposite teams, rotating through the list
+  --solo           with --feature: one featured Voyager a seed (rotating),
+                   the other nine random and none of the featured ones
+  --label TEXT     name for this run on the sim progress dashboard
+Progress goes to sim-progress/<run>.json and the relay dashboard (see sim_progress.py).
 """
 import argparse
 import json
+import shlex
+from pathlib import Path
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from sim_progress import SimProgress
 
 
 def wilson(wins, games, z=1.96):
@@ -36,7 +44,7 @@ def wilson(wins, games, z=1.96):
     return max(0.0, c - h), min(1.0, c + h)
 
 
-def run_one(args, seed, swap):
+def run_one(args, seed, swap, extra_flags=()):
     cmd = [args.godot, "--headless", "--path", ".", "--fixed-fps", "30",
            "res://tests/bot_sim.tscn", "--", "--minutes=%g" % args.minutes,
            "--roster-seed=%d" % seed]
@@ -44,6 +52,13 @@ def run_one(args, seed, swap):
         cmd.append("--swap-sides")
     if args.feature:
         cmd.append("--feature=" + args.feature)
+        if args.solo:
+            cmd.append("--feature-solo")
+    if getattr(args, "decision_log_dir", None):
+        stem = f"seed{seed}" + ("_swap" if swap else "")
+        cmd.append(f"--decision-log={args.decision_log_dir.resolve() / (stem + '.dlog')}")
+    cmd.extend(getattr(args, "extra", ()))
+    cmd.extend(extra_flags)
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, timeout=args.timeout).stdout
     except subprocess.TimeoutExpired:
@@ -60,22 +75,43 @@ def main():
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--first", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--minutes", type=float, default=35.0)
+    ap.add_argument("--minutes", type=float, default=55.0)
     ap.add_argument("--out", default="")
-    ap.add_argument("--timeout", type=float, default=1800.0)
+    ap.add_argument("--timeout", type=float, default=3000.0)
     ap.add_argument("--feature", default="", help="comma list of Voyagers to put in every seed (two a seed, opposite teams)")
-    args = ap.parse_args()
+    ap.add_argument("--solo", action="store_true", help="with --feature: one featured Voyager a seed, against random Voyagers")
+    ap.add_argument("--label", default="", help="name shown on the sim progress dashboard")
+    ap.add_argument("--decision-log-dir", type=Path, help="write a decision log per match")
+    ap.add_argument("--extra", default="", help="quoted additional sim flags")
+    # argparse treats a single quoted --tune-team flag as another option.
+    argv = sys.argv[1:]
+    if "--extra" in argv:
+        index = argv.index("--extra")
+        if index + 1 < len(argv):
+            argv[index:index+2] = ["--extra=" + argv[index+1]]
+    args = ap.parse_args(argv)
+    args.extra = shlex.split(args.extra)
+    if args.decision_log_dir:
+        args.decision_log_dir.mkdir(parents=True, exist_ok=True)
 
     jobs = [(s, sw) for s in range(args.first, args.first + args.seeds) for sw in (False, True)]
     results = []
+    label = args.label or ("featured: " + args.feature if args.feature else "random rosters")
+    progress = SimProgress("batch", label, total=len(jobs), jobs=args.jobs,
+                           settings={"seeds": args.seeds, "first": args.first, "minutes": args.minutes,
+                                     "feature": args.feature, "solo": args.solo})
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        for i, r in enumerate(pool.map(lambda j: run_one(args, *j), jobs)):
+        futures = [pool.submit(run_one, args, *j) for j in jobs]
+        for i, future in enumerate(as_completed(futures)):
+            r = future.result()
             results.append(r)
             tag = "seed %d%s" % (r.get("roster_seed", -1), " swapped" if r.get("swapped") else "")
             if "error" in r:
-                print("[%d/%d] %s: %s" % (i + 1, len(jobs), tag, r["error"]), flush=True)
+                line = "%s: %s" % (tag, r["error"])
             else:
-                print("[%d/%d] %s: winner %s in %.1f min" % (i + 1, len(jobs), tag, r["winner"], r["game_minutes"]), flush=True)
+                line = "%s: winner %s in %.1f min" % (tag, r["winner"], r["game_minutes"])
+            print("[%d/%d] %s" % (i + 1, len(jobs), line), flush=True)
+            progress.game(r, line)
 
     decided = [r for r in results if "error" not in r and r.get("winner", -1) >= 0 and r.get("rosters")]
     side_wins = [0, 0]
@@ -120,6 +156,8 @@ def main():
         print("%-12s %6d %6d %7.0f%%  %.0f-%.0f%%" % (row["voyager"], row["games"], row["wins"],
                                                     100 * row["win_rate"], 100 * row["low"], 100 * row["high"]))
     print("\nTABLE_JSON " + json.dumps(table))
+    progress.finish(top=[{"voyager": r["voyager"], "games": r["games"], "win_rate": round(r["win_rate"], 3)}
+                         for r in table])
 
     # Items: counted once per Voyager per game if it's in their final inventory.
     items = {}
