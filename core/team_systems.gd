@@ -249,8 +249,7 @@ func _on_drop_picked(champ) -> void:
 	drone_timer = rules.drones_respawn
 
 
-## Counts a pack taken by `t` (salvage picked up, or the Hauler that
-## replaced the pack defeated) toward unlocking pool items.
+## Counts a pack taken by `t` (salvage picked up) toward unlocking pool items.
 func _count_pack_taken(t: int) -> void:
 	packs_taken[t] += 1
 	drones_taken.emit(t, packs_taken[t])
@@ -755,7 +754,6 @@ func _hauler_taken(ship, killer) -> void:
 		Game.award_gold(c, 150, false)
 		c.gain_xp(300)
 	hauler_notice.emit("%s defeated the Salvage Hauler" % Game.team_name(t))
-	_count_pack_taken(t)
 	allied_hauler = AlliedHauler.new()
 	allied_hauler.configure_ship(t, ship.max_hp * 0.75)
 	allied_hauler.set_lane(hauler_lane(t))

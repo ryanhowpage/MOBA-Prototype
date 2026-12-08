@@ -236,7 +236,7 @@ func _run() -> void:
 	_check(pool.available(Game.TEAM_RED) - pool_before == rules.drop_gold_pool, "red's pool gets %d" % rules.drop_gold_pool)
 	_check(ts.packs_taken[Game.TEAM_RED] == 1 and ts.drop == null, "red has taken 1 pack")
 	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "next pack in 5 minutes")
-	# Third pack for blue unlocks pool items now; red gets them 2:30 later.
+	# Blue's second pack taken unlocks pool items now; red gets them 2:30 later.
 	ts.packs_taken[Game.TEAM_BLUE] = rules.packs_to_unlock - 1
 	ts.drone_timer = 0.05
 	await _wait(0.2)
@@ -253,7 +253,7 @@ func _run() -> void:
 	ts.interact(me)
 	await _wait(rules.drop_channel + 0.3)
 	await _frames(2)
-	_check(pool.items_unlocked[Game.TEAM_BLUE], "blue's third pack unlocks pool items for blue")
+	_check(pool.items_unlocked[Game.TEAM_BLUE], "blue's second pack taken unlocks pool items for blue")
 	_check(not pool.items_unlocked[Game.TEAM_RED] and absf(ts.pool_unlock_in(Game.TEAM_RED) - rules.unlock_delay) < 2.0, "red unlocks %.0f s later" % ts.pool_unlock_in(Game.TEAM_RED))
 	# Blue has finished two packs, so the Salvage Hauler is unlocked.
 	_check(ts.hauler_unlocked, "a team's second finished pack unlocks the Salvage Hauler")
@@ -275,7 +275,7 @@ func _run() -> void:
 	_check(is_instance_valid(ts.hauler) and ts.drones_alive() == 0 and ts.hauler.global_position == ts.drone_pit(), "once unlocked, the Hauler spawns at the drone pit in place of the pack")
 	ts.hauler.take_damage(1e7, me)
 	await _frames()
-	_check(ts.packs_taken[Game.TEAM_BLUE] == taken_before + 1, "defeating the Hauler counts as a pack taken")
+	_check(ts.packs_taken[Game.TEAM_BLUE] == taken_before, "defeating the Hauler does not count as a pack taken")
 	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "the next Hauler takes the next drone slot")
 	if is_instance_valid(ts.allied_hauler):
 		ts.allied_hauler.queue_free()

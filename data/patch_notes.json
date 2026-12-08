@@ -184,7 +184,7 @@
 			"title": "New Mechanics: Salvage Hauler",
 			"order": 13,
 			"notes": [
-				"The Salvage Hauler unlocks once a team finishes its second Salvage drone pack. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same 5-minute respawn timer, and the objective timer and 45 s warning name it. Defeat it for gold, XP, a pack taken toward unlocking pool items, and your own Hauler that pushes the enemy's strongest lane for two minutes. It counts rebuilt lane towers for the team that currently holds them."
+				"The Salvage Hauler unlocks once a team finishes its second Salvage drone pack. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same 5-minute respawn timer, and the objective timer and 45 s warning name it. Defeat it for gold, XP and your own Hauler that pushes the enemy's strongest lane for two minutes. It counts rebuilt lane towers for the team that currently holds them."
 			]
 		},
 		{
@@ -495,7 +495,8 @@
 				"Online Delta salvage spawn notices now match the pocket warning.",
 				"Reactor (The Delta): each extra Voyager your team has alone in the ring charges it 25% faster (3 Voyagers: x1.5).",
 				"Reactor (The Delta): ongoing income lowered from 3 to 1 gold per second until it reopens; empowered waves raised from 3 to 4 and from +35% to +50% health and damage; the captor now deals 15% more damage to towers, gates and cores until it reopens.",
-				"Power Cell: overloading an allied tower now lasts 120 s (was 90 s)."
+				"Power Cell: overloading an allied tower now lasts 120 s (was 90 s).",
+				"Pool items now unlock for a team after it takes 2 Salvage drone packs (was 3); the other teams still unlock them 2:30 later."
 			]
 		},
 		{
