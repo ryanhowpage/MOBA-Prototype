@@ -66,6 +66,13 @@ func _run() -> void:
 		return
 	menu._show_join()
 	menu._port.value = PORT
+	menu._name.text = "MenuSmoke"
+	menu._on_host()
+	_check(menu._net.hosted_pid > 0, "host startup begins before Back")
+	menu._show_main()
+	await _wait(1.2)
+	_check(menu._main_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Back cancels the delayed host connection")
+	menu._show_join()
 	menu._on_host()
 	var net: DedicatedServer = DedicatedServer.instance(get_tree())
 	_check(net.hosted_pid > 0, "Host game starts a server process (pid %d)" % net.hosted_pid)
