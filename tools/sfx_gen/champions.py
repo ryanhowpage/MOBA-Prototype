@@ -2388,6 +2388,49 @@ def p_breach_surge(P):  # Shear, Breach Surge stack: a molten whoosh rising into
     return space(mix(rise, motor, glint), P["tail"])
 
 
+def k_null_event_void(P, d):  # Null, Event Void opener: space rips open (reversed suck), a low drop, a dash whoosh into the tear
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(400, 7000, d)) * np.linspace(0, 1, n) ** 2.5 * 0.5
+    rip = bandpass(noise(0.18), 1500, 8000) * perc(int(SR * 0.18), decay=0.05) * 0.5
+    drop = drive(osc(sweep(140, 38, 0.5), shape="sine"), 2.2) * perc(int(SR * 0.5), decay=0.16) * 0.7
+    tone = V(P, sweep(220, 70, 0.45)) * env(int(SR * 0.45), 0.005, 0.15, 0.3, 0.2) * 0.3
+    return mix(suck, at(mix(rip, drop, tone), d * 0.85))
+
+
+def p_null_r_recast(P):  # Null, Event Void recast: a tighter tear, a shorter suck and a void snap
+    d = 0.22
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(600, 8000, d)) * np.linspace(0, 1, n) ** 2 * 0.45
+    snap = mix(bandpass(noise(0.08), 2500, 9000) * perc(int(SR * 0.08), decay=0.02) * 0.6,
+               fm(sweep(900, 300, 0.2), 0.71, 2.5) * perc(int(SR * 0.2), decay=0.06) * 0.35)
+    thump = drive(osc(sweep(120, 45, 0.3), shape="sine"), 2) * perc(int(SR * 0.3), decay=0.09) * 0.6
+    return space(mix(suck, at(mix(snap, thump), d * 0.9)), P["tail"] * 0.8, 0.9)
+
+
+def p_null_r_quick(P):  # Null, Quick Collapse recast: the same tear, white-hot: a searing sizzle and a bright crack
+    d = 0.18
+    n = int(SR * d)
+    suck = lp2(noise(d), sweep(1200, 10000, d)) * np.linspace(0, 1, n) ** 2 * 0.4
+    crack = mix(highpass(noise(0.1), 4000) * perc(int(SR * 0.1), decay=0.025) * 0.7,
+                fm(sweep(1800, 600, 0.15), 1.41, 3.0) * perc(int(SR * 0.15), decay=0.05) * 0.35)
+    sizzle = crush(bandpass(noise(0.35), 3000, 11000), 5, 3) * env(int(SR * 0.35), 0.005, 0.1, 0.3, 0.2) * 0.25
+    thump = drive(osc(sweep(150, 55, 0.25), shape="sine"), 2.5) * perc(int(SR * 0.25), decay=0.08) * 0.55
+    return space(mix(suck, at(mix(crack, sizzle, thump), d * 0.9)), P["tail"] * 0.7, 0.9)
+
+
+def p_null_r_final(P):  # Null, Event Void's last charge: the horizon slams shut, everything sucked in, then a deep boom rolls out
+    d = 0.3
+    n = int(SR * d)
+    inhale = lp2(noise(d), sweep(8000, 300, d)) * np.linspace(1, 0.2, n) * 0.4
+    shut = drive(osc(sweep(70, 24, 1.1), shape="sine"), 3) * perc(int(SR * 1.1), decay=0.35) * 0.9
+    roll = lp2(noise(0.9), sweep(2500, 120, 0.9)) * perc(int(SR * 0.9), decay=0.25) * 0.5
+    ring = V(P, sweep(110, 55, 0.9)) * env(int(SR * 0.9), 0.01, 0.3, 0.3, 0.4) * 0.25
+    return space(mix(inhale, at(mix(shut, roll, ring), d * 0.8)), P["tail"] + 0.2, 1.4)
+
+
+OWN_ABILITIES["null"] = {"R": (k_null_event_void, 0.4)}
+
+
 # Sounds written at a lower peak than the rest (so they sit under combat).
 QUIET = {"umbra_passive": 0.55,  # repeats while the shield builds
          "monolith_horizon_tick_1": 0.32, "monolith_horizon_tick_2": 0.35,
@@ -2409,6 +2452,10 @@ def p_static_crack(P):
 PASSIVES = {
     "umbra": {"passive": p_umbra_passive},
     "kessler": {"passive": p_kessler_passive},
+    # Not passives: Event Void's recast, Quick Collapse and last-charge
+    # sounds (core/audio.gd _play_null_r), written with the passive sounds
+    # so SLOTS=passive regenerates them.
+    "null": {"r_recast": p_null_r_recast, "r_quick": p_null_r_quick, "r_final": p_null_r_final},
     "hush": {"e_hit": p_static_crack},
     "shear": {"r_trail": p_molten_seam, "passive_molten_heal": p_molten_heal, "e_heal": p_torch_heal, "w_stun": p_cut_stun, "r_breach_surge": p_breach_surge},
     "lagrange": {"land": p_orbit_land},

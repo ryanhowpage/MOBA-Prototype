@@ -672,7 +672,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		model.cast_key = key
 		model.on_cast(a.kind)
 	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
-	Audio.play_cast(self, key, a.kind, global_position)
+	Audio.play_cast(self, key, a.kind, global_position, FxDirector.burst_info(self, a, key) if a.burst_window > 0.0 else {})
 	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
