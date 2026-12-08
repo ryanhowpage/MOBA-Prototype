@@ -3735,8 +3735,9 @@ func _on_any_unit_died(u, killer) -> void:
 	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and not (u is AlliedHauler) and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
 		mana = minf(max_mana, mana + max_mana * data.passive.amount)
 		druid_mana_ready = Game.match_time + 1.0
-	# Hive Tending: a kill landed by an allied minion near the Drone Druid pays him.
-	if not puppet and alive and data != null and data.passive != null and data.passive.minion_kill_gold > 0.0 and killer != null and is_instance_valid(killer) and killer is Minion and not (killer is AlliedHauler) and killer.team == team and u != null and u.team != team and Game.flat_dist(global_position, killer.global_position) <= DroneDruidKit.radius(self):
+	# Hive Tending: an allied minion near the Drone Druid killing an enemy minion,
+	# monster or Voyager pays him (decoys, constructs and beacons don't).
+	if not puppet and alive and data != null and data.passive != null and data.passive.minion_kill_gold > 0.0 and killer != null and is_instance_valid(killer) and killer is Minion and not (killer is AlliedHauler) and killer.team == team and u != null and u.team != team and (u is Minion or u.is_monster or u.is_champion) and Game.flat_dist(global_position, killer.global_position) <= DroneDruidKit.radius(self):
 		Game.award_last_hit(self, u, data.passive.minion_kill_gold)
 	if clocks != null:
 		clocks.active.erase(u)

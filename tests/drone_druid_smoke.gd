@@ -124,6 +124,11 @@ func _ready() -> void:
 	enemy_killer.global_position = c.global_position + Vector3.LEFT
 	c._on_any_unit_died(wave[0], enemy_killer)
 	check(c.gold == gold0, "enemy minion kills near him pay nothing")
+	var decoy := SignalBeacon.new()
+	decoy.team = Game.TEAM_RED
+	c._on_any_unit_died(decoy, wave[1])
+	check(c.gold == gold0, "minion kills on beacons, constructs and decoys pay nothing")
+	decoy.free()
 	for n in wave + [far, enemy_killer]:
 		n.free()
 	var caster: Minion = minions()[1]
