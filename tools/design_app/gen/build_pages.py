@@ -138,6 +138,13 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
                     out / "rework/voyagers.json"], check=True)
     subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
                     out / "item-rework/items.json", out / "item-codex/index.html"], check=True)
+    # Voyager Changelist: rebuilt from the patch notes; keeps the committed copy if that fails.
+    changelist = out / "changelist/changes.json"
+    result = subprocess.run([sys.executable, APP / "gen/changelist_data.py", ROOT, changelist,
+                             "--main-ref", "origin/main", "--fallback", APP / "pages/changelist/changes.json"])
+    if result.returncode != 0:
+        print("changelist: generator failed, keeping the committed changes.json", file=sys.stderr)
+        shutil.copyfile(APP / "pages/changelist/changes.json", changelist)
     ledger = out / "ledger/index.html"
     source = ledger.read_text(encoding="utf-8")
     start = source.index("const ITEMS=") + len("const ITEMS=")
