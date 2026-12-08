@@ -245,6 +245,9 @@ extends Resource
 @export_group("Effect")
 @export var amount := 0.0
 @export var amount_per_level := 0.0
+## hive_tending: gold you get each time an allied minion within `radius` of
+## you lands a kill (enemy minion, monster or Voyager). 0 = none.
+@export var minion_kill_gold := 0.0
 ## Added to `amount` for each field sample collected.
 @export var amount_per_sample := 0.0
 @export var ad_ratio := 0.0
