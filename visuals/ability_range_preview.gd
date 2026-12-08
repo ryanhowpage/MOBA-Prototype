@@ -52,7 +52,7 @@ func _build() -> void:
 	var a := ability
 	if a == null:
 		return
-	if (a.brood_slot > 0 and a.key == "Q") or a.kind in ["hot_mags", "twin_overclock", "empower", "brood_shift"]:
+	if DroneDruidKit.is_spawn(a) or a.kind in ["hot_mags", "twin_overclock", "empower", "brood_shift"]:
 		return
 	var reach := DrogueKit.cast_range(champ, a.key, a)
 	_reach = reach
