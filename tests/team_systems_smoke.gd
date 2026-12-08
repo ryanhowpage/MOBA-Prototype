@@ -139,8 +139,15 @@ func _run() -> void:
 	await _wait(1.0)
 	me.take_damage(10.0, red_champ)
 	_check(not me.is_channeling() and not ruin.has_tower(), "damage cancels the channel, nothing paid (%d own, %d pool)" % [me.gold, pool.available(Game.TEAM_BLUE)])
+	_teleport(me, spot)
+	var check_footprint := func(kind, _unit, _pos, _info):
+		if kind == "ruin_recapture":
+			var clearance := Game.flat_dist(me.global_position, spot)
+			_check(clearance >= ruin.tower.radius + me.radius - 0.01, "the rebuilt tower clears its occupied footprint immediately")
+	Game.fx.connect(check_footprint)
 	Game.team_systems.interact(me)
 	await _wait(rules.recapture_channel + 0.3)
+	Game.fx.disconnect(check_footprint)
 	_check(ruin.has_tower() and ruin.holder == Game.TEAM_BLUE, "the channel finishes: blue's tower is back online")
 	_check(pool.available(Game.TEAM_BLUE) == 0 and me.gold == 400, "paid 300: 200 from the pool, 100 own (pool %d, own %d)" % [pool.available(Game.TEAM_BLUE), me.gold])
 	var t1: Tower = ruin.tower
