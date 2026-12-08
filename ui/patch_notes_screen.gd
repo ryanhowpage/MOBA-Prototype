@@ -10,6 +10,9 @@ extends Control
 ## its own DEV heading. Only the DEV client (BuildChannel.is_dev) shows them. Each entry is
 ## {"pr": 128, "build": "e5b0a01", "date": "2026-11-29", "commit": "a617d67",
 ##  "title": "...", "notes": ["...", ...]}; every key but "title" is optional.
+## A release can be split into sections: "group" (shown once, bold, when it
+## changes, e.g. "New Voyagers") and "heading" (a bold line above the entry's
+## bullets, e.g. "Umbra"), kept in written order by "order".
 ## Entries are sorted newest first by date, then by PR number. Pure
 ## presentation: nothing here touches a match. Back or Esc closes it.
 
@@ -182,12 +185,30 @@ func _add_entries(entries: Array, section: String) -> void:
 				var d := DarkRelay.label(nice_date(date), 16, COL_DIM)
 				_list.add_child(d)
 			box = _add_day_panel(section)
+		# A release's sections: a bold group line ("New Voyagers") when the
+		# group changes, then a bold heading ("Umbra") above its bullets.
+		var group := str(e.get("group", ""))
+		if group != "" and group != str(box.get_meta("group", "")):
+			box.set_meta("group", group)
+			box.add_child(_bold(group.to_upper(), 16, DarkRelay.UI_LINE))
+		if str(e.get("heading", "")) != "":
+			box.add_child(_bold(str(e["heading"]), 15, Color(0.92, 0.94, 1.0)))
 		var notes: Array = e.get("notes", [])
 		for note in ([e["title"]] if notes.is_empty() else notes):
 			var bullet := DarkRelay.label("•  " + str(note), 15, COL_DIM)
 			bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			box.add_child(bullet)
 		shown.append({"section": section, "entry": e})
+
+
+## A bold label for a group or heading line.
+func _bold(text: String, font_size: int, col: Color) -> Label:
+	var l := DarkRelay.label(text, font_size, col)
+	var fv := FontVariation.new()
+	fv.base_font = l.get_theme_font("font")
+	fv.variation_embolden = 0.9
+	l.add_theme_font_override("font", fv)
+	return l
 
 
 func _add_day_panel(section: String) -> VBoxContainer:
