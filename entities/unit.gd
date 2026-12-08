@@ -851,7 +851,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
 	if (is_structure or is_monster) and dealt > 0.0:
-		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast else src
+		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
