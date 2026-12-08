@@ -184,7 +184,7 @@
 			"title": "New Mechanics: Salvage Hauler",
 			"order": 13,
 			"notes": [
-				"The Salvage Hauler docks at mid river after a team takes its second Salvage drone pack. Defeat it for gold, XP and your own Hauler that pushes the enemy's strongest lane for two minutes. It counts rebuilt lane towers for the team that currently holds them, and the minimap marks its pit."
+				"The Salvage Hauler unlocks once a team finishes its second Salvage drone pack. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same 5-minute respawn timer, and the objective timer and 45 s warning name it. Defeat it for gold, XP, a pack taken toward unlocking pool items, and your own Hauler that pushes the enemy's strongest lane for two minutes. It counts rebuilt lane towers for the team that currently holds them."
 			]
 		},
 		{
