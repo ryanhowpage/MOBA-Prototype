@@ -1,5 +1,6 @@
 """Build the offline seed and the raw-CDN distribution into a new directory."""
 import argparse
+import base64
 import datetime
 import hashlib
 import html
@@ -72,6 +73,27 @@ def merge_voyager(card, row):
         card["ab"].append(merged)
 
 
+def art_uri(*names):
+    """First existing PNG under art/ as a data URI (new Voyagers have no template art)."""
+    for name in names:
+        path = ROOT / "art" / f"{name}.png"
+        if path.is_file():
+            return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode()
+    return ""
+
+
+def fill_voyager_art(card):
+    ident = card["id"]
+    if not card.get("por"):
+        card["por"] = art_uri(f"portraits/{ident}", f"portraits_broadcast/{ident}")
+    if card.get("pas") and not card["pas"].get("icon"):
+        card["pas"]["icon"] = art_uri(f"abilities/{ident}_passive")
+    for ability in card.get("ab", []):
+        key = str(ability.get("key", "")).lower()
+        if key and not ability.get("icon"):
+            ability["icon"] = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1")
+
+
 def refresh_codex(path, group, dev, live):
     source = path.read_text(encoding="utf-8")
     marker = '<script id="data" type="application/json">'
@@ -94,6 +116,7 @@ def refresh_codex(path, group, dev, live):
                 cards.append(card)
             if group == "voyagers":
                 merge_voyager(card, row)
+                fill_voyager_art(card)
             else:
                 card.update(row)
                 card.setdefault("c", card.pop("category"))
