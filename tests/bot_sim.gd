@@ -158,9 +158,10 @@ func _ready() -> void:
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
 	for flag in team_flags:
-		var team_text := flag.get_slice(":", 0)
-		var kv := flag.get_slice(":", 1)
-		var valid := flag.count(":") == 1 and kv.count("=") == 1 and team_text.is_valid_int()
+		var split_at := flag.find(":")
+		var team_text := flag.left(split_at)
+		var kv := flag.substr(split_at + 1)
+		var valid := split_at > 0 and kv.count("=") == 1 and team_text.is_valid_int()
 		if not valid or not BotTuning.override_team(team_text.to_int(), kv.get_slice("=", 0), kv.get_slice("=", 1)):
 			push_error("Invalid --tune-team override: " + flag)
 			get_tree().quit(1)

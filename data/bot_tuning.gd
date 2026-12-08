@@ -334,6 +334,12 @@ static var _by_team := {}
 @export_range(0.0, 0.5) var bounty_nerve := 0.15
 
 
+@export_group("Learned policy")
+@export_range(0.0, 1.0) var learned_weight := 0.0
+@export var learned_odds_scale := 0.5
+@export_file("*.json") var learned_policy_path := "res://data/bot_fight_policy.json"
+
+
 static func get_rules() -> BotTuning:
 	if _cached == null:
 		_cached = load(PATH) as BotTuning if ResourceLoader.exists(PATH) else null
@@ -363,6 +369,7 @@ static func override_team(team: int, key: String, value: String) -> bool:
 	for property in rules.get_property_list():
 		if property.name == key and property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			match property.type:
+				TYPE_STRING: valid = key == "learned_policy_path" and value.begins_with("res://") and value.get_extension() == "json"
 				TYPE_BOOL: valid = value in ["true", "false", "1", "0"]
 				TYPE_INT: valid = value.is_valid_int()
 				TYPE_FLOAT: valid = value.is_valid_float() and is_finite(value.to_float())
@@ -381,7 +388,11 @@ static func _set_value(r: BotTuning, key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
-	if cur is bool:
+	if cur is String:
+		if key != "learned_policy_path" or not value.begins_with("res://") or value.get_extension() != "json":
+			return false
+		r.set(key, value)
+	elif cur is bool:
 		r.set(key, value in ["1", "true"])
 	else:
 		r.set(key, value.to_int() if cur is int else value.to_float())

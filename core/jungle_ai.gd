@@ -89,7 +89,7 @@ func _think() -> void:
 		return
 
 	# Caught alone in the jungle and losing: get out.
-	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds \
+	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position, 12.0, enemy.team) * _fight_factor() * temperament < tune.disengage_odds \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
 		gank_target = null
 		_retreat()
@@ -608,7 +608,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		# has more health left than they do.
 		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
 			continue
-		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * temperament < tune.trade_odds:
+		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament < tune.trade_odds:
 			continue
 		var score := d + 20.0 * ratio
 		if score < best_score:

@@ -339,7 +339,7 @@ func _think_lane(hp_ratio: float) -> void:
 	# enemy is about to die to it).
 	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp and not _can_finish() \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0 \
-			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds:
+			and _odds_at(enemy.global_position, 12.0, enemy.team) * _fight_factor() * temperament < tune.disengage_odds:
 		note = "disengage"
 		_back_off()
 		return
@@ -1481,7 +1481,7 @@ func _outmatched_here() -> bool:
 	if near == null:
 		return false
 	# An enemy tower busy with its minions isn't part of the fight (yet).
-	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * temperament < tune.fall_back_odds
+	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * _fight_factor() * temperament < tune.fall_back_odds
 
 
 ## A spot just behind its furthest standing tower on its lane (its fountain
@@ -4029,10 +4029,29 @@ static func fight_odds_from_power(mine: Vector2, theirs: Vector2) -> float:
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
 
 
-## True if its team's odds around `e`, scaled by its temperament, reach `need`.
+var _policy_tick := -1
+var _policy_factor := 1.0
+
+
+func _fight_factor() -> float:
+	if tune.learned_weight <= 0.0:
+		return 1.0
+	var tick := Engine.get_physics_frames()
+	if tick != _policy_tick:
+		_policy_tick = tick
+		_policy_factor = 1.0
+		var policy := LearnedPolicy.load_from(tune.learned_policy_path)
+		if policy != null:
+			var p := policy.for_champion(champ)
+			var lean := p[DecisionLog.Choice.FIGHT] - p[DecisionLog.Choice.RETREAT] - p[DecisionLog.Choice.RECALL]
+			_policy_factor = exp(tune.learned_weight * tune.learned_odds_scale * lean)
+	return _policy_factor
+
+
+## Whether the bot's adjusted fight odds reach the threshold.
 func _wants_fight(e, need: float) -> bool:
 	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
-	return _odds_at(e.global_position, 12.0, e.team) * temperament >= need
+	return _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament >= need
 
 
 ## 0 to 1: how big `e`'s kill streak bounty is next to the largest one.
