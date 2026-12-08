@@ -168,7 +168,9 @@ func _run() -> void:
 			for step in hover._entries().size():
 				hover.cycle(1)
 				var entry = hover._entries()[hover._slot]
-				if entry in d.brood_variants:
+				if entry is PassiveData:
+					_check(hover._ability_title.text == "Passive  " + entry.display_name, "hover shows the Drone Druid passive")
+				elif entry is AbilityData and entry in d.brood_variants:
 					_check(hover._ability_title.text.contains(entry.display_name), "hover shows " + entry.display_name)
 			_check(hover._entries() == br._entries(), "hover cycles through the full browser list")
 			hover.queue_free()
