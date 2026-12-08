@@ -187,6 +187,16 @@ func _check_koi() -> void:
 	champ.hp = champ.max_hp
 	champ.mana = champ.max_mana
 	champ.stop()
+	var active := _make_camp("major_camp", champ.global_position)
+	active._spawn()
+	Game.vision.rebuild()
+	_jungler.camp = active
+	_check(_jungler._weakest(active.monsters) != null, "the jungler sees its active camp")
+	_check(not _jungler._river_objective(1.0) and _jungler.camp == active, "the upcoming Koi does not interrupt an active clear")
+	_jungler.camp = null
+	for monster in active.monsters:
+		monster.queue_free()
+	active.queue_free()
 	var rallied := false
 	var arrived := false
 	var deadline := koi.data.first_spawn_seconds + 5.0
@@ -200,6 +210,15 @@ func _check_koi() -> void:
 	_check(koi.owner_team == champ.team and not koi.is_alive(), "the jungler secures its team's Prism Koi")
 	if koi.owner_team == champ.team:
 		_check(not _jungler._koi_due(koi), "the freshly cleared Koi is not due")
+		var far: PrismKoiCamp = Game.map_info.koi[Game.TEAM_RED]
+		champ.global_position = far.global_position
+		Game.vision.rebuild()
+		far.known_spawn_at[champ.team] = Game.match_time + _jungler.tune.koi_rally_lead
+		_check(_jungler._safe_koi() != far, "the jungler skips a far-side Koi before it spawns")
+		_jungler._river_target = koi
+		_jungler._river_deadline = INF
+		_jungler._river_objective(0.0)
+		_check(_jungler._river_retry_at.get(koi, 0.0) > Game.match_time and _jungler._river_target == null, "aborting a risky Koi defers another attempt")
 		Game.match_time = koi.known_spawn_at[champ.team] - _jungler.tune.koi_rally_lead
 		_check(_jungler._koi_due(koi), "the same spot becomes due before its known respawn")
 

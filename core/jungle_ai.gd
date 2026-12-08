@@ -210,18 +210,20 @@ func _river_objective(hp_ratio: float) -> bool:
 		return false
 	if is_instance_valid(_river_target):
 		if _enemy_champion_count_near(_river_target.global_position, tune.koi_danger_radius) >= 2:
-			_leave_river()
+			_leave_river(true)
 			_retreat()
 			return true
 		if Game.match_time >= _river_deadline:
-			_river_retry_at[_river_target] = Game.match_time + gank_cooldown
-			_leave_river()
+			_leave_river(true)
 	if hp_ratio <= tune.koi_min_hp or _needs_retreat(hp_ratio):
-		_leave_river()
+		_leave_river(true)
 		return false
 	if is_instance_valid(_river_target) and not _koi_due(_river_target):
 		_leave_river()
 	if not is_instance_valid(_river_target):
+		# Finish a visible camp clear before committing to either river half.
+		if is_instance_valid(camp) and camp.is_alive() and _weakest(camp.monsters) != null:
+			return false
 		_river_target = _safe_koi()
 		if _river_target == null:
 			return false
@@ -239,7 +241,9 @@ func _river_objective(hp_ratio: float) -> bool:
 	return true
 
 
-func _leave_river() -> void:
+func _leave_river(defer_retry := false) -> void:
+	if defer_retry and is_instance_valid(_river_target):
+		_river_retry_at[_river_target] = Game.match_time + _river_target.respawn_s
 	if camp == _river_target:
 		camp = null
 	_river_target = null
@@ -261,7 +265,8 @@ func _safe_koi() -> PrismKoiCamp:
 			continue
 		if c.side == champ.team:
 			return c
-		far = c
+		if c.shown_up(champ.team):
+			far = c
 	if far != null:
 		var next = _next_camp()
 		var distance := Game.flat_dist(champ.global_position, far.global_position)
