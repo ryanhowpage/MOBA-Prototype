@@ -131,6 +131,15 @@ func _finish_recapture(champ, cell = null) -> void:
 	t.make_recaptured(self, next_strength())
 	t.position = position
 	get_parent().add_child(t)
+	# The empty pad was walkable. Units that already took their turn this
+	# frame must be clear as soon as the new tower becomes solid.
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive or unit.is_structure or unit.move_speed <= 0.0 or unit.puppet:
+			continue
+		if unit.knocked or (unit is Champion and (unit.dashing or unit.jump_time > 0.0)):
+			continue
+		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + t.radius:
+			unit._push_out_of_rocks()
 	tower = t
 	holder = champ.team
 	_guard_core(t)
