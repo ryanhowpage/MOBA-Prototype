@@ -48,6 +48,16 @@ static func cast(ev: Dictionary, u, rec: Dictionary, root: Node3D) -> bool:
 	return true
 
 
+## Event Void cast by a Null the viewer can't see: nothing drawn at the
+## take-off spot, but the charge count stays right (the shards ride on Null
+## and hide with it) and the landing still draws if Null arrives in sight.
+static func cast_unseen(ev: Dictionary, u, rec: Dictionary) -> void:
+	var bt := maxi(int(ev.get("bt", 1)), 1)
+	var bn := clampi(int(ev.get("bn", bt)), 1, bt)
+	charges(u, bt - bn, float(ev.get("bw", 5.0)), rec)
+	_land_later(u, rec, bn, bt, bool(ev.get("qc", false)), AbilityFx._scale(u))
+
+
 ## The dash lands: an implosion where Null arrives. Drawn where Null is, and
 ## only if the viewer still sees Null, so it never gives away a hidden spot.
 static func _land_later(u, rec: Dictionary, bn: int, bt: int, quick: bool, sc: float) -> void:
@@ -109,6 +119,8 @@ static func charges(u, left: int, window: float, rec := {}) -> void:
 	if not AbilityFx._ok(u):
 		return
 	var s: ChargeShards = u.get_node_or_null("NullCharges")
+	if left > 0 and u.get("alive") == false:
+		return
 	if left <= 0:
 		if s != null:
 			s.pop()
@@ -134,6 +146,7 @@ class ChargeShards extends Node3D:
 	var _window := 5.0
 	var _spin := 0.0
 	var _shards: Array[MeshInstance3D] = []
+	var _popping := false
 
 	func set_count(n: int, window: float) -> void:
 		position = Vector3(0, 1.1 * sc, 0)
@@ -148,9 +161,15 @@ class ChargeShards extends Node3D:
 			_shards[i].visible = i < count
 			_shards[i].scale = Vector3.ONE
 
-	## The burst ended: the shards fall in and vanish.
+	## The burst ended (or Null died): the shards fall in and vanish. The
+	## node gives up its name at once, so a new burst builds fresh shards
+	## instead of reviving these ones mid-fade.
 	func pop() -> void:
+		if _popping:
+			return
+		_popping = true
 		count = 0
+		name = "NullChargesFading"
 		var tw := create_tween().set_parallel()
 		for m in _shards:
 			tw.tween_property(m, "scale", Vector3.ONE * 0.05, 0.15)
@@ -158,6 +177,10 @@ class ChargeShards extends Node3D:
 
 	func _process(delta: float) -> void:
 		if count <= 0:
+			return
+		var holder := get_parent()
+		if holder == null or not is_instance_valid(holder) or holder.get("alive") == false:
+			pop()
 			return
 		_left -= delta
 		if _left <= 0.0:

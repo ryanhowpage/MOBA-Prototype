@@ -40,7 +40,7 @@ func _run() -> void:
 	_burst("rank 3", 3, {}, [[1, 3, false], [2, 3, false], [3, 3, false]])
 	_burst("Event Horizon", 3, {"charges": 1}, [[1, 4, false], [2, 4, false], [3, 4, false], [4, 4, false]])
 	_burst("Quick Collapse", 2, {"burst_free_recasts": true, "burst_recast_damage_mult": 0.2}, [[1, 2, false], [2, 2, true]])
-	_shards()
+	await _shards()
 	for s in ["r", "r_recast", "r_quick", "r_final"]:
 		_check(ResourceLoader.exists("res://audio/sfx/champions/null_%s.wav" % s), "sound null_%s exists" % s)
 	_check(ResourceLoader.exists("res://art/abilities/null_r.png"), "Event Void icon exists")
@@ -88,7 +88,7 @@ func _burst(label: String, rank: int, mods: Dictionary, want: Array) -> void:
 		_check(back.get("bn") == ev.get("bn") and back.get("bt") == ev.get("bt") and back.get("qc", false) == ev.get("qc", false), "%s: cast %d keys survive the network" % [label, i + 1])
 
 
-func _shards() -> void:
+func _shards():
 	NullFx.charges(caster, 3, 5.0)
 	var s = caster.get_node_or_null("NullCharges")
 	_check(s != null and s.count == 3, "three charge shards orbit Null")
@@ -96,3 +96,17 @@ func _shards() -> void:
 	_check(s != null and s.count == 1, "one shard left after two recasts")
 	NullFx.charges(caster, 0, 5.0)
 	_check(s != null and s.count == 0, "last charge clears the shards")
+	_check(caster.get_node_or_null("NullCharges") == null, "fading shards give up their name at once")
+	NullFx.charges(caster, 2, 5.0)
+	var fresh = caster.get_node_or_null("NullCharges")
+	_check(fresh != null and fresh != s and fresh.count == 2, "a new burst right after builds fresh shards")
+	await get_tree().create_timer(0.3).timeout
+	_check(is_instance_valid(fresh) and fresh.count == 2, "the old fade doesn't free the new shards")
+	caster.alive = false
+	caster.respawn_left = 99.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(not is_instance_valid(fresh) or fresh.count == 0, "shards fall in when Null dies mid-burst")
+	NullFx.charges(caster, 2, 5.0)
+	_check(caster.get_node_or_null("NullCharges") == null, "no shards on a dead Null")
+	caster.alive = true

@@ -226,6 +226,12 @@ static func cast(ev: Dictionary) -> void:
 			"bivouac:E":
 				_bivouac_cast(ev, u, rec)
 		return
+	# A hidden Null's Event Void: no take-off flash where it can't be seen,
+	# only the charge count (the shards hide with Null) and a landing it may
+	# dash into sight with (visuals/null_fx.gd).
+	if ev.get("st", "") == "null:R" and not viewer_sees(u):
+		NullFx.cast_unseen(ev, u, rec)
+		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
