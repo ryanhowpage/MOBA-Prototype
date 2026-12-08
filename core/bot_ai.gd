@@ -4416,6 +4416,11 @@ func _try_answer_split(hp_ratio: float) -> bool:
 			if d < m_d:
 				m_d = d
 				m = e
+	# Alone against a wave the minions turn on it: only trade hits with them
+	# while its tower covers them or its own minions there keep up.
+	if m != null and not ((s is Tower and _tower_covers(s, m.global_position, 0.0)) \
+			or _allied_minions_near(sp, 12.0) + 1 >= _enemy_minions_near(sp, 12.0)):
+		m = null
 	if m != null:
 		note = "answer_split_minions"
 		if champ.attack_target != m:
@@ -4477,6 +4482,15 @@ func _try_wave_clear() -> bool:
 		_ability_delay = _rng.randf_range(0.8, 1.6) if urgent else _rng.randf_range(2.0, 3.0)
 		return true
 	return false
+
+
+## How many of its own minions stand within `r` of `p`.
+func _allied_minions_near(p: Vector3, r: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= r:
+			n += 1
+	return n
 
 
 ## A damage skillshot or area ability (never an ultimate, dash or charge)
@@ -4726,8 +4740,8 @@ func _retreat() -> void:
 
 
 ## Where to walk next on the way to `dest` without crossing an enemy tower's
-## reach (lane and ruin towers): when the straight line to `dest` cuts
-## through the reach of a tower it is not already inside (the nearest such
+## reach (lane and ruin towers): when its next 6 m toward `dest` would walk
+## into the reach of a tower it is not already inside (the nearest such
 ## tower), a point on a ring just past that reach that it can walk to in a
 ## straight line, on open ground: the one whose line to `dest` clears the
 ## tower if any, otherwise the one nearest `dest` (never the point it stands
@@ -4738,7 +4752,10 @@ func _retreat() -> void:
 ## sideways ran bots into the lane walls beside the tower).
 func _tower_detour(dest: Vector3) -> Vector3:
 	var me: Vector3 = champ.global_position
-	var reach_cap: float = Game.flat_dist(me, dest) + 10.0
+	# Only a reach it would walk into within the next few meters: units walk
+	# straight at their target (sliding along rocks, lane walls routed by
+	# their entryways), and a tower far off the line only looks in the way.
+	var ahead: Vector3 = me.move_toward(dest, 6.0)
 	var block = null
 	var block_d := INF
 	for t in Game.enemies_of(champ.team):
@@ -4746,12 +4763,12 @@ func _tower_detour(dest: Vector3) -> Vector3:
 			continue
 		var c: Vector3 = t.global_position
 		var d: float = Game.flat_dist(me, c)
-		if d > reach_cap:
-			continue
 		var r: float = t.attack_range + t.radius + champ.radius + 0.5
+		if d > r + 8.0:
+			continue
 		if d < r:
 			return dest
-		if Game.flat_dist(dest, c) < r or _seg_dist(c, me, dest) >= r:
+		if Game.flat_dist(dest, c) < r or _seg_dist(c, me, ahead) >= r:
 			continue
 		if d < block_d:
 			block = t
