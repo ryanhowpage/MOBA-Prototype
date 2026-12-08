@@ -70,8 +70,6 @@ extends Resource
 ## Salvage drones (objective A) and the Relay gate (objective B), each in a
 ## pit on the river.
 @export var salvage_pit := Vector2(24, 24)
-@export var hauler_pit := Vector2(-14, -14)
-@export var hauler_pit_radius := 5.0
 @export var relay_pit := Vector2(-24, -24)
 @export var pit_radius := 7.0
 

@@ -62,7 +62,7 @@ extends Resource
 @export var drop_growth_packs := 4
 ## Taking this many packs unlocks buying items with pool gold. The other team
 ## unlocks it `unlock_delay` seconds later; both unlock at `unlock_fallback`.
-@export var packs_to_unlock := 3
+@export var packs_to_unlock := 2
 @export var unlock_delay := 150.0
 @export var unlock_fallback := 1800.0
 

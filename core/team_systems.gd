@@ -45,7 +45,12 @@ var beacons: Array = []
 var drones_on := true
 var drone_packs_spawned := 0
 var packs_killed := [0, 0, 0]
-var hauler_at := INF
+## True once a team finishes its second drone pack (5v5 river map only):
+## from then on the Salvage Hauler docks at the drone pit in place of each
+## new drone pack, on the same respawn timer.
+var hauler_unlocked := false
+## Salvage Haulers docked so far (they take drone pack slots once unlocked).
+var hauler_spawns := 0
 var hauler: SalvageHauler
 var allied_hauler: AlliedHauler
 var allied_expires := INF
@@ -125,10 +130,13 @@ func _process(delta: float) -> void:
 		drone_timer -= delta
 		if drone_timer <= 0.0:
 			drone_timer = -1.0
-			_spawn_drones()
-		elif drone_timer <= rules.objective_warning_seconds and _drone_warned <= drone_packs_spawned:
-			_drone_warned = drone_packs_spawned + 1
-			objective_soon.emit("drones")
+			if hauler_unlocked:
+				_spawn_hauler()
+			else:
+				_spawn_drones()
+		elif drone_timer <= rules.objective_warning_seconds and _drone_warned <= drone_packs_spawned + hauler_spawns:
+			_drone_warned = drone_packs_spawned + hauler_spawns + 1
+			objective_soon.emit("hauler" if hauler_unlocked else "drones")
 	for t in Game.teams():
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
@@ -207,11 +215,11 @@ func _on_drone_died(d, killer) -> void:
 				if is_instance_valid(o) and o.alive:
 					o.is_last = true
 		return
-	if Game.map_info.get("pits", {}).has("hauler") and is_instance_valid(killer) and Game.is_team(killer.team):
+	if Game.map_info.get("pits", {}).get("hauler", false) and is_instance_valid(killer) and Game.is_team(killer.team):
 		packs_killed[killer.team] += 1
-		if packs_killed[killer.team] == 2 and hauler_at == INF and not is_instance_valid(hauler):
-			hauler_at = Game.match_time + 60.0
-			hauler_notice.emit("Salvage Hauler docking in 60 s")
+		if packs_killed[killer.team] == 2 and not hauler_unlocked:
+			hauler_unlocked = true
+			hauler_notice.emit("Salvage Hauler unlocked: it docks in place of the next Salvage drone pack")
 	drop = SalvageDrop.new()
 	drop.rules = rules
 	drop.on_picked = _on_drop_picked
@@ -236,14 +244,19 @@ func _on_drop_picked(champ) -> void:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			Game.award_gold(u, reward[0], false)
 	Game.pool.add(t, reward[1])
+	_count_pack_taken(t)
+	drop = null
+	drone_timer = rules.drones_respawn
+
+
+## Counts a pack taken by `t` (salvage picked up) toward unlocking pool items.
+func _count_pack_taken(t: int) -> void:
 	packs_taken[t] += 1
 	drones_taken.emit(t, packs_taken[t])
 	if packs_taken[t] >= rules.packs_to_unlock and _unlock_at[t] > Game.match_time:
 		_unlock_at[t] = Game.match_time
 		for other in Game.enemy_teams(t):
 			_unlock_at[other] = minf(_unlock_at[other], Game.match_time + rules.unlock_delay)
-	drop = null
-	drone_timer = rules.drones_respawn
 
 
 func _on_drop_expired() -> void:
@@ -698,14 +711,19 @@ func _tick_hauler() -> void:
 			allied_hauler.queue_free()
 		allied_hauler = null
 		allied_expires = INF
-	if Game.match_time >= hauler_at:
-		hauler_at = INF
-		hauler = SalvageHauler.new()
-		hauler.configure_hauler(Game.match_time)
-		hauler.home = Game.map_info.pits.hauler
-		hauler.died.connect(_hauler_taken)
-		Game.world.add_child(hauler)
-		hauler.global_position = hauler.home
+
+
+## Once unlocked, the Hauler takes the drone pack's slot: same pit, same
+## timer (the next slot is scheduled when it is defeated).
+func _spawn_hauler() -> void:
+	hauler_spawns += 1
+	hauler = SalvageHauler.new()
+	hauler.configure_hauler(Game.match_time)
+	hauler.home = _pit()
+	hauler.died.connect(_hauler_taken)
+	Game.world.add_child(hauler)
+	hauler.global_position = hauler.home
+	hauler_notice.emit("The Salvage Hauler has docked in the river")
 
 
 func hauler_lane(team: int):
@@ -728,7 +746,7 @@ func hauler_lane(team: int):
 
 func _hauler_taken(ship, killer) -> void:
 	hauler = null
-	hauler_at = Game.match_time + 360.0
+	drone_timer = rules.drones_respawn
 	if not is_instance_valid(killer) or not Game.is_team(killer.team):
 		return
 	var t: int = killer.team
@@ -815,6 +833,8 @@ static func soon_notice(kind: String, seconds: float, team_count := 2) -> String
 	match kind:
 		"drones":
 			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
+		"hauler":
+			return "The Salvage Hauler docks in the river in %d s: group up" % s
 		"gate":
 			return "The Relay gate creature forms in %d s: group up" % s
 	return ""
