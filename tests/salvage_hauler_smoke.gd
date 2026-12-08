@@ -17,10 +17,19 @@ func _run() -> void:
 	_check(markers.get(Game.map_info.pits.hauler) == Game.map_info.layout.hauler_pit_radius and markers.get(Game.map_info.pits.relay) == Game.map_info.layout.pit_radius, "minimap marks the Hauler and Leviathan pits at their own radii")
 	var foe = ts._team_champions(1 - me.team)[0]
 	Game.match_time = 780.0
+	var brood := Minion.new()
+	brood.configure("melee", me.team)
+	brood.druid_spawn_owner = me
+	Game.world.add_child(brood)
+	var initial_objectives := me.stats.objectives
 	for pack in 2:
 		ts._spawn_drones()
 		for drone in ts.drones:
-			drone.take_damage(1e7, me)
+			var was_final: bool = drone.is_last
+			var monsters_before := me.stats.monsters
+			drone.take_damage(1e7, brood if was_final else me)
+			_check(me.stats.monsters == monsters_before + 1, "drone finisher receives monster credit")
+		_check(me.stats.objectives == initial_objectives + pack + 1, "only the final drone grants its finisher objective credit")
 		if pack == 0:
 			_check(ts.hauler_at == INF, "first pack cannot unlock the Hauler")
 		ts.drop.queue_free()
@@ -48,7 +57,12 @@ func _run() -> void:
 	var allies := ts._team_champions(me.team)
 	var gold := allies.map(func(c): return c.gold)
 	var xp := allies.map(_total_xp)
-	ship.take_damage(1e7, me)
+	brood.druid_spawn_owner = null
+	brood.druid_claim_owner = me
+	var previous_monsters := me.stats.monsters
+	ship.take_damage(1e7, brood)
+	_check(me.stats.objectives == initial_objectives + 3 and me.stats.monsters == previous_monsters + 1, "Commandeered minion credits its owner for the Hauler")
+	brood.queue_free()
 	for i in allies.size():
 		_check(allies[i].gold == gold[i] + 150, "each allied Voyager receives 150 gold")
 		_check(_total_xp(allies[i]) == xp[i] + 300, "each allied Voyager receives 300 XP")
@@ -69,7 +83,9 @@ func _run() -> void:
 	blue_outer.take_damage(1e7, foe)
 	var ruin: TowerRuin = ts.ruins.back()
 	foe.gold += ruin.next_cost()
+	var original_towers := SpectatorScoreboard._towers_left(foe.team)
 	ruin._finish_recapture(foe)
+	_check(SpectatorScoreboard._towers_left(foe.team) == original_towers, "spectator tower total excludes recaptured ruins")
 	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")
 	var plan := BotTeamPlan.new()
 	plan.team = foe.team

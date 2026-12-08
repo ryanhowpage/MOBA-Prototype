@@ -243,6 +243,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	for spot in layout.koi_spots:
 		var c := _camp(parent, Vector3(spot.x, 0, spot.y), layout.koi_camp, false)
 		(c as PrismKoiCamp).river_width = layout.river_width
+		c.side = koi.size()  # Layout order: blue's river half, then red's.
 		koi.append(c)
 		camps.append(c)
 	result["koi"] = koi
