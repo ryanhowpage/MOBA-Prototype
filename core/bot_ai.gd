@@ -4016,7 +4016,7 @@ static func _power(u) -> Vector2:
 ## total damage, and the odds are the square root of their ratio. Champions
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
-func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true, minions := true) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
@@ -4025,7 +4025,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 		var d: float = Game.flat_dist(u.global_position, p)
 		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
 			continue
-		if u.is_champion or u is Minion:
+		if u.is_champion or (minions and u is Minion):
 			if d > r:
 				continue
 			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
@@ -4411,8 +4411,9 @@ func _try_answer_split(hp_ratio: float) -> bool:
 		return false
 	var s = plan.split_structure
 	var sp: Vector3 = s.global_position
+	var answer := "answer_siege" if plan.minion_siege else "answer_split"
 	if Game.flat_dist(champ.global_position, sp) > 14.0:
-		note = "answer_split"
+		note = answer
 		# On the way: deal with a beatable enemy Voyager in the way.
 		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
 				and _wants_fight(enemy, tune.trade_odds):
@@ -4422,14 +4423,21 @@ func _try_answer_split(hp_ratio: float) -> bool:
 		return true
 	var foe = null
 	var foe_d := 14.0
+	var escorts := 0
 	for e in _visible_enemies():
 		if e.is_champion and e.alive and e.targetable:
 			var d: float = Game.flat_dist(e.global_position, sp)
+			if d <= 12.0:
+				escorts += 1
 			if d < foe_d:
 				foe_d = d
 				foe = e
 	if foe != null:
-		if not _in_enemy_tower_range(foe.global_position, 1.0) and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
+		var safe := not _in_enemy_tower_range(foe.global_position, 1.0)
+		if safe and escorts == 1 and hp_ratio >= tune.retreat_hp + 0.1 and _odds_at(foe.global_position, 12.0, -1, true, true, false) >= tune.escort_duel_odds:
+			note = "answer_split_duel"
+			_fight(foe, hp_ratio)
+		elif safe and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
 			note = "answer_split_fight"
 			_fight(foe, hp_ratio)
 		else:
@@ -4437,7 +4445,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 			champ.order_move(_rally_point(sp, 3.0))
 		return true
 	if _try_wave_clear():
-		note = "answer_split_wave_clear"
+		note = answer + "_wave_clear"
 		return true
 	var m = null
 	var m_d := 12.0
@@ -4453,11 +4461,11 @@ func _try_answer_split(hp_ratio: float) -> bool:
 			or _allied_minions_near(sp, 12.0) + 1 >= _enemy_minions_near(sp, 12.0)):
 		m = null
 	if m != null:
-		note = "answer_split_minions"
+		note = answer + "_minions"
 		if champ.attack_target != m:
 			champ.order_attack(m)
 		return true
-	note = "answer_split_hold"
+	note = answer + "_hold"
 	if not champ.is_winding_up():
 		champ.order_move(_rally_point(sp, 3.0))
 	return true
@@ -4465,7 +4473,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 
 ## Clears a big enemy wave with damage abilities: at least
 ## tune.wave_clear_minions enemy minions within 4 m of each other, close by,
-## no enemy Voyager within 9 m, never in an enemy tower's reach. Needs
+## with favorable escort odds if an enemy Voyager is within 9 m, never in an enemy tower's reach. Needs
 ## tune.wave_clear_mana when the wave is in reach of one of its towers,
 ## outnumbers its own minions there, or is at a structure it was sent to
 ## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
@@ -4474,7 +4482,8 @@ func _try_wave_clear() -> bool:
 	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
 		return false
 	if _enemy_champions_near(champ.global_position, 9.0) > 0:
-		return false
+		if tune.wave_clear_escort_odds <= 0.0 or _odds_at(champ.global_position, 10.0, -1, true, true, false) < tune.wave_clear_escort_odds:
+			return false
 	var best = null
 	var best_n := 0
 	var foes := []

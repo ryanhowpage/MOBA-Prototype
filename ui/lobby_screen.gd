@@ -81,6 +81,10 @@ var _draft_pick: OptionButton
 var _series_pick: OptionButton
 var _name_edits: Array = []
 var _reset_series_btn: Button
+var _selection_row := HBoxContainer.new()
+var _swap_sides := Button.new()
+var _first_pick := Button.new()
+var _pick_info := Label.new()
 var _comp_info: Label
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
@@ -406,6 +410,14 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_comp_info = DarkRelay.label("", 15)
 	_comp_info.add_theme_color_override("font_color", COL_DIM)
 	_comp_row.add_child(_comp_info)
+	col.add_child(_selection_row)
+	_selection_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_selection_row.add_child(_pick_info)
+	_selection_row.add_child(_swap_sides)
+	_selection_row.add_child(_first_pick)
+	_swap_sides.text = "Swap Sides"
+	_swap_sides.pressed.connect(func(): net.send_lobby_rules({"swap_sides": true}))
+	_first_pick.pressed.connect(func(): net.send_lobby_rules({"first_team": 1 - int(net.lobby.first_team)}))
 
 
 func _send_team_names() -> void:
@@ -422,6 +434,13 @@ func _draw_comp() -> void:
 	var c: Dictionary = net.lobby.get("comp", {})
 	var lobby_phase := _phase() == DedicatedServer.PHASE_LOBBY
 	_comp_row.visible = lobby_phase and not c.is_empty()
+	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
+	if _selection_row.visible:
+		var first_name := Game.team_name(int(net.lobby.first_team))
+		_pick_info.text = "%s drafts first" % first_name
+		_first_pick.text = "First Pick: %s" % first_name
+		_first_pick.visible = net.lobby.get("referee", false)
+		_swap_sides.visible = _first_pick.visible
 	if not _comp_row.visible:
 		return
 	var admin := _is_leader()

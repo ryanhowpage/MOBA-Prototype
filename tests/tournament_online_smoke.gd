@@ -66,6 +66,7 @@ func _partner() -> void:
 
 
 func _run() -> void:
+	_check_event_rules()
 	PlayerProfile._cached = "Ref Player"
 	# Wrong password first.
 	_net.join_password = "nope"
@@ -91,6 +92,13 @@ func _run() -> void:
 	await _until(func(): return _net.lobby.get("comp", {}).get("team_names", [""])[0] == "Comets", 5.0)
 	_check(Game.team_name(0) == "Comets" and Game.team_name(1) == "Void Eaters", "team names reach the client (%s / %s)" % [Game.team_name(0), Game.team_name(1)])
 
+	var old_side := int(_net.lobby.team)
+	_net.send_lobby_rules({"swap_sides": true, "first_team": 1})
+	_check(await _until(func(): return _net.lobby.team == 1 - old_side and _net.lobby.first_team == 1, 4.0),
+		"referee swaps the seated player and selects Red to draft first")
+	_net.send_lobby_rules({"swap_sides": true})
+	_check(await _until(func(): return _net.lobby.team == old_side and Game.team_name(0) == "Comets", 4.0),
+		"second swap restores sides and team names")
 	_net.send_start()
 	_check(await _until(func(): return _notices.has("Every seat must be filled for a tournament match"), 5.0), "empty seats refuse referee start")
 	_net.leave()
@@ -101,11 +109,15 @@ func _run() -> void:
 	pilot.press_start = false
 	add_child(pilot)
 	_net.start_client("127.0.0.1", _port)
+	await _until(func(): return not _net.lobby.is_empty(), 6.0)
+	_net.send_lobby_rules({"swap_sides": true, "first_team": 0})
 	if not await _until(func(): return _net.my_champ_id != 0, 120.0):
 		_check(false, "the draft finished and gave us a Voyager")
 		_finish()
 		return
 	var tour := not _drafts.is_empty() and _drafts.all(func(st): return st.get("tournament", false))
+	_check(Game.team_name(0) == "Comets" and _net.lobby.first_team == 1, "ordinary players cannot change tournament selection")
+	_check(not _drafts.is_empty() and _drafts[0].get("banning_team") == 1, "Red opens the tournament draft")
 	_check(tour, "the draft was the tournament format")
 	var one_ban_turns := false
 	for st in _drafts:
@@ -157,9 +169,11 @@ func _run() -> void:
 	_check(Game.paused, "rejoin keeps the referee pause")
 	var welcomes := _welcomes
 	var drafts := _drafts.size()
+	_net.send_lobby_rules({"swap_sides": true, "first_team": 0})
 	_net.rpc_remake.rpc_id(1)
 	_check(await _until(func(): return _welcomes > welcomes, 10.0) and _drafts.size() == drafts and int(_net.lobby.comp.games) == 0, "remake starts the same matchup without draft or series credit")
 	await get_tree().create_timer(1.5).timeout
+	_check(Game.team_name(0) == "Comets" and _net.lobby.first_team == 1, "mid-match referee selection is refused")
 	_net.rpc_set_winner.rpc_id(1, original_team)
 	# The referee decision counts exactly once.
 	if not await _until(func(): return _net.winner_team >= 0, 60.0):
@@ -196,6 +210,36 @@ func _run() -> void:
 		_check(shown and is_equal_approx(world._spec_hud._post_game.match_seconds, duration),
 			"the spectator results screen displays the completed match clock")
 	_finish()
+
+
+func _check_event_rules() -> void:
+	var server := DedicatedServer.new()
+	server.map_id = MatchSetup.MAP_PRIME
+	server.comp.read_arg("tournament", "")
+	server.comp.read_arg("event-match", "delta-cup-2027:US1")
+	server.comp.read_arg("first-team", "1")
+	server.comp.on_draft_start()
+	_check(server._draft_first_team() == 1, "launch flag selects Red")
+	server.comp.on_match_won(1)
+	server.comp.on_draft_start()
+	_check(server._draft_first_team() == 1, "launch selection persists across games")
+	server._build_seats()
+	server._held_seats["held"] = [1, 0]
+	server.comp.series_wins = [2, 1, 0]
+	server.comp.used_voyagers = [["A"], ["B"], []]
+	server.comp.pauses_used = [2, 1, 0]
+	server.comp.pause_seconds_used = [55.0, 20.0, 0.0]
+	server._swap_sides()
+	_check(server._held_seats.held == [0, 0] and server.comp.series_wins == [1, 2, 0]
+		and server.comp.used_voyagers == [["B"], ["A"], []] and server.comp.pauses_used == [1, 2, 0]
+		and server.comp.pause_seconds_used == [20.0, 55.0, 0.0], "held seats, scores, fearless locks and pause counters move together")
+	server.map_id = MatchSetup.MAP_DELTA
+	_check(server._draft_first_team() == 0, "Delta always drafts Blue first")
+	server._on_team_eliminated(2, 0)
+	var result := server._result_info(0, [])
+	_check(result.event_match == "delta-cup-2027:US1" and result.teams[0].eliminated_at == null
+		and result.teams[2].eliminated_at == Game.match_time, "Delta result identifies its event match and elimination time")
+	server.free()
 
 
 func _positions() -> Dictionary:

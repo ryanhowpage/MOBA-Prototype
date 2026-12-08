@@ -64,6 +64,8 @@ var pause_budget := 300.0
 var pause_min := 30.0
 var password := ""
 var admin_password := ""
+var event_match := ""
+var first_team := -1
 var results_dir := "user://results"
 
 ## Pause state ----------------------------------------------------------
@@ -102,6 +104,13 @@ func read_arg(key: String, value: String) -> bool:
 			password = value
 		"admin-password":
 			admin_password = value
+		"event-match":
+			var pattern := RegEx.create_from_string("^[A-Za-z0-9:_-]{1,40}\\z")
+			if pattern.search(value) != null:
+				event_match = value
+		"first-team":
+			if value in ["0", "1"]:
+				first_team = value.to_int()
 		"results-dir":
 			results_dir = value if value != "" else results_dir
 		"pause-seconds":
@@ -350,9 +359,11 @@ func write_result(info: Dictionary) -> String:
 		push_warning("Competition: can't make %s" % dir)
 		return ""
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
-	var path := "%s/match_%s_g%d.json" % [dir, stamp, games_played]
+	# Multiple event servers can finish the same game number in the same second.
+	var unique := "%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var path := "%s/match_%s_%s_g%d.json" % [dir, stamp, unique, games_played]
 	if info.get("decided_by") == "remake":
-		path = "%s/remake_%s_%d.json" % [dir, stamp, Time.get_ticks_usec()]
+		path = "%s/remake_%s_%s.json" % [dir, stamp, unique]
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_warning("Competition: can't write %s" % path)

@@ -10,6 +10,9 @@ set --
 [ -z "${PASSWORD:-}" ] || set -- "$@" "--password=$PASSWORD"
 [ -z "${ADMIN_PASSWORD:-}" ] || set -- "$@" "--admin-password=$ADMIN_PASSWORD"
 [ -z "${SPECTATOR_DELAY:-}" ] || set -- "$@" "--spectator-delay=$SPECTATOR_DELAY"
+[ -z "${EVENT_MATCH:-}" ] || set -- "$@" "--event-match=$EVENT_MATCH"
+[ -z "${FIRST_TEAM:-}" ] || set -- "$@" "--first-team=$FIRST_TEAM"
+[ -z "${RESULTS_DIR:-}" ] || set -- "$@" "--results-dir=$RESULTS_DIR"
 case "${OFFICIAL:-}" in
     true) set -- "$@" --official ;;
     false) set -- "$@" --no-official ;;

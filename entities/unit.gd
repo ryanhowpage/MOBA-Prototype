@@ -699,7 +699,7 @@ func _release_attack(t) -> void:
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
 	if crit:
-		dmg *= Crits.attack_mult(self)
+		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
