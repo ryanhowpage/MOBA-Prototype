@@ -651,9 +651,15 @@ GLYPHS.update({
   + S('<path d="M80,80 L88,80 L88,88 L80,88 Z"/>', 2).replace('<g ', '<g opacity="0.4" ')
   + F('<rect x="96" y="66" width="5" height="5"/><rect x="64" y="96" width="4" height="4"/>', "ACC"),
 "null_r":
-  HALO(64, 64, 40) + '<circle cx="64" cy="64" r="28" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + RING(64, 64, 40, 1.6, "ACC", "2 6")
-  + S('<path d="M18,108 L100,24 L110,18 L104,28 L24,112 Z"/>', 3) + L('<path d="M30,100 L98,30"/>', 2),
+  # Event Void: a tear in space with the burst's charges orbiting it (three
+  # void shards, one lit brighter for the next recast) and the dash slicing in.
+  HALO(64, 66, 38) + '<circle cx="64" cy="66" r="24" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
+  + RING(64, 66, 34, 1.6, "ACC", "3 5") + RING(64, 66, 13, 2, "WHT")
+  + S('<path d="M64,14 L72,24 L64,34 L56,24 Z"/>', 2.6)
+  + S('<path d="M22,40 L32,46 L28,58 L18,52 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + S('<path d="M106,40 L110,52 L100,58 L96,46 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + F('<path d="M64,19 L68,24 L64,29 L60,24 Z"/>', "WHT")
+  + S('<path d="M16,112 L92,40 L102,34 L96,44 L22,116 Z"/>', 2.6) + L('<path d="M28,104 L90,46"/>', 2),
 
 # ---------------------------------------------------------------- Rime
 "rime_passive":

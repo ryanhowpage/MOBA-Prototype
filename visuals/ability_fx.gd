@@ -226,6 +226,12 @@ static func cast(ev: Dictionary) -> void:
 			"bivouac:E":
 				_bivouac_cast(ev, u, rec)
 		return
+	# A hidden Null's Event Void: no take-off flash where it can't be seen,
+	# only the charge count (the shards hide with Null) and a landing it may
+	# dash into sight with (visuals/null_fx.gd).
+	if ev.get("st", "") == "null:R" and not viewer_sees(u):
+		NullFx.cast_unseen(ev, u, rec)
+		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
@@ -259,6 +265,10 @@ static func cast(ev: Dictionary) -> void:
 			# Zerus: Wick's thread, the Seep streak, Inversion's collapse
 			# and the Phase Change ring (visuals/zerus_fx.gd).
 			ZerusFx.cast(ev, u, rec, root)
+		"null:R":
+			# Event Void's charges, landing implosion and closing horizon
+			# (visuals/null_fx.gd).
+			NullFx.cast(ev, u, rec, root)
 	if ev.get("dash", false) and not ak in ["dash", "engage_dash", "ally_dash"]:
 		dash_trail(u, rec)
 	match ak:
