@@ -258,7 +258,8 @@ signal disconnected
 ## 103: the draft state carries the whole turn order ("order") for the broadcast board.
 ## 104: The Drone Druid's reworked Q/R state.
 ## 105: Prism Koi river current and Wake Beacon state.
-const PROTOCOL_VERSION := 105
+## 106: tournament first pick and side swaps in the lobby state and rules.
+const PROTOCOL_VERSION := 106
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -426,7 +427,8 @@ var _watch_bots := false
 var draft: Draft = null
 var _draft_dirty := false
 var _draft_sync_left := 0.0
-## Team that picks first in the next draft (alternates every match).
+var _eliminated_at := {}
+## First side for drafts that rotate between games.
 var _first_team := -1
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
@@ -731,6 +733,8 @@ func attach_world(w) -> void:
 	_roster_left = 0.0
 	if not Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.connect(_on_match_ended)
+	if not Game.team_eliminated.is_connected(_on_team_eliminated):
+		Game.team_eliminated.connect(_on_team_eliminated)
 	if not Game.unit_died.is_connected(_on_unit_died):
 		Game.unit_died.connect(_on_unit_died)
 	if not Game.fx.is_connected(_on_game_fx):
@@ -1258,8 +1262,22 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
+	var selection := rules.has("swap_sides") or rules.has("first_team")
+	if selection and (not _referees.has(peer_id) or not _tournament() or team_count() != 2):
+		return
+	if rules.has("first_team") and (not rules.first_team is int or rules.first_team not in [0, 1]):
+		return
 	var previous_delay := spectator_delay
-	if comp.set_rules(rules):
+	var changed := comp.set_rules(rules)
+	if selection:
+		if is_same(rules.get("swap_sides"), true):
+			_swap_sides()
+			_notice_everyone("Sides swapped: %s is now Blue" % comp.display_name(0), DarkRelay.UI_LINE)
+			changed = true
+		if rules.has("first_team"):
+			comp.first_team = rules.first_team
+			changed = true
+	if changed:
 		if previous_delay != spectator_delay:
 			for message in _spec_queue:
 				message[0] += int((spectator_delay - previous_delay) * 1000.0)
@@ -1276,6 +1294,29 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		_update_countdown()
 		_broadcast_lobby()
 		_notice_everyone("%s changed the match rules" % _sender_name(peer_id), DarkRelay.UI_LINE)
+
+
+func _swap_sides() -> void:
+	for sides in [_seats, comp.team_names, comp.series_wins, comp.used_voyagers, comp.pauses_used, comp.pause_seconds_used]:
+		var blue = sides[0]
+		sides[0] = sides[1]
+		sides[1] = blue
+	for player in _peers.values():
+		if player.team in [0, 1]:
+			player.team = 1 - player.team
+	for seat in _held_seats.values():
+		seat[0] = 1 - seat[0]
+
+
+func _draft_first_team() -> int:
+	if _tournament():
+		if team_count() == 3:
+			return 0
+		if comp.first_team >= 0:
+			return comp.first_team
+	if _first_team < 0:
+		_first_team = randi() % team_count()
+	return _first_team % team_count()
 
 
 ## Starts the series over (0-0). Lobby only, admins only.
@@ -1446,6 +1487,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
 		"countdown": _countdown, "in_match": phase == PHASE_MATCH,
+		"first_team": _draft_first_team() if _tournament() else -1,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots}
 
@@ -1597,9 +1639,6 @@ func _start_draft() -> void:
 	if _tournament() and _human_count() != team_count() * seats_per_team():
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
-	if _first_team < 0:
-		_first_team = randi() % team_count()
-	_first_team %= team_count()
 	comp.on_draft_start()
 	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
@@ -1607,12 +1646,12 @@ func _start_draft() -> void:
 	draft.tournament = tournament
 	draft.fearless = comp.fearless
 	draft.team_locks = comp.used_voyagers.duplicate(true)
-	var fixed_bases := tournament and current_map() == MatchSetup.MAP_DELTA
-	if fixed_bases:
+	var first := _draft_first_team()
+	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), first)
+	if tournament and team_count() == 3:
 		_first_team = 0
-	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
-	if not fixed_bases:
-		_first_team = (_first_team + 1) % team_count()
+	elif not tournament or comp.first_team < 0:
+		_first_team = (first + 1) % team_count()
 	for id in _peers:
 		var p: Dictionary = _peers[id]
 		draft.set_human(p.team, p.seat, true, id, p.name)
@@ -1675,7 +1714,12 @@ func _pause_for_disconnect(player_name: String) -> void:
 	_notice_everyone(reason, DarkRelay.UI_LINE)
 
 
+func _on_team_eliminated(team: int, _by_team: int) -> void:
+	_eliminated_at[team] = Game.match_time
+
+
 func _begin_drafted_match() -> void:
+	_eliminated_at.clear()
 	_structure_damage = [{}, {}, {}]
 	_reactor_captures = [0, 0, 0]
 	_referee_result = false
@@ -3061,6 +3105,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 			"wins": comp.series_wins.duplicate(), "over": comp.series_over},
 		"pauses": {"used": comp.pauses_used.duplicate(), "seconds": comp.pause_seconds_used.duplicate()},
 		"teams": teams}
+	if comp.event_match != "":
+		result.event_match = comp.event_match
 	if current_map() == MatchSetup.MAP_DELTA:
 		var placement := [winner]
 		for t in team_count():
@@ -3072,6 +3118,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 		result.placement = placement
 		for t in team_count():
 			teams[t].reactor_captures = _reactor_captures[t]
+			teams[t].eliminated_at = _eliminated_at.get(t)
 			teams[t].cores_credited = 0
 		for defender in Game.eliminated:
 			var highest := 0.0
@@ -3137,6 +3184,7 @@ func _write_status() -> void:
 		"map": current_map(), "team_size": seats_per_team(), "protocol": PROTOCOL_VERSION,
 		"build": BuildInfo.label(), "pid": OS.get_process_id(), "started_at": _started_at,
 		"updated": int(Time.get_unix_time_from_system())}
+	status.event_match = comp.event_match
 	var written := file.store_string(JSON.stringify(status))
 	file.close()
 	if not written or DirAccess.rename_absolute(pending, status_file) != OK:
