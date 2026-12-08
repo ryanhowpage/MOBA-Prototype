@@ -171,6 +171,37 @@ func _run() -> void:
 		c.queue_free()
 		await _wait(1.0)
 	Game.map_info["camps"] = originals
+	await _check_koi()
+
+
+func _check_koi() -> void:
+	var koi: PrismKoiCamp = Game.map_info.koi[Game.TEAM_BLUE]
+	var champ: Champion = _jungler.champ
+	# Start the objective phase just before the first public spawn. Keep the
+	# real camp timer, AI decisions, movement and combat running from here.
+	Game.match_time = koi.data.first_spawn_seconds - 8.0
+	koi._timer = koi.data.first_spawn_seconds - Game.match_time
+	koi.known_spawn_at.fill(koi.data.first_spawn_seconds)
+	koi.set_process(true)
+	champ.global_position = koi.global_position.move_toward(Vector3.ZERO, 20.0)
+	champ.hp = champ.max_hp
+	champ.mana = champ.max_mana
+	champ.stop()
+	var rallied := false
+	var arrived := false
+	var deadline := koi.data.first_spawn_seconds + 5.0
+	while Game.match_time <= deadline:
+		rallied = rallied or (_jungler._river_target == koi and Game.match_time < koi.data.first_spawn_seconds)
+		arrived = arrived or Game.flat_dist(champ.global_position, koi.global_position) <= 4.0
+		await get_tree().process_frame
+	_check(rallied and arrived, "the jungler rallies before spawn and reaches its Prism Koi by 3:20")
+	while Game.match_time < deadline + 40.0 and koi.owner_team == -1:
+		await get_tree().process_frame
+	_check(koi.owner_team == champ.team and not koi.is_alive(), "the jungler secures its team's Prism Koi")
+	if koi.owner_team == champ.team:
+		_check(not _jungler._koi_due(koi), "the freshly cleared Koi is not due")
+		Game.match_time = koi.known_spawn_at[champ.team] - _jungler.tune.koi_rally_lead
+		_check(_jungler._koi_due(koi), "the same spot becomes due before its known respawn")
 
 
 func _on_died(u, killer) -> void:

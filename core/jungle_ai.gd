@@ -24,7 +24,7 @@ extends BotAI
 
 var _river_target: PrismKoiCamp
 var _river_deadline := 0.0
-var _next_river_attempt := 0.0
+var _river_retry_at := {}
 ## Level from which it takes the Salvage drones on its own. With an allied
 ## champion at the pit it starts at `drone_level_with_help`.
 @export var drone_level := 9
@@ -206,31 +206,33 @@ func _own_side(p: Vector3) -> bool:
 
 
 func _river_objective(hp_ratio: float) -> bool:
+	if not Game.map_info.has("koi"):
+		return false
 	if is_instance_valid(_river_target):
-		var enemies := _enemy_champion_count_near(_river_target.global_position, 12.0)
-		if enemies >= 2:
+		if _enemy_champion_count_near(_river_target.global_position, tune.koi_danger_radius) >= 2:
 			_leave_river()
 			_retreat()
 			return true
-		if hp_ratio <= 0.5 or enemies > 0 or not _river_target.shown_up(champ.team) or Game.match_time >= _river_deadline:
+		if Game.match_time >= _river_deadline:
+			_river_retry_at[_river_target] = Game.match_time + gank_cooldown
 			_leave_river()
-			return false
-	else:
-		if hp_ratio <= 0.5 or Game.match_time < _next_river_attempt:
-			return false
-		# Finish a camp already under attack before crossing into the river.
-		if is_instance_valid(camp) and camp.is_alive() and _weakest(camp.monsters) != null:
-			return false
+	if hp_ratio <= tune.koi_min_hp or _needs_retreat(hp_ratio):
+		_leave_river()
+		return false
+	if is_instance_valid(_river_target) and not _koi_due(_river_target):
+		_leave_river()
+	if not is_instance_valid(_river_target):
 		_river_target = _safe_koi()
 		if _river_target == null:
 			return false
-		_river_deadline = Game.match_time + _travel_time(_river_target.global_position) + gank_give_up
+		var travel := _travel_time(_river_target.global_position)
+		_river_deadline = Game.match_time + travel + tune.koi_rally_lead + gank_give_up
 	camp = _river_target
+	gank_target = null
 	var fish = _weakest(camp.monsters)
 	if fish == null:
 		champ.order_move(camp.global_position)
 	else:
-		# Continue a productive chase while the fish is taking damage.
 		if fish.brain is PrismKoiBrain:
 			_river_deadline = maxf(_river_deadline, fish.brain.last_hit + gank_give_up)
 		_fight_monster(fish)
@@ -238,32 +240,34 @@ func _river_objective(hp_ratio: float) -> bool:
 
 
 func _leave_river() -> void:
-	# Go back to the jungle circuit until the next spawn window.
-	_next_river_attempt = Game.match_time + _river_target.respawn_s
+	if camp == _river_target:
+		camp = null
 	_river_target = null
-	camp = null
 
 
-func _safe_koi():
-	# Choose the safer half even if its fish is down. Crossing the whole map
-	# for the second fish abandons the ordinary jungle route.
-	var best = null
-	var best_cost := INF
+func _koi_due(c: PrismKoiCamp) -> bool:
+	if c.shown_up(champ.team):
+		return true
+	var remaining: float = c.known_spawn_at[champ.team] - Game.match_time
+	return remaining > 0.0 and remaining <= _travel_time(c.global_position) + tune.koi_rally_lead
+
+
+func _safe_koi() -> PrismKoiCamp:
+	var far: PrismKoiCamp
 	for c in Game.map_info.get("koi", []):
-		if not is_instance_valid(c) or not _camps().has(c):
+		if not is_instance_valid(c) or not _camps().has(c) or Game.match_time < _river_retry_at.get(c, 0.0):
 			continue
-		var nearest_enemy := INF
-		for e in _visible_enemies():
-			if e.is_champion:
-				nearest_enemy = minf(nearest_enemy, Game.flat_dist(e.global_position, c.global_position))
-		if nearest_enemy <= 12.0:
+		if not _koi_due(c) or _enemy_champion_count_near(c.global_position, tune.koi_danger_radius) >= 2:
 			continue
-		var travel := Game.flat_dist(champ.global_position, c.global_position)
-		var cost := travel - minf(nearest_enemy, 25.0)
-		if cost < best_cost:
-			best = c
-			best_cost = cost
-	return best if best != null and best.shown_up(champ.team) else null
+		if c.side == champ.team:
+			return c
+		far = c
+	if far != null:
+		var next = _next_camp()
+		var distance := Game.flat_dist(champ.global_position, far.global_position)
+		if distance <= tune.koi_far_detour and (next == null or distance < Game.flat_dist(champ.global_position, next.global_position)):
+			return far
+	return null
 
 
 func _can_take(c) -> bool:

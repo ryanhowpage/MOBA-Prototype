@@ -139,11 +139,13 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if _think_common():
 		return
-	if lane != null and (lane.name.to_lower() in ["middle", "mid"] or _is_escort()):
+	if lane != null:
 		for c in Game.map_info.get("koi", []):
-			if Game.flat_dist(champ.global_position, c.global_position) > 25.0 or not c.shown_up(champ.team):
+			if Game.flat_dist(champ.global_position, c.global_position) > tune.koi_join_radius or not c.shown_up(champ.team):
 				continue
-			var foes := _enemy_champion_count_near(c.global_position, 12.0)
+			if lane.name.to_lower() not in ["middle", "mid"] and _other_koi_nearer_lane(c):
+				continue
+			var foes := _enemy_champion_count_near(c.global_position, tune.koi_danger_radius)
 			if foes == 1 and not _needs_retreat(champ.hp / champ.max_hp) and _koi_walk_needed(c):
 				champ.order_move(c.global_position)
 				return
@@ -4834,6 +4836,13 @@ func _allies_within(r: float) -> int:
 				and Game.flat_dist(u.global_position, champ.global_position) <= r:
 			n += 1
 	return n
+
+
+func _other_koi_nearer_lane(koi: PrismKoiCamp) -> bool:
+	for other in Game.map_info.get("koi", []):
+		if other != koi and lane.distance_to(other.global_position) < lane.distance_to(koi.global_position):
+			return true
+	return false
 
 
 ## True while a bot heading to a contested Prism Koi still has to walk
