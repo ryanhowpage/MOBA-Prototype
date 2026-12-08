@@ -47,6 +47,11 @@ var backoff_until := -INF
 var _next_update := -INF
 var _next_select := -INF
 var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold.
+## Answering a split push (BotTuning.split_answer): the own structure that
+## fewer enemies than a defend call needs are at, with no ally Voyager near
+## it, and the bots sent there (outside any squad).
+var split_structure = null
+var split_answerers: Array = []
 
 
 ## The plan for `team` in the current match (a new match makes new plans).
@@ -66,6 +71,11 @@ func has(champ) -> bool:
 	return objective != "" and squad.has(champ) and Game.match_time >= backoff_until
 
 
+## True if `champ` is one of the bots sent to answer a split push.
+func answers_split(champ) -> bool:
+	return split_structure != null and split_answerers.has(champ)
+
+
 func update(bots: Array) -> void:
 	var now: float = Game.match_time
 	if now < _next_update:
@@ -77,16 +87,89 @@ func update(bots: Array) -> void:
 	_pick_objective(tune)
 	if objective == "":
 		squad.clear()
+	else:
+		enemies_there = 0
+		for e in Game.visible_enemies_of(team):
+			if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
+				enemies_there += 1
+		if objective != was or now >= _next_select:
+			_next_select = now + RESELECT_EVERY
+			_select_squad(bots, tune)
+		if enemies_there > 0 and not squad.is_empty():
+			_call_help(bots, tune)
+	_pick_split_answer(bots, tune)
+
+
+## A split push: one or two enemy Voyagers at one of its structures (fewer
+## than a defend call needs, or the team is busy with another call) and no
+## ally Voyager within tune.split_answer_cover of it. Sends the closest
+## healthy bots within tune.split_answer_range, one per enemy there and at
+## most two, taking them out of the squad only while it keeps two members
+## and isn't fighting at its objective.
+func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
+	split_structure = null
+	if not tune.split_answer:
+		split_answerers.clear()
 		return
-	enemies_there = 0
-	for e in Game.visible_enemies_of(team):
-		if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
-			enemies_there += 1
-	if objective != was or now >= _next_select:
-		_next_select = now + RESELECT_EVERY
-		_select_squad(bots, tune)
-	if enemies_there > 0 and not squad.is_empty():
-		_call_help(bots, tune)
+	var best = null
+	var best_n := 0
+	var foes := Game.visible_enemies_of(team).filter(func(e): return e.is_champion and e.alive)
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_structure and u.team == team and u.targetable) or u is FountainTurret:
+			continue
+		if objective == "defend_structure" and target_structure == u:
+			continue
+		var n := 0
+		for e in foes:
+			if Game.flat_dist(e.global_position, u.global_position) <= 12.0:
+				n += 1
+		if n == 0 or n <= best_n:
+			continue
+		var covered := false
+		for c in Game.units:
+			if is_instance_valid(c) and c.alive and c.is_champion and c.team == team and not split_answerers.has(c) \
+					and Game.flat_dist(c.global_position, u.global_position) <= tune.split_answer_cover:
+				covered = true
+				break
+		if not covered:
+			best = u
+			best_n = n
+	if best == null:
+		split_answerers.clear()
+		return
+	split_structure = best
+	var keep := []
+	for c in split_answerers:
+		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
+			keep.append(c)
+	split_answerers = keep
+	var want := mini(best_n, 2)
+	if split_answerers.size() >= want:
+		return
+	var squad_alive := alive_members()
+	var cands := []
+	for b in bots:
+		var c = b.champ
+		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c) or c.carried_cell != null:
+			continue
+		if c.hp < c.max_hp * tune.squad_min_hp:
+			continue
+		var d: float = Game.flat_dist(c.global_position, best.global_position)
+		if d > tune.split_answer_range:
+			continue
+		if objective != "" and squad.has(c):
+			if squad_alive <= 2 or enemies_there > 0:
+				continue
+			d += 15.0
+		cands.append([d, c])
+	cands.sort_custom(func(a, b): return a[0] < b[0])
+	for x in cands:
+		if split_answerers.size() >= want:
+			break
+		split_answerers.append(x[1])
+		if squad.has(x[1]):
+			squad.erase(x[1])
+			squad_alive -= 1
 
 
 func _pick_objective(tune: BotTuning) -> void:
@@ -368,7 +451,7 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive:
+		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c):
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
@@ -403,7 +486,7 @@ func _jungler_stays(b, tune: BotTuning) -> bool:
 func _call_help(bots: Array, tune: BotTuning) -> void:
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune):
+		if c == null or not is_instance_valid(c) or not c.alive or squad.has(c) or _jungler_stays(b, tune) or answers_split(c):
 			continue
 		if c.hp >= c.max_hp * tune.squad_min_hp and c.carried_cell == null \
 				and Game.flat_dist(c.global_position, pos) <= tune.help_range:

@@ -269,6 +269,9 @@ func _think_common() -> bool:
 	if _before_objective():
 		note = "pickup"
 		return true
+	# A lone enemy at one of its structures with nobody there: go answer it.
+	if _try_answer_split(hp_ratio):
+		return true
 	note = ""
 	if _try_objective(hp_ratio):
 		note = "objective" if note == "" else "push_" + note
@@ -354,6 +357,12 @@ func _think_lane(hp_ratio: float) -> void:
 			or _enemy_champion_count_near(champ.global_position, tune.siege_first_clear) == 0) \
 			and _try_siege(hp_ratio):
 		note = "siege"
+		return
+
+	# A big enemy wave at its tower (or one it is answering): clear it with
+	# abilities instead of auto-attacking it down one minion at a time.
+	if _try_wave_clear():
+		note = "wave_clear"
 		return
 
 	var lh = _last_hit_target()
@@ -4264,6 +4273,11 @@ func _try_objective(hp_ratio: float) -> bool:
 	plan.update(_team_bots())
 	if not plan.has(champ):
 		return false
+	# Low with an objective monster on it: get out before it finishes it,
+	# even while the enemy team is there too.
+	if _leave_attacking_monster():
+		note = "monster_leave"
+		return true
 	var p: Vector3 = plan.pos
 	var d: float = Game.flat_dist(champ.global_position, p)
 	# A jungle bot keeps farming until it is just time to walk to the drones,
@@ -4335,6 +4349,119 @@ func _try_objective(hp_ratio: float) -> bool:
 				return false
 			_hit_monster(m)
 			return true
+	return false
+
+
+## Answering a split push (BotTeamPlan.split_answerers): walks to the own
+## structure a lone enemy is at, then plays that structure's lane from there
+## (trading, clearing the wave, falling back under the tower when outmatched).
+func _try_answer_split(hp_ratio: float) -> bool:
+	if not tune.split_answer or champ.carried_cell != null or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
+		return false
+	var plan := BotTeamPlan.for_team(champ.team)
+	plan.update(_team_bots())
+	if not plan.answers_split(champ):
+		return false
+	var s = plan.split_structure
+	if not is_instance_valid(s):
+		return false
+	if Game.flat_dist(champ.global_position, s.global_position) > 14.0:
+		note = "answer_split"
+		# On the way: deal with a beatable enemy Voyager in the way.
+		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
+				and _wants_fight(enemy, tune.trade_odds):
+			_fight(enemy, hp_ratio)
+		elif not champ.is_winding_up():
+			champ.order_move(_rally_point(s.global_position, 4.0))
+		return true
+	var own_lane = lane
+	lane = _structure_lane(s)
+	_think_lane(hp_ratio)
+	lane = own_lane
+	note = "answer_split_" + note
+	return true
+
+
+## The lane own structure `s` stands on (the nearest lane for one on none).
+func _structure_lane(s):
+	for l in Game.lanes:
+		if l.structures[champ.team].has(s):
+			return l
+	return Game.nearest_lane(s.global_position)
+
+
+## Clears a big enemy wave with damage abilities: at least
+## tune.wave_clear_minions enemy minions within 4 m of each other, close by,
+## no enemy Voyager within 9 m, never in an enemy tower's reach. Needs
+## tune.wave_clear_mana when the wave is in reach of one of its towers,
+## outnumbers its own minions there, or is at a structure it was sent to
+## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
+## cast.
+func _try_wave_clear() -> bool:
+	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
+		return false
+	if _enemy_champions_near(champ.global_position, 9.0) > 0:
+		return false
+	var best = null
+	var best_n := 0
+	var foes := []
+	for u in Game.visible_enemies_of(champ.team):
+		if u is Minion and u.alive and Game.flat_dist(u.global_position, champ.global_position) <= 11.0:
+			foes.append(u)
+	if foes.size() < tune.wave_clear_minions:
+		return false
+	for m in foes:
+		var n := 0
+		for o in foes:
+			if Game.flat_dist(o.global_position, m.global_position) <= 4.0:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = m
+	if best == null or best_n < tune.wave_clear_minions or _in_enemy_tower_range(best.global_position, 2.0):
+		return false
+	var p: Vector3 = best.global_position
+	var at_tower := false
+	for t in Game.units:
+		if is_instance_valid(t) and t.alive and t is Tower and t.team == champ.team and _tower_covers(t, p, 4.0):
+			at_tower = true
+			break
+	var urgent := at_tower or BotTeamPlan.for_team(champ.team).answers_split(champ)
+	if not urgent:
+		var ours := 0
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= 8.0:
+				ours += 1
+		urgent = best_n >= ours + 3
+	if not urgent and champ.mana < champ.max_mana * tune.wave_clear_free_mana:
+		return false
+	if _cast_on_wave(best):
+		# Off the urgent cases it spaces casts out, keeping mana for trades.
+		_ability_delay = _rng.randf_range(0.8, 1.6) if urgent else _rng.randf_range(2.0, 3.0)
+		return true
+	return false
+
+
+## A damage skillshot or area ability (never an ultimate, dash or charge)
+## aimed at minion `m`. Returns true if it cast.
+func _cast_on_wave(m) -> bool:
+	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		if a.is_ultimate() or a.damage <= 0.0:
+			continue
+		match a.kind:
+			"skillshot":
+				if dist <= a.cast_range:
+					return champ.cast(k, m.global_position)
+			"area", "field":
+				if a.cast_range <= 0.0:
+					if dist <= a.radius + m.radius - 0.2:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, m.global_position)
 	return false
 
 
@@ -4472,13 +4599,14 @@ func _weakest_alive(list: Array):
 
 
 func _leave_attacking_monster() -> bool:
-	if champ.hp >= champ.max_hp * tune.monster_leave_hp:
-		return false
+	var dps := 0.0
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_monster and u.attack_target == champ:
-			_retreat()
-			return true
-	return false
+			dps += champ.preview_damage(u.attack_damage, u, u.attack_damage_type) * u.current_attack_speed()
+	if dps <= 0.0 or champ.hp >= maxf(champ.max_hp * tune.monster_leave_hp, dps * tune.monster_leave_seconds):
+		return false
+	_retreat()
+	return true
 
 
 ## Attacks a monster, opening with a damage ability now and then. One it
@@ -4557,7 +4685,45 @@ func _retreat() -> void:
 			# Fling itself home through the corridor (it rides from its own feet).
 			champ.cast(k, home)
 			return
-	champ.order_move(home)
+	champ.order_move(_tower_detour(home) if tune.retreat_around_towers else home)
+
+
+## Where to walk next on the way to `dest` without crossing an enemy tower's
+## reach (lane and ruin towers): inside one, the nearest way out that still
+## leads toward `dest`; outside, a point around the edge of a tower whose
+## reach the straight line to `dest` cuts through. `dest` itself when no
+## tower is in the way (or `dest` is inside the reach, where it means to go).
+func _tower_detour(dest: Vector3) -> Vector3:
+	var me: Vector3 = champ.global_position
+	var reach_cap: float = Game.flat_dist(me, dest) + 10.0
+	for t in Game.enemies_of(champ.team):
+		if not (t is Tower and t.alive):
+			continue
+		var c: Vector3 = t.global_position
+		if Game.flat_dist(me, c) > reach_cap:
+			continue
+		var r: float = t.attack_range + t.radius + champ.radius + 0.5
+		if Game.flat_dist(dest, c) < r:
+			continue
+		var inside: bool = Game.flat_dist(me, c) < r
+		if not inside and _seg_dist(c, me, dest) >= r:
+			continue
+		var best = null
+		var best_cost := INF
+		for i in 16:
+			var ang: float = TAU * i / 16.0
+			var p: Vector3 = Game.clamp_to_map(c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0))
+			if Game.flat_dist(p, c) < r or _in_enemy_tower_range(p, champ.radius + 0.5):
+				continue
+			if not inside and _seg_dist(c, me, p) < r - 0.3:
+				continue
+			var cost: float = Game.flat_dist(me, p) * (3.0 if inside else 1.0) + Game.flat_dist(p, dest)
+			if cost < best_cost:
+				best_cost = cost
+				best = p
+		if best != null:
+			return best
+	return dest
 
 
 ## Other living allied Voyagers within `r` of this bot.
