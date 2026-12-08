@@ -272,7 +272,7 @@ static func start_windup(caster, a: AbilityData, t, point = null) -> void:
 	if is_co_orbiting(t, caster):
 		windup = maxf(windup - a.coorbit_cut, 0.25)
 	caster.cancel_recall()
-	caster.stop()
+	caster.stop_motion()
 	caster.orbit_windup = windup
 	caster.orbit_target = t
 	caster.orbit_ability = a
