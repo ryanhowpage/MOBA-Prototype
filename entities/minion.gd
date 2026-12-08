@@ -66,6 +66,9 @@ var druid_claim_owner = null
 var druid_claim_until := 0.0
 var druid_tended_until := 0.0
 var druid_tended_speed := 0.0
+## Brood Shift passive: less damage from Voyagers until druid_guard_until.
+var druid_guard_until := 0.0
+var druid_guard_pct := 0.0
 var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
@@ -198,6 +201,12 @@ func _attack_damage_against(t) -> float:
 	var amount := super._attack_damage_against(t) + druid_buff_kin
 	if Game.match_time < druid_focus_until and (t == druid_focus_target or kind == "cannon"):
 		amount *= 1.0 + druid_focus_bonus
+	return amount
+
+func _modified_damage(amount: float, src) -> float:
+	amount = super._modified_damage(amount, src)
+	if Game.match_time < druid_guard_until and src != null and is_instance_valid(src) and src.is_champion and src.team != team:
+		amount *= 1.0 - druid_guard_pct
 	return amount
 
 func _incoming_kind_mult(damage_kind: int) -> float:

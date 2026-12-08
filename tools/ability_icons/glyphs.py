@@ -1748,10 +1748,10 @@ for _n, _t in {
 DD_GREEN, DD_AMBER, DD_COPPER, DD_HONEY = "#8CFF5A", "#FFC23A", "#FF8A4A", "#FFD27A"
 EXTRA_INFO = {}
 for _b, _acc in ((1, DD_GREEN), (2, DD_AMBER), (3, DD_COPPER)):
-    for _k in "QWE":
+    for _k in "RWE":
         EXTRA_INFO[f"drone_druid_{_k.lower()}{_b}"] = (_k, _acc, "")
 EXTRA_INFO["drone_druid_passive"] = ("P", DD_GREEN, "")
-EXTRA_INFO["drone_druid_r"] = ("R", DD_GREEN, "")
+EXTRA_INFO["drone_druid_q"] = ("Q", DD_GREEN, "")
 GLYPHS.update({
 # Hive Tending: a honeycomb hive with a leaf and orbiting drone dots.
 "drone_druid_passive":
@@ -1759,27 +1759,27 @@ GLYPHS.update({
   + F(f'<path d="{LEAF}" transform="translate(70,84) rotate(30)"/>', "WHT")
   + RING(64, 64, 46, 1.6, "ACC", "3 7") + DOT(22, 50, 3.5, DD_HONEY) + DOT(106, 72, 3.5, DD_HONEY) + DOT(60, 18, 3, DD_HONEY),
 # Brood Shift: three brood dots (green, amber, copper) chasing each other around a cycle.
-"drone_druid_r":
+"drone_druid_q":
   HALO(64, 64, 34)
   + L('<path d="M64,26 A38,38 0 0,1 97,83 M90,91 A38,38 0 0,1 33,86 M30,78 A38,38 0 0,1 56,27"/>', 3.4, "WHT")
   + DOT(64, 26, 9, DD_GREEN) + DOT(97, 83, 9, DD_AMBER) + DOT(31, 83, 9, DD_COPPER)
   + F(hexa(64, 64, 10), "ACC"),
 # Sprout: a pod splitting open on the ground with two leaves rising.
-"drone_druid_q1":
+"drone_druid_r1":
   S('<path d="M34,96 Q64,108 94,96 L88,84 Q64,92 40,84 Z"/>', 3)
   + S('<path d="M46,86 Q42,58 64,50 Q86,58 82,86 Q64,94 46,86 Z"/>', 3)
   + L('<path d="M64,86 L64,40"/>', 3.2, "WHT")
   + F(f'<path d="{LEAF}" transform="translate(64,44) rotate(-50) scale(0.9)"/>', "WHT")
   + F(f'<path d="{LEAF}" transform="translate(64,40) rotate(45) scale(0.9)"/>', "ACC"),
 # Hornet Nest: a hanging paper nest with banded layers and a wasp leaving.
-"drone_druid_q2":
+"drone_druid_r2":
   L('<path d="M58,10 L58,24"/>', 3, "WHT")
   + S('<ellipse cx="58" cy="64" rx="30" ry="40"/>', 3)
   + L('<path d="M32,46 Q58,54 84,46 M29,64 Q58,72 87,64 M32,82 Q58,90 84,82"/>', 2, "ACC")
   + F('<ellipse cx="58" cy="96" rx="8" ry="5"/>', "#0B0F1A")
   + F('<ellipse cx="100" cy="34" rx="7" ry="4.5"/>', "WHT") + L('<path d="M94,28 L90,22 M100,28 L104,22"/>', 1.6, "ACC"),
 # Carapace Hatch: a large egg with a jagged crack and a glow inside.
-"drone_druid_q3":
+"drone_druid_r3":
   HALO(64, 66, 30) + S('<path d="M64,18 Q94,24 96,70 Q94,104 64,108 Q34,104 32,70 Q34,24 64,18 Z"/>', 3.4)
   + L('<path d="M34,66 L46,58 L54,70 L64,56 L74,72 L84,58 L95,66"/>', 3.2, "WHT")
   + L('<path d="M44,40 Q48,32 56,28"/>', 2, "ACC"),
