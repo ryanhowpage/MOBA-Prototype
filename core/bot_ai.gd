@@ -97,7 +97,14 @@ var note := ""
 
 
 func _ready() -> void:
-	_rng.randomize()
+	_set_temperament(-1)
+
+
+func _set_temperament(sim_seed: int) -> void:
+	if sim_seed < 0:
+		_rng.randomize()
+	else:
+		_rng.seed = sim_seed
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
 
 
@@ -3971,7 +3978,7 @@ func _threatened_ally(max_range: float):
 # ------------------------------------------------------------ fight odds
 
 ## Rough fighting weight of a unit: its health times its damage per second.
-func _power(u) -> Vector2:
+static func _power(u) -> Vector2:
 	var hp: float = maxf(0.0, u.hp) + u.shield
 	# Crits count at their average (core/crits.gd).
 	var dps: float = u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u)
@@ -4012,6 +4019,11 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 				theirs += _power(u)
 	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
 		mine += _power(champ)
+	return fight_odds_from_power(mine, theirs)
+
+
+## Square-law odds shared by planning and decision logging.
+static func fight_odds_from_power(mine: Vector2, theirs: Vector2) -> float:
 	if theirs.x <= 0.0 or theirs.y <= 0.0:
 		return 9.0
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))

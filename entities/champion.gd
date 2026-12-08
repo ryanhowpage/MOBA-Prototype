@@ -15,6 +15,8 @@ extends Unit
 ## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
 @warning_ignore("unused_signal")
 signal inventory_changed(champ)
+## Accepted orders, observed by the optional server/sim decision recorder.
+signal decision_order(kind: StringName, value: Variant)
 
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
@@ -1503,6 +1505,7 @@ func order_move(p: Vector3) -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = walk_destination(p)
+	decision_order.emit(&"move", move_target)
 
 
 func order_attack(t) -> void:
@@ -1517,6 +1520,7 @@ func order_attack(t) -> void:
 		beam_aim = t.global_position
 		return
 	cancel_recall()
+	decision_order.emit(&"attack", t)
 	if attack_target == t:
 		return
 	cancel_attack()
@@ -1525,6 +1529,12 @@ func order_attack(t) -> void:
 
 
 func stop() -> void:
+	decision_order.emit(&"hold", null)
+	stop_motion()
+
+
+## Abilities can root the caster without issuing a new player or bot order.
+func stop_motion() -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = null
@@ -1598,6 +1608,7 @@ func _tick_attack_move() -> void:
 	if t != null:
 		attack_target = t
 		_attack_move_pick = t
+		decision_order.emit(&"attack", t)
 		return
 	_attack_move_pick = null
 	if move_target == null:
@@ -1728,8 +1739,9 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
-	stop()
+	stop_motion()
 	recall_left = recall_time()
+	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 
 
@@ -1759,7 +1771,7 @@ func can_start_interaction() -> bool:
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if not can_start_interaction():
 		return false
-	stop()
+	stop_motion()
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
@@ -1908,6 +1920,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
+		_record_cast_order(target_point, a)
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2007,6 +2020,7 @@ func _tick_charge(delta: float) -> void:
 ## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
+	_record_cast_order(target_point, a)
 	var pet_was_up := pet_up()
 	if drogue_blackout:
 		DrogueKit.break_stealth(self)
@@ -2078,6 +2092,11 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+
+
+func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
+	if decision_order.has_connections():
+		decision_order.emit(&"cast", {"point": point, "ability": ability})
 
 
 # ------------------------------------------------------------ item actives
@@ -4520,7 +4539,7 @@ func is_beam_channeling() -> bool:
 ## Quasar (kind "channel_beam"): roots her for the beam's wind-up and duration.
 func start_beam_channel(beam, point: Vector3, a: AbilityData) -> void:
 	cancel_recall()
-	stop()
+	stop_motion()
 	beam_node = beam
 	beam_aim = point
 	beam_channel_left = a.delay + a.duration + 0.05

@@ -60,6 +60,9 @@ var _drone_kills := [0, 0, 0]
 var _delta := false
 ## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
 var _spire := false
+var _decision_path := ""
+var _simulation_seed := -1
+var _seeded_seats := 0
 var _size := 5
 var _roster_seed := -1
 var _swap_sides := false
@@ -116,6 +119,10 @@ func _ready() -> void:
 			_minutes = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
+		elif a.begins_with("--sim-seed="):
+			_simulation_seed = a.trim_prefix("--sim-seed=").to_int()
+		elif a.begins_with("--decision-log="):
+			_decision_path = a.trim_prefix("--decision-log=")
 		elif a.begins_with("--items="):
 			_items_path = a.get_slice("=", 1)
 		elif a.begins_with("--roster-seed="):
@@ -166,6 +173,9 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	Engine.max_fps = 0
+	if _simulation_seed >= 0:
+		seed(_simulation_seed)
+		get_tree().node_added.connect(_seed_sim_bot)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
 	if _delta and "mode" in setup:
@@ -193,13 +203,29 @@ func _start() -> void:
 		return
 	var world = Game.world
 	world.add_child(world._new_bot(Game.player, 0))
+	if _simulation_seed >= 0:
+		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
 
+	var decisions: DecisionLog
+	if _decision_path != "":
+		decisions = DecisionLog.new()
+		var roster_size := 0
+		for c in _champs():
+			if c.team == Game.TEAM_BLUE:
+				roster_size += 1
+		if not decisions.open(_decision_path, DedicatedServer.PROTOCOL_VERSION, BuildInfo.label(),
+				Game.map_id, roster_size, Game.team_count):
+			get_tree().quit(1)
+			return
+		decisions.tick()
 	var next_sample := 0.0
 	var wall0 := Time.get_ticks_usec()
 	while Game.match_time < _minutes * 60.0 and _winner < 0:
 		await get_tree().process_frame
+		if decisions != null:
+			decisions.tick()
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
@@ -208,10 +234,20 @@ func _start() -> void:
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
+	if decisions != null:
+		decisions.close()
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
 	get_tree().quit(0)
+
+
+## A newly added bot emits ready after its normal random initialization and
+## before its first physics tick. Only paired validation runs override the seed.
+func _seed_sim_bot(node: Node) -> void:
+	if node is BotAI:
+		node.ready.connect(node._set_temperament.bind(_simulation_seed + _seeded_seats), CONNECT_ONE_SHOT)
+		_seeded_seats += 1
 
 
 ## Team indices playing this match.
