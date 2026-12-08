@@ -191,6 +191,10 @@ func _terrain_checks() -> void:
 	if foe == null:
 		_check(false, "found a red Voyager for the terrain checks")
 		return
+	# Either Voyager may have died on the last tick of the bot match.
+	me.revive_now()
+	foe.revive_now()
+	_check(me.alive and foe.alive, "both Voyagers are alive for the terrain sight checks")
 	var others := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.reveals_fog() and u != me and u.team == Game.TEAM_BLUE:

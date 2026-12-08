@@ -864,18 +864,15 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
-			killer_champ.stats.monsters += 1
-		# Objectives: the Relay creature, and the drone that carries the salvage.
-		if u is RelayBeast:
-			var winner := TeamSystems.gate_winner(killer)
-			if Game.is_team(winner):
-				var actor = TeamSystems._gate_actor(killer)
-				var finisher = actor if is_instance_valid(actor) and actor.is_champion else null
-				for c in MatchStats.takedown_champions(u, finisher, u.team, winner):
+		var finisher = killer_champ
+		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
+			var actor = TeamSystems._gate_actor(killer)
+			if is_instance_valid(actor) and Game.is_team(actor.team):
+				finisher = actor if actor.is_champion else null
+				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
-		elif u is SalvageDrone and u.is_last and killer_champ != null:
-			for c in MatchStats.takedown_champions(u, killer_champ, u.team, killer_champ.team):
-				c.stats.objectives += 1
+		if finisher != null:
+			finisher.stats.monsters += 1
 		return
 
 	if u.is_ward:
