@@ -239,13 +239,14 @@ class Bracket:
             if first is None:
                 # Between games the next selection may still be pending.
                 # Rebuild the last agreed seating until the referee applies the next one.
+                # The engine keeps the sides of the last recorded game.
+                if not recreate or not m["games"]:
+                    raise EventError("Finish First Selection before creating this lobby")
                 answers = self.state["selections"].get(mid, {})
                 last = next((answers[k] for k in sorted(answers, key=int, reverse=True)
-                             if "sides" in answers[k]), None)
-                if not recreate or not last:
-                    raise EventError("Finish First Selection before creating this lobby")
-                fields["team_names"] = [names[t] for t in last["sides"]]
-                first = fields["team_names"].index(last["first_pick"])
+                             if answers[k].get("sides") == m["teams"]), None)
+                fields["team_names"] = [names[t] for t in m["teams"]]
+                first = fields["team_names"].index(last["first_pick"]) if last else 0
             fields["first_team"] = first
         if not previous:
             atomic_write(self.path, self.state)
@@ -421,7 +422,9 @@ class Bracket:
             if kind in ("first_selection", "side", "pick_order"):
                 idx = str(len(old["games"]) + 1)
                 selections = self.state["selections"].setdefault(mid, {})
-                previous = selections.get(str(int(idx) - 1), {}).get("sides", old["teams"])
+                # The engine keeps the sides of the last game still on record,
+                # which is how the live lobby is seated (also after a void).
+                previous = old["teams"]
                 entry = selections.setdefault(idx, {})
                 entry[kind] = {"team": body.get("team"), "choice": body["choice"]}
                 if "side" in entry and "pick_order" in entry:
@@ -443,8 +446,10 @@ class Bracket:
             self.cup.void_game(mid, key)
             # Decisions made after the voided game used a different result history.
             history = self.state["selections"].get(mid, {})
+            # Game numbers shift after a void, so drop the voided game's
+            # selection and every later one.
             for idx in list(history):
-                if int(idx) > m["games"].index(key) + 1:
+                if int(idx) > m["games"].index(key):
                     del history[idx]
             for match_id, history in self.state["selections"].items():
                 match = self.match(match_id)
@@ -505,9 +510,10 @@ class Bracket:
                         status=m["status"], placement=m.get("placement"), points=points))
                 else:
                     names = [by_id.get(t, {}).get("name", "") for t in sides] + ["", ""]
-                    wins = list(m["wins"]) + [None, None]
+                    wins = list(m["wins"]) + [None, None] if m["status"] != "waiting" else [None, None]
                     public["bracket"][mid] = dict(a=names[0], b=names[1], sa=wins[0], sb=wins[1], series=m["series"],
-                        status=m["status"], winner=m["winner"], live=lobby.get("live", False), first_selection=selection)
+                        status=m["status"], done=m["status"] == "done", winner=m["winner"], live=lobby.get("live", False),
+                        first_selection=selection)
                 if admin:
                     matches.append(dict(m, port=lobby.get("port"), lobby_name=lobby.get("name"),
                         connect=f"{self.host}:{lobby['port']}" if lobby else None, password=lobby.get("password"),
