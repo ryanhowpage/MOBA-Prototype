@@ -2,6 +2,664 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "The Drone Druid",
+			"title": "New Voyagers: The Drone Druid",
+			"order": 0,
+			"notes": [
+				"The Drone Druid, Keeper of the Swarm, joins the Drifters as an Enchanter who spawns, strengthens and commands lane minions across three broods.",
+				"Brood Shift (Q) is free to use from level one. Each Q rank gives spawned and Commandeered minions 5% more health and damage, and allied minions of his current brood within 15 m take 10/15/20/25% less damage from Voyagers.",
+				"His ultimate (R) spawns minions: Sprout, Hornet Nest and Carapace Hatch unlock at level 6 with 20/17/14 s cooldowns (Carapace Hatch 45/37.5/30 s), cost 60 mana (Carapace Hatch 100) and give spawned minions 25/50/75% more health and 20/35/50% more damage.",
+				"Hive Tending gives him 10 gold for each kill an allied minion within 15 m of him lands, and restores 1% of his max mana when an allied minion dies nearby.",
+				"The Quick Hatch and Big Brood talents apply to his R spawns.",
+				"Brood commands and Hive Tending skip the allied Salvage Hauler, and Salvage Claw skips the enemy team's Hauler.",
+				"When a minion defeats the Relay Leviathan, its team wins the fight and participating Voyagers earn objective credit, including Drone Druids who fight through spawned or Commandeered minions."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Umbra",
+			"title": "New Voyagers: Umbra",
+			"order": 1,
+			"notes": [
+				"Umbra, The Eclipse (Warden, Drifter).",
+				"Penumbra (passive): enemy Voyagers within 5 m receive 15% less healing and shielding; each second near them builds his Eclipse shield (up to 200 + 10% bonus health), healing he blocks adds to it, and allies within 4 m take 10% less damage while it holds. Only healing and shielding it actually stops counts.",
+				"Corona Snap hits a short cone for 60 (+30 per rank, +6% bonus health) damage, wounding (40% less healing for 3 s) and slowing by 25% for 1 s.",
+				"Totality spends his Eclipse shield to cleanse nearby allies and himself and splits the shield between them for 3 s.",
+				"Eclipse Step dashes to an enemy to deal damage, knock it up for 0.5 s and gain Eclipse shield, or to an ally to clear its slows and stand between it and the nearest enemy.",
+				"Full Eclipse slams a 6 m dome for 4 s: enemies inside take damage on cast, are slowed and receive no healing or shielding (fountains still heal), and allies are cleansed the first time they enter."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Kessler",
+			"title": "New Voyagers: Kessler",
+			"order": 2,
+			"notes": [
+				"Kessler, The Cascade (Mage, Kestrel).",
+				"Cascade (passive): ability hits on enemy Voyagers add scrap shards (up to 4 for 8 s), and her next ability hit spends them for 10 (+4% NRG) bonus energy damage each.",
+				"Shrapnel Burst lands a 2 m circle after 0.4 s for 80 (+40 per rank, +60% NRG) damage and wounds enemies hit.",
+				"Debris Field is a 3 s zone that deals damage each second and cuts enemy healing and shielding by 40%, passing what it stops to her allies inside, even while her own Q wound is on the target. Only what it actually stops counts, and its shield splashes don't stack or refresh on a shield-locked ally.",
+				"Clear Orbit spends her shards to cleanse an ally or herself and shield them for 40 (+20 per shard, +20% NRG).",
+				"Kessler Syndrome (112 mana) bounces between enemies for 5 hits (up to 8, adding one for each hit on a Voyager below 40% health), hits each Voyager at most twice, and stops enemies it hits from gaining any shield for 3 s."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Truss",
+			"title": "New Voyagers: Truss",
+			"order": 3,
+			"notes": [
+				"Truss, Field Engineer (Mage, Halcyon), a construction drone who builds a fighting position and grows stronger inside it.",
+				"Dug In (passive) gives him +25 (+3 per level) max health and +6 (+0.8 per level) NRG for each Arc Turret or Blast Wall within 6 m and 2 stacks for Keystone, up to 4 stacks; Tripwire mines don't count. He loses the bonus on death. Dug In also lets him rebuild tower ruins for 25% less gold with a 3-second channel.",
+				"Arc Turret (Q) builds a turret (230 health) up to 7 m away that pulses for 55 (+30 per rank) (+50% NRG) energy damage, then zaps a nearby enemy up to 6 m away every second for 18 (+10 per rank) (+10% NRG); up to 2 stand at once, minions deal it half damage, and it deals half damage to towers. It only joins a jungle fight a monster has already started with his team.",
+				"Blast Wall (W) slams up a 5 m wall for 4 s that deals 50 (+30 per rank) (+40% NRG) energy damage and slows enemies on its line, blocks walking, dashes and blinks for everyone, and stops the first skillshot that reaches it.",
+				"Tripwire (E) throws a hidden mine with 2 charges that an enemy Voyager or large monster sets off for 65 (+30 per rank) (+55% NRG) energy damage and a 40% slow; up to 3 mines stand at once. Mines land clear of rocks and can go where his Blast Wall just expired.",
+				"Keystone (R) drops a pylon that lands for 160 (+80 per rank) (+65% NRG) energy damage to enemies around it, then holds a 7 m field for 8 s that slows enemies by 20%, makes his constructs immune to damage, doubles his turrets' fire rate and arms walls and mines at once. Enemies slowed by it count as slowed by Truss for bonds and assists.",
+				"Truss bots use a spare Tripwire charge to guard an exposed Arc Turret."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Vela",
+			"title": "New Voyagers: Vela",
+			"order": 4,
+			"notes": [
+				"Vela, Solar-wind Gunner (Marksman, Halcyon).",
+				"Trade Wind (passive) gives 1% move speed for each 10% bonus attack speed, up to 10%.",
+				"Full Sail: after 3 s of moving since her last attack, her next attack reaches 1 m farther and deals 30 (+20% KIN) bonus damage. Casting abilities doesn't reset the timer.",
+				"Sail Shot is a 12 m piercing shot for 70 (+40 per rank) +80% KIN kinetic damage; each enemy after the first takes 15% less, down to 55%.",
+				"Unfurl gives 40% move speed that fades over 2 s and readies Full Sail at once.",
+				"Tack dashes 3 m toward the cursor and takes 2 s off Sail Shot's cooldown.",
+				"Solar Sail lasts 6 s: her attacks reach 1.5 m farther and deal 20 (+15 per rank) +15% KIN bonus energy damage, and each hit on a Voyager or monster gives 5% move speed, stacking up to 5 times. Minion hits take the damage but give no stack. Parrying her attack blocks the bonus damage and the stack.",
+				"Two recommended builds in the shop."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Roche",
+			"title": "New Voyagers: Roche",
+			"order": 5,
+			"notes": [
+				"Roche, The Tidal Limit (Enchanter, Halcyon).",
+				"Tidal Tithe (passive) makes enemy Voyagers within 6 m lose 25% of the healing and shielding they receive. Roche pays it out to the lowest-health ally nearby and stores it in a Tidal Mass bank of up to 150, which drains after 4 s out of combat. Nothing is stolen from a target with a stronger wound, fountain healing is never stolen, and only what is actually stopped counts.",
+				"Fracture Line is an 11 m skillshot for 80 (+35 per rank) +50% NRG energy damage that wounds the target (40% less healing for 3 s). The part of the hit a shield absorbs deals double, and hit effects and match statistics show the extra shield damage.",
+				"Turn the Tide cleanses an ally within 7 m (or Roche) of stuns, roots, slows and silences, then shields them for 70 (+30 per rank) +40% NRG plus the whole Tidal Mass bank for 2.5 s. Her healing and shielding bonuses apply when she helps an ally.",
+				"Tidebind tethers an enemy Voyager within 6 m for 2.5 s (breaking past 8 m), with a beam between them, and drains 35% (+5% per rank) of its shield into Roche's each second, adding to her remaining shield. If the tether holds the whole time, the target is slowed 30% for 1.5 s. It keeps its mana and cooldown when no enemy Voyager is in range.",
+				"Roche Limit (90 s cooldown) opens a 7 m zone for 5 s. On cast, enemies inside take 150 (+100 per rank) +60% NRG energy damage, are pulled 2 m toward Roche and lose up to 250 (+80% NRG) shield. Inside the zone, Tidal Tithe steals 50%, and allies are cleansed the first time they enter.",
+				"Two recommended builds in the shop."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Payload",
+			"title": "New Voyagers: Payload",
+			"order": 6,
+			"notes": [
+				"Payload, The Orbital Spotter (Marksman, Kestrel).",
+				"Laser Designator (passive): every 3rd basic attack that lands paints its target, and 1 s later a strike from orbit hits it wherever it is for 40 (+30% KIN) kinetic damage as ability damage.",
+				"Paint marks a spot up to 10 m away that is struck 1.25 s later for 70 (+35 per rank) +60% KIN; recast within 4 s for up to 3 spots, overlapping spots never stack, and a later strike of the same cast on the same target deals 50%. Each spot interrupts her recall and attack windup and reveals her from cloud cover.",
+				"Overwatch gives +30% attack speed for 4 s, and every strike she calls lands 0.25 s sooner while it lasts, pending ones too.",
+				"Evac dashes 5 m and leaves a 2 m zone where she started that slows enemies by 30% for 2 s. It can trigger combo bonds.",
+				"Danger Close fires a 2 m beam from orbit at a spot up to 25 m away for 350 (+150 per rank) +120% KIN after a 1.5 s warning ring."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Voyagers",
+			"heading": "Drogue",
+			"title": "New Voyagers: Drogue",
+			"order": 7,
+			"notes": [
+				"Drogue, The Drop-Pod Jumper (Assassin, Drifter).",
+				"High Orbit (passive): after 6 s without dealing or taking damage from enemy Voyagers or towers, his next Pod Spike or Ripcord reaches twice as far (never Drop). Ability previews show the longer reach.",
+				"Pod Spike strikes a 3 m line for 80 (+35 per rank) +70% KIN, and hits again for 50% when he stands in the target's back 180 degrees.",
+				"Radar Blackout makes him unseen for 1.5 s (attacking or casting ends it), and his next attack within 3 s slows by 40% for 1.5 s.",
+				"Ripcord (11 s cooldown) removes every slow on him, then dashes 4 m.",
+				"Drop takes him out of sight for 1.25 s while a warning ring follows an enemy Voyager within 18 m, then lands on it for 200 (+100 per rank) +100% KIN, or on its last seen spot if it vanishes. He ignores move orders while airborne.",
+				"Drogue bots only Drop in when they're healthy, the target is nearly dead to it, and the enemies around the landing spot don't outnumber the allies nearby. They stop using Ripcord to get behind a target when they're hurt or outnumbered."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Items",
+			"heading": "Dielectric Scope",
+			"title": "New Items: Dielectric Scope",
+			"order": 8,
+			"notes": [
+				"1,650 g: +25% crit, +20% attack speed, +20 Energy Resist. Dropping below 30% health gives a 100 (+10 per level) shield that blocks only energy damage for 3 s (60 s cooldown). You can carry it or Lifeline Tracer, not both."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Items",
+			"heading": "Slipguard Blade",
+			"title": "New Items: Slipguard Blade",
+			"order": 9,
+			"notes": [
+				"1,650 g: +30 KIN, 10 kinetic pen, +25 Kinetic Resist. After you dash or blink, you take 15% less kinetic damage for 2 s (12 s cooldown)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Items",
+			"heading": "Arcguard Blade",
+			"title": "New Items: Arcguard Blade",
+			"order": 10,
+			"notes": [
+				"1,650 g: +30 KIN, 10 kinetic pen, +25 Energy Resist. After you dash or blink, you take 15% less energy damage for 2 s (12 s cooldown)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Items",
+			"heading": "Rustbloom Plating",
+			"title": "New Items: Rustbloom Plating",
+			"order": 11,
+			"notes": [
+				"1,650 g: +250 health, +35 Kinetic Resist. Aura: enemy Voyagers within 4 m lose 8 Kinetic Resist."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Items",
+			"heading": "Staticbloom Mantle",
+			"title": "New Items: Staticbloom Mantle",
+			"order": 12,
+			"notes": [
+				"1,650 g: +250 health, +35 Energy Resist. Aura: enemy Voyagers within 4 m lose 10 Energy Resist (doesn't stack with Codito's Cloak; the bigger strip applies). You can carry Rustbloom Plating or Staticbloom Mantle, not both, and two of the same aura don't stack."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Mechanics",
+			"heading": "Salvage Hauler",
+			"title": "New Mechanics: Salvage Hauler",
+			"order": 13,
+			"notes": [
+				"The Salvage Hauler docks at mid river after a team takes its second Salvage drone pack. Defeat it for gold, XP and your own Hauler that pushes the enemy's strongest lane for two minutes. It counts rebuilt lane towers for the team that currently holds them, and the minimap marks its pit."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Mechanics",
+			"heading": "Prism Koi",
+			"title": "New Mechanics: Prism Koi",
+			"order": 14,
+			"notes": [
+				"A new river camp: a robotic fish that spawns at 3:15 in each half of the river. It doesn't fight back; killing it grants gold, XP, vision of that river half and +30% move speed in that half for your team for 30 seconds."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Mechanics",
+			"heading": "Leviathan Siege",
+			"title": "New Mechanics: Leviathan Siege",
+			"order": 15,
+			"notes": [
+				"From the 3rd Relay gate win of the match, the winning team's minion waves spawn 40% stronger and its units deal 25% more damage to towers, gates and cores for 150 s. Reinforced Wave charges stay available after a siege."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Mechanics",
+			"heading": "Surrender Vote",
+			"title": "New Mechanics: Surrender Vote",
+			"order": 16,
+			"notes": [
+				"From 15:00, press Ctrl+F, the Surrender button on the right edge of the screen, or Surrender in Settings to start a vote for your team. Teammates vote with Ctrl+F (yes) or Ctrl+Shift+F (no), or the Vote Yes and Vote No buttons, within 60 seconds. It passes with 4 of 5 players (3 of 4, all 3 of 3; bots don't vote); a failed vote can be retried after 3 minutes. A surrendering team loses (in 3v3v3 it is knocked out). It works offline too. Tournament matches can't be surrendered."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "New Mechanics",
+			"heading": "New Bonds",
+			"title": "New Mechanics: New Bonds",
+			"order": 17,
+			"notes": [
+				"Forward Base (Truss and Payload), Low Orbit (Payload and Kessler), Dark Shrapnel (Umbra and Kessler), Black Tide (Umbra and Roche), Fair Winds (Roche and Vela), Wind Catchers (Vela and Drogue, +15% move speed out of combat) and Supply Drop (Drogue and Truss)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Albedo",
+			"title": "Voyagers: Albedo",
+			"order": 18,
+			"notes": [
+				"3.65 move speed (was 3.55), and the Albedo passive reflects 15% of energy damage (was 10%)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Ansible",
+			"title": "Voyagers: Ansible",
+			"order": 19,
+			"notes": [
+				"Paired echo now gives her Linked ally a share of the new shield only, not a copy of the ally's whole existing shield.",
+				"Ansible bots only Swap an ally into a safer spot and Link an ally early."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Astronaut, Coil, Magnetar, Monolith, Rover and Summit",
+			"title": "Voyagers: Astronaut, Coil, Magnetar, Monolith, Rover and Summit",
+			"order": 20,
+			"notes": [
+				"Ability icons were retouched so their art no longer runs off the frame or under the damage badge."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Bivouac",
+			"title": "Voyagers: Bivouac",
+			"order": 21,
+			"notes": [
+				"Base health is 690 (was 670) and Kinetic Resist 35 (was 34)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Cadence",
+			"title": "Voyagers: Cadence",
+			"order": 22,
+			"notes": [
+				"Harmony bots count an ally's radius when opening a combo.",
+				"Cadence bots chain Tempo and Carrier on the same ally for Harmony."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Capcom",
+			"title": "Voyagers: Capcom",
+			"order": 23,
+			"notes": [
+				"Drop Crate crates heal 105 (was 90) and shield 115 (was 100).",
+				"Capcom bots drop each crate on the ally who needs that kind (heal, shield or speed), where that ally will be when it lands, and allied bots pick up crates they can use."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Comet",
+			"title": "Voyagers: Comet",
+			"order": 24,
+			"notes": [
+				"Coma Shell shields for 100 (was 80) and Long Burn's cooldown is 100 s (was 110)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Cordon",
+			"title": "Voyagers: Cordon",
+			"order": 25,
+			"notes": [
+				"Hard-Light Barrier absorbs 105 (was 90) and his base health is 640 (was 620).",
+				"Cordon bots save Bastion Protocol for a fight with two allies under fire (or one nearly dead)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Corvid",
+			"title": "Voyagers: Corvid",
+			"order": 26,
+			"notes": [
+				"Corvid passes through minions during Scatter."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Epoch",
+			"title": "Voyagers: Epoch",
+			"order": 27,
+			"notes": [
+				"Second Hand deals 80 (was 70) and Strike the Hour clocks strike for 25 (was 20) + 4 per level.",
+				"Leap Second's cooldown is 14 s (was 16), and Epoch has 22 Kinetic Resist (was 19)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Ferrite",
+			"title": "Voyagers: Ferrite",
+			"order": 28,
+			"notes": [
+				"Ore Throw deals 80 (was 70) and Polarity Shield absorbs 100 (was 90).",
+				"Ability hits magnetize for 6 s (was 4), Slam stuns for 1 s (was 0.75) and Ore Throw's cooldown is 7 s (was 8)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Glass, Null, Rivet, Shear and Vesper",
+			"title": "Voyagers: Glass, Null, Rivet, Shear and Vesper",
+			"order": 29,
+			"notes": [
+				"Ability icons now use each Voyager's own color, so they match their portraits and cards."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Goobler",
+			"title": "Voyagers: Goobler",
+			"order": 30,
+			"notes": [
+				"When a Pickler finishes an enemy Voyager, the kill feed credits Goobler and announces any shutdown."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Lodestar",
+			"title": "Voyagers: Lodestar",
+			"order": 31,
+			"notes": [
+				"Polaris Ward shields for 85 (was 70).",
+				"Lodestar bots use Polaris Ward first on slowed allies."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Magnetar",
+			"title": "Voyagers: Magnetar",
+			"order": 32,
+			"notes": [
+				"Field Line deals 80 (was 70) and Attract pulls after 0.6 s (was 0.75).",
+				"Neutron Core detonates after 3 s (was 4), and Magnetar has 23 Kinetic Resist (was 20)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Meridian",
+			"title": "Voyagers: Meridian",
+			"order": 33,
+			"notes": [
+				"Waypoint deals 45 (was 35) and Fence's cooldown is 13 s (was 14).",
+				"Meridian bots aim Draw Route over the most allies, and allied bots step onto her routes and Prime Meridian during fights."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Mirage",
+			"title": "Voyagers: Mirage",
+			"order": 34,
+			"notes": [
+				"Heat Haze shields for 75 (was 60) and Double's cooldown is 14 s (was 16).",
+				"Mirage bots shield the ally closest to dying so Shimmer can save them, and keep Heat Fade for getting away."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Null",
+			"title": "Voyagers: Null",
+			"order": 35,
+			"notes": [
+				"Event Void has new effects, sounds and icon: each recast tears the void wider, the charges left orbit Null until the window closes, the last charge slams the horizon shut, and Quick Collapse recasts burn white-hot. Other players see and hear the same online."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Oort",
+			"title": "Voyagers: Oort",
+			"order": 36,
+			"notes": [
+				"Fling Shard deals 70 (was 60) and Belt shards regrow in 7 s (was 8).",
+				"Oort bots lend Belt to the ally enemy Voyagers are shooting at."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Orrery",
+			"title": "Voyagers: Orrery",
+			"order": 37,
+			"notes": [
+				"Set Orbit shields for 60 (was 50) and Align's planets hit for 50 (was 40).",
+				"Orrery bots hand out planets before Align."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Quasar",
+			"title": "Voyagers: Quasar",
+			"order": 38,
+			"notes": [
+				"570 health (was 550), 24 Kinetic Resist (was 20) and Recoil's cooldown is 12 s (was 14)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Rime",
+			"title": "Voyagers: Rime",
+			"order": 39,
+			"notes": [
+				"Deep Freeze lands after 0.6 s (was 0.8) and attack speed is 0.64 (was 0.60)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Voyagers",
+			"heading": "Rover",
+			"title": "Voyagers: Rover",
+			"order": 40,
+			"notes": [
+				"Drill Anchor cuts damage by 40% (was 30%) and Winch Line's cooldown is 11 s (was 13)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Items",
+			"heading": "Hullplate Armor",
+			"title": "Items: Hullplate Armor",
+			"order": 41,
+			"notes": [
+				"Now also makes critical hits deal 30% less damage to its holder (attack and spell crits; a crit never deals less than a normal hit)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Objectives and Jungle",
+			"title": "Systems: Objectives and Jungle",
+			"order": 42,
+			"notes": [
+				"Relay Prime jungle camps now first spawn at 0:30.",
+				"The Relay Leviathan now first spawns at 18:00 and is fought right on the map; the portal and entry cost are gone.",
+				"Relay gate: entering the arena is now free for every team (was 300 gold to start and 150 to follow), so both teams can join the fight.",
+				"Relay gate: winning a fight now also pays every Voyager on the winning team gold, 100 for the first win of the match and 50 more for each win after it.",
+				"Salvage drones: each pack now pays more than the last, +50 gold per Voyager and +100 pool gold per pack (up to +200 and +400).",
+				"Every team now gets a feed warning 45 s before Salvage drones spawn, the Relay gate creature forms, the Reactor comes online and the Spire Beacon opens.",
+				"Online Delta salvage spawn notices now match the pocket warning.",
+				"Reactor (The Delta): each extra Voyager your team has alone in the ring charges it 25% faster (3 Voyagers: x1.5).",
+				"Reactor (The Delta): ongoing income lowered from 3 to 1 gold per second until it reopens; empowered waves raised from 3 to 4 and from +35% to +50% health and damage; the captor now deals 15% more damage to towers, gates and cores until it reopens.",
+				"Power Cell: overloading an allied tower now lasts 120 s (was 90 s)."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Relics",
+			"title": "Systems: Relics",
+			"order": 43,
+			"notes": [
+				"Bastion Field +10/15/20 Kinetic Resist for 5 s (was 8/12/16 for 4 s).",
+				"Gravity Anchor pulls 3/3.5/4 m with a 50/42/35 s cooldown (was 2.5/3/3.5 m, 60/50/40 s), and stays ready when its owner tries to use it in stasis.",
+				"Hull Plating returns 10/15/20% of damage taken up to 18/24/30% of max health (was 8/12/16%, up to 15/20/25%).",
+				"Momentum Core +1 KIN per 35/28/22 damage taken, up to +20/30/40 (was per 40/32/25, up to +15/25/35).",
+				"Phase Drive hides you for 1.5/2/2.5 s (was 1/1.5/2).",
+				"Railcharge pierces for 50/65/80% (was 40/55/70%).",
+				"Resonance Prism +15/20/25% move speed for 2.5/2.5/3 s (was 10/15/20% for 2/2/2.5 s).",
+				"Singularity Lens slows 20/25/30% for 1.25/1.5/1.75 s (was 15/20/25% for 1/1.25/1.5 s), and its slows grant crowd-control credit and trigger slow effects."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Items and Shop",
+			"title": "Systems: Items and Shop",
+			"order": 44,
+			"notes": [
+				"Item actives: the two-active limit is gone. You can carry as many items with actives as you have slots.",
+				"Scout Ward keeps its second-charge recharge progress across ward swaps."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Combat Rules",
+			"title": "Systems: Combat Rules",
+			"order": 45,
+			"notes": [
+				"Healing and shielding cuts no longer stack: only the strongest cut on a Voyager applies.",
+				"Weaker wounds no longer extend stronger healing cuts. Each wound expires on its own timer.",
+				"Shield cuts and shield lock now apply to every shield: Null's Blink shell and other self-shield talents, Ballast Plating and other self shields, the Hull Plating relic, Shield Lattice and Accretor's debris.",
+				"Ballast Plating and other self shields no longer shrink a bigger shield you already have.",
+				"Hit and critical-hit numbers exclude overkill.",
+				"Fields that affect enemies without damaging them can now trigger combo bonds."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Towers and Minions",
+			"title": "Systems: Towers and Minions",
+			"order": 46,
+			"notes": [
+				"Towers: inner towers now deal 172.5 damage (was 150) with 7 m range (was 6.5 m); core towers deal 187.5 damage with 7.5 m range and have 2,750 health (was 2,500), so a team that's behind can hold its base longer. Outer towers are unchanged.",
+				"Lane minions now have unit collision. They push each other apart instead of stacking on top of one another, so waves spread out and you can see how many minions are in a fight. Voyagers and minions bump each other too: you shoulder through a wave a little slower instead of walking through it, while dashes, leaps and ghosting effects still pass through.",
+				"Minions that reach an enemy base whose core is still protected now walk over to the core towers and destroy both before they attack the core, instead of waiting beside the core.",
+				"Allied minions no longer give away a hidden Voyager by stepping around them."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Relay Prime Map",
+			"title": "Systems: Relay Prime Map",
+			"order": 47,
+			"notes": [
+				"The top and bottom lanes now run right along the outer wall, with the towers moved to match, and the jungle's outer walls are reshaped to run alongside them.",
+				"Walls now line the jungle side of the top and bottom lanes all the way along, hugging the lane's new edge, with entryways into the jungle (the old free-standing pillars are gone). They are thicker, with new rocks and a new brush along the jungle strip.",
+				"The outer wall at the top-left and bottom-right corners now curves with the lane bend, and the river stops under the lane instead of running out past it.",
+				"Vision gas at the top-left and bottom-right river mouths, one patch each side, kept off the lane and out of the river.",
+				"The rocks beside the outer and inner mid-lane towers now run along the lane through the tower's whole range, so you can't walk around a mid tower without it shooting you.",
+				"Both core towers now stand closer to the core, right where the top, middle and bottom lanes meet, so minions coming in from the top and bottom lanes fight them instead of walking past to the core.",
+				"Each base's core, its two core towers and the minion spawns moved about 5 m back toward the fountain, giving more room in front of the core. Lane towers and gates stay where they were.",
+				"Both base rings stop at the outer wall, and the deck and the river no longer stick out past it.",
+				"Bots no longer get stuck in the narrow gap between each base wall and the nearest side-lane wall; that wall is now 3 m shorter.",
+				"Every brush patch now has the same rounded shape, and fewer scrap pieces sit on the deck (what's left sits along the walls).",
+				"A lighter map palette that's easier to read when spectating, with brighter team colors on the lane edges and darker tops on the jungle walls. The deck shading follows the rounded river corners."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 48,
+			"notes": [
+				"Bot teams now ban in Voyager select, choosing from the strongest Voyagers in bot test games, so Watch Bots shows a full ban phase. Tournament drafts are unchanged.",
+				"Bots walk around the reach of enemy towers when they retreat instead of straight through it, and step out of a tower's reach by the shortest way home.",
+				"Bots leave a Salvage drone or other monster that is hitting them before its damage can finish them, not only once they drop below 30% health, including while the enemy team is at the objective.",
+				"Bots now use their damage abilities on big minion waves (Drone Druid broods included) when no enemy Voyager is close, most readily at their own towers.",
+				"Bots now answer a lone split pusher: when an enemy is at one of their structures with no ally near, the closest healthy bot comes to defend it, even out of a group objective.",
+				"Bots send a defender to towers pushed by enemy minions with no Voyager in sight, clear big waves even when a weak enemy Voyager walks with them, and duel a lone weak Voyager escorting a push.",
+				"Defending bots rally to a lane structure while the enemy Hauler is hidden by fog.",
+				"Relay Prime junglers approach safe Prism Koi spawns before they appear, and nearby laners help contest their river half.",
+				"Bots pursue healing crates when a nearer ally is too healthy to take them, and allow room for their own radius when collecting crates near enemy towers.",
+				"Bots can use a learned model to judge fights. It stays off until it has been tested and approved.",
+				"Bot training: a new tool trains a small fight-or-back-off model from recorded matches, and sims can test new bot settings on one team against the current bots for an overnight tuner.",
+				"Servers can now record anonymous gameplay numbers (no names or chat) that will help train smarter bots."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Spectating and Broadcast",
+			"title": "Systems: Spectating and Broadcast",
+			"order": 49,
+			"notes": [
+				"The Voyager list in the top-left corner is now a broadcast-style scoreboard along the bottom of the screen. Each row shows a Voyager's portrait, level, health, utility spells, K/D/A, CS and items, and the header shows each team's kills, gold and towers. The number keys still follow a Voyager, each row shows its key, and clicking a row follows that Voyager. The followed Voyager's panel moved to the top left.",
+				"Settings > Key bindings has a new Spectator section. Spectating no longer reads your player keys: following (1-0), free camera, panning, auto director, vision, gold graph, full scoreboard, hide HUD and the new Broadcast overlay (B) can be rebound on their own.",
+				"Ctrl+Shift+mouse wheel zooms the camera much further in and out than the plain wheel.",
+				"Broadcast draft board: spectators see a stream-ready Voyager select board, one layout for The Delta's three-team draft (turn order, each team's slot, reserve, bans and picks) and one for 5v5 (picks down each side, series score, turn timer and reserves, bans, caster cam frame and the fearless locks strip). B switches back to the lobby view; referees start in the lobby view.",
+				"Stream bar: spectating an event match (tournament team names or a series) shows a bar at the top with team names, a square per game won and the series score (\"1 – 1 · GAME 3 · BO3\"), or the three Delta teams around the match name. It stays when U hides the HUD, and B switches it off and on.",
+				"Bracket and standings page for the stream (tools/broadcast/standings.html): Stage 1 Delta standings beside the Stage 2 double elimination bracket, updated every 10 seconds from an event file.",
+				"Watch Bots: in an online lobby with no player seated, a spectator can start a match where every seat is a bot and watch the full draft and match (not in tournament lobbies).",
+				"Spectators who join with a spectator delay go straight into the match view with a note saying when play appears. Joining during a respawn shows the remaining time, joining during the results screen shows the post-game summary and final duration, and results show even with the HUD hidden.",
+				"Spectators no longer receive delayed messages from the previous match after it returns to the lobby, and their scoreboard shortcut stays inactive while editing text.",
+				"Replay playback controls sit below the spectator scoreboard, and new replays keep respawn countdowns."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Tournaments",
+			"title": "Systems: Tournaments",
+			"order": 50,
+			"notes": [
+				"Tournament drafts on The Delta open with a Red pick before bans, and every tournament uses 65-second pick turns with 60 seconds of reserve per team. When time runs out without a legal hover, the draft pauses until the player locks or a referee resumes it. A ban that runs out of time is skipped right away.",
+				"In fearless series, each team must choose new Voyagers after every finished game.",
+				"Tournament matches require full human teams, hold disconnected seats and pause until a referee resumes play. Players shown with a number (\"Alice 2\") can reconnect to their held seat, a reconnecting player doesn't lift the start-of-match hold before their game has loaded, and the match doesn't end when the last spectator leaves.",
+				"Official matches give each team three pauses with no time limit. Only the pausing team or a referee can resume play.",
+				"Referees can swap sides and choose who drafts first in two-team lobbies, change the spectator delay during a match or turn it off (spectating referees always see live play), remake an early match, remake at any time for a game-breaking bug, or declare a winner. Remakes preserve the picks and sides. The Spectator Delay box sits just above the minimap.",
+				"Tournament results identify the event match and record placement, reactor captures, core credit and when each team was eliminated on The Delta."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Interface",
+			"title": "Systems: Interface",
+			"order": 51,
+			"notes": [
+				"Ability tooltips are easier to read: a bigger title with the key badge, bold numbers, the current rank in gold, and KIN, NRG, healing, shields and crowd control in their own colors.",
+				"Item tooltips, on your item bar and on enemy items in the scoreboard, list each stat on its own line and say what the item does and what it costs. Scoreboard item tooltips mark enemy items.",
+				"Voyager select shows a big banner in the acting team's color saying who is banning or picking (or that it's your turn), with the timer. The acting team's column lights up and the bans line marks the team banning now.",
+				"The scoreboard gold totals and lead use the team names chosen for the match.",
+				"A Voyager's own ability sounds use the right volume for that kind of ability."
+			]
+		},
+		{
+			"date": "2026-12-08",
+			"group": "Systems",
+			"heading": "Online and Servers",
+			"title": "Systems: Online and Servers",
+			"order": 52,
+			"notes": [
+				"The Multiplayer screen lists every match running on a server, and you can join, spectate or start a new one from there.",
+				"Host Game keeps trying to reach your own server while it starts, so hosting no longer fails on a slow or busy computer.",
+				"Online movement predicts collisions with visible minions (stealthed Voyagers pass through), reducing position corrections around waves. Enemy waves only push the local Voyager when their team can see that Voyager.",
+				"Ward, probe and recall timers stop during online pauses, and Forge offers stay visible until the server confirms a pick.",
+				"Creating a match reuses an empty lobby only when its map and team size match, and extra matches keep their launch names when another match closes.",
+				"Server setup repairs ownership of the lock shared by the match directory and deploys, and rolling back a deploy reopens the extra matches it marked for draining.",
+				"Every change to the DEV and LIVE builds now runs the full automated test suite (over 200 offline and online tests) before it can be merged."
+			]
+		},
+		{
 			"date": "2026-12-06",
 			"title": "Hush rework",
 			"notes": [
