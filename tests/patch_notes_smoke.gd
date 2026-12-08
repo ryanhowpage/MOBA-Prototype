@@ -119,10 +119,18 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 	var expected := []
 	for entries in [beta, main]:
 		var days := {}
+		var groups := {}
 		for entry in entries:
 			var date := str(entry.get("date", ""))
 			if not days.has(date):
 				days[date] = ["DEV BUILD"] if is_same(entries, beta) else []
+				groups[date] = ""
+			var group := str(entry.get("group", ""))
+			if group != "" and group != groups[date]:
+				groups[date] = group
+				days[date].append(group.to_upper())
+			if str(entry.get("heading", "")) != "":
+				days[date].append(str(entry["heading"]))
 			var notes: Array = entry.get("notes", [])
 			for note in ([entry["title"]] if notes.is_empty() else notes):
 				days[date].append("•  " + str(note))
