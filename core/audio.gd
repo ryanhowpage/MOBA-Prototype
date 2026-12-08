@@ -513,7 +513,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
-			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
+			var burst := FxDirector.burst_info(unit, a, str(info.get("key", ""))) if a != null and a.burst_window > 0.0 else {}
+			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos, burst)
 		"attack":
 			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")))
 		"monster_spawn":
@@ -689,10 +690,16 @@ static func cast_mix_key(kind: String) -> String:
 	return SPELL_SOUNDS.get(kind, "cast_" + kind)
 
 
-func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
+## `burst`: a burst ultimate's charge info (FxDirector.burst_info, or the
+## server's event carrying the same bn/bt/qc keys).
+func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	if own == "champions/null_r" and burst.has("bn"):
+		_play_null_r(unit, burst, pos)
+		play_voice_for(unit, "ultimate")
+		return
 	if kind == "empower" and unit != null and unit.abilities.has(key) and unit.abilities[key].empower_dash_distance > 0.0:
 		play_at("cast_dash", pos)
 	if own == "champions/monolith_w":
@@ -707,6 +714,25 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 			play_at("cast_ult", pos)
 	if key == "R":
 		play_voice_for(unit, "ultimate")
+
+
+## Null's Event Void: the opener's tear, then a recast whose pitch climbs
+## with each charge (the white-hot Quick Collapse version on free recasts),
+## and the horizon slamming shut on the last charge.
+func _play_null_r(unit, burst: Dictionary, pos: Vector3) -> void:
+	var bn := int(burst.get("bn", 1))
+	var bt := int(burst.get("bt", 1))
+	if bn <= 1:
+		play_at("champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+	else:
+		var recast := champion_sound(unit, "r_quick" if burst.get("qc", false) else "r_recast")
+		var p = play_at(recast if recast != "" else "champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+		if p != null:
+			p.pitch_scale = 1.0 + 0.08 * float(bn - 2)
+	if bn >= bt and bt > 1:
+		var fin := champion_sound(unit, "r_final")
+		if fin != "":
+			play_at(fin, pos, 0.0, "cast_ult")
 
 
 ## A passive firing on `unit`: its own sound for effect `pe`
@@ -936,7 +962,7 @@ func play_net_event(ev: Dictionary) -> void:
 		"cast":
 			var st: String = ev.get("st", "")
 			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
-			play_cast(u, key, ev.get("ak", ""), pos)
+			play_cast(u, key, ev.get("ak", ""), pos, ev)
 		"attack":
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
