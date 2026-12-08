@@ -104,8 +104,9 @@ func update(bots: Array) -> void:
 ## than a defend call needs, or the team is busy with another call) and no
 ## ally Voyager within tune.split_answer_cover of it. Sends the closest
 ## healthy bots within tune.split_answer_range, one per enemy there and at
-## most two, taking them out of the squad only while it keeps two members
-## and isn't fighting at its objective.
+## most two (never one hitting a monster, nor the jungle bot before
+## full_group_minute), taking them out of the squad only while it keeps two
+## members and isn't fighting at its objective.
 func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	split_structure = null
 	if not tune.split_answer:
@@ -153,6 +154,14 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		if c == null or not is_instance_valid(c) or not c.alive or split_answerers.has(c) or c.carried_cell != null:
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp:
+			continue
+		# Not off a camp it is clearing, and the jungle bot keeps farming
+		# until full_group_minute (the lane bots near it handle it), as for a
+		# defend call.
+		var hitting = c.attack_target
+		if is_instance_valid(hitting) and hitting.is_monster:
+			continue
+		if b is JungleAI and Game.match_time < tune.full_group_minute * 60.0:
 			continue
 		var d: float = Game.flat_dist(c.global_position, best.global_position)
 		if d > tune.split_answer_range:
