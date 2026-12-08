@@ -780,7 +780,8 @@ func _on_host() -> void:
 		return
 	var port := int(_port.value)
 	var size := mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))
-	if _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed) == 0:
+	var server_pid := _net.host_local_server(port, size, _host_map_id(), _host_record.button_pressed)
+	if server_pid == 0:
 		_status.text = "Couldn't Start A Server."
 		return
 	_address.text = "127.0.0.1"
@@ -788,6 +789,8 @@ func _on_host() -> void:
 	# The server takes a moment to open its port; ENet keeps retrying meanwhile,
 	# and on a slow computer we reconnect until HOST_START_TIMEOUT runs out.
 	await get_tree().create_timer(1.0).timeout
+	if _net.hosted_pid != server_pid:
+		return
 	_host_wait_left = HOST_START_TIMEOUT
 	_on_connect()
 	_status.text = "Hosting On Port %d. Friends Join Your Address (LAN Or Tailscale) And Port %d.\nConnecting..." % [port, port]
