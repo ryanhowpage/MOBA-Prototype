@@ -866,10 +866,16 @@ func _on_unit_died(u, killer) -> void:
 			killer_champ.gain_xp(float(u.xp_value))
 			killer_champ.stats.monsters += 1
 		# Objectives: the Relay creature, and the drone that carries the salvage.
-		if u is RelayBeast or (u is SalvageDrone and u.is_last):
-			if killer_champ != null:
-				for c in MatchStats.takedown_champions(u, killer_champ, u.team, killer_champ.team):
+		if u is RelayBeast:
+			var winner := TeamSystems.gate_winner(killer)
+			if Game.is_team(winner):
+				var actor = TeamSystems._gate_actor(killer)
+				var finisher = actor if is_instance_valid(actor) and actor.is_champion else null
+				for c in MatchStats.takedown_champions(u, finisher, u.team, winner):
 					c.stats.objectives += 1
+		elif u is SalvageDrone and u.is_last and killer_champ != null:
+			for c in MatchStats.takedown_champions(u, killer_champ, u.team, killer_champ.team):
+				c.stats.objectives += 1
 		return
 
 	if u.is_ward:
@@ -976,6 +982,26 @@ func _setup_input() -> void:
 	_add_key("practice_panel", KEY_F4)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
+	# Spectate mode (its own Settings section; the defaults are the keys it
+	# has always used).
+	var follow_keys := [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0]
+	for i in Keybinds.SPECTATE_FOLLOW.size():
+		_add_key(Keybinds.SPECTATE_FOLLOW[i], follow_keys[i])
+	_add_key("spectate_free_camera", KEY_SPACE)
+	_add_key("spectate_pan_up", KEY_W)
+	_add_key("spectate_pan_up", KEY_UP)
+	_add_key("spectate_pan_down", KEY_S)
+	_add_key("spectate_pan_down", KEY_DOWN)
+	_add_key("spectate_pan_left", KEY_A)
+	_add_key("spectate_pan_left", KEY_LEFT)
+	_add_key("spectate_pan_right", KEY_D)
+	_add_key("spectate_pan_right", KEY_RIGHT)
+	_add_key("spectate_director", KEY_O)
+	_add_key("spectate_vision", KEY_V)
+	_add_key("spectate_gold_graph", KEY_I)
+	_add_key("spectate_scoreboard", KEY_TAB)
+	_add_key("spectate_hide_hud", KEY_U)
+	_add_key("spectate_broadcast", KEY_B)
 	# The player's own keys (Settings > Key bindings) replace these defaults.
 	# Headless runs (the dedicated server, smoke tests) keep the defaults.
 	Keybinds.capture_defaults()

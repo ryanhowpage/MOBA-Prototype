@@ -66,7 +66,17 @@ var _hurt_at := -99.0
 @export var opening_wait_until := 90.0
 
 
+## Last jungle decision withdrew from combat, even when a camp or gank is still assigned.
+var withdrawing := false
+
+
+func _retreat() -> void:
+	withdrawing = true
+	super._retreat()
+
+
 func _think() -> void:
+	withdrawing = false
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.hp < _last_hp - 0.5:
 		_hurt_at = Game.match_time

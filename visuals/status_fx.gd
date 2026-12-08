@@ -193,6 +193,13 @@ static func active(u) -> Dictionary:
 		return on
 	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
 		on["river_current"] = true
+	if u is Minion:
+		if u.druid_buff_until > Game.match_time:
+			on["guarded" if u.kind == "melee" else "frenzied"] = true
+		if u.druid_claim_until > Game.match_time:
+			on["linked"] = true
+	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
+		on["marked"] = true
 	if u.is_stunned():
 		on["stun"] = true
 	if u.is_slowed():

@@ -287,7 +287,7 @@ static func dress_delayed(strike) -> void:
 		AbilityFx.mark_zone(d.mat, strike.team, strike.ability)
 		d.mat.set_shader_parameter("progress", 0.0)
 		# A ring that closes on the spot as the shot gets there.
-		d.closer = AbilityFx.collapse_ring(d, Vector3.ZERO, rec.accent, strike.radius * 2.2, maxf(strike.delay, 0.1), 0.06)
+		d.closer = AbilityFx.collapse_ring(d, Vector3.ZERO, rec.accent, strike.radius * 2.2, 0.0, 0.06)
 		var s := AbilityFx.motif_spec(rec, "aura", 1.0, true)
 		s["ring"] = [strike.radius * 0.9, strike.radius]
 		s["radial"] = -strike.radius * 2.0
@@ -346,6 +346,10 @@ class DelayDraw extends Node3D:
 		var f: float = clampf(strike._time / maxf(strike.delay, 0.01), 0.0, 1.0)
 		if mat != null:
 			mat.set_shader_parameter("progress", f)
+		if closer != null:
+			var ring := closer.material_override as ShaderMaterial
+			ring.set_shader_parameter("radius", lerpf(0.95, 0.08, f * f))
+			ring.set_shader_parameter("alpha", lerpf(1.0, 0.2, f))
 		if dial != null:
 			dial.scale = Vector3.ONE * lerpf(1.0, 0.35, f)
 		if tick != null:

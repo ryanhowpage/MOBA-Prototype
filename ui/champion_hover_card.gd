@@ -26,7 +26,7 @@ var _slot := 0
 var _name: Label
 var _class: Label
 var _blurb: Label
-var _keys: HBoxContainer
+var _keys: HFlowContainer
 var _ability_title: Label
 var _ability_body: Label
 var _ability_cost: Label
@@ -64,9 +64,9 @@ func _init() -> void:
 	_blurb.custom_minimum_size = Vector2(WIDTH, 0)
 	box.add_child(_blurb)
 
-	_keys = HBoxContainer.new()
-	_keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	_keys.add_theme_constant_override("separation", 6)
+	_keys = HFlowContainer.new()
+	_keys.alignment = FlowContainer.ALIGNMENT_CENTER
+	_keys.add_theme_constant_override("h_separation", 6)
 	_keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_keys)
 
@@ -132,23 +132,14 @@ func cycle(step: int) -> void:
 
 ## The passive (when the champion has one) then the abilities in key order.
 func _entries() -> Array:
-	var out := []
-	if _data == null:
-		return out
-	if _data.passive != null:
-		out.append(_data.passive)
-	for a in _data.abilities:
-		if a != null:
-			out.append(a)
-	for a in _data.abilities:
-		if a != null and a.form_variant != null:
-			out.append(a.form_variant)
-	return out
+	var d := _data
+	return d.inspection_entries() if d != null else []
 
 
 func _draw_ability() -> void:
 	var entries := _entries()
 	for c in _keys.get_children():
+		_keys.remove_child(c)
 		c.queue_free()
 	if entries.is_empty():
 		_ability_title.text = ""
@@ -191,6 +182,8 @@ func _draw_ability() -> void:
 
 func _key_of(e) -> String:
 	if e is AbilityData:
+		if e.brood_slot > 0:
+			return e.key + str(e.brood_slot)
 		for base in _data.abilities:
 			if base != null and base.form_variant == e:
 				return "C" + e.key

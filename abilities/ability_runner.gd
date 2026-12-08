@@ -259,8 +259,7 @@ static func _apply_cast_buffs(caster, a: AbilityData) -> void:
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 	DuelKits.on_cast(caster, a)
 	if a.self_shield_hp_ratio > 0.0:
-		caster.shield += caster.max_hp * a.self_shield_hp_ratio
-		caster.shield_time = maxf(caster.shield_time, 2.5)
+		caster.add_shield(caster.max_hp * a.self_shield_hp_ratio, 2.5, caster)
 		# Shown and heard (Null's Blink shield): a shell flash on the caster.
 		Game.emit_fx("shielded", caster, null, {"ability": a, "source": caster})
 
@@ -343,6 +342,8 @@ static func is_area_hit(a: AbilityData) -> bool:
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
+	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
+		return "No enemy Voyager within 15 m"
 	if caster.get("zerus") != null:
 		var reason: String = caster.zerus.blocked(caster, a, point)
 		if reason != "":
@@ -377,7 +378,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No magnetized enemy in range"
 	if a.kind == "image_swap" and not Afterimage.has_live(caster):
 		return "No afterimage"
-	if a.kind in ["target_shot", "light_delay", "drop"] and strike_target(caster, point, a.cast_range) == null:
+	if a.kind in ["target_shot", "light_delay", "drop", "tidebind"] and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
 	if a.is_mobility() and caster != null and caster.has_method("is_grounded") and caster.is_grounded():
 		return "Grounded"
@@ -776,10 +777,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			else:
 				_apply_empower(caster, a)
 		"shield":
-			var before: float = caster.shield
-			caster.shield = scaled_damage(caster, a)
-			caster.shield_time = a.duration
-			MatchStats.record_shield(caster, caster, caster.shield - before)
+			# Through grant_shield: cuts apply, and a bigger shield isn't shrunk.
+			caster.grant_shield(scaled_damage(caster, a), a.duration, caster)
 			Relics.on_support(caster, caster, "shield")
 			if a.root_duration > 0.0:
 				_root_around(caster, a)
@@ -1406,6 +1405,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		_ when a.brood_slot > 0 or a.kind == "brood_shift":
+			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):

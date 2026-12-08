@@ -38,8 +38,14 @@ static func known(team: int) -> Array:
 		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
 	var ts = Game.team_systems
 	if ts != null:
+		if ts.hauler_at < INF and ts.hauler_at > Game.match_time:
+			out.append({"kind": "hauler", "side": -1, "name": "Salvage Hauler", "cell": "", "at": ceilf(ts.hauler_at)})
 		if ts.drone_timer > 0.0 and ts.drone_timer < INF:
 			out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
+		if ts.gate_state == "closed" and Game.match_time < TeamSystems.GATE_FIRST_SPAWN:
+			out.append({"kind": "gate", "side": -1, "name": "Relay Leviathan", "cell": "", "at": TeamSystems.GATE_FIRST_SPAWN})
+		if ts.gate_state == "fight" and ts.gate_fight_ends_at > Game.match_time:
+			out.append({"kind": "gate", "side": -1, "name": "Leviathan fight ends", "cell": "", "at": ceilf(ts.gate_fight_ends_at)})
 		if ts.gate_state == "reforming" and ts.gate_reform_at > Game.match_time:
 			out.append({"kind": "gate", "side": -1, "name": "Relay gate", "cell": "", "at": ceilf(ts.gate_reform_at)})
 	out.sort_custom(func(a, b): return a["at"] < b["at"])

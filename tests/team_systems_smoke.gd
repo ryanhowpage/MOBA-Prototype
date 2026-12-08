@@ -135,7 +135,7 @@ func _run() -> void:
 	await _frames()
 	_check(Game.team_systems.interact(me) != "", "can't recapture with 250 gold (pool + own)")
 	me.gold = 500
-	_check(Game.team_systems.interact(me) == "" and me.is_channeling(), "G starts the recapture channel")
+	_check(Game.team_systems.interact(me) == "" and me.is_channeling() and is_equal_approx(me.channel_time, 4.0), "G starts the recapture channel")
 	await _wait(1.0)
 	me.take_damage(10.0, red_champ)
 	_check(not me.is_channeling() and not ruin.has_tower(), "damage cancels the channel, nothing paid (%d own, %d pool)" % [me.gold, pool.available(Game.TEAM_BLUE)])
@@ -208,6 +208,7 @@ func _run() -> void:
 	ts.drones[rules.drone_count - 1].take_damage(99999.0, me)
 	await _frames()
 	_check(ts.drop != null, "the last drone drops salvage")
+	_check(ts.packs_killed[me.team] == 1 and ts.hauler_at == INF, "one final blow counts one pack toward the Hauler")
 	# Red steals it.
 	var reds := []
 	for u in Game.units:
@@ -390,7 +391,10 @@ func _run() -> void:
 	var strength := empty_ruin.next_strength()
 	var gold0 := me.gold
 	var pool0 := pool.available(Game.TEAM_BLUE)
-	_check(ts.interact(me) == "" and me.is_channeling(), "G at an empty ruin starts a free recapture")
+	var regular_data := me.data
+	me.data = load("res://data/truss.tres")
+	_check(ts.interact(me) == "" and is_equal_approx(me.channel_time, 4.0), "a Power Cell gives Truss the usual free four-second recapture")
+	me.data = regular_data
 	await _wait(rules.recapture_channel + 0.3)
 	_check(empty_ruin.holder == Game.TEAM_BLUE and empty_ruin.flips == flips0 + 1 and me.gold == gold0 and pool.available(Game.TEAM_BLUE) == pool0, "free recapture at the current tier, flip count up, no gold spent")
 	_check(is_equal_approx(empty_ruin.tower.max_hp, 2500.0 * strength), "at that flip's strength (%.0f%%)" % (strength * 100.0))

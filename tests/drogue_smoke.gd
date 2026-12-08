@@ -41,6 +41,10 @@ func _ready() -> void:
 	# High Orbit: combat with minions doesn't count; Voyagers and towers do.
 	c.drogue_combat_at = -100.0
 	check(DrogueKit.orbit_ready(c), "High Orbit is ready after 6 s out of combat")
+	var preview := AbilityRangePreview.new()
+	preview.setup(c, c.abilities.Q)
+	add_child(preview)
+	check(is_equal_approx(preview._reach, c.abilities.Q.cast_range * c.data.passive.range_mult) and DrogueKit.orbit_ready(c), "hover shows High Orbit reach without spending it")
 	var m := Minion.new()
 	m.team = Game.TEAM_RED
 	DrogueKit.note_combat(c, m)
@@ -48,6 +52,9 @@ func _ready() -> void:
 	m.free()
 	DrogueKit.note_combat(c, t)
 	check(not DrogueKit.orbit_ready(c), "Voyager combat resets High Orbit")
+	preview._process(0.0)
+	check(is_equal_approx(preview._reach, c.abilities.Q.cast_range), "an open preview shrinks when High Orbit ends")
+	preview.free()
 	Game.match_time += 6.1
 	check(DrogueKit.orbit_ready(c), "High Orbit comes back after 6 s")
 	check(DrogueKit.boosted(c, "R", c.abilities.R) == c.abilities.R and DrogueKit.orbit_ready(c), "Drop is never boosted and doesn't spend it")
@@ -108,6 +115,11 @@ func _ready() -> void:
 	c.mana = c.max_mana
 	check(c.cast("R", t.position), "Drop casts on an enemy Voyager in range")
 	check(c.jump_time > 0.0 and c.in_stasis() and t.drop_marked_until > Game.match_time, "Drogue leaves the map and the target is marked")
+	c.order_attack(t)
+	var previous_move = c.move_target
+	c.order_move(Vector3.LEFT * 5.0)
+	c.order_attack_move(Vector3.RIGHT * 5.0)
+	check(c.attack_target == t and c.move_target == previous_move and c.attack_move_dest == null, "airborne move orders preserve the Drop target")
 	t.position = Vector3(10.0, 0.0, 2.0)
 	DrogueKit.track_drop(c)
 	c._tick_long_jump(2.0)

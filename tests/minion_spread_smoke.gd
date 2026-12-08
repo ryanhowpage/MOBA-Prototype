@@ -138,6 +138,17 @@ func _run() -> void:
 	mate.acquire_range = 0.0
 	world.add_child(mate)
 	mate.global_position = here + Vector3(0.3, 0.0, 0.0)
+	# The pair sees the same geometry with or without an enemy watching it.
+	var center := Vector2(player.global_position.x, player.global_position.z)
+	Game.clouds.append(PackedVector2Array([center + Vector2(-0.1, -0.1), center + Vector2(0.1, -0.1),
+			center + Vector2(0.1, 0.1), center + Vector2(-0.1, 0.1)]))
+	var exposed_before: float = player.cloud_exposed_until
+	player.cloud_exposed_until = Game.match_time
+	_check(Minion._pair_push(mate, player, 1.0) == Vector2.ZERO and Minion._pair_push(player, mate, 1.0) == Vector2.ZERO, "an unexposed ally in gas passes the minion in both directions")
+	player.cloud_exposed_until = Game.match_time + 1.0
+	_check(Minion._pair_push(mate, player, 1.0) != Vector2.ZERO, "exposure restores allied collision in the same spot")
+	player.cloud_exposed_until = exposed_before
+	Game.clouds.pop_back()
 	mate.apply_stun(30.0)
 	player.apply_root(5.0)
 	await _hold_still(player, 0.5)

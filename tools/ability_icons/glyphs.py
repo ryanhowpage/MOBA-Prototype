@@ -651,9 +651,15 @@ GLYPHS.update({
   + S('<path d="M80,80 L88,80 L88,88 L80,88 Z"/>', 2).replace('<g ', '<g opacity="0.4" ')
   + F('<rect x="96" y="66" width="5" height="5"/><rect x="64" y="96" width="4" height="4"/>', "ACC"),
 "null_r":
-  HALO(64, 64, 40) + '<circle cx="64" cy="64" r="28" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + RING(64, 64, 40, 1.6, "ACC", "2 6")
-  + S('<path d="M18,108 L100,24 L110,18 L104,28 L24,112 Z"/>', 3) + L('<path d="M30,100 L98,30"/>', 2),
+  # Event Void: a tear in space with the burst's charges orbiting it (three
+  # void shards, one lit brighter for the next recast) and the dash slicing in.
+  HALO(64, 66, 38) + '<circle cx="64" cy="66" r="24" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
+  + RING(64, 66, 34, 1.6, "ACC", "3 5") + RING(64, 66, 13, 2, "WHT")
+  + S('<path d="M64,14 L72,24 L64,34 L56,24 Z"/>', 2.6)
+  + S('<path d="M22,40 L32,46 L28,58 L18,52 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + S('<path d="M106,40 L110,52 L100,58 L96,46 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + F('<path d="M64,19 L68,24 L64,29 L60,24 Z"/>', "WHT")
+  + S('<path d="M16,112 L92,40 L102,34 L96,44 L22,116 Z"/>', 2.6) + L('<path d="M28,104 L90,46"/>', 2),
 
 # ---------------------------------------------------------------- Rime
 "rime_passive":
@@ -1733,3 +1739,79 @@ for _n, _t in {
 	"astronaut_e": _BADGE, "monolith_e": _BADGE,
 }.items():
 	GLYPHS[_n] = G(GLYPHS[_n], _t)
+
+
+# The Drone Druid: Drifter minion-wave Enchanter. Each brood's spells use its
+# own accent (green Bramble melee, amber Hornet ranged, copper Carapace cannon);
+# the passive and Brood Shift keep his moss green. Brood spells are not read
+# from data/ slots, so EXTRA_INFO gives their slot, accent and badge.
+DD_GREEN, DD_AMBER, DD_COPPER, DD_HONEY = "#8CFF5A", "#FFC23A", "#FF8A4A", "#FFD27A"
+EXTRA_INFO = {}
+for _b, _acc in ((1, DD_GREEN), (2, DD_AMBER), (3, DD_COPPER)):
+    for _k in "QWE":
+        EXTRA_INFO[f"drone_druid_{_k.lower()}{_b}"] = (_k, _acc, "")
+EXTRA_INFO["drone_druid_passive"] = ("P", DD_GREEN, "")
+EXTRA_INFO["drone_druid_r"] = ("R", DD_GREEN, "")
+GLYPHS.update({
+# Hive Tending: a honeycomb hive with a leaf and orbiting drone dots.
+"drone_druid_passive":
+  HALO(64, 64, 30) + S(hexa(56, 60, 16), 3) + S(hexa(84, 60, 16), 3) + S(hexa(70, 84, 16), 3)
+  + F(f'<path d="{LEAF}" transform="translate(70,84) rotate(30)"/>', "WHT")
+  + RING(64, 64, 46, 1.6, "ACC", "3 7") + DOT(22, 50, 3.5, DD_HONEY) + DOT(106, 72, 3.5, DD_HONEY) + DOT(60, 18, 3, DD_HONEY),
+# Brood Shift: three brood dots (green, amber, copper) chasing each other around a cycle.
+"drone_druid_r":
+  HALO(64, 64, 34)
+  + L('<path d="M64,26 A38,38 0 0,1 97,83 M90,91 A38,38 0 0,1 33,86 M30,78 A38,38 0 0,1 56,27"/>', 3.4, "WHT")
+  + DOT(64, 26, 9, DD_GREEN) + DOT(97, 83, 9, DD_AMBER) + DOT(31, 83, 9, DD_COPPER)
+  + F(hexa(64, 64, 10), "ACC"),
+# Sprout: a pod splitting open on the ground with two leaves rising.
+"drone_druid_q1":
+  S('<path d="M34,96 Q64,108 94,96 L88,84 Q64,92 40,84 Z"/>', 3)
+  + S('<path d="M46,86 Q42,58 64,50 Q86,58 82,86 Q64,94 46,86 Z"/>', 3)
+  + L('<path d="M64,86 L64,40"/>', 3.2, "WHT")
+  + F(f'<path d="{LEAF}" transform="translate(64,44) rotate(-50) scale(0.9)"/>', "WHT")
+  + F(f'<path d="{LEAF}" transform="translate(64,40) rotate(45) scale(0.9)"/>', "ACC"),
+# Hornet Nest: a hanging paper nest with banded layers and a wasp leaving.
+"drone_druid_q2":
+  L('<path d="M58,10 L58,24"/>', 3, "WHT")
+  + S('<ellipse cx="58" cy="64" rx="30" ry="40"/>', 3)
+  + L('<path d="M32,46 Q58,54 84,46 M29,64 Q58,72 87,64 M32,82 Q58,90 84,82"/>', 2, "ACC")
+  + F('<ellipse cx="58" cy="96" rx="8" ry="5"/>', "#0B0F1A")
+  + F('<ellipse cx="100" cy="34" rx="7" ry="4.5"/>', "WHT") + L('<path d="M94,28 L90,22 M100,28 L104,22"/>', 1.6, "ACC"),
+# Carapace Hatch: a large egg with a jagged crack and a glow inside.
+"drone_druid_q3":
+  HALO(64, 66, 30) + S('<path d="M64,18 Q94,24 96,70 Q94,104 64,108 Q34,104 32,70 Q34,24 64,18 Z"/>', 3.4)
+  + L('<path d="M34,66 L46,58 L54,70 L64,56 L74,72 L84,58 L95,66"/>', 3.2, "WHT")
+  + L('<path d="M44,40 Q48,32 56,28"/>', 2, "ACC"),
+# Thornhide: a shield bristling with thorns.
+"drone_druid_w1":
+  S(f'<path d="{SHIELD}"/>', 3.4)
+  + L('<path d="M30,40 L18,32 M98,40 L110,32 M32,70 L18,72 M96,70 L110,72 M46,94 L38,106 M82,94 L90,106 M64,20 L64,8"/>', 3, "ACC")
+  + L('<path d="M64,34 L64,90 M64,50 L50,40 M64,50 L78,40 M64,68 L48,58 M64,68 L80,58"/>', 2.6, "WHT"),
+# Stinger Frenzy: a stinger with speed lines and attack-speed chevrons.
+"drone_druid_w2":
+  S('<path d="M30,40 Q60,30 92,62 L108,78 L86,72 Q54,64 30,40 Z"/>', 3)
+  + L('<path d="M44,44 L52,54 M58,44 L64,58 M72,50 L76,64"/>', 2.2, "WHT")
+  + L('<path d="M14,70 L40,70 M10,82 L34,82 M18,94 L46,94"/>', 2.6, "ACC")
+  + L('<path d="M58,98 L66,90 L74,98 M58,110 L66,102 L74,110"/>', 3, "WHT"),
+# Commandeer: a yoke ring around a cannon minion, a lead line back to him.
+"drone_druid_w3":
+  RING(64, 58, 34, 4, "ACC") + RING(64, 58, 26, 1.6, "WHT", "4 4")
+  + S('<rect x="50" y="48" width="28" height="22" rx="5"/>', 3) + L('<path d="M78,56 L92,52"/>', 4, "WHT")
+  + L('<path d="M64,92 Q60,104 40,112"/>', 2.6, "WHT") + DOT(38, 112, 4.5, "ACC"),
+# Overrun: forward-charging chevrons swarming a marked target.
+"drone_druid_e1":
+  L('<path d="M14,40 L34,64 L14,88 M34,40 L54,64 L34,88 M54,40 L74,64 L54,88"/>', 5, "ACC")
+  + RING(96, 64, 16, 3, "WHT") + DOT(96, 64, 5, "WHT")
+  + L('<path d="M96,40 L96,48 M96,80 L96,88 M120,64 L112,64"/>', 2.4, "WHT"),
+# Crossfire: crossed stinger arrows over a target with a splash ring.
+"drone_druid_e2":
+  RING(64, 64, 22, 2.4, "ACC", "4 4") + DOT(64, 64, 6, "WHT")
+  + arrow(18, 106, 58, 70, 3.6, "WHT", 10) + arrow(110, 106, 70, 70, 3.6, "WHT", 10) + arrow(64, 12, 64, 50, 3.6, "ACC", 10),
+# Bombard: a cannonball under a shield arc, flying at a target.
+"drone_druid_e3":
+  L('<path d="M24,60 A42,42 0 0,1 72,22"/>', 4, "ACC")
+  + HALO(52, 62, 22) + S('<circle cx="52" cy="62" r="18"/>', 3.4) + L('<path d="M44,56 Q48,50 56,50"/>', 2.2, "WHT")
+  + L('<path d="M74,72 L96,84"/>', 2.6, "WHT").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 5"')
+  + RING(100, 90, 9, 2.6, "WHT"),
+})

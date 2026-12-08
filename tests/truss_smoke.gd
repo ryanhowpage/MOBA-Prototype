@@ -279,5 +279,31 @@ func _ready() -> void:
 	await wait(t.data.passive.stack_duration + 0.5)
 	check(t.passive_stacks == 0 and t.alive and t.hp >= 1.0, "a lost stack drops after 2 s without killing (hp %.1f)" % t.hp)
 
+	var ruin := TowerRuin.new()
+	ruin.rules = load("res://data/team_rules.tres")
+	add_child(ruin)
+	ruin.global_position = t.global_position
+	Game.pool = TeamPool.new(ruin.rules)
+	var income := Shop.rules().passive_gold
+	Shop.rules().passive_gold = 0.0
+	t.gold = 224
+	check(ruin.why_cannot_recapture(t) == "Not enough gold (225)", "the refusal shows Truss's discounted price")
+	t.gold = 225
+	for i in 4:
+		ruin.flips = i
+		check(ruin.cost_for(t) == [225, 338, 506, 760][i], "Dug In rounds the cost of flip %d" % (i + 1))
+	ruin.flips = 0
+	check(ruin.start_recapture(t) and is_equal_approx(t.channel_time, 3.0), "Dug In rebuilds in three seconds without constructs")
+	await wait(3.2)
+	check(ruin.has_tower() and ruin.paid == 225 and t.gold == 0, "Truss pays 225 and the tower records the discounted payment (wallet %d, paid %d)" % [t.gold, ruin.paid])
+	Shop.rules().passive_gold = income
+
+	var base_hp := t.max_hp
+	cast(t, "Q", t.global_position)
+	await wait(0.6)
+	check(t.max_hp > base_hp, "Dug In adds health before death")
+	t.die(null)
+	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
+
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)

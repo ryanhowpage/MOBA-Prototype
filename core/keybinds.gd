@@ -22,7 +22,8 @@ const SLOTS := 2
 
 ## [action, label shown in the menu, group heading, scope]. Bindings only
 ## clash inside one scope: "match" is everything usable in a match, "post"
-## only works once the match is over, so Restart can share R with the ult.
+## only works once the match is over, so Restart can share R with the ult,
+## and "spectate" is only read while spectating.
 ## Esc (main_menu) is fixed: it also closes menus and cancels a key capture.
 const ACTIONS := [
 	["ability_q", "Ability Q", "Abilities", "match"],
@@ -78,10 +79,41 @@ const ACTIONS := [
 	["toggle_fullscreen", "Fullscreen", "Interface", "match"],
 	["champion_select", "Voyager select (single player)", "Interface", "match"],
 	["restart", "Restart (after the match)", "Interface", "post"],
+	# Spectate mode (ui/spectator_hud.gd, core/camera_rig.gd): its own scope,
+	# so these never clash with (or follow) the player's match keys.
+	["spectate_follow_1", "Follow Voyager 1", "Spectator", "spectate"],
+	["spectate_follow_2", "Follow Voyager 2", "Spectator", "spectate"],
+	["spectate_follow_3", "Follow Voyager 3", "Spectator", "spectate"],
+	["spectate_follow_4", "Follow Voyager 4", "Spectator", "spectate"],
+	["spectate_follow_5", "Follow Voyager 5", "Spectator", "spectate"],
+	["spectate_follow_6", "Follow Voyager 6", "Spectator", "spectate"],
+	["spectate_follow_7", "Follow Voyager 7", "Spectator", "spectate"],
+	["spectate_follow_8", "Follow Voyager 8", "Spectator", "spectate"],
+	["spectate_follow_9", "Follow Voyager 9", "Spectator", "spectate"],
+	["spectate_follow_10", "Follow Voyager 10", "Spectator", "spectate"],
+	["spectate_free_camera", "Free camera", "Spectator", "spectate"],
+	["spectate_pan_up", "Pan camera up", "Spectator", "spectate"],
+	["spectate_pan_down", "Pan camera down", "Spectator", "spectate"],
+	["spectate_pan_left", "Pan camera left", "Spectator", "spectate"],
+	["spectate_pan_right", "Pan camera right", "Spectator", "spectate"],
+	["spectate_director", "Auto director", "Spectator", "spectate"],
+	["spectate_vision", "Vision (all teams / each team)", "Spectator", "spectate"],
+	["spectate_gold_graph", "Gold graph", "Spectator", "spectate"],
+	["spectate_scoreboard", "Full scoreboard (hold)", "Spectator", "spectate"],
+	["spectate_hide_hud", "Hide HUD", "Spectator", "spectate"],
+	["spectate_broadcast", "Broadcast overlay (draft board, stream bar)", "Spectator", "spectate"],
 ]
 
+## The spectate follow actions, in list order (number keys 1-9, then 0).
+const SPECTATE_FOLLOW := ["spectate_follow_1", "spectate_follow_2", "spectate_follow_3", "spectate_follow_4",
+	"spectate_follow_5", "spectate_follow_6", "spectate_follow_7", "spectate_follow_8", "spectate_follow_9",
+	"spectate_follow_10"]
+
 ## Shown in the menu but not editable.
-const FIXED := {"main_menu": "Esc: settings in a match (with Leave Match and Quit To Desktop) / close menus"}
+const FIXED := {
+	"main_menu": "Esc: settings in a match (with Leave Match and Quit To Desktop) / close menus",
+	"spectate_zoom": "Mouse wheel: zoom the camera. Spectating, Ctrl+Shift+wheel zooms much further in and out",
+}
 
 ## Keys that only modify another key; a capture waits for the real key.
 const MODIFIER_KEYS := [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]

@@ -176,6 +176,17 @@ func _one(setup: MatchSetup, s: SynergyData) -> void:
 	var fired := []
 	var cb := func(bd, _who, _tg, dmg): if bd == bond: fired.append(dmg)
 	syn.combo_fired.connect(cb)
+	if s.display_name == "Forward Base":
+		_place(b, Vector3(-30, 0, -10))
+		_place(t, Vector3(-29, 0, -10))
+		_ready_all(b)
+		t.mark_cc(a, 4.0, false)
+		_check(b.cast("E", Vector3(-35, 0, -10)), "Payload casts Evac beside the marked target")
+		await _frames(5)
+		_check(not fired.is_empty(), "Evac's damage-free field triggers Forward Base")
+		fired.clear()
+		while b.dashing:
+			await get_tree().process_frame
 	if s.display_name == "Pinned For The Kill":
 		t.mark_cc(a, 4.0, true)
 		var lance := Shop.get_item("ion_lance").active

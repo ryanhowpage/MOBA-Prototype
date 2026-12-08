@@ -74,7 +74,8 @@ func _run() -> void:
 	pilot.net = net
 	pilot.champion = "res://data/flashpoint.tres"
 	add_child(pilot)
-	var in_lobby: bool = await _until(func() -> bool: return get_tree().current_scene is LobbyScreen, 15.0)
+	# Host Game waits up to HOST_START_TIMEOUT for a slow server to boot.
+	var in_lobby: bool = await _until(func() -> bool: return get_tree().current_scene is LobbyScreen, 60.0)
 	_check(in_lobby, "the lobby opens after joining our hosted server")
 	if not in_lobby:
 		_finish()

@@ -157,9 +157,9 @@ func _draw() -> void:
 func _draw_summary(font: Font, y: float, gold: Array) -> void:
 	var blue_hi := Game.team_color(Game.TEAM_BLUE).lightened(0.3)
 	var red_hi := Game.team_color(Game.TEAM_RED).lightened(0.3)
-	draw_string(font, Vector2(16, y + 13), "BLUE TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
+	draw_string(font, Vector2(16, y + 13), Game.team_name(Game.TEAM_BLUE).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
 	draw_string(font, Vector2(16, y + 33), fmt_gold(gold[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, blue_hi)
-	draw_string(font, Vector2(0, y + 13), "RED TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
+	draw_string(font, Vector2(0, y + 13), Game.team_name(Game.TEAM_RED).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
 	draw_string(font, Vector2(0, y + 33), fmt_gold(gold[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 20, red_hi)
 	var lead: int = gold[0] - gold[1]
 	var cx := size.x / 2.0
@@ -168,7 +168,7 @@ func _draw_summary(font: Font, y: float, gold: Array) -> void:
 	else:
 		var blue_leads := lead > 0
 		var col := blue_hi if blue_leads else red_hi
-		var text := "%s leads by %s" % ["Blue" if blue_leads else "Red", fmt_gold(absi(lead))]
+		var text := "%s leads by %s" % [Game.team_name(Game.TEAM_BLUE if blue_leads else Game.TEAM_RED), fmt_gold(absi(lead))]
 		draw_string(font, Vector2(cx - 120, y + 28), text, HORIZONTAL_ALIGNMENT_CENTER, 240, 15, col)
 		# Arrow pointing at the leading team's side.
 		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0

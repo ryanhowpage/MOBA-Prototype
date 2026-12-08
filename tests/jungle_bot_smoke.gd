@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for bot lineups and the jungle bot. Run from the project folder:
-##   godot --headless --path . res://tests/jungle_bot_smoke.tscn
+##   godot --headless --fixed-fps 15 --path . res://tests/jungle_bot_smoke.tscn
 ## Checks that MatchSetup.lineup_for() applies bot champion picks (swapping
 ## instead of duplicating), that the select screen's Bots rows feed those
 ## picks and lanes through, then plays a 5v5 with a picked champion and lane
@@ -8,8 +8,6 @@ extends Node
 ## jungle bots get JungleAI, clear camps for gold and XP, stay off the lanes
 ## while camps are up, and take a major camp's relay cell once strong enough.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
-
-const SPEED := 8.0
 
 var _failures := 0
 ## jungle bot -> monsters it killed
@@ -27,7 +25,6 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
-	Engine.time_scale = 1.0
 	Game.picked_bot_champions = [[], [], []]
 	Game.picked_bot_lanes = [[], [], []]
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -41,7 +38,8 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _wait(game_seconds: float) -> void:
-	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
+	# Advance on the simulation clock. Wall time varies with the cost of each frame.
+	await get_tree().create_timer(game_seconds).timeout
 
 
 ## Whether a champion's class can clear camps fast enough for the jungle checks.
@@ -143,7 +141,6 @@ func _run() -> void:
 	Game.fx.connect(_on_fx)
 	Game.player.set_process(false)
 
-	Engine.time_scale = SPEED
 	# Sample where the jungle bots are while camps are up (from 1:05 to 2:30).
 	await _wait(65.0)
 	var in_jungle := {}
@@ -163,7 +160,10 @@ func _run() -> void:
 	for j in junglers:
 		var c = j.champ
 		_check(in_jungle.get(c, 0) >= samples / 2, "%s jungle bot spends its time off the lanes (%d of %d samples)" % ["blue" if c.team == Game.TEAM_BLUE else "red", in_jungle.get(c, 0), samples])
-	await _wait(120.0)
+	# Checked at 5:00: at 4:30 a slow clearer such as Accretor sat right on
+	# the level 3/4 line and passed or failed by frame timing alone (both
+	# before and after the Dec 7 minion collision change).
+	await _wait(150.0)
 	for j in junglers:
 		var c = j.champ
 		var side := "blue" if c.team == Game.TEAM_BLUE else "red"
@@ -171,10 +171,23 @@ func _run() -> void:
 		_check(c.level >= 4, "%s jungle bot leveled up from camps (level %d)" % [side, c.level])
 	# Keep playing to 9:00 for the major camps (level 4+ and strong enough alone).
 	for j in junglers:
-		print("INFO  %s jungle bot could solo a major camp at 4:30: %s" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp)])
-	await _wait(270.0)
+		print("INFO  %s jungle bot could solo a major camp at 5:00: %s" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp)])
+	await _wait(240.0)
 	for j in junglers:
 		print("INFO  %s jungle bot could solo a major camp at 9:00: %s (level %d)" % ["blue" if j.champ.team == 0 else "red", j._can_clear([], Game.map_info["layout"].major_camp), j.champ.level])
+	# Junglers reach solo strength around 9:00 (level 5), so a major is
+	# sometimes still up then. Play on up to 90 s more for the first one, and
+	# give the bot 20 s to pick up its drop.
+	var extra := 0.0
+	while _majors_killed == 0 and Game.team_systems.cells.is_empty() and extra < 90.0:
+		await _wait(5.0)
+		extra += 5.0
+	if extra > 0.0 and _majors_killed > 0:
+		print("INFO  first major camp fell %d s after 9:00" % int(extra))
+	# A cell still on the ground (even one dropped just before 9:00) gets
+	# 20 s for a bot to reach it.
+	if not Game.team_systems.cells.is_empty():
+		await _wait(20.0)
 	var majors_taken := 0
 	for c in Game.map_info["camps"]:
 		if c.is_major and not c.is_alive():
@@ -190,7 +203,9 @@ func _run() -> void:
 		if is_instance_valid(u) and u.is_champion:
 			print("INFO  %s %s level %d, %d gold" % ["blue" if u.team == 0 else "red", u.data.display_name, u.level, u.gold])
 	print("INFO  jungle bot channels: %s" % str(_channels))
-	_check(_channels.get("Picking up", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell (or salvage) after a major camp")
+	# A major camp always drops a relay cell ("Picking up"); "Salvaging" is
+	# only river salvage drones, so it doesn't count here.
+	_check(_channels.get("Picking up", 0) > 0 or majors_taken == 0, "a jungle bot picks up the relay cell after a major camp")
 	var ganks := 0
 	for j in junglers:
 		ganks += 1 if j._next_gank_at > 0.0 else 0

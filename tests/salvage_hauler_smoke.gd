@@ -1,0 +1,112 @@
+extends "res://tests/team_systems_smoke.gd"
+
+
+func _total_xp(champ) -> float:
+	var total: float = champ.xp
+	for lvl in range(1, champ.level):
+		total += LevelingRules.get_rules().xp_for_level(lvl)
+	return total
+
+
+func _run() -> void:
+	await _start_match()
+	var ts: TeamSystems = Game.team_systems
+	var me: Champion = Game.player
+	_check(Game.map_info.pits.hauler == Vector3(-14, 0, -14) and Game.map_info.layout.hauler_pit_radius == 5, "Hauler has its own five-meter river pit")
+	var markers := Minimap.pit_markers(Game.map_info.pits)
+	_check(markers.get(Game.map_info.pits.hauler) == Game.map_info.layout.hauler_pit_radius and markers.get(Game.map_info.pits.relay) == Game.map_info.layout.pit_radius, "minimap marks the Hauler and Leviathan pits at their own radii")
+	var foe = ts._team_champions(1 - me.team)[0]
+	Game.match_time = 780.0
+	for pack in 2:
+		ts._spawn_drones()
+		for drone in ts.drones:
+			drone.take_damage(1e7, me)
+		if pack == 0:
+			_check(ts.hauler_at == INF, "first pack cannot unlock the Hauler")
+		ts.drop.queue_free()
+		ts.drop = null
+	_check(ts.hauler_at == 840, "second final blow schedules docking in 60 s")
+	Game.match_time = 839.9
+	ts._tick_hauler()
+	_check(ts.hauler == null, "Hauler waits the full minute")
+	Game.match_time = 840
+	ts._tick_hauler()
+	var ship := ts.hauler
+	_check(ship.max_hp == 6300 and ship.armor == 40 and ship.energy_resist == 40, "spawn scales by full minutes after 12:00")
+	_teleport(me, ship.home + Vector3(2, 0, 0))
+	_teleport(foe, ship.home + Vector3(-4, 0, 0))
+	ship.take_damage(100, me)
+	ship.take_damage(10, foe)
+	var before := me.hp
+	var foe_hp: float = foe.hp
+	Game.match_time += 4
+	ship._think(0)
+	_check(me.hp < before and foe.hp == foe_hp, "slam hits the highest contributor within the three-meter area")
+	Game.match_time += 6
+	ship._think(0)
+	_check(ship.hp == ship.max_hp and ship.hits.is_empty(), "ten seconds without damage resets the Hauler")
+	var allies := ts._team_champions(me.team)
+	var gold := allies.map(func(c): return c.gold)
+	var xp := allies.map(_total_xp)
+	ship.take_damage(1e7, me)
+	for i in allies.size():
+		_check(allies[i].gold == gold[i] + 150, "each allied Voyager receives 150 gold")
+		_check(_total_xp(allies[i]) == xp[i] + 300, "each allied Voyager receives 300 XP")
+	var escort := ts.allied_hauler
+	_check(escort.lane.name == "Middle" and escort.global_position == Game.map_info[me.team].fountain, "lane tie sends the Hauler mid from fountain")
+	_check(escort.max_hp == 4725 and escort.armor == 30 and escort.energy_resist == 30 and escort.attack_damage == 67.5, "allied ship has 75 percent stats")
+	var top = Game.lanes[0]
+	for lane in Game.lanes:
+		if lane != top:
+			lane.structures[foe.team][0].alive = false
+	_check(ts.hauler_lane(me.team) == top, "a side lane with more enemy towers takes priority")
+	for lane in Game.lanes:
+		for structure in lane.structures[foe.team]:
+			if structure is Tower:
+				structure.alive = structure == lane.structures[foe.team][1]
+	_check(ts.hauler_lane(me.team).name == "Middle", "one original enemy tower per lane breaks the tie toward Middle")
+	var blue_outer: Tower = top.structures[me.team][0]
+	blue_outer.take_damage(1e7, foe)
+	var ruin: TowerRuin = ts.ruins.back()
+	foe.gold += ruin.next_cost()
+	ruin._finish_recapture(foe)
+	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")
+	var plan := BotTeamPlan.new()
+	plan.team = foe.team
+	var middle_outer: Tower = escort.lane.structures[foe.team][0]
+	middle_outer.alive = true
+	Game.vision.rebuild()
+	plan._pick_objective(BotTuning.get_rules())
+	_check(not Game.can_see(foe.team, escort) and plan.objective == "hauler_defend" and plan.pos == middle_outer.global_position, "defenders rally to their outer tower while the Hauler is hidden")
+	escort.global_position = middle_outer.global_position + Vector3.RIGHT
+	Game.vision.rebuild()
+	plan._pick_objective(BotTuning.get_rules())
+	_check(Game.can_see(foe.team, escort) and plan.pos == escort.global_position, "defenders track the Hauler when it enters sight")
+	var dummy := Unit.new()
+	dummy.team = foe.team
+	dummy.max_hp = 1000
+	dummy.armor = 0
+	Game.world.add_child(dummy)
+	dummy.global_position = Vector3.ZERO
+	dummy.hp = 1000
+	escort._release_attack(dummy)
+	var normal := 1000 - dummy.hp
+	dummy.hp = 1000
+	dummy.is_structure = true
+	escort._release_attack(dummy)
+	_check(is_equal_approx(1000 - dummy.hp, normal * 2) and normal > 0, "structure slams deal double damage")
+	dummy.queue_free()
+	var enemies := ts._team_champions(foe.team)
+	var coins := enemies.map(func(c): return c.gold)
+	escort.take_damage(1e7, foe)
+	var paid := 0
+	for i in enemies.size():
+		paid += enemies[i].gold - coins[i]
+	_check(paid == 100, "enemy team splits exactly 100 gold")
+	_check(ts.hauler_at == Game.match_time + 360, "neutral respawns in six minutes")
+	Game.match_time = ts.hauler_at
+	ts._tick_hauler()
+	ts.hauler.take_damage(1e7, me)
+	Game.match_time += 120
+	ts._tick_hauler()
+	_check(ts.allied_hauler == null, "allied ship expires after two minutes")

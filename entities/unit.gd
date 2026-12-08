@@ -848,12 +848,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
-	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
-	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
-		stat_hitters[src] = Game.match_time
+	var typed_before := _kind_shield(kind)
+	var shield_before := shield
+	if (is_structure or is_monster) and dealt > 0.0:
+		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast else src
+		if is_instance_valid(hitter) and hitter.is_champion:
+			stat_hitters[hitter] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
-	var had_shield := shield > 0.0
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
 		# a shield absorbs deals double to it.
@@ -862,11 +863,15 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+	# Report the shield points actually removed and the non-overkill health damage.
+	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
+	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
-		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
+		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
@@ -921,16 +926,18 @@ func _on_lethal(_killer) -> bool:
 ## Raises this unit's shield to at least `amount` for at least `duration`
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
-func grant_shield(amount: float, duration: float, source = null) -> void:
+func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
 	var mult := shield_gain_mult()
 	if mult < 1.0:
-		var prevented := amount * (1.0 - mult)
-		amount -= prevented
-		_note_cut(prevented, true)
+		var cut_amount := amount * mult
+		# Shields don't stack, so only the part that would have raised the
+		# shield counts as stopped (a small shield on a big one stops nothing).
+		_note_cut(maxf(0.0, amount - shield) - maxf(0.0, cut_amount - shield), true)
+		amount = cut_amount
 		if amount <= 0.0:
 			return
 	var before := shield
-	shield = maxf(shield, amount)
+	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
 	if shield - before > 0.0:
@@ -940,6 +947,45 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 			CrewPassives.echo(self, shield - before, "shield")
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
+
+
+## Adds `amount` on top of the current shield (the stacking shields: Blink's
+## shell, Hull Plating, debris, Debris Field and Paired payouts), up to `cap`
+## in all. Shield cuts and the shield lock apply, and the cutter hears about
+## what they stopped. At the cap the shield just lasts longer; a cut that
+## leaves nothing doesn't refresh it. Returns the shield actually added.
+func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
+	if amount <= 0.0 or not alive:
+		return 0.0
+	var mult := shield_gain_mult()
+	var room := maxf(0.0, cap - shield)
+	if room <= 0.0:
+		if mult > 0.0:
+			shield_time = maxf(shield_time, duration)
+		return 0.0
+	var raw := minf(amount, room)
+	var gained := minf(amount * mult, room)
+	if gained < raw:
+		_note_cut(raw - gained, true)
+	if gained <= 0.0:
+		return 0.0
+	shield += gained
+	shield_time = maxf(shield_time, duration)
+	MatchStats.record_shield(source, self, gained)
+	if show:
+		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": gained})
+	if linked_time > 0.0 and not _echoing:
+		# Paired: Ansible's Linked ally gets a share, as with grant_shield.
+		# The guard stops two paired Voyagers echoing back and forth.
+		_echoing = true
+		CrewPassives.echo(self, gained, "shield")
+		_echoing = false
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
+	return gained
+
+
+static var _echoing := false
 
 
 func _on_damaged(_amount: float, _source) -> void:

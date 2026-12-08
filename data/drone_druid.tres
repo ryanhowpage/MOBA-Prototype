@@ -1,0 +1,291 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=29 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="spell_0"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Sprout"
+kind = "sprout"
+brood_health_pct_per_rank = 0.1
+brood_slot = 1
+kit_text = "Spawn an allied melee minion anywhere on the map. Each Q rank above the first adds 10% health."
+cooldown = 20
+cooldown_per_rank = -2
+mana_cost = 40
+cast_range = 10000
+damage = 0
+
+[sub_resource type="Resource" id="spell_1"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Thornhide"
+kind = "thornhide"
+duration = 8
+brood_kin = 8
+brood_kin_per_rank = 4
+brood_kin_ratio = 0.1
+brood_hp = 80
+brood_hp_per_rank = 40
+brood_hp_ratio = 0.4
+brood_slot = 1
+kit_text = "Nearby allied melee minions gain 8/12/16/20 (+10% NRG) KIN and 80/120/160/200 (+40% NRG) health for 8 s."
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_2"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Overrun"
+kind = "overrun"
+brood_focus_pct = 0.15
+brood_focus_pct_per_rank = 0.05
+move_speed_pct = 0.2
+slow_pct = 0.15
+duration = 10
+brood_slot = 1
+kit_text = "Nearby allied melee minions focus a Voyager for 10 s, move 20% faster and deal 15/20/25/30% more damage to that target."
+cooldown = 22
+cooldown_per_rank = -2
+mana_cost = 60
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_3"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Hornet Nest"
+kind = "hornet_nest"
+brood_health_pct_per_rank = 0.1
+brood_slot = 2
+kit_text = "Spawn an allied caster minion anywhere on the map. Each Q rank above the first adds 10% health."
+cooldown = 20
+cooldown_per_rank = -2
+mana_cost = 40
+cast_range = 10000
+damage = 0
+
+[sub_resource type="Resource" id="spell_4"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Stinger Frenzy"
+kind = "stinger_frenzy"
+duration = 8
+brood_as_pct = 0.3
+brood_as_pct_per_rank = 0.1
+brood_kin = 6
+brood_kin_per_rank = 3
+brood_kin_ratio = 0.1
+slow_pct = 0.1
+brood_slot = 2
+kit_text = "Nearby allied caster minions gain 30/40/50/60% attack speed and 6/9/12/15 (+10% NRG) KIN for 8 s."
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_5"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Crossfire"
+kind = "crossfire"
+brood_focus_pct = 0.15
+brood_focus_pct_per_rank = 0.05
+brood_splash_pct = 0.5
+radius = 1.5
+duration = 10
+brood_slot = 2
+kit_text = "Nearby allied caster minions focus a Voyager for 10 s, deal 15/20/25/30% more damage to it and splash 50% in 1.5 m."
+cooldown = 22
+cooldown_per_rank = -2
+mana_cost = 60
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_6"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Carapace Hatch"
+kind = "carapace_hatch"
+brood_health_pct_per_rank = 0.1
+brood_slot = 3
+kit_text = "Spawn an allied cannon minion anywhere on the map. Each Q rank above the first adds 10% health."
+cooldown = 45
+cooldown_per_rank = -5
+mana_cost = 80
+cast_range = 10000
+damage = 0
+
+[sub_resource type="Resource" id="spell_7"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Commandeer"
+kind = "commandeer"
+buff_duration = 90
+brood_slot = 3
+kit_text = "Nearby allied cannons follow you and attack your target for 90 s."
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_8"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Bombard"
+kind = "bombard"
+brood_focus_pct = 0.2
+brood_focus_pct_per_rank = 0.1
+brood_shield = 120
+brood_shield_per_rank = 60
+brood_shield_ratio = 0.5
+duration = 10
+brood_slot = 3
+kit_text = "Nearby allied cannons gain a 120/180/240/300 (+50% NRG) shield, focus a Voyager for 10 s and deal 20/30/40/50% more damage."
+cooldown = 22
+cooldown_per_rank = -2
+mana_cost = 60
+cast_range = 15
+damage = 0
+
+[sub_resource type="Resource" id="spell_9"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Brood Shift"
+kind = "brood_shift"
+brood_maturity_pct = 0.15
+brood_slot = 0
+kit_text = "Cycle between Bramble, Hornet and Carapace. Each rank grants spawned and claimed minions 15% more health and damage."
+cooldown = 0.5
+cooldown_per_rank = 0
+mana_cost = 0
+cast_range = 0
+damage = 0
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+display_name = "Hive Tending"
+description = "You gain 10 gold each time an allied minion within 15 m of you lands a kill. An allied minion dying within 15 m restores 1% of your max mana, once per second."
+trigger = "always"
+effect = "hive_tending"
+radius = 15.0
+amount = 0.01
+minion_kill_gold = 10.0
+
+[sub_resource type="Resource" id="option_0"]
+script = ExtResource("t_opt")
+ability_mods = {"Q": {"brood_health_pct": 0.15}}
+display_name = "Deep Roots"
+description = "Spawned minions gain 15% health."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_1"]
+script = ExtResource("t_opt")
+ability_mods = {"Q": {"brood_cooldown_cut": 0.15}}
+display_name = "Quick Hatch"
+description = "Q cooldowns are 15% shorter."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_2"]
+script = ExtResource("t_opt")
+ability_mods = {"W": {"damage_cut_pct": 0.15}}
+display_name = "Iron Herd"
+description = "Thornhide reduces incoming damage by 15%."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_3"]
+script = ExtResource("t_opt")
+ability_mods = {"W": {"brood_sting": true}}
+display_name = "Hornet Sting"
+description = "Stinger Frenzy attacks slow Voyagers by 10% for 1 s."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_4"]
+script = ExtResource("t_opt")
+ability_mods = {"E": {"duration": 3}}
+display_name = "Long Leash"
+description = "Brood focus lasts 13 s."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_5"]
+script = ExtResource("t_opt")
+ability_mods = {"E": {"brood_trample": true}}
+display_name = "Trample"
+description = "Three melee minions attacking the Overrun target slow it by 15%."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_6"]
+script = ExtResource("t_opt")
+ability_mods = {"Q": {"brood_extra_spawn": true}}
+display_name = "Big Brood"
+description = "Each Q spawns two minions."
+bot_weight = 1
+
+[sub_resource type="Resource" id="option_7"]
+script = ExtResource("t_opt")
+ability_mods = {"W": {"brood_health_pct": 0.25, "buff_duration": 60}}
+display_name = "War Train"
+description = "Commandeer lasts 150 s and claimed cannons gain 25% health."
+bot_weight = 1
+
+[sub_resource type="Resource" id="tier_0"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("option_0"), SubResource("option_1")]
+
+[sub_resource type="Resource" id="tier_1"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("option_2"), SubResource("option_3")]
+
+[sub_resource type="Resource" id="tier_2"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("option_4"), SubResource("option_5")]
+
+[sub_resource type="Resource" id="tier_3"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("option_6"), SubResource("option_7")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "The Drone Druid"
+title = "Keeper of the Swarm"
+champion_class = "Enchanter"
+secondary_class = "Mage"
+faction = "Drifter"
+color_mark = "dial_ticks"
+description = "Raise a brood of lane minions, strengthen the wave and command it to focus an enemy Voyager."
+lore = "A gardener-monk from the Drifter grove-barges tends the war's minion drones."
+backstory = "Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.\n\nSoldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it."
+max_hp = 560
+hp_per_level = 85
+hp_regen = 1.4
+max_mana = 420
+mana_per_level = 28
+mana_regen = 4.6
+mana_regen_per_level = 0.2
+attack_damage = 47
+ad_per_level = 2.5
+attack_speed = 0.65
+attack_range = 5
+armor = 23
+armor_per_level = 3.6
+energy_resist = 30
+energy_resist_per_level = 1
+move_speed = 3.8
+color_tint = Color(0.184314, 0.419608, 0.164706, 1)
+abilities = [SubResource("spell_0"), SubResource("spell_1"), SubResource("spell_2"), SubResource("spell_9")]
+brood_variants = [SubResource("spell_3"), SubResource("spell_4"), SubResource("spell_5"), SubResource("spell_6"), SubResource("spell_7"), SubResource("spell_8")]
+passive = SubResource("passive")
+talents = [SubResource("tier_0"), SubResource("tier_1"), SubResource("tier_2"), SubResource("tier_3")]

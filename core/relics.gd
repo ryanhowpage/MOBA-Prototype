@@ -110,7 +110,10 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 		return
 	if a.kind in ["area", "field", "engage_dash", "repulse"]:
 		var r: RelicData = caster.relic
-		target.apply_slow(r.at(r.amount, t) / 100.0, r.at(r.duration, t))
+		var duration := r.at(r.duration, t)
+		target.apply_slow(r.at(r.amount, t) / 100.0, duration)
+		if not target.is_structure:
+			target.mark_cc(caster, duration, false)
 
 
 ## `champ` released an attack at `target` (Railcharge counts them).
@@ -159,10 +162,7 @@ static func on_damaged(champ, amount: float) -> void:
 	if t > 0:
 		var r: RelicData = champ.relic
 		var cap: float = champ.max_hp * r.at(r.amount_b, t) / 100.0
-		var before: float = champ.shield
-		champ.shield = minf(maxf(champ.shield, cap), champ.shield + amount * r.at(r.amount, t) / 100.0)
-		MatchStats.record_shield(champ, champ, champ.shield - before)
-		champ.shield_time = maxf(champ.shield_time, r.at(r.duration, t))
+		champ.add_shield(amount * r.at(r.amount, t) / 100.0, r.at(r.duration, t), champ, cap, false)
 
 
 ## `champ` took part in a takedown.
@@ -179,7 +179,7 @@ static func use_active(champ) -> String:
 		return "No relic yet: win one at the Relay gate"
 	if not champ.relic.active:
 		return "%s is passive" % champ.relic.display_name
-	if not champ.alive or champ.is_stunned():
+	if not champ.alive or champ.is_stunned() or champ.in_stasis():
 		return "Can't use it right now"
 	var left: float = champ.relic_ready_at - Game.match_time
 	if left > 0.0:
