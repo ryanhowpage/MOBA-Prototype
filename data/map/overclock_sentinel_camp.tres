@@ -26,6 +26,6 @@ pulse_every = 4
 pulse_radius = 3.0
 pulse_delay = 0.35
 pulse_damage_mult = 1.25
-first_spawn_seconds = 90.0
+first_spawn_seconds = 30.0
 respawn_seconds = 150.0
 leash_radius = 9.0

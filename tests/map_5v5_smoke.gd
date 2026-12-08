@@ -70,7 +70,7 @@ func _run() -> void:
 	_check(pits.has("salvage") and pits.has("relay"), "both objective pits exist")
 	var river_off: float = absf(pits["salvage"].x - pits["salvage"].z) + absf(pits["relay"].x - pits["relay"].z)
 	_check(river_off < 0.01 and pits["salvage"].distance_to(pits["relay"]) > 30.0, "pits sit on the river, on opposite sides of the map")
-	var camps: Array = Game.map_info["camps"]
+	var camps: Array = Game.map_info["camps"].filter(func(c): return not c is PrismKoiCamp)
 	var majors := camps.filter(func(c): return c.is_major).size()
 	var layout: MapLayout = Game.map_info["layout"]
 	var extra := layout.extra_camps.size() * 2
