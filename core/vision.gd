@@ -94,7 +94,7 @@ func rebuild() -> void:
 		for t in Game.teams():
 			if t == u.team:
 				continue
-			if u.is_structure or u.is_revealed_to(t) or _swept(u, t) \
+			if (not u.stealthed and cloud == -1 and PrismKoiCamp.beacon_sees(t, p)) or u.is_structure or u.is_revealed_to(t) or _swept(u, t) \
 					or _spotted(u, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
 	# Mirage's Oasis: allies inside are hidden from enemies outside it.
@@ -186,6 +186,8 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	if src.is_empty():
 		return false
 	var cloud := _blk.cloud_at(p) if _blk != null and not _blk.clouds.is_empty() else -1
+	if cloud == -1 and PrismKoiCamp.beacon_sees(team, p):
+		return true
 	var probe := {"radius": radius, "stealthed": false, "reveal_radius": 0.0}
 	return _spotted(probe, p, cloud, src.grid, src.pos, src.sight, src.size, src.true_sight,
 		src.flat, src.scloud, src.max_sight)

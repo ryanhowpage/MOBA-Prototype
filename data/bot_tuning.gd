@@ -21,6 +21,13 @@ static var _by_team := {}
 @export var camp_threat_hp := 0.5
 ## Health fraction below which a bot leaves an attacking objective monster.
 @export var monster_leave_hp := 0.3
+## ...or below what the monsters hitting it deal in this many seconds, so
+## a few drones or a big camp don't finish it on the way out.
+@export var monster_leave_seconds := 4.0
+## Retreating, it walks around the reach of enemy towers (lane and ruin
+## towers) instead of through it, and steps out of one by the shortest way
+## that still leads home. Off: straight home.
+@export var retreat_around_towers := true
 
 ## Burst horizon in seconds for finishing a Voyager under tower fire.
 @export var tower_dive_seconds := 2.0
@@ -245,6 +252,24 @@ static var _by_team := {}
 ## The team defends its own structure when this many visible enemy
 ## champions stand near it.
 @export var defend_structure_enemies := 2
+## A lone enemy (or fewer than `defend_structure_enemies`) at one of its
+## structures with no ally Voyager within `split_answer_cover` meters of it:
+## the team sends its closest healthy bot within `split_answer_range` meters
+## (one per enemy there, at most two), even out of a group call, as long as
+## the group keeps at least two members. Off: lone split pushers go unanswered
+## unless that lane's own bot is there.
+@export var split_answer := true
+@export var split_answer_cover := 16.0
+@export var split_answer_range := 110.0
+## With no enemy Voyager within 9 m, it clears a wave of at least this many
+## enemy minions (within 4 m of each other, never in an enemy tower's reach)
+## with its damage abilities: with `wave_clear_mana` of its mana when the wave
+## is at one of its towers, outnumbers its own minions there or is at a
+## structure it was sent to answer; with `wave_clear_free_mana` anywhere else
+## (above 1: only in those cases). 0 minions: off.
+@export var wave_clear_minions := 4
+@export_range(0.0, 1.0) var wave_clear_mana := 0.4
+@export_range(0.0, 1.1) var wave_clear_free_mana := 0.6
 ## A tower that has turned on it with its damage ramp going (shot 2 or
 ## later, data/tower_rules.gd) is only tanked to finish it off at this much
 ## health or more (otherwise half health is enough).
