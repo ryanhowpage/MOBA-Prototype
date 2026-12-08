@@ -16,6 +16,7 @@ from tempfile import NamedTemporaryFile
 import time
 
 from bot_sim_batch import run_one, wilson
+from sim_progress import SimProgress
 
 
 def baseline(settings):
@@ -70,6 +71,7 @@ class Games:
         self.cache = {}
         self.errors = []
         self.played = 0
+        self.progress = None
         # Keep incompatible game durations, baselines and scoring experiments apart.
         manifest = {"minutes": args.minutes, "baseline": current, "space": space}
         path = args.out / "experiment.json"
@@ -122,11 +124,16 @@ class Games:
                     else:
                         _, seed, side = pending[future]
                         self.errors.append(f"Seed {seed}, side {side}: {exc}")
+                        if self.progress:
+                            self.progress.game({"error": str(exc)}, self.errors[-1])
                 else:
                     log.write(json.dumps(row) + "\n")
                     log.flush()
                     self.cache[pending[future]] = row
                     self.played += 1
+                    if self.progress:
+                        g = row["game"]
+                        self.progress.game(g, f"seed {row['seed']} side {row['side']}: score {row['score']:.2f}")
                 if expired:
                     for remaining in pending:
                         remaining.cancel()
@@ -311,6 +318,9 @@ def main():
     space = json.loads(Path(__file__).with_name("bot_tune_space.json").read_text())
     current = baseline(space["settings"])
     games = Games(args, space, current)
+    games.progress = SimProgress("tuner", f"bot tuner -> {args.out.name}", jobs=args.jobs,
+                                 deadline_hours=args.hours,
+                                 settings={"hours": args.hours, "rounds": args.rounds, "minutes": args.minutes})
     best = current
     rng = random.Random(1)
     stage = "Baseline. No candidate has passed validation."
@@ -331,6 +341,7 @@ def main():
         n = 0
         while args.rounds is None or n < args.rounds:
             n += 1
+            games.progress.set(round=n, rounds=args.rounds, stage=stage)
             if n > 1 and len(rows) < 8:
                 rows = games.play(best, range(1, 5))
             candidates = [mutate(best, space["settings"], rng) for _ in range(6)]
@@ -367,6 +378,7 @@ def main():
                         patch.write_text("".join(f"{k} = {json.dumps(v)}\n" for k, v in best.items()))
                         promoted, promoted_round = best.copy(), n
                 print(stage, flush=True)
+                games.progress.set(stage=stage)
                 valid_control = complete_pairs(control)
                 matched = [row for seed, pair in complete_pairs(test).items() if seed in valid_control for row in pair]
                 report(args.out, current, best, matched, stage, games, promoted, promoted_round)
@@ -378,6 +390,8 @@ def main():
             report(args.out, current, current, [], "Budget expired before the baseline completed.")
         print("Time budget reached. Completed games are saved.")
     finally:
+        games.progress.finish(stage=stage, rounds_completed=completed, notes=notes,
+                              promoted=bool(promoted and promoted == best))
         nightly(args, started, space["settings"], current, best, games, completed,
                 promoted == best, notes, promoted, promoted_round)
 
