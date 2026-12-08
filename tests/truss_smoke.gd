@@ -56,6 +56,22 @@ func _ready() -> void:
 	cast(t, "Q", Vector3(-2, 0, 3))
 	await wait(0.05)
 	var first: TrussBuild = TrussBuild.of(t, "turret")[0]
+	# With the enemy out of offensive cast range, only a spare charge covers the turret.
+	var bot := BotAI.new()
+	bot.champ = t
+	bot.enemy = foe
+	var capacity: int = t.abilities["E"].charges
+	t.charges["E"] = capacity - 1
+	check(not bot._try_abilities(1.0) and TripwireMine.of(t).is_empty(), "Truss saves a Tripwire charge when below capacity")
+	t.charges["E"] = capacity
+	var placed := bot._try_abilities(1.0)
+	var cover := TripwireMine.of(t)
+	check(placed and cover.size() == 1 and Game.flat_dist(cover[0].global_position, first.global_position) <= t.abilities["E"].trigger_radius,
+		"at full charges the Truss bot places a Tripwire covering its exposed Arc Turret")
+	bot.free()
+	for mine in cover:
+		mine.die(null)
+
 	cast(t, "Q", Vector3(-2, 0, -3))
 	cast(t, "Q", Vector3(0, 0, 0))
 	await wait(0.05)
