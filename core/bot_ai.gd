@@ -97,6 +97,8 @@ var note := ""
 
 
 func _ready() -> void:
+	if is_instance_valid(champ):
+		champ.set_meta("route_bot", weakref(self))
 	_set_temperament(-1)
 
 
@@ -137,6 +139,14 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if _think_common():
 		return
+	if lane != null and (lane.name.to_lower() in ["middle", "mid"] or _is_escort()):
+		for c in Game.map_info.get("koi", []):
+			if Game.flat_dist(champ.global_position, c.global_position) > 25.0 or not c.shown_up(champ.team):
+				continue
+			var foes := _enemy_champion_count_near(c.global_position, 12.0)
+			if foes == 1 and not _needs_retreat(champ.hp / champ.max_hp) and _koi_walk_needed(c):
+				champ.order_move(c.global_position)
+				return
 	_think_lane(champ.hp / champ.max_hp)
 
 
@@ -4805,3 +4815,15 @@ func _allies_within(r: float) -> int:
 				and Game.flat_dist(u.global_position, champ.global_position) <= r:
 			n += 1
 	return n
+
+
+## True while a bot heading to a contested Prism Koi still has to walk
+## there: once it is close or an enemy Voyager is in attack reach, the
+## normal lane and fight logic takes over so it attacks and casts.
+func _koi_walk_needed(koi) -> bool:
+	if Game.flat_dist(champ.global_position, koi.global_position) <= 4.0:
+		return false
+	for e in Game.visible_enemies_of(champ.team):
+		if is_instance_valid(e) and e.is_champion and e.alive and champ.in_attack_range(e):
+			return false
+	return true

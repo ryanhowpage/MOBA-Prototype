@@ -256,7 +256,9 @@ signal disconnected
 ## 101 synchronizes the owner's brood cooldowns and acknowledges Brood Shift requests.
 ## 102 sends dead Voyagers' respawn timers to spectators and replays.
 ## 103: the draft state carries the whole turn order ("order") for the broadcast board.
-const PROTOCOL_VERSION := 104
+## 104: The Drone Druid's reworked Q/R state.
+## 105: Prism Koi river current and Wake Beacon state.
+const PROTOCOL_VERSION := 105
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -745,6 +747,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
+		ts.koi_captured.connect(func(t): _notice_all("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
 		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
@@ -2213,6 +2216,8 @@ func _flags(u) -> int:
 
 static func _flags_of(u) -> int:
 	var f := 0
+	if u is Monster and u.model_id() == "prism_koi" and Game.match_time < u.koi_flee_until:
+		f |= FLAG_UNIT_MODE
 	if u is Champion and u.second_wind_active:
 		f |= FLAG_UNIT_MODE
 	if u.alive:
@@ -2490,7 +2495,10 @@ func _props_state() -> Dictionary:
 			carrier_id = _id_of(c.carrier)
 			carrier_team = c.carrier.team
 		cells.append([c.global_position.x, c.global_position.z, 0 if c.kind == "power" else 1, c.time_left, carrier_id, carrier_team])
-	return {"ruins": ruins, "drop": drop, "cells": cells}
+	var koi := []
+	for c in Game.map_info.get("koi", []):
+		koi.append([c.owner_team, c.current_until, c.beacon_until, c.death_spot])
+	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it

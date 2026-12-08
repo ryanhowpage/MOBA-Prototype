@@ -297,9 +297,23 @@ func _brute_seen() -> Array:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _spotted(u, sources[t]):
+			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _beacon_spotted(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
 	return seen
+
+
+func _beacon_spotted(u, team: int) -> bool:
+	if u.stealthed:
+		return false
+	var p := Vector2(u.position.x, u.position.z)
+	if u.cloud_exposed_until <= Game.match_time and _brute_cloud(p) >= 0:
+		return false
+	for camp in Game.map_info.get("koi", []):
+		if camp.owner_team == team and camp.beacon_until > Game.match_time:
+			var same_half: bool = (camp.position.x < 0.0) == (p.x + p.y < 0.0)
+			if same_half and absf(p.x - p.y) / sqrt(2.0) <= camp.river_width / 2.0:
+				return true
+	return false
 
 
 func _spotted(u, srcs: Array) -> bool:

@@ -166,6 +166,7 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | Wards | Sensor buoys dropped in the dark |
 | Gold and shop | Salvage, spent at your own reactor |
 | Team gold pool | The station's shared salvage account |
+| Prism Koi | Chrome survey drones shaped like koi swim the two river channels. Their violet eyes trace the current, and a captured drone leaves a Wake Beacon. |
 | Jungle camps (scrap mites, hull crawlers) | Nebula vermin that nest in wreckage and chew through hulls |
 | Salvage drones | The Wayfarer's old salvage drones, gone feral in their pit. The last one still carries a full cargo. |
 | Relay cells (Power, Signal) | Charged buoy cells pried out of camp nests: power to re-light a ruin, signal to boost a tower |
