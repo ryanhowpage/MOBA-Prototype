@@ -3732,7 +3732,7 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
-	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
+	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and not (u is AlliedHauler) and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
 		mana = minf(max_mana, mana + max_mana * data.passive.amount)
 		druid_mana_ready = Game.match_time + 1.0
 	if clocks != null:
