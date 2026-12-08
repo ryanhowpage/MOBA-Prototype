@@ -20,5 +20,4 @@ each bracket match (team names, game wins, `live` for the match on stream,
 Standings sort by points, then first places, then cores; set `order` on a
 team to force a place after a referee tiebreak.
 
-Until tournament phase 2 (brackets and the event service) exists, an admin
-keeps `event.js` by hand. Phase 2 can write the same file.
+For a live event, use the browser-source URL option and append `?feed=https://event.example.org` to the URL for standings.html. The overlay loads the event service’s `/event.js` every 10 seconds. Omit the feed parameter to keep using the local file.

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delta Cup · Event Bracket</title><link rel="stylesheet" href="/static/style.css"></head><body>
+<header><h1 id="title">Delta Cup</h1><span id="phase" class="tag"></span></header>
+<main><p id="error" class="error" role="status"></p><div id="event">Loading event…</div></main>
+<script>
+"use strict";
+document.documentElement.classList.toggle("embed", new URLSearchParams(location.search).get("embed") === "1");
+const escape = value => String(value ?? "—").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const slots = {
+  PI:["8th place","Round 4 lobby D winner or 9th place"], US1:["Seed 1","Seed 1’s pick"], US2:["Remaining upper seed","Remaining upper seed"],
+  UF:["Winner US1","Winner US2"], LR1a:["Seed 5","Seed 5’s pick"], LR1b:["Remaining lower seed","Remaining lower seed"],
+  LR2a:["Better-seeded LR1 winner","Loser US2"], LR2b:["Other LR1 winner","Loser US1"],
+  LS:["Winner LR2a","Winner LR2b"], LF:["Winner LS","Loser UF"], GF:["Upper bracket winner","Lower bracket winner"]
+};
+function render(d) {
+  document.getElementById("title").textContent = d.name || "Delta Cup";
+  document.getElementById("phase").textContent = (d.phase || "").replaceAll("_"," ");
+  const teams = new Map();
+  for (const round of d.rounds || []) for (const lobby of round.lobbies) {
+    for (const team of lobby.teams) if (team) teams.set(team.id,team);
+  }
+  for (const row of d.standings || []) teams.set(row.team,{...teams.get(row.team),...row});
+  const name = id => escape(teams.get(id)?.name || id);
+  function standing(row) {
+    const color = teams.get(row.team)?.color;
+    const chip = /^#[0-9a-f]{6}$/i.test(color) ? color : "#8996aa";
+    return '<tr><td>'+escape(row.place)+(row.tied?' · Tied':'')+'</td><td><i class="chip" style="--chip:'+chip+'"></i>'+
+      escape(row.name)+' <small>'+escape(row.tricode)+'</small></td>'+
+      [...Array.from({length:4},(_,i)=>row.rounds?.[i]),row.firsts,row.cores,row.points].map(n=>'<td>'+escape(n)+'</td>').join("")+'</tr>';
+  }
+  function lobby(l) {
+    const rows = (l.teams || []).map((team,i)=>{
+      const base = String(team?.base || ["blue","red","green"][i]).toLowerCase();
+      const place = team && l.placement ? l.placement.indexOf(team.id)+1 : 0;
+      return '<div class="row"><small class="'+(["blue","red","green"].includes(base)?base:"")+'">'+escape(base)+'</small>'+
+        (team?escape(team.name):"TBD")+(place?' <b>#'+place+'</b>':'')+'</div>';
+    });
+    return '<article class="'+(l.status==="live"?"live":"")+'"><div class="bar"><b>'+escape(l.id)+'</b><span class="tag">'+escape(l.status)+'</span></div>'+rows.join("")+'</article>';
+  }
+  function card(id) {
+    const m=d.bracket?.[id] || {};
+    const live=m.live || m.status==="live";
+    return '<article class="'+(live?"live":"")+'"><div class="bar"><b>'+id+'</b><span class="tag">'+
+      (m.live?"On Stream":escape(m.status || "waiting"))+'</span></div>'+
+      [m.a,m.b].map((team,i)=>'<div class="bar row"><span class="'+(team && teams.get(m.winner)?.name===team?"winner":"")+'">'+
+        escape(team || slots[id][i])+'</span><b class="score">'+escape(i?m.sb:m.sa)+'</b></div>').join("")+'</article>';
+  }
+  const col=(title,...ids)=>'<div><h3>'+title+'</h3>'+ids.map(card).join("")+'</div>';
+  const rounds=(d.rounds || []).map(r=>'<div class="panel"><h3>Round '+escape(r.round)+'</h3>'+r.lobbies.map(lobby).join("")+'</div>').join("");
+  const finals=(d.final_places || []).map((p,i)=>'<li value="'+(Number(p.final_place ?? p.place)||i+1)+'">'+name(p.name || p.team || p.id || p)+'</li>').join("");
+  document.getElementById("event").innerHTML='<section><h2>Stage 1 · The Delta</h2><div class="panel scroll"><table><thead><tr>'+
+    ["Place","Team","R1","R2","R3","R4","Firsts","Cores","Total"].map(h=>'<th>'+h+'</th>').join("")+'</tr></thead><tbody>'+
+    (d.standings || []).map(standing).join("")+'</tbody></table></div></section><section><h2>Round Lobbies</h2><div class="rounds">'+rounds+
+    '</div></section><section><h2>Play-In · The Spire</h2>'+card("PI")+'</section><section><h2>Stage 2 · Relay Prime</h2><div class="bracket"><div class="track"><div class="upper">'+
+    col("Upper Semifinals","US1","US2")+col("Upper Final","UF")+'</div><div class="lower">'+col("Lower Round 1","LR1a","LR1b")+col("Lower Round 2","LR2a","LR2b")+
+    col("Lower Semifinal","LS")+col("Lower Final","LF")+'</div></div><div class="final">'+col("Grand Final · Bo5","GF")+
+    '<small>Upper bracket winner starts 1–0.</small></div></div></section>'+(finals?'<section><h2>Final Places</h2><ol>'+finals+'</ol></section>':'');
+}
+async function refresh() {
+  try {
+    const response=await fetch("/v1/event",{cache:"no-store"});
+    if(!response.ok) throw Error("Event unavailable ("+response.status+")");
+    render(await response.json());
+    document.getElementById("error").textContent="";
+  } catch(e) {document.getElementById("error").textContent=e.message}
+  finally {setTimeout(refresh,10000)}
+}
+refresh();
+</script></body></html>
