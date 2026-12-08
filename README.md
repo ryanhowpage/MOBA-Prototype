@@ -688,7 +688,7 @@ Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or
 | Scrambler Blade | Completed | 1300 | Breach Knife | +25 KIN, +150 health; your damage to Voyagers cuts their healing 40% for 3 s | Cut enemy healing |
 | Singularity Core | Completed | 1400 | Flux Cell x2 | +75 NRG | Make spells hit harder |
 | Chrono Spindle | Completed | 1250 | Focus Matrix | +25 ability haste, +30 NRG, +1.0 mana/s | Cast spells more often |
-| Hullplate Armor | Completed | 1500 | Hull Mesh, Flak Vest | +55 Kinetic Resist, +200 health | Shrug off incoming damage |
+| Hullplate Armor | Completed | 1500 | Hull Mesh, Flak Vest | +55 Kinetic Resist, +200 health; critical hits deal 30% less damage to you | Shrug off incoming damage |
 | Faraday Shroud | Completed | 1500 | Ion Mesh, Faraday Weave | +55 Energy Resist, +200 health | Shrug off energy damage |
 | Failsafe Barrier | Completed | 1450 | Hull Mesh, Vital Cell | +300 health, +10 Kinetic Resist, +10 Energy Resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
 | Strafe Thrusters | Completed (boots) | 800 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
