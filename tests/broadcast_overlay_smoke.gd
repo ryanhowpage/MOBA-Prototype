@@ -17,9 +17,11 @@ func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
 	_test_can_show()
+	var orphans_before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	_test_delta_order()
 	_test_five_v_five()
 	_test_names_and_clock()
+	_check(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == orphans_before, "detached draft board tests leave no new orphan nodes")
 	_test_stream_bar()
 	await _test_draws()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -83,6 +85,7 @@ func _test_delta_order() -> void:
 	s = b.steps()
 	_check(s.steps[0][2] == "done" and s.steps[1][2] == "now" and s.steps[1][1] == "ban", "after the first pick the first ban is live")
 	_check(b.phase_line().ends_with("Ban"), "phase line says ban (%s)" % b.phase_line())
+	b.free()
 
 
 func _test_five_v_five() -> void:
@@ -92,17 +95,20 @@ func _test_five_v_five() -> void:
 	_check(s.labels.map(func(l): return l[0]) == ["ban", "pick", "ban", "pick"], "5v5 order reads Bans, Picks, Bans, Picks (%s)" % [s.labels])
 	_check(s.labels[0][0] == "ban" and s.steps.size() == (d.turns as Array).reduce(func(a, t): return a + t.slots.size(), 0),
 		"5v5 tournament draft opens on bans with one chip per slot")
+	b.free()
 	var plain := _board(_draft(2, 5, false).state_for(-1))
 	_check(plain.steps().labels[0][0] == "ban", "a standard draft opens on bans too (%s)" % [plain.steps().labels])
 	var live: Array = plain.steps().steps.filter(func(x): return x[1] == "ban").map(func(x): return x[2])
 	_check(not live.is_empty() and live.all(func(x): return x == "now"),
 		"a standard draft's simultaneous ban turn is all live (%s)" % [live])
+	plain.free()
 	# A tournament ban clock running out never shows the pick reserve draining.
 	var ban := _board(d.state_for(-1))
 	var t0: int = int(ban.state.get("banning_team", -1))
 	ban._since = float(ban.state.time_left) + 5.0
 	_check(ban.state.phase == Draft.PHASE_BAN and is_equal_approx(ban.reserve_now(t0), float(ban.state.reserve[t0])),
 		"a ban that runs out leaves the reserve alone (%.1f)" % ban.reserve_now(t0))
+	ban.free()
 
 
 func _test_names_and_clock() -> void:
@@ -112,6 +118,7 @@ func _test_names_and_clock() -> void:
 	_check(b.team_name(0) == "Nebula Nine" and b.team_name(1) == "Static Wolves", "competition team names show")
 	_check(BroadcastDraft.clock(65.0) == "1:05" and BroadcastDraft.clock(0.2) == "0:01", "clock reads m:ss")
 	_check(b.time_now() > 0.0 and b.time_now() <= _rules.tournament_ban_time + 0.01, "timer starts at the ban time")
+	b.free()
 
 
 func _test_stream_bar() -> void:
