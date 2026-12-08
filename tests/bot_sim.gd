@@ -52,6 +52,8 @@ var _winner := -1
 var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
+var _koi_log: Array = []
+var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
 var _contested := {}             # objective spawn key -> true
 var _objective_alive_samples := 0
@@ -208,6 +210,8 @@ func _start() -> void:
 		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
+		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
 	var decisions: DecisionLog
 	if _decision_path != "":
@@ -334,6 +338,8 @@ func _on_unit_died(u, killer) -> void:
 				_tower_deaths += 1
 				break
 	elif u.is_monster and kc != null:
+		if _first_camp < 0.0 and not (u is SalvageDrone):
+			_first_camp = Game.match_time
 		_monsters[kc] = int(_monsters.get(kc, 0)) + 1
 		if u is SalvageDrone:
 			_drone_kills[kc.team] += 1
@@ -612,6 +618,9 @@ func _report(wall_s: float) -> String:
 		"rosters": _rosters(),
 		"inventories": _inventories(),
 		"kills": _kills.slice(0, nt),
+		"koi_log": _koi_log,
+		"first_camp_kill_s": _first_camp,
+		"kill_times": _kill_log.map(func(k): return snappedf(k.t, 1.0)),
 		"deaths_by": deaths_by,
 		"stray_credited": _stray_credited.slice(0, nt),
 		"skirmishes": _fights.size(),

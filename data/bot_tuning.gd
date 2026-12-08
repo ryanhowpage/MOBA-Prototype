@@ -422,3 +422,10 @@ static func _set_value(r: BotTuning, key: String, value: String) -> bool:
 	else:
 		r.set(key, value.to_int() if cur is int else value.to_float())
 	return true
+
+@export_group("Prism Koi")
+@export var koi_rally_lead := 5.0
+@export var koi_join_radius := 25.0
+@export var koi_min_hp := 0.5
+@export var koi_danger_radius := 12.0
+@export var koi_far_detour := 25.0
