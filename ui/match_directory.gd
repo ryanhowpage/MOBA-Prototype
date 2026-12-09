@@ -39,7 +39,7 @@ func _ready() -> void:
 	create.text = "Create Match"
 	create.pressed.connect(func(): create_pressed.emit())
 	actions.add_child(create)
-	unavailable.text = "This Server Lists No Matches. Join Connects To The Port Below."
+	unavailable.text = "Match Directory Unavailable. Use Direct Connect / Host (LAN) To Join By Address And Port."
 	unavailable.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(unavailable)
 	panel.hide()

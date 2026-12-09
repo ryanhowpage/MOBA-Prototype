@@ -9,7 +9,7 @@ extends Node
 ## the offline champion select appears.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-const PORT := 7801
+var _port := 7801
 
 var _failures := 0
 
@@ -65,7 +65,11 @@ func _run() -> void:
 		_finish()
 		return
 	menu._show_join()
-	menu._port.value = PORT
+	menu._direct_toggle.button_pressed = true
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			_port = int(arg.trim_prefix("--port="))
+	menu._port.value = _port
 	menu._name.text = "MenuSmoke"
 	menu._on_host()
 	_check(menu._net.hosted_pid > 0, "host startup begins before Back")
@@ -113,9 +117,9 @@ func _run() -> void:
 		_check(back, "leaving returns to the main menu")
 		await _wait(0.5)
 		var probe := ENetMultiplayerPeer.new()
-		var port_free := probe.create_server(PORT, 1) == OK
+		var port_free := probe.create_server(_port, 1) == OK
 		probe.close()
-		_check(net.hosted_pid == 0 and port_free, "the hosted server is stopped (port %d is free again, was pid %d)" % [PORT, pid])
+		_check(net.hosted_pid == 0 and port_free, "the hosted server is stopped (port %d is free again, was pid %d)" % [_port, pid])
 		_check(not net.is_client(), "we are disconnected")
 
 	menu = get_tree().current_scene
