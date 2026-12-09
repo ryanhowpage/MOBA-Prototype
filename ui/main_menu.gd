@@ -605,7 +605,7 @@ func _open_offline(id: String) -> void:
 			small = 3
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_champion = null
-	get_tree().change_scene_to_file(OFFLINE_SCENE)
+	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select")
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the
@@ -613,7 +613,7 @@ func _open_offline(id: String) -> void:
 func open_practice_range() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	Game.picked_champion = PracticeRange.last_pick
-	get_tree().change_scene_to_file(PRACTICE_SCENE)
+	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range")
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
@@ -824,11 +824,11 @@ func _on_lobby(info: Dictionary) -> void:
 	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
 		_status.text = "Joining The Match In Progress..."
 		return
-	get_tree().change_scene_to_file(LOBBY_SCENE)
+	MatchLoading.change(self, LOBBY_SCENE, "Match Lobby")
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
-	get_tree().change_scene_to_file(ONLINE_SCENE)
+	MatchLoading.change(self, ONLINE_SCENE, "Joining Match")
 
 
 func _on_rejected(reason: String) -> void:

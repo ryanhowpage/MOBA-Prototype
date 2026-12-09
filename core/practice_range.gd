@@ -67,10 +67,16 @@ func _start_match() -> void:
 	Game.world = self
 	Game.team_count = 2
 	Game.practice = self
+	var loading := _show_loading("Practice Range")
+	var rows := [[Game.picked_champion]]
+	loading.lineups(rows)
+	await loading.step(8, "Preparing Practice Range")
 	FxDirector.attach(self)
 	CombatText.attach(self)
 	_build_environment()
+	await loading.step(30, "Building Arena")
 	_build_arena()
+	await loading.step(54, "Preparing Training Dummies")
 
 	last_pick = Game.picked_champion
 	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE)
@@ -116,6 +122,8 @@ func _start_match() -> void:
 	panel = PracticePanel.new()
 	panel.practice = self
 	add_child(panel)
+	await loading.warm(rows)
+	_finish_loading(loading)
 	_started = true
 	# Settings (Esc) shows Leave Match and Quit To Desktop here too.
 	add_to_group(AudioSettings.LEAVE_GROUP)

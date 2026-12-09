@@ -109,10 +109,13 @@ func _boot() -> void:
 		return
 	Game.world = self
 	Game.spectating = watching
+	var loading := _show_loading(MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size)), str(net.lobby.get("map", ""))))
+	await loading.step(5, "Preparing Environment")
 	LeavePrompt.preload_menu()
 	FxDirector.attach(self, true)
 	var combat_text := CombatText.attach(self, true)
 	_build_environment()
+	await loading.step(25, "Building Map")
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
@@ -129,6 +132,27 @@ func _boot() -> void:
 	add_child(FogOverlay.new())
 	add_child(LastSeen.new())
 
+	var rows := []
+	if net.last_roster.is_empty():
+		for team in net.draft_state.get("teams", []):
+			var picks := []
+			for seat in team:
+				var path := str(seat.get("pick", ""))
+				if not path.is_empty():
+					picks.append(DedicatedServer.load_champion(path))
+			rows.append(picks)
+	for row in net.last_roster:
+		var team := int(row[1])
+		while rows.size() <= team:
+			rows.append([])
+		rows[team].append(DedicatedServer.load_champion(row[2]))
+	loading.lineups(rows)
+	await loading.step(62, "Preparing Teams")
+	await loading.warm(rows)
+	if not net.is_client():
+		_finish_loading(loading)
+		_back_to_menu("Disconnected From The Server.")
+		return
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
@@ -174,6 +198,7 @@ func _boot() -> void:
 		vote_box.net = net
 		vote_box.scene = self
 		add_child(vote_box)
+	_finish_loading(loading)
 	_started = true
 	if not net.replaying:
 		net.send_loaded()

@@ -75,7 +75,7 @@ func _ready() -> void:
 	add_child(_strip)
 	# Everything stamped at the start (the lobby and the welcome), then the match.
 	_feed_until(0.0)
-	get_tree().change_scene_to_file.call_deferred(CLIENT_SCENE)
+	MatchLoading.change.call_deferred(self, CLIENT_SCENE, "Loading Replay")
 
 
 func _exit_tree() -> void:
@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 		Engine.time_scale = 1.0
 		queue_free()
 		return
-	if not _paused:
+	if not _paused and Game.world is ClientWorld and Game.world._started:
 		# delta is already scaled by Engine.time_scale.
 		_time = minf(_time + delta, _length)
 		_feed_until(_time)
