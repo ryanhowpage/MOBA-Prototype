@@ -92,7 +92,13 @@ var _selection_row := HFlowContainer.new()
 var _swap_sides := Button.new()
 var _first_pick := Button.new()
 var _pick_info := Label.new()
-var _comp_info: Label
+## The series line under the competition row: game, score in team colors,
+## referee, password.
+var _comp_info: RichTextLabel
+## Tournament pick reserves, one per team in its color, under the turn banner.
+var _reserve_line: RichTextLabel
+## Local copies of each team's reserve, counted down between draft messages.
+var _reserve_left: Array = []
 ## Lobby settings row: map and team size (the leader can change them).
 var _settings_row: HBoxContainer
 var _map_pick: OptionButton
@@ -160,6 +166,11 @@ func _process(delta: float) -> void:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _time_left > 0.0:
 		_time_left = maxf(0.0, _time_left - delta)
+		_update_banner()
+	elif _reserve_team() >= 0:
+		# The turn clock ran out: the picking team's reserve drains instead.
+		var t := _reserve_team()
+		_reserve_left[t] = maxf(0.0, float(_reserve_left[t]) - delta)
 		_update_banner()
 	_update_hover()
 	var cd: float = net.lobby.get("countdown", -1.0) if net != null else -1.0
@@ -275,7 +286,14 @@ func _build() -> void:
 	_turn_label.name = "TurnLabel"
 	_turn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_turn_banner.add_child(_turn_label)
-	banner_row.add_child(_turn_banner)
+	# The pick reserves sit beside the pill, so the grid keeps its rows.
+	var banner_box := HBoxContainer.new()
+	banner_box.add_theme_constant_override("separation", 22)
+	banner_row.add_child(banner_box)
+	banner_box.add_child(_turn_banner)
+	_reserve_line = _rich_line(13)
+	_reserve_line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	banner_box.add_child(_reserve_line)
 	_watchers = DarkRelay.label("", 13)
 	_watchers.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_watchers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -467,11 +485,25 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_reset_series_btn.custom_minimum_size.y = 32
 	_reset_series_btn.pressed.connect(func() -> void: net.send_series_reset())
 	_comp_row.add_child(_reset_series_btn)
-	_comp_info = DarkRelay.label("", 13)
-	_comp_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_comp_info.custom_minimum_size.x = 150
-	_comp_info.add_theme_color_override("font_color", COL_DIM)
-	_comp_row.add_child(_comp_info)
+	# Team name boxes in the search box's style, so they read as fields.
+	for e in _name_edits:
+		var box := StyleBoxFlat.new()
+		box.bg_color = VoyagerSelectLayout.SEAT
+		box.border_color = VoyagerSelectLayout.BORDER
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(6)
+		box.content_margin_left = 10
+		box.content_margin_right = 8
+		e.add_theme_stylebox_override("normal", box)
+		e.add_theme_stylebox_override("read_only", box)
+		var focus := box.duplicate() as StyleBoxFlat
+		focus.border_color = VoyagerSelectLayout.TITLE
+		e.add_theme_stylebox_override("focus", focus)
+		e.add_theme_color_override("font_uneditable_color", e.get_theme_color("font_color"))
+		e.add_theme_color_override("font_placeholder_color", VoyagerSelectLayout.DIM)
+	# The series line sits on its own row under the controls.
+	_comp_info = _rich_line(14)
+	col.add_child(_comp_info)
 	col.add_child(_selection_row)
 	_selection_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	_selection_row.add_child(_pick_info)
@@ -480,6 +512,26 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_swap_sides.text = "Swap Sides"
 	_swap_sides.pressed.connect(func(): net.send_lobby_rules({"swap_sides": true}))
 	_first_pick.pressed.connect(func(): net.send_lobby_rules({"first_team": 1 - int(net.lobby.first_team)}))
+
+
+## A centered one-line rich text label (team names in their colors).
+func _rich_line(font_size: int) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_OFF
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_theme_font_size_override("normal_font_size", font_size)
+	r.add_theme_font_size_override("bold_font_size", font_size)
+	r.add_theme_color_override("default_color", COL_DIM)
+	r.visible = false
+	return r
+
+
+## `text` in team `t`'s color, bold.
+func _team_bb(t: int, text: String) -> String:
+	return "[b][color=#%s]%s[/color][/b]" % [VoyagerSelectLayout.team_color(t).lightened(0.25).to_html(false), text]
 
 
 func _send_team_names() -> void:
@@ -499,10 +551,12 @@ func _draw_comp() -> void:
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
 		var first_name := Game.team_name(int(net.lobby.first_team))
-		_pick_info.text = "%s drafts first" % first_name
+		_pick_info.text = "First Selection: %s drafts first" % first_name
+		_pick_info.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(int(net.lobby.first_team)).lightened(0.3))
 		_first_pick.text = "First Pick: %s" % first_name
 		_first_pick.visible = net.lobby.get("referee", false)
 		_swap_sides.visible = _first_pick.visible
+	_comp_info.visible = false
 	if not _comp_row.visible:
 		return
 	var admin := _is_leader()
@@ -523,19 +577,24 @@ func _draw_comp() -> void:
 		if not e.has_focus():
 			e.text = str(names[t]) if t < names.size() else ""
 	_reset_series_btn.visible = admin and int(c.get("series", 1)) > 1
-	var info := ""
-	if int(c.get("series", 1)) > 1:
+	var parts: Array = []
+	var series := int(c.get("series", 1))
+	if series > 1:
 		var wins: Array = c.get("series_wins", [0, 0, 0])
-		var parts: Array = []
+		var score: Array = []
 		for t in teams:
-			parts.append("%s %d" % [Game.team_name(t), int(wins[t])])
-		info = ("Series over: " if c.get("series_over", false) else "Series: ") + "  ".join(parts)
-	if c.get("password", false):
-		info += ("   ·   " if info != "" else "") + "password set"
+			score.append("%s %d" % [_team_bb(t, _team_title(t)), int(wins[t])])
+		var head := "Series over" if c.get("series_over", false) else "Game %d of Bo%d" % [int(c.get("games", 0)) + 1, series]
+		parts.append(head + "    " + "  –  ".join(score))
+	if c.get("fearless", false) and c.get("draft") == "tournament":
+		parts.append("Fearless")
 	var refs: Array = net.lobby.get("referees", [])
 	if not refs.is_empty():
-		info += ("   ·   " if info != "" else "") + "referee: " + ", ".join(refs)
-	_comp_info.text = info
+		parts.append("Referee: " + ", ".join(refs))
+	if c.get("password", false):
+		parts.append("Password set")
+	_comp_info.text = "[center]%s[/center]" % "      ·      ".join(parts)
+	_comp_info.visible = not parts.is_empty()
 
 
 func _team_box(team: int) -> Dictionary:
@@ -681,6 +740,7 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
+	_reserve_left = state.get("reserve", []).duplicate()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
 		# A Voyager chosen to ban must not carry over as the pick choice.
@@ -1039,6 +1099,8 @@ func _draw_turn_banner() -> void:
 		return
 	if secs > 0 and st.get("phase", "") in [Draft.PHASE_BAN, Draft.PHASE_PICK]:
 		text += "   ·   %d s" % secs
+	elif _reserve_team() >= 0:
+		text += "   ·   ON RESERVE"
 	_turn_label.text = text
 	_turn_label.add_theme_color_override("font_color", col.lightened(0.35))
 	var sb := StyleBoxFlat.new()
@@ -1051,6 +1113,37 @@ func _draw_turn_banner() -> void:
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
 	_turn_banner.add_theme_stylebox_override("panel", sb)
+
+
+## The team whose tournament pick reserve is draining now (its turn clock ran
+## out), or -1.
+func _reserve_team() -> int:
+	if net == null or _time_left > 0.0 or _phase() != DedicatedServer.PHASE_DRAFT:
+		return -1
+	var st := net.draft_state
+	if not st.get("tournament", false) or st.get("phase", "") != Draft.PHASE_PICK or st.get("pick_paused", false):
+		return -1
+	var t: int = st.get("picking_team", -1)
+	return t if t >= 0 and t < _reserve_left.size() and float(_reserve_left[t]) > 0.0 else -1
+
+
+## "Reserve  Team 1:44  ·  Team 2:00" under the turn banner in a tournament
+## draft; the team using its reserve now is marked.
+func _draw_reserves() -> void:
+	var st := net.draft_state
+	var show: bool = _phase() == DedicatedServer.PHASE_DRAFT and st.get("tournament", false) and not st.get("spire", false) and not _reserve_left.is_empty()
+	_reserve_line.visible = show
+	if not show:
+		return
+	var using := _reserve_team()
+	var parts: Array = []
+	for t in _reserve_left.size():
+		var secs := ceili(float(_reserve_left[t]))
+		var clock := "%d:%02d" % [secs / 60, secs % 60]
+		if t == using:
+			clock = "[color=#%s]%s in use[/color]" % [VoyagerSelectLayout.GOLD.to_html(false), clock]
+		parts.append("%s %s" % [_team_bb(t, _team_title(t)), clock])
+	_reserve_line.text = "Reserve    %s" % "      ".join(parts)
 
 
 func _banner_color(t: int) -> Color:
@@ -1131,7 +1224,12 @@ func _update_banner() -> void:
 	if net == null:
 		return
 	_draw_turn_banner()
-	_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
+	_draw_reserves()
+	var rt := _reserve_team()
+	if rt >= 0:
+		_header.show_time(float(_reserve_left[rt]), true)
+	else:
+		_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
 	var l := net.lobby
 	match _phase():
 		DedicatedServer.PHASE_LOBBY:
@@ -1169,11 +1267,6 @@ func _update_banner() -> void:
 			if st.get("pick_paused", false) and not st.active.is_empty():
 				var pending: Array = st.active[0]
 				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name
-			if st.get("tournament", false):
-				var reserves: Array = st.get("reserve", [])
-				for t in reserves.size():
-					var seconds := ceili(reserves[t])
-					_status.text += "   %s Reserve %d:%02d" % [_team_title(t), seconds / 60, seconds % 60]
 		DedicatedServer.PHASE_MATCH:
 			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)), str(l.get("map", "")))
 		DedicatedServer.PHASE_RESULTS:
