@@ -100,6 +100,7 @@ var _trace_next := 0.0
 ## Voyagers alive (two-team maps): what the team with the numbers does.
 var _trace_adv := 0.0
 ## Pushing: structures (towers, lane gates, core) each team lost, and when the first fell.
+var _towers_lost := [0, 0, 0]
 var _structures_lost := [0, 0, 0]
 var _first_structure := -1.0
 ## Fight quality: champion kills as {t, team (the killer's), pos}, structure
@@ -293,6 +294,8 @@ func _on_unit_died(u, killer) -> void:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
 	if u.is_structure and u.team >= 0 and u.team < 3:
+		if u is Tower:
+			_towers_lost[u.team] += 1
 		_structures_lost[u.team] += 1
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
@@ -640,6 +643,7 @@ func _report(wall_s: float) -> String:
 		"jungle_time": _jungle_time,
 		"activity_pct": _activity_pct(),
 		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
+		"towers_lost": _towers_lost.slice(0, nt),
 		"structures_lost": _structures_lost.slice(0, nt),
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,
