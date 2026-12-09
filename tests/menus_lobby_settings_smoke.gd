@@ -206,10 +206,12 @@ func _replays_esc() -> void:
 	await _frames(3)
 	var menu_scroll: ScrollContainer = menu._menu_center
 	var bar := menu_scroll.get_v_scroll_bar()
-	_check(bar.max_value > bar.page and menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu scrolls at 130%")
+	# The six-button menu may fit at 130%; if it doesn't, it must scroll.
+	var overflows: bool = bar.max_value > bar.page
+	_check(menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu fits the window or scrolls at 130%")
 	menu_scroll.scroll_vertical = 10000
 	await _frames(1)
-	_check(menu_scroll.scroll_vertical > 0, "Lower menu actions remain reachable")
+	_check(menu_scroll.scroll_vertical > 0 if overflows else get_viewport().get_visible_rect().encloses(menu._main_box.get_global_rect()), "Lower menu actions remain reachable")
 	get_window().content_scale_factor = old_factor
 	menu._show_join()
 	var saved := ConfigFile.new()

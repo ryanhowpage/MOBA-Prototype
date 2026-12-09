@@ -300,10 +300,21 @@ func _build() -> void:
 	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	_name_hint.visible = false
 	_join_box.add_child(_name_hint)
+	# The directory and hosting options sit on a dark panel so they read
+	# over the background video (the Voyager select's colors).
+	var matches_panel := PanelContainer.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(VoyagerSelectLayout.BG, 0.92)
+	panel_style.border_color = VoyagerSelectLayout.BORDER
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(8)
+	panel_style.set_content_margin_all(14)
+	matches_panel.add_theme_stylebox_override("panel", panel_style)
+	_join_box.add_child(matches_panel)
 	var scroll_matches := ScrollContainer.new()
-	scroll_matches.custom_minimum_size = Vector2(460, 260)
+	scroll_matches.custom_minimum_size = Vector2(460, 280)
 	scroll_matches.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_join_box.add_child(scroll_matches)
+	matches_panel.add_child(scroll_matches)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
@@ -317,6 +328,9 @@ func _build() -> void:
 		if not _connect.disabled:
 			_on_connect(spectate, match_name, port))
 	# Host game: map and team size, then the button.
+	var rule := HSeparator.new()
+	rule.add_theme_constant_override("separation", 10)
+	body.add_child(rule)
 	body.add_child(_caption("New Match: Map And Team Size"))
 	var host_row := HBoxContainer.new()
 	host_row.add_theme_constant_override("separation", 8)
