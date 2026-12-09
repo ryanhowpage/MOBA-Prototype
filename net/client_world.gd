@@ -31,10 +31,21 @@ const SNAP_DISTANCE := 6.0
 ## How quickly puppets catch up with the newest snapshot (1/s), used only
 ## until a unit has snapshots to interpolate between.
 const SMOOTHING := 18.0
-## Other units are drawn this many seconds behind the newest snapshot and
-## interpolated between snapshots, so uneven packet arrival doesn't show as
-## stutter. A few ticks at 60/s; one and a half at 30/s.
+## Other units are drawn at least this many seconds behind the newest
+## snapshot and interpolated between snapshots, so uneven packet arrival
+## doesn't show as stutter. A few ticks at 60/s; one and a half at 30/s.
 const INTERP_DELAY := 0.06
+## The same floor for spectators: nothing they do waits on it, so they get a
+## deeper cushion and units keep gliding through ordinary Wi-Fi hiccups.
+const SPECTATOR_INTERP_DELAY := 0.12
+## The draw delay grows past the floor to cover snapshots that arrive late
+## (the worst lateness seen lately, plus a tick), up to this many seconds:
+## less for players, who aim at what they see.
+const MAX_INTERP_DELAY := 0.15
+const SPECTATOR_MAX_INTERP_DELAY := 0.25
+## How quickly that remembered worst lateness fades (per second), so the
+## delay shrinks back once the connection steadies.
+const LATE_DECAY := 0.1
 ## How quickly a unit eases onto its interpolated position (1/s).
 const SOFTEN := 30.0
 ## Corrections to our predicted champion smaller than this are ignored:
@@ -90,6 +101,10 @@ var _rate := 60.0
 var _rate_from_tick := -1
 var _synced_tick := -1
 var _rate_from_usec := 0
+## The worst recent lateness of a new snapshot behind _clock, in ticks
+## (fading at LATE_DECAY), and the draw delay it sets, in ticks.
+var _late_peak := 0.0
+var _interp_ticks := -1.0
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -321,7 +336,7 @@ func _process(delta: float) -> void:
 	_update_ping_label(delta)
 	if _clock >= 0.0:
 		_clock += render_delta * _rate
-	var render_tick := _clock - INTERP_DELAY * _rate
+	var render_tick := _clock - _interp_delay_ticks(render_delta)
 	var k_soft := 1.0 - exp(-SOFTEN * render_delta)
 	for id in _targets:
 		var u = _units.get(id)
@@ -863,7 +878,34 @@ func _sync_clock(tick: int) -> void:
 	if _clock < 0.0 or absf(tick - _clock) > _rate * 0.5:
 		_clock = float(tick)
 	else:
-		_clock += (tick - _clock) * 0.02
+		# Track the early edge of arrivals: an early snapshot pulls the clock
+		# up, a late one only a hair back (a burst of late snapshots after a
+		# stall used to drag the clock back several ticks in one frame, and
+		# every unit froze, then lurched). Lateness goes to _late_peak, which
+		# the draw delay covers.
+		_late_peak = maxf(_late_peak, _clock - tick)
+		_clock += (tick - _clock) * (0.05 if tick > _clock else 0.002)
+
+
+## How far behind _clock to draw other units, in ticks: the floor, or enough
+## to cover the late snapshots seen lately. It eases toward that target a
+## little each frame (the units play a touch slower or faster meanwhile)
+## instead of jumping, which would itself read as a hitch.
+func _interp_delay_ticks(render_delta: float) -> float:
+	var watching := Game.spectating and not (net != null and net.replaying)
+	var floor_s := SPECTATOR_INTERP_DELAY if watching else INTERP_DELAY
+	var cap_s := SPECTATOR_MAX_INTERP_DELAY if watching else MAX_INTERP_DELAY
+	_late_peak *= exp(-LATE_DECAY * render_delta)
+	var target := clampf(_late_peak + 1.0, floor_s * _rate, cap_s * _rate)
+	if _interp_ticks < 0.0:
+		_interp_ticks = target
+	elif target > _interp_ticks:
+		# Grow fairly quickly (playback at most 25% slower meanwhile)...
+		_interp_ticks = move_toward(_interp_ticks, target, 0.25 * _rate * render_delta)
+	else:
+		# ...and shrink slowly (at most 5% faster).
+		_interp_ticks = move_toward(_interp_ticks, target, 0.05 * _rate * render_delta)
+	return _interp_ticks
 
 
 ## Records where the server had unit `id` at `tick`. Unchanged units are left
