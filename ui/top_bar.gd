@@ -5,7 +5,8 @@ extends Control
 ## which team leads in gold and by how much (the Tab scoreboard's totals).
 ## Read-only. With three teams (3v3v3) the clock and the gold lead sit on top
 ## and the teams share the row below it, blue, green and red, in the order
-## their bases sit on the map.
+## their bases sit on the map. When the teams carry tournament names
+## (Game.team_labels), each name hangs in a small tab under its side.
 
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
@@ -49,6 +50,7 @@ func _draw() -> void:
 	# Destroyed towers are freed, so remember the most each team has had.
 	for team in Game.teams():
 		_tower_peak[team] = maxi(_tower_peak[team], towers[team])
+	_draw_team_names(font)
 	if Game.team_count > 2:
 		_draw_three(font, kills, towers)
 		return
@@ -131,6 +133,39 @@ func _draw_three(font: Font, kills: Array, towers: Array) -> void:
 			draw_rect(r, col, false, 1.0)
 		if me != null and is_instance_valid(me) and me.team == team:
 			draw_line(Vector2(x0 + 12, 34), Vector2(x0 + col_w - 12, 34), Color(col, 0.7), 2.0)
+
+
+## Tournament team names in tabs under the bar, under each team's side (or
+## column with three teams). Nothing when every team has its default name.
+func _draw_team_names(font: Font) -> void:
+	var named := false
+	for team in Game.teams():
+		if Game.team_name(team) != Game.TEAM_NAMES[team]:
+			named = true
+	if not named:
+		return
+	var three := Game.team_count > 2
+	var order: Array = [Game.TEAM_BLUE, Game.TEAM_GREEN, Game.TEAM_RED] if three else [Game.TEAM_BLUE, Game.TEAM_RED]
+	var tab_w := size.x / 3.0 - 6.0 if three else size.x / 2.0 - 10.0
+	for slot in order.size():
+		var team: int = order[slot]
+		var col := Game.team_color(team)
+		var x: float
+		if three:
+			x = size.x / 3.0 * slot + 3.0
+		else:
+			x = 0.0 if slot == 0 else size.x - tab_w
+		var r := Rect2(x, size.y + 2.0, tab_w, 22.0)
+		var sb := DarkRelay.panel_style(Color(col, 0.6), 1, 8)
+		sb.corner_radius_top_left = 0
+		sb.corner_radius_top_right = 0
+		draw_style_box(sb, r)
+		var align := HORIZONTAL_ALIGNMENT_CENTER if three else (HORIZONTAL_ALIGNMENT_LEFT if slot == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		var label_text := Game.team_name(team)
+		var fs := 13
+		while fs > 9 and font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tab_w - 16.0:
+			fs -= 1
+		_outlined(font, Vector2(x + 8.0, size.y + 18.0), label_text, fs, col.lightened(0.35), tab_w - 16.0, align)
 
 
 func _outlined(font: Font, pos: Vector2, s: String, fs: int, col: Color, w: float, align: HorizontalAlignment) -> void:
