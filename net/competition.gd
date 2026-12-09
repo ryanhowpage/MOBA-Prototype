@@ -32,7 +32,8 @@ extends RefCounted
 ## tournament best-of-three and best-of-five series). Held seats remain human.
 ## Referees can remake before three minutes and the first kill, or at any
 ## time for a game-breaking bug. A referee may also set a winner.
-## --admin-password=Y, --results-dir=PATH (default user://results).
+## --admin-password=Y, --results-dir=PATH (default user://results), --build-check
+## (refuse mismatched builds in tournament lobbies; the event server).
 
 const FORMAT_STANDARD := "standard"
 const FORMAT_TOURNAMENT := "tournament"
@@ -78,6 +79,10 @@ var pause_elapsed := 0.0
 var resume_left := -1.0
 var pauses_used: Array = [0, 0, 0]
 var pause_seconds_used: Array = [0.0, 0.0, 0.0]
+## --build-check (the event server): tournament lobbies refuse clients whose
+## build or game data differs from the server's. Off on DEV and LIVE, where a
+## lobby leader can switch to Tournament to try the format.
+var require_event_build := false
 
 
 ## Applies one server option. Returns true if it was ours.
@@ -93,6 +98,8 @@ func read_arg(key: String, value: String) -> bool:
 			_fearless_override = key == "fearless"
 		"pauses":
 			pauses_always = true
+		"build-check":
+			require_event_build = true
 		"series":
 			var n := value.to_int()
 			series_length = n if n in SERIES_LENGTHS else 1
