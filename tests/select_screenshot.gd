@@ -59,7 +59,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
 	var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
-	print("INFO  window %s, %d card columns, %d rows shown, bot pickers %s" % [screen.size, select._grid.columns, select._visible_rows, "stacked" if select._bots_stacked else "side by side"])
+	print("INFO  window %s, %d card columns, %d rows shown" % [screen.size, select._grid.columns, select._visible_rows])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
 	_check(screen.encloses(right_lane.get_global_rect()), "5v5: the last red lane picker is inside the window (%s)" % right_lane.get_global_rect())
 	_check(screen.encloses(select._grid_scroll.get_global_rect()), "the Voyager window is inside the window (%s)" % select._grid_scroll.get_global_rect())
