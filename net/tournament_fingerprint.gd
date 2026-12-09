@@ -7,10 +7,13 @@ static var _identity: PackedStringArray
 
 
 static func revision() -> String:
+	# GitHub Actions names the commit it checked out; use it when git can't
+	# be asked from inside Godot (seen on the Windows runner).
+	var ci := OS.get_environment("GITHUB_SHA").strip_edges().to_lower()
 	var out: Array = []
 	var dir := ProjectSettings.globalize_path("res://")
 	if OS.execute("git", ["-C", dir, "rev-parse", "--verify", "HEAD"], out) != 0 or out.is_empty():
-		return ""
+		return ci if ci.length() == 40 and ci.is_valid_hex_number() else ""
 	var sha := str(out[0]).strip_edges().to_lower()
 	return sha if sha.length() == 40 and sha.is_valid_hex_number() else ""
 

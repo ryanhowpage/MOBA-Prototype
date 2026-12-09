@@ -184,6 +184,8 @@ jobs:
           tail -5 export.log
           test -s "$OUT/$EXE"
           ls -l "$OUT"
+          # The tournament join check compares this with the server build's line.
+          timeout 120 ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --main-pack "$OUT/$EXE" --script "$GITHUB_WORKSPACE/tools/ci/print_fingerprint.gd" 2>&1 | grep "^Fingerprint" || true
 
       - name: Upload the export log
         if: failure()

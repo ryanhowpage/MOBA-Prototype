@@ -36,6 +36,8 @@ extends RefCounted
 ## (refuse mismatched builds in tournament lobbies; the event server).
 
 const FORMAT_STANDARD := "standard"
+## Referee password bundled by the export plugin (DEV server only).
+const ADMIN_FILE := "res://server_admin.cfg"
 const FORMAT_TOURNAMENT := "tournament"
 const FORMATS := [FORMAT_STANDARD, FORMAT_TOURNAMENT]
 const SERIES_LENGTHS := [1, 3, 5]
@@ -139,6 +141,16 @@ static func clean_name(raw: String) -> String:
 	while "  " in out:
 		out = out.replace("  ", " ")
 	return out.strip_edges().left(MAX_NAME_LENGTH).strip_edges()
+
+
+## Applies the referee password baked into this build (the DEV server's
+## export reads it from a repository secret), unless --admin-password set one.
+func load_bundled_admin_password() -> void:
+	if admin_password != "" or not FileAccess.file_exists(ADMIN_FILE):
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(ADMIN_FILE) == OK:
+		admin_password = str(cfg.get_value("server", "admin_password", ""))
 
 
 ## Who may join: "" for a player or spectator, "admin" for a referee, or
