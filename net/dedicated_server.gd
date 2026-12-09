@@ -3469,7 +3469,7 @@ func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
 	if TournamentFingerprint.matches(TournamentFingerprint.identity(), build, data_hash):
 		_verified_builds[peer_id] = true
 		return true
-	if not _tournament():
+	if not _tournament() or not comp.require_event_build:
 		return true
 	_reject.rpc_id(peer_id, "Tournament build or game data differs. Install the matching event build.")
 	get_tree().create_timer(0.5).timeout.connect(func() -> void:
