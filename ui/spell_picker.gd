@@ -26,6 +26,8 @@ var champion_class := ""
 
 ## One OptionButton per key (D, F); item i is Spells.all()[i].
 var _slot_picks: Array = []
+## False hides the "Suggested" button (the dropdowns still mark the suggested pair).
+var show_suggested := true
 var _use_hint: Button
 
 
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_use_hint.focus_mode = Control.FOCUS_NONE
 	_use_hint.add_theme_font_size_override("font_size", 13)
 	_use_hint.pressed.connect(func() -> void: _set_ids(Spells.default_ids(champion_class)))
+	_use_hint.visible = show_suggested
 	if hint_below:
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER

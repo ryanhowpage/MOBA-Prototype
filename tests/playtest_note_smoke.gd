@@ -25,7 +25,7 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
-	get_tree().root.size = Vector2i(1600, 900)
+	get_tree().root.size = Vector2i(1280, 720)
 	get_tree().create_timer(90.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
@@ -99,7 +99,17 @@ func _run() -> void:
 	champ.ranks["q"] = 1
 	await _frames(5)
 
-	hud._set_help_expanded(true)
+	_check(_feed_has(hud, "Playtest: press") == BuildChannel.is_dev(), "only the DEV client shows the first-match playtest notice")
+	hud._show_basics()
+	await _frames(2)
+	_check(hud._help.get_line_count() == 3 and "Basics" in hud._help.text, "Basics fits in three lines at 1280x720")
+	hud._basics_tween.custom_step(59.0)
+	_check("Basics" in hud._help.text, "Basics stays visible for the first minute")
+	hud._basics_tween.custom_step(1.5)
+	_check(hud._help.text.replace(" ", " ") == "F2: Controls", "Basics fades to the folded hint")
+	hud._show_basics()
+	await _key(KEY_F2)
+	_check(hud._basics_tween == null and hud._help_expanded, "F2 dismisses Basics and opens all controls")
 	_check("F3: send a playtest note" in hud._help.text.replace(" ", " "), "the controls reminder names F3")
 
 	await _key(KEY_F3)
@@ -184,3 +194,10 @@ func _run() -> void:
 		get_tree().change_scene_to_file("res://menu.tscn")
 		await _frames(10)
 		_check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "leaving the match frees the mouse")
+
+	# A second match in the same process keeps the F2 preference and skips the DEV notice.
+	get_tree().change_scene_to_file("res://main.tscn")
+	await _frames(10)
+	var next_hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0]
+	_check(next_hud._help_expanded and next_hud._basics_tween == null, "the next match restores the F2 preference")
+	_check(not _feed_has(next_hud, "Playtest: press"), "the next match skips the playtest notice")

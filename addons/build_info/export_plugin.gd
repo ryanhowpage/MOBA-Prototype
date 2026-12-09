@@ -24,6 +24,9 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 		push_warning("Build info: git not found, the menu will show commit \"unknown\".")
 	var cfg := ConfigFile.new()
 	cfg.set_value("build", "commit", hash)
+	var fingerprint = preload("res://net/tournament_fingerprint.gd")
+	cfg.set_value("build", "revision", fingerprint.revision())
+	cfg.set_value("build", "source_sha256", fingerprint.source_digest())
 	cfg.set_value("build", "exported", Time.get_datetime_string_from_system(true))
 	add_file(BuildInfo.FILE, cfg.encode_to_text().to_utf8_buffer(), false)
 	print("Build info: commit %s" % hash)
@@ -42,3 +45,11 @@ func _bundle_feedback_config(features: PackedStringArray) -> void:
 		return
 	add_file("res://feedback.cfg", FileAccess.get_file_as_bytes(src), false)
 	print("Feedback: bundled feedback.cfg from %s, so bug reports reach Discord." % src)
+
+
+## Keep gameplay definitions readable in the pack so the join check hashes
+## the files the engine actually loads, on every export platform.
+func _export_file(path: String, _type: String, _features: PackedStringArray) -> void:
+	if path.begins_with("res://data/") and path.get_extension() in ["gd", "tres"]:
+		add_file(path, FileAccess.get_file_as_bytes(path), false)
+		skip()

@@ -58,6 +58,13 @@ func _run() -> void:
 	_check(is_equal_approx(env.glow_intensity, 0.9) and is_equal_approx(env.glow_hdr_threshold, 1.0), "glow is unchanged, so effects bloom the same")
 	var suns := get_tree().root.find_children("*", "DirectionalLight3D", true, false)
 	_check(suns.size() >= 1 and is_equal_approx(suns[0].light_energy, 1.05), "key light is 1.05 (was 0.85)")
+	if not suns.is_empty():
+		var previous := Display.shadow_quality
+		Display.set_shadow_quality(0)
+		_check(not suns[0].shadow_enabled, "Off disables match shadows")
+		Display.set_shadow_quality(1)
+		_check(suns[0].shadow_enabled, "Low enables match shadows")
+		Display.set_shadow_quality(previous)
 	_check(env.adjustment_enabled and is_equal_approx(env.adjustment_brightness, 1.0), "default brightness is 100%")
 	Display.set_brightness(1.25)
 	_check(is_equal_approx(env.adjustment_brightness, 1.25), "the match follows the Brightness setting at once")

@@ -33,6 +33,12 @@ func _shot(file: String) -> void:
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("%s_%dx%d.png" % [file.get_basename(), sz.x, sz.y]))
 
 
+## A control's rect in window pixels (the select screen's layer is scaled).
+func _on_screen(select: CanvasLayer, c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	return Rect2(r.position * select.scale, r.size * select.scale)
+
+
 func _run() -> void:
 	reparent(get_tree().root)
 	Game.picked_champion = null
@@ -59,25 +65,26 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
 	var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
-	print("INFO  window %s, %d card columns, %d rows shown, bot pickers %s" % [screen.size, select._grid.columns, select._visible_rows, "stacked" if select._bots_stacked else "side by side"])
+	print("INFO  window %s, %d card columns, %d rows shown" % [screen.size, select._grid.columns, select._visible_rows])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
-	_check(screen.encloses(right_lane.get_global_rect()), "5v5: the last red lane picker is inside the window (%s)" % right_lane.get_global_rect())
-	_check(screen.encloses(select._grid_scroll.get_global_rect()), "the Voyager window is inside the window (%s)" % select._grid_scroll.get_global_rect())
+	_check(screen.encloses(_on_screen(select, right_lane)), "5v5: the last red lane picker is inside the window (%s)" % _on_screen(select, right_lane))
+	_check(screen.encloses(_on_screen(select, select._grid_scroll)), "the Voyager window is inside the window (%s)" % _on_screen(select, select._grid_scroll))
 	var start: Control = select.find_children("*", "Button", true, false).filter(func(b): return b.text.begins_with("Start"))[0]
-	_check(screen.encloses(start.get_global_rect()), "Start is inside the window (%s)" % start.get_global_rect())
+	_check(screen.encloses(_on_screen(select, start)), "Start is inside the window (%s)" % _on_screen(select, start))
 	var lane: OptionButton = select._bot_controls[1][0]["lane"]
 	_check(lane.is_visible_in_tree(), "5v5: lane pickers are visible")
-	_check(screen.encloses(lane.get_global_rect()), "5v5: lane pickers are inside the window (%s in %s)" % [lane.get_global_rect(), screen])
+	_check(screen.encloses(_on_screen(select, lane)), "5v5: lane pickers are inside the window (%s in %s)" % [_on_screen(select, lane), screen])
 	var champ: OptionButton = select._bot_controls[0][1]["champ"]
-	_check(screen.encloses(champ.get_global_rect()), "5v5: bot Voyager pickers are inside the window")
-	var win: Rect2 = select._grid_scroll.get_global_rect()
-	_check(win.size.y < 300.0, "the Voyager window is compact (%.0f px tall)" % win.size.y)
+	_check(screen.encloses(_on_screen(select, champ)), "5v5: bot Voyager pickers are inside the window")
+	var win: Rect2 = _on_screen(select, select._grid_scroll)
+	var board_width: float = select._root.size.x * select.scale.x
+	_check(board_width <= screen.size.x + 1.0, "the layout fits the window width (%.0f of %.0f px)" % [board_width, screen.size.x])
 	var last: Control = select._cards[select._cards.size() - 1]
 	select._select(select._cards.size() - 1)
 	for f in 3:
 		await get_tree().process_frame
-	win = select._grid_scroll.get_global_rect()
-	_check(win.encloses(last.get_global_rect()), "picking the last Voyager scrolls it into view")
+	win = _on_screen(select, select._grid_scroll)
+	_check(win.encloses(_on_screen(select, last)), "picking the last Voyager scrolls it into view")
 	await _shot("select_5v5_scrolled.png")
 	# The dropdowns list icons with names: open a spell list and a bot's champion list.
 	var spell_pick: OptionButton = select._spell_picker._slot_picks[0]
@@ -96,5 +103,25 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _shot("select_5v5_bot_list.png")
 	bot_pick.get_popup().hide()
+	# The Delta: three teams of three.
+	for i in select._mode_pick.item_count:
+		if int(select._mode_pick.get_item_metadata(i)) == ChampionSelect.MODE_DELTA:
+			select._mode_pick.select(i)
+			select._mode_pick.item_selected.emit(i)
+	for f in 5:
+		await get_tree().process_frame
+	await _shot("select_delta.png")
+	_check(select._root.size.x * select.scale.x <= screen.size.x + 1.0, "The Delta: the layout fits the window width")
+	# The Spire: the personal pool of three big cards.
+	select._mode_pick.select(0)
+	select._mode_pick.item_selected.emit(0)
+	for f in 3:
+		await get_tree().process_frame
+	select._open_spire()
+	for f in 8:
+		await get_tree().process_frame
+	await _shot("select_spire.png")
+	_check(select._spire_panel._choices.get_child_count() > 0, "The Spire: the pool cards show")
+	_check(select._root.size.x * select.scale.x <= screen.size.x + 1.0, "The Spire: the layout fits the window width")
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

@@ -26,26 +26,26 @@ extends CanvasLayer
 
 signal confirmed(pick: ChampionData, team_size: int)
 
+const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
-const CARD_SIZE := Vector2(226, 0)
+const CARD_SIZE := Vector2(112, 0)
 ## Side of the portrait on each card.
-const CARD_PORTRAIT := 64
+const CARD_PORTRAIT := 38
+## The layout is drawn for a 1600x900 window and scaled to the real window
+## (never below MIN_SCALE), so every size matches the approved mockup.
+const DESIGN_SIZE := Vector2(1600, 900)
+const MIN_SCALE := 0.8
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
-## Space kept free on each side of the Bots rows.
-const BOTS_MARGIN := 16.0
 ## Windows shorter than this get tighter gaps between sections.
 const SHORT_WINDOW_H := 800.0
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
 const BOT_PORTRAIT := 28
-## Width of a bot's champion dropdown.
-const BOT_PICK_W := 165.0
 ## Mode dropdown metadata for The Delta (3v3v3); team sizes are 1 and up.
 const MODE_DELTA := -3
-const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
@@ -78,27 +78,28 @@ var _team_size := 2
 ## Offline: the Bonded line (pair synergies your team would have). Online:
 ## the server's match in progress.
 var _lineup: RichTextLabel
-var _detail: RichTextLabel
+var _detail := preload("res://ui/voyager_select_detail.gd").new()
 var _start := Button.new()
 var _grid_scroll: ScrollContainer
 var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _col: VBoxContainer
-## Bot pickers stack champion over lane in narrow windows (see _layout()).
-var _bots_stacked := false
-## Measured width of the widest side-by-side Bots row (5v5, with lane
-## pickers), so _layout() stacks them when they would run off screen. 0 until
-## measured.
-var _bots_wide_w := 0.0
 ## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
 ## short window).
 var _visible_rows := GRID_VISIBLE_ROWS
+var _root: VBoxContainer
+var _bg: ColorRect
 ## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
 ## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
 ## copies them to Game when the match starts.
 var bot_champions: Array = [[], [], []]
 var bot_lanes: Array = [[], [], []]
-var _bots_box: VBoxContainer
+var _your_name: Label
+var _your_portrait: Control
+var _board := preload("res://ui/voyager_select_layout.gd").new()
+var _mode_status := DarkRelay.label("", 16)
+var _back := Button.new()
+var _header := preload("res://ui/voyager_select_header.gd").new()
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
 var _bot_controls: Array = [[], [], []]
 ## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
@@ -120,6 +121,7 @@ var _hover := -1
 var _hover_card: ChampionHoverCard
 
 
+const CARD = preload("res://ui/voyager_select_card.gd")
 const SpireDraft = preload("res://net/spire_draft.gd")
 const SpirePanel = preload("res://ui/spire_select.gd")
 var _spire: SpireDraft
@@ -186,78 +188,68 @@ func _index_of(d) -> int:
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = COL_BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = VoyagerSelectLayout.BG
+	add_child(_bg)
 
-	# Scrolls if a small window can't fit everything (bots, relics, Start).
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.add_child(center)
-
+	# Everything sits in _root, sized to the window divided by the layer's
+	# scale (see _layout): header, the three-column body, the bottom bar.
+	_root = VBoxContainer.new()
+	_root.add_theme_constant_override("separation", 0)
+	add_child(_root)
+	_root.minimum_size_changed.connect(_fit_root, CONNECT_DEFERRED)
+	var pad := MarginContainer.new()
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_left", 24)
+	pad.add_theme_constant_override("margin_right", 24)
+	pad.add_theme_constant_override("margin_top", 18)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	_root.add_child(pad)
 	var col := VBoxContainer.new()
 	_col = col
-	col.add_theme_constant_override("separation", 10)
-	center.add_child(col)
+	col.add_theme_constant_override("separation", 12)
+	pad.add_child(col)
 
-	var title := DarkRelay.label("Choose your Voyager", 32)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(title)
-	# Offline there is no hint line under the title; online it names the server.
-	if online:
-		var sub := DarkRelay.label("Online match on %s. Click or use the arrow keys to pick, Enter to join. Esc goes back." % server_name, 16)
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub.add_theme_color_override("font_color", COL_DIM)
-		col.add_child(sub)
+	col.add_child(_header)
+	_mode_status = _header.status
+	_header.mode_label.text = "Online Match on %s" % server_name if online else "Offline vs Bots"
+	_mode_status.text = "Pick your Voyager. Click a bot seat to set its Voyager and lane."
 
-	col.add_child(_filter)
+	col.add_child(_board)
+	_board.selection.add_child(_filter)
 	_filter.changed.connect(_apply_filter)
 	var row := GridContainer.new()
 	row.columns = mini(GRID_COLUMNS, maxi(1, _champions.size()))
-	row.add_theme_constant_override("h_separation", 10)
-	row.add_theme_constant_override("v_separation", 8)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	_grid_scroll = ScrollContainer.new()
 	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_grid_scroll.add_child(row)
-	var grid_center := CenterContainer.new()
-	grid_center.add_child(_grid_scroll)
-	col.add_child(grid_center)
+	_board.selection.add_child(_grid_scroll)
 	for i in _champions.size():
 		var card := _make_card(i, _champions[i])
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(card)
 		_cards.append(card)
 	_grid = row
+	_board.selection.add_child(_detail)
 
-	_detail = RichTextLabel.new()
-	_detail.bbcode_enabled = true
-	_detail.fit_content = true
-	_detail.scroll_active = false
-	_detail.custom_minimum_size = Vector2(1200, 72)
-	_detail.add_theme_font_size_override("normal_font_size", 16)
-	_detail.add_theme_font_size_override("bold_font_size", 18)
-	var detail_center := CenterContainer.new()
-	detail_center.add_child(_detail)
-	col.add_child(detail_center)
-
-	# Mode, spells and relics: dropdowns on one row that wraps in a narrow window.
-	var options := HFlowContainer.new()
-	options.alignment = FlowContainer.ALIGNMENT_CENTER
-	options.add_theme_constant_override("h_separation", 22)
-	options.add_theme_constant_override("v_separation", 6)
-	col.add_child(options)
+	# Bottom bar: mode, spells, relics, the bond line, then Start and Back.
+	var bar := PanelContainer.new()
+	bar.add_theme_stylebox_override("panel", VoyagerSelectLayout.bar_style())
+	_root.add_child(bar)
+	var options := HBoxContainer.new()
+	options.add_theme_constant_override("separation", 12)
+	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
 	mode_box.visible = not online
-	mode_box.add_theme_constant_override("separation", 6)
+	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
-	mode_box.add_child(DarkRelay.label("Mode", 16))
-	_mode_pick = _dropdown(190.0, "Team size and map")
+	mode_box.add_child(DarkRelay.label("Mode", 14, VoyagerSelectLayout.DIM))
+	_mode_pick = _dropdown(150.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
 		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
@@ -271,7 +263,7 @@ func _build() -> void:
 	_enemy_cd_box.text = "Enemy Cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
 	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
-	_enemy_cd_box.add_theme_font_size_override("font_size", 14)
+	_enemy_cd_box.add_theme_font_size_override("font_size", 13)
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
 	mode_box.add_child(_enemy_cd_box)
@@ -283,8 +275,9 @@ func _build() -> void:
 			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
 		_random_box = CheckBox.new()
 		_random_box.focus_mode = Control.FOCUS_NONE
-		_random_box.add_theme_font_size_override("font_size", 14)
+		_random_box.add_theme_font_size_override("font_size", 13)
 		_random_box.text = "Random Bot Voyagers"
+		_random_box.tooltip_text = "Bots play random Voyagers each match."
 		_random_box.button_pressed = random_bots
 		_random_box.toggled.connect(func(on: bool) -> void:
 			random_bots = on
@@ -292,20 +285,26 @@ func _build() -> void:
 				settings.set_value("bots", "random_voyagers", on)
 				settings.save(BOT_SETUP_CONFIG)
 			_refresh())
-		options.add_child(_random_box)
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
-	_spell_picker.button_width = 175.0
+	_spell_picker.button_width = 124.0
+	_spell_picker.show_suggested = false
+	_spell_picker.show_heading = false
+	var spells_label := DarkRelay.label("Spells", 14, VoyagerSelectLayout.DIM)
+	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	options.add_child(spells_label)
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
+	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	options.add_child(_spell_picker)
 	# Relay gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
 	_relic_row = HBoxContainer.new()
-	_relic_row.add_theme_constant_override("separation", 6)
+	_relic_row.add_theme_constant_override("separation", 8)
 	options.add_child(_relic_row)
-	_relic_row.add_child(DarkRelay.label("Relics", 16))
+	_relic_row.add_child(DarkRelay.label("Relics", 14, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(175.0, "Relic %d of your loadout" % (slot + 1))
+		var rp := _dropdown(124.0, "Relic %d of your loadout" % (slot + 1))
+		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
 			rp.add_icon_item(AbilityIcons.relic(r), r.display_name)
 			var at := rp.item_count - 1
@@ -315,136 +314,90 @@ func _build() -> void:
 		_relic_row.add_child(rp)
 		_relic_picks.append(rp)
 
-	_bots_box = VBoxContainer.new()
-	_bots_box.visible = not online
-	_bots_box.add_theme_constant_override("separation", 4)
-	var bots_center := CenterContainer.new()
-	bots_center.add_child(_bots_box)
-	col.add_child(bots_center)
-	_build_bots()
-
 	_lineup = RichTextLabel.new()
 	_lineup.bbcode_enabled = true
 	_lineup.fit_content = true
 	_lineup.scroll_active = false
-	_lineup.custom_minimum_size = Vector2(900, 0)
-	_lineup.add_theme_font_size_override("normal_font_size", 16)
-	_lineup.add_theme_font_size_override("bold_font_size", 16)
-	col.add_child(_lineup)
+	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_lineup.custom_minimum_size = Vector2(150, 0)
+	_lineup.add_theme_font_size_override("normal_font_size", 13)
+	options.add_child(_lineup)
+	var filler := Control.new()
+	filler.name = "Filler"
+	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_child(filler)
+	_lineup.visibility_changed.connect(func(): filler.visible = not _lineup.visible)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
-	_start.custom_minimum_size = Vector2(260, 48)
-	_start.add_theme_font_size_override("font_size", 20)
 	_start.focus_mode = Control.FOCUS_NONE
+	_start.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	VoyagerSelectLayout.style_button(_start, true)
 	_start.pressed.connect(_confirm)
-	var start_row := CenterContainer.new()
-	start_row.add_child(_start)
-	col.add_child(start_row)
+	options.add_child(_start)
+	_back.text = "Back  (Esc)"
+	_back.focus_mode = Control.FOCUS_NONE
+	_back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	VoyagerSelectLayout.style_button(_back, false)
+	_back.pressed.connect(_back_pressed)
+	options.add_child(_back)
+	for b: Control in [_mode_pick, _random_box, _enemy_cd_box]:
+		if b != null:
+			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_build_bots()
 	_hover_card = ChampionHoverCard.new()
 	_hover_card.hint = "Shift + scroll to see each ability"
-	add_child(_hover_card)
+	# Its own unscaled layer: it places itself in window pixels.
+	var hover_layer := CanvasLayer.new()
+	hover_layer.layer = layer + 1
+	add_child(hover_layer)
+	hover_layer.add_child(_hover_card)
 
 
-## Fits the screen to the window (1280x720 and up): as many card columns
-## as fit across (up to GRID_COLUMNS), bot pickers side by side or stacked,
-## and the champion window two rows tall, or one if the screen is short.
+## Fits the screen to the window (1280x720 and up). The screen is laid out
+## for DESIGN_SIZE and the layer is scaled to the window, so it always fills
+## it top to bottom like the mockup; the grid gets as many card columns as
+## fit (up to GRID_COLUMNS) and scrolls when there are more rows than room.
 ## Runs on start and whenever the window is resized.
 func _layout() -> void:
-	if _grid == null or _cards.is_empty():
+	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
+	var k := maxf(MIN_SCALE, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
+	scale = Vector2(k, k)
+	_fit_root()
+	if _grid == null or _cards.is_empty():
+		return
 	var gap_x: float = _grid.get_theme_constant("h_separation")
-	var card_w := 0.0
-	var card_h := 0.0
-	for c in _cards:
-		var m: Vector2 = c.get_combined_minimum_size()
-		card_w = maxf(card_w, m.x)
-		card_h = maxf(card_h, m.y)
-	var usable := win.x - 40.0 - 14.0
-	_grid.columns = clampi(int((usable + gap_x) / (card_w + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
-	_detail.custom_minimum_size.x = minf(1200.0, win.x - 60.0)
-	# Bot rows: champion and lane side by side, unless the measured row (or,
-	# before it is measured, about 280 px a slot) is wider than the window.
-	# (3v3v3 has three slots a team, so it fits side by side on narrower screens.)
-	var slots := MatchSetup.THREE_TEAM_SIZE if _three() else 5
-	var need := _bots_wide_w if _bots_wide_w > 0.0 else 120.0 + slots * 280.0
-	var stacked := not online and win.x < need + 2 * BOTS_MARGIN
-	if stacked != _bots_stacked:
-		_bots_stacked = stacked
-		_build_bots()
-		_refresh()
-	# Short windows (720p): tighter gaps between sections so Start stays on screen.
-	_col.add_theme_constant_override("separation", 6 if win.y < SHORT_WINDOW_H else 10)
-	_size_grid_window(card_w, card_h)
-	# Too tall for the window with two rows of cards: show one.
-	await get_tree().process_frame
-	var tall: float = _col.get_combined_minimum_size().y
-	var rows := _visible_rows
-	if _visible_rows > 1 and tall > win.y:
-		rows = 1
-	elif _visible_rows == 1 and tall + card_h + _grid.get_theme_constant("v_separation") <= win.y:
-		rows = GRID_VISIBLE_ROWS
-	if rows != _visible_rows:
-		_visible_rows = rows
-		_size_grid_window(card_w, card_h)
-
-
-## Sizes the champion window to the grid's width (plus the scroll bar) and
-## _visible_rows rows of cards, and keeps the picked card in view.
-func _size_grid_window(card_w: float, card_h: float) -> void:
-	var cols := _grid.columns
-	var rows := ceili(_cards.size() / float(cols))
-	var shown := mini(rows, _visible_rows)
-	var gap_x: float = _grid.get_theme_constant("h_separation")
-	var gap_y: float = _grid.get_theme_constant("v_separation")
-	_grid_scroll.custom_minimum_size = Vector2(cols * card_w + (cols - 1) * gap_x + (14.0 if rows > shown else 0.0), shown * card_h + (shown - 1) * gap_y)
+	var usable := win.x / k - 48.0 - 2.0 * VoyagerSelectLayout.SIDE_WIDTH - 40.0
+	if not _board.allies.visible:
+		usable += 2.0 * (VoyagerSelectLayout.SIDE_WIDTH + 20.0)
+	_grid.columns = clampi(int((usable - 14.0 + gap_x) / (CARD_SIZE.x + gap_x)), 1, mini(GRID_COLUMNS, _cards.size()))
+	_detail.fit_width(usable)
 	if _selected < _cards.size():
 		_grid_scroll.ensure_control_visible.call_deferred(_cards[_selected])
 
 
+## Keeps _root exactly the window's size in layout units. Called again when
+## its contents shrink, since a Control never shrinks back by itself.
+func _fit_root() -> void:
+	if _root == null:
+		return
+	_root.position = Vector2.ZERO
+	_root.size = get_viewport().get_visible_rect().size / scale.x
+	# Anchors don't follow the layer's scale: size the backdrop by hand.
+	_bg.position = Vector2.ZERO
+	_bg.size = _root.size
+
+
+## Mouse position in the layer's own (unscaled) coordinates.
+func _local_mouse() -> Vector2:
+	return get_viewport().get_mouse_position() / scale
+
+
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = CARD_SIZE
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var card := preload("res://ui/voyager_select_card.gd").build(d, CARD_SIZE, CARD_PORTRAIT, true)
 	card.gui_input.connect(_on_card_input.bind(i))
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(row)
-
-	# Head-and-shoulders portrait rendered from the Voyager's in-game model
-	# (tools/champion_portraits), over a backdrop in its own color.
-	var portrait := TextureRect.new()
-	portrait.texture = AbilityIcons.portrait(d)
-	portrait.custom_minimum_size = Vector2(CARD_PORTRAIT, CARD_PORTRAIT)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(portrait)
-
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(box)
-
-	var name_label := DarkRelay.label(d.display_name, 19)
-	box.add_child(name_label)
-	var cls := DarkRelay.label("%s · %s" % [d.class_and_style(), d.faction], 13)
-	cls.add_theme_color_override("font_color", COL_DIM)
-	box.add_child(cls)
-
-	# Abilities are on the hover card (scroll to step through), which keeps
-	# the cards short enough for the bot and relic rows to fit below.
-
-	var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
-	var stats := DarkRelay.label("%d HP  %d KIN  %s" % [int(d.max_hp), int(d.attack_damage), ranged], 12)
-	stats.add_theme_color_override("font_color", COL_DIM)
-	box.add_child(stats)
 	return card
 
 
@@ -464,7 +417,7 @@ func _apply_filter() -> void:
 		if first < 0 and _cards[i].visible:
 			first = i
 	_filter.empty.visible = first < 0
-	_start.disabled = first < 0
+	_start.disabled = first < 0 and not _is_spire_mode()
 	if first >= 0 and not _cards[_selected].visible:
 		_select(first)
 
@@ -487,7 +440,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
-	if k == KEY_LEFT:
+	if k == KEY_ESCAPE:
+		_back_pressed()
+	elif k == KEY_LEFT:
 		_step_visible(-1)
 	elif k == KEY_RIGHT:
 		_step_visible(1)
@@ -504,11 +459,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if _spire != null:
-		_spire_panel.show_time(_spire.time_left)
+		_header.show_time(_spire.time_left, true)
 		_spire.tick(delta)
 		return
 	var at := -1
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := _local_mouse()
 	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
 	for i in _cards.size():
 		if in_window and _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
@@ -519,11 +474,16 @@ func _process(delta: float) -> void:
 
 
 func _set_hover(i: int) -> void:
+	var previous := _hover
 	_hover = i
+	for index in [previous, i]:
+		if index >= 0 and index < _cards.size():
+			_cards[index].add_theme_stylebox_override("panel", CARD.style(index == _selected or index == i))
 	if i < 0:
 		_hover_card.show_for(null, Rect2())
 	else:
-		_hover_card.show_for(_champions[i], _cards[i].get_global_rect())
+		var r: Rect2 = _cards[i].get_global_rect()
+		_hover_card.show_for(_champions[i], Rect2(r.position * scale, r.size * scale))
 
 
 ## Shift + mouse wheel over a card steps through its passive and abilities
@@ -537,7 +497,8 @@ func _input(event: InputEvent) -> void:
 		_hover_card.cycle(-1)
 	else:
 		return
-	_hover_card.show_for(_champions[_hover], _cards[_hover].get_global_rect())
+	var r: Rect2 = _cards[_hover].get_global_rect()
+	_hover_card.show_for(_champions[_hover], Rect2(r.position * scale, r.size * scale))
 	get_viewport().set_input_as_handled()
 
 
@@ -546,12 +507,27 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 	var b := OptionButton.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.fit_to_longest_item = false
+	b.clip_text = true
 	b.custom_minimum_size = Vector2(width, 0)
 	b.tooltip_text = tip
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", 13)
 	b.add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_font_size_override("font_size", 14)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(1, 1, 1, 0.05) if state == "hover" else Color(0, 0, 0, 0)
+		sb.border_color = VoyagerSelectLayout.TITLE if state == "hover" else VoyagerSelectLayout.BORDER
+		if state == "focus":
+			sb.border_color = Color(0, 0, 0, 0)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(5)
+		sb.content_margin_left = 8
+		sb.content_margin_right = 6
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		b.add_theme_stylebox_override(state, sb)
+	b.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	return b
 
 
@@ -609,39 +585,45 @@ func _set_three_teams() -> void:
 	_layout()
 
 
-## The Bots rows: per team, one column per slot with a champion picker and,
-## on the 5v5 map, a lane picker (Top, Mid, Bottom or Jungle). "Auto" keeps
-## the roster's champion and the map's usual lane.
+## The team panels: your team on the left, the others stacked on the right.
+## Each seat shows a round portrait; each bot seat has a Voyager dropdown
+## and, on the 5v5 map, a lane dropdown (Top, Mid, Bottom or Jungle).
+## "Auto" keeps the roster's Voyager and the map's usual lane.
 func _build_bots() -> void:
-	if _bots_box == null:
-		return
-	for c in _bots_box.get_children():
-		c.queue_free()
+	if _random_box != null and _random_box.get_parent() != null:
+		_random_box.get_parent().remove_child(_random_box)
+	for column in [_board.allies, _board.opponents]:
+		for child in column.get_children():
+			column.remove_child(child)
+			child.queue_free()
 	_bot_controls = [[], [], []]
-	var lanes := _team_size >= 5 or _three()
+	var lanes := _team_size == 5 and not _three()
 	for team in _teams():
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		_bots_box.add_child(row)
-		var head := DarkRelay.label("%s bots" % Game.team_name(team), 16)
-		head.custom_minimum_size = Vector2(90, 0)
-		head.add_theme_color_override("font_color", Game.team_color(team).lightened(0.25))
-		row.add_child(head)
+		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
+		_board.place_team(team_box.panel, team == Game.TEAM_BLUE)
+		if team == Game.TEAM_BLUE and _three():
+			var note := DarkRelay.label("Three teams of three. Last team standing wins.", 12, VoyagerSelectLayout.DIM)
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			team_box.box.add_child(note)
+			team_box.box.move_child(note, 1)
+		if team == Game.TEAM_BLUE and _random_box != null:
+			team_box.box.add_child(_random_box)
 		for slot in _team_size:
-			var cell: BoxContainer = VBoxContainer.new() if _bots_stacked else HBoxContainer.new()
-			cell.add_theme_constant_override("separation", 2)
-			row.add_child(cell)
-			if team == Game.TEAM_BLUE and slot == 0:
-				var you := DarkRelay.label("You", 14)
-				you.custom_minimum_size = Vector2(BOT_PICK_W + (112 if lanes and not _bots_stacked else 0), 0)
-				you.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				cell.add_child(you)
+			var mine: bool = team == Game.TEAM_BLUE and slot == 0
+			var st := VoyagerSelectLayout.seat(mine)
+			team_box.seats.add_child(st.box)
+			if mine:
+				_your_portrait = st.portrait
+				_your_name = st.sub
+				st.name.text = "You"
 				_bot_controls[team].append(null)
 				continue
-			var champ_pick := _dropdown(BOT_PICK_W, "This bot's Voyager")
-			champ_pick.add_theme_font_size_override("font_size", 13)
-			# Portraits read better a little larger than spell and relic icons.
-			champ_pick.add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
+			st.name.text = "Bot %d" % (slot + 1)
+			st.sub.hide()
+			var champ_pick := _dropdown(110.0 if lanes else 150.0, "This bot's Voyager")
+			champ_pick.add_theme_font_size_override("font_size", 11)
+			# The button shows the name only; the list shows portraits.
+			champ_pick.add_theme_constant_override("icon_max_width", 16)
 			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
 			champ_pick.add_item("Auto")
 			for d in _champions:
@@ -649,22 +631,33 @@ func _build_bots() -> void:
 			var cur = bot_champions[team][slot]
 			champ_pick.select(_index_of(cur) + 1 if cur != null else 0)
 			champ_pick.item_selected.connect(_on_bot_champion.bind(team, slot))
-			cell.add_child(champ_pick)
-			var lane_pick := _dropdown(BOT_PICK_W if _bots_stacked else 110.0, "Where this bot plays")
-			lane_pick.add_theme_font_size_override("font_size", 13)
+			st.controls.show()
+			st.controls.add_child(champ_pick)
+			var lane_pick := _dropdown(92.0, "Where this bot plays")
+			lane_pick.add_theme_font_size_override("font_size", 11)
 			lane_pick.visible = lanes
 			var choices := _lane_choices(team)
 			var keys: Array = choices.keys()
 			for i in keys.size():
-				lane_pick.add_item("Lane: " + choices[keys[i]])
+				lane_pick.add_item("Lane: " + choices[keys[i]] if keys[i] == MatchSetup.LANE_AUTO else choices[keys[i]])
 				lane_pick.set_item_metadata(i, keys[i])
 				if keys[i] == bot_lanes[team][slot]:
 					lane_pick.select(i)
 			lane_pick.item_selected.connect(_on_bot_lane.bind(lane_pick, team, slot))
-			cell.add_child(lane_pick)
-			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick})
-		if lanes and not _bots_stacked:
-			_bots_wide_w = maxf(_bots_wide_w if team == Game.TEAM_RED else 0.0, row.get_combined_minimum_size().x)
+			st.controls.add_child(lane_pick)
+			# Name and dropdowns share the column right of the portrait; with a
+			# lane picker too, the dropdowns take the seat's full width below.
+			if lanes:
+				var col: Control = st.controls.get_parent()
+				col.remove_child(st.controls)
+				var wide := VBoxContainer.new()
+				wide.add_theme_constant_override("separation", 6)
+				var row: Control = st.box.get_child(0)
+				st.box.remove_child(row)
+				st.box.add_child(wide)
+				wide.add_child(row)
+				wide.add_child(st.controls)
+			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick, "portrait": st.portrait})
 
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
@@ -708,8 +701,12 @@ func _lane_choices(team: int) -> Dictionary:
 	return out
 
 
+func _is_spire_mode() -> bool:
+	return not online and not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
+
+
 func _confirm() -> void:
-	if not online and not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE:
+	if _is_spire_mode():
 		if _spire == null:
 			_open_spire()
 		return
@@ -719,23 +716,31 @@ func _confirm() -> void:
 	confirmed.emit(_champions[_selected], _team_size)
 
 
+func _back_pressed() -> void:
+	if _spire != null:
+		_close_spire()
+	else:
+		LeavePrompt.go_to_menu(get_tree())
+
+
 func _open_spire() -> void:
 	_spire = SpireDraft.new()
 	var solo_rules: DraftRules = preload("res://data/draft_rules.tres").duplicate()
 	solo_rules.final_time = 0.0
 	_spire.setup(solo_rules, 2, _team_size, _champions)
 	_spire.set_human(0, 0, true)
-	_col.hide()
 	_set_hover(-1)
+	for child in _board.selection.get_children():
+		child.hide()
+	_mode_pick.disabled = true
+	_start.hide()
+	_lineup.hide()
+	_board.allies.show()
+	_board.opponents.show()
 	_spire_panel = SpirePanel.new()
-	_spire_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_spire_panel)
-	var back := Button.new()
-	back.text = "Back"
-	_spire_panel.add_child(back)
-	back.pressed.connect(_close_spire)
+	_board.selection.add_child(_spire_panel)
 	_spire_panel.chosen.connect(func(path: String): _spire.lock(0, 0, load(path)))
-	_spire.changed.connect(func(): _spire_panel.display(_spire.state_for_seat(0, 0), 0, 0))
+	_spire.changed.connect(_display_spire)
 	_spire.finished.connect(func():
 		var picks := _spire.picks()
 		Game.picked_spire_lineup = picks.duplicate(true)
@@ -746,24 +751,53 @@ func _open_spire() -> void:
 	_spire.start()
 
 
+func _display_spire() -> void:
+	var state := _spire.state_for_seat(0, 0)
+	_spire_panel.display(state, 0, 0)
+	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
+	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
+	# The random-bots toggle lives in the Blue Team panel: keep it alive.
+	if _random_box != null and _random_box.get_parent() != null:
+		_random_box.get_parent().remove_child(_random_box)
+	for t in state.teams.size():
+		var column := _board.allies if t == 0 else _board.opponents
+		for old in column.get_children():
+			column.remove_child(old)
+			old.queue_free()
+		var team_box := VoyagerSelectLayout.team_panel(t, "%s Team" % Game.team_name(t))
+		column.add_child(team_box.panel)
+		for index in state.teams[t].size():
+			var seat: Dictionary = state.teams[t][index]
+			var mine: bool = t == 0 and index == 0
+			var st := VoyagerSelectLayout.seat(mine)
+			team_box.seats.add_child(st.box)
+			var pick := str(seat.get("pick", ""))
+			st.portrait.voyager = load(pick) if pick != "" else null
+			st.name.text = "You" if mine else "Bot"
+			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing from 3" if mine else "Choosing")
+
+
 func _close_spire() -> void:
 	_spire = null
 	_spire_panel.queue_free()
 	_spire_panel = null
-	_col.show()
+	_header.show_time(0, false)
+	_mode_pick.disabled = false
+	_start.show()
+	_header.mode_label.text = "Offline vs Bots"
+	for child in _board.selection.get_children():
+		if not child.is_queued_for_deletion():
+			child.show()
+	_build_bots()
+	_refresh()
+	_layout.call_deferred()
 
 
 func _refresh() -> void:
 	for i in _cards.size():
-		var on := i == _selected
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = COL_CARD.lightened(0.08) if on else COL_CARD
-		sb.border_color = _champions[i].color_tint if on else COL_BORDER
-		sb.set_border_width_all(4 if on else 1)
-		sb.set_corner_radius_all(14)
-		sb.corner_detail = 1
-		sb.set_content_margin_all(8)
-		_cards[i].add_theme_stylebox_override("panel", sb)
+		_cards[i].add_theme_stylebox_override("panel", CARD.style(i == _selected or i == _hover))
+	var map_id := MatchSetup.MAP_DELTA if _three() else MatchSetup.default_map(_team_size)
+	_header.title.text = "Voyager Select  ·  %s  ·  %s" % [MatchSetup.size_label(_team_size, map_id), MatchSetup.map_title(map_id)]
 	if _mode_pick != null:
 		var want := MODE_DELTA if _three() else _team_size
 		for i in _mode_pick.item_count:
@@ -782,21 +816,23 @@ func _refresh() -> void:
 	_spell_picker.show_ids(spell_ids)
 	_relic_row.visible = _team_size >= 5 and not _three() and not online
 	_sync_relic_picks()
-	var fc: Color = FACTION_COLORS.get(pick.faction, COL_DIM)
-	# Name and one-line blurb; the lore is in the tooltip, not a third line.
-	_detail.text = "[center][b]%s[/b], %s  [color=#%s](%s)[/color]\n%s[/center]" % [
-		pick.display_name, pick.title.to_lower() if pick.title != "" else pick.champion_class.to_lower(),
-		fc.to_html(false), pick.faction, pick.description]
-	_detail.tooltip_text = pick.lore
+	_detail.display(pick)
+	if is_instance_valid(_your_portrait):
+		_your_portrait.set("voyager", pick)
+		_your_name.text = "%s · %s" % [pick.display_name, pick.champion_class]
 	if online:
 		var humans: Array = lobby.get("humans", [0, 0])
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
 		return
-	var spire_mode := not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
-	_bots_box.visible = not spire_mode
+	var spire_mode := _is_spire_mode()
+	_start.disabled = not spire_mode and _filter.empty.visible
+	_board.allies.visible = not spire_mode
+	_board.opponents.visible = not spire_mode
 	_random_box.visible = not spire_mode
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
+	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _three() or _team_size != 5 else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
+	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
 		_lineup.visible = true
@@ -815,12 +851,26 @@ func _refresh() -> void:
 	_sync_bot_controls(Game.TEAM_RED, red)
 	if _three():
 		_sync_bot_controls(Game.TEAM_GREEN, lineups[Game.TEAM_GREEN])
+	var assigned := {}
+	if not random_bots:
+		for team in _teams():
+			for chosen in bot_champions[team].slice(0, _team_size):
+				if chosen != null:
+					assigned[chosen.resource_path] = true
+	for i in _cards.size():
+		var taken := assigned.has(_champions[i].resource_path)
+		_cards[i].modulate.a = 0.35 if taken else 1.0
+		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
 	# Who plays is in the Bots dropdowns; only the pair synergies get a line.
 	var bonds := PackedStringArray()
 	for syn in Synergies.bonds_for(blue):
 		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
 	_lineup.visible = not random_bots and not bonds.is_empty()
-	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color(1.0, 0.82, 0.35).to_html(false), ", ".join(bonds)]
+	var names := PackedStringArray()
+	for syn in Synergies.bonds_for(blue):
+		names.append(syn.display_name)
+	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color("FFD54F").to_html(false), ", ".join(names)]
+	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
 
 ## Shows the loadout in the three relic dropdowns.
@@ -834,6 +884,7 @@ func _sync_relic_picks() -> void:
 			if all_relics[j].id == id:
 				at = j
 		rp.select(at)
+		rp.icon = null  # Closed: just the colored name, as in the mockup.
 		var col: Color = all_relics[at].color if at >= 0 else COL_DIM
 		rp.add_theme_color_override("font_color", col)
 		rp.add_theme_color_override("font_hover_color", col.lightened(0.2))
@@ -849,6 +900,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		var c = _bot_controls[team][slot]
 		if c == null:
 			continue
+		c.portrait.voyager = null if random_bots else list[slot]
 		var b: OptionButton = c["champ"]
 		b.disabled = random_bots
 		if random_bots:

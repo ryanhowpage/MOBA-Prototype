@@ -53,6 +53,9 @@ func _process(_delta: float) -> void:
 			offset_top = -h / 2.0
 			offset_bottom = h / 2.0
 			size = Vector2(WIDTH, h)
+		var view := get_viewport_rect().size
+		pivot_offset = size * 0.5
+		scale = Vector2.ONE * minf(1.0, minf((view.x - 16.0) / WIDTH, (view.y - 16.0) / h))
 		queue_redraw()
 
 

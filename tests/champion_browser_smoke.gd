@@ -93,15 +93,11 @@ func _run() -> void:
 	if not menu is MainMenu:
 		_finish()
 		return
-	var labels := []
-	var buttons: Array = menu._main_box.find_children("*", "Button", true, false)
-	for b in buttons:
-		labels.append(b.text)
-	var at := labels.find("Voyagers")
-	_check(at >= 0, "the main menu has a Voyagers button (%s)" % ", ".join(labels))
-	_check(at > labels.find("Single Player") and at > labels.find("Multiplayer") and at < labels.find("Quit"),
-		"Voyagers sits after Single player and Multiplayer")
-	buttons[at].pressed.emit()
+	menu._collection_button.pressed.emit()
+	var buttons: Array = menu._collection_box.get_children()
+	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Back"],
+		"Collection opens the Voyager and item browsers")
+	buttons[0].pressed.emit()
 	await _wait(0.2)
 	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
 	_check(br != null and br.is_visible_in_tree(), "Voyagers opens the Voyager browser")

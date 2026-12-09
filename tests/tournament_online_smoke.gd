@@ -8,6 +8,7 @@ var _failures := 0
 var _net: DedicatedServer
 var _port := DedicatedServer.DEFAULT_PORT
 var _results_dir := ""
+var _orders_dir := ""
 var _rejected := ""
 var _drafts: Array = []
 var _welcomes := 0
@@ -22,7 +23,9 @@ func _start() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--port="):
 			_port = a.get_slice("=", 1).to_int()
-		elif a.begins_with("--results-dir="):
+		elif a.begins_with("--check-orders="):
+			_orders_dir = a.get_slice("=", 1)
+		if a.begins_with("--results-dir="):
 			_results_dir = a.get_slice("=", 1)
 	get_tree().create_timer(395.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
@@ -68,7 +71,22 @@ func _partner() -> void:
 func _run() -> void:
 	_check_event_rules()
 	PlayerProfile._cached = "Ref Player"
-	# Wrong password first.
+	# Keep the protocol and password valid; vary only the identity field.
+	var fingerprint = preload("res://net/tournament_fingerprint.gd")
+	var original: PackedStringArray = fingerprint.identity().duplicate()
+	_net.join_password = "pw"
+	for i in 2:
+		fingerprint._identity = original.duplicate()
+		fingerprint._identity[i] = "different"
+		_net.want_spectate = i == 1
+		_net.start_client("127.0.0.1", _port)
+		await _until(func(): return _rejected != "", 8.0)
+		_check(_rejected.contains("Tournament build") and _net.lobby.is_empty(), "tournament refuses mismatched player build or spectator data")
+		_net.leave()
+		await get_tree().create_timer(0.5).timeout
+		_rejected = ""
+	fingerprint._identity = original
+	_net.want_spectate = false
 	_net.join_password = "nope"
 	_net.start_client("127.0.0.1", _port)
 	await _until(func(): return _rejected != "", 8.0)
@@ -193,6 +211,8 @@ func _run() -> void:
 			_check(parsed is Dictionary and parsed.get("decided_by") == "referee" and parsed.fearless and parsed.used_voyagers[original_team].has(pilot.locked) and parsed.teams[0].name == "Comets" and parsed.draft.format == "tournament"
 				and parsed.teams[0].players.size() >= 1 and parsed.draft.picks.size() == int(_net.lobby.get("team_count", 2)) and parsed.teams.size() == parsed.draft.picks.size(),
 				"it names the teams, the draft and every player")
+	if _orders_dir != "":
+		_check_orders()
 	var duration := _net.final_match_seconds
 	_check(duration > 0.0, "match result includes the elapsed game time")
 	_net.leave()
@@ -210,6 +230,24 @@ func _run() -> void:
 		_check(shown and is_equal_approx(world._spec_hud._post_game.match_seconds, duration),
 			"the spectator results screen displays the completed match clock")
 	_finish()
+
+
+func _check_orders() -> void:
+	var saw_move := false
+	var saw_pause := false
+	var paired := false
+	for file in DirAccess.get_files_at(_orders_dir):
+		if not file.ends_with(".orders.jsonl"):
+			continue
+		var rows := FileAccess.get_file_as_string(_orders_dir.path_join(file)).strip_edges().split("\n")
+		var header = JSON.parse_string(rows[0])
+		paired = header is Dictionary and header.get("type") == "header" and FileAccess.file_exists(_orders_dir.path_join(header.replay))
+		for i in range(1, rows.size()):
+			var row = JSON.parse_string(rows[i])
+			if row is Dictionary and int(row.get("seq", -1)) == i:
+				saw_move = saw_move or (row.order == "move" and row.args.get("pos") == [0.0, 0.0])
+				saw_pause = saw_pause or (row.order == "pause" and row.args.get("on") == true)
+	_check(paired and saw_move and saw_pause, "paired server order log captures the player's movement and pause requests")
 
 
 func _check_event_rules() -> void:
