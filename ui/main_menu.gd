@@ -128,7 +128,7 @@ var _status: Label
 var _connect_left := -1.0
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
-var _menu_center: CenterContainer
+var _menu_center: ScrollContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
@@ -188,10 +188,15 @@ func _build() -> void:
 	var first_menu := not MenuSpaceFX.intro_played
 	_space = MenuSpaceFX.new()
 	add_child(_space)
+	_menu_center = ScrollContainer.new()
+	_menu_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_center.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu_center.follow_focus = true
+	add_child(_menu_center)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	_menu_center = center
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_menu_center.add_child(center)
 	add_child(_version_label())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
@@ -605,7 +610,7 @@ func _open_offline(id: String) -> void:
 			small = 3
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_champion = null
-	get_tree().change_scene_to_file(OFFLINE_SCENE)
+	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select", show_load_error)
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the
@@ -613,7 +618,7 @@ func _open_offline(id: String) -> void:
 func open_practice_range() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	Game.picked_champion = PracticeRange.last_pick
-	get_tree().change_scene_to_file(PRACTICE_SCENE)
+	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
@@ -652,6 +657,7 @@ func _open_feedback() -> void:
 
 
 func _show_main() -> void:
+	MatchLoading.cancel(self)
 	_cancel_connect()
 	_join_box.visible = false
 	_replay_box.visible = false
@@ -817,6 +823,8 @@ func _on_connected() -> void:
 ## The server seated us. Mid-match, `_welcome` follows straight away and
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
+	if _net != null and _net.replaying:
+		return
 	_connect_left = -1.0
 	_host_wait_left = -1.0
 	var ph: String = info.get("phase", "")
@@ -824,11 +832,13 @@ func _on_lobby(info: Dictionary) -> void:
 	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
 		_status.text = "Joining The Match In Progress..."
 		return
-	get_tree().change_scene_to_file(LOBBY_SCENE)
+	MatchLoading.change(self, LOBBY_SCENE, "Match Lobby", _fail)
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
-	get_tree().change_scene_to_file(ONLINE_SCENE)
+	if _net != null and _net.replaying:
+		return
+	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _fail)
 
 
 func _on_rejected(reason: String) -> void:
@@ -836,19 +846,26 @@ func _on_rejected(reason: String) -> void:
 
 
 func _on_disconnected() -> void:
+	MatchLoading.cancel(self)
 	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
 		_retry_hosted()
 	elif _join_box.visible:
 		_fail("Disconnected From The Server.")
 
 
+func show_load_error(message: String) -> void:
+	_status.text = message
+
+
 func _fail(message: String) -> void:
+	MatchLoading.cancel(self)
 	_cancel_connect()
 	_show_join()
 	_status.text = message
 
 
 func _cancel_connect() -> void:
+	MatchLoading.cancel(self)
 	_connect_left = -1.0
 	_host_wait_left = -1.0
 	if _net != null:

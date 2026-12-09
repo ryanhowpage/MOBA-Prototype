@@ -121,8 +121,8 @@ ONLINE: dict[str, list[dict]] = {
 	],
 	"tournament_online_smoke": [
 		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results"),
-		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
 	],

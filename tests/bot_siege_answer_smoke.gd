@@ -50,6 +50,7 @@ func _run() -> void:
 	check(bot != null and escort != null and tower != null, "mage, escort and outer tower are present")
 	if failures == 0:
 		await exercise(bot, escort, tower)
+		exercise_fight_wave(bot, escort)
 	print("Siege answer: %d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)
 
@@ -109,3 +110,49 @@ func exercise(bot: BotAI, escort: Champion, tower: Tower) -> void:
 	plan.update(bot._team_bots())
 	bot._ability_delay = 10.0
 	check(bot._try_answer_split(1.0) and bot.note == "answer_split_duel" and bot.enemy == escort, "the defender targets the lone weak escort")
+
+
+func exercise_fight_wave(bot: BotAI, foe: Champion) -> void:
+	var plan := BotTeamPlan.for_team(bot.champ.team)
+	var lane = Game.lanes[0]
+	var target = plan._front_structure(lane)
+	var wave := Minion.new()
+	wave.configure("melee", plan.team)
+	wave.lane = lane
+	Game.world.add_child(wave)
+	wave.process_mode = Node.PROCESS_MODE_DISABLED
+	var point: Vector3 = lane.team_point(plan.team, lane.team_progress(plan.team, target.global_position) - 5.0)
+	wave.global_position = point
+	var opponents: Array = []
+	for u in Game.units:
+		if u is Champion:
+			u.assist_marks.clear()
+			if u.team == plan.team:
+				place(u, point)
+				u.hp = u.max_hp
+			else:
+				place(u, u.spawn_point)
+				opponents.append(u)
+		elif u is Minion and u != wave:
+			u.global_position = Game.map_info[u.team]["fountain"]
+	check(not plan._pick_fight_wave(bot.tune), "a wave alone does not signal a won fight")
+	bot.champ.assist_marks[foe] = Game.match_time
+	check(plan._pick_fight_wave(bot.tune) and plan.push_lane == lane and plan.target_structure == target,
+			"allies push the structure in the wave's lane after defenders flee")
+	Game.team_systems.drone_timer = 1.0
+	plan._pick_objective(bot.tune)
+	check(plan.objective == "push", "the opening takes priority over gathering for drones")
+	wave.alive = false
+	check(not plan._pick_fight_wave(bot.tune), "losing the wave closes the opening")
+	wave.alive = true
+	bot.champ.assist_marks.clear()
+	foe.alive = false
+	foe.respawn_left = bot.tune.push_min_respawn + 1.0
+	check(plan._pick_fight_wave(bot.tune), "a defeated enemy also opens a wave-backed push")
+	foe.alive = true
+	bot.champ.assist_marks[foe] = Game.match_time
+	for defender in opponents:
+		place(defender, point)
+	# Both opponents are in allied sight at the wave. Rebuild visibility.
+	Game.vision.rebuild()
+	check(not plan._pick_fight_wave(bot.tune), "equal defenders close the opening")

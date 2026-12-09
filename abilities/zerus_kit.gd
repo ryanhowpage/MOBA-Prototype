@@ -363,7 +363,7 @@ func bot_should_crystallize(c) -> bool:
 	return false
 
 func bot_cast(c, enemy) -> bool:
-	if not is_instance_valid(enemy):
+	if not is_instance_valid(enemy) or not Game.can_see(c.team, enemy):
 		return false
 	var d := Game.flat_dist(c.global_position, enemy.global_position)
 	if c.zerus_form == "shroud":
@@ -389,9 +389,9 @@ func bot_cast(c, enemy) -> bool:
 				most = t
 		if enemy.is_champion and d <= c.abilities.Q.cast_range and (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
 			return true
+		if enemy.is_champion and d <= c.abilities.Q.cast_range:
+			most = enemy
 		if most != null and c.cast("Q", most.global_position):
-			return true
-		if d > c.attack_range and d <= c.abilities.W.field_reach and c.cast("W", enemy.global_position):
 			return true
 	return false
 

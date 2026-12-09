@@ -249,6 +249,12 @@ func _pick_objective(tune: BotTuning) -> void:
 					if d > best_d:
 						best_d = d
 						pos = structure.global_position
+	# An allied wave can use a short opening before a neutral objective.
+	elif _pick_fight_wave(tune):
+		if _pick_defense(tune):
+			objective = "defend_structure"
+		else:
+			objective = "push"
 	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or (ts.hauler.hp < ts.hauler.max_hp and Game.can_see(team, ts.hauler))):
 		objective = "hauler"
 		pos = ts.hauler.global_position
@@ -327,6 +333,61 @@ func team_size() -> int:
 		if is_instance_valid(u) and u.is_champion and u.team == team:
 			n += 1
 	return n
+
+
+## Prefer an allied wave within reach of the next structure after a fight.
+## Use only visible defenders and our own champions' recent combat marks.
+func _pick_fight_wave(tune: BotTuning) -> bool:
+	if Game.team_count != 2:
+		return false
+	var ahead := _alive_count(team, tune) > _alive_count(1 - team, tune)
+	var best_distance := INF
+	var best_lane = null
+	var best_target = null
+	for l in Game.lanes:
+		var target = _front_structure(l)
+		if target == null:
+			continue
+		var wave = null
+		var distance := INF
+		for u in Game.units:
+			if not (u is Minion and u.alive and u.team == team and u.lane == l):
+				continue
+			var d := Game.flat_dist(u.global_position, target.global_position)
+			if d <= tune.siege_range * 2.0 and d < distance:
+				distance = d
+				wave = u
+		if wave == null or distance >= best_distance:
+			continue
+		var allies := 0
+		var fought := false
+		for c in Game.units:
+			if not (c is Champion and c.alive and c.team == team and c.hp >= c.max_hp * tune.squad_min_hp):
+				continue
+			if Game.flat_dist(c.global_position, wave.global_position) > tune.siege_range:
+				continue
+			allies += 1
+			for attacker in c.assist_marks:
+				if is_instance_valid(attacker) and attacker.team != team and Game.match_time - float(c.assist_marks[attacker]) <= tune.push_hold_seconds:
+					fought = true
+		if allies < 2 or not (ahead or fought):
+			continue
+		var defenders := 0
+		for e in Game.visible_enemies_of(team):
+			if e.is_champion and e.alive and minf(Game.flat_dist(e.global_position, wave.global_position), Game.flat_dist(e.global_position, target.global_position)) <= tune.siege_range:
+				defenders += 1
+		if allies > defenders:
+			best_distance = distance
+			best_lane = l
+			best_target = target
+	if best_lane == null:
+		return false
+	if best_lane != push_lane or best_target != target_structure:
+		_push_since = Game.match_time
+	push_lane = best_lane
+	target_structure = best_target
+	pos = best_target.global_position
+	return true
 
 
 ## True (and sets the lane and target) when the team should group to push.
