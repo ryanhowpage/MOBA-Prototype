@@ -101,6 +101,9 @@ func _ready() -> void:
 	_boot.call_deferred()
 
 
+var _build_screen: MatchLoading
+
+
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
@@ -110,12 +113,18 @@ func _boot() -> void:
 	Game.world = self
 	Game.spectating = watching
 	var loading := _show_loading(MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size)), str(net.lobby.get("map", ""))))
-	await loading.step(5, "Preparing Environment")
+	_build_screen = loading
+	net.welcomed.connect(_on_welcomed)
+	net.disconnected.connect(_on_disconnected)
+	net.lobby_received.connect(_on_lobby)
+	if not await loading.step(5, "Preparing Environment"):
+		return
 	LeavePrompt.preload_menu()
 	FxDirector.attach(self, true)
 	var combat_text := CombatText.attach(self, true)
 	_build_environment()
-	await loading.step(25, "Building Map")
+	if not await loading.step(25, "Building Map"):
+		return
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
@@ -147,8 +156,10 @@ func _boot() -> void:
 			rows.append([])
 		rows[team].append(DedicatedServer.load_champion(row[2]))
 	loading.lineups(rows)
-	await loading.step(62, "Preparing Teams")
-	await loading.warm(rows)
+	if not await loading.step(62, "Preparing Teams"):
+		return
+	if not await loading.warm(rows):
+		return
 	if not net.is_client():
 		_finish_loading(loading)
 		_back_to_menu("Disconnected From The Server.")
@@ -157,23 +168,19 @@ func _boot() -> void:
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
+	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice}
 	net.effects_received.connect(_on_effects)
 	if combat_text != null:
-		net.combat_text_received.connect(func(data: PackedInt32Array) -> void:
-			combat_text.show_packed(data, func(id: int): return _units.get(id)))
+		var show_combat_text := func(data: PackedInt32Array) -> void:
+			combat_text.show_packed(data, func(id: int): return _units.get(id))
+		net.combat_text_received.connect(show_combat_text)
+		handlers[&"combat_text"] = show_combat_text
 	net.unit_died.connect(_on_died)
 	net.props_received.connect(_on_props)
-	net.notice_received.connect(func(text: String, col: Color) -> void:
-		if _hud != null:
-			_hud.notice(text, col)
-		elif _spec_hud != null:
-			_spec_hud.notice(text, col))
+	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
 	net.match_over.connect(_on_match_over)
-	net.welcomed.connect(_on_welcomed)
-	net.disconnected.connect(_on_disconnected)
-	net.lobby_received.connect(_on_lobby)
 
 	# Catch up on what arrived before this scene started. Our own champion
 	# first, so Game.player is set before anything checks it.
@@ -188,6 +195,15 @@ func _boot() -> void:
 		if _spec_hud != null and net.display_spectator_delay > 0.0 and not bool(net.lobby.get("referee", false)) \
 				and net.winner_team < 0:
 			_spec_hud.notice("Spectator delay is on: the match appears in %d s." % ceili(net.display_spectator_delay), DarkRelay.UI_LINE)
+	if not net.last_props.is_empty():
+		_on_props(net.last_props)
+	if not net.last_watch_state.is_empty():
+		_on_watch(net.last_watch_state)
+	if net.last_snapshot_tick or not net._private_whole.is_empty():
+		_on_snapshot(net.last_snapshot_tick, net._snap_rows.values(), net._private_whole)
+	for event in net.finish_world_load():
+		if handlers.has(event[0]):
+			handlers[event[0]].callv(event[1])
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	var banner := PauseBanner.new()
@@ -199,6 +215,7 @@ func _boot() -> void:
 		vote_box.scene = self
 		add_child(vote_box)
 	_finish_loading(loading)
+	_build_screen = null
 	_started = true
 	if not net.replaying:
 		net.send_loaded()
@@ -1773,17 +1790,34 @@ func _on_match_over(winner_team: int) -> void:
 
 
 ## The server started the next match and gave us a champion again.
+func _show_notice(text: String, col: Color) -> void:
+	if _hud != null:
+		_hud.notice(text, col)
+	elif _spec_hud != null:
+		_spec_hud.notice(text, col)
+
+
+func _cancel_build() -> void:
+	if is_instance_valid(_build_screen) and _build_screen.live():
+		_build_screen.cancelled = true
+		_finish_loading(_build_screen)
+		_build_screen = null
+
+
 func _on_welcomed(_champ_id: int, _team: int) -> void:
+	_cancel_build()
 	get_tree().reload_current_scene()
 
 
 ## After the results, the server goes back to the lobby for the next draft.
 func _on_lobby(info: Dictionary) -> void:
 	if info.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+		_cancel_build()
 		get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
 
 
 func _on_disconnected() -> void:
+	_cancel_build()
 	_back_to_menu("Lost Connection To The Server.")
 
 

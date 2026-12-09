@@ -605,7 +605,7 @@ func _open_offline(id: String) -> void:
 			small = 3
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_champion = null
-	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select")
+	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select", show_load_error)
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the
@@ -613,7 +613,7 @@ func _open_offline(id: String) -> void:
 func open_practice_range() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	Game.picked_champion = PracticeRange.last_pick
-	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range")
+	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
@@ -652,6 +652,7 @@ func _open_feedback() -> void:
 
 
 func _show_main() -> void:
+	MatchLoading.cancel(self)
 	_cancel_connect()
 	_join_box.visible = false
 	_replay_box.visible = false
@@ -817,6 +818,8 @@ func _on_connected() -> void:
 ## The server seated us. Mid-match, `_welcome` follows straight away and
 ## opens the match; otherwise the lobby and draft open.
 func _on_lobby(info: Dictionary) -> void:
+	if _net != null and _net.replaying:
+		return
 	_connect_left = -1.0
 	_host_wait_left = -1.0
 	var ph: String = info.get("phase", "")
@@ -824,11 +827,13 @@ func _on_lobby(info: Dictionary) -> void:
 	if ph == DedicatedServer.PHASE_MATCH or (ph == DedicatedServer.PHASE_RESULTS and info.get("spectator", false)):
 		_status.text = "Joining The Match In Progress..."
 		return
-	MatchLoading.change(self, LOBBY_SCENE, "Match Lobby")
+	MatchLoading.change(self, LOBBY_SCENE, "Match Lobby", _fail)
 
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
-	MatchLoading.change(self, ONLINE_SCENE, "Joining Match")
+	if _net != null and _net.replaying:
+		return
+	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _fail)
 
 
 func _on_rejected(reason: String) -> void:
@@ -836,19 +841,26 @@ func _on_rejected(reason: String) -> void:
 
 
 func _on_disconnected() -> void:
+	MatchLoading.cancel(self)
 	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
 		_retry_hosted()
 	elif _join_box.visible:
 		_fail("Disconnected From The Server.")
 
 
+func show_load_error(message: String) -> void:
+	_status.text = message
+
+
 func _fail(message: String) -> void:
+	MatchLoading.cancel(self)
 	_cancel_connect()
 	_show_join()
 	_status.text = message
 
 
 func _cancel_connect() -> void:
+	MatchLoading.cancel(self)
 	_connect_left = -1.0
 	_host_wait_left = -1.0
 	if _net != null:

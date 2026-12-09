@@ -75,7 +75,18 @@ func _ready() -> void:
 	add_child(_strip)
 	# Everything stamped at the start (the lobby and the welcome), then the match.
 	_feed_until(0.0)
-	MatchLoading.change.call_deferred(self, CLIENT_SCENE, "Loading Replay")
+	MatchLoading.change(self, CLIENT_SCENE, "Loading Replay", _load_failed)
+
+
+func _load_failed(message: String) -> void:
+	net.leave()
+	var menu := get_tree().current_scene as MainMenu
+	if menu != null:
+		menu.show_load_error(message)
+	else:
+		MainMenu.notice = message
+		get_tree().change_scene_to_file("res://menu.tscn")
+	queue_free()
 
 
 func _exit_tree() -> void:

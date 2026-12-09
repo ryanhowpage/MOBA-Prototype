@@ -12,6 +12,16 @@ var teams := VBoxContainer.new()
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
+var cancelled := false
+var target := ""
+var on_failure: Callable
+
+func live() -> bool:
+	return not cancelled and is_inside_tree() and not is_queued_for_deletion()
+
+func _exit_tree() -> void:
+	cancelled = true
+
 
 func _ready() -> void:
 	layer = 120
@@ -60,16 +70,22 @@ func lineups(rows: Array) -> void:
 				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				row.add_child(portrait)
 
-func step(value: float, caption: String) -> void:
+func step(value: float, caption: String) -> bool:
+	if not live():
+		return false
 	bar.value = value
 	stage.text = caption
 	if DisplayServer.get_name() != "headless":
+		var tree := get_tree()
 		await RenderingServer.frame_post_draw
-		await get_tree().process_frame
+		if not live():
+			return false
+		await tree.process_frame
+	return live()
 
-func warm(rows: Array) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
+func warm(rows: Array) -> bool:
+	if not live() or DisplayServer.get_name() == "headless":
+		return live()
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
 	vp.own_world_3d = true
@@ -87,7 +103,8 @@ func warm(rows: Array) -> void:
 				if model:
 					vp.add_child(model)
 					vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-					await step(75 + mini(seen.size(), 15), "Preparing Voyager Models")
+					if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
+						return false
 					model.free()
 	for shader in FX:
 		var fx := MeshInstance3D.new()
@@ -97,35 +114,61 @@ func warm(rows: Array) -> void:
 		fx.material_override = mat
 		vp.add_child(fx)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-	await step(95, "Preparing Effects")
+	if not await step(95, "Preparing Effects"):
+		return false
 	vp.queue_free()
+	return await step(100, "Ready")
 
-static func change(host: Node, path: String, caption: String) -> void:
+## A welcome may replace a lobby request before its resource is ready.
+## One screen follows the latest destination; each requested resource is
+## collected once, even when the host cancels or exits during the read.
+static func change(host: Node, path: String, caption: String, failed: Callable) -> void:
 	if not is_instance_valid(host) or not host.is_inside_tree():
 		return
-	if host.has_meta("loading_path") and host.get_meta("loading_path") == path:
+	var screen: MatchLoading = host.get_meta("scene_loading", null) if host.has_meta("scene_loading") else null
+	if is_instance_valid(screen):
+		screen.title.text = caption
+		screen.target = path
+		screen.on_failure = failed
 		return
-	host.set_meta("loading_path", path)
-	var screen := MatchLoading.new()
+	screen = MatchLoading.new()
+	host.set_meta("scene_loading", screen)
 	host.add_child(screen)
+	screen.target = path
+	screen.on_failure = failed
 	screen.title.text = caption
-	await screen.step(0, "Loading Scene")
-	if not is_instance_valid(host) or not host.is_inside_tree():
+	screen.stage.text = "Loading Scene"
+	var tree := host.get_tree()
+	await tree.process_frame
+	while is_instance_valid(screen) and screen.live():
+		var requested := screen.target
+		var packed: PackedScene = null
+		if ResourceLoader.exists(requested, "PackedScene") and ResourceLoader.load_threaded_request(requested, "PackedScene") == OK:
+			var progress := []
+			while ResourceLoader.load_threaded_get_status(requested, progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				if is_instance_valid(screen) and screen.live() and not progress.is_empty():
+					screen.bar.value = float(progress[0]) * 100.0
+				await tree.process_frame
+			packed = ResourceLoader.load_threaded_get(requested) as PackedScene
+		if not is_instance_valid(screen) or not screen.live():
+			return
+		if requested != screen.target:
+			continue
+		var failure := screen.on_failure
+		var destination := screen.title.text
+		screen.bar.value = 100
+		cancel(host)
+		if packed == null or tree.change_scene_to_packed(packed) != OK:
+			if failure.is_valid():
+				failure.call("Could Not Open " + destination + ".")
 		return
-	var err := ResourceLoader.load_threaded_request(path, "PackedScene")
-	if err == OK:
-		var progress := []
-		while ResourceLoader.load_threaded_get_status(path, progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			screen.bar.value = float(progress[0]) * 100.0 if not progress.is_empty() else 0.0
-			await host.get_tree().process_frame
-			if not is_instance_valid(host) or not host.is_inside_tree():
-				return
-		if host.get_meta("loading_path") == path and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED:
-			err = host.get_tree().change_scene_to_packed(ResourceLoader.load_threaded_get(path))
-			if err == OK:
-				screen.queue_free()
-				return
-	if host.get_meta("loading_path") == path:
-		host.remove_meta("loading_path")
-		push_error("Could not open %s" % path)
-	screen.queue_free()
+
+static func cancel(host: Node) -> void:
+	if not host.has_meta("scene_loading"):
+		return
+	var screen: MatchLoading = host.get_meta("scene_loading")
+	host.remove_meta("scene_loading")
+	if is_instance_valid(screen):
+		screen.cancelled = true
+		screen.hide()
+		screen.queue_free()

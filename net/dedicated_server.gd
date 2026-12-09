@@ -530,6 +530,15 @@ var _private_key_seq := {}
 ## True once a whole private state has arrived (changed keys before it are
 ## kept but not shown).
 var _private_have_whole := false
+## A client can receive authoritative state between welcome and its first
+## rendered frame. Keep the latest snapshots and ordered presentation events
+## until ClientWorld has built its puppets and HUD.
+var last_props := {}
+var last_watch_state := {}
+var last_snapshot_tick := 0
+var _loading_events := []
+var _awaiting_world := false
+
 var last_roster: Array = []
 var final_match_seconds := 0.0
 var winner_team := -1
@@ -559,6 +568,28 @@ static func instance(tree: SceneTree) -> DedicatedServer:
 	node.process_priority = 1000
 	tree.root.add_child(node)
 	return node
+
+
+func _reset_world_messages(awaiting: bool) -> void:
+	_awaiting_world = awaiting
+	last_props = {}
+	last_watch_state = {}
+	last_snapshot_tick = 0
+	_loading_events.clear()
+
+
+func _remember_world_event(event: StringName, args: Array) -> void:
+	# Bound transient effects for clients which never open a match scene.
+	if _loading_events.size() == 512:
+		_loading_events.pop_front()
+	_loading_events.append([event, args])
+
+
+func finish_world_load() -> Array:
+	var events := _loading_events
+	_loading_events = []
+	_awaiting_world = false
+	return events
 
 
 ## True when this game is connected (or connecting) to a server as a client.
@@ -4049,6 +4080,7 @@ func _clear_client_state() -> void:
 	watch_ready = false
 	lobby = {}
 	draft_state = {}
+	_reset_world_messages(false)
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
@@ -4227,6 +4259,7 @@ func _lobby(info: Dictionary) -> void:
 		my_champ_id = 0
 		watch_ready = false
 		draft_state = {}
+		_reset_world_messages(false)
 		known_units.clear()
 		_snap_rows.clear()
 		_private_whole = {}
@@ -4254,6 +4287,7 @@ func _draft(state: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _welcome(champ_id: int, team: int) -> void:
 	# A new match (first join, or the server restarted): drop the old one's units.
+	_reset_world_messages(true)
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
@@ -4297,6 +4331,7 @@ func _gone(ids: PackedInt32Array) -> void:
 ## messages; each holds whole rows. `me` is empty except in private updates.
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _snapshot(tick: int, packed: PackedByteArray) -> void:
+	last_snapshot_tick = tick
 	if sim_jitter_ms > 0.0:
 		# Testing only (--sim-jitter=MS): hand the snapshot on after a random
 		# delay, like packets crossing the internet, to check smoothing.
@@ -4402,6 +4437,7 @@ func _private_full(me: Dictionary) -> void:
 ## Spectators: the clock, knocked out teams and pool gold (_watch_state).
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _watch(state: Dictionary) -> void:
+	last_watch_state = state
 	watch_received.emit(state)
 
 
@@ -4413,6 +4449,8 @@ func _roster(msg: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _effects(effects: Array) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"effects", [effects])
 	effects_received.emit(effects)
 
 
@@ -4420,21 +4458,28 @@ func _effects(effects: Array) -> void:
 ## the last-hit gold cue never goes missing.
 @rpc("authority", "call_remote", "reliable")
 func _combat_text_rpc(data: PackedInt32Array) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"combat_text", [data])
 	combat_text_received.emit(data)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _died(victim_id: int, killer_id: int, shutdown: int) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"died", [victim_id, killer_id, shutdown])
 	unit_died.emit(victim_id, killer_id, shutdown)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _props(props: Dictionary) -> void:
+	last_props = props
 	props_received.emit(props)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _notice(text: String, color: Color) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"notice", [text, color])
 	notice_received.emit(text, color)
 
 
@@ -4448,6 +4493,8 @@ func _surrender_state(state: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"ping", [type, Vector3(pos.x, 0.0, pos.y), sender, label])
 	ping_received.emit(type, Vector3(pos.x, 0.0, pos.y), sender, label)
 
 

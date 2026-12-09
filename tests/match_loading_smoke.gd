@@ -10,7 +10,77 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 
+func _transitions() -> void:
+	var host := Node.new()
+	add_child(host)
+	var failures_seen := []
+	var failed := func(message: String): failures_seen.append(message)
+	MatchLoading.change(host, "res://net/lobby.tscn", "Lobby", failed)
+	MatchLoading.change(host, "res://net/client.tscn", "Match", failed)
+	_check(host.get_child_count() == 1 and host.get_child(0).title.text == "Match", "Latest destination uses one overlay")
+	MatchLoading.cancel(host)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(host.get_child_count() == 0 and not host.has_meta("scene_loading"), "Cancelled transfer stays on its original scene")
+	MatchLoading.change(host, "res://missing-loading-test.tscn", "Test Scene", failed)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(failures_seen == ["Could Not Open Test Scene."] and not host.has_meta("scene_loading"), "Failure reports to the host and unlocks retry")
+	if DisplayServer.get_name() != "headless":
+		var overlay := MatchLoading.new()
+		host.add_child(overlay)
+		RenderingServer.frame_post_draw.connect(func(): host.remove_child(overlay), CONNECT_ONE_SHOT)
+		var completed := await overlay.step(10, "Testing Teardown")
+		_check(not completed and not overlay.live(), "Detaching during a rendered step cancels the build")
+		overlay.free()
+	host.queue_free()
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	add_child(menu)
+	menu._show_join()
+	menu._on_lobby({"phase": DedicatedServer.PHASE_LOBBY})
+	menu._on_disconnected()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(menu.is_inside_tree() and not menu.has_meta("scene_loading") and menu._status.text == "Disconnected From The Server.", "Disconnect cancels a pending lobby transfer and retains its cause")
+	menu.queue_free()
+
+
+func _network_catchup() -> void:
+	var net := DedicatedServer.new()
+	net._welcome(1, 0)
+	net._props({"ruins": []})
+	net._notice("First Notice", Color.WHITE)
+	net._ping(0, Vector2.ZERO, "Player", "")
+	net._watch({"clock": 2})
+	var events := net.finish_world_load()
+	_check(net.last_props.has("ruins") and net.last_watch_state.get("clock") == 2, "Initial server state survives a delayed world build")
+	_check(events.size() == 2 and events[0][0] == &"notice" and events[1][0] == &"ping" and net.finish_world_load().is_empty(), "Loading notices and pings drain in order exactly once")
+	net._welcome(2, 0)
+	_check(net.last_props.is_empty() and net.last_watch_state.is_empty(), "A new match clears old server state")
+	net.free()
+
+
+func _initial_props_reach_world() -> void:
+	var net := DedicatedServer.instance(get_tree())
+	net.replaying = true
+	net.lobby = {"team_size": 5, "map": MatchSetup.MAP_PRIME}
+	net._welcome(0, Game.TEAM_BLUE)
+	net._props({"ruins": [[1.0, 2.0, 3, false]]})
+	var world: ClientWorld = load("res://net/client.tscn").instantiate()
+	add_child(world)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(world._started and world._ruins.size() == 1 and world._ruins[0].flips == 3, "Client world restores a prop received before its handlers were attached")
+	world.free()
+	net.leave()
+
+
+
 func _run() -> void:
+	await _transitions()
+	_network_catchup()
+	if DisplayServer.get_name() == "headless":
+		await _initial_props_reach_world()
 	var pick: ChampionData = ChampionSelect.find_champions()[0]
 	var overlay := MatchLoading.new()
 	add_child(overlay)

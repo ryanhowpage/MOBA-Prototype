@@ -70,13 +70,16 @@ func _start_match() -> void:
 	var loading := _show_loading("Practice Range")
 	var rows := [[Game.picked_champion]]
 	loading.lineups(rows)
-	await loading.step(8, "Preparing Practice Range")
+	if not await loading.step(8, "Preparing Practice Range"):
+		return
 	FxDirector.attach(self)
 	CombatText.attach(self)
 	_build_environment()
-	await loading.step(30, "Building Arena")
+	if not await loading.step(30, "Building Arena"):
+		return
 	_build_arena()
-	await loading.step(54, "Preparing Training Dummies")
+	if not await loading.step(54, "Preparing Training Dummies"):
+		return
 
 	last_pick = Game.picked_champion
 	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE)
@@ -122,7 +125,8 @@ func _start_match() -> void:
 	panel = PracticePanel.new()
 	panel.practice = self
 	add_child(panel)
-	await loading.warm(rows)
+	if not await loading.warm(rows):
+		return
 	_finish_loading(loading)
 	_started = true
 	# Settings (Esc) shows Leave Match and Quit To Desktop here too.

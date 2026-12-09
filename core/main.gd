@@ -79,7 +79,8 @@ func _start_match() -> void:
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
 	var map_id := MatchSetup.MAP_DELTA if Game.team_count == 3 else MatchSetup.default_map(_team_size())
 	var loading := _show_loading(MatchSetup.map_name(_team_size(), map_id))
-	await loading.step(3, "Preparing Teams")
+	if not await loading.step(3, "Preparing Teams"):
+		return
 	# Each champion plays once per match, across every team.
 	var lineups: Array
 	var drafted := Game.picked_spire_lineup
@@ -91,13 +92,16 @@ func _start_match() -> void:
 		lineups = SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
 			Game.picked_bot_champions, ChampionSelect.find_champions(), Game.picked_random_bots)
 	loading.lineups(lineups)
-	await loading.step(12, "Preparing Environment")
+	if not await loading.step(12, "Preparing Environment"):
+		return
 	FxDirector.attach(self)
 	CombatText.attach(self)
 	_build_environment()
-	await loading.step(22, "Building Map")
+	if not await loading.step(22, "Building Map"):
+		return
 	_build_map(_team_size())
-	await loading.step(45, "Preparing Vision")
+	if not await loading.step(45, "Preparing Vision"):
+		return
 
 	var vision := Vision.new()
 	add_child(vision)
@@ -107,7 +111,8 @@ func _start_match() -> void:
 
 	var rosters := []
 	for t in Game.teams():
-		await loading.step(50 + 7 * t, "Preparing Team %d" % (t + 1))
+		if not await loading.step(50 + 7 * t, "Preparing Team %d" % (t + 1)):
+			return
 		rosters.append(_spawn_team(t, lineups[t]))
 	var blue: Array = rosters[Game.TEAM_BLUE]
 	var red: Array = rosters[Game.TEAM_RED]
@@ -135,7 +140,9 @@ func _start_match() -> void:
 				continue
 			add_child(_new_bot(team_list[i], i))
 
-	await loading.step(71, "Preparing Match Interface")
+	if not await loading.step(71, "Preparing Match Interface"):
+
+		return
 	var cam := CameraRig.new()
 	cam.follow = player
 	add_child(cam)
@@ -162,7 +169,8 @@ func _start_match() -> void:
 		add_child(vote_box)
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
-	await loading.warm(lineups)
+	if not await loading.warm(lineups):
+		return
 	_finish_loading(loading)
 	_started = true
 	add_to_group(AudioSettings.LEAVE_GROUP)
