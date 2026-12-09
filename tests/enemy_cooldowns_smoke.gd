@@ -160,7 +160,8 @@ func _run() -> void:
 		_check(buttons.size() == personal.size(), "Spire shows one card per offered Voyager")
 		for j in mini(buttons.size(), personal.size()):
 			var card := buttons[j] as Button
-			_check(card.icon == AbilityIcons.portrait(personal[j]) and card.get_theme_constant("icon_max_width") >= 80,
+			var art: Array = card.find_children("*", "TextureRect", true, false)
+			_check(not art.is_empty() and art[0].texture == AbilityIcons.portrait(personal[j]) and art[0].custom_minimum_size.x >= 80,
 					"Spire card shows the offered Voyager's large portrait")
 		(buttons[0] as Button).pressed.emit()
 		await _frames(3)

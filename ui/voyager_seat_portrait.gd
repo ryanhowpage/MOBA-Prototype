@@ -1,10 +1,5 @@
 extends Control
 ## A circular crop of the actual Voyager portrait with a class-colored ring.
-const CLASS_COLORS := {
-	"Warden": Color("#59aada"), "Mage": Color("#b593e8"), "Assassin": Color("#ed798a"),
-	"Fighter": Color("#df985c"), "Tank": Color("#76b597"), "Marksman": Color("#dbc564"),
-	"Enchanter": Color("#6bc8c6"), "Engage": Color("#a8bce3"),
-}
 var voyager: ChampionData:
 	set(value):
 		if voyager != value:
@@ -13,7 +8,7 @@ var voyager: ChampionData:
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(36, 36)
+	custom_minimum_size = Vector2(44, 44)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -21,11 +16,11 @@ func _init() -> void:
 func _draw() -> void:
 	var center := size * 0.5
 	var radius := minf(center.x, center.y)
-	var ring: Color = CLASS_COLORS.get(voyager.champion_class, voyager.color_tint) if voyager != null else DarkRelay.UI_LINE
+	var ring: Color = VoyagerSelectLayout.class_color(voyager) if voyager != null else VoyagerSelectLayout.BORDER
 	draw_circle(center, radius, ring, true, -1, true)
-	draw_circle(center, radius - 2, DarkRelay.HULL, true, -1, true)
+	draw_circle(center, radius - 2, VoyagerSelectLayout.BG, true, -1, true)
 	if voyager == null:
-		draw_string(get_theme_default_font(), Vector2(0, center.y + 6), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17)
+		draw_string(get_theme_default_font(), Vector2(0, center.y + 6), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 17, VoyagerSelectLayout.DIM)
 		return
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()

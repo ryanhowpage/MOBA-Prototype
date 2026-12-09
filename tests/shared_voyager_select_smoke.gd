@@ -23,6 +23,12 @@ func _ready() -> void:
 	run.call_deferred()
 
 
+## A control's rect in window pixels (the offline select's layer is scaled).
+func on_screen(select: CanvasLayer, c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	return Rect2(r.position * select.scale, r.size * select.scale)
+
+
 func run() -> void:
 	get_window().size = Vector2i(1280, 720)
 	get_tree().root.add_child(screen)
@@ -33,15 +39,15 @@ func run() -> void:
 	select._set_team_size(5)
 	await settle()
 	var bounds := get_viewport().get_visible_rect()
-	check(bounds.encloses(select._start.get_global_rect()), "Offline start button fits at 1280x720")
-	check(bounds.encloses(select._bot_controls[1][4].lane.get_global_rect()), "Last opposing lane selector fits")
+	check(bounds.encloses(on_screen(select, select._start)), "Offline start button fits at 1280x720")
+	check(bounds.encloses(on_screen(select, select._bot_controls[1][4].lane)), "Last opposing lane selector fits")
 	check(select._your_portrait.get("voyager") != null and select._detail.portrait.texture != null, "Offline seat and selected summary show portraits")
 	check(select._board.allies.get_child_count() == 1 and select._board.opponents.get_child_count() == 1, "Offline teams flank the grid")
 	select._set_three_teams()
 	await settle()
 	check(select._board.opponents.get_child_count() == 2 and select._bot_controls[2].size() == 3, "Delta stacks two opposing three-seat rosters")
 	check(not select._bot_controls[2][0].lane.visible, "Delta hides 5v5 lane choices")
-	check(bounds.encloses(select._bot_controls[2][2].champ.get_global_rect()), "Last Delta bot picker fits")
+	check(bounds.encloses(on_screen(select, select._bot_controls[2][2].champ)), "Last Delta bot picker fits")
 	select._filter.search.text = "does not match any voyager"
 	select._apply_filter()
 	check(select._start.disabled, "An empty normal grid disables Start")
@@ -51,7 +57,7 @@ func run() -> void:
 	await settle()
 	check(select._spire_panel.get_parent() == select._board.selection, "Spire uses the shared board")
 	check(select._spire_panel._choices.get_child_count() == 3, "The personal pool has three portrait cards")
-	check(bounds.encloses(select._spell_picker.get_global_rect()) and bounds.encloses(select._back.get_global_rect()), "Offline 4v4 Spire spells and Back fit")
+	check(bounds.encloses(on_screen(select, select._spell_picker)) and bounds.encloses(on_screen(select, select._back)), "Offline 4v4 Spire spells and Back fit")
 	var offers = select._spire_panel._choices.get_children()
 	check(offers[0].global_position.y == offers[2].global_position.y, "All three offline offers fit across one row")
 	select._close_spire()
@@ -68,7 +74,7 @@ func run() -> void:
 func online_board() -> void:
 	var lobby := TestLobby.new()
 	screen.add_child(lobby)
-	lobby.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The lobby sizes and scales itself to the window.
 	var net := DedicatedServer.new()
 	lobby.net = net
 	var pick: ChampionData = lobby._champions[0]
@@ -94,7 +100,7 @@ func online_board() -> void:
 	check(lobby._teams_row.opponents.get_child_count() == 2 and lobby._header.clock.visible, "Online Delta stacks opponents and shows the turn clock")
 	check(lobby._detail.portrait.texture == AbilityIcons.portrait(pick), "Online detail displays the selected Voyager portrait")
 	var bounds := get_viewport().get_visible_rect()
-	check(lobby.size == bounds.size, "Online fixture uses the real window bounds (%s; window %s, parent %s)" % [lobby.size, bounds.size, screen.size])
+	check((lobby.size * lobby.scale - bounds.size).length() < 2.0, "Online fixture fills the real window (%s at scale %s; window %s)" % [lobby.size, lobby.scale, bounds.size])
 	check(bounds.encloses(lobby._lock_btn.get_global_rect()) and bounds.encloses(lobby._spell_picker.get_global_rect()), "Tournament Delta draft actions and spells fit")
 	check(lobby._scroll.size.y >= 145, "Draft grid reserves room for a card row")
 	net.lobby.phase = DedicatedServer.PHASE_LOBBY
