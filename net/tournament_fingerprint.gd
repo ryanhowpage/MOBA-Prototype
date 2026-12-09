@@ -70,20 +70,21 @@ static func _digest_files(paths: PackedStringArray, prefix: String) -> String:
 
 static func identity() -> PackedStringArray:
 	if _identity.is_empty():
-		var commit := ""
 		var source := ""
 		if FileAccess.file_exists(STAMP):
 			var stamp := ConfigFile.new()
 			if stamp.load(STAMP) == OK:
-				commit = str(stamp.get_value("build", "revision", ""))
 				source = str(stamp.get_value("build", "source_sha256", ""))
 		elif not OS.has_feature("template"):
-			commit = revision()
 			source = source_digest()
 		var engine: Dictionary = Engine.get_version_info()
 		var build := ""
-		if commit.length() == 40 and commit.is_valid_hex_number() and source.length() == 64:
-			build = ("%s/%s/%s/%s" % [commit, source, engine.string, engine.hash]).sha256_text()
+		# The game code's own digest, not the commit: the DEV server redeploys
+		# on every commit, docs and deploy-only ones too, but the launcher
+		# skips those, so a commit id here made published clients and the
+		# server disagree whenever the last commit touched nothing in the game.
+		if source.length() == 64:
+			build = ("%s/%s/%s" % [source, engine.string, engine.hash]).sha256_text()
 		_identity = PackedStringArray([build, data_digest()])
 	return _identity
 
