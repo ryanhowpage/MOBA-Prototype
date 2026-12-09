@@ -1,19 +1,13 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single Player (click it and a dropdown of
-## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
-## small modes from 1v1 to 4v4), Practice Range (core/practice_range.gd),
-## Multiplayer,
-## Champions, Items and builds, Patch notes (ui/patch_notes_screen.gd),
-## Settings, Feedback / Report bug
-## (ui/feedback_form.gd), Quit. The build's version, commit and network
-## protocol sit in the bottom-left corner (BuildInfo).
+## Play opens bot matches, Online and Practice Range. Collection opens the
+## Voyager browser and Items And Builds. Patch Notes, Settings, Feedback
+## and Quit are available directly. BuildInfo appears in the lower left.
 ##
-## Single Player opens today's offline match (core/main.gd) with its champion
-## select and team size, set to the map picked in its dropdown (remembered in
-## user://client.cfg). Multiplayer asks for a server address and port,
-## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
-## online match (net/client.tscn) once the draft is done. Joining a match
+## Play Vs Bots opens the map dropdown and remembers the choice in
+## user://client.cfg. Online opens the match directory, with direct
+## connections and hosting below it. The lobby and draft lead to the
+## online match (net/client.tscn). Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
 ## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
@@ -97,7 +91,13 @@ static var notice := ""
 
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
+var _play_box := VBoxContainer.new()
+var _collection_box := VBoxContainer.new()
+var _play_button: Button
+var _collection_button: Button
 var _join_box: VBoxContainer
+var _direct := VBoxContainer.new()
+var _direct_toggle: Button
 var _directory := preload("res://ui/match_directory.gd").new()
 static var _cli_join_checked := false
 var _address: LineEdit
@@ -118,7 +118,7 @@ var _fetch_button: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
-## The map dropdown that opens under the Single Player button (item
+## The map dropdown that opens under the Play Vs Bots button (item
 ## metadata: a MatchSetup.MAP_* id). Picking a map starts.
 var _single_map: PopupMenu
 var _single_button: Button
@@ -126,6 +126,7 @@ var _single_button: Button
 var _single_choice := MatchSetup.MAP_PRIME
 var _status: Label
 var _connect_left := -1.0
+var _connect_target := ""
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
@@ -247,19 +248,29 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	_main_box.add_child(_single_player_button())
+	for box in [_play_box, _collection_box]:
+		box.add_theme_constant_override("separation", 12)
+		box.hide()
+		col.add_child(box)
+	_play_button = _button("Play", func(): _show_list(_play_box))
+	_collection_button = _button("Collection", func(): _show_list(_collection_box))
+	_main_box.add_child(_play_button)
+	_main_box.add_child(_collection_button)
+	_play_box.add_child(_single_player_button())
+	_play_box.add_child(_button("Online", _show_join))
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
-	_main_box.add_child(practice)
-	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions),
+	_play_box.add_child(practice)
+	_play_box.add_child(_button("Back", _show_main))
+	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
+	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
-	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
-	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
+	_main_box.add_child(_button("Settings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
 	last_row.add_theme_constant_override("separation", 8)
@@ -276,14 +287,7 @@ func _build() -> void:
 	_join_box = VBoxContainer.new()
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
-	var join_scroll := ScrollContainer.new()
-	join_scroll.custom_minimum_size = Vector2(440, 360)
-	join_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(join_scroll)
-	join_scroll.add_child(_join_box)
-	_join_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	join_scroll.visible = false
-	_join_box.visibility_changed.connect(func(): join_scroll.visible = _join_box.visible)
+	col.add_child(_join_box)
 	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
 	_name = LineEdit.new()
 	_name.text = PlayerProfile.player_name()
@@ -296,46 +300,41 @@ func _build() -> void:
 	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	_name_hint.visible = false
 	_join_box.add_child(_name_hint)
-	_join_box.add_child(_caption("Server Address"))
-	_address = LineEdit.new()
-	_address.placeholder_text = "For Example 192.168.1.20 Or 100.101.102.103"
-	_address.custom_minimum_size = Vector2(360, 40)
-	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
-	_join_box.add_child(_address)
-	_join_box.add_child(_directory)
-	_address.text_changed.connect(_directory.set_host)
+	# The directory and hosting options sit on a dark panel so they read
+	# over the background video (the Voyager select's colors).
+	var matches_panel := PanelContainer.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(VoyagerSelectLayout.BG, 0.92)
+	panel_style.border_color = VoyagerSelectLayout.BORDER
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(8)
+	panel_style.set_content_margin_all(14)
+	matches_panel.add_theme_stylebox_override("panel", panel_style)
+	_join_box.add_child(matches_panel)
+	var scroll_matches := ScrollContainer.new()
+	scroll_matches.custom_minimum_size = Vector2(460, 280)
+	scroll_matches.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	matches_panel.add_child(scroll_matches)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	scroll_matches.add_child(body)
+	body.add_child(_directory)
 	_directory.notice.connect(func(message: String): _status.text = message)
 	_directory.create_pressed.connect(func():
 		if not _connect.disabled and _name_ok():
 			_directory.submit(_host_map_id(), mini(int(_host_size.value), MatchSetup.max_size_on(_host_map_id()))))
 	_directory.selected.connect(func(port: int, match_name: String, spectate: bool):
 		if not _connect.disabled:
-			_port.value = port
-			_on_connect(spectate, match_name))
-	_join_box.add_child(_caption("Password (Only If The Server Has One)"))
-	_password = LineEdit.new()
-	_password.secret = true
-	_password.placeholder_text = "Leave Empty For Open Servers"
-	_password.custom_minimum_size = Vector2(360, 40)
-	_password.text_submitted.connect(func(_t: String) -> void: _on_connect())
-	_join_box.add_child(_password)
-	_join_box.add_child(_caption("Port"))
-	_port = SpinBox.new()
-	_port.min_value = 1
-	_port.max_value = 65535
-	_port.value = DedicatedServer.DEFAULT_PORT
-	_port.custom_minimum_size = Vector2(360, 40)
-	_join_box.add_child(_port)
-	_connect = _button("Join", _on_connect)
-	_join_box.add_child(_connect)
-	_spectate = _button("Spectate", _on_spectate)
-	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
-	_join_box.add_child(_spectate)
+			_on_connect(spectate, match_name, port))
 	# Host game: map and team size, then the button.
-	_join_box.add_child(_caption("Host A Game: Map And Team Size"))
+	var rule := HSeparator.new()
+	rule.add_theme_constant_override("separation", 10)
+	body.add_child(rule)
+	body.add_child(_caption("New Match: Map And Team Size"))
 	var host_row := HBoxContainer.new()
 	host_row.add_theme_constant_override("separation", 8)
-	_join_box.add_child(host_row)
+	body.add_child(host_row)
 	_host_map = OptionButton.new()
 	_host_map.custom_minimum_size = Vector2(0, 44)
 	_host_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -359,15 +358,52 @@ func _build() -> void:
 	_host_size.custom_minimum_size = Vector2(102, 44)
 	host_row.add_child(_host_size)
 	_select_host_map(MatchSetup.default_map(int(_host_size.value)))
+	_direct_toggle = CheckButton.new()
+	_direct_toggle.text = "Direct Connect / Host (LAN)"
+	_direct_toggle.toggled.connect(_on_direct_toggled)
+	body.add_child(_direct_toggle)
+	_direct.add_theme_constant_override("separation", 8)
+	_direct.hide()
+	body.add_child(_direct)
+	_direct.add_child(_caption("Server Address"))
+	_address = LineEdit.new()
+	_address.placeholder_text = "For Example 192.168.1.20 Or 100.101.102.103"
+	_address.custom_minimum_size = Vector2(360, 40)
+	_address.text_submitted.connect(func(_t: String) -> void: _on_connect())
+	_direct.add_child(_address)
+	_direct.add_child(_caption("Password (Only If The Server Has One)"))
+	_password = LineEdit.new()
+	_password.secret = true
+	_password.placeholder_text = "Leave Empty For Open Servers"
+	_password.custom_minimum_size = Vector2(360, 40)
+	_password.text_submitted.connect(func(_t: String) -> void: _on_connect())
+	_direct.add_child(_password)
+	_direct.add_child(_caption("Port"))
+	_port = SpinBox.new()
+	_port.min_value = 1
+	_port.max_value = 65535
+	_port.value = DedicatedServer.DEFAULT_PORT
+	_port.custom_minimum_size = Vector2(360, 40)
+	_direct.add_child(_port)
+	_connect = _button("Join", _on_connect)
+	_direct.add_child(_connect)
+	_spectate = _button("Spectate", _on_spectate)
+	_spectate.tooltip_text = NewContent.tag_feature("Watch Matches On This Server Without A Seat: Free Camera, Follow Any Voyager, Every Team's View", "spectate")
+	_direct.add_child(_spectate)
 	_host = _button("Host Game On This Port", _on_host)
-	_join_box.add_child(_host)
+	_direct.add_child(_host)
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
 	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
 	_host_record.add_theme_font_size_override("font_size", 16)
-	_join_box.add_child(_host_record)
-	_join_box.add_child(_button("Replays", _show_replays))
-	_join_box.add_child(_button("Back", _show_main))
+	_direct.add_child(_host_record)
+	_address.text_changed.connect(_directory.set_host)
+	var footer := HBoxContainer.new()
+	_join_box.add_child(footer)
+	for action in [_button("Replays", _show_replays), _button("Back", _leave_join)]:
+		action.custom_minimum_size.x = 0
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		footer.add_child(action)
 	_replay_box = VBoxContainer.new()
 	_replay_box.add_theme_constant_override("separation", 10)
 	_replay_box.visible = false
@@ -495,10 +531,10 @@ func open_discord() -> void:
 	OS.shell_open(DISCORD_INVITE)
 
 
-## The "Single Player" button, centered like the others. Clicking it opens
+## The "Play Vs Bots" button, centered like the others. Clicking it opens
 ## the map dropdown under it; picking a map opens champion select.
 func _single_player_button() -> Button:
-	var b := _button("Single Player", _show_single_maps)
+	var b := _button("Play Vs Bots", _show_single_maps)
 	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
 	_single_button = b
 	_single_map = PopupMenu.new()
@@ -514,7 +550,7 @@ func _single_player_button() -> Button:
 	return b
 
 
-## Opens the map dropdown just under the Single Player button, as wide as it,
+## Opens the map dropdown just under the Play Vs Bots button, as wide as it,
 ## with the last map picked checked.
 func _show_single_maps() -> void:
 	for i in _single_map.item_count:
@@ -533,12 +569,12 @@ func _on_single_map_picked(index: int) -> void:
 	_on_single_player()
 
 
-## The Single Player dropdown's map (a MatchSetup.MAP_* id).
+## The Play Vs Bots dropdown's map (a MatchSetup.MAP_* id).
 func _single_map_id() -> String:
 	return _single_choice
 
 
-## The Single Player dropdown's mode (MatchSetup.Mode): three teams on The
+## The Play Vs Bots dropdown's mode (MatchSetup.Mode): three teams on The
 ## Delta, otherwise the two-team game.
 func _single_mode() -> MatchSetup.Mode:
 	return MatchSetup.Mode.THREE_TEAMS if _single_map_id() == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
@@ -570,7 +606,7 @@ func _process(delta: float) -> void:
 		if _connect_left < 0.0 and _hosted_server_starting():
 			_retry_hosted()
 		elif _connect_left < 0.0:
-			_fail("Couldn't Reach %s:%d. Check The Address And Port, And That The Server Is Running." % [_address.text.strip_edges(), int(_port.value)])
+			_fail("Couldn't Reach %s. Check The Address And Port, And That The Server Is Running." % _connect_target)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -579,10 +615,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _replay_box.visible:
 			_show_join()
 		elif _join_box.visible:
+			_leave_join()
+		elif _play_box.visible or _collection_box.visible:
 			_show_main()
 
 
-## Opens champion select on the map picked in the Single Player dropdown.
+## Opens champion select on the map picked in the Play Vs Bots dropdown.
 func _on_single_player() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	_open_offline(_single_map_id())
@@ -637,6 +675,8 @@ func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
 	_menu_center.visible = true
+	if _collection_box.visible:
+		_collection_box.get_child(0).grab_focus()
 
 
 ## The Patch notes screen (ui/patch_notes_screen.gd) over the menu: every
@@ -656,12 +696,29 @@ func _open_feedback() -> void:
 		add_child(form)
 
 
-func _show_main() -> void:
+func _show_list(box: VBoxContainer) -> void:
+	_main_box.hide()
+	_play_box.visible = box == _play_box
+	_collection_box.visible = box == _collection_box
+	box.get_child(0).grab_focus()
+
+
+func _leave_join() -> void:
 	MatchLoading.cancel(self)
 	_cancel_connect()
-	_join_box.visible = false
-	_replay_box.visible = false
-	_main_box.visible = true
+	_join_box.hide()
+	_status.text = ""
+	_show_list(_play_box)
+	_play_box.get_child(1).grab_focus()
+
+
+func _show_main() -> void:
+	MatchLoading.cancel(self)
+	var opener := _collection_button if _collection_box.visible else _play_button
+	_play_box.hide()
+	_collection_box.hide()
+	_main_box.show()
+	opener.grab_focus()
 
 
 const REPLAY_DIR := "user://replays"
@@ -711,15 +768,26 @@ func _fetch_replays() -> void:
 
 
 func _show_join() -> void:
+	_play_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
-	_join_box.get_parent().show()
 	_join_box.visible = true
-	_directory.set_host(_address.text)
+	_refresh_directory_host()
 	_connect.disabled = false
 	_spectate.disabled = false
 	_host.disabled = false
-	_address.grab_focus.call_deferred()
+	_name.grab_focus.call_deferred()
+
+
+func _on_direct_toggled(open: bool) -> void:
+	_direct.visible = open
+	_refresh_directory_host()
+	_save_config(_address.text, int(_port.value))
+
+
+func _refresh_directory_host() -> void:
+	var default_host := BETA_SERVER if _is_beta_client() else LIVE_SERVER
+	_directory.set_host(_address.text if _direct.visible else default_host)
 
 
 # ------------------------------------------------------------ joining
@@ -744,18 +812,18 @@ func _name_ok() -> bool:
 	return true
 
 
-func _on_connect(spectate := false, match_name := "") -> void:
+func _on_connect(spectate := false, match_name := "", directory_port := 0) -> void:
 	if not _name_ok():
 		return
 	_net.match_name = match_name
 	_net.want_spectate = spectate
-	_net.join_password = _password.text
-	var address := _address.text.strip_edges()
+	var address := _directory.host if directory_port > 0 else _address.text.strip_edges()
+	_net.join_password = _password.text if directory_port == 0 or _direct.visible else ""
 	if address == "":
 		_status.text = "Enter The Server's Address."
 		return
-	var port := int(_port.value)
-	_save_config(address, port)
+	var port := directory_port if directory_port > 0 else int(_port.value)
+	_save_config(_address.text, int(_port.value))
 	var err := _net.start_client(address, port)
 	if err != OK:
 		_status.text = "Couldn't Start Connecting (Error %d)." % err
@@ -763,7 +831,8 @@ func _on_connect(spectate := false, match_name := "") -> void:
 	_connect.disabled = true
 	_spectate.disabled = true
 	_host.disabled = true
-	_status.text = ("Connecting To %s:%d To Spectate..." if spectate else "Connecting To %s:%d...") % [address, port]
+	_connect_target = "%s:%d" % [address, port]
+	_status.text = ("Connecting To %s To Spectate..." if spectate else "Connecting To %s...") % _connect_target
 	_connect_left = CONNECT_TIMEOUT
 
 
@@ -876,6 +945,8 @@ func _cancel_connect() -> void:
 func _load_config() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(CONFIG_PATH) == OK:
+		_direct.visible = bool(cfg.get_value("join", "direct_open", false))
+		_direct_toggle.set_pressed_no_signal(_direct.visible)
 		_address.text = cfg.get_value("join", "address", "")
 		_port.value = cfg.get_value("join", "port", DedicatedServer.DEFAULT_PORT)
 		_host_size.value = clampi(int(cfg.get_value("host", "team_size", _host_size.value)), 1, int(_host_size.max_value))
@@ -906,6 +977,7 @@ func _is_beta_client() -> bool:
 
 func _save_config(address: String, port: int) -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("join", "direct_open", _direct.visible)
 	cfg.set_value("join", "address", address)
 	cfg.set_value("join", "port", port)
 	if _is_beta_client():

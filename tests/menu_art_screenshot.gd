@@ -36,6 +36,9 @@ func _begin() -> void:
 	await _frames(4)
 	var menu: MainMenu = tree.current_scene
 	var art: MenuKeyArt = menu.get_node("KeyArt")
+	var deadline := Time.get_ticks_msec() + 10000
+	while art.clip_count() < MenuKeyArt.CLIPS.size() and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
 	_check(art.clip_count() == MenuKeyArt.CLIPS.size() and art.clip_count() > 0,
 		"all %d teamfight clips load" % MenuKeyArt.CLIPS.size())
 	_check(art.front_player().is_playing(), "a clip is playing")

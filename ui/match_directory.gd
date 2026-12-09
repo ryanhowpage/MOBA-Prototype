@@ -26,21 +26,32 @@ func _ready() -> void:
 	get_request.request_completed.connect(_listed)
 	post_request.request_completed.connect(_created)
 	add_child(panel)
+	panel.add_theme_constant_override("separation", 8)
+	rows.add_theme_constant_override("separation", 6)
+	# Heading row: the title on the left, Refresh and Create Match on the right.
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	panel.add_child(head)
 	var heading := Label.new()
 	heading.text = "Matches On This Server"
-	panel.add_child(heading)
-	panel.add_child(rows)
-	var actions := HBoxContainer.new()
-	panel.add_child(actions)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_theme_font_size_override("font_size", 15)
+	heading.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
+	head.add_child(heading)
 	var refresh := Button.new()
 	refresh.text = "Refresh"
 	refresh.pressed.connect(fetch)
-	actions.add_child(refresh)
+	_small(refresh, false)
+	head.add_child(refresh)
 	create.text = "Create Match"
 	create.pressed.connect(func(): create_pressed.emit())
-	actions.add_child(create)
-	unavailable.text = "This Server Lists No Matches. Join Connects To The Port Below."
+	_small(create, false)
+	head.add_child(create)
+	panel.add_child(rows)
+	unavailable.text = "Match Directory Unavailable. Use Direct Connect / Host (LAN) To Join By Address And Port."
 	unavailable.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	unavailable.add_theme_font_size_override("font_size", 14)
+	unavailable.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	add_child(unavailable)
 	panel.hide()
 	unavailable.hide()
@@ -102,23 +113,45 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		if port < 1 or port > 65535:
 			continue
 		var name_text := str(m.name).left(48)
-		var row := VBoxContainer.new()
-		rows.add_child(row)
-		var caption := Label.new()
-		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var compatible := int(m.protocol) == DedicatedServer.PROTOCOL_VERSION
-		caption.text = "%s · %s · %s · %d/%d · %s" % [name_text,
-			MatchSetup.map_title(str(m.map)), MatchSetup.size_label(clampi(int(m.team_size), 1, 5), str(m.map)),
-			int(m.players), int(m.max_players), phases.get(str(m.phase), "") if compatible else "Different Version"]
-		row.add_child(caption)
-		var buttons := HBoxContainer.new()
-		row.add_child(buttons)
+		# One card per match: name and details on the left, status, Join and
+		# Spectate on the right.
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", VoyagerSelectLayout.seat_style(false))
+		rows.add_child(row)
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		row.add_child(line)
+		var info := VBoxContainer.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 0)
+		line.add_child(info)
+		var title := Label.new()
+		title.text = name_text
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.add_theme_font_size_override("font_size", 15)
+		title.add_theme_color_override("font_color", VoyagerSelectLayout.TEXT)
+		info.add_child(title)
+		var caption := Label.new()
+		caption.text = "%s · %s · %d/%d Players" % [MatchSetup.map_title(str(m.map)),
+			MatchSetup.size_label(clampi(int(m.team_size), 1, 5), str(m.map)), int(m.players), int(m.max_players)]
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.add_theme_font_size_override("font_size", 12)
+		caption.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
+		info.add_child(caption)
+		var phase := Label.new()
+		phase.text = phases.get(str(m.phase), "") if compatible else "Different Version"
+		phase.add_theme_font_size_override("font_size", 12)
+		phase.add_theme_color_override("font_color", VoyagerSelectLayout.GOLD if compatible else Color(1.0, 0.55, 0.45))
+		phase.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(phase)
 		for watch in [false, true]:
 			var action := Button.new()
 			action.text = "Spectate" if watch else "Join"
 			action.disabled = not compatible
 			action.pressed.connect(selected.emit.bind(port, name_text, watch))
-			buttons.add_child(action)
+			_small(action, not watch)
+			line.add_child(action)
 	can_create = data.get("can_create") == true and int(data.get("protocol", 0)) == DedicatedServer.PROTOCOL_VERSION
 	create.disabled = posting or not can_create
 	unavailable.hide()
@@ -147,3 +180,16 @@ func _created(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		selected.emit(int(data.port), str(data.get("name", "Match")), false)
 	else:
 		notice.emit(str(data.get("error", "Could Not Create Match")) if data is Dictionary else "Could Not Create Match")
+
+
+## A compact button in the Voyager select style (filled for the main action).
+func _small(b: Button, primary: bool) -> void:
+	b.focus_mode = Control.FOCUS_NONE
+	VoyagerSelectLayout.style_button(b, primary)
+	b.add_theme_font_size_override("font_size", 13)
+	b.custom_minimum_size.y = 30
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(state)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12

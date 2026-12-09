@@ -8,6 +8,14 @@ extends Node
 ## Multiplayer > Replays goes back to Multiplayer.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+class TestConnection extends DedicatedServer:
+	func start_client(_address: String, _server_port := DEFAULT_PORT) -> Error:
+		return OK
+
+	func leave() -> void:
+		pass
+
+
 var _failures := 0
 
 
@@ -198,12 +206,59 @@ func _replays_esc() -> void:
 	await _frames(3)
 	var menu_scroll: ScrollContainer = menu._menu_center
 	var bar := menu_scroll.get_v_scroll_bar()
-	_check(bar.max_value > bar.page and menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu scrolls at 130%")
+	# The six-button menu may fit at 130%; if it doesn't, it must scroll.
+	var overflows: bool = bar.max_value > bar.page
+	_check(menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu fits the window or scrolls at 130%")
 	menu_scroll.scroll_vertical = 10000
 	await _frames(1)
-	_check(menu_scroll.scroll_vertical > 0, "Lower menu actions remain reachable")
+	_check(menu_scroll.scroll_vertical > 0 if overflows else get_viewport().get_visible_rect().encloses(menu._main_box.get_global_rect()), "Lower menu actions remain reachable")
 	get_window().content_scale_factor = old_factor
 	menu._show_join()
+	var saved := ConfigFile.new()
+	var had_config := saved.load(menu.CONFIG_PATH) == OK
+	menu._direct_toggle.button_pressed = false
+	await _frames(1)
+	var default_host = menu.BETA_SERVER if BuildChannel.is_dev() else menu.LIVE_SERVER
+	_check(menu._directory.host == default_host and not menu._address.is_visible_in_tree(), "the directory opens on the channel server with direct controls folded")
+	_check(menu._name.is_visible_in_tree() and menu._directory.is_visible_in_tree(), "name and directory are on the front screen")
+	menu._direct_toggle.button_pressed = true
+	_check(menu._host_record.is_visible_in_tree() and menu._host.is_visible_in_tree(), "direct connection and recording controls expand together")
+	var cfg := ConfigFile.new()
+	cfg.load(menu.CONFIG_PATH)
+	_check(cfg.get_value("join", "direct_open", false), "opening LAN controls saves the preference")
+	menu._address.text = "localhost"
+	menu._address.text_changed.emit(menu._address.text)
+	_check(menu._directory.host == "localhost", "expanded LAN controls can browse a custom directory")
+	menu._direct_toggle.button_pressed = false
+	_check(menu._directory.host == default_host and menu._address.text == "localhost", "folding restores the public listing and retains the direct address")
+	var real_connection = menu._net
+	var fake := TestConnection.new()
+	menu._net = fake
+	menu._password.text = "test-only"
+	menu._directory.selected.emit(7790, "Test listing", false)
+	_check(fake.join_password.is_empty(), "a public directory join ignores the hidden LAN password")
+	menu._process(menu.CONNECT_TIMEOUT + 1)
+	_check(menu._status.text.begins_with("Couldn't Reach %s:7790." % default_host), "directory timeout names the selected match endpoint")
+	menu._address.text = default_host
+	menu._directory.selected.emit(7791, "Public spectate", true)
+	_check(fake.join_password.is_empty(), "matching the saved address still keeps a hidden password private")
+	menu._process(menu.CONNECT_TIMEOUT + 1)
+	menu._direct_toggle.button_pressed = true
+	menu._directory.selected.emit(7792, "Private match", true)
+	_check(fake.join_password == "test-only", "the expanded direct directory uses its password for spectating")
+	menu._process(menu.CONNECT_TIMEOUT + 1)
+	menu._direct_toggle.button_pressed = false
+	menu._net = real_connection
+	fake.free()
+	menu._directory.notice.emit("Directory Test")
+	_check(menu._status.text == "Directory Test" and menu._status.is_visible_in_tree(), "directory status stays visible")
+	var footer = menu._join_box.get_child(-1)
+	var screen := get_viewport().get_visible_rect()
+	_check(footer.get_child(0).text == "Replays" and screen.encloses(footer.get_global_rect()), "Replays is in the visible 1280x720 footer")
+	if had_config:
+		saved.save(menu.CONFIG_PATH)
+	else:
+		DirAccess.remove_absolute(menu.CONFIG_PATH)
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
@@ -215,6 +270,8 @@ func _replays_esc() -> void:
 	_check(not menu._replay_box.visible and menu._join_box.visible, "Esc on Replays goes back to Multiplayer")
 	menu._unhandled_input(esc)
 	await _frames(1)
-	_check(menu._main_box.visible, "Esc again goes back to the main menu")
+	_check(menu._play_box.visible, "Esc from Online returns to Play")
+	menu._unhandled_input(esc)
+	_check(menu._main_box.visible and menu._play_button.has_focus(), "Esc from Play returns focus to Play")
 	menu.queue_free()
 	await _frames(1)

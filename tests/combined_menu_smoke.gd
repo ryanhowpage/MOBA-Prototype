@@ -1,10 +1,10 @@
 extends Node
-## Smoke test for the main menu's Single Player map dropdown:
+## Smoke test for the main menu's Play Vs Bots map dropdown:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
-## Checks the menu has one centered "Single Player" button whose map dropdown
+## Checks the menu has one centered "Play Vs Bots" button whose map dropdown
 ## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) opens only when
 ## you click it, no separate per-map buttons, and the version, commit and
-## protocol in the bottom-left corner. Clicks Single Player, picks
+## protocol in the bottom-left corner. Clicks Play Vs Bots, picks
 ## each map in the dropdown and checks champion select opens with three teams of three (The Delta), two
 ## teams of five (Relay Prime) or two teams of three (The Spire, first time).
 ## With a display and a folder after "--", also saves menu.png and
@@ -47,24 +47,25 @@ func _run() -> void:
 				"the version sits in the bottom-left corner")
 		var label: String = {MatchSetup.MAP_DELTA: "The Delta (3v3v3)", MatchSetup.MAP_PRIME: "Relay Prime (5v5)",
 			MatchSetup.MAP_SPIRE: "The Spire (1v1 To 4v4)"}[map_id]
-		var button := _find_button(menu, "Single Player")
-		_check(button != null, "menu has a \"Single Player\" button")
+		menu._play_button.pressed.emit()
+		var button := _find_button(menu, "Play Vs Bots")
+		_check(button != null, "menu has a \"Play Vs Bots\" button")
 		if button == null:
 			continue
-		_check(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Single Player is centered like the other buttons")
+		_check(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Play Vs Bots is centered like the other buttons")
 		var dropdown: PopupMenu = null
 		for c in button.get_children(true):
 			if c is PopupMenu:
 				dropdown = c
-		_check(dropdown != null and not dropdown.visible, "the map dropdown is hidden until you click Single Player")
+		_check(dropdown != null and not dropdown.visible, "the map dropdown is hidden until you click Play Vs Bots")
 		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
 			"the separate per-map buttons are gone")
 		if dropdown == null:
 			continue
 		button.pressed.emit()
 		await get_tree().process_frame
-		_check(dropdown.visible and dropdown.item_count == 3, "clicking Single Player opens the dropdown with three maps")
-		_check(get_tree().current_scene is MainMenu, "clicking Single Player alone doesn't start yet")
+		_check(dropdown.visible and dropdown.item_count == 3, "clicking Play Vs Bots opens the dropdown with three maps")
+		_check(get_tree().current_scene is MainMenu, "clicking Play Vs Bots alone doesn't start yet")
 		var at := -1
 		for i in dropdown.item_count:
 			if dropdown.get_item_text(i) == label:
