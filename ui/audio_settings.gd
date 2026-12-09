@@ -126,13 +126,8 @@ func _ready() -> void:
 	_render_scale.value_changed.connect(func(v: float):
 		Display.set_render_scale(roundi(v))
 		percent.text = "%d%%" % roundi(v))
-	var bright_row := HBoxContainer.new()
-	bright_row.add_theme_constant_override("separation", 14)
-	video.add_child(bright_row)
-	var bright_label := Label.new()
-	bright_label.text = "Brightness"
-	bright_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
-	bright_row.add_child(bright_label)
+	# Same label column as the rows above, so the two sliders line up.
+	var bright_row := _labeled_row(video, "Brightness")
 	_brightness = HSlider.new()
 	_brightness.min_value = Display.BRIGHTNESS_MIN
 	_brightness.max_value = Display.BRIGHTNESS_MAX
@@ -143,9 +138,7 @@ func _ready() -> void:
 	_brightness.tooltip_text = NewContent.tag_feature("How bright the match looks. The middle mark (100%) is the default; menus and the HUD don't change.", "brightness")
 	bright_row.add_child(_brightness)
 	var bright_value := Label.new()
-	bright_value.custom_minimum_size = Vector2(44, 0)
-	bright_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	bright_value.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	bright_value.custom_minimum_size = Vector2(48, 0)
 	bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 	bright_row.add_child(bright_value)
 	_brightness.value_changed.connect(func(v: float) -> void:
