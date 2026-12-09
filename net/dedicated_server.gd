@@ -392,6 +392,7 @@ var _decisions: DecisionLog
 var record_replays := false
 var replay_dir := "user://replays"
 var _rec: ReplayRecorder = null
+var _orders: PlayerOrderLog
 var _rec_view := {}
 var _rec_effects: Array = []
 const RECORDER_ID := -1000
@@ -818,7 +819,7 @@ func attach_world(w) -> void:
 		_assign_champion(peer_id)
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
-	if record_replays:
+	if record_replays or _tournament():
 		_start_recording()
 	if record_decisions:
 		_start_decisions()
@@ -853,6 +854,10 @@ func _start_recording() -> void:
 	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
+	if _tournament():
+		_orders = PlayerOrderLog.new()
+		if not _orders.open(_rec.path, header, comp.event_match):
+			_orders = null
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
 	_rec_effects = []
 	_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
@@ -864,6 +869,16 @@ func _start_recording() -> void:
 
 
 func _stop_recording() -> void:
+	if _orders != null:
+		var order_path := _orders.path
+		_orders.close()
+		_orders = null
+		# The report ships independently in tournament phase 3B.
+		var report_script := "res://net/tournament_integrity_report.gd"
+		if ResourceLoader.exists(report_script):
+			var report = load(report_script)
+			if report != null:
+				report.write_report(order_path)
 	if _decisions != null:
 		_decisions.close()
 		_decisions = null
@@ -892,7 +907,11 @@ func _prune_replays() -> void:
 		return
 	var files := ReplayRecorder.list(replay_dir)
 	for f in files.slice(replay_keep):
-		DirAccess.remove_absolute(f.path)
+		if DirAccess.remove_absolute(f.path) == OK:
+			for extension in [".orders.jsonl", ".integrity.json"]:
+				var sidecar: String = f.path.get_basename() + extension
+				if FileAccess.file_exists(sidecar):
+					DirAccess.remove_absolute(sidecar)
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
@@ -1120,6 +1139,8 @@ func _notice_everyone(text: String, color: Color) -> void:
 ## competition limits; referees (and the leader with no referee) at will.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pause(on: bool) -> void:
+	if _orders != null:
+		_log_player_order("pause", {"on": on})
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1157,6 +1178,8 @@ func rpc_pause(on: bool) -> void:
 ## a running, unpaused match; the rules are data/surrender_rules.tres.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_surrender(yes: bool) -> void:
+	if _orders != null:
+		_log_player_order("surrender", {"yes": yes})
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1879,6 +1902,8 @@ func _build_tick_view() -> void:
 				row = _quantize_row(id, u)
 				_rows_now[id] = row
 			_team_view[t].append(u)
+	if _orders != null:
+		_orders.sample_visibility(_team_view, _units_by_id)
 
 
 ## Sends `peer_id` what its team can see: spawn and gone events (reliable),
@@ -3782,8 +3807,26 @@ func rpc_loaded() -> void:
 		_peers[peer_id].loaded = true
 
 
+## Log receipt before order validation (paused, throttled and otherwise rejected
+## requests still matter to the referee). Never record spectator or lobby traffic.
+func _log_player_order(order: String, args: Dictionary) -> void:
+	if _orders == null or phase != PHASE_MATCH or not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if _peers.has(peer):
+		var player: Dictionary = _peers[peer]
+		var target_visible = null
+		if order == "attack":
+			var target = _units_by_id.get(args.target_id)
+			if is_instance_valid(target):
+				target_visible = target.team == player.team or (target.alive and Game.can_see(player.team, target))
+		_orders.record(peer, player.team, player.seat, order, args, Game.match_time, target_visible)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_move(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("move", {"pos": pos})
 	var c = _order_champ(false)
 	if c != null and _ok_pos(pos):
 		c.order_move(_ground(pos))
@@ -3791,6 +3834,8 @@ func rpc_move(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_attack(target_id: int) -> void:
+	if _orders != null:
+		_log_player_order("attack", {"target_id": target_id})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3807,6 +3852,8 @@ func rpc_attack(target_id: int) -> void:
 ## picks up enemies in attack range on the way (Champion.order_attack_move).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_attack_move(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("attack_move", {"pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_attack_move(_ground(pos))
@@ -3814,6 +3861,8 @@ func rpc_attack_move(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stop() -> void:
+	if _orders != null:
+		_log_player_order("stop", {})
 	var c = _order_champ(false)
 	if c != null:
 		c.stop()
@@ -3821,6 +3870,8 @@ func rpc_stop() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+	if _orders != null:
+		_log_player_order("cast", {"key": key, "pos": pos, "shift_request": shift_request})
 	# A rejected shift also needs an acknowledgement, including while paused.
 	if is_server and shift_request > 0:
 		var peer_id := multiplayer.get_remote_sender_id()
@@ -3834,6 +3885,8 @@ func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
 ## Direction updates are disposable. The server still owns the release time.
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func rpc_charge_aim(key: String, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("charge_aim", {"key": key, "pos": pos})
 	var c = _order_champ(false)
 	if c != null and not key.is_empty() and c.charging_key == key and _ok_pos(pos):
 		c.update_charge_aim(_ground(pos))
@@ -3843,6 +3896,8 @@ func rpc_charge_aim(key: String, pos: Vector2) -> void:
 ## aimed at `pos`. Pressing it was an ordinary rpc_cast.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_release_charge(key: String, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("release_charge", {"key": key, "pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.charging_key == key:
 		c.release_charge(_ground(pos))
@@ -3851,6 +3906,8 @@ func rpc_release_charge(key: String, pos: Vector2) -> void:
 ## Use the held active at `index` in inventory.active_items().
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_active(index: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("use_active", {"index": index, "pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and index >= 0 and index < Shop.rules().max_active_items:
 		c.use_active(index, _ground(pos))
@@ -3858,6 +3915,8 @@ func rpc_use_active(index: int, pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_level_ability(key: String) -> void:
+	if _orders != null:
+		_log_player_order("level_ability", {"key": key})
 	var c = _order_champ()
 	if c != null and c.base_abilities.has(key):
 		c.order_level_ability(key)
@@ -3865,6 +3924,8 @@ func rpc_level_ability(key: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_talent(index: int) -> void:
+	if _orders != null:
+		_log_player_order("pick_talent", {"index": index})
 	var c = _order_champ()
 	if c != null:
 		c.order_pick_talent(index)
@@ -3873,6 +3934,8 @@ func rpc_pick_talent(index: int) -> void:
 ## Spends a leftover skill point on a stat (data/stat_points.tres).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stat_point(index: int) -> void:
+	if _orders != null:
+		_log_player_order("stat_point", {"index": index})
 	var c = _order_champ()
 	if c != null:
 		c.order_stat_point(index)
@@ -3881,6 +3944,8 @@ func rpc_stat_point(index: int) -> void:
 ## Takes stat `index` (0 or 1) offered by the last Forge Core.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_forge_pick(index: int) -> void:
+	if _orders != null:
+		_log_player_order("forge_pick", {"index": index})
 	var c = _order_champ()
 	if c != null and index >= 0 and index < 2:
 		c.order_forge_pick(index)
@@ -3890,6 +3955,8 @@ func rpc_forge_pick(index: int) -> void:
 ## as a notice when it didn't work.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_interact() -> void:
+	if _orders != null:
+		_log_player_order("interact", {})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3904,6 +3971,8 @@ func rpc_interact() -> void:
 ## Answers with a notice if it didn't start.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_team_buff(index: int) -> void:
+	if _orders != null:
+		_log_player_order("team_buff", {"index": index})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3919,6 +3988,8 @@ func rpc_team_buff(index: int) -> void:
 ## line ("" when it fired), as the HUD does offline.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_relic_active() -> void:
+	if _orders != null:
+		_log_player_order("relic_active", {})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3931,6 +4002,8 @@ func rpc_relic_active() -> void:
 ## first Relay gate win.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_relic(index: int) -> void:
+	if _orders != null:
+		_log_player_order("pick_relic", {"index": index})
 	var c = _order_champ()
 	if c != null and c.relic_choice_pending:
 		c.order_pick_relic(index)
@@ -3938,6 +4011,8 @@ func rpc_pick_relic(index: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_ward(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("place_ward", {"pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_place_ward(_ground(pos))
@@ -3945,6 +4020,8 @@ func rpc_place_ward(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_null_buoy(pos: Vector2, item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("place_null_buoy", {"pos": pos, "item_id": item_id})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_place_null_buoy(_ground(pos), item_id)
@@ -3955,6 +4032,8 @@ func rpc_place_null_buoy(pos: Vector2, item_id: String) -> void:
 ## destination) and answers with a notice if it didn't start.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_base_teleport(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("base_teleport", {"pos": pos})
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos):
 		return
@@ -3967,6 +4046,8 @@ func rpc_base_teleport(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_recall() -> void:
+	if _orders != null:
+		_log_player_order("recall", {})
 	var c = _order_champ()
 	if c != null:
 		c.start_recall()
@@ -3974,6 +4055,8 @@ func rpc_recall() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_buy(item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("buy", {"item_id": item_id})
 	var c = _order_champ()
 	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
 		c.order_buy(item_id)
@@ -3981,6 +4064,8 @@ func rpc_buy(item_id: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_sell(slot: int) -> void:
+	if _orders != null:
+		_log_player_order("sell", {"slot": slot})
 	var c = _order_champ()
 	if c != null and slot >= 0 and slot <= Inventory.WARD_SLOT:
 		c.order_sell(slot)
@@ -3989,6 +4074,8 @@ func rpc_sell(slot: int) -> void:
 ## Number key on a consumable's slot: drink one.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_consumable(item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("use_consumable", {"item_id": item_id})
 	var c = _order_champ()
 	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
 		c.order_use_consumable(item_id)
@@ -3997,6 +4084,8 @@ func rpc_use_consumable(item_id: String) -> void:
 ## Dragging an item on the item bar: swap two item slots (0-5).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_swap_slots(a: int, b: int) -> void:
+	if _orders != null:
+		_log_player_order("swap_slots", {"a": a, "b": b})
 	var c = _order_champ()
 	if c != null and a >= 0 and b >= 0 and a < Inventory.ITEM_SLOTS and b < Inventory.ITEM_SLOTS:
 		c.order_swap_slots(a, b)
@@ -4004,6 +4093,8 @@ func rpc_swap_slots(a: int, b: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_undo() -> void:
+	if _orders != null:
+		_log_player_order("undo", {})
 	var c = _order_champ()
 	if c != null:
 		c.order_undo()
@@ -4228,6 +4319,8 @@ func rpc_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) 
 ## team only (_on_ping_placed). Dead players can ping too.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_ping(type: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("ping", {"type": type, "pos": pos})
 	if not is_server or phase != PHASE_MATCH or Game.game_over:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -4246,6 +4339,8 @@ func rpc_ping(type: int, pos: Vector2) -> void:
 ## server says why if the spell did nothing.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_spell(index: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("use_spell", {"index": index, "pos": pos})
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos) or index < 0 or index >= c.spells.size():
 		return
