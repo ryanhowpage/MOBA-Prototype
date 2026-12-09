@@ -64,7 +64,14 @@ func _run() -> void:
 	if not menu is MainMenu:
 		_finish()
 		return
-	menu._show_join()
+	var top_labels := PackedStringArray()
+	for b in menu._main_box.find_children("*", "Button", true, false):
+		if not b.text.is_empty():
+			top_labels.append(b.text)
+	_check(top_labels == PackedStringArray(["Play", "Collection", "Patch Notes", "Settings (%s)" % Keybinds.labels("audio_settings"), "Feedback", "Quit"]), "main menu has six labeled actions in order")
+	menu._play_button.pressed.emit()
+	_check(menu._play_box.get_children().map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", "Back"], "Play offers all three modes and Back")
+	menu._play_box.get_child(1).pressed.emit()
 	menu._direct_toggle.button_pressed = true
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):
@@ -73,9 +80,9 @@ func _run() -> void:
 	menu._name.text = "MenuSmoke"
 	menu._on_host()
 	_check(menu._net.hosted_pid > 0, "host startup begins before Back")
-	menu._show_main()
+	menu._leave_join()
 	await _wait(1.2)
-	_check(menu._main_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Back cancels the delayed host connection")
+	_check(menu._play_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Back cancels the delayed host connection")
 	menu._show_join()
 	menu._on_host()
 	var net: DedicatedServer = DedicatedServer.instance(get_tree())

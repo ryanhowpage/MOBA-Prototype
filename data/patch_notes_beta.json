@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-09","title":"Systems","notes":["Voyager select now shares a portrait grid, team rosters, and a selected Voyager summary across offline and online drafts, with three large portrait cards for personal Spire offers.",
+		{"date":"2026-12-09","title":"Systems","notes":["Play groups the bot, online and practice modes. Collection holds Voyagers and builds. Background clips load as the menu opens.","Voyager select now shares a portrait grid, team rosters, and a selected Voyager summary across offline and online drafts, with three large portrait cards for personal Spire offers.",
       "Voyager select has a new look: team panels on each side with a portrait and status for every seat, class-colored cards in an eight-column grid, filter chips, a selected Voyager strip, and one bottom bar for spells, relics, bonds, and Start or Lock In. It scales to fit any window, offline and online.",
       "Multiplayer opens on the match directory, with direct connection and hosting options in a collapsible section and Replays in the footer.",
       "Settings: the Brightness slider lines up with 3D Render Scale. The loading screen uses the Voyager select colors, with team names in their team colors and a slim progress bar.","Your first match shows three lines of basic controls for one minute, and F2 opens the full controls list."]},

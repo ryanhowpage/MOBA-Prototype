@@ -1,19 +1,13 @@
 class_name MainMenu
 extends Control
-## The first screen (menu.tscn): Single Player (click it and a dropdown of
-## maps opens under it: Relay Prime 5v5, The Delta 3v3v3 or The Spire, the
-## small modes from 1v1 to 4v4), Practice Range (core/practice_range.gd),
-## Multiplayer,
-## Champions, Items and builds, Patch notes (ui/patch_notes_screen.gd),
-## Settings, Feedback / Report bug
-## (ui/feedback_form.gd), Quit. The build's version, commit and network
-## protocol sit in the bottom-left corner (BuildInfo).
+## Play opens bot matches, Online and Practice Range. Collection opens the
+## Voyager browser and Items And Builds. Patch Notes, Settings, Feedback
+## and Quit are available directly. BuildInfo appears in the lower left.
 ##
-## Single Player opens today's offline match (core/main.gd) with its champion
-## select and team size, set to the map picked in its dropdown (remembered in
-## user://client.cfg). Multiplayer asks for a server address and port,
-## connects, and opens the lobby and draft (net/lobby.tscn), which opens the
-## online match (net/client.tscn) once the draft is done. Joining a match
+## Play Vs Bots opens the map dropdown and remembers the choice in
+## user://client.cfg. Online opens the match directory, with direct
+## connections and hosting below it. The lobby and draft lead to the
+## online match (net/client.tscn). Joining a match
 ## already in progress skips the lobby: the server hands us a bot's champion.
 ## Champions opens the champion browser (ui/champion_browser.gd) over the menu.
 ## Host game starts a dedicated server in the background (a headless copy of
@@ -97,6 +91,10 @@ static var notice := ""
 
 var _net: DedicatedServer = null
 var _main_box: VBoxContainer
+var _play_box := VBoxContainer.new()
+var _collection_box := VBoxContainer.new()
+var _play_button: Button
+var _collection_button: Button
 var _join_box: VBoxContainer
 var _direct := VBoxContainer.new()
 var _direct_toggle: Button
@@ -120,7 +118,7 @@ var _fetch_button: Button
 var _host: Button
 var _host_size: SpinBox
 var _host_map: OptionButton
-## The map dropdown that opens under the Single Player button (item
+## The map dropdown that opens under the Play Vs Bots button (item
 ## metadata: a MatchSetup.MAP_* id). Picking a map starts.
 var _single_map: PopupMenu
 var _single_button: Button
@@ -250,19 +248,29 @@ func _build() -> void:
 	_main_box = VBoxContainer.new()
 	_main_box.add_theme_constant_override("separation", 12)
 	col.add_child(_main_box)
-	_main_box.add_child(_single_player_button())
+	for box in [_play_box, _collection_box]:
+		box.add_theme_constant_override("separation", 12)
+		box.hide()
+		col.add_child(box)
+	_play_button = _button("Play", func(): _show_list(_play_box))
+	_collection_button = _button("Collection", func(): _show_list(_collection_box))
+	_main_box.add_child(_play_button)
+	_main_box.add_child(_collection_button)
+	_play_box.add_child(_single_player_button())
+	_play_box.add_child(_button("Online", _show_join))
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
-	_main_box.add_child(practice)
-	_main_box.add_child(_button("Multiplayer", _show_join))
-	_main_box.add_child(_feature_tip(_button("Voyagers", open_champions),
+	_play_box.add_child(practice)
+	_play_box.add_child(_button("Back", _show_main))
+	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_main_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
+	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
-	_main_box.add_child(_button("Settings And Key Bindings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
-	_main_box.add_child(_button("Feedback / Report Bug", _open_feedback))
+	_main_box.add_child(_button("Settings (%s)" % Keybinds.labels("audio_settings"), func() -> void: Audio.open_settings()))
+	_main_box.add_child(_button("Feedback", _open_feedback))
 	# Quit and the Discord icon share the last row so the menu still fits a 720p window.
 	var last_row := HBoxContainer.new()
 	last_row.add_theme_constant_override("separation", 8)
@@ -378,7 +386,7 @@ func _build() -> void:
 	_address.text_changed.connect(_directory.set_host)
 	var footer := HBoxContainer.new()
 	_join_box.add_child(footer)
-	for action in [_button("Replays", _show_replays), _button("Back", _show_main)]:
+	for action in [_button("Replays", _show_replays), _button("Back", _leave_join)]:
 		action.custom_minimum_size.x = 0
 		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		footer.add_child(action)
@@ -509,10 +517,10 @@ func open_discord() -> void:
 	OS.shell_open(DISCORD_INVITE)
 
 
-## The "Single Player" button, centered like the others. Clicking it opens
+## The "Play Vs Bots" button, centered like the others. Clicking it opens
 ## the map dropdown under it; picking a map opens champion select.
 func _single_player_button() -> Button:
-	var b := _button("Single Player", _show_single_maps)
+	var b := _button("Play Vs Bots", _show_single_maps)
 	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
 	_single_button = b
 	_single_map = PopupMenu.new()
@@ -528,7 +536,7 @@ func _single_player_button() -> Button:
 	return b
 
 
-## Opens the map dropdown just under the Single Player button, as wide as it,
+## Opens the map dropdown just under the Play Vs Bots button, as wide as it,
 ## with the last map picked checked.
 func _show_single_maps() -> void:
 	for i in _single_map.item_count:
@@ -547,12 +555,12 @@ func _on_single_map_picked(index: int) -> void:
 	_on_single_player()
 
 
-## The Single Player dropdown's map (a MatchSetup.MAP_* id).
+## The Play Vs Bots dropdown's map (a MatchSetup.MAP_* id).
 func _single_map_id() -> String:
 	return _single_choice
 
 
-## The Single Player dropdown's mode (MatchSetup.Mode): three teams on The
+## The Play Vs Bots dropdown's mode (MatchSetup.Mode): three teams on The
 ## Delta, otherwise the two-team game.
 func _single_mode() -> MatchSetup.Mode:
 	return MatchSetup.Mode.THREE_TEAMS if _single_map_id() == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
@@ -593,10 +601,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _replay_box.visible:
 			_show_join()
 		elif _join_box.visible:
+			_leave_join()
+		elif _play_box.visible or _collection_box.visible:
 			_show_main()
 
 
-## Opens champion select on the map picked in the Single Player dropdown.
+## Opens champion select on the map picked in the Play Vs Bots dropdown.
 func _on_single_player() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	_open_offline(_single_map_id())
@@ -651,6 +661,8 @@ func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
 	_menu_center.visible = true
+	if _collection_box.visible:
+		_collection_box.get_child(0).grab_focus()
 
 
 ## The Patch notes screen (ui/patch_notes_screen.gd) over the menu: every
@@ -670,12 +682,29 @@ func _open_feedback() -> void:
 		add_child(form)
 
 
-func _show_main() -> void:
+func _show_list(box: VBoxContainer) -> void:
+	_main_box.hide()
+	_play_box.visible = box == _play_box
+	_collection_box.visible = box == _collection_box
+	box.get_child(0).grab_focus()
+
+
+func _leave_join() -> void:
 	MatchLoading.cancel(self)
 	_cancel_connect()
-	_join_box.visible = false
-	_replay_box.visible = false
-	_main_box.visible = true
+	_join_box.hide()
+	_status.text = ""
+	_show_list(_play_box)
+	_play_box.get_child(1).grab_focus()
+
+
+func _show_main() -> void:
+	MatchLoading.cancel(self)
+	var opener := _collection_button if _collection_box.visible else _play_button
+	_play_box.hide()
+	_collection_box.hide()
+	_main_box.show()
+	opener.grab_focus()
 
 
 const REPLAY_DIR := "user://replays"
@@ -725,6 +754,7 @@ func _fetch_replays() -> void:
 
 
 func _show_join() -> void:
+	_play_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
 	_join_box.visible = true
