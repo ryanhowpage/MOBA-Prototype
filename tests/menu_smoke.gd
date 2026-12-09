@@ -120,6 +120,8 @@ func _run() -> void:
 
 	menu = get_tree().current_scene
 	if menu is MainMenu:
+		# The empty-grid assertion below exercises Relay Prime; Spire opens a separate offer pool.
+		menu._select_single_map(MatchSetup.MAP_PRIME)
 		menu._on_single_player()
 		var offline: bool = await _until(func() -> bool:
 			var s = get_tree().current_scene
