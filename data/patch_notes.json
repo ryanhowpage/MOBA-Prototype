@@ -2,6 +2,101 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-09",
+			"group": "Voyagers",
+			"heading": "Zerus",
+			"title": "Voyagers: Zerus",
+			"order": 0,
+			"notes": [
+				"Zerus bots focus Wick on their opponent, check whether Seep can land in attack range before committing, and use Seep or Phase Change to escape when pursued."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Main Menu",
+			"title": "Systems: Main Menu",
+			"order": 1,
+			"notes": [
+				"Play groups the bot, online and practice modes. Collection holds Voyagers and builds. Background clips load as the menu opens.",
+				"Multiplayer opens on the match directory, with direct connection and hosting options in a collapsible section and Replays in the footer."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Voyager Select",
+			"title": "Systems: Voyager Select",
+			"order": 2,
+			"notes": [
+				"Voyager select has a new look: team panels on each side with a portrait and status for every seat, class-colored cards in an eight-column grid, filter chips and a selected Voyager strip.",
+				"Offline and online drafts share the same Voyager select, and The Spire offers its personal picks as three large portrait cards."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Settings",
+			"title": "Systems: Settings",
+			"order": 3,
+			"notes": [
+				"Settings now groups video, audio, gameplay and controls into tabs and lets you change the frame rate cap, VSync, 3D render scale, shadow quality and UI scale.",
+				"The Brightness slider lines up with 3D Render Scale.",
+				"The Voice volume slider is hidden until the game has voice lines."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Match Loading",
+			"title": "Systems: Match Loading",
+			"order": 4,
+			"notes": [
+				"A loading screen shows the map, team portraits and build progress while match visuals warm up, so the match starts without freezes. It uses the Voyager select colors, with team names in their team colors."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "First Match",
+			"title": "Systems: First Match",
+			"order": 5,
+			"notes": [
+				"Your first match shows three lines of basic controls for one minute, and F2 opens the full controls list."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 6,
+			"notes": [
+				"After winning a fight near an allied wave, bots group with it to attack the next tower, gate or core."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Tournaments",
+			"title": "Systems: Tournaments",
+			"order": 7,
+			"notes": [
+				"Tournament referees can rewind their spectator view, and each tournament replay keeps a server-side log of player orders.",
+				"Tournament joins check the game build and data, and referees receive a private report of unusual order timing and targeting after each match."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Patch Notes",
+			"title": "Systems: Patch Notes",
+			"order": 8,
+			"notes": [
+				"Patch notes group each day's changes in one expandable card, with new content first, then Voyagers, items and systems."
+			]
+		},
+		{
 			"date": "2026-12-08",
 			"group": "New Voyagers",
 			"heading": "The Drone Druid",
