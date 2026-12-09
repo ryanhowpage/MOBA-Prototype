@@ -68,7 +68,22 @@ func _partner() -> void:
 func _run() -> void:
 	_check_event_rules()
 	PlayerProfile._cached = "Ref Player"
-	# Wrong password first.
+	# Keep the protocol and password valid; vary only the identity field.
+	var fingerprint = preload("res://net/tournament_fingerprint.gd")
+	var original: PackedStringArray = fingerprint.identity().duplicate()
+	_net.join_password = "pw"
+	for i in 2:
+		fingerprint._identity = original.duplicate()
+		fingerprint._identity[i] = "different"
+		_net.want_spectate = i == 1
+		_net.start_client("127.0.0.1", _port)
+		await _until(func(): return _rejected != "", 8.0)
+		_check(_rejected.contains("Tournament build") and _net.lobby.is_empty(), "tournament refuses mismatched player build or spectator data")
+		_net.leave()
+		await get_tree().create_timer(0.5).timeout
+		_rejected = ""
+	fingerprint._identity = original
+	_net.want_spectate = false
 	_net.join_password = "nope"
 	_net.start_client("127.0.0.1", _port)
 	await _until(func(): return _rejected != "", 8.0)
