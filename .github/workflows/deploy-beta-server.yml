@@ -78,6 +78,10 @@ jobs:
           cp ~/godot/templates/* "$dir/"
 
       - name: Export the Linux server
+        env:
+          # Referee password for the DEV server (repository secret
+          # DEV_ADMIN_PASSWORD); empty when the secret isn't set.
+          RELAY_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p build/linux
