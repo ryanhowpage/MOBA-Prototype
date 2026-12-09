@@ -49,6 +49,7 @@ var cam: CameraRig = null
 ## The Voyager being followed, or null for the free camera.
 var following = null
 
+var _instant_replay: RefereeReplay
 var _top: TopBar
 var _minimap: Minimap
 var _feed: KillFeed
@@ -142,6 +143,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var can_rewind := net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
+	if can_rewind and _instant_replay == null:
+		_instant_replay = RefereeReplay.new()
+		add_child(_instant_replay)
+	elif not can_rewind and _instant_replay != null:
+		_instant_replay.hide()
+		_instant_replay.queue_free()
+		_instant_replay = null
 	_order = _voyagers()
 	if following != null and not is_instance_valid(following):
 		following = null
@@ -252,6 +261,8 @@ func _place_stream() -> void:
 	var push := drop + 10.0 if left < 16 + FOLLOW_SIZE.x + 8 else 16.0
 	_follow_panel.offset_top = push
 	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
+	if _instant_replay != null:
+		_instant_replay.replay_button.position.y = _follow_panel.offset_bottom + 8
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
 	_graph.offset_top = push + 180
