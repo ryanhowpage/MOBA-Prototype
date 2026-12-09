@@ -663,10 +663,11 @@ func _on_draft(state: Dictionary) -> void:
 
 
 func _open_match() -> void:
-	get_tree().change_scene_to_file.call_deferred(ONLINE_SCENE)
+	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _back_to_menu)
 
 
 func _back_to_menu(notice: String) -> void:
+	MatchLoading.cancel(self)
 	if net != null:
 		net.leave()
 		net.stop_local_server()
