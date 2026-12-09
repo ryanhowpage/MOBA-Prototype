@@ -64,13 +64,22 @@ func _initial_props_reach_world() -> void:
 	var net := DedicatedServer.instance(get_tree())
 	net.replaying = true
 	net.lobby = {"team_size": 5, "map": MatchSetup.MAP_PRIME}
-	net._welcome(0, Game.TEAM_BLUE)
+	net._welcome(1, Game.TEAM_BLUE)
+	net._spawn([{"id": 1, "kind": "champion", "team": Game.TEAM_BLUE, "data": "res://data/glass.tres", "x": 0.0, "z": 0.0}])
+	net._private({"_seq": 2, "gold": 325})
+	net._snapshot(12, PackedByteArray())
 	net._props({"ruins": [[1.0, 2.0, 3, false]]})
 	var world: ClientWorld = load("res://net/client.tscn").instantiate()
 	add_child(world)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(world._started and world._ruins.size() == 1 and world._ruins[0].flips == 3, "Client world restores a prop received before its handlers were attached")
+	_check(world.player != null and world.player.gold != 325 and world._clock >= 12.0, "Public clock catches up while the incomplete private delta waits")
+	var whole := net._private_state(world.player)
+	whole["_seq"] = 1
+	whole["_whole"] = true
+	net._private_full(whole)
+	_check(world.player.gold == 325, "The first whole private state merges the newer buffered gold delta")
 	world.free()
 	net.leave()
 

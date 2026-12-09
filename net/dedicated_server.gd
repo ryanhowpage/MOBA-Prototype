@@ -585,6 +585,14 @@ func _remember_world_event(event: StringName, args: Array) -> void:
 	_loading_events.append([event, args])
 
 
+## A changed-keys private packet can overtake the whole state. Only replay
+## private data once its required keys are available, just as _private does
+## for live signals. Public unit rows and the clock are independent.
+func catch_up_snapshot(receive: Callable) -> void:
+	if last_snapshot_tick > 0 or _private_have_whole:
+		receive.call(last_snapshot_tick, _snap_rows.values(), _private_whole if _private_have_whole else {})
+
+
 func finish_world_load() -> Array:
 	var events := _loading_events
 	_loading_events = []

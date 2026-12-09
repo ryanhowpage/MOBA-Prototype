@@ -199,8 +199,7 @@ func _boot() -> void:
 		_on_props(net.last_props)
 	if not net.last_watch_state.is_empty():
 		_on_watch(net.last_watch_state)
-	if net.last_snapshot_tick or not net._private_whole.is_empty():
-		_on_snapshot(net.last_snapshot_tick, net._snap_rows.values(), net._private_whole)
+	net.catch_up_snapshot(_on_snapshot)
 	for event in net.finish_world_load():
 		if handlers.has(event[0]):
 			handlers[event[0]].callv(event[1])
