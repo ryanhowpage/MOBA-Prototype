@@ -17,6 +17,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	await _settings_fit()
+	_display_persistence()
 	_lobby_labels()
 	await _browser_bonds()
 	await _replays_esc()
@@ -45,31 +46,84 @@ func _settings_fit() -> void:
 	add_child(panel)
 	await _frames(1)
 	panel.set_open(true)
-	# Show the in-match row as a match would (set_open hides it outside a
-	# match), then size and center the panel again as set_open does.
-	panel._match_heading.visible = true
-	panel._match_row.visible = true
-	await _frames(1)
+	var old_path := Display.settings_path
+	var scratch := "user://video-controls-%d.cfg" % Time.get_ticks_usec()
+	Display.settings_path = scratch
+	var saved := [Display.fps_cap, Display.vsync, Display.render_scale, Display.shadow_quality, Display.ui_scale]
+	panel._fps.item_selected.emit(Display.FPS_CAPS.find(144))
+	panel._vsync.button_pressed = not Display.vsync
+	panel._render_scale.value = 65
+	panel._shadows.item_selected.emit(1)
+	panel._ui_scale.item_selected.emit(Display.UI_SCALES.find(115))
+	_check(Display.fps_cap == 144 and Display.vsync != saved[1] and Display.render_scale == 65 and Display.shadow_quality == 1 and Display.ui_scale == 115, "the video controls apply all five settings")
+	if Display.enabled:
+		_check(Engine.max_fps == 144 and is_equal_approx(get_window().scaling_3d_scale, 0.65) and is_equal_approx(get_window().content_scale_factor, 1.15), "the renderer and window pick up the selected values")
+	Display.set_fps_cap(saved[0])
+	Display.set_vsync(saved[1])
+	Display.set_render_scale(saved[2])
+	Display.set_shadow_quality(saved[3])
+	Display.set_ui_scale(saved[4])
+	Display.settings_path = old_path
+	DirAccess.remove_absolute(scratch)
+	# Simulate the in-match footer and exercise the largest UI scale at 720p.
+	panel._leave_match.show()
+	panel._surrender.show()
+	var original_factor := get_window().content_scale_factor
+	get_window().content_scale_factor = 1.3
+	await _frames(2)
 	panel._fit()
 	await _frames(2)
-	var r: Rect2 = panel._panel.get_global_rect()
-	_check(r.position.y >= 0.0 and r.end.y <= vp.y + 0.5, "Settings panel fits inside 720 px (top %.0f, bottom %.0f)" % [r.position.y, r.end.y])
-	_check(r.position.x >= 0.0 and r.end.x <= vp.x + 0.5, "Settings panel fits inside 1280 px wide")
-	var scrolls := panel._panel.find_children("*", "ScrollContainer", true, false)
-	_check(not scrolls.is_empty(), "Settings content sits in a scroll box")
-	if not scrolls.is_empty():
-		var sc: ScrollContainer = scrolls[0]
-		var bar := sc.get_v_scroll_bar()
-		sc.scroll_vertical = int(bar.max_value)
-		await _frames(3)
-		var leave: Control = panel._leave_match
-		var lr := leave.get_global_rect()
-		_check(lr.position.y >= r.position.y - 0.5 and lr.end.y <= r.end.y + 0.5, "Leave Match is reachable by scrolling to the bottom")
+	vp = get_viewport().get_visible_rect().size
+	var r := panel._panel.get_global_rect()
+	_check(Rect2(Vector2.ZERO, vp).encloses(r), "Settings fits at 130% in a 1280x720 window")
+	_check(panel._tabs.get_tab_count() == 4 and panel._tabs.get_tab_title(0) == "Video" and panel._tabs.get_tab_title(1) == "Audio" and panel._tabs.get_tab_title(2) == "Gameplay" and panel._tabs.get_tab_title(3) == "Controls", "the four settings tabs are available")
+	_check(panel._sliders.size() == 4 and not panel._sliders.has("Voice") and Audio.BUSES.has("Voice"), "the audio tab has four sliders and retains the Voice bus")
+	var footer := panel._match_row.get_global_rect()
+	for i in panel._tabs.get_tab_count():
+		panel._tabs.current_tab = i
+		await _frames(2)
+		var page := panel._tabs.get_tab_control(i) as ScrollContainer
+		page.scroll_vertical = int(page.get_v_scroll_bar().max_value)
+		await _frames(1)
+		_check(r.encloses(footer) and panel._match_row.get_global_rect() == footer, "%s keeps all match actions fixed inside the window" % page.name)
+	var menu = get_tree().root.find_children("*", "KeybindMenu", true, false)
+	_check(menu.size() == 1, "Controls opens Key Bindings")
+	if not menu.is_empty():
+		var cancel := InputEventAction.new()
+		cancel.action = "ui_cancel"
+		cancel.pressed = true
+		get_viewport().push_input(cancel, true)
+		await _frames(1)
+		_check(not is_instance_valid(menu[0]) and panel.is_open(), "Controller cancel closes only Key Bindings")
+	get_window().content_scale_factor = original_factor
 	panel.set_open(false)
 	panel.queue_free()
 	# A tall window shows everything without needing to scroll.
 	get_window().size = Vector2i(1920, 1200)
 	await _frames(2)
+
+
+func _display_persistence() -> void:
+	var isolated = load("res://core/display.gd").new()
+	isolated.enabled = false
+	isolated.settings_path = "user://settings-tabs-%d.cfg" % Time.get_ticks_usec()
+	var old := ConfigFile.new()
+	old.set_value("display", "brightness", 1.15)
+	old.save(isolated.settings_path)
+	isolated.load_settings()
+	_check(is_equal_approx(isolated.brightness, 1.15) and isolated.fps_cap == 0 and isolated.vsync and isolated.render_scale == 100 and isolated.ui_scale == 100 and isolated.shadow_quality == 2, "older settings keep their brightness and get video defaults")
+	isolated.set_fps_cap(144)
+	isolated.set_vsync(false)
+	isolated.set_render_scale(73)
+	isolated.set_ui_scale(115)
+	isolated.set_shadow_quality(1)
+	var reloaded = load("res://core/display.gd").new()
+	reloaded.settings_path = isolated.settings_path
+	reloaded.load_settings()
+	_check(reloaded.fps_cap == 144 and not reloaded.vsync and reloaded.render_scale == 73 and reloaded.ui_scale == 115 and reloaded.shadow_quality == 1, "all five video settings round-trip through the config file")
+	DirAccess.remove_absolute(isolated.settings_path)
+	reloaded.free()
+	isolated.free()
 
 
 ## N56: lobby title and team-size picker on The Delta.
@@ -138,6 +192,17 @@ func _replays_esc() -> void:
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	await _frames(2)
+	var old_factor := get_window().content_scale_factor
+	get_window().size = Vector2i(1280, 720)
+	get_window().content_scale_factor = 1.3
+	await _frames(3)
+	var menu_scroll: ScrollContainer = menu._menu_center
+	var bar := menu_scroll.get_v_scroll_bar()
+	_check(bar.max_value > bar.page and menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu scrolls at 130%")
+	menu_scroll.scroll_vertical = 10000
+	await _frames(1)
+	_check(menu_scroll.scroll_vertical > 0, "Lower menu actions remain reachable")
+	get_window().content_scale_factor = old_factor
 	menu._show_join()
 	menu._show_replays()
 	await _frames(1)

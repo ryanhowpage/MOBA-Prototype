@@ -226,6 +226,8 @@ func _ready() -> void:
 	# Down to just above the item bar, but never shorter than 528 px.
 	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, 528)
+	get_viewport().size_changed.connect(_fit_shop)
+	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
 
@@ -446,6 +448,12 @@ func _place_feed() -> void:
 		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
 	_feed.max_height = half_height * 2.0
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
+
+
+func _fit_shop() -> void:
+	var height := get_viewport().get_visible_rect().size.y
+	_shop.offset_top = clampf(height - _shop.custom_minimum_size.y - 8.0, 0.0, 48.0)
+
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:

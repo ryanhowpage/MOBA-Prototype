@@ -133,6 +133,34 @@ func _exercise(world: Node, label: String) -> void:
 	await _key(KEY_ESCAPE)
 	await _frames(2)
 	_check(_settings().is_open() and _prompt(world) == null, "%s: Esc opens Settings" % label)
+	if label == "offline":
+		var hud := _find_hud(world)
+		var before = Game.player.move_target
+		await _key(KEY_P)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.position = Vector2(100, 400)
+		click.pressed = true
+		get_viewport().push_input(click, true)
+		click.pressed = false
+		get_viewport().push_input(click, true)
+		await _frames(1)
+		_check(not hud._shop.visible and Game.player.move_target == before, "Settings blocks shop and move orders")
+		var window := get_window()
+		var old_size := window.size
+		var old_scale := window.content_scale_factor
+		window.size = Vector2i(1280, 720)
+		window.content_scale_factor = 1.3
+		await _frames(3)
+		var viewport_rect := get_viewport().get_visible_rect()
+		_check(viewport_rect.encloses(hud._shop.get_global_rect()), "Shop fits at 130 percent")
+		hud._scores.visible = true
+		hud._scores._process(0)
+		_check(viewport_rect.encloses(hud._scores.get_global_rect()), "Scoreboard fits at 130 percent")
+		hud._scores.visible = false
+		window.content_scale_factor = old_scale
+		window.size = old_size
+		await _frames(2)
 	var resume: Button = _settings().find_child("SettingsResume", true, false)
 	var lb: Button = _settings().find_child("SettingsLeaveMatch", true, false)
 	var qb: Button = _settings().find_child("SettingsQuitToDesktop", true, false)

@@ -465,7 +465,8 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.shadow_enabled = true
+	sun.shadow_enabled = Display.shadow_quality != 0
+	Display.shadows_enabled_changed.connect(sun.set_shadow)
 	# The camera never sees more than ~60 m of ground, so spend the shadow
 	# map there: sharper shadow edges with less stair-stepping.
 	sun.directional_shadow_max_distance = 70.0

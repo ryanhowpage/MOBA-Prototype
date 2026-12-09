@@ -271,8 +271,9 @@ func close_menu() -> void:
 ## mouse button; Esc (or a left / right click) cancels it. Otherwise Esc
 ## closes the window and other keys are swallowed so they don't cast or buy.
 func _input(event: InputEvent) -> void:
+	var cancel: bool = event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE)
 	if not _capture.is_empty():
-		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		if cancel:
 			_cancel_capture()
 			get_viewport().set_input_as_handled()
 			return
@@ -287,7 +288,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey or (event is InputEventMouseButton and not event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+	if cancel:
 		close_menu()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey:

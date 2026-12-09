@@ -128,7 +128,7 @@ var _status: Label
 var _connect_left := -1.0
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
-var _menu_center: CenterContainer
+var _menu_center: ScrollContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
@@ -188,10 +188,15 @@ func _build() -> void:
 	var first_menu := not MenuSpaceFX.intro_played
 	_space = MenuSpaceFX.new()
 	add_child(_space)
+	_menu_center = ScrollContainer.new()
+	_menu_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_center.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_menu_center.follow_focus = true
+	add_child(_menu_center)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
-	_menu_center = center
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_menu_center.add_child(center)
 	add_child(_version_label())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)

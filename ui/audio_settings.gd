@@ -1,25 +1,28 @@
 class_name AudioSettings
 extends CanvasLayer
-## The Settings panel, opened and closed with F10, and with Esc in a match
-## (Esc closes it anywhere). In a match it also has a Match row with what the
-## old Esc box had: Resume (close), Leave Match and Quit To Desktop.
-## Display: windowed or fullscreen (core/display.gd; F11 or Alt+Enter also
-## switch), a Brightness slider for the match picture and an Antialiasing
-## quality picker. Combat text: damage numbers and "+N gold" on last hits
-## (visuals/combat_text.gd), saved with the display settings. Camera: the
-## extra camera controls (Display.CAMERA_OPTIONS), each switchable for testing. Audio: one slider per bus (Master, Effects, Interface, Music,
-## Voice) and a mute box. Controls: the Key bindings window
-## (ui/keybind_menu.gd). Changes apply at once; the display mode saves
-## straight away and volumes when the panel closes. Owned by the Audio
-## autoload (core/audio.gd), so it works on every screen.
-
-## The match scene (core/main.gd, net/client_world.gd) joins this group and
-## has `leave_match()`, `quit_to_desktop()` and `leave_note()`; the Match row
-## shows only while one is in the tree.
+## Settings for the client. F10 toggles it everywhere and Esc opens it in a
+## match. The match actions stay below the tabs while each page scrolls.
 const LEAVE_GROUP := "match_leave"
 
-const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music", "Voice": "Voice"}
+const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music"}
 
+## The viewport delivers unhandled input in reverse tree order. Put this
+## receiver above the active scene so GUI controls get first use of events
+## and the match never receives the remainder.
+class ModalInput extends Node:
+	var settings: AudioSettings
+
+	func _input(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu") or Keybinds.pressed(event, "audio_settings"):
+			get_viewport().set_input_as_handled()
+			settings.set_open(false)
+
+	func _unhandled_input(_event: InputEvent) -> void:
+		get_viewport().set_input_as_handled()
+
+
+var _modal: ModalInput
+var _dim: ColorRect
 var _panel: PanelContainer
 var _sliders := {}
 var _mute: CheckBox
@@ -28,7 +31,13 @@ var _brightness: HSlider
 var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
-var _match_heading: Label
+var _tabs: TabContainer
+var _fps: OptionButton
+var _vsync: CheckBox
+var _render_scale: HSlider
+var _shadows: OptionButton
+var _ui_scale: OptionButton
+var _resume: Button
 var _match_row: HBoxContainer
 var _leave_match: Button
 ## Match row: start a surrender vote (or vote yes), when the scene allows it.
@@ -37,8 +46,6 @@ var _surrender: Button
 var _camera_boxes := {}
 ## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
 var _portrait_place: OptionButton
-## Holds the whole list so it scrolls in short windows (1280x720).
-var _scroll: ScrollContainer
 ## Space kept free above and below the panel, in pixels.
 const SCREEN_MARGIN := 16.0
 
@@ -46,10 +53,15 @@ const SCREEN_MARGIN := 16.0
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.5)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.hide()
+	add_child(_dim)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10))
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.custom_minimum_size = Vector2(360, 0)
+
 	add_child(_panel)
 	get_viewport().size_changed.connect(func() -> void:
 		if _panel.visible:
@@ -61,53 +73,62 @@ func _ready() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)
 	margin.add_child(box)
-	# The list is taller than a 720p window: scroll it when it doesn't fit.
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.add_child(margin)
-	_panel.add_child(_scroll)
+	_panel.add_child(margin)
 
 	var title := Label.new()
-	title.text = "SETTINGS"
+	title.text = "Settings"
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
 
-	box.add_child(_heading("Display"))
-	var display_row := HBoxContainer.new()
-	display_row.add_theme_constant_override("separation", 14)
-	box.add_child(display_row)
-	var mode_label := Label.new()
-	mode_label.text = "Window"
-	mode_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
-	display_row.add_child(mode_label)
-	_display_mode = OptionButton.new()
-	for i in Display.MODE_NAMES.size():
-		_display_mode.add_item(Display.MODE_NAMES[i], i)
-	_display_mode.select(Display.mode)
-	_display_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_display_mode.tooltip_text = "Fullscreen is borderless and covers the whole screen. F11 or Alt+Enter switches."
-	_display_mode.item_selected.connect(func(i: int) -> void: Display.set_mode(i))
-	display_row.add_child(_display_mode)
-	Display.mode_changed.connect(func(m: int) -> void: _display_mode.select(m))
-	var aa_row := HBoxContainer.new()
-	aa_row.add_theme_constant_override("separation", 14)
-	box.add_child(aa_row)
-	var aa_label := Label.new()
-	aa_label.text = "Antialiasing"
-	aa_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
-	aa_row.add_child(aa_label)
-	_antialiasing = OptionButton.new()
-	for i in Display.AA_NAMES.size():
-		_antialiasing.add_item(Display.AA_NAMES[i], i)
-	_antialiasing.select(Display.antialiasing)
-	_antialiasing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects. High looks best; pick a lower level if the match runs slowly.", "antialiasing")
-	_antialiasing.item_selected.connect(func(i: int) -> void: Display.set_antialiasing(i))
-	aa_row.add_child(_antialiasing)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_tabs)
+	var video := _page("Video")
+	var audio := _page("Audio")
+	var gameplay := _page("Gameplay")
+	var controls := _page("Controls")
+
+	_display_mode = _picker(video, "Window Mode", Display.MODE_NAMES, Display.mode, Display.set_mode)
+	_display_mode.tooltip_text = "F11 or Alt+Enter switches between windowed and fullscreen."
+	Display.mode_changed.connect(_display_mode.select)
+	var fps_names := []
+	for value in Display.FPS_CAPS:
+		fps_names.append("Unlimited" if value == 0 else str(value))
+	_fps = _picker(video, "FPS Cap", fps_names, Display.FPS_CAPS.find(Display.fps_cap),
+		func(i: int): Display.set_fps_cap(Display.FPS_CAPS[i]))
+	_vsync = CheckBox.new()
+	_vsync.text = "VSync"
+	_vsync.set_pressed_no_signal(Display.vsync)
+	_vsync.toggled.connect(Display.set_vsync)
+	video.add_child(_vsync)
+	_antialiasing = _picker(video, "Antialiasing", Display.AA_NAMES, Display.antialiasing, Display.set_antialiasing)
+	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects.", "antialiasing")
+	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
+	var scale_names := []
+	for value in Display.UI_SCALES:
+		scale_names.append("%d%%" % value)
+	_ui_scale = _picker(video, "UI Scale", scale_names, Display.UI_SCALES.find(Display.ui_scale),
+		func(i: int): Display.set_ui_scale(Display.UI_SCALES[i]))
+	var scale_row := _labeled_row(video, "3D Render Scale")
+	_render_scale = HSlider.new()
+	_render_scale.min_value = 50
+	_render_scale.max_value = 100
+	_render_scale.step = 1
+	_render_scale.value = Display.render_scale
+	_render_scale.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_render_scale.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	scale_row.add_child(_render_scale)
+	var percent := Label.new()
+	percent.custom_minimum_size.x = 48
+	percent.text = "%d%%" % Display.render_scale
+	scale_row.add_child(percent)
+	_render_scale.value_changed.connect(func(v: float):
+		Display.set_render_scale(roundi(v))
+		percent.text = "%d%%" % roundi(v))
 	var bright_row := HBoxContainer.new()
 	bright_row.add_theme_constant_override("separation", 14)
-	box.add_child(bright_row)
+	video.add_child(bright_row)
 	var bright_label := Label.new()
 	bright_label.text = "Brightness"
 	bright_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
@@ -131,26 +152,26 @@ func _ready() -> void:
 		Display.set_brightness(v)
 		bright_value.text = "%d%%" % roundi(v * 100.0))
 
-	box.add_child(_heading("Combat text"))
+	gameplay.add_child(_heading("Combat Text"))
 	_damage_numbers = CheckBox.new()
 	_damage_numbers.text = "Damage Numbers"
 	_damage_numbers.tooltip_text = "Numbers over what you hit (Kinetic orange, Energy violet, true damage white, crits with \"!\"),\ndamage you take in red, and heals and shields you give or get."
 	_damage_numbers.button_pressed = Display.damage_numbers
 	_damage_numbers.toggled.connect(func(on: bool) -> void: Display.set_damage_numbers(on))
-	box.add_child(_damage_numbers)
+	gameplay.add_child(_damage_numbers)
 	_gold_popups = CheckBox.new()
 	_gold_popups.text = "Gold On Last Hits"
 	_gold_popups.tooltip_text = "\"+N gold\" over anything you last hit. The coin sound plays either way."
 	_gold_popups.button_pressed = Display.gold_popups
 	_gold_popups.toggled.connect(func(on: bool) -> void: Display.set_gold_popups(on))
-	box.add_child(_gold_popups)
+	gameplay.add_child(_gold_popups)
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
-	box.add_child(_heading("Camera"))
+	gameplay.add_child(_heading("Camera"))
 	var cam_grid := GridContainer.new()
 	cam_grid.columns = 2
 	cam_grid.add_theme_constant_override("h_separation", 14)
-	box.add_child(cam_grid)
+	gameplay.add_child(cam_grid)
 	for row in Display.CAMERA_OPTIONS:
 		var key: String = row[0]
 		var cb := CheckBox.new()
@@ -162,7 +183,7 @@ func _ready() -> void:
 		_camera_boxes[key] = cb
 	var place_row := HBoxContainer.new()
 	place_row.add_theme_constant_override("separation", 14)
-	box.add_child(place_row)
+	gameplay.add_child(place_row)
 	var place_label := Label.new()
 	place_label.text = "Portrait Position"
 	place_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
@@ -176,15 +197,12 @@ func _ready() -> void:
 	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
 	place_row.add_child(_portrait_place)
 
-	box.add_child(_heading("Audio"))
 
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 14)
-	box.add_child(grid)
-	for bus in Audio.BUSES:
-		if bus == "Voice" and not _has_voice_files():
-			continue  # Hidden until voice lines exist (audio/voice/ only has a README).
+	audio.add_child(grid)
+	for bus in LABELS:
 		var l := Label.new()
 		l.text = LABELS[bus]
 		l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
@@ -203,40 +221,71 @@ func _ready() -> void:
 	_mute.text = "Mute All"
 	_mute.button_pressed = Audio.muted
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
-	box.add_child(_mute)
+	audio.add_child(_mute)
 
-	box.add_child(_heading("Controls"))
 	var keys := Button.new()
 	keys.text = "Key Bindings..."
 	keys.tooltip_text = "Change the keys for abilities, spells, items, talents, camera, shop and more."
 	keys.pressed.connect(open_keybinds)
-	box.add_child(keys)
+	controls.add_child(keys)
+	_tabs.tab_changed.connect(func(i: int):
+		if i == 3:
+			open_keybinds())
 
-	_match_heading = _heading("Match")
-	box.add_child(_match_heading)
 	_match_row = HBoxContainer.new()
 	_match_row.add_theme_constant_override("separation", 8)
 	box.add_child(_match_row)
-	var resume := _row_button("Resume", "SettingsResume")
-	resume.tooltip_text = "Close Settings and keep playing."
-	resume.pressed.connect(func() -> void: set_open(false))
-	_surrender = _row_button("Surrender", "SettingsSurrender")
-	_surrender.pressed.connect(_on_surrender)
 	_leave_match = _row_button("Leave Match", "SettingsLeaveMatch")
 	_leave_match.pressed.connect(_on_leave_match)
+	_surrender = _row_button("Surrender", "SettingsSurrender")
+	_surrender.pressed.connect(_on_surrender)
 	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
-	quit.tooltip_text = "Close the game."
+	quit.tooltip_text = "Close The Game"
 	quit.pressed.connect(_on_quit_to_desktop)
-	_match_heading.visible = false
-	_match_row.visible = false
-
-	var hint := Label.new()
-	hint.text = "F11 or Alt+Enter: fullscreen.  F10 or Esc to close"
-	hint.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.55))
-	hint.add_theme_font_size_override("font_size", 12)
-	box.add_child(hint)
+	_resume = _row_button("Resume", "SettingsResume")
+	_resume.tooltip_text = "Close Settings"
+	_resume.pressed.connect(func() -> void: set_open(false))
 
 	_panel.visible = false
+
+
+func _page(tab_name: String) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = tab_name
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tabs.add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	scroll.add_child(margin)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 8)
+	margin.add_child(page)
+	return page
+
+
+func _labeled_row(parent: VBoxContainer, title: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var label := Label.new()
+	label.text = title
+	label.custom_minimum_size.x = 146
+	label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
+	row.add_child(label)
+	return row
+
+
+func _picker(parent: VBoxContainer, title: String, names: Array, index: int, select: Callable) -> OptionButton:
+	var row := _labeled_row(parent, title)
+	var pick := OptionButton.new()
+	for label in names:
+		pick.add_item(label)
+	pick.select(index)
+	pick.item_selected.connect(select)
+	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(pick)
+	return pick
 
 
 func _heading(text: String) -> Label:
@@ -303,7 +352,14 @@ func set_open(open: bool) -> void:
 	if open == _panel.visible:
 		return
 	_panel.visible = open
+	_dim.visible = open
 	if open:
+		_modal = ModalInput.new()
+		_modal.settings = self
+		_modal.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child(_modal)
+		_tabs.current_tab = 0
+		_tabs.get_tab_bar().grab_focus()
 		for bus in _sliders:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
@@ -313,8 +369,13 @@ func set_open(open: bool) -> void:
 		_damage_numbers.set_pressed_no_signal(Display.damage_numbers)
 		_gold_popups.set_pressed_no_signal(Display.gold_popups)
 		var scene := _match_scene()
-		_match_heading.visible = scene != null
-		_match_row.visible = scene != null
+		_leave_match.visible = scene != null
+		_resume.text = "Resume" if scene != null else "Close"
+		_fps.select(Display.FPS_CAPS.find(Display.fps_cap))
+		_vsync.set_pressed_no_signal(Display.vsync)
+		_render_scale.set_value_no_signal(Display.render_scale)
+		_shadows.select(Display.shadow_quality)
+		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
 		_surrender.visible = scene != null and scene.has_method("can_surrender") and scene.can_surrender()
@@ -322,21 +383,14 @@ func set_open(open: bool) -> void:
 			% [Keybinds.label("surrender"), SurrenderVote.clock((load(SurrenderRules.PATH) as SurrenderRules).earliest_seconds)]
 		_fit()
 	else:
+		_remove_modal()
 		Audio.save_settings()
 	Audio.play_ui("ui_open" if open else "ui_close")
 
 
-## Sizes the scroll box to the list, capped to the window height, and
-## centers the panel on the screen (anchors alone keep its top-left corner there).
 func _fit() -> void:
 	var view := _panel.get_viewport_rect().size
-	var content := _scroll.get_child(0) as Control
-	var want := content.get_combined_minimum_size()
-	var frame := _panel.get_combined_minimum_size() - _scroll.get_combined_minimum_size()
-	var room := maxf(view.y - 2.0 * SCREEN_MARGIN - frame.y, 120.0)
-	var bar := _scroll.get_v_scroll_bar().get_combined_minimum_size().x if want.y > room else 0.0
-	_scroll.custom_minimum_size = Vector2(want.x + bar, minf(want.y, room))
-	_panel.reset_size()
+	_panel.size = Vector2(620, 492).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
 	_panel.position = (view - _panel.size) * 0.5
 
 
@@ -346,14 +400,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Esc closes the panel before anything else (the leave-match prompt) sees it.
-func _input(event: InputEvent) -> void:
-	if _panel.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu")):
-		set_open(false)
-		get_viewport().set_input_as_handled()
+func _remove_modal() -> void:
+	if is_instance_valid(_modal):
+		_modal.set_process_input(false)
+		_modal.set_process_unhandled_input(false)
+		_modal.queue_free()
+		_modal = null
 
 
-## True once audio/voice/ holds a champion or announcer folder (voice lines live in subfolders).
-func _has_voice_files() -> bool:
-	var dir := DirAccess.open(Audio.VOICE_DIR)
-	return dir != null and dir.get_directories().size() > 0
+func _exit_tree() -> void:
+	_remove_modal()
