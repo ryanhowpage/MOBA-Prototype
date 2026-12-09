@@ -259,7 +259,10 @@ signal disconnected
 ## 104: The Drone Druid's reworked Q/R state.
 ## 105: Prism Koi river current and Wake Beacon state.
 ## 106: tournament first pick and side swaps in the lobby state and rules.
-const PROTOCOL_VERSION := 106
+## 107 includes build and gameplay data fingerprints on player and spectator join.
+const PROTOCOL_VERSION := 107
+const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
+var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -1329,6 +1332,11 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		return
 	if rules.has("first_team") and (not rules.first_team is int or rules.first_team not in [0, 1]):
 		return
+	if rules.get("draft", "") == Competition.FORMAT_TOURNAMENT and not _tournament():
+		for id in _peers.keys() + _spectators.keys():
+			if not _verified_builds.has(id):
+				_notice.rpc_id(peer_id, "Every participant needs the matching tournament build and game data.", DarkRelay.UI_LINE)
+				return
 	var previous_delay := spectator_delay
 	var changed := comp.set_rules(rules)
 	if selection:
@@ -1448,6 +1456,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	_verified_builds.erase(peer_id)
 	if _spectators.has(peer_id):
 		_spec_queue = _spec_queue.filter(func(message): return message[1] != peer_id)
 	_pending.erase(peer_id)
@@ -3356,7 +3365,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3369,7 +3378,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	if not _password_ok(peer_id, pw):
+	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
 	var held_name := _held_name_for(PlayerProfile.sanitize(player_name))
@@ -3411,7 +3420,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 ## Join as a spectator (the main menu's Spectate button). Same version check
 ## as rpc_hello; refused when every spectator slot is taken.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_spectate(version: int, player_name := "", pw := "") -> void:
+func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3424,7 +3433,7 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	if not _password_ok(peer_id, pw):
+	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
 	if _spectators.size() >= max_spectators:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
@@ -3446,6 +3455,19 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
 				_welcome_spectator(peer_id, true)
+
+
+func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
+	if TournamentFingerprint.matches(TournamentFingerprint.identity(), build, data_hash):
+		_verified_builds[peer_id] = true
+		return true
+	if not _tournament():
+		return true
+	_reject.rpc_id(peer_id, "Tournament build or game data differs. Install the matching event build.")
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id) and not _peers.has(peer_id) and not _spectators.has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id))
+	return false
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
@@ -4200,10 +4222,11 @@ func _on_connected() -> void:
 		if server != null:
 			server.set_timeout(PEER_TIMEOUT_LIMIT, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MS)
 	connected_to_server.emit()
+	var fingerprint := TournamentFingerprint.identity()
 	if want_spectate:
-		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
+		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
 	else:
-		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
