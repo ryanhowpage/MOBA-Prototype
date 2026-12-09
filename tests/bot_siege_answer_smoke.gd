@@ -139,9 +139,12 @@ func exercise_fight_wave(bot: BotAI, foe: Champion) -> void:
 	bot.champ.assist_marks[foe] = Game.match_time
 	check(plan._pick_fight_wave(bot.tune) and plan.push_lane == lane and plan.target_structure == target,
 			"allies push the structure in the wave's lane after defenders flee")
-	Game.team_systems.drone_timer = 1.0
-	plan._pick_objective(bot.tune)
-	check(plan.objective == "push", "the opening takes priority over gathering for drones")
+	# This 2v2 match runs on The Spire, which has no team systems (no drones),
+	# so the drone priority check only applies on Relay Prime and The Delta.
+	if Game.team_systems != null:
+		Game.team_systems.drone_timer = 1.0
+		plan._pick_objective(bot.tune)
+		check(plan.objective == "push", "the opening takes priority over gathering for drones")
 	wave.alive = false
 	check(not plan._pick_fight_wave(bot.tune), "losing the wave closes the opening")
 	wave.alive = true
