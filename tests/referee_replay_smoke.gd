@@ -78,6 +78,28 @@ func _run() -> void:
 	check(move.seq == 2 and move.t_ms >= attack.t_ms and move.match_s == 2 and move.peer == 3 and move.team == 0 and move.seat == 2 and move.args.pos == [1.0, -4.0], "order identity, sequence, clocks and ground coordinates round-trip")
 	check(not ReplayShare.valid_name(log.path.get_file()), "the order log is private to the server")
 	DirAccess.remove_absolute(log.path)
+	_check_prune()
 	target.free()
 	print("%d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _check_prune() -> void:
+	var dir := "user://referee-prune-%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var names := ["replay_2026-12-01", "replay_2026-12-02"]
+	for stem in names:
+		for ext in [".rrep", ".orders.jsonl", ".integrity.json"]:
+			var file := FileAccess.open(dir.path_join(stem + ext), FileAccess.WRITE)
+			file.store_line("retention fixture")
+			file.close()
+	var server := DedicatedServer.new()
+	server.replay_dir = dir
+	server.replay_keep = 1
+	server._prune_replays()
+	var left := DirAccess.get_files_at(dir)
+	check(left.size() == 3 and left.has(names[1] + ".rrep") and left.has(names[1] + ".orders.jsonl") and left.has(names[1] + ".integrity.json"), "pruning deletes old orders and reports with their replay")
+	for path in left:
+		DirAccess.remove_absolute(dir.path_join(path))
+	DirAccess.remove_absolute(dir)
+	server.free()

@@ -869,9 +869,10 @@ func _prune_replays() -> void:
 	var files := ReplayRecorder.list(replay_dir)
 	for f in files.slice(replay_keep):
 		if DirAccess.remove_absolute(f.path) == OK:
-			var sidecar := PlayerOrderLog.path_for(f.path)
-			if FileAccess.file_exists(sidecar):
-				DirAccess.remove_absolute(sidecar)
+			for extension in [".orders.jsonl", ".integrity.json"]:
+				var sidecar: String = f.path.get_basename() + extension
+				if FileAccess.file_exists(sidecar):
+					DirAccess.remove_absolute(sidecar)
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
