@@ -10,6 +10,7 @@
       "Watch Bots works in tournament lobbies: the bots run the tournament draft (one ban at a time, reserves, fearless locks) and every game of a Bo3 or Bo5 starts on its own until the series is decided. Bots no longer pick a Voyager their team already played in a fearless series.",
       "Fixed: in a tournament Watch Bots match the bots stood in the fountain the whole game. They now play it.",
       "Fixed: after a lobby switched to Tournament, the DEV server refused every client with \"Tournament build or game data differs\". Only the event server checks builds now.",
+      "Referees can now use the configured referee password to join the DEV server.",
       "Smoother spectating: Voyagers and minions no longer freeze and lurch when packets arrive in a burst. Spectators watch from a slightly deeper buffer (about 0.12 s), and every online view stretches its buffer by itself on an uneven connection."]},
 		{"date":"2026-12-09","title":"Zerus bot behavior","notes":["Zerus bots focus Wick on their opponent, check whether Seep can land in attack range before committing, and use Seep or Phase Change to escape when pursued."]},
 		{"date":"2026-12-09","title":"Settings","group":"Systems","notes":["Settings now groups video, audio, gameplay and controls into tabs and lets you change the frame rate cap, VSync, 3D render scale, shadow quality and UI scale."]},
