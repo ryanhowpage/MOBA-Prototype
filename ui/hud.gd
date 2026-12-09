@@ -54,7 +54,9 @@ var _river_current: Label
 ## 5v5: your relic and its active, under the buff strip; the pick window.
 var _relic: Label
 var _relic_picker: RelicPicker
-var _help_expanded := true
+static var _playtest_notice_shown := false
+var _basics_tween: Tween
+var _help_expanded := false
 ## True while the Tab scoreboard or the post-game screen covers the middle of
 ## the screen: the controls reminder and the left side panels hide meanwhile.
 var _overlay_open := false
@@ -212,7 +214,7 @@ func _ready() -> void:
 	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_set_help_expanded(_load_help_expanded())
+	_load_help_state()
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -246,7 +248,9 @@ func _ready() -> void:
 	# Name the map in the feed as the match starts.
 	(func() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
-		notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
+		if BuildChannel.is_dev() and not _playtest_notice_shown:
+			_playtest_notice_shown = true
+			notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
 
 
 ## Keeps the cursor inside the game window for the whole match, windowed or
@@ -271,14 +275,30 @@ func _notification(what: int) -> void:
 
 
 func _on_camera_option_changed(_key: String, _on: bool) -> void:
-	_set_help_expanded(_help_expanded)
+	_refresh_help_text()
 
 
 func _set_help_expanded(on: bool) -> void:
+	if _basics_tween != null:
+		_basics_tween.kill()
+		_basics_tween = null
+		_help.self_modulate.a = 1.0
 	_help_expanded = on
+	_refresh_help_text()
+
+
+func _refresh_help_text() -> void:
 	_help_keys_version = Keybinds.version
-	if not on:
-		_help.text = _keep_hints_whole(["%s: playtest note   %s: show controls" % [_k("playtest_note"), _k("toggle_controls")]])
+	if _basics_tween != null:
+		_help.text = _keep_hints_whole([
+			"Basics   Right-Click: Move / Attack",
+			"%s: Abilities   %s: Learn a Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
+					_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
+			"%s: Shop   %s: Recall" % [_k("toggle_shop"), _k("recall")],
+		])
+		return
+	if not _help_expanded:
+		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
 	var menu_keys := "" if online else "%s: Voyager select (restarts)   " % _k("champion_select")
 	_help.text = _keep_hints_whole([
@@ -316,16 +336,24 @@ static func _keep_hints_whole(lines: Array) -> String:
 	return "\n".join(out)
 
 
-## The F2 state saved last time, or open on the very first match. After that
-## first match it starts folded unless the player opens it again with F2.
-func _load_help_expanded() -> bool:
+## Show Basics once per profile. Later matches restore the last F2 choice.
+func _load_help_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(HUD_CONFIG)
 	if cfg.has_section_key("controls", "expanded"):
-		return bool(cfg.get_value("controls", "expanded"))
-	cfg.set_value("controls", "expanded", false)
-	cfg.save(HUD_CONFIG)
-	return true
+		_set_help_expanded(bool(cfg.get_value("controls", "expanded")))
+		return
+	_save_help_expanded(false)
+	_show_basics()
+
+
+func _show_basics() -> void:
+	_set_help_expanded(false)
+	_basics_tween = create_tween()
+	_basics_tween.tween_interval(60.0)
+	_basics_tween.tween_property(_help, "self_modulate:a", 0.0, 0.35)
+	_basics_tween.tween_callback(_set_help_expanded.bind(false))
+	_refresh_help_text()
 
 
 func _save_help_expanded(on: bool) -> void:
@@ -447,7 +475,7 @@ func _process(_delta: float) -> void:
 	_update_range_preview()
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
-		_set_help_expanded(_help_expanded)
+		_refresh_help_text()
 	if _post_game != null:
 		# Holding Tab after the match swaps to the classic scoreboard.
 		_post_game.visible = not _scores.visible
