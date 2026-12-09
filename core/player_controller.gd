@@ -60,6 +60,9 @@ const PING_WHEEL_MOVE := 14.0
 ## Pings come before the GUI sees the event, so Alt + left-click works on
 ## the minimap too.
 func _input(event: InputEvent) -> void:
+	if Audio.settings_open():
+		_ping_hold = ""
+		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		_ping_hold = ""
 		return

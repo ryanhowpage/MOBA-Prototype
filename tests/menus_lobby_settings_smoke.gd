@@ -89,7 +89,12 @@ func _settings_fit() -> void:
 	var menu = get_tree().root.find_children("*", "KeybindMenu", true, false)
 	_check(menu.size() == 1, "Controls opens Key Bindings")
 	if not menu.is_empty():
-		menu[0].close_menu()
+		var cancel := InputEventAction.new()
+		cancel.action = "ui_cancel"
+		cancel.pressed = true
+		get_viewport().push_input(cancel, true)
+		await _frames(1)
+		_check(not is_instance_valid(menu[0]) and panel.is_open(), "Controller cancel closes only Key Bindings")
 	get_window().content_scale_factor = original_factor
 	panel.set_open(false)
 	panel.queue_free()
@@ -187,6 +192,17 @@ func _replays_esc() -> void:
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	await _frames(2)
+	var old_factor := get_window().content_scale_factor
+	get_window().size = Vector2i(1280, 720)
+	get_window().content_scale_factor = 1.3
+	await _frames(3)
+	var menu_scroll: ScrollContainer = menu._menu_center
+	var bar := menu_scroll.get_v_scroll_bar()
+	_check(bar.max_value > bar.page and menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu scrolls at 130%")
+	menu_scroll.scroll_vertical = 10000
+	await _frames(1)
+	_check(menu_scroll.scroll_vertical > 0, "Lower menu actions remain reachable")
+	get_window().content_scale_factor = old_factor
 	menu._show_join()
 	menu._show_replays()
 	await _frames(1)

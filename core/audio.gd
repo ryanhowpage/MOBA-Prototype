@@ -291,6 +291,10 @@ func open_settings() -> void:
 		_settings_panel.set_open(true)
 
 
+func settings_open() -> bool:
+	return is_instance_valid(_settings_panel) and _settings_panel.is_open()
+
+
 ## Opens or closes the Settings panel (Esc in a match, F10 anywhere).
 func toggle_settings() -> void:
 	if _settings_panel != null:

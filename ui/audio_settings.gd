@@ -6,6 +6,23 @@ const LEAVE_GROUP := "match_leave"
 
 const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music"}
 
+## The viewport delivers unhandled input in reverse tree order. Put this
+## receiver above the active scene so GUI controls get first use of events
+## and the match never receives the remainder.
+class ModalInput extends Node:
+	var settings: AudioSettings
+
+	func _input(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu") or Keybinds.pressed(event, "audio_settings"):
+			get_viewport().set_input_as_handled()
+			settings.set_open(false)
+
+	func _unhandled_input(_event: InputEvent) -> void:
+		get_viewport().set_input_as_handled()
+
+
+var _modal: ModalInput
+var _dim: ColorRect
 var _panel: PanelContainer
 var _sliders := {}
 var _mute: CheckBox
@@ -36,6 +53,11 @@ const SCREEN_MARGIN := 16.0
 func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_dim = ColorRect.new()
+	_dim.color = Color(0, 0, 0, 0.5)
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.hide()
+	add_child(_dim)
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10))
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -218,8 +240,10 @@ func _ready() -> void:
 	_surrender = _row_button("Surrender", "SettingsSurrender")
 	_surrender.pressed.connect(_on_surrender)
 	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
+	quit.tooltip_text = "Close The Game"
 	quit.pressed.connect(_on_quit_to_desktop)
 	_resume = _row_button("Resume", "SettingsResume")
+	_resume.tooltip_text = "Close Settings"
 	_resume.pressed.connect(func() -> void: set_open(false))
 
 	_panel.visible = false
@@ -328,7 +352,14 @@ func set_open(open: bool) -> void:
 	if open == _panel.visible:
 		return
 	_panel.visible = open
+	_dim.visible = open
 	if open:
+		_modal = ModalInput.new()
+		_modal.settings = self
+		_modal.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child(_modal)
+		_tabs.current_tab = 0
+		_tabs.get_tab_bar().grab_focus()
 		for bus in _sliders:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
 		_mute.set_pressed_no_signal(Audio.muted)
@@ -342,7 +373,7 @@ func set_open(open: bool) -> void:
 		_resume.text = "Resume" if scene != null else "Close"
 		_fps.select(Display.FPS_CAPS.find(Display.fps_cap))
 		_vsync.set_pressed_no_signal(Display.vsync)
-		_render_scale.value = Display.render_scale
+		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
@@ -352,6 +383,7 @@ func set_open(open: bool) -> void:
 			% [Keybinds.label("surrender"), SurrenderVote.clock((load(SurrenderRules.PATH) as SurrenderRules).earliest_seconds)]
 		_fit()
 	else:
+		_remove_modal()
 		Audio.save_settings()
 	Audio.play_ui("ui_open" if open else "ui_close")
 
@@ -368,8 +400,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Esc closes the panel before anything else (the leave-match prompt) sees it.
-func _input(event: InputEvent) -> void:
-	if _panel.visible and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu")):
-		set_open(false)
-		get_viewport().set_input_as_handled()
+func _remove_modal() -> void:
+	if is_instance_valid(_modal):
+		_modal.set_process_input(false)
+		_modal.set_process_unhandled_input(false)
+		_modal.queue_free()
+		_modal = null
+
+
+func _exit_tree() -> void:
+	_remove_modal()
