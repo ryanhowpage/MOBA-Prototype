@@ -278,6 +278,12 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	check(c.zerus.bot_cast(c, target) and c.cooldowns.E > 0, "bot casts on two heavily marked Voyagers")
 	c.zerus.pending.clear()
 	c.zerus.marks.clear()
+	creep.position = c.position + Vector3.LEFT
+	c.zerus.add_mark(c, creep, 4)
+	c.cooldowns.Q = 0
+	check(c.zerus.bot_cast(c, target) and c.zerus.tether.get("target") == target, "Wick prioritizes the current Voyager over a heavily marked minion")
+	c.zerus.tether.clear()
+	c.zerus.marks.clear()
 	creep.free()
 	second.free()
 	c.cooldowns.E = 0

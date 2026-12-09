@@ -1877,7 +1877,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 	if not champ.data.brood_variants.is_empty():
 		return _try_brood()
 	if champ.zerus != null:
-		return champ.zerus.bot_cast(champ, enemy)
+		if champ.zerus.bot_cast(champ, enemy):
+			return true
+		if champ.zerus_form != "condensed" or not champ.can_cast("W") or not _enemy_valid() or not Game.can_see(champ.team, enemy):
+			return false
+		var reach: float = champ.attack_range + champ.radius + enemy.radius
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= reach or distance > champ.abilities.W.field_reach + reach:
+			return false
+		var landing := _seep_landing(enemy.global_position)
+		return Game.flat_dist(landing, enemy.global_position) <= reach and not _in_enemy_tower_range(landing, champ.radius) and _wants_fight(enemy, tune.trade_odds) and champ.cast("W", enemy.global_position)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
 	var cast_order: Array = champ.ability_order
@@ -4742,8 +4751,22 @@ func _leap_away(threat) -> bool:
 	return champ.cast("E", dest)
 
 
+func _seep_landing(point: Vector3) -> Vector3:
+	var a: AbilityData = champ.abilities.W
+	return champ.zerus.seep_destination(champ.global_position, point, a.cast_range, a.field_reach, champ.radius)
+
+
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
+	var waypoint := _tower_detour(home) if tune.retreat_around_towers else home
+	if champ.zerus != null and champ.zerus_form == "condensed" and _enemy_valid() and Game.can_see(champ.team, enemy):
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= enemy.attack_range + champ.radius + enemy.radius + tune.zone_step:
+			if champ.can_cast("W"):
+				var landing := _seep_landing(waypoint)
+				if Game.flat_dist(landing, enemy.global_position) > distance and not _in_enemy_tower_range(landing, champ.radius) and champ.cast("W", waypoint):
+					return
+			champ.cast("R", champ.global_position)
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
@@ -4776,7 +4799,7 @@ func _retreat() -> void:
 			# Fling itself home through the corridor (it rides from its own feet).
 			champ.cast(k, home)
 			return
-	champ.order_move(_tower_detour(home) if tune.retreat_around_towers else home)
+	champ.order_move(waypoint)
 
 
 ## Where to walk next on the way to `dest` without crossing an enemy tower's
