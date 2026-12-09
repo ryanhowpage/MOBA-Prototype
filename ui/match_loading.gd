@@ -27,7 +27,7 @@ func _ready() -> void:
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var bg := ColorRect.new()
-	bg.color = Color("#101825")
+	bg.color = VoyagerSelectLayout.BG
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -38,6 +38,24 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 12)
 	center.add_child(col)
 	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
+	teams.add_theme_constant_override("separation", 8)
+	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
+	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
+	tip.add_theme_font_size_override("font_size", 14)
+	# A slim bar in the Voyager select's colors, no percent text.
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 8
+	var track := StyleBoxFlat.new()
+	track.bg_color = VoyagerSelectLayout.SEAT
+	track.border_color = VoyagerSelectLayout.BORDER
+	track.set_border_width_all(1)
+	track.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = VoyagerSelectLayout.TITLE
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", track)
+	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, teams, stage, bar, tip]:
 		col.add_child(control)
 	tip.text = TIPS[tip_index]
@@ -58,7 +76,11 @@ func lineups(rows: Array) -> void:
 		var row := HBoxContainer.new()
 		teams.add_child(row)
 		var label := Label.new()
-		label.text = "Team %d" % (i + 1)
+		var team_name := Game.team_name(i) if i < Game.TEAM_NAMES.size() else "Team %d" % (i + 1)
+		label.text = team_name + " Team" if i < Game.TEAM_NAMES.size() and team_name == Game.TEAM_NAMES[i] else team_name
+		label.custom_minimum_size.x = 110
+		label.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(i))
+		row.add_theme_constant_override("separation", 6)
 		row.add_child(label)
 		for voyager in rows[i]:
 			if voyager is ChampionData:

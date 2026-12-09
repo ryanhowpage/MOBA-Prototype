@@ -152,8 +152,8 @@ func _run() -> void:
 		_finish()
 		return
 	var sel: ChampionSelect = _find(get_tree().root, "ChampionSelect")
-	var scroll: ScrollContainer = _find(sel, "ScrollContainer")
-	var grid: GridContainer = _find(sel, "GridContainer")
+	var scroll: ScrollContainer = sel._grid_scroll
+	var grid: GridContainer = sel._grid
 	var start: Button = null
 	for b in sel.find_children("*", "Button", true, false):
 		if b.text.begins_with("Start Match"):
@@ -172,12 +172,17 @@ func _run() -> void:
 			await _wait(0.4)
 			var view := get_viewport().get_visible_rect()
 			var tag := "%dx%d %dv%d" % [size.x, size.y, team_size, team_size]
-			var g := grid.get_global_rect()
+			var g := _scaled(sel, grid.get_global_rect())
 			print("NOTE  %s: Start %s at the top, cards span x %d to %d" % [
-				tag, "on screen" if view.encloses(start.get_global_rect()) else "below the fold", g.position.x, g.end.x])
+				tag, "on screen" if view.encloses(_scaled(sel, start.get_global_rect())) else "below the fold", g.position.x, g.end.x])
 			await _shot("fit_%dx%d_%dv%d.png" % [size.x, size.y, team_size, team_size])
 			scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 			await _wait(0.3)
-			_check(view.encloses(start.get_global_rect()), "%s: Start match can be reached (scrolling if needed)" % tag)
+			_check(view.encloses(_scaled(sel, start.get_global_rect())), "%s: Start match can be reached (scrolling if needed)" % tag)
 			await _shot("fit_%dx%d_%dv%d_bottom.png" % [size.x, size.y, team_size, team_size])
 	_finish()
+
+
+## A rect in window pixels: the Voyager select's layer is scaled to the window.
+func _scaled(sel: CanvasLayer, r: Rect2) -> Rect2:
+	return Rect2(r.position * sel.scale, r.size * sel.scale)
