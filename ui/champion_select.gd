@@ -88,6 +88,8 @@ var _col: VBoxContainer
 ## short window).
 var _visible_rows := GRID_VISIBLE_ROWS
 var _root: VBoxContainer
+## The open bot Voyager picker window, if any (ui/bot_voyager_picker.gd).
+var _bot_picker: Control = null
 var _bg: ColorRect
 ## Bot picks, per team ([blue, red]) and team slot: a ChampionData (null =
 ## the roster's usual champion) and a MatchSetup lane choice. core/main.gd
@@ -385,6 +387,9 @@ func _fit_root() -> void:
 		return
 	_root.position = Vector2.ZERO
 	_root.size = get_viewport().get_visible_rect().size / scale.x
+	if _bot_picker != null:
+		_bot_picker.position = Vector2.ZERO
+		_bot_picker.size = _root.size
 	# Anchors don't follow the layer's scale: size the backdrop by hand.
 	_bg.position = Vector2.ZERO
 	_bg.size = _root.size
@@ -432,6 +437,8 @@ func _step_visible(step: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _bot_picker != null:
+		return
 	if _spire != null:
 		if event.is_action_pressed("ui_cancel"):
 			_close_spire()
@@ -464,7 +471,7 @@ func _process(delta: float) -> void:
 		return
 	var at := -1
 	var mouse := _local_mouse()
-	var in_window := _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
+	var in_window := _bot_picker == null and _grid_scroll != null and _grid_scroll.get_global_rect().has_point(mouse)
 	for i in _cards.size():
 		if in_window and _cards[i].is_visible_in_tree() and _cards[i].get_global_rect().has_point(mouse):
 			at = i
@@ -631,6 +638,9 @@ func _build_bots() -> void:
 			var cur = bot_champions[team][slot]
 			champ_pick.select(_index_of(cur) + 1 if cur != null else 0)
 			champ_pick.item_selected.connect(_on_bot_champion.bind(team, slot))
+			# Clicking the seat's Voyager button opens the centered picker
+			# window instead of the dropdown's long list.
+			champ_pick.get_popup().about_to_popup.connect(_open_bot_picker.bind(champ_pick, team, slot))
 			st.controls.show()
 			st.controls.add_child(champ_pick)
 			var lane_pick := _dropdown(92.0, "Where this bot plays")
@@ -670,6 +680,38 @@ func _on_bot_champion(index: int, team: int, slot: int) -> void:
 					bot_champions[t][i] = null
 	bot_champions[team][slot] = d
 	_refresh()
+
+
+## Opens the bot Voyager picker for `team`'s seat `slot` in the middle of
+## the screen (the dropdown's own list is closed right away). The OptionButton
+## stays the seat's record of its pick, so picking selects an item on it.
+func _open_bot_picker(button: OptionButton, team: int, slot: int) -> void:
+	button.get_popup().hide.call_deferred()
+	if _bot_picker != null or random_bots:
+		return
+	var taken := []
+	for d in _champions:
+		taken.append(_taken_elsewhere(d, team, slot))
+	var cur = bot_champions[team][slot]
+	# Item 0 reads "Auto: Name" (see _sync_bot_controls).
+	var auto_name := button.get_item_text(0).trim_prefix("Auto").trim_prefix(":").strip_edges()
+	var picker := BotVoyagerPicker.new()
+	_bot_picker = picker
+	add_child(picker)
+	picker.setup("Pick A Voyager For %s Bot %d" % [Game.team_name(team), slot + 1], _champions, taken, _index_of(cur) if cur != null else -1, auto_name)
+	_fit_root()
+	_set_hover(-1)
+	picker.chosen.connect(func(index: int) -> void:
+		_close_bot_picker()
+		button.select(index + 1)
+		button.item_selected.emit(index + 1))
+	picker.cancelled.connect(_close_bot_picker)
+
+
+func _close_bot_picker() -> void:
+	if _bot_picker != null:
+		_bot_picker.queue_free()
+		_bot_picker = null
 
 
 func _on_bot_lane(index: int, button: OptionButton, team: int, slot: int) -> void:
