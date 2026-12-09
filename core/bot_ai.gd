@@ -1879,7 +1879,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 	if champ.zerus != null:
 		if champ.zerus.bot_cast(champ, enemy):
 			return true
-		if champ.zerus_form != "condensed" or not champ.can_cast("W") or not _enemy_valid() or not Game.can_see(champ.team, enemy):
+		if champ.zerus_form != "condensed" or not champ.can_cast("W") or not _enemy_valid() or not enemy.is_champion or not Game.can_see(champ.team, enemy):
 			return false
 		var reach: float = champ.attack_range + champ.radius + enemy.radius
 		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
