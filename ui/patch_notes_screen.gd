@@ -34,7 +34,7 @@ func _ready() -> void:
 	_build()
 	# Only the DEV client shows the DEV notes; the main client's own notes
 	# already sum up what DEV brought to main.
-	var beta := load_entries(BETA_FILE) if BuildChannel.is_dev() else []
+	var beta := load_entries(BETA_FILE).filter(_has_dev_notes) if BuildChannel.is_dev() else []
 	var main := load_entries(MAIN_FILE)
 	if not beta.is_empty():
 		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
@@ -202,9 +202,12 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 			var headings: Dictionary = sections[group]
 			if headings.is_empty():
 				continue
-			if group in ["New", "Systems"]:
-				body.add_child(_bold(group, 17, DarkRelay.UI_LINE))
-			for heading in headings:
+			body.add_child(_bold(group, 17, DarkRelay.UI_LINE))
+			var ordered := headings.keys()
+			if ordered.has(""):
+				ordered.erase("")
+				ordered.push_front("")
+			for heading in ordered:
 				if heading != "":
 					body.add_child(_bold(heading, 15, Color(0.92, 0.94, 1.0)))
 				for note in headings[heading]:
@@ -212,6 +215,17 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 					bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					body.add_child(bullet)
 	body.visible = open
+
+
+func _clean_note(raw: Variant) -> String:
+	return _pr_marker.sub(str(raw), "", true).strip_edges().replace("  ", " ").replace(" :", ":")
+
+
+func _has_dev_notes(entry: Dictionary) -> bool:
+	for raw in entry.get("notes", []):
+		if not _clean_note(raw).is_empty():
+			return true
+	return false
 
 
 ## Structured release headings win. For older per-build notes only use an
@@ -227,7 +241,7 @@ func _day_sections(entries: Array, dev: bool) -> Dictionary:
 		if notes.is_empty() and not dev:
 			notes = [title]
 		for raw in notes:
-			var note := _pr_marker.sub(str(raw), "", true).strip_edges().replace("  ", " ").replace(" :", ":")
+			var note := _clean_note(raw)
 			if note.is_empty() or seen.has(note):
 				continue
 			seen[note] = true

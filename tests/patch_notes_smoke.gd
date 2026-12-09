@@ -157,6 +157,17 @@ func _check_sections(screen: PatchNotesScreen) -> void:
 	_check(groups.New.has("Arcguard Blade") and groups.Items.has("Iron Edge"), "New items and changed items retain their headings")
 	_check(groups.Voyagers.Umbra == ["Shield lasts longer.", "Umbra: Eclipse lasts longer."], "Legacy and structured Voyager notes merge")
 	_check(groups.Systems[""] == ["Menu opens."], "Identical lines deduplicate after removing PR numbers and build titles")
+	var body := VBoxContainer.new()
+	screen.add_child(body)
+	screen._toggle_day(true, {"entries": entries, "section": "beta", "body": body})
+	var headers := []
+	for child in body.get_children():
+		if child is Label and not child.text.begins_with("•"):
+			headers.append(child.text)
+	_check(headers == ["New", "Arcguard Blade", "Voyagers", "Umbra", "Items", "Iron Edge", "Systems"], "Rendered headings distinguish new content, changed Voyagers, changed items and systems")
+	var dev_entries := [{"notes": []}, {"notes": [" (#24) "]}, {"notes": ["A change."]}]
+	_check(dev_entries.filter(screen._has_dev_notes) == [dev_entries[2]], "Bulletless DEV dates are omitted before cards are built")
+	body.free()
 
 
 func _shot(file: String) -> void:
