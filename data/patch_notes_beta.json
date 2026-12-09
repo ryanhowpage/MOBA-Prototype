@@ -2,7 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-09","title":"Systems","notes":["Voyager select now shares a portrait grid, team rosters, and a selected Voyager summary across offline and online drafts, with three large portrait cards for personal Spire offers.",
-      "Voyager select has a new look: team panels on each side with a portrait and status for every seat, class-colored cards in an eight-column grid, filter chips, a selected Voyager strip, and one bottom bar for spells, relics, bonds, and Start or Lock In. It scales to fit any window, offline and online.","Your first match shows three lines of basic controls for one minute, and F2 opens the full controls list."]},
+      "Voyager select has a new look: team panels on each side with a portrait and status for every seat, class-colored cards in an eight-column grid, filter chips, a selected Voyager strip, and one bottom bar for spells, relics, bonds, and Start or Lock In. It scales to fit any window, offline and online.",
+      "Settings: the Brightness slider lines up with 3D Render Scale. The loading screen uses the Voyager select colors, with team names in their team colors and a slim progress bar.","Your first match shows three lines of basic controls for one minute, and F2 opens the full controls list."]},
 		{"date":"2026-12-09","title":"Zerus bot behavior","notes":["Zerus bots focus Wick on their opponent, check whether Seep can land in attack range before committing, and use Seep or Phase Change to escape when pursued."]},
 		{"date":"2026-12-09","title":"Settings","group":"Systems","notes":["Settings now groups video, audio, gameplay and controls into tabs and lets you change the frame rate cap, VSync, 3D render scale, shadow quality and UI scale."]},
 		{"date":"2026-12-09","title":"Daily Patch Notes","group":"Systems","notes":["Patch notes now group each day’s changes in one expandable card."]},
