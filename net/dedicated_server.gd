@@ -428,6 +428,9 @@ var _forced_start := false
 ## seat is a bot and the spectators watch the whole draft and match. Cleared
 ## when a player takes a seat and when the lobby comes back after the match.
 var _watch_bots := false
+## A Watch Bots series in progress: the next game starts on its own when the
+## lobby reopens, until the series is decided or a player takes a seat.
+var _watch_series := false
 var draft: Draft = null
 var _draft_dirty := false
 var _draft_sync_left := 0.0
@@ -1565,11 +1568,10 @@ func _lobby_state(peer_id: int) -> Dictionary:
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
 ## the lobby has no player seated, and a referee (when one is online) is the
-## only one who can. Never in a tournament-format lobby.
+## only one who can. In a tournament-format lobby the bots run the
+## tournament draft (one ban at a time, reserves, fearless locks).
 func _may_watch_bots(peer_id: int) -> bool:
 	if phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
-		return false
-	if comp.draft_format == Competition.FORMAT_TOURNAMENT:
 		return false
 	return _referees.is_empty() or _referees.has(peer_id)
 
@@ -1676,9 +1678,9 @@ func _update_countdown() -> void:
 		_forced_start = false
 	else:
 		_watch_bots = false
-	if _spectators.is_empty() or comp.draft_format == Competition.FORMAT_TOURNAMENT:
+	if _spectators.is_empty():
 		_watch_bots = false
-	if _tournament() and _human_count() < team_count() * seats_per_team():
+	if _tournament() and not _watch_bots and _human_count() < team_count() * seats_per_team():
 		if all_ready:
 			_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		_countdown = -1.0
@@ -1706,8 +1708,9 @@ func _lobby_process(delta: float) -> void:
 func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
+	var bots_only := _watch_bots and _human_count() == 0
 	_watch_bots = false
-	if _tournament() and _human_count() != team_count() * seats_per_team():
+	if _tournament() and not bots_only and _human_count() != team_count() * seats_per_team():
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
 	comp.on_draft_start()
@@ -3233,6 +3236,11 @@ func _back_to_lobby() -> void:
 		p.loaded = false
 	for peer_id in _spectators:
 		_reset_spectator(_spectators[peer_id])
+	# A Watch Bots series plays on by itself until it is decided.
+	_watch_series = _watch_series and not comp.series_over and _human_count() == 0 and not _spectators.is_empty()
+	_watch_bots = _watch_series
+	if _watch_bots:
+		print("DedicatedServer: Watch Bots series continues (game %d)" % (comp.series_wins.reduce(func(a, b): return a + b, 0) + 1))
 	_update_countdown()
 	get_tree().reload_current_scene()
 
@@ -3691,6 +3699,7 @@ func rpc_lobby_start() -> void:
 			return
 		sp.tokens -= 1.0
 		_watch_bots = true
+		_watch_series = comp.series_length > 1 and not comp.series_over
 		_update_countdown()
 		_broadcast_lobby()
 		_notice_everyone("%s started a match of bots to watch" % sp.name, DarkRelay.UI_LINE)
