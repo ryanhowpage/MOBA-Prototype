@@ -128,6 +128,7 @@ ONLINE: dict[str, list[dict]] = {
 	],
 	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
 	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
+	"jammer_pick_online": [srv(SERVER, "--map=prime", "--team-size=5"), run(t("jammer_pick_online_client"))],
 	"passive_hud_online": [srv(SERVER, "--map=prime"),
 		run(t("passive_hud_online_client"), "--champion=res://data/beepis.tres")],
 	"roadmap_online": [srv(SERVER, "--map=prime"), run(t("roadmap_online_client"))],
