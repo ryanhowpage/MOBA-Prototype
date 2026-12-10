@@ -66,9 +66,10 @@ func _run() -> void:
 
 	# Captain, hovering spot 2 with spot 4 picked.
 	var st := base.duplicate(true)
-	st["jammer"] = {"spot": 3, "hover": -1, "captain_seat": 0, "time_left": 11.0}
+	st["jammer"] = {"spot": -1, "hover": -1, "captain_seat": 0, "time_left": 11.0}
 	net.draft_state = st
 	lobby._on_draft(st)
+	lobby._jammer.spot_chosen.emit(3)
 	await _shot("jammer_captain")
 	var bounds := get_viewport().get_visible_rect()
 	_check(lobby._jammer.visible, "captain: the Jammer panel replaces the grid")
@@ -78,8 +79,15 @@ func _run() -> void:
 	_check(bounds.encloses(lobby._jammer.get_global_rect()), "captain: the panel is inside the window (%s)" % lobby._jammer.get_global_rect())
 	_check(lobby._jammer.map.size.x >= 300.0, "captain: the map is at least 300 px (%s)" % lobby._jammer.map.size)
 
+	# The server's spot means it's placed: the button locks.
+	st["jammer"] = {"spot": 3, "hover": 3, "captain_seat": 0, "time_left": 8.0}
+	lobby._on_draft(st)
+	_check(lobby._jammer_placed and lobby._lock_btn.disabled and lobby._lock_btn.text == "Jammer Placed", "captain: a placed spot locks Place Jammer")
+
 	# Teammate: sees the captain's hover, can't place.
 	net.lobby.seat = 1
+	lobby._jammer_placed = false
+	lobby._jammer_choice = -1
 	st = base.duplicate(true)
 	st["jammer"] = {"spot": -1, "hover": 1, "captain_seat": 0, "time_left": 9.0, "ping": {"spot": 4, "seat": 1, "id": 1}}
 	net.draft_state = st

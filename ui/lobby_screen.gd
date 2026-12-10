@@ -82,6 +82,8 @@ var _jammer := JammerPickPanel.new()
 var _jammer_placed := false
 ## Last teammate ping shown, so each ping flashes once.
 var _jammer_ping_id := -1
+## The captain's chosen spot before Place Jammer (-1 = none).
+var _jammer_choice := -1
 var _resume_draft: Button
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
@@ -381,10 +383,11 @@ func _build() -> void:
 	mid.add_child(_detail)
 	mid.add_child(_jammer)
 	_jammer.hide()
-	_jammer.spot_hovered.connect(func(i: int) -> void: _net_call("send_jammer_hover", i))
+	# The captain's choice goes to the server as the team's hover (teammates
+	# see it live); Place Jammer sends it as the final spot.
 	_jammer.spot_chosen.connect(func(i: int) -> void:
-		_net_call("send_jammer_spot", i)
-		_jammer.set_team_state(_jammer.local_team, i, -1)
+		_jammer_choice = i
+		_net_call("send_jammer_hover", i)
 		_refresh())
 	_jammer.spot_pinged.connect(func(i: int) -> void: _net_call("send_jammer_ping", i))
 	_jammer.confirm_requested.connect(_place_jammer)
@@ -731,10 +734,9 @@ func _net_call(method: String, arg) -> void:
 func _place_jammer() -> void:
 	if not _jammer_on() or not _jammer_captain() or _jammer_placed:
 		return
-	var spot: int = _jammer.picks[_jammer.local_team]
-	if spot < 0:
+	if _jammer_choice < 0:
 		return
-	_net_call("send_jammer_spot", spot)
+	_net_call("send_jammer_spot", _jammer_choice)
 	_jammer_placed = true
 	_refresh()
 
@@ -767,11 +769,17 @@ func _draw_jammer() -> void:
 			_jammer.setup(role, clampi(team, 0, 1))
 		var j: Dictionary = st.get("jammer", {})
 		var spot := int(j.get("spot", -1))
-		# Our own click shows at once; the server's echo follows.
-		if role == JammerPickPanel.Role.CAPTAIN and spot < 0:
-			spot = _jammer.picks[_jammer.local_team]
-		var hov := -1 if role == JammerPickPanel.Role.CAPTAIN else int(j.get("hover", -1))
-		_jammer.set_team_state(_jammer.local_team, spot, hov)
+		# The server keeps the spot once placed (or picked at random when time ran out).
+		if spot >= 0:
+			_jammer_placed = true
+			_jammer_choice = spot
+		var hov := int(j.get("hover", -1))
+		if role == JammerPickPanel.Role.CAPTAIN:
+			# Our own choice shows at once; the server's hover echo follows.
+			_jammer.set_team_state(_jammer.local_team, _jammer_choice, -1)
+		else:
+			# Teammates: the captain's choice (the server's hover) until it's placed.
+			_jammer.set_team_state(_jammer.local_team, spot, hov if spot < 0 else -1)
 		var ping: Dictionary = j.get("ping", {})
 		if not ping.is_empty() and int(ping.get("id", -1)) != _jammer_ping_id:
 			_jammer_ping_id = int(ping.get("id", -1))
@@ -1000,6 +1008,7 @@ func _refresh() -> void:
 		_draw_jammer()
 	else:
 		_jammer_placed = false
+		_jammer_choice = -1
 		for box in _team_boxes:
 			box.jammer.hide()
 	var watching := net.spectating
