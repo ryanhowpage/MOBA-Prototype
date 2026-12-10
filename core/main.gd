@@ -194,9 +194,7 @@ func _finish_loading(screen: MatchLoading) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# F1 at any point in a match: back to champion select (the match restarts).
 	if _started and Keybinds.pressed(event, "champion_select"):
-		Game.picked_champion = null
-		Game.picked_spire_lineup = []
-		get_tree().reload_current_scene()
+		change_voyager()
 	# Esc: back to the main menu before the match starts. In a match it opens
 	# Settings (Leave Match is a button there); open panels, the shop and
 	# targeting see Esc first and close or cancel instead.
@@ -209,6 +207,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			_to_main_menu()
 			return
 		Audio.toggle_settings()
+
+
+## Settings > Change Voyager (and the post-game button) shows only when this
+## is true: single player, once the match has started.
+func can_change_voyager() -> bool:
+	return _started
+
+
+## Settings > Change Voyager, the post-game Change Voyager button and the
+## champion_select key: back to Voyager select (the match restarts).
+func change_voyager() -> void:
+	Game.picked_champion = null
+	Game.picked_spire_lineup = []
+	get_tree().reload_current_scene()
+
+
+## The post-game Play Again button and the restart key: the same match again
+## with the same pick.
+func play_again() -> void:
+	get_tree().reload_current_scene()
+
+
+## Settings > Pause: single player has no pause (the key is online only).
+func can_pause() -> bool:
+	return false
 
 
 ## Settings > Leave Match: back to the main menu. If the menu can't be

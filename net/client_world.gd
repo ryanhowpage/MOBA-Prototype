@@ -246,6 +246,22 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Online there is no Voyager select mid-match (the server runs the draft).
+func can_change_voyager() -> bool:
+	return false
+
+
+## Settings > Pause / Resume Match shows for players in a live match; the
+## server decides who may (tournament rules, net/competition.gd) and says why not.
+func can_pause() -> bool:
+	return net != null and not Game.game_over and not net.replaying and net.my_team >= 0
+
+
+## Settings > Pause / Resume Match and the pause_match key.
+func toggle_pause() -> void:
+	net.send_pause(not Game.paused)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc opens Settings (Leave Match is a button there); open panels, the
 	# shop and targeting see Esc first and close or cancel instead.
@@ -253,9 +269,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Audio.toggle_settings()
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
-		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
-		net.send_pause(not Game.paused)
+		toggle_pause()
 	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
 		get_viewport().set_input_as_handled()
 		if Keybinds.pressed(event, "surrender"):
