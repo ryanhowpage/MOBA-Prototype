@@ -164,7 +164,10 @@ everyone goes back to the lobby (same seats) for the next draft.
   lobby settings rights). In the lobby the competition row sets the draft (Standard
   or Tournament), the series length and team names, and resets the series.
   Tournament matches require a player in every seat. All players can ready up,
-  or a referee can start a full lobby. On The Delta, Red picks once before the
+  or a referee can start a full lobby. In two-team tournaments, First Selection
+  lets one team choose side or draft order and the other choose the remaining
+  category. The previous game's loser has First Selection in the next game.
+  A preset first-pick team skips this step. On The Delta, Red picks once before the
   visible bans. Blue, Red and Green ban in that order and then in reverse.
   Picks continue Blue, Green twice, Red, Blue, Red, Blue, Green.
   Every tournament pick turn lasts 65 seconds, with 60 seconds of reserve
