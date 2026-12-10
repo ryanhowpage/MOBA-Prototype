@@ -3410,6 +3410,89 @@ def read_kit(root, cid):
     return kit, ranged
 
 
+# ---- Hawser (Halcyon mooring rigger, cable Fighter): braided steel cable
+# twangs and whip cracks, a weighted grapnel head that rings bright on a tip
+# hit, a dock winch and a heavy anchor. Kept in one block.
+
+def _twang(f=180.0, d=0.5, g=1.0, bend=0.97):
+    """A taut steel cable plucked: decaying harmonics with a small pitch sag."""
+    n = int(SR * d)
+    base = sweep(f, f * bend, d)
+    out = mix(*[osc(base * h, shape="sine") * perc(n, decay=d * 0.5 / h) * (0.35 / h) for h in (1, 2, 3, 4.1, 5.3)])
+    return lp2(out, 5000) * g
+
+
+def _crack(g=1.0):
+    """A whip crack: a very short, very bright noise snap."""
+    snap = bandpass(noise(0.03), 2500, 11000) * perc(int(SR * 0.03), decay=0.004) * 0.9
+    body = bandpass(noise(0.06), 800, 3000) * perc(int(SR * 0.06), decay=0.012) * 0.35
+    return mix(snap, body) * g
+
+
+def _tink(f=2600.0, g=1.0, d=0.35):
+    """The weighted head's bright ring on a tip hit."""
+    n = int(SR * d)
+    return mix(*[osc(np.full(n, f * r), shape="sine") * perc(n, decay=0.09 / r) * (0.3 / r) for r in (1.0, 1.51, 2.32)]) * g
+
+
+def _swish(d=0.22, lo=500.0, hi=3000.0, g=1.0):
+    n = int(SR * d)
+    return bandpass(noise(d), sweep(lo, hi, d), sweep(lo * 2.5, hi * 2.0, d)) * env(n, d * 0.5, d * 0.2, 0.4, d * 0.25) * 0.4 * g
+
+
+def m_cable(P, s):  # Hawser: a short taut-cable twang
+    return _twang(150.0, 0.18, 0.45)
+
+
+def k_hawser_whipcrack(P, d):  # Whipcrack: the cable lashes out and cracks at full length with a metallic ring
+    return space(mix(_swish(0.2, 400, 2600), at(_crack(1.0), 0.18), at(_tink(1900.0, 0.55, 0.4), 0.19), at(_twang(140.0, 0.4, 0.5), 0.18)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_snag(P, d):  # Snag: the grapnel whirrs out on its line and clamps shut with a clack
+    n = int(SR * 0.4)
+    t = np.arange(n) / SR
+    whirr = bandpass(noise(0.4), 600, 2200) * (0.55 + 0.45 * np.sin(2 * np.pi * (18 + 30 * t) * t)) * env(n, 0.03, 0.1, 0.7, 0.08) * 0.32
+    clamp = mix(_clang(0.45, 2.1, 0.18), bandpass(noise(0.02), 2000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.6)
+    return space(mix(whirr, at(clamp, 0.36), at(_twang(220.0, 0.3, 0.4), 0.37)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_belay(P, d):  # Belay: a heavy anchor thunk into the deck, then the rope creaks taut
+    thunk = mix(osc(sweep(110, 40, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.13), _clang(0.6, 0.6, 0.4))
+    n = int(SR * 0.6)
+    t = np.arange(n) / SR
+    creak = bandpass(noise(0.6), 250, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * t)) ** 3 * env(n, 0.08, 0.2, 0.6, 0.2) * 0.4
+    return space(mix(thunk, at(creak, 0.15), at(_twang(95.0, 0.6, 0.5, 1.02), 0.12)), P["tail"] + 0.15, 1.0)
+
+
+def k_hawser_hard_over(P, d):  # Hard Over: the dock winch screams, then a heavy whoosh as two bodies swing round
+    winch = lp2(osc(sweep(180, 900, 0.55), shape="saw") * env(int(SR * 0.55), 0.05, 0.2, 0.8, 0.1) * 0.2, 3000)
+    clicks = _ratchet(0.6, 8, 0.06, 2200.0)
+    whoosh = _swish(0.6, 200, 1400, 1.6)
+    land = mix(osc(sweep(120, 45, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.9, bandpass(noise(0.15), 200, 1500) * perc(int(SR * 0.15), decay=0.05) * 0.5)
+    return space(mix(winch, clicks, at(whoosh, 0.5), at(_twang(120.0, 0.7, 0.6, 0.9), 0.5), at(land, 1.05)), P["tail"] + 0.25, 1.3)
+
+
+def a_hawser(P):  # Hawser's cable lash: a quick swish and a light crack
+    return space(mix(_swish(0.1, 700, 3500, 0.7), at(_crack(0.55), 0.08), at(_twang(200.0, 0.15, 0.25), 0.08)), P["tail"], 0.8)
+
+
+def d_hawser(P):  # Hawser's death: the cable goes slack with a falling twang, the head clunks down and she kneels
+    slack = _twang(160.0, 0.9, 0.7, 0.55)
+    clunk = mix(_clang(0.5, 1.6, 0.25), at(osc(sweep(100, 45, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.7, 0.35))
+    return space(mix(slack, at(clunk, 0.55)), P["tail"] + 0.25, 1.3)
+
+
+def p_hawser_passive(P):  # Tip Weight: a bright tink when the weighted head lands a tip hit
+    return space(mix(_tink(2800.0, 1.0, 0.3), at(_tink(4200.0, 0.4, 0.2), 0.02)), 0.15, 0.6)
+
+
+PROFILES.update({"hawser": dict(pitch=1.0, wave="tri", band=(500, 7000), grit=0, tail=0.22, motif=m_cable, mg=0.7)})
+OWN_ABILITIES["hawser"] = {"Q": (k_hawser_whipcrack, 0.7), "W": (k_hawser_snag, 0.7), "E": (k_hawser_belay, 0.9), "R": (k_hawser_hard_over, 1.6)}
+OWN_ATTACK["hawser"] = a_hawser
+OWN_DEATH["hawser"] = d_hawser
+PASSIVES.update({"hawser": {"passive": p_hawser_passive}})
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
