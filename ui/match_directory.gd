@@ -105,7 +105,7 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 	for child in rows.get_children():
 		rows.remove_child(child)
 		child.queue_free()
-	var phases := {"lobby": "In Lobby", "draft": "Drafting", "match": "In Match", "results": "Results"}
+	var phases := {"lobby": "In Lobby", "selection": "First Selection", "draft": "Drafting", "match": "In Match", "results": "Results"}
 	for m in data.matches:
 		if not m is Dictionary or not m.has_all(["port","name","phase","map","team_size","players","max_players","protocol"]):
 			continue

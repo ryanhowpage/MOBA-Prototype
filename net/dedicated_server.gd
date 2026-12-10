@@ -260,7 +260,7 @@ signal disconnected
 ## 105: Prism Koi river current and Wake Beacon state.
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
-const PROTOCOL_VERSION := 107
+const PROTOCOL_VERSION := 108
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -297,6 +297,9 @@ const DRAFT_RULES: DraftRules = preload("res://data/draft_rules.tres")
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
 const PHASE_LOBBY := "lobby"
 const PHASE_DRAFT := "draft"
+## Two-team tournaments, before the draft: the team holding First Selection
+## picks a side or the draft order, then the other team picks the other.
+const PHASE_SELECTION := "selection"
 const PHASE_MATCH := "match"
 const PHASE_RESULTS := "results"
 ## Seconds between draft messages when nothing changed, to keep timers in step.
@@ -437,6 +440,18 @@ var _draft_sync_left := 0.0
 var _eliminated_at := {}
 ## First side for drafts that rotate between games.
 var _first_team := -1
+## Seconds each team gets for its First Selection choice, and how long a team
+## of bots takes to choose (so spectators see the step).
+const SELECTION_TIME := 30.0
+const SELECTION_BOT_DELAY := 2.0
+## The First Selection step in progress: {holder, stage (1 or 2), first
+## (holder's stage 1 choice), left (seconds)}; empty when none is running.
+var _selection := {}
+## The team that drafts first in this game, as First Selection decided it
+## (-1 until it has run). Cleared when the lobby comes back.
+var _selected_first := -1
+## The draft that First Selection paused started as Watch Bots.
+var _selection_bots_only := false
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
 ## who arrives during the results screen still gets the post-game summary.
@@ -1009,6 +1024,9 @@ func _server_tick(delta: float) -> void:
 		PHASE_DRAFT:
 			_draft_process(delta)
 			return
+		PHASE_SELECTION:
+			_selection_process(delta)
+			return
 		PHASE_RESULTS:
 			_restart_left -= delta
 			if _restart_left < 0.0:
@@ -1331,10 +1349,12 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
-	var selection := rules.has("swap_sides") or rules.has("first_team")
+	var selection := rules.has("swap_sides") or rules.has("first_team") or rules.has("selection_team")
 	if selection and (not _referees.has(peer_id) or not _tournament() or team_count() != 2):
 		return
 	if rules.has("first_team") and (not rules.first_team is int or rules.first_team not in [0, 1]):
+		return
+	if rules.has("selection_team") and (not rules.selection_team is int or rules.selection_team not in [0, 1]):
 		return
 	if rules.get("draft", "") == Competition.FORMAT_TOURNAMENT and not _tournament():
 		for id in _peers.keys() + _spectators.keys():
@@ -1350,6 +1370,9 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 			changed = true
 		if rules.has("first_team"):
 			comp.first_team = rules.first_team
+			changed = true
+		if rules.has("selection_team"):
+			comp.selection_team = rules.selection_team
 			changed = true
 	if changed:
 		if previous_delay != spectator_delay:
@@ -1380,6 +1403,8 @@ func _swap_sides() -> void:
 			player.team = 1 - player.team
 	for seat in _held_seats.values():
 		seat[0] = 1 - seat[0]
+	if comp.selection_team in [0, 1]:
+		comp.selection_team = 1 - comp.selection_team
 
 
 func _draft_first_team() -> int:
@@ -1388,6 +1413,8 @@ func _draft_first_team() -> int:
 			return 0
 		if comp.first_team >= 0:
 			return comp.first_team
+		if _selected_first >= 0:
+			return _selected_first
 	if _first_team < 0:
 		_first_team = randi() % team_count()
 	return _first_team % team_count()
@@ -1563,6 +1590,8 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
 		"countdown": _countdown, "in_match": phase == PHASE_MATCH,
 		"first_team": _draft_first_team() if _tournament() else -1,
+		"selection_team": _selection_holder() if _tournament() and team_count() == 2 else -1,
+		"selection": _selection_state(), "order_fixed": comp.first_team >= 0,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots}
 
@@ -1715,6 +1744,151 @@ func _start_draft() -> void:
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
 	comp.on_draft_start()
+	if _needs_selection():
+		_begin_selection(bots_only)
+		return
+	_begin_draft()
+
+
+## True when this draft opens with First Selection: a two-team tournament
+## whose draft order nobody fixed (a referee's First Pick or --first-team,
+## as the event service sets after its own First Selection).
+func _needs_selection() -> bool:
+	return _tournament() and team_count() == 2 and comp.first_team < 0 and _selected_first < 0
+
+
+## The team holding First Selection: the series loser, a referee's choice,
+## or (game 1 with neither) a coin flip, kept so the lobby can show it.
+func _selection_holder() -> int:
+	if comp.selection_team not in [0, 1]:
+		comp.selection_team = randi() % 2
+	return comp.selection_team
+
+
+func _begin_selection(bots_only: bool) -> void:
+	_selection_bots_only = bots_only
+	_selection = {"holder": _selection_holder(), "stage": 1, "first": "", "left": SELECTION_TIME}
+	phase = PHASE_SELECTION
+	print("DedicatedServer: First Selection starts (%s chooses)" % comp.display_name(_selection.holder))
+	_broadcast_lobby()
+
+
+## The team choosing now, or -1.
+func _selection_chooser() -> int:
+	if _selection.is_empty():
+		return -1
+	return _selection.holder if _selection.stage == 1 else 1 - int(_selection.holder)
+
+
+## What the choosing team may pick: a side or an order first, then the other.
+func _selection_options() -> Array:
+	if _selection.is_empty():
+		return []
+	if _selection.stage == 1:
+		return ["blue", "red", "first", "second"]
+	return ["first", "second"] if _selection.first in ["blue", "red"] else ["blue", "red"]
+
+
+func _selection_state() -> Dictionary:
+	if _selection.is_empty():
+		return {}
+	return {"holder": _selection.holder, "stage": _selection.stage, "first": _selection.first,
+		"left": _selection.left, "chooser": _selection_chooser(), "options": _selection_options()}
+
+
+## A team with no player on it (bots, or everyone left) chooses on its own.
+func _team_has_human(team: int) -> bool:
+	for p in _peers.values():
+		if p.team == team:
+			return true
+	return false
+
+
+func _selection_process(delta: float) -> void:
+	if _selection.is_empty():
+		phase = PHASE_LOBBY
+		return
+	_selection.left -= delta
+	var chooser := _selection_chooser()
+	var bots := not _team_has_human(chooser)
+	if _selection.left <= 0.0 or (bots and _selection.left <= SELECTION_TIME - SELECTION_BOT_DELAY):
+		_choose_selection(chooser, _selection_default())
+	elif int(ceil(_selection.left)) != int(ceil(_selection.left + delta)) and int(ceil(_selection.left)) % 5 == 0:
+		_broadcast_lobby()
+
+
+## The pick a team gets when its time runs out (or it is all bots): the
+## holder drafts first; the other team keeps its side, or drafts first.
+func _selection_default() -> String:
+	if _selection.stage == 1:
+		return "first"
+	if _selection.first in ["blue", "red"]:
+		return "first"
+	return "blue" if _selection_chooser() == 0 else "red"
+
+
+## Team `team` picks `choice`. Returns false if it isn't theirs to make.
+func _choose_selection(team: int, choice: String) -> bool:
+	if _selection.is_empty() or phase != PHASE_SELECTION or team != _selection_chooser() or choice not in _selection_options():
+		return false
+	var label := {"blue": "Blue side", "red": "Red side", "first": "to draft first", "second": "to draft second"}
+	_notice_everyone("First Selection: %s %s %s" % [comp.display_name(team), "takes" if choice in ["blue", "red"] else "chooses", label[choice]],
+		Game.team_color(team))
+	if _selection.stage == 1:
+		_selection.first = choice
+		_selection.stage = 2
+		_selection.left = SELECTION_TIME
+		_broadcast_lobby()
+		return true
+	_finish_selection(choice)
+	return true
+
+
+func _finish_selection(second: String) -> void:
+	var holder: int = _selection.holder
+	var first: String = _selection.first
+	var holder_side := holder
+	var holder_first := true
+	if first in ["blue", "red"]:
+		holder_side = 0 if first == "blue" else 1
+		holder_first = second != "first"
+	else:
+		holder_first = first == "first"
+		holder_side = 1 if second == "blue" else 0
+	_selection = {}
+	if holder_side != holder:
+		_swap_sides()
+		Game.team_labels = comp.team_names.duplicate()
+	_selected_first = holder_side if holder_first else 1 - holder_side
+	_notice_everyone("%s is Blue, %s is Red. %s drafts first." % [comp.display_name(0), comp.display_name(1), comp.display_name(_selected_first)],
+		DarkRelay.UI_LINE)
+	print("DedicatedServer: First Selection done (%s drafts first)" % comp.display_name(_selected_first))
+	if _tournament() and not _selection_bots_only and _human_count() != team_count() * seats_per_team():
+		# Someone left during First Selection: back to the lobby (the choice stands).
+		phase = PHASE_LOBBY
+		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
+		_broadcast_lobby()
+		return
+	_begin_draft()
+
+
+## A player (or a referee, for the team choosing) makes the First Selection
+## choice: "blue", "red", "first" or "second".
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_first_selection(choice: String) -> void:
+	var peer_id := multiplayer.get_remote_sender_id()
+	if phase != PHASE_SELECTION:
+		return
+	var team := -1
+	if _peers.has(peer_id):
+		team = _peers[peer_id].team
+	if _referees.has(peer_id):
+		team = _selection_chooser()
+	if team < 0 or not _choose_selection(team, choice):
+		return
+
+
+func _begin_draft() -> void:
 	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
@@ -3214,6 +3388,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
 	_held_seats.clear()
+	_selection = {}
+	_selected_first = -1
 	_last_result = []
 	# Delayed packets from the old match would fire in the new lobby, and new
 	# lobby packets would queue behind them.
@@ -4260,6 +4436,7 @@ func send_spectate(on: bool) -> void: rpc_lobby_spectate.rpc_id(1, on)
 func send_pause(on: bool) -> void: rpc_pause.rpc_id(1, on)
 func send_surrender(yes: bool) -> void: rpc_surrender.rpc_id(1, yes)
 func send_lobby_rules(rules: Dictionary) -> void: rpc_lobby_rules.rpc_id(1, rules)
+func send_first_selection(choice: String) -> void: rpc_first_selection.rpc_id(1, choice)
 func send_series_reset() -> void: rpc_series_reset.rpc_id(1)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
