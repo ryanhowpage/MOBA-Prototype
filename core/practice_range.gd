@@ -217,10 +217,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	# F1 here opens the Voyager list on the panel instead of champion select.
 	if _started and Keybinds.pressed(event, "champion_select"):
 		get_viewport().set_input_as_handled()
-		if panel != null:
-			panel.show_panel()
+		change_voyager()
 		return
 	super._unhandled_input(event)
+
+
+## Settings > Change Voyager here opens the Voyager list on the panel.
+func change_voyager() -> void:
+	if panel != null:
+		panel.show_panel()
 
 
 ## Settings > Leave Match's tooltip.
