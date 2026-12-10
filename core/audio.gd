@@ -166,6 +166,8 @@ const SPELL_SOUNDS := {
 	"spanner_swing": "cast_area", "clutch": "cast_shield", "lug_wrench": "cast_hook", "redline": "cast_empower",
 	"siren_pulse": "cast_skillshot", "red_light": "cast_shield", "all_hands": "cast_dash", "red_alert": "cast_area",
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
+	# Hawser (her own <id>_q/w/e/r files play first).
+	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
 	# Stowaway (her own <id>_q/w/e/r files play first).
 	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).
