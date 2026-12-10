@@ -90,6 +90,15 @@ extends Resource
 ## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
 ## side has one of each.
 @export var major_camp_cells := PackedStringArray(["power", "signal"])
+## Repair Nodes (Relay Prime): heal pickups in blue's west quadrant,
+## mirrored into all four like the blocks (entities/repair_node.gd). A
+## Voyager who walks over a lit node gets repair_node_heal_pct of their max
+## health and mana back; it relights repair_node_respawn seconds later.
+@export var repair_nodes := PackedVector2Array()
+@export var repair_node_first_spawn := 180.0
+@export var repair_node_respawn := 90.0
+@export var repair_node_heal_pct := 0.15
+@export var repair_node_radius := 1.2
 @export_group("Terrain")
 ## Asteroid rocks that block walking, as (x, z, radius), in blue's west
 ## jungle quadrant (between the top and middle lanes). The other three

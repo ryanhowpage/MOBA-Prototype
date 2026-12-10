@@ -261,7 +261,7 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
-const PROTOCOL_VERSION := 108
+const PROTOCOL_VERSION := 109
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2796,7 +2796,12 @@ func _props_state() -> Dictionary:
 	var koi := []
 	for c in Game.map_info.get("koi", []):
 		koi.append([c.owner_team, c.current_until, c.beacon_until, c.death_spot])
-	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi}
+	# Repair Nodes: the match time each one lights up (static spots, so the
+	# client matches them by order with its own Game.map_info list).
+	var repair := []
+	for n in Game.map_info.get("repair_nodes", []):
+		repair.append(n.ready_at)
+	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it

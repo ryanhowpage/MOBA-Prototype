@@ -1678,6 +1678,10 @@ func _on_props(props: Dictionary) -> void:
 		c.current_until = states[i][1]
 		c.beacon_until = states[i][2]
 		c.death_spot = states[i][3]
+	var nodes: Array = Game.map_info.get("repair_nodes", [])
+	var lit_at: Array = props.get("repair", [])
+	for i in mini(nodes.size(), lit_at.size()):
+		nodes[i].ready_at = lit_at[i]
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
