@@ -123,9 +123,16 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"snag":
 			s = "Hit the first enemy for %s kinetic damage and tether it for two seconds. Recast while moving toward it to Reel, or otherwise to Yank." % dmg
 		"belay":
-			s = "Anchor for three seconds, reducing damage by 20% and preventing displacement. Attacks sweep a 120-degree arc."
+			var active := learned if learned != null else a
+			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a 120-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100)]
+			if active.slow_pct > 0.0:
+				s += " Sweep hits slow by %d%% for one second." % roundi(active.slow_pct * 100)
 		"hard_over":
-			s = "After half a second, fling the nearest two Voyagers five meters for %s kinetic damage and a one-second stun. A collision adds 100 damage and half a second of stun." % dmg
+			var active := learned if learned != null else a
+			s = "After %s s, fling up to %d nearby Voyagers, nearest first, five meters for %s kinetic damage and a one-second stun." % [_n(active.delay), active.max_hits, dmg]
+			if active.target_max_hp_ratio > 0.0:
+				s += " Each target takes additional damage equal to %d%% of its maximum health." % roundi(active.target_max_hp_ratio * 100)
+			s += " A collision adds 100 damage and half a second of stun."
 		"siren_pulse":
 			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
 		"red_light":
@@ -772,7 +779,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Damage grows with %s%% of your max health." % _n(a.max_hp_ratio * 100.0))
 	if _field(a, "ally_pass_shield", 0.0) > 0.0:
 		parts.append("Shields the first ally it passes through for %s." % _ranked(a, "ally_pass_shield", "ally_pass_shield_per_rank", 0))
-	if _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
+	if a.kind not in ["snag", "hard_over"] and _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
 		parts.append("Hits up to %d enemies." % a.max_hits)
 	if _field(a, "wall_speedup", 0.0) > 0.0:
 		parts.append("Hitting an enemy Voyager makes your next wall go up %s s faster." % _n(a.wall_speedup))

@@ -173,7 +173,9 @@ func snag_recast(c, mode := "") -> bool:
 		return false
 	var dir: Vector3 = c.global_position.direction_to(snagged.global_position)
 	if mode == "":
-		mode = "reel" if c.velocity.normalized().dot(dir) > 0.3 else "yank"
+		var movement := Vector2(c.velocity.x, c.velocity.z)
+		var toward := Vector2(dir.x, dir.z).normalized()
+		mode = "reel" if movement.length() > 0.5 and movement.normalized().dot(toward) > 0.3 else "yank"
 	if mode == used_mode or mode not in ["reel", "yank"]:
 		return false
 	if mode == "yank":

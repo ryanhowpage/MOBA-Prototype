@@ -4,6 +4,15 @@ class Replica extends ClientWorld:
 	func _ready() -> void:
 		pass
 
+class CastRecorder extends DedicatedServer:
+	var keys: Array[String] = []
+
+	func send_cast(key: String, _point: Vector3, _shift_request := 0) -> void:
+		keys.append(key)
+
+	func round_trip_ms() -> float:
+		return 0.0
+
 var failures := 0
 var events: Array[Dictionary] = []
 var c: Champion
@@ -71,6 +80,8 @@ func _ready() -> void:
 	test_belay()
 	test_fling()
 	test_replication()
+	test_prediction()
+	test_tooltips()
 	pick(10, 0)
 	check(is_equal_approx(HawserKit.reach(c, "attack"), 3.5) and HawserKit.reach(c, "Q") == 5 and HawserKit.reach(c, "W") == 8.5 and HawserKit.reach(c, "E") == 4 and HawserKit.reach(c, "R") == 5, "Extra Cable moves every reach")
 	print("Hawser smoke: %d failures" % failures)
@@ -110,8 +121,8 @@ func test_snag() -> void:
 	snag()
 	check(c.hawser.snagged == a and c.hawser.snag_left == 2, "Snag tethers the first contact for two seconds")
 	check(seen("snag", a) == 1 and seen("snag", b) == 0 and events.back().dur == 2, "Snag publishes its target and duration")
-	c.velocity = Vector3.ZERO
-	check(c.cast("W", a.position) and is_equal_approx(a._knock_target.x, 2.5) and c.cooldowns.W > 0, "stationary recast Yanks 2.5 m and starts cooldown")
+	c.velocity = Vector3(0.02, 3, 0)
+	check(c.cast("W", a.position) and is_equal_approx(a._knock_target.x, 2.5) and c.cooldowns.W > 0, "drift with vertical velocity Yanks 2.5 m and starts cooldown")
 	check(seen("yank", a) == 1 and seen("snag_end", a) == 1, "Yank and detach events identify their target")
 	a.knocked = false
 	pick(15, 0)
@@ -162,7 +173,20 @@ func test_belay() -> void:
 	c._release_attack(a)
 	check(is_equal_approx(c.hp, 330), "a multi-target tip sweep heals just once")
 	check(b.hp < before and third.hp == behind and is_equal_approx(c.attack_range + c.attack_reach_bonus(), 3.5), "Belay attacks sweep the forward arc at 3.5 m")
+	var field := AreaEffect.new()
+	var pull := AbilityData.new()
+	pull.drag_speed = 2.0
+	field.setup(a, 0, 4, 1, pull)
+	add_child(field)
+	field.position = c.position + Vector3.RIGHT * 2
+	var start := c.position
+	field._drag(0.25)
+	check(c.position.is_equal_approx(start), "Belay prevents Singularity drag")
 	c.hawser.tick(c, 3)
+	field._drag(0.25)
+	check(c.position.x > start.x, "Singularity drags again when Belay ends")
+	c.position = start
+	field.free()
 
 
 func test_fling() -> void:
@@ -248,3 +272,36 @@ func test_replication() -> void:
 	check(decoded.get("pe") == "hard_over_land" and decoded.get("wall") == true and decoded.get("tgt") == target, "landing collision and target survive the network event")
 	client.free()
 	net.free()
+
+
+func test_prediction() -> void:
+	var recorder := CastRecorder.new()
+	var local := NetChampion.new()
+	local.apply_data(load("res://data/hawser.tres"), Game.TEAM_BLUE)
+	local.net = recorder
+	add_child(local)
+	local.ranks.W = 1
+	local._refresh_ability("W")
+	check(local.cast("W", a.position) and recorder.keys == ["W"], "client sends initial Snag")
+	check(local.cooldowns.W == 0 and not local._predicted_fx.is_empty(), "initial throw predicts its effect and leaves cooldown to server")
+	local._predicted_fx.clear()
+	local._recast_until.W = Game.match_time + 2
+	check(local.cast("W", a.position) and recorder.keys == ["W", "W"], "client sends Snag recast")
+	check(local._predicted_fx.is_empty() and local.cooldowns.W == 0, "recast skips throw presentation and cooldown prediction")
+	local.free()
+	recorder.free()
+
+
+func test_tooltips() -> void:
+	pick(20, 0)
+	var tooltip := AbilityText.effect(c.base_abilities.E, 1, false, c.abilities.E)
+	check("4 s" in tooltip, "Long Belay tooltip reflects learned duration")
+	pick(20, 1)
+	tooltip = AbilityText.effect(c.base_abilities.E, 1, false, c.abilities.E)
+	check("15%" in tooltip, "Sweep Lash tooltip shows its slow")
+	pick(25, 0)
+	tooltip = AbilityText.effect(c.base_abilities.R, 1, false, c.abilities.R)
+	check("3 nearby Voyagers" in tooltip, "Three Lines tooltip shows three targets")
+	pick(25, 1)
+	tooltip = AbilityText.effect(c.base_abilities.R, 1, false, c.abilities.R)
+	check("2 nearby Voyagers" in tooltip and "4% of its maximum health" in tooltip, "Rope Burn tooltip shows target count and health damage")

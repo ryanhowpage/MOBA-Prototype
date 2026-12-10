@@ -179,7 +179,7 @@ func _drag(delta: float) -> void:
 	for e in Game.enemies_of(team):
 		if not is_instance_valid(e) or not e.alive or not e.is_proc_target() or not e.targetable:
 			continue
-		if e.knocked or e.get("dashing") == true or e.in_stasis() or e.cc_immune_time > 0.0 or e.move_speed <= 0.0:
+		if e.knocked or e.get("dashing") == true or e.in_stasis() or e.cc_immune_time > 0.0 or e.belay_time > 0.0 or e.move_speed <= 0.0:
 			continue
 		var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
 		var d := to.length()

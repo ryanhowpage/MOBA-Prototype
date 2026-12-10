@@ -526,6 +526,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 				net.send_cast(key, target_point, shift_request))
 	else:
 		net.send_cast(key, target_point, shift_request)
+	if recasting and a.kind == "snag":
+		return true # The server sends the Reel or Yank effect.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
@@ -652,7 +654,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		mana -= burst_mana_cost(key, a)
 	if a.is_burst():
 		_spend_burst(key, a)
-	elif a.charges <= 1 and not (a.kind in ["paint", "stow", "breakout", "snag"] and _recast_until.get(key, 0.0) > Game.match_time):
+	elif a.charges <= 1 and a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.kind == "paint" and a.recast_window > 0.0:
