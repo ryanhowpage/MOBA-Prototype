@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-10","title":"Systems","notes":[
+      "Fixed: your own and allied Voyagers looked pale blue and see-through, with legs showing through robes and far arms showing through bodies. The see-through-walls silhouette counted a Voyager's own body as a wall. It now shows only when a tower, wall or other terrain hides your Voyager or an ally."
+		]},
 		{"date":"2026-12-09","title":"Systems","notes":[
       "DEV tools can compare a trained bot fight policy against baseline bots on both sides of the same match seeds.",
       "Extra lobby matches now record anonymous bot-training decisions when the server has decision logging enabled.",

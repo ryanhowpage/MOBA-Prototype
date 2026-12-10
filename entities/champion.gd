@@ -958,14 +958,21 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 
 
 ## Lets the local player see their own and allied Voyagers through towers
-## and walls: a team-colored silhouette drawn only where something is in
-## front of them. Enemies never get one (it would show them through fog).
+## and walls: a team-colored silhouette drawn only where a structure or
+## terrain is in front of them (never a Voyager's own body or another unit).
+## Enemies never get one (it would show them through fog).
 func _apply_xray() -> void:
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or not is_inside_tree():
 		return
 	_xray_checked = true
-	if p.team != team or DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless":
+		return
+	var root: Node = model if model != null else self
+	# Every Voyager's body (allies and enemies) blocks the silhouette, so its
+	# own robe or torso never paints its legs and arms see-through.
+	mark_xray_blocker(root)
+	if p.team != team:
 		return
 	var col := Game.team_color(team).lightened(0.2)
 	if not _xray_mats.has(col):
@@ -973,7 +980,6 @@ func _apply_xray() -> void:
 		m.shader = preload("res://visuals/shaders/xray_silhouette.gdshader")
 		m.set_shader_parameter("color", col)
 		_xray_mats[col] = m
-	var root: Node = model if model != null else self
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell:
 			continue
