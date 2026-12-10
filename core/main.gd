@@ -33,6 +33,8 @@ const SPAWN_STAGGER := 0.6
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+# The training scene steps its waves on the physics clock.
+var _physics_wave_timers := false
 ## Voyagers per team this match (set by _build_map, also on the server), for
 ## ModeRules' per-size wave tables.
 var _map_size := 0
@@ -488,7 +490,7 @@ func _spawn_wave() -> void:
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
-				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
+				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false, _physics_wave_timers)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 

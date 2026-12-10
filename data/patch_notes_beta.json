@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
+			"Bot training: a fast 1v1 lane simulator for training bots by self-play.",
 			"Bot training: nightly bot tuning now validates each round and can continue training across nights.",
 			"Design tools: Sort Voyager and item win rates by test in Review. The Change column shows Today minus Previous Patch in percentage points, with no duplicate change in Today.",
 			"Balance: Meridian's Prime Meridian deals 130 (was 120) + 80% NRG (was 50%).",
