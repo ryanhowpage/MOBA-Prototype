@@ -1,7 +1,7 @@
 class_name PracticePanel
 extends CanvasLayer
 ## The Practice Range's control panel (core/practice_range.gd), down the left
-## edge; F4 folds it to a small tab and back. From top to bottom:
+## edge; its Hide button (or F4) folds it to a small tab and back. From top to bottom:
 ## - Voyager: pick any Voyager to swap to it at once (the range reloads with
 ##   your settings, items and bots).
 ## - Cheats: no cooldowns, infinite mana, free items (shop anywhere with P,
@@ -99,7 +99,9 @@ func _process(delta: float) -> void:
 
 func _build() -> void:
 	_tab = Button.new()
-	_tab.text = "Practice (%s)" % Keybinds.labels("practice_panel")
+	_tab.text = "Practice"
+	_tab.name = "PracticeTab"
+	_tab.tooltip_text = "Open the practice panel. Key: %s" % Keybinds.labels("practice_panel")
 	_tab.focus_mode = Control.FOCUS_NONE
 	_tab.position = Vector2(8, TOP)
 	_tab.pressed.connect(show_panel)
@@ -132,7 +134,10 @@ func _build() -> void:
 	var title := DarkRelay.label("PRACTICE RANGE", 20, DarkRelay.UI_LINE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	head.add_child(_small_button("Hide (%s)" % Keybinds.labels("practice_panel"), toggle))
+	var hide_button := _small_button("Hide", toggle)
+	hide_button.name = "PracticeHide"
+	hide_button.tooltip_text = "Fold the panel to a small tab. Key: %s" % Keybinds.labels("practice_panel")
+	head.add_child(hide_button)
 
 	# Voyager swap.
 	col.add_child(_caption("Voyager (swaps at once)"))

@@ -261,7 +261,7 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
-const PROTOCOL_VERSION := 109
+const PROTOCOL_VERSION := 110
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -374,6 +374,7 @@ var comp := Competition.new()
 var _referees := {}
 ## Draft summary of the match being played, for the result file.
 var _match_draft := {}
+var _match_jammers := {}
 ## Seconds until the next lobby message while paused (keeps timers in step).
 var _pause_sync_left := 0.0
 ## Seconds spectators' messages wait during a match (--spectator-delay).
@@ -1893,6 +1894,7 @@ func _begin_draft() -> void:
 	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
 	draft = preload("res://net/spire_draft.gd").new() if use_spire else Draft.new()
+	draft.jammer_enabled = JammerRules.enabled(current_map(), seats_per_team(), team_count())
 	draft.tournament = tournament
 	draft.fearless = comp.fearless
 	draft.team_locks = comp.used_voyagers.duplicate(true)
@@ -1941,6 +1943,7 @@ func _send_draft() -> void:
 func _on_draft_finished() -> void:
 	if draft == null or phase != PHASE_DRAFT:
 		return
+	_match_jammers = {0: draft.jammer_spots[0], 1: draft.jammer_spots[1]} if draft.jammer_enabled else {}
 	_match_picks = draft.picks()
 	_match_spells = draft.spells()
 	_match_draft = _draft_summary(draft)
@@ -1983,6 +1986,8 @@ func _begin_drafted_match() -> void:
 	phase = PHASE_MATCH
 	_broadcast_lobby()
 	var built_at := Time.get_ticks_msec()
+	Game.picked_match_setup = {"jammer_spot": _match_jammers.duplicate()}
+	_match_jammers.clear()
 	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map())
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if _human_count() > 0:
@@ -2608,7 +2613,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"pcd": snappedf(c.passive_cooldown_left, 0.1),
 		"beam_left": c.beam_channel_left,
 		"orbit_left": c.orbit_windup,
-		"objectives": ObjectiveTimers.known(c.team),
+		"objectives": ObjectiveTimers.known(c.team), "jammers": _jammer_states(c.team),
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
@@ -2650,6 +2655,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.
+static func _jammer_states(viewer: int) -> Array:
+	var rows := []
+	for j in Game.jammers:
+		if viewer == -1 or viewer == j.team or j.active or j.captured or j.enemy_unlocked:
+			rows.append(j.snapshot())
+	return rows
+
+
 static func _breach_surges(team: int) -> Dictionary:
 	var result := {}
 	for u in Game.units:
@@ -3750,7 +3763,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
@@ -3998,6 +4011,29 @@ func rpc_draft_lock(path: String) -> void:
 	var why := draft.lock(_peers[peer_id].team, _peers[peer_id].seat, load_champion(path))
 	if why != "":
 		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_jammer(spot: int, confirm: bool) -> void:
+	var id := _lobby_sender()
+	if id != 0 and phase == PHASE_DRAFT and draft != null and _peers.has(id):
+		draft.place_jammer(_peers[id].team, _peers[id].seat, spot, confirm)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_jammer_ping(spot: int) -> void:
+	var id := _lobby_sender()
+	if id == 0 or phase != PHASE_DRAFT or draft == null:
+		return
+	var team: int = _peers[id].team
+	var ping := draft.jammer_ping(team, _peers[id].seat, spot)
+	if ping.is_empty():
+		return
+	for peer in _peers:
+		if _peers[peer].team == team:
+			var state := draft.state_for_seat(team, _peers[peer].seat)
+			state["jammer"]["ping"] = ping
+			_draft.rpc_id(peer, state)
 
 
 ## Our two utility spells (ids, D then F), any time until the draft ends.
@@ -4447,6 +4483,9 @@ func send_series_reset() -> void: rpc_series_reset.rpc_id(1)
 func send_ready(on: bool) -> void: rpc_lobby_ready.rpc_id(1, on)
 func send_start() -> void: rpc_lobby_start.rpc_id(1)
 func send_lobby_settings(map: String, size: int) -> void: rpc_lobby_settings.rpc_id(1, map, size)
+func send_jammer_spot(spot: int) -> void: rpc_draft_jammer.rpc_id(1, spot, true)
+func send_jammer_hover(spot: int) -> void: rpc_draft_jammer.rpc_id(1, spot, false)
+func send_jammer_ping(spot: int) -> void: rpc_draft_jammer_ping.rpc_id(1, spot)
 func send_hover(champion_path: String) -> void: rpc_draft_hover.rpc_id(1, champion_path)
 func send_lock(champion_path: String) -> void: rpc_draft_lock.rpc_id(1, champion_path)
 func send_spells(ids: Array) -> void: rpc_draft_spells.rpc_id(1, ids)
