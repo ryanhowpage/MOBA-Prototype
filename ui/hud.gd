@@ -390,6 +390,7 @@ func _refresh_help_text() -> void:
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
 		"%s (hold) or ally portrait: look at an ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
+		"Relay Prime 5v5: Hold the enemy Jammer ring after 8:30 to unlock Team Calldowns.",
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		"Menu or %s: settings and key bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],

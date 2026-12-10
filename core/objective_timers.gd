@@ -38,6 +38,9 @@ static func known(team: int) -> Array:
 		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
 	var ts = Game.team_systems
 	if ts != null:
+		if ts.jammers_enabled and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds and Game.match_time < Jammer.RULES.active_at:
+			for t in 2:
+				out.append({"kind": "jammer", "side": t, "name": "Your Jammer" if t == team else "Enemy Jammer", "cell": "", "at": Jammer.RULES.active_at})
 		if ts.drone_timer > 0.0 and ts.drone_timer < INF:
 			if ts.hauler_unlocked:
 				out.append({"kind": "hauler", "side": -1, "name": "Salvage Hauler", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})

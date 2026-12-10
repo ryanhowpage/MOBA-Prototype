@@ -100,7 +100,68 @@ var _drone_warned := 0
 var _gate_warned_for := -1.0
 
 
+const JAMMER_SCENE := preload("res://entities/jammer.tscn")
+var jammers_enabled := false
+var jammers_online := false
+var _jammer_warned := false
+var _jammer_unlocked := [false, false]
+signal calldowns_unlocked(team: int)
+
+# TODO: Replace this signal-only hook with the paired Team Calldowns implementation.
+func unlock_calldowns(team: int) -> void:
+	calldowns_unlocked.emit(team)
+
+func _unlock_jammer_team(team: int) -> void:
+	if not _jammer_unlocked[team]:
+		_jammer_unlocked[team] = true
+		for jammer in Game.jammers:
+			if jammer.team != team:
+				jammer.enemy_unlocked = true
+		unlock_calldowns(team)
+
+func _spawn_jammers() -> void:
+	for team in 2:
+		var spot: int = Game.picked_match_setup.get("jammer_spot", {}).get(team, -1)
+		if spot < 0 or spot >= Jammer.RULES.spots.size():
+			spot = randi_range(0, Jammer.RULES.spots.size() - 1)
+		var jammer: Jammer = JAMMER_SCENE.instantiate()
+		jammer.team = team
+		jammer.position = Jammer.RULES.world(spot, team)
+		add_child(jammer)
+
+func _tick_jammers(delta: float) -> void:
+	if not _jammer_warned and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
+		_jammer_warned = true
+		objective_soon.emit("jammers")
+	if not jammers_online and Game.match_time >= Jammer.RULES.active_at:
+		jammers_online = true
+		hauler_notice.emit("Jammers online")
+		for j in Game.jammers:
+			j.active = true
+	if Game.match_time >= Jammer.RULES.fallback_unlock:
+		for t in 2:
+			_unlock_jammer_team(t)
+		for jammer in Game.jammers:
+			jammer.active = false
+			jammer.capturing = -1
+			jammer.contested = false
+			if not jammer.captured:
+				jammer.progress = 0.0
+	for j in Game.jammers:
+		var active_delta := clampf(Game.match_time - Jammer.RULES.active_at, 0.0, delta)
+		if j.tick(active_delta):
+			var team: int = 1 - j.team
+			_unlock_jammer_team(team)
+			for champ in _team_champions(team):
+				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
+			hauler_notice.emit("%s captured the enemy Jammer" % Game.team_name(team))
+			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
+		j.update_visual()
+
 func _ready() -> void:
+	if jammers_enabled:
+		_spawn_jammers()
+	Game.picked_match_setup.erase("jammer_spot")
 	Game.unit_died.connect(_on_unit_died)
 	drones_on = Game.mode_rules().salvage_drones
 	if drones_on:
@@ -124,6 +185,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if Game.game_over:
 		return
+	if jammers_enabled:
+		_tick_jammers(delta)
 	if reactor != null:
 		reactor.tick(delta)
 	if drone_timer >= 0.0 and drone_timer < INF:
@@ -831,6 +894,8 @@ func _warn_gate() -> void:
 static func soon_notice(kind: String, seconds: float, team_count := 2) -> String:
 	var s := int(round(seconds))
 	match kind:
+		"jammers":
+			return "Jammers come online in %d s" % s
 		"drones":
 			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
 		"hauler":

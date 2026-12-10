@@ -606,7 +606,12 @@ func _report(wall_s: float) -> String:
 	var deaths_by := {}
 	for kind in _deaths_by:
 		deaths_by[kind] = _deaths_by[kind].slice(0, nt)
+	var jammer_capture_seconds := {}
+	for jammer in Game.jammers:
+		if jammer.captured:
+			jammer_capture_seconds[1 - jammer.team] = snappedf(jammer.capture_time, 0.1)
 	var summary := {
+		"jammer_capture_seconds": jammer_capture_seconds,
 		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
 		"map": Game.map_id,
 		"team_size": _size,
