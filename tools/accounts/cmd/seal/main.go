@@ -1,0 +1,49 @@
+// Command seal encrypts the Actions secret for the provisioned account server.
+package main
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"golang.org/x/crypto/nacl/box"
+	"os"
+	"strings"
+)
+
+func run() error {
+	pubPath := flag.String("pub", "data/accounts/box.pub", "base64 public key")
+	out := flag.String("out", "secrets.sealed", "output file")
+	flag.Parse()
+	secret := os.Getenv("DISCORD_CLIENT_SECRET")
+	b, e := os.ReadFile(*pubPath)
+	if os.IsNotExist(e) || secret == "" {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	raw, e := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
+	if e != nil || len(raw) != 32 {
+		return errors.New("invalid box public key")
+	}
+	var key [32]byte
+	copy(key[:], raw)
+	plain, e := json.Marshal(map[string]string{"discord_client_secret": secret})
+	if e != nil {
+		return e
+	}
+	cipher, e := box.SealAnonymous(nil, plain, &key, rand.Reader)
+	if e != nil {
+		return e
+	}
+	return os.WriteFile(*out, cipher, 0600)
+}
+func main() {
+	if e := run(); e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+}
