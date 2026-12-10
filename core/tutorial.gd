@@ -16,6 +16,7 @@ var last_hits := 0
 var casts := {}
 var recalled := false
 var bought_starter := false
+var starters_before := 0
 var basic_takedown := false
 var shop: ShopPanel
 var wave_left := 0.0
@@ -112,7 +113,8 @@ func advance() -> void:
 			player.stop()
 			player.position = PLAYER_HOME
 			player.gold = maxi(player.gold, 600)
-			_check_starter()
+			# Only a starter bought during this step counts (Voyagers may start with one).
+			starters_before = _starter_count()
 		"healed":
 			player.stop()
 			player.position = MARKERS.back()
@@ -149,11 +151,12 @@ func _park_dummy(aside: bool) -> void:
 	dummy.position = dummy.home
 
 
-func _check_starter() -> void:
+func _starter_count() -> int:
+	var n := 0
 	for item in player.inventory.items():
 		if item.tier == "starter":
-			bought_starter = true
-			return
+			n += 1
+	return n
 
 
 ## Keeps one skill point in hand while a step still needs a rank-0 ability,
@@ -198,7 +201,7 @@ func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 	if kind == "cast" and trigger in ["casts", "ultimate"]:
 		casts[info.get("key", "")] = true
 	elif kind == "item_buy" and trigger == "purchase":
-		_check_starter()
+		bought_starter = _starter_count() > starters_before
 		# A non-starter buy refills the gold so a starter is still affordable.
 		if not bought_starter:
 			player.gold = maxi(player.gold, 600)
