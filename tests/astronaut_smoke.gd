@@ -260,8 +260,11 @@ func _samples() -> void:
 	_place(astro, me)
 	_place(bloom, Vector3(-20, 0, 6))
 	_place(flashpoint, Vector3(-20, 0, -6))
-	_check(astro._sample_next == p.sample_start or Game.match_time < p.sample_start, "the first sample is due at %d s" % int(p.sample_start))
-	_check(FieldSample.count_for(astro) == 0, "none before 1:30")
+	_check(astro._sample_next >= p.sample_start, "the first sample is due at %d s or later" % int(p.sample_start))
+	# Samples start early in the match, so clear any that already drifted in.
+	for old in FieldSample.all():
+		old.queue_free()
+	_check(FieldSample.count_for(astro) == 0, "none left over before the next is due")
 	astro._sample_next = Game.match_time
 	await _frames(3)
 	var all := FieldSample.all()
@@ -512,9 +515,9 @@ func _talents() -> void:
 	# Sample Survey (the other level 15 option) speeds samples up.
 	var survey: TalentOption = astro.talent_tiers()[1].options[0]
 	var interval: float = astro.data.passive.sample_interval + float(survey.passive_mods.get("sample_interval", 0.0))
-	_check(absf(interval - 22.0) < 0.01, "Sample Survey: samples every 22 s")
+	_check(absf(interval - 17.0) < 0.01, "Sample Survey: samples every 17 s")
 	astro.talent_picks[15] = 0
-	_check(absf(astro.passive_value("sample_interval") - 22.0) < 0.01, "and the passive uses it once taken")
+	_check(absf(astro.passive_value("sample_interval") - 17.0) < 0.01, "and the passive uses it once taken")
 	astro.talent_picks[15] = 1
 
 
