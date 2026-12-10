@@ -171,7 +171,14 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 				if is_instance_valid(screen) and screen.live() and not progress.is_empty():
 					screen.bar.value = float(progress[0]) * 100.0
 				await tree.process_frame
+			var status := ResourceLoader.load_threaded_get_status(requested)
 			packed = ResourceLoader.load_threaded_get(requested) as PackedScene
+			if packed == null:
+				# A threaded load now and then fails on a busy machine (seen in CI:
+				# replay_smoke's replay never opened). Load it on this thread
+				# instead of giving up.
+				push_warning("MatchLoading: threaded load of %s failed (status %d); loading it directly" % [requested, status])
+				packed = ResourceLoader.load(requested, "PackedScene") as PackedScene
 		if not is_instance_valid(screen) or not screen.live():
 			return
 		if requested != screen.target:
