@@ -15,6 +15,10 @@ const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 static var _by_team := {}
 
+## Recall Image to leave a losing Slip trade.
+@export var redshift_recall_trade := true
+## Step out of ranged pressure while Redshift's Slip is on cooldown.
+@export var melee_poke_backoff := true
 ## Distance in meters used to check for enemy Voyagers during a clear.
 @export var camp_threat_range := 14.0
 ## Minimum projected health fraction when a nearby enemy would win a trade.
