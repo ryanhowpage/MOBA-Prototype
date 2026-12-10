@@ -27,6 +27,7 @@ func _build() -> void:
 	var gold := DarkRelay.glow_mat(Color(1.0, 0.82, 0.5), 1.2)
 	# Robe skirt hanging from the hips (the legs show below it as she walks).
 	_robe = pivot(Vector3.ZERO, hips)
+	robe = _robe
 	part(cyl(0.2, 0.36, 0.62, 12), sand, Vector3(0, -0.28, 0), Vector3.ZERO, Vector3.ONE, _robe)
 	part(cyl(0.365, 0.365, 0.035, 12), mat_team, Vector3(0, -0.58, 0), Vector3.ZERO, Vector3.ONE, _robe)
 	# Over-robe on the chest with a gold clasp.
