@@ -97,6 +97,59 @@
 			]
 		},
 		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Voyager Select",
+			"title": "Systems: Voyager Select (update 2)",
+			"order": 9,
+			"notes": [
+				"Bot seats in Voyager select open a centered Voyager window with the same cards, search box and class filters as your own pick, instead of a long list that ran past the bottom of the screen."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Tournaments",
+			"title": "Systems: Tournaments (update 2)",
+			"order": 10,
+			"notes": [
+				"First Selection: before each two-team tournament draft, the team holding First Selection picks a side (Blue or Red) or the draft order (first or second), and the other team takes the remaining choice, in a window in the middle of the lobby with a 30 s clock. The series loser holds it for the next game. Referees can hand it to the other team from the lobby, and teams of bots choose on their own.",
+				"Tournament lobbies show the series on its own line (game, score in team colors, Fearless, referee) and who has First Selection. Pick reserves sit beside the turn banner, the clock counts down the reserve once the turn timer runs out, and team names hang under the score bar in matches.",
+				"Watch Bots works in tournament lobbies: the bots run the tournament draft (one ban at a time, reserves, fearless locks) and play every game of a Bo3 or Bo5 until the series is decided. Bots never pick a Voyager their team already played in a fearless series.",
+				"Only the tournament event server checks client builds, and it compares the game code and data rather than the update number, so a docs or server-settings update no longer locks out published clients."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Spectating",
+			"title": "Systems: Spectating (update 2)",
+			"order": 11,
+			"notes": [
+				"Smoother spectating: Voyagers and minions no longer freeze and lurch when packets arrive in a burst. Spectators watch from a slightly deeper buffer (about 0.12 s), and every online view stretches its buffer by itself on an uneven connection."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Match Loading",
+			"title": "Systems: Match Loading (update 2)",
+			"order": 12,
+			"notes": [
+				"Fixed: a match or replay could now and then fail to open with \"Could Not Open\" on a busy computer. The loading screen now retries the load directly."
+			]
+		},
+		{
+			"date": "2026-12-09",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots (update 2)",
+			"order": 13,
+			"notes": [
+				"Extra lobby matches record anonymous bot-training decisions when the server has decision logging enabled."
+			]
+		},
+		{
 			"date": "2026-12-08",
 			"group": "New Voyagers",
 			"heading": "The Drone Druid",
