@@ -135,12 +135,19 @@ func _run() -> void:
 	await _frames()
 	_check(Game.team_systems.interact(me) != "", "can't recapture with 250 gold (pool + own)")
 	me.gold = 500
-	_check(Game.team_systems.interact(me) == "" and me.is_channeling(), "G starts the recapture channel")
+	_check(Game.team_systems.interact(me) == "" and me.is_channeling() and is_equal_approx(me.channel_time, 4.0), "G starts the recapture channel")
 	await _wait(1.0)
 	me.take_damage(10.0, red_champ)
 	_check(not me.is_channeling() and not ruin.has_tower(), "damage cancels the channel, nothing paid (%d own, %d pool)" % [me.gold, pool.available(Game.TEAM_BLUE)])
+	_teleport(me, spot)
+	var check_footprint := func(kind, _unit, _pos, _info):
+		if kind == "ruin_recapture":
+			var clearance := Game.flat_dist(me.global_position, spot)
+			_check(clearance >= ruin.tower.radius + me.radius - 0.01, "the rebuilt tower clears its occupied footprint immediately")
+	Game.fx.connect(check_footprint)
 	Game.team_systems.interact(me)
 	await _wait(rules.recapture_channel + 0.3)
+	Game.fx.disconnect(check_footprint)
 	_check(ruin.has_tower() and ruin.holder == Game.TEAM_BLUE, "the channel finishes: blue's tower is back online")
 	_check(pool.available(Game.TEAM_BLUE) == 0 and me.gold == 400, "paid 300: 200 from the pool, 100 own (pool %d, own %d)" % [pool.available(Game.TEAM_BLUE), me.gold])
 	var t1: Tower = ruin.tower
@@ -208,6 +215,7 @@ func _run() -> void:
 	ts.drones[rules.drone_count - 1].take_damage(99999.0, me)
 	await _frames()
 	_check(ts.drop != null, "the last drone drops salvage")
+	_check(ts.packs_killed[me.team] == 1 and not ts.hauler_unlocked, "one final blow counts one pack toward the Hauler")
 	# Red steals it.
 	var reds := []
 	for u in Game.units:
@@ -228,7 +236,7 @@ func _run() -> void:
 	_check(pool.available(Game.TEAM_RED) - pool_before == rules.drop_gold_pool, "red's pool gets %d" % rules.drop_gold_pool)
 	_check(ts.packs_taken[Game.TEAM_RED] == 1 and ts.drop == null, "red has taken 1 pack")
 	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "next pack in 5 minutes")
-	# Third pack for blue unlocks pool items now; red gets them 2:30 later.
+	# Blue's second pack taken unlocks pool items now; red gets them 2:30 later.
 	ts.packs_taken[Game.TEAM_BLUE] = rules.packs_to_unlock - 1
 	ts.drone_timer = 0.05
 	await _wait(0.2)
@@ -245,9 +253,13 @@ func _run() -> void:
 	ts.interact(me)
 	await _wait(rules.drop_channel + 0.3)
 	await _frames(2)
-	_check(pool.items_unlocked[Game.TEAM_BLUE], "blue's third pack unlocks pool items for blue")
+	_check(pool.items_unlocked[Game.TEAM_BLUE], "blue's second pack taken unlocks pool items for blue")
 	_check(not pool.items_unlocked[Game.TEAM_RED] and absf(ts.pool_unlock_in(Game.TEAM_RED) - rules.unlock_delay) < 2.0, "red unlocks %.0f s later" % ts.pool_unlock_in(Game.TEAM_RED))
-	# A drop nobody takes fades and the timer restarts.
+	# Blue has finished two packs, so the Salvage Hauler is unlocked.
+	_check(ts.hauler_unlocked, "a team's second finished pack unlocks the Salvage Hauler")
+	# A drop nobody takes fades and the timer restarts (drones only for this
+	# check; the Hauler slot is checked right after).
+	ts.hauler_unlocked = false
 	ts.drone_timer = 0.05
 	await _wait(0.2)
 	for d in ts.drones.duplicate():
@@ -256,6 +268,19 @@ func _run() -> void:
 	ts.drop.time_left = 0.05
 	await _wait(0.2)
 	_check(ts.drop == null and absf(ts.drone_timer - rules.drones_respawn) < 1.0, "unclaimed salvage fades and the next pack is scheduled")
+	ts.hauler_unlocked = true
+	var taken_before: int = ts.packs_taken[Game.TEAM_BLUE]
+	ts.drone_timer = 0.05
+	await _wait(0.2)
+	_check(is_instance_valid(ts.hauler) and ts.drones_alive() == 0 and ts.hauler.global_position == ts.drone_pit(), "once unlocked, the Hauler spawns at the drone pit in place of the pack")
+	ts.hauler.take_damage(1e7, me)
+	await _frames()
+	_check(ts.packs_taken[Game.TEAM_BLUE] == taken_before, "defeating the Hauler does not count as a pack taken")
+	_check(absf(ts.drone_timer - rules.drones_respawn) < 1.0, "the next Hauler takes the next drone slot")
+	if is_instance_valid(ts.allied_hauler):
+		ts.allied_hauler.queue_free()
+	ts.allied_hauler = null
+	ts.allied_expires = INF
 
 	print("\n== Base teleport")
 	Game.match_time = 30.0
@@ -390,7 +415,10 @@ func _run() -> void:
 	var strength := empty_ruin.next_strength()
 	var gold0 := me.gold
 	var pool0 := pool.available(Game.TEAM_BLUE)
-	_check(ts.interact(me) == "" and me.is_channeling(), "G at an empty ruin starts a free recapture")
+	var regular_data := me.data
+	me.data = load("res://data/truss.tres")
+	_check(ts.interact(me) == "" and is_equal_approx(me.channel_time, 4.0), "a Power Cell gives Truss the usual free four-second recapture")
+	me.data = regular_data
 	await _wait(rules.recapture_channel + 0.3)
 	_check(empty_ruin.holder == Game.TEAM_BLUE and empty_ruin.flips == flips0 + 1 and me.gold == gold0 and pool.available(Game.TEAM_BLUE) == pool0, "free recapture at the current tier, flip count up, no gold spent")
 	_check(is_equal_approx(empty_ruin.tower.max_hp, 2500.0 * strength), "at that flip's strength (%.0f%%)" % (strength * 100.0))

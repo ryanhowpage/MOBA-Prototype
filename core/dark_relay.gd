@@ -30,6 +30,24 @@ const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
 
+## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
+## deck and lane plating so units, towers and ability circles read clearly for
+## spectators, with darker jungle blocks and walls for contrast.
+const LIGHT_SPACE := Color("2B3550")      ## Background and the nebula below the deck.
+const LIGHT_HAZE := Color("6A5A9E")       ## Nebula haze below the deck.
+const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
+const LIGHT_DECK_SEAM := Color("3A4560")
+const LIGHT_LANE := Color("5C6884")       ## Lane plating.
+const LIGHT_LANE_SEAM := Color("48536E")
+const LIGHT_BLOCK := Color("2A3554")      ## Jungle blocks.
+const LIGHT_BLOCK_SEAM := Color("1A2238")
+const LIGHT_WALL := Color("3E4C70")       ## Rim and lane walls.
+const LIGHT_WALL_SEAM := Color("262F48")
+const LIGHT_RIVER := Color("5A4C92")      ## River depth.
+const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
+const LIGHT_AMBIENT_ENERGY := 0.95
+
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
 static func hull_mat(tint := HULL) -> StandardMaterial3D:
@@ -179,7 +197,32 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	# Check boxes: the engine's unchecked box is nearly invisible on the dark
+	# panels, so both states get an outlined box in the HUD line color.
+	for type in ["CheckBox"]:
+		t.set_icon("unchecked", type, _check_icon(false, false))
+		t.set_icon("checked", type, _check_icon(true, false))
+		t.set_icon("unchecked_disabled", type, _check_icon(false, true))
+		t.set_icon("checked_disabled", type, _check_icon(true, true))
 	return t
+
+
+## An 18 px check box icon: an outlined square, filled with a tick when on.
+static func _check_icon(on: bool, disabled: bool) -> Texture2D:
+	var line := UI_LINE.to_html(false)
+	var line_a := 0.45 if disabled else 1.0
+	var fill_a := 0.3 if disabled else 0.9
+	var tick := UI_BG.to_html(false)
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">'
+	if on:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#%s" fill-opacity="%.2f" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, fill_a, line, line_a]
+		svg += '<path d="M4.8 9.4 L7.8 12.2 L13.4 5.8" fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % tick
+	else:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#0b0f1a" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, line_a]
+	svg += '</svg>'
+	var img := Image.new()
+	img.load_svg_from_string(svg, 1.0)
+	return ImageTexture.create_from_image(img)
 
 
 static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:

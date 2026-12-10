@@ -12,25 +12,12 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Item Gold Ledger | `ledger/` | `const ITEMS=[...]` is built from `data/items/*.tres`. |
 | DEV Item Codex | `item-codex/` | Data in `<script id="data" type="application/json">`. |
 | DEV Voyager Codex | `voyager-codex/` | Same pattern. |
+| Voyager Changelist | `changelist/` | Every Voyager's changes from the LIVE and DEV patch notes, with buff / nerf / adjustment / rework counts. `changes.json` is rebuilt by `gen/changelist_data.py` on each build (needs full git history for LIVE marks and the git trail; falls back to the committed copy). |
 | Build Creator | `build-creator/` | Same pattern. Saves builds in localStorage. |
 | New Item Form | `new-item/` | Needs "Send To Claude" (below). |
 | New Voyager Form | `new-voyager/` | Needs "Send To Claude". |
 | Voyager Rework Sheet | `rework/` | Loads `voyagers.json` next to it with `fetch`. Needs "Send To Claude". |
 | Item Rework Sheet | `item-rework/` | Loads `items.json` next to it (built by `gen/item_rework_data.py`). Needs "Send To Claude" (kind `item-rework`). |
-
-### Competition section (Ryan, 2026-12-06)
-
-A separate sidebar section, below the tools, for tournament documents. These tabs
-are not reorderable. Pages are copies of the published artifacts; the index page
-links to the live versions.
-
-| Tab label | Folder |
-| --- | --- |
-| Rulebook | `competition-rulebook/` |
-| Delta Cup Format | `competition-format/` |
-| Signup Sheet Plan | `competition-signup/` |
-| Competition Client Plan | `competition-client/` |
-| All Competition Docs | `competition-docs/` |
 
 Do not change page layout or balance numbers. Page edits are limited to the
 Send To Claude button and a tiny bridge script.

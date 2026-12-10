@@ -149,9 +149,15 @@ func _run() -> void:
 		return
 	if p.effect == "double_shot":
 		me.order_level_ability("Q")
-		await _wait(0.5)
+		var deadline := get_tree().create_timer(p.duration)
+		while me.ability_rank("Q") == 0 and deadline.time_left > 0.0:
+			await get_tree().process_frame
+		_check(me.ability_rank("Q") > 0, "the server confirms Rail Spike is learned")
 		_check(me.cast("Q", me.global_position + Vector3.RIGHT), "Rail Spike casts to arm Courier's Rhythm")
-		await _wait(0.5)
+		# The reliable passive effect can arrive after the local cast prediction.
+		deadline = get_tree().create_timer(p.duration)
+		while float(me.get_meta("rhythm_until", 0.0)) <= Game.match_time and deadline.time_left > 0.0:
+			await get_tree().process_frame
 		_check(float(me.get_meta("rhythm_until", 0.0)) > Game.match_time, "the server shows Courier's Rhythm armed on our puppet")
 
 	# Attack enemy minions for up to 110 s (bots keep playing around us). On

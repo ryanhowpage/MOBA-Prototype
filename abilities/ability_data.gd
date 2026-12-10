@@ -378,7 +378,42 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
+## Drone Druid form number used by cast visuals, icons and sounds.
+@export var brood_slot := 0
+@export var brood_health_pct := 0.0
+@export var brood_cooldown_cut := 0.0
+@export var brood_extra_spawn := false
+@export var brood_sting := false
+@export var brood_trample := false
+## The Drone Druid's brood numbers (data, not code): Q spawn health bonus
+## on R (brood_health_pct / brood_damage_pct, +per rank), Q Brood Maturity per
+## Q rank (on Q), W buff
+## KIN / health / attack speed with NRG ratios, E focus bonus damage, Bombard
+## shield, Crossfire splash share. Durations use `duration`, ranges `radius`.
+@export var brood_health_pct_per_rank := 0.0
+@export var brood_maturity_pct := 0.0
+@export var brood_damage_pct := 0.0
+## Q Brood Shift passive: allied minions of the toggled brood near the Druid
+## take this much less damage from Voyagers (+per rank; 0 before a Q rank).
+@export var brood_guard_pct := 0.0
+@export var brood_guard_pct_per_rank := 0.0
+@export var brood_damage_pct_per_rank := 0.0
+@export var brood_kin := 0.0
+@export var brood_kin_per_rank := 0.0
+@export var brood_kin_ratio := 0.0
+@export var brood_hp := 0.0
+@export var brood_hp_per_rank := 0.0
+@export var brood_hp_ratio := 0.0
+@export var brood_as_pct := 0.0
+@export var brood_as_pct_per_rank := 0.0
+@export var brood_focus_pct := 0.0
+@export var brood_focus_pct_per_rank := 0.0
+@export var brood_shield := 0.0
+@export var brood_shield_per_rank := 0.0
+@export var brood_shield_ratio := 0.0
+@export var brood_splash_pct := 0.0
+@export_multiline var kit_text := ""
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
@@ -1307,6 +1342,14 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.replay_share = replay_share + replay_share_per_rank * n
 	c.build_hp = build_hp + build_hp_per_rank * n
 	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
+	c.brood_health_pct = brood_health_pct + brood_health_pct_per_rank * n
+	c.brood_damage_pct = brood_damage_pct + brood_damage_pct_per_rank * n
+	c.brood_guard_pct = brood_guard_pct + brood_guard_pct_per_rank * n
+	c.brood_kin = brood_kin + brood_kin_per_rank * n
+	c.brood_hp = brood_hp + brood_hp_per_rank * n
+	c.brood_as_pct = brood_as_pct + brood_as_pct_per_rank * n
+	c.brood_focus_pct = brood_focus_pct + brood_focus_pct_per_rank * n
+	c.brood_shield = brood_shield + brood_shield_per_rank * n
 	if night_variant != null:
 		c.night_variant = night_variant.at_rank(r, mods)
 	c.move_speed_pct = move_speed_pct + move_speed_pct_per_rank * n

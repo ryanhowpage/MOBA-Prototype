@@ -39,6 +39,10 @@ var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
+var _match_hud: Hud = null
+## Offline surrender (core/surrender_vote.gd): the player is the only voter,
+## so a vote passes as soon as the rules allow one.
+var _surrender: SurrenderVote = null
 
 
 func _ready() -> void:
@@ -73,17 +77,10 @@ func _start_match() -> void:
 	Game.world = self
 	Game.team_count = SETUP.team_count()
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
-	FxDirector.attach(self)
-	CombatText.attach(self)
-	_build_environment()
-	_build_map(_team_size())
-
-	var vision := Vision.new()
-	add_child(vision)
-	Game.vision = vision
-	add_child(FogOverlay.new())
-	add_child(LastSeen.new())
-
+	var map_id := MatchSetup.MAP_DELTA if Game.team_count == 3 else MatchSetup.default_map(_team_size())
+	var loading := _show_loading(MatchSetup.map_name(_team_size(), map_id))
+	if not await loading.step(3, "Preparing Teams"):
+		return
 	# Each champion plays once per match, across every team.
 	var lineups: Array
 	var drafted := Game.picked_spire_lineup
@@ -94,8 +91,28 @@ func _start_match() -> void:
 	else:
 		lineups = SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
 			Game.picked_bot_champions, ChampionSelect.find_champions(), Game.picked_random_bots)
+	loading.lineups(lineups)
+	if not await loading.step(12, "Preparing Environment"):
+		return
+	FxDirector.attach(self)
+	CombatText.attach(self)
+	_build_environment()
+	if not await loading.step(22, "Building Map"):
+		return
+	_build_map(_team_size())
+	if not await loading.step(45, "Preparing Vision"):
+		return
+
+	var vision := Vision.new()
+	add_child(vision)
+	Game.vision = vision
+	add_child(FogOverlay.new())
+	add_child(LastSeen.new())
+
 	var rosters := []
 	for t in Game.teams():
+		if not await loading.step(50 + 7 * t, "Preparing Team %d" % (t + 1)):
+			return
 		rosters.append(_spawn_team(t, lineups[t]))
 	var blue: Array = rosters[Game.TEAM_BLUE]
 	var red: Array = rosters[Game.TEAM_RED]
@@ -123,6 +140,9 @@ func _start_match() -> void:
 				continue
 			add_child(_new_bot(team_list[i], i))
 
+	if not await loading.step(71, "Preparing Match Interface"):
+
+		return
 	var cam := CameraRig.new()
 	cam.follow = player
 	add_child(cam)
@@ -141,10 +161,34 @@ func _start_match() -> void:
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
+	_match_hud = hud
+	if Game.practice == null:
+		# The clickable Surrender button (a lone player's vote passes at once).
+		var vote_box := SurrenderBanner.new()
+		vote_box.scene = self
+		add_child(vote_box)
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
+	if not await loading.warm(lineups):
+		return
+	_finish_loading(loading)
 	_started = true
 	add_to_group(AudioSettings.LEAVE_GROUP)
+
+
+func _show_loading(caption: String) -> MatchLoading:
+	var screen := MatchLoading.new()
+	add_child(screen)
+	screen.title.text = caption
+	screen.set_meta("previous_mode", process_mode)
+	process_mode = Node.PROCESS_MODE_DISABLED
+	return screen
+
+
+func _finish_loading(screen: MatchLoading) -> void:
+	process_mode = int(screen.get_meta("previous_mode"))
+	screen.hide()
+	screen.queue_free()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -156,6 +200,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Esc: back to the main menu before the match starts. In a match it opens
 	# Settings (Leave Match is a button there); open panels, the shop and
 	# targeting see Esc first and close or cancel instead.
+	elif _started and Keybinds.pressed(event, "surrender"):
+		get_viewport().set_input_as_handled()
+		surrender()
 	elif event.is_action_pressed("main_menu") and _leave == null:
 		get_viewport().set_input_as_handled()
 		if not _started:
@@ -172,6 +219,30 @@ func leave_match() -> void:
 	open_leave_prompt()
 	if _leave != null:
 		_leave.fail()
+
+
+## Ctrl+F or Settings > Surrender: the player's team gives up, once the
+## match clock passes SurrenderRules.earliest_seconds. Not in the Practice
+## Range (Leave Match ends it).
+func surrender() -> void:
+	if not can_surrender() or Game.player == null:
+		return
+	if _surrender == null:
+		_surrender = SurrenderVote.new()
+	var team: int = Game.player.team
+	var why := _surrender.start(team, 1, PlayerProfile.player_name(), Game.match_time)
+	if why == "" and _surrender.evaluate(team, [1], Game.match_time) == SurrenderVote.Result.PASSED:
+		if _match_hud != null:
+			_match_hud.notice("%s team surrendered." % Game.team_name(team), Game.team_color(team))
+		Game.eliminate_team(team, SurrenderVote.winner_credit(team))
+	elif why != "" and _match_hud != null:
+		_match_hud.notice(why, DarkRelay.UI_LINE)
+
+
+## Settings shows Surrender only in a running match (not the Practice Range).
+func can_surrender() -> bool:
+	return _started and not Game.game_over and Game.practice == null \
+		and Game.player != null and not Game.is_eliminated(Game.player.team)
 
 
 ## Settings > Quit To Desktop.
@@ -239,6 +310,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			map_info = TriangleMap.build(self, TRIANGLE)
 		else:
 			map_info = ThreeLaneMap.build(self, THREE_LANE)
+			_apply_map_palette(THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
@@ -248,6 +320,16 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			Game.team_systems = ts
 	else:
 		map_info = LaneMap.build(self)
+
+
+## The lighter map palette (MapLayout.light_palette) also lifts the space
+## background and the ambient light, so the pale deck isn't lit like the dark one.
+func _apply_map_palette(layout: MapLayout) -> void:
+	if _env == null or not layout.light_palette:
+		return
+	_env.background_color = DarkRelay.LIGHT_SPACE
+	_env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
+	_env.ambient_light_energy = DarkRelay.LIGHT_AMBIENT_ENERGY
 
 
 func _team_size() -> int:
@@ -417,7 +499,8 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.shadow_enabled = true
+	sun.shadow_enabled = Display.shadow_quality != 0
+	Display.shadows_enabled_changed.connect(sun.set_shadow)
 	# The camera never sees more than ~60 m of ground, so spend the shadow
 	# map there: sharper shadow edges with less stair-stepping.
 	sun.directional_shadow_max_distance = 70.0

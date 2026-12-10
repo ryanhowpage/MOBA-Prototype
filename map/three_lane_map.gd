@@ -33,6 +33,7 @@ uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform float half_width = 4.5;
+uniform float edge_glow = 1.1;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -73,7 +74,7 @@ void fragment() {
 	float side = (world_pos.x - world_pos.z) * 0.7071;
 	vec3 team = side < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(side));
-	vec3 glow = team * strip * fade * 1.1;
+	vec3 glow = team * strip * fade * edge_glow;
 	float mid = aa_soft_line(0.06, 0.12, abs(side));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
@@ -90,6 +91,8 @@ render_mode unshaded, shadows_disabled;
 
 uniform vec3 deep_col : source_color;
 uniform vec3 flow_col : source_color;
+uniform vec4 top_current = vec4(0.0);
+uniform vec4 bottom_current = vec4(0.0);
 uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 
@@ -109,6 +112,8 @@ void fragment() {
 	vec3 col = mix(deep_col, flow_col, 0.22 + n * 0.4);
 	float edge = smoothstep(half_width - 0.5, half_width - 0.2, abs(l.y)) * bank;
 	col += flow_col * edge * 0.9;
+	vec4 current = l.x < 0.0 ? top_current : bottom_current;
+	col = mix(col, current.rgb, current.a);
 	ALBEDO = col;
 	ALPHA = bank * 0.9;
 }
@@ -147,7 +152,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 		centers[t] = layout.world(layout.base_center(), t)
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
+		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i), layout.light_palette)
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
@@ -210,13 +215,9 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
-	# The Relay gate portal stands in its pit (visual only for now).
-	var gate := NpcModels.relay_gate()
-	parent.add_child(gate)
-	gate.global_position = relay
-	gate.scale = Vector3.ONE * 0.8
-	gate.look_at(Vector3(0, 0, 0), Vector3.UP, true)
-	result["pits"] = {"salvage": salvage, "relay": relay, "radius": layout.pit_radius}
+	# "hauler": this map has the Salvage Hauler, which docks at the drone pit
+	# in place of the drone pack once unlocked.
+	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": true, "radius": layout.pit_radius}
 
 	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
 	var camps: Array = []
@@ -238,6 +239,14 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 				var c := _camp(parent, layout.world(layout.extra_camps[i], t), layout.extra_camp_data[i], false)
 				c.side = t
 				camps.append(c)
+	var koi: Array = []
+	for spot in layout.koi_spots:
+		var c := _camp(parent, Vector3(spot.x, 0, spot.y), layout.koi_camp, false)
+		(c as PrismKoiCamp).river_width = layout.river_width
+		c.side = koi.size()  # Layout order: blue's river half, then red's.
+		koi.append(c)
+		camps.append(c)
+	result["koi"] = koi
 	result["camps"] = camps
 
 	Game.map_info = result
@@ -245,7 +254,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 
 
 static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> JungleCamp:
-	var c := JungleCamp.new()
+	var c := PrismKoiCamp.new() if d.model_id == "prism_koi" else JungleCamp.new()
 	c.setup(d, major)
 	parent.add_child(c)
 	c.global_position = pos
@@ -260,8 +269,8 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	var neb := ShaderMaterial.new()
 	neb.shader = Shader.new()
 	neb.shader.code = ShaderAA.code(LaneMap.NEBULA_SHADER)
-	neb.set_shader_parameter("void_col", DarkRelay.VOID)
-	neb.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.45))
+	neb.set_shader_parameter("void_col", DarkRelay.LIGHT_SPACE if layout.light_palette else DarkRelay.VOID)
+	neb.set_shader_parameter("haze_col", DarkRelay.LIGHT_HAZE if layout.light_palette else DarkRelay.NEBULA.darkened(0.45))
 	ground.material_override = neb
 	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
 	ground.position.y = Terrain.NEBULA_DEPTH
@@ -271,16 +280,30 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()
 	var rlen := layout.map_half * 2.0 * sqrt(2.0)
-	river.mesh = _river_mesh(rlen, layout.river_width, Game.map_bounds)
+	var river_clip := Game.map_bounds
+	if layout.river_corner_round > 0.0 and Game.lanes.size() == 3:
+		# Relay Prime: the river stops under the middle of the top and bottom
+		# lanes instead of running out past them to the rim wall.
+		var loop := PackedVector2Array()
+		for v in Game.lanes[0].points:
+			loop.append(Vector2(v.x, v.z))
+		var back: PackedVector3Array = Game.lanes[2].points
+		for k in range(back.size() - 1, -1, -1):
+			loop.append(Vector2(back[k].x, back[k].z))
+		var cut := Geometry2D.intersect_polygons(river_clip, loop)
+		if cut.size() == 1:
+			river_clip = cut[0]
+	river.mesh = _river_mesh(rlen, layout.river_width, river_clip)
 	river.position.y = 0.005
 	var rmat := ShaderMaterial.new()
 	rmat.shader = Shader.new()
 	rmat.shader.code = ShaderAA.code(RIVER_SHADER)
-	rmat.set_shader_parameter("deep_col", DarkRelay.VOID.lightened(0.04))
-	rmat.set_shader_parameter("flow_col", DarkRelay.NEBULA)
+	rmat.set_shader_parameter("deep_col", DarkRelay.LIGHT_RIVER if layout.light_palette else DarkRelay.VOID.lightened(0.04))
+	rmat.set_shader_parameter("flow_col", DarkRelay.LIGHT_RIVER_FLOW if layout.light_palette else DarkRelay.NEBULA)
 	rmat.set_shader_parameter("river_len", rlen)
 	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
 	river.material_override = rmat
+	river.add_to_group("prime_river")
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
 
@@ -316,7 +339,7 @@ static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -
 
 ## One unbroken ribbon of plating per lane, with round bends
 ## (map/lane_ribbon.gd), running half a lane width past both ends.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array, light := false) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
@@ -324,8 +347,10 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	mat.shader.code = ShaderAA.code(LANE_SHADER)
-	mat.set_shader_parameter("hull_col", DarkRelay.HULL)
-	mat.set_shader_parameter("seam_col", DarkRelay.VOID)
+	mat.set_shader_parameter("hull_col", DarkRelay.LIGHT_LANE if light else DarkRelay.HULL)
+	mat.set_shader_parameter("seam_col", DarkRelay.LIGHT_LANE_SEAM if light else DarkRelay.VOID)
+	# Brighter team edge strips on the light palette, so they still read.
+	mat.set_shader_parameter("edge_glow", 2.0 if light else 1.1)
 	mat.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	mat.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
 	mat.set_shader_parameter("mid_col", DarkRelay.SIGNAL)

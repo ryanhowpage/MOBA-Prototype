@@ -353,6 +353,11 @@ func _ready() -> void:
 	if Game.presentation:
 		_build_visual()
 		_build_bar()
+		# Minions and monsters standing in front of a Voyager hide it without
+		# setting off the see-through-walls silhouette; only structures and
+		# terrain do (see mark_xray_blocker).
+		if not is_structure and not (self is Champion):
+			mark_xray_blocker(self)
 
 
 func _exit_tree() -> void:
@@ -719,9 +724,9 @@ func _release_attack(t) -> void:
 	var forced := _forced_crit_mult(t)
 	if forced > 0.0:
 		crit = true
-		dmg *= maxf(forced, Crits.attack_mult(self))
+		dmg *= maxf(forced, Crits.attack_mult_on(self, t))
 	elif crit:
-		dmg *= Crits.attack_mult(self)
+		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
@@ -884,12 +889,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		self.red_light_absorbed += prevented
 		dmg -= prevented
 	var dealt := dmg
-	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
-	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
-		stat_hitters[src] = Game.match_time
+	var typed_before := _kind_shield(kind)
+	var shield_before := shield
+	if (is_structure or is_monster) and dealt > 0.0:
+		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
+		if is_instance_valid(hitter) and hitter.is_champion:
+			stat_hitters[hitter] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
-	var had_shield := shield > 0.0
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
 		# a shield absorbs deals double to it.
@@ -898,11 +904,15 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+	# Report the shield points actually removed and the non-overkill health damage.
+	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
+	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
-		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
+		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
@@ -957,16 +967,18 @@ func _on_lethal(_killer) -> bool:
 ## Raises this unit's shield to at least `amount` for at least `duration`
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
-func grant_shield(amount: float, duration: float, source = null) -> void:
+func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
 	var mult := shield_gain_mult()
 	if mult < 1.0:
-		var prevented := amount * (1.0 - mult)
-		amount -= prevented
-		_note_cut(prevented, true)
+		var cut_amount := amount * mult
+		# Shields don't stack, so only the part that would have raised the
+		# shield counts as stopped (a small shield on a big one stops nothing).
+		_note_cut(maxf(0.0, amount - shield) - maxf(0.0, cut_amount - shield), true)
+		amount = cut_amount
 		if amount <= 0.0:
 			return
 	var before := shield
-	shield = maxf(shield, amount)
+	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
 	if shield - before > 0.0:
@@ -976,6 +988,45 @@ func grant_shield(amount: float, duration: float, source = null) -> void:
 			CrewPassives.echo(self, shield - before, "shield")
 	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
 		source.on_support_or_damage(self)
+
+
+## Adds `amount` on top of the current shield (the stacking shields: Blink's
+## shell, Hull Plating, debris, Debris Field and Paired payouts), up to `cap`
+## in all. Shield cuts and the shield lock apply, and the cutter hears about
+## what they stopped. At the cap the shield just lasts longer; a cut that
+## leaves nothing doesn't refresh it. Returns the shield actually added.
+func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
+	if amount <= 0.0 or not alive:
+		return 0.0
+	var mult := shield_gain_mult()
+	var room := maxf(0.0, cap - shield)
+	if room <= 0.0:
+		if mult > 0.0:
+			shield_time = maxf(shield_time, duration)
+		return 0.0
+	var raw := minf(amount, room)
+	var gained := minf(amount * mult, room)
+	if gained < raw:
+		_note_cut(raw - gained, true)
+	if gained <= 0.0:
+		return 0.0
+	shield += gained
+	shield_time = maxf(shield_time, duration)
+	MatchStats.record_shield(source, self, gained)
+	if show:
+		Game.emit_fx("shield_gain", self, null, {"source": source, "amount": gained})
+	if linked_time > 0.0 and not _echoing:
+		# Paired: Ansible's Linked ally gets a share, as with grant_shield.
+		# The guard stops two paired Voyagers echoing back and forth.
+		_echoing = true
+		CrewPassives.echo(self, gained, "shield")
+		_echoing = false
+	if source != null and is_instance_valid(source) and source.team == team and source.has_method("on_support_or_damage"):
+		source.on_support_or_damage(self)
+	return gained
+
+
+static var _echoing := false
 
 
 func _on_damaged(_amount: float, _source) -> void:
@@ -1330,6 +1381,8 @@ func current_move_speed() -> float:
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
+	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
+		s *= 1.3
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s
@@ -1579,7 +1632,10 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
+	var toward := target
+	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
+		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
+	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
@@ -1709,3 +1765,24 @@ static func make_ground_mat(c: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = c
 	return m
+
+
+## Stencil value written by units that must not set off the see-through-walls
+## silhouette (Champion._apply_xray) when they stand in front of a Voyager.
+const XRAY_STENCIL := 1
+
+
+## Makes every opaque mesh under `root` write XRAY_STENCIL where it is drawn.
+## The silhouette shader skips those pixels, so it shows only where a tower,
+## wall or other terrain hides a Voyager, never where a Voyager's own robe or
+## body (or another unit) is in front of its legs and arms.
+static func mark_xray_blocker(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m = mi.material_override
+		while m is BaseMaterial3D:
+			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				m.stencil_reference = XRAY_STENCIL
+			m = m.next_pass

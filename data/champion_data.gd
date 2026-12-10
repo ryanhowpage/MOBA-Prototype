@@ -82,6 +82,8 @@ extends Resource
 @export_group("Abilities")
 ## AbilityData resources, in Q, W, E, R order. R is the ultimate.
 @export var abilities: Array = []
+## Hornet and Carapace Q/W/E, in brood order.
+@export var brood_variants: Array[AbilityData] = []
 ## Always-on effect (PassiveData). Optional.
 @export var passive: PassiveData = null
 ## A pet that fights beside this champion (Goobler's the Pickler). Optional; see
@@ -116,3 +118,20 @@ func attack_style() -> String:
 
 func class_and_style() -> String:
 	return "%s · %s" % [champion_class, attack_style()]
+
+
+## Abilities in the order shown by the browser and draft hover card.
+func inspection_entries() -> Array:
+	var entries := []
+	if passive != null:
+		entries.append(passive)
+	for ability in abilities:
+		if ability != null:
+			entries.append(ability)
+	for ability in abilities:
+		if ability != null and ability.form_variant != null:
+			entries.append(ability.form_variant)
+	for ability in brood_variants:
+		if ability != null:
+			entries.append(ability)
+	return entries

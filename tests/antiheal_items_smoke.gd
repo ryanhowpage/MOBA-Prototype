@@ -86,6 +86,12 @@ func _run() -> void:
 		return
 	foe.global_position = me.global_position + Vector3(3, 0, 0)
 
+	foe.apply_wounds(0.5, 1.0)
+	foe.apply_wounds(0.2, 4.0)
+	_check(is_equal_approx(foe.wound_strength, 0.5) and is_equal_approx(foe.wounded_time, 1.0), "a weaker wound does not extend a stronger one")
+	foe._simulate(1.25)
+	_check(is_equal_approx(foe.wound_strength, 0.2) and is_equal_approx(foe.wounded_time, 2.75), "the weaker wound lasts only its remaining duration")
+
 	print("\n== Razorwire Plating")
 	_fresh(me)
 	_fresh(foe)

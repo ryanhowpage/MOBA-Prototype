@@ -60,6 +60,20 @@ const RECIPES := {
 	"passive:klaxon": ["A5262D", "FF4B4B", "steam", "", "crown", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
+	"drone_druid:R": ["2F6B2A", "B7E04A", "designator", "reticle", "ring", ""],
+	"drone_druid:W": ["2F6B2A", "B7E04A", "designator", "rings", "pillar", ""],
+	"drone_druid:E": ["2F6B2A", "B7E04A", "designator", "cracks", "burst", ""],
+	"drone_druid:Q": ["2F6B2A", "B7E04A", "designator", "vortex", "crown", ""],
+	"drone_druid:R1": ["2F6B2A", "B7E04A", "designator", "rings", "ring", ""],
+	"drone_druid:W1": ["2F6B2A", "B7E04A", "designator", "waves", "wings", ""],
+	"drone_druid:E1": ["2F6B2A", "B7E04A", "designator", "cracks", "nova", ""],
+	"drone_druid:R2": ["2F6B2A", "E1A842", "designator", "dots", "ring", ""],
+	"drone_druid:W2": ["2F6B2A", "E1A842", "designator", "rings", "wings", ""],
+	"drone_druid:E2": ["2F6B2A", "E1A842", "designator", "reticle", "burst", ""],
+	"drone_druid:R3": ["2F6B2A", "BB7444", "designator", "sigil", "pillar", ""],
+	"drone_druid:W3": ["2F6B2A", "BB7444", "designator", "rings", "crown", ""],
+	"drone_druid:E3": ["2F6B2A", "BB7444", "designator", "dots", "nova", ""],
+	"passive:drone_druid": ["2F6B2A", "B7E04A", "designator", "", "spiral", ""],
 	"payload:Q": ["A4B86A", "FF3B30", "designator", "reticle", "ring", ""],
 	"payload:W": ["8A9A5B", "FF6A50", "designator", "", "pillar", ""],
 	"payload:E": ["9AA870", "E8E0C0", "designator", "dots", "burst", ""],
@@ -647,6 +661,8 @@ static func key_for(caster, a, info := {}) -> String:
 		return ""
 	if caster.get("abilities") is Dictionary:
 		var champ := champion_id(caster)
+		if a is AbilityData and a.brood_slot > 0:
+			return "%s:%s%d" % [champ, a.key, a.brood_slot]
 		var variant = a.get("fx_variant")
 		if variant != null and str(variant) != "":
 			# A stance variant (Solstice's Night casts) has its own recipe.

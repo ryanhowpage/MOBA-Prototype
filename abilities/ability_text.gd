@@ -44,6 +44,8 @@ static func summary(a: AbilityData) -> String:
 
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
+	if a != null and not a.kit_text.is_empty():
+		return a.kit_text
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)
 	var rad := _ranked(a, "radius", "radius_per_rank", rank)

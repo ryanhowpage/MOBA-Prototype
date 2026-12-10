@@ -4,3 +4,11 @@
 
 [resource]
 script = ExtResource("1_tuning")
+learned_weight = 0.0
+learned_odds_scale = 0.5
+learned_policy_path = "res://data/bot_fight_policy.json"
+koi_rally_lead = 5.0
+koi_join_radius = 25.0
+koi_min_hp = 0.5
+koi_danger_radius = 12.0
+koi_far_detour = 25.0

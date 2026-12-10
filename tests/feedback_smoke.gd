@@ -167,7 +167,7 @@ func _run() -> void:
 		return
 	var button: Button = null
 	for b in menu._main_box.get_children():
-		if b is Button and b.text == "Feedback / Report Bug":
+		if b is Button and b.text == "Feedback":
 			button = b
 	_check(button != null, "the main menu has a Feedback / Report bug button")
 	if button == null:

@@ -47,7 +47,7 @@ const STAT_CHIPS := [
 	["Health", ["max_hp"]], ["Kinetic Resist", ["armor"]], ["Energy Resist", ["energy_resist"]],
 	["Tenacity", ["tenacity"]], ["Mana", ["max_mana"]], ["Health Regen", ["hp_regen"]],
 	["Mana Regen", ["mana_regen"]], ["Move Speed", ["move_speed"]],
-	["Heal And Shield", ["heal_shield_power"]],
+	["Heal And Shield", ["heal_shield_power"]], ["Max Health %", ["max_hp_pct"]],
 ]
 ## Full stat names the search box also matches for a chip, so "kinetic"
 ## finds KIN items and "energy" finds NRG items.
@@ -427,7 +427,7 @@ func _refresh_forge() -> void:
 
 func _on_forge_pick(i: int) -> void:
 	if champ != null and champ.order_forge_pick(i):
-		_forge_box.visible = false
+		_refresh_forge()
 
 
 # ------------------------------------------------------ search, filters

@@ -60,6 +60,9 @@ const PING_WHEEL_MOVE := 14.0
 ## Pings come before the GUI sees the event, so Alt + left-click works on
 ## the minimap too.
 func _input(event: InputEvent) -> void:
+	if Audio.settings_open():
+		_ping_hold = ""
+		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		_ping_hold = ""
 		return
@@ -150,6 +153,10 @@ func _mouse() -> Vector2:
 ## edge arrow is under the cursor, or the minimap spot under it.
 func cast_point(key: String) -> Vector3:
 	var a: AbilityData = champ.abilities.get(key) if champ != null else null
+	if DroneDruidKit.is_spawn(a) and hud != null:
+		var map_point = hud.minimap_point(_mouse())
+		if map_point is Vector3:
+			return map_point
 	if OrbitKit.is_global(a) and hud != null:
 		var m := _mouse()
 		var u = hud.ally_under(m)

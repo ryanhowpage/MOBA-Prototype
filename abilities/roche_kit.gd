@@ -90,9 +90,9 @@ static func _payout(c) -> void:
 				best = u
 				best_ratio = ratio
 	if c.roche_pool_heal > 0.0:
-		best.heal(c.roche_pool_heal, c)
+		best.heal(AbilityRunner.ally_amount(c, best, c.roche_pool_heal), c)
 	if c.roche_pool_shield > 0.0:
-		best.grant_shield(c.roche_pool_shield, PAYOUT_SHIELD_TIME, c)
+		best.grant_shield(AbilityRunner.ally_amount(c, best, c.roche_pool_shield), PAYOUT_SHIELD_TIME, c)
 	Game.emit_fx("passive", c, null, {"effect": "steal", "target": best, "amount": c.roche_pool_heal + c.roche_pool_shield})
 	c.roche_pool_heal = 0.0
 	c.roche_pool_shield = 0.0
@@ -106,18 +106,18 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 			u.cleanse(0.0)
 			var amount: float = AbilityRunner.scaled_damage(c, a) + c.roche_bank
 			c.roche_bank = 0.0
-			u.grant_shield(amount, a.duration, c)
+			u.grant_shield(AbilityRunner.ally_amount(c, u, amount), a.duration, c)
 			if a.move_speed_pct > 0.0:
 				u.apply_haste(a.move_speed_pct, 0.0, a.buff_duration)
 			Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
 		"tidebind":
-			var t = _tether_target(c, point, a.cast_range)
+			var t = AbilityRunner.strike_target(c, point, a.cast_range)
 			if t == null:
 				return
 			c.roche_tether = t
 			c.roche_tether_left = a.duration
 			c.roche_tether_tick = 1.0
-			Game.emit_fx("passive", c, null, {"effect": "tether", "target": t})
+			Game.emit_fx("passive", c, null, {"effect": "tether", "target": t, "dur": a.duration})
 		"roche_limit":
 			var at: Vector3 = c.global_position
 			var base := AbilityRunner.scaled_damage(c, a)
@@ -160,21 +160,6 @@ static func zone_tick(field) -> void:
 			Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
 
 
-static func _tether_target(c, point: Vector3, cast_range: float):
-	var best = null
-	var best_d := INF
-	for e in Game.visible_enemies_of(c.team):
-		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
-			continue
-		if Game.flat_dist(c.global_position, e.global_position) > cast_range + e.radius:
-			continue
-		var d := Game.flat_dist(point, e.global_position)
-		if d < best_d:
-			best = e
-			best_d = d
-	return best
-
-
 static func _tick_tether(c, delta: float) -> void:
 	var t = c.roche_tether
 	if t == null:
@@ -191,7 +176,7 @@ static func _tick_tether(c, delta: float) -> void:
 		if t.shield > 0.0:
 			var drained: float = t.shield * a.shield_drain_pct
 			t.shield -= drained
-			c.grant_shield(drained, PAYOUT_SHIELD_TIME, c)
+			c.grant_shield(drained, PAYOUT_SHIELD_TIME, c, true)
 	if c.roche_tether_left <= 0.0:
 		if t.cc_immune_time <= 0.0:
 			t.apply_slow(a.slow_pct, a.slow_duration)

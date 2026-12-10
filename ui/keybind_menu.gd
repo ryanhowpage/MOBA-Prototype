@@ -68,7 +68,7 @@ func _ready() -> void:
 	margin.add_child(box)
 
 	var title := Label.new()
-	title.text = "KEY BINDINGS"
+	title.text = "Key Bindings"
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
@@ -106,8 +106,8 @@ func _ready() -> void:
 			group = row[2]
 			list.add_child(_heading(group))
 		list.add_child(_make_row(row[0]))
+	list.add_child(_heading("Fixed"))
 	for action in Keybinds.FIXED:
-		list.add_child(_heading("Fixed"))
 		var r := HBoxContainer.new()
 		r.add_child(_small(Keybinds.FIXED[action], COL_DIM))
 		list.add_child(r)
@@ -271,8 +271,9 @@ func close_menu() -> void:
 ## mouse button; Esc (or a left / right click) cancels it. Otherwise Esc
 ## closes the window and other keys are swallowed so they don't cast or buy.
 func _input(event: InputEvent) -> void:
+	var cancel: bool = event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu") or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE)
 	if not _capture.is_empty():
-		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
+		if cancel:
 			_cancel_capture()
 			get_viewport().set_input_as_handled()
 			return
@@ -287,7 +288,7 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventKey or (event is InputEventMouseButton and not event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]):
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
+	if cancel:
 		close_menu()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey:

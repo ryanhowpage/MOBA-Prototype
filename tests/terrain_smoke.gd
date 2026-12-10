@@ -92,6 +92,7 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.time_scale = SPEED
+	_keep_cores()
 	if layout.rocks.is_empty():
 		print("  (this map has no rocks)")
 	else:
@@ -125,11 +126,16 @@ func _run() -> void:
 	var last := {}
 	var still := {}
 	for step in 120:
-		await _wait(2.0)
+		for k in 4:
+			await _wait(0.5)
+			_keep_cores()
 		for u in Game.units:
 			if not is_instance_valid(u) or not u.alive or u.is_structure or u.move_speed <= 0.0:
 				continue
-			if _inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius) or _inside_tower(u.global_position, u.radius):
+			# Mid-dash, mid-jump or knocked back, a unit may pass over terrain by
+			# design; it steps back out when it lands (Unit._process).
+			var airborne: bool = u.knocked or u.get("dashing") == true or float(u.get("jump_time") if u.get("jump_time") != null else 0.0) > 0.0
+			if not airborne and (_inside_rock(u.global_position, u.radius) or _inside_wall(u.global_position, u.radius) or _inside_tower(u.global_position, u.radius)):
 				inside += 1
 				if inside <= 3:
 					print("  %s inside at %s" % [u.unit_name, u.global_position])
@@ -384,6 +390,7 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 	_check(ok == total, "walked across every wall and round every block (%d of %d)%s" % [ok, total, "" if worst == "" else ": " + worst])
 
 	# A move order onto a wall or block edge stops at its face; landing inside pushes out.
+	_keep_cores()
 	var w0: Vector4 = segs[1 if layout.walls.size() > 0 else layout.walls.size() * 4]
 	var m0 := Vector3((w0.x + w0.z) * 0.5, 0, (w0.y + w0.w) * 0.5)
 	var d0 := Vector3(w0.z - w0.x, 0, w0.w - w0.y).normalized()
@@ -413,6 +420,17 @@ func _walls(layout: MapLayout, me: Champion) -> void:
 		_check(not _inside_wall(me.global_position, me.radius), "landing deep inside a block pushes you out (from %s to %s)" % [inner, me.global_position])
 
 
+## Minion waves keep pushing all through this test (the bots stand still
+## for the walking checks); on a slow machine they can take a core and end
+## the match, which freezes every unit. Late in the match one volley can take
+## a full core, so the cores are held in stasis (no damage) as well.
+func _keep_cores() -> void:
+	for u in Game.units:
+		if u is CoreStructure and u.alive:
+			u.stasis_time = maxf(u.stasis_time, 600.0)
+			u.hp = u.max_hp
+
+
 ## Walks `me` from `from` to `to`. Returns how long it took over the
 ## straight-line time, or -1 if it didn't arrive within `slack` times that
 ## (plus 3 s) or went inside a wall or block on the way.
@@ -429,6 +447,7 @@ func _walk(me: Champion, from: Vector3, to: Vector3, slack: float) -> float:
 		await _wait(0.1)
 		t += 0.1
 		me.hp = me.max_hp
+		_keep_cores()
 		if _inside_wall(me.global_position, me.radius):
 			entered = true
 	if Game.flat_dist(me.global_position, to) <= 0.3 and not entered:

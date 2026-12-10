@@ -40,7 +40,10 @@ extends Node
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
 
-var champ = null
+var champ = null:
+	set(value):
+		champ = value
+		tune = BotTuning.for_team(value.team) if value != null else BotTuning.get_rules()
 ## The enemy champion it is currently focused on, re-picked every decision.
 var enemy = null
 ## Offset across the lane where it holds behind its wave, so teammates spread out.
@@ -94,7 +97,16 @@ var note := ""
 
 
 func _ready() -> void:
-	_rng.randomize()
+	if is_instance_valid(champ):
+		champ.set_meta("route_bot", weakref(self))
+	_set_temperament(-1)
+
+
+func _set_temperament(sim_seed: int) -> void:
+	if sim_seed < 0:
+		_rng.randomize()
+	else:
+		_rng.seed = sim_seed
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
 
 
@@ -127,6 +139,16 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if _think_common():
 		return
+	if lane != null:
+		for c in Game.map_info.get("koi", []):
+			if Game.flat_dist(champ.global_position, c.global_position) > tune.koi_join_radius or not c.shown_up(champ.team):
+				continue
+			if lane.name.to_lower() not in ["middle", "mid"] and _other_koi_nearer_lane(c):
+				continue
+			var foes := _enemy_champion_count_near(c.global_position, tune.koi_danger_radius)
+			if foes == 1 and not _needs_retreat(champ.hp / champ.max_hp) and _koi_walk_needed(c):
+				champ.order_move(c.global_position)
+				return
 	_think_lane(champ.hp / champ.max_hp)
 
 
@@ -184,10 +206,6 @@ func _think_common() -> bool:
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.is_burst_recast("R") and champ.can_cast("R") and _try_burst_followup(hp_ratio):
 		note = "cast"
-		return true
-	# 5v5 Relay gate: fight in the arena, or go through the gate.
-	if Game.in_arena(champ.global_position):
-		_arena_think(hp_ratio)
 		return true
 	enemy = _pick_enemy()
 	# Spells never wait for an attack to finish, so they don't end the think.
@@ -270,6 +288,9 @@ func _think_common() -> bool:
 	if _before_objective():
 		note = "pickup"
 		return true
+	# A lone enemy at one of its structures with nobody there: go answer it.
+	if _try_answer_split(hp_ratio):
+		return true
 	note = ""
 	if _try_objective(hp_ratio):
 		note = "objective" if note == "" else "push_" + note
@@ -333,7 +354,7 @@ func _think_lane(hp_ratio: float) -> void:
 	# enemy is about to die to it).
 	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp and not _can_finish() \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0 \
-			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds:
+			and _odds_at(enemy.global_position, 12.0, enemy.team) * _fight_factor() * temperament < tune.disengage_odds:
 		note = "disengage"
 		_back_off()
 		return
@@ -344,6 +365,10 @@ func _think_lane(hp_ratio: float) -> void:
 			note = "ability"
 			return
 
+	if _ability_delay <= 0.0 and not champ.data.brood_variants.is_empty() and not _enemy_valid() and _try_brood():
+		_ability_delay = 1.0
+		return
+
 	# Nobody to stop it: the tower comes before the minions.
 	# So it does on a push call while its minions tank the tower: the tower is
 	# why the team is there.
@@ -351,6 +376,12 @@ func _think_lane(hp_ratio: float) -> void:
 			or _enemy_champion_count_near(champ.global_position, tune.siege_first_clear) == 0) \
 			and _try_siege(hp_ratio):
 		note = "siege"
+		return
+
+	# A big enemy wave at its tower (or one it is answering): clear it with
+	# abilities instead of auto-attacking it down one minion at a time.
+	if _try_wave_clear():
+		note = "wave_clear"
 		return
 
 	var lh = _last_hit_target()
@@ -1054,42 +1085,6 @@ func _try_team_buff(hp_ratio: float) -> bool:
 	return ts.activate_buff(champ, b) == ""
 
 
-## In the Relay gate arena: fight an enemy champion that's close and weaker,
-## otherwise the creature; leave through its exit portal when low.
-func _arena_think(hp_ratio: float) -> void:
-	var ts = Game.team_systems
-	if ts == null:
-		return
-	if _needs_retreat(hp_ratio) or ts.beast == null or not is_instance_valid(ts.beast):
-		var exit: Vector3 = ts.arena.spawn_point(champ.team)
-		if ts.near_arena_exit(champ):
-			ts.use_gate(champ)
-		else:
-			champ.order_move(exit)
-		return
-	# The enemy team in the arena comes first while the odds allow: whoever
-	# wins the fight there takes the creature.
-	enemy = ts.beast
-	var best_d := 9.0
-	for e in _visible_enemies():
-		if e.is_champion and e.alive and Game.in_arena(e.global_position):
-			var d: float = Game.flat_dist(champ.global_position, e.global_position)
-			if d < best_d and _wants_fight(e, tune.contest_odds):
-				best_d = d
-				enemy = e
-	if not Game.can_see(champ.team, enemy):
-		enemy = null
-		champ.order_move(ts.arena.center)
-		return
-	if _support_delay <= 0.0 and _try_support():
-		_support_delay = _rng.randf_range(tune.support_delay_min, tune.support_delay_max)
-		return
-	if _ability_delay <= 0.0 and _try_abilities(hp_ratio):
-		_ability_delay = _rng.randf_range(0.8, 1.6)
-		return
-	if champ.attack_target != enemy:
-		champ.order_attack(enemy)
-
 
 ## Teleports to the destination nearest its hold point if that saves a long
 ## walk. Returns true if a teleport started.
@@ -1507,7 +1502,7 @@ func _outmatched_here() -> bool:
 	if near == null:
 		return false
 	# An enemy tower busy with its minions isn't part of the fight (yet).
-	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * temperament < tune.fall_back_odds
+	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * _fight_factor() * temperament < tune.fall_back_odds
 
 
 ## A spot just behind its furthest standing tower on its lane (its fountain
@@ -1831,9 +1826,67 @@ func _try_burst_followup(hp_ratio: float) -> bool:
 	return false
 
 
+func _try_brood() -> bool:
+	var wave := DroneDruidKit.nearby(champ)
+	var counts := [0, 0, 0]
+	var fighting := [0, 0, 0]
+	for m in wave:
+		var i := DroneDruidKit.KINDS.find(m.kind)
+		if i >= 0:
+			counts[i] += 1
+			if is_instance_valid(m.attack_target):
+				fighting[i] += 1
+	var desired := 0
+	var spot: Vector3 = champ.global_position
+	var push = _siege_structure()
+	if is_instance_valid(push):
+		desired = 2
+		spot = push.global_position
+	elif counts[1] > counts[0]:
+		desired = 1
+	if champ.druid_brood != desired and champ.can_cast("Q"):
+		return champ.cast("Q", spot)
+	var brood: int = champ.druid_brood
+	var prey = null
+	var best := INF
+	for u in Game.visible_enemies_near(champ.team, champ.global_position, 15.0):
+		if not u.is_champion or Game.flat_dist(champ.global_position, u.global_position) > 15.0:
+			continue
+		if _in_enemy_tower_range(u.global_position, 0.0) and (not is_instance_valid(push) or _minions_tanking(push) < 2):
+			continue
+		var score: float = u.hp / u.max_hp - (0.5 if u.is_rooted() or u.is_stunned() else 0.0)
+		if score < best:
+			prey = u
+			best = score
+	if champ.can_cast("W") and ((brood == 2 and counts[2] > 0) or fighting[brood] >= 3 or (prey != null and counts[brood] >= 3)):
+		return champ.cast("W", spot)
+	if prey != null and counts[brood] >= 3 and champ.can_cast("E"):
+		return champ.cast("E", prey.global_position)
+	if champ.can_cast("R"):
+		if prey != null:
+			spot = prey.global_position
+		elif not is_instance_valid(push):
+			var lane = _lane()
+			if lane != null:
+				spot = lane.team_point(champ.team, lane.team_progress(champ.team, spot) + 3.0)
+		return champ.cast("R", spot)
+	return false
+
+
 func _try_abilities(hp_ratio: float) -> bool:
+	if not champ.data.brood_variants.is_empty():
+		return _try_brood()
 	if champ.zerus != null:
-		return champ.zerus.bot_cast(champ, enemy)
+		if champ.zerus.bot_cast(champ, enemy):
+			return true
+		if champ.zerus_form != "condensed" or not champ.can_cast("W") or not _enemy_valid() or not enemy.is_champion or not Game.can_see(champ.team, enemy):
+			return false
+		var reach: float = champ.attack_range + champ.radius + enemy.radius
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= reach or distance > champ.abilities.W.field_reach + reach:
+			return false
+		var landing := _seep_landing(enemy.global_position)
+		return Game.flat_dist(landing, enemy.global_position) <= reach and not _in_enemy_tower_range(landing, champ.radius) and _wants_fight(enemy, tune.trade_odds) and champ.cast("W", enemy.global_position)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
 	var cast_order: Array = champ.ability_order
@@ -2226,6 +2279,17 @@ func _try_abilities(hp_ratio: float) -> bool:
 					return champ.cast(k, enemy.global_position)
 				if enemy.is_champion and dist <= a.cast_range * 0.6 and champ.charges_ready(k) >= maxi(a.charges, 1):
 					return champ.cast(k, _predict(0.4))
+				# Cover an exposed turret with a spare mine while holding the lane.
+				if champ.charges_ready(k) == a.charges:
+					var mines := TripwireMine.of(champ)
+					if mines.size() >= a.max_builds:
+						continue
+					for turret in TrussBuild.of(champ, "turret"):
+						var spot: Vector3 = turret.global_position
+						if Game.flat_dist(champ.global_position, spot) > a.cast_range:
+							continue
+						if not mines.any(func(m): return Game.flat_dist(m.global_position, spot) <= a.trigger_radius):
+							return champ.cast(k, spot)
 			"keystone":
 				# Two or more enemy Voyagers bunched in reach, or holding our
 				# position when hurt.
@@ -3041,10 +3105,9 @@ func _try_spells(hp_ratio: float) -> bool:
 		var sp: SpellData = champ.spells[i]
 		var t = SpellRunner.claw_target(champ, champ.global_position, sp.cast_range)
 		var mine = champ.attack_target
-		if mine != null and is_instance_valid(mine) and mine.alive and (mine.is_monster or mine is Minion) and mine.team != champ.team:
+		if SpellRunner.can_claw(champ, mine, sp.cast_range):
 			t = mine
-		if t != null and Game.flat_dist(champ.global_position, t.global_position) <= sp.cast_range + champ.radius + t.radius \
-				and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
+		if t != null and t.hp <= champ.damage_after_armor(sp.amount_at(champ.level), t) and (t.is_monster or t.max_hp >= 400.0):
 			return champ.use_spell(i, t.global_position)
 	return false
 
@@ -3680,10 +3743,14 @@ func _try_grab_crate(hp_ratio: float) -> bool:
 		for u in Game.units:
 			if u == champ or not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
 				continue
-			if Game.flat_dist(u.global_position, c.global_position) < d and (c.kind != "crate_heal" or u.hp / maxf(u.max_hp, 1.0) <= hp_ratio + 0.1):
+			if c.kind == "crate_heal":
+				var ally_hp: float = u.hp / maxf(u.max_hp, 1.0)
+				if ally_hp >= 0.85 or ally_hp > hp_ratio + 0.1:
+					continue
+			if Game.flat_dist(u.global_position, c.global_position) < d:
 				nearer = true
 				break
-		if nearer or _in_enemy_tower_range(c.global_position, 0.5):
+		if nearer or _in_enemy_tower_range(c.global_position, champ.radius + 0.5):
 			continue
 		if _enemy_champion_count_near(c.global_position, 4.0) > _ally_champions_near(c.global_position, 4.0):
 			continue
@@ -3907,7 +3974,7 @@ func _try_harmony() -> bool:
 		if pend.has(w_key) and not pend.has(q_key) and q_ok and d <= qa.cast_range + u.radius:
 			return champ.cast(q_key, u.global_position)
 		var t = u.attack_target
-		if q_ok and w_ok and d <= minf(qa.cast_range, wa.cast_range) and t != null and is_instance_valid(t) and t.alive \
+		if q_ok and w_ok and d <= minf(qa.cast_range, wa.cast_range) + u.radius and t != null and is_instance_valid(t) and t.alive \
 				and t.is_champion and t.team != champ.team and u.in_attack_range(t):
 			var score: float = u.attack_damage + u.ability_power * 0.6
 			if _is_carry(u):
@@ -4000,7 +4067,7 @@ func _threatened_ally(max_range: float):
 # ------------------------------------------------------------ fight odds
 
 ## Rough fighting weight of a unit: its health times its damage per second.
-func _power(u) -> Vector2:
+static func _power(u) -> Vector2:
 	var hp: float = maxf(0.0, u.hp) + u.shield
 	# Crits count at their average (core/crits.gd).
 	var dps: float = u.attack_damage * u.current_attack_speed() * Crits.expected_attack_mult(u)
@@ -4017,7 +4084,7 @@ func _power(u) -> Vector2:
 ## total damage, and the odds are the square root of their ratio. Champions
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
-func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true, minions := true) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
@@ -4026,7 +4093,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 		var d: float = Game.flat_dist(u.global_position, p)
 		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
 			continue
-		if u.is_champion or u is Minion:
+		if u.is_champion or (minions and u is Minion):
 			if d > r:
 				continue
 			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
@@ -4041,15 +4108,39 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 				theirs += _power(u)
 	if champ.alive and Game.flat_dist(champ.global_position, p) > r:
 		mine += _power(champ)
+	return fight_odds_from_power(mine, theirs)
+
+
+## Square-law odds shared by planning and decision logging.
+static func fight_odds_from_power(mine: Vector2, theirs: Vector2) -> float:
 	if theirs.x <= 0.0 or theirs.y <= 0.0:
 		return 9.0
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
 
 
-## True if its team's odds around `e`, scaled by its temperament, reach `need`.
+var _policy_tick := -1
+var _policy_factor := 1.0
+
+
+func _fight_factor() -> float:
+	if tune.learned_weight <= 0.0:
+		return 1.0
+	var tick := Engine.get_physics_frames()
+	if tick != _policy_tick:
+		_policy_tick = tick
+		_policy_factor = 1.0
+		var policy := LearnedPolicy.load_from(tune.learned_policy_path)
+		if policy != null:
+			var p := policy.for_champion(champ)
+			var lean := p[DecisionLog.Choice.FIGHT] - p[DecisionLog.Choice.RETREAT] - p[DecisionLog.Choice.RECALL]
+			_policy_factor = exp(tune.learned_weight * tune.learned_odds_scale * lean)
+	return _policy_factor
+
+
+## Whether the bot's adjusted fight odds reach the threshold.
 func _wants_fight(e, need: float) -> bool:
 	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
-	return _odds_at(e.global_position, 12.0, e.team) * temperament >= need
+	return _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament >= need
 
 
 ## 0 to 1: how big `e`'s kill streak bounty is next to the largest one.
@@ -4293,6 +4384,11 @@ func _try_objective(hp_ratio: float) -> bool:
 	plan.update(_team_bots())
 	if not plan.has(champ):
 		return false
+	# Low with an objective monster on it: get out before it finishes it,
+	# even while the enemy team is there too.
+	if _leave_attacking_monster():
+		note = "monster_leave"
+		return true
 	var p: Vector3 = plan.pos
 	var d: float = Game.flat_dist(champ.global_position, p)
 	# A jungle bot keeps farming until it is just time to walk to the drones,
@@ -4334,6 +4430,20 @@ func _try_objective(hp_ratio: float) -> bool:
 	match plan.objective:
 		"drones":
 			return _do_drones(plan, hp_ratio)
+		"hauler", "hauler_defend":
+			var target = Game.team_systems.hauler if plan.objective == "hauler" else Game.team_systems.allied_hauler
+			if is_instance_valid(target) and Game.can_see(champ.team, target):
+				_hit_monster(target)
+			else:
+				champ.order_move(plan.pos)
+			return true
+		"hauler_escort":
+			var ship = Game.team_systems.allied_hauler
+			if is_instance_valid(ship) and is_instance_valid(ship.attack_target) and Game.can_see(champ.team, ship.attack_target):
+				champ.order_attack(ship.attack_target)
+			else:
+				champ.order_move(plan.pos)
+			return true
 		"gate":
 			return _do_gate(plan)
 		"reactor":
@@ -4350,6 +4460,167 @@ func _try_objective(hp_ratio: float) -> bool:
 				return false
 			_hit_monster(m)
 			return true
+	return false
+
+
+## Answering a split push (BotTeamPlan.split_answerers): walks to the own
+## structure a lone enemy is at. There it fights the enemy while the odds
+## around it allow (the structure's tower counts), clears the wave, hits the
+## enemy minions at the structure, and otherwise holds just behind it.
+func _try_answer_split(hp_ratio: float) -> bool:
+	if not tune.split_answer or champ.carried_cell != null or Game.lanes.is_empty() or (champ.at_fountain() and hp_ratio < 0.95):
+		return false
+	# 3v3v3's late group phase plays one lane together (_group_lane).
+	if _group_lane() != null:
+		return false
+	var plan := BotTeamPlan.for_team(champ.team)
+	plan.update(_team_bots())
+	if not plan.answers_split(champ):
+		return false
+	var s = plan.split_structure
+	var sp: Vector3 = s.global_position
+	var answer := "answer_siege" if plan.minion_siege else "answer_split"
+	if Game.flat_dist(champ.global_position, sp) > 14.0:
+		note = answer
+		# On the way: deal with a beatable enemy Voyager in the way.
+		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
+				and _wants_fight(enemy, tune.trade_odds):
+			_fight(enemy, hp_ratio)
+		elif not champ.is_winding_up():
+			champ.order_move(_rally_point(sp, 4.0))
+		return true
+	var foe = null
+	var foe_d := 14.0
+	var escorts := 0
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and e.targetable:
+			var d: float = Game.flat_dist(e.global_position, sp)
+			if d <= 12.0:
+				escorts += 1
+			if d < foe_d:
+				foe_d = d
+				foe = e
+	if foe != null:
+		var safe := not _in_enemy_tower_range(foe.global_position, 1.0)
+		if safe and escorts == 1 and hp_ratio >= tune.retreat_hp + 0.1 and _odds_at(foe.global_position, 12.0, -1, true, true, false) >= tune.escort_duel_odds:
+			note = "answer_split_duel"
+			_fight(foe, hp_ratio)
+		elif safe and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
+			note = "answer_split_fight"
+			_fight(foe, hp_ratio)
+		else:
+			note = "answer_split_hold"
+			champ.order_move(_rally_point(sp, 3.0))
+		return true
+	if _try_wave_clear():
+		note = answer + "_wave_clear"
+		return true
+	var m = null
+	var m_d := 12.0
+	for e in _visible_enemies():
+		if e is Minion and e.alive and not _in_enemy_tower_range(e.global_position, 1.0):
+			var d: float = Game.flat_dist(e.global_position, sp)
+			if d < m_d:
+				m_d = d
+				m = e
+	# Alone against a wave the minions turn on it: only trade hits with them
+	# while its tower covers them or its own minions there keep up.
+	if m != null and not ((s is Tower and _tower_covers(s, m.global_position, 0.0)) \
+			or _allied_minions_near(sp, 12.0) + 1 >= _enemy_minions_near(sp, 12.0)):
+		m = null
+	if m != null:
+		note = answer + "_minions"
+		if champ.attack_target != m:
+			champ.order_attack(m)
+		return true
+	note = answer + "_hold"
+	if not champ.is_winding_up():
+		champ.order_move(_rally_point(sp, 3.0))
+	return true
+
+
+## Clears a big enemy wave with damage abilities: at least
+## tune.wave_clear_minions enemy minions within 4 m of each other, close by,
+## with favorable escort odds if an enemy Voyager is within 9 m, never in an enemy tower's reach. Needs
+## tune.wave_clear_mana when the wave is in reach of one of its towers,
+## outnumbers its own minions there, or is at a structure it was sent to
+## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
+## cast.
+func _try_wave_clear() -> bool:
+	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
+		return false
+	if _enemy_champions_near(champ.global_position, 9.0) > 0:
+		if tune.wave_clear_escort_odds <= 0.0 or _odds_at(champ.global_position, 10.0, -1, true, true, false) < tune.wave_clear_escort_odds:
+			return false
+	var best = null
+	var best_n := 0
+	var foes := []
+	for u in Game.visible_enemies_of(champ.team):
+		if u is Minion and u.alive and Game.flat_dist(u.global_position, champ.global_position) <= 11.0:
+			foes.append(u)
+	if foes.size() < tune.wave_clear_minions:
+		return false
+	for m in foes:
+		var n := 0
+		for o in foes:
+			if Game.flat_dist(o.global_position, m.global_position) <= 4.0:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = m
+	if best == null or best_n < tune.wave_clear_minions or _in_enemy_tower_range(best.global_position, 2.0):
+		return false
+	var p: Vector3 = best.global_position
+	var at_tower := false
+	for t in Game.units:
+		if is_instance_valid(t) and t.alive and t is Tower and t.team == champ.team and _tower_covers(t, p, 4.0):
+			at_tower = true
+			break
+	var urgent := at_tower or BotTeamPlan.for_team(champ.team).answers_split(champ)
+	if not urgent:
+		var ours := 0
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= 8.0:
+				ours += 1
+		urgent = best_n >= ours + 3
+	if not urgent and champ.mana < champ.max_mana * tune.wave_clear_free_mana:
+		return false
+	if _cast_on_wave(best):
+		# Off the urgent cases it spaces casts out, keeping mana for trades.
+		_ability_delay = _rng.randf_range(0.8, 1.6) if urgent else _rng.randf_range(2.0, 3.0)
+		return true
+	return false
+
+
+## How many of its own minions stand within `r` of `p`.
+func _allied_minions_near(p: Vector3, r: float) -> int:
+	var n := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= r:
+			n += 1
+	return n
+
+
+## A damage skillshot or area ability (never an ultimate, dash or charge)
+## aimed at minion `m`. Returns true if it cast.
+func _cast_on_wave(m) -> bool:
+	var dist: float = Game.flat_dist(champ.global_position, m.global_position)
+	for k in champ.ability_order:
+		if not champ.can_cast(k):
+			continue
+		var a: AbilityData = champ.abilities[k]
+		if a.is_ultimate() or a.damage <= 0.0:
+			continue
+		match a.kind:
+			"skillshot":
+				if dist <= a.cast_range:
+					return champ.cast(k, m.global_position)
+			"area", "field":
+				if a.cast_range <= 0.0:
+					if dist <= a.radius + m.radius - 0.2:
+						return champ.cast(k, champ.global_position)
+				elif dist <= a.cast_range + a.radius * 0.5:
+					return champ.cast(k, m.global_position)
 	return false
 
 
@@ -4470,18 +4741,11 @@ func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 ## The Relay gate: gathers its group there and goes in together; once a
 ## fight is running, follows its team (or the enemy's) in.
 func _do_gate(plan: BotTeamPlan) -> bool:
-	var ts = Game.team_systems
-	if ts.why_cannot_enter(champ) != "":
-		return false
-	var gate: Vector3 = ts.gate_exit_point(champ.team)
-	if not ts.near_gate(champ):
-		champ.order_move(gate)
-		return true
-	if ts.gate_state == "ready" and plan.members_near(9.0) < mini(2, plan.alive_members()):
-		champ.stop()
-		return true
-	if not champ.is_channeling():
-		ts.use_gate(champ)
+	var beast = Game.team_systems.beast
+	if is_instance_valid(beast) and Game.can_see(champ.team, beast):
+		_hit_monster(beast)
+	else:
+		champ.order_move(plan.pos)
 	return true
 
 
@@ -4494,13 +4758,14 @@ func _weakest_alive(list: Array):
 
 
 func _leave_attacking_monster() -> bool:
-	if champ.hp >= champ.max_hp * tune.monster_leave_hp:
-		return false
+	var dps := 0.0
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_monster and u.attack_target == champ:
-			_retreat()
-			return true
-	return false
+			dps += champ.preview_damage(u.attack_damage, u, u.attack_damage_type) * u.current_attack_speed()
+	if dps <= 0.0 or champ.hp >= maxf(champ.max_hp * tune.monster_leave_hp, dps * tune.monster_leave_seconds):
+		return false
+	_retreat()
+	return true
 
 
 ## Attacks a monster, opening with a damage ability now and then. One it
@@ -4545,8 +4810,22 @@ func _leap_away(threat) -> bool:
 	return champ.cast("E", dest)
 
 
+func _seep_landing(point: Vector3) -> Vector3:
+	var a: AbilityData = champ.abilities.W
+	return champ.zerus.seep_destination(champ.global_position, point, a.cast_range, a.field_reach, champ.radius)
+
+
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
+	var waypoint := _tower_detour(home) if tune.retreat_around_towers else home
+	if champ.zerus != null and champ.zerus_form == "condensed" and _enemy_valid() and Game.can_see(champ.team, enemy):
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= enemy.attack_range + champ.radius + enemy.radius + tune.zone_step:
+			if champ.can_cast("W"):
+				var landing := _seep_landing(waypoint)
+				if Game.flat_dist(landing, enemy.global_position) > distance and not _in_enemy_tower_range(landing, champ.radius) and champ.cast("W", waypoint):
+					return
+			champ.cast("R", champ.global_position)
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
@@ -4579,7 +4858,65 @@ func _retreat() -> void:
 			# Fling itself home through the corridor (it rides from its own feet).
 			champ.cast(k, home)
 			return
-	champ.order_move(home)
+	champ.order_move(waypoint)
+
+
+## Where to walk next on the way to `dest` without crossing an enemy tower's
+## reach (lane and ruin towers): when its next 6 m toward `dest` would walk
+## into the reach of a tower it is not already inside (the nearest such
+## tower), a point on a ring just past that reach that it can walk to in a
+## straight line, on open ground: the one whose line to `dest` clears the
+## tower if any, otherwise the one nearest `dest` (never the point it stands
+## on), so each step goes on around the tower. `dest` itself when no tower
+## is in the way, when `dest` is inside the reach, when no ring point is open
+## (lane walls flank a tower's reach), or when it already stands inside a
+## reach: its usual way home is then the quickest way out (stepping out
+## sideways ran bots into the lane walls beside the tower).
+func _tower_detour(dest: Vector3) -> Vector3:
+	var me: Vector3 = champ.global_position
+	# Only a reach it would walk into within the next few meters: units walk
+	# straight at their target (sliding along rocks, lane walls routed by
+	# their entryways), and a tower far off the line only looks in the way.
+	var ahead: Vector3 = me.move_toward(dest, 6.0)
+	var block = null
+	var block_d := INF
+	for t in Game.enemies_of(champ.team):
+		if not (is_instance_valid(t) and t is Tower and t.alive):
+			continue
+		var c: Vector3 = t.global_position
+		var d: float = Game.flat_dist(me, c)
+		var r: float = t.attack_range + t.radius + champ.radius + 0.5
+		if d > r + 8.0:
+			continue
+		if d < r:
+			return dest
+		if Game.flat_dist(dest, c) < r or _seg_dist(c, me, ahead) >= r:
+			continue
+		if d < block_d:
+			block = t
+			block_d = d
+	if block == null:
+		return dest
+	var c: Vector3 = block.global_position
+	var r: float = block.attack_range + block.radius + champ.radius + 0.5
+	var best = null
+	var best_cost := INF
+	var best_clear := false
+	for i in 16:
+		var ang: float = TAU * i / 16.0
+		var raw: Vector3 = c + Vector3(cos(ang), 0.0, sin(ang)) * (r + 1.0)
+		var p: Vector3 = Game.push_out_of_rocks(Game.clamp_to_map(raw), champ.radius)
+		if Game.flat_dist(p, raw) > 0.3 or _in_enemy_tower_range(p, champ.radius + 0.5):
+			continue
+		if Game.flat_dist(me, p) < 1.0 or _seg_dist(c, me, p) < r - 0.3:
+			continue
+		var clear: bool = _seg_dist(c, p, dest) >= r - 0.3
+		var cost: float = Game.flat_dist(me, p) + Game.flat_dist(p, dest) if clear else Game.flat_dist(p, dest)
+		if (clear and not best_clear) or (clear == best_clear and cost < best_cost):
+			best = p
+			best_cost = cost
+			best_clear = clear
+	return best if best != null else dest
 
 
 ## Other living allied Voyagers within `r` of this bot.
@@ -4590,3 +4927,22 @@ func _allies_within(r: float) -> int:
 				and Game.flat_dist(u.global_position, champ.global_position) <= r:
 			n += 1
 	return n
+
+
+func _other_koi_nearer_lane(koi: PrismKoiCamp) -> bool:
+	for other in Game.map_info.get("koi", []):
+		if other != koi and lane.distance_to(other.global_position) < lane.distance_to(koi.global_position):
+			return true
+	return false
+
+
+## True while a bot heading to a contested Prism Koi still has to walk
+## there: once it is close or an enemy Voyager is in attack reach, the
+## normal lane and fight logic takes over so it attacks and casts.
+func _koi_walk_needed(koi) -> bool:
+	if Game.flat_dist(champ.global_position, koi.global_position) <= 4.0:
+		return false
+	for e in Game.visible_enemies_of(champ.team):
+		if is_instance_valid(e) and e.is_champion and e.alive and champ.in_attack_range(e):
+			return false
+	return true

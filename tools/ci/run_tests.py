@@ -120,9 +120,9 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
 	"tournament_online_smoke": [
-		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results"),
-		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
+			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
 	],
@@ -144,6 +144,7 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("charge_online_client"), "--voyager=shear")],
 	"charge_null_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=null")],
+	"drone_druid_online": [srv(t("charge_online_server"), "--map=prime"), run(t("drone_druid_online_client"))],
 	"payload_online": [srv(t("charge_online_server"), "--map=prime"), run(t("payload_online_client"))],
 	"recaptured_tower_online": [srv(t("recaptured_tower_online_server"), "--map=prime", "--team-size=5"),
 		run(t("recaptured_tower_online_client"))],
@@ -157,6 +158,7 @@ ONLINE: dict[str, list[dict]] = {
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
 # *_smoke scenes that only make sense against a server (run through ONLINE).
@@ -173,6 +175,8 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
+	"jungle_bot_smoke": 420,
+	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }
@@ -294,7 +298,12 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	with open(log_path, "w") as log:
 		def start(step: dict, idx: int) -> tuple[subprocess.Popen, Path]:
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
-			cmd = [godot, "--headless", "--path", str(ROOT), step["scene"]]
+			cmd = [godot, "--headless", "--path", str(ROOT)]
+			# Jungle combat advances per rendered frame. Use a fixed simulation step
+			# so CI load changes runtime without changing attack and movement timing.
+			if name == "jungle_bot_smoke":
+				cmd += ["--fixed-fps", "15"]
+			cmd.append(step["scene"])
 			if args:
 				cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)

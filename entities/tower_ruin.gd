@@ -27,6 +27,8 @@ var core_tower_index := -1
 ## The tier of the tower that stood here (TowerRules.OUTER, INNER or CORE);
 ## a tower recaptured here starts from that tier's numbers.
 var origin_tier := 0
+## Original lane, or null for a core tower.
+var lane: Lane
 var _label: Label3D
 var _ruin_model: Node3D
 var _base_model: Node3D
@@ -65,6 +67,13 @@ func next_cost() -> int:
 	return int(round(c))
 
 
+func cost_for(champ) -> int:
+	var cost := next_cost()
+	if is_instance_valid(champ) and TrussKit.owns(champ):
+		return roundi(cost * champ.passive_value("ruin_cost_mult"))
+	return cost
+
+
 ## Strength (share of a fresh tower) the next flip comes back at. No cap.
 func next_strength() -> float:
 	var st := rules.flip_strengths
@@ -87,8 +96,9 @@ func why_cannot_recapture(champ, free := false) -> String:
 		return "Too far from the ruin"
 	if free:
 		return ""
-	if Game.pool == null or not Game.pool.can_afford(champ, next_cost()):
-		return "Not enough gold (%d)" % next_cost()
+	var cost := cost_for(champ)
+	if Game.pool == null or not Game.pool.can_afford(champ, cost):
+		return "Not enough gold (%d)" % cost
 	return ""
 
 
@@ -98,13 +108,16 @@ func why_cannot_recapture(champ, free := false) -> String:
 func start_recapture(champ, cell = null) -> bool:
 	if why_cannot_recapture(champ, cell != null) != "":
 		return false
-	return champ.start_channel(rules.recapture_channel, "Recapturing", _finish_recapture.bind(champ, cell))
+	var duration := rules.recapture_channel
+	if cell == null and TrussKit.owns(champ):
+		duration *= champ.passive_value("ruin_channel_mult")
+	return champ.start_channel(duration, "Recapturing", _finish_recapture.bind(champ, cell))
 
 
 func _finish_recapture(champ, cell = null) -> void:
 	if not is_instance_valid(champ) or has_tower():
 		return
-	var cost := next_cost()
+	var cost := cost_for(champ)
 	if cell != null:
 		# Power Cell: free at this flip's tier; the flip count still goes up.
 		if not is_instance_valid(cell) or cell.carrier != champ:
@@ -118,6 +131,15 @@ func _finish_recapture(champ, cell = null) -> void:
 	t.make_recaptured(self, next_strength())
 	t.position = position
 	get_parent().add_child(t)
+	# The empty pad was walkable. Units that already took their turn this
+	# frame must be clear as soon as the new tower becomes solid.
+	for unit in Game.units:
+		if not is_instance_valid(unit) or not unit.alive or unit.is_structure or unit.move_speed <= 0.0 or unit.puppet:
+			continue
+		if unit.knocked or (unit is Champion and (unit.dashing or unit.jump_time > 0.0)):
+			continue
+		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + t.radius:
+			unit._push_out_of_rocks()
 	tower = t
 	holder = champ.team
 	_guard_core(t)
@@ -173,6 +195,6 @@ func _refresh() -> void:
 		_base_model.visible = standing
 	_label.visible = not standing
 	var cell = Game.player.carried_cell if is_instance_valid(Game.player) else null
-	var price := "Power Cell" if is_instance_valid(cell) and cell.kind == "power" else "%d g" % next_cost()
+	var price := "Power Cell" if is_instance_valid(cell) and cell.kind == "power" else "%d g" % cost_for(Game.player)
 	_label.text = "RUIN  %s  [%s]" % [price, Keybinds.labels("interact")]
 	_label.modulate = Color(0.85, 0.85, 0.9, 0.85)

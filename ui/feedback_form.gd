@@ -76,7 +76,7 @@ func _build() -> void:
 	margin.add_child(box)
 
 	var title := Label.new()
-	title.text = "FEEDBACK / REPORT BUG"
+	title.text = "Feedback / Report Bug"
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	title.add_theme_font_size_override("font_size", 22)
 	box.add_child(title)

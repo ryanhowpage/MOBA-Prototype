@@ -22,9 +22,11 @@ extends RefCounted
 ## order, then the second phase (teams take turns in reverse), then the rest
 ## of the picks.
 ## Every champion can be in the draft once: picked by one seat, or banned.
-## Bots lock after `rules.bot_pick_delay`. When a timer runs out, a human's
-## hovered champion is used if it is still free, else a random free one
-## (bans are skipped instead).
+## Bots lock after `rules.bot_pick_delay`. A team with no humans bans too
+## (in a tournament draft only when every seat is a bot), after `rules.bot_ban_delay`, one of the
+## `rules.bot_ban_top` strongest free Voyagers by the learned sim strength.
+## When a timer runs out, a human's hovered champion is used if it is still
+## free, else a random free one (bans are skipped instead).
 ##
 ## Utility spells: every seat also takes two spells (ids from data/spells/).
 ## A player sets theirs with set_spells() at any time until the draft is done;
@@ -270,7 +272,9 @@ func tick(delta: float) -> void:
 				_bot_act(slot)
 	if phase != PHASE_BAN and phase != PHASE_PICK:
 		return  # a bot's lock finished the draft
-	if tournament and time_left <= 0.0:
+	# The reserve only stretches picks: a tournament ban that runs out is
+	# skipped at once and never eats into the team's pick reserve.
+	if tournament and phase == PHASE_PICK and time_left <= 0.0:
 		var team: int = turns[turn].team
 		var overflow := -time_left
 		time_left = 0.0
@@ -444,7 +448,12 @@ func state_for(team: int) -> Dictionary:
 	var visible_locks := []
 	for t in team_count:
 		visible_locks.append(team_locks[t].duplicate() if fearless and t < team_locks.size() and (team < 0 or t == team) else [])
-	return {"pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
+	# The whole turn order, so a broadcast board (ui/broadcast_draft.gd) can
+	# draw every step ahead: [phase, [team of each slot]] per turn.
+	var order: Array = []
+	for tr in turns:
+		order.append([tr.phase, tr.slots.map(func(sl): return int(sl.team))])
+	return {"order": order, "pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
 		"banning_team": turns[turn].team if phase == PHASE_BAN and tournament else -1,
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}
@@ -478,7 +487,9 @@ func _enter_final() -> void:
 ## Queues a lock for every open slot of this turn that a bot plays. `now`
 ## makes them act at once (a player just left mid-turn).
 func _plan_bots(now: bool) -> void:
-	if tournament:
+	# A tournament draft waits on its players; only an all-bot one (Watch
+	# Bots, for spectators) lets the bots ban and pick.
+	if tournament and _any_human():
 		return
 	for slot in turns[turn].slots:
 		if not _slot_open(slot) or _slot_is_human(slot):
@@ -487,8 +498,9 @@ func _plan_bots(now: bool) -> void:
 		if now:
 			_bot_wait[key] = 0.0
 		elif not _bot_wait.has(key):
-			# A bot's skipped ban needs no pause; a bot pick waits a moment.
-			_bot_wait[key] = 0.0 if slot.ban >= 0 else rules.bot_pick_delay
+			# Bot bans land one after another so spectators can follow
+			# them; a bot pick waits a moment too.
+			_bot_wait[key] = rules.bot_ban_delay * (1.0 + 0.5 * slot.ban) if slot.ban >= 0 else rules.bot_pick_delay
 	if now:
 		tick(0.0)
 
@@ -542,6 +554,15 @@ func _ban_seat(team: int, ban: int) -> int:
 	return -1 if humans.is_empty() else humans[ban % humans.size()]
 
 
+## True if any seat on any team is a player.
+func _any_human() -> bool:
+	for row in seats:
+		for seat in row:
+			if seat.human:
+				return true
+	return false
+
+
 func _slot_is_human(slot: Dictionary) -> bool:
 	if slot.ban >= 0:
 		return _ban_seat(slot.team, slot.ban) >= 0
@@ -563,10 +584,34 @@ func _open_slot_for(team: int, seat: int):
 
 func _bot_act(slot: Dictionary) -> void:
 	if slot.ban >= 0:
-		# Bots don't ban (an all-bot team, or a ban whose human left).
-		_skip_ban(slot)
+		# An all-bot team (or a ban whose human left) bans a strong Voyager.
+		var c = _bot_ban_choice(slot.team)
+		if c == null:
+			_skip_ban(slot)
+		else:
+			_apply(slot, c)
 		return
 	_apply(slot, _bot_choice(slot.team))
+
+
+## A Voyager for a bot team to ban: one of the `rules.bot_ban_top` strongest
+## free ones (strength from the learned sim policy), never one any team has
+## banned already. Random among all free ones without the policy; null when
+## bot bans are off or nothing is left.
+func _bot_ban_choice(team: int) -> ChampionData:
+	var top: int = rules.bot_ban_top if rules != null else 0
+	if top <= 0:
+		return null
+	var free: Array = []
+	for c in pool:
+		if _can_ban(team, c) and not _banned(c):
+			free.append(c)
+	if free.is_empty():
+		return null
+	if _learned != null:
+		free.sort_custom(func(a, b) -> bool: return _learned.score(a, [], []) > _learned.score(b, [], []))
+		free = free.slice(0, mini(top, free.size()))
+	return free[_rng.randi_range(0, free.size() - 1)]
 
 
 func _can_ban(team: int, champ: ChampionData) -> bool:
@@ -613,8 +658,9 @@ func _bot_choice(team: int) -> ChampionData:
 	var fresh: Array = []
 	var any: Array = []
 	for c in pool:
-		# Never take a Voyager a teammate is hovering.
-		if not is_free(c) or _hovered_on(team, c):
+		# Never take a Voyager a teammate is hovering, or one the team
+		# played earlier in a fearless series.
+		if not is_free(c) or _hovered_on(team, c) or _locked(team, c):
 			continue
 		any.append(c)
 		if not have.has(c.champion_class):

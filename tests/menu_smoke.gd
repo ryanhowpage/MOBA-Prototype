@@ -9,7 +9,7 @@ extends Node
 ## the offline champion select appears.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-const PORT := 7801
+var _port := 7801
 
 var _failures := 0
 
@@ -64,8 +64,26 @@ func _run() -> void:
 	if not menu is MainMenu:
 		_finish()
 		return
+	var top_labels := PackedStringArray()
+	for b in menu._main_box.find_children("*", "Button", true, false):
+		if not b.text.is_empty():
+			top_labels.append(b.text)
+	_check(top_labels == PackedStringArray(["Play", "Collection", "Patch Notes", "Settings (%s)" % Keybinds.labels("audio_settings"), "Feedback", "Quit"]), "main menu has six labeled actions in order")
+	menu._play_button.pressed.emit()
+	_check(menu._play_box.get_children().map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", "Back"], "Play offers all three modes and Back")
+	menu._play_box.get_child(1).pressed.emit()
+	menu._direct_toggle.button_pressed = true
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			_port = int(arg.trim_prefix("--port="))
+	menu._port.value = _port
+	menu._name.text = "MenuSmoke"
+	menu._on_host()
+	_check(menu._net.hosted_pid > 0, "host startup begins before Back")
+	menu._leave_join()
+	await _wait(1.2)
+	_check(menu._play_box.visible and menu._connect_left < 0.0 and menu._host_wait_left < 0.0 and not menu._net.is_client(), "Back cancels the delayed host connection")
 	menu._show_join()
-	menu._port.value = PORT
 	menu._on_host()
 	var net: DedicatedServer = DedicatedServer.instance(get_tree())
 	_check(net.hosted_pid > 0, "Host game starts a server process (pid %d)" % net.hosted_pid)
@@ -74,7 +92,8 @@ func _run() -> void:
 	pilot.net = net
 	pilot.champion = "res://data/flashpoint.tres"
 	add_child(pilot)
-	var in_lobby: bool = await _until(func() -> bool: return get_tree().current_scene is LobbyScreen, 15.0)
+	# Host Game waits up to HOST_START_TIMEOUT for a slow server to boot.
+	var in_lobby: bool = await _until(func() -> bool: return get_tree().current_scene is LobbyScreen, 60.0)
 	_check(in_lobby, "the lobby opens after joining our hosted server")
 	if not in_lobby:
 		_finish()
@@ -105,13 +124,15 @@ func _run() -> void:
 		_check(back, "leaving returns to the main menu")
 		await _wait(0.5)
 		var probe := ENetMultiplayerPeer.new()
-		var port_free := probe.create_server(PORT, 1) == OK
+		var port_free := probe.create_server(_port, 1) == OK
 		probe.close()
-		_check(net.hosted_pid == 0 and port_free, "the hosted server is stopped (port %d is free again, was pid %d)" % [PORT, pid])
+		_check(net.hosted_pid == 0 and port_free, "the hosted server is stopped (port %d is free again, was pid %d)" % [_port, pid])
 		_check(not net.is_client(), "we are disconnected")
 
 	menu = get_tree().current_scene
 	if menu is MainMenu:
+		# The empty-grid assertion below exercises Relay Prime; Spire opens a separate offer pool.
+		menu._select_single_map(MatchSetup.MAP_PRIME)
 		menu._on_single_player()
 		var offline: bool = await _until(func() -> bool:
 			var s = get_tree().current_scene

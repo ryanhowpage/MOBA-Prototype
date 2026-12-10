@@ -19,6 +19,7 @@ extends Node
 ## The summary lists each team's Voyagers under "rosters" (data file names)
 ## and what each one holds at the end under "inventories", which
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
+##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -51,6 +52,8 @@ var _winner := -1
 var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
+var _koi_log: Array = []
+var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
 var _contested := {}             # objective spawn key -> true
 var _objective_alive_samples := 0
@@ -59,6 +62,9 @@ var _drone_kills := [0, 0, 0]
 var _delta := false
 ## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
 var _spire := false
+var _decision_path := ""
+var _simulation_seed := -1
+var _seeded_seats := 0
 var _size := 5
 var _roster_seed := -1
 var _swap_sides := false
@@ -85,6 +91,8 @@ var _activity_n := 0
 var _beacon_open_samples := 0
 ## Voyager deaths to enemy Voyagers while outnumbered within 12 m.
 var _deaths_outnumbered := 0
+var _outnumbered_by_team := [0, 0, 0]
+var _team_metrics := false
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
 var _trace_next := 0.0
@@ -92,6 +100,7 @@ var _trace_next := 0.0
 ## Voyagers alive (two-team maps): what the team with the numbers does.
 var _trace_adv := 0.0
 ## Pushing: structures (towers, lane gates, core) each team lost, and when the first fell.
+var _towers_lost := [0, 0, 0]
 var _structures_lost := [0, 0, 0]
 var _first_structure := -1.0
 ## Fight quality: champion kills as {t, team (the killer's), pos}, structure
@@ -107,11 +116,16 @@ var _item_events: Array = []
 
 
 func _ready() -> void:
+	var team_flags := PackedStringArray()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--minutes="):
 			_minutes = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--out="):
 			_out = a.get_slice("=", 1)
+		elif a.begins_with("--sim-seed="):
+			_simulation_seed = a.trim_prefix("--sim-seed=").to_int()
+		elif a.begins_with("--decision-log="):
+			_decision_path = a.trim_prefix("--decision-log=")
 		elif a.begins_with("--items="):
 			_items_path = a.get_slice("=", 1)
 		elif a.begins_with("--roster-seed="):
@@ -138,10 +152,23 @@ func _ready() -> void:
 			_verbose = true
 			if a.contains("="):
 				_verbose_every = maxi(1, a.get_slice("=", 1).to_int())
+		elif a.begins_with("--tune-team="):
+			team_flags.append(a.trim_prefix("--tune-team="))
+		elif a == "--team-metrics":
+			_team_metrics = true
 		elif a.begins_with("--tune="):
 			var kv := a.trim_prefix("--tune=")
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
+	for flag in team_flags:
+		var split_at := flag.find(":")
+		var team_text := flag.left(split_at)
+		var kv := flag.substr(split_at + 1)
+		var valid := split_at > 0 and kv.count("=") == 1 and team_text.is_valid_int()
+		if not valid or not BotTuning.override_team(team_text.to_int(), kv.get_slice("=", 0), kv.get_slice("=", 1)):
+			push_error("Invalid --tune-team override: " + flag)
+			get_tree().quit(1)
+			return
 	if _spire:
 		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
 	_start.call_deferred()
@@ -150,6 +177,9 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	Engine.max_fps = 0
+	if _simulation_seed >= 0:
+		seed(_simulation_seed)
+		get_tree().node_added.connect(_seed_sim_bot)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
 	if _delta and "mode" in setup:
@@ -164,8 +194,10 @@ func _start() -> void:
 				print("SIM FAIL: bad --roster " + _roster_spec)
 				get_tree().quit(1)
 				return
-		elif _roster_seed >= 0:
-			_pick_random_rosters()
+		elif _roster_seed >= 0 and not _pick_random_rosters():
+			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
+			get_tree().quit(1)
+			return
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -175,13 +207,31 @@ func _start() -> void:
 		return
 	var world = Game.world
 	world.add_child(world._new_bot(Game.player, 0))
+	if _simulation_seed >= 0:
+		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
+		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
+	var decisions: DecisionLog
+	if _decision_path != "":
+		decisions = DecisionLog.new()
+		var roster_size := 0
+		for c in _champs():
+			if c.team == Game.TEAM_BLUE:
+				roster_size += 1
+		if not decisions.open(_decision_path, DedicatedServer.PROTOCOL_VERSION, BuildInfo.label(),
+				Game.map_id, roster_size, Game.team_count):
+			get_tree().quit(1)
+			return
+		decisions.tick()
 	var next_sample := 0.0
 	var wall0 := Time.get_ticks_usec()
 	while Game.match_time < _minutes * 60.0 and _winner < 0:
 		await get_tree().process_frame
+		if decisions != null:
+			decisions.tick()
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
@@ -190,10 +240,20 @@ func _start() -> void:
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
+	if decisions != null:
+		decisions.close(_winner)
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
 	get_tree().quit(0)
+
+
+## A newly added bot emits ready after its normal random initialization and
+## before its first physics tick. Only paired validation runs override the seed.
+func _seed_sim_bot(node: Node) -> void:
+	if node is BotAI:
+		node.ready.connect(node._set_temperament.bind(_simulation_seed + _seeded_seats), CONNECT_ONE_SHOT)
+		_seeded_seats += 1
 
 
 ## Team indices playing this match.
@@ -234,6 +294,8 @@ func _on_unit_died(u, killer) -> void:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
 	if u.is_structure and u.team >= 0 and u.team < 3:
+		if u is Tower:
+			_towers_lost[u.team] += 1
 		_structures_lost[u.team] += 1
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
@@ -271,6 +333,7 @@ func _on_unit_died(u, killer) -> void:
 						foes += 1
 			if foes > allies:
 				_deaths_outnumbered += 1
+				_outnumbered_by_team[u.team] += 1
 			_kill_log.append({"t": Game.match_time, "team": kc.team, "pos": u.global_position})
 		for t in Game.units:
 			if is_instance_valid(t) and t.alive and t is Tower and t.team != u.team \
@@ -278,6 +341,8 @@ func _on_unit_died(u, killer) -> void:
 				_tower_deaths += 1
 				break
 	elif u.is_monster and kc != null:
+		if _first_camp < 0.0 and not (u is SalvageDrone):
+			_first_camp = Game.match_time
 		_monsters[kc] = int(_monsters.get(kc, 0)) + 1
 		if u is SalvageDrone:
 			_drone_kills[kc.team] += 1
@@ -301,8 +366,8 @@ func _live_objectives() -> Array:
 			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
 		if ts.gate_state in ["ready", "fight"]:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
-		if ts.gate_state == "fight" and ts.arena != null:
-			out.append({"key": "arena%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.arena.global_position})
+		if ts.gate_state == "fight" and is_instance_valid(ts.beast):
+			out.append({"key": "leviathan%d" % (ts.gate_wins[0] + ts.gate_wins[1]), "pos": ts.beast.global_position})
 	# The capture objective (The Delta's Reactor, The Spire's Beacon) while open.
 	var r := Game.reactor()
 	if r != null and r.state == "ready":
@@ -556,6 +621,9 @@ func _report(wall_s: float) -> String:
 		"rosters": _rosters(),
 		"inventories": _inventories(),
 		"kills": _kills.slice(0, nt),
+		"koi_log": _koi_log,
+		"first_camp_kill_s": _first_camp,
+		"kill_times": _kill_log.map(func(k): return snappedf(k.t, 1.0)),
 		"deaths_by": deaths_by,
 		"stray_credited": _stray_credited.slice(0, nt),
 		"skirmishes": _fights.size(),
@@ -575,6 +643,7 @@ func _report(wall_s: float) -> String:
 		"jungle_time": _jungle_time,
 		"activity_pct": _activity_pct(),
 		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
+		"towers_lost": _towers_lost.slice(0, nt),
 		"structures_lost": _structures_lost.slice(0, nt),
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,
@@ -585,6 +654,8 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
+	if _team_metrics:
+		summary["deaths_outnumbered_by_team"] = _outnumbered_by_team.slice(0, nt)
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
 		% [minutes, wall_s, _winner, str(summary.kills), str(deaths_by), str(summary.stray_credited), _fights.size(), tfs.size(), obj_fights.size(), obj_tfs.size(),
 		_contested.size(), str(contests), str(jungle_cs), str(jungler_cs), str(summary.major_camps_taken), str(summary.drone_packs_taken), str(summary.gate_wins), str(summary.structures_lost), _first_structure / 60.0, str(structures_left)]) \
@@ -672,9 +743,11 @@ func _write_items() -> void:
 
 ## --roster-seed: ten different Voyagers, five a side, the same ten for the
 ## same seed. --swap-sides trades the two teams.
-func _pick_random_rosters() -> void:
+func _pick_random_rosters() -> bool:
 	var pool: Array = ChampionSelect.find_champions()
 	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+	if _size < 1 or pool.size() < _size * 2:
+		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _roster_seed
 	for i in range(pool.size() - 1, 0, -1):
@@ -690,6 +763,8 @@ func _pick_random_rosters() -> void:
 			if d.resource_path.get_file().get_basename() == solo:
 				others.insert(0, d)
 				break
+		if others.size() < _size * 2 or others[0].resource_path.get_file().get_basename() != solo:
+			return false
 		pool = others
 	elif _feature.size() >= 2:
 		# Featured Voyagers: seed N pits feature[N % n] against feature[N+1 % n].
@@ -711,6 +786,7 @@ func _pick_random_rosters() -> void:
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+	return true
 
 
 ## --roster: the two named teams (data file names), five a side or --team-size

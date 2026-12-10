@@ -2,6 +2,10 @@ extends SceneTree
 ## Run inside the checkout being documented, including for the LIVE snapshot.
 
 var tooltip: GDScript
+var builds: Resource
+const BASE_STATS := ["max_hp", "hp_per_level", "hp_regen", "max_mana", "mana_per_level", "mana_regen",
+	"mana_regen_per_level", "attack_damage", "ad_per_level", "attack_speed", "attack_range", "armor",
+	"armor_per_level", "energy_resist", "energy_resist_per_level", "move_speed", "move_speed_per_level"]
 var browser: GDScript
 
 
@@ -18,6 +22,7 @@ func _dump() -> void:
 		return
 	browser = load("res://ui/champion_browser.gd")
 	tooltip = load("res://abilities/ability_text.gd")
+	builds = load("res://data/items/champion_builds.tres")
 	var champion_type = load("res://data/champion_data.gd")
 	var item_type = load("res://items/item_data.gd")
 	var dump := {"commit": str(sha[0]).strip_edges(), "voyagers": {}, "items": {}}
@@ -77,13 +82,44 @@ func _voyager(c, id: String) -> Dictionary:
 			options.append([option.display_name, option.description])
 		talents.append({"lvl": tier.level, "opts": options})
 	var passive = c.passive
-	return {"id": id, "n": c.display_name, "cls": c.champion_class, "fac": c.faction,
+	var base := {}
+	for key in BASE_STATS:
+		base[key] = float(c.get(key))
+	return {"b": base, "bl": _builds(id), "id": id, "n": c.display_name, "cls": c.champion_class, "fac": c.faction,
 		"title": c.title, "desc": c.description, "lore": c.lore, "back": c.backstory,
 		"role": c.story_role, "col": "#" + c.color_tint.to_html(false),
 		"prof": browser.damage_profile(c),
 		"st": stats, "ab": abilities, "tal": talents,
 		"pas": {"name": passive.display_name, "text": passive.description, "cd": passive.cooldown,
 			"dmg": tooltip.passive_damage_line(passive)} if passive != null else null}
+
+
+## Recommended paths in the codex card shape: [slot, item id, item name, reason].
+func _builds(id: String) -> Array:
+	var out := []
+	for path in builds.builds.get(id, []):
+		var rows := []
+		var start: Array = path.get("start", [])
+		if not start.is_empty():
+			for pick in (start if start[0] is Array else [start]):
+				rows.append(_pick("Start", pick))
+		if path.has("boots"):
+			rows.append(_pick("Boots", path.boots))
+		for pick in path.get("core", []):
+			rows.append(_pick("Core", pick))
+		for pick in path.get("flex", []):
+			rows.append(_pick("Flex", pick))
+		var row := {"name": path.get("name", ""), "tag": path.get("tag", ""), "items": rows}
+		if path.has("relic"):
+			var relic = load("res://data/relics/%s.tres" % path.relic[0])
+			row.relic = [relic.display_name if relic != null else path.relic[0], path.relic[1]]
+		out.append(row)
+	return out
+
+
+func _pick(slot: String, pick: Array) -> Array:
+	var item = load("res://data/items/%s.tres" % pick[0])
+	return [slot, pick[0], item.display_name if item != null else pick[0], pick[1] if pick.size() > 1 else ""]
 
 
 func _item(i) -> Dictionary:

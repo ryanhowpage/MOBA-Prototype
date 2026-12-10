@@ -18,8 +18,10 @@ func _build() -> void:
 	stride = 0.35
 	lean = 0.08
 	# The long coat: a flared skirt below the torso, with a team-lit seam.
-	part(cyl(0.2, 0.36, 0.75, 8), mat_hull, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
-	part(box(0.03, 0.72, 0.03), mat_team, Vector3(0, -0.3, 0.25), Vector3(-9, 0, 0), Vector3.ONE, torso)
+	# (On a hip pivot, so the coat follows the legs and keeps them inside.)
+	robe = pivot(Vector3.ZERO, hips)
+	part(cyl(0.2, 0.36, 0.75, 8), mat_hull, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3.ONE, robe)
+	part(box(0.03, 0.72, 0.03), mat_team, Vector3(0, -0.3, 0.25), Vector3(-9, 0, 0), Vector3.ONE, robe)
 	part(box(0.38, 0.05, 0.24), mat_team, Vector3(0, 0.68, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Starfield eyes.
 	var eye_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.35), 3.0)
@@ -36,6 +38,7 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	robe.rotation = Vector3(-move_blend * 0.06, 0, 0)
 	# Right hand raised, feeling for currents; it reaches forward on a cast.
 	var reach := ease01(cast_pulse * 1.4) + windup_blend * 0.4
 	arm_r.rotation = Vector3(-2.3 - reach * 0.5, 0, -0.35)

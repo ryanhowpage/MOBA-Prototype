@@ -9,6 +9,7 @@ extends Node
 ## presentation: nothing here touches the simulation, and a headless server
 ## skips it.
 
+signal shadows_enabled_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -36,6 +37,17 @@ const AA_MEDIUM := 2
 const AA_HIGH := 3
 const AA_NAMES := ["Off", "Low (FXAA)", "Medium (MSAA 2x + SMAA)", "High (MSAA 4x + SMAA)"]
 const AA_DEFAULT := AA_HIGH
+const FPS_CAPS := [30, 60, 120, 144, 240, 0]
+const UI_SCALES := [90, 100, 115, 130]
+const SHADOW_NAMES := ["Off", "Low", "High"]
+const SHADOW_HIGH := 2
+
+var fps_cap := 0
+var vsync := true
+var render_scale := 100
+var shadow_quality := SHADOW_HIGH
+var ui_scale := 100
+
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
 ## Smooth camera return start off (Ryan's call); the rest start on. Read with
@@ -155,6 +167,51 @@ func _apply_antialiasing() -> void:
 	vp.screen_space_aa = modes[1]
 
 
+func set_fps_cap(value: int) -> void:
+	if value not in FPS_CAPS:
+		return
+	fps_cap = value
+	if enabled:
+		Engine.max_fps = fps_cap
+	save_settings()
+
+
+func set_vsync(on: bool) -> void:
+	vsync = on
+	if enabled:
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if on else DisplayServer.VSYNC_DISABLED)
+	save_settings()
+
+
+func set_render_scale(percent: int) -> void:
+	render_scale = clampi(percent, 50, 100)
+	if enabled:
+		get_window().scaling_3d_scale = render_scale / 100.0
+	save_settings()
+
+
+func set_shadow_quality(level: int) -> void:
+	shadow_quality = clampi(level, 0, SHADOW_HIGH)
+	if enabled:
+		_apply_shadow_quality()
+	shadows_enabled_changed.emit(shadow_quality != 0)
+	save_settings()
+
+
+func _apply_shadow_quality() -> void:
+	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
+	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
+
+
+func set_ui_scale(percent: int) -> void:
+	if percent not in UI_SCALES:
+		return
+	ui_scale = percent
+	if enabled:
+		get_window().content_scale_factor = ui_scale / 100.0
+	save_settings()
+
+
 func set_fullscreen(on: bool) -> void:
 	set_mode(MODE_FULLSCREEN if on else MODE_WINDOWED)
 
@@ -165,6 +222,11 @@ func toggle_fullscreen() -> void:
 
 func _apply() -> void:
 	_apply_antialiasing()
+	_apply_shadow_quality()
+	Engine.max_fps = fps_cap
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
+	get_window().scaling_3d_scale = render_scale / 100.0
+	get_window().content_scale_factor = ui_scale / 100.0
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if mode == MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
@@ -208,7 +270,17 @@ func load_settings() -> void:
 	for row in CAMERA_OPTIONS:
 		camera_options[row[0]] = row[3]
 	portrait_place = "minimap"
-	if cfg.load(settings_path) == OK:
+	var loaded := cfg.load(settings_path) == OK
+	fps_cap = int(cfg.get_value("display", "fps_cap", 0))
+	if fps_cap not in FPS_CAPS:
+		fps_cap = 0
+	vsync = bool(cfg.get_value("display", "vsync", true))
+	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
+	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	ui_scale = int(cfg.get_value("display", "ui_scale", 100))
+	if ui_scale not in UI_SCALES:
+		ui_scale = 100
+	if loaded:
 		for row in CAMERA_OPTIONS:
 			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
 		var place := str(cfg.get_value("camera", "portrait_place", "minimap"))
@@ -222,6 +294,11 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("display", "fps_cap", fps_cap)
+	cfg.set_value("display", "vsync", vsync)
+	cfg.set_value("display", "render_scale", render_scale)
+	cfg.set_value("display", "shadow_quality", shadow_quality)
+	cfg.set_value("display", "ui_scale", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
 	cfg.set_value("display", "antialiasing", antialiasing)

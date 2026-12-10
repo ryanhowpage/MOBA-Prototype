@@ -36,6 +36,7 @@ func _build() -> void:
 	part(box(0.02, 0.58, 0.27), mat_core, Vector3(0, 0.44, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Split robe to the floor.
 	_robe = pivot(Vector3(0, 0.05, 0), hips)
+	robe = _robe
 	part(cyl(0.2, 0.34, 0.85, 12), mat_trim, Vector3(0, -0.4, 0), Vector3.ZERO, Vector3.ONE, _robe)
 	part(box(0.33, 0.8, 0.02), day, Vector3(-0.08, -0.4, 0.24), Vector3(-12, 0, 0), Vector3(0.5, 1, 1), _robe)
 	part(box(0.33, 0.8, 0.02), night, Vector3(0.08, -0.4, 0.24), Vector3(-12, 0, 0), Vector3(0.5, 1, 1), _robe)

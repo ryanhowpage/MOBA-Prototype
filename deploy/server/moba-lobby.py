@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """List game instances and allocate one systemd service per extra match."""
+import hmac
 import json
 import math
 import os
@@ -13,7 +14,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-FIELDS = "port name phase players max_players spectators map team_size protocol build started_at".split()
+FIELDS = "port name phase players max_players spectators map team_size protocol build started_at event_match".split()
 MAP_SIZES = {"prime": 5, "spire": 5, "delta": 3}
 
 
@@ -24,7 +25,7 @@ class Refusal(Exception):
 
 
 OPTION_TYPES = {"spectator_delay": (int, float), "official": bool, "tournament": bool, "series": int, "team_names": list,
-                "password": str, "admin_password": str, "fearless": bool}
+                "password": str, "admin_password": str, "fearless": bool, "event_match": str, "first_team": int}
 
 
 def match_options(body):
@@ -43,6 +44,10 @@ def match_options(body):
                     isinstance(n, str) and re.fullmatch(r"[a-zA-Z0-9 ._'&-]{0,20}", n) for n in value):
                 raise Refusal(400, "Invalid team_names")
             value = ",".join(value)
+        elif key == "event_match" and not re.fullmatch(r"[A-Za-z0-9:_-]{1,40}", value):
+            raise Refusal(400, "Invalid event_match")
+        elif key == "first_team" and (body["map"] == "delta" or value not in (0, 1)):
+            raise Refusal(400, "Invalid first_team")
         elif key == "series" and value not in (1, 3, 5):
             raise Refusal(400, "Invalid series")
         elif expected is str and not all(ch.isprintable() for ch in value):
@@ -76,6 +81,7 @@ class Lobby:
         self.cap = int(settings.get("MAX_MATCHES", 2))
         self.directory = Path(settings.get("STATUS_DIR", "/run/moba"))
         self.systemctl = [settings["SYSTEMCTL"]] if "SYSTEMCTL" in settings else ["sudo", "-n", "/usr/bin/systemctl"]
+        self.event_key = settings.get("LOBBY_EVENT_KEY", "").encode()
         self.create_lock = threading.Lock()
         self.rate_lock = threading.Lock()
         self.calls = {}
@@ -84,6 +90,7 @@ class Lobby:
         try:
             data = json.loads((self.directory / f"{port}.json").read_text())
             if data["port"] == port and 0 <= time.time() - data["updated"] <= 10:
+                data.setdefault("event_match", "")  # Older servers omit this optional field.
                 return {key: data[key] for key in FIELDS}
         except (OSError, ValueError, KeyError, TypeError):
             pass
@@ -96,8 +103,6 @@ class Lobby:
         if default:
             default["name"] = "Match 1"
         extras = [m for m in matches if m["port"] != self.default]
-        for number, match in enumerate(extras, 2):
-            match["name"] = f"Match {number}"
         reusable = [m for m in extras if not self.draining(m["port"]) and not self.configured(m["port"])]
         used_ports = {m["port"] for m in matches}
         free = any(p not in used_ports and not self.draining(p) for p in self.ports)
@@ -150,7 +155,9 @@ class Lobby:
             matches = self.listing()["matches"]
             if not any(m["port"] == self.default for m in matches):
                 raise Refusal(503, "Default Match Unavailable")
-            empty = self.empty([m for m in matches if m["port"] != self.default and not self.draining(m["port"]) and not self.configured(m["port"])])
+            empty = self.empty(m for m in matches
+                               if m["port"] != self.default and m["map"] == map_id and m["team_size"] == size
+                               and not self.draining(m["port"]) and not self.configured(m["port"]))
             # A running match cannot change its flags or credentials. Keep
             # configured instances out of the generic reuse pool as well.
             if empty and not options:
@@ -164,7 +171,14 @@ class Lobby:
             if len(occupied) >= self.cap or port is None:
                 raise Refusal(429, "Server Full")
             names = {m["name"] for m in matches}
-            number = next(n for n in range(2, len(matches) + 3) if f"Match {n}" not in names)
+            # A live unit may temporarily lack a fresh status. Reserve its launch name too.
+            for busy in occupied - used:
+                try:
+                    config = (self.directory / f"{busy}.env").read_text(encoding="utf-8")
+                except FileNotFoundError:
+                    continue
+                names.update(re.findall(r'^MATCH_NAME="?(Match [0-9]+)"?$', config, re.MULTILINE))
+            number = next(n for n in range(2, len(names) + 3) if f"Match {n}" not in names)
             name = f"Match {number}"
             env = self.directory / f"{port}.env"
             write_match_env(env, {"MAP": map_id, "TEAM_SIZE": str(size), "MATCH_NAME": name, **options})
@@ -209,15 +223,21 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path != "/v1/matches":
                 raise Refusal(404, "Unknown Endpoint")
-            self.server.lobby.rate_limit(self.client_address[0])
+            lobby = self.server.lobby
+            event_auth = bool(lobby.event_key) and hmac.compare_digest(
+                self.headers.get("Authorization", "").encode(), b"Bearer " + lobby.event_key)
             if self.headers.get_content_type() != "application/json":
                 raise Refusal(415, "JSON Required")
             length = int(self.headers.get("Content-Length", "-1"))
-            if not 0 < length <= 1024:
+            if not 0 < length <= 2048:
                 raise Refusal(400, "Invalid Body Length")
             self.connection.settimeout(5)
             body = json.loads(self.rfile.read(length))
-            result = self.server.lobby.create(body)
+            if isinstance(body, dict) and "event_match" in body and not event_auth:
+                raise Refusal(403, "Event Key Required")
+            if not event_auth:
+                lobby.rate_limit(self.client_address[0])
+            result = lobby.create(body)
             self.send_json(200, result)
             print("Allocated", result, flush=True)
         except Refusal as exc:

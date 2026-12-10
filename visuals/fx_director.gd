@@ -107,6 +107,23 @@ static func owner_of(a) -> Object:
 	return null
 
 
+## A burst ultimate's cast (Null's Event Void): which charge it spent (bn),
+## how many the burst holds (bt), its recast window (bw), and qc on a free
+## Quick Collapse recast. Read after the cast spent its charge, so the
+## caster's charges left say where in the burst it is. Additive keys for
+## visuals/null_fx.gd and core/audio.gd; an older client ignores them.
+static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
+	var bt := maxi(a.charges, 1)
+	var bn := bt
+	if a.is_burst() and caster != null and is_instance_valid(caster) and caster.get("charges") is Dictionary:
+		var left := int(caster.charges.get(key, 0))
+		bn = clampi(bt - left, 1, bt)
+	var out := {"bn": bn, "bt": bt, "bw": a.burst_window}
+	if a.burst_free_recasts and bn > 1:
+		out["qc"] = true
+	return out
+
+
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
@@ -185,6 +202,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["ar"] = a.radius
 			if a.width > 0.0:
 				ev["aw"] = a.width
+		if kind == "cast" and a is AbilityData and a.burst_window > 0.0:
+			ev.merge(burst_info(caster, a, str(info.get("key", ""))))
 		if kind == "axe_drop_strike":
 			ev["width"] = a.rectangle_width
 		ev["dl"] = a.delay

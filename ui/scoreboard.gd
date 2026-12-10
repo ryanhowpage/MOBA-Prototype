@@ -53,6 +53,9 @@ func _process(_delta: float) -> void:
 			offset_top = -h / 2.0
 			offset_bottom = h / 2.0
 			size = Vector2(WIDTH, h)
+		var view := get_viewport_rect().size
+		pivot_offset = size * 0.5
+		scale = Vector2.ONE * minf(1.0, minf((view.x - 16.0) / WIDTH, (view.y - 16.0) / h))
 		queue_redraw()
 
 
@@ -157,9 +160,9 @@ func _draw() -> void:
 func _draw_summary(font: Font, y: float, gold: Array) -> void:
 	var blue_hi := Game.team_color(Game.TEAM_BLUE).lightened(0.3)
 	var red_hi := Game.team_color(Game.TEAM_RED).lightened(0.3)
-	draw_string(font, Vector2(16, y + 13), "BLUE TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
+	draw_string(font, Vector2(16, y + 13), Game.team_name(Game.TEAM_BLUE).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(blue_hi, 0.8))
 	draw_string(font, Vector2(16, y + 33), fmt_gold(gold[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, blue_hi)
-	draw_string(font, Vector2(0, y + 13), "RED TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
+	draw_string(font, Vector2(0, y + 13), Game.team_name(Game.TEAM_RED).to_upper() + " TEAM GOLD", HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 10, Color(red_hi, 0.8))
 	draw_string(font, Vector2(0, y + 33), fmt_gold(gold[1]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 20, red_hi)
 	var lead: int = gold[0] - gold[1]
 	var cx := size.x / 2.0
@@ -168,7 +171,7 @@ func _draw_summary(font: Font, y: float, gold: Array) -> void:
 	else:
 		var blue_leads := lead > 0
 		var col := blue_hi if blue_leads else red_hi
-		var text := "%s leads by %s" % ["Blue" if blue_leads else "Red", fmt_gold(absi(lead))]
+		var text := "%s leads by %s" % [Game.team_name(Game.TEAM_BLUE if blue_leads else Game.TEAM_RED), fmt_gold(absi(lead))]
 		draw_string(font, Vector2(cx - 120, y + 28), text, HORIZONTAL_ALIGNMENT_CENTER, 240, 15, col)
 		# Arrow pointing at the leading team's side.
 		var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x / 2.0
@@ -240,6 +243,12 @@ func _towers_left(t: int) -> int:
 	return n
 
 
+static func respawn_label(team: int, seconds: float, unit := "") -> String:
+	if Game.is_eliminated(team):
+		return "Eliminated"
+	return "respawn %d%s" % [ceili(maxf(seconds, 0.0)), unit]
+
+
 func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	var me: bool = c == champ
 	if me:
@@ -248,7 +257,7 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
 	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.class_and_style() if c.alive else "respawn %d" % int(ceilf(c.respawn_left))
+	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
 	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty

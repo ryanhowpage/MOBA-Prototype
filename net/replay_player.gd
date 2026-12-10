@@ -16,6 +16,8 @@ extends CanvasLayer
 
 const NODE_NAME := "ReplayPlayer"
 const CLIENT_SCENE := "res://net/client.tscn"
+## Space below the spectator scoreboard reserved for the playback controls.
+const STRIP_HEIGHT := 30.0
 const SPEEDS := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 ## The DedicatedServer client handlers a replay may call.
 const HANDLERS := ["_lobby", "_draft", "_welcome", "_spawn", "_gone", "_snapshot", "_roster",
@@ -65,15 +67,26 @@ func _ready() -> void:
 	_strip.anchor_right = 1.0
 	_strip.anchor_top = 1.0
 	_strip.anchor_bottom = 1.0
-	_strip.offset_top = -58
-	_strip.offset_bottom = -36
+	_strip.offset_top = -STRIP_HEIGHT
+	_strip.offset_bottom = -8
 	_strip.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_strip.add_theme_constant_override("outline_size", 5)
 	_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_strip)
 	# Everything stamped at the start (the lobby and the welcome), then the match.
 	_feed_until(0.0)
-	get_tree().change_scene_to_file.call_deferred(CLIENT_SCENE)
+	MatchLoading.change(self, CLIENT_SCENE, "Loading Replay", _load_failed)
+
+
+func _load_failed(message: String) -> void:
+	net.leave()
+	var menu := get_tree().current_scene as MainMenu
+	if menu != null:
+		menu.show_load_error(message)
+	else:
+		MainMenu.notice = message
+		get_tree().change_scene_to_file("res://menu.tscn")
+	queue_free()
 
 
 func _exit_tree() -> void:
@@ -86,7 +99,7 @@ func _process(delta: float) -> void:
 		Engine.time_scale = 1.0
 		queue_free()
 		return
-	if not _paused:
+	if not _paused and Game.world is ClientWorld and Game.world._started:
 		# delta is already scaled by Engine.time_scale.
 		_time = minf(_time + delta, _length)
 		_feed_until(_time)

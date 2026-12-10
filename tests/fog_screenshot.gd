@@ -71,7 +71,7 @@ func _start() -> void:
 	# and one behind the block in the jungle.
 	_put(me, Vector3(-56.0, 0, 2.0))
 	_put(blues[1], Vector3(-55, 0, 55))
-	_put(reds[0], Vector3(-53.2, 0, 11.0))
+	_put(reds[0], Vector3(-60.5, 0, 10.0))
 	_put(reds[1], Vector3(-39.5, 0, -1.0))
 	_put(reds[2], Vector3(55, 0, -54))
 	cam.global_position = Vector3(-50.0, 28.0, 12.0)

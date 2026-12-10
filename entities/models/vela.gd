@@ -54,7 +54,7 @@ func _pose(_delta: float) -> void:
 	var champ = get_parent()
 	var ready: bool = champ != null and champ.get("vela_sail_ready") == true
 	var solar: bool = champ != null and champ.get("vela_solar_stacks") != null and champ.get("timed_stats") is Dictionary \
-			and champ.timed_stats.has("solar_sail")
+			and (champ.timed_stats.has("solar_sail") or champ.vela_remote_solar)
 	# Sails open with speed; fully spread when Full Sail is ready.
 	var spread := clampf(0.25 + move_blend * 0.45 + (0.35 if ready else 0.0) + cast_pulse * 0.3, 0.0, 1.0)
 	for i in _sails.size():

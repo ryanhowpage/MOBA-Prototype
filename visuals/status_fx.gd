@@ -29,7 +29,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"linked", "harmony", "broadcasting", "orbit_spin",
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
-	"overclocked",
+	"river_current", "overclocked",
 	"eclipsed", "shield_locked", "drop_marked",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire"]
 
@@ -165,6 +165,7 @@ const COLORS := {
 	# online (StackMarks / Magnetize note_shown), not snapshot bits.
 	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
+	"river_current": Color("aa88ff"),
 	"overclocked": Color("FFA238"),
 	"eclipsed": Color("FFC857"), "shield_locked": Color("39D0FF"),
 }
@@ -202,6 +203,15 @@ static func active(u) -> Dictionary:
 	var on := {}
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return on
+	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
+		on["river_current"] = true
+	if u is Minion:
+		if u.druid_buff_until > Game.match_time:
+			on["guarded" if u.kind == "melee" else "frenzied"] = true
+		if u.druid_claim_until > Game.match_time:
+			on["linked"] = true
+	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
+		on["marked"] = true
 	if u.is_stunned():
 		on["stun"] = true
 	if u.is_slowed():
@@ -822,6 +832,8 @@ func _build(id: String) -> Node3D:
 				pips.add_child(blade)
 			_emit(n, {"tex": "star", "col": Color(c, 0.7), "box": Vector3(0.3, 0.12, 0.3) * sc, "pos": head + Vector3(0, 0.55, 0),
 				"amount": 5, "life": 0.8, "speed": 0.1, "size": 0.1})
+		"river_current":
+			_emit(n, {"tex": "star", "col": c, "pos": head, "amount": 3, "ring": [0.18 * sc, 0.3 * sc]})
 		"overclocked":
 			# Overclock Sentinel buff: two thin amber gear-tooth rings turning
 			# opposite ways at the waist, heat sparks rising off the shoulders.

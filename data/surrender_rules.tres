@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SurrenderRules" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/surrender_rules.gd" id="1_rules"]
+
+[resource]
+script = ExtResource("1_rules")
+enabled = true
+earliest_seconds = 900.0
+vote_seconds = 60.0
+yes_share = 0.7
+retry_seconds = 180.0
+allow_in_tournament = false

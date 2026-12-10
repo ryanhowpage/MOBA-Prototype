@@ -26,6 +26,7 @@ const CLIPS := [
 var column: Control = null
 
 var _clips: Array = []   ## [stream, caption] for each clip that loaded.
+var _pending: Array[int] = []
 var _front: VideoStreamPlayer
 var _back: VideoStreamPlayer
 var _band: TextureRect
@@ -38,10 +39,13 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for c in CLIPS:
-		var s = load(c[0]) if ResourceLoader.exists(c[0]) else null
-		if s is VideoStream:
-			_clips.append([s, c[1]])
+	var first = load(CLIPS[0][0]) if ResourceLoader.exists(CLIPS[0][0]) else null
+	if first is VideoStream:
+		_clips.append([first, CLIPS[0][1]])
+	for i in range(1, CLIPS.size()):
+		var path: String = CLIPS[i][0]
+		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_pending.append(i)
 	var void_bg := ColorRect.new()
 	void_bg.color = DarkRelay.VOID
 	void_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -67,9 +71,15 @@ func _ready() -> void:
 		_front.visible = false
 		_back.visible = false
 		return
-	_index = randi() % _clips.size()
 	_start(_front, _index)
 	_back.modulate.a = 0.0
+
+
+func _exit_tree() -> void:
+	# Pair outstanding requests with get even if the player leaves immediately.
+	for i in _pending:
+		ResourceLoader.load_threaded_get(CLIPS[i][0])
+	_pending.clear()
 
 
 func _player() -> VideoStreamPlayer:
@@ -158,6 +168,22 @@ func _start(v: VideoStreamPlayer, i: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	for pending_index in range(_pending.size() - 1, -1, -1):
+		var i := _pending[pending_index]
+		var path: String = CLIPS[i][0]
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		_pending.remove_at(pending_index)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var stream := ResourceLoader.load_threaded_get(path) as VideoStream
+			if stream != null:
+				_clips.append([stream, CLIPS[i][1]])
+				if _clips.size() == 1:
+					_front.show()
+					_back.show()
+					_back.modulate.a = 0.0
+					_start(_front, 0)
 	if _clips.size() < 2 or _fading or not _front.is_playing():
 		return
 	var length := _front.get_stream_length()

@@ -50,10 +50,13 @@ var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
+var _river_current: Label
 ## 5v5: your relic and its active, under the buff strip; the pick window.
 var _relic: Label
 var _relic_picker: RelicPicker
-var _help_expanded := true
+static var _playtest_notice_shown := false
+var _basics_tween: Tween
+var _help_expanded := false
 ## True while the Tab scoreboard or the post-game screen covers the middle of
 ## the screen: the controls reminder and the left side panels hide meanwhile.
 var _overlay_open := false
@@ -153,6 +156,14 @@ func _ready() -> void:
 	_objectives.champ = champ
 	add_child(_objectives)
 	_anchor(_objectives, 0.0, 0.0, 0.0, 0.0, 16, 8, 16 + ObjectiveTimersPanel.WIDTH, 144)
+	if Game.map_info.has("koi"):
+		_river_current = Label.new()
+		_river_current.text = "≋  River Current   +30% move speed"
+		_river_current.modulate = Color("cdb4ff")
+		_river_current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_river_current.visible = false
+		add_child(_river_current)
+		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
 		_buffs = TeamBuffBar.new()
@@ -198,12 +209,22 @@ func _ready() -> void:
 	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	# A see-through dark backing keeps the list readable over bright map
+	# areas, and its margin keeps the text clear of the scroll bar.
+	var help_box := StyleBoxFlat.new()
+	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
+	help_box.set_corner_radius_all(6)
+	help_box.content_margin_left = 8
+	help_box.content_margin_right = 10
+	help_box.content_margin_top = 4
+	help_box.content_margin_bottom = 4
+	_help_scroll.add_theme_stylebox_override("panel", help_box)
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
 	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
-	_set_help_expanded(_load_help_expanded())
+	_load_help_state()
 	# Settings > Camera: the alert key hint shows only while that option is on.
 	Display.camera_option_changed.connect(_on_camera_option_changed)
 
@@ -215,6 +236,8 @@ func _ready() -> void:
 	# Down to just above the item bar, but never shorter than 528 px.
 	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, 528)
+	get_viewport().size_changed.connect(_fit_shop)
+	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
 
@@ -237,7 +260,9 @@ func _ready() -> void:
 	# Name the map in the feed as the match starts.
 	(func() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
-		notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
+		if BuildChannel.is_dev() and not _playtest_notice_shown:
+			_playtest_notice_shown = true
+			notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
 
 
 ## Keeps the cursor inside the game window for the whole match, windowed or
@@ -262,14 +287,30 @@ func _notification(what: int) -> void:
 
 
 func _on_camera_option_changed(_key: String, _on: bool) -> void:
-	_set_help_expanded(_help_expanded)
+	_refresh_help_text()
 
 
 func _set_help_expanded(on: bool) -> void:
+	if _basics_tween != null:
+		_basics_tween.kill()
+		_basics_tween = null
+		_help.self_modulate.a = 1.0
 	_help_expanded = on
+	_refresh_help_text()
+
+
+func _refresh_help_text() -> void:
 	_help_keys_version = Keybinds.version
-	if not on:
-		_help.text = _keep_hints_whole(["%s: playtest note   %s: show controls" % [_k("playtest_note"), _k("toggle_controls")]])
+	if _basics_tween != null:
+		_help.text = _keep_hints_whole([
+			"Basics   Right-Click: Move / Attack",
+			"%s: Abilities   %s: Learn a Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
+					_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
+			"%s: Shop   %s: Recall" % [_k("toggle_shop"), _k("recall")],
+		])
+		return
+	if not _help_expanded:
+		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
 	var menu_keys := "" if online else "%s: Voyager select (restarts)   " % _k("champion_select")
 	_help.text = _keep_hints_whole([
@@ -289,6 +330,7 @@ func _set_help_expanded(on: bool) -> void:
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		menu_keys + "Esc or %s: settings, key bindings, Leave Match and Quit To Desktop" % _k("audio_settings"),
+		"%s: surrender vote / vote yes   %s: vote no" % [_k("surrender"), _k("surrender_no")],
 		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
 	])
 
@@ -306,16 +348,24 @@ static func _keep_hints_whole(lines: Array) -> String:
 	return "\n".join(out)
 
 
-## The F2 state saved last time, or open on the very first match. After that
-## first match it starts folded unless the player opens it again with F2.
-func _load_help_expanded() -> bool:
+## Show Basics once per profile. Later matches restore the last F2 choice.
+func _load_help_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(HUD_CONFIG)
 	if cfg.has_section_key("controls", "expanded"):
-		return bool(cfg.get_value("controls", "expanded"))
-	cfg.set_value("controls", "expanded", false)
-	cfg.save(HUD_CONFIG)
-	return true
+		_set_help_expanded(bool(cfg.get_value("controls", "expanded")))
+		return
+	_save_help_expanded(false)
+	_show_basics()
+
+
+func _show_basics() -> void:
+	_set_help_expanded(false)
+	_basics_tween = create_tween()
+	_basics_tween.tween_interval(60.0)
+	_basics_tween.tween_property(_help, "self_modulate:a", 0.0, 0.35)
+	_basics_tween.tween_callback(_set_help_expanded.bind(false))
+	_refresh_help_text()
 
 
 func _save_help_expanded(on: bool) -> void:
@@ -405,9 +455,17 @@ func _place_feed() -> void:
 		var bottom := screen.y / 2.0 - half_height - 8.0
 		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
 			bottom = screen.y
-		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
+		# The backing's top and bottom margins add to the text's height.
+		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
+		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = half_height * 2.0
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
+
+
+func _fit_shop() -> void:
+	var height := get_viewport().get_visible_rect().size.y
+	_shop.offset_top = clampf(height - _shop.custom_minimum_size.y - 8.0, 0.0, 48.0)
+
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -432,10 +490,12 @@ func _label(pos: Vector2, font_size: int) -> Label:
 
 
 func _process(_delta: float) -> void:
+	if _river_current != null:
+		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
-		_set_help_expanded(_help_expanded)
+		_refresh_help_text()
 	if _post_game != null:
 		# Holding Tab after the match swaps to the classic scoreboard.
 		_post_game.visible = not _scores.visible
@@ -501,11 +561,13 @@ func _connect_team_systems() -> void:
 		return
 	ts.objective_soon.connect(func(kind): notice(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 	ts.siege_started.connect(func(t): notice(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
+	ts.koi_captured.connect(func(t): notice("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
-	ts.gate_ready.connect(func(): notice("The Relay gate is ready: %s at the gate to start the fight" % _k("interact"), ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s opened the Relay gate (%s): %s can follow" % [who.unit_name, Game.team_name(t), "either team" if Game.team_count == 2 else "any team"], Game.team_color(t)))
+	ts.hauler_notice.connect(func(message): notice(message, ThreeLaneMap.PIT_GLOW))
+	ts.gate_ready.connect(func(): notice("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
+	ts.gate_fight_started.connect(func(t, who): notice("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
@@ -732,6 +794,10 @@ func mouse_over_ui() -> bool:
 	var m := get_viewport().get_mouse_position()
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
+			return true
+	# Other click-taking panels (the surrender vote box and button).
+	for c in get_tree().get_nodes_in_group(SurrenderBanner.HUD_CLICK_GROUP):
+		if c is Control and c.is_visible_in_tree() and (c as Control).get_global_rect().has_point(m):
 			return true
 	# The Practice Range panel (ui/practice_panel.gd).
 	if Game.practice != null and Game.practice.panel != null and Game.practice.panel.mouse_over():

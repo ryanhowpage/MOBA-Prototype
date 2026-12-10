@@ -60,7 +60,8 @@ func _run() -> void:
 
 	print("\n== No Salvage drones or Relay gate on The Delta")
 	_check(not ts.drones_on and ts.drone_timer == INF and not pits.has("pockets"), "drones are off: no pack is scheduled and there are no pockets")
-	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "the Relay gate is gone (no gate, no arena)")
+	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "The Delta has no Leviathan")
+	_check(not pits.has("hauler") and not ts.hauler_unlocked, "The Delta has no Salvage Hauler")
 	var pockets := [Vector3.RIGHT, Vector3.LEFT]
 	pits["pockets"] = pockets
 	ts.drone_packs_spawned = 1

@@ -14,6 +14,8 @@ extends RefCounted
 ## A new brain for creatures of `model_id`, or null if they have none.
 static func make(model_id: String):
 	match model_id:
+		"prism_koi":
+			return PrismKoiBrain.new()
 		"scrap_scout":
 			return ScrapScoutBrain.new()
 		"raider":

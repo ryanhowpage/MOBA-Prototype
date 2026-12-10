@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_humans_5v5()
 	_test_timeouts()
 	_test_tournament_ban_timeout()
+	_test_tournament_all_bots()
 	_test_leave_mid_turn()
 	_test_three_teams()
 	_test_double_turn()
@@ -108,6 +109,9 @@ func _test_order() -> void:
 			teams.append([tr.team, tr.slots.size()])
 	_check(teams == [[1, 1], [0, 2], [1, 2], [0, 2], [1, 2], [0, 1]], "red first: turns group double picks (%s)" % str(teams))
 	_check(d.turns[0].phase == Draft.PHASE_BAN and d.turns[0].slots.size() == 4, "5v5 has one ban turn with 2 bans per team")
+	var order: Array = d.state_for(-1).get("order", [])
+	_check(order.size() == d.turns.size() and order[0] == [Draft.PHASE_BAN, [0, 0, 1, 1]] and order[1] == [Draft.PHASE_PICK, [1]],
+		"spectators get the whole turn order for the broadcast board (%s)" % [order.slice(0, 2)])
 
 
 func _test_all_bots_5v5() -> void:
@@ -116,12 +120,31 @@ func _test_all_bots_5v5() -> void:
 	_run_out(d)
 	_check(d.is_done(), "an all-bot 5v5 draft finishes on its own")
 	_check(_all_unique(d), "every Voyager appears once")
-	var skipped := true
+	var banned := []
 	for row in d.bans:
 		for c in row:
 			if c != null:
-				skipped = false
-	_check(skipped, "bot teams don't ban")
+				banned.append(c)
+	_check(banned.size() == 4, "bot teams cast every ban (%d of 4)" % banned.size())
+	var unique := banned.all(func(c): return banned.count(c) == 1)
+	_check(unique, "bot bans never repeat a Voyager")
+	var policy := LearnedDraft.load_from(_rules.bot_draft_weights)
+	if policy != null:
+		var ranked: Array = _pool.duplicate()
+		ranked.sort_custom(func(a, b) -> bool: return policy.score(a, [], []) > policy.score(b, [], []))
+		var strong: Array = ranked.slice(0, _rules.bot_ban_top + 3)
+		_check(banned.all(func(c): return strong.has(c)), "bot bans come from the strongest Voyagers in the sims")
+	var quiet := _new(2, 5)
+	quiet.start()
+	quiet.tick(_rules.bot_ban_delay * 0.5)
+	_check(quiet.phase == Draft.PHASE_BAN, "bot bans wait %.1f s so the ban phase can be watched" % _rules.bot_ban_delay)
+	var off: DraftRules = _rules.duplicate()
+	off.bot_ban_top = 0
+	var none := Draft.new()
+	none.setup(off, 2, 5, _pool, 0, 1234)
+	none.start()
+	_run_out(none)
+	_check(none.is_done() and none.bans.all(func(row): return row.all(func(c): return c == null)), "bot_ban_top 0 turns bot bans off")
 
 
 ## The learned bot draft: the shipped weights load and drive bot picks, a
@@ -203,8 +226,50 @@ func _test_tournament_ban_timeout() -> void:
 	d.start()
 	_check(d.lock(0, 0, _pool[0]) == "", "first tournament ban locks")
 	d.hover(1, 0, _pool[0])
+	var turn_before := d.turn
 	d.tick(_rules.tournament_ban_time + 0.1)
 	_check(not d.bans[1].has(_pool[0]), "timeout skips an opposing tournament ban")
+	_check(d.turn > turn_before and d.reserve[1] == _rules.tournament_reserve,
+		"a missed ban moves on at once and leaves the pick reserve full (%.1f s)" % d.reserve[1])
+
+
+## Watch Bots in a tournament lobby: with no player seated, bots run the
+## tournament draft (bans one at a time, picks) and respect fearless locks;
+## one human seated still stops every bot (the players draft themselves).
+func _test_tournament_all_bots() -> void:
+	for teams in [2, 3]:
+		var size: int = 5 if teams == 2 else 3
+		var d := Draft.new()
+		d.tournament = true
+		d.fearless = true
+		var locks := []
+		for t in teams:
+			locks.append([_pool[t].resource_path, _pool[t + 5].resource_path])
+		d.team_locks = locks
+		d.setup(_rules, teams, size, _pool, 0, 1234)
+		d.start()
+		_run_out(d, 1200.0)
+		_check(d.is_done() and _all_unique(d), "an all-bot %d-team tournament draft finishes, every Voyager once" % teams)
+		var banned := 0
+		for row in d.bans:
+			for c in row:
+				if c != null:
+					banned += 1
+		_check(banned > 0, "bots cast tournament bans (%d)" % banned)
+		var clean := true
+		for t in teams:
+			for c in d.picks()[t]:
+				if c != null and c.resource_path in locks[t]:
+					clean = false
+		_check(clean, "bots never pick a Voyager their team played earlier in the series")
+	var held := Draft.new()
+	held.tournament = true
+	held.setup(_rules, 2, 5, _pool, 0, 1234)
+	held.set_human(0, 0, true, 10)
+	held.start()
+	held.tick(_rules.bot_ban_delay * 3.0)
+	var any_ban := held.bans.any(func(row): return row.any(func(c): return c != null))
+	_check(not any_ban, "with a player seated, tournament bots stay idle")
 
 
 func _test_tournament_delta() -> void:
@@ -278,7 +343,9 @@ func _test_leave_mid_turn() -> void:
 	d.set_human(0, 0, true, 10)
 	d.start()
 	d.lock(0, 0, _pool[0])
-	_check(d.phase == Draft.PHASE_PICK, "after blue's ban (red has no humans) picks start")
+	d.tick(_rules.bot_ban_delay + 0.1)
+	_check(d.phase == Draft.PHASE_PICK, "after blue's ban and red's bot ban, picks start")
+	_check(d.bans[1][0] != null and d.bans[1][0] != _pool[0], "red's bots ban a different Voyager (%s)" % (d.bans[1][0].display_name if d.bans[1][0] != null else "none"))
 	d.set_human(0, 0, false)
 	_check(d.seats[0][0].pick != null, "a player leaving on their turn is replaced by a bot that picks at once")
 
@@ -305,6 +372,7 @@ func _test_double_turn() -> void:
 	d.start()
 	d.lock(0, 0, _pool[0])
 	d.lock(0, 0, _pool[1])
+	d.tick(_rules.bot_ban_delay * 1.5 + 0.1)  # red's bots cast both bans
 	d.tick(_rules.bot_pick_delay + 0.1)  # red's bot picks first
 	_check(d.phase == Draft.PHASE_PICK and d.turns[d.turn].team == 0 and d.turns[d.turn].slots.size() == 2, "blue's double turn after red's first pick")
 	var free: ChampionData = null

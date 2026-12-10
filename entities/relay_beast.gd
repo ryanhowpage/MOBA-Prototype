@@ -1,10 +1,12 @@
 class_name RelayBeast
 extends Monster
-## The creature in the Relay gate arena (objective B, 5v5). Fixed health
+## The creature at the Relay gate pit (objective B, 5v5). Fixed health
 ## whoever comes. It fights the nearest champion of either team, and every
 ## few seconds slams: a ring shows on the ground for a moment (the wind-up),
 ## then everyone inside it takes damage. Whichever team lands the killing
 ## blow wins relics (core/team_systems.gd). Numbers in data/team_rules.tres.
+
+signal engaged(attacker)
 
 var rules: TeamRules
 var _slam_left := 0.0
@@ -54,9 +56,9 @@ func _exit_tree() -> void:
 	super()
 
 
-## Champions (either team) in the arena, alive and targetable.
+## Champions in range of the gate, alive and targetable.
 func _fighters() -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.is_champion and u.targetable and Game.in_arena(u.global_position))
+	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.is_champion and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
 
 
 func _think(delta: float) -> void:
@@ -67,6 +69,8 @@ func _think(delta: float) -> void:
 		_slam_windup_left -= delta
 		if _slam_windup_left < 0.0:
 			_land_slam()
+		return
+	if Game.team_systems == null or Game.team_systems.gate_state != "fight":
 		return
 	var fighters := _fighters()
 	if fighters.is_empty():
@@ -122,6 +126,7 @@ func _clear_ring() -> void:
 	_ring = null
 
 
-## No leash reset in its own arena: it just keeps fighting.
+## The first damaging hit starts the clock. Later hits credit participants.
 func take_aggro(u) -> void:
-	attack_target = u
+	if is_instance_valid(u):
+		engaged.emit(u)
