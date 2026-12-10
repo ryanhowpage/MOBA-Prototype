@@ -227,6 +227,13 @@ func _draw() -> void:
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
+	for jammer in Game.jammers:
+		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
+			continue
+		if not jammer.active and not jammer.enemy_unlocked and not jammer.captured and Game.viewer_team() not in [-1, jammer.team]:
+			continue
+		JammerModel.draw_minimap(self, to_map(jammer.position), Game.team_color(jammer.team),
+			jammer.progress, Game.team_color(1 - jammer.team), jammer.captured)
 	for cell in get_tree().get_nodes_in_group("relay_cells"):
 		if not is_instance_valid(cell):
 			continue

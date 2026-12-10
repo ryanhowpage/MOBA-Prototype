@@ -59,6 +59,13 @@ func _ready() -> void:
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
 	Game.picked_champion = pick
+	var spots = select.get("jammer_spots")
+	var team_spots := {}
+	if spots is Array:
+		for team in mini(2, spots.size()):
+			if spots[team] is int:
+				team_spots[team] = spots[team]
+	Game.picked_match_setup = {"jammer_spot": team_spots}
 	Game.picked_team_size = team_size
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
 	Game.picked_random_bots = select.get("random_bots") == true
@@ -338,6 +345,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
 			var ts := TeamSystems.new()
+			ts.jammers_enabled = JammerRules.enabled(Game.map_id, size, Game.team_count)
 			ts.rules = TEAM_RULES
 			add_child(ts)
 			Game.team_systems = ts
