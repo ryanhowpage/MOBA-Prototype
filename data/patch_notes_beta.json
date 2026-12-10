@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
       "New: Jammer pick in Voyager select (5v5 Relay Prime). After the last Voyager locks, your team's captain has 15 s to place the team's Jammer on one of five spots on your half, by clicking the map or a spot card or pressing 1 to 5, then Enter. No pick in time places it at random. Teammates see the captain's choice live and can click a spot to ping it, and the enemy's spot stays hidden until 8:30. Spectators see both captains' picks live, with Fog Of War buttons (Off, Blue View, Red View).",
+      "Multiplayer matches no longer show tower attack range rings; offline games keep them.",
       "Balance: Rivet's Rivet Slam deals 55 (was 45), Shoulder Check's cooldown is 9 s (was 11) and Pneumatic Driver deals 190 (was 160).",
       "Balance: Mirage's Heat Haze shields for 95 (was 75) with a 9 s cooldown (was 10), Double's cooldown is 12 s (was 14) and Oasis's is 90 s (was 100).",
       "Balance: Breach's Breaching Charge cooldown is 11 s (was 13), Shockwave deals 65 (was 55) and Assault Plating shields for 160 (was 130).",
@@ -33,6 +34,9 @@
       "Balance: Albedo's Mirror Plate shields for 70 (was 60).",
       "Balance: Ion's Static Field deals 45 (was 35).",
       "Balance: Strafe's Pin Down deals 70 (was 60).",
+      "Fewer F keys: the HUD has Menu, Controls and (in DEV) Send Note buttons at the top right. Menu opens Settings, which now also has Change Voyager, Pause (online, where the match allows it), Controls and Send Note buttons. Every old key still works and can be rebound in Key Bindings.",
+      "The single player post-game screen has Play Again, Change Voyager and Main Menu buttons, and the Practice Range panel's Hide and Practice buttons no longer print their key.",
+      "Folded, the controls list no longer leaves an \"F2: Controls\" line on screen; the Controls button opens it.",
       "Launcher 1.0.8: testers with the DEV code also get a Voyager Test version in the launcher's dropdown, a separate install with upcoming Voyagers to try against bots in practice before they reach DEV.",
       "Zerus bots change form and Seep away when chased, slow pursuers with Veil Ring, and use Crystallize on a Voyager at full Residue.",
       "Redshift bots Recall Image out of bad trades, save Slip when hurt, limit tower dives to finishable kills, and back away from ranged lane pressure.",
