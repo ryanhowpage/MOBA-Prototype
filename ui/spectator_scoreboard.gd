@@ -284,7 +284,7 @@ static func _team_kills(t: int) -> int:
 static func _towers_left(t: int) -> int:
 	var n := 0
 	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and u.team == t:
+		if is_instance_valid(u) and u is Tower and u.alive and not u.is_recaptured and u.team == t:
 			n += 1
 	return n
 

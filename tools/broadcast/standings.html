@@ -139,7 +139,33 @@ function render() {
 }
 
 // Re-reads event.js every 10 s (a script tag, so it works from a local file).
+const feed = new URLSearchParams(location.search).get("feed");
+let feedFrame;
+function reloadFeed() {
+  let base;
+  try { base = new URL(feed); } catch { return; }
+  if (!["https:", "http:"].includes(base.protocol) || base.username || base.password) return;
+  base.search = "";
+  base.hash = "";
+  base.pathname = base.pathname.replace(/\/$/, "") + "/event.js";
+  base.searchParams.set("t", Date.now());
+  // A remote event.js is executable. Run it in an opaque origin without access to the overlay.
+  if (feedFrame) feedFrame.remove();
+  feedFrame = document.createElement("iframe");
+  feedFrame.hidden = true;
+  feedFrame.sandbox = "allow-scripts";
+  feedFrame.srcdoc = '<meta name="referrer" content="no-referrer"><script src="' +
+    base.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;") +
+    '"><\/script><script>parent.postMessage(window.DELTA_CUP, "*");<\/script>';
+  document.body.append(feedFrame);
+}
+window.addEventListener("message", event => {
+  if (!feedFrame || event.source !== feedFrame.contentWindow || !event.data || typeof event.data !== "object") return;
+  window.DELTA_CUP = event.data;
+  render();
+});
 function reload() {
+  if (feed) { reloadFeed(); return; }
   const s = document.createElement("script");
   s.src = "event.js?t=" + Date.now();
   s.onload = () => { render(); s.remove(); };

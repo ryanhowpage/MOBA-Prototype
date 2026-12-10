@@ -32,9 +32,12 @@ extends RefCounted
 ## tournament best-of-three and best-of-five series). Held seats remain human.
 ## Referees can remake before three minutes and the first kill, or at any
 ## time for a game-breaking bug. A referee may also set a winner.
-## --admin-password=Y, --results-dir=PATH (default user://results).
+## --admin-password=Y, --results-dir=PATH (default user://results), --build-check
+## (refuse mismatched builds in tournament lobbies; the event server).
 
 const FORMAT_STANDARD := "standard"
+## Referee password bundled by the export plugin (DEV server only).
+const ADMIN_FILE := "res://server_admin.cfg"
 const FORMAT_TOURNAMENT := "tournament"
 const FORMATS := [FORMAT_STANDARD, FORMAT_TOURNAMENT]
 const SERIES_LENGTHS := [1, 3, 5]
@@ -64,6 +67,8 @@ var pause_budget := 300.0
 var pause_min := 30.0
 var password := ""
 var admin_password := ""
+var event_match := ""
+var first_team := -1
 var results_dir := "user://results"
 
 ## Pause state ----------------------------------------------------------
@@ -76,6 +81,10 @@ var pause_elapsed := 0.0
 var resume_left := -1.0
 var pauses_used: Array = [0, 0, 0]
 var pause_seconds_used: Array = [0.0, 0.0, 0.0]
+## --build-check (the event server): tournament lobbies refuse clients whose
+## build or game data differs from the server's. Off on DEV and LIVE, where a
+## lobby leader can switch to Tournament to try the format.
+var require_event_build := false
 
 
 ## Applies one server option. Returns true if it was ours.
@@ -91,6 +100,8 @@ func read_arg(key: String, value: String) -> bool:
 			_fearless_override = key == "fearless"
 		"pauses":
 			pauses_always = true
+		"build-check":
+			require_event_build = true
 		"series":
 			var n := value.to_int()
 			series_length = n if n in SERIES_LENGTHS else 1
@@ -102,6 +113,13 @@ func read_arg(key: String, value: String) -> bool:
 			password = value
 		"admin-password":
 			admin_password = value
+		"event-match":
+			var pattern := RegEx.create_from_string("^[A-Za-z0-9:_-]{1,40}\\z")
+			if pattern.search(value) != null:
+				event_match = value
+		"first-team":
+			if value in ["0", "1"]:
+				first_team = value.to_int()
 		"results-dir":
 			results_dir = value if value != "" else results_dir
 		"pause-seconds":
@@ -123,6 +141,16 @@ static func clean_name(raw: String) -> String:
 	while "  " in out:
 		out = out.replace("  ", " ")
 	return out.strip_edges().left(MAX_NAME_LENGTH).strip_edges()
+
+
+## Applies the referee password baked into this build (the DEV server's
+## export reads it from a repository secret), unless --admin-password set one.
+func load_bundled_admin_password() -> void:
+	if admin_password != "" or not FileAccess.file_exists(ADMIN_FILE):
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(ADMIN_FILE) == OK:
+		admin_password = str(cfg.get_value("server", "admin_password", ""))
 
 
 ## Who may join: "" for a player or spectator, "admin" for a referee, or
@@ -350,9 +378,11 @@ func write_result(info: Dictionary) -> String:
 		push_warning("Competition: can't make %s" % dir)
 		return ""
 	var stamp := Time.get_datetime_string_from_system(true).replace(":", "-")
-	var path := "%s/match_%s_g%d.json" % [dir, stamp, games_played]
+	# Multiple event servers can finish the same game number in the same second.
+	var unique := "%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var path := "%s/match_%s_%s_g%d.json" % [dir, stamp, unique, games_played]
 	if info.get("decided_by") == "remake":
-		path = "%s/remake_%s_%d.json" % [dir, stamp, Time.get_ticks_usec()]
+		path = "%s/remake_%s_%s.json" % [dir, stamp, unique]
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		push_warning("Competition: can't write %s" % path)

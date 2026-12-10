@@ -259,15 +259,21 @@ static var _by_team := {}
 ## the group keeps at least two members. Off: lone split pushers go unanswered
 ## unless that lane's own bot is there.
 @export var split_answer := true
+## Minimum unescorted wave at an undefended structure. Zero disables this call.
+@export var siege_answer_minions := 4
+## Minimum Voyager and tower odds to duel a lone escort.
+@export var escort_duel_odds := 1.2
 @export var split_answer_cover := 16.0
 @export var split_answer_range := 110.0
-## With no enemy Voyager within 9 m, it clears a wave of at least this many
+## With no nearby escort or favorable escort odds, it clears a wave of at least this many
 ## enemy minions (within 4 m of each other, never in an enemy tower's reach)
 ## with its damage abilities: with `wave_clear_mana` of its mana when the wave
 ## is at one of its towers, outnumbers its own minions there or is at a
 ## structure it was sent to answer; with `wave_clear_free_mana` anywhere else
 ## (above 1: only in those cases). 0 minions: off.
 @export var wave_clear_minions := 4
+## Minimum Voyager and tower odds to cast past an escort. Zero always saves the spell.
+@export var wave_clear_escort_odds := 1.3
 @export_range(0.0, 1.0) var wave_clear_mana := 0.4
 @export_range(0.0, 1.1) var wave_clear_free_mana := 0.6
 ## A tower that has turned on it with its damage ramp going (shot 2 or
@@ -359,6 +365,12 @@ static var _by_team := {}
 @export_range(0.0, 0.5) var bounty_nerve := 0.15
 
 
+@export_group("Learned policy")
+@export_range(0.0, 1.0) var learned_weight := 0.0
+@export var learned_odds_scale := 0.5
+@export_file("*.json") var learned_policy_path := "res://data/bot_fight_policy.json"
+
+
 static func get_rules() -> BotTuning:
 	if _cached == null:
 		_cached = load(PATH) as BotTuning if ResourceLoader.exists(PATH) else null
@@ -388,6 +400,7 @@ static func override_team(team: int, key: String, value: String) -> bool:
 	for property in rules.get_property_list():
 		if property.name == key and property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			match property.type:
+				TYPE_STRING: valid = key == "learned_policy_path" and value.begins_with("res://") and value.get_extension() == "json"
 				TYPE_BOOL: valid = value in ["true", "false", "1", "0"]
 				TYPE_INT: valid = value.is_valid_int()
 				TYPE_FLOAT: valid = value.is_valid_float() and is_finite(value.to_float())
@@ -406,8 +419,19 @@ static func _set_value(r: BotTuning, key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
-	if cur is bool:
+	if cur is String:
+		if key != "learned_policy_path" or not value.begins_with("res://") or value.get_extension() != "json":
+			return false
+		r.set(key, value)
+	elif cur is bool:
 		r.set(key, value in ["1", "true"])
 	else:
 		r.set(key, value.to_int() if cur is int else value.to_float())
 	return true
+
+@export_group("Prism Koi")
+@export var koi_rally_lead := 5.0
+@export var koi_join_radius := 25.0
+@export var koi_min_hp := 0.5
+@export var koi_danger_radius := 12.0
+@export var koi_far_detour := 25.0

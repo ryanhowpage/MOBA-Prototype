@@ -215,9 +215,9 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
-	var hauler := layout.world(layout.hauler_pit, Game.TEAM_BLUE)
-	_pit(parent, hauler, layout.hauler_pit_radius, "SALVAGE HAULER")
-	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": hauler, "hauler_radius": layout.hauler_pit_radius, "radius": layout.pit_radius}
+	# "hauler": this map has the Salvage Hauler, which docks at the drone pit
+	# in place of the drone pack once unlocked.
+	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": true, "radius": layout.pit_radius}
 
 	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
 	var camps: Array = []
@@ -243,6 +243,7 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	for spot in layout.koi_spots:
 		var c := _camp(parent, Vector3(spot.x, 0, spot.y), layout.koi_camp, false)
 		(c as PrismKoiCamp).river_width = layout.river_width
+		c.side = koi.size()  # Layout order: blue's river half, then red's.
 		koi.append(c)
 		camps.append(c)
 	result["koi"] = koi

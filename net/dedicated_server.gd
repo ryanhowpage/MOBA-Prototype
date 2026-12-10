@@ -258,7 +258,11 @@ signal disconnected
 ## 103: the draft state carries the whole turn order ("order") for the broadcast board.
 ## 104: The Drone Druid's reworked Q/R state.
 ## 105: Prism Koi river current and Wake Beacon state.
-const PROTOCOL_VERSION := 105
+## 106: tournament first pick and side swaps in the lobby state and rules.
+## 107 includes build and gameplay data fingerprints on player and spectator join.
+const PROTOCOL_VERSION := 107
+const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
+var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
 const COMBAT_TEXT_EVERY := 2
 const NODE_NAME := "DedicatedServer"
@@ -391,6 +395,7 @@ var _decisions: DecisionLog
 var record_replays := false
 var replay_dir := "user://replays"
 var _rec: ReplayRecorder = null
+var _orders: PlayerOrderLog
 var _rec_view := {}
 var _rec_effects: Array = []
 const RECORDER_ID := -1000
@@ -423,10 +428,14 @@ var _forced_start := false
 ## seat is a bot and the spectators watch the whole draft and match. Cleared
 ## when a player takes a seat and when the lobby comes back after the match.
 var _watch_bots := false
+## A Watch Bots series in progress: the next game starts on its own when the
+## lobby reopens, until the series is decided or a player takes a seat.
+var _watch_series := false
 var draft: Draft = null
 var _draft_dirty := false
 var _draft_sync_left := 0.0
-## Team that picks first in the next draft (alternates every match).
+var _eliminated_at := {}
+## First side for drafts that rotate between games.
 var _first_team := -1
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
@@ -528,6 +537,15 @@ var _private_key_seq := {}
 ## True once a whole private state has arrived (changed keys before it are
 ## kept but not shown).
 var _private_have_whole := false
+## A client can receive authoritative state between welcome and its first
+## rendered frame. Keep the latest snapshots and ordered presentation events
+## until ClientWorld has built its puppets and HUD.
+var last_props := {}
+var last_watch_state := {}
+var last_snapshot_tick := 0
+var _loading_events := []
+var _awaiting_world := false
+
 var last_roster: Array = []
 var final_match_seconds := 0.0
 var winner_team := -1
@@ -559,6 +577,36 @@ static func instance(tree: SceneTree) -> DedicatedServer:
 	return node
 
 
+func _reset_world_messages(awaiting: bool) -> void:
+	_awaiting_world = awaiting
+	last_props = {}
+	last_watch_state = {}
+	last_snapshot_tick = 0
+	_loading_events.clear()
+
+
+func _remember_world_event(event: StringName, args: Array) -> void:
+	# Bound transient effects for clients which never open a match scene.
+	if _loading_events.size() == 512:
+		_loading_events.pop_front()
+	_loading_events.append([event, args])
+
+
+## A changed-keys private packet can overtake the whole state. Only replay
+## private data once its required keys are available, just as _private does
+## for live signals. Public unit rows and the clock are independent.
+func catch_up_snapshot(receive: Callable) -> void:
+	if last_snapshot_tick > 0 or _private_have_whole:
+		receive.call(last_snapshot_tick, _snap_rows.values(), _private_whole if _private_have_whole else {})
+
+
+func finish_world_load() -> Array:
+	var events := _loading_events
+	_loading_events = []
+	_awaiting_world = false
+	return events
+
+
 ## True when this game is connected (or connecting) to a server as a client.
 func is_client() -> bool:
 	if replaying:
@@ -572,6 +620,7 @@ func is_client() -> bool:
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(port, max_players + max_spectators)
@@ -731,6 +780,8 @@ func attach_world(w) -> void:
 	_roster_left = 0.0
 	if not Game.match_ended.is_connected(_on_match_ended):
 		Game.match_ended.connect(_on_match_ended)
+	if not Game.team_eliminated.is_connected(_on_team_eliminated):
+		Game.team_eliminated.connect(_on_team_eliminated)
 	if not Game.unit_died.is_connected(_on_unit_died):
 		Game.unit_died.connect(_on_unit_died)
 	if not Game.fx.is_connected(_on_game_fx):
@@ -775,7 +826,7 @@ func attach_world(w) -> void:
 		_assign_champion(peer_id)
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
-	if record_replays:
+	if record_replays or _tournament():
 		_start_recording()
 	if record_decisions:
 		_start_decisions()
@@ -810,6 +861,10 @@ func _start_recording() -> void:
 	if not _rec.open(replay_dir, header, port):
 		_rec = null
 		return
+	if _tournament():
+		_orders = PlayerOrderLog.new()
+		if not _orders.open(_rec.path, header, comp.event_match):
+			_orders = null
 	_rec_view = _new_spectator("Replay", Time.get_ticks_msec())
 	_rec_effects = []
 	_send(RECORDER_ID, &"_lobby", [_lobby_state(RECORDER_ID)])
@@ -821,6 +876,16 @@ func _start_recording() -> void:
 
 
 func _stop_recording() -> void:
+	if _orders != null:
+		var order_path := _orders.path
+		_orders.close()
+		_orders = null
+		# The report ships independently in tournament phase 3B.
+		var report_script := "res://net/tournament_integrity_report.gd"
+		if ResourceLoader.exists(report_script):
+			var report = load(report_script)
+			if report != null:
+				report.write_report(order_path)
 	if _decisions != null:
 		_decisions.close()
 		_decisions = null
@@ -849,7 +914,11 @@ func _prune_replays() -> void:
 		return
 	var files := ReplayRecorder.list(replay_dir)
 	for f in files.slice(replay_keep):
-		DirAccess.remove_absolute(f.path)
+		if DirAccess.remove_absolute(f.path) == OK:
+			for extension in [".orders.jsonl", ".integrity.json"]:
+				var sidecar: String = f.path.get_basename() + extension
+				if FileAccess.file_exists(sidecar):
+					DirAccess.remove_absolute(sidecar)
 
 
 ## The server tick runs at the end of each frame (process_priority, set in
@@ -1077,6 +1146,8 @@ func _notice_everyone(text: String, color: Color) -> void:
 ## competition limits; referees (and the leader with no referee) at will.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pause(on: bool) -> void:
+	if _orders != null:
+		_log_player_order("pause", {"on": on})
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1114,6 +1185,8 @@ func rpc_pause(on: bool) -> void:
 ## a running, unpaused match; the rules are data/surrender_rules.tres.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_surrender(yes: bool) -> void:
+	if _orders != null:
+		_log_player_order("surrender", {"yes": yes})
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -1258,8 +1331,27 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		return
 	if (rules.has("spectator_delay") or rules.has("fearless") or rules.has("official")) and not _referees.has(peer_id):
 		return
+	var selection := rules.has("swap_sides") or rules.has("first_team")
+	if selection and (not _referees.has(peer_id) or not _tournament() or team_count() != 2):
+		return
+	if rules.has("first_team") and (not rules.first_team is int or rules.first_team not in [0, 1]):
+		return
+	if rules.get("draft", "") == Competition.FORMAT_TOURNAMENT and not _tournament():
+		for id in _peers.keys() + _spectators.keys():
+			if not _verified_builds.has(id):
+				_notice.rpc_id(peer_id, "Every participant needs the matching tournament build and game data.", DarkRelay.UI_LINE)
+				return
 	var previous_delay := spectator_delay
-	if comp.set_rules(rules):
+	var changed := comp.set_rules(rules)
+	if selection:
+		if is_same(rules.get("swap_sides"), true):
+			_swap_sides()
+			_notice_everyone("Sides swapped: %s is now Blue" % comp.display_name(0), DarkRelay.UI_LINE)
+			changed = true
+		if rules.has("first_team"):
+			comp.first_team = rules.first_team
+			changed = true
+	if changed:
 		if previous_delay != spectator_delay:
 			for message in _spec_queue:
 				message[0] += int((spectator_delay - previous_delay) * 1000.0)
@@ -1276,6 +1368,29 @@ func rpc_lobby_rules(rules: Dictionary) -> void:
 		_update_countdown()
 		_broadcast_lobby()
 		_notice_everyone("%s changed the match rules" % _sender_name(peer_id), DarkRelay.UI_LINE)
+
+
+func _swap_sides() -> void:
+	for sides in [_seats, comp.team_names, comp.series_wins, comp.used_voyagers, comp.pauses_used, comp.pause_seconds_used]:
+		var blue = sides[0]
+		sides[0] = sides[1]
+		sides[1] = blue
+	for player in _peers.values():
+		if player.team in [0, 1]:
+			player.team = 1 - player.team
+	for seat in _held_seats.values():
+		seat[0] = 1 - seat[0]
+
+
+func _draft_first_team() -> int:
+	if _tournament():
+		if team_count() == 3:
+			return 0
+		if comp.first_team >= 0:
+			return comp.first_team
+	if _first_team < 0:
+		_first_team = randi() % team_count()
+	return _first_team % team_count()
 
 
 ## Starts the series over (0-0). Lobby only, admins only.
@@ -1345,6 +1460,7 @@ func _on_peer_connected(peer_id: int) -> void:
 
 
 func _on_peer_disconnected(peer_id: int) -> void:
+	_verified_builds.erase(peer_id)
 	if _spectators.has(peer_id):
 		_spec_queue = _spec_queue.filter(func(message): return message[1] != peer_id)
 	_pending.erase(peer_id)
@@ -1369,6 +1485,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		return
 	var p: Dictionary = _peers[peer_id]
 	var champ = p.champ
+	if phase == PHASE_MATCH and _decisions != null and is_instance_valid(champ):
+		_decisions.had_leaver = true
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
 	if _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
@@ -1444,17 +1562,17 @@ func _lobby_state(peer_id: int) -> Dictionary:
 		"seats": rows, "leader": _leader, "you": peer_id,
 		"team": p.get("team", -1), "seat": p.get("seat", -1),
 		"countdown": _countdown, "in_match": phase == PHASE_MATCH,
+		"first_team": _draft_first_team() if _tournament() else -1,
 		"referee": _referees.has(peer_id), "comp": comp.state(), "admin": _is_admin(peer_id), "referees": _referee_names(),
 		"can_watch_bots": _may_watch_bots(peer_id), "watch_bots": _watch_bots}
 
 
 ## True if spectator `peer_id` may start a match of bots only (Watch Bots):
 ## the lobby has no player seated, and a referee (when one is online) is the
-## only one who can. Never in a tournament-format lobby.
+## only one who can. In a tournament-format lobby the bots run the
+## tournament draft (one ban at a time, reserves, fearless locks).
 func _may_watch_bots(peer_id: int) -> bool:
 	if phase != PHASE_LOBBY or _human_count() > 0 or not _spectators.has(peer_id):
-		return false
-	if comp.draft_format == Competition.FORMAT_TOURNAMENT:
 		return false
 	return _referees.is_empty() or _referees.has(peer_id)
 
@@ -1561,9 +1679,9 @@ func _update_countdown() -> void:
 		_forced_start = false
 	else:
 		_watch_bots = false
-	if _spectators.is_empty() or comp.draft_format == Competition.FORMAT_TOURNAMENT:
+	if _spectators.is_empty():
 		_watch_bots = false
-	if _tournament() and _human_count() < team_count() * seats_per_team():
+	if _tournament() and not _watch_bots and _human_count() < team_count() * seats_per_team():
 		if all_ready:
 			_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		_countdown = -1.0
@@ -1591,13 +1709,11 @@ func _lobby_process(delta: float) -> void:
 func _start_draft() -> void:
 	_countdown = -1.0
 	_forced_start = false
+	var bots_only := _watch_bots and _human_count() == 0
 	_watch_bots = false
-	if _tournament() and _human_count() != team_count() * seats_per_team():
+	if _tournament() and not bots_only and _human_count() != team_count() * seats_per_team():
 		_notice_everyone("Every seat must be filled for a tournament match", DarkRelay.UI_LINE)
 		return
-	if _first_team < 0:
-		_first_team = randi() % team_count()
-	_first_team %= team_count()
 	comp.on_draft_start()
 	var tournament: bool = comp.draft_format == Competition.FORMAT_TOURNAMENT
 	var use_spire: bool = current_map() == MatchSetup.MAP_SPIRE and not tournament
@@ -1605,12 +1721,12 @@ func _start_draft() -> void:
 	draft.tournament = tournament
 	draft.fearless = comp.fearless
 	draft.team_locks = comp.used_voyagers.duplicate(true)
-	var fixed_bases := tournament and current_map() == MatchSetup.MAP_DELTA
-	if fixed_bases:
+	var first := _draft_first_team()
+	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), first)
+	if tournament and team_count() == 3:
 		_first_team = 0
-	draft.setup(draft_rules, team_count(), seats_per_team(), ChampionSelect.find_champions(), _first_team)
-	if not fixed_bases:
-		_first_team = (_first_team + 1) % team_count()
+	elif not tournament or comp.first_team < 0:
+		_first_team = (first + 1) % team_count()
 	for id in _peers:
 		var p: Dictionary = _peers[id]
 		draft.set_human(p.team, p.seat, true, id, p.name)
@@ -1673,7 +1789,12 @@ func _pause_for_disconnect(player_name: String) -> void:
 	_notice_everyone(reason, DarkRelay.UI_LINE)
 
 
+func _on_team_eliminated(team: int, _by_team: int) -> void:
+	_eliminated_at[team] = Game.match_time
+
+
 func _begin_drafted_match() -> void:
+	_eliminated_at.clear()
 	_structure_damage = [{}, {}, {}]
 	_reactor_captures = [0, 0, 0]
 	_referee_result = false
@@ -1794,6 +1915,8 @@ func _build_tick_view() -> void:
 				row = _quantize_row(id, u)
 				_rows_now[id] = row
 			_team_view[t].append(u)
+	if _orders != null:
+		_orders.sample_visibility(_team_view, _units_by_id)
 
 
 ## Sends `peer_id` what its team can see: spawn and gone events (reliable),
@@ -3010,6 +3133,8 @@ func _on_match_ended(team: int) -> void:
 	# every client shows the same MVP.
 	var rows := MatchStats.summary_rows(team)
 	var duration := Game.match_time
+	if _decisions != null:
+		_decisions.close(team)
 	_last_result = [team, rows, duration]
 	for id in _peers:
 		_match_over.rpc_id(id, team, rows, draft_rules.results_time, duration)
@@ -3057,6 +3182,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 			"wins": comp.series_wins.duplicate(), "over": comp.series_over},
 		"pauses": {"used": comp.pauses_used.duplicate(), "seconds": comp.pause_seconds_used.duplicate()},
 		"teams": teams}
+	if comp.event_match != "":
+		result.event_match = comp.event_match
 	if current_map() == MatchSetup.MAP_DELTA:
 		var placement := [winner]
 		for t in team_count():
@@ -3068,6 +3195,7 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 		result.placement = placement
 		for t in team_count():
 			teams[t].reactor_captures = _reactor_captures[t]
+			teams[t].eliminated_at = _eliminated_at.get(t)
 			teams[t].cores_credited = 0
 		for defender in Game.eliminated:
 			var highest := 0.0
@@ -3109,6 +3237,11 @@ func _back_to_lobby() -> void:
 		p.loaded = false
 	for peer_id in _spectators:
 		_reset_spectator(_spectators[peer_id])
+	# A Watch Bots series plays on by itself until it is decided.
+	_watch_series = _watch_series and not comp.series_over and _human_count() == 0 and not _spectators.is_empty()
+	_watch_bots = _watch_series
+	if _watch_bots:
+		print("DedicatedServer: Watch Bots series continues (game %d)" % (comp.series_wins.reduce(func(a, b): return a + b, 0) + 1))
 	_update_countdown()
 	get_tree().reload_current_scene()
 
@@ -3133,6 +3266,7 @@ func _write_status() -> void:
 		"map": current_map(), "team_size": seats_per_team(), "protocol": PROTOCOL_VERSION,
 		"build": BuildInfo.label(), "pid": OS.get_process_id(), "started_at": _started_at,
 		"updated": int(Time.get_unix_time_from_system())}
+	status.event_match = comp.event_match
 	var written := file.store_string(JSON.stringify(status))
 	file.close()
 	if not written or DirAccess.rename_absolute(pending, status_file) != OK:
@@ -3240,7 +3374,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3253,7 +3387,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	if not _password_ok(peer_id, pw):
+	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
 	var seat := _free_seat_for_newcomer()
 	var held_name := _held_name_for(PlayerProfile.sanitize(player_name))
@@ -3295,7 +3429,7 @@ func rpc_hello(version: int, player_name := "", pw := "") -> void:
 ## Join as a spectator (the main menu's Spectate button). Same version check
 ## as rpc_hello; refused when every spectator slot is taken.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_spectate(version: int, player_name := "", pw := "") -> void:
+func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3308,7 +3442,7 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
-	if not _password_ok(peer_id, pw):
+	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
 	if _spectators.size() >= max_spectators:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
@@ -3330,6 +3464,19 @@ func rpc_spectate(version: int, player_name := "", pw := "") -> void:
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
 				_welcome_spectator(peer_id, true)
+
+
+func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
+	if TournamentFingerprint.matches(TournamentFingerprint.identity(), build, data_hash):
+		_verified_builds[peer_id] = true
+		return true
+	if not _tournament() or not comp.require_event_build:
+		return true
+	_reject.rpc_id(peer_id, "Tournament build or game data differs. Install the matching event build.")
+	get_tree().create_timer(0.5).timeout.connect(func() -> void:
+		if multiplayer.multiplayer_peer != null and multiplayer.get_peers().has(peer_id) and not _peers.has(peer_id) and not _spectators.has(peer_id):
+			multiplayer.multiplayer_peer.disconnect_peer(peer_id))
+	return false
 
 
 ## Checks a newcomer's password (Competition.check_password): refuses them
@@ -3553,6 +3700,7 @@ func rpc_lobby_start() -> void:
 			return
 		sp.tokens -= 1.0
 		_watch_bots = true
+		_watch_series = comp.series_length > 1 and not comp.series_over
 		_update_countdown()
 		_broadcast_lobby()
 		_notice_everyone("%s started a match of bots to watch" % sp.name, DarkRelay.UI_LINE)
@@ -3691,8 +3839,26 @@ func rpc_loaded() -> void:
 		_peers[peer_id].loaded = true
 
 
+## Log receipt before order validation (paused, throttled and otherwise rejected
+## requests still matter to the referee). Never record spectator or lobby traffic.
+func _log_player_order(order: String, args: Dictionary) -> void:
+	if _orders == null or phase != PHASE_MATCH or not is_server:
+		return
+	var peer := multiplayer.get_remote_sender_id()
+	if _peers.has(peer):
+		var player: Dictionary = _peers[peer]
+		var target_visible = null
+		if order == "attack":
+			var target = _units_by_id.get(args.target_id)
+			if is_instance_valid(target):
+				target_visible = target.team == player.team or (target.alive and Game.can_see(player.team, target))
+		_orders.record(peer, player.team, player.seat, order, args, Game.match_time, target_visible)
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_move(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("move", {"pos": pos})
 	var c = _order_champ(false)
 	if c != null and _ok_pos(pos):
 		c.order_move(_ground(pos))
@@ -3700,6 +3866,8 @@ func rpc_move(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_attack(target_id: int) -> void:
+	if _orders != null:
+		_log_player_order("attack", {"target_id": target_id})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3716,6 +3884,8 @@ func rpc_attack(target_id: int) -> void:
 ## picks up enemies in attack range on the way (Champion.order_attack_move).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_attack_move(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("attack_move", {"pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_attack_move(_ground(pos))
@@ -3723,6 +3893,8 @@ func rpc_attack_move(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stop() -> void:
+	if _orders != null:
+		_log_player_order("stop", {})
 	var c = _order_champ(false)
 	if c != null:
 		c.stop()
@@ -3730,6 +3902,8 @@ func rpc_stop() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+	if _orders != null:
+		_log_player_order("cast", {"key": key, "pos": pos, "shift_request": shift_request})
 	# A rejected shift also needs an acknowledgement, including while paused.
 	if is_server and shift_request > 0:
 		var peer_id := multiplayer.get_remote_sender_id()
@@ -3743,6 +3917,8 @@ func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
 ## Direction updates are disposable. The server still owns the release time.
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func rpc_charge_aim(key: String, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("charge_aim", {"key": key, "pos": pos})
 	var c = _order_champ(false)
 	if c != null and not key.is_empty() and c.charging_key == key and _ok_pos(pos):
 		c.update_charge_aim(_ground(pos))
@@ -3752,6 +3928,8 @@ func rpc_charge_aim(key: String, pos: Vector2) -> void:
 ## aimed at `pos`. Pressing it was an ordinary rpc_cast.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_release_charge(key: String, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("release_charge", {"key": key, "pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.charging_key == key:
 		c.release_charge(_ground(pos))
@@ -3760,6 +3938,8 @@ func rpc_release_charge(key: String, pos: Vector2) -> void:
 ## Use the held active at `index` in inventory.active_items().
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_active(index: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("use_active", {"index": index, "pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and index >= 0 and index < Shop.rules().max_active_items:
 		c.use_active(index, _ground(pos))
@@ -3767,6 +3947,8 @@ func rpc_use_active(index: int, pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_level_ability(key: String) -> void:
+	if _orders != null:
+		_log_player_order("level_ability", {"key": key})
 	var c = _order_champ()
 	if c != null and c.base_abilities.has(key):
 		c.order_level_ability(key)
@@ -3774,6 +3956,8 @@ func rpc_level_ability(key: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_talent(index: int) -> void:
+	if _orders != null:
+		_log_player_order("pick_talent", {"index": index})
 	var c = _order_champ()
 	if c != null:
 		c.order_pick_talent(index)
@@ -3782,6 +3966,8 @@ func rpc_pick_talent(index: int) -> void:
 ## Spends a leftover skill point on a stat (data/stat_points.tres).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_stat_point(index: int) -> void:
+	if _orders != null:
+		_log_player_order("stat_point", {"index": index})
 	var c = _order_champ()
 	if c != null:
 		c.order_stat_point(index)
@@ -3790,6 +3976,8 @@ func rpc_stat_point(index: int) -> void:
 ## Takes stat `index` (0 or 1) offered by the last Forge Core.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_forge_pick(index: int) -> void:
+	if _orders != null:
+		_log_player_order("forge_pick", {"index": index})
 	var c = _order_champ()
 	if c != null and index >= 0 and index < 2:
 		c.order_forge_pick(index)
@@ -3799,6 +3987,8 @@ func rpc_forge_pick(index: int) -> void:
 ## as a notice when it didn't work.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_interact() -> void:
+	if _orders != null:
+		_log_player_order("interact", {})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3813,6 +4003,8 @@ func rpc_interact() -> void:
 ## Answers with a notice if it didn't start.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_team_buff(index: int) -> void:
+	if _orders != null:
+		_log_player_order("team_buff", {"index": index})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3828,6 +4020,8 @@ func rpc_team_buff(index: int) -> void:
 ## line ("" when it fired), as the HUD does offline.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_relic_active() -> void:
+	if _orders != null:
+		_log_player_order("relic_active", {})
 	var c = _order_champ()
 	if c == null:
 		return
@@ -3840,6 +4034,8 @@ func rpc_relic_active() -> void:
 ## first Relay gate win.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_pick_relic(index: int) -> void:
+	if _orders != null:
+		_log_player_order("pick_relic", {"index": index})
 	var c = _order_champ()
 	if c != null and c.relic_choice_pending:
 		c.order_pick_relic(index)
@@ -3847,6 +4043,8 @@ func rpc_pick_relic(index: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_ward(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("place_ward", {"pos": pos})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_place_ward(_ground(pos))
@@ -3854,6 +4052,8 @@ func rpc_place_ward(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_place_null_buoy(pos: Vector2, item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("place_null_buoy", {"pos": pos, "item_id": item_id})
 	var c = _order_champ()
 	if c != null and _ok_pos(pos):
 		c.order_place_null_buoy(_ground(pos), item_id)
@@ -3864,6 +4064,8 @@ func rpc_place_null_buoy(pos: Vector2, item_id: String) -> void:
 ## destination) and answers with a notice if it didn't start.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_base_teleport(pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("base_teleport", {"pos": pos})
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos):
 		return
@@ -3876,6 +4078,8 @@ func rpc_base_teleport(pos: Vector2) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_recall() -> void:
+	if _orders != null:
+		_log_player_order("recall", {})
 	var c = _order_champ()
 	if c != null:
 		c.start_recall()
@@ -3883,6 +4087,8 @@ func rpc_recall() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_buy(item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("buy", {"item_id": item_id})
 	var c = _order_champ()
 	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
 		c.order_buy(item_id)
@@ -3890,6 +4096,8 @@ func rpc_buy(item_id: String) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_sell(slot: int) -> void:
+	if _orders != null:
+		_log_player_order("sell", {"slot": slot})
 	var c = _order_champ()
 	if c != null and slot >= 0 and slot <= Inventory.WARD_SLOT:
 		c.order_sell(slot)
@@ -3898,6 +4106,8 @@ func rpc_sell(slot: int) -> void:
 ## Number key on a consumable's slot: drink one.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_consumable(item_id: String) -> void:
+	if _orders != null:
+		_log_player_order("use_consumable", {"item_id": item_id})
 	var c = _order_champ()
 	if c != null and item_id.length() <= MAX_ITEM_ID_LENGTH:
 		c.order_use_consumable(item_id)
@@ -3906,6 +4116,8 @@ func rpc_use_consumable(item_id: String) -> void:
 ## Dragging an item on the item bar: swap two item slots (0-5).
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_swap_slots(a: int, b: int) -> void:
+	if _orders != null:
+		_log_player_order("swap_slots", {"a": a, "b": b})
 	var c = _order_champ()
 	if c != null and a >= 0 and b >= 0 and a < Inventory.ITEM_SLOTS and b < Inventory.ITEM_SLOTS:
 		c.order_swap_slots(a, b)
@@ -3913,6 +4125,8 @@ func rpc_swap_slots(a: int, b: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_undo() -> void:
+	if _orders != null:
+		_log_player_order("undo", {})
 	var c = _order_champ()
 	if c != null:
 		c.order_undo()
@@ -3997,6 +4211,7 @@ func _clear_client_state() -> void:
 	watch_ready = false
 	lobby = {}
 	draft_state = {}
+	_reset_world_messages(false)
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
@@ -4017,10 +4232,11 @@ func _on_connected() -> void:
 		if server != null:
 			server.set_timeout(PEER_TIMEOUT_LIMIT, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MS)
 	connected_to_server.emit()
+	var fingerprint := TournamentFingerprint.identity()
 	if want_spectate:
-		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
+		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
 	else:
-		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password)
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -4136,6 +4352,8 @@ func rpc_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) 
 ## team only (_on_ping_placed). Dead players can ping too.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_ping(type: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("ping", {"type": type, "pos": pos})
 	if not is_server or phase != PHASE_MATCH or Game.game_over:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -4154,6 +4372,8 @@ func rpc_ping(type: int, pos: Vector2) -> void:
 ## server says why if the spell did nothing.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_use_spell(index: int, pos: Vector2) -> void:
+	if _orders != null:
+		_log_player_order("use_spell", {"index": index, "pos": pos})
 	var c = _order_champ()
 	if c == null or not _ok_pos(pos) or index < 0 or index >= c.spells.size():
 		return
@@ -4175,6 +4395,7 @@ func _lobby(info: Dictionary) -> void:
 		my_champ_id = 0
 		watch_ready = false
 		draft_state = {}
+		_reset_world_messages(false)
 		known_units.clear()
 		_snap_rows.clear()
 		_private_whole = {}
@@ -4202,6 +4423,7 @@ func _draft(state: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _welcome(champ_id: int, team: int) -> void:
 	# A new match (first join, or the server restarted): drop the old one's units.
+	_reset_world_messages(true)
 	known_units.clear()
 	_snap_rows.clear()
 	_private_whole = {}
@@ -4245,6 +4467,7 @@ func _gone(ids: PackedInt32Array) -> void:
 ## messages; each holds whole rows. `me` is empty except in private updates.
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _snapshot(tick: int, packed: PackedByteArray) -> void:
+	last_snapshot_tick = tick
 	if sim_jitter_ms > 0.0:
 		# Testing only (--sim-jitter=MS): hand the snapshot on after a random
 		# delay, like packets crossing the internet, to check smoothing.
@@ -4350,6 +4573,7 @@ func _private_full(me: Dictionary) -> void:
 ## Spectators: the clock, knocked out teams and pool gold (_watch_state).
 @rpc("authority", "call_remote", "unreliable_ordered")
 func _watch(state: Dictionary) -> void:
+	last_watch_state = state
 	watch_received.emit(state)
 
 
@@ -4361,6 +4585,8 @@ func _roster(msg: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _effects(effects: Array) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"effects", [effects])
 	effects_received.emit(effects)
 
 
@@ -4368,21 +4594,28 @@ func _effects(effects: Array) -> void:
 ## the last-hit gold cue never goes missing.
 @rpc("authority", "call_remote", "reliable")
 func _combat_text_rpc(data: PackedInt32Array) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"combat_text", [data])
 	combat_text_received.emit(data)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _died(victim_id: int, killer_id: int, shutdown: int) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"died", [victim_id, killer_id, shutdown])
 	unit_died.emit(victim_id, killer_id, shutdown)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _props(props: Dictionary) -> void:
+	last_props = props
 	props_received.emit(props)
 
 
 @rpc("authority", "call_remote", "reliable")
 func _notice(text: String, color: Color) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"notice", [text, color])
 	notice_received.emit(text, color)
 
 
@@ -4396,6 +4629,8 @@ func _surrender_state(state: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"ping", [type, Vector3(pos.x, 0.0, pos.y), sender, label])
 	ping_received.emit(type, Vector3(pos.x, 0.0, pos.y), sender, label)
 
 

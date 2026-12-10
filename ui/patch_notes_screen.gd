@@ -3,15 +3,8 @@ extends Control
 ## "Patch notes", opened from the main menu: every change to the game in one
 ## scrolling list, newest at the top. Fits 1280x720 and up.
 ##
-## The notes are data, not code: data/patch_notes.json holds one entry per
-## merged pull request on main (rebuild it with
-## tools/patch_notes_from_git.py). A BETA client also has
-## data/patch_notes_beta.json, one entry per BETA build, shown first under
-## its own DEV heading. Only the DEV client (BuildChannel.is_dev) shows them. Each entry is
-## {"pr": 128, "build": "e5b0a01", "date": "2026-11-29", "commit": "a617d67",
-##  "title": "...", "notes": ["...", ...]}; every key but "title" is optional.
-## Entries are sorted newest first by date, then by PR number. Pure
-## presentation: nothing here touches a match. Back or Esc closes it.
+## Main and DEV keep their own histories. Each date has one collapsible card;
+## its note labels are built the first time the card opens.
 
 signal closed
 
@@ -25,8 +18,11 @@ const COL_BETA := Color(1.0, 0.7, 0.42)
 
 ## The list's scroll box (tests scroll it).
 var scroll: ScrollContainer
-## The entries shown, in order: [{section: "beta" | "main", entry: Dictionary}].
+## Cards in display order, with the source entries and controls for each day.
 var shown: Array = []
+var _subjects := {}
+var _names_by_prefix := {}
+var _pr_marker := RegEx.new()
 var _list: VBoxContainer
 var _back: Button
 
@@ -34,10 +30,11 @@ var _back: Button
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_pr_marker.compile(r"(?i)\s*\((?:PR\s*)?#\d+\)|\b(?:through|PR)\s+#\d+")
 	_build()
 	# Only the DEV client shows the DEV notes; the main client's own notes
 	# already sum up what DEV brought to main.
-	var beta := load_entries(BETA_FILE) if BuildChannel.is_dev() else []
+	var beta := load_entries(BETA_FILE).filter(_has_dev_notes) if BuildChannel.is_dev() else []
 	var main := load_entries(MAIN_FILE)
 	if not beta.is_empty():
 		_section("DEV BUILD: Nebula-Touched test client", COL_BETA)
@@ -172,22 +169,128 @@ func _section(text: String, col: Color) -> void:
 
 
 func _add_entries(entries: Array, section: String) -> void:
-	var day := ""
-	var box: VBoxContainer
-	for e in entries:
-		var date := str(e.get("date", ""))
-		if box == null or date != day:
-			day = date
-			if date != "":
-				var d := DarkRelay.label(nice_date(date), 16, COL_DIM)
-				_list.add_child(d)
-			box = _add_day_panel(section)
-		var notes: Array = e.get("notes", [])
-		for note in ([e["title"]] if notes.is_empty() else notes):
-			var bullet := DarkRelay.label("•  " + str(note), 15, COL_DIM)
-			bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			box.add_child(bullet)
-		shown.append({"section": section, "entry": e})
+	var days := {}
+	for entry in entries:
+		var date := str(entry.get("date", ""))
+		if not days.has(date):
+			days[date] = []
+		days[date].append(entry)
+	for date in days:
+		var box := _add_day_panel(section)
+		var header := Button.new()
+		header.toggle_mode = true
+		header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		header.text = nice_date(date) if date != "" else "Undated Changes"
+		header.custom_minimum_size.y = 36
+		box.add_child(header)
+		var body := VBoxContainer.new()
+		box.add_child(body)
+		body.hide()
+		var card := {"section": section, "date": date, "entries": days[date], "header": header, "body": body}
+		header.toggled.connect(_toggle_day.bind(card))
+		shown.append(card)
+		if shown.size() == 1:
+			header.button_pressed = true
+
+
+func _toggle_day(open: bool, card: Dictionary) -> void:
+	var body: VBoxContainer = card.body
+	if open and not body.has_meta("built"):
+		body.set_meta("built", true)
+		var sections := _day_sections(card.entries, card.section == "beta")
+		for group in ["New", "Voyagers", "Items", "Systems"]:
+			var headings: Dictionary = sections[group]
+			if headings.is_empty():
+				continue
+			body.add_child(_bold(group, 17, DarkRelay.UI_LINE))
+			var ordered := headings.keys()
+			if ordered.has(""):
+				ordered.erase("")
+				ordered.push_front("")
+			for heading in ordered:
+				if heading != "":
+					body.add_child(_bold(heading, 15, Color(0.92, 0.94, 1.0)))
+				for note in headings[heading]:
+					var bullet := DarkRelay.label("•  " + note, 15, COL_DIM)
+					bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+					body.add_child(bullet)
+	body.visible = open
+
+
+func _clean_note(raw: Variant) -> String:
+	return _pr_marker.sub(str(raw), "", true).strip_edges().replace("  ", " ").replace(" :", ":")
+
+
+func _has_dev_notes(entry: Dictionary) -> bool:
+	for raw in entry.get("notes", []):
+		if not _clean_note(raw).is_empty():
+			return true
+	return false
+
+
+## Structured release headings win. For older per-build notes only use an
+## identifiable subject at the beginning of the line or a single-subject title.
+func _day_sections(entries: Array, dev: bool) -> Dictionary:
+	var sections := {"New": {}, "Voyagers": {}, "Items": {}, "Systems": {}}
+	var seen := {}
+	for entry in entries:
+		var group := str(entry.get("group", ""))
+		var heading := str(entry.get("heading", ""))
+		var title := str(entry.get("title", ""))
+		var notes: Array = entry.get("notes", [])
+		if notes.is_empty() and not dev:
+			notes = [title]
+		for raw in notes:
+			var note := _clean_note(raw)
+			if note.is_empty() or seen.has(note):
+				continue
+			seen[note] = true
+			var section := "New" if group.begins_with("New") else group
+			var subject := heading
+			if group.is_empty():
+				subject = _legacy_subject(note)
+				if subject.is_empty() and not title.contains(",") and not title.contains(" and "):
+					subject = _legacy_subject(title)
+				section = _subjects.get(subject, "Systems")
+				if note.to_lower().begins_with("new voyager:") or note.to_lower().begins_with("new item:") or note.to_lower().begins_with("new mechanic:"):
+					section = "New"
+			if not sections.has(section):
+				section = "Systems"
+			if not sections[section].has(subject):
+				sections[section][subject] = []
+			sections[section][subject].append(note)
+	return sections
+
+
+func _legacy_subject(line: String) -> String:
+	if _subjects.is_empty():
+		for data in ChampionSelect.find_champions():
+			_subjects[data.display_name] = "Voyagers"
+		for item in Shop.all_items():
+			_subjects[item.display_name] = "Items"
+		for name: String in _subjects:
+			var first := name.left(1).to_lower()
+			if not _names_by_prefix.has(first):
+				_names_by_prefix[first] = []
+			_names_by_prefix[first].append(name)
+	var lower := line.to_lower()
+	var found := ""
+	for subject: String in _names_by_prefix.get(lower.left(1), []):
+		if subject.length() <= found.length() or not lower.begins_with(subject.to_lower()):
+			continue
+		if lower.substr(subject.length(), 1) in ["", " ", ":", "'", "’", ","]:
+			found = subject
+	return found
+
+
+## A bold label for a group or heading line.
+func _bold(text: String, font_size: int, col: Color) -> Label:
+	var l := DarkRelay.label(text, font_size, col)
+	var fv := FontVariation.new()
+	fv.base_font = l.get_theme_font("font")
+	fv.variation_embolden = 0.9
+	l.add_theme_font_override("font", fv)
+	return l
 
 
 func _add_day_panel(section: String) -> VBoxContainer:
@@ -200,7 +303,5 @@ func _add_day_panel(section: String) -> VBoxContainer:
 	box.add_theme_constant_override("separation", 4)
 	p.add_child(box)
 
-	if section == "beta":
-		box.add_child(DarkRelay.label("DEV BUILD", 12, Color(accent, 0.85)))
 	_list.add_child(p)
 	return box

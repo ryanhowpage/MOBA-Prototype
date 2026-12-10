@@ -51,6 +51,7 @@ var _seen_economy := {} # Enemy Voyager id -> last visible level and earned gold
 ## fewer enemies than a defend call needs are at, with no ally Voyager near
 ## it, and the bots sent there (outside any squad).
 var split_structure = null
+var minion_siege := false
 var split_answerers: Array = []
 
 
@@ -106,25 +107,36 @@ func update(bots: Array) -> void:
 ## healthy bots within tune.split_answer_range, one per enemy there and at
 ## most two (never one hitting a monster, nor the jungle bot before
 ## full_group_minute), taking them out of the squad only while it keeps two
-## members and isn't fighting at its objective.
+## members and isn't fighting at its objective. Without a Voyager push, one
+## defender answers the largest qualifying wave at an uncovered structure.
 func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 	split_structure = null
+	minion_siege = false
 	if not tune.split_answer:
 		split_answerers.clear()
 		return
 	var best = null
 	var best_n := 0
-	var foes := Game.visible_enemies_of(team).filter(func(e): return e.is_champion and e.alive)
+	var best_minions := 0
+	var foes := Game.visible_enemies_of(team).filter(func(e): return e.alive and (e.is_champion or (tune.siege_answer_minions > 0 and e is Minion)))
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.is_structure and u.team == team and u.targetable) or u is FountainTurret:
 			continue
 		if objective == "defend_structure" and target_structure == u:
 			continue
 		var n := 0
+		var minions := 0
 		for e in foes:
-			if Game.flat_dist(e.global_position, u.global_position) <= 12.0:
+			if Game.flat_dist(e.global_position, u.global_position) > 12.0:
+				continue
+			if e.is_champion:
 				n += 1
-		if n == 0 or n <= best_n:
+			else:
+				minions += 1
+		if n == 0:
+			if best_n > 0 or minions < tune.siege_answer_minions or minions <= best_minions:
+				continue
+		elif n <= best_n:
 			continue
 		var covered := false
 		for c in Game.units:
@@ -135,16 +147,21 @@ func _pick_split_answer(bots: Array, tune: BotTuning) -> void:
 		if not covered:
 			best = u
 			best_n = n
+			best_minions = minions
 	if best == null:
 		split_answerers.clear()
 		return
 	split_structure = best
+	minion_siege = best_n == 0
 	var keep := []
 	for c in split_answerers:
 		if is_instance_valid(c) and c.alive and c.hp >= c.max_hp * tune.squad_min_hp * 0.6 and c.carried_cell == null:
 			keep.append(c)
+	var want := clampi(best_n, 1, 2)
+	if minion_siege and keep.size() > want:
+		keep.sort_custom(func(a, b): return Game.flat_dist(a.global_position, best.global_position) < Game.flat_dist(b.global_position, best.global_position))
+		keep = keep.slice(0, want)
 	split_answerers = keep
-	var want := mini(best_n, 2)
 	if split_answerers.size() >= want:
 		return
 	var squad_alive := alive_members()
@@ -232,6 +249,12 @@ func _pick_objective(tune: BotTuning) -> void:
 					if d > best_d:
 						best_d = d
 						pos = structure.global_position
+	# An allied wave can use a short opening before a neutral objective.
+	elif _pick_fight_wave(tune):
+		if _pick_defense(tune):
+			objective = "defend_structure"
+		else:
+			objective = "push"
 	elif is_instance_valid(ts.hauler) and (_alive_count(team, tune) > _alive_count(1 - team, tune) or (ts.hauler.hp < ts.hauler.max_hp and Game.can_see(team, ts.hauler))):
 		objective = "hauler"
 		pos = ts.hauler.global_position
@@ -310,6 +333,61 @@ func team_size() -> int:
 		if is_instance_valid(u) and u.is_champion and u.team == team:
 			n += 1
 	return n
+
+
+## Prefer an allied wave within reach of the next structure after a fight.
+## Use only visible defenders and our own champions' recent combat marks.
+func _pick_fight_wave(tune: BotTuning) -> bool:
+	if Game.team_count != 2:
+		return false
+	var ahead := _alive_count(team, tune) > _alive_count(1 - team, tune)
+	var best_distance := INF
+	var best_lane = null
+	var best_target = null
+	for l in Game.lanes:
+		var target = _front_structure(l)
+		if target == null:
+			continue
+		var wave = null
+		var distance := INF
+		for u in Game.units:
+			if not (u is Minion and u.alive and u.team == team and u.lane == l):
+				continue
+			var d := Game.flat_dist(u.global_position, target.global_position)
+			if d <= tune.siege_range * 2.0 and d < distance:
+				distance = d
+				wave = u
+		if wave == null or distance >= best_distance:
+			continue
+		var allies := 0
+		var fought := false
+		for c in Game.units:
+			if not (c is Champion and c.alive and c.team == team and c.hp >= c.max_hp * tune.squad_min_hp):
+				continue
+			if Game.flat_dist(c.global_position, wave.global_position) > tune.siege_range:
+				continue
+			allies += 1
+			for attacker in c.assist_marks:
+				if is_instance_valid(attacker) and attacker.team != team and Game.match_time - float(c.assist_marks[attacker]) <= tune.push_hold_seconds:
+					fought = true
+		if allies < 2 or not (ahead or fought):
+			continue
+		var defenders := 0
+		for e in Game.visible_enemies_of(team):
+			if e.is_champion and e.alive and minf(Game.flat_dist(e.global_position, wave.global_position), Game.flat_dist(e.global_position, target.global_position)) <= tune.siege_range:
+				defenders += 1
+		if allies > defenders:
+			best_distance = distance
+			best_lane = l
+			best_target = target
+	if best_lane == null:
+		return false
+	if best_lane != push_lane or best_target != target_structure:
+		_push_since = Game.match_time
+	push_lane = best_lane
+	target_structure = best_target
+	pos = best_target.global_position
+	return true
 
 
 ## True (and sets the lane and target) when the team should group to push.

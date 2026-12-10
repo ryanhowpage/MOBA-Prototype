@@ -54,6 +54,25 @@ static func spell_mult(u) -> float:
 	return maxf(1.0, rules().spell_crit_base + bonus)
 
 
+## Share of crit damage `target` still takes: 1 minus the cut of a held
+## "crit_guard" item (Hullplate Armor), else 1.
+static func taken_mult(target) -> float:
+	if target == null or not is_instance_valid(target) or not ("inventory" in target) or target.inventory == null:
+		return 1.0
+	var it = target.inventory.find_effect("crit_guard")
+	return 1.0 - clampf(float(it.param("crit_damage_cut", 0.3)), 0.0, 1.0) if it != null else 1.0
+
+
+## Multiplier of `u`'s attack crit landing on `target` (crit guard applied;
+## a crit never deals less than a normal hit).
+static func attack_mult_on(u, target) -> float:
+	return maxf(1.0, attack_mult(u) * taken_mult(target))
+
+
+static func spell_mult_on(u, target) -> float:
+	return maxf(1.0, spell_mult(u) * taken_mult(target))
+
+
 ## Average attack damage multiplier, crits included (bots use it to judge
 ## trades and kills): 1 + chance x (multiplier - 1).
 static func expected_attack_mult(u) -> float:

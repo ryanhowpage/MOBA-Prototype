@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import runpy
 import tempfile
@@ -24,22 +26,24 @@ class LobbyTests(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 
-    def write_status(self, port, age=0, players=0):
+    def write_status(self, port, age=0, players=0, **fields):
         row = dict(port=port, name=f"Match {port - 7779}", phase="lobby", players=players, spectators=0,
                    max_players=10, map="prime", team_size=5, protocol=89, build="test",
-                   started_at=1234, updated=time.time() - age)
+                   started_at=1234, updated=time.time() - age, **fields)
         (self.dir / f"{port}.json").write_text(json.dumps(row))
 
-    def query(self, body=None):
+    def query(self, body=None, auth=""):
         conn = HTTPConnection(*self.server.server_address)
         conn.request("GET" if body is None else "POST", "/v1/matches", json.dumps(body),
-                     {"Content-Type": "application/json"})
+                     {"Content-Type": "application/json", "Authorization": auth})
         response = conn.getresponse()
         result = response.status, json.loads(response.read())
         conn.close()
         return result
 
     def test_listing(self):
+        self.write_status(7777, event_match="delta-cup-2027:PI")
+        self.assertEqual(self.query()[1]["matches"][0]["event_match"], "delta-cup-2027:PI")
         self.write_status(7782, age=11)
         self.assertEqual([m["name"] for m in self.query()[1]["matches"]], ["Match 1"])
 
@@ -70,7 +74,37 @@ class LobbyTests(unittest.TestCase):
         with self.assertRaises(module["Refusal"]):
             self.lobby.create({"map": "delta", "team_size": 3})
 
+    def test_event_key(self):
+        event = dict(map="prime", team_size=5, event_match="delta-cup-2027:US1", first_team=1,
+                     password="test-player-secret", admin_password="test-ref-secret")
+        auth = "Bearer test-event-secret"
+        self.assertEqual(self.query(event, auth)[0], 403)
+        self.lobby.event_key = b"test-event-secret"
+        self.assertEqual(self.query(event)[0], 403)
+        self.assertEqual(self.query(event, "Bearer incorrect")[0], 403)
+        self.lobby.rate_limit("127.0.0.1")
+
+        def systemctl(args, **kwargs):
+            if "start" in args:
+                self.write_status(7781)
+            return module["subprocess"].CompletedProcess(args, 3 if "is-active" in args else 0)
+
+        log = io.StringIO()
+        with patch("subprocess.run", side_effect=systemctl), contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            self.assertEqual(self.query(event, auth)[0], 200)
+        env = (self.dir / "7781.env").read_text().splitlines()
+        self.assertIn('EVENT_MATCH="delta-cup-2027:US1"', env)
+        self.assertIn('FIRST_TEAM="1"', env)
+        for secret in (event["password"], event["admin_password"], "test-event-secret"):
+            self.assertNotIn(secret, log.getvalue())
+
     def test_invalid_event_options(self):
+        for value in ("", "x" * 41, "bad/name", "bad\\n", 1):
+            with self.assertRaises(module["Refusal"]):
+                self.lobby.create(dict(map="prime", team_size=5, event_match=value))
+        for map_id, first in (("delta", 0), ("prime", 2), ("spire", -1), ("prime", True)):
+            with self.assertRaises(module["Refusal"]):
+                self.lobby.create(dict(map=map_id, team_size=3, first_team=first))
         for key, value in [("spectator_delay", 601), ("spectator_delay", True), ("spectator_delay", -1), ("official", 1), ("series", True), ("series", 2), ("tournament", 1), ("fearless", "yes"),
                            ("team_names", ["A", 2]), ("password", "line\nbreak"), ("admin_password", False)]:
             with self.subTest(key=key, value=value), self.assertRaises(module["Refusal"]):

@@ -3227,7 +3227,7 @@ func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
 	shot.crit = Crits.roll_attack(self, t)
 	var damage := _attack_damage_against(t) * p.second_shot_share
 	if shot.crit:
-		damage *= Crits.attack_mult(self)
+		damage *= Crits.attack_mult_on(self, t)
 	shot.setup(self, t, damage, projectile_speed, data.color_tint.lightened(0.3))
 	shot.damage_type = attack_damage_type
 	shot.follow_up = true

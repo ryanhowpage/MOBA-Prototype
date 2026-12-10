@@ -52,6 +52,8 @@ var _winner := -1
 var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
+var _koi_log: Array = []
+var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
 var _contested := {}             # objective spawn key -> true
 var _objective_alive_samples := 0
@@ -98,6 +100,7 @@ var _trace_next := 0.0
 ## Voyagers alive (two-team maps): what the team with the numbers does.
 var _trace_adv := 0.0
 ## Pushing: structures (towers, lane gates, core) each team lost, and when the first fell.
+var _towers_lost := [0, 0, 0]
 var _structures_lost := [0, 0, 0]
 var _first_structure := -1.0
 ## Fight quality: champion kills as {t, team (the killer's), pos}, structure
@@ -158,9 +161,10 @@ func _ready() -> void:
 			if not BotTuning.override(kv.get_slice("=", 0), kv.get_slice("=", 1)):
 				print("SIM: unknown tuning value " + kv)
 	for flag in team_flags:
-		var team_text := flag.get_slice(":", 0)
-		var kv := flag.get_slice(":", 1)
-		var valid := flag.count(":") == 1 and kv.count("=") == 1 and team_text.is_valid_int()
+		var split_at := flag.find(":")
+		var team_text := flag.left(split_at)
+		var kv := flag.substr(split_at + 1)
+		var valid := split_at > 0 and kv.count("=") == 1 and team_text.is_valid_int()
 		if not valid or not BotTuning.override_team(team_text.to_int(), kv.get_slice("=", 0), kv.get_slice("=", 1)):
 			push_error("Invalid --tune-team override: " + flag)
 			get_tree().quit(1)
@@ -207,6 +211,8 @@ func _start() -> void:
 		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
+		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
 	var decisions: DecisionLog
 	if _decision_path != "":
@@ -235,7 +241,7 @@ func _start() -> void:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	if decisions != null:
-		decisions.close()
+		decisions.close(_winner)
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
@@ -288,6 +294,8 @@ func _on_unit_died(u, killer) -> void:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
 	if u.is_structure and u.team >= 0 and u.team < 3:
+		if u is Tower:
+			_towers_lost[u.team] += 1
 		_structures_lost[u.team] += 1
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
@@ -333,6 +341,8 @@ func _on_unit_died(u, killer) -> void:
 				_tower_deaths += 1
 				break
 	elif u.is_monster and kc != null:
+		if _first_camp < 0.0 and not (u is SalvageDrone):
+			_first_camp = Game.match_time
 		_monsters[kc] = int(_monsters.get(kc, 0)) + 1
 		if u is SalvageDrone:
 			_drone_kills[kc.team] += 1
@@ -611,6 +621,9 @@ func _report(wall_s: float) -> String:
 		"rosters": _rosters(),
 		"inventories": _inventories(),
 		"kills": _kills.slice(0, nt),
+		"koi_log": _koi_log,
+		"first_camp_kill_s": _first_camp,
+		"kill_times": _kill_log.map(func(k): return snappedf(k.t, 1.0)),
 		"deaths_by": deaths_by,
 		"stray_credited": _stray_credited.slice(0, nt),
 		"skirmishes": _fights.size(),
@@ -630,6 +643,7 @@ func _report(wall_s: float) -> String:
 		"jungle_time": _jungle_time,
 		"activity_pct": _activity_pct(),
 		"reactor_captures": Game.reactor().captures.slice(0, nt) if Game.reactor() != null else [],
+		"towers_lost": _towers_lost.slice(0, nt),
 		"structures_lost": _structures_lost.slice(0, nt),
 		"first_structure_min": snappedf(_first_structure / 60.0, 0.1) if _first_structure >= 0.0 else -1,
 		"structures_left": structures_left,

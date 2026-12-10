@@ -23,7 +23,7 @@ extends RefCounted
 ## of the picks.
 ## Every champion can be in the draft once: picked by one seat, or banned.
 ## Bots lock after `rules.bot_pick_delay`. A team with no humans bans too
-## (outside tournament drafts), after `rules.bot_ban_delay`, one of the
+## (in a tournament draft only when every seat is a bot), after `rules.bot_ban_delay`, one of the
 ## `rules.bot_ban_top` strongest free Voyagers by the learned sim strength.
 ## When a timer runs out, a human's hovered champion is used if it is still
 ## free, else a random free one (bans are skipped instead).
@@ -487,7 +487,9 @@ func _enter_final() -> void:
 ## Queues a lock for every open slot of this turn that a bot plays. `now`
 ## makes them act at once (a player just left mid-turn).
 func _plan_bots(now: bool) -> void:
-	if tournament:
+	# A tournament draft waits on its players; only an all-bot one (Watch
+	# Bots, for spectators) lets the bots ban and pick.
+	if tournament and _any_human():
 		return
 	for slot in turns[turn].slots:
 		if not _slot_open(slot) or _slot_is_human(slot):
@@ -550,6 +552,15 @@ func _ban_seat(team: int, ban: int) -> int:
 		if seats[team][s].human:
 			humans.append(s)
 	return -1 if humans.is_empty() else humans[ban % humans.size()]
+
+
+## True if any seat on any team is a player.
+func _any_human() -> bool:
+	for row in seats:
+		for seat in row:
+			if seat.human:
+				return true
+	return false
 
 
 func _slot_is_human(slot: Dictionary) -> bool:
@@ -647,8 +658,9 @@ func _bot_choice(team: int) -> ChampionData:
 	var fresh: Array = []
 	var any: Array = []
 	for c in pool:
-		# Never take a Voyager a teammate is hovering.
-		if not is_free(c) or _hovered_on(team, c):
+		# Never take a Voyager a teammate is hovering, or one the team
+		# played earlier in a fearless series.
+		if not is_free(c) or _hovered_on(team, c) or _locked(team, c):
 			continue
 		any.append(c)
 		if not have.has(c.champion_class):

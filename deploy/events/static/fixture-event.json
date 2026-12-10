@@ -1,0 +1,1169 @@
+{
+  "public": {
+    "event": "fixture-cup",
+    "name": "The Delta Cup",
+    "phase": "stage2",
+    "updated_at": "2026-12-08T19:00:00Z",
+    "standings": [
+      {
+        "team": "T1",
+        "name": "Nebula Nine",
+        "tricode": "NEB",
+        "rounds": [
+          2,
+          1,
+          0,
+          4
+        ],
+        "points": 7,
+        "firsts": 2,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 1
+      },
+      {
+        "team": "T4",
+        "name": "Deep Orbit",
+        "tricode": "DEE",
+        "rounds": [
+          2,
+          0,
+          1,
+          4
+        ],
+        "points": 7,
+        "firsts": 2,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 2
+      },
+      {
+        "team": "T7",
+        "name": "Gravity Well",
+        "tricode": "GRA",
+        "rounds": [
+          2,
+          1,
+          0,
+          4
+        ],
+        "points": 7,
+        "firsts": 2,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 3
+      },
+      {
+        "team": "T10",
+        "name": "Jet Stream",
+        "tricode": "JET",
+        "rounds": [
+          2,
+          0,
+          1,
+          4
+        ],
+        "points": 7,
+        "firsts": 2,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 4
+      },
+      {
+        "team": "T2",
+        "name": "Blue Shift",
+        "tricode": "BLU",
+        "rounds": [
+          1,
+          0,
+          2,
+          2
+        ],
+        "points": 5,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 5
+      },
+      {
+        "team": "T5",
+        "name": "Echo Point",
+        "tricode": "ECH",
+        "rounds": [
+          1,
+          2,
+          0,
+          2
+        ],
+        "points": 5,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 6
+      },
+      {
+        "team": "T8",
+        "name": "Helio Drift",
+        "tricode": "HEL",
+        "rounds": [
+          1,
+          0,
+          2,
+          2
+        ],
+        "points": 5,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 7
+      },
+      {
+        "team": "T11",
+        "name": "Kite Array",
+        "tricode": "KIT",
+        "rounds": [
+          1,
+          2,
+          0,
+          2
+        ],
+        "points": 5,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 8
+      },
+      {
+        "team": "T3",
+        "name": "Cinder Crew",
+        "tricode": "CIN",
+        "rounds": [
+          0,
+          1,
+          2,
+          0
+        ],
+        "points": 3,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 9
+      },
+      {
+        "team": "T6",
+        "name": "Far Meridian",
+        "tricode": "FAR",
+        "rounds": [
+          0,
+          2,
+          1,
+          0
+        ],
+        "points": 3,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 10
+      },
+      {
+        "team": "T9",
+        "name": "Ion Wake",
+        "tricode": "ION",
+        "rounds": [
+          0,
+          2,
+          1,
+          0
+        ],
+        "points": 3,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 11
+      },
+      {
+        "team": "T12",
+        "name": "Lunar Tide",
+        "tricode": "LUN",
+        "rounds": [
+          0,
+          1,
+          2,
+          0
+        ],
+        "points": 3,
+        "firsts": 1,
+        "cores": 0,
+        "survived": 3600,
+        "tied": false,
+        "place": 12
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "lobbies": [
+          {
+            "id": "S1R1A",
+            "lobby": "A",
+            "teams": [
+              {
+                "id": "T1",
+                "name": "Nebula Nine",
+                "tricode": "NEB",
+                "color": "#57adf7",
+                "stage1_draw": 1,
+                "base": "blue"
+              },
+              {
+                "id": "T2",
+                "name": "Blue Shift",
+                "tricode": "BLU",
+                "color": "#ef899b",
+                "stage1_draw": 2,
+                "base": "red"
+              },
+              {
+                "id": "T3",
+                "name": "Cinder Crew",
+                "tricode": "CIN",
+                "color": "#8bd49a",
+                "stage1_draw": 3,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T1",
+              "T2",
+              "T3"
+            ],
+            "points": {
+              "T1": 2,
+              "T2": 1,
+              "T3": 0
+            }
+          },
+          {
+            "id": "S1R1B",
+            "lobby": "B",
+            "teams": [
+              {
+                "id": "T4",
+                "name": "Deep Orbit",
+                "tricode": "DEE",
+                "color": "#e8ba64",
+                "stage1_draw": 4,
+                "base": "blue"
+              },
+              {
+                "id": "T5",
+                "name": "Echo Point",
+                "tricode": "ECH",
+                "color": "#57adf7",
+                "stage1_draw": 5,
+                "base": "red"
+              },
+              {
+                "id": "T6",
+                "name": "Far Meridian",
+                "tricode": "FAR",
+                "color": "#ef899b",
+                "stage1_draw": 6,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T4",
+              "T5",
+              "T6"
+            ],
+            "points": {
+              "T4": 2,
+              "T5": 1,
+              "T6": 0
+            }
+          },
+          {
+            "id": "S1R1C",
+            "lobby": "C",
+            "teams": [
+              {
+                "id": "T7",
+                "name": "Gravity Well",
+                "tricode": "GRA",
+                "color": "#8bd49a",
+                "stage1_draw": 7,
+                "base": "blue"
+              },
+              {
+                "id": "T8",
+                "name": "Helio Drift",
+                "tricode": "HEL",
+                "color": "#e8ba64",
+                "stage1_draw": 8,
+                "base": "red"
+              },
+              {
+                "id": "T9",
+                "name": "Ion Wake",
+                "tricode": "ION",
+                "color": "#57adf7",
+                "stage1_draw": 9,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T7",
+              "T8",
+              "T9"
+            ],
+            "points": {
+              "T7": 2,
+              "T8": 1,
+              "T9": 0
+            }
+          },
+          {
+            "id": "S1R1D",
+            "lobby": "D",
+            "teams": [
+              {
+                "id": "T10",
+                "name": "Jet Stream",
+                "tricode": "JET",
+                "color": "#ef899b",
+                "stage1_draw": 10,
+                "base": "blue"
+              },
+              {
+                "id": "T11",
+                "name": "Kite Array",
+                "tricode": "KIT",
+                "color": "#8bd49a",
+                "stage1_draw": 11,
+                "base": "red"
+              },
+              {
+                "id": "T12",
+                "name": "Lunar Tide",
+                "tricode": "LUN",
+                "color": "#e8ba64",
+                "stage1_draw": 12,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T10",
+              "T11",
+              "T12"
+            ],
+            "points": {
+              "T10": 2,
+              "T11": 1,
+              "T12": 0
+            }
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "lobbies": [
+          {
+            "id": "S1R2A",
+            "lobby": "A",
+            "teams": [
+              {
+                "id": "T9",
+                "name": "Ion Wake",
+                "tricode": "ION",
+                "color": "#57adf7",
+                "stage1_draw": 9,
+                "base": "blue"
+              },
+              {
+                "id": "T1",
+                "name": "Nebula Nine",
+                "tricode": "NEB",
+                "color": "#57adf7",
+                "stage1_draw": 1,
+                "base": "red"
+              },
+              {
+                "id": "T10",
+                "name": "Jet Stream",
+                "tricode": "JET",
+                "color": "#ef899b",
+                "stage1_draw": 10,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T9",
+              "T1",
+              "T10"
+            ],
+            "points": {
+              "T9": 2,
+              "T1": 1,
+              "T10": 0
+            }
+          },
+          {
+            "id": "S1R2B",
+            "lobby": "B",
+            "teams": [
+              {
+                "id": "T6",
+                "name": "Far Meridian",
+                "tricode": "FAR",
+                "color": "#ef899b",
+                "stage1_draw": 6,
+                "base": "blue"
+              },
+              {
+                "id": "T12",
+                "name": "Lunar Tide",
+                "tricode": "LUN",
+                "color": "#e8ba64",
+                "stage1_draw": 12,
+                "base": "red"
+              },
+              {
+                "id": "T2",
+                "name": "Blue Shift",
+                "tricode": "BLU",
+                "color": "#ef899b",
+                "stage1_draw": 2,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T6",
+              "T12",
+              "T2"
+            ],
+            "points": {
+              "T6": 2,
+              "T12": 1,
+              "T2": 0
+            }
+          },
+          {
+            "id": "S1R2C",
+            "lobby": "C",
+            "teams": [
+              {
+                "id": "T5",
+                "name": "Echo Point",
+                "tricode": "ECH",
+                "color": "#57adf7",
+                "stage1_draw": 5,
+                "base": "blue"
+              },
+              {
+                "id": "T3",
+                "name": "Cinder Crew",
+                "tricode": "CIN",
+                "color": "#8bd49a",
+                "stage1_draw": 3,
+                "base": "red"
+              },
+              {
+                "id": "T8",
+                "name": "Helio Drift",
+                "tricode": "HEL",
+                "color": "#e8ba64",
+                "stage1_draw": 8,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T5",
+              "T3",
+              "T8"
+            ],
+            "points": {
+              "T5": 2,
+              "T3": 1,
+              "T8": 0
+            }
+          },
+          {
+            "id": "S1R2D",
+            "lobby": "D",
+            "teams": [
+              {
+                "id": "T11",
+                "name": "Kite Array",
+                "tricode": "KIT",
+                "color": "#8bd49a",
+                "stage1_draw": 11,
+                "base": "blue"
+              },
+              {
+                "id": "T7",
+                "name": "Gravity Well",
+                "tricode": "GRA",
+                "color": "#8bd49a",
+                "stage1_draw": 7,
+                "base": "red"
+              },
+              {
+                "id": "T4",
+                "name": "Deep Orbit",
+                "tricode": "DEE",
+                "color": "#e8ba64",
+                "stage1_draw": 4,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T11",
+              "T7",
+              "T4"
+            ],
+            "points": {
+              "T11": 2,
+              "T7": 1,
+              "T4": 0
+            }
+          }
+        ]
+      },
+      {
+        "round": 3,
+        "lobbies": [
+          {
+            "id": "S1R3A",
+            "lobby": "A",
+            "teams": [
+              {
+                "id": "T8",
+                "name": "Helio Drift",
+                "tricode": "HEL",
+                "color": "#e8ba64",
+                "stage1_draw": 8,
+                "base": "blue"
+              },
+              {
+                "id": "T4",
+                "name": "Deep Orbit",
+                "tricode": "DEE",
+                "color": "#e8ba64",
+                "stage1_draw": 4,
+                "base": "red"
+              },
+              {
+                "id": "T1",
+                "name": "Nebula Nine",
+                "tricode": "NEB",
+                "color": "#57adf7",
+                "stage1_draw": 1,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T8",
+              "T4",
+              "T1"
+            ],
+            "points": {
+              "T8": 2,
+              "T4": 1,
+              "T1": 0
+            }
+          },
+          {
+            "id": "S1R3B",
+            "lobby": "B",
+            "teams": [
+              {
+                "id": "T2",
+                "name": "Blue Shift",
+                "tricode": "BLU",
+                "color": "#ef899b",
+                "stage1_draw": 2,
+                "base": "blue"
+              },
+              {
+                "id": "T10",
+                "name": "Jet Stream",
+                "tricode": "JET",
+                "color": "#ef899b",
+                "stage1_draw": 10,
+                "base": "red"
+              },
+              {
+                "id": "T7",
+                "name": "Gravity Well",
+                "tricode": "GRA",
+                "color": "#8bd49a",
+                "stage1_draw": 7,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T2",
+              "T10",
+              "T7"
+            ],
+            "points": {
+              "T2": 2,
+              "T10": 1,
+              "T7": 0
+            }
+          },
+          {
+            "id": "S1R3C",
+            "lobby": "C",
+            "teams": [
+              {
+                "id": "T3",
+                "name": "Cinder Crew",
+                "tricode": "CIN",
+                "color": "#8bd49a",
+                "stage1_draw": 3,
+                "base": "blue"
+              },
+              {
+                "id": "T6",
+                "name": "Far Meridian",
+                "tricode": "FAR",
+                "color": "#ef899b",
+                "stage1_draw": 6,
+                "base": "red"
+              },
+              {
+                "id": "T11",
+                "name": "Kite Array",
+                "tricode": "KIT",
+                "color": "#8bd49a",
+                "stage1_draw": 11,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T3",
+              "T6",
+              "T11"
+            ],
+            "points": {
+              "T3": 2,
+              "T6": 1,
+              "T11": 0
+            }
+          },
+          {
+            "id": "S1R3D",
+            "lobby": "D",
+            "teams": [
+              {
+                "id": "T12",
+                "name": "Lunar Tide",
+                "tricode": "LUN",
+                "color": "#e8ba64",
+                "stage1_draw": 12,
+                "base": "blue"
+              },
+              {
+                "id": "T9",
+                "name": "Ion Wake",
+                "tricode": "ION",
+                "color": "#57adf7",
+                "stage1_draw": 9,
+                "base": "red"
+              },
+              {
+                "id": "T5",
+                "name": "Echo Point",
+                "tricode": "ECH",
+                "color": "#57adf7",
+                "stage1_draw": 5,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T12",
+              "T9",
+              "T5"
+            ],
+            "points": {
+              "T12": 2,
+              "T9": 1,
+              "T5": 0
+            }
+          }
+        ]
+      },
+      {
+        "round": 4,
+        "lobbies": [
+          {
+            "id": "S1R4A",
+            "lobby": "A",
+            "teams": [
+              {
+                "id": "T1",
+                "name": "Nebula Nine",
+                "tricode": "NEB",
+                "color": "#57adf7",
+                "stage1_draw": 1,
+                "base": "blue"
+              },
+              {
+                "id": "T2",
+                "name": "Blue Shift",
+                "tricode": "BLU",
+                "color": "#ef899b",
+                "stage1_draw": 2,
+                "base": "red"
+              },
+              {
+                "id": "T3",
+                "name": "Cinder Crew",
+                "tricode": "CIN",
+                "color": "#8bd49a",
+                "stage1_draw": 3,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T1",
+              "T2",
+              "T3"
+            ],
+            "points": {
+              "T1": 4,
+              "T2": 2,
+              "T3": 0
+            }
+          },
+          {
+            "id": "S1R4B",
+            "lobby": "B",
+            "teams": [
+              {
+                "id": "T4",
+                "name": "Deep Orbit",
+                "tricode": "DEE",
+                "color": "#e8ba64",
+                "stage1_draw": 4,
+                "base": "blue"
+              },
+              {
+                "id": "T5",
+                "name": "Echo Point",
+                "tricode": "ECH",
+                "color": "#57adf7",
+                "stage1_draw": 5,
+                "base": "red"
+              },
+              {
+                "id": "T6",
+                "name": "Far Meridian",
+                "tricode": "FAR",
+                "color": "#ef899b",
+                "stage1_draw": 6,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T4",
+              "T5",
+              "T6"
+            ],
+            "points": {
+              "T4": 4,
+              "T5": 2,
+              "T6": 0
+            }
+          },
+          {
+            "id": "S1R4C",
+            "lobby": "C",
+            "teams": [
+              {
+                "id": "T7",
+                "name": "Gravity Well",
+                "tricode": "GRA",
+                "color": "#8bd49a",
+                "stage1_draw": 7,
+                "base": "blue"
+              },
+              {
+                "id": "T8",
+                "name": "Helio Drift",
+                "tricode": "HEL",
+                "color": "#e8ba64",
+                "stage1_draw": 8,
+                "base": "red"
+              },
+              {
+                "id": "T9",
+                "name": "Ion Wake",
+                "tricode": "ION",
+                "color": "#57adf7",
+                "stage1_draw": 9,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T7",
+              "T8",
+              "T9"
+            ],
+            "points": {
+              "T7": 4,
+              "T8": 2,
+              "T9": 0
+            }
+          },
+          {
+            "id": "S1R4D",
+            "lobby": "D",
+            "teams": [
+              {
+                "id": "T10",
+                "name": "Jet Stream",
+                "tricode": "JET",
+                "color": "#ef899b",
+                "stage1_draw": 10,
+                "base": "blue"
+              },
+              {
+                "id": "T11",
+                "name": "Kite Array",
+                "tricode": "KIT",
+                "color": "#8bd49a",
+                "stage1_draw": 11,
+                "base": "red"
+              },
+              {
+                "id": "T12",
+                "name": "Lunar Tide",
+                "tricode": "LUN",
+                "color": "#e8ba64",
+                "stage1_draw": 12,
+                "base": "green"
+              }
+            ],
+            "status": "done",
+            "placement": [
+              "T10",
+              "T11",
+              "T12"
+            ],
+            "points": {
+              "T10": 4,
+              "T11": 2,
+              "T12": 0
+            }
+          }
+        ]
+      }
+    ],
+    "bracket": {
+      "PI": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "US1": {
+        "a": "Nebula Nine",
+        "b": "Cinder Crew",
+        "sa": 1,
+        "sb": 0,
+        "series": 3,
+        "status": "live",
+        "winner": null,
+        "live": true,
+        "first_selection": {}
+      },
+      "US2": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "UF": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LR1a": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LR1b": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LR2a": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LR2b": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LS": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "LF": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 3,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      },
+      "GF": {
+        "a": "",
+        "b": "",
+        "sa": null,
+        "sb": null,
+        "series": 5,
+        "status": "waiting",
+        "winner": null,
+        "live": false,
+        "first_selection": {}
+      }
+    },
+    "pending": [
+      "Choose the next game’s First Selection"
+    ],
+    "final_places": []
+  },
+  "admin": {
+    "event": "fixture-cup",
+    "name": "The Delta Cup",
+    "phase": "stage2",
+    "updated_at": "2026-12-08T19:00:00Z",
+    "pending": [
+      "Choose the next game’s First Selection"
+    ],
+    "final_places": [],
+    "teams": [
+      {
+        "id": "T1",
+        "name": "Nebula Nine",
+        "tricode": "NEB",
+        "color": "#57adf7",
+        "stage1_draw": 1
+      },
+      {
+        "id": "T2",
+        "name": "Blue Shift",
+        "tricode": "BLU",
+        "color": "#ef899b",
+        "stage1_draw": 2
+      },
+      {
+        "id": "T3",
+        "name": "Cinder Crew",
+        "tricode": "CIN",
+        "color": "#8bd49a",
+        "stage1_draw": 3
+      },
+      {
+        "id": "T4",
+        "name": "Deep Orbit",
+        "tricode": "DEE",
+        "color": "#e8ba64",
+        "stage1_draw": 4
+      },
+      {
+        "id": "T5",
+        "name": "Echo Point",
+        "tricode": "ECH",
+        "color": "#57adf7",
+        "stage1_draw": 5
+      },
+      {
+        "id": "T6",
+        "name": "Far Meridian",
+        "tricode": "FAR",
+        "color": "#ef899b",
+        "stage1_draw": 6
+      },
+      {
+        "id": "T7",
+        "name": "Gravity Well",
+        "tricode": "GRA",
+        "color": "#8bd49a",
+        "stage1_draw": 7
+      },
+      {
+        "id": "T8",
+        "name": "Helio Drift",
+        "tricode": "HEL",
+        "color": "#e8ba64",
+        "stage1_draw": 8
+      },
+      {
+        "id": "T9",
+        "name": "Ion Wake",
+        "tricode": "ION",
+        "color": "#57adf7",
+        "stage1_draw": 9
+      },
+      {
+        "id": "T10",
+        "name": "Jet Stream",
+        "tricode": "JET",
+        "color": "#ef899b",
+        "stage1_draw": 10
+      },
+      {
+        "id": "T11",
+        "name": "Kite Array",
+        "tricode": "KIT",
+        "color": "#8bd49a",
+        "stage1_draw": 11
+      },
+      {
+        "id": "T12",
+        "name": "Lunar Tide",
+        "tricode": "LUN",
+        "color": "#e8ba64",
+        "stage1_draw": 12
+      }
+    ],
+    "matches": [
+      {
+        "id": "US1",
+        "stage": "stage2",
+        "map": "prime",
+        "team_size": 5,
+        "series": 3,
+        "teams": [
+          "T1",
+          "T3"
+        ],
+        "first_team": 0,
+        "start_wins": [
+          0,
+          0
+        ],
+        "status": "live",
+        "games": [
+          "match_fixture.json"
+        ],
+        "wins": [
+          1,
+          0
+        ],
+        "winner": null,
+        "live": true,
+        "connect": "event.example:7781",
+        "password": "EXAMPLEA",
+        "admin_password": "EXAMPLEB",
+        "first_selection": {}
+      }
+    ],
+    "pending_steps": [
+      {
+        "kind": "first_selection",
+        "match": "US1",
+        "team": "T3",
+        "options": [
+          "side",
+          "pick"
+        ],
+        "label": "Choose the next game’s First Selection"
+      }
+    ],
+    "results": [
+      {
+        "file": "match_sample.json",
+        "status": "unmatched",
+        "error": "Team names differ."
+      }
+    ],
+    "audit": [
+      "Fixture event imported"
+    ]
+  }
+}

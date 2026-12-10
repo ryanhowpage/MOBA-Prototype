@@ -164,8 +164,6 @@ static func pit_markers(pits: Dictionary) -> Dictionary:
 			markers[pits[key]] = pits.radius
 	for p in pits.get("pockets", []):
 		markers[p] = pits.radius
-	if pits.has("hauler"):
-		markers[pits.hauler] = pits.hauler_radius
 	return markers
 
 

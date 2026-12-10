@@ -64,7 +64,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var kinetic := a != null and a.attack_crit
 	var crit := base > 0.0 and (Crits.roll_attack(src, target) if kinetic else Crits.roll_spell(src, target))
 	if crit:
-		amount *= Crits.attack_mult(src) if kinetic else Crits.spell_mult(src)
+		amount *= Crits.attack_mult_on(src, target) if kinetic else Crits.spell_mult_on(src, target)
 	# An amplified caster (Amplifier Array) adds its bonus to every ability hit.
 	if not control_leap and src != null and src.has_method("amplify_bonus"):
 		amount += src.amplify_bonus()

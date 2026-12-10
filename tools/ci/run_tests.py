@@ -120,9 +120,9 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
 	"tournament_online_smoke": [
-		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results"),
-		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
+			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
 	],
@@ -176,6 +176,7 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
+	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }

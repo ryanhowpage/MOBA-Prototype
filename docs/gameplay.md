@@ -2,9 +2,9 @@
 
 ## Relay Prime objectives
 
-A team's second Salvage drone pack kill calls the Salvage Hauler to the river in 60 seconds. It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. Ten seconds without damage resets it.
+A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the drone respawn timer (5 minutes; the objective timer and 45-second warning name it). It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. Ten seconds without damage resets it.
 
-Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The neutral Hauler returns six minutes after its death.
+Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The next neutral Hauler docks five minutes after its death.
 
 At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Drone Druids earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes.
 
@@ -36,11 +36,17 @@ On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 15
 
 Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 
+When a rebuilt tower becomes solid, living mobile units overlapping its footprint move clear immediately. Units undergoing knockback and Voyagers mid-dash or mid-jump finish their forced movement normally.
+
 Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../data/map)
 
 Bots consider the nearby minion wave before trading and check tower coverage at the spot they would attack from. When a jungler decides whether to start or continue a clear, it considers incoming damage and visible enemy Voyagers. Injured bots also retreat from monsters that are attacking them.
 
 Drogue bots check their health, enemy tower coverage and the Voyagers near the landing spot before diving with Drop or Ripcord. They reserve Drop for targets already low on health or close to a lethal hit after shields and damage resistance. When slowed near an enemy, they use Ripcord to retreat if the dive is unsafe.
+
+Tournament lobbies on the event server require matching client builds and game data. Lobby leaders can try Tournament on DEV and LIVE without that check. On DEV, referees can join with the configured referee password.
+
+Online matches smooth movement when updates arrive unevenly. Spectators see the action slightly later so that Voyagers and minions keep moving between updates.
 
 In tournament drafts, spectators see the broadcast board for the map. Referees start in the lobby view. The Broadcast overlay key (B by default) switches between the two views during draft and toggles the event score bar during play. Hiding the HUD leaves the stream bar visible and still allows spectators to see the results. The spectator scoreboard shows the remaining respawn time when joining live or watching a replay that recorded the timers.
 

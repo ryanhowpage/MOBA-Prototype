@@ -139,11 +139,13 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if _think_common():
 		return
-	if lane != null and (lane.name.to_lower() in ["middle", "mid"] or _is_escort()):
+	if lane != null:
 		for c in Game.map_info.get("koi", []):
-			if Game.flat_dist(champ.global_position, c.global_position) > 25.0 or not c.shown_up(champ.team):
+			if Game.flat_dist(champ.global_position, c.global_position) > tune.koi_join_radius or not c.shown_up(champ.team):
 				continue
-			var foes := _enemy_champion_count_near(c.global_position, 12.0)
+			if lane.name.to_lower() not in ["middle", "mid"] and _other_koi_nearer_lane(c):
+				continue
+			var foes := _enemy_champion_count_near(c.global_position, tune.koi_danger_radius)
 			if foes == 1 and not _needs_retreat(champ.hp / champ.max_hp) and _koi_walk_needed(c):
 				champ.order_move(c.global_position)
 				return
@@ -352,7 +354,7 @@ func _think_lane(hp_ratio: float) -> void:
 	# enemy is about to die to it).
 	if _enemy_valid() and enemy.is_champion and hp_ratio < tune.disengage_hp and not _can_finish() \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0 \
-			and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds:
+			and _odds_at(enemy.global_position, 12.0, enemy.team) * _fight_factor() * temperament < tune.disengage_odds:
 		note = "disengage"
 		_back_off()
 		return
@@ -1500,7 +1502,7 @@ func _outmatched_here() -> bool:
 	if near == null:
 		return false
 	# An enemy tower busy with its minions isn't part of the fight (yet).
-	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * temperament < tune.fall_back_odds
+	return _odds_at(champ.global_position, tune.fall_back_range, near.team, true, not _tower_safe(champ.global_position, 0.5)) * _fight_factor() * temperament < tune.fall_back_odds
 
 
 ## A spot just behind its furthest standing tower on its lane (its fountain
@@ -1875,7 +1877,16 @@ func _try_abilities(hp_ratio: float) -> bool:
 	if not champ.data.brood_variants.is_empty():
 		return _try_brood()
 	if champ.zerus != null:
-		return champ.zerus.bot_cast(champ, enemy)
+		if champ.zerus.bot_cast(champ, enemy):
+			return true
+		if champ.zerus_form != "condensed" or not champ.can_cast("W") or not _enemy_valid() or not enemy.is_champion or not Game.can_see(champ.team, enemy):
+			return false
+		var reach: float = champ.attack_range + champ.radius + enemy.radius
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= reach or distance > champ.abilities.W.field_reach + reach:
+			return false
+		var landing := _seep_landing(enemy.global_position)
+		return Game.flat_dist(landing, enemy.global_position) <= reach and not _in_enemy_tower_range(landing, champ.radius) and _wants_fight(enemy, tune.trade_odds) and champ.cast("W", enemy.global_position)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
 	var cast_order: Array = champ.ability_order
@@ -4014,7 +4025,7 @@ static func _power(u) -> Vector2:
 ## total damage, and the odds are the square root of their ratio. Champions
 ## it can see count, and so does a tower whose reach covers `p` (unless
 ## `towers` is false).
-func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true) -> float:
+func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers := true, minions := true) -> float:
 	var mine := Vector2.ZERO
 	var theirs := Vector2.ZERO
 	for u in Game.units:
@@ -4023,7 +4034,7 @@ func _odds_at(p: Vector3, r := 12.0, vs_team := -1, towers := true, enemy_towers
 		var d: float = Game.flat_dist(u.global_position, p)
 		if vs_team >= 0 and u.team != champ.team and u.team != vs_team:
 			continue
-		if u.is_champion or u is Minion:
+		if u.is_champion or (minions and u is Minion):
 			if d > r:
 				continue
 			var weight: float = tune.minion_odds_weight if u is Minion else 1.0
@@ -4048,10 +4059,29 @@ static func fight_odds_from_power(mine: Vector2, theirs: Vector2) -> float:
 	return sqrt((mine.x * mine.y) / maxf(theirs.x * theirs.y, 1.0))
 
 
-## True if its team's odds around `e`, scaled by its temperament, reach `need`.
+var _policy_tick := -1
+var _policy_factor := 1.0
+
+
+func _fight_factor() -> float:
+	if tune.learned_weight <= 0.0:
+		return 1.0
+	var tick := Engine.get_physics_frames()
+	if tick != _policy_tick:
+		_policy_tick = tick
+		_policy_factor = 1.0
+		var policy := LearnedPolicy.load_from(tune.learned_policy_path)
+		if policy != null:
+			var p := policy.for_champion(champ)
+			var lean := p[DecisionLog.Choice.FIGHT] - p[DecisionLog.Choice.RETREAT] - p[DecisionLog.Choice.RECALL]
+			_policy_factor = exp(tune.learned_weight * tune.learned_odds_scale * lean)
+	return _policy_factor
+
+
+## Whether the bot's adjusted fight odds reach the threshold.
 func _wants_fight(e, need: float) -> bool:
 	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
-	return _odds_at(e.global_position, 12.0, e.team) * temperament >= need
+	return _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament >= need
 
 
 ## 0 to 1: how big `e`'s kill streak bounty is next to the largest one.
@@ -4390,8 +4420,9 @@ func _try_answer_split(hp_ratio: float) -> bool:
 		return false
 	var s = plan.split_structure
 	var sp: Vector3 = s.global_position
+	var answer := "answer_siege" if plan.minion_siege else "answer_split"
 	if Game.flat_dist(champ.global_position, sp) > 14.0:
-		note = "answer_split"
+		note = answer
 		# On the way: deal with a beatable enemy Voyager in the way.
 		if _enemy_valid() and enemy.is_champion and Game.flat_dist(champ.global_position, enemy.global_position) < 7.0 \
 				and _wants_fight(enemy, tune.trade_odds):
@@ -4401,14 +4432,21 @@ func _try_answer_split(hp_ratio: float) -> bool:
 		return true
 	var foe = null
 	var foe_d := 14.0
+	var escorts := 0
 	for e in _visible_enemies():
 		if e.is_champion and e.alive and e.targetable:
 			var d: float = Game.flat_dist(e.global_position, sp)
+			if d <= 12.0:
+				escorts += 1
 			if d < foe_d:
 				foe_d = d
 				foe = e
 	if foe != null:
-		if not _in_enemy_tower_range(foe.global_position, 1.0) and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
+		var safe := not _in_enemy_tower_range(foe.global_position, 1.0)
+		if safe and escorts == 1 and hp_ratio >= tune.retreat_hp + 0.1 and _odds_at(foe.global_position, 12.0, -1, true, true, false) >= tune.escort_duel_odds:
+			note = "answer_split_duel"
+			_fight(foe, hp_ratio)
+		elif safe and (_can_finish() or _wants_fight(foe, tune.trade_odds)):
 			note = "answer_split_fight"
 			_fight(foe, hp_ratio)
 		else:
@@ -4416,7 +4454,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 			champ.order_move(_rally_point(sp, 3.0))
 		return true
 	if _try_wave_clear():
-		note = "answer_split_wave_clear"
+		note = answer + "_wave_clear"
 		return true
 	var m = null
 	var m_d := 12.0
@@ -4432,11 +4470,11 @@ func _try_answer_split(hp_ratio: float) -> bool:
 			or _allied_minions_near(sp, 12.0) + 1 >= _enemy_minions_near(sp, 12.0)):
 		m = null
 	if m != null:
-		note = "answer_split_minions"
+		note = answer + "_minions"
 		if champ.attack_target != m:
 			champ.order_attack(m)
 		return true
-	note = "answer_split_hold"
+	note = answer + "_hold"
 	if not champ.is_winding_up():
 		champ.order_move(_rally_point(sp, 3.0))
 	return true
@@ -4444,7 +4482,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 
 ## Clears a big enemy wave with damage abilities: at least
 ## tune.wave_clear_minions enemy minions within 4 m of each other, close by,
-## no enemy Voyager within 9 m, never in an enemy tower's reach. Needs
+## with favorable escort odds if an enemy Voyager is within 9 m, never in an enemy tower's reach. Needs
 ## tune.wave_clear_mana when the wave is in reach of one of its towers,
 ## outnumbers its own minions there, or is at a structure it was sent to
 ## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
@@ -4453,7 +4491,8 @@ func _try_wave_clear() -> bool:
 	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
 		return false
 	if _enemy_champions_near(champ.global_position, 9.0) > 0:
-		return false
+		if tune.wave_clear_escort_odds <= 0.0 or _odds_at(champ.global_position, 10.0, -1, true, true, false) < tune.wave_clear_escort_odds:
+			return false
 	var best = null
 	var best_n := 0
 	var foes := []
@@ -4712,8 +4751,22 @@ func _leap_away(threat) -> bool:
 	return champ.cast("E", dest)
 
 
+func _seep_landing(point: Vector3) -> Vector3:
+	var a: AbilityData = champ.abilities.W
+	return champ.zerus.seep_destination(champ.global_position, point, a.cast_range, a.field_reach, champ.radius)
+
+
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
+	var waypoint := _tower_detour(home) if tune.retreat_around_towers else home
+	if champ.zerus != null and champ.zerus_form == "condensed" and _enemy_valid() and Game.can_see(champ.team, enemy):
+		var distance := Game.flat_dist(champ.global_position, enemy.global_position)
+		if distance <= enemy.attack_range + champ.radius + enemy.radius + tune.zone_step:
+			if champ.can_cast("W"):
+				var landing := _seep_landing(waypoint)
+				if Game.flat_dist(landing, enemy.global_position) > distance and not _in_enemy_tower_range(landing, champ.radius) and champ.cast("W", waypoint):
+					return
+			champ.cast("R", champ.global_position)
 	for k in champ.ability_order:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
@@ -4746,7 +4799,7 @@ func _retreat() -> void:
 			# Fling itself home through the corridor (it rides from its own feet).
 			champ.cast(k, home)
 			return
-	champ.order_move(_tower_detour(home) if tune.retreat_around_towers else home)
+	champ.order_move(waypoint)
 
 
 ## Where to walk next on the way to `dest` without crossing an enemy tower's
@@ -4815,6 +4868,13 @@ func _allies_within(r: float) -> int:
 				and Game.flat_dist(u.global_position, champ.global_position) <= r:
 			n += 1
 	return n
+
+
+func _other_koi_nearer_lane(koi: PrismKoiCamp) -> bool:
+	for other in Game.map_info.get("koi", []):
+		if other != koi and lane.distance_to(other.global_position) < lane.distance_to(koi.global_position):
+			return true
+	return false
 
 
 ## True while a bot heading to a contested Prism Koi still has to walk

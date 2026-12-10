@@ -78,6 +78,10 @@ jobs:
           cp ~/godot/templates/* "$dir/"
 
       - name: Export the Linux server
+        env:
+          # Referee password for the DEV server (repository secret
+          # DEV_ADMIN_PASSWORD); empty when the secret isn't set.
+          RELAY_ADMIN_PASSWORD: ${{ secrets.DEV_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
           mkdir -p build/linux
@@ -85,6 +89,8 @@ jobs:
           ~/godot/godot --headless --path . --export-release "Linux DEV" build/linux/MOBA.x86_64 2>&1 | tail -5
           test -s build/linux/MOBA.x86_64
           ls -l build/linux/MOBA.x86_64
+          # The tournament join check compares this with the client build's line.
+          timeout 120 ~/godot/godot --headless --main-pack build/linux/MOBA.x86_64 --script "$GITHUB_WORKSPACE/tools/ci/print_fingerprint.gd" 2>&1 | grep "^Fingerprint" || true
 
       - name: Smoke test the build
         run: |
