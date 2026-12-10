@@ -84,6 +84,8 @@ var _jammer_placed := false
 var _jammer_ping_id := -1
 ## The captain's chosen spot before Place Jammer (-1 = none).
 var _jammer_choice := -1
+## Seconds left on the Jammer pick (draft_state.jammer.time_left, counted down here).
+var _jammer_left := 0.0
 var _resume_draft: Button
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
@@ -174,7 +176,9 @@ func _fit_window() -> void:
 func _process(delta: float) -> void:
 	if _turn_banner != null and _turn_banner.visible:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
-	if _time_left > 0.0:
+	if _jammer_left > 0.0:
+		_jammer_left = maxf(0.0, _jammer_left - delta)
+	if _time_left > 0.0 or _jammer_on():
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
 	elif _reserve_team() >= 0:
@@ -817,7 +821,7 @@ func _draw_jammer_lines() -> void:
 
 
 func _jammer_time() -> float:
-	return _time_left
+	return _jammer_left
 
 
 ## True if we may change the lobby settings and start: the server says so
@@ -894,6 +898,8 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
+	# The Jammer pick has its own clock (it can outlast the final phase's).
+	_jammer_left = float(state.get("jammer", {}).get("time_left", 0.0))
 	_reserve_left = state.get("reserve", []).duplicate()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
@@ -1045,7 +1051,7 @@ func _refresh() -> void:
 		_lock_btn.disabled = spot < 0 or _jammer_placed
 		_lock_btn.text = "Jammer Placed" if _jammer_placed else ("Place Jammer At %d  (Enter)" % (spot + 1) if spot >= 0 else "Place Jammer  (Enter)")
 		_title.text = "Voyager Select  ·  " + ("Jammer Placement" if watching else "Place Your Jammer")
-	_draw_broadcast(drafting and not spire and watching)
+	_draw_broadcast(drafting and not spire and watching and not jam)
 	_draw_teams(drafting)
 	_draw_spectators()
 	if drafting:
@@ -1411,7 +1417,10 @@ func _update_banner() -> void:
 	if rt >= 0:
 		_header.show_time(float(_reserve_left[rt]), true)
 	else:
-		_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
+		if _jammer_on():
+			_header.show_time(_jammer_left, _jammer_left > 0.0)
+		else:
+			_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
 	var l := net.lobby
 	match _phase():
 		DedicatedServer.PHASE_LOBBY:

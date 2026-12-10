@@ -79,7 +79,6 @@ func _run() -> void:
 	_check(map.shown_teams == [1] and map.half_labels[1] == "Your half", "red players see their own half")
 
 	# Spectator: both teams at once, Fog Of War per team.
-	Game.spectate_team = -1
 	panel.setup(JammerPickPanel.Role.SPECTATOR, 0)
 	panel.set_team_state(0, 3, -1)
 	panel.set_team_state(1, -1, 4)
@@ -90,13 +89,13 @@ func _run() -> void:
 	var fog_events := [0]
 	panel.fog_changed.connect(func(): fog_events[0] += 1)
 	panel._fog_buttons[2][0].pressed.emit()
-	_check(Game.spectate_team == 1 and map.shown_teams == [1], "Red View shows only red's spot")
+	_check(panel.fog == 1 and map.shown_teams == [1], "Red View shows only red's spot")
+	_check(Game.spectate_team == -1, "the panel's fog leaves the match vision alone")
 	_check(map.half_labels[0] == "Hidden from Red", "Red View labels blue's half hidden")
 	_check(panel._cols[0].is_empty() and panel._cols[1].size() == 5, "Red View hides blue's list")
 	panel._fog_buttons[0][0].pressed.emit()
-	_check(Game.spectate_team == -1 and map.shown_teams.size() == 2, "Off shows both again")
+	_check(panel.fog == -1 and map.shown_teams.size() == 2, "Off shows both again")
 	_check(fog_events[0] == 2, "each switch is reported to the screen")
-	_check(panel._status_text(1) == "Hovering 5" and panel._status_text(0) == "Picked, can still change", "spectator columns say what each captain is doing")
-	Game.spectate_team = -1
+	_check(panel._status_text(1) == "Hovering 5" and panel._status_text(0) == "Placed", "spectator columns say what each captain is doing (a server spot is placed)")
 	print("DONE  %d failure(s)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

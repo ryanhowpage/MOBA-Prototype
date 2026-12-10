@@ -77,6 +77,7 @@ func _run() -> void:
 	_check(lobby._lock_btn.visible and not lobby._lock_btn.disabled, "captain: Place Jammer is enabled")
 	_check(lobby._lock_btn.text.begins_with("Place Jammer At 4"), "captain: button names the spot (%s)" % lobby._lock_btn.text)
 	_check(bounds.encloses(lobby._jammer.get_global_rect()), "captain: the panel is inside the window (%s)" % lobby._jammer.get_global_rect())
+	_check(lobby._jammer_left > 9.0 and lobby._jammer_left <= 11.0 and lobby._header.clock.visible, "captain: the clock follows the Jammer pick's own time")
 	_check(lobby._jammer.map.size.x >= 300.0, "captain: the map is at least 300 px (%s)" % lobby._jammer.map.size)
 
 	# The server's spot means it's placed: the button locks.
@@ -98,7 +99,6 @@ func _run() -> void:
 
 	# Spectator: both teams live, fog off then Blue View.
 	net.spectating = true
-	Game.spectate_team = -1
 	st = base.duplicate(true)
 	st.erase("jammer")
 	st["jammer"] = {"time_left": 6.0}
@@ -108,10 +108,11 @@ func _run() -> void:
 	await _shot("jammer_spectator")
 	_check(lobby._jammer.role == JammerPickPanel.Role.SPECTATOR, "spectator: panel is in spectator mode")
 	_check(lobby._jammer.map.shown_teams.size() == 2, "spectator: both teams' rings show with fog off")
+	_check(lobby._broadcast == null or not lobby._broadcast.visible, "spectator: the broadcast board doesn't cover the Jammer pick")
+	_check(lobby._jammer._status_text(0) == "Placed", "spectator: a team with a spot shows Placed")
 	lobby._jammer._set_fog(0)
 	await _shot("jammer_spectator_blue_view")
 	_check(lobby._jammer.map.shown_teams == [0], "spectator: Blue View hides red's rings")
-	_check(Game.spectate_team == 0, "spectator: Blue View sets the spectator fog")
-	Game.spectate_team = -1
+	_check(Game.spectate_team == -1, "spectator: the pick's fog leaves the match vision alone")
 	print("DONE  %d failure(s)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)

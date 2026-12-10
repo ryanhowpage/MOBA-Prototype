@@ -11,8 +11,9 @@ extends VBoxContainer
 ##   see them live.
 ## - TEAMMATE watches the captain's hover and pick; clicking a spot pings it.
 ## - SPECTATOR sees both captains' hovers and picks at once on one map, with
-##   Fog Of War buttons (Off / Blue View / Red View) that set Game.spectate_team,
-##   the same fog the spectator HUD uses once the match starts.
+##   Fog Of War buttons (Off / Blue View / Red View) that show what one team
+##   can see. The choice is the panel's own (`fog`); it never changes the
+##   spectator's in-match vision.
 ##
 ## The panel only shows state and emits what the player did; the screen
 ## (offline champion_select, online lobby_screen) sends it to the draft.
@@ -21,7 +22,7 @@ signal spot_hovered(spot: int)
 signal spot_chosen(spot: int)
 signal spot_pinged(spot: int)
 signal confirm_requested
-## A spectator switched Fog Of War (Game.spectate_team is already set).
+## A spectator switched Fog Of War (`fog` is already set).
 signal fog_changed
 
 enum Role { CAPTAIN, TEAMMATE, SPECTATOR }
@@ -53,6 +54,8 @@ var hovers := [-1, -1]
 var placed := false
 ## Captain names per team, for the spectator columns.
 var captain_names := ["", ""]
+## Spectators' Fog Of War: -1 shows both teams, 0 or 1 only that team's view.
+var fog := -1
 
 var map := JammerMapView.new()
 var _side := VBoxContainer.new()
@@ -197,11 +200,11 @@ func _on_spot_clicked(i: int) -> void:
 
 
 func _spectator_fog() -> int:
-	return Game.spectate_team if Game.spectate_team in [0, 1] else -1
+	return fog if fog in [0, 1] else -1
 
 
 func _set_fog(team: int) -> void:
-	Game.spectate_team = team
+	fog = team
 	_built_for = -1
 	_refresh()
 	fog_changed.emit()
@@ -392,7 +395,8 @@ func _update_side() -> void:
 
 func _status_text(t: int) -> String:
 	if picks[t] >= 0:
-		return "Placed" if placed else "Picked, can still change"
+		# A spot only exists once it's placed (or picked at random when time ran out).
+		return "Placed"
 	if hovers[t] >= 0:
 		return "Hovering %d" % (hovers[t] + 1)
 	return "Choosing…"
