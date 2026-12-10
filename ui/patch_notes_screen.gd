@@ -129,7 +129,7 @@ func _build() -> void:
 
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var title := DarkRelay.label("Patch notes", 26)
+	var title := DarkRelay.label("Patch Notes", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
 	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label(), 14, COL_DIM)

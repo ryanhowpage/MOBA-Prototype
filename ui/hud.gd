@@ -209,6 +209,16 @@ func _ready() -> void:
 	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	# A see-through dark backing keeps the list readable over bright map
+	# areas, and its margin keeps the text clear of the scroll bar.
+	var help_box := StyleBoxFlat.new()
+	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
+	help_box.set_corner_radius_all(6)
+	help_box.content_margin_left = 8
+	help_box.content_margin_right = 10
+	help_box.content_margin_top = 4
+	help_box.content_margin_bottom = 4
+	_help_scroll.add_theme_stylebox_override("panel", help_box)
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
 	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
