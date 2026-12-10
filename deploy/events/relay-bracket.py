@@ -84,6 +84,7 @@ class Bracket:
         self.host = env.get("EVENT_HOST", "localhost")
         self.delay = int(env.get("SPECTATOR_DELAY", 0))
         self.teams_url = env.get("TEAMS_URL", "")
+        self.subtitle = env.get("BROADCAST_SUBTITLE", "").strip()
         self.origins = set(re.split(r"[,\s]+", env.get("BRACKET_ORIGINS", "").strip()))
         self.origins.discard("")
         self.lock = threading.RLock()
@@ -507,13 +508,14 @@ class Bracket:
                         seats.append({k: by_id[tid][k] for k in ("id", "name", "tricode", "color")} | {"base": base})
                         points[tid] = ranked[tid]["rounds"][rnd - 1]
                     public["rounds"][rnd-1]["lobbies"].append(dict(id=mid, lobby=mid[-1], teams=seats,
-                        status=m["status"], placement=m.get("placement"), points=points))
+                        status=m["status"], placement=m.get("placement"), points=points,
+                        live=lobby.get("live", False)))
                 else:
                     names = [by_id.get(t, {}).get("name", "") for t in sides] + ["", ""]
                     wins = list(m["wins"]) + [None, None] if m["status"] != "waiting" else [None, None]
                     public["bracket"][mid] = dict(a=names[0], b=names[1], sa=wins[0], sb=wins[1], series=m["series"],
                         status=m["status"], done=m["status"] == "done", winner=m["winner"], live=lobby.get("live", False),
-                        first_selection=selection)
+                        game=len(m["games"]) + 1, first_selection=selection)
                 if admin:
                     matches.append(dict(m, port=lobby.get("port"), lobby_name=lobby.get("name"),
                         connect=f"{self.host}:{lobby['port']}" if lobby else None, password=lobby.get("password"),
@@ -529,12 +531,53 @@ class Bracket:
         return public
 
     def broadcast(self, view):
-        pending = view["pending"]
-        return dict(title=view["name"] or "Delta Cup", subtitle=view["phase"].replace("_", " ").title(),
-                    next={"label": pending[0] if pending else "", "time": ""},
-                    stage1={"teams": [dict(name=r["name"], rounds=r["rounds"], wins=r["firsts"],
-                                           cores=r["cores"], order=r["place"]) for r in view["standings"]]},
+        """The stream page's window.DELTA_CUP (tools/broadcast/standings.html), filled from results."""
+        subtitle = " · ".join(x for x in (self.subtitle, phase_label(view["phase"])) if x)
+        live_teams = {seat["name"] for r in view["rounds"] for lobby in r["lobbies"]
+                      if lobby["status"] == "live" for seat in lobby["teams"]}
+        return dict(title=view["name"] or "Delta Cup", subtitle=subtitle, next=up_next(view),
+                    stage1={"teams": [dict(name=r["name"], rounds=r["rounds"], wins=r["firsts"], cores=r["cores"],
+                                           order=r["place"], live=r["name"] in live_teams)
+                                      for r in view["standings"]]},
                     stage2=view["bracket"])
+
+
+MATCH_NAMES = {"PI": "Spire play-in", "US1": "Upper semifinal 1", "US2": "Upper semifinal 2", "UF": "Upper final",
+               "LR1a": "Lower round 1 A", "LR1b": "Lower round 1 B", "LR2a": "Lower round 2 A",
+               "LR2b": "Lower round 2 B", "LS": "Lower semifinal", "LF": "Lower final", "GF": "Grand final"}
+
+
+def phase_label(phase):
+    if phase.startswith("stage1_round"):
+        return "Stage 1 · Round " + phase[-1]
+    return {"playin": "Spire play-in", "stage2": "Stage 2", "done": "Final results"}.get(phase, "")
+
+
+def up_next(view):
+    """Headline chip: the match on stream, else what is playing, else what is next."""
+    def name(m):
+        label = MATCH_NAMES.get(m["id"], m["id"])
+        return label + (f" · Game {m['game']}" if m.get("series", 1) > 1 and m["status"] != "done" else "")
+    stage1 = [dict(lobby, round=r["round"]) for r in view["rounds"] for lobby in r["lobbies"]]
+    stage2 = [dict(m, id=mid) for mid, m in view["bracket"].items()]
+    for m in stage2:
+        if m["live"] and m["status"] != "done":
+            return {"label": "Live: " + name(m), "time": ""}
+    for lobby in stage1:
+        if lobby["live"] and lobby["status"] != "done":
+            return {"label": f"Live: Round {lobby['round']} · Lobby {lobby['lobby']}", "time": ""}
+    for status, word in (("live", "Live"), ("ready", "Next")):
+        lobby = next((x for x in stage1 if x["status"] == status), None)
+        if lobby:
+            return {"label": f"{word}: Stage 1 · Round {lobby['round']}", "time": ""}
+        m = next((x for x in stage2 if x["status"] == status), None)
+        if m:
+            return {"label": f"{word}: " + name(m), "time": ""}
+    # Seated but waiting on First Selection: still the next series to play.
+    m = next((x for x in stage2 if x["status"] == "waiting" and x["a"] and x["b"]), None)
+    if m:
+        return {"label": "Next: " + name(m), "time": ""}
+    return {"label": "Final results" if view["phase"] == "done" else "", "time": ""}
 
 
 ACTIONS = {"import", "start", "step", "result", "void", "recreate", "live", "unmatched"}
