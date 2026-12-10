@@ -146,14 +146,20 @@ func part(v any) string {
 	}
 	return raw64.EncodeToString(b)
 }
-func (k keys) sign(c claims) (string, error) {
+func (k keys) sign(c any) (string, error) {
 	s := part(map[string]string{"alg": "RS256", "typ": "JWT", "kid": k.active}) + "." + part(c)
 	sum := sha256.Sum256([]byte(s))
 	sig, e := rsa.SignPKCS1v15(rand.Reader, k.signing, crypto.SHA256, sum[:])
 	return s + "." + raw64.EncodeToString(sig), e
 }
 func (k keys) verify(s string, now int64) (claims, bool) {
-	var c claims
+	c, ok := k.verifyType(s, now, "")
+	return c.claims, ok
+}
+
+// Session tokens have no payload type. A join ticket cannot authorize account requests.
+func (k keys) verifyType(s string, now int64, typ string) (ticketClaims, bool) {
+	var c ticketClaims
 	p := strings.Split(s, ".")
 	if len(p) != 3 {
 		return c, false
@@ -176,5 +182,5 @@ func (k keys) verify(s string, now int64) (claims, bool) {
 	if e != nil || json.Unmarshal(b, &c) != nil {
 		return c, false
 	}
-	return c, c.Iss == "relay-accounts" && c.Ver == 1 && c.Sub != "" && c.Exp > now && c.Iat <= now+60
+	return c, c.Typ == typ && c.Iss == "relay-accounts" && c.Ver == 1 && c.Sub != "" && c.Exp > now && c.Iat <= now+60
 }
