@@ -363,7 +363,7 @@ func _refresh_tools(scene: Node) -> void:
 	_pause.tooltip_text = "Pause or resume the match, where the match rules allow it. Key: %s" % Keybinds.label("pause_match")
 	_controls.visible = hud != null
 	_controls.tooltip_text = "Show or hide the controls list. Key: %s" % Keybinds.label("toggle_controls")
-	_send_note.visible = hud != null
+	_send_note.visible = hud != null and BuildChannel.is_dev()
 	_send_note.tooltip_text = "Send a playtest note with a screenshot. Key: %s" % Keybinds.label("playtest_note")
 	_tools_row.visible = _change_voyager.visible or _pause.visible or _controls.visible or _send_note.visible
 

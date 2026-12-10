@@ -251,10 +251,11 @@ func can_change_voyager() -> bool:
 	return false
 
 
-## Settings > Pause / Resume Match shows for players in a live match; the
+## Settings > Pause / Resume Match shows for players and referees in a live match; the
 ## server decides who may (tournament rules, net/competition.gd) and says why not.
 func can_pause() -> bool:
-	return net != null and not Game.game_over and not net.replaying and net.my_team >= 0
+	return net != null and not Game.game_over and not net.replaying \
+		and (net.my_team >= 0 or bool(net.lobby.get("referee", false)))
 
 
 ## Settings > Pause / Resume Match and the pause_match key.

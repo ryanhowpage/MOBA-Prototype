@@ -118,6 +118,16 @@ func _run() -> void:
 	_check(hud._help_expanded and hud._help_scroll.visible, "the Controls button opens it again")
 	_check(hud._note_button.visible == BuildChannel.is_dev(), "Send Note shows only in the DEV client")
 	_check(hud._menu_button.visible, "the Menu button is on the HUD")
+	var corner_was := hud._note_button.visible
+	hud._note_button.visible = true
+	await _frames(1)
+	for b in [hud._note_button, hud._controls_button, hud._menu_button]:
+		var r: Rect2 = b.get_global_rect()
+		get_viewport().warp_mouse(r.get_center())
+		Input.parse_input_event(_motion(r.get_center()))
+		await _frames(1)
+		_check(hud.mouse_over_ui(), "%s counts as HUD, so a right-click there never moves your Voyager" % b.name)
+	hud._note_button.visible = corner_was
 
 	await _key(KEY_F3)
 	_check(hud.playtest_note_open(), "F3 opens the playtest note box")
@@ -208,3 +218,10 @@ func _run() -> void:
 	var next_hud: Hud = get_tree().current_scene.find_children("*", "Hud", true, false)[0]
 	_check(next_hud._help_expanded and next_hud._basics_tween == null, "the next match restores the F2 preference")
 	_check(not _feed_has(next_hud, "Playtest: press"), "the next match skips the playtest notice")
+
+
+func _motion(at: Vector2) -> InputEventMouseMotion:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	return e

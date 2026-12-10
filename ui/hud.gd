@@ -860,6 +860,10 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	# The corner buttons (Send Note, Controls, Menu).
+	for c in [_note_button, _controls_button, _menu_button]:
+		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):
+			return true
 	# Other click-taking panels (the surrender vote box and button).
 	for c in get_tree().get_nodes_in_group(SurrenderBanner.HUD_CLICK_GROUP):
 		if c is Control and c.is_visible_in_tree() and (c as Control).get_global_rect().has_point(m):
