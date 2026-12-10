@@ -86,6 +86,14 @@ const RECIPES := {
 	"torque:E": ["D78921", "FFDC78", "steam", "cracks", "implode", ""],
 	"torque:R": ["FF9D00", "FFE688", "steam", "spokes", "nova", ""],
 	"passive:torque": ["AB631C", "FFB000", "steam", "", "spiral", ""],
+	# Hawser (Voyager Test): dock-navy steel cable with a cyan glow ("cable"):
+	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
+	# (visuals/hawser_fx.gd draws the bespoke parts).
+	"hawser:Q": ["2C8FB8", "5FD3FF", "cable", "", "wings", ""],
+	"hawser:W": ["1D5F7A", "9FE8FF", "cable", "", "burst", "claw"],
+	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
+	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
+	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],

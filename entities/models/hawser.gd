@@ -28,6 +28,8 @@ var _spin := 0.0
 var _belay_t := 99.0
 ## Seconds since the last Hard Over cast (0.5 s windup, then the swing).
 var _r_t := 99.0
+## The tip-band ring for her own player (visuals/hawser_fx.gd), made once.
+var _tip_ring: Node3D
 
 
 func _build() -> void:
@@ -119,6 +121,12 @@ func on_revive() -> void:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	if _tip_ring == null:
+		var c = get_parent()
+		if c is Champion and Game.player == c:
+			_tip_ring = HawserFx.TipRing.new()
+			_tip_ring.champ = c
+			c.add_child(_tip_ring)
 	_belay_t += delta
 	_r_t += delta
 	var run := minf(stride_scale, 1.0)
