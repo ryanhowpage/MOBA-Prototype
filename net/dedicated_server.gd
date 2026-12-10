@@ -2813,7 +2813,7 @@ func _props_state() -> Dictionary:
 	# client matches them by order with its own Game.map_info list).
 	var repair := []
 	for n in Game.map_info.get("repair_nodes", []):
-		repair.append(n.ready_at)
+		repair.append(n.ready_at if is_instance_valid(n) else 0.0)
 	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair}
 
 

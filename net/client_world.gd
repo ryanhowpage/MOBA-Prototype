@@ -1713,10 +1713,6 @@ func _on_props(props: Dictionary) -> void:
 		c.current_until = states[i][1]
 		c.beacon_until = states[i][2]
 		c.death_spot = states[i][3]
-	var nodes: Array = Game.map_info.get("repair_nodes", [])
-	var lit_at: Array = props.get("repair", [])
-	for i in mini(nodes.size(), lit_at.size()):
-		nodes[i].ready_at = lit_at[i]
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
@@ -1748,6 +1744,16 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	_sync_repair_nodes(props.get("repair", []))
+
+
+## Repair Nodes: the match time each lights up, in Game.map_info order (the
+## server sends them in the same order; both build the map the same way).
+func _sync_repair_nodes(lit_at: Array) -> void:
+	var nodes: Array = Game.map_info.get("repair_nodes", [])
+	for i in mini(nodes.size(), lit_at.size()):
+		if is_instance_valid(nodes[i]):
+			nodes[i].ready_at = float(lit_at[i])
 
 
 ## Relay cells (Power and Signal) on the ground or carried, from the server's
