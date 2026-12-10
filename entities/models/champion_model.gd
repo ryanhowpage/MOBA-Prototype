@@ -84,6 +84,12 @@ var arm_l: Node3D
 var arm_r: Node3D
 var hand_l: Node3D
 var hand_r: Node3D
+## A long robe or coat skirt: a pivot on `hips` holding the cloth, hanging
+## down -Y. When a model sets it, fit_robe() keeps the legs inside the cloth
+## in every pose (kneels, lunges, crumpling deaths) instead of letting them
+## poke out through it. The model's _pose may still set its own sway on
+## `robe.rotation`; fit_robe() adds to that each frame and owns `robe.scale`.
+var robe: Node3D
 ## Walk settings read by pose_humanoid(). `hip_height` doubles as the leg
 ## length and `stride` is how far (radians) a leg swings at full walking
 ## speed; together they set how much ground one step covers, so the steps
@@ -240,6 +246,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_death_pose(death_t)
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
+	fit_robe()
 
 
 func reset_gait() -> void:
@@ -438,6 +445,20 @@ func pose_humanoid() -> void:
 	arm_r.rotation = Vector3(step * arm_swing + breath * 0.03, 0, -0.06 - breath * 0.02)
 	# Shoulders turn against the hips; a slow idle weight shift when still.
 	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06 + breath * 0.015, -step * 0.14, sway * 0.02)
+
+
+## Keeps the legs inside `robe` (if set): the cloth leans with the thighs
+## when both go the same way (kneeling, crumpling) and flares wider when they
+## split further than a walking stride (lunges, one-knee plants) or splay
+## sideways. A normal walk is left alone, since the robes are cut for it.
+func fit_robe() -> void:
+	if robe == null or leg_l == null or leg_r == null:
+		return
+	var fwd := (leg_l.rotation.x + leg_r.rotation.x) * 0.5
+	var spread := maxf(0.0, absf(leg_l.rotation.x - leg_r.rotation.x) - 2.0 * stride)
+	var splay := absf(leg_l.rotation.z) + absf(leg_r.rotation.z)
+	robe.rotation.x += fwd * 0.85
+	robe.scale = Vector3(1.0 + splay * 0.7, 1.0, 1.0 + spread * 1.0)
 
 
 ## Glowing, see-through material for glass domes and helmets.

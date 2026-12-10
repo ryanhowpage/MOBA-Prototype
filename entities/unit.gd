@@ -342,6 +342,11 @@ func _ready() -> void:
 	if Game.presentation:
 		_build_visual()
 		_build_bar()
+		# Minions and monsters standing in front of a Voyager hide it without
+		# setting off the see-through-walls silhouette; only structures and
+		# terrain do (see mark_xray_blocker).
+		if not is_structure and not (self is Champion):
+			mark_xray_blocker(self)
 
 
 func _exit_tree() -> void:
@@ -1713,3 +1718,24 @@ static func make_ground_mat(c: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = c
 	return m
+
+
+## Stencil value written by units that must not set off the see-through-walls
+## silhouette (Champion._apply_xray) when they stand in front of a Voyager.
+const XRAY_STENCIL := 1
+
+
+## Makes every opaque mesh under `root` write XRAY_STENCIL where it is drawn.
+## The silhouette shader skips those pixels, so it shows only where a tower,
+## wall or other terrain hides a Voyager, never where a Voyager's own robe or
+## body (or another unit) is in front of its legs and arms.
+static func mark_xray_blocker(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m = mi.material_override
+		while m is BaseMaterial3D:
+			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				m.stencil_reference = XRAY_STENCIL
+			m = m.next_pass

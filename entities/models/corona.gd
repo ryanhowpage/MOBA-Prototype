@@ -5,6 +5,7 @@ extends ChampionModel
 ## attack and is raised high, its sun swelling, on a cast.
 
 var _coat: MeshInstance3D
+var _robe: Node3D
 var _lantern: Node3D
 var _sun: MeshInstance3D
 var _sun_mat: StandardMaterial3D
@@ -19,8 +20,11 @@ func _build() -> void:
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.25
 	# Long flared coat, gold lining at the hem.
-	_coat = part(cyl(0.22, 0.48, 0.95, 10), mat_hull, Vector3(0, -0.32, -0.02), Vector3.ZERO, Vector3.ONE, torso)
-	part(torus(0.43, 0.48, 20), mat_tint, Vector3(0, -0.79, -0.02), Vector3.ZERO, Vector3(1, 0.4, 1), torso)
+	# (On a hip pivot, so the coat follows the legs and keeps them inside.)
+	_robe = pivot(Vector3.ZERO, hips)
+	robe = _robe
+	_coat = part(cyl(0.22, 0.48, 0.95, 10), mat_hull, Vector3(0, -0.32, -0.02), Vector3.ZERO, Vector3.ONE, _robe)
+	part(torus(0.43, 0.48, 20), mat_tint, Vector3(0, -0.79, -0.02), Vector3.ZERO, Vector3(1, 0.4, 1), _robe)
 	part(cyl(0.1, 0.24, 0.16, 10), mat_trim, Vector3(0, 0.7, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.42, 0.04, 0.27), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Hood shadow and narrow gold visor.
@@ -47,7 +51,7 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-1.35 - lift * 0.9 - attack_kick * 0.2, -0.25, -0.1)
 	_lantern.rotation.x = 1.35 + lift * 0.9 + attack_kick * 0.2
 	_coat.scale = Vector3(1.0 + move_blend * 0.05, 1.0, 1.0 + move_blend * 0.12)
-	_coat.rotation.x = -move_blend * 0.12
+	_robe.rotation = Vector3(-move_blend * 0.12, 0, 0)
 	var flare := 1.0 + windup_blend * 0.4 + attack_kick * 0.6 + cast_pulse * 1.2
 	_sun.scale = Vector3.ONE * flare
 	_sun_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 3.0 + cast_pulse * 4.0
