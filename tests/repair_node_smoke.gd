@@ -77,7 +77,7 @@ func _run() -> void:
 	check(me.max_mana <= 0.0 or is_equal_approx(me.mana, me.max_mana * 0.65), "restores 15% max mana")
 	check(not n.is_ready() and is_equal_approx(n.ready_at, 270.0), "relights 90 s later")
 	# Brush strips across the river at the mid crossing, both sides.
-	for p in [Vector2(-5.0, -1.6), Vector2(-1.6, -5.0), Vector2(5.0, 1.6), Vector2(1.6, 5.0)]:
+	for p in [Vector2(-5.74, -2.74), Vector2(-2.74, -5.74), Vector2(5.74, 2.74), Vector2(2.74, 5.74)]:
 		check(SightBlockers.current().cloud_at(p) != -1, "river brush at %s" % p)
 	print("ALL PASSED" if failures == 0 else "FAILED: %d" % failures)
 	get_tree().quit(1 if failures else 0)
