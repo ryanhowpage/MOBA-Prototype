@@ -2,6 +2,54 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Menus",
+			"title": "Systems: Menus",
+			"order": 0,
+			"notes": [
+				"Settings, Key Bindings and Feedback use the game's solid buttons instead of the plain default look, and the Settings panel is solid so the menu behind it no longer shows through.",
+				"Check boxes show a clear outlined box when off and a filled tick when on. Unticked boxes were nearly invisible on the dark panels.",
+				"Audio sliders span the Settings panel and show a percent, like the Video sliders.",
+				"Replays sit on the same dark panel as the match directory, and long lines wrap instead of stretching the menu across the screen.",
+				"Screen titles use Title Case: Patch Notes, Items And Builds, Feedback / Report Bug, Key Bindings."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Items And Builds",
+			"title": "Systems: Items And Builds",
+			"order": 1,
+			"notes": [
+				"Item tiles stretch to fill the browser, so there is no empty strip on the right at wide windows.",
+				"Long item names end in \"...\" instead of being cut off against the price, and build rows show each item's full name instead of three or four letters."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Voyager Select",
+			"title": "Systems: Voyager Select",
+			"order": 2,
+			"notes": [
+				"Bot seats show their Voyager's full name (it read \"Auto: Lum\") and the seat title says when the bot is on Auto.",
+				"Relic dropdowns are wide enough for every relic name."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "In Match",
+			"title": "Systems: In Match",
+			"order": 3,
+			"notes": [
+				"Shop buttons (Undo Last Buy Or Sell, build tabs, Clear Filters) use the game's solid button style.",
+				"The shop's \"Max Hp\" filter reads \"Max Health %\".",
+				"The full controls list (F2) has a dark backing so it stays readable over bright parts of the map."
+			]
+		},
+		{
 			"date": "2026-12-09",
 			"group": "Voyagers",
 			"heading": "Zerus",

@@ -193,7 +193,14 @@ var practice = null
 func _ready() -> void:
 	_setup_input()
 	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
-	get_tree().root.theme = DarkRelay.ui_theme()
+	var theme := DarkRelay.ui_theme()
+	get_tree().root.theme = theme
+	# Screens on a CanvasLayer (Settings, Key Bindings, Feedback, the HUD and
+	# shop) don't inherit the root window's theme, so the default theme takes
+	# the same buttons and check boxes.
+	var fallback := ThemeDB.get_default_theme()
+	if fallback != null:
+		fallback.merge_with(theme)
 	unit_died.connect(_on_unit_died)
 
 

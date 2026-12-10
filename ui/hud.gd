@@ -209,6 +209,16 @@ func _ready() -> void:
 	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	# A see-through dark backing keeps the list readable over bright map
+	# areas, and its margin keeps the text clear of the scroll bar.
+	var help_box := StyleBoxFlat.new()
+	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
+	help_box.set_corner_radius_all(6)
+	help_box.content_margin_left = 8
+	help_box.content_margin_right = 10
+	help_box.content_margin_top = 4
+	help_box.content_margin_bottom = 4
+	_help_scroll.add_theme_stylebox_override("panel", help_box)
 	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
 	_help.modulate = Color(1, 1, 1, 0.75)
 	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
@@ -445,7 +455,9 @@ func _place_feed() -> void:
 		var bottom := screen.y / 2.0 - half_height - 8.0
 		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
 			bottom = screen.y
-		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
+		# The backing's top and bottom margins add to the text's height.
+		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
+		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = half_height * 2.0
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 

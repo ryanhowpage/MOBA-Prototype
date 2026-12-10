@@ -2,6 +2,18 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Settings, Key Bindings and Feedback use the game's solid buttons instead of the plain default look, and the Settings panel is solid so the menu behind it no longer shows through.",
+      "Check boxes show a clear outlined box when off and a filled tick when on. Unticked boxes were nearly invisible on the dark panels.",
+      "Audio sliders span the Settings panel and show a percent, like the Video sliders.",
+      "Replays sit on the same dark panel as the match directory, and long lines wrap instead of stretching the menu across the screen.",
+      "Screen titles use Title Case: Patch Notes, Items And Builds, Feedback / Report Bug, Key Bindings.",
+      "Item tiles stretch to fill the browser, so there is no empty strip on the right at wide windows.",
+      "Long item names end in \"...\" instead of being cut off against the price, and build rows show each item's full name instead of three or four letters.",
+      "Bot seats show their Voyager's full name (it read \"Auto: Lum\") and the seat title says when the bot is on Auto.",
+      "Relic dropdowns are wide enough for every relic name.",
+      "Shop buttons (Undo Last Buy Or Sell, build tabs, Clear Filters) use the game's solid button style.",
+      "The shop's \"Max Hp\" filter reads \"Max Health %\".",
+      "The full controls list (F2) has a dark backing so it stays readable over bright parts of the map.",
       "Fixed: your own and allied Voyagers looked pale blue and see-through, with legs showing through robes and far arms showing through bodies. The see-through-walls silhouette counted a Voyager's own body as a wall. It now shows only when a tower, wall or other terrain hides your Voyager or an ally.",
       "Fixed: legs poked out through the long robes and coats of Drone Druid, Quasar, Solstice, Mirage, Corona and Wane when they knelt, lunged or died. The robe now leans and flares with the legs."
 		]},

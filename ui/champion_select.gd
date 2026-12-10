@@ -305,7 +305,8 @@ func _build() -> void:
 	options.add_child(_relic_row)
 	_relic_row.add_child(DarkRelay.label("Relics", 14, VoyagerSelectLayout.DIM))
 	for slot in 3:
-		var rp := _dropdown(124.0, "Relic %d of your loadout" % (slot + 1))
+		var rp := _dropdown(132.0, "Relic %d of your loadout" % (slot + 1))
+		rp.add_theme_font_size_override("font_size", 12)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
 			rp.add_icon_item(AbilityIcons.relic(r), r.display_name)
@@ -667,7 +668,8 @@ func _build_bots() -> void:
 				st.box.add_child(wide)
 				wide.add_child(row)
 				wide.add_child(st.controls)
-			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick, "portrait": st.portrait})
+			_bot_controls[team].append({"champ": champ_pick, "lane": lane_pick, "portrait": st.portrait,
+				"name": st.name, "slot": slot})
 
 
 func _on_bot_champion(index: int, team: int, slot: int) -> void:
@@ -693,8 +695,8 @@ func _open_bot_picker(button: OptionButton, team: int, slot: int) -> void:
 	for d in _champions:
 		taken.append(_taken_elsewhere(d, team, slot))
 	var cur = bot_champions[team][slot]
-	# Item 0 reads "Auto: Name" (see _sync_bot_controls).
-	var auto_name := button.get_item_text(0).trim_prefix("Auto").trim_prefix(":").strip_edges()
+	# Item 0 holds the Auto Voyager's name (see _sync_bot_controls).
+	var auto_name := str(button.get_item_metadata(0)) if button.get_item_metadata(0) != null else ""
 	var picker := BotVoyagerPicker.new()
 	_bot_picker = picker
 	add_child(picker)
@@ -934,7 +936,7 @@ func _sync_relic_picks() -> void:
 		rp.tooltip_text = rp.get_popup().get_item_tooltip(at) if at >= 0 else "Relic %d" % (slot + 1)
 
 
-## Shows each bot slot's resolved champion: "Auto: Name" when left on Auto.
+## Shows each bot slot's resolved champion (the seat title says "Auto" when left on Auto).
 ## Champions you or another bot slot (either team) picked are grayed out and
 ## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
@@ -946,12 +948,18 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 		var b: OptionButton = c["champ"]
 		b.disabled = random_bots
 		if random_bots:
+			c.name.text = "Bot %d" % (c.slot + 1)
 			b.set_item_text(0, "Random")
 			b.set_item_icon(0, null)
 			b.select(0)
 			continue
-		b.set_item_text(0, "Auto: %s" % list[slot].display_name)
+		# The button is narrow, so it shows the name alone ("Auto: Lum" was cut
+		# off) and the seat title says whether the bot is on Auto.
+		b.set_item_text(0, list[slot].display_name)
+		b.set_item_metadata(0, list[slot].display_name)
 		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
+		var on_auto = bot_champions[team][slot] == null
+		c.name.text = "Bot %d%s" % [c.slot + 1, "  ·  Auto" if on_auto else ""]
 		for j in _champions.size():
 			var taken := _taken_elsewhere(_champions[j], team, slot)
 			b.set_item_text(j + 1, _champions[j].display_name + (" (Taken)" if taken else ""))

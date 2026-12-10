@@ -25,6 +25,7 @@ var _modal: ModalInput
 var _dim: ColorRect
 var _panel: PanelContainer
 var _sliders := {}
+var _slider_readouts := {}
 var _mute: CheckBox
 var _display_mode: OptionButton
 var _brightness: HSlider
@@ -59,7 +60,9 @@ func _ready() -> void:
 	_dim.hide()
 	add_child(_dim)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10))
+	var panel_box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10)
+	panel_box.bg_color = Color(DarkRelay.UI_BG, 0.98)
+	_panel.add_theme_stylebox_override("panel", panel_box)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 
 	add_child(_panel)
@@ -191,24 +194,27 @@ func _ready() -> void:
 	place_row.add_child(_portrait_place)
 
 
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	audio.add_child(grid)
+	# Same label column, full-width sliders and percent readouts as the
+	# Video tab's sliders.
 	for bus in LABELS:
-		var l := Label.new()
-		l.text = LABELS[bus]
-		l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
-		grid.add_child(l)
+		var row := _labeled_row(audio, LABELS[bus])
 		var s := HSlider.new()
 		s.min_value = 0.0
 		s.max_value = 1.0
 		s.step = 0.05
-		s.custom_minimum_size = Vector2(220, 20)
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		s.value = Audio.get_volume(bus)
-		s.value_changed.connect(func(v): Audio.set_volume(bus, v))
-		grid.add_child(s)
+		row.add_child(s)
+		var readout := Label.new()
+		readout.custom_minimum_size.x = 48
+		readout.text = "%d%%" % roundi(s.value * 100.0)
+		row.add_child(readout)
+		s.value_changed.connect(func(v: float) -> void:
+			Audio.set_volume(bus, v)
+			readout.text = "%d%%" % roundi(v * 100.0))
 		_sliders[bus] = s
+		_slider_readouts[bus] = readout
 
 	_mute = CheckBox.new()
 	_mute.text = "Mute All"
@@ -355,6 +361,7 @@ func set_open(open: bool) -> void:
 		_tabs.get_tab_bar().grab_focus()
 		for bus in _sliders:
 			_sliders[bus].set_value_no_signal(Audio.get_volume(bus))
+			_slider_readouts[bus].text = "%d%%" % roundi(Audio.get_volume(bus) * 100.0)
 		_mute.set_pressed_no_signal(Audio.muted)
 		_display_mode.select(Display.mode)
 		_brightness.set_value_no_signal(Display.brightness)
