@@ -267,7 +267,7 @@ signal disconnected
 ## 110: Torque and Klaxon: Flywheel spin and Red Alert's windup in private
 ##     state; "clutch", "redline", "red_light" and "drawn_fire" (FLAGS2 bits
 ##     10, 21, 8 and 9).
-const PROTOCOL_VERSION := 110
+const PROTOCOL_VERSION := 111
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).

@@ -2,7 +2,7 @@ class_name HawserFx
 extends RefCounted
 ## Hawser's own effects (The Mooring Rigger, Voyager Test): Whipcrack's cable
 ## sweep with its bright tip band, Belay's deck anchor and tension line,
-## Hard Over's warning ring, cable swirl and landing rings, the Snag line,
+## Hard Over's cable swirl and landing rings, the Snag line,
 ## Yank/Reel snaps, the tip-hit spark and the faint tip-band ring her own
 ## player sees while an ability is ready. Steel cable with a cyan glow.
 ## Presentation only: AbilityFx calls in here and nothing touches the
@@ -132,16 +132,13 @@ static func belay(u, rec: Dictionary, secs: float) -> void:
 	AbilityFx.spawn_into_world(line, Vector3(o.x, 0.15, o.z))
 
 
-## Hard Over: a 4.5 m warning ring through the 0.5 s windup (everyone sees
-## it), the cable swirling round her, then a burst of strands as she flings.
+## Hard Over: the cable swirling round her through the 0.5 s windup (the kit's
+## own warning zone marks the 4.5 m reach for everyone), then a burst of
+## strands out along the fling direction.
 static func hard_over(u, dir: Vector3, rec: Dictionary, reach: float) -> void:
 	var root := AbilityFx.attach_root(u, HARD_OVER_WINDUP + 1.2)
 	if root == null:
 		return
-	var warn := AbilityFx._still_ring(root, Vector3.ZERO, Color(rec.accent, 0.9), reach, 0.03)
-	var tw := warn.create_tween()
-	tw.tween_property(warn, "scale", Vector3(reach, 1.0, reach), HARD_OVER_WINDUP).from(Vector3(reach * 0.85, 1.0, reach * 0.85))
-	tw.tween_callback(warn.queue_free)
 	AbilityFx.spiral(root, rec, AbilityFx._scale(u) * 1.6)
 	var swirl := Swirl.new()
 	swirl.radius = reach - 0.6
