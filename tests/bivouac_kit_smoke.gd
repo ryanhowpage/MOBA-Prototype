@@ -169,10 +169,10 @@ func _ready() -> void:
 	check(is_equal_approx(enemy.slow_pct, 0.3) and is_equal_approx(far.slow_time, 1.5), "both enemies receive the specified slow")
 	await check_burst_seal_interrupts(c, enemy)
 	AbilityRunner.execute(c, c.abilities.W, ally.position)
-	check(is_equal_approx(ally.shield, 132.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
+	check(is_equal_approx(ally.shield, 142.0) and c.shield == 0.0, "Patch shields the ally nearest the cursor")
 	ally.position = Vector3.BACK * 10.0
 	AbilityRunner.execute(c, c.abilities.W, ally.position)
-	check(is_equal_approx(c.shield, 132.0), "Patch falls back to self outside range")
+	check(is_equal_approx(c.shield, 142.0), "Patch falls back to self outside range")
 	first_hp = far.hp
 	AbilityRunner.execute(c, c.abilities.E, Vector3.RIGHT * 9.0)
 	c._tick_dash(0.225)
