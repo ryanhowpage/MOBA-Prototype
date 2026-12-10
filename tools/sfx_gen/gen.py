@@ -863,6 +863,97 @@ def jelly_spawn():
     return space(mix(bloom, chimes), 0.35, 1.2)
 
 
+# ------------------------------------------------------------ team calldowns
+# Recon Satellite, Supply Pod, Rail Strike, Siege Walker (core/team_systems.gd).
+
+@sfx
+def calldown_recon_ping():
+    """Satellite scan: a bright sonar ping with a long sweeping echo."""
+    d = 1.4
+    n = int(SR * d)
+    ping = fm(1480, 2.0, 1.2 * perc(n, decay=0.25), d) * perc(n, decay=0.35) * 0.5
+    sweep_tone = osc(sweep(2400, 700, d), shape="sine") * env(n, 0.01, 0.4, 0.2, 0.6) * 0.15
+    return space(echo(mix(ping, sweep_tone), 0.16, 0.45, 0.4, 5), 0.3, 1.3)
+
+
+@sfx
+def calldown_pod_whistle():
+    """Supply pod falling: a descending whistle over a rising rumble (2 s)."""
+    d = 2.0
+    n = int(SR * d)
+    whistle = osc(sweep(2600, 700, d), shape="sine") * env(n, 0.2, 0.3, 0.8, 0.15) * 0.35
+    air = lp2(noise(d), sweep(1200, 4000, d)) * np.linspace(0.05, 0.6, n) * 0.4
+    return space(mix(whistle, air), 0.15)
+
+
+@sfx
+def calldown_pod_land():
+    """Pod impact: heavy thud, metal clank, then a bright crate-open chime."""
+    d = 1.3
+    n = int(SR * d)
+    thud = osc(sweep(140, 40, 0.5), shape="sine") * perc(int(SR * 0.5), decay=0.18) * 0.9
+    dust = lowpass(noise(0.6), 1800) * perc(int(SR * 0.6), decay=0.2) * 0.5
+    clank = fm(310, 3.7, 4.0 * perc(int(SR * 0.4), decay=0.05), 0.4) * perc(int(SR * 0.4), decay=0.1) * 0.35
+    chime = mix(*[at(fm(f, 2.0, 0.7, 0.5) * perc(int(SR * 0.5), decay=0.15) * 0.22, t)
+                  for f, t in ((880, 0.45), (1320, 0.55), (1760, 0.65))])
+    return space(mix(thud, dust, clank, chime), 0.25)
+
+
+@sfx
+def calldown_rail_charge():
+    """Rail strike warning (2.5 s): a rising charge whine with a beeping lock."""
+    d = 2.5
+    n = int(SR * d)
+    whine = fm(sweep(180, 1600, d), 2.01, np.linspace(0.5, 3.0, n), d) * np.linspace(0.08, 0.4, n)
+    beeps = mix(*[at(osc(1900, 0.06, shape="square") * perc(int(SR * 0.06), decay=0.03) * 0.12, t)
+                  for t in np.cumsum([0.5, 0.45, 0.4, 0.33, 0.27, 0.2, 0.15])])
+    return mix(whine, beeps)
+
+
+@sfx
+def calldown_rail_hit():
+    """Rail strike lands: a sharp rail crack into a deep boom and long tail."""
+    d = 2.2
+    crack = highpass(noise(0.12), 2500) * perc(int(SR * 0.12), decay=0.02) * 0.9
+    zap = fm(sweep(3000, 200, 0.25), 1.5, 4.0, 0.25) * perc(int(SR * 0.25), decay=0.06) * 0.5
+    boom = osc(sweep(90, 28, 1.2), shape="sine") * perc(int(SR * 1.2), decay=0.4)
+    rumble = lowpass(noise(d), 300) * perc(int(SR * d), decay=0.7) * 0.6
+    return space(drive(mix(crack, zap, boom, rumble), 1.6), 0.3, 1.4)
+
+
+@sfx
+def calldown_walker_drop():
+    """Siege walker drop: dropship engine roar, cable whine, heavy landing."""
+    d = 2.6
+    n = int(SR * d)
+    roar = lp2(noise(d), 600 + 900 * np.sin(np.linspace(0, np.pi, n))) * np.sin(np.linspace(0, np.pi, n)) * 0.5
+    engine = osc(sweep(70, 110, d), shape="saw") * env(n, 0.4, 0.5, 0.6, 0.6) * 0.15
+    cable = osc(sweep(500, 900, 1.2), shape="sine") * env(int(SR * 1.2), 0.1, 0.4, 0.4, 0.3) * 0.1
+    land = osc(sweep(120, 35, 0.6), shape="sine") * perc(int(SR * 0.6), decay=0.2)
+    clank = fm(220, 3.3, 3.0, 0.3) * perc(int(SR * 0.3), decay=0.08) * 0.3
+    return space(mix(roar, engine, at(cable, 0.6), at(mix(land, clank), 1.9)), 0.25, 1.2)
+
+
+@sfx
+def calldown_walker_step():
+    """Siege walker footstep: a short hydraulic hiss and a heavy stomp."""
+    d = 0.5
+    hiss = bandpass(noise(0.18), 2000, 6000) * env(int(SR * 0.18), 0.01, 0.05, 0.3, 0.08) * 0.25
+    stomp = osc(sweep(100, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.8
+    thunk = lowpass(noise(0.2), 900) * perc(int(SR * 0.2), decay=0.05) * 0.4
+    return space(mix(hiss, at(mix(stomp, thunk), 0.12)), 0.12)
+
+
+@sfx
+def calldowns_unlocked():
+    """Team calldowns unlocked: a rising three-note fanfare over a sub hit."""
+    d = 1.4
+    notes = mix(*[at(fm(f, 2.0, 0.9, 0.5) * perc(int(SR * 0.5), decay=0.2) * 0.3, t)
+                  for f, t in ((523, 0.0), (659, 0.14), (784, 0.28), (1046, 0.42))])
+    sub = osc(sweep(80, 50, 0.6), shape="sine") * perc(int(SR * 0.6), decay=0.25) * 0.5
+    return space(mix(notes, sub), 0.3, 1.1)
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
