@@ -8,7 +8,10 @@ extends Node
 ## (net/competition.gd): team names are cleaned up, passwords and the admin
 ## password, pause limits (per team count, the other team's wait, referee
 ## pauses, running out of pause time), best-of-3 series scoring, and the
-## result file is written as JSON.
+## result file is written as JSON. First Selection (DedicatedServer): the
+## holder takes a side or the order, the other team the other, sides swap
+## to match, bots and timeouts choose on their own, and the series loser
+## holds it next game.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -30,6 +33,7 @@ func _ready() -> void:
 	_test_integrity()
 	_test_bug_remake()
 	_test_delta_result()
+	_test_first_selection()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -286,3 +290,58 @@ func _test_integrity() -> void:
 		_check(summary.seats[1].findings.is_empty(), "unknown target visibility supplies no reaction or fog evidence")
 	for path in [report_path, log_path, data_path, root]:
 		DirAccess.remove_absolute(path)
+
+
+func _selection_server(holder: int) -> DedicatedServer:
+	var server := DedicatedServer.new()
+	server.map_id = MatchSetup.MAP_PRIME
+	server.comp.draft_format = Competition.FORMAT_TOURNAMENT
+	server.comp.team_names = ["Wolves", "Kings", ""]
+	server.comp.selection_team = holder
+	server._seats = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
+	return server
+
+
+func _test_first_selection() -> void:
+	var server := _selection_server(0)
+	_check(server._needs_selection(), "a two-team tournament with no fixed order opens with First Selection")
+	server._begin_selection(true)
+	_check(server.phase == DedicatedServer.PHASE_SELECTION and server._selection_chooser() == 0, "the holder chooses first")
+	_check(server._selection_options() == ["blue", "red", "first", "second"], "the holder may take a side or an order")
+	_check(not server._choose_selection(1, "blue"), "the other team can't choose for the holder")
+	_check(server._choose_selection(0, "red"), "the holder takes Red side")
+	_check(server._selection_chooser() == 1 and server._selection_options() == ["first", "second"], "then the other team picks the draft order")
+	_check(server._choose_selection(1, "first"), "the other team chooses to draft first")
+	_check(server.comp.team_names[1] == "Wolves" and server.comp.team_names[0] == "Kings", "sides swap so the holder plays Red")
+	_check(server._draft_first_team() == 0 and server.phase == DedicatedServer.PHASE_DRAFT, "Kings (now Blue) draft first and the draft starts")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(1)
+	server._begin_selection(true)
+	server._choose_selection(1, "second")
+	_check(server._selection_options() == ["blue", "red"], "after an order choice the other team picks a side")
+	server._choose_selection(0, "red")
+	_check(server.comp.team_names[0] == "Kings" and server._draft_first_team() == 1, "Wolves take Red: sides swap, and Wolves (holder chose second) draft first")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(0)
+	server._begin_selection(true)
+	server._selection_process(DedicatedServer.SELECTION_BOT_DELAY + 0.1)
+	_check(server._selection.get("first", "") == "first", "a team of bots chooses on its own after a moment (draft first)")
+	server._selection_process(DedicatedServer.SELECTION_BOT_DELAY + 0.1)
+	_check(server.comp.team_names[0] == "Wolves" and server._draft_first_team() == 0, "the bots' defaults keep sides and the holder drafts first")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(-1)
+	server.comp.first_team = 1
+	_check(not server._needs_selection(), "a fixed draft order (referee or event service) skips First Selection")
+	server.free()
+
+	var c := Competition.new()
+	c.draft_format = Competition.FORMAT_TOURNAMENT
+	c.series_length = 3
+	c.on_match_won(0)
+	_check(c.selection_team == 1, "the series loser holds First Selection next game")

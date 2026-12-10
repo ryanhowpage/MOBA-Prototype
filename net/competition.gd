@@ -69,6 +69,11 @@ var password := ""
 var admin_password := ""
 var event_match := ""
 var first_team := -1
+## Two-team tournaments: the team holding First Selection (0 or 1, -1 not
+## decided yet). Before each draft it chooses a side or the draft order and
+## the other team takes the other (DedicatedServer's First Selection step).
+## The loser of each series game holds it for the next one.
+var selection_team := -1
 var results_dir := "user://results"
 
 ## Pause state ----------------------------------------------------------
@@ -203,6 +208,7 @@ func set_rules(rules: Dictionary) -> bool:
 
 
 func reset_series() -> void:
+	selection_team = -1
 	used_voyagers = [[], [], []]
 	series_wins = [0, 0, 0]
 	series_over = false
@@ -305,6 +311,9 @@ func on_match_won(team: int, picks: Array = []) -> String:
 	if team < 0 or team >= series_wins.size():
 		return ""
 	series_wins[team] += 1
+	if draft_format == FORMAT_TOURNAMENT and Game.teams().size() == 2 and team in [0, 1]:
+		# The loser holds First Selection in the next game.
+		selection_team = 1 - team
 	if series_length <= 1:
 		series_over = draft_format == FORMAT_TOURNAMENT
 		return ""
@@ -336,7 +345,8 @@ func state() -> Dictionary:
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
 		"paused": paused, "paused_team": paused_team, "paused_by": paused_by,
 		"pause_elapsed": pause_elapsed, "resume_left": resume_left,
-		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate()}
+		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate(),
+		"selection_team": selection_team}
 
 
 ## A referee can remake freely before three minutes and the first kill.

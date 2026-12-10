@@ -92,6 +92,8 @@ var _selection_row := HFlowContainer.new()
 var _swap_sides := Button.new()
 var _first_pick := Button.new()
 var _pick_info := Label.new()
+## Two-team tournaments: the First Selection window before the draft.
+var _first_sel := FirstSelectionPanel.new()
 ## The series line under the competition row: game, score in team colors,
 ## referee, password.
 var _comp_info: RichTextLabel
@@ -415,6 +417,9 @@ func _build() -> void:
 	_spectate_btn.tooltip_text = "Watch the next match instead of playing (a bot takes your seat)"
 	buttons.add_child(_spectate_btn)
 	buttons.add_child(_button("Leave  (Esc)", func() -> void: _back_to_menu(""), false))
+	_first_sel.hide()
+	_first_sel.chosen.connect(func(choice: String) -> void: net.send_first_selection(choice))
+	add_child(_first_sel)
 	_hover_card = ChampionHoverCard.new()
 	add_child(_hover_layer)
 	_hover_layer.layer = 2
@@ -511,7 +516,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_selection_row.add_child(_first_pick)
 	_swap_sides.text = "Swap Sides"
 	_swap_sides.pressed.connect(func(): net.send_lobby_rules({"swap_sides": true}))
-	_first_pick.pressed.connect(func(): net.send_lobby_rules({"first_team": 1 - int(net.lobby.first_team)}))
+	_first_pick.pressed.connect(func(): net.send_lobby_rules({"selection_team": 1 - int(net.lobby.get("selection_team", 0))}))
 
 
 ## A centered one-line rich text label (team names in their colors).
@@ -550,11 +555,17 @@ func _draw_comp() -> void:
 	_comp_row.visible = lobby_phase and not c.is_empty()
 	_selection_row.visible = _comp_row.visible and c.get("draft") == "tournament" and net.lobby.get("team_count") == 2
 	if _selection_row.visible:
-		var first_name := Game.team_name(int(net.lobby.first_team))
-		_pick_info.text = "First Selection: %s drafts first" % first_name
-		_pick_info.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(int(net.lobby.first_team)).lightened(0.3))
-		_first_pick.text = "First Pick: %s" % first_name
-		_first_pick.visible = net.lobby.get("referee", false)
+		var holder := int(net.lobby.get("selection_team", -1))
+		if bool(net.lobby.get("order_fixed", false)) or holder < 0:
+			# The referee or event fixed the draft order: no First Selection step.
+			_pick_info.text = "%s drafts first" % Game.team_name(int(net.lobby.first_team))
+			_pick_info.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(int(net.lobby.first_team)).lightened(0.3))
+		else:
+			_pick_info.text = "First Selection: %s chooses a side or the draft order" % Game.team_name(holder)
+			_pick_info.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(holder).lightened(0.3))
+		_first_pick.text = "First Selection: %s" % Game.team_name(maxi(holder, 0))
+		_first_pick.tooltip_text = "Give First Selection to the other team"
+		_first_pick.visible = net.lobby.get("referee", false) and not bool(net.lobby.get("order_fixed", false))
 		_swap_sides.visible = _first_pick.visible
 	_comp_info.visible = false
 	if not _comp_row.visible:
@@ -863,6 +874,11 @@ func _refresh() -> void:
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
 	_lock_btn.visible = drafting and not watching and not spire
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
+	var sel: Dictionary = l.get("selection", {})
+	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
+	if _first_sel.visible:
+		var can_choose: bool = bool(l.get("referee", false)) or (not watching and int(l.get("team", -1)) == int(sel.get("chooser", -2)))
+		_first_sel.display(sel, can_choose)
 	_spectate_btn.text = "Play (Take A Seat)" if watching else "Spectate"
 	var me := _my_seat()
 	_ready_btn.text = ("Not Ready" if me.get("ready", false) else "Ready") + "  (Enter)"
@@ -1267,6 +1283,8 @@ func _update_banner() -> void:
 			if st.get("pick_paused", false) and not st.active.is_empty():
 				var pending: Array = st.active[0]
 				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name
+		DedicatedServer.PHASE_SELECTION:
+			_status.text = "First Selection: the draft starts when both teams have chosen."
 		DedicatedServer.PHASE_MATCH:
 			_status.text = "Loading %s..." % MatchSetup.map_name(int(l.get("team_size", 0)), str(l.get("map", "")))
 		DedicatedServer.PHASE_RESULTS:
