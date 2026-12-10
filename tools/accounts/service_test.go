@@ -1,0 +1,306 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"golang.org/x/crypto/nacl/box"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+type fixture struct {
+	t           *testing.T
+	s           *service
+	h           http.Handler
+	time        time.Time
+	ip          int
+	discordID   atomic.Value
+	discordName string
+}
+
+func setup(t *testing.T, ready bool) *fixture {
+	t.Helper()
+	f := &fixture{t: t, time: time.Unix(1800000000, 0), discordName: "Sky Pilot"}
+	f.discordID.Store("1234")
+	credential, access := randomToken(24), randomToken(24)
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/oauth2/token":
+			id, p, ok := r.BasicAuth()
+			if !ok || id != "fixture" || p != credential || r.Method != "POST" || r.FormValue("redirect_uri") != "https://accounts.example/auth/discord/callback" {
+				http.Error(w, "invalid", 400)
+				return
+			}
+			respond(w, 200, map[string]string{"access_token": access})
+		case "/users/@me":
+			if r.Header.Get("Authorization") != "Bearer "+access {
+				w.WriteHeader(401)
+				return
+			}
+			respond(w, 200, map[string]string{"id": f.discordID.Load().(string), "username": "pilot", "global_name": f.discordName})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	t.Cleanup(fake.Close)
+	cfg := config{dir: t.TempDir(), publicURL: "https://accounts.example", clientID: "fixture", discordAPI: fake.URL, authorize: fake.URL + "/authorize", admins: list("1234"), servers: list("127.0.0.1")}
+	var e error
+	f.s, e = openService(cfg)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.s.now = func() time.Time { return f.time }
+	t.Cleanup(func() { f.s.db.Close() })
+	if ready {
+		plain, _ := json.Marshal(map[string]string{"discord_client_secret": credential})
+		cipher, e := box.SealAnonymous(nil, plain, &f.s.keys.boxPub, rand.Reader)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = os.WriteFile(filepath.Join(cfg.dir, "secrets.sealed"), cipher, 0600); e != nil {
+			t.Fatal(e)
+		}
+		f.s.reloadSecrets()
+	}
+	f.h = f.s.routes()
+	return f
+}
+func (f *fixture) request(method, path, token string, data any) *httptest.ResponseRecorder {
+	f.t.Helper()
+	var b bytes.Buffer
+	if data != nil {
+		if e := json.NewEncoder(&b).Encode(data); e != nil {
+			f.t.Fatal(e)
+		}
+	}
+	r := httptest.NewRequest(method, path, &b)
+	f.ip++
+	r.RemoteAddr = fmt.Sprintf("192.0.2.%d:1234", f.ip)
+	if strings.HasPrefix(path, "/v1/matches") {
+		r.RemoteAddr = "127.0.0.1:1234"
+	}
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	w := httptest.NewRecorder()
+	f.h.ServeHTTP(w, r)
+	return w
+}
+func expect(t *testing.T, w *httptest.ResponseRecorder, status int) {
+	t.Helper()
+	if w.Code != status {
+		t.Fatalf("expected HTTP %d, got %d", status, w.Code)
+	}
+}
+
+type sessionResult struct {
+	Refresh string  `json:"refresh_token"`
+	JWT     string  `json:"session_token"`
+	Account account `json:"account"`
+}
+
+func (f *fixture) handoff() (string, string) {
+	f.t.Helper()
+	state, v := randomToken(16), randomToken(32)
+	q := url.Values{"state": {state}, "challenge": {challenge(v)}, "port": {"4567"}}
+	w := f.request("GET", "/auth/discord/start?"+q.Encode(), "", nil)
+	expect(f.t, w, 302)
+	u, e := url.Parse(w.Header().Get("Location"))
+	if e != nil || u.Query().Get("scope") != "identify" || u.Query().Get("state") == state {
+		f.t.Fatal("OAuth request contract")
+	}
+	nonce := u.Query().Get("state")
+	w = f.request("GET", "/auth/discord/callback?code="+randomToken(16)+"&state="+nonce, "", nil)
+	expect(f.t, w, 302)
+	dest, e := url.Parse(w.Header().Get("Location"))
+	if e != nil || dest.Host != "127.0.0.1:4567" || dest.Path != "/relay-auth" || dest.Query().Get("state") != state {
+		f.t.Fatal("loopback contract")
+	}
+	return dest.Query().Get("code"), v
+}
+func (f *fixture) login() sessionResult {
+	f.t.Helper()
+	code, v := f.handoff()
+	return f.take(f.request("POST", "/v1/auth/redeem", "", map[string]string{"code": code, "verifier": v}))
+}
+func (f *fixture) take(w *httptest.ResponseRecorder) sessionResult {
+	f.t.Helper()
+	expect(f.t, w, 200)
+	var s sessionResult
+	if json.Unmarshal(w.Body.Bytes(), &s) != nil || len(s.Refresh) != 43 || s.JWT == "" || len(s.Account.ID) != 14 {
+		f.t.Fatal("invalid session response")
+	}
+	return s
+}
+func TestFlowAndPublishedKey(t *testing.T) {
+	f := setup(t, true)
+	code, v := f.handoff()
+	post := func(v string) *httptest.ResponseRecorder {
+		return f.request("POST", "/v1/auth/redeem", "", map[string]string{"code": code, "verifier": v})
+	}
+	expect(t, post(randomToken(32)), 401)
+	s := f.take(post(v))
+	expect(t, post(v), 401)
+	w := f.request("GET", "/v1/keys", "", nil)
+	var keys struct {
+		Keys []struct{ Kid, Alg, PEM string }
+	}
+	if json.Unmarshal(w.Body.Bytes(), &keys) != nil || len(keys.Keys) != 1 {
+		t.Fatal("public keys")
+	}
+	p := strings.Split(s.JWT, ".")
+	if len(p) != 3 {
+		t.Fatal("JWT format")
+	}
+	var header map[string]string
+	h, _ := raw64.DecodeString(p[0])
+	if json.Unmarshal(h, &header) != nil || header["kid"] != keys.Keys[0].Kid || header["alg"] != "RS256" || header["typ"] != "JWT" {
+		t.Fatal("header")
+	}
+	b, _ := pem.Decode([]byte(keys.Keys[0].PEM))
+	pk, e := x509.ParsePKIXPublicKey(b.Bytes)
+	if e != nil {
+		t.Fatal(e)
+	}
+	sum := sha256.Sum256([]byte(p[0] + "." + p[1]))
+	sig, _ := base64.RawURLEncoding.DecodeString(p[2])
+	if rsa.VerifyPKCS1v15(pk.(*rsa.PublicKey), crypto.SHA256, sum[:], sig) != nil {
+		t.Fatal("signature")
+	}
+	var c claims
+	payload, _ := raw64.DecodeString(p[1])
+	if json.Unmarshal(payload, &c) != nil || c.Iss != "relay-accounts" || c.Sub != s.Account.ID || c.Name != "Sky Pilot" || c.Did != f.discordID.Load().(string) || c.Iat != f.time.Unix() || c.Exp-c.Iat != 86400 || c.Ver != 1 {
+		t.Fatal("claims")
+	}
+	expect(t, f.request("GET", "/v1/me", s.JWT, nil), 200)
+	if e = rotate(f.s.cfg.dir); e != nil {
+		t.Fatal(e)
+	}
+	f.s.reloadSigning()
+	expect(t, f.request("GET", "/v1/me", s.JWT, nil), 200)
+	if len(f.s.keys.public) != 2 {
+		t.Fatal("rotation lost public key")
+	}
+}
+func TestNamesRefreshBan(t *testing.T) {
+	f := setup(t, true)
+	a := f.login()
+	f.discordID.Store("5678")
+	b := f.login()
+	if b.Account.Name != "Sky Pilot 2" {
+		t.Fatal("name collision")
+	}
+	name := func(s sessionResult, n string) *httptest.ResponseRecorder {
+		return f.request("POST", "/v1/me/name", s.JWT, map[string]string{"display_name": n})
+	}
+	expect(t, name(a, "!"), 400)
+	expect(t, name(a, "sky pilot 2"), 409)
+	newName := f.take(name(a, "  New   Pilot  "))
+	if newName.Account.Name != "New Pilot" {
+		t.Fatal("canonical name")
+	}
+	expect(t, name(newName, "Another"), 403)
+	f.time = f.time.Add(24 * time.Hour)
+	rot := func(tok string) *httptest.ResponseRecorder {
+		return f.request("POST", "/v1/session", "", map[string]string{"refresh_token": tok})
+	}
+	fresh := f.take(rot(newName.Refresh))
+	fresh = f.take(name(fresh, "Another"))
+	expect(t, rot(newName.Refresh), 401)
+	expect(t, rot(fresh.Refresh), 401)
+	f.discordID.Store("1234")
+	a = f.login()
+	if e := f.s.act(context.Background(), "cli", "ban", actionArgs{ID: a.Account.ID, Reason: "fixture reason", Duration: "7d"}); e != nil {
+		t.Fatal(e)
+	}
+	query := url.Values{"port": {"4321"}, "state": {randomToken(16)}, "challenge": {challenge(randomToken(32))}}
+	start := f.request("GET", "/auth/discord/start?"+query.Encode(), "", nil)
+	expect(t, start, 302)
+	dest, err := url.Parse(start.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused := f.request("GET", "/auth/discord/callback?code="+randomToken(16)+"&state="+dest.Query().Get("state"), "", nil)
+	expect(t, refused, 403)
+	if !strings.Contains(refused.Body.String(), "fixture reason") || refused.Header().Get("Location") != "" {
+		t.Fatal("banned Discord account must not receive a handoff")
+	}
+	w := rot(a.Refresh)
+	expect(t, w, 403)
+	if !strings.Contains(w.Body.String(), "fixture reason") {
+		t.Fatal("ban reason missing")
+	}
+	expect(t, f.request("GET", "/v1/me", a.JWT, nil), 403)
+	w = f.request("GET", "/v1/revoked", "", nil)
+	var rev struct {
+		Banned []string
+		After  map[string]int64 `json:"valid_after"`
+	}
+	if json.Unmarshal(w.Body.Bytes(), &rev) != nil || len(rev.Banned) != 1 || rev.Banned[0] != a.Account.ID || rev.After[a.Account.ID] < f.time.Unix() {
+		t.Fatal("revocation state")
+	}
+	if e := f.s.act(context.Background(), "cli", "unban", actionArgs{ID: a.Account.ID}); e != nil {
+		t.Fatal(e)
+	}
+	expect(t, f.request("GET", "/v1/me", a.JWT, nil), 401)
+}
+func TestReportsAndBackup(t *testing.T) {
+	f := setup(t, true)
+	a := f.login()
+	m := map[string]any{"match_id": "090f6ea5-cf93-43a8-84dd-2249abed22f1", "instance": "beta", "finished_at": "2026-12-10T18:10:12", "map": "prime", "team_size": 5, "duration_seconds": 100, "winner": 1, "protocol": 109, "teams": []any{map[string]any{"team": 1, "players": []any{map[string]any{"name": "Kite", "account": a.Account.ID, "kills": 3}, map[string]string{"name": "Duplicate", "account": a.Account.ID}, map[string]string{"name": "Unknown", "account": "missing"}, map[string]string{"name": "Bot"}}}}}
+	req := httptest.NewRequest("POST", "/v1/matches", nil)
+	req.Header.Set("X-Forwarded-For", "127.0.0.1")
+	w := httptest.NewRecorder()
+	f.h.ServeHTTP(w, req)
+	expect(t, w, 403)
+	expect(t, f.request("POST", "/v1/matches", "", m), 201)
+	expect(t, f.request("POST", "/v1/matches", "", m), 200)
+	w = f.request("GET", "/v1/me/matches?limit=500", a.JWT, nil)
+	var rows []struct {
+		Won     bool
+		Voyager string
+		Kills   int
+	}
+	if json.Unmarshal(w.Body.Bytes(), &rows) != nil || len(rows) != 1 || !rows[0].Won || rows[0].Kills != 3 || rows[0].Voyager != "Kite" {
+		t.Fatal("match history")
+	}
+	if e := f.s.backup("20261210"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := os.Stat(filepath.Join(f.s.cfg.dir, "backups", "accounts-20261210.db")); e != nil {
+		t.Fatal(e)
+	}
+}
+func TestSetupAndLimits(t *testing.T) {
+	f := setup(t, false)
+	for _, path := range []string{"/auth/discord/start", "/auth/discord/callback", "/v1/auth/redeem"} {
+		expect(t, f.request("GET", path, "", nil), 503)
+	}
+	for _, path := range []string{"/healthz", "/v1/keys", "/v1/box-key"} {
+		expect(t, f.request("GET", path, "", nil), 200)
+	}
+	for i := 0; i < 11; i++ {
+		req := httptest.NewRequest("GET", "/auth/discord/start", nil)
+		w := httptest.NewRecorder()
+		f.h.ServeHTTP(w, req)
+		if i == 10 {
+			expect(t, w, 429)
+		}
+	}
+}
