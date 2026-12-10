@@ -84,6 +84,21 @@ func _run() -> void:
 	net.draft_state.options = [_path("comet"), _path("epoch"), _path("hush")]
 	lobby._refresh()
 	await _shot("lobby_spire.png")
+	# First Selection (two-team tournament): the holder's window, then the
+	# other team's second step.
+	net.draft_state = {}
+	Game.team_labels = ["Nebula Wolves", "Static Kings", ""]
+	net.lobby.comp = {"draft": "tournament", "series": 3, "team_names": Game.team_labels.duplicate()}
+	net.lobby.phase = DedicatedServer.PHASE_SELECTION
+	net.lobby.selection = {"holder": 0, "stage": 1, "first": "", "left": 24.0, "chooser": 0, "options": ["blue", "red", "first", "second"]}
+	lobby._refresh()
+	await _shot("lobby_selection.png")
+	_check(lobby._first_sel.visible and bounds.encloses(lobby._first_sel._buttons["second"].get_global_rect()), "selection: the window and its buttons are inside the window")
+	_check(not lobby._first_sel._buttons["blue"].disabled, "selection: the holder's player can choose")
+	net.lobby.selection = {"holder": 0, "stage": 2, "first": "blue", "left": 17.0, "chooser": 1, "options": ["first", "second"]}
+	lobby._refresh()
+	await _shot("lobby_selection_2.png")
+	_check(lobby._first_sel._buttons["first"].disabled and not lobby._first_sel._buttons["blue"].visible, "selection: the waiting team sees the other team's step")
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	lobby.queue_free()
 	net.free()

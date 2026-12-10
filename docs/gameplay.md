@@ -44,6 +44,10 @@ Bots consider the nearby minion wave before trading and check tower coverage at 
 
 Drogue bots check their health, enemy tower coverage and the Voyagers near the landing spot before diving with Drop or Ripcord. They reserve Drop for targets already low on health or close to a lethal hit after shields and damage resistance. When slowed near an enemy, they use Ripcord to retreat if the dive is unsafe.
 
+Tournament lobbies on the event server require matching client builds and game data. Lobby leaders can try Tournament on DEV and LIVE without that check. On DEV, referees can join with the configured referee password.
+
+Online matches smooth movement when updates arrive unevenly. Spectators see the action slightly later so that Voyagers and minions keep moving between updates.
+
 In tournament drafts, spectators see the broadcast board for the map. Referees start in the lobby view. The Broadcast overlay key (B by default) switches between the two views during draft and toggles the event score bar during play. Hiding the HUD leaves the stream bar visible and still allows spectators to see the results. The spectator scoreboard shows the remaining respawn time when joining live or watching a replay that recorded the timers.
 
 Environmental finishes record both the unit that landed the killing blow and the Voyager who receives kill credit. By default, a recent enemy Voyager hit can earn credit for a tower or minion finish. A decoy kill belongs to its maker.

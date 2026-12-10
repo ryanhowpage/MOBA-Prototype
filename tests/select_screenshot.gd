@@ -98,11 +98,30 @@ func _run() -> void:
 		await get_tree().process_frame
 	await _shot("select_5v5_spell_list.png")
 	spell_pick.get_popup().hide()
+	# A bot seat's Voyager button opens the centered picker window, not a list.
 	bot_pick.show_popup()
-	for f in 3:
+	for f in 4:
 		await get_tree().process_frame
-	await _shot("select_5v5_bot_list.png")
-	bot_pick.get_popup().hide()
+	_check(not bot_pick.get_popup().visible, "the bot Voyager button doesn't open the long dropdown list")
+	var picker: Control = select._bot_picker
+	_check(picker != null, "the bot Voyager button opens the picker window")
+	if picker != null:
+		var panel: Control = picker.get_child(1).get_child(0)
+		var pr := _on_screen(select, panel)
+		_check(screen.encloses(pr), "the bot picker window is inside the window (%s)" % pr)
+		_check(absf(pr.get_center().x - screen.get_center().x) < 4.0 and absf(pr.get_center().y - screen.get_center().y) < 4.0, "the bot picker window is centered")
+		_check(picker._cards.size() == select._cards.size(), "the bot picker shows every Voyager card")
+		await _shot("select_5v5_bot_picker.png")
+		var free := -1
+		for i in picker._cards.size():
+			if not picker._taken[i]:
+				free = i
+		picker.pick(free)
+		for f in 3:
+			await get_tree().process_frame
+		_check(select._bot_picker == null, "picking a Voyager closes the window")
+		_check(select.bot_champions[1][2] == select._champions[free], "the picked Voyager goes to that bot")
+		_check(bot_pick.text.contains(select._champions[free].display_name), "the seat button shows the picked Voyager")
 	# The Delta: three teams of three.
 	for i in select._mode_pick.item_count:
 		if int(select._mode_pick.get_item_metadata(i)) == ChampionSelect.MODE_DELTA:

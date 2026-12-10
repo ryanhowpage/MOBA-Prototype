@@ -32,9 +32,12 @@ extends RefCounted
 ## tournament best-of-three and best-of-five series). Held seats remain human.
 ## Referees can remake before three minutes and the first kill, or at any
 ## time for a game-breaking bug. A referee may also set a winner.
-## --admin-password=Y, --results-dir=PATH (default user://results).
+## --admin-password=Y, --results-dir=PATH (default user://results), --build-check
+## (refuse mismatched builds in tournament lobbies; the event server).
 
 const FORMAT_STANDARD := "standard"
+## Referee password bundled by the export plugin (DEV server only).
+const ADMIN_FILE := "res://server_admin.cfg"
 const FORMAT_TOURNAMENT := "tournament"
 const FORMATS := [FORMAT_STANDARD, FORMAT_TOURNAMENT]
 const SERIES_LENGTHS := [1, 3, 5]
@@ -66,6 +69,11 @@ var password := ""
 var admin_password := ""
 var event_match := ""
 var first_team := -1
+## Two-team tournaments: the team holding First Selection (0 or 1, -1 not
+## decided yet). Before each draft it chooses a side or the draft order and
+## the other team takes the other (DedicatedServer's First Selection step).
+## The loser of each series game holds it for the next one.
+var selection_team := -1
 var results_dir := "user://results"
 
 ## Pause state ----------------------------------------------------------
@@ -78,6 +86,10 @@ var pause_elapsed := 0.0
 var resume_left := -1.0
 var pauses_used: Array = [0, 0, 0]
 var pause_seconds_used: Array = [0.0, 0.0, 0.0]
+## --build-check (the event server): tournament lobbies refuse clients whose
+## build or game data differs from the server's. Off on DEV and LIVE, where a
+## lobby leader can switch to Tournament to try the format.
+var require_event_build := false
 
 
 ## Applies one server option. Returns true if it was ours.
@@ -93,6 +105,8 @@ func read_arg(key: String, value: String) -> bool:
 			_fearless_override = key == "fearless"
 		"pauses":
 			pauses_always = true
+		"build-check":
+			require_event_build = true
 		"series":
 			var n := value.to_int()
 			series_length = n if n in SERIES_LENGTHS else 1
@@ -132,6 +146,16 @@ static func clean_name(raw: String) -> String:
 	while "  " in out:
 		out = out.replace("  ", " ")
 	return out.strip_edges().left(MAX_NAME_LENGTH).strip_edges()
+
+
+## Applies the referee password baked into this build (the DEV server's
+## export reads it from a repository secret), unless --admin-password set one.
+func load_bundled_admin_password() -> void:
+	if admin_password != "" or not FileAccess.file_exists(ADMIN_FILE):
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(ADMIN_FILE) == OK:
+		admin_password = str(cfg.get_value("server", "admin_password", ""))
 
 
 ## Who may join: "" for a player or spectator, "admin" for a referee, or
@@ -184,6 +208,7 @@ func set_rules(rules: Dictionary) -> bool:
 
 
 func reset_series() -> void:
+	selection_team = -1
 	used_voyagers = [[], [], []]
 	series_wins = [0, 0, 0]
 	series_over = false
@@ -286,6 +311,9 @@ func on_match_won(team: int, picks: Array = []) -> String:
 	if team < 0 or team >= series_wins.size():
 		return ""
 	series_wins[team] += 1
+	if draft_format == FORMAT_TOURNAMENT and Game.teams().size() == 2 and team in [0, 1]:
+		# The loser holds First Selection in the next game.
+		selection_team = 1 - team
 	if series_length <= 1:
 		series_over = draft_format == FORMAT_TOURNAMENT
 		return ""
@@ -317,7 +345,8 @@ func state() -> Dictionary:
 		"pause_budget": pause_budget, "pause_min": pause_min, "password": password != "",
 		"paused": paused, "paused_team": paused_team, "paused_by": paused_by,
 		"pause_elapsed": pause_elapsed, "resume_left": resume_left,
-		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate()}
+		"pauses_used": pauses_used.duplicate(), "pause_seconds_used": pause_seconds_used.duplicate(),
+		"selection_team": selection_team}
 
 
 ## A referee can remake freely before three minutes and the first kill.

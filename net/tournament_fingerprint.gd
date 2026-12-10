@@ -7,10 +7,13 @@ static var _identity: PackedStringArray
 
 
 static func revision() -> String:
+	# GitHub Actions names the commit it checked out; use it when git can't
+	# be asked from inside Godot (seen on the Windows runner).
+	var ci := OS.get_environment("GITHUB_SHA").strip_edges().to_lower()
 	var out: Array = []
 	var dir := ProjectSettings.globalize_path("res://")
 	if OS.execute("git", ["-C", dir, "rev-parse", "--verify", "HEAD"], out) != 0 or out.is_empty():
-		return ""
+		return ci if ci.length() == 40 and ci.is_valid_hex_number() else ""
 	var sha := str(out[0]).strip_edges().to_lower()
 	return sha if sha.length() == 40 and sha.is_valid_hex_number() else ""
 
@@ -67,20 +70,21 @@ static func _digest_files(paths: PackedStringArray, prefix: String) -> String:
 
 static func identity() -> PackedStringArray:
 	if _identity.is_empty():
-		var commit := ""
 		var source := ""
 		if FileAccess.file_exists(STAMP):
 			var stamp := ConfigFile.new()
 			if stamp.load(STAMP) == OK:
-				commit = str(stamp.get_value("build", "revision", ""))
 				source = str(stamp.get_value("build", "source_sha256", ""))
 		elif not OS.has_feature("template"):
-			commit = revision()
 			source = source_digest()
 		var engine: Dictionary = Engine.get_version_info()
 		var build := ""
-		if commit.length() == 40 and commit.is_valid_hex_number() and source.length() == 64:
-			build = ("%s/%s/%s/%s" % [commit, source, engine.string, engine.hash]).sha256_text()
+		# The game code's own digest, not the commit: the DEV server redeploys
+		# on every commit, docs and deploy-only ones too, but the launcher
+		# skips those, so a commit id here made published clients and the
+		# server disagree whenever the last commit touched nothing in the game.
+		if source.length() == 64:
+			build = ("%s/%s/%s" % [source, engine.string, engine.hash]).sha256_text()
 		_identity = PackedStringArray([build, data_digest()])
 	return _identity
 

@@ -86,7 +86,10 @@ func _start_server_match(per_team: int, picks: Array = [], spells: Array = [], m
 			c.set_meta("bot_slot", i)
 			var row: Array = spells[team] if team < spells.size() else []
 			give_spells(c, row[i] if i < row.size() and row[i] is Array else [])
-			if not DedicatedServer.instance(get_tree())._tournament():
+			# Tournament seats are all players, so no bots there, except in a
+			# match with nobody seated (Watch Bots), where the bots play it.
+			var server := DedicatedServer.instance(get_tree())
+			if not server._tournament() or server._human_count() == 0:
 				give_bot(c)
 	# Pair synergies (bonds), as in core/main.gd: without this node no bond
 	# ever switched on or fired online, and players got no bond rows.
