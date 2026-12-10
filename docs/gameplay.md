@@ -46,6 +46,10 @@ Drogue bots check their health, enemy tower coverage and the Voyagers near the l
 
 Tournament lobbies on the event server require matching client builds and game data. Lobby leaders can try Tournament on DEV and LIVE without that check. On DEV, referees can join with the configured referee password.
 
+On DEV, the lobby opens a First Selection screen before a two-team tournament draft. The team holding First Selection chooses either its side (Blue or Red) or its draft order (first or second). The other team chooses from the remaining category. A referee can assign First Selection in the lobby or make the choice for the team whose turn it is. The opening game uses a coin flip when no holder has been assigned. The loser of each game holds First Selection for the next. Teams with no human players choose automatically. A preset first-pick team skips this step.
+
+On DEV, if the background loader returns no scene for a match or replay, the loading screen retries the same scene directly.
+
 Online matches smooth movement when updates arrive unevenly. Spectators see the action slightly later so that Voyagers and minions keep moving between updates.
 
 In tournament drafts, spectators see the broadcast board for the map. Referees start in the lobby view. The Broadcast overlay key (B by default) switches between the two views during draft and toggles the event score bar during play. Hiding the HUD leaves the stream bar visible and still allows spectators to see the results. The spectator scoreboard shows the remaining respawn time when joining live or watching a replay that recorded the timers.
