@@ -30,14 +30,15 @@ static func is_hawser(u) -> bool:
 	return u != null and is_instance_valid(u) and FxCatalog.champion_id(u) == "hawser"
 
 
-## An ability's reach (cast_range) or `fallback`, plus Extra Cable when the
-## kit says so (HawserKit.reach when it exists).
-static func _reach(u, key: String, fallback: float) -> float:
+## An ability's reach: the cast event's "rng" (the server's value, with
+## Extra Cable), else the unit's own cast_range, else `fallback`.
+static func _reach(ev: Dictionary, u, key: String, fallback: float) -> float:
+	if float(ev.get("rng", 0.0)) > 0.0:
+		return float(ev.rng)
 	var a = AbilityFx._ability_of(u, key)
-	var r := fallback
 	if a != null and float(a.get("cast_range")) > 0.0:
-		r = float(a.cast_range)
-	return r
+		return float(a.cast_range)
+	return fallback
 
 
 static func _aim_dir(ev: Dictionary, u) -> Vector3:
@@ -55,13 +56,13 @@ static func _aim_dir(ev: Dictionary, u) -> Vector3:
 static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 	match str(ev.get("st", "")):
 		"hawser:Q":
-			whipcrack(u, _aim_dir(ev, u), rec, _reach(u, "Q", WHIP_REACH))
+			whipcrack(u, _aim_dir(ev, u), rec, _reach(ev, u, "Q", WHIP_REACH))
 			return true
 		"hawser:E":
 			belay(u, rec, float(ev.get("dur", 3.0)))
 			return true
 		"hawser:R":
-			hard_over(u, _aim_dir(ev, u), rec, _reach(u, "R", HARD_OVER_REACH))
+			hard_over(u, _aim_dir(ev, u), rec, _reach(ev, u, "R", HARD_OVER_REACH))
 			return true
 	return false
 
@@ -141,20 +142,31 @@ static func hard_over(u, dir: Vector3, rec: Dictionary, reach: float) -> void:
 		return
 	AbilityFx.spiral(root, rec, AbilityFx._scale(u) * 1.6)
 	var swirl := Swirl.new()
+	swirl.champ = u
+	swirl.dir = dir
 	swirl.radius = reach - 0.6
 	swirl.color = rec.accent
 	swirl.life = HARD_OVER_WINDUP + 0.55
 	root.add_child(swirl)
-	# The fling: an arrow of strands out along the chosen direction.
-	var fling := root.create_tween()
-	fling.tween_interval(HARD_OVER_WINDUP + 0.3)
-	fling.tween_callback(func() -> void:
-		if not AbilityFx._ok(u):
-			return
-		var o: Vector3 = u.global_position
-		for s in [-0.25, 0.0, 0.25]:
-			var d := dir.rotated(Vector3.UP, s)
-			AbilityFx.beam(Vector3(o.x, 1.0, o.z), Vector3(o.x, 0.4, o.z) + d * HARD_OVER_FLING, CYAN.lightened(0.2), 0.35, 0.05))
+
+
+## True once Hard Over's windup (cast `t` seconds ago) has been cancelled:
+## the caster died, got stunned or knocked, or the kit's windup ended early
+## (online the windup arrives with the snapshot, so it counts only after it
+## was seen running). `state` is any Object with a `_saw_windup` field.
+static func windup_cancelled(c, t: float, state: Object) -> bool:
+	if t >= HARD_OVER_WINDUP:
+		return false
+	if not AbilityFx._ok(c) or not c.get("alive"):
+		return true
+	if (c.has_method("is_stunned") and c.is_stunned()) or c.get("knocked"):
+		return true
+	if c.has_method("hard_over_winding"):
+		if c.hard_over_winding():
+			state.set("_saw_windup", true)
+		elif state.get("_saw_windup") and t < HARD_OVER_WINDUP - 0.08:
+			return true
+	return false
 
 
 # --------------------------------------------------------------- passives
@@ -186,7 +198,8 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			_clear_snag(u)
 			return true
 		"yank", "reel":
-			_clear_snag(u)
+			# The line stays up: with Double Snag the tether survives the
+			# first recast, and snag_end clears it whenever the snag ends.
 			if AbilityFx._ok(t):
 				var a: Vector3 = u.global_position + Vector3(0, 1.0, 0)
 				var b: Vector3 = t.global_position + Vector3(0, 1.0, 0)
@@ -280,13 +293,19 @@ class Tension extends MeshInstance3D:
 
 
 ## Hard Over's cable swirl: a ring of glowing strand marks spinning round
-## her through the windup and swing, then fading.
+## her through the windup and swing, then fading. At the end of the windup it
+## throws an arrow of strands out along the fling direction. If the windup is
+## cancelled (CC), it vanishes and nothing is flung.
 class Swirl extends Node3D:
+	var champ: Node3D
+	var dir := Vector3.FORWARD
 	var radius := 3.9
 	var color := Color.WHITE
 	var life := 1.05
 	var _t := 0.0
 	var _marks: Array = []
+	var _flung := false
+	var _saw_windup := false
 
 	func _ready() -> void:
 		for k in 3:
@@ -308,9 +327,15 @@ class Swirl extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		if _t >= life:
+		if _t >= life or HawserFx.windup_cancelled(champ, _t, self):
 			queue_free()
 			return
+		if not _flung and _t >= HawserFx.HARD_OVER_WINDUP:
+			_flung = true
+			var o: Vector3 = champ.global_position
+			for s in [-0.25, 0.0, 0.25]:
+				var d := dir.rotated(Vector3.UP, s)
+				AbilityFx.beam(Vector3(o.x, 1.0, o.z), Vector3(o.x, 0.4, o.z) + d * HawserFx.HARD_OVER_FLING, HawserFx.CYAN.lightened(0.2), 0.35, 0.05)
 		# Spins up through the windup, a full fast turn on the swing.
 		var spin := _t * 5.0 + pow(clampf((_t - 0.45) / 0.5, 0.0, 1.0), 2.0) * TAU
 		for k in _marks.size():

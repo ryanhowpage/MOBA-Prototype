@@ -28,6 +28,8 @@ var _spin := 0.0
 var _belay_t := 99.0
 ## Seconds since the last Hard Over cast (0.5 s windup, then the swing).
 var _r_t := 99.0
+## Hard Over's windup was seen running (HawserFx.windup_cancelled reads it).
+var _saw_windup := false
 ## The tip-band ring for her own player (visuals/hawser_fx.gd), made once.
 var _tip_ring: Node3D
 
@@ -108,6 +110,7 @@ func on_cast(kind: String) -> void:
 		_belay_t = 0.0
 	if not dying and cast_key == "R":
 		_r_t = 0.0
+		_saw_windup = false
 
 
 func on_revive() -> void:
@@ -150,12 +153,17 @@ func _pose(delta: float) -> void:
 		_line.rotation = _line.rotation.lerp(Vector3.ZERO, out)
 		line_len = lerpf(line_len, 2.75, out)
 		glow += 2.6 * out
-	# Belay: the anchor stays planted, a brace in the stance while it lasts.
-	var belay := _belay_t < 3.0 and not dying
+	# Belay: the anchor stays planted, a brace in the stance while it lasts
+	# (her belay_time when she has one, so Long Belay and online puppets that
+	# missed the cast both show it; a 3 s timer outside a match).
+	var champ = get_parent()
+	var belay := not dying and (float(champ.belay_time) > 0.0 if champ is Unit else _belay_t < 3.0)
+	if belay and _belay_t > 4.5:
+		_belay_t = 0.4
 	_anchor.visible = belay
 	if belay:
 		# Drives the anchor into the deck (first 0.35 s), then braces.
-		var k := 1.0 - ease01((_belay_t - 2.6) / 0.4)
+		var k := 1.0 if champ is Unit else 1.0 - ease01((_belay_t - 2.6) / 0.4)
 		var drive := sin(PI * clampf(_belay_t / 0.35, 0.0, 1.0))
 		leg_l.rotation.x -= 0.25 * k
 		leg_r.rotation.x += 0.2 * k
@@ -167,6 +175,8 @@ func _pose(delta: float) -> void:
 		glow += 0.6 + 1.2 * drive
 	# Hard Over: the line goes out flat over the 0.5 s windup, then she swings
 	# it round a full turn and reels it back in.
+	if _r_t < 1.15 and champ is Champion and HawserFx.windup_cancelled(champ, _r_t, self):
+		_r_t = 99.0
 	if _r_t < 1.15 and not dying:
 		var w := 1.0 - ease01((_r_t - 0.95) / 0.2)
 		var wind := ease01(_r_t / 0.25)
