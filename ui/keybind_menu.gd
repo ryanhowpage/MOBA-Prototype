@@ -68,7 +68,7 @@ func _ready() -> void:
 	margin.add_child(box)
 
 	var title := Label.new()
-	title.text = "KEY BINDINGS"
+	title.text = "Key Bindings"
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	title.add_theme_font_size_override("font_size", 20)
 	box.add_child(title)
