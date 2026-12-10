@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "New: In Relay Prime 5v5, captains place a Jammer during Voyager Select. From 8:30, capture the enemy Jammer to unlock Team Calldowns and earn 50 gold per teammate.",
       "Multiplayer matches no longer show tower attack range rings; offline games keep them.",
       "Balance: Rivet's Rivet Slam deals 55 (was 45), Shoulder Check's cooldown is 9 s (was 11) and Pneumatic Driver deals 190 (was 160).",
       "Balance: Mirage's Heat Haze shields for 95 (was 75) with a 9 s cooldown (was 10), Double's cooldown is 12 s (was 14) and Oasis's is 90 s (was 100).",

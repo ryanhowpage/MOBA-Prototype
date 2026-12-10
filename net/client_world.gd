@@ -723,6 +723,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_jammers(state.get("jammers", []))
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
@@ -740,6 +741,21 @@ func _on_watch(state: Dictionary) -> void:
 
 ## The capture objective's state from the server (CaptureReactor.state_dict):
 ## a player's private state or a spectator's / replay's watch state.
+func _apply_jammers(rows: Array) -> void:
+	for row in rows:
+		var prop: Jammer = null
+		for existing in Game.jammers:
+			if existing.team == row.team:
+				prop = existing
+				break
+		if prop == null:
+			prop = TeamSystems.JAMMER_SCENE.instantiate()
+			prop.team = row.team
+			prop.position = row.pos
+			add_child(prop)
+		prop.apply_snapshot(row)
+
+
 func _apply_reactor(rs: Dictionary) -> void:
 	if rs.is_empty():
 		return
@@ -1174,6 +1190,8 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
+	if me.has("jammers"):
+		_apply_jammers(me.jammers)
 	_apply_reactor(me.get("reactor", {}))
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
