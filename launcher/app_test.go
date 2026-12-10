@@ -163,3 +163,45 @@ func TestRejectedCodeKeepsButton(t *testing.T) {
 		t.Fatalf("after a rejected code: %+v", v)
 	}
 }
+
+// The Voyager Test channel stays hidden until the DEV tester code is saved,
+// then reads its own private folder (vtest-<code>) and installs on its own.
+func TestVoyagerTestChannel(t *testing.T) {
+	exe := "#!/bin/sh\nexit 0\n"
+	sum := sha256.Sum256([]byte(exe))
+	m := updater.Manifest{Format: 1, Channel: "vtest", Version: "vtest-abc1234", Exe: "Game.exe",
+		Files: []updater.File{{Path: "Game.exe", Size: int64(len(exe)), SHA256: hex.EncodeToString(sum[:])}}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/channels/beta-tester42/manifest.json"),
+			strings.HasSuffix(r.URL.Path, "/channels/vtest-tester42/manifest.json"):
+			json.NewEncoder(w).Encode(m)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+	dir := t.TempDir()
+	a := NewApp(dir)
+	a.Pick("vtest")
+	if a.View().Channel != "main" {
+		t.Fatal("picked Voyager Test without a tester code")
+	}
+	a.EnterCode("tester42")
+	a.Pick("vtest")
+	v := a.View()
+	if v.Channel != "vtest" || v.Label != "Voyager Test" || v.Latest != "vtest-abc1234" {
+		t.Fatalf("Voyager Test not picked: %+v", v)
+	}
+	if got := a.channels["vtest"].InstallDir; got != filepath.Join(dir, "games", "vtest") {
+		t.Fatalf("install folder %s", got)
+	}
+	if b := NewApp(dir); b.View().Channel != "vtest" {
+		t.Fatal("Voyager Test pick not remembered")
+	}
+	a.Pick("nope")
+	if a.View().Channel != "vtest" {
+		t.Fatal("an unknown channel was picked")
+	}
+}

@@ -22,6 +22,14 @@ If the server can't be reached, **Play Installed** still starts what's there.
 **Verify Game Files** re-hashes every installed file of the picked version and
 re-downloads any that are missing or damaged (it never starts the game).
 
+**Voyager Test** (`vtest` in files and commands) is DEV plus Voyagers that
+aren't released yet, for playing them against bots in practice. It appears in
+the dropdown with DEV once the tester code is entered, installs to
+`games\vtest`, and is published to `channels/vtest-<code>/` by
+`.github/workflows/voyager-test.yml` (which branches go in is
+`.github/voyager-test.cfg`). Its online protocol is ahead of the DEV server's,
+so it is offline only.
+
 **DEV is private.** The dropdown shows only Main until a tester presses
 **Tester Code** and enters the DEV code; the launcher remembers it. DEV is
 published to `channels/beta-<code>/`, the bucket can't be listed, and every
@@ -41,6 +49,7 @@ service, so they never take bandwidth or CPU from a live match.
 ```
 channels/main/manifest.json            Main (LIVE) build
 channels/beta-<code>/manifest.json     DEV build (private: needs the tester code)
+channels/vtest-<code>/manifest.json    Voyager Test build (same code)
 channels/<channel>/history/<v>.json    every published build, for rollback
 objects/<ab>/<sha256>                  each file, stored once by its hash
 launcher/latest.json                   newest launcher (self-update)

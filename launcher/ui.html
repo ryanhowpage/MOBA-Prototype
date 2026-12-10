@@ -68,6 +68,7 @@
 		<select id="pick">
 			<option value="main">Main</option>
 			<option value="beta">DEV BUILD</option>
+			<option value="vtest">Voyager Test</option>
 		</select>
 		<button id="codeBtn" class="small">Tester Code</button>
 	</header>
@@ -95,14 +96,16 @@
 	const $ = (id) => document.getElementById(id);
 	function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 	function render(v) {
-		$("pick").querySelector('[value="beta"]').hidden = !v.betaUnlocked;
-		$("pick").querySelector('[value="beta"]').disabled = !v.betaUnlocked;
+		for (const id of ["beta", "vtest"]) {
+			$("pick").querySelector(`[value="${id}"]`).hidden = !v.betaUnlocked;
+			$("pick").querySelector(`[value="${id}"]`).disabled = !v.betaUnlocked;
+		}
 		$("codeBtn").hidden = !!v.betaUnlocked;
 		if (v.betaUnlocked) $("codeRow").hidden = true;
 		$("pick").value = v.channel;
 		$("pick").disabled = v.busy;
 		$("title").textContent = (v.label || "") + " client";
-		$("title").className = v.channel === "beta" ? "beta" : "";
+		$("title").className = v.channel === "main" ? "" : "beta";
 		$("installed").textContent = v.installed || "";
 		$("latest").textContent = v.latest || "";
 		const notes = v.notes || [];

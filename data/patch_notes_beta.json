@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Launcher 1.0.8: testers with the DEV code also get a Voyager Test version in the launcher's dropdown, a separate install with upcoming Voyagers to try against bots in practice before they reach DEV.",
       "Settings, Key Bindings and Feedback use the game's solid buttons instead of the plain default look, and the Settings panel is solid so the menu behind it no longer shows through.",
       "Check boxes show a clear outlined box when off and a filled tick when on. Unticked boxes were nearly invisible on the dark panels.",
       "Audio sliders span the Settings panel and show a percent, like the Video sliders.",
