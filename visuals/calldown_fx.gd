@@ -102,6 +102,8 @@ static func satellite_model() -> Node3D:
 ## The satellite flies over from `from` to `to` (map points, y ignored) while a
 ## cyan scan line `width` wide sweeps the ground under it in `secs`.
 static func recon_sweep(from: Vector3, to: Vector3, secs := 3.0, width := 220.0) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var a := Vector3(from.x, 0.0, from.z)
 	var b := Vector3(to.x, 0.0, to.z)
 	var root := AbilityFx.spawn_root(a, secs + 1.5)
@@ -138,6 +140,8 @@ static func recon_sweep(from: Vector3, to: Vector3, secs := 3.0, width := 220.0)
 
 ## A cyan reticle spinning over a revealed enemy for `secs`.
 static func reveal_mark(u, secs := 10.0) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.attach_root(u, secs)
 	if root == null:
 		return null
@@ -157,6 +161,8 @@ static func reveal_mark(u, secs := 10.0) -> Node3D:
 ## The warning both teams see: a red reticle decal, a fixed edge ring and an
 ## inner ring that closes on the center as the `secs` countdown runs out.
 static func rail_warn(pos: Vector3, radius := 5.0, secs := 2.5) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), secs + 0.05)
 	if root == null:
 		return null
@@ -184,6 +190,8 @@ static func rail_warn(pos: Vector3, radius := 5.0, secs := 2.5) -> Node3D:
 ## The strike: a white-hot beam from the sky, a flash and shock ring, debris,
 ## and a scorched ring that stays for `scorch_secs` (the 20% slow zone).
 static func rail_hit(pos: Vector3, radius := 5.0, scorch_secs := 3.0) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), scorch_secs + 0.6)
 	if root == null:
 		return null
@@ -245,6 +253,8 @@ static func pod_model(team_col := POD) -> Node3D:
 ## The fall: green flare smoke at the spot, a shadow that grows, and the pod
 ## dropping from the sky with a fire trail, landing exactly at `secs`.
 static func pod_fall(pos: Vector3, secs := 2.0) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), secs + 0.1)
 	if root == null:
 		return null
@@ -266,6 +276,8 @@ static func pod_fall(pos: Vector3, secs := 2.0) -> Node3D:
 
 ## Impact: dust ring, flash and a shock ring the size of the knockback zone.
 static func pod_land(pos: Vector3, radius := 3.0) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), 1.8)
 	if root == null:
 		return null
@@ -280,6 +292,8 @@ static func pod_land(pos: Vector3, radius := 3.0) -> Node3D:
 
 ## The pod taken by an ally (or broken): a green burst where it stood.
 static func pod_open(pod_node: Node3D) -> void:
+	if not AbilityFx.enabled():
+		return
 	if pod_node == null or not is_instance_valid(pod_node) or not pod_node.is_inside_tree():
 		return
 	var p := pod_node.global_position
@@ -324,6 +338,8 @@ static func walker_model(team_col := WALKER) -> Node3D:
 
 ## One stomp: alternates legs, bobs the body and puffs dust under the foot.
 static func walker_step(model: Node3D) -> void:
+	if not AbilityFx.enabled():
+		return
 	if model == null or not is_instance_valid(model) or not model.is_inside_tree():
 		return
 	var left: bool = not bool(model.get_meta("last_left", false))
@@ -349,6 +365,8 @@ static func walker_step(model: Node3D) -> void:
 ## lands it at `secs`, then climbs away. Returns the root (the real walker unit
 ## is spawned by the game at `secs`).
 static func walker_drop(pos: Vector3, secs := 2.5, team_col := WALKER) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
 	var root := AbilityFx.spawn_root(Vector3(pos.x, 0.0, pos.z), secs + 2.0)
 	if root == null:
 		return null
@@ -381,26 +399,39 @@ static func walker_drop(pos: Vector3, secs := 2.5, team_col := WALKER) -> Node3D
 	tw.tween_property(ship, "position", Vector3(0, hover, 0), arrive).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.parallel().tween_property(walker, "position", Vector3(0, hover - 3.0, 0), arrive).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_property(walker, "position", Vector3.ZERO, secs - arrive).set_ease(Tween.EASE_IN)
+	var walker_ref: WeakRef = weakref(walker)
+	var ship_ref: WeakRef = weakref(ship)
+	var root_ref: WeakRef = weakref(root)
 	tw.tween_callback(func() -> void:
-		walker.queue_free()
+		var w = walker_ref.get_ref()
+		if w != null:
+			w.queue_free()
 		for c in cables:
-			c[0].queue_free()
-		pod_land_dust(root)
-		_shake(root.global_position, 15.0, 0.2))
+			if is_instance_valid(c[0]):
+				c[0].queue_free()
+		var r = root_ref.get_ref()
+		if r != null and r.is_inside_tree():
+			pod_land_dust(r)
+			_shake(r.global_position, 15.0, 0.2))
 	tw.tween_property(ship, "position", Vector3(0, SKY + 14.0, 25.0), 1.6).set_ease(Tween.EASE_IN)
 	dust.set_shader_parameter("alpha", 0.0)
 	var tc := root.create_tween()
 	tc.tween_method(func(v: float) -> void:
 		dust.set_shader_parameter("alpha", v * 0.6)
+		var sh = ship_ref.get_ref()
+		var wk = walker_ref.get_ref()
+		if sh == null or wk == null:
+			return
 		for c in cables:
-			var mi: MeshInstance3D = c[0]
+			var mi = c[0]
 			if not is_instance_valid(mi):
 				continue
-			var top: Vector3 = ship.position + Vector3(c[1] * 0.9, -0.4, 0)
-			var bot: Vector3 = walker.position + Vector3(c[1] * 0.6, 3.0, 0) if is_instance_valid(walker) else top
-			var len := maxf(top.distance_to(bot), 0.05)
+			var top: Vector3 = sh.position + Vector3(c[1] * 0.9, -0.4, 0)
+			var bot: Vector3 = wk.position + Vector3(c[1] * 0.6, 3.0, 0)
+			if top.distance_to(bot) < 0.05:
+				continue
 			mi.position = (top + bot) * 0.5
-			mi.basis = AbilityFx._basis_along(top - bot) * Basis.from_scale(Vector3(1, len, 1)), 0.0, 1.0, secs)
+			mi.basis = AbilityFx._basis_along(top - bot) * Basis.from_scale(Vector3(1, top.distance_to(bot), 1)), 0.0, 1.0, secs)
 	return root
 
 

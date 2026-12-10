@@ -17,6 +17,7 @@ func _check(ok: bool, label: String) -> void:
 
 
 func _run() -> void:
+	AbilityFx.force = true
 	get_tree().current_scene = null
 	reparent(get_tree().root)
 	Game.picked_champion = load("res://data/beepis.tres")
@@ -50,7 +51,9 @@ func _run() -> void:
 	pod.global_position = p
 	_check(pod.get_child_count() > 4, "pod model builds")
 	CalldownFx.pod_open(pod)
-	_check(CalldownFx.satellite_model().get_child_count() > 4, "satellite model builds")
+	var sat := CalldownFx.satellite_model()
+	_check(sat.get_child_count() > 4, "satellite model builds")
+	sat.free()
 	await get_tree().create_timer(3.5).timeout
 	var left := 0
 	for k in roots:
@@ -64,5 +67,6 @@ func _run() -> void:
 		_check(ResourceLoader.exists("res://audio/sfx/%s.wav" % s), "sound %s exists" % s)
 	for n in ["recon_satellite", "supply_pod", "rail_strike", "siege_walker"]:
 		_check(ResourceLoader.exists("res://art/calldowns/%s.png" % n), "icon %s exists" % n)
+	AbilityFx.force = false
 	print("Calldown fx: %d failure(s)" % failed)
 	get_tree().quit(1 if failed else 0)
