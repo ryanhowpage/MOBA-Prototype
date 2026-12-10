@@ -23,9 +23,14 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.7"
+const Version = "1.0.8"
 
-var channelIDs = []string{"main", "beta"}
+// vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
+// playing them against bots before they ship. The DEV tester code unlocks it.
+var channelIDs = []string{"main", "beta", "vtest"}
+
+// private reports whether a channel needs the tester code.
+func private(id string) bool { return id == "beta" || id == "vtest" }
 
 // View is everything the window shows; the UI renders it as-is.
 type View struct {
@@ -85,7 +90,7 @@ func baseURL(dir string) string {
 	return url
 }
 
-// NewApp sets up both channels next to the launcher exe.
+// NewApp sets up every channel next to the launcher exe.
 func NewApp(dir string) *App {
 	a := &App{dir: dir, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}}
 	url := baseURL(dir)
@@ -97,8 +102,8 @@ func NewApp(dir string) *App {
 		a.setBetaCode(p.BetaCode)
 	}
 	a.view.Channel = "main"
-	if p.Channel == "beta" && a.betaCode != "" {
-		a.view.Channel = "beta"
+	if private(p.Channel) && a.betaCode != "" {
+		a.view.Channel = p.Channel
 	}
 	a.view.Version = Version
 	return a
@@ -107,6 +112,7 @@ func NewApp(dir string) *App {
 func (a *App) setBetaCode(code string) {
 	a.betaCode = code
 	a.channels["beta"].Path = updater.BetaPath(code)
+	a.channels["vtest"].Path = updater.VoyagerTestPath(code)
 	a.view.BetaUnlocked = code != ""
 }
 
@@ -227,7 +233,7 @@ func (a *App) Pick(id string) {
 	a.mu.Lock()
 	unlocked := a.betaCode != ""
 	a.mu.Unlock()
-	if id != "main" && !(id == "beta" && unlocked) {
+	if _, ok := a.channels[id]; !ok || (private(id) && !unlocked) {
 		return
 	}
 	// Claimed in one locked step so a code check or Play started at the

@@ -91,7 +91,7 @@ type Progress func(done, total int64, text string)
 
 // Channel is one installable version of the game.
 type Channel struct {
-	ID         string // "main" or "beta"
+	ID         string // "main", "beta" or "vtest"
 	Path       string // folder under channels/ on the server; "" means ID. BETA lives at beta-<tester code>.
 	BaseURL    string // server address, ending in "/"
 	InstallDir string
@@ -118,6 +118,10 @@ func (c *Channel) ServerPath() string {
 // listed), and every file is stored under its unguessable hash.
 func BetaPath(code string) string { return "beta-" + code }
 
+// VoyagerTestPath is where the Voyager Test build lives for a tester code:
+// unreleased Voyagers on top of DEV, unlocked by the same code as DEV.
+func VoyagerTestPath(code string) string { return "vtest-" + code }
+
 // ValidCode reports whether a tester code is well formed (letters, digits, dashes).
 func ValidCode(code string) bool {
 	if len(code) < 6 || len(code) > 40 {
@@ -136,6 +140,9 @@ func Label(id string) string {
 	if id == "beta" {
 		return "DEV BUILD"
 	}
+	if id == "vtest" {
+		return "Voyager Test"
+	}
 	return "Main"
 }
 
@@ -144,6 +151,9 @@ func Label(id string) string {
 func BuildName(id string) string {
 	if id == "beta" {
 		return "DEV BUILD"
+	}
+	if id == "vtest" {
+		return "Voyager Test build"
 	}
 	return "Main build"
 }
