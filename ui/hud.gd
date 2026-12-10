@@ -455,7 +455,9 @@ func _place_feed() -> void:
 		var bottom := screen.y / 2.0 - half_height - 8.0
 		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
 			bottom = screen.y
-		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
+		# The backing's top and bottom margins add to the text's height.
+		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
+		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = half_height * 2.0
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 
