@@ -534,6 +534,7 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
+			u.show_range_ring = false
 			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
