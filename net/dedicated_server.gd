@@ -260,6 +260,7 @@ signal disconnected
 ## 105: Prism Koi river current and Wake Beacon state.
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
+## 108 adds the First Selection phase ("selection") and rpc_first_selection.
 const PROTOCOL_VERSION := 108
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
