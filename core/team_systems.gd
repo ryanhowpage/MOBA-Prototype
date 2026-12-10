@@ -138,6 +138,7 @@ func _tick_jammers(delta: float) -> void:
 		hauler_notice.emit("Jammers online")
 		for j in Game.jammers:
 			j.active = true
+		Game.invalidate_walk_obstacles()
 	if Game.match_time >= Jammer.RULES.fallback_unlock:
 		for t in 2:
 			_unlock_jammer_team(t)

@@ -153,7 +153,9 @@ func _refresh_walk_circles() -> void:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 	for jammer in jammers:
-		if not is_instance_valid(jammer):
+		# A Jammer is solid only once it's online (or done): before 8:30 the
+		# enemy can't see it, so an invisible wall would give its spot away.
+		if not is_instance_valid(jammer) or not (jammer.active or jammer.captured or jammer.enemy_unlocked):
 			continue
 		var pos: Vector3 = jammer.position
 		_walk_circles.append(Vector3(pos.x, pos.z, jammer.FOOTPRINT))

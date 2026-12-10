@@ -89,10 +89,13 @@ func snapshot() -> Dictionary:
 		"capturing": capturing, "contested": contested, "captured": captured, "unlocked": enemy_unlocked}
 
 func apply_snapshot(row: Dictionary) -> void:
+	var was_solid := active or captured or enemy_unlocked
 	active = row.active
 	progress = row.progress
 	capturing = row.capturing
 	contested = row.contested
 	captured = row.captured
 	enemy_unlocked = row.unlocked
+	if was_solid != (active or captured or enemy_unlocked):
+		Game.invalidate_walk_obstacles()
 	update_visual()
