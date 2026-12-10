@@ -40,8 +40,8 @@ extends Resource
 @export_group("Pace")
 ## Respawn timer: respawn_base + respawn_per_level seconds per level.
 ## The Spire shortens it: a short lane needs short downtime.
-@export var respawn_base := 4.0
-@export var respawn_per_level := 1.5
+@export var respawn_base := 6.0
+@export var respawn_per_level := 2.5
 ## Seconds a recall channels before it sends the Voyager to the fountain.
 @export var recall_time := 8.0
 ## Extra gold every Voyager starts with, on top of ShopRules.starting_gold.

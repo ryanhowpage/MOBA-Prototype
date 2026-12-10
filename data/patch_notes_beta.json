@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Balance: Voyager respawn timers are longer: 6 s + 2.5 s per level (was 4 s + 1.5 s), so 8.5 s at level 1 and 51 s at level 18 (was 5.5 s and 31 s). The Spire: 4 s + 1.7 s per level (was 3 s + 1 s).",
       "Balance: Rivet's Rivet Slam deals 55 (was 45), Shoulder Check's cooldown is 9 s (was 11) and Pneumatic Driver deals 190 (was 160).",
       "Balance: Mirage's Heat Haze shields for 95 (was 75) with a 9 s cooldown (was 10), Double's cooldown is 12 s (was 14) and Oasis's is 90 s (was 100).",
       "Balance: Breach's Breaching Charge cooldown is 11 s (was 13), Shockwave deals 65 (was 55) and Assault Plating shields for 160 (was 130).",
