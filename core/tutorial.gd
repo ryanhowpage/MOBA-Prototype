@@ -4,6 +4,8 @@ extends PracticeRange
 const VOYAGERS := ["vesper", "corona", "rivet", "glass", "rime", "cordon", "lumen", "regolith"]
 const TRIGGERS := ["markers", "camera", "dummy", "last_hits", "casts", "ultimate", "purchase", "healed", "continue", "tower_down", "bot_down", "finish"]
 const MARKERS := [Vector3(-10, 0, 2), Vector3(-6, 0, -3), Vector3(-2, 0, 0)]
+## Where the dummy waits while minions use the lane, so it never pulls their aggro.
+const DUMMY_ASIDE := Vector3(2, 0, -14)
 
 var steps: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/tutorial_steps.json"))
 var index := -1
@@ -55,6 +57,11 @@ func shop_anywhere() -> bool:
 	return false
 
 
+## The tutorial has no Voyager panel, so Settings hides Change Voyager.
+func can_change_voyager() -> bool:
+	return false
+
+
 static func render_prompt(prompt: String, voyager: ChampionData) -> String:
 	var tokens := RegEx.new()
 	tokens.compile("\\{(key|ability):([^}]+)\\}")
@@ -82,6 +89,8 @@ func advance() -> void:
 	trigger = step.trigger
 	if trigger not in TRIGGERS:
 		push_warning("Unknown tutorial trigger: " + trigger)
+	if is_instance_valid(dummy):
+		_park_dummy(trigger in ["last_hits", "tower_down"])
 	match trigger:
 		"casts":
 			_raise_to(player, 3)
@@ -103,6 +112,7 @@ func advance() -> void:
 			player.stop()
 			player.position = PLAYER_HOME
 			player.gold = maxi(player.gold, 600)
+			_check_starter()
 		"healed":
 			player.stop()
 			player.position = MARKERS.back()
@@ -130,6 +140,31 @@ func advance() -> void:
 			clear_bots()
 			PlayerProfile.finish_tutorial(player.data.resource_path.get_file().get_basename())
 	lesson.present(index + 1, steps.size(), step.title, render_prompt(step.prompt, player.data), trigger)
+
+
+## Moves the dummy off the lane (aside) or back to its spot in front of the player.
+func _park_dummy(aside: bool) -> void:
+	dummy.home = DUMMY_ASIDE if aside else Vector3(2, 0, 0)
+	dummy.spawn_point = dummy.home
+	dummy.position = dummy.home
+
+
+func _check_starter() -> void:
+	for item in player.inventory.items():
+		if item.tier == "starter":
+			bought_starter = true
+			return
+
+
+## Keeps one skill point in hand while a step still needs a rank-0 ability,
+## so spending points elsewhere can never lock the step.
+func _keep_skill_point(keys: Array) -> void:
+	if player.skill_points > 0:
+		return
+	for k in keys:
+		if player.ranks.get(k, 0) == 0:
+			player.skill_points = 1
+			return
 
 
 func _continue() -> void:
@@ -163,10 +198,10 @@ func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 	if kind == "cast" and trigger in ["casts", "ultimate"]:
 		casts[info.get("key", "")] = true
 	elif kind == "item_buy" and trigger == "purchase":
-		for item in player.inventory.items():
-			if item.tier == "starter":
-				bought_starter = true
-				break
+		_check_starter()
+		# A non-starter buy refills the gold so a starter is still affordable.
+		if not bought_starter:
+			player.gold = maxi(player.gold, 600)
 	elif kind == "recall_done" and trigger == "healed":
 		recalled = true
 
@@ -194,9 +229,11 @@ func _process(delta: float) -> void:
 			if last_hits >= 2:
 				advance()
 		"casts":
+			_keep_skill_point(["Q", "W", "E"])
 			if casts.has_all(["Q", "W", "E"]):
 				advance()
 		"ultimate":
+			_keep_skill_point(["R"])
 			if casts.has("R"):
 				advance()
 		"purchase":
@@ -209,7 +246,7 @@ func _process(delta: float) -> void:
 			if not is_instance_valid(tower) or not tower.alive:
 				advance()
 		"bot_down":
-			if not rival.alive:
+			if not is_instance_valid(rival) or not rival.alive:
 				advance()
 	_highlight()
 
@@ -218,7 +255,8 @@ func _highlight() -> void:
 	var pos: Variant = null
 	match str(steps[index].target):
 		"marker": pos = MARKERS[marker]
-		"dummy": pos = dummy.position
+		"dummy":
+			if is_instance_valid(dummy): pos = dummy.position
 		"player": pos = player.position
 		"base": pos = PLAYER_HOME
 		"tower":

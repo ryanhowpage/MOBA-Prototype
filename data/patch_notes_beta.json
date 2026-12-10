@@ -1,8 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-10","title":"New","notes":["Tutorial: a short guided lesson from the Main menu with 8 beginner-friendly Voyagers, one per class."]},
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "New: Tutorial (Main menu > Play): a short guided offline lesson with 8 beginner-friendly Voyagers, one per class. It never opens on its own.",
       "New: In Relay Prime 5v5, captains place a Jammer during Voyager Select. From 8:30, capture the enemy Jammer to unlock Team Calldowns and earn 50 gold per teammate.",
       "Multiplayer matches no longer show tower attack range rings; offline games keep them.",
       "Balance: Rivet's Rivet Slam deals 55 (was 45), Shoulder Check's cooldown is 9 s (was 11) and Pneumatic Driver deals 190 (was 160).",

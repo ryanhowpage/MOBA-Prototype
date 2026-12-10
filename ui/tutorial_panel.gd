@@ -12,6 +12,8 @@ var arrow := Label.new()
 func _ready() -> void:
 	layer = 12
 	var card := PanelContainer.new()
+	# Clicks on the card never move the Voyager underneath (Hud.mouse_over_ui).
+	card.add_to_group(SurrenderBanner.HUD_CLICK_GROUP)
 	add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	card.offset_left = -240
