@@ -354,7 +354,7 @@ func bot_should_crystallize(c) -> bool:
 		var n := stacks(t)
 		if n < a.shell_min_stacks or Game.flat_dist(c.global_position, t.global_position) > a.radius or not Game.can_see(c.team, t):
 			continue
-		if lethal(c, t, a, n):
+		if lethal(c, t, a, n) or n >= int(c.passive_value("count")) or (n >= 5 and t.hp < t.max_hp * 0.5):
 			return true
 		if n >= 4:
 			heavy_voyagers += 1
@@ -374,6 +374,10 @@ func bot_cast(c, enemy) -> bool:
 				for t in targets(c):
 					if t.is_champion and Game.can_see(c.team, t) and Game.flat_dist(f.pos, t.global_position) <= f.a.radius and c.cast("E", t.global_position):
 						return true
+		if enemy is Minion and c.mana < c.max_mana * 0.5:
+			for t in targets(c):
+				if t.is_champion and Game.can_see(c.team, t) and Game.flat_dist(c.global_position, t.global_position) <= 12.0:
+					return false
 		for key in ["Q", "W"]:
 			if d <= c.abilities[key].cast_range and c.cast(key, enemy.global_position):
 				return true

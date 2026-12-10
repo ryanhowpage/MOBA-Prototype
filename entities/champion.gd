@@ -483,6 +483,7 @@ var _dash_origin = null
 var _recast_point = null
 var _recast_exclude = null
 var _last_damaged_at := -100.0
+signal health_damage_taken(amount: float, source: Unit)
 var last_hit_taken_at := -100.0  ## Includes hits absorbed by shields.
 var _aura_left := 0.0
 ## escort_aura: match time each ally (by instance id) can be escorted again.
@@ -4110,6 +4111,8 @@ func _on_damaged(_amount: float, _source) -> void:
 	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
+	if _amount > 0.0 and health_damage_taken.has_connections():
+		health_damage_taken.emit(_amount, hitter)
 	Relics.on_damaged(self, _amount)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
