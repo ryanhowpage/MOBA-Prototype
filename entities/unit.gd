@@ -169,6 +169,9 @@ var redline_time := 0.0
 var wrench_stun := 0.0
 var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
+var belay_time := 0.0
+var hawser_lines := {}
+var hawser_landing := {}
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
 ## reveal on it from any team, for status visuals. Which teams see it is in
@@ -804,6 +807,8 @@ func _tick_burn(delta: float) -> void:
 
 
 func _modified_damage(amount: float, src) -> float:
+	if belay_time > 0.0:
+		amount *= 0.8
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
@@ -1220,6 +1225,8 @@ func _on_rooted() -> void:
 ## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
 ## Returns true if it took hold.
 func apply_knockup(duration: float) -> bool:
+	if belay_time > 0.0:
+		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
 	apply_stun(duration)
@@ -1297,6 +1304,8 @@ func apply_stun(duration: float) -> void:
 ## `max_dist` meters from `src` before then, it is stunned for `stun`
 ## seconds and the leash ends. A new leash replaces the old one.
 func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
+	if belay_time > 0.0:
+		return
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
 	leash_by = src
@@ -1486,10 +1495,11 @@ func cleanse(immunity: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
-	if hostile and cc_immune_time > 0.0:
+	if hostile and (cc_immune_time > 0.0 or belay_time > 0.0):
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	hawser_landing.clear()
 	wrench_stun = 0.0
 	wrench_source = null
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
@@ -1507,6 +1517,8 @@ func _tick_knock(delta: float) -> void:
 	if d <= step:
 		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
 		knocked = false
+		if not hawser_landing.is_empty():
+			HawserKit.land(self)
 		if wrench_stun > 0.0:
 			apply_stun(wrench_stun)
 			if wrench_source != null and wrench_source.get_ref() != null:
@@ -1550,6 +1562,7 @@ func die(killer) -> void:
 	if not alive:
 		return
 	alive = false
+	hawser_landing.clear()
 	signal_marks.clear()
 	attack_target = null
 	move_target = null

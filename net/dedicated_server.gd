@@ -2582,7 +2582,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2776,6 +2776,25 @@ func _brood_state(team: int) -> Dictionary:
 			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
 	_broods_by_team[team] = rows
 	return rows
+
+
+## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
+## the per-view kit snapshot, alongside its tether endpoints and expiry.
+func _hawser_state(team: int) -> Dictionary:
+	var out := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.hawser == null or not c.alive:
+			continue
+		if team >= 0 and c.team != team and not Game.can_see(team, c):
+			continue
+		var u: Unit = c.hawser.snagged
+		var mask := HawserKit.BELAY_BIT if c.belay_time > 0.0 else 0
+		var target := -1
+		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
+			mask |= HawserKit.SNAG_BIT
+			target = _id_of(u)
+		out[_id_of(c)] = [mask, target, c._recast_until.get("W", 0.0) if target >= 0 else 0.0, c.hawser.windup, c.hawser.fling_dir]
+	return out
 
 
 func _zerus_state(team: int, viewer) -> Dictionary:
@@ -3771,7 +3790,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"pool_gold": pool, "pool_unlocked": unlocked, "torque_spins": _torque_spins(), "breach_surges": _breach_surges(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"pool_gold": pool, "pool_unlocked": unlocked, "torque_spins": _torque_spins(), "breach_surges": _breach_surges(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

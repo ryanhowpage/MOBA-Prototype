@@ -157,6 +157,8 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.hard_over_winding():
+		return true
 	if champ.is_charging():
 		var a: AbilityData = champ.abilities[champ.charging_key]
 		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
@@ -231,6 +233,9 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
+		if _hawser_decision():
+			return true
 	if _try_attack_dome():
 		return true
 	# An allied supply crate (Capcom) lying close by that it can use: grab it.
@@ -315,6 +320,47 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _hawser_decision() -> bool:
+	var kit: HawserKit = champ.hawser
+	var d := HawserKit.distance(champ, enemy)
+	var dir: Vector3 = champ.global_position.direction_to(enemy.global_position)
+	var crew := Vector3.ZERO
+	var allies := 0
+	var nearby := 0
+	for u in Game.units:
+		if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion:
+			continue
+		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10:
+			crew += u.global_position
+			allies += 1
+		elif u.team != champ.team and Game.can_see(champ.team, u) and HawserKit.distance(champ, u) <= HawserKit.reach(champ, "R"):
+			nearby += 1
+	if nearby >= 2 and champ.can_cast("R"):
+		if allies > 0:
+			return champ.cast("R", crew / allies)
+		for axis in [dir, -dir, Vector3(-dir.z, 0, dir.x), Vector3(dir.z, 0, -dir.x)]:
+			var end: Vector3 = champ.global_position + axis * 5.0
+			if Game.flat_dist(HawserKit.clear_destination(enemy, end), end) > 0.05:
+				return champ.cast("R", end)
+		return champ.cast("R", champ.spawn_point)
+	if is_instance_valid(kit.snagged) and champ.can_cast("W"):
+		var u := kit.snagged
+		if allies > 0 and u.max_hp <= champ.max_hp and kit.used_mode != "yank":
+			return kit.snag_recast(champ, "yank")
+		if not _in_enemy_tower_range(u.global_position, champ.radius) and champ.hp / champ.max_hp > u.hp / u.max_hp and u is Champion and u.velocity.dot(champ.global_position.direction_to(u.global_position)) > 0.3 and kit.used_mode != "reel":
+			return kit.snag_recast(champ, "reel")
+	if champ.can_cast("E") and (nearby >= 2 or (enemy.attack_target == champ and (enemy.dashing or d <= 2.0))):
+		return champ.cast("E", champ.global_position)
+	if HawserKit.tipped(d, HawserKit.reach(champ, "Q")) and champ.cast("Q", enemy.global_position):
+		return true
+	if not is_instance_valid(kit.snagged) and d <= HawserKit.reach(champ, "W") and champ.cast("W", enemy.global_position):
+		return true
+	if Game.match_time - kit.last_attack_at < 0.45 and d < HawserKit.reach(champ, "attack") - 1.0:
+		champ.order_move(enemy.global_position - dir * (HawserKit.reach(champ, "attack") - 0.5 + champ.radius + enemy.radius))
+		return true
 	return false
 
 

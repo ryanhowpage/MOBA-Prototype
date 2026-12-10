@@ -468,6 +468,14 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Hawser, The Mooring Rigger
+
+**Faction:** Halcyon. **Class:** Fighter / Warden.
+
+Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty metres in zero gravity and swing a drifting shuttle back into its berth.
+
+When raiders boarded the dock, she reached for the line.
+
 ## Klaxon, The Alarm
 
 | Class | Faction | Base | Bonds |

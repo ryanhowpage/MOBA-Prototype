@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "New Voyager: Hawser, The Mooring Rigger (Fighter, Halcyon), lands the tip of each cable swing for bonus damage and slings enemies toward her crew.",
       "Settings, Key Bindings and Feedback use the game's solid buttons instead of the plain default look, and the Settings panel is solid so the menu behind it no longer shows through.",
       "Check boxes show a clear outlined box when off and a filled tick when on. Unticked boxes were nearly invisible on the dark panels.",
       "Audio sliders span the Settings panel and show a percent, like the Video sliders.",

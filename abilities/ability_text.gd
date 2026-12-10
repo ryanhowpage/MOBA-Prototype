@@ -118,6 +118,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Pierces enemies."
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
+		"whipcrack":
+			s = "Lash a 90-degree arc for %s kinetic damage. Tip hits slow by 35%% for one second." % dmg
+		"snag":
+			s = "Hit the first enemy for %s kinetic damage and tether it for two seconds. Recast while moving toward it to Reel, or otherwise to Yank." % dmg
+		"belay":
+			s = "Anchor for three seconds, reducing damage by 20% and preventing displacement. Attacks sweep a 120-degree arc."
+		"hard_over":
+			s = "After half a second, fling the nearest two Voyagers five meters for %s kinetic damage and a one-second stun. A collision adds 100 damage and half a second of stun." % dmg
 		"siren_pulse":
 			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
 		"red_light":

@@ -308,6 +308,7 @@ var fed_full := 0.0
 ## puppets online show them too.
 var night_stance := 0.0
 var zerus_form := "shroud"
+var hawser: HawserKit
 var zerus: ZerusKit
 var inactive_cooldowns := {}
 var inactive_abilities := {}
@@ -561,6 +562,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
+	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
 	if d.passive != null and d.passive.effect == "residue":
 		zerus = ZerusKit.new()
 	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
@@ -1345,6 +1347,12 @@ func _simulate(delta: float) -> void:
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
 
+	if hawser != null and not puppet:
+		var winding := hard_over_winding()
+		hawser.tick(self, delta)
+		if winding:
+			_tick_status(delta)
+			return
 	if red_light_time > 0.0:
 		KlaxonKit.tick_brace(self, delta)
 	if alert_time > 0.0 and (in_stasis() or is_stunned() or knocked):
@@ -1545,7 +1553,7 @@ func order_move(p: Vector3) -> void:
 		_order_after_dash = null  # the newest order wins once the dash ends
 	attack_move_dest = null
 	_attack_move_pick = null
-	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0:
+	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
 	if is_beam_channeling():
 		# Channeling a beam roots you: a move order steers the beam instead.
@@ -1562,7 +1570,7 @@ func order_attack(t) -> void:
 	if alive and dashing and t != null:
 		_order_after_dash = {"kind": "attack", "value": t}
 		return
-	if not alive or dashing or t == null or orbit_windup > 0.0 or alert_time > 0.0:
+	if not alive or dashing or t == null or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
 	attack_move_dest = null
 	_attack_move_pick = null
@@ -1652,7 +1660,7 @@ func _tick_attack_move() -> void:
 			attack_target = null
 	if attack_target != null:
 		return
-	if scatter_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0:
+	if scatter_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
 	var t = attack_move_candidate()
 	if t != null:
@@ -1693,7 +1701,7 @@ func order_swap_slots(a: int, b: int) -> bool:
 ## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
 ## attacks, recall or channels.
 func order_use_consumable(item_id: String) -> bool:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	var ok := inventory != null and it != null and inventory.use_consumable(it)
@@ -1714,7 +1722,7 @@ func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 
 
 func order_place_ward(p: Vector3) -> bool:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return false
 	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
 		return false
@@ -1748,7 +1756,7 @@ func order_place_ward(p: Vector3) -> bool:
 ## Plants a Null Buoy from consumable `item_id` at `p` (pulled in to the
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
@@ -1793,7 +1801,7 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 
 
 func start_recall() -> void:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
@@ -1823,11 +1831,11 @@ func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
 		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
 		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
-		and jump_time <= 0.0 and stow_left <= 0.0 and (zerus == null or not zerus.winding_up())
+		and jump_time <= 0.0 and stow_left <= 0.0 and not hard_over_winding() and (zerus == null or not zerus.winding_up())
 
 
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return false
 	if not can_start_interaction():
 		return false
@@ -1854,7 +1862,13 @@ func is_recalling() -> bool:
 
 # ------------------------------------------------------------- abilities
 
+func hard_over_winding() -> bool:
+	return hawser != null and hawser.windup > 0.0
+
+
 func can_cast(key: String) -> bool:
+	if key == "W" and hawser != null and hawser.snag_in_flight:
+		return false
 	if zerus != null and zerus.winding_up():
 		return false
 	if not alive or in_stasis() or dashing or knocked or is_stunned() or is_silenced() or not abilities.has(key):
@@ -1866,7 +1880,7 @@ func can_cast(key: String) -> bool:
 	if (ranks.get(key, 0) <= 0 and abilities[key].kind != "brood_shift") or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0:
+	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
@@ -1974,6 +1988,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	var a: AbilityData = abilities[key]
+	if key == "W" and hawser != null and hawser.snag_left > 0.0:
+		return hawser.snag_recast(self)
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
@@ -2171,7 +2187,7 @@ func active_item(index: int) -> ItemData:
 ## Item actives work while silenced (they are not abilities), but not while
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
-	if alert_time > 0.0:
+	if alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := active_item(index)
 	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
@@ -2269,6 +2285,8 @@ func spell_cooldown(index: int) -> float:
 ## abilities: silence doesn't stop them, and System Purge works while
 ## stunned. Revive works only while dead; every other spell only while alive.
 func why_cannot_spell(index: int) -> String:
+	if hard_over_winding():
+		return "Winding up Hard Over"
 	if alert_time > 0.0:
 		return "Winding up Red Alert"
 	var s := spell(index)
@@ -3557,6 +3575,8 @@ func heal(amount: float, source = null) -> void:
 ## Charged Slug and similar: while an empower with empower_range_pct is
 ## ready, the empowered attack reaches that share farther.
 func attack_reach_bonus() -> float:
+	if hawser != null:
+		return HawserKit.reach(self, "E" if belay_time > 0.0 else "attack") - data.attack_range
 	var r := VelaKit.reach_bonus(self)
 	if empower_time > 0.0 and empower_ability != null and empower_ability.empower_range_pct > 0.0:
 		return r + attack_range * empower_ability.empower_range_pct
@@ -3661,6 +3681,12 @@ func _tick_heal_cuts() -> void:
 func shield_gain_mult() -> float:
 	var cut := shield_cut_pct()
 	return 1.0 - minf(cut, 1.0)
+
+
+func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
+	if hawser != null:
+		dmg = hawser.attack(self, t, dmg)
+	super._deliver_attack(t, dmg, instant, echoes, empowered, crit)
 
 
 func _attack_info(t, info: Dictionary) -> void:
@@ -3879,6 +3905,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	if hawser != null:
+		hawser.cancel_windup()
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.
 	KlaxonKit.cancel_alert(self)
 	if TorqueKit.owns(self):
@@ -3894,6 +3922,8 @@ func _on_rooted() -> void:
 
 
 func _on_stasis() -> void:
+	if hawser != null:
+		hawser.cancel_windup()
 	KlaxonKit.cancel_alert(self)
 	klaxon_charge = null
 	if clocks != null:
@@ -3953,6 +3983,8 @@ func _on_shield_expired(left: float) -> void:
 
 
 func _on_knocked() -> void:
+	if hawser != null:
+		hawser.cancel_windup()
 	KlaxonKit.cancel_alert(self)
 	cancel_recall()
 	cancel_dash()
@@ -4088,6 +4120,11 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if hawser != null:
+		hawser.cancel_windup()
+		if hawser.snag_in_flight or hawser.snag_left > 0.0:
+			hawser.end_snag(self)
+		belay_time = 0.0
 	_order_after_dash = null
 	attack_move_dest = null
 	_attack_move_pick = null
