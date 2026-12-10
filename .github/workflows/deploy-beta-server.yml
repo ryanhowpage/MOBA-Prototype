@@ -1,7 +1,8 @@
 # Builds and tests the Linux dedicated server from a BETA branch, then
-# publishes it to the GitHub release server-beta. The BETA test server (its
+# publishes it to servers/beta/ in the update bucket (and the GitHub release
+# server-beta as a record). The BETA test server (its
 # own Vultr instance, set up with deploy/server/cloud-init-beta.sh; address in
-# deploy/server/beta-host.txt, UDP 7778) checks that release every two minutes
+# deploy/server/beta-host.txt, UDP 7778) checks the bucket every two minutes
 # and installs it. LIVE (release server-main, deploy-server.yml) is separate
 # and is never touched by this workflow.
 # Runs on every push to beta/nebula-touched. Or run by hand, naming the branch or commit to build:
@@ -100,6 +101,21 @@ jobs:
           ~/godot/godot --headless --path . res://tests/server_smoke.tscn -- --port=7790 | tee smoke.log
           grep -q "ALL PASSED" smoke.log
           kill %1 || true
+
+      - name: Publish to the update bucket (servers/${{ env.INSTANCE }})
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          # The game servers download from here (the repository is private).
+          # Build first, checksum last: a box only acts on a new checksum.
+          ( cd build/linux && sha256sum MOBA.x86_64 > MOBA.x86_64.sha256 )
+          pub() { python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" put "$@"; }
+          pub --key "servers/$INSTANCE/MOBA.x86_64" --file build/linux/MOBA.x86_64
+          pub --key "servers/$INSTANCE/MOBA.x86_64.sha256" --file build/linux/MOBA.x86_64.sha256 --type "text/plain; charset=utf-8"
 
       - name: Publish to the server-${{ env.INSTANCE }} release
         env:

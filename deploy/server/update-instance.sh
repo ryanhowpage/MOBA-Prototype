@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Pulls the newest server build for one instance from the repository's
-# GitHub release and installs it with moba-deploy. Run by the timer
+# Pulls the newest server build for one instance from the update bucket
+# (Vultr Object Storage, public-read; the repository itself is private) and
+# installs it with moba-deploy. Run by the timer
 # moba-update@main.timer every two minutes, as the `moba` user:
 #   moba-update main
-# The "Deploy server" workflow publishes each tested build to the release
-# server-main as MOBA.x86_64 plus MOBA.x86_64.sha256. A build is only
+# The "Deploy server" workflow publishes each tested build to
+# servers/main/ in the bucket as MOBA.x86_64 plus MOBA.x86_64.sha256 (the
+# build first, the checksum last). A build is only
 # fetched when that checksum changes, and a build that failed its health
 # check is not retried until a newer one appears.
 set -euo pipefail
 INST="$1"
 case "$INST" in main|beta|event) ;; *) echo "instance must be main, beta or event"; exit 2;; esac
-REPO="${MOBA_REPO:-ryanhowpage/MOBA-Prototype}"
 DIR=/opt/moba/$INST
-URL="https://github.com/$REPO/releases/download/server-$INST"
+URL="${MOBA_BUILD_BASE:-https://ewr1.vultrobjects.com/relay-updates/servers}/$INST"
 
 # Both manual and timer updates use the same transaction.
 exec 8>"$DIR/update.lock"

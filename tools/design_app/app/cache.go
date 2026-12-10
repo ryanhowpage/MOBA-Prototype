@@ -17,7 +17,11 @@ import (
 	"time"
 )
 
-const cdn = "https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/design-app-pages/"
+// cdn is where generated DEV pages are downloaded from. The repository is
+// private, so CI uploads them to the update bucket under a private path and
+// sets this at build time with -ldflags "-X main.cdn=<url ending in />".
+// Empty (a local build) means the app only shows its built-in pages.
+var cdn = ""
 
 type entry struct {
 	SHA256 string
@@ -134,6 +138,9 @@ func verified(data []byte, e entry) bool {
 func (c *cache) syncPages() (bool, error) {
 	c.update.Lock()
 	defer c.update.Unlock()
+	if c.source == "" {
+		return false, fmt.Errorf("this build has no update address (local build)")
+	}
 	req, err := http.NewRequest("GET", c.source+"manifest.json", nil)
 	if err != nil {
 		return false, err

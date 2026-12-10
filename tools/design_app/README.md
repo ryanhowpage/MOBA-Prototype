@@ -1,6 +1,6 @@
 # Relay Design Tools
 
-Download the [latest DEV build of RelayDesignTools.exe](https://github.com/ryanhowpage/MOBA-Prototype/releases/download/design-tools-latest/RelayDesignTools.exe) and launch it on Windows x64. The app uses Microsoft Edge WebView2 and offers the Microsoft download page if the runtime is missing.
+Download the latest DEV build of RelayDesignTools.exe from the link in the newest *Relay Design Tools* workflow run (it lives in the update bucket under the DEV tester code, so the link is private) and launch it on Windows x64. The app uses Microsoft Edge WebView2 and offers the Microsoft download page if the runtime is missing.
 
 The sidebar opens the ten tools. The app starts with embedded pages, checks DEV on launch, and checks again when you press **Sync**. A successful update reloads the selected page. If the network or validation fails, the status line identifies the available copy. The app normally uses port 47821, with fallback through 47830. Board and form drafts belong to the browser origin, including the port.
 
@@ -21,6 +21,8 @@ $env:CGO_ENABLED = '0'
 $env:GOARCH = 'amd64'
 go test ./...
 go build -trimpath -ldflags '-H windowsgui -s -w' -o RelayDesignTools.exe .
+# A local build has no update address and shows only its built-in pages; add
+# -X main.cdn=https://<endpoint>/<bucket>/design/<DEV code>/pages/ to sync.
 ```
 
-CI regenerates the ledger and both rework datasets from DEV and publishes the generated pages and manifest to the design-app-pages branch. Codex and Build Creator pages use the committed snapshots. The desktop client fetches the manifest and changed files from the raw CDN.
+CI regenerates the ledger and both rework datasets from DEV and uploads the generated pages and manifest (last) to the update bucket at design/<DEV code>/pages/. Codex and Build Creator pages use the committed snapshots. The desktop client fetches the manifest and changed files from there (the repository is private).

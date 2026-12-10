@@ -8,6 +8,8 @@ from the game servers, so downloads never touch a live match. Layout:
   channels/<main|beta>/history/<version>.json  every published manifest (rollback)
   objects/<ab>/<sha256>                        each file, stored once by hash
   launcher/latest.json                         newest launcher, for self-update
+  servers/<main|beta|event>/MOBA.x86_64(.sha256)  dedicated server builds (put)
+  servers/setup/<main|dev>/...                 server setup scripts (put-dir)
 
 Only files whose hash is new get uploaded; the manifest goes up last, so a
 launcher never sees a build whose files are missing. Everything is uploaded
@@ -33,6 +35,8 @@ Usage:
   python tools/launcher_publish.py launcher --file launcher/build/RelayLauncher.exe
   python tools/launcher_publish.py rollback --channel beta --version beta-20261130-1910
   python tools/launcher_publish.py status
+  python tools/launcher_publish.py put --key servers/beta/MOBA.x86_64 --file build/linux/MOBA.x86_64
+  python tools/launcher_publish.py put-dir --prefix servers/setup/main/deploy/server --dir deploy/server
 
 Standard library only, so it runs on any Python 3.8+ with nothing to install.
 """
@@ -374,6 +378,38 @@ def cmd_status(args, cfg):
     print("Launcher address: %s" % public_base(cfg))
 
 
+def cmd_put(args, cfg):
+    """Upload one file, public-read, never cached (servers poll these)."""
+    if not os.path.isfile(args.file):
+        sys.exit("No such file: %s" % args.file)
+    key = args.key.strip("/")
+    if args.dry_run:
+        print("Would upload %s -> %s%s" % (args.file, public_base(cfg) if cfg else "", key))
+        return
+    put(cfg, key, args.file, args.type or "application/octet-stream", no_cache=True)
+    print("Uploaded %s" % (public_base(cfg) + key))
+
+
+def cmd_put_dir(args, cfg):
+    """Upload the files in a folder (with --recursive, its subfolders too)."""
+    import mimetypes
+    prefix = args.prefix.strip("/")
+    names = []
+    for root, dirs, files in os.walk(args.dir):
+        dirs[:] = sorted(d for d in dirs if args.recursive and not d.startswith("."))
+        for n in sorted(files):
+            names.append(os.path.relpath(os.path.join(root, n), args.dir).replace(os.sep, "/"))
+    for n in names:
+        if any(fnmatch.fnmatch(n, g) or fnmatch.fnmatch(os.path.basename(n), g) for g in (args.exclude or [])):
+            continue
+        ctype = mimetypes.guess_type(n)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or n.endswith((".sh", ".env", ".service", ".timer", ".path", ".conf", ".txt")):
+            ctype = (ctype if ctype.startswith("text/") else "text/plain") + "; charset=utf-8"
+        a = argparse.Namespace(file=os.path.join(args.dir, n), key=prefix + "/" + n,
+                               type=ctype, dry_run=args.dry_run)
+        cmd_put(a, cfg)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--env-file", default=DEFAULT_ENV_FILE)
@@ -400,6 +436,17 @@ def main(argv=None):
     r.add_argument("--version", required=True)
     r.add_argument("--live-approved", action="store_true")
     sub.add_parser("status", help="show what each channel serves")
+    u = sub.add_parser("put", help="upload one file (public-read, no-cache), e.g. a server build")
+    u.add_argument("--key", required=True, help="object key, e.g. servers/beta/MOBA.x86_64")
+    u.add_argument("--file", required=True)
+    u.add_argument("--type", help="content type (default application/octet-stream)")
+    u.add_argument("--dry-run", action="store_true")
+    d = sub.add_parser("put-dir", help="upload the files in one folder under a key prefix")
+    d.add_argument("--prefix", required=True)
+    d.add_argument("--dir", required=True)
+    d.add_argument("--exclude", action="append", help="glob to leave out (repeatable)")
+    d.add_argument("--recursive", action="store_true", help="include subfolders")
+    d.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
     if getattr(args, "dry_run", False) and args.cmd == "build":
         cfg = None
@@ -409,7 +456,8 @@ def main(argv=None):
             pass
         return cmd_build(args, cfg)
     cfg = load_config(args.env_file)
-    {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status}[args.cmd](args, cfg)
+    {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status,
+     "put": cmd_put, "put-dir": cmd_put_dir}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

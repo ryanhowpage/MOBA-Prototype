@@ -103,35 +103,39 @@ jobs:
           CGO_ENABLED: '0'
           GOOS: windows
           GOARCH: amd64
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
         run: |
           go test ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          go build -trimpath -ldflags '-H windowsgui -s -w' -o RelayDesignTools.exe .
+          # The repository is private: pages come from the update bucket under
+          # the DEV tester code (see "Publish generated pages" below).
+          $cdn = "https://$env:RELAY_S3_ENDPOINT/$env:RELAY_S3_BUCKET/design/$env:RELAY_BETA_CODE/pages/"
+          if (-not $env:RELAY_BETA_CODE) { $cdn = "" }
+          go build -trimpath -ldflags "-H windowsgui -s -w -X main.cdn=$cdn" -o RelayDesignTools.exe .
       - uses: actions/upload-artifact@v4
         with:
           name: RelayDesignTools
           path: tools/design_app/app/RelayDesignTools.exe
-      - name: Publish rolling Windows download
+      - name: Publish rolling Windows download and generated pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/beta/nebula-touched'
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
         run: |
           set -eu
-          tag=design-tools-latest
-          if ! gh release view "$tag" >/dev/null; then
-            gh release create "$tag" --target "$GITHUB_SHA" --prerelease --title "Relay Design Tools" --notes "Rolling Windows x64 build from DEV."
-          fi
-          gh release upload "$tag" tools/design_app/app/RelayDesignTools.exe --clobber
-      - name: Publish generated pages
-        shell: bash
-        run: |
-          set -eu
-          cd tools/design_app/app/seed
-          git init --initial-branch=design-app-pages
-          git config core.autocrlf false
-          git add -f .
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Generated DEV design pages"
-          cd "$GITHUB_WORKSPACE"
-          git fetch ./tools/design_app/app/seed refs/heads/design-app-pages
-          git push --force origin FETCH_HEAD:refs/heads/design-app-pages
+          # The repository is private, so the app and its pages go to the update
+          # bucket under the DEV tester code (not guessable, like the DEV channel):
+          #   design/<code>/RelayDesignTools.exe   the download link for Ryan
+          #   design/<code>/pages/...              what the app syncs (manifest last)
+          base="design/$RELAY_BETA_CODE"
+          lp() { python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" "$@"; }
+          lp put --key "$base/RelayDesignTools.exe" --file tools/design_app/app/RelayDesignTools.exe
+          lp put-dir --recursive --prefix "$base/pages" --dir tools/design_app/app/seed --exclude manifest.json > /dev/null
+          lp put --key "$base/pages/manifest.json" --file tools/design_app/app/seed/manifest.json --type "application/json"
+          echo "::notice::Design Tools download: https://$RELAY_S3_ENDPOINT/$RELAY_S3_BUCKET/$base/RelayDesignTools.exe (link is private; share only with the team)"

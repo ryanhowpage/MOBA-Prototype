@@ -6,21 +6,32 @@ The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
 
 Players join with **Join** in the main menu and `IP:7777`.
 
+## Setup files
+
+The setup scripts in this folder (plus `tools/loadtest/server_capacity.sh` and
+`deploy/relay-bot/cloud-init.sh`) are copied to `https://ewr1.vultrobjects.com/relay-updates/servers/setup/main/` on
+every push to main, and to `.../setup/dev/` on every DEV push, by
+`publish-server-setup.yml`. Boxes and cloud-init read them from there, so
+everything in those folders is public: never put a secret in them.
+
 ## How a deploy works
 
 `.github/workflows/deploy-server.yml` exports the Linux build ("Linux" preset),
 runs `tests/server_smoke.tscn` against it. Pushes to `main` stop there: the
 live server is frozen until Ryan says go. Running the workflow by hand
-(Actions → Deploy server → Run workflow) also publishes the build to the GitHub
-release `server-main` (a prerelease, not meant for players).
-On the VPS, the timer `moba-update@main.timer` checks that release every
+(Actions → Deploy server → Run workflow) also publishes the build to the update
+bucket at `https://ewr1.vultrobjects.com/relay-updates/servers/main/` (and to the GitHub release `server-main` as a record).
+The repository is private, so servers never download from GitHub: the bucket is
+public-read, like the launcher's files.
+On the VPS, the timer `moba-update@main.timer` checks the bucket every
 two minutes. When the checksum changes, `moba-update` downloads the build,
 checks its checksum, atomically replaces the binary, and asks the running matches
 to drain. Players in the lobby and spectators can finish their sessions. The
 timer resumes the health check if the default match is still busy after 15 minutes.
 A failed health check restores the previous binary and marks the release failed.
 
-The server pulls builds itself, so the workflow needs no secrets or SSH access.
+The server pulls builds itself, so the boxes need no secrets or SSH access; the
+workflow uses the RELAY_S3_* repo secrets to upload.
 You can also run the workflow by hand (Actions → Deploy server → Run workflow).
 
 ## First-time setup of a new VPS
@@ -87,13 +98,13 @@ without Ryan's PC. It never shares a machine with LIVE.
 
   ```
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-beta.sh | bash
+  curl -fsSL https://ewr1.vultrobjects.com/relay-updates/servers/setup/main/deploy/server/cloud-init-beta.sh | bash
   ```
 
   Then put its IP in `beta-host.txt`.
 - **Update it:** run the *Deploy DEV server* workflow with the DEV branch or
   commit (`deploy-beta-server.yml`, input `ref`). It builds, smoke tests and
-  publishes to the release `server-beta`; the box installs it within about two
+  publishes to `servers/beta/` in the bucket; the box installs it within about two
   minutes (it waits for a match in progress to end).
 - **Check it:** run *Check DEV server* (`check-beta-server.yml`) with the
   same `ref`; a client from that branch joins UDP 7778.
@@ -134,12 +145,12 @@ It never shares a machine with LIVE or DEV.
 
   ```
   #!/bin/bash
-  curl -fsSL https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/main/deploy/server/cloud-init-event.sh | bash
+  curl -fsSL https://ewr1.vultrobjects.com/relay-updates/servers/setup/main/deploy/server/cloud-init-event.sh | bash
   ```
 
   Then put its IP in `event-host.txt`.
-- **Locked build:** the box installs only what is published to the release
-  `server-event`, and only the *Deploy event server* workflow
+- **Locked build:** the box installs only what is published to
+  `servers/event/` in the bucket, and only the *Deploy event server* workflow
   (`deploy-event-server.yml`, run by hand with input `ref`) publishes there.
   Merges to main or DEV and LIVE deploys never change it. Lock a build by
   tagging the commit the players' client is on (for example

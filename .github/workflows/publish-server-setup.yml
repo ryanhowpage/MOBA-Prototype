@@ -1,0 +1,50 @@
+# Copies the game servers' setup scripts to the update bucket, because the
+# repository is private and the boxes (and cloud-init on a new box) download
+# them without signing in:
+#   main                -> servers/setup/main/   (LIVE, DEV box refresh, event box)
+#   beta/nebula-touched -> servers/setup/dev/    (to try changes first)
+# Everything copied is public, so never put a secret in these folders.
+name: Publish server setup files
+
+on:
+  push:
+    branches: [main, beta/nebula-touched]
+    paths:
+      - "deploy/server/**"
+      - "deploy/relay-bot/cloud-init.sh"
+      - "tools/loadtest/server_capacity.sh"
+      - "tools/launcher_publish.py"
+      - ".github/workflows/publish-server-setup.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: server-setup-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy
+            tools
+      - name: Upload
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_NAME" = main ]; then ref=main; else ref=dev; fi
+          base="servers/setup/$ref"
+          lp() { python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" "$@"; }
+          lp put-dir --prefix "$base/deploy/server" --dir deploy/server --exclude 'test_*' --exclude '*.md'
+          lp put --key "$base/deploy/relay-bot/cloud-init.sh" --file deploy/relay-bot/cloud-init.sh --type "text/plain; charset=utf-8"
+          lp put --key "$base/tools/loadtest/server_capacity.sh" --file tools/loadtest/server_capacity.sh --type "text/plain; charset=utf-8"
+          echo "::notice::Server setup files from ${GITHUB_SHA::7} published to $base/."

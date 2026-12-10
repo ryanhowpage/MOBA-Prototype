@@ -1,12 +1,12 @@
-# Builds and tests the Linux dedicated server, then publishes it to a GitHub
-# release that the game server (a Vultr Chicago instance set up with
+# Builds and tests the Linux dedicated server, then publishes it to the update bucket
+# (servers/main/, plus a GitHub release as a record) that the game server (a Vultr Chicago instance set up with
 # deploy/server/setup-vps.sh) checks every two minutes:
 #   push to main  -> build and smoke test only (the live server is frozen)
-#   Run workflow  -> also publish to release server-main -> moba-server@main (UDP 7777)
+#   Run workflow  -> also publish to the bucket (servers/main/) -> moba-server@main (UDP 7777)
 # Ryan decides when LIVE changes, so publishing is manual: Actions > Deploy
 # server > Run workflow on main.
 # BETA is hosted on Ryan's own PC, so BETA branches are not built here.
-# The server pulls the build itself, so no secrets or SSH access are needed.
+# The server pulls the build itself, so it needs no secrets or SSH access.
 name: Deploy server
 
 on:
@@ -76,6 +76,22 @@ jobs:
           ~/godot/godot --headless --path . res://tests/server_smoke.tscn -- --port=7790 | tee smoke.log
           grep -q "ALL PASSED" smoke.log
           kill %1 || true
+
+      - name: Publish to the update bucket (servers/${{ env.INSTANCE }})
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELAY_S3_ENDPOINT: ${{ secrets.RELAY_S3_ENDPOINT }}
+          RELAY_S3_BUCKET: ${{ secrets.RELAY_S3_BUCKET }}
+          RELAY_S3_ACCESS_KEY: ${{ secrets.RELAY_S3_ACCESS_KEY }}
+          RELAY_S3_SECRET_KEY: ${{ secrets.RELAY_S3_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          # The game servers download from here (the repository is private).
+          # Build first, checksum last: a box only acts on a new checksum.
+          ( cd build/linux && sha256sum MOBA.x86_64 > MOBA.x86_64.sha256 )
+          pub() { python tools/launcher_publish.py --env-file "$RUNNER_TEMP/none.env" put "$@"; }
+          pub --key "servers/$INSTANCE/MOBA.x86_64" --file build/linux/MOBA.x86_64
+          pub --key "servers/$INSTANCE/MOBA.x86_64.sha256" --file build/linux/MOBA.x86_64.sha256 --type "text/plain; charset=utf-8"
 
       - name: Publish to the server-${{ env.INSTANCE }} release
         if: github.event_name == 'workflow_dispatch'

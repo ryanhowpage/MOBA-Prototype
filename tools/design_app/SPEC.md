@@ -39,8 +39,8 @@ Send To Claude button and a tiny bridge script.
 
 ## Sync (no GitHub API: Ryan hit the API rate limit today)
 
-- Source: the public repo over raw CDN, branch `design-app-pages` (built by CI, below):
-  `https://raw.githubusercontent.com/ryanhowpage/MOBA-Prototype/design-app-pages/manifest.json`
+- Source: the update bucket (the repo is private), uploaded by CI (below):
+  `https://<endpoint>/<bucket>/design/<DEV code>/pages/manifest.json` (baked in with `-X main.cdn`)
 - `manifest.json` = `{"commit": "<DEV sha>", "built_at": "<ISO>", "files": {"ledger/index.html": {"sha256": "...", "size": 123}, ...}}`.
 - Sync = GET manifest (send `If-None-Match` with the saved ETag; 304 means nothing to do),
   then download only files whose sha256 differs from the local cache, verify size + sha256,
@@ -77,7 +77,7 @@ straight to Claude for design work.
 
 - Trigger: pushes to `beta/nebula-touched` and `main`, plus `workflow_dispatch`.
 - Steps: checkout DEV, run `python3 tools/design_app/gen/build_pages.py out/`, push `out/`
-  as the single commit of orphan branch `design-app-pages` (force push is fine; it only holds generated files).
+  to the update bucket at `design/<DEV code>/pages/`, manifest last (was the orphan branch `design-app-pages`).
 - `build_pages.py`:
   - copies every page folder from `tools/design_app/pages/` to `out/`;
   - regenerates `rework/voyagers.json` with `gen/rework_build_data.py`;
