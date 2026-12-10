@@ -1,0 +1,111 @@
+# Voyager Test channel: rebuilds test/voyagers = DEV + every branch listed in
+# .github/voyager-test.cfg, then publishes it to the launcher's private
+# "Voyager Test" channel (vtest) through publish-launcher.yml. Unreleased
+# Voyagers can then be played against bots in practice mode while they stay
+# out of DEV and main.
+#
+# Runs on every DEV push (so the test build keeps up with DEV) and by hand
+# (after pushing to a listed Voyager branch):
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/voyager-test.yml/dispatches -f ref=beta/nebula-touched
+#
+# test/voyagers is rebuilt from scratch every run (force-pushed), so never
+# commit to it directly: fix the Voyager branch instead. If a listed branch no
+# longer merges cleanly with DEV, the run fails naming it, and the last good
+# Voyager Test build stays on the launcher. Merge DEV into that branch, fix the
+# conflicts there, and run this again.
+#
+# The test build's online protocol is ahead of the DEV server's, so it is for
+# offline play (practice, bots) only.
+name: Voyager Test build
+
+on:
+  push:
+    branches: [beta/nebula-touched]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "tools/relay_bot/**"
+      - "deploy/**"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish even if test/voyagers did not change"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: voyager-test
+  cancel-in-progress: true
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.merge.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: beta/nebula-touched
+          # Full history (merge bases) without file contents; git fetches
+          # only the blobs the merges need.
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Merge the listed Voyager branches onto DEV
+        id: merge
+        env:
+          FORCE: ${{ github.event.inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mapfile -t branches < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' .github/voyager-test.cfg | grep -v '^$' || true)
+          if [ ${#branches[@]} -eq 0 ]; then
+            echo "::notice::No Voyager branches listed in .github/voyager-test.cfg; nothing to build."
+            echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          dev=$(git rev-parse --short HEAD)
+          git checkout -q -B test/voyagers
+          for b in "${branches[@]}"; do
+            git fetch -q origin "+refs/heads/$b:refs/remotes/origin/$b"
+            if ! git merge -q --no-ff --no-edit -m "Voyager Test: merge $b" "origin/$b"; then
+              echo "::error::$b no longer merges cleanly with DEV. Conflicts:"
+              git diff --name-only --diff-filter=U | sed 's/^/  /'
+              echo "::error::Merge DEV into $b and fix the conflicts there, then run this again. The last good Voyager Test build stays up."
+              exit 1
+            fi
+            echo "Merged $b ($(git rev-parse --short origin/$b))"
+          done
+          new_tree=$(git rev-parse 'HEAD^{tree}')
+          old_tree=$(git ls-remote origin refs/heads/test/voyagers | cut -f1)
+          if [ -n "$old_tree" ]; then
+            git fetch -q origin test/voyagers
+            old_tree=$(git rev-parse 'FETCH_HEAD^{tree}')
+          fi
+          git push -q --force origin HEAD:refs/heads/test/voyagers
+          if [ "$new_tree" = "$old_tree" ] && [ "$FORCE" != "true" ]; then
+            echo "::notice::test/voyagers has the same files as last time; skipping the publish."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "### Voyager Test"
+            echo "DEV $dev plus:"
+            for b in "${branches[@]}"; do echo "- $b"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: assemble
+    if: needs.assemble.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/publish-launcher.yml
+    with:
+      channel: vtest
+      ref: test/voyagers
+    secrets: inherit
