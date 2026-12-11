@@ -70,6 +70,7 @@ func _ready() -> void:
 	test_volcano()
 	test_caps()
 	test_replication()
+	test_tooltips()
 	print("Geyser smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -95,7 +96,7 @@ func test_line() -> void:
 	check(c.geyser.try_knockup(c, b, 0.5, "crust"), "crust recovers after six seconds")
 	pick(10, 0)
 	cast("Q")
-	check(cracks.back().pos == Vector3.RIGHT * 10, "Long Crack reaches ten metres")
+	check(cracks.back().pos == Vector3.RIGHT * 10, "Long Crack reaches ten meters")
 	pick(10, 1)
 	cast("W")
 	check(cracks.back().delay == 1.0, "Quick Crack shortens the warning")
@@ -107,7 +108,7 @@ func test_mantle() -> void:
 	cast("W")
 	check(c.shield == 88 and cracks.size() == 1 and cracks[0].pos == c.position, "mantle shield and crack origin")
 	step(1)
-	check(a.hp == a.max_hp - 16 and b.hp == b.max_hp, "one scald within two metres")
+	check(a.hp == a.max_hp - 16 and b.hp == b.max_hp, "one scald within two meters")
 	# Riding Blowhole's jet (stasis): the mantle holds and doesn't scald.
 	c.stasis_time = 1.0
 	var held: float = c.geyser.mantle_left
@@ -138,7 +139,7 @@ func test_jump() -> void:
 	check(cracks.size() == 1 and cracks[0].pos == c.position and is_equal_approx(c.stats.knockup_applied_s, 0.4), "Hot Landing and one landing crack")
 	pick(20, 0)
 	cast("E")
-	check(Game.flat_dist(c.position, c.jump_dest) == 6, "High Jet reaches six metres")
+	check(Game.flat_dist(c.position, c.jump_dest) == 6, "High Jet reaches six meters")
 
 func test_volcano() -> void:
 	reset()
@@ -147,7 +148,7 @@ func test_volcano() -> void:
 	a.position = center + Vector3.BACK
 	b.position = center + Vector3.BACK * 5
 	cast("R")
-	check(cracks.size() == 1 and cracks[0].pos == center, "volcano clamps the centre to eight metres")
+	check(cracks.size() == 1 and cracks[0].pos == center, "volcano clamps the center to eight meters")
 	step(0.49)
 	check(a.hp == a.max_hp, "rings wait for their eruption")
 	step(0.01)
@@ -160,7 +161,7 @@ func test_volcano() -> void:
 	check(c.stats.geyser_knockups.size() == 3 and c.stats.geyser_repeat_knockups.get(a.get_instance_id()) == 1, "only two ring knock-ups per enemy and cast")
 	check(a.is_slowed() and b.is_slowed(), "Frost Haze slows the zone")
 	pick(25, 0)
-	check(c.abilities.R.radius == 7, "Big Eruption scales rings to seven metres")
+	check(c.abilities.R.radius == 7, "Big Eruption scales rings to seven meters")
 
 func test_caps() -> void:
 	reset()
@@ -216,3 +217,15 @@ func test_replication() -> void:
 	check(replica.geyser.mantle_left == 0 and replica.jump_time == 0, "missing hull clears both statuses")
 	client.free()
 	net.free()
+
+func test_tooltips() -> void:
+	reset()
+	var p = c.data.passive
+	var pt := AbilityText.passive_text(p, c)
+	check(pt.contains("once every %s s" % AbilityText._n(p.crust_cap_s)) and pt.contains("twice per cast") and pt.contains("stop at %s s in any %s s" % [AbilityText._n(p.window_max_s), AbilityText._n(p.window_s)]), "Thin Crust tooltip names all three knock-up limits")
+	check(pt.contains("Right now:"), "Thin Crust tooltip shows its damage right now")
+	for key in ["Q", "W", "E", "R"]:
+		var text := AbilityText.describe(c.base_abilities[key], c, 1).replace("\n", " ")
+		check(text.contains("Right now:") and text.contains("bonus health"), "%s tooltip shows its numbers and Right now" % key)
+	check(AbilityText.describe(c.base_abilities.W, c, 1).replace("\n", " ").contains("per second"), "Steam Mantle's scald reads per second")
+	check(AbilityText.describe(c.base_abilities.R, c, 1).replace("\n", " ").contains("0.5, 1 and 1.5 s, reaching 2, 4 and 6 m"), "Cryovolcano tooltip lists ring times and reach")

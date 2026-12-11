@@ -66,6 +66,11 @@ func _run() -> void:
 func _pace_only(a: AbilityData) -> bool:
 	return a.pace_ratio > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
 
+## Scales with bonus health alone (Geyser): no KIN or NRG ratio to infer a
+## type from, so the data's own tag stands (energy, by design).
+func _health_only(a: AbilityData) -> bool:
+	return a.bonus_hp_damage > 0.0 and a.ap_ratio <= 0.0 and a.ad_ratio <= 0.0 and a.bonus_ad_ratio <= 0.0
+
 func _check_data() -> void:
 	print("\n== Voyager and ability data")
 	for d in ChampionSelect.find_champions():
@@ -79,7 +84,7 @@ func _check_data() -> void:
 				continue
 			if a.damage_type == "auto":
 				untagged.append(a.display_name)
-			elif a.damage_type != "true" and not _pace_only(a) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
+			elif a.damage_type != "true" and not _pace_only(a) and not _health_only(a) and a.damage_type_id() != (Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio + a.bonus_ad_ratio else Unit.DMG_KINETIC):
 				wrong.append(a.display_name)
 		var p: PassiveData = d.passive
 		if p != null and p.effect == "bonus_damage" and p.damage_type == "auto":

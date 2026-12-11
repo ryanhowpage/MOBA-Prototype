@@ -483,7 +483,7 @@ func _draw_ability() -> void:
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
 		var dmg_line := AbilityText.passive_damage_line(e)
-		_ability_body.text = e.description + ("\n" + dmg_line if dmg_line != "" else "")
+		_ability_body.text = AbilityText.passive_text(e) + ("\n" + dmg_line if dmg_line != "" else "")
 		_ability_cost.text = "Cooldown %s s" % AbilityText._n(e.cooldown) if e.cooldown > 0.0 else ""
 	_ability_title.add_theme_color_override("font_color", tint)
 	var sb := DarkRelay.panel_style(Color(tint, 0.5), 1, 6)

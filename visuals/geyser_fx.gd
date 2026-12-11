@@ -324,7 +324,7 @@ static func land(at: Vector3, r: float, rec: Dictionary) -> void:
 
 
 ## Cryovolcano's zone: the outer edge and both inner ring lines, fissures
-## radiating from the centre, all brightening until the last ring.
+## radiating from the center, all brightening until the last ring.
 static func volcano(at: Vector3, r: float, total: float, rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(at, total + 0.4)
 	if root == null:
@@ -349,7 +349,7 @@ static func volcano(at: Vector3, r: float, total: float, rec: Dictionary) -> voi
 	_steam(root, Vector3(0, 0.3, 0), 1.0, 14)
 
 
-## One Cryovolcano ring erupting between `inner` and `outer` metres: a
+## One Cryovolcano ring erupting between `inner` and `outer` meters: a
 ## shockwave out to the edge and steam jets all round the band.
 static func ring(at: Vector3, inner: float, outer: float, rec: Dictionary) -> void:
 	var root := AbilityFx.spawn_root(at, 1.4)

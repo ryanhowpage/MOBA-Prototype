@@ -31,7 +31,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		if champ.get("abilities") is Dictionary and champ.abilities.has(a.key):
 			now = champ.abilities[a.key]
 		if rank > 0:
-			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "flare_aura", "channel_beam"] else ""])
+			lines.append("Right now: %d %s damage%s" % [int(AbilityRunner.scaled_damage(champ, now)), a.damage_type_name(), " per second" if a.kind in ["field", "flare_aura", "channel_beam", "steam_mantle"] else (" per ring" if a.kind == "cryovolcano" else "")])
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
@@ -46,10 +46,7 @@ static func summary(a: AbilityData) -> String:
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
 		if not short and a.kind in ["crackline", "steam_mantle", "blowhole", "cryovolcano"]:
-			var text := a.kit_text + " Deals %s energy damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
-			if a.kind == "steam_mantle":
-				text += " Shield: %s (+%s%% bonus health)." % [_ranked(a, "self_shield", "self_shield_per_rank", rank), _n(a.bonus_hp_ratio * 100)]
-			return text
+			return _geyser_text(a, rank)
 		return a.kit_text
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)
@@ -653,12 +650,67 @@ static func passive_damage_line(p) -> String:
 	return "Deals %s damage." % kind
 
 
+## Geyser's abilities, written from their numbers (kit_text stays the short
+## card line). Knock-up limits live on Thin Crust (see passive_text).
+static func _geyser_text(a: AbilityData, rank: int) -> String:
+	var dmg := "%s (+%s%% bonus health) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
+	match a.kind:
+		"crackline":
+			return "Cracks the ground in a line %s m long and %s m wide. After %s s the whole line erupts, dealing %s and knocking enemies up for %s s." % [_n(a.cast_range), _n(a.width), _n(a.delay), dmg, _n(a.geyser_knockup)]
+		"steam_mantle":
+			var s := "Shields you for %s (+%s%% bonus health) for %s s. While the shield holds, steam scalds enemies within %s m each second for %s." % [_ranked(a, "self_shield", "self_shield_per_rank", rank), _n(a.bonus_hp_ratio * 100), _n(a.duration), _n(a.radius), dmg]
+			if a.damage_amp_pct > 0.0:
+				s += " Scalds deal %d%% more." % roundi(a.damage_amp_pct * 100.0)
+			return s
+		"blowhole":
+			var hit := "slows them by %d%% for %s s" % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+			if a.geyser_landing_knockup > 0.0:
+				hit = "knocks them up for %s s, then %s" % [_n(a.geyser_landing_knockup), hit]
+			return "Rides a steam jet to a spot up to %s m away, out of reach for %s s. Landing deals %s to enemies within %s m and %s." % [_n(a.cast_range), _n(a.duration), dmg, _n(a.radius), hit]
+		"cryovolcano":
+			var times := PackedStringArray()
+			var bands := PackedStringArray()
+			for i in range(1, 4):
+				times.append(_n(a.delay * i))
+				bands.append(_n(a.radius * i / 3.0))
+			var s := "Targets a %s m zone up to %s m away. Three rings erupt from the center outward at %s s, reaching %s m. Each ring deals %s to enemies in its band and knocks them up for %s s." % [_n(a.radius), _n(a.cast_range), _and_list(times), _and_list(bands), dmg, _n(a.geyser_knockup)]
+			if a.field_slow_pct > 0.0:
+				s += " After the last ring, enemies in the zone are slowed by %d%% for %s s." % [roundi(a.field_slow_pct * 100.0), _n(a.slow_field_duration)]
+			return s
+	return a.kit_text
+
+
+## "0.5, 1 and 1.5"
+static func _and_list(parts: PackedStringArray) -> String:
+	if parts.size() < 2:
+		return "".join(parts)
+	return ", ".join(parts.slice(0, parts.size() - 1)) + " and " + parts[parts.size() - 1]
+
+
+## A passive's tooltip body: its description, or for passives with numbers in
+## their own fields (Geyser's Thin Crust) a text written from those numbers.
+## `champ` (optional) adds what it deals right now.
+static func passive_text(p, champ = null) -> String:
+	if p == null:
+		return ""
+	if p.get("effect") == "thin_crust":
+		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
+		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]
+		if champ != null and champ.get("level") != null:
+			var now: float = p.crust_damage + p.crust_damage_per_level * champ.level + p.crust_bonus_hp * champ.bonus_health()
+			s += "\nRight now: %d energy damage" % int(now)
+		return s
+	return p.description
+
+
 ## Breaks `text` into lines of at most WRAP characters, at spaces.
 static func wrap_text(text: String, width := WRAP) -> String:
 	var out := PackedStringArray()
 	var line := ""
 	for word in text.split(" ", false):
-		if line != "" and line.length() + 1 + word.length() > width:
+		# A unit ("3 s", "8 m") never starts a line on its own.
+		var unit := word.rstrip(".,;:)") in ["s", "m"]
+		if line != "" and line.length() + 1 + word.length() > width and not unit:
 			out.append(line)
 			line = word
 		else:

@@ -129,8 +129,9 @@ func _passive_tooltip() -> String:
 		return "No passive"
 	var lines := PackedStringArray()
 	lines.append("[Passive] %s" % p.display_name)
-	if p.description != "":
-		lines.append(p.description)
+	var body := AbilityText.passive_text(p, champ)
+	if body != "":
+		lines.append(body)
 	if p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
