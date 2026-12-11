@@ -513,7 +513,7 @@ func _place_feed() -> void:
 		half_height = minf(half_height, _relic_picker.offset_top - 8.0)
 	if _recall != null:
 		half_height = minf(half_height, screen.y / 2.0 + _recall.offset_top - 8.0)
-	# Stay above the objective status line (cell and ruin channels) at the bottom centre.
+	# Stay above the objective status line (cell and ruin channels) at the bottom center.
 	half_height = minf(half_height, screen.y / 2.0 + _objective_status.offset_top - 8.0)
 	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
 		half_height = minf(half_height, screen.y / 2.0 + _minimap.offset_top - 8.0)

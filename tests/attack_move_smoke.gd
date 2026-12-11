@@ -4,7 +4,7 @@ extends Node
 ## 1. Clicking a Voyager's head (the ground point lands behind it) attacks
 ##    that Voyager, not the minion standing behind it; right-click agrees.
 ## 2. Clicking the edge of a tower attacks the tower, not a minion whose
-##    centre is a little closer to the click.
+##    center is a little closer to the click.
 ## 3. Clicking near (not on) an enemy still takes the nearest one within
 ##    reach; wards are taken only when clicked on directly.
 ## 4. Attack-move to empty ground walks there, attacks an enemy that comes
@@ -22,7 +22,7 @@ extends Node
 
 var _failures := 0
 ## The camera's ray tilt (CameraRig.BASE_OFFSET 0, 17, 11 looks down -Z):
-## per metre of height the ray sits this far toward the camera.
+## per meter of height the ray sits this far toward the camera.
 const LEAN := Vector3(0.0, 0.0, 11.0 / 17.0)
 
 

@@ -41,7 +41,7 @@ func run() -> void:
 	add_child(world)
 	if not await wait_for(func(): return world.player != null and world.player.ability_rank("R") == 3, 35.0):
 		return fail("replicated level")
-	print("PASS Truss is drafted and levelled")
+	print("PASS Truss is drafted and leveled")
 	var me: Vector3 = world.player.position
 	net.send_cast("Q", me + Vector3.RIGHT * 3.0)
 	var builds := func(role: String): return world.get_children().filter(func(n): return n is TrussBuild and n.role == role)
