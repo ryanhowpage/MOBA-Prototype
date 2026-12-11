@@ -21,7 +21,8 @@
 			"Renamed Rivet's level 20 Overtime talent to Double Shift. Its effect is unchanged.",
 			"A lethal follow-up shot from a basic attack now counts for the tutorial dummy lesson.",
 			"The lobby draft tooltip shows the current pause bindings.",
-			"The Window Mode tooltip shows the current fullscreen bindings."
+			"The Window Mode tooltip shows the current fullscreen bindings.",
+			"Network protocol 112: update the game and the server together."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
