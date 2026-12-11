@@ -146,7 +146,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Dead Air"
+display_name = "Lingering Static"
 description = "Ion Storm's slow lasts 0.5 s longer."
 ability_mods = {"R": {"slow_duration": 0.5}}
 bot_weight = 0.8

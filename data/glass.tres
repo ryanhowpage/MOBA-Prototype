@@ -124,7 +124,7 @@ bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Cold Edges"
+display_name = "Sharp Edges"
 description = "Shatter deals 4% more of each target's missing health."
 ability_mods = {"E": {"missing_hp_ratio": 0.04}}
 bot_weight = 1.0

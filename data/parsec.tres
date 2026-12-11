@@ -120,7 +120,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Hold The Line"
+display_name = "Stand Ground"
 description = "Bulwark taunts 0.25 s longer."
 ability_mods = {"W": {"taunt_duration": 0.25}}
 bot_weight = 1.0

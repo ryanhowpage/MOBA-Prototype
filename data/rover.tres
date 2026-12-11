@@ -91,7 +91,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Long Haul"
+display_name = "Top Gear"
 description = "Dozer Push charges 2 m farther."
 ability_mods = {"Q": {"cast_range": 2.0}}
 bot_weight = 0.8

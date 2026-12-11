@@ -119,7 +119,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Heat Sink"
+display_name = "Cooling Vent"
 description = "Heat Shield also gives you 35% move speed for 2.5 s."
 ability_mods = {"E": {"move_speed_pct": 0.35, "buff_duration": 2.5}}
 bot_weight = 1.0
