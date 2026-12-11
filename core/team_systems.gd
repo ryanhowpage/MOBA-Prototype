@@ -16,7 +16,7 @@ signal drones_taken(team, packs)
 ## A team can now buy items with pool gold.
 signal pool_items_unlocked(team)
 ## `champ` started team buff `buff` (TeamBuffData) for `team`.
-signal buff_started(team, buff, champ)
+signal buff_started(team, buff, champ, point)
 
 ## The Relay gate's creature has formed: a fight can start.
 const GATE_FIRST_SPAWN := 1080.0
@@ -701,7 +701,7 @@ func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index :
 			if Game.vision != null:
 				Game.vision.reveal_wards_until[t] = Game.match_time + buff.ward_reveal_seconds
 		"supply_pod":
-			Game.emit_fx("calldown_pod_fall", null, point, {"radius": buff.radius, "duration": buff.warning})
+			Game.emit_fx("calldown_pod_fall", null, point, {"team": t, "radius": buff.radius, "duration": buff.warning})
 		"rail_strike":
 			Game.emit_fx("calldown_rail_warn", null, point, {"radius": buff.radius, "duration": buff.warning})
 		"siege_walker":
@@ -715,7 +715,7 @@ func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index :
 			event["lane"] = lane
 			Game.emit_fx("calldown_walker_drop", null, pos, {"duration": buff.warning, "team": t})
 	calldown_events.append(event)
-	buff_started.emit(t, buff, champ)
+	buff_started.emit(t, buff, champ, event.point)
 	return ""
 
 
@@ -748,8 +748,11 @@ func calldown_state(c) -> Dictionary:
 			data["end_point"] = e.end_point
 			data.expires_at = e.start + b.sweep_seconds
 		elif b.id == "supply_pod":
-			if e.landed and e.team != t and (not is_instance_valid(e.pod) or not Game.can_see(t, e.pod)):
-				continue
+			if e.team != t:
+				if e.landed and (not is_instance_valid(e.pod) or not Game.can_see(t, e.pod)):
+					continue
+				if not e.landed and Game.vision != null and not Game.vision.point_seen(t, Vector2(e.point.x, e.point.z)):
+					continue
 			data["pod_id"] = int(e.pod.get_meta("net_id", e.pod.get_instance_id())) if e.has("pod") and is_instance_valid(e.pod) else 0
 			data["hits_left"] = e.pod.hp if e.has("pod") and is_instance_valid(e.pod) else b.hits
 		events.append(data)
@@ -757,12 +760,16 @@ func calldown_state(c) -> Dictionary:
 	for u in scanned_until:
 		if is_instance_valid(u) and u.team == t and Game.match_time < scanned_until[u]:
 			marks[int(u.get_meta("net_id", u.get_instance_id()))] = scanned_until[u]
-	var walkers := []
+	return {"scanned": marks, "rows": rows, "pool": Game.pool.available(t), "enemy": enemy_used, "events": events,
+		"unlocked": unlocked_teams[t], "lockout": maxf(0, lockout_until[t] - Game.match_time)}
+
+
+func walker_markers() -> Array:
+	var markers := []
 	for walker in deployed_walkers:
 		if walker.alive:
-			walkers.append({"team": walker.team, "pos": walker.global_position})
-	return {"walkers": walkers, "scanned": marks, "rows": rows, "pool": Game.pool.available(t), "enemy": enemy_used, "events": events,
-		"unlocked": unlocked_teams[t], "lockout": maxf(0, lockout_until[t] - Game.match_time)}
+			markers.append({"team": walker.team, "pos": walker.global_position})
+	return markers
 
 
 func _tick_calldowns(delta: float) -> void:

@@ -642,7 +642,9 @@ func _connect_team_systems() -> void:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
 			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
-	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.buff_started.connect(func(t, b, who, point):
+		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
+			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 

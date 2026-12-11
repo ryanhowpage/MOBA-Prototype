@@ -517,6 +517,7 @@ func _make_unit(d: Dictionary):
 		"supply_pod":
 			u = SupplyPod.new()
 			u.setup_pod(team, preload("res://data/team_buffs/supply_pod.tres"))
+			u.life = float(d.get("life", u.life))
 		"allied_hauler":
 			u = AlliedHauler.new()
 			u.configure_ship(team, d.max_hp)
@@ -1209,6 +1210,10 @@ func _apply_private(me: Dictionary) -> void:
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
 		_sync_calldown_warnings(c.team_buffs)
+	if me.has("walkers"):
+		c.walker_markers = me.walkers
+	elif me.has("buffs") and c.team_buffs.has("walkers"):
+		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})

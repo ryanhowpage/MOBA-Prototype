@@ -2432,6 +2432,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 	elif u is SupplyPod:
 		d.kind = "supply_pod"
+		d.life = u.life
 		d.max_hp = u.max_hp
 	elif u is AlliedHauler:
 		d.kind = "allied_hauler"
@@ -2624,6 +2625,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
+		"walkers": Game.team_systems.walker_markers() if Game.team_systems != null else [],
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"sweep_until": Game.vision.reveal_all_until[c.team] if Game.vision is Vision else 0.0,
 		"caps": _sight_caps(c.team) if caps == null else caps,

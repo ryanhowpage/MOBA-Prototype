@@ -472,6 +472,8 @@ func cancel_calldown() -> void:
 
 
 func start_team_buff(index: int) -> void:
+	if Game.team_systems == null and not champ is NetChampion:
+		return
 	cancel_calldown()
 	var ts = Game.team_systems
 	var state: Dictionary = ts.calldown_state(champ) if ts != null else champ.team_buffs

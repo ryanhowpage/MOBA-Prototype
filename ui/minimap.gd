@@ -291,7 +291,7 @@ func _draw() -> void:
 			draw_circle(p, 2.2, col.lightened(0.15))
 
 	if champ is NetChampion:
-		for walker in champ.team_buffs.get("walkers", []):
+		for walker in champ.walker_markers:
 			_diamond(to_map(walker.pos), 5.0, _team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
