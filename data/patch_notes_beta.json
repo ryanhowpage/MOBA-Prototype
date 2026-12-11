@@ -66,7 +66,9 @@
 			"Build creator rows use drawn up, down and remove icons instead of plain ^ v X text.",
 			"The Patch Notes subtitle writes Protocol with a capital P, like the main menu.",
 			"Network protocol 112: update the game and the server together.",
-			"Bots now step out of the Relay Leviathan's Wing Gust, Abyssal Dive and Void Slam."
+			"Bots now step out of the Relay Leviathan's Wing Gust, Abyssal Dive and Void Slam.",
+			"Meridian bots now blink to an active Waypoint closer to home when retreating if the marker is outside enemy tower range.",
+			"Mirage bots can now place Oasis on a wounded ally under attack beyond the reach of a self-centered dome."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",

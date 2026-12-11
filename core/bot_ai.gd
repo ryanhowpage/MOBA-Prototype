@@ -3578,6 +3578,9 @@ func _try_support() -> bool:
 							hurt += 1
 					if hurt >= 2 or (hurt >= 1 and _enemy_champion_near(champ, 8.0)):
 						return champ.cast(k, champ.global_position)
+					var ally = _support_pick(a.cast_range, tune.group_heal_below, tune.group_heal_below, true)
+					if ally != null:
+						return champ.cast(k, ally.global_position)
 			"bounce_signal":
 				# Carrier: heal a hurt ally in reach (it hops on from there).
 				var t = _support_pick(a.cast_range, tune.heal_below, tune.heal_under_fire_below)
@@ -5023,6 +5026,14 @@ func _retreat() -> void:
 			# A backward dash (Step Back, Recoil) goes away from its aim.
 			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return
+		if a.kind == "waypoint" and champ._recast_until.get(k, 0.0) > Game.match_time and champ.can_cast(k):
+			var marker = champ._waypoint
+			if is_instance_valid(marker) and not marker.is_queued_for_deletion() and not champ.is_grounded():
+				var landing: Vector3 = marker.global_position
+				if Game.flat_dist(landing, home) < Game.flat_dist(champ.global_position, home) and not _in_enemy_tower_range(landing, champ.radius):
+					if champ.cast(k, landing):
+						champ.order_move(waypoint)
+						return
 		if a.kind == "image_swap" and champ.can_cast(k) and _enemy_valid():
 			# Back to an afterimage that is farther from the enemy.
 			var img = Afterimage.live_of(champ)
