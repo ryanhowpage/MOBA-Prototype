@@ -13,6 +13,12 @@ extends GridContainer
 ##
 ## Drag an item onto another item slot to swap them (slot_dropped); the HUD
 ## turns that into Champion.order_swap_slots, so it works online too.
+##
+## 5v5 (modes with a Relay gate): the cell under the ward slot is the relic
+## slot. It shows your relic's icon with a rim in its color, its tier (I-III)
+## and, for an active relic, its key and cooldown. Before your first Relay
+## gate win it is a dim outline whose tooltip lists your loadout; it pulses
+## while a pick is waiting and flashes when a relic is won or upgraded.
 
 signal slot_left_clicked(slot: int)
 signal slot_right_clicked(slot: int)
@@ -27,12 +33,22 @@ const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := Color(1.0, 0.85, 0.35)
 const COL_WARD := Color(0.55, 1.0, 0.6)
 const COL_RESTORE := Color(0.55, 1.0, 0.75)
+## Slot index the relic slot reports; it never holds an item.
+const RELIC_SLOT := -1
 
 var champ = null
 
 ## One entry per slot (0-5, then the ward slot): {button, label, icon,
 ## quest_bg, quest_fill, key, cd_shade, cd_label}.
 var _slots: Array = []
+## The relic slot (same entry shape as _slots), or {} before _ready.
+var _relic_slot := {}
+## Relic id and tier the slot last showed, to flash it when either changes.
+var _relic_seen := ""
+## Ticks (ms) when the relic slot's flash started; 0 = none running.
+var _relic_flash_at := 0
+const RELIC_FLASH_MS := 2500
+const COL_RELIC_EMPTY := Color(0.75, 0.6, 1.0)
 
 
 func _ready() -> void:
@@ -49,10 +65,8 @@ func _ready() -> void:
 	made[Inventory.WARD_SLOT] = _make_slot(Inventory.WARD_SLOT)
 	for i in range(half, Inventory.ITEM_SLOTS):
 		made[i] = _make_slot(i)
-	var filler := Control.new()
-	filler.custom_minimum_size = SLOT_SIZE
-	filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(filler)
+	# Bottom-right cell (under the ward slot): the relic slot.
+	_relic_slot = _make_slot(RELIC_SLOT)
 	for i in Inventory.ITEM_SLOTS:
 		_slots.append(made[i])
 	_slots.append(made[Inventory.WARD_SLOT])
@@ -81,7 +95,7 @@ func _make_slot(slot: int) -> Dictionary:
 	b.add_theme_stylebox_override("pressed", hover)
 	add_child(b)
 	b.gui_input.connect(_on_slot_input.bind(slot))
-	if slot < Inventory.ITEM_SLOTS:
+	if slot >= 0 and slot < Inventory.ITEM_SLOTS:
 		b.set_drag_forwarding(_drag_data.bind(slot, b), _can_drop.bind(slot), _drop.bind(slot))
 
 	# Item picture, centered in the slot. The name moves to the tooltip.
@@ -168,6 +182,128 @@ func _process(_delta: float) -> void:
 	for idx in _slots.size():
 		var slot: int = idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		_refresh_slot(_slots[idx], inv, slot)
+	if not _relic_slot.is_empty():
+		_refresh_relic(_relic_slot)
+
+
+## The relic slot: hidden on modes without a Relay gate; a dim outline before
+## the first win (pulsing while a pick waits); then the relic's icon, tier
+## and, for an active relic, its key and cooldown.
+func _refresh_relic(s: Dictionary) -> void:
+	var b: SlotButton = s["button"]
+	var r: RelicData = champ.get("relic")
+	# Relics are only won at the Relay gate: 5v5 maps, never The Spire.
+	var has_gate: bool = Game.mode_rules().relay_gate and Game.map_id != MatchSetup.MAP_SPIRE
+	b.visible = r != null or has_gate
+	if not b.visible:
+		return
+	var icon: TextureRect = s["icon"]
+	var l: Label = s["label"]
+	var key: Label = s["key"]
+	(s["quest_bg"] as ColorRect).visible = false
+	var tier: int = clampi(int(champ.get("relic_tier")), 1, Relics.MAX_TIER)
+	var seen := "" if r == null else "%s:%d" % [r.id, tier]
+	if seen != _relic_seen:
+		if seen != "":
+			_relic_flash_at = Time.get_ticks_msec()
+		_relic_seen = seen
+	var pending: bool = bool(champ.get("relic_choice_pending"))
+	var rim: Color = r.color if r != null else COL_RELIC_EMPTY
+	# Pulse while a pick waits; a short bright flash after a win or upgrade.
+	var glow := 0.0
+	if pending:
+		glow = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+	elif _relic_flash_at > 0:
+		var t := float(Time.get_ticks_msec() - _relic_flash_at) / RELIC_FLASH_MS
+		if t >= 1.0:
+			_relic_flash_at = 0
+		else:
+			glow = (1.0 - t) * (0.5 + 0.5 * cos(t * TAU * 3.0))
+	_relic_style(b, rim, r != null, glow)
+	var tip_shown := b.is_hovered()
+	if r == null:
+		icon.texture = null
+		icon.visible = false
+		b.icon_tex = null
+		key.visible = false
+		(s["cd_shade"] as ColorRect).visible = false
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.text = "Pick!" if pending else "Relic"
+		_font_color(l, rim if pending else Color(rim, 0.55))
+		if tip_shown:
+			b.tooltip_text = _relic_empty_tip(pending)
+		return
+	icon.texture = AbilityIcons.relic(r)
+	icon.visible = icon.texture != null
+	b.icon_tex = icon.texture
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	l.text = ROMAN[tier - 1]
+	_font_color(l, rim.lightened(0.3))
+	var cd_left := 0.0
+	if r.active:
+		cd_left = maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
+		key.visible = true
+		key.text = Keybinds.short_label("relic_active", "")
+		key.modulate = Color.WHITE
+	else:
+		key.visible = false
+	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
+	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
+	if tip_shown:
+		b.tooltip_text = relic_tip(r, tier, cd_left)
+
+
+const ROMAN := ["I", "II", "III"]
+
+
+## Tooltip for a held relic: name and tier, this tier's effect, the active's
+## state and the next tier's numbers.
+static func relic_tip(r: RelicData, tier: int, cd_left := 0.0) -> String:
+	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "active" if r.active else "passive", r.text_at(tier)]
+	if r.active:
+		tip += "\nActive (%s): %s" % [Hud._k("relic_active"), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+	if tier < Relics.MAX_TIER:
+		tip += "\nNext Relay gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
+	else:
+		tip += "\nMax tier"
+	return tip
+
+
+func _relic_empty_tip(pending: bool) -> String:
+	var names := PackedStringArray()
+	for x in champ.get("relic_loadout"):
+		names.append(x.display_name)
+	var tip := "Relic slot (empty)"
+	if pending:
+		tip += "\nRelay gate won! Pick your relic in the window above."
+	else:
+		tip += "\nWin a Relay gate fight to pick one of your loadout."
+	if not names.is_empty():
+		tip += "\nLoadout: %s" % ", ".join(names)
+	return tip
+
+
+## The relic slot's rim: its color (dim while empty), brightened and widened
+## by `glow` (0-1) for the pick pulse and the win flash.
+func _relic_style(b: Button, rim: Color, held: bool, glow: float) -> void:
+	var base := Color(rim, 0.85 if held else 0.35)
+	var col := base.lerp(Color(rim.lightened(0.5), 1.0), glow)
+	var width := 2 if held else 1
+	if glow > 0.05:
+		width = 3
+	var cur: StyleBoxFlat = b.get_theme_stylebox("normal")
+	if cur != null and cur.border_color == col and cur.border_width_top == width:
+		return
+	var normal := DarkRelay.panel_style(col, width, 8)
+	if held:
+		normal.bg_color = DarkRelay.UI_BG.lerp(rim, 0.12)
+	var hover := DarkRelay.panel_style(Color(rim.lightened(0.3), 1.0), maxi(width, 2), 8)
+	hover.bg_color = normal.bg_color
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
 
 
 func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
@@ -318,7 +454,7 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 ## Left-click acts on release, so pressing to start a drag doesn't also open
 ## the item in the shop (a finished drag's release goes to the drop target).
 func _on_slot_input(event: InputEvent, slot: int) -> void:
-	if not event is InputEventMouseButton:
+	if not event is InputEventMouseButton or slot == RELIC_SLOT:
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		slot_left_clicked.emit(slot)
