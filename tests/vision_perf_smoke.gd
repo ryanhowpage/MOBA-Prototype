@@ -210,22 +210,23 @@ func _terrain_checks() -> void:
 	foe.global_position = Vector3(-38.0, 0, 4.5)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance down an open corridor is seen")
-	# Clouds: the top-lane strip cloud, an octagon of radius 2.5 round
-	# (-60.5, 10). Sight lines run along -x, toward the top lane.
-	var cloud_pt := Vector3(-60.5, 0, 10.0)
+	# Clouds: the top-lane entryway cloud round (-63.9, -6.1), 2.2 m deep
+	# across the lane and 4.5 m long along it. Sight lines run along +x,
+	# into the jungle; the same-cloud check runs along the lane (z).
+	var cloud_pt := Vector3(-63.9, 0, -6.1)
 	foe.global_position = cloud_pt
 	foe.cloud_exposed_until = 0.0
-	me.global_position = cloud_pt + Vector3(-7.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(7.0, 0, 0)
 	Game.vision.rebuild()
 	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy in a static cloud is hidden from 7 m outside it")
-	me.global_position = cloud_pt + Vector3(-2.8, 0, 0)
+	me.global_position = cloud_pt + Vector3(2.8, 0, 0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from touching distance")
-	me.global_position = cloud_pt + Vector3(-2.0, 0, 0)
-	foe.global_position = cloud_pt + Vector3(2.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(0, 0, -2.0)
+	foe.global_position = cloud_pt + Vector3(0, 0, 2.0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from inside the same cloud")
-	me.global_position = cloud_pt + Vector3(-8.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(8.0, 0, 0)
 	foe.global_position = cloud_pt
 	foe.expose_from_cloud()
 	Game.vision.rebuild()

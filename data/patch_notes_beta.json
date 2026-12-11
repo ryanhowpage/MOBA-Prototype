@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Relay Prime: vision gas now fills the jungle entryways off the top and bottom lanes, just off the lane in each wall gap. The old gas patches deeper in by those entryways, and the gas by the outer Jammer spots, are gone.",
       "Ability icons: redrew 14 icons that didn't show what the ability does: Accretor's Gather and Roll, Bivouac's Patch, Bulkhead's Seal Off, Pressure Leak and Decompression, Breach's Breaching Charge, Vigil's Breakwater, Null's Void Cut, Astronaut's Safety Tether, Lagrange's Lock Point, Monolith's Gravity Hook, Equinox's Balance Cut and The Drone Druid's Bombard.",
       "Ability icons: Accretor's Gather and Roll now show the kinetic damage badge (they showed energy), and Bivouac's Bounce, Epoch's Leap Second, Hush's Signal Jump, Meridian's Waypoint and Kessler's Cascade now show their missing energy badge.",
       "Renamed abilities so no two Voyagers share a name or use another Voyager's name: Vesper's Overclock is now Hair Trigger, Rivet's Second Wind is now Overtime, Wane's Umbra Pool is now Shade Pool, Umbra's Corona Snap is now Crescent Snap, Shear's Molten Breach is now Molten Rush and Drydock's Rivet Gun is now Bolt Gun.",
