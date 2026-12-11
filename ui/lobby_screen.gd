@@ -81,6 +81,8 @@ var _waiting: Control
 var _waiting_count: Label
 var _waiting_mode: Label
 var _waiting_hint: Label
+## The last server notice shown in the status line (kept in the lobby).
+var _notice_text := ""
 ## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
 var _jammer := JammerPickPanel.new()
 ## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
@@ -158,7 +160,9 @@ func _boot() -> void:
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
-	net.notice_received.connect(func(text: String, _c: Color) -> void: _status.text = text)
+	net.notice_received.connect(func(text: String, _c: Color) -> void:
+		_notice_text = text
+		_status.text = text)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0 or net.watch_ready:
@@ -1507,8 +1511,10 @@ func _update_banner() -> void:
 			var cd: float = l.get("countdown", -1.0)
 			if cd >= 0.0:
 				_status.text = "Draft starts in %d..." % ceili(cd)
-			elif _status.text.begins_with("Draft starts") or _status.text.begins_with("Click a Voyager") or _status.text == "Draft complete":
-				# Back in the lobby (next game of a series): drop the draft's hint.
+			elif _status.text != _notice_text:
+				# Only a server notice stays up in the lobby. Every other line
+				# (the countdown, draft, Jammer, loading and results hints of a
+				# series' last game) is rebuilt below.
 				_status.text = ""
 			if _status.text == "":
 				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."
