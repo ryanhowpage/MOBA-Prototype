@@ -2709,8 +2709,18 @@ static func _relic_state(c) -> Dictionary:
 		"until": c.relic_choice_until, "loadout": loadout}
 
 
+## The Ordnance strip state for c's HUD, trimmed for the wire: the pool total
+## already rides in "pool_gold", and lockout goes in whole seconds, so this
+## key only changes when the strip itself does. (Sending the pool here made the
+## key change on every gold tick and pushed delta packets past the MTU.)
 static func _buff_state(c) -> Dictionary:
-	return Game.team_systems.calldown_state(c) if Game.team_systems != null and Game.pool != null else {}
+	if Game.team_systems == null or Game.pool == null:
+		return {}
+	var st: Dictionary = Game.team_systems.calldown_state(c)
+	st.erase("pool")
+	if st.has("lockout"):
+		st["lockout"] = ceili(st.lockout)
+	return st
 
 
 ## What the client needs for T (5v5): why it can't base-teleport now ("" if
