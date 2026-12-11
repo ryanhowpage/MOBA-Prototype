@@ -86,6 +86,10 @@ const HELP_TOP := 46.0
 ## Remembers whether the controls reminder is open (F2) between matches.
 const HUD_CONFIG := "user://hud.cfg"
 const FEED_HEIGHT := 170.0
+## The shop's height when the window has room for it (see _fit_shop).
+const SHOP_MIN_HEIGHT := 528.0
+## The shortest the shop gets on a small window.
+const SHOP_FLOOR_HEIGHT := 440.0
 const FEED_WIDTH := 404.0
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
@@ -243,9 +247,9 @@ func _ready() -> void:
 	_shop.champ = champ
 	_shop.visible = false
 	add_child(_shop)
-	# Down to just above the item bar, but never shorter than 528 px.
+	# Down to just above the item bar; _fit_shop keeps it under the score bar.
 	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
-	_shop.custom_minimum_size = Vector2(0, 528)
+	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
@@ -529,9 +533,16 @@ func _place_feed() -> void:
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 
 
+## Keeps the shop between the score bar and the bond chips over the ability
+## bar. Tall windows get the full 528 px; short ones (720p) shrink the shop
+## (its lists scroll) instead of letting it cover the "gold even" line or
+## the chips, down to 440 px (below that it runs past the chips).
 func _fit_shop() -> void:
 	var height := get_viewport().get_visible_rect().size.y
-	_shop.offset_top = clampf(height - _shop.custom_minimum_size.y - 8.0, 0.0, 48.0)
+	var top := TopBar.bar_size().y + 4.0
+	var room := height - top + _shop.offset_bottom
+	_shop.custom_minimum_size.y = clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
+	_shop.offset_top = clampf(height + _shop.offset_bottom - _shop.custom_minimum_size.y, top, maxf(top, 48.0))
 
 
 

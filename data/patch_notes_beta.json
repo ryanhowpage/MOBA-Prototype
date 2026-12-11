@@ -28,6 +28,12 @@
 			"A lethal follow-up shot from a basic attack now counts for the tutorial dummy lesson.",
 			"The lobby draft tooltip shows the current pause bindings.",
 			"The Window Mode tooltip shows the current fullscreen bindings.",
+			"The shop fits between the score bar and the bond chips at 1280x720 instead of covering the gold line and the chips; its lists scroll.",
+			"The online lobby shows a Waiting For The Draft card before the draft: how many players are ready, the map, size and draft, and what starts it.",
+			"Back in the lobby between series games, the status line no longer repeats the last draft hint.",
+			"Long Voyager names (The Drone Druid) fit on their Voyager select card, on two lines if needed, instead of being cut off.",
+			"Build creator rows use drawn up, down and remove icons instead of plain ^ v X text.",
+			"The Patch Notes subtitle writes Protocol with a capital P, like the main menu.",
 			"Network protocol 112: update the game and the server together."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
