@@ -54,6 +54,7 @@ jobs:
           path: dist
       - name: Seal Discord credential
         env:
+          RELAY_BETA_CODE: ${{ secrets.RELAY_BETA_CODE }}
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
           SIGNUP_WEBHOOK: ${{ secrets.SIGNUP_WEBHOOK }}
         run: |

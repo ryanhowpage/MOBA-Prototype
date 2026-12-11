@@ -1,0 +1,120 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestDiscordRoleAndDevChannel(t *testing.T) {
+	for _, kind := range []string{"member", "without", "absent"} {
+		t.Run(kind, func(t *testing.T) {
+			f := setup(t, true)
+			f.roleCase.Store(kind)
+			session := f.login()
+			want := kind == "member"
+			c, ok := f.s.keys.verify(session.JWT, f.time.Unix())
+			if !ok || c.Dev != want || session.Account.Dev != want || session.Account.Reauth {
+				t.Fatal("incorrect login role")
+			}
+			for _, override := range []string{"auto", "always", "never"} {
+				if err := f.s.act(context.Background(), "admin", "dev-access", actionArgs{ID: session.Account.ID, Override: override}); err != nil {
+					t.Fatal(err)
+				}
+				dev := override == "always" || (override == "auto" && want)
+				w := f.request("GET", "/v1/dev-channel", session.JWT, nil)
+				if dev {
+					expect(t, w, 200)
+					var reply struct{ Code string }
+					if json.Unmarshal(w.Body.Bytes(), &reply) != nil || reply.Code != "fixture-code" {
+						t.Fatal("code missing")
+					}
+				} else {
+					expect(t, w, 403)
+				}
+				w = f.request("POST", "/v1/ticket", session.JWT, map[string]string{"aud": "localhost:9000"})
+				expect(t, w, 200)
+				var reply struct{ Ticket string }
+				if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil {
+					t.Fatal(err)
+				}
+				ticket, ok := f.s.keys.verifyType(reply.Ticket, f.time.Unix(), "join")
+				if !ok || ticket.Dev != dev {
+					t.Fatal("ticket ignored effective access")
+				}
+			}
+		})
+	}
+}
+
+func TestDiscordRefresh(t *testing.T) {
+	for _, tc := range []struct {
+		kind        string
+		hours       int
+		dev, reauth bool
+	}{
+		{"without", 5, true, false}, {"without", 7, false, false}, {"invalid", 7, false, true}, {"down", 47, true, false}, {"down", 49, false, false}, {"member-down", 7, true, false}, {"legacy", 1, false, true},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			f := setup(t, true)
+			session := f.login()
+			if tc.kind == "legacy" {
+				if _, err := f.s.db.Exec("UPDATE accounts SET discord_scope='identify'"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.roleCase.Store(tc.kind)
+			f.time = f.time.Add(time.Duration(tc.hours) * time.Hour)
+			refresh := func() {
+				session = f.take(f.request("POST", "/v1/session", "", map[string]string{"refresh_token": session.Refresh}))
+			}
+			refresh()
+			if session.Account.Dev != tc.dev || session.Account.Reauth != tc.reauth {
+				t.Fatal("incorrect refreshed role", session.Account)
+			}
+			if tc.hours < 6 && f.refreshCalls.Load() != 0 {
+				t.Fatal("premature refresh")
+			}
+			if tc.kind == "member-down" {
+				f.roleCase.Store("without")
+				refresh()
+				if session.Account.Dev || f.refreshCalls.Load() != 2 {
+					t.Fatal("rotated token lost during member outage")
+				}
+			}
+		})
+	}
+}
+
+func TestIdentifyOnlyMigration(t *testing.T) {
+	cfg := config{dir: t.TempDir()}
+	db, err := sql.Open("sqlite", filepath.Join(cfg.dir, "accounts.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO accounts(id,discord_id,discord_username,avatar,display_name,display_name_lower,created_at,last_login_at) VALUES('old','123','old','','Old','old',1,1)"); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		s, err := openService(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := getAccount(s.db, "old")
+		if err != nil || a.Dev || !a.Reauth {
+			t.Fatalf("legacy account after migration: %+v, %v", a, err)
+		}
+		if err = s.db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

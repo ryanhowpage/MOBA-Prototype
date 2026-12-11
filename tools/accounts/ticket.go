@@ -67,7 +67,7 @@ func (s *service) ticket(w http.ResponseWriter, r *http.Request) error {
 	k, _ := s.credentials()
 	iat := max(s.now().Unix(), a.validAfter)
 	token, err := k.sign(ticketClaims{
-		claims: claims{Iss: "relay-accounts", Sub: a.ID, Name: a.Name, Did: a.did, Iat: iat, Exp: iat + ticketSeconds, Ver: 1},
+		claims: claims{Dev: a.Dev, Iss: "relay-accounts", Sub: a.ID, Name: a.Name, Did: a.did, Iat: iat, Exp: iat + ticketSeconds, Ver: 1},
 		Typ:    "join", Aud: aud, JTI: randomToken(16),
 	})
 	if err != nil {

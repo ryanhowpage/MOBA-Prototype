@@ -130,6 +130,7 @@ func loadKeys(dir string) (keys, error) {
 }
 
 type claims struct {
+	Dev  bool   `json:"dev"`
 	Iss  string `json:"iss"`
 	Sub  string `json:"sub"`
 	Name string `json:"name"`

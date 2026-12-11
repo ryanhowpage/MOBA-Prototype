@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/cipher"
 	"crypto/x509"
 	"database/sql"
 	_ "embed"
@@ -29,6 +30,7 @@ var version = "development"
 
 type config struct {
 	dir, publicURL, clientID, discordAPI, authorize string
+	guildID, roleID                                 string
 	admins, servers                                 map[string]bool
 }
 type bucket struct {
@@ -44,6 +46,9 @@ type service struct {
 	keys          keys
 	secret        string
 	signupWebhook string
+	betaCode      string
+	tokenCipher   cipher.AEAD
+	roleRefresh   [64]sync.Mutex
 	cup           *cup
 	limits        map[string]bucket
 	sweep         time.Time
@@ -85,13 +90,17 @@ func openService(cfg config) (*service, error) {
 		return nil, e
 	}
 	s := &service{cfg: cfg, db: db, keys: k, cup: c, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	if e = s.initRoles(); e != nil {
+		db.Close()
+		return nil, e
+	}
 	s.reloadSecrets()
 	return s, nil
 }
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret, s.signupWebhook = "", ""
+	s.secret, s.signupWebhook, s.betaCode = "", "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -103,9 +112,11 @@ func (s *service) reloadSecrets() {
 	var v struct {
 		Secret  string `json:"discord_client_secret"`
 		Webhook string `json:"signup_webhook"`
+		Code    string `json:"relay_beta_code"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
+		s.betaCode = strings.TrimSpace(v.Code)
 		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
 			s.signupWebhook = v.Webhook
 		}
@@ -220,7 +231,7 @@ func (s *service) routes() http.Handler {
 		k, _ := s.credentials()
 		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
 	})
-	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/ticket": s.ticket, "POST /v1/logout": s.logout, "GET /v1/dev-channel": s.devChannel, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
 	mux.HandleFunc("/cup/", s.cupHandler)

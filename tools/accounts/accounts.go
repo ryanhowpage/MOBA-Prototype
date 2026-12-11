@@ -43,10 +43,14 @@ func availableName(tx *sql.Tx, raw string) (string, error) {
 }
 
 type discordUser struct {
+	grant                discordGrant
+	role                 bool
 	ID, Username, Avatar string
 	Global               string `json:"global_name"`
 }
 type account struct {
+	Dev        bool    `json:"dev"`
+	Reauth     bool    `json:"reauth_for_dev"`
 	ID         string  `json:"id"`
 	Name       string  `json:"display_name"`
 	Username   string  `json:"discord_username"`
@@ -65,7 +69,7 @@ func getAccount(q queryOne, id string) (account, error) {
 	var a account
 	var avatar string
 	var changed int64
-	e := q.QueryRow("SELECT id,discord_id,discord_username,avatar,display_name,created_at,name_changed_at,tokens_valid_after,is_admin,banned_until,ban_reason FROM accounts WHERE id=?", id).Scan(&a.ID, &a.did, &a.Username, &avatar, &a.Name, &a.Created, &changed, &a.validAfter, &a.admin, &a.banned, &a.reason)
+	e := q.QueryRow("SELECT id,discord_id,discord_username,avatar,display_name,created_at,name_changed_at,tokens_valid_after,is_admin,banned_until,ban_reason,(dev_override='always' OR (dev_override='auto' AND dev_role)),discord_refresh IS NULL FROM accounts WHERE id=?", id).Scan(&a.ID, &a.did, &a.Username, &avatar, &a.Name, &a.Created, &changed, &a.validAfter, &a.admin, &a.banned, &a.reason, &a.Dev, &a.Reauth)
 	if e != nil {
 		return a, e
 	}
@@ -114,6 +118,9 @@ func (s *service) upsert(tx *sql.Tx, u discordUser) (account, error) {
 	if e != nil {
 		return account{}, e
 	}
+	if e = s.saveRole(tx, id, u.grant, u.role, now); e != nil {
+		return account{}, e
+	}
 	a, e := getAccount(tx, id)
 	if e == nil {
 		e = a.check(now)
@@ -124,7 +131,7 @@ func (s *service) jwt(a account) (string, error) {
 	k, _ := s.credentials()
 	now := s.now().Unix()
 	iat := max(now, a.validAfter)
-	return k.sign(claims{"relay-accounts", a.ID, a.Name, a.did, iat, iat + 86400, 1})
+	return k.sign(claims{a.Dev, "relay-accounts", a.ID, a.Name, a.did, iat, iat + 86400, 1})
 }
 func (s *service) session(tx *sql.Tx, a account) (map[string]any, error) {
 	token := randomToken(32)
@@ -134,7 +141,7 @@ func (s *service) session(tx *sql.Tx, a account) (map[string]any, error) {
 		return nil, e
 	}
 	_, e = tx.Exec("INSERT INTO refresh_tokens(hash,account_id,created_at,expires_at,client) VALUES(?,?,?,?,?)", digest(token), a.ID, now, now+90*86400, "launcher")
-	return map[string]any{"refresh_token": token, "session_token": jwt, "expires_in": 86400, "account": a}, e
+	return map[string]any{"refresh_token": token, "session_token": jwt, "expires_in": 86400, "reauth_for_dev": a.Reauth, "account": a}, e
 }
 func (s *service) identity(q queryOne, token string) (account, error) {
 	k, _ := s.credentials()
