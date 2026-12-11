@@ -26,7 +26,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Tempo"
+display_name = "Uptempo"
 kind = "haste"
 cooldown = 14.0
 mana_cost = 60.0
@@ -97,15 +97,15 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Wide Tempo"
-description = "Tempo's circle is 1.5 m wider."
+display_name = "Wide Uptempo"
+description = "Uptempo's circle is 1.5 m wider."
 ability_mods = {"W": {"zone_radius": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Held Tempo"
-description = "Tempo lasts 1 s longer."
+display_name = "Held Uptempo"
+description = "Uptempo lasts 1 s longer."
 ability_mods = {"W": {"duration": 1.0}}
 bot_weight = 0.8
 
@@ -162,7 +162,7 @@ title = "Signal-keeper"
 faction = "Halcyon"
 lore = "Halcyon's signal-keeper tunes every hailing channel on the station by hand. When she broadcasts, a crew stops talking over each other and starts moving like one ship, and the rest of the station quietly turns its own receivers up."
 backstory = "After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise cancelled itself out. The station has been listening to her since.\n\nShe thinks of a crew as a chord: separate notes that sound right only when they hit together. When she broadcasts, people stop talking over each other and start moving like one ship. Chorus sings the frequencies she tunes, and the two of them run Halcyon's signal room in shifts. The rest of the station has quietly started turning its receivers up whenever she is on."
-description = "An enchanter who keeps a crew in step. Carrier bounces between allies and enemies, healing one and hurting the other; Tempo speeds a group; Static silences a line; and Open Channel makes every spell reach the whole team nearby. Two different spells on an ally give Harmony."
+description = "An enchanter who keeps a crew in step. Carrier bounces between allies and enemies, healing one and hurting the other; Uptempo speeds a group; Static silences a line; and Open Channel makes every spell reach the whole team nearby. Two different spells on an ally give Harmony."
 max_hp = 545.0
 hp_per_level = 84.0
 hp_regen = 1.4

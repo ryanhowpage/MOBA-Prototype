@@ -87,7 +87,7 @@ ap_ratio = 0.15
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Duet"
+display_name = "Harmony Run"
 description = "Uplink also speeds you up when you cast it on an ally."
 ability_mods = {"Q": {"also_caster": true}}
 bot_weight = 1.0

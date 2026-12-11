@@ -74,7 +74,7 @@ duration = 1.5
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Long Slip"
+display_name = "Far Slip"
 description = "Slip dashes 1.5 m farther."
 ability_mods = {"Q": {"cast_range": 1.5}}
 bot_weight = 1.0
@@ -93,7 +93,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Afterburn"
+display_name = "Hot Blur"
 description = "Blur also gives 30% attack speed."
 ability_mods = {"W": {"attack_speed_pct": 0.3}}
 bot_weight = 1.0

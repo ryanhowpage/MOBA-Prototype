@@ -40,7 +40,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Lockdown"
+display_name = "Pressure Leak"
 kind = "field"
 cooldown = 14.0
 mana_cost = 55.0
@@ -59,7 +59,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
 key = "R"
-display_name = "Emergency Seal"
+display_name = "Decompression"
 kind = "field"
 cooldown = 90.0
 mana_cost = 100.0
@@ -130,14 +130,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Quarantine"
-description = "Lockdown also stuns each enemy inside once, for 1 s."
+description = "Pressure Leak also stuns each enemy inside once, for 1 s."
 ability_mods = {"E": {"stun_duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Lockdown"
-description = "Lockdown covers 1 m more and can be placed 2 m farther away."
+display_name = "Wide Pressure Leak"
+description = "Pressure Leak covers 1 m more and can be placed 2 m farther away."
 ability_mods = {"E": {"radius": 1.0, "cast_range": 2.0}}
 bot_weight = 0.8
 
@@ -149,14 +149,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Bulkhead Protocol"
-description = "Emergency Seal covers 1.5 m more and lasts 2 s longer."
+description = "Decompression covers 1.5 m more and lasts 2 s longer."
 ability_mods = {"R": {"radius": 1.5, "duration": 2.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Blast Seal"
-description = "Emergency Seal also stuns each enemy inside once, for 1.25 s."
+description = "Decompression also stuns each enemy inside once, for 1.25 s."
 ability_mods = {"R": {"stun_duration": 1.25}}
 bot_weight = 1.0
 
@@ -175,7 +175,7 @@ title = "Living blast door"
 faction = "Halcyon"
 lore = "A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to."
 backstory = "In Year 4, Halcyon's reactor deck breached and the automatic doors failed. A construction worker named Oda walked a door-frame loader into the gap and held it there for forty minutes while the deck evacuated. Halcyon named the frame class after what Oda did. The corps that grew from it still seals breaches, and Bulkhead is Oda's callsign and Oda's frame.\n\nOda refused to evacuate then, and refuses to step back now. The frame stands at the front of every Halcyon line, closing gaps so others don't have to. Cordon trained Bulkhead's pilots and still checks the frame's seals before every shift. Keel's escorts like to travel with Bulkhead in front, because nothing gets past a door that will not open."
-description = "Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Lockdown."
+description = "Peeling warden. Knock divers off your carry with Blast Door, shield them with Seal Off, and slow the whole fight with Pressure Leak."
 max_hp = 660.0
 hp_per_level = 100.0
 hp_regen = 1.7

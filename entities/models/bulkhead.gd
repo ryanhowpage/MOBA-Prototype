@@ -82,14 +82,14 @@ func _pose(_delta: float) -> void:
 			_arms[1].position.z += 0.5 * env
 			_arms[1].rotation.x -= 0.4 * env
 		"E":
-			# Lockdown: hops and stamps the frame down onto the floor.
+			# Pressure Leak: hops and stamps the frame down onto the floor.
 			var hop := sin(PI * clampf(t / 0.35, 0.0, 1.0))
 			var land := ease01((t - 0.35) / 0.1)
 			_frame.position.y += (0.2 * hop - 0.15 * land) * env
 			_legs[0].rotation.z -= 0.25 * land * env
 			_legs[1].rotation.z += 0.25 * land * env
 		"R":
-			# Emergency Seal: rises tall, pistons thrown up, slats blazing.
+			# Decompression: rises tall, pistons thrown up, slats blazing.
 			_frame.position.y += 0.15 * env
 			_frame.rotation.x -= 0.12 * env
 			_arms[0].rotation.x -= 1.2 * env

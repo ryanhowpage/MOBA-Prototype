@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Corona Snap"
+display_name = "Crescent Snap"
 kind = "cone"
 cooldown = 7.0
 mana_cost = 40.0
@@ -100,7 +100,7 @@ ally_damage_cut = 0.1
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Long Shadow"
+display_name = "Wide Penumbra"
 description = "Penumbra reaches 6 m."
 passive_mods = {"radius": 1.0}
 bot_weight = 1.0
@@ -108,7 +108,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Hard Light"
-description = "Corona Snap slows by 40%."
+description = "Crescent Snap slows by 40%."
 ability_mods = {"Q": {"slow_pct": 0.15}}
 bot_weight = 0.8
 
@@ -157,14 +157,14 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Long Night"
+display_name = "Long Eclipse"
 description = "Full Eclipse lasts 1.5 s longer."
 ability_mods = {"R": {"duration": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Corona Burst"
+display_name = "Eclipse Echo"
 description = "When Full Eclipse ends, enemies inside take its cast damage again."
 ability_mods = {"R": {"end_burst": true}}
 bot_weight = 0.8
@@ -186,7 +186,7 @@ lore = "Umbra was the shadow a dying star cast over a Drifter colony for a hundr
 backstory = "Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. The colonists lived by its edge, worked in its cold and told stories about it. When the star finally failed, the shadow stood up.
 
 He follows the fight the way an eclipse follows an orbit: closer and closer until the light goes out, and everything behind him is safe in the dark. He soaks up the glare that heals his enemies and gives it to his own side as a shield, and he has never explained whose side that is."
-description = "Front-line Warden. Penumbra cuts enemy healing and shielding near him and builds his Eclipse shield. Corona Snap wounds and slows a short cone. Totality spends the shield to cleanse and shield nearby allies. Eclipse Step dashes to an enemy to knock it up, or to an ally to stand guard. Full Eclipse raises a dome where enemies can't be healed or shielded."
+description = "Front-line Warden. Penumbra cuts enemy healing and shielding near him and builds his Eclipse shield. Crescent Snap wounds and slows a short cone. Totality spends the shield to cleanse and shield nearby allies. Eclipse Step dashes to an enemy to knock it up, or to an ally to stand guard. Full Eclipse raises a dome where enemies can't be healed or shielded."
 max_hp = 640.0
 hp_per_level = 100.0
 hp_regen = 1.8

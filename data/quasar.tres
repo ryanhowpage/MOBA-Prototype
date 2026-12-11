@@ -147,7 +147,7 @@ bot_weight = 0.9
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Long Burn"
+display_name = "Sustained Beam"
 description = "Quasar's beam lasts 1 s longer."
 ability_mods = {"R": {"duration": 1.0}}
 bot_weight = 1.0

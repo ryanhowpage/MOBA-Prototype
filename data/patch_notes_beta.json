@@ -2,6 +2,11 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Ability icons: redrew 14 icons that didn't show what the ability does: Accretor's Gather and Roll, Bivouac's Patch, Bulkhead's Seal Off, Pressure Leak and Decompression, Breach's Breaching Charge, Vigil's Breakwater, Null's Void Cut, Astronaut's Safety Tether, Lagrange's Lock Point, Monolith's Gravity Hook, Equinox's Balance Cut and The Drone Druid's Bombard.",
+      "Ability icons: Accretor's Gather and Roll now show the kinetic damage badge (they showed energy), and Bivouac's Bounce, Epoch's Leap Second, Hush's Signal Jump, Meridian's Waypoint and Kessler's Cascade now show their missing energy badge.",
+      "Renamed abilities so no two Voyagers share a name or use another Voyager's name: Vesper's Overclock is now Hair Trigger, Rivet's Second Wind is now Overtime, Wane's Umbra Pool is now Shade Pool, Umbra's Corona Snap is now Crescent Snap, Shear's Molten Breach is now Molten Rush and Drydock's Rivet Gun is now Bolt Gun.",
+      "Renamed abilities to match what they do: Bulkhead's Lockdown is now Pressure Leak and Emergency Seal is now Decompression, Null's Fade is now Void Cut, and the slow in Monolith's passive is now called Heavy Pull. Kessler's Debris Field is now Scrap Field, Cadence's Tempo is now Uptempo and Parsec's Bulwark is now Provoke, so they no longer share a name with a bond or forge option.",
+      "Renamed 57 talents that shared a name with another Voyager's ability, talent or bond, or used a Voyager's name (for example, Accretor's Long Haul talent is now Hard Set, since Beepis's ultimate is Long Haul). What each talent does is unchanged.",
       "Balance: Voyager respawn timers are longer: 6 s + 2.5 s per level (was 4 s + 1.5 s), so 8.5 s at level 1 and 51 s at level 18 (was 5.5 s and 31 s). The Spire: 4 s + 1.7 s per level (was 3 s + 1 s).",
       "New: Tutorial (Main menu > Play): a short guided offline lesson with 8 beginner-friendly Voyagers, one per class. It never opens on its own.",
       "New: In Relay Prime 5v5, captains place a Jammer during Voyager Select. From 8:30, capture the enemy Jammer to unlock Team Calldowns and earn 50 gold per teammate.",
