@@ -27,6 +27,8 @@ func _run() -> void:
 	for i in map.spots.size():
 		var b := map.spot_world(0, i)
 		var r := map.spot_world(1, i)
+		var center := Jammer.RULES.world(i, 0)
+		_check(b.is_equal_approx(Vector2(center.x, center.z)), "picker matches live ring %d" % i)
 		_check(b.is_equal_approx(-r), "spot %d: red's is blue's turned half a turn" % (i + 1))
 		_check(b.y > b.x, "spot %d: blue's spot is on blue's half (%s)" % [i + 1, b])
 

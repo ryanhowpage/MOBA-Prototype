@@ -111,6 +111,9 @@ func _load_rules() -> void:
 		if r != null:
 			if "spots" in r and r.spots.size() > 0:
 				spots = PackedVector2Array(r.spots)
+				for i in spots.size():
+					var center: Vector3 = r.world(i, Game.TEAM_BLUE)
+					spots[i] = Vector2(center.x, center.z)
 			if "spot_names" in r and r.spot_names.size() == spots.size():
 				spot_names = PackedStringArray(r.spot_names)
 			if "pick_seconds" in r:

@@ -21,6 +21,8 @@ var pickup_radius := 1.2
 var ready_at := 180.0
 ## Per team (Game.TEAMS order): the relight time that team last saw.
 var known_ready_at: Array = []
+## Team observations supplied to online spectators and replay playback.
+var watcher_ready_at: Array = []
 
 var _core: MeshInstance3D
 var _ring: MeshInstance3D
@@ -45,6 +47,8 @@ func is_ready() -> bool:
 ## The relight time `team` believes in (the true one for spectators, -1, and
 ## on an online client, whose `ready_at` the server already masked).
 func known_for(team: int) -> float:
+	if team >= 0 and team < watcher_ready_at.size():
+		return watcher_ready_at[team]
 	if team < 0 or team >= known_ready_at.size() or Game.team_systems == null:
 		return ready_at
 	return known_ready_at[team]

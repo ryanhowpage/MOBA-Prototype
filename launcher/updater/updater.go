@@ -218,6 +218,9 @@ func (c *Channel) check(progress Progress, trustRecord bool) error {
 	if err := c.FetchJSON("channels/"+c.ServerPath()+"/manifest.json", &m); err != nil {
 		return err
 	}
+	if m.Channel != c.ID {
+		return fmt.Errorf("expected %s manifest, got %q", c.ID, m.Channel)
+	}
 	if err := Validate(&m); err != nil {
 		return fmt.Errorf("the %s on the server is broken (%v)", BuildName(c.ID), err)
 	}

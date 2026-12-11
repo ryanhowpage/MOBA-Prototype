@@ -18,7 +18,7 @@ func _ready() -> void:
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	card.offset_left = -240
 	card.offset_right = 240
-	card.offset_top = 42
+	card.offset_top = TopBar.bar_size().y + 8
 	var margin := MarginContainer.new()
 	card.add_child(margin)
 	for side in ["left", "top", "right", "bottom"]:

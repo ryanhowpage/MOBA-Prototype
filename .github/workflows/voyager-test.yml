@@ -45,6 +45,7 @@ jobs:
     permissions:
       contents: write
     outputs:
+      candidate: ${{ steps.merge.outputs.candidate }}
       changed: ${{ steps.merge.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
@@ -86,11 +87,12 @@ jobs:
             git fetch -q origin test/voyagers
             old_tree=$(git rev-parse 'FETCH_HEAD^{tree}')
           fi
-          git push -q --force origin HEAD:refs/heads/test/voyagers
           if [ "$new_tree" = "$old_tree" ] && [ "$FORCE" != "true" ]; then
             echo "::notice::test/voyagers has the same files as last time; skipping the publish."
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
+            git push -q --force origin HEAD:refs/heads/test/voyagers-candidate
+            echo "candidate=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
           {
@@ -107,5 +109,18 @@ jobs:
     uses: ./.github/workflows/publish-launcher.yml
     with:
       channel: vtest
-      ref: test/voyagers
+      ref: ${{ needs.assemble.outputs.candidate }}
     secrets: inherit
+
+  record-published:
+    needs: [assemble, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.assemble.outputs.candidate }}
+          fetch-depth: 0
+      - name: Record the successfully published build
+        run: git push --force origin HEAD:refs/heads/test/voyagers

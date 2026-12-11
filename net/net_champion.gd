@@ -36,6 +36,7 @@ var objective_timers: Array = []
 ## 5v5: the team buff strip from the server's private state
 ## (DedicatedServer._buff_state), drawn by ui/team_buff_bar.gd; {} elsewhere.
 var team_buffs: Dictionary = {}
+var walker_markers: Array = []
 ## Pair synergies from the server (Synergies.hud_rows), for the HUD.
 var bond_rows: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
