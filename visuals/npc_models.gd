@@ -104,7 +104,7 @@ static func _lancet(tc: Color) -> Node3D:
 	return rig
 
 
-## Cannon: a low four-legged crawler with a long-barrelled turret.
+## Cannon: a low four-legged crawler with a long-barreled turret.
 static func _siege_crawler(tc: Color) -> Node3D:
 	var rig := Rig.new()
 	var body := _pivot(rig, "Body", Vector3(0, 0.75, 0))

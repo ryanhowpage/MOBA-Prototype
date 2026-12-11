@@ -6,7 +6,7 @@ extends RefCounted
 ## corners sticking out, the edge strips stopped and crossed, and the plate
 ## seams restarted at a different spot. The ribbon follows the lane with a
 ## round bend at each corner (an arc of radius ROUND x the lane width), and
-## carries the distance along the lane in UV.x (metres) and 0..1 across it in
+## carries the distance along the lane in UV.x (meters) and 0..1 across it in
 ## UV.y, so plates, seams and edge strips run unbroken around the bend.
 ##
 ## Purely visual: the lane's path (Lane.points), and so every unit's walking,
@@ -21,7 +21,7 @@ const ARC_STEP := 0.1
 
 
 ## A mesh for a lane through `points` (on the ground, y ignored), `width`
-## wide, running `extend` metres past both ends.
+## wide, running `extend` meters past both ends.
 static func mesh(points: PackedVector3Array, width: float, extend: float) -> ArrayMesh:
 	var path := centerline(points, width, extend)
 	var hw := width * 0.5

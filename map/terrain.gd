@@ -785,7 +785,7 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 		var w := MeshInstance3D.new()
 		w.name = "Wall%d" % i
 		var bm := BoxMesh.new()
-		# Long enough to close the corner with the neighbouring walls.
+		# Long enough to close the corner with the neighboring walls.
 		bm.size = Vector3(d.length() + RIM_THICK * 2.0, RIM_HEIGHT, RIM_THICK)
 		w.mesh = bm
 		w.material_override = m

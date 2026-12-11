@@ -284,7 +284,7 @@ static func execute_at(pos: Vector3, rec: Dictionary, sc: float) -> void:
 # ------------------------------------------------------------------- Shroud
 
 ## Inversion: every field of Zerus's within 15 m swirls in and collapses, a
-## ring closing on each centre, and dust shackles flash on the way.
+## ring closing on each center, and dust shackles flash on the way.
 static func inversion(u, rec: Dictionary, reach := 15.0) -> void:
 	for f in owned_fields(u, reach):
 		var r := float(f.get_meta("field_radius", 2.5))
@@ -375,7 +375,7 @@ static func seep(u, from: Vector3, to: Vector3, rec: Dictionary, rng := 6.0, fie
 		s["spread"] = 35.0
 		AbilityFx.particles(root, s)
 	if hop:
-		# Field to field: a dotted line between the two fields' centres.
+		# Field to field: a dotted line between the two fields' centers.
 		var dots := clampi(int(len / 0.6), 4, 30)
 		for i in dots:
 			var q := from.lerp(dest, (float(i) + 0.5) / float(dots)) - root.global_position
