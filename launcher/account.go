@@ -20,13 +20,17 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"relaylauncher/updater"
 )
 
 type Player struct {
-	ID        string `json:"id"`
-	Name      string `json:"display_name"`
-	Avatar    string `json:"avatar_url"`
-	CanRename int64  `json:"can_change_name_at"`
+	Dev          bool   `json:"dev"`
+	ReauthForDev bool   `json:"reauth_for_dev"`
+	ID           string `json:"id"`
+	Name         string `json:"display_name"`
+	Avatar       string `json:"avatar_url"`
+	CanRename    int64  `json:"can_change_name_at"`
 }
 type Match struct {
 	Date    int64  `json:"finished_at"`
@@ -38,17 +42,20 @@ type Match struct {
 	Assists int    `json:"assists"`
 }
 type savedAccount struct {
+	DevCode string `json:"dev_channel_code,omitempty"`
 	Refresh string `json:"refresh_token"`
 	Player  Player `json:"account"`
 }
 type session struct {
+	ReauthForDev bool `json:"reauth_for_dev,omitempty"`
 	savedAccount
 	Token    string `json:"session_token"`
 	Lifetime int    `json:"expires_in"`
 }
 type accountClient struct {
-	mu         sync.Mutex
-	base, path string
+	mu           sync.Mutex
+	base, path   string
+	grantMessage string
 	savedAccount
 	token   string
 	expires time.Time
@@ -130,6 +137,30 @@ func (c *accountClient) save(s session) error {
 	if s.Refresh == "" || s.Token == "" || s.Player.ID == "" {
 		return errors.New("Incomplete account response.")
 	}
+	// The account grant belongs in account.dat and disappears on sign-out.
+	s.Player.ReauthForDev = s.Player.ReauthForDev || s.ReauthForDev
+	s.DevCode = ""
+	c.grantMessage = ""
+	if s.Player.Dev {
+		var grant struct {
+			Code string `json:"code"`
+		}
+		err := c.request(context.Background(), "/v1/dev-channel", nil, s.Token, &grant)
+		var failure *apiError
+		switch {
+		case err == nil && updater.ValidCode(grant.Code):
+			s.DevCode = grant.Code
+		case errors.As(err, &failure) && (failure.Status == 401 || failure.Status == 403):
+			c.grantMessage = "DEV access was declined by the account service."
+		default:
+			if c.Player.ID == s.Player.ID && updater.ValidCode(c.DevCode) {
+				s.DevCode = c.DevCode
+			}
+			if s.DevCode == "" {
+				c.grantMessage = "DEV access could not be checked. Restart the launcher to try again."
+			}
+		}
+	}
 	c.savedAccount = s.savedAccount
 	c.token = s.Token
 	c.expires = time.Now().Add(time.Duration(s.Lifetime) * time.Second)
@@ -161,6 +192,7 @@ func (c *accountClient) save(s session) error {
 	return os.Rename(f.Name(), c.path)
 }
 func (c *accountClient) clear() error {
+	c.grantMessage = ""
 	c.savedAccount = savedAccount{}
 	c.token = ""
 	e := os.Remove(c.path)
@@ -263,16 +295,44 @@ func (c *accountClient) login(ctx context.Context, open func(string)) error {
 	}
 }
 func (a *App) accountView(msg string) {
+	a.channelMu.Lock()
+	defer a.channelMu.Unlock()
+	if a.syncAccountView(msg) {
+		a.Refresh()
+	}
+}
+func (a *App) syncAccountView(msg string) bool {
 	a.accounts.mu.Lock()
+	if msg == "" {
+		msg = a.accounts.grantMessage
+	}
+	code := a.accounts.DevCode
 	p := a.accounts.Player
 	a.accounts.mu.Unlock()
+	switched := false
 	a.update(func(v *View) {
+		if !p.Dev || p.ID == "" || !updater.ValidCode(code) {
+			code = ""
+		}
+		if a.manualCode != "" {
+			code = a.manualCode
+		}
+		a.setBetaCode(code)
+		if code == "" && private(v.Channel) {
+			v.Channel = "main"
+			v.CanPress = false
+			switched = true
+		}
 		v.Player = p
 		v.AccountMessage = msg
 		if p.ID == "" {
 			v.Matches = nil
 		}
 	})
+	if switched {
+		a.savePrefs("main")
+	}
+	return switched
 }
 func (a *App) signIn(open func(string)) {
 	a.flowMu.Lock()

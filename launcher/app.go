@@ -58,6 +58,8 @@ type View struct {
 
 // App holds the launcher's state between the UI and the updater.
 type App struct {
+	channelMu   sync.Mutex // serializes channel operations with changes to account grants
+	manualCode  string
 	accounts    *accountClient
 	flowMu      sync.Mutex
 	cancelLogin context.CancelFunc
@@ -109,7 +111,10 @@ func NewApp(dir string) *App {
 	}
 	p := a.loadPrefs()
 	if updater.ValidCode(p.BetaCode) {
+		a.manualCode = p.BetaCode
 		a.setBetaCode(p.BetaCode)
+	} else if a.accounts.Player.Dev && a.accounts.Player.ID != "" && updater.ValidCode(a.accounts.DevCode) {
+		a.setBetaCode(a.accounts.DevCode)
 	}
 	a.view.Channel = "main"
 	if private(p.Channel) && a.betaCode != "" {
@@ -139,7 +144,7 @@ func (a *App) loadPrefs() prefs {
 func (a *App) savePrefs(channel string) {
 	os.MkdirAll(filepath.Dir(a.prefPath()), 0o755)
 	a.mu.Lock()
-	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.betaCode})
+	b, _ := json.Marshal(prefs{Channel: channel, BetaCode: a.manualCode})
 	a.mu.Unlock()
 	os.WriteFile(a.prefPath(), b, 0o644)
 }
@@ -167,6 +172,13 @@ func (a *App) claim(ok func(v View) bool, set func(v *View)) bool {
 // build on the server. The launcher stays busy while the server is asked, so
 // Play, Update, Verify and the channel picker wait for it.
 func (a *App) EnterCode(code string) {
+	if !a.channelMu.TryLock() {
+		return
+	}
+	defer a.channelMu.Unlock()
+	if a.View().Player.ID != "" {
+		return
+	}
 	code = strings.ToLower(strings.TrimSpace(code))
 	if !updater.ValidCode(code) {
 		if a.View().Busy {
@@ -198,6 +210,7 @@ func (a *App) EnterCode(code string) {
 		return
 	}
 	a.mu.Lock()
+	a.manualCode = code
 	a.setBetaCode(code)
 	a.mu.Unlock()
 	a.savePrefs("beta")
@@ -226,6 +239,8 @@ func (a *App) View() View {
 
 // Start runs the self-update check, then checks the picked channel.
 func (a *App) Start(selfUpdate bool) (restarting bool) {
+	a.channelMu.Lock()
+	defer a.channelMu.Unlock()
 	if selfUpdate && a.channels["main"].BaseURL != "" {
 		updater.CleanOldLauncher()
 		a.update(func(v *View) { v.Busy = true; v.Status = "Checking for a newer launcher..." })
@@ -237,6 +252,15 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 			a.update(func(v *View) { v.Status = "Could not update the launcher. Carrying on with this one." })
 		}
 	}
+	a.accounts.mu.Lock()
+	var msg string
+	if a.accounts.Refresh != "" {
+		if err := a.accounts.refresh(context.Background()); err != nil {
+			msg = err.Error()
+		}
+	}
+	a.accounts.mu.Unlock()
+	a.syncAccountView(msg)
 	a.Refresh()
 	go a.watchGame()
 	return false
@@ -244,6 +268,10 @@ func (a *App) Start(selfUpdate bool) (restarting bool) {
 
 // Pick switches the dropdown's channel.
 func (a *App) Pick(id string) {
+	if !a.channelMu.TryLock() {
+		return
+	}
+	defer a.channelMu.Unlock()
 	a.mu.Lock()
 	unlocked := a.betaCode != ""
 	a.mu.Unlock()
@@ -338,6 +366,10 @@ func (a *App) showRetry(err error) {
 // them and turns the button into Play; the game starts only on a press of
 // Play, never straight after an update.
 func (a *App) Press() {
+	if !a.channelMu.TryLock() {
+		return
+	}
+	defer a.channelMu.Unlock()
 	v0 := a.View()
 	if v0.Busy || !v0.CanPress {
 		return
@@ -376,7 +408,10 @@ func (a *App) Press() {
 	}
 	a.update(func(v *View) { v.Status = "Starting the " + updater.Label(id) + " game..." })
 	env, msg := a.accounts.play()
-	a.accountView(msg)
+	if a.syncAccountView(msg) {
+		a.Refresh()
+		return
+	}
 	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)
 		return
@@ -392,6 +427,10 @@ func (a *App) Press() {
 // server and re-downloads any that are missing or damaged. It never starts
 // the game.
 func (a *App) Verify() {
+	if !a.channelMu.TryLock() {
+		return
+	}
+	defer a.channelMu.Unlock()
 	v0 := a.View()
 	if v0.Busy {
 		return
@@ -472,10 +511,14 @@ func (a *App) InstallDir() string {
 // watchGame re-checks once the game we launched closes.
 func (a *App) watchGame() {
 	for range time.Tick(time.Second) {
+		if !a.channelMu.TryLock() {
+			continue
+		}
 		v := a.View()
 		if v.Button == "Running" && !v.Busy && !a.channels[v.Channel].Running() {
 			a.Refresh()
 		}
+		a.channelMu.Unlock()
 	}
 }
 

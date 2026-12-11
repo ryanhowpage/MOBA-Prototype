@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -242,6 +243,15 @@ func TestAccountFlow(t *testing.T) {
 	challenge := make(chan string, 1)
 	code := randomText(32)
 	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/dev-channel" {
+			if r.Header.Get("Authorization") != "Bearer "+jwt {
+				t.Error("missing redeemed session")
+				w.WriteHeader(403)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]string{"code": "testgrant"})
+			return
+		}
 		var data map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&data); err != nil {
 			t.Error(err)
@@ -266,7 +276,7 @@ func TestAccountFlow(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: token, Player: Player{ID: "account", Name: "Voyager"}}, Token: jwt, Lifetime: 86400})
+		json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: token, Player: Player{ID: "account", Name: "Voyager", Dev: true}}, Token: jwt, Lifetime: 86400})
 	}))
 	defer service.Close()
 	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
@@ -295,6 +305,9 @@ func TestAccountFlow(t *testing.T) {
 		t.Fatal(e)
 	}
 	loaded := newAccountClient(dir)
+	if !NewApp(dir).View().BetaUnlocked {
+		t.Fatal("sign-in did not unlock DEV")
+	}
 	if loaded.Refresh != first {
 		t.Fatal("redeemed account was not saved")
 	}
@@ -434,6 +447,112 @@ func TestProfileSessionInvalidated(t *testing.T) {
 			stop()
 			if e := a.accounts.request(ctx, "/v1/auth/redeem", map[string]string{}, "", nil); e != context.Canceled {
 				t.Fatal("lost cancellation")
+			}
+		})
+	}
+}
+
+func TestAccountDEVAccess(t *testing.T) {
+	for _, manual := range []bool{false, true} {
+		t.Run(strconv.FormatBool(manual), func(t *testing.T) {
+			dir := t.TempDir()
+			const code = "rolegrant"
+			token := randomText(32)
+			var dev atomic.Bool
+			dev.Store(true)
+			var grants, grantFailure atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/v1/session":
+					json.NewEncoder(w).Encode(session{savedAccount: savedAccount{Refresh: randomText(32), Player: Player{ID: "tester", Dev: dev.Load(), ReauthForDev: !dev.Load()}}, Token: token, Lifetime: 86400})
+				case "/v1/dev-channel":
+					if !dev.Load() || r.Method != "GET" || r.Header.Get("Authorization") != "Bearer "+token {
+						t.Error("unexpected DEV grant request")
+						w.WriteHeader(403)
+						return
+					}
+					if status := grantFailure.Load(); status != 0 {
+						w.WriteHeader(int(status))
+						return
+					}
+					grants.Add(1)
+					json.NewEncoder(w).Encode(map[string]string{"code": code})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			t.Setenv("RELAY_ACCOUNTS_URL", srv.URL)
+			t.Setenv("RELAY_LAUNCHER_URL", srv.URL)
+			a := NewApp(dir)
+			if manual {
+				a.manualCode = "manualgrant"
+				a.setBetaCode(a.manualCode)
+				a.savePrefs("main")
+			}
+			a.accounts.Refresh = randomText(32)
+			refresh := func() {
+				t.Helper()
+				if err := a.accounts.refresh(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				a.accountView("")
+			}
+			refresh()
+			if !a.View().BetaUnlocked || a.View().Player.ReauthForDev || grants.Load() != 1 {
+				t.Fatal("role grant was not applied")
+			}
+			effective := code
+			if manual {
+				effective = "manualgrant"
+			}
+			if a.channels["beta"].ServerPath() != updater.BetaPath(effective) || a.channels["vtest"].ServerPath() != updater.VoyagerTestPath(effective) {
+				t.Fatal("private channel paths were not configured")
+			}
+			a.Pick("vtest")
+			a = NewApp(dir)
+			if a.View().Channel != "vtest" || !a.View().BetaUnlocked {
+				t.Fatal("grant did not survive restart")
+			}
+			if !manual && a.loadPrefs().BetaCode != "" {
+				t.Fatal("account grant became a typed tester code")
+			}
+			installed := filepath.Join(dir, "games", "vtest", "installed.txt")
+			if err := os.MkdirAll(filepath.Dir(installed), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(installed, []byte("installed"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			grantFailure.Store(503)
+			refresh()
+			if a.accounts.DevCode != code || a.View().Channel != "vtest" {
+				t.Fatal("transient grant failure erased access")
+			}
+			grantFailure.Store(403)
+			refresh()
+			if a.accounts.DevCode != "" || a.View().AccountMessage == "" {
+				t.Fatal("denied grant was retained")
+			}
+			grantFailure.Store(0)
+			refresh()
+			a.Pick("vtest")
+			dev.Store(false)
+			a = NewApp(dir)
+			a.Start(false)
+			v := a.View()
+			if v.BetaUnlocked != manual || !v.Player.ReauthForDev || grants.Load() != 2 {
+				t.Fatal("revocation or reauth state incorrect")
+			}
+			wantChannel := "main"
+			if manual {
+				wantChannel = "vtest"
+			}
+			if v.Channel != wantChannel || NewApp(dir).View().Channel != wantChannel {
+				t.Fatal("selected channel was not reconciled")
+			}
+			if _, err := os.Stat(installed); err != nil {
+				t.Fatal("installed files were removed")
 			}
 		})
 	}

@@ -80,7 +80,7 @@
 		<button id="codeBtn" class="small">Tester Code</button>
 	</header>
  <div id="accountBar"><img id="avatar" alt="" hidden><span id="initials" hidden></span><strong id="player"></strong>
- <button id="signIn">Sign In With Discord</button><button id="cancelLogin" hidden>Cancel</button><button id="profile" hidden>Profile</button><button id="signOut" hidden>Sign Out</button><span id="accountMessage" role="status"></span></div>
+ <button id="signIn">Sign In With Discord</button><button id="reauthDev" hidden>Sign In Again To Check DEV Access</button><button id="cancelLogin" hidden>Cancel</button><button id="profile" hidden>Profile</button><button id="signOut" hidden>Sign Out</button><span id="accountMessage" role="status"></span></div>
  <dialog id="profilePanel"><h2>Profile</h2><form id="renameForm"><label>Display Name <input id="newName" required></label> <button>Change Name</button></form><p id="profileMessage" role="status"></p>
  <h3>Recent Matches</h3><table id="matches"><thead><tr><th>Date</th><th>Map</th><th>Voyager</th><th>Result</th><th>K/D/A</th></tr></thead><tbody></tbody></table><button id="closeProfile">Close</button></dialog>
 	<form id="codeRow" hidden>
@@ -108,7 +108,7 @@
 	function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])); }
 	function render(v) {
 		const p=v.player||{}, signed=!!p.id;
-  $("signIn").hidden=signed||v.waiting; $("cancelLogin").hidden=!v.waiting;
+  $("reauthDev").hidden=!signed||!p.reauth_for_dev||v.waiting; $("signIn").hidden=signed||v.waiting; $("cancelLogin").hidden=!v.waiting;
   $("signOut").hidden=$("profile").hidden=!signed; $("player").textContent=p.display_name||"";
   $("accountMessage").textContent=$("profileMessage").textContent=v.accountMessage||"";
   const src=p.avatar_url||"", img=$("avatar");
@@ -126,8 +126,8 @@
 			$("pick").querySelector(`[value="${id}"]`).hidden = !v.betaUnlocked;
 			$("pick").querySelector(`[value="${id}"]`).disabled = !v.betaUnlocked;
 		}
-		$("codeBtn").hidden = !!v.betaUnlocked;
-		if (v.betaUnlocked) $("codeRow").hidden = true;
+		$("codeBtn").hidden = signed || !!v.betaUnlocked;
+		if (signed || v.betaUnlocked) $("codeRow").hidden = true;
 		$("pick").value = v.channel;
 		$("pick").disabled = v.busy;
 		$("title").textContent = (v.label || "") + " client";
@@ -148,7 +148,7 @@
 		$("ver").textContent = v.version ? "Launcher v" + v.version : "";
 	}
 	window.render = render;
- $("signIn").onclick=()=>window.launcherSignIn(); $("cancelLogin").onclick=()=>window.launcherCancelSignIn();
+ $("reauthDev").onclick=$("signIn").onclick=()=>window.launcherSignIn(); $("cancelLogin").onclick=()=>window.launcherCancelSignIn();
  $("signOut").onclick=()=>window.launcherSignOut(); $("profile").onclick=()=>{$("profilePanel").showModal();window.launcherProfile()};
  $("closeProfile").onclick=()=>$("profilePanel").close(); $("renameForm").onsubmit=e=>{e.preventDefault();window.launcherRename($("newName").value)};
 	$("pick").addEventListener("change", (e) => window.launcherPick(e.target.value));
