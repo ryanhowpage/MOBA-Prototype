@@ -385,12 +385,12 @@ func _refresh_help_text() -> void:
 				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
 		"%s: recall   %s: base teleport" % [_k("recall"), _k("base_teleport")],
 		"%s: recapture / pick up / use cell   %s: last-hit helper" % [_k("interact"), _k("toggle_last_hit_helper")],
-		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
+		"Click the strip to buy Ordnance from pool gold   %s: relic" % _k("relic_active"),
 		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
 		"%s (hold) or ally portrait: look at an ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
-		"Relay Prime 5v5: Hold the enemy Jammer ring after 8:30 to unlock Team Calldowns.",
+		"Relay Prime 5v5: Hold the enemy Jammer ring after 8:30 to unlock Team Ordnance.",
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
 		"Menu or %s: settings and key bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
@@ -449,7 +449,7 @@ func _refresh_side_panels() -> void:
 	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help.visible != help_on:
 		_help.visible = help_on
-	for c in [_buffs, _relic, _objectives]:
+	for c in [_relic, _objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open
 	if _corner != null:
@@ -572,6 +572,8 @@ func _process(_delta: float) -> void:
 		_refresh_side_panels()
 	if champ == null or not is_instance_valid(champ):
 		return
+	if _buffs != null:
+		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
@@ -641,9 +643,7 @@ func _connect_team_systems() -> void:
 		else:
 			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
-	ts.buff_ended.connect(func(t, b):
-		if champ != null and is_instance_valid(champ) and t == champ.team:
-			notice("%s has ended" % b.display_name, Color(b.color, 0.7)))
+	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
 var _minimap_listener := Callable()

@@ -222,12 +222,12 @@ func _refresh() -> void:
 		map.half_labels = [
 			"Blue half" if map.shown_teams.has(0) else "Hidden from Red",
 			"Red half" if map.shown_teams.has(1) else "Hidden from Blue"]
-		_detail.text = "Each team captures the other team's Jammer ring to unlock its calldowns. Once per match, no respawn."
+		_detail.text = "Each team captures the other team's Jammer ring to unlock its Ordnance. Once per match, no respawn."
 	else:
 		map.half_labels = ["", ""]
 		map.half_labels[local_team] = "Your half"
 		map.half_labels[1 - local_team] = "Enemy half"
-		_detail.text = "The enemy captures your Jammer's %d m ring to unlock their calldowns. Once per match, no respawn." % int(map.ring_radius)
+		_detail.text = "The enemy captures your Jammer's %d m ring to unlock their Ordnance. Once per match, no respawn." % int(map.ring_radius)
 	map.queue_redraw()
 	var key := role * 10 + (fog + 1)
 	if key != _built_for:

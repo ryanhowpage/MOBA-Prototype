@@ -27,6 +27,7 @@ extends Resource
 ## spawn, the base teleport opens at the time the second pack
 ## would have spawned, and pool items unlock at `pool_unlock_seconds`.
 @export var salvage_drones := true
+@export var calldowns := true
 ## Without Salvage drones: match time at which every team can buy items with
 ## pool gold.
 @export var pool_unlock_seconds := 1080.0

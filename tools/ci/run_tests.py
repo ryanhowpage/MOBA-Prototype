@@ -89,6 +89,8 @@ ONLINE: dict[str, list[dict]] = {
 	"map_choice_smoke": [srv(SERVER, "--map=spire", "--team-size=5"),
 		run(t("map_choice_smoke"), "--expect-map=spire", "--expect-size=5")],
 	"team_buff_online_smoke": [srv(SERVER, "--map=prime"), run(t("team_buff_online_smoke"))],
+	"calldown_unlocked_online_smoke": [srv(SERVER, "--map=prime", "--unlock-calldowns"),
+		run(t("team_buff_online_smoke"), "--expect-unlocked")],
 	"leave_match_online": [srv(SERVER), run(t("leave_match_smoke"))],
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],

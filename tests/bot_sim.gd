@@ -619,6 +619,7 @@ func _report(wall_s: float) -> String:
 		"avg_gold_earned": _avg_by_team("gold_earned"),
 		"avg_cs": _avg_by_team("cs"),
 		"game_minutes": snappedf(minutes, 0.01),
+		"calldowns": Game.team_systems.calldown_usage.slice(0, Game.team_count) if Game.team_systems != null else [],
 		"wall_seconds": snappedf(wall_s, 0.1),
 		"winner": _winner,
 		"roster_seed": _roster_seed,

@@ -211,7 +211,6 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= Game.tower_early_damage_taken
 	amount *= Game.structure_damage_taken_mult()
 	if Game.team_systems != null:
-		amount *= Game.team_systems.structure_damage_mult(team)
 		amount *= Game.team_systems.attacker_structure_mult(source)
 	return super.take_damage(amount, source, kind)
 

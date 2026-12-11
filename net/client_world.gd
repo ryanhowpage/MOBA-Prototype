@@ -72,6 +72,7 @@ var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
+var _calldown_warnings_seen := {}
 ## The spectator's HUD, when we watch instead of play.
 var _spec_hud: SpectatorHud = null
 ## When the server first reported no attack target while we still had one
@@ -506,6 +507,16 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"siege_walker":
+			u = SiegeWalker.new()
+			u.spec = preload("res://data/team_buffs/siege_walker.tres")
+			u.configure("cannon", team)
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.set_meta("siege_walker", true)
+		"supply_pod":
+			u = SupplyPod.new()
+			u.setup_pod(team, preload("res://data/team_buffs/supply_pod.tres"))
 		"allied_hauler":
 			u = AlliedHauler.new()
 			u.configure_ship(team, d.max_hp)
@@ -1197,6 +1208,7 @@ func _apply_private(me: Dictionary) -> void:
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
+		_sync_calldown_warnings(c.team_buffs)
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
@@ -1315,6 +1327,30 @@ func _apply_roster(rows: Array) -> void:
 
 
 # ---------------------------------------------------------------- effects
+
+## Warning geometry is rebuilt from private snapshots, including on reconnect.
+func _sync_calldown_warnings(state: Dictionary) -> void:
+	for event in state.get("events", []):
+		var key := "%s/%s/%s" % [event.team, event.id, event.start]
+		if event.id == "siege_walker" or _calldown_warnings_seen.has(key) or event.landed:
+			continue
+		var recon: bool = event.id == "recon_satellite"
+		var ends: float = event.expires_at if recon else event.land_at
+		if ends <= Game.match_time:
+			continue
+		_calldown_warnings_seen[key] = true
+		for row in state.get("rows", []):
+			if row.id == event.id:
+				_show_notice("%s called %s" % [Game.team_name(event.team), row.name], row.color)
+				break
+		var point: Vector3 = event.pos
+		var kind := "calldown_pod_fall" if event.id == "supply_pod" else "calldown_rail_warn"
+		if recon:
+			kind = "calldown_recon"
+			point = point.lerp(event.end_point, clampf(inverse_lerp(event.start, ends, Game.match_time), 0.0, 1.0))
+		FxDirector.play({"e": kind, "x": point.x, "z": point.z, "end_point": event.get("end_point", point),
+			"duration": ends - Game.match_time, "radius": event.radius})
+
 
 func _visible_follow_unit(fx: Dictionary) -> Node3D:
 	var u = _units.get(fx.get("fol", 0))
@@ -1630,6 +1666,13 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
+					continue # The player draws these from authoritative private snapshots.
+				if ev.get("e") == "calldown_walker_drop":
+					_show_notice("%s called Siege Walker" % Game.team_name(ev.team), Game.team_color(ev.team))
+				if ev.get("e") == "calldowns_unlocked":
+					var team := int(ev.team)
+					_show_notice("%s unlocked Ordnance" % Game.team_name(team), Game.team_color(team))
 				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
 					var shooter = ev.unit
 					shooter.strafe_gun = ev.gun

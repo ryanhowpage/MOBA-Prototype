@@ -261,7 +261,8 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
-const PROTOCOL_VERSION := 110
+## 111 changes Team Ordnance activation and replicated state.
+const PROTOCOL_VERSION := 111
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2426,6 +2427,12 @@ func _describe(u) -> Dictionary:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
 		d.data = u.owner_champ.data.resource_path if u.owner_champ != null and is_instance_valid(u.owner_champ) else ""
+	elif u is SiegeWalker:
+		d.kind = "siege_walker"
+		d.max_hp = u.max_hp
+	elif u is SupplyPod:
+		d.kind = "supply_pod"
+		d.max_hp = u.max_hp
 	elif u is AlliedHauler:
 		d.kind = "allied_hauler"
 		d.max_hp = u.max_hp
@@ -2702,27 +2709,8 @@ static func _relic_state(c) -> Dictionary:
 		"until": c.relic_choice_until, "loadout": loadout}
 
 
-## 5v5: the team buff strip for the HUD (ui/team_buff_bar.gd), or {} on a
-## map without team buffs. Rows are [name, color, running seconds left,
-## cooldown seconds left], in F5..F8 order; whole seconds, so it only
-## changes once a second.
 static func _buff_state(c) -> Dictionary:
-	var ts = Game.team_systems
-	if ts == null or Game.pool == null:
-		return {}
-	var t: int = c.team
-	var rows := []
-	for b in ts.buffs:
-		var running: int = ceili(ts.buff_time_left(t)) if ts.active_buff[t] == b else 0
-		rows.append([b.display_name, b.color, running, ceili(ts.buff_cooldown_left(t, b))])
-	var enemy := []
-	for o in Game.enemy_teams(t):
-		var eb = ts.active_buff[o]
-		if eb != null:
-			enemy = [eb.display_name, o, ceili(ts.buff_time_left(o))]
-			break
-	return {"rows": rows, "busy": ts.active_buff[t] != null, "afford": Game.pool.can_afford(c, Game.rules.buff_cost),
-		"cost": Game.rules.buff_cost, "pool": Game.pool.available(t), "enemy": enemy}
+	return Game.team_systems.calldown_state(c) if Game.team_systems != null and Game.pool != null else {}
 
 
 ## What the client needs for T (5v5): why it can't base-teleport now ("" if
@@ -3006,7 +2994,7 @@ func _on_game_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			totals[source.team] = totals.get(source.team, 0.0) + info.get("amount", 0.0)
 	if is_server and world != null and CombatText.FX_KINDS.has(kind):
 		_queue_combat_text(kind, unit, pos, info)
-	if is_server and world != null and (kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
+	if is_server and world != null and (kind in FxCatalog.CALLDOWNS or kind in FxDirector.KINDS or kind in FxDirector.NET_KINDS \
 			or (kind in FxDirector.SOUND_KINDS and unit != null and is_instance_valid(unit) and (unit.is_champion or unit is Minion or unit is Monster))):
 		_new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
 
@@ -3200,11 +3188,11 @@ func _collect_effects() -> Array:
 	_live_effects = live
 	for ev in _new_fx_events:
 		var u = ev.get("unit")
-		var team := -1
+		var team := int(ev.get("team", -1)) if ev.e in FxCatalog.CALLDOWNS else -1
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "ruin_recapture":
+		if ev.e == "ruin_recapture" or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")
@@ -4229,19 +4217,19 @@ func rpc_interact() -> void:
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
 
-## F5..F8 (5v5): start the team buff in slot `index` from the team pool.
+## Pay for a calldown after server-side validation of the caller and target.
 ## Answers with a notice if it didn't start.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_team_buff(index: int) -> void:
+func rpc_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void:
 	if _orders != null:
 		_log_player_order("team_buff", {"index": index})
 	var c = _order_champ()
 	if c == null:
 		return
 	var ts = Game.team_systems
-	var why := "Team buffs are only on the 5v5 maps"
+	var why := "Ordnance is only available on Relay Prime"
 	if ts != null:
-		why = "No such buff" if index < 0 or index >= ts.buffs.size() else ts.activate_buff(c, ts.buffs[index])
+		why = "Unknown Ordnance option" if index < 0 or index >= ts.buffs.size() else ts.activate_buff(c, ts.buffs[index], point, lane_index)
 	if why != "":
 		_notice.rpc_id(multiplayer.get_remote_sender_id(), why, Color(0.85, 0.87, 0.92))
 
@@ -4518,7 +4506,7 @@ func send_interact() -> void: rpc_interact.rpc_id(1)
 func send_place_ward(p: Vector3) -> void: rpc_place_ward.rpc_id(1, Vector2(p.x, p.z))
 func send_place_null_buoy(p: Vector3, item_id: String) -> void: rpc_place_null_buoy.rpc_id(1, Vector2(p.x, p.z), item_id)
 func send_recall() -> void: rpc_recall.rpc_id(1)
-func send_team_buff(index: int) -> void: rpc_team_buff.rpc_id(1, index)
+func send_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void: rpc_team_buff.rpc_id(1, index, point, lane_index)
 func send_relic_active() -> void: rpc_relic_active.rpc_id(1)
 func send_pick_relic(index: int) -> void: rpc_pick_relic.rpc_id(1, index)
 func send_base_teleport(p: Vector3) -> void: rpc_base_teleport.rpc_id(1, Vector2(p.x, p.z))
