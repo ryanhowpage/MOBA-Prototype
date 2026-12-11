@@ -28,6 +28,7 @@ func _build() -> void:
 	arm_swing = 0.2
 	# Robe to the floor (sways a little behind the walk).
 	_robe = pivot(Vector3(0, 0.05, 0), hips)
+	robe = _robe
 	part(cyl(0.21, 0.36, 0.9, 14), mat_hull, Vector3(0, -0.42, 0), Vector3.ZERO, Vector3.ONE, _robe)
 	part(cyl(0.365, 0.37, 0.04, 14), mat_team, Vector3(0, -0.86, 0), Vector3.ZERO, Vector3.ONE, _robe)
 	part(box(0.06, 0.8, 0.02), mat_tint, Vector3(0, -0.42, 0.27), Vector3(-10, 0, 0), Vector3.ONE, _robe)

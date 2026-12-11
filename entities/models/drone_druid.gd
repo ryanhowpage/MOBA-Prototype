@@ -38,9 +38,9 @@ func _build() -> void:
 	custom_casts = ["R"]
 	ability_anims = {"Q": "summon", "W": "raise", "E": "aim"}
 	death_style = "kneel"
-	var robe := DarkRelay.hull_mat(MOSS)
-	DarkRelay.add_rim(robe, team_color, 0.04, 2.2)
-	mat_hull = robe
+	var robe_mat := DarkRelay.hull_mat(MOSS)
+	DarkRelay.add_rim(robe_mat, team_color, 0.04, 2.2)
+	mat_hull = robe_mat
 	var brass := DarkRelay.hull_mat(BRASS)
 	mat_trim = DarkRelay.hull_mat(Color(0.12, 0.13, 0.1))
 	humanoid({"hip": 1.0, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.62})
@@ -51,7 +51,8 @@ func _build() -> void:
 	# Long robe: a flared skirt over the legs (on the hips, so it doesn't swing
 	# with each leg), with a brass hem and a team-colored sash.
 	_robe = pivot(Vector3.ZERO, hips)
-	part(cyl(0.22, 0.4, 0.92, 12), robe, Vector3(0, -0.5, 0), Vector3.ZERO, Vector3(1, 1, 0.85), _robe)
+	robe = _robe
+	part(cyl(0.22, 0.4, 0.92, 12), robe_mat, Vector3(0, -0.5, 0), Vector3.ZERO, Vector3(1, 1, 0.85), _robe)
 	part(cyl(0.405, 0.41, 0.05, 12), brass, Vector3(0, -0.94, 0), Vector3.ZERO, Vector3(1, 1, 0.85), _robe)
 	part(box(0.4, 0.06, 0.26), mat_team, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Brass chest plating and shoulder pads.
@@ -60,7 +61,7 @@ func _build() -> void:
 	for arm in [arm_l, arm_r]:
 		part(sphere(0.1, 10), brass, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3(1.2, 0.8, 1.2), arm)
 		# Wide robe sleeves.
-		part(cyl(0.07, 0.11, 0.3, 8), robe, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE, arm)
+		part(cyl(0.07, 0.11, 0.3, 8), robe_mat, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE, arm)
 	# Deep hood (no face, just two honey eye glints in the shadow).
 	var hood := DarkRelay.hull_mat(MOSS.darkened(0.25))
 	DarkRelay.add_rim(hood, team_color, 0.035, 2.0)

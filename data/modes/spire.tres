@@ -5,8 +5,8 @@
 
 [resource]
 script = ExtResource("1_rules")
-respawn_base = 3.0
-respawn_per_level = 1.0
+respawn_base = 4.0
+respawn_per_level = 1.7
 recall_time = 6.0
 starting_gold_bonus = 100
 wave_extra_minions = PackedInt32Array(0, 0, 1, 2, 4)

@@ -133,7 +133,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Solar Wind"
+display_name = "Flare Feed"
 description = "Solar Flare also heals Goobler for 25% of the Pickler's ram damage."
 ability_mods = {"W": {"owner_heal_share": 0.25}}
 bot_weight = 1.0

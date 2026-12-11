@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TeamBuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_buff_data.gd" id="1_buff"]
+
+[resource]
+script = ExtResource("1_buff")
+id = "siege_walker"
+display_name = "Siege Walker"
+description = "Deploy a heavy siege minion in a chosen lane."
+order = 3
+cost = 500
+warning = 2.5
+step_interval = 0.6
+color = Color(0.85, 0.6, 1, 1)
+health = 2400.0
+health_per_minute = 150.0
+scaling_minute = 11
+resist = 40.0
+damage = 120.0
+champion_fraction = 0.5
+bounty = 150

@@ -428,6 +428,12 @@ static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4
 			for v in poly:
 				q.append(_quadrants(v)[k])
 			clouds.append(q)
+	for poly in layout.river_clouds:
+		clouds.append(poly)
+		var red := PackedVector2Array()
+		for v in poly:
+			red.append(-v)
+		clouds.append(red)
 	Game.clouds = clouds
 
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)

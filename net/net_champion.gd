@@ -36,6 +36,7 @@ var objective_timers: Array = []
 ## 5v5: the team buff strip from the server's private state
 ## (DedicatedServer._buff_state), drawn by ui/team_buff_bar.gd; {} elsewhere.
 var team_buffs: Dictionary = {}
+var walker_markers: Array = []
 ## Pair synergies from the server (Synergies.hud_rows), for the HUD.
 var bond_rows: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
@@ -788,9 +789,9 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 
 ## F5..F8 (5v5): ask the server to start team buff `index`. It answers with
 ## a notice if it didn't start.
-func order_team_buff(index: int) -> void:
+func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void:
 	if alive:
-		net.send_team_buff(index)
+		net.send_team_buff(index, point, lane_index)
 
 
 ## 5: ask the server to fire our relic's active. Checked here first so the

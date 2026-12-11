@@ -65,7 +65,7 @@ func _check_data() -> void:
 	for a in d.abilities:
 		if a.key == "R":
 			r = a
-	_check(r != null and r.display_name == "Molten Breach", "Shear's R is Molten Breach")
+	_check(r != null and r.display_name == "Molten Rush", "Shear's R is Molten Rush")
 	if r == null:
 		return
 	_check(r.kind == "ram" and r.is_charged() and r.kill_reset, "a hold-to-charge ram with a kill reset")

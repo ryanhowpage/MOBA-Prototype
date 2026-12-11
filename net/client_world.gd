@@ -72,6 +72,7 @@ var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
+var _calldown_warnings_seen := {}
 ## The spectator's HUD, when we watch instead of play.
 var _spec_hud: SpectatorHud = null
 ## When the server first reported no attack target while we still had one
@@ -246,6 +247,23 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Online there is no Voyager select mid-match (the server runs the draft).
+func can_change_voyager() -> bool:
+	return false
+
+
+## Settings > Pause / Resume Match shows for players and referees in a live match; the
+## server decides who may (tournament rules, net/competition.gd) and says why not.
+func can_pause() -> bool:
+	return net != null and not Game.game_over and not net.replaying \
+		and (net.my_team >= 0 or bool(net.lobby.get("referee", false)))
+
+
+## Settings > Pause / Resume Match and the pause_match key.
+func toggle_pause() -> void:
+	net.send_pause(not Game.paused)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc opens Settings (Leave Match is a button there); open panels, the
 	# shop and targeting see Esc first and close or cancel instead.
@@ -253,9 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Audio.toggle_settings()
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
-		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
-		net.send_pause(not Game.paused)
+		toggle_pause()
 	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
 		get_viewport().set_input_as_handled()
 		if Keybinds.pressed(event, "surrender"):
@@ -490,6 +507,17 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"siege_walker":
+			u = SiegeWalker.new()
+			u.spec = preload("res://data/team_buffs/siege_walker.tres")
+			u.configure("cannon", team)
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.set_meta("siege_walker", true)
+		"supply_pod":
+			u = SupplyPod.new()
+			u.setup_pod(team, preload("res://data/team_buffs/supply_pod.tres"))
+			u.life = float(d.get("life", u.life))
 		"allied_hauler":
 			u = AlliedHauler.new()
 			u.configure_ship(team, d.max_hp)
@@ -518,6 +546,7 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
+			u.show_range_ring = false
 			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
@@ -706,6 +735,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_jammers(state.get("jammers", []))
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
@@ -723,6 +753,21 @@ func _on_watch(state: Dictionary) -> void:
 
 ## The capture objective's state from the server (CaptureReactor.state_dict):
 ## a player's private state or a spectator's / replay's watch state.
+func _apply_jammers(rows: Array) -> void:
+	for row in rows:
+		var prop: Jammer = null
+		for existing in Game.jammers:
+			if existing.team == row.team:
+				prop = existing
+				break
+		if prop == null:
+			prop = TeamSystems.JAMMER_SCENE.instantiate()
+			prop.team = row.team
+			prop.position = row.pos
+			add_child(prop)
+		prop.apply_snapshot(row)
+
+
 func _apply_reactor(rs: Dictionary) -> void:
 	if rs.is_empty():
 		return
@@ -1157,11 +1202,18 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
+	if me.has("jammers"):
+		_apply_jammers(me.jammers)
 	_apply_reactor(me.get("reactor", {}))
 	if me.has("relic"):
 		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
+		_sync_calldown_warnings(c.team_buffs)
+	if me.has("walkers"):
+		c.walker_markers = me.walkers
+	elif me.has("buffs") and c.team_buffs.has("walkers"):
+		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
@@ -1280,6 +1332,30 @@ func _apply_roster(rows: Array) -> void:
 
 
 # ---------------------------------------------------------------- effects
+
+## Warning geometry is rebuilt from private snapshots, including on reconnect.
+func _sync_calldown_warnings(state: Dictionary) -> void:
+	for event in state.get("events", []):
+		var key := "%s/%s/%s" % [event.team, event.id, event.start]
+		if event.id == "siege_walker" or _calldown_warnings_seen.has(key) or event.landed:
+			continue
+		var recon: bool = event.id == "recon_satellite"
+		var ends: float = event.expires_at if recon else event.land_at
+		if ends <= Game.match_time:
+			continue
+		_calldown_warnings_seen[key] = true
+		for row in state.get("rows", []):
+			if row.id == event.id:
+				_show_notice("%s called %s" % [Game.team_name(event.team), row.name], row.color)
+				break
+		var point: Vector3 = event.pos
+		var kind := "calldown_pod_fall" if event.id == "supply_pod" else "calldown_rail_warn"
+		if recon:
+			kind = "calldown_recon"
+			point = point.lerp(event.end_point, clampf(inverse_lerp(event.start, ends, Game.match_time), 0.0, 1.0))
+		FxDirector.play({"e": kind, "x": point.x, "z": point.z, "end_point": event.get("end_point", point),
+			"duration": ends - Game.match_time, "radius": event.radius})
+
 
 func _visible_follow_unit(fx: Dictionary) -> Node3D:
 	var u = _units.get(fx.get("fol", 0))
@@ -1595,6 +1671,13 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
+					continue # The player draws these from authoritative private snapshots.
+				if ev.get("e") == "calldown_walker_drop":
+					_show_notice("%s called Siege Walker" % Game.team_name(ev.team), Game.team_color(ev.team))
+				if ev.get("e") == "calldowns_unlocked":
+					var team := int(ev.team)
+					_show_notice("%s unlocked Ordnance" % Game.team_name(team), Game.team_color(team))
 				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
 					var shooter = ev.unit
 					shooter.strafe_gun = ev.gun
@@ -1709,6 +1792,20 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
+
+
+## Repair Nodes: the match time each lights up, in Game.map_info order (the
+## server sends them in the same order; both build the map the same way).
+func _sync_repair_nodes(lit_at: Array, by_team: Array = []) -> void:
+	var nodes: Array = Game.map_info.get("repair_nodes", [])
+	for i in mini(nodes.size(), lit_at.size()):
+		if is_instance_valid(nodes[i]):
+			nodes[i].ready_at = float(lit_at[i])
+			var known := []
+			for times in by_team:
+				known.append(times[i] if i < times.size() else lit_at[i])
+			nodes[i].watcher_ready_at = known
 
 
 ## Relay cells (Power and Signal) on the ground or carried, from the server's

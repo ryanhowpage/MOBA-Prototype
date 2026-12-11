@@ -70,10 +70,19 @@ var _objectives: ObjectiveTimersPanel
 var _note: PlaytestNote
 ## Time.get_ticks_msec() of the last note sent (-1: none yet).
 var _last_note_ms := -1
+## Top-right buttons that replace the old F-key hints: Send Note (DEV
+## builds), Controls (shows or hides the controls list) and Menu (Settings,
+## Leave Match, Pause...). The keys still work and can be rebound.
+var _corner: HBoxContainer
+var _note_button: Button
+var _controls_button: Button
+var _menu_button: Button
 
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Top of the controls reminder box, under the corner buttons.
+const HELP_TOP := 46.0
 ## Remembers whether the controls reminder is open (F2) between matches.
 const HUD_CONFIG := "user://hud.cfg"
 const FEED_HEIGHT := 170.0
@@ -209,9 +218,20 @@ func _ready() -> void:
 	_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_help_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_help_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 10)
+	# A see-through dark backing keeps the list readable over bright map
+	# areas, and its margin keeps the text clear of the scroll bar.
+	var help_box := StyleBoxFlat.new()
+	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
+	help_box.set_corner_radius_all(6)
+	help_box.content_margin_left = 8
+	help_box.content_margin_right = 10
+	help_box.content_margin_top = 4
+	help_box.content_margin_bottom = 4
+	_help_scroll.add_theme_stylebox_override("panel", help_box)
+	_anchor(_help_scroll, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, HELP_TOP, -16, HELP_TOP)
 	_help.modulate = Color(1, 1, 1, 0.75)
-	_help.visibility_changed.connect(func(): _help_scroll.visible = _help.visible)
+	_help.visibility_changed.connect(_sync_help_box)
+	_build_corner_buttons()
 	_help.resized.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_load_help_state()
@@ -252,7 +272,7 @@ func _ready() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
 		if BuildChannel.is_dev() and not _playtest_notice_shown:
 			_playtest_notice_shown = true
-			notice("Playtest: press %s to send a note with a screenshot" % _k("playtest_note"), Color(0.7, 0.72, 0.78))).call_deferred()
+			notice("Playtest: click Send Note (top right) to send a note with a screenshot", Color(0.7, 0.72, 0.78))).call_deferred()
 
 
 ## Keeps the cursor inside the game window for the whole match, windowed or
@@ -280,6 +300,57 @@ func _on_camera_option_changed(_key: String, _on: bool) -> void:
 	_refresh_help_text()
 
 
+func _build_corner_buttons() -> void:
+	_corner = HBoxContainer.new()
+	_corner.name = "CornerButtons"
+	_corner.alignment = BoxContainer.ALIGNMENT_END
+	_corner.add_theme_constant_override("separation", 6)
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_corner)
+	_anchor(_corner, 1.0, 0.0, 1.0, 0.0, -16 - HELP_WIDTH, 10, -16, 38)
+	_note_button = _corner_button("Send Note", "HudSendNote", open_playtest_note)
+	_note_button.visible = BuildChannel.is_dev()
+	_controls_button = _corner_button("Controls", "HudControls", toggle_controls)
+	_controls_button.toggle_mode = true
+	_menu_button = _corner_button("Menu", "HudMenu", func() -> void: Audio.toggle_settings())
+	_refresh_corner_tooltips()
+
+
+func _corner_button(text: String, node_name: String, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = node_name
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 13)
+	b.custom_minimum_size = Vector2(0, 28)
+	b.pressed.connect(cb)
+	_corner.add_child(b)
+	return b
+
+
+func _refresh_corner_tooltips() -> void:
+	if _corner == null:
+		return
+	_note_button.tooltip_text = "Send a playtest note with a screenshot. Key: %s" % _k("playtest_note")
+	_controls_button.tooltip_text = "Show or hide the controls list. Key: %s" % _k("toggle_controls")
+	_menu_button.tooltip_text = "Settings, key bindings, Leave Match and Quit To Desktop. Key: %s" % _k("main_menu")
+	_controls_button.set_pressed_no_signal(_help_expanded)
+
+
+## The Controls button and the toggle_controls key: show or hide the full
+## controls list (remembered between matches).
+func toggle_controls() -> void:
+	_set_help_expanded(not _help_expanded)
+	_save_help_expanded(_help_expanded)
+
+
+## The reminder's backing shows only while there is something in it: the
+## first-match Basics card or the full list. Folded, the Controls button
+## stands in for it.
+func _sync_help_box() -> void:
+	_help_scroll.visible = _help.visible and (_help_expanded or _basics_tween != null)
+
+
 func _set_help_expanded(on: bool) -> void:
 	if _basics_tween != null:
 		_basics_tween.kill()
@@ -291,6 +362,9 @@ func _set_help_expanded(on: bool) -> void:
 
 func _refresh_help_text() -> void:
 	_help_keys_version = Keybinds.version
+	_refresh_corner_tooltips()
+	if _help_scroll.is_inside_tree():
+		_sync_help_box()
 	if _basics_tween != null:
 		_help.text = _keep_hints_whole([
 			"Basics   Right-Click: Move / Attack",
@@ -302,7 +376,6 @@ func _refresh_help_text() -> void:
 	if not _help_expanded:
 		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
-	var menu_keys := "" if online else "%s: Voyager select (restarts)   " % _k("champion_select")
 	_help.text = _keep_hints_whole([
 		"Right-click: move / attack   %s + left-click: attack-move   %s: stop" % [_k("attack_move"), _k("stop")],
 		"%s: abilities at cursor   %s: learn a rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
@@ -312,16 +385,17 @@ func _refresh_help_text() -> void:
 				_ks(["talent_1", "talent_2", "talent_3", "talent_4"])],
 		"%s: recall   %s: base teleport" % [_k("recall"), _k("base_teleport")],
 		"%s: recapture / pick up / use cell   %s: last-hit helper" % [_k("interact"), _k("toggle_last_hit_helper")],
-		"%s (or click the strip): team buffs from pool gold   %s: relic" % [_ks(["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]), _k("relic_active")],
+		"Click the strip to buy Ordnance from pool gold   %s: relic" % _k("relic_active"),
 		"%s: shop (at your fountain or while dead)   %s (hold): scoreboard   %s: attack range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
 		"%s: center camera   %s: camera lock   Wheel: zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
 		"%s (hold) or ally portrait: look at an ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (hold): newest alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
+		"Relay Prime 5v5: Hold the enemy Jammer ring after 8:30 to unlock Team Ordnance.",
 		"Minimap: left-click / drag to look   right-click to move",
 		"%s (hold) or Alt + left-click (drag): ping wheel   tap: quick ping (map or minimap)" % _k("ping"),
-		menu_keys + "Esc or %s: settings, key bindings, Leave Match and Quit To Desktop" % _k("audio_settings"),
+		"Menu or %s: settings and key bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
 		"%s: surrender vote / vote yes   %s: vote no" % [_k("surrender"), _k("surrender_no")],
-		"%s: send a playtest note (with a screenshot)   %s: hide controls" % [_k("playtest_note"), _k("toggle_controls")],
+		"Controls button: hide this list",
 	])
 
 
@@ -375,9 +449,12 @@ func _refresh_side_panels() -> void:
 	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help.visible != help_on:
 		_help.visible = help_on
-	for c in [_buffs, _relic, _objectives]:
+	for c in [_relic, _objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open
+	if _corner != null:
+		_corner.visible = not _overlay_open
+		_controls_button.visible = not Game.game_over
 	_place_feed()
 
 
@@ -445,7 +522,9 @@ func _place_feed() -> void:
 		var bottom := screen.y / 2.0 - half_height - 8.0
 		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
 			bottom = screen.y
-		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y)
+		# The backing's top and bottom margins add to the text's height.
+		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
+		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = half_height * 2.0
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 
@@ -493,6 +572,8 @@ func _process(_delta: float) -> void:
 		_refresh_side_panels()
 	if champ == null or not is_instance_valid(champ):
 		return
+	if _buffs != null:
+		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
 	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
@@ -561,10 +642,10 @@ func _connect_team_systems() -> void:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
 			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
-	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
-	ts.buff_ended.connect(func(t, b):
-		if champ != null and is_instance_valid(champ) and t == champ.team:
-			notice("%s has ended" % b.display_name, Color(b.color, 0.7)))
+	ts.buff_started.connect(func(t, b, who, point):
+		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
+			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
 var _minimap_listener := Callable()
@@ -684,8 +765,7 @@ func notice(text: String, col := Color(0.85, 0.87, 0.92)) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Keybinds.pressed(event, "toggle_controls"):
-		_set_help_expanded(not _help_expanded)
-		_save_help_expanded(_help_expanded)
+		toggle_controls()
 		get_viewport().set_input_as_handled()
 		return
 	if Keybinds.pressed(event, "playtest_note"):
@@ -783,6 +863,10 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	# The corner buttons (Send Note, Controls, Menu).
+	for c in [_note_button, _controls_button, _menu_button]:
+		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):
+			return true
 	# Other click-taking panels (the surrender vote box and button).
 	for c in get_tree().get_nodes_in_group(SurrenderBanner.HUD_CLICK_GROUP):
 		if c is Control and c.is_visible_in_tree() and (c as Control).get_global_rect().has_point(m):
@@ -865,6 +949,18 @@ func _show_post_game(winner_team: int) -> void:
 	if net != null:
 		_post_game.next_draft_in = net.results_time
 	_post_game.set_rows(rows)
+	var scene := get_tree().get_first_node_in_group(AudioSettings.LEAVE_GROUP)
+	_post_game.can_change_voyager = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()
+	if scene != null:
+		_post_game.play_again_pressed.connect(func() -> void:
+			if is_instance_valid(scene) and scene.has_method("play_again"):
+				scene.play_again())
+		_post_game.change_voyager_pressed.connect(func() -> void:
+			if is_instance_valid(scene) and scene.has_method("change_voyager"):
+				scene.change_voyager())
+		_post_game.main_menu_pressed.connect(func() -> void:
+			if is_instance_valid(scene) and scene.has_method("leave_match"):
+				scene.leave_match())
 	add_child(_post_game)
 	var h := _post_game.height()
 	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)

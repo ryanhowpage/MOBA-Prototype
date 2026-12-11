@@ -96,7 +96,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Net"
+display_name = "Big Swarm"
 description = "Peck Swarm sends five drones."
 ability_mods = {"Q": {"shots": 2, "spread_deg": 16.0}}
 bot_weight = 1.0

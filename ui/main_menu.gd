@@ -261,6 +261,9 @@ func _build() -> void:
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_play_box.add_child(practice)
+	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
+	tutorial.name = "TutorialButton"
+	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
@@ -408,11 +411,16 @@ func _build() -> void:
 	_replay_box.add_theme_constant_override("separation", 10)
 	_replay_box.visible = false
 	col.add_child(_replay_box)
-	_replay_box.add_child(_caption("Replays (Newest First). Servers Save Them With --record."))
+	_replay_box.add_child(_caption("Replays (Newest First)"))
+	# Same dark panel and width as the match directory, so the list reads
+	# over the background video and long lines wrap instead of widening the menu.
+	var replay_panel := PanelContainer.new()
+	replay_panel.add_theme_stylebox_override("panel", panel_style)
+	_replay_box.add_child(replay_panel)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(460, 300)
+	scroll.custom_minimum_size = Vector2(460, 260)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_replay_box.add_child(scroll)
+	replay_panel.add_child(scroll)
 	_replay_list = VBoxContainer.new()
 	_replay_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_replay_list.add_theme_constant_override("separation", 6)
@@ -421,10 +429,15 @@ func _build() -> void:
 		_fetch_button = _button("Get Replays From The DEV Server", _fetch_replays)
 		_fetch_button.tooltip_text = NewContent.tag_feature("Download The Newest Matches Recorded On The Cloud DEV Server (%s) Into Your Replays Folder" % BETA_SERVER, "record_replays")
 		_replay_box.add_child(_fetch_button)
-	_replay_box.add_child(_button("Open The Replays Folder", func() -> void:
-		DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
-		OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))))
-	_replay_box.add_child(_button("Back", _show_join))
+	var replay_footer := HBoxContainer.new()
+	_replay_box.add_child(replay_footer)
+	for action in [_button("Open The Replays Folder", func() -> void:
+			DirAccess.make_dir_recursive_absolute(REPLAY_DIR)
+			OS.shell_open(ProjectSettings.globalize_path(REPLAY_DIR))),
+			_button("Back", _show_join)]:
+		action.custom_minimum_size.x = 0
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		replay_footer.add_child(action)
 
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -659,6 +672,21 @@ func open_practice_range() -> void:
 	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
 
 
+func open_tutorial() -> void:
+	var picker := PopupMenu.new()
+	picker.name = "TutorialPicker"
+	add_child(picker)
+	for id in Tutorial.VOYAGERS:
+		var d: ChampionData = load("res://data/%s.tres" % id)
+		picker.add_icon_item(AbilityIcons.portrait(d), "%s · %s" % [d.display_name, d.champion_class])
+		picker.set_item_icon_max_width(picker.item_count - 1, 36)
+	picker.index_pressed.connect(func(i: int) -> void:
+		Game.picked_champion = load("res://data/%s.tres" % Tutorial.VOYAGERS[i])
+		MatchLoading.change(self, "res://tutorial.tscn", "Tutorial", show_load_error))
+	picker.popup_hide.connect(picker.queue_free)
+	picker.popup_centered()
+
+
 ## Opens the champion browser over the menu; Back or Esc closes it.
 func open_champions() -> void:
 	if _browser == null:
@@ -731,7 +759,11 @@ func _show_replays() -> void:
 		c.queue_free()
 	var files := ReplayRecorder.list(REPLAY_DIR)
 	if files.is_empty():
-		_replay_list.add_child(_caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder."))
+		var empty := _caption("No Replays Yet. Tick \"Record Replays Of Hosted Games\" Before Hosting, Get Them From The DEV Server, Or Copy .rrep Files Into The Replays Folder.")
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.custom_minimum_size.x = 420
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_replay_list.add_child(empty)
 	for f in files.slice(0, 40):
 		var b := Button.new()
 		b.text = "%s   (%.1f MB)" % [str(f.name).trim_prefix("replay_").get_basename(), f.bytes / 1048576.0]
@@ -769,6 +801,7 @@ func _fetch_replays() -> void:
 
 func _show_join() -> void:
 	_play_box.hide()
+	_collection_box.hide()
 	_main_box.visible = false
 	_replay_box.visible = false
 	_join_box.visible = true

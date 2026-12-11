@@ -1,0 +1,12 @@
+{
+	"name": "The Delta Cup",
+	"slug": "delta-cup-2027",
+	"cap": 12,
+	"open": false,
+	"open_at": "",
+	"deadline": "2027-03-05T18:00:00-05:00",
+	"first_match": "2027-03-12T18:00:00-05:00",
+	"checkin_minutes": 60,
+	"origins": ["https://relaymoba.com", "https://www.relaymoba.com"],
+	"blocklist": []
+}

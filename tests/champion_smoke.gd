@@ -74,6 +74,12 @@ func _run() -> void:
 	var next: ChampionData = champions[wrapi(select._selected + 1, 0, champions.size())]
 	await _key(KEY_RIGHT)
 	await _key(KEY_ENTER)
+	# 5v5 Relay Prime: Enter opens the Jammer pick first; 2 picks a spot, Enter places it.
+	if select._jammer_applies():
+		_check(select._jammer_on and game.player == null, "Enter opens the Jammer pick before the match")
+		await _key(KEY_2)
+		_check(select.jammer_spots[0] == 1, "key 2 picks Jammer spot 2")
+		await _key(KEY_ENTER)
 	await _frames(5)
 	_check(game.player != null and game.player.data == next, "Right + Enter starts as %s" % next.display_name)
 	_check(_find(get_tree().current_scene, "ChampionSelect") == null, "select screen is gone once the match starts")

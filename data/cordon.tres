@@ -87,7 +87,7 @@ max_hp_ratio = 0.03
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Taut Line"
+display_name = "Stun Line"
 description = "Drag Line also stuns the enemy it hits for 0.5 s."
 ability_mods = {"Q": {"stun_duration": 0.5}}
 bot_weight = 1.0

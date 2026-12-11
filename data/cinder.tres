@@ -129,7 +129,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Long Burn"
+display_name = "Slow Burn"
 description = "Afterburn trails last 1.5 s longer."
 passive_mods = {"duration": 1.5}
 bot_weight = 1.0

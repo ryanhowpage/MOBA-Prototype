@@ -126,12 +126,12 @@ func _process(delta: float) -> void:
 	if team < 0:
 		lines.append("Only a referee can resume.")
 	elif net != null and net.my_team == team:
-		lines.append("%s: resume" % key)
+		lines.append("Resume from the Menu (or %s)" % key)
 	elif c.get("official", false):
 		lines.append("Only the pausing team or a referee can resume.")
 	else:
 		var wait := maxf(0.0, float(c.get("pause_min", 0.0)) - _elapsed)
-		lines.append(("%s: resume" % key) if wait <= 0.0 else "Your team can resume in %d s (%s)" % [ceili(wait), key])
+		lines.append(("Resume from the Menu (or %s)" % key) if wait <= 0.0 else "Your team can resume in %d s (Menu or %s)" % [ceili(wait), key])
 	_sub.text = "\n".join(lines)
 
 

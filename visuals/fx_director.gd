@@ -86,8 +86,15 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if kind in FxCatalog.CALLDOWNS and kind not in FxCatalog.GLOBAL_CALLDOWNS:
+		var viewer := Game.viewer_team()
+		var owner := int(info.get("team", -1))
+		if is_instance_valid(unit):
+			owner = unit.team
+		if not Game.viewer_sees_landing(owner, pos) and not (is_instance_valid(unit) and Game.can_see(viewer, unit)):
+			return
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
-	if kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
+	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
 
 
@@ -128,6 +135,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if kind in FxCatalog.CALLDOWNS:
+		ev.merge(info)
+		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
@@ -329,6 +339,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 static func play(ev: Dictionary) -> void:
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
+	if ev.get("e", "") in FxCatalog.CALLDOWNS:
+		_play_calldown(ev)
+		return
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
 		"truss_bolt":
@@ -663,3 +676,46 @@ static func _cancel_orbit_ring(u) -> void:
 	for n in tree.root.find_children("*", "AreaEffect", true, false):
 		if n.show_all and n.caster == u and n.visual_only:
 			n.cancel()
+
+static func _play_calldown(ev: Dictionary) -> void:
+	var cue: Array = FxCatalog.CALLDOWNS[ev.e]
+	if cue[0] != "":
+		Audio.play_announcer(cue[0])
+	if ev.e == "calldown_walker_step":
+		if AbilityFx.enabled() and is_instance_valid(ev.get("unit")) and ev.unit is SiegeWalker:
+			CalldownFx.walker_step(ev.unit.walker_model)
+		Audio.play_at(cue[1], Vector3(ev.x, 0.0, ev.z))
+		return
+	if cue[1] != "":
+		Audio.play_ui(cue[1])
+	if not AbilityFx.enabled() or not is_instance_valid(Game.world):
+		return
+	var pos := Vector3(ev.x, 0.08, ev.z)
+	var radius := float(ev.get("radius", 1.5))
+	var duration := float(ev.get("duration", 0.5))
+	match ev.e:
+		"calldown_recon":
+			CalldownFx.recon_sweep(pos, ev.end_point, duration, Game.map_half.length() * 2.0)
+		"calldown_reveal_mark":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.reveal_mark(ev.unit, duration)
+		"calldown_rail_warn":
+			CalldownFx.rail_warn(pos, radius, duration)
+		"calldown_pod_fall":
+			CalldownFx.pod_fall(pos, duration)
+		"calldown_pod_open":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.pod_open(ev.unit)
+		"calldown_rail_hit", "calldown_pod_land":
+			if ev.e == "calldown_rail_hit":
+				CalldownFx.rail_hit(pos, radius, duration)
+			else:
+				CalldownFx.pod_land(pos, radius)
+			if is_instance_valid(Game.player) and Game.flat_dist(Game.player.global_position, pos) <= preload("res://data/team_rules.tres").impact_shake_range:
+				EpochFx.shake(0.08, 0.15)
+		"calldown_pod_end":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.pod_open(ev.unit)
+			AbilityFx.collapse_ring(Game.world, pos, Color.CYAN, radius)
+		"calldown_walker_drop":
+			CalldownFx.walker_drop(pos, duration, Game.team_color(ev.team))
