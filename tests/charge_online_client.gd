@@ -8,7 +8,7 @@ extends Node
 ## Molten Breach instead: also checks the charge moves Shear and leaves its
 ## burning seam on our screen)
 ## (Use tests/charge_online_server.tscn in place of stat_points_server.tscn:
-## it also gives the ultimate back 5 s after each cast.)
+## it also gives the ultimate back 12 s after each cast.)
 ## It plays Salvor with effects and sound forced on, and checks: pressing R
 ## shows the charge at once (charging state, ChargeFx ring, charge sound)
 ## without spending anything; letting go reaches the server, which fires it
@@ -176,7 +176,7 @@ func _run() -> void:
 	# server's answer hasn't come yet (a loaded CI runner can be that slow).
 	var low_mana: float = me.mana
 	var t_fired := 0.0
-	while t_fired < 5.0 and (t_fired < 1.0 or not (me.cooldowns.get("R", 0.0) > 10.0 and low_mana < mana0 - 1.0)):
+	while t_fired < 5.0 and (t_fired < 1.0 or me.cooldowns.get("R", 0.0) <= 10.0):
 		await _wait(0.1)
 		t_fired += 0.1
 		low_mana = minf(low_mana, me.mana)
@@ -209,9 +209,9 @@ func _run() -> void:
 	_check(me._predicted_fx.is_empty() and me._release_unconfirmed.is_empty(), "the refused tap never draws a cast")
 
 	# Hold past full: the server fires it by itself and tells us. (The test
-	# server gives the ultimate back 5 s after it goes on cooldown.)
+	# server gives the ultimate back 12 s after it goes on cooldown.)
 	t = 0.0
-	while not me.can_cast("R") and t < 10.0:
+	while not me.can_cast("R") and t < 15.0:
 		await _wait(0.1)
 		t += 0.1
 	_check(me.can_cast("R"), "R is back (test server)")
