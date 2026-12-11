@@ -3613,9 +3613,14 @@ func _try_support() -> bool:
 				# Go on the air in a team fight: two or more allies close by and an enemy Voyager near.
 				if _allies_within(a.ally_radius) >= 2 and _enemy_champions_within(10.0) >= 1:
 					return champ.cast(k, champ.global_position)
+			"planet_align":
+				for p in PlanetOrbiter.planets_of(champ):
+					var target = PlanetOrbiter._nearest_enemy(champ, p.global_position, a.radius)
+					if target != null and target.is_champion:
+						return champ.cast(k, champ.global_position)
 			"grand_orrery":
-				# Everyone gets planets: worth it when a fight is on.
-				if _allies_within(10.0) >= 1 and _enemy_champions_within(8.0) >= 1:
+				# Planets reach every lane. An ally already trading can use Align from there.
+				if (_align_ready() and _ally_fighting_champion(INF) != null) or (_allies_within(10.0) >= 1 and _enemy_champions_within(8.0) >= 1):
 					return champ.cast(k, champ.global_position)
 			"ally_pull":
 				# Reel in an ally who is low or stunned with an enemy on top of it.
@@ -3811,10 +3816,11 @@ func _crate_spot(a: AbilityData):
 		if _enemy_champions_within(10.0) >= 1 and (_hurt_ally(6.0, 0.6) != null or champ.hp < champ.max_hp * 0.5):
 			return champ.global_position
 		return null
-	var spot = _crate_for_ally(a, 0.8)
+	var healing: bool = champ.supply_next == 0
+	var spot = _crate_for_ally(a, 0.85 if healing else 0.8)
 	if spot != null:
 		return spot
-	if _enemy_champions_within(9.0) >= 1:
+	if not healing and _enemy_champions_within(9.0) >= 1:
 		# A fight is starting: at the feet of the ally nearest the enemy (they
 		# can use it soonest), else its own.
 		var front = null
@@ -3907,7 +3913,10 @@ func _try_grab_crate(hp_ratio: float) -> bool:
 				var ally_hp: float = u.hp / maxf(u.max_hp, 1.0)
 				if ally_hp >= 0.85 or ally_hp > hp_ratio + 0.1:
 					continue
-			if Game.flat_dist(u.global_position, c.global_position) < d:
+			var ally_distance := Game.flat_dist(u.global_position, c.global_position)
+			if not c.can_take(u) or (ally_distance > c.pickup_radius + u.radius and (u.is_rooted() or u.is_stunned())):
+				continue
+			if ally_distance < d:
 				nearer = true
 				break
 		if nearer or _in_enemy_tower_range(c.global_position, champ.radius + 0.5):

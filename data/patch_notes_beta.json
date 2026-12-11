@@ -68,7 +68,9 @@
 			"Network protocol 112: update the game and the server together.",
 			"Bots now step out of the Relay Leviathan's Wing Gust, Abyssal Dive and Void Slam.",
 			"Meridian bots now blink to an active Waypoint closer to home when retreating if the marker is outside enemy tower range.",
-			"Mirage bots can now place Oasis on a wounded ally under attack beyond the reach of a self-centered dome."
+			"Mirage bots can now place Oasis on a wounded ally under attack beyond the reach of a self-centered dome.",
+			"Capcom bots save healing crates for injured Voyagers. Allied bots can collect a crate when a closer teammate cannot reach it.",
+			"Orrery bots use Grand Orrery and Align to help teammates fighting in other lanes."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
