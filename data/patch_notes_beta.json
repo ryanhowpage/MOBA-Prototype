@@ -2,6 +2,11 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"Balance: Chorus's Patch Note heals for 105 (was 85), and Feedback deals 65 (was 55) and slows by 40% (was 35%).",
+			"Balance: Regolith's Ram Boost deals 75 (was 60) and Ore Plating shields for 140 (was 120).",
+			"Balance: Lodestar's Starline deals 85 (was 70).",
+			"Balance: Oort's Fling Shard deals 80 (was 70).",
+			"Balance: Magnetar's Repulse deals 70 (was 60).",
 			"The Siege Walker and the captured Salvage Hauler have their own minimap icons: a two-legged walker and a barge hull, in the owning team's color.",
 			"Moving Siege Walkers now update their minimap markers without resending the entire Ordnance strip.",
 			"Enemy Supply Pod announcements, whistles and flares now respect fog of war.",
