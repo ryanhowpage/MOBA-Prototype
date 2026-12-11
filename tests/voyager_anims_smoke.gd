@@ -19,11 +19,10 @@ extends Node
 const LIBRARY_PENDING := [
 	"accretor", "albedo", "astronaut", "ballast", "bloom", "breach", "capcom", "cinder",
 	"coil", "comet", "cordon", "corona", "corvid", "crucible", "drone_druid", "drydock",
-	"epoch", "equinox", "ferrite", "flashpoint", "glass", "goobler", "gyre", "hush", "ion",
-	"keel", "kessler", "kite", "lagrange", "lodestar", "magnetar", "meridian", "mirage",
-	"null", "oort", "parsec", "perihelion", "photon", "quasar", "redshift", "rime",
-	"rivet", "roche", "rover", "sable", "salvor", "shear", "solstice", "spall", "tachyon",
-	"umbra", "vela", "vesper", "vigil", "wane"
+	"epoch", "equinox", "ferrite", "flashpoint", "goobler", "gyre", "hush", "ion", "keel",
+	"lagrange", "lodestar", "magnetar", "meridian", "mirage", "null", "oort", "parsec",
+	"perihelion", "quasar", "redshift", "rime", "rivet", "roche", "rover", "sable",
+	"salvor", "shear", "spall", "tachyon", "umbra", "vela", "vesper", "vigil", "wane"
 ]
 
 ## Voyagers checked: every one with a model script and a data file, so a
