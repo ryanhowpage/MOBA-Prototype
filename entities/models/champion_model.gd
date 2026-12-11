@@ -503,17 +503,18 @@ func _ability_pose(spec: String) -> void:
 	var side := 1.0 if right else -1.0   # +1: the moving arm is on the right (-X).
 	match move:
 		"throw":
-			# Overhand throw: the arm winds up behind the head, whips forward.
-			var wind := ease01(t / 0.3)
-			var strike := ease01((t - 0.3) / 0.18)
+			# Overhand throw: a quick cock behind the head, then the whip
+			# forward lands as the shot leaves (casts are instant).
+			var wind := ease01(t / 0.08)
+			var strike := ease01((t - 0.08) / 0.18)
 			_arm(a, Vector3(lerpf(lerpf(-0.4, -2.7, wind), -1.25, strike), 0, -0.25 * side), w)
 			_arm(o, Vector3(-0.7, 0, 0.35 * side), w)
 			torso.rotation.y += (0.45 * wind - 0.75 * strike) * side * w
 			torso.rotation.x += (0.28 * strike - 0.1 * wind) * w
 		"thrust":
 			# Both palms drawn back, then shoved straight out.
-			var wind := ease01(t / 0.25)
-			var strike := ease01((t - 0.25) / 0.15)
+			var wind := ease01(t / 0.07)
+			var strike := ease01((t - 0.07) / 0.15)
 			var x := lerpf(lerpf(-0.3, 0.35, wind), -1.55, strike)
 			_arm(arm_l, Vector3(x, 0, lerpf(0.4, 0.1, strike)), w)
 			_arm(arm_r, Vector3(x, 0, -lerpf(0.4, 0.1, strike)), w)
@@ -522,8 +523,8 @@ func _ability_pose(spec: String) -> void:
 			leg_r.rotation.x += 0.25 * strike * w
 		"slam":
 			# Both arms hoisted overhead, then driven into the floor in a crouch.
-			var up := ease01(t * 2.4)
-			var down := ease01((t - 0.45) * 6.0)
+			var up := ease01(t / 0.12)
+			var down := ease01((t - 0.14) / 0.12)
 			var x := lerpf(lerpf(-0.5, -2.9, up), -0.7, down)
 			_arm(arm_l, Vector3(x, 0, 0.2), w)
 			_arm(arm_r, Vector3(x, 0, -0.2), w)
@@ -565,7 +566,8 @@ func _ability_pose(spec: String) -> void:
 				head.rotation.x -= 0.2 * w
 		"aim":
 			# Two-handed aim down the line, then the recoil kicks the arms up.
-			var kick := ease01((t - 0.3) / 0.1) * (1.0 - ease01((t - 0.45) / 0.3))
+			# The recoil kicks as the shot fires, at the cast.
+			var kick := ease01(t / 0.06) * (1.0 - ease01((t - 0.12) / 0.3))
 			_arm(a, Vector3(-1.55 - 0.45 * kick, 0, 0.05 * side), w)
 			_arm(o, Vector3(-1.45 - 0.4 * kick, 0, 0.4 * side), w)
 			torso.rotation.y += 0.2 * side * w
@@ -590,8 +592,8 @@ func _ability_pose(spec: String) -> void:
 			_arm(arm_r, Vector3(-2.4 * air - 0.3, 0, -0.5), w)
 		"stomp":
 			# One knee lifted high, then stamped down with the arms thrown out.
-			var lift := ease01(t / 0.28)
-			var stamp := ease01((t - 0.28) / 0.1)
+			var lift := ease01(t / 0.08)
+			var stamp := ease01((t - 0.08) / 0.08)
 			var leg: Node3D = leg_r if right else leg_l
 			leg.rotation.x -= 1.2 * lift * (1.0 - stamp) * w
 			leg.position.y += 0.2 * lift * (1.0 - stamp) * w
@@ -608,7 +610,7 @@ func _ability_pose(spec: String) -> void:
 			hips.position.y -= 0.08 * w
 		"pull":
 			# Reach out, grab, and haul back hard.
-			var reach := ease01(t / 0.3)
+			var reach := ease01(t / 0.1)
 			var haul := ease01((t - 0.3) / 0.18)
 			_arm(a, Vector3(lerpf(-1.75 * reach, 0.45, haul), 0, -0.1 * side), w)
 			_arm(o, Vector3(-0.5, 0, 0.4 * side), w)
@@ -618,8 +620,8 @@ func _ability_pose(spec: String) -> void:
 		"summon":
 			# Palms pressed down to the floor in a crouch, then drawn up as
 			# whatever it builds rises.
-			var down := ease01(t / 0.3)
-			var rise := ease01((t - 0.3) / 0.25)
+			var down := ease01(t / 0.12)
+			var rise := ease01((t - 0.15) / 0.25)
 			var x := lerpf(lerpf(-0.6, -0.8, down), -2.3, rise)
 			_arm(arm_l, Vector3(x, 0, 0.45), w)
 			_arm(arm_r, Vector3(x, 0, -0.45), w)
@@ -658,8 +660,8 @@ func _ability_pose(spec: String) -> void:
 			torso.rotation.x += 0.35 * fold * w
 		"uppercut":
 			# Drops low, then drives the fist up past the face.
-			var low := ease01(t / 0.22)
-			var up := ease01((t - 0.22) / 0.14)
+			var low := ease01(t / 0.08)
+			var up := ease01((t - 0.08) / 0.12)
 			_arm(a, Vector3(lerpf(0.3 * low, -2.6, up), 0, -0.15 * side), w)
 			_arm(o, Vector3(-0.9, 0, 0.3 * side), w)
 			hips.position.y += (0.12 * up - 0.2 * low * (1.0 - up)) * w

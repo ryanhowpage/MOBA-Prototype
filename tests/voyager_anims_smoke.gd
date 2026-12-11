@@ -30,6 +30,10 @@ func _start() -> void:
 		if f.ends_with(".gd") and f != "champion_model.gd" and ResourceLoader.exists("res://data/" + f.get_basename() + ".tres"):
 			ANIMATED.append(f.get_basename())
 	_check(ANIMATED.size() >= 33, "found %d Voyager models" % ANIMATED.size())
+	# Online, other players' casts are posed from the cast effect key.
+	for pair in [["ion:Q", "Q"], ["solstice:Q/night", "Q"], ["drone_druid:W2", "W"], ["drone_druid:R3", "R"],
+			["zerus:CQ", "CQ"], ["item:hexdrive", ""], ["spell:flash", ""], ["", ""]]:
+		_check(FxDirector.puppet_cast_key(pair[0]) == pair[1], "a puppet's cast effect %s poses key %s" % [pair[0], pair[1]])
 	for n in ANIMATED:
 		_test_model(n)
 	await _test_match()
