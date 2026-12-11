@@ -166,7 +166,7 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
-	if not champ.is_charging() and not champ.is_channeling() and _calldown_move():
+	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
 	if champ.is_charging():
 		var a: AbilityData = champ.abilities[champ.charging_key]
@@ -3278,7 +3278,7 @@ func _try_ward() -> bool:
 ## True if one of the team's own wards already sees `p`.
 func _ally_ward_near(p: Vector3, r := WARD_OVERLAP) -> bool:
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_ward and u.team == champ.team and not u is NullBuoy \
+		if is_instance_valid(u) and u.alive and u.is_ward and u.team == champ.team and not u is NullBuoy and not u is SupplyPod \
 				and Game.flat_dist(u.global_position, p) <= r:
 			return true
 	return false
