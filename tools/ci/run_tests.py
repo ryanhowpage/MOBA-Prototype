@@ -82,6 +82,11 @@ def bg(scene: str, *args: str) -> dict:
 # Online tests, from the "Start a server first, then run" notes at the top of
 # each test script. Name -> steps.
 ONLINE: dict[str, list[dict]] = {
+	"account_required_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
+	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
+	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
 	"server_smoke": [srv(SERVER), run(t("server_smoke"))],
 	"client_smoke": [srv(SERVER), run(t("client_smoke"), "--champion=res://data/beepis.tres")],
 	"combat_text_online_smoke": [srv(SERVER), run(t("combat_text_online_smoke"))],
