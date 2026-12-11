@@ -1914,6 +1914,11 @@ func refund_cooldown_share(a: AbilityData, share: float) -> void:
 		cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * share)
 
 
+## Casts this match by key ("Q".."R"; a recast adds "<key>+"). Bot sims
+## report it per Voyager to spot spells bots never or rarely use.
+var cast_counts := {}
+
+
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
@@ -1927,6 +1932,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_attack()
 			_notify_cast(key, a, target_point)
 		_record_cast_order(target_point, a)
+		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -2087,6 +2093,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 
 func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
+	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
 		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
 		if a.brood_slot > 0:
