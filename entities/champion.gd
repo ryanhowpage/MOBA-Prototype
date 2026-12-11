@@ -195,7 +195,6 @@ var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
 ## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
-var buff_stats := {}
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
@@ -3356,7 +3355,6 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
-	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	ForgeRules.get_rules().add_bonuses(self, b)

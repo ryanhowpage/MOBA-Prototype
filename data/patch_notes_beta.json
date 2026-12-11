@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
+      "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
+      "Bot fix: a jungle bot no longer gives up on a Prism Koi that flees into the river brush by mid; it checks where the fish vanished first.",
       "Relay Prime: vision gas now fills the jungle entryways off the top and bottom lanes, filling each wall gap flush from wall to wall. The old gas patches deeper in by those entryways, and the gas by the outer Jammer spots, are gone.",
       "Ability icons: redrew 14 icons that didn't show what the ability does: Accretor's Gather and Roll, Bivouac's Patch, Bulkhead's Seal Off, Pressure Leak and Decompression, Breach's Breaching Charge, Vigil's Breakwater, Null's Void Cut, Astronaut's Safety Tether, Lagrange's Lock Point, Monolith's Gravity Hook, Equinox's Balance Cut and The Drone Druid's Bombard.",
       "Ability icons: Accretor's Gather and Roll now show the kinetic damage badge (they showed energy), and Bivouac's Bounce, Epoch's Leap Second, Hush's Signal Jump, Meridian's Waypoint and Kessler's Cascade now show their missing energy badge.",
@@ -10,7 +12,7 @@
       "Renamed 57 talents that shared a name with another Voyager's ability, talent or bond, or used a Voyager's name (for example, Accretor's Long Haul talent is now Hard Set, since Beepis's ultimate is Long Haul). What each talent does is unchanged.",
       "Balance: Voyager respawn timers are longer: 6 s + 2.5 s per level (was 4 s + 1.5 s), so 8.5 s at level 1 and 51 s at level 18 (was 5.5 s and 31 s). The Spire: 4 s + 1.7 s per level (was 3 s + 1 s).",
       "New: Tutorial (Main menu > Play): a short guided offline lesson with 8 beginner-friendly Voyagers, one per class. It never opens on its own.",
-      "New: In Relay Prime 5v5, captains place a Jammer during Voyager Select. From 8:30, capture the enemy Jammer to unlock Team Calldowns and earn 50 gold per teammate.",
+      "New: In Relay Prime 5v5, captains place a Jammer during Voyager Select. From 8:30, capture the enemy Jammer to unlock Team Ordnance and earn 50 gold per teammate.",
       "New: Jammer pick in Voyager select (5v5 Relay Prime). After the last Voyager locks, your team's captain has 15 s to place the team's Jammer on one of five spots on your half, by clicking the map or a spot card or pressing 1 to 5, then Enter. No pick in time places it at random. Teammates see the captain's choice live and can click a spot to ping it, and the enemy's spot stays hidden until 8:30. Spectators see both captains' picks live, with Fog Of War buttons (Off, Blue View, Red View).",
       "New: Relay Prime's four big rocks around mid are now loops around a pillar, with four ways in: from mid lane by the tier 1 tower, from the river, and from two jungle paths. Each loop holds a Repair Node: walk over it to restore 15% of your max health and mana (lights at 3:00, relights 90 s after use; not used up at full health and mana). A strip of brush now runs across the river on each side of the mid crossing. Network protocol 110: update the game and the server together.",
       "Multiplayer matches no longer show tower attack range rings; offline games keep them.",

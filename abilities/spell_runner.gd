@@ -184,7 +184,7 @@ static func transit_destination(caster, point: Vector3):
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.team == caster.team):
 			continue
-		if not (u is Tower or u.is_ward):
+		if not (u is Tower or u.is_ward) or u is SupplyPod:
 			continue
 		var d: float = Game.flat_dist(point, u.global_position)
 		if d < best_d:

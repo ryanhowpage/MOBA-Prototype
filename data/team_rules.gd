@@ -89,12 +89,18 @@ extends Resource
 @export var beacon_sight := 16.0
 @export var beacon_hp := 400.0
 
-@export_group("Team buffs")
-## Every team buff (data/team_buffs/) costs this much, pool gold first.
-@export var buff_cost := 400
-## After a buff ends, that same buff can't be bought again for this long.
-## Only one buff per team runs at a time either way.
-@export var buff_cooldown := 180.0
+@export_group("Ordnance")
+@export var impact_shake_range := 15.0
+@export var rail_bot_min_targets := 2
+@export var recon_bot_min_unseen := 3
+@export var pod_bot_min_allies := 2
+@export var calldown_fight_range := 10.0
+@export var pod_bot_injured := 0.5
+@export var pod_bot_collect := 0.7
+@export var pod_bot_seek_range := 10.0
+@export var rail_bot_execute := 0.4
+@export var recon_bot_unseen := 20.0
+@export var calldown_lockout := 20.0
 
 @export_group("Objective warnings")
 ## Every team gets a feed line this many seconds before a Salvage drone pack

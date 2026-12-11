@@ -346,6 +346,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		if systems:
 			var ts := TeamSystems.new()
 			ts.jammers_enabled = JammerRules.enabled(Game.map_id, size, Game.team_count)
+			ts.team_size = size
 			ts.rules = TEAM_RULES
 			add_child(ts)
 			Game.team_systems = ts

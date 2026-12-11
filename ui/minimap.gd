@@ -31,6 +31,7 @@ signal world_clicked(p)
 signal move_ordered(p, fresh)
 ## Set while the player is picking a teleport destination: lights them up.
 var show_teleports := false
+var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
 var _dragging_camera := false
@@ -62,6 +63,10 @@ func _process(delta: float) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var p := from_map(_inside(event.position))
+		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
+			calldown_click.call(p, event.button_index == MOUSE_BUTTON_RIGHT)
+			accept_event()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				world_clicked.emit(p)
@@ -142,6 +147,8 @@ func _team_color(t: int) -> Color:
 
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
+	if u is SiegeWalker or u.has_meta("siege_walker"):
+		return true
 	if u is Champion and u.hidden_in_peak_drop():
 		return false
 	if champ == null or not is_instance_valid(champ):
@@ -259,6 +266,8 @@ func _draw() -> void:
 		if u.is_champion or u is Decoy:
 			champs.append(u)
 			continue
+		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
+			continue
 		if not _visible(u) or u.is_monster:
 			continue
 		var p := to_map(u.global_position)
@@ -280,6 +289,10 @@ func _draw() -> void:
 			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
 		else:
 			draw_circle(p, 2.2, col.lightened(0.15))
+
+	if champ is NetChampion:
+		for walker in champ.team_buffs.get("walkers", []):
+			_diamond(to_map(walker.pos), 5.0, _team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
 	for g in LastSeen.ghosts:

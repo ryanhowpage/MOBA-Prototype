@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1_buff")
-id = "relay_sweep"
-display_name = "Relay Sweep"
-description = "Information: reveals the whole map for 8 s and shows enemy wards for 60 s."
-order = 2
-effect = "sweep"
-duration = 60.0
+id = "recon_satellite"
+display_name = "Recon Satellite"
+description = "Reveal enemy Voyagers as the scan crosses the map."
+order = 0
+cost = 300
 color = Color(0.55, 1, 0.6, 1)
-reveal_seconds = 8.0
+sweep_seconds = 3.0
+reveal_seconds = 10.0
 ward_reveal_seconds = 60.0

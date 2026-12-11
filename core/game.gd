@@ -812,7 +812,7 @@ func end_match(winner_team: int) -> void:
 
 func _on_unit_died(u, killer) -> void:
 	# Online clients only replay deaths for the kill feed; the server pays rewards.
-	if u.puppet:
+	if u.puppet or u is SupplyPod:
 		return
 	var killer_champ = null
 	# A pet's kills count for its owner.
@@ -981,10 +981,10 @@ func _setup_input() -> void:
 	# Hold for the ping wheel, tap for a quick ping (core/pings.gd).
 	_add_key("ping", KEY_V)
 	_add_key("base_teleport", KEY_T)
-	_add_key("team_buff_1", KEY_F5)
-	_add_key("team_buff_2", KEY_F6)
-	_add_key("team_buff_3", KEY_F7)
-	_add_key("team_buff_4", KEY_F8)
+	for i in 4:
+		var action := "team_buff_%d" % (i + 1)
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 	_add_key("relic_active", KEY_8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
