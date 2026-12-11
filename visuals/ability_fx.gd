@@ -126,6 +126,8 @@ const MOTIFS := {
 	# and floaty, streaming off rather than falling.
 	# Hawser: braided cable links flicked off the line, steel-cyan sparks.
 	"cable": {"tex": "link", "tex2": "slash", "g": Vector3(0, -3, 0), "size": 0.12, "life": 0.55, "speed": 3.6, "spin": true, "damping": 2.0},
+	# Coupler: heavy chain links shaken loose, lime sparks and rust grit.
+	"chain": {"tex": "link", "tex2": "spark", "g": Vector3(0, -6, 0), "size": 0.16, "life": 0.7, "speed": 3.0, "spin": true, "damping": 1.6},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 }
 
@@ -241,6 +243,9 @@ static func cast(ev: Dictionary) -> void:
 		return
 	# Hawser's Whipcrack, Belay and Hard Over draw their own (visuals/hawser_fx.gd).
 	if HawserFx.is_hawser(u) and HawserFx.cast(ev, u, rec):
+		return
+	# Coupler's Buffer and Runaway Train draw their own (visuals/coupler_fx.gd).
+	if CouplerFx.is_coupler(u) and CouplerFx.cast(ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -487,6 +492,9 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.
 	if HawserFx.on_passive(ev, u):
+		return
+	# Coupler's Slack pulses, Drawbar pulls and Runaway Train grabs/impacts.
+	if CouplerFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

@@ -168,6 +168,7 @@ const SPELL_SOUNDS := {
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
 	# Hawser (her own <id>_q/w/e/r files play first).
 	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
+	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
 	# Stowaway (her own <id>_q/w/e/r files play first).
 	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).

@@ -1995,3 +1995,53 @@ GLYPHS.update({
   + DOT(104, 30, 7, "ACC") + DOT(112, 52, 7, "ACC")
   + L('<path d="M86,40 L98,33 M92,58 L104,54"/>', 2.4, "ACC"),
 })
+
+# Coupler: Halcyon freight tug. Chain links and coupling claws (WHT), lime glow (ACC).
+def CHAIN(x1, y1, x2, y2, n, w=3, col="WHT", rx=7, ry=4):  # n oval links along a line, alternating flat/edge-on
+    import math
+    a = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    out = ""
+    for i in range(n):
+        t = (i + 0.5) / n
+        cx, cy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+        r2 = ry if i % 2 == 0 else ry * 0.35
+        out += f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx}" ry="{r2:.1f}" transform="rotate({a:.1f} {cx:.1f} {cy:.1f})"/>'
+    return L(out, w, col)
+def CLAW(cx, cy, s=1.0):  # an open coupling knuckle facing right
+    p = lambda x, y: f"{cx + x * s:.1f},{cy + y * s:.1f}"
+    return S(f'<path d="M{p(-12,-10)} L{p(4,-10)} L{p(14,-18)} L{p(18,-12)} L{p(8,-2)} L{p(8,2)} L{p(18,12)} L{p(14,18)} L{p(4,10)} L{p(-12,10)} Z"/>', 3)
+GLYPHS.update({
+# Slack: two enemy rings linked by a chain, the far one lit as an effect jumps across.
+"coupler_passive":
+  RING(36, 76, 15, 3.5, "WHT") + RING(92, 52, 15, 3.5, "ACC") + HALO(92, 52, 20)
+  + CHAIN(50, 70, 78, 58, 3, 3, "WHT")
+  + L('<path d="M86,30 L82,22 M104,36 L112,30 M110,58 L118,60"/>', 2.4, "ACC")
+  + DOT(92, 52, 4, "ACC"),
+# Hitch Chain: a coupling claw flung out on its chain, a second link line trailing to another target.
+"coupler_q":
+  CHAIN(14, 112, 64, 62, 5, 3, "WHT")
+  + CLAW(76, 50, 1.0).replace("<path", '<path transform="rotate(-45 76 50)"')
+  + L('<path d="M92,36 Q106,50 104,64"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"')
+  + RING(104, 74, 8, 3, "ACC"),
+# Buffer: a rail buffer plate on its spring rod, with a shield arc in front.
+"coupler_w":
+  S('<path d="M22,50 L44,50 L44,78 L22,78 Z"/>', 3)
+  + L('<path d="M44,58 L58,58 M44,70 L58,70 M50,58 l3,4 l-3,4 l3,4"/>', 2.6, "WHT")
+  + S('<ellipse cx="66" cy="64" rx="8" ry="22"/>', 3.5)
+  + L('<path d="M86,28 Q112,64 86,100"/>', 5, "ACC") + L('<path d="M98,34 Q120,64 98,94"/>', 2, "ACC")
+  + DOT(66, 64, 3.5),
+# Drawbar: a drawbar locking two cars together, arrows pulling both ends in.
+"coupler_e":
+  S('<path d="M10,44 L38,44 L38,84 L10,84 Z"/>', 3) + S('<path d="M90,44 L118,44 L118,84 L90,84 Z"/>', 3)
+  + L('<path d="M38,64 L90,64"/>', 6, "WHT") + RING(48, 64, 6, 3, "ACC") + RING(80, 64, 6, 3, "ACC")
+  + arrow(30, 28, 54, 28, 3, "ACC", 8) + arrow(98, 28, 74, 28, 3, "ACC", 8)
+  + L('<path d="M14,100 L114,100"/>', 2, "ACC"),
+# Runaway Train: a locomotive front charging at you, headlight blazing, track rails underneath.
+"coupler_r":
+  HALO(64, 50, 30)
+  + S('<path d="M34,96 L34,46 Q34,26 64,26 Q94,26 94,46 L94,96 Z"/>', 3.5)
+  + RING(64, 50, 11, 4, "ACC") + DOT(64, 50, 5)
+  + L('<path d="M42,76 L86,76 M46,86 L82,86"/>', 2.4, "WHT")
+  + L('<path d="M24,118 L44,98 M104,118 L84,98 M30,110 L98,110"/>', 2.6, "ACC")
+  + L('<path d="M14,42 L24,46 M114,42 L104,46 M18,60 L28,60 M110,60 L100,60"/>', 2.4, "WHT"),
+})
