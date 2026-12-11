@@ -324,10 +324,11 @@ func take_one(slot: int) -> void:
 
 
 func clear_slot(slot: int) -> void:
-	_stop_shroud_heal()
 	var it := get_slot(slot)
 	if it == null:
 		return
+	if it.effect == "shroud_heal":
+		_stop_shroud_heal()
 	if it.effect == "utility_quest":
 		quest_gold = 0.0
 	if slot == WARD_SLOT:
@@ -382,7 +383,6 @@ func can_undo() -> bool:
 ## Reverts the newest buy or sell: items back as they were, gold refunded or
 ## repaid. Refused when the gold to pay back is no longer there.
 func undo_last() -> bool:
-	_stop_shroud_heal()
 	if not can_undo():
 		return false
 	var snap: Dictionary = _undo.pop_back()
