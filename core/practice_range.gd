@@ -67,10 +67,10 @@ func _start_match() -> void:
 	Game.world = self
 	Game.team_count = 2
 	Game.practice = self
-	var loading := _show_loading("Practice Range")
+	var loading := _show_loading(_range_title())
 	var rows := [[Game.picked_champion]]
 	loading.lineups(rows)
-	if not await loading.step(8, "Preparing Practice Range"):
+	if not await loading.step(8, "Preparing " + _range_title()):
 		return
 	FxDirector.attach(self)
 	CombatText.attach(self)
@@ -81,7 +81,6 @@ func _start_match() -> void:
 	if not await loading.step(54, "Preparing Training Dummies"):
 		return
 
-	last_pick = Game.picked_champion
 	player = _spawn_champion(Game.picked_champion, Game.TEAM_BLUE)
 	player.is_player = true
 	player.player_name = PlayerProfile.player_name()
@@ -90,8 +89,7 @@ func _start_match() -> void:
 	Game.player = player
 	meter.tracked = player
 
-	for k in TrainingDummy.NAMES.size():
-		_spawn_dummy(k, (k - (TrainingDummy.NAMES.size() - 1) * 0.5) * DUMMY_SPACING)
+	_prepare_targets()
 
 	var cam := CameraRig.new()
 	cam.follow = player
@@ -114,6 +112,26 @@ func _start_match() -> void:
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 
+	_prepare_session(hud)
+	if not await loading.warm(rows):
+		return
+	_finish_loading(loading)
+	_started = true
+	# Settings (Esc) shows Leave Match and Quit To Desktop here too.
+	add_to_group(AudioSettings.LEAVE_GROUP)
+
+
+func _range_title() -> String:
+	return "Practice Range"
+
+
+func _prepare_targets() -> void:
+	for k in TrainingDummy.NAMES.size():
+		_spawn_dummy(k, (k - (TrainingDummy.NAMES.size() - 1) * 0.5) * DUMMY_SPACING)
+
+
+func _prepare_session(_hud: Hud) -> void:
+	last_pick = Game.picked_champion
 	# Put back what the last reload carried.
 	_raise_to(player, level)
 	_restore_items()
@@ -125,12 +143,6 @@ func _start_match() -> void:
 	panel = PracticePanel.new()
 	panel.practice = self
 	add_child(panel)
-	if not await loading.warm(rows):
-		return
-	_finish_loading(loading)
-	_started = true
-	# Settings (Esc) shows Leave Match and Quit To Desktop here too.
-	add_to_group(AudioSettings.LEAVE_GROUP)
 
 
 ## The deck: the Spire's nebula floor and center strip, a docking pad at

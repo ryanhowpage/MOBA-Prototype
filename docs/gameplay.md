@@ -40,6 +40,8 @@ On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 15
 
 Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 
+Offline games show a ring around each tower marking its attack range. In online matches the ring is hidden for players and spectators.
+
 When a rebuilt tower becomes solid, living mobile units overlapping its footprint move clear immediately. Units undergoing knockback and Voyagers mid-dash or mid-jump finish their forced movement normally.
 
 Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../data/map)
