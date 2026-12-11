@@ -169,7 +169,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["n"] = int(info.stacks)
 			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
 			# Residue: "decay" marks a stack fading, which plays no gain sound.
-			for k in ["n", "dur", "r", "mult", "decay", "wall"]:
+			# Geyser's Crackline: where the line starts ("sx", "sz").
+			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.

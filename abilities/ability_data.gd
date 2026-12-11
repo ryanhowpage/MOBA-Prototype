@@ -637,6 +637,9 @@ extends Resource
 ## The stun is a knock-up: hit enemies are thrown into the air for
 ## stun_duration (it acts as a stun and shows as airborne). Keel's Anchor Drop.
 @export var geyser_landing_knockup := 0.0
+## Geyser's Crackline and Cryovolcano: the knock-up each eruption applies
+## (through GeyserKit's caps, not the generic stun).
+@export var geyser_knockup := 0.0
 @export var knockup := false
 ## ally_shield: the caster also dashes to the chosen ally at `speed` (Keel's
 ## Brace), and the target can be an allied minion as well as a Voyager. A

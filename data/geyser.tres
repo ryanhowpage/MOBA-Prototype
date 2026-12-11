@@ -23,6 +23,7 @@ cast_range = 8
 kit_text = "After one second the line erupts, knocking enemies up for 0.75 s."
 width = 1.5
 delay = 1
+geyser_knockup = 0.75
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -82,6 +83,7 @@ cast_range = 8
 kit_text = "Three rings erupt from the centre outward. Each hits its own band and can knock an enemy up for 0.5 s."
 radius = 6
 delay = 0.5
+geyser_knockup = 0.5
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
@@ -94,6 +96,11 @@ crust_cap_s = 6
 ring_cap = 2
 window_s = 4
 window_max_s = 2
+crust_damage = 30.0
+crust_damage_per_level = 3.0
+crust_bonus_hp = 0.03
+crust_radius = 1.5
+crust_knockup = 0.5
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")

@@ -108,6 +108,12 @@ func test_mantle() -> void:
 	check(c.shield == 88 and cracks.size() == 1 and cracks[0].pos == c.position, "mantle shield and crack origin")
 	step(1)
 	check(a.hp == a.max_hp - 16 and b.hp == b.max_hp, "one scald within two metres")
+	# Riding Blowhole's jet (stasis): the mantle holds and doesn't scald.
+	c.stasis_time = 1.0
+	var held: float = c.geyser.mantle_left
+	step(1)
+	check(a.hp == a.max_hp - 16 and is_equal_approx(c.geyser.mantle_left, held), "mantle pauses while airborne")
+	c.stasis_time = 0.0
 	c.shield = 0
 	step(1)
 	check(a.hp == a.max_hp - 16 and c.geyser.mantle_left == 0, "broken mantle stops scalding")
@@ -200,7 +206,7 @@ func test_replication() -> void:
 	cast("W")
 	cast("E")
 	var state := net._geyser_state(c.team)
-	check(state.hulls[41][0] == 3 and state.hulls[41][1] == 0.75 and state.lines.size() == 1, "snapshot includes mantle, airborne and line warning")
+	check(state.hulls[41][0] == 3 and state.hulls[41][1] == 0.75 and not state.has("lines"), "snapshot includes mantle and airborne; Crackline's line rides the fx events")
 	var replica := champ("geyser", c.team)
 	replica.puppet = true
 	client._units = {41: replica}

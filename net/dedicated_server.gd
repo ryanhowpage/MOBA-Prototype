@@ -2795,18 +2795,17 @@ func _brood_state(team: int) -> Dictionary:
 
 ## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
 ## the per-view kit snapshot, alongside its tether endpoints and expiry.
+## Crackline's warning line reaches clients through the kit's fx events
+## (GeyserFx), filtered by vision like any other event, so only the Steam
+## Mantle / Blowhole timers ride here.
 func _geyser_state(team: int) -> Dictionary:
 	var hulls := {}
-	var lines := []
 	for c in Game.units:
 		if not is_instance_valid(c) or not c.is_champion or c.geyser == null or not c.alive:
 			continue
 		if team < 0 or c.team == team or Game.can_see(team, c):
 			hulls[_id_of(c)] = [c.geyser.mantle_left, c.jump_time]
-		for e in c.geyser.pending:
-			if e.kind == "line":
-				lines.append([e.start, e.pos, e.due, e.ability.width])
-	return {"hulls": hulls, "lines": lines}
+	return {"hulls": hulls}
 
 
 func _hawser_state(team: int) -> Dictionary:

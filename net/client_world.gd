@@ -1772,8 +1772,6 @@ func _apply_broods(states: Dictionary) -> void:
 			u.druid_claim_owner = _units.get(row[4])
 
 
-var _geyser_lines: Array = []
-
 func _apply_geyser(state: Dictionary) -> void:
 	for id in _units:
 		var c = _units[id]
@@ -1781,10 +1779,6 @@ func _apply_geyser(state: Dictionary) -> void:
 			var hull: Array = state.hulls.get(id, [0.0, 0.0])
 			c.geyser.mantle_left = hull[0]
 			c.jump_time = hull[1]
-	for line in state.lines:
-		if not _geyser_lines.has(line) and AbilityFx.enabled() and line[2] > Game.match_time:
-			AbilityFx.beam(line[0] + Vector3.UP * 0.04, line[1] + Vector3.UP * 0.04, Color("8FE9FF"), line[2] - Game.match_time, line[3] * 0.5)
-	_geyser_lines = state.lines
 
 
 func _apply_hawser(states: Dictionary) -> void:

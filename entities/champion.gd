@@ -3007,7 +3007,8 @@ func _tick_long_jump(delta: float) -> void:
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
-	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
+	# Geyser's Blowhole lands with its own "land" effect (GeyserKit.landed).
+	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")

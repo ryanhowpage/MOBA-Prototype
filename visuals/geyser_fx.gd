@@ -48,6 +48,16 @@ static func _ground(ev: Dictionary, u) -> Vector3:
 	return Vector3.ZERO
 
 
+## Crackline's start: the kit sends it ("sx", "sz"); else where Geyser
+## stands; else (unseen caster) the far end, so nothing stretches across the map.
+static func _line_start(ev: Dictionary, u, at: Vector3) -> Vector3:
+	if ev.has("sx") and ev.has("sz"):
+		return Vector3(float(ev.sx), 0.0, float(ev.sz))
+	if AbilityFx._ok(u):
+		return _ground({}, u)
+	return at
+
+
 static func _rng(at: Vector3) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(Vector2i(roundi(at.x * 10.0), roundi(at.z * 10.0)))
@@ -129,12 +139,12 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		"erupt":
 			erupt(at, float(ev.get("r", CRACK_R)), rec, 1.0)
 		"line":
-			var from := _ground({}, u)
+			var from := _line_start(ev, u, at)
 			if AbilityFx._ok(u):
 				_lines[u.get_instance_id()] = {"to": at, "from": from}
 			crackline(from, at, float(ev.get("r", LINE_WIDTH)), float(ev.get("dur", LINE_DELAY)), rec)
 		"line_erupt":
-			var from := _ground({}, u)
+			var from := _line_start(ev, u, at)
 			if AbilityFx._ok(u):
 				var saved: Dictionary = _lines.get(u.get_instance_id(), {})
 				if not saved.is_empty() and Vector2(saved.to.x - at.x, saved.to.z - at.z).length() < 0.6:

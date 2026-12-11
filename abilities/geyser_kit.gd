@@ -61,16 +61,16 @@ func warning(c, pos: Vector3, radius: float, delay: float, style: String) -> voi
 	var area := AreaEffect.new()
 	area.setup(c, 0.0, radius, delay)
 	area.visual_only = true
-	area.show_all = true
 	area.fx_style = style
 	area.position = pos
 	Game.world.add_child(area)
 
 func crack(c, pos: Vector3) -> void:
 	var delay: float = c.passive_value("crack_delay")
-	warning(c, pos, 1.5, delay, "passive:geyser")
+	var r: float = c.data.passive.crust_radius
+	warning(c, pos, r, delay, "passive:geyser")
 	queue_event("crust", delay, pos)
-	fx(c, "crack", pos, {"dur": delay, "r": 1.5})
+	fx(c, "crack", pos, {"dur": delay, "r": r})
 
 func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 	var origin: Vector3 = c.global_position
@@ -80,7 +80,7 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 		"crackline":
 			pos = origin + dir * a.cast_range
 			queue_event("line", a.delay, pos, {"start": origin, "ability": a})
-			fx(c, "line", pos, {"dur": a.delay, "r": a.width})
+			fx(c, "line", pos, {"dur": a.delay, "r": a.width, "sx": origin.x, "sz": origin.z})
 		"steam_mantle":
 			pos = origin
 			mantle_left = a.duration
@@ -122,7 +122,11 @@ func damage(c, u, a: AbilityData, mult := 1.0) -> void:
 	AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * mult, a)
 
 func tick(c, delta: float) -> void:
-	if mantle_left > 0.0:
+	# Steam Mantle holds while he rides Blowhole's jet (stasis freezes the
+	# shield's timer too); placed eruptions below still go off on time.
+	if mantle_left > 0.0 and (c.in_stasis() or c.jump_time > 0.0):
+		pass
+	elif mantle_left > 0.0:
 		if c.shield <= 0.0:
 			mantle_left = 0.0
 		else:
@@ -145,12 +149,13 @@ func resolve(c, event: Dictionary) -> void:
 	var a: AbilityData = event.get("ability")
 	match event.kind:
 		"crust":
-			fx(c, "erupt", pos, {"r": 1.5})
-			for u in nearby(c, pos, 1.5):
-				u.take_damage(30.0 + 3.0 * c.level + 0.03 * c.bonus_health(), c, Unit.DMG_ENERGY)
-				try_knockup(c, u, 0.5, "crust")
+			var p = c.data.passive
+			fx(c, "erupt", pos, {"r": p.crust_radius})
+			for u in nearby(c, pos, p.crust_radius):
+				u.take_damage(p.crust_damage + p.crust_damage_per_level * c.level + p.crust_bonus_hp * c.bonus_health(), c, Unit.DMG_ENERGY)
+				try_knockup(c, u, p.crust_knockup, "crust")
 		"line":
-			fx(c, "line_erupt", pos, {"r": a.width})
+			fx(c, "line_erupt", pos, {"r": a.width, "sx": event.start.x, "sz": event.start.z})
 			var axis: Vector3 = event.start.direction_to(pos)
 			for u in nearby(c, event.start, a.cast_range + a.width):
 				var p: Vector3 = u.global_position
@@ -158,7 +163,7 @@ func resolve(c, event: Dictionary) -> void:
 				var along := axis.dot(p - Vector3(event.start))
 				if along >= 0.0 and along <= a.cast_range and p.distance_to(event.start + axis * along) <= a.width * 0.5:
 					damage(c, u, a)
-					try_knockup(c, u, 0.75, "line")
+					try_knockup(c, u, a.geyser_knockup, "line")
 		"ring":
 			var i: int = event.i
 			var r0 := (i - 1) * a.radius / 3.0
@@ -167,6 +172,6 @@ func resolve(c, event: Dictionary) -> void:
 			for u in nearby(c, pos, r1):
 				if i == 1 or Game.flat_dist(u.global_position, pos) > r0:
 					damage(c, u, a)
-					try_knockup(c, u, 0.5, "ring", event.hits)
+					try_knockup(c, u, a.geyser_knockup, "ring", event.hits)
 				if i == 3 and a.field_slow_pct > 0.0:
 					u.apply_slow(a.field_slow_pct, a.slow_field_duration)
