@@ -176,7 +176,7 @@ func in_gust(u) -> bool:
 	var d := to.length()
 	if d > rules.beast_gust_range + u.radius:
 		return false
-	if d <= radius + u.radius:
+	if d <= u.radius + 0.3:
 		return true
 	return rad_to_deg(_move_dir.angle_to(to / d)) <= rules.beast_gust_angle * 0.5
 
@@ -222,11 +222,14 @@ func _finish_move() -> void:
 				if d > far:
 					far = d
 					spot = f.global_position
-			_move_at = Vector3(spot.x, 0.0, spot.z)
+			# Clear of rocks for its own size, so it surfaces on the ring.
+			_move_at = Game.push_out_of_rocks(Vector3(spot.x, 0.0, spot.z), radius, home)
+			_move_at.y = 0.0
 			_begin_move("dive", rules.beast_dive_windup)
 			Game.emit_fx("npc_move", self, _move_at, {"mv": "dive", "dur": rules.beast_dive_windup, "r": rules.beast_dive_radius})
 		"dive":
-			global_position = Vector3(_move_at.x, global_position.y, _move_at.z)
+			# A teleport, so online puppets snap there instead of gliding.
+			teleport_to(Vector3(_move_at.x, global_position.y, _move_at.z))
 			targetable = true
 			for f in _fighters():
 				if Game.flat_dist(f.global_position, _move_at) <= rules.beast_dive_radius + f.radius:

@@ -20,7 +20,7 @@ static func move(ev: Dictionary) -> void:
 	var mv := str(ev.get("mv", ""))
 	var dur := float(ev.get("dur", 1.0))
 	var at := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-	var seen := FxDirector._beast_slam_seen(ev)
+	var seen := seen_point(u, at)
 	match mv:
 		"hauler_slam":
 			if seen:
@@ -43,7 +43,7 @@ static func impact(ev: Dictionary) -> void:
 	var u = ev.get("unit")
 	var mv := str(ev.get("mv", ""))
 	var at := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
-	var seen := FxDirector._beast_slam_seen(ev)
+	var seen := seen_point(u, at)
 	var a := MonsterAnim.of(u)
 	match mv:
 		"hauler_slam":
@@ -67,6 +67,12 @@ static func impact(ev: Dictionary) -> void:
 				NpcFx.death(Game.world, at, "relay_beast", DarkRelay.NEBULA, 1.2)
 	if a != null and a.has_method("impact"):
 		a.impact(mv)
+
+
+## True when the viewer's team (offline the player's, online the client's,
+## or a team-fog spectator's) can see spot `at`, or `u` is its own unit.
+static func seen_point(u, at: Vector3) -> bool:
+	return RecallFx._seen_point(u, at)
 
 
 ## A flat warning disc on the ground at `at` for `dur` seconds.

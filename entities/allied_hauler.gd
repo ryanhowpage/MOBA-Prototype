@@ -39,3 +39,16 @@ func play_strike() -> void:
 	var a := MonsterAnim.of(self)
 	if a != null:
 		a.strike()
+
+
+## Visual only: the drone's death burst and collapse (HaulerAnim), shown
+## once. Online the server's "creep_died" event calls this too.
+func show_death() -> void:
+	if _death_shown or not Game.presentation:
+		return
+	_death_shown = true
+	var world := get_parent()
+	NpcFx.death(world, global_position, "salvage", team_color, radius)
+	var a := MonsterAnim.of(self)
+	if a != null and world != null and is_visible_in_tree():
+		a.die_in(world)

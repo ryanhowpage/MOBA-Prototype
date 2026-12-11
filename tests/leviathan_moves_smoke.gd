@@ -61,6 +61,8 @@ func _run() -> void:
 	beast._think(rules.beast_gust_windup)
 	_check(me.hp < hp_me and me.knocked and foe.hp == hp_foe, "the gust hits and knocks back only inside the cone")
 	_check(seen[-1].get("e") == "npc_impact" and seen[-1].get("mv") == "gust", "the gust sends its impact")
+	_teleport(foe, beast.home + Vector3(0, 0, -2.0))
+	_check(not beast.in_gust(foe), "a Voyager right behind the Leviathan is outside the gust cone")
 	_teleport(me, beast.home + Vector3(0, 0, 3))
 	me.knocked = false
 
@@ -75,7 +77,9 @@ func _run() -> void:
 	beast._think(rules.beast_dive_hidden - rules.beast_dive_windup + 0.01)
 	_check(beast._move == "dive" and seen[-1].get("mv") == "dive" and is_equal_approx(float(seen[-1].get("x", 0.0)), foe.global_position.x), "the warning ring shows under the farthest fighter")
 	var hp_far := foe.hp
+	var parity := beast.teleport_parity
 	beast._think(rules.beast_dive_windup + 0.01)
+	_check(beast.teleport_parity != parity, "it teleports up (online puppets snap to the ring)")
 	_check(beast.targetable and foe.hp < hp_far and foe.is_stunned() and Game.flat_dist(beast.global_position, foe.global_position) < 0.5, "it bursts up there with damage and a knockup")
 	beast._think(0.01)
 	_check(beast._move != "dive_sink", "the dive happens only once")
@@ -102,4 +106,8 @@ func _run() -> void:
 	Game.fx.disconnect(grab2)
 	_check(impacts == ["hauler_slam"], "a captured Hauler's slam sends its impact event")
 	_check(ship.get_child(ship.get_child_count() - 1).get_node_or_null("MonsterAnim") is HaulerAnim or MonsterAnim.of(ship) is HaulerAnim, "a captured Hauler animates its slam")
+	Game.presentation = true
+	var world_children := Game.world.get_child_count()
+	ship.show_death()
+	_check(Game.world.get_child_count() > world_children, "a captured Hauler's death plays its burst and drone collapse")
 	ship.queue_free()

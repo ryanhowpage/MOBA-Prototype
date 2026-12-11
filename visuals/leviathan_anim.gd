@@ -43,6 +43,8 @@ func move(mv: String, dur: float) -> void:
 		return
 	if _dying >= 0.0 or _rig == null:
 		return
+	if mv != "dive":
+		_rig.visible = true
 	_move = mv
 	_move_start = _t
 	_move_dur = maxf(dur, 0.05)
