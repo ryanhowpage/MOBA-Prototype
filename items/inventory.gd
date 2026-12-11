@@ -324,6 +324,7 @@ func take_one(slot: int) -> void:
 
 
 func clear_slot(slot: int) -> void:
+	_stop_shroud_heal()
 	var it := get_slot(slot)
 	if it == null:
 		return
@@ -381,6 +382,7 @@ func can_undo() -> bool:
 ## Reverts the newest buy or sell: items back as they were, gold refunded or
 ## repaid. Refused when the gold to pay back is no longer there.
 func undo_last() -> bool:
+	_stop_shroud_heal()
 	if not can_undo():
 		return false
 	var snap: Dictionary = _undo.pop_back()
@@ -420,7 +422,6 @@ func tick(delta: float) -> void:
 	_out_of_combat += delta
 	_update_roaming()
 	_tick_new_passives(delta)
-	_tick_shroud_heal(delta)
 	# Undo only lasts for the current fountain visit or death (respawning
 	# in the fountain keeps it until you walk out).
 	if not _undo.is_empty() and not champ.can_shop():
@@ -636,6 +637,7 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	_on_damaged_more(source, taken)
 	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
 		_stack_resists()
+	if source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != champ.team:
 		_start_shroud_heal()
 	_check_grounding()
 	if _last_stand_cooldown > 0.0:
@@ -667,8 +669,13 @@ func _start_shroud_heal() -> void:
 	_shroud_left = dur
 
 
+func _stop_shroud_heal() -> void:
+	_shroud_left = 0.0
+	_shroud_rate = 0.0
+
+
 func _tick_shroud_heal(delta: float) -> void:
-	if _shroud_left <= 0.0:
+	if _shroud_left <= 0.0 or champ.puppet:
 		return
 	if not champ.alive or find_effect("shroud_heal") == null:
 		_shroud_left = 0.0
@@ -726,6 +733,7 @@ func typed_shield(kind: int) -> float:
 
 ## The champion died: item shields and damage cuts from this life end.
 func on_death() -> void:
+	_stop_shroud_heal()
 	_grounding_shield = 0.0
 	_dash_guard_until.clear()
 
@@ -1315,6 +1323,7 @@ func on_takedown() -> void:
 
 
 func _tick_new_passives(delta: float) -> void:
+	_tick_shroud_heal(delta)
 	_since_damaged += delta
 	_primer_cooldown = maxf(0.0, _primer_cooldown - delta)
 	_lifeline_cooldown = maxf(0.0, _lifeline_cooldown - delta)

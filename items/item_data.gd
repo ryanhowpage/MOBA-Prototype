@@ -134,8 +134,12 @@ extends Resource
 ##                  move speed for `duration` s.
 ##   takedown_haste: a takedown gives `move_speed` m/s for `duration` s.
 ##   momentum:      moving builds up to `max_move_speed` m/s over
-##                  `build_time` s; your next hit at full momentum slows the
-##                  target `slow_pct` for `slow_duration` s and resets it.
+##                  `build_time` s; your next hit on an enemy Voyager at full
+##                  momentum slows it `slow_pct` for `slow_duration` s, deals
+##                  `damage` + `damage_per_level` x level kinetic damage and
+##                  resets it.
+##   shroud_heal:   damage from an enemy Voyager (or its pet) heals
+##                  `missing_pct` of missing health over `duration` s.
 ##   low_hp_power:  your heals and shields on allies below `hp_threshold`
 ##                  health are `bonus_pct` stronger.
 ##   conduit:       your heals and shields on an ally give them
