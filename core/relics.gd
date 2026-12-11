@@ -103,7 +103,8 @@ static func on_support(caster, target, kind: String) -> void:
 		if r.at(r.amount_b, t) > 0.0 and Game.match_time >= ready_at:
 			target.set_meta("resonance_prism_ready", Game.match_time + r.at(r.cooldown, t))
 			target.add_shield(r.at(r.amount_b, t), r.at(r.duration, t), caster)
-	if kind == "shield":
+	# Bastion Field: any heal or shield you put on an ally (you included).
+	if target != null and is_instance_valid(target) and caster != null and is_instance_valid(caster) and target.team == caster.team:
 		_bastion_field(caster)
 
 
@@ -116,8 +117,8 @@ static func on_cc(src, target) -> void:
 
 ## Bastion Field: allied Voyagers within its radius of `champ` (`champ` too)
 ## get +amount Kinetic Resist and Energy Resist for `duration` s, at most once
-## every `cooldown` s. Triggered by shielding anyone or crowd-controlling an
-## enemy Voyager.
+## every `cooldown` s. Triggered by healing or shielding an ally (or
+## yourself) or crowd-controlling an enemy Voyager.
 static func _bastion_field(champ) -> void:
 	var t := _tier_of(champ, "bastion_field")
 	if t <= 0 or not champ.alive or Game.match_time < champ.relic_ready_at:
@@ -132,8 +133,32 @@ static func _bastion_field(champ) -> void:
 	Game.emit_fx("relic_active", champ, null, {"relic": r})
 
 
+## Phase Drive: after `amount_b` s out of combat with enemy Voyagers, the
+## holder's next attack or ability on an enemy Voyager also deals
+## `duration`% of that Voyager's max health as true damage. Dealing or taking
+## damage from enemy Voyagers is combat.
+static func _phase_opener(champ, target) -> void:
+	var t := _tier_of(champ, "phase_drive")
+	if t <= 0 or target == null or not is_instance_valid(target) or not target.alive \
+			or not target.is_champion or target.team == champ.team:
+		return
+	var r: RelicData = champ.relic
+	var last := float(champ.get_meta("phase_combat_at", -INF))
+	_note_combat(champ)
+	if Game.match_time - last < r.at(r.amount_b, t):
+		return
+	target.take_damage(target.max_hp * r.at(r.duration, t) / 100.0, champ, Unit.DMG_TRUE)
+	Game.emit_fx("relic_pierce", target, null, {"source": champ})
+
+
+static func _note_combat(champ) -> void:
+	if champ != null and is_instance_valid(champ):
+		champ.set_meta("phase_combat_at", Game.match_time)
+
+
 ## One of `caster`'s abilities hit `target`.
 static func on_ability_hit(caster, target, a: AbilityData) -> void:
+	_phase_opener(caster, target)
 	var t := _tier_of(caster, "singularity_lens")
 	if t <= 0 or a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
@@ -147,6 +172,7 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 
 ## `champ` released an attack at `target` (Railcharge counts them).
 static func on_attack(champ, target) -> void:
+	_phase_opener(champ, target)
 	var t := _tier_of(champ, "railcharge")
 	if t <= 0 or not is_instance_valid(target) or target.is_structure or not target.is_proc_target(true):
 		return
@@ -180,10 +206,15 @@ static func on_attack(champ, target) -> void:
 		Game.emit_fx("relic_pierce", best, null, {"source": champ})
 
 
-## `champ` took `amount` damage (after armor and shields).
-static func on_damaged(champ, amount: float) -> void:
+## `champ` took `amount` damage (after armor and shields) from `source`.
+static func on_damaged(champ, amount: float, source = null) -> void:
 	if amount <= 0.0 or not champ.alive:
 		return
+	# Phase Drive: a hit from an enemy Voyager (or its pet) is combat.
+	if source != null and is_instance_valid(source):
+		var who = source.owner_champ if source.get("is_pet") == true and source.get("owner_champ") != null else source
+		if is_instance_valid(who) and who.get("is_champion") == true and who.team != champ.team:
+			_note_combat(champ)
 	var t := _tier_of(champ, "momentum_core")
 	if t > 0:
 		var r: RelicData = champ.relic

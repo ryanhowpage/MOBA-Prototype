@@ -219,13 +219,14 @@ func _run() -> void:
 	var kin_bare := me.attack_damage
 	var as_bare := me.attack_speed
 	give.call("railcharge")
+	_check(is_equal_approx(me.attack_damage - kin_bare, me.relic.stats_at(1)["attack_damage"]), "Relic stats: Railcharge I gives +%d KIN" % me.relic.stats_at(1)["attack_damage"])
+	give.call("phase_drive")
 	var rc: RelicData = me.relic
 	var ap_bare := me.ability_power
 	me.relic = null
 	me.recalculate_stats()
 	ap_bare = me.ability_power
-	give.call("railcharge")
-	_check(me.attack_speed > as_bare, "Relic stats: Railcharge I gives attack speed")
+	give.call("phase_drive")
 	var adapt: float = rc.stats_at(1)[RelicData.ADAPTIVE]
 	if me.adaptive_is_energy({}):
 		_check(is_equal_approx(me.ability_power - ap_bare, adapt), "Adaptive stat: an NRG kit with no items gets +%d NRG" % adapt)
@@ -238,7 +239,7 @@ func _run() -> void:
 	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(adapt * RelicData.ADAPTIVE_KIN)) and is_equal_approx(me.ability_power, ap_bare), "Adaptive stat: building KIN makes it KIN")
 	me.timed_stats.erase("test_kin")
 	me.recalculate_stats()
-	_check(rc.text_at(1).begins_with("+25 NRG or +15 KIN"), "Relic text starts with its stats (%s)" % rc.text_at(1))
+	_check(rc.text_at(1).begins_with("+40 NRG or +24 KIN"), "Relic text starts with its stats (%s)" % rc.text_at(1))
 	me.relic_tier = 3
 	me.add_timed_stats("test_kin", {"attack_damage": 100.0}, 30.0)
 	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(rc.stats_at(3)[RelicData.ADAPTIVE] * RelicData.ADAPTIVE_KIN)), "Relic stats follow the tier")
@@ -247,7 +248,8 @@ func _run() -> void:
 	give.call("railcharge")
 	me.relic_counter = 0
 	var hp2 := foe2.hp
-	var every := int(rc.at(rc.amount_b, 1))
+	var rail: RelicData = me.relic
+	var every := int(rail.at(rail.amount_b, 1))
 	for i in every - 1:
 		Relics.on_attack(me, foe)
 	_check(is_equal_approx(foe2.hp, hp2), "Railcharge: attacks 1-%d don't pierce" % (every - 1))
@@ -275,6 +277,25 @@ func _run() -> void:
 			"Phase Drive: an assist takes %d%% off Q/W/E cooldowns, not R (Q %.1f, R %.1f)" % [rcl.at(rcl.amount, 1), me.cooldowns["Q"], me.cooldowns["R"]])
 	me.cooldowns["Q"] = 0.0
 	me.cooldowns["R"] = 0.0
+	var pdr: RelicData = me.relic
+	me.set_meta("phase_combat_at", -INF)
+	foe.shield = 0.0
+	var fhp := foe.hp
+	Relics.on_attack(me, foe)
+	var want_true := foe.max_hp * pdr.at(pdr.duration, 1) / 100.0
+	_check(fhp - foe.hp >= want_true - 0.5, "Phase Drive: the first hit out of combat deals %.1f%% max health true damage (%.0f)" % [pdr.at(pdr.duration, 1), fhp - foe.hp])
+	fhp = foe.hp
+	Relics.on_attack(me, foe)
+	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: the next hit right after doesn't")
+	await _skip(pdr.at(pdr.amount_b, 1) + 0.5)
+	fhp = foe.hp
+	Relics.on_ability_hit(me, foe, AbilityData.new())
+	_check(fhp - foe.hp >= want_true - 0.5, "Phase Drive: %d s out of combat arms it again (an ability hit)" % pdr.at(pdr.amount_b, 1))
+	me.set_meta("phase_combat_at", Game.match_time - 10.0)
+	Relics.on_damaged(me, 50.0, foe)
+	fhp = foe.hp
+	Relics.on_attack(me, foe)
+	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: taking a hit from an enemy Voyager is combat")
 	_check(Relics.default_loadout("Assassin").size() == 3 and Relics.default_loadout("Assassin")[0].champion_class == "Assassin", "Assassins default to an Assassin relic")
 	_put(foe, Vector3(3, 0, 10))
 	_put(foe2, Vector3(5, 0, 10))

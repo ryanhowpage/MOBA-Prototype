@@ -12,9 +12,9 @@ color = Color(0.5, 1, 0.75, 1)
 amount = PackedFloat32Array(20, 25, 30)
 duration = PackedFloat32Array(3, 3, 3)
 amount_b = PackedFloat32Array(40, 60, 80)
-cooldown = PackedFloat32Array(6, 6, 6)
+cooldown = PackedFloat32Array(6, 4, 2)
 stats = {
 "adaptive": [20.0, 30.0, 40.0],
-"ability_haste": [10.0, 15.0, 20.0],
-"heal_shield_power": [0.05, 0.08, 0.1]
+"ability_haste": [20.0, 25.0, 40.0],
+"heal_shield_power": [0.075, 0.1, 0.2]
 }

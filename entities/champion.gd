@@ -4009,7 +4009,7 @@ func _on_damaged(_amount: float, _source) -> void:
 		last_hit_at = Game.match_time
 	if _amount > 0.0 and health_damage_taken.has_connections():
 		health_damage_taken.emit(_amount, hitter)
-	Relics.on_damaged(self, _amount)
+	Relics.on_damaged(self, _amount, _source)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
