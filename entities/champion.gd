@@ -307,6 +307,7 @@ var fed_full := 0.0
 ## puppets online show them too.
 var night_stance := 0.0
 var zerus_form := "shroud"
+var coupler: CouplerKit
 var hawser: HawserKit
 var zerus: ZerusKit
 var inactive_cooldowns := {}
@@ -562,6 +563,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
+	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
 	if d.passive != null and d.passive.effect == "residue":
 		zerus = ZerusKit.new()
@@ -1210,6 +1212,8 @@ func accrue_passive_gold(amount: float) -> void:
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if coupler != null:
+		coupler.tick(self, delta)
 	if inventory != null:
 		inventory.tick(delta)
 	for i in spell_cooldowns.size():
@@ -3904,6 +3908,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	if coupler != null and coupler.train != null:
+		coupler.finish_train(self)
 	if hawser != null:
 		hawser.cancel_windup()
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.

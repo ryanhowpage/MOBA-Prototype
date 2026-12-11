@@ -532,8 +532,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
-	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
-		face_point(target_point)
+	var facing := target_point
+	if a.kind == "drawbar" and coupler != null:
+		var linked = coupler.draw_pick(self, target_point)
+		if is_instance_valid(linked):
+			facing = linked.global_position
+	if not is_stunned() and not dashing and Game.flat_dist(global_position, facing) > 0.1:
+		face_point(facing)
 		_faced_usec = Time.get_ticks_usec()
 	return true
 

@@ -464,6 +464,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
 		return
+	if pd.effect == "slack":
+		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
+		enemy.apply_stun(0.5)
+		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
+		return
 	if pd.effect == "tip_weight":
 		_place(enemy, p.global_position + Vector3.RIGHT * (p.radius + enemy.radius + 2.5))
 		p.hp = p.max_hp * 0.5
@@ -1175,6 +1180,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		StackMarks.add(p, enemy, 2, 3, 6.0)
 	if a.kind == "rail_slide" or a.magnetized_only:
 		Magnetize.apply(p, enemy, 4.0)
+	if a.kind == "drawbar":
+		preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 	if a.kind == "image_swap":
 		Afterimage.spawn(p, 3.0)
 		_place(p, me + Vector3(0, 0, -3.0))
@@ -2038,6 +2045,18 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
 		"redline":
 			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"hitch_chain":
+			await _wait(0.65)
+			_check(enemy.hp < hp_before, label + ": hits first Voyager")
+		"buffer":
+			_check(p.shield > 0, label + ": shield granted")
+		"drawbar":
+			await _wait(0.65)
+			_check(enemy.hp < hp_before, label + ": dash damages linked target")
+		"runaway_train":
+			_check(p.coupler.train != null, label + ": drive started")
+			await _wait(a.duration + 0.2)
+			_check(p.coupler.train == null, label + ": drive finished")
 		"whipcrack":
 			_check(enemy.hp < hp_before, label + ": cable hits the enemy")
 		"snag":

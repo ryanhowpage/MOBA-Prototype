@@ -45,6 +45,11 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
+			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
+		if not short and a.kind == "buffer":
+			var spec := learned if learned != null else a
+			return a.kit_text + " Shield: %s (+%s%% bonus health), plus %s (+%s%% bonus health) per nearby linked enemy." % [_ranked(a, "self_shield", "self_shield_per_rank", rank), _n(spec.buffer_bonus_health_ratio * 100), _n(spec.self_shield_per_target), _n(spec.bonus_hp_ratio * 100)]
 		return a.kit_text
 	var dmg := _damage_text(a, rank, short)
 	var rng := _n(a.cast_range)

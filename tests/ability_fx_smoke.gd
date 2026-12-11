@@ -245,6 +245,8 @@ func _test_champion(d: ChampionData) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		if a.kind == "image_swap":
+			Afterimage.spawn(p, 3.0)
 		var stow_minion: Minion = null
 		if a.kind in ["gut_hook", "jump_ship"]:
 			# Stowaway's melee reach: stand next to the enemy (fresh vision).
@@ -263,6 +265,8 @@ func _test_champion(d: ChampionData) -> void:
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
 		if stow_minion != null:
 			aim = stow_minion.global_position
+		if a.kind == "drawbar":
+			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -637,6 +641,8 @@ func _test_statuses() -> void:
 	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
 	_check(pet_sfx != null, "pets get their status effects")
 	_status_koi = PrismKoiCamp.new()
+	_place(u, Vector3(-4, 0, -4))
+	u.set_process(false)
 	_status_koi.position = Vector3(-45, 0, -45)
 	_status_koi.owner_team = u.team
 	var had_koi := Game.map_info.has("koi")

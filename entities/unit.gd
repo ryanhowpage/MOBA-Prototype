@@ -84,6 +84,8 @@ var cc_was_stun := false
 var assist_marks := {}
 ## Post-game numbers (core/match_stats.gd). Champions create one; other units
 ## leave it null.
+var coupler_owners: Array = []
+var coupler_copying := false
 var stats: MatchStats = null
 ## Towers, gates and monsters only: champion -> match_time its damage last
 ## landed here, for tower and objective takedowns (MatchStats.takedown_champions).
@@ -1214,6 +1216,7 @@ func apply_root(duration: float) -> bool:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
 	_on_rooted()
+	CouplerKit.spread(self, "root", duration)
 	return true
 
 
@@ -1229,7 +1232,11 @@ func apply_knockup(duration: float) -> bool:
 		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
+	var was_copying := coupler_copying
+	coupler_copying = true
 	apply_stun(duration)
+	coupler_copying = was_copying
+	CouplerKit.spread(self, "knockup", duration)
 	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
 	return true
 
@@ -1298,6 +1305,7 @@ func apply_stun(duration: float) -> void:
 	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
+	CouplerKit.spread(self, "stun", duration)
 
 
 ## Leashes this unit to `src` for `duration` seconds: if it gets more than
@@ -1347,6 +1355,7 @@ func apply_slow(pct: float, duration: float) -> void:
 	_slow_durations[strength] = maxf(_slow_durations.get(strength, 0.0), seconds)
 	slow_pct = maxf(strength, slow_pct if slow_time > 0.0 else 0.0)
 	slow_time = maxf(slow_time, seconds)
+	CouplerKit.spread(self, "slow", duration, strength)
 
 
 func _tick_slows(delta: float) -> void:

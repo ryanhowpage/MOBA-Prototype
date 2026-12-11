@@ -2597,7 +2597,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"coupler": _coupler_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2795,6 +2795,21 @@ func _brood_state(team: int) -> Dictionary:
 
 ## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
 ## the per-view kit snapshot, alongside its tether endpoints and expiry.
+func _coupler_state(team: int) -> Array:
+	var pairs := []
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.coupler == null or not c.alive:
+			continue
+		# Chains reveal only visible endpoints. The owner ID carries no location.
+		for link in CouplerKit.links_of(c):
+			if not CouplerKit.valid_pair(link.a, link.b):
+				continue
+			if team >= 0 and (not Game.can_see(team, link.a) or not Game.can_see(team, link.b)):
+				continue
+			pairs.append([_id_of(c), _id_of(link.a), _id_of(link.b), link.left])
+	return pairs
+
+
 func _hawser_state(team: int) -> Dictionary:
 	var out := {}
 	for c in Game.units:
@@ -3826,7 +3841,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "coupler": _coupler_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

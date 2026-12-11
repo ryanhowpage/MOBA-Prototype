@@ -1,0 +1,209 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Hitch Chain"
+kind = "hitch_chain"
+damage = 60
+damage_per_rank = 35
+damage_type = "kinetic"
+bonus_hp_damage = 0.05
+bonus_ad_ratio = 0
+cooldown = 10
+cooldown_per_rank = -0.5
+cast_range = 9
+mana_cost = 50
+kit_text = "Slow the first enemy Voyager struck and link them to the nearest other enemy Voyager within 5 m."
+speed = 20
+width = 0.6
+slow_pct = 0.25
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Buffer"
+kind = "buffer"
+damage = 0
+damage_per_rank = 0
+damage_type = "kinetic"
+bonus_hp_damage = 0
+bonus_ad_ratio = 0
+cooldown = 15
+cooldown_per_rank = -1
+cast_range = 0
+mana_cost = 50
+kit_text = "Shield yourself for three seconds. Each distinct linked enemy within 7 m increases the shield."
+duration = 3
+radius = 4
+self_shield = 60
+self_shield_per_rank = 30
+buffer_bonus_health_ratio = 0.06
+self_shield_per_target = 40
+bonus_hp_ratio = 0.02
+self_shield_share = 0
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Drawbar"
+kind = "drawbar"
+damage = 50
+damage_per_rank = 30
+damage_type = "kinetic"
+bonus_hp_damage = 0.04
+bonus_ad_ratio = 0
+cooldown = 14
+cooldown_per_rank = -1
+cast_range = 7
+mana_cost = 55
+kit_text = "Dash to a linked enemy, pull their partners toward them, and damage everyone hit. The primary target is stunned for half a second."
+speed = 18
+pull_distance = 2
+stun_duration = 0.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Runaway Train"
+kind = "runaway_train"
+damage = 150
+damage_per_rank = 75
+damage_type = "kinetic"
+bonus_hp_damage = 0.08
+bonus_ad_ratio = 0
+cooldown = 120
+cooldown_per_rank = -10
+cast_range = 8
+mana_cost = 100
+kit_text = "Drive forward, dragging up to three nearby enemy Voyagers behind you. Stun and damage them at the end, then link adjacent enemies."
+radius = 5
+duration = 1
+max_hits = 3
+stun_duration = 1
+stun_per_rank = 0.25
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Slack"
+description = "Linked enemies share stuns, roots, slows and knock-ups for 40% of their duration. Links last four seconds and break beyond 7 m."
+trigger = "always"
+effect = "slack"
+amount = 0.4
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Chain"
+ability_mods = {"Q":{"cast_range":2}}
+description = "Hitch Chain reaches 11 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Tight Links"
+passive_mods = {"amount":0.15}
+description = "Slack shares 55% of the duration."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Heavy Buffer"
+ability_mods = {"W":{"self_shield_per_target":20}}
+description = "Each nearby linked Voyager adds 60 shield plus 2% bonus health."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Shared Buffer"
+ability_mods = {"W":{"self_shield_share":0.4}}
+description = "Allied Voyagers within 4 m gain 40% of your shield."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Hard Couple"
+ability_mods = {"E":{"pull_distance":1}}
+description = "Drawbar pulls partners 3 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Couple"
+ability_mods = {"E":{"cooldown":-2}}
+description = "Drawbar has a two-second shorter cooldown."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Through Train"
+ability_mods = {"R":{"cast_range":3,"duration":0.25}}
+description = "Runaway Train travels 11 m over 1.25 s."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Full Freight"
+ability_mods = {"R":{"max_hits":1}}
+description = "Runaway Train grabs up to four Voyagers."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.301961, 0.352941, 0.164706, 1)
+display_name = "Coupler"
+title = "The Freight Link"
+champion_class = "Engage"
+secondary_class = "Tank"
+faction = "Halcyon"
+color_mark = "dial_ticks"
+lore = "Coupler hauled ore trains across Halcyon's ring yards for decades."
+backstory = "He coupled and uncoupled cars without ever stopping. Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes."
+description = "Chain enemies together to share crowd control, then haul them away behind a runaway train."
+max_hp = 680
+hp_per_level = 108
+hp_regen = 1.8
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.75
+mana_regen_per_level = 0.18
+attack_damage = 60
+ad_per_level = 3.3
+attack_speed = 0.63
+attack_range = 1.4
+projectile_speed = 0
+armor = 33
+armor_per_level = 4.6
+energy_resist = 32
+energy_resist_per_level = 1.75
+move_speed = 3.62
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

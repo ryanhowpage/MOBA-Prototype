@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("coupler"):
+		_apply_coupler(state.coupler)
 	if state.has("hawser"):
 		_apply_hawser(state.hawser)
 	if state.has("zerus_watch"):
@@ -1070,6 +1072,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("coupler"):
+		_apply_coupler(me.coupler)
 	if me.has("hawser"):
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
@@ -1766,6 +1770,18 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_coupler(pairs: Array) -> void:
+	for u in _units.values():
+		if is_instance_valid(u) and u is Champion and u.coupler != null:
+			u.coupler.links.clear()
+	for row in pairs:
+		var c = _units.get(row[0])
+		var a = _units.get(row[1])
+		var b = _units.get(row[2])
+		if is_instance_valid(c) and c is Champion and c.coupler != null and is_instance_valid(a) and is_instance_valid(b):
+			c.coupler.links.append({"a": a, "b": b, "left": row[3]})
 
 
 func _apply_hawser(states: Dictionary) -> void:

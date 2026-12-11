@@ -128,6 +128,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 			stow_minion.global_position = at + Vector3(-1.5, 0, 0)
 			stow_minion.set_process(false)
 			aim = stow_minion.global_position
+		if a.kind == "drawbar":
+			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
