@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
+      "Bot fix: a jungle bot no longer gives up on a Prism Koi that flees into the river brush by mid; it checks where the fish vanished first.",
       "Relay Prime: vision gas now fills the jungle entryways off the top and bottom lanes, filling each wall gap flush from wall to wall. The old gas patches deeper in by those entryways, and the gas by the outer Jammer spots, are gone.",
       "Ability icons: redrew 14 icons that didn't show what the ability does: Accretor's Gather and Roll, Bivouac's Patch, Bulkhead's Seal Off, Pressure Leak and Decompression, Breach's Breaching Charge, Vigil's Breakwater, Null's Void Cut, Astronaut's Safety Tether, Lagrange's Lock Point, Monolith's Gravity Hook, Equinox's Balance Cut and The Drone Druid's Bombard.",
       "Ability icons: Accretor's Gather and Roll now show the kinetic damage badge (they showed energy), and Bivouac's Bounce, Epoch's Leap Second, Hush's Signal Jump, Meridian's Waypoint and Kessler's Cascade now show their missing energy badge.",

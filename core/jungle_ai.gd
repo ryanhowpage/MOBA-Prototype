@@ -25,6 +25,10 @@ extends BotAI
 var _river_target: PrismKoiCamp
 var _river_deadline := 0.0
 var _river_retry_at := {}
+## Where the Koi was last seen and when, so a fish that flees into brush is
+## chased to that spot instead of the bot walking back to the camp.
+var _koi_seen_at := Vector3.INF
+var _koi_seen_time := -INF
 ## Level from which it takes the Salvage drones on its own. With an allied
 ## champion at the pit it starts at `drone_level_with_help`.
 @export var drone_level := 9
@@ -233,8 +237,17 @@ func _river_objective(hp_ratio: float) -> bool:
 	gank_target = null
 	var fish = _weakest(camp.monsters)
 	if fish == null:
-		champ.order_move(camp.global_position)
+		# A fleeing fish can swim into brush (the river strips by mid). Check
+		# where it vanished before giving up on it.
+		if _koi_seen_at.is_finite() and Game.match_time - _koi_seen_time <= gank_give_up \
+				and Game.flat_dist(champ.global_position, _koi_seen_at) > 1.0:
+			champ.order_move(_koi_seen_at)
+		else:
+			_koi_seen_at = Vector3.INF
+			champ.order_move(camp.global_position)
 	else:
+		_koi_seen_at = fish.global_position
+		_koi_seen_time = Game.match_time
 		if fish.brain is PrismKoiBrain:
 			_river_deadline = maxf(_river_deadline, fish.brain.last_hit + gank_give_up)
 		_fight_monster(fish)
@@ -247,6 +260,7 @@ func _leave_river(defer_retry := false) -> void:
 	if camp == _river_target:
 		camp = null
 	_river_target = null
+	_koi_seen_at = Vector3.INF
 
 
 func _koi_due(c: PrismKoiCamp) -> bool:
