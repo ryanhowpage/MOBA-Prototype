@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"The Siege Walker and the captured Salvage Hauler have their own minimap icons: a two-legged walker and a barge hull, in the owning team's color.",
 			"Moving Siege Walkers now update their minimap markers without resending the entire Ordnance strip.",
 			"Enemy Supply Pod announcements, whistles and flares now respect fog of war.",
 			"Supply Pods show their remaining lifetime when first seen online or after reconnecting.",
