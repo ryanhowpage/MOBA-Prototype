@@ -63,7 +63,7 @@ static func award(champ, pick_seconds: float) -> void:
 	if champ.relic != null:
 		champ.relic_tier = mini(MAX_TIER, champ.relic_tier + 1)
 		champ.recalculate_stats()
-		Game.emit_fx("relic_upgraded", champ, null, {"relic": champ.relic, "tier": champ.relic_tier})
+		Game.emit_fx("relic", champ, null, {"relic": champ.relic, "cue": "upgraded"})
 		return
 	if champ.relic_loadout.is_empty():
 		champ.relic_loadout = default_loadout(champ.data.champion_class)
@@ -103,6 +103,7 @@ static func on_support(caster, target, kind: String) -> void:
 		if r.at(r.amount_b, t) > 0.0 and Game.match_time >= ready_at:
 			target.set_meta("resonance_prism_ready", Game.match_time + r.at(r.cooldown, t))
 			target.add_shield(r.at(r.amount_b, t), r.at(r.duration, t), caster)
+			Game.emit_fx("relic", target, null, {"relic": r, "cue": "prism"})
 	# Bastion Field: any heal or shield you put on an ally (you included).
 	if target != null and is_instance_valid(target) and caster != null and is_instance_valid(caster) and target.team == caster.team:
 		_bastion_field(caster)
@@ -137,7 +138,7 @@ static func _bastion_field(champ) -> void:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team:
 			if Game.flat_dist(u.global_position, champ.global_position) <= r.radius + u.radius:
 				u.add_timed_stats("bastion_field", {"armor": amt, "energy_resist": amt}, r.at(r.duration, t))
-	Game.emit_fx("relic_active", champ, null, {"relic": r})
+	Game.emit_fx("relic", champ, null, {"relic": r, "cue": "field", "r": r.radius, "d": r.at(r.duration, t)})
 
 
 ## Phase Drive: after `amount_b` s out of combat with enemy Voyagers, the
@@ -155,7 +156,7 @@ static func _phase_opener(champ, target) -> void:
 	if Game.match_time - last < r.at(r.amount_b, t):
 		return
 	target.take_damage(target.max_hp * r.at(r.duration, t) / 100.0, champ, Unit.DMG_TRUE)
-	Game.emit_fx("relic_pierce", target, null, {"source": champ})
+	Game.emit_fx("relic", target, null, {"relic": r, "cue": "opener", "source": champ})
 
 
 static func _note_combat(champ) -> void:
@@ -173,6 +174,8 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 		var r: RelicData = caster.relic
 		var duration := r.at(r.duration, t)
 		target.apply_slow(r.at(r.amount, t) / 100.0, duration)
+		if _cue_ready(target, "relic_slow_cue", 0.5):
+			Game.emit_fx("relic", target, null, {"relic": r, "cue": "slow"})
 		if not target.is_structure:
 			target.mark_cc(caster, duration, false)
 
@@ -210,7 +213,7 @@ static func on_attack(champ, target) -> void:
 			best = e
 	if best != null:
 		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
-		Game.emit_fx("relic_pierce", best, null, {"source": champ})
+		Game.emit_fx("relic", best, null, {"relic": r, "cue": "pierce", "source": champ, "target": target})
 
 
 ## `champ` took `amount` damage (after armor and shields) from `source`.
@@ -225,13 +228,29 @@ static func on_damaged(champ, amount: float, source = null) -> void:
 	var t := _tier_of(champ, "momentum_core")
 	if t > 0:
 		var r: RelicData = champ.relic
+		var was_full: bool = champ.relic_stack >= r.at(r.amount, t)
 		champ.relic_stack = minf(r.at(r.amount, t), champ.relic_stack + amount / maxf(1.0, r.at(r.amount_b, t)))
+		# A surge when the stack fills up (and every 2 s while it stays full and you keep taking hits).
+		if champ.relic_stack >= r.at(r.amount, t) and (not was_full or _cue_ready(champ, "relic_surge_cue", 2.0)):
+			champ.set_meta("relic_surge_cue", Game.match_time)
+			Game.emit_fx("relic", champ, null, {"relic": r, "cue": "surge", "d": r.at(r.duration, t)})
 		champ.add_timed_stats("momentum_core", {"attack_damage": floorf(champ.relic_stack)}, r.at(r.duration, t))
 	t = _tier_of(champ, "hull_plating")
 	if t > 0:
 		var r: RelicData = champ.relic
 		var cap: float = champ.max_hp * r.at(r.amount_b, t) / 100.0
 		champ.add_shield(amount * r.at(r.amount, t) / 100.0, r.at(r.duration, t), champ, cap, false)
+		if _cue_ready(champ, "relic_plating_cue", 1.0):
+			Game.emit_fx("relic", champ, null, {"relic": r, "cue": "plating"})
+
+
+## True (and restarts the clock) when `key`'s cue on `u` last fired over
+## `every` s ago, so relics that trigger on every hit don't flood the screen.
+static func _cue_ready(u, key: String, every: float) -> bool:
+	if Game.match_time - float(u.get_meta(key, -INF)) < every:
+		return false
+	u.set_meta(key, Game.match_time)
+	return true
 
 
 ## `champ` got a kill or an assist on an enemy Voyager: Phase Drive cuts
@@ -245,7 +264,7 @@ static func on_takedown_or_assist(champ) -> void:
 	for k in ["Q", "W", "E"]:
 		if champ.cooldowns.has(k) and champ.cooldowns[k] > 0.0:
 			champ.cooldowns[k] *= keep
-	Game.emit_fx("relic_active", champ, null, {"relic": r})
+	Game.emit_fx("relic", champ, null, {"relic": r, "cue": "reset"})
 
 
 ## Key 8: use an active relic. Returns "" on success, otherwise why not.
@@ -273,6 +292,6 @@ static func use_active(champ) -> String:
 				var dist := minf(r.at(r.amount, t), to.length() - (champ.radius + e.radius + 0.3))
 				if dist > 0.05:
 					e.knock_to(e.global_position + to.normalized() * dist, 14.0)
-			Game.emit_fx("relic_active", champ, null, {"relic": r})
+			Game.emit_fx("relic", champ, null, {"relic": r, "cue": "pull", "r": r.radius})
 	champ.relic_ready_at = Game.match_time + r.at(r.cooldown, t)
 	return ""

@@ -3316,7 +3316,7 @@ func order_pick_relic(index: int) -> bool:
 	relic_tier = 1
 	relic_choice_pending = false
 	recalculate_stats()
-	Game.emit_fx("relic_won", self, null, {"relic": relic})
+	Game.emit_fx("relic", self, null, {"relic": relic, "cue": "won"})
 	return true
 
 
