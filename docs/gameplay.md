@@ -2,6 +2,10 @@
 
 ## Relay Prime objectives
 
+In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the team's Jammer at one of five marked sites. Teammates can see the captain's hover. Bot captains and expired timers choose a random site.
+
+Both Jammers come online at 8:30. The objective timer gives 45 seconds of warning. Stand inside the enemy Jammer's six-meter ring for 20 seconds alone, 15 with two Voyagers or 12 with three or more. A living defender freezes progress. An empty ring loses 10% per second. Camp monsters can share the ring. A capture unlocks Team Calldowns and pays every capturing teammate 50 gold. The powered-down body stays in place. Both teams gain access to calldowns by 25:00.
+
 A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the drone respawn timer (5 minutes; the objective timer and 45-second warning name it). It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. Ten seconds without damage resets it.
 
 Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The next neutral Hauler docks five minutes after its death.
@@ -35,6 +39,8 @@ Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
 
 Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
+
+Offline games show a ring around each tower marking its attack range. In online matches the ring is hidden for players and spectators.
 
 When a rebuilt tower becomes solid, living mobile units overlapping its footprint move clear immediately. Units undergoing knockback and Voyagers mid-dash or mid-jump finish their forced movement normally.
 

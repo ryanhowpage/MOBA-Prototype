@@ -137,6 +137,7 @@
  "proc_target_sweep_smoke": 3.6,
  "quest_gold_smoke": 6.8,
  "raider_camp_smoke": 7.8,
+ "jammer_smoke": 6.0,
  "reactor_smoke": 6.0,
  "reactor_watch": 18.3,
  "recall_fx_smoke": 10.2,

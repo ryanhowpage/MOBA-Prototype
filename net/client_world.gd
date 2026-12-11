@@ -246,6 +246,23 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Online there is no Voyager select mid-match (the server runs the draft).
+func can_change_voyager() -> bool:
+	return false
+
+
+## Settings > Pause / Resume Match shows for players and referees in a live match; the
+## server decides who may (tournament rules, net/competition.gd) and says why not.
+func can_pause() -> bool:
+	return net != null and not Game.game_over and not net.replaying \
+		and (net.my_team >= 0 or bool(net.lobby.get("referee", false)))
+
+
+## Settings > Pause / Resume Match and the pause_match key.
+func toggle_pause() -> void:
+	net.send_pause(not Game.paused)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc opens Settings (Leave Match is a button there); open panels, the
 	# shop and targeting see Esc first and close or cancel instead.
@@ -253,9 +270,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Audio.toggle_settings()
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
-		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
-		net.send_pause(not Game.paused)
+		toggle_pause()
 	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
 		get_viewport().set_input_as_handled()
 		if Keybinds.pressed(event, "surrender"):
@@ -518,6 +534,7 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
+			u.show_range_ring = false
 			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
@@ -706,6 +723,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_jammers(state.get("jammers", []))
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
@@ -723,6 +741,21 @@ func _on_watch(state: Dictionary) -> void:
 
 ## The capture objective's state from the server (CaptureReactor.state_dict):
 ## a player's private state or a spectator's / replay's watch state.
+func _apply_jammers(rows: Array) -> void:
+	for row in rows:
+		var prop: Jammer = null
+		for existing in Game.jammers:
+			if existing.team == row.team:
+				prop = existing
+				break
+		if prop == null:
+			prop = TeamSystems.JAMMER_SCENE.instantiate()
+			prop.team = row.team
+			prop.position = row.pos
+			add_child(prop)
+		prop.apply_snapshot(row)
+
+
 func _apply_reactor(rs: Dictionary) -> void:
 	if rs.is_empty():
 		return
@@ -1157,6 +1190,8 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
+	if me.has("jammers"):
+		_apply_jammers(me.jammers)
 	_apply_reactor(me.get("reactor", {}))
 	if me.has("relic"):
 		_set_relic(c, me["relic"])

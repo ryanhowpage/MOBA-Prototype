@@ -81,3 +81,17 @@ static func _is_alnum(ch: String) -> bool:
 
 static func _allowed(ch: String) -> bool:
 	return _is_alnum(ch) or ch in [" ", "-", "_", "."]
+
+
+static func tutorial_done() -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(CONFIG_PATH) == OK and bool(cfg.get_value("profile", "tutorial_done", false))
+
+
+static func finish_tutorial(voyager: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	cfg.set_value("profile", "tutorial_done", true)
+	cfg.set_value("profile", "tutorial_last_voyager", voyager)
+	if cfg.save(CONFIG_PATH) != OK:
+		push_warning("Could not save tutorial completion")

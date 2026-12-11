@@ -23,6 +23,8 @@ extends Champion
 ## takedown for whoever landed it (takedown passives, resets and relics), but
 ## the dummy refills instead of dying.
 
+signal defeated(killer, source)
+
 enum Kind { STATIONARY, MOVING, SHIELDED, HEALING, FIGHTER }
 
 const NAMES := ["Stationary", "Moving", "Shielded", "Healing", "Fights back"]
@@ -41,6 +43,7 @@ var kind: Kind = Kind.STATIONARY
 var home := Vector3.ZERO
 ## Times a hit would have killed it.
 var kills_taken := 0
+var allow_practice_bolts := true
 var _since_hit := 99.0
 var _no_shield_for := 0.0
 var _strafe_dir := 1.0
@@ -120,6 +123,7 @@ func at_fountain() -> bool:
 
 func _on_lethal(killer) -> bool:
 	kills_taken += 1
+	defeated.emit(killer, Unit.pending_source)
 	hp = max_hp
 	# Counts as a takedown for the Voyager (or its pet's owner) that landed it.
 	var champ = killer if (killer != null and is_instance_valid(killer)) else null
@@ -164,7 +168,7 @@ func _simulate(delta: float) -> void:
 				heal(max_hp * HEAL_PCT * delta, self)
 		Kind.FIGHTER:
 			_fight()
-	if kind == Kind.FIGHTER or PracticeRange.dummies_cast:
+	if kind == Kind.FIGHTER or (allow_practice_bolts and PracticeRange.dummies_cast):
 		_cast_bolt()
 
 
