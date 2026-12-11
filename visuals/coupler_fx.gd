@@ -197,8 +197,8 @@ class LinkLines extends Node3D:
 		name = "CouplerLinks"
 		top_level = true
 		_link_mesh = TorusMesh.new()
-		_link_mesh.inner_radius = 0.04
-		_link_mesh.outer_radius = 0.075
+		_link_mesh.inner_radius = 0.06
+		_link_mesh.outer_radius = 0.11
 		_link_mesh.rings = 10
 		_link_mesh.ring_segments = 6
 		_link_mat = StandardMaterial3D.new()
@@ -217,8 +217,8 @@ class LinkLines extends Node3D:
 		while _pool.size() <= i:
 			var beam := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.035
-			cyl.bottom_radius = 0.035
+			cyl.top_radius = 0.05
+			cyl.bottom_radius = 0.05
 			cyl.height = 1.0
 			cyl.radial_segments = 6
 			cyl.cap_top = false
