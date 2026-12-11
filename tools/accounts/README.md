@@ -35,6 +35,9 @@ The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` an
 | GET /v1/revoked | Public ban and session invalidation data for game servers. |
 | POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
 | GET /admin | Discord-authenticated administrative search and account actions. |
+| GET /cup/v1/event, GET /cup/v1/teams | Public tournament signup state and the entered teams (no Discord names). |
+| POST /cup/v1/teams | Register a team; returns a private edit token. GET, PUT and DELETE /cup/v1/teams/{id} with that token view, edit and withdraw; POST .../checkin checks in; PUT .../logo uploads a logo. |
+| GET /admin/cup | Discord-authenticated tournament signup list: every team, place, players and Discord names, check-in, CSV and teams.json download, open or close signups, remove a team, finalize the field. |
 
 Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
 
@@ -54,3 +57,9 @@ admin rotate-key
 Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
 
 SQLite uses WAL. After 09:00 UTC the service makes an online snapshot for the day and retains the newest 14 in `backups/`. Expired short-lived sign-in rows are cleaned hourly. Refresh records are kept for seven days after expiry for reuse detection. Restore a database snapshot with the service stopped into a clean state directory, retaining the original host keys and keeping the database and key material accessible only to the service user.
+
+## Tournament signups
+
+The Delta Cup signup page (relaymoba.com/tournament) talks to `/cup/` on this service, so signups need no separate server. Event name, berth count, signup deadline (roster lock), first match and check-in window live in `cup.json`; change them there. Signups stay closed until an admin presses Open Signups at `/admin/cup` (or `cup.json` sets `"open": true`). The first `cap` teams hold berths and the rest wait; the waitlist moves up when a team withdraws or is removed. After the deadline, Finalize The Field gives the berths to checked-in teams in signup order, draws Stage 1 at random and downloads teams.json for the bracket service.
+
+Each signup, roster edit, withdrawal, waitlist promotion and check-in is posted to a private Discord channel when the Actions secret `SIGNUP_WEBHOOK` holds that channel's webhook URL (Channel settings, Integrations, Webhooks, Copy Webhook URL). It is sealed with the Discord credential like `DISCORD_CLIENT_SECRET`, so only the host can read it. Messages include players' Discord usernames, so use a channel only admins can see. The last message sent is recorded in the database, so a restart or a Discord outage delays messages without dropping any. Signup data is in `accounts.db` (backed up daily with the accounts); logos are in `cup-logos/`.
