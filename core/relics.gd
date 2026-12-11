@@ -196,9 +196,10 @@ static func on_damaged(champ, amount: float) -> void:
 		champ.add_shield(amount * r.at(r.amount, t) / 100.0, r.at(r.duration, t), champ, cap, false)
 
 
-## `champ` got a kill or an assist on an enemy Voyager (Reset Coil).
+## `champ` got a kill or an assist on an enemy Voyager: Phase Drive cuts
+## the time left on Q, W and E cooldowns (not R).
 static func on_takedown_or_assist(champ) -> void:
-	var t := _tier_of(champ, "reset_coil")
+	var t := _tier_of(champ, "phase_drive")
 	if t <= 0:
 		return
 	var r: RelicData = champ.relic
@@ -207,14 +208,6 @@ static func on_takedown_or_assist(champ) -> void:
 		if champ.cooldowns.has(k) and champ.cooldowns[k] > 0.0:
 			champ.cooldowns[k] *= keep
 	Game.emit_fx("relic_active", champ, null, {"relic": r})
-
-
-## `champ` took part in a takedown.
-static func on_takedown(champ) -> void:
-	var t := _tier_of(champ, "phase_drive")
-	if t > 0:
-		var r: RelicData = champ.relic
-		champ.start_phase(r.at(r.duration, t))
 
 
 ## Key 8: use an active relic. Returns "" on success, otherwise why not.

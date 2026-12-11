@@ -2577,7 +2577,6 @@ func on_takedown(victim) -> void:
 			cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
-	Relics.on_takedown(self)
 	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
