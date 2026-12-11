@@ -735,6 +735,8 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
+	if state.has("geyser"):
+		_apply_geyser(state.geyser)
 	if state.has("hawser"):
 		_apply_hawser(state.hawser)
 	if state.has("zerus_watch"):
@@ -1074,6 +1076,8 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_broods(me.get("broods", {}))
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
+	if me.has("geyser"):
+		_apply_geyser(me.geyser)
 	if me.has("hawser"):
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
@@ -1782,6 +1786,13 @@ func _apply_coupler(pairs: Array) -> void:
 		var b = _units.get(row[2])
 		if is_instance_valid(c) and c is Champion and c.coupler != null and is_instance_valid(a) and is_instance_valid(b):
 			c.coupler.links.append({"a": a, "b": b, "left": row[3]})
+func _apply_geyser(state: Dictionary) -> void:
+	for id in _units:
+		var c = _units[id]
+		if is_instance_valid(c) and c is Champion and c.geyser != null:
+			var hull: Array = state.hulls.get(id, [0.0, 0.0])
+			c.geyser.mantle_left = hull[0]
+			c.jump_time = hull[1]
 
 
 func _apply_hawser(states: Dictionary) -> void:

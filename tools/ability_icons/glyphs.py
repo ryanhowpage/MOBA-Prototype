@@ -2045,3 +2045,54 @@ GLYPHS.update({
   + L('<path d="M24,118 L44,98 M104,118 L84,98 M30,110 L98,110"/>', 2.6, "ACC")
   + L('<path d="M14,42 L24,46 M114,42 L104,46 M18,60 L28,60 M110,60 L100,60"/>', 2.4, "WHT"),
 })
+# Geyser: Drifter ice-moon crawler. Cracked frost plates (WHT lines), steam
+# plumes and eruptions in pale ice-cyan (ACC). Icons are drawn before
+# data/geyser.tres exists, so EXTRA_INFO gives slot, accent and badge (data wins later).
+def PLUME(cx, base, top, w=12):  # a rising steam column that billows into three puffs at the top
+    r = w * 0.6
+    y = top + w * 0.9
+    pts = [(cx - 1.0 * w, y + 0.45 * w), (cx - 0.45 * w, y - 0.45 * w), (cx + 0.45 * w, y - 0.45 * w), (cx + 1.0 * w, y + 0.45 * w)]
+    d = f"M{cx - 0.3 * w:.1f},{base} L{pts[0][0]:.1f},{pts[0][1]:.1f} "
+    for x, yy in pts[1:]:
+        d += f"A{r:.1f},{r:.1f} 0 1 1 {x:.1f},{yy:.1f} "
+    return f'<path d="{d}L{cx + 0.3 * w:.1f},{base} Z"/>'
+GEY = "#9FF0FF"
+GLYPHS.update({
+# Thin Crust: a cracked circle of crust with a small eruption at its centre.
+"geyser_passive":
+  S('<ellipse cx="64" cy="84" rx="44" ry="18"/>', 3)
+  + L('<path d="M64,84 L40,76 L28,82 M64,84 L86,74 L100,80 M64,84 L58,98 M64,84 L80,96"/>', 2.4, "WHT")
+  + HALO(64, 56, 20) + S(PLUME(64, 82, 30, 10), 3)
+  + DOT(46, 38, 3, "ACC") + DOT(84, 34, 2.5, "ACC"),
+# Crackline: a jagged crack running away across the ground, steam rising along it.
+"geyser_q":
+  L('<path d="M14,112 L30,96 L26,88 L44,76 L42,66 L60,56 L58,46 L76,36 L74,28 L96,16"/>', 4, "ACC")
+  + L('<path d="M30,96 L20,92 M44,76 L52,82 M60,56 L50,50 M76,36 L86,42"/>', 2, "WHT")
+  + S(PLUME(40, 70, 46, 6), 2.4) + S(PLUME(70, 42, 18, 6), 2.4)
+  + DOT(96, 16, 4),
+# Steam Mantle: a domed frost shell wrapped in a ring of steam.
+"geyser_w":
+  HALO(64, 66, 40)
+  + S('<path d="M26,82 Q28,40 64,34 Q100,40 102,82 Z"/>', 3.4)
+  + L('<path d="M64,34 L60,52 L70,64 L64,82 M42,48 L52,62 M86,48 L78,62"/>', 2.4, "ACC")
+  + L('<path d="M18,90 Q30,80 42,90 Q54,100 66,90 Q78,80 90,90 Q102,100 112,90"/>', 3, "WHT")
+  + L('<path d="M20,64 Q14,54 22,46 M108,64 Q114,54 106,46"/>', 2.6, "WHT"),
+# Blowhole: a vertical steam jet with the crawler riding the top.
+"geyser_e":
+  S('<ellipse cx="64" cy="108" rx="30" ry="8"/>', 2.6)
+  + S(PLUME(64, 106, 48, 14), 3)
+  + S('<path d="M44,40 Q46,22 64,20 Q82,22 84,40 Z"/>', 3)
+  + L('<path d="M46,40 L38,48 M54,40 L50,50 M74,40 L78,50 M82,40 L90,48"/>', 2.4, "WHT")
+  + arrow(104, 92, 104, 34, 2.6, "ACC", 8),
+# Cryovolcano: an ice cone erupting, three rings spreading on the ground.
+"geyser_r":
+  RING(64, 98, 14, 2.4, "ACC") + '<ellipse cx="64" cy="98" rx="36" ry="13" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="5 4" filter="url(#g1)"/>'
+  + '<ellipse cx="64" cy="98" rx="56" ry="20" fill="none" stroke="WHT" stroke-width="1.6" stroke-dasharray="3 6" filter="url(#g1)"/>'
+  + S('<path d="M38,96 L56,52 L72,52 L90,96 Z"/>', 3.4)
+  + L('<path d="M56,52 L62,66 L58,80 M72,52 L68,70"/>', 2.2, "WHT")
+  + HALO(64, 40, 22) + S(PLUME(64, 54, 14, 10), 3)
+  + F('<path d="M28,24 L37,34 L34,46 L26,44 L22,32 Z"/>', "WHT")
+  + F('<path d="M100,20 L106,32 L100,42 L93,38 L94,26 Z"/>', "ACC"),
+})
+for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", ""), ("e", "E", "energy"), ("r", "R", "energy")):
+    EXTRA_INFO[f"geyser_{_k}"] = (_s, GEY, _d)

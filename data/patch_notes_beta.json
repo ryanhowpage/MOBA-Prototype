@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-11","title":"Voyagers","notes":["New Voyager: Coupler, The Freight Link (Engage, Halcyon), chains enemies together so crowd control on one spreads to the others, then hauls them off in a Runaway Train."]},
+		{"date":"2026-12-11","title":"Voyagers","notes":["New Voyager: Coupler, The Freight Link (Engage, Halcyon), chains enemies together so crowd control on one spreads to the others, then hauls them off in a Runaway Train.", "New Voyager: Geyser, The Ice Moon (Engage, Drifter), cracks the ground and knocks up groups with delayed steam eruptions."]},
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Moving Siege Walkers now update their minimap markers without resending the entire Ordnance strip.",
 			"Enemy Supply Pod announcements, whistles and flares now respect fog of war.",

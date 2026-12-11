@@ -283,7 +283,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)
 		_check(_fx_count() > before and what != "", "%s draws its effect (%d effect nodes%s)" % [k, _fx_count() - before, what])
-		await _wait(0.6)
+		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.6)
 		if not p.alive:
 			p.revive_now()
 	if d.passive != null:
@@ -688,6 +688,11 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"steam_mantle":
+			if on and u.geyser == null:
+				u.geyser = GeyserKit.new()
+			if u.geyser != null:
+				u.geyser.mantle_left = t
 		"river_current":
 			if is_instance_valid(_status_koi):
 				_status_koi.current_until = Game.match_time + t

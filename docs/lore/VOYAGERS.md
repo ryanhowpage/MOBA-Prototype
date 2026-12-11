@@ -479,6 +479,17 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.
 
 Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes.
+## Geyser, The Ice Moon
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Drifter | Drifter ice moon | None yet |
+
+**In-game lore:** Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep.
+
+Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.
+
+He doesn't speak. He just walks where the ground is thin, and the ground does the talking.
 
 ## Hawser, The Mooring Rigger
 

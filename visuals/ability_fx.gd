@@ -129,6 +129,8 @@ const MOTIFS := {
 	# Coupler: heavy chain links shaken loose, lime sparks and rust grit.
 	"chain": {"tex": "link", "tex2": "spark", "g": Vector3(0, -6, 0), "size": 0.16, "life": 0.7, "speed": 3.0, "spin": true, "damping": 1.6},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
+	# Geyser: white vent steam billows with ice-cyan frost shards thrown through them.
+	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -246,6 +248,9 @@ static func cast(ev: Dictionary) -> void:
 		return
 	# Coupler's Buffer and Runaway Train draw their own (visuals/coupler_fx.gd).
 	if CouplerFx.is_coupler(u) and CouplerFx.cast(ev, u, rec):
+		return
+	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
+	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -495,6 +500,9 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Coupler's Slack pulses, Drawbar pulls and Runaway Train grabs/impacts.
 	if CouplerFx.on_passive(ev, u):
+		return
+	# Geyser's cracks, Crackline, Blowhole and Cryovolcano rings.
+	if GeyserFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

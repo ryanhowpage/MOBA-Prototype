@@ -308,6 +308,7 @@ var fed_full := 0.0
 var night_stance := 0.0
 var zerus_form := "shroud"
 var coupler: CouplerKit
+var geyser: GeyserKit
 var hawser: HawserKit
 var zerus: ZerusKit
 var inactive_cooldowns := {}
@@ -564,6 +565,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	bar_width = 1.5
 	bar_height_offset = 2.7
 	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
+	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
 	if d.passive != null and d.passive.effect == "residue":
 		zerus = ZerusKit.new()
@@ -1214,6 +1216,8 @@ func _simulate(delta: float) -> void:
 		return
 	if coupler != null:
 		coupler.tick(self, delta)
+	if geyser != null and not puppet:
+		geyser.tick(self, delta)
 	if inventory != null:
 		inventory.tick(delta)
 	for i in spell_cooldowns.size():
@@ -3007,7 +3011,8 @@ func _tick_long_jump(delta: float) -> void:
 	_last_pos = global_position
 	stasis_time = 0.0
 	targetable = true
-	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
+	# Geyser's Blowhole lands with its own "land" effect (GeyserKit.landed).
+	if geyser == null and (abilities.get("R") == null or abilities.R.warning_lead <= 0.0):
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
@@ -3015,6 +3020,8 @@ func _tick_long_jump(delta: float) -> void:
 		OrbitKit.on_landed(self, r)
 	if drogue_drop_ability != null:
 		DrogueKit.drop_landed(self)
+	if geyser != null:
+		geyser.landed(self)
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -4037,6 +4044,9 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if geyser != null:
+		geyser.landing = null
+		geyser.mantle_left = 0.0
 	second_wind_left = 0.0
 	second_wind_active = false
 	if alive and clocks == null and data != null and data.passive != null and data.passive.effect == "clock":

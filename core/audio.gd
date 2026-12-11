@@ -169,6 +169,8 @@ const SPELL_SOUNDS := {
 	# Hawser (her own <id>_q/w/e/r files play first).
 	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
 	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
+	# Geyser (his own <id>_q/w/e/r files play first).
+	"crackline": "cast_area", "steam_mantle": "cast_shield", "blowhole": "cast_blink", "cryovolcano": "cast_area",
 	# Stowaway (her own <id>_q/w/e/r files play first).
 	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).
@@ -768,6 +770,11 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if pe == "off" and voice_id(unit) == "bivouac":
 		if (Game.player == null and (Game.viewer_team() < 0 or unit.team == Game.viewer_team())) or (Game.player != null and unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
 			play_at("champions/bivouac_passive_off", pos, -8.0)
+		return
+	# Geyser: only Thin Crust's crack (soft creak) and eruption sound here;
+	# Crackline, Blowhole and Cryovolcano's eruptions are timed into his cast
+	# sounds, so their warning and ring events stay quiet.
+	if voice_id(unit) == "geyser" and not pe in ["crack", "erupt"]:
 		return
 	var own := ""
 	if pe.begins_with("horizon_tick_"):

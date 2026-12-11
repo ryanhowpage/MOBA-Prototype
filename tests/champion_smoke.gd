@@ -469,6 +469,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		enemy.apply_stun(0.5)
 		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
 		return
+	if pd.effect == "thin_crust":
+		var health_before_crack: float = enemy.hp
+		p.geyser.crack(p, enemy.global_position)
+		await _wait(p.passive_value("crack_delay") + 0.05)
+		_check(enemy.hp < health_before_crack, label + ": crack erupts on the target")
+		return
 	if pd.effect == "tip_weight":
 		_place(enemy, p.global_position + Vector3.RIGHT * (p.radius + enemy.radius + 2.5))
 		p.hp = p.max_hp * 0.5
@@ -2057,6 +2063,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.coupler.train != null, label + ": drive started")
 			await _wait(a.duration + 0.2)
 			_check(p.coupler.train == null, label + ": drive finished")
+		"crackline", "cryovolcano":
+			_check(not p.geyser.pending.is_empty(), label + ": queued eruptions")
+		"steam_mantle":
+			_check(p.geyser.mantle_left > 0 and p.shield > 0, label + ": mantle is active")
+		"blowhole":
+			_check(p.jump_time > 0 and p.in_stasis(), label + ": airborne")
+			await _wait(a.duration + 0.1)
 		"whipcrack":
 			_check(enemy.hp < hp_before, label + ": cable hits the enemy")
 		"snag":

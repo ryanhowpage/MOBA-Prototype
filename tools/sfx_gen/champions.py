@@ -3565,6 +3565,102 @@ OWN_ABILITIES["coupler"] = {"Q": (k_coupler_hitch_chain, 0.7), "W": (k_coupler_b
 OWN_ATTACK["coupler"] = a_coupler
 OWN_DEATH["coupler"] = d_coupler
 PASSIVES.update({"coupler": {"passive": p_coupler_passive}})
+# ---- Geyser (Drifter ice-moon crawler, knock-up Engage): ice crust creaks
+# and cracks, steam hisses and bursts, a deep moon rumble under the eruptions,
+# and a skitter of six legs. Kept in one block.
+
+def _ice_crack(d=0.5, g=1.0, f0=3800.0):
+    """Ice splitting: a run of bright crackles that thins out, over a low creak."""
+    n = int(SR * d)
+    rng = np.random.default_rng(int(f0) + int(d * 1000))
+    out = np.zeros(n)
+    t = 0.0
+    while t < d * 0.85:
+        k = int(SR * t)
+        m = int(SR * 0.012)
+        if k + m < n:
+            out[k:k + m] += bandpass(noise(0.012), f0 * 0.5, min(f0 * 2.6, 15000)) * perc(m, decay=0.003) * rng.uniform(0.4, 1.0)
+        t += rng.uniform(0.008, 0.03) * (1 + 3 * t / d)
+    creak = bandpass(noise(d), 180, 600) * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * np.arange(n) / SR)) ** 4 * env(n, 0.02, 0.1, 0.6, d * 0.3) * 0.35
+    return mix(out * 0.8, creak) * g
+
+
+def _hiss(d=0.6, g=1.0, lo=2500.0, hi=9000.0, a=0.02):
+    """Steam escaping a vent: bright filtered noise with a soft attack."""
+    n = int(SR * d)
+    return bandpass(noise(d), lo, hi) * env(n, a, d * 0.3, 0.6, d * 0.4) * 0.45 * g
+
+
+def _steam_burst(g=1.0, d=0.45):
+    """A geyser eruption: a dull boom with a white steam blast on top."""
+    boom = osc(sweep(95, 38, d), shape="sine") * perc(int(SR * d), decay=0.14) * 0.9
+    blast = bandpass(noise(d), sweep(600, 2400, d), sweep(4000, 11000, d)) * env(int(SR * d), 0.005, 0.08, 0.5, d * 0.5) * 0.55
+    return mix(boom, blast) * g
+
+
+def _rumble(d=1.2, g=1.0, f=42.0):
+    """The ice moon's deep groan under the ground."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    tone = osc(np.full(n, f), shape="sine") * (0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * t)) * 0.6
+    grit = lp2(noise(d), 220) * 0.6
+    return mix(tone, grit) * env(n, d * 0.25, d * 0.3, 0.7, d * 0.3) * g
+
+
+def m_steam(P, s):  # Geyser: a short vent puff
+    return _hiss(0.16, 0.5 * s, 3000, 9000, 0.004)
+
+
+def k_geyser_crackline(P, d):  # Crackline: a long ice crack runs along the line, then a hiss-boom
+    return space(mix(at(osc(sweep(80, 45, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.07) * 0.8, 0.0), at(_ice_crack(0.9, 1.0, 3600.0), 0.03), at(_hiss(0.35, 0.8, 2000, 8000, 0.08), 0.75), at(_steam_burst(1.0, 0.5), 1.0)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_steam_mantle(P, d):  # Steam Mantle: vents open with a clunk and a long kettle hiss wraps him
+    n = int(SR * 1.0)
+    t = np.arange(n) / SR
+    kettle = osc(np.full(n, 2200.0) * (1 + 0.01 * np.sin(2 * np.pi * 5 * t)), shape="sine") * env(n, 0.3, 0.2, 0.7, 0.3) * 0.08
+    return space(mix(_clang(0.35, 0.8, 0.2), at(_hiss(1.0, 1.1, 1800, 9000, 0.06), 0.04), at(kettle, 0.1)), P["tail"] + 0.1, 0.9)
+
+
+def k_geyser_blowhole(P, d):  # Blowhole: a jet roar lifts him, then a crunching landing on the ice
+    roar = bandpass(noise(0.7), sweep(300, 1400, 0.7), sweep(2500, 7000, 0.7)) * env(int(SR * 0.7), 0.02, 0.2, 0.7, 0.25) * 0.6
+    crunch = mix(osc(sweep(110, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.9, _ice_crack(0.25, 0.8, 4500.0))
+    return space(mix(roar, at(crunch, 0.75)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_cryovolcano(P, d):  # Cryovolcano: a deep rumble, then three rising booms as the rings erupt
+    out = [_rumble(1.9, 0.9, 38.0), at(_ice_crack(0.5, 0.6, 3000.0), 0.05)]
+    for i, t in enumerate((0.5, 1.0, 1.5)):
+        out.append(at(_steam_burst(0.75 + 0.15 * i, 0.5) , t))
+        out.append(at(osc(sweep(70 + 25 * i, 35 + 10 * i, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.12) * (0.5 + 0.2 * i), t))
+    return space(mix(*out), P["tail"] + 0.3, 1.4)
+
+
+def a_geyser(P):  # Geyser's leg stab: a quick icy chop with a puff from a vent
+    stab = mix(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.012) * 0.8, osc(sweep(160, 70, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.6)
+    return space(mix(stab, at(_hiss(0.12, 0.35, 3500, 9000, 0.003), 0.03)), P["tail"], 0.8)
+
+
+def d_geyser(P):  # Geyser's death: the vents sigh out, the cracks go dark and he freezes solid with a creak
+    sigh = _hiss(1.1, 0.9, sweep(2500, 600, 1.1), sweep(9000, 2500, 1.1), 0.02)
+    freeze = mix(_ice_crack(0.7, 0.9, 5000.0), osc(sweep(90, 35, 0.6), shape="sine") * perc(int(SR * 0.6), decay=0.2) * 0.6)
+    return space(mix(sigh, at(freeze, 0.7)), P["tail"] + 0.3, 1.3)
+
+
+def p_geyser_passive(P):  # Thin Crust: an ice creak, then a small steam burst
+    return space(mix(_ice_crack(0.35, 0.7, 4200.0), at(_steam_burst(0.7, 0.35), 0.3)), 0.18, 0.7)
+
+
+PROFILES.update({"geyser": dict(pitch=0.8, wave="sine", band=(200, 9000), grit=0, tail=0.24, motif=m_steam, mg=0.6)})
+OWN_ABILITIES["geyser"] = {"Q": (k_geyser_crackline, 0.8), "W": (k_geyser_steam_mantle, 0.8), "E": (k_geyser_blowhole, 0.9), "R": (k_geyser_cryovolcano, 1.6)}
+OWN_ATTACK["geyser"] = a_geyser
+OWN_DEATH["geyser"] = d_geyser
+def p_geyser_crack(P):  # A Thin Crust crack opening (the warning): a soft ice creak and a hiss
+    return space(mix(_ice_crack(0.45, 0.5, 3400.0), at(_hiss(0.4, 0.35, 3000, 9000, 0.1), 0.1)), 0.12, 0.6)
+
+
+PASSIVES.update({"geyser": {"passive": p_geyser_passive, "passive_crack": p_geyser_crack}})
+QUIET["geyser_passive_crack"] = 0.5
 
 
 def main():
