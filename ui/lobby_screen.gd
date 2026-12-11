@@ -1280,6 +1280,8 @@ func _draw_turn_banner() -> void:
 				else:
 					var cap := _captain_name(mine, int(net.draft_state.get("jammer", {}).get("captain_seat", -1)))
 					text = "JAMMER PICK  ·  CAPTAIN: %s%s" % [cap.to_upper(), " (YOU)" if _jammer_captain() else ""]
+					if _jammer_placed:
+						text = "JAMMER PLACED"
 					col = _banner_color(mine)
 					_turn_mine = _jammer_captain() and not _jammer_placed
 	if text == "":
@@ -1456,9 +1458,14 @@ func _update_banner() -> void:
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
 					if _jammer_on():
-						_status.text = ("Both captains are placing their Jammers, live" if net.spectating
-							else ("Pick a spot on your half, then press Place Jammer  (Enter)" if _jammer_captain()
-							else "Your captain is placing the team Jammer. Click a spot to ping it."))
+						if net.spectating:
+							_status.text = "Both captains are placing their Jammers, live"
+						elif _jammer_placed:
+							_status.text = "Your team Jammer is placed."
+						elif _jammer_captain():
+							_status.text = "Pick a spot on your half, then press Place Jammer  (Enter)"
+						else:
+							_status.text = "Your captain is placing the team Jammer. Click a spot to ping it."
 						_jammer.set_time_left(_jammer_time())
 			if st.get("pick_paused", false) and not st.active.is_empty():
 				var pending: Array = st.active[0]

@@ -7,6 +7,14 @@
 			"Supply Pods show their remaining lifetime when first seen online or after reconnecting.",
 			"Ordnance hotkeys now do nothing in offline modes that lack team systems."
 		]},
+		{"date":"2026-12-11","title":"Match fixes","notes":[
+			"Aimed Ordnance cancels on death, match end, team lockout or a Teleport pick. HUD clicks and minimap edges now resolve correctly.",
+			"Play Again keeps the Jammer spots picked for an offline match.",
+			"Spectator and replay team vision show Repair Nodes as last seen by that team.",
+			"The South and West Major Camp selection rings now match the capture circles.",
+			"The online draft banner confirms when your captain has placed the team Jammer.",
+			"Bots capturing a Jammer now engage enemies contesting the ring."
+		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
       "Bot fix: a jungle bot no longer gives up on a Prism Koi that flees into the river brush by mid; it checks where the fish vanished first.",

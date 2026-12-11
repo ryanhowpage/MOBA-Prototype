@@ -2871,12 +2871,16 @@ func _repair_for(team: int) -> Array:
 ## `props` for a spectator or the recorder: every team's field samples, each
 ## with its team (sent while there are any, and once more when the last goes).
 func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
-	var smp := FieldSample.positions_all()
-	if smp.is_empty() and not sp.get("had_samples", false):
-		return props
-	sp["had_samples"] = not smp.is_empty()
 	var out := props.duplicate()
-	out["samples"] = smp
+	if not props.get("repair", []).is_empty():
+		var by_team := []
+		for team in Game.teams():
+			by_team.append(_repair_for(team))
+		out["repair_by_team"] = by_team
+	var smp := FieldSample.positions_all()
+	if not smp.is_empty() or sp.get("had_samples", false):
+		sp["had_samples"] = not smp.is_empty()
+		out["samples"] = smp
 	return out
 
 

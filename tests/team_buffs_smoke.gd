@@ -80,6 +80,23 @@ func _run() -> void:
 	controller.start_team_buff(1)
 	_check(controller.aimed_calldown == -1, "offline Ordnance input ignores modes without TeamSystems")
 	Game.team_systems = ts
+	controller.teleport_picking = true
+	controller.start_team_buff(1)
+	_check(not controller.teleport_picking, "ground targeting replaces Teleport pick")
+	ts.lockout_until[t] = Game.match_time + 1
+	controller._process(0.0)
+	_check(controller.aimed_calldown == -1, "shared lockout cancels ground targeting")
+	ts.lockout_until[t] = Game.match_time
+	controller.start_team_buff(1)
+	me.alive = false
+	controller._process(0.0)
+	me.alive = true
+	_check(controller.aimed_calldown == -1, "death cancels ground targeting")
+	controller.start_team_buff(1)
+	Game.game_over = true
+	controller._process(0.0)
+	Game.game_over = false
+	_check(controller.aimed_calldown == -1, "match end cancels ground targeting")
 	controller.start_team_buff(1)
 	_check(controller.aimed_calldown == 1, "pod targeting opens")
 	controller._try_ground_calldown(me.global_position + Vector3.RIGHT * 40.0)

@@ -64,7 +64,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var p := from_map(_inside(event.position))
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
-			calldown_click.call(p, event.button_index == MOUSE_BUTTON_RIGHT)
+			calldown_click.call(Game.clamp_to_map(p), event.button_index == MOUSE_BUTTON_RIGHT)
 			accept_event()
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:

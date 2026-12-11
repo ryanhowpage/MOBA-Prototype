@@ -161,7 +161,6 @@ func _tick_jammers(delta: float) -> void:
 func _ready() -> void:
 	if jammers_enabled:
 		_spawn_jammers()
-	Game.picked_match_setup.erase("jammer_spot")
 	Game.unit_died.connect(_on_unit_died)
 	drones_on = Game.mode_rules().salvage_drones
 	if drones_on:

@@ -404,6 +404,10 @@ func _rotate_jammer() -> bool:
 	elif _enemy_valid() and Game.flat_dist(champ.position, enemy.position) <= champ.attack_range:
 		champ.order_attack(enemy)
 	else:
+		for foe in _visible_enemies():
+			if foe.is_champion and foe.targetable and Game.flat_dist(foe.position, goal.position) <= Jammer.RULES.ring_radius:
+				champ.order_attack(foe)
+				return true
 		for u in Game.units:
 			if is_instance_valid(u) and u.is_monster and u.alive and u.targetable and u.attack_target == champ:
 				if Game.flat_dist(u.position, goal.position) <= Jammer.RULES.ring_radius:
