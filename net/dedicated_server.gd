@@ -261,7 +261,7 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
-const PROTOCOL_VERSION := 109
+const PROTOCOL_VERSION := 110
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2809,7 +2809,12 @@ func _props_state() -> Dictionary:
 	var koi := []
 	for c in Game.map_info.get("koi", []):
 		koi.append([c.owner_team, c.current_until, c.beacon_until, c.death_spot])
-	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi}
+	# Repair Nodes: the match time each one lights up (static spots, so the
+	# client matches them by order with its own Game.map_info list).
+	var repair := []
+	for n in Game.map_info.get("repair_nodes", []):
+		repair.append(n.ready_at if is_instance_valid(n) else 0.0)
+	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it
@@ -2841,6 +2846,10 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 		var drop: Array = props.get("drop", [])
 		if not drop.is_empty() and not _point_seen(champ.team, Vector3(drop[0], 0, drop[1])):
 			out["drop"] = []
+	if props.has("repair"):
+		if out == props:
+			out = props.duplicate()
+		out["repair"] = _repair_for(champ.team)
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return out
@@ -2848,6 +2857,14 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	if out == props:
 		out = props.duplicate()
 	out["samples"] = smp
+	return out
+
+
+## Repair Node relight times as `team` last saw them (fog-honest).
+func _repair_for(team: int) -> Array:
+	var out := []
+	for n in Game.map_info.get("repair_nodes", []):
+		out.append(n.known_for(team) if is_instance_valid(n) else 0.0)
 	return out
 
 

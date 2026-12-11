@@ -394,7 +394,8 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 	_check(not Game.clouds.is_empty() and bad == 0, "%s: all %d brush patches are on the deck and outside the base walls" % [map, Game.clouds.size()])
 	# Brush stays off the lane plating and (Relay Prime) out of the river
 	# where it meets a lane, so nobody standing on a lane or in a river mouth
-	# goes invisible. Brush out in the river (away from lanes) is on purpose.
+	# goes invisible. Brush out in the river (away from lanes) is on purpose,
+	# and so are the strips across the river by the mid crossing.
 	# Edges are sampled every 0.5 m, so a patch can't cross a lane between
 	# its corners.
 	var on_lane := 0
@@ -415,7 +416,11 @@ func _brush_clear(map: String, bases: Dictionary) -> void:
 					if d < l.width * 0.5:
 						on_lane += 1
 						print("  %s: brush at %s is on the %s lane" % [map, p, l.name])
-					near_lane = near_lane or d < l.width * 0.5 + RIVER_MOUTH
+					# Ryan (12/10): on Relay Prime the river mouths at the mid
+					# crossing get a brush strip on purpose, so only the side
+					# lanes' mouths must stay clear.
+					if l.name != "Middle":
+						near_lane = near_lane or d < l.width * 0.5 + RIVER_MOUTH
 				if river_half > 0.0 and near_lane and absf(q.x - q.y) * 0.70710678 < river_half:
 					on_lane += 1
 					print("  %s: brush at %s is in a river mouth" % [map, p])
