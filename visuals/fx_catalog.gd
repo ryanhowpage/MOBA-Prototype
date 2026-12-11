@@ -106,16 +106,19 @@ const RECIPES := {
 	# Hawser (Voyager Test): dock-navy steel cable with a cyan glow ("cable"):
 	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
 	# (visuals/hawser_fx.gd draws the bespoke parts).
-	"geyser:Q": ["1A4F66", "8FE9FF", "frost", "", "wings", ""],
-	"geyser:W": ["5699A8", "DAFBFF", "frost", "hex", "ring", ""],
-	"geyser:E": ["477E94", "ACEDFF", "frost", "", "burst", ""],
-	"geyser:R": ["32768D", "ABF8FF", "frost", "spiral", "nova", ""],
-	"passive:geyser": ["497F98", "B1E9F4", "frost", "", "ring", ""],
 	"hawser:Q": ["2C8FB8", "5FD3FF", "cable", "", "wings", ""],
 	"hawser:W": ["1D5F7A", "9FE8FF", "cable", "", "burst", "claw"],
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
 	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
 	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
+	# Geyser (Voyager Test): ice-moon steam, pale ice-cyan cracks and white
+	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
+	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
+	"geyser:Q": ["3E9EC4", "8FE9FF", "vent", "cracks", "implode", ""],
+	"geyser:W": ["5FB7D6", "F2FBFF", "vent", "", "nova", ""],
+	"geyser:E": ["2E86AD", "D8F6FF", "vent", "", "pillar", ""],
+	"geyser:R": ["1F79A3", "B8F2FF", "vent", "cracks", "crown", ""],
+	"passive:geyser": ["3592B8", "8FE9FF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
