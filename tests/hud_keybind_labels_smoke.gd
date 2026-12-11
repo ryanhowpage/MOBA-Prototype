@@ -57,7 +57,7 @@ func _run() -> void:
 	_check(TalentPicker._with_key("talent_1", "Hull Breaker") == "Ctrl+1   Hull Breaker", "talent button: %s" % TalentPicker._with_key("talent_1", "Hull Breaker"))
 	_check(Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"]) == "Ctrl + 1-4", "stat point hint: %s" % Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"]))
 	_check(Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]) == "Ctrl + Q W E R", "skill point hint: %s" % Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"]))
-	_check(Keybinds.short_label("team_buff_1") == "F5" and Keybinds.short_label("team_buff_4") == "F8", "team buff strip: F5 to F8")
+	_check(Keybinds.short_label("team_buff_1") == "" and Keybinds.short_label("team_buff_4") == "", "calldowns are unbound by default")
 	_check(Hud._k("interact") == "G", "gate notice key: %s" % Hud._k("interact"))
 
 	print("\n== Remapped")

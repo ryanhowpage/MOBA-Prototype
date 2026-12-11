@@ -55,7 +55,7 @@ DEFAULT_ENV_FILE = next((p for p in (
     os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"),
     "/mnt/project-files/.secrets/launcher-storage.env") if os.path.isfile(p)),
     os.path.join(os.path.expanduser("~"), ".moba-secrets", "launcher-storage.env"))
-CHANNELS = ("main", "beta")
+CHANNELS = ("main", "beta", "vtest")
 # Never shipped through the launcher: split zips, helper scripts, install records.
 DEFAULT_EXCLUDES = ["*.zip", "*.zip.part*", "join-parts.bat", ".relay-install.json",
                     ".staging/*", "*.log", "Thumbs.db", ".DS_Store", "desktop.ini"]
@@ -105,14 +105,16 @@ def load_config(env_file):
 
 
 def channel_path(cfg, channel):
-    """BETA is private: it lives at channels/beta-<RELAY_BETA_CODE>/."""
-    if channel != "beta":
+    """BETA (DEV) and vtest (Voyager Test: DEV plus unreleased Voyagers) are
+    private: they live at channels/beta-<RELAY_BETA_CODE>/ and
+    channels/vtest-<RELAY_BETA_CODE>/."""
+    if channel not in ("beta", "vtest"):
         return channel
     code = cfg.get("beta_code", "")
     import re
     if not re.fullmatch(r"[a-z0-9-]{6,40}", code or ""):
         sys.exit("BETA is private: set RELAY_BETA_CODE (6-40 lowercase letters, digits or dashes) in the env file.")
-    return "beta-" + code
+    return channel + "-" + code
 
 
 def public_base(cfg):
@@ -358,8 +360,8 @@ def cmd_rollback(args, cfg):
 
 def cmd_status(args, cfg):
     for ch in CHANNELS:
-        if ch == "beta" and not cfg.get("beta_code"):
-            print("beta  (no RELAY_BETA_CODE set)")
+        if ch in ("beta", "vtest") and not cfg.get("beta_code"):
+            print("%-5s (no RELAY_BETA_CODE set)" % ch)
             continue
         m = get_json(cfg, "channels/%s/manifest.json" % channel_path(cfg, ch))
         if m is None:

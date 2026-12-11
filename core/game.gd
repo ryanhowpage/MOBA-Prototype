@@ -88,6 +88,8 @@ var _visible_key: Array = [-1, -1, -1]
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+var picked_match_setup := {}
+var jammers: Array = []
 ## The map in play (a MatchSetup.MAP_* id), set when the map is built.
 var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
@@ -150,6 +152,13 @@ func _refresh_walk_circles() -> void:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+	for jammer in jammers:
+		# A Jammer is solid only once it's online (or done): before 8:30 the
+		# enemy can't see it, so an invisible wall would give its spot away.
+		if not is_instance_valid(jammer) or not (jammer.active or jammer.captured or jammer.enemy_unlocked):
+			continue
+		var pos: Vector3 = jammer.position
+		_walk_circles.append(Vector3(pos.x, pos.z, jammer.FOOTPRINT))
 	# Truss's Blast Wall blocks walking for everyone while it stands.
 	if not Construct.barriers.is_empty():
 		_walk_circles.append_array(Construct.blast_circles())
@@ -211,6 +220,7 @@ func _process(delta: float) -> void:
 
 
 func reset() -> void:
+	jammers.clear()
 	units.clear()
 	player = null
 	spectating = false
@@ -802,7 +812,7 @@ func end_match(winner_team: int) -> void:
 
 func _on_unit_died(u, killer) -> void:
 	# Online clients only replay deaths for the kill feed; the server pays rewards.
-	if u.puppet:
+	if u.puppet or u is SupplyPod:
 		return
 	var killer_champ = null
 	# A pet's kills count for its owner.
@@ -971,10 +981,10 @@ func _setup_input() -> void:
 	# Hold for the ping wheel, tap for a quick ping (core/pings.gd).
 	_add_key("ping", KEY_V)
 	_add_key("base_teleport", KEY_T)
-	_add_key("team_buff_1", KEY_F5)
-	_add_key("team_buff_2", KEY_F6)
-	_add_key("team_buff_3", KEY_F7)
-	_add_key("team_buff_4", KEY_F8)
+	for i in 4:
+		var action := "team_buff_%d" % (i + 1)
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 	_add_key("relic_active", KEY_8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)

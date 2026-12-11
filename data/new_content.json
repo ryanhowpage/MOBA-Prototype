@@ -10,6 +10,7 @@
 		{"kind": "voyager", "name": "Stowaway", "added": "2026-12-07"},
 		{"kind": "voyager", "name": "Torque", "added": "2026-12-07"},
 		{"kind": "voyager", "name": "Klaxon", "added": "2026-12-07"},
+		{"kind": "feature", "name": "tutorial", "added": "2026-12-10"},
 		{"kind": "voyager", "name": "Truss", "added": "2026-12-06"},
 		{"kind": "voyager", "name": "Umbra", "added": "2026-12-06"},
 		{"kind": "voyager", "name": "Kessler", "added": "2026-12-06"},

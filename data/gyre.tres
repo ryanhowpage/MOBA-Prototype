@@ -13,7 +13,7 @@ display_name = "Squall"
 kind = "cone"
 cooldown = 9.0
 mana_cost = 55.0
-damage = 60.0
+damage = 70.0
 ap_ratio = 0.4
 damage_type = "energy"
 cast_range = 8.0
@@ -28,7 +28,7 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Storm Wall"
 kind = "storm"
-cooldown = 18.0
+cooldown = 16.0
 mana_cost = 60.0
 damage = 0.0
 cast_range = 8.0
@@ -129,7 +129,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Tailwind"
+display_name = "Storm Rush"
 description = "Eye of the Storm also gives both of you 25% move speed for 2 s."
 ability_mods = {"E": {"buff_duration": 2.0, "move_speed_pct": 0.25}}
 bot_weight = 1.0

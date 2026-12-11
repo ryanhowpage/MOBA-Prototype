@@ -25,7 +25,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Umbra Pool"
+display_name = "Shade Pool"
 kind = "field"
 cooldown = 14.0
 mana_cost = 60.0
@@ -95,7 +95,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Long Night Pool"
-description = "Umbra Pool lasts 1.5 s longer."
+description = "Shade Pool lasts 1.5 s longer."
 ability_mods = {"W": {"duration": 1.5}}
 bot_weight = 0.8
 
@@ -106,7 +106,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Quick Step"
+display_name = "Quick Fall"
 description = "Starfall Step's cooldown is 4 s shorter."
 ability_mods = {"E": {"cooldown": -4.0}}
 bot_weight = 1.0
@@ -114,7 +114,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Deep Pool"
-description = "Umbra Pool covers 1 m more."
+description = "Shade Pool covers 1 m more."
 ability_mods = {"W": {"radius": 1.0}}
 bot_weight = 0.8
 
@@ -171,7 +171,7 @@ title = "Night navigator"
 faction = "Halcyon"
 lore = "Stared into the nebula through a twelve-hour blackout until it stared back. Wane now sees the dark as light and charts routes no instrument can find, and Halcyon quietly keeps her off the reactor deck."
 backstory = "Wane was a navigator on Halcyon's watch during the Darkening, when the station lost every light for twelve hours. She stayed at her post and stared into the nebula through the dark viewport the whole time, trying to see the corridor without instruments. Somewhere in the eleventh hour, it stared back.\n\nWane now sees the dark as light and charts routes no instrument can find. Halcyon quietly keeps her off the reactor deck, because whenever she goes near it the lights flicker. She is one of the Nebula-Touched. Solstice shares her night, and Hush is the only one she talks to about what she sees."
-description = "Fog mage. Poke with Lightless Bolt, slow fights with Umbra Pool, slip out with Starfall Step, and cast Nightfall to shrink every enemy's sight so your team fights from the dark."
+description = "Fog mage. Poke with Lightless Bolt, slow fights with Shade Pool, slip out with Starfall Step, and cast Nightfall to shrink every enemy's sight so your team fights from the dark."
 max_hp = 540.0
 hp_per_level = 88.0
 hp_regen = 1.4

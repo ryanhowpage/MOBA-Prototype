@@ -249,6 +249,17 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	result["koi"] = koi
 	result["camps"] = camps
 
+	# Repair Nodes: the layout's quadrant mirrored into all four.
+	var nodes: Array = []
+	for spot in layout.repair_nodes:
+		for q in Terrain._quadrants(spot):
+			var n := RepairNode.new()
+			n.configure(layout)
+			parent.add_child(n)
+			n.global_position = Vector3(q.x, 0, q.y)
+			nodes.append(n)
+	result["repair_nodes"] = nodes
+
 	Game.map_info = result
 	return result
 

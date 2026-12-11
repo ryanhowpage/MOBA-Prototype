@@ -195,7 +195,6 @@ var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
 ## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
-var buff_stats := {}
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
@@ -468,7 +467,7 @@ var last_hit_at := -100.0
 ## of the last hits, and target -> match time it can be Hunted again.
 var _hunt_hits := {}
 var _hunt_ready := {}
-## New BETA Voyagers: Scaffold Wall goes up this much faster after a Rivet Gun
+## New BETA Voyagers: Scaffold Wall goes up this much faster after a Bolt Gun
 ## hit; Reform's kill refund watch; Flock Strike's takedown resets; Scatter's
 ## hide-after; Tow Back's start point; Running Repairs' last hit time.
 var wall_speedup := 0.0
@@ -482,6 +481,7 @@ var _dash_origin = null
 var _recast_point = null
 var _recast_exclude = null
 var _last_damaged_at := -100.0
+signal health_damage_taken(amount: float, source: Unit)
 var last_hit_taken_at := -100.0  ## Includes hits absorbed by shields.
 var _aura_left := 0.0
 ## escort_aura: match time each ally (by instance id) can be escorted again.
@@ -3442,7 +3442,6 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
-	_add_bonuses(b, buff_stats)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	ForgeRules.get_rules().add_bonuses(self, b)
@@ -4078,6 +4077,8 @@ func _on_damaged(_amount: float, _source) -> void:
 	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
+	if _amount > 0.0 and health_damage_taken.has_connections():
+		health_damage_taken.emit(_amount, hitter)
 	Relics.on_damaged(self, _amount)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:

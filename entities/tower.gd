@@ -4,6 +4,9 @@ extends Unit
 ## one of its allied champions inside its range.
 
 var _range_ring: MeshInstance3D
+## False on online clients (net/client_world.gd): players and spectators in
+## multiplayer don't see tower attack range. Offline games keep the ring.
+var show_range_ring := true
 ## Set on a tower brought back online at a ruin (core/team_systems.gd). A
 ## recaptured tower doesn't gate lane structures behind it; a core tower its
 ## own team recaptures guards the core again (TowerRuin._guard_core).
@@ -154,6 +157,7 @@ func _build_visual() -> void:
 	_range_ring.position.y = 0.03
 	_range_ring.scale.y = 0.05
 	_range_ring.material_override = make_ground_mat(Color(team_color, 0.28))
+	_range_ring.visible = show_range_ring
 	add_child(_range_ring)
 
 
@@ -207,7 +211,6 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= Game.tower_early_damage_taken
 	amount *= Game.structure_damage_taken_mult()
 	if Game.team_systems != null:
-		amount *= Game.team_systems.structure_damage_mult(team)
 		amount *= Game.team_systems.attacker_structure_mult(source)
 	return super.take_damage(amount, source, kind)
 

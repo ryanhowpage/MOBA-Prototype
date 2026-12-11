@@ -34,6 +34,20 @@ func _run() -> void:
 	add_child(world)
 	Game.world = world
 
+	var j: Jammer = TeamSystems.JAMMER_SCENE.instantiate()
+	j.team = 1
+	world.add_child(j)
+	_check(DedicatedServer._jammer_states(0).is_empty() and DedicatedServer._jammer_states(-1).size() == 1, "early Jammer coordinates stay private")
+	j.active = true
+	j.progress = 0.6
+	var rows := DedicatedServer._jammer_states(0)
+	j.free()
+	var cw := ClientWorld.new()
+	cw._apply_jammers(rows)
+	var mirror: Jammer = cw.get_child(0)
+	_check(mirror.active and is_equal_approx(mirror.progress, 0.6), "client mirrors the revealed Jammer and capture progress")
+	cw.free()
+
 	# The puppet's model.
 	var puppet_model := NpcModels.jungle("relay_beast")
 	var real := NpcModels.relay_beast()

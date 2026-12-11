@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Resource_q"]
 script = ExtResource("2_abil")
 key = "Q"
-display_name = "Rivet Gun"
+display_name = "Bolt Gun"
 kind = "skillshot"
 cooldown = 8.0
 mana_cost = 35.0
@@ -89,14 +89,14 @@ ally_regen_pct = 0.005
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Hot Rivets"
-description = "Rivet Gun also burns the target for 40% of the hit over 3 s."
+description = "Bolt Gun also burns the target for 40% of the hit over 3 s."
 ability_mods = {"Q": {"burn_share": 0.4}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Double Tap"
-description = "Rivet Gun has 2 charges."
+description = "Bolt Gun has 2 charges."
 ability_mods = {"Q": {"charges": 1}}
 bot_weight = 1.0
 
@@ -114,7 +114,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Reinforced"
+display_name = "Dash Barrier"
 description = "Scaffold Wall also stops enemy dashes that would cross it."
 ability_mods = {"W": {"blocks_dashes": true}}
 bot_weight = 1.0
@@ -172,7 +172,7 @@ title = "The Mobile Yard"
 faction = "Kestrel"
 lore = "A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them."
 backstory = "Drydock was the repair rig of Kestrel's shipyard: a gantry, a tow clamp and a rivet gun, bolted to the berth for thirty years. When the war emptied the yard, the shipyard fell silent, and one day Drydock pulled its feet out of the deck and walked off its berth to find the ships instead.\n\nIt still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Rover, a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets."
-description = "A tank who walls off shots and patches the team up. Slow with Rivet Gun, raise a Scaffold Wall that stops enemy shots, clamp onto a target with Tow Clamp, and build the Dry Dock ring to push enemies out and heal everyone inside."
+description = "A tank who walls off shots and patches the team up. Slow with Bolt Gun, raise a Scaffold Wall that stops enemy shots, clamp onto a target with Tow Clamp, and build the Dry Dock ring to push enemies out and heal everyone inside."
 max_hp = 660.0
 hp_per_level = 105.0
 hp_regen = 2.0

@@ -126,6 +126,18 @@ func _draw() -> void:
 	# Title, and the map in play top right.
 	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
+	if is_instance_valid(Game.player):
+		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")
+		if st is Dictionary and not st.get("enemy", []).is_empty():
+			draw_string(font, Vector2(112, 21), "Enemy used", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
+			var x := 186.0
+			for id in st.enemy:
+				var icon := TeamBuffBar.icon_for(id)
+				if icon != null:
+					draw_texture_rect(icon, Rect2(x, 5, 18, 18), false, COL_DIM)
+				else:
+					draw_string(font, Vector2(x, 21), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
+				x += 21.0
 	var gold := [0, 0, 0]
 	for t in Game.teams():
 		gold[t] = team_gold(t)

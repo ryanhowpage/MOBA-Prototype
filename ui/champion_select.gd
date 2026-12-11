@@ -102,6 +102,16 @@ var _board := preload("res://ui/voyager_select_layout.gd").new()
 var _mode_status := DarkRelay.label("", 16)
 var _back := Button.new()
 var _header := preload("res://ui/voyager_select_header.gd").new()
+## Jammer spots chosen for this match (index into the spots of
+## data/jammer_rules.tres, -1 = none), blue then red. Set when the offline
+## 5v5 Relay Prime Jammer pick ends, before `confirmed`; the match setup reads it.
+var jammer_spots: Array = [-1, -1]
+## The offline Jammer pick (you are your team's captain; red's bots pick at random).
+var _jammer := JammerPickPanel.new()
+## Tests: run the Jammer pick even before data/jammer_rules.tres exists.
+var jammer_forced := false
+var _jammer_on := false
+var _jammer_left := 0.0
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
 var _bot_controls: Array = [[], [], []]
 ## 5v5 relic loadout: the 3 relic ids picked (main.gd reads it on confirm).
@@ -238,6 +248,14 @@ func _build() -> void:
 		_cards.append(card)
 	_grid = row
 	_board.selection.add_child(_detail)
+	_board.selection.add_child(_jammer)
+	_jammer.hide()
+	_jammer.setup(JammerPickPanel.Role.CAPTAIN, 0)
+	_jammer.spot_chosen.connect(func(i: int) -> void:
+		jammer_spots[0] = i
+		_jammer.set_team_state(0, i, -1)
+		_draw_jammer_bar())
+	_jammer.confirm_requested.connect(_confirm)
 
 	# Bottom bar: mode, spells, relics, the bond line, then Start and Back.
 	var bar := PanelContainer.new()
@@ -448,6 +466,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
+	if _jammer_on and k != KEY_ESCAPE and k != KEY_ENTER and k != KEY_KP_ENTER:
+		return
 	if k == KEY_ESCAPE:
 		_back_pressed()
 	elif k == KEY_LEFT:
@@ -466,6 +486,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _jammer_on:
+		_jammer_left = maxf(0.0, _jammer_left - delta)
+		_header.show_time(_jammer_left, true)
+		_jammer.set_time_left(_jammer_left)
+		if _jammer_left <= 0.0:
+			if jammer_spots[0] < 0:
+				jammer_spots[0] = randi() % _jammer.spot_names.size()
+			_finish_jammer()
+		return
 	if _spire != null:
 		_header.show_time(_spire.time_left, true)
 		_spire.tick(delta)
@@ -750,6 +779,13 @@ func _is_spire_mode() -> bool:
 
 
 func _confirm() -> void:
+	if _jammer_on:
+		if jammer_spots[0] >= 0:
+			_finish_jammer()
+		return
+	if _jammer_applies() and not _champions.is_empty() and _cards[_selected].visible:
+		_open_jammer()
+		return
 	if _is_spire_mode():
 		if _spire == null:
 			_open_spire()
@@ -760,8 +796,57 @@ func _confirm() -> void:
 	confirmed.emit(_champions[_selected], _team_size)
 
 
+## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
+## Jammer objective exists (its rules, data/jammer_rules.tres).
+func _jammer_applies() -> bool:
+	return not online and not _three() and _team_size == 5 and MatchSetup.default_map(_team_size) == MatchSetup.MAP_PRIME \
+		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
+
+
+func _open_jammer() -> void:
+	_jammer_on = true
+	_jammer_left = _jammer.pick_seconds
+	jammer_spots = [-1, randi() % _jammer.spot_names.size()]
+	_jammer.set_placed(false)
+	_jammer.set_team_state(0, -1, -1)
+	for c: Control in [_filter, _grid_scroll, _detail]:
+		c.hide()
+	_jammer.show()
+	_hover_card.show_for(null, Rect2())
+	_draw_jammer_bar()
+
+
+func _close_jammer() -> void:
+	_jammer_on = false
+	_jammer.hide()
+	for c: Control in [_filter, _grid_scroll, _detail]:
+		c.show()
+	_header.show_time(0.0, false)
+	_refresh()
+
+
+func _finish_jammer() -> void:
+	_jammer_on = false
+	_jammer.set_placed(true)
+	_header.show_time(0.0, false)
+	Game.picked_spire_lineup = []
+	confirmed.emit(_champions[_selected], _team_size)
+
+
+func _draw_jammer_bar() -> void:
+	var spot: int = jammer_spots[0]
+	_header.title.text = "Voyager Select  ·  Place Your Jammer"
+	_mode_status.text = "Pick a spot on your half, then press Place Jammer  (Enter)"
+	_start.disabled = spot < 0
+	# Same width as Start Match, so the bottom bar keeps its layout.
+	_start.text = "Place Jammer  (Enter)"
+	_back.text = "Back  (Esc)"
+
+
 func _back_pressed() -> void:
-	if _spire != null:
+	if _jammer_on:
+		_close_jammer()
+	elif _spire != null:
 		_close_spire()
 	else:
 		LeavePrompt.go_to_menu(get_tree())

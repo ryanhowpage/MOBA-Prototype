@@ -1,5 +1,22 @@
 class_name FxCatalog
 extends RefCounted
+
+const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_pod_fall", "calldown_rail_warn", "calldown_walker_drop"]
+
+## Shared keys for server announcements and optional production audio.
+const CALLDOWNS := {
+	"calldowns_unlocked": ["calldowns_unlocked", "calldowns_unlocked"],
+	"calldown_recon": ["calldown_recon", "calldown_recon_ping"],
+	"calldown_pod_fall": ["calldown_pod", "calldown_pod_whistle"],
+	"calldown_pod_land": ["", "calldown_pod_land"],
+	"calldown_reveal_mark": ["", ""],
+	"calldown_pod_open": ["", ""],
+	"calldown_pod_end": ["", ""],
+	"calldown_rail_warn": ["calldown_rail", "calldown_rail_charge"],
+	"calldown_rail_hit": ["", "calldown_rail_hit"],
+	"calldown_walker_drop": ["calldown_walker", "calldown_walker_drop"],
+	"calldown_walker_step": ["", "calldown_walker_step"]
+}
 ## Which effect every champion ability, passive, item active and utility spell
 ## uses. Presentation only: nothing here touches the simulation.
 ##

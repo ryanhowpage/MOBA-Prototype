@@ -3,10 +3,391 @@
 	"entries": [
 		{
 			"date": "2026-12-10",
+			"group": "New Mechanics",
+			"heading": "Jammer and Team Ordnance",
+			"title": "New Mechanics: Jammer and Team Ordnance",
+			"order": 0,
+			"notes": [
+				"In Relay Prime 5v5, after the last Voyager locks, your team's captain has 15 s to place the team's Jammer on one of five spots on your half (click the map or a spot card, or press 1 to 5, then Enter). No pick in time places it at random. Teammates see the choice live and can click a spot to ping it; the enemy's spot stays hidden until 8:30. Spectators see both picks live, with Fog Of War buttons (Off, Blue View, Red View).",
+				"From 8:30, capture the enemy Jammer to unlock Team Ordnance and earn 50 gold per teammate.",
+				"Team Ordnance replaces team buffs: Recon Satellite, Supply Pod, Rail Strike and Siege Walker. Each is unlocked by capturing the enemy Jammer, usable once per match, and used with a click."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "New Mechanics",
+			"heading": "Repair Nodes",
+			"title": "New Mechanics: Repair Nodes",
+			"order": 1,
+			"notes": [
+				"Relay Prime's four big rocks around mid are now loops around a pillar, with four ways in: from mid lane by the tier 1 tower, from the river, and from two jungle paths. Each loop holds a Repair Node: walk over it to restore 15% of your max health and mana (lights at 3:00, relights 90 s after use; not used up at full health and mana)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "New Mechanics",
+			"heading": "Tutorial",
+			"title": "New Mechanics: Tutorial",
+			"order": 2,
+			"notes": [
+				"Tutorial (Main menu > Play): a short guided offline lesson with 8 beginner-friendly Voyagers, one per class. It never opens on its own."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Accretor",
+			"title": "Voyagers: Accretor",
+			"order": 3,
+			"notes": [
+				"Accretor's Gather deals 45 (was 30), Dense gives 30 Kinetic Resist and Energy Resist (was 20) and his base health is 720 (was 690)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Albedo",
+			"title": "Voyagers: Albedo",
+			"order": 4,
+			"notes": [
+				"Albedo's Mirror Plate shields for 70 (was 60)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Ansible",
+			"title": "Voyagers: Ansible",
+			"order": 5,
+			"notes": [
+				"Ansible's Split Shield shields for 90 (was 80) and Swap's cooldown is 16 s (was 18)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Astronaut",
+			"title": "Voyagers: Astronaut",
+			"order": 6,
+			"notes": [
+				"Astronaut's field samples start at 0:05 (was 1:30) and drift in every 25 s (was 30; Sample Survey makes it 17 s), Safety Tether's cooldown is 14 s (was 16) and Momentum Shot scales with 55% NRG (was 40%)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Bivouac",
+			"title": "Voyagers: Bivouac",
+			"order": 7,
+			"notes": [
+				"Bivouac's Patch shields for 110 (was 100) and Burst Seal's cooldown is 9 s (was 10)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Breach",
+			"title": "Voyagers: Breach",
+			"order": 8,
+			"notes": [
+				"Breach's Breaching Charge cooldown is 11 s (was 13), Shockwave deals 65 (was 55) and Assault Plating shields for 160 (was 130)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Bulkhead",
+			"title": "Voyagers: Bulkhead",
+			"order": 9,
+			"notes": [
+				"Bulkhead's Seal Off shields for 100 (was 90)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Capcom",
+			"title": "Voyagers: Capcom",
+			"order": 10,
+			"notes": [
+				"Capcom's Drop Crate crates heal 120 (was 105) and shield 125 (was 115), and Comms Burst deals 70 (was 55)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Comet",
+			"title": "Voyagers: Comet",
+			"order": 11,
+			"notes": [
+				"Comet's Ice Shard deals 80 (was 70) and Tail Spin's cooldown is 10 s (was 11)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Corona",
+			"title": "Voyagers: Corona",
+			"order": 12,
+			"notes": [
+				"Corona's Sunspot deals 45 (was 35)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Epoch",
+			"title": "Voyagers: Epoch",
+			"order": 13,
+			"notes": [
+				"Epoch's Wind Up deals 70 (was 55)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Gyre",
+			"title": "Voyagers: Gyre",
+			"order": 14,
+			"notes": [
+				"Gyre's Squall deals 70 (was 60) and Storm Wall's cooldown is 16 s (was 18)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Hush",
+			"title": "Voyagers: Hush",
+			"order": 15,
+			"notes": [
+				"Hush's Feedback Spike deals 85 (was 70) and Signal Jump's cooldown is 15 s (was 18)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Ion",
+			"title": "Voyagers: Ion",
+			"order": 16,
+			"notes": [
+				"Ion's Static Field deals 45 (was 35)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Meridian",
+			"title": "Voyagers: Meridian",
+			"order": 17,
+			"notes": [
+				"Meridian's Waypoint deals 60 (was 45), Draw Route cuts damage by 20% (was 10%) and Prime Meridian's cooldown is 105 s (was 120)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Mirage",
+			"title": "Voyagers: Mirage",
+			"order": 18,
+			"notes": [
+				"Mirage's Heat Haze shields for 95 (was 75) with a 9 s cooldown (was 10), Double's cooldown is 12 s (was 14) and Oasis's is 90 s (was 100)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Monolith",
+			"title": "Voyagers: Monolith",
+			"order": 19,
+			"notes": [
+				"Monolith's Grav Well deals 62 (was 55) and Mass Shell shields for 200 (was 180)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Null",
+			"title": "Voyagers: Null",
+			"order": 20,
+			"notes": [
+				"Null's Void Edge deals 80 (was 70) and Blink's cooldown is 10 s (was 11)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Orrery",
+			"title": "Voyagers: Orrery",
+			"order": 21,
+			"notes": [
+				"Orrery's Set Orbit shields for 80 (was 60) with an 8 s cooldown (was 9) and Align's planets hit for 65 (was 50)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Parsec",
+			"title": "Voyagers: Parsec",
+			"order": 22,
+			"notes": [
+				"Parsec's Ram deals 70 (was 60) and Provoke's cooldown (renamed from Bulwark) is 12 s (was 14)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Quasar",
+			"title": "Voyagers: Quasar",
+			"order": 23,
+			"notes": [
+				"Quasar's Pulse deals 95 (was 80), Recoil's cooldown is 10.5 s (was 12) and the Quasar beam deals 145 (was 120)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Redshift",
+			"title": "Voyagers: Redshift",
+			"order": 24,
+			"notes": [
+				"Redshift's Slip deals 70 (was 60) and Blur's cooldown is 12 s (was 14)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Rivet",
+			"title": "Voyagers: Rivet",
+			"order": 25,
+			"notes": [
+				"Rivet's Rivet Slam deals 55 (was 45), Shoulder Check's cooldown is 9 s (was 11) and Pneumatic Driver deals 190 (was 160)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Roche",
+			"title": "Voyagers: Roche",
+			"order": 26,
+			"notes": [
+				"Roche's Fracture Line deals 95 (was 80), Turn the Tide shields for 85 (was 70) and Tidebind's cooldown is 12 s (was 14)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Rover",
+			"title": "Voyagers: Rover",
+			"order": 27,
+			"notes": [
+				"Rover's Dozer Push deals 80 (was 70) and Dust Cloud slows by 35% (was 30%)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Sable",
+			"title": "Voyagers: Sable",
+			"order": 28,
+			"notes": [
+				"Sable's Cut deals 75 (was 60), Night Step's cooldown is 10.5 s (was 12) and Mark detonations deal 70 to 210 (was 60 to 200)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Salvor",
+			"title": "Voyagers: Salvor",
+			"order": 29,
+			"notes": [
+				"Salvor's Tow Line cooldown is 12.5 s (was 15) and Hull Patch shields for 160 (was 140)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Strafe",
+			"title": "Voyagers: Strafe",
+			"order": 30,
+			"notes": [
+				"Strafe's Pin Down deals 70 (was 60)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Umbra",
+			"title": "Voyagers: Umbra",
+			"order": 31,
+			"notes": [
+				"Umbra's Crescent Snap (renamed from Corona Snap) deals 70 (was 60)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Voyagers",
+			"heading": "Vigil",
+			"title": "Voyagers: Vigil",
+			"order": 32,
+			"notes": [
+				"Vigil's Shard Lash deals 75 (was 60) and Breakwater deals 45 (was 40)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Combat Rules",
+			"title": "Systems: Combat Rules",
+			"order": 33,
+			"notes": [
+				"Voyager respawn timers are longer: 6 s + 2.5 s per level (was 4 s + 1.5 s), so 8.5 s at level 1 and 51 s at level 18 (was 5.5 s and 31 s). The Spire: 4 s + 1.7 s per level (was 3 s + 1 s)."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Relay Prime Map",
+			"title": "Systems: Relay Prime Map",
+			"order": 34,
+			"notes": [
+				"Vision gas now fills the jungle entryways off the top and bottom lanes, flush from wall to wall.",
+				"A strip of brush now runs across the river on each side of the mid crossing.",
+				"Multiplayer matches no longer show tower attack range rings; offline games keep them."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Ability Icons and Names",
+			"title": "Systems: Ability Icons and Names",
+			"order": 35,
+			"notes": [
+				"redrew 14 icons that didn't show what the ability does: Accretor's Gather and Roll, Bivouac's Patch, Bulkhead's Seal Off, Pressure Leak and Decompression, Breach's Breaching Charge, Vigil's Breakwater, Null's Void Cut, Astronaut's Safety Tether, Lagrange's Lock Point, Monolith's Gravity Hook, Equinox's Balance Cut and The Drone Druid's Bombard.",
+				"Accretor's Gather and Roll now show the kinetic damage badge (they showed energy), and Bivouac's Bounce, Epoch's Leap Second, Hush's Signal Jump, Meridian's Waypoint and Kessler's Cascade now show their missing energy badge.",
+				"Renamed abilities so no two Voyagers share a name or use another Voyager's name: Vesper's Overclock is now Hair Trigger, Rivet's Second Wind is now Overtime, Wane's Umbra Pool is now Shade Pool, Umbra's Corona Snap is now Crescent Snap, Shear's Molten Breach is now Molten Rush and Drydock's Rivet Gun is now Bolt Gun.",
+				"Renamed abilities to match what they do: Bulkhead's Lockdown is now Pressure Leak and Emergency Seal is now Decompression, Null's Fade is now Void Cut, and the slow in Monolith's passive is now called Heavy Pull. Kessler's Debris Field is now Scrap Field, Cadence's Tempo is now Uptempo and Parsec's Bulwark is now Provoke, so they no longer share a name with a bond or forge option.",
+				"Renamed 57 talents that shared a name with another Voyager's ability, talent or bond, or used a Voyager's name (for example, Accretor's Long Haul talent is now Hard Set, since Beepis's ultimate is Long Haul). What each talent does is unchanged."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Interface",
+			"title": "Systems: Interface",
+			"order": 36,
+			"notes": [
+				"Fewer F keys: the HUD has Menu and Controls buttons at the top right. Menu opens Settings, which now also has Change Voyager, Pause (online, where the match allows it) and Controls buttons. Every old key still works and can be rebound in Key Bindings.",
+				"The single player post-game screen has Play Again, Change Voyager and Main Menu buttons, and the Practice Range panel's Hide and Practice buttons no longer print their key.",
+				"Folded, the controls list no longer leaves an \"F2: Controls\" line on screen; the Controls button opens it.",
+				"The full controls list (F2) has a dark backing so it stays readable over bright parts of the map."
+			]
+		},
+		{
+			"date": "2026-12-10",
 			"group": "Systems",
 			"heading": "Menus",
 			"title": "Systems: Menus",
-			"order": 0,
+			"order": 37,
 			"notes": [
 				"Settings, Key Bindings and Feedback use the game's solid buttons instead of the plain default look, and the Settings panel is solid so the menu behind it no longer shows through.",
 				"Check boxes show a clear outlined box when off and a filled tick when on. Unticked boxes were nearly invisible on the dark panels.",
@@ -18,12 +399,14 @@
 		{
 			"date": "2026-12-10",
 			"group": "Systems",
-			"heading": "Items And Builds",
-			"title": "Systems: Items And Builds",
-			"order": 1,
+			"heading": "Items and Shop",
+			"title": "Systems: Items and Shop",
+			"order": 38,
 			"notes": [
 				"Item tiles stretch to fill the browser, so there is no empty strip on the right at wide windows.",
-				"Long item names end in \"...\" instead of being cut off against the price, and build rows show each item's full name instead of three or four letters."
+				"Long item names end in \"...\" instead of being cut off against the price, and build rows show each item's full name instead of three or four letters.",
+				"Shop buttons (Undo Last Buy Or Sell, build tabs, Clear Filters) use the game's solid button style.",
+				"The shop's \"Max Hp\" filter reads \"Max Health %\"."
 			]
 		},
 		{
@@ -31,7 +414,7 @@
 			"group": "Systems",
 			"heading": "Voyager Select",
 			"title": "Systems: Voyager Select",
-			"order": 2,
+			"order": 39,
 			"notes": [
 				"Bot seats show their Voyager's full name (it read \"Auto: Lum\") and the seat title says when the bot is on Auto.",
 				"Relic dropdowns are wide enough for every relic name."
@@ -40,13 +423,24 @@
 		{
 			"date": "2026-12-10",
 			"group": "Systems",
-			"heading": "In Match",
-			"title": "Systems: In Match",
-			"order": 3,
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 40,
 			"notes": [
-				"Shop buttons (Undo Last Buy Or Sell, build tabs, Clear Filters) use the game's solid button style.",
-				"The shop's \"Max Hp\" filter reads \"Max Health %\".",
-				"The full controls list (F2) has a dark backing so it stays readable over bright parts of the map."
+				"Zerus bots change form and Seep away when chased, slow pursuers with Veil Ring, and use Crystallize on a Voyager at full Residue.",
+				"Redshift bots Recall Image out of bad trades, save Slip when hurt, limit tower dives to finishable kills, and back away from ranged lane pressure.",
+				"A jungle bot no longer gives up on a Prism Koi that flees into the river brush by mid; it checks where the fish vanished first."
+			]
+		},
+		{
+			"date": "2026-12-10",
+			"group": "Systems",
+			"heading": "Voyager Visuals",
+			"title": "Systems: Voyager Visuals",
+			"order": 41,
+			"notes": [
+				"Fixed: your own and allied Voyagers looked pale blue and see-through, with legs showing through robes and far arms showing through bodies. The see-through-walls silhouette counted a Voyager's own body as a wall. It now shows only when a tower, wall or other terrain hides your Voyager or an ally.",
+				"Fixed: legs poked out through the long robes and coats of Drone Druid, Quasar, Solstice, Mirage, Corona and Wane when they knelt, lunged or died. The robe now leans and flares with the legs."
 			]
 		},
 		{
@@ -78,7 +472,8 @@
 			"order": 2,
 			"notes": [
 				"Voyager select has a new look: team panels on each side with a portrait and status for every seat, class-colored cards in an eight-column grid, filter chips and a selected Voyager strip.",
-				"Offline and online drafts share the same Voyager select, and The Spire offers its personal picks as three large portrait cards."
+				"Offline and online drafts share the same Voyager select, and The Spire offers its personal picks as three large portrait cards.",
+				"Bot seats in Voyager select open a centered Voyager window with the same cards, search box and class filters as your own pick, instead of a long list that ran past the bottom of the screen."
 			]
 		},
 		{
@@ -100,7 +495,8 @@
 			"title": "Systems: Match Loading",
 			"order": 4,
 			"notes": [
-				"A loading screen shows the map, team portraits and build progress while match visuals warm up, so the match starts without freezes. It uses the Voyager select colors, with team names in their team colors."
+				"A loading screen shows the map, team portraits and build progress while match visuals warm up, so the match starts without freezes. It uses the Voyager select colors, with team names in their team colors.",
+				"Fixed: a match or replay could now and then fail to open with \"Could Not Open\" on a busy computer. The loading screen now retries the load directly."
 			]
 		},
 		{
@@ -120,7 +516,8 @@
 			"title": "Systems: Bots",
 			"order": 6,
 			"notes": [
-				"After winning a fight near an allied wave, bots group with it to attack the next tower, gate or core."
+				"After winning a fight near an allied wave, bots group with it to attack the next tower, gate or core.",
+				"Extra lobby matches record anonymous bot-training decisions when the server has decision logging enabled."
 			]
 		},
 		{
@@ -131,7 +528,11 @@
 			"order": 7,
 			"notes": [
 				"Tournament referees can rewind their spectator view, and each tournament replay keeps a server-side log of player orders.",
-				"Tournament joins check the game build and data, and referees receive a private report of unusual order timing and targeting after each match."
+				"Tournament joins check the game build and data, and referees receive a private report of unusual order timing and targeting after each match.",
+				"First Selection: before each two-team tournament draft, the team holding First Selection picks a side (Blue or Red) or the draft order (first or second), and the other team takes the remaining choice, in a window in the middle of the lobby with a 30 s clock. The series loser holds it for the next game. Referees can hand it to the other team from the lobby, and teams of bots choose on their own.",
+				"Tournament lobbies show the series on its own line (game, score in team colors, Fearless, referee) and who has First Selection. Pick reserves sit beside the turn banner, the clock counts down the reserve once the turn timer runs out, and team names hang under the score bar in matches.",
+				"Watch Bots works in tournament lobbies: the bots run the tournament draft (one ban at a time, reserves, fearless locks) and play every game of a Bo3 or Bo5 until the series is decided. Bots never pick a Voyager their team already played in a fearless series.",
+				"Only the tournament event server checks client builds, and it compares the game code and data rather than the update number, so a docs or server-settings update no longer locks out published clients."
 			]
 		},
 		{
@@ -147,54 +548,11 @@
 		{
 			"date": "2026-12-09",
 			"group": "Systems",
-			"heading": "Voyager Select",
-			"title": "Systems: Voyager Select (update 2)",
+			"heading": "Spectating",
+			"title": "Systems: Spectating",
 			"order": 9,
 			"notes": [
-				"Bot seats in Voyager select open a centered Voyager window with the same cards, search box and class filters as your own pick, instead of a long list that ran past the bottom of the screen."
-			]
-		},
-		{
-			"date": "2026-12-09",
-			"group": "Systems",
-			"heading": "Tournaments",
-			"title": "Systems: Tournaments (update 2)",
-			"order": 10,
-			"notes": [
-				"First Selection: before each two-team tournament draft, the team holding First Selection picks a side (Blue or Red) or the draft order (first or second), and the other team takes the remaining choice, in a window in the middle of the lobby with a 30 s clock. The series loser holds it for the next game. Referees can hand it to the other team from the lobby, and teams of bots choose on their own.",
-				"Tournament lobbies show the series on its own line (game, score in team colors, Fearless, referee) and who has First Selection. Pick reserves sit beside the turn banner, the clock counts down the reserve once the turn timer runs out, and team names hang under the score bar in matches.",
-				"Watch Bots works in tournament lobbies: the bots run the tournament draft (one ban at a time, reserves, fearless locks) and play every game of a Bo3 or Bo5 until the series is decided. Bots never pick a Voyager their team already played in a fearless series.",
-				"Only the tournament event server checks client builds, and it compares the game code and data rather than the update number, so a docs or server-settings update no longer locks out published clients."
-			]
-		},
-		{
-			"date": "2026-12-09",
-			"group": "Systems",
-			"heading": "Spectating",
-			"title": "Systems: Spectating (update 2)",
-			"order": 11,
-			"notes": [
 				"Smoother spectating: Voyagers and minions no longer freeze and lurch when packets arrive in a burst. Spectators watch from a slightly deeper buffer (about 0.12 s), and every online view stretches its buffer by itself on an uneven connection."
-			]
-		},
-		{
-			"date": "2026-12-09",
-			"group": "Systems",
-			"heading": "Match Loading",
-			"title": "Systems: Match Loading (update 2)",
-			"order": 12,
-			"notes": [
-				"Fixed: a match or replay could now and then fail to open with \"Could Not Open\" on a busy computer. The loading screen now retries the load directly."
-			]
-		},
-		{
-			"date": "2026-12-09",
-			"group": "Systems",
-			"heading": "Bots",
-			"title": "Systems: Bots (update 2)",
-			"order": 13,
-			"notes": [
-				"Extra lobby matches record anonymous bot-training decisions when the server has decision logging enabled."
 			]
 		},
 		{

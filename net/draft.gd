@@ -69,6 +69,41 @@ var turn := -1
 var phase := PHASE_WAITING
 var time_left := 0.0
 ## Index in `turns` of the first pick turn.
+static var JAMMER: JammerRules = preload("res://data/jammer_rules.tres")
+var jammer_enabled := false
+var jammer_spots := [-1, -1]
+var jammer_hovers := [-1, -1]
+var jammer_left := 0.0
+var _jammer_ping_id := 0
+
+func jammer_captain(team: int) -> int:
+	for seat in team_size:
+		if seats[team][seat].human:
+			return seat
+	return -1
+
+func place_jammer(team: int, seat: int, spot: int, confirm: bool) -> bool:
+	if not jammer_enabled or phase != PHASE_FINAL or jammer_left <= 0 or not _valid_seat(team, seat):
+		return false
+	if seat != jammer_captain(team) or jammer_spots[team] >= 0 or spot < (-1 if not confirm else 0) or spot >= JAMMER.spots.size():
+		return false
+	jammer_hovers[team] = spot
+	if confirm:
+		jammer_spots[team] = spot
+	changed.emit()
+	return true
+
+func jammer_ping(team: int, seat: int, spot: int) -> Dictionary:
+	if not jammer_enabled or phase != PHASE_FINAL or jammer_left <= 0 or not _valid_seat(team, seat):
+		return {}
+	if not seats[team][seat].human or spot < 0 or spot >= JAMMER.spots.size():
+		return {}
+	_jammer_ping_id += 1
+	return {"spot": spot, "seat": seat, "id": _jammer_ping_id}
+
+func _jammer_row(team: int) -> Dictionary:
+	return {"spot": jammer_spots[team], "hover": jammer_hovers[team], "captain_seat": jammer_captain(team)}
+
 var _first_pick_turn := 0
 ## Sequential, visible bans in two phases (see the top of this file).
 var tournament := false
@@ -90,6 +125,9 @@ var _learned: LearnedDraft = null
 ## follow in order, wrapping round. `rng_seed` 0 means random.
 func setup(draft_rules: DraftRules, teams: int, size: int, champions: Array,
 		first_team := 0, rng_seed := 0) -> void:
+	jammer_spots = [-1, -1]
+	jammer_hovers = [-1, -1]
+	jammer_left = 0.0
 	rules = draft_rules
 	_learned = null
 	if rules != null and rules.bot_learned_draft:
@@ -258,7 +296,13 @@ func tick(delta: float) -> void:
 		return
 	time_left -= delta
 	if phase == PHASE_FINAL:
-		if time_left <= 0.0:
+		if jammer_enabled:
+			jammer_left = maxf(0, jammer_left - delta)
+			for t in team_count:
+				if jammer_spots[t] < 0 and (jammer_left <= 0 or jammer_captain(t) < 0):
+					jammer_spots[t] = _rng.randi_range(0, JAMMER.spots.size() - 1)
+					changed.emit()
+		if time_left <= 0.0 and (not jammer_enabled or not jammer_spots.has(-1)):
 			phase = PHASE_DONE
 			changed.emit()
 			finished.emit()
@@ -453,10 +497,19 @@ func state_for(team: int) -> Dictionary:
 	var order: Array = []
 	for tr in turns:
 		order.append([tr.phase, tr.slots.map(func(sl): return int(sl.team))])
-	return {"order": order, "pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
+	var state := {"order": order, "pick_paused": pick_paused_at_timeout, "reserve": reserve.duplicate(), "team_locks": visible_locks, "phase": phase, "turn": turn, "turns": turns.size(), "tournament": tournament,
 		"banning_team": turns[turn].team if phase == PHASE_BAN and tournament else -1,
 		"time_left": maxf(0.0, time_left), "teams": rows, "bans": shown_bans,
 		"active": active, "picking_team": turns[turn].team if phase == PHASE_PICK else -1}
+	if jammer_enabled and phase in [PHASE_FINAL, PHASE_DONE]:
+		if team == -1:
+			state["jammer_teams"] = [_jammer_row(0), _jammer_row(1)]
+			state["jammer"] = {"time_left": jammer_left}
+		elif team in [0, 1]:
+			state["jammer"] = _jammer_row(team)
+			state["jammer"]["time_left"] = jammer_left
+			state["jammer"]["ping"] = {}
+	return state
 
 
 # ------------------------------------------------------------------ internals
@@ -479,6 +532,8 @@ func _enter_turn(i: int) -> void:
 func _enter_final() -> void:
 	pick_paused_at_timeout = false
 	phase = PHASE_FINAL
+	if jammer_enabled:
+		jammer_left = JAMMER.pick_seconds
 	time_left = rules.final_time if rules != null else 0.0
 	_bot_wait.clear()
 	changed.emit()

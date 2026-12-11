@@ -1,7 +1,7 @@
 class_name AudioSettings
 extends CanvasLayer
-## Settings for the client. F10 toggles it everywhere and Esc opens it in a
-## match. The match actions stay below the tabs while each page scrolls.
+## Settings for the client. Esc opens it in a match (the HUD's Menu button
+## too), the main menu has a Settings button, and F10 still toggles it. The match actions stay below the tabs while each page scrolls.
 const LEAVE_GROUP := "match_leave"
 
 const LABELS := {"Master": "Master", "SFX": "Effects", "UI": "Interface", "Music": "Music"}
@@ -43,6 +43,13 @@ var _match_row: HBoxContainer
 var _leave_match: Button
 ## Match row: start a surrender vote (or vote yes), when the scene allows it.
 var _surrender: Button
+## Second match row: the clickable versions of the old F keys. Each button
+## shows only where it does something; the keys still work and can be rebound.
+var _tools_row: HBoxContainer
+var _change_voyager: Button
+var _pause: Button
+var _controls: Button
+var _send_note: Button
 ## Settings > Camera switches, key -> CheckBox.
 var _camera_boxes := {}
 ## Settings > Camera "Portrait Position" dropdown (Display.PORTRAIT_PLACES).
@@ -231,6 +238,18 @@ func _ready() -> void:
 		if i == 3:
 			open_keybinds())
 
+	_tools_row = HBoxContainer.new()
+	_tools_row.add_theme_constant_override("separation", 8)
+	box.add_child(_tools_row)
+	_change_voyager = _tool_button("Change Voyager", "SettingsChangeVoyager")
+	_change_voyager.pressed.connect(_on_change_voyager)
+	_pause = _tool_button("Pause", "SettingsPause")
+	_pause.pressed.connect(_on_pause)
+	_controls = _tool_button("Controls", "SettingsControls")
+	_controls.pressed.connect(_on_controls)
+	_send_note = _tool_button("Send Note", "SettingsSendNote")
+	_send_note.pressed.connect(_on_send_note)
+
 	_match_row = HBoxContainer.new()
 	_match_row.add_theme_constant_override("separation", 8)
 	box.add_child(_match_row)
@@ -317,6 +336,71 @@ func _row_button(text: String, node_name: String) -> Button:
 	return b
 
 
+func _tool_button(text: String, node_name: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = node_name
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tools_row.add_child(b)
+	return b
+
+
+## The match's HUD (ui/hud.gd), for Controls and Send Note.
+func _hud() -> Node:
+	if not is_inside_tree():
+		return null
+	var found := get_tree().root.find_children("*", "Hud", true, false)
+	return found[0] if not found.is_empty() else null
+
+
+## Shows the tool buttons that apply to this scene, with their keys.
+func _refresh_tools(scene: Node) -> void:
+	var hud := _hud() if scene != null else null
+	_change_voyager.visible = scene != null and scene.has_method("can_change_voyager") and scene.can_change_voyager()
+	_change_voyager.tooltip_text = "Back to Voyager select (the match restarts). Key: %s" % Keybinds.label("champion_select")
+	_pause.visible = scene != null and scene.has_method("can_pause") and scene.can_pause()
+	_pause.text = "Resume Match" if Game.paused else "Pause"
+	_pause.tooltip_text = "Pause or resume the match, where the match rules allow it. Key: %s" % Keybinds.label("pause_match")
+	_controls.visible = hud != null
+	_controls.tooltip_text = "Show or hide the controls list. Key: %s" % Keybinds.label("toggle_controls")
+	_send_note.visible = hud != null and BuildChannel.is_dev()
+	_send_note.tooltip_text = "Send a playtest note with a screenshot. Key: %s" % Keybinds.label("playtest_note")
+	_tools_row.visible = _change_voyager.visible or _pause.visible or _controls.visible or _send_note.visible
+
+
+func _on_change_voyager() -> void:
+	var scene := _match_scene()
+	set_open(false)
+	if scene != null and scene.has_method("change_voyager"):
+		scene.change_voyager()
+
+
+func _on_pause() -> void:
+	var scene := _match_scene()
+	set_open(false)
+	if scene != null and scene.has_method("toggle_pause"):
+		scene.toggle_pause()
+
+
+func _on_controls() -> void:
+	var hud := _hud()
+	set_open(false)
+	if hud != null:
+		hud.toggle_controls()
+
+
+func _on_send_note() -> void:
+	var hud := _hud()
+	set_open(false)
+	if hud == null:
+		return
+	# Wait for a frame without this panel so the screenshot shows the match.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(hud):
+		hud.open_playtest_note()
+
+
 func _on_leave_match() -> void:
 	var scene := _match_scene()
 	set_open(false)
@@ -378,6 +462,7 @@ func set_open(open: bool) -> void:
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
+		_refresh_tools(scene)
 		_surrender.visible = scene != null and scene.has_method("can_surrender") and scene.can_surrender()
 		_surrender.tooltip_text = "Start a surrender vote for your team, or vote yes on the one running (%s). Available from %s on the match clock." \
 			% [Keybinds.label("surrender"), SurrenderVote.clock((load(SurrenderRules.PATH) as SurrenderRules).earliest_seconds)]
@@ -390,7 +475,7 @@ func set_open(open: bool) -> void:
 
 func _fit() -> void:
 	var view := _panel.get_viewport_rect().size
-	_panel.size = Vector2(620, 492).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
+	_panel.size = Vector2(620, 532).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
 	_panel.position = (view - _panel.size) * 0.5
 
 

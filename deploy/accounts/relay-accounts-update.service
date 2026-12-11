@@ -1,0 +1,8 @@
+[Unit]
+Description=Check for a Relay player account service release
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/relay-accounts-update
