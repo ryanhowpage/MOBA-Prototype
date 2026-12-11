@@ -27,7 +27,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Debris Field"
+display_name = "Scrap Field"
 kind = "field"
 cooldown = 14.0
 mana_cost = 70.0
@@ -79,7 +79,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Cascade"
-description = "Each ability hit on an enemy Voyager adds a scrap shard (up to 4, for 8 s; Debris Field adds one per cast). Kessler's next ability hit spends them: each adds 10 (+4% NRG) energy damage. Clear Orbit spends them for a bigger shield instead."
+description = "Each ability hit on an enemy Voyager adds a scrap shard (up to 4, for 8 s; Scrap Field adds one per cast). Kessler's next ability hit spends them: each adds 10 (+4% NRG) energy damage. Clear Orbit spends them for a bigger shield instead."
 trigger = "always"
 effect = "cascade"
 count = 4
@@ -110,14 +110,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Long Field"
-description = "Debris Field lasts 1.5 s longer."
+description = "Scrap Field lasts 1.5 s longer."
 ability_mods = {"W": {"duration": 1.5}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Wide Field"
-description = "Debris Field's radius is 3 m."
+description = "Scrap Field's radius is 3 m."
 ability_mods = {"W": {"radius": 0.5}}
 bot_weight = 0.8
 
@@ -176,7 +176,7 @@ lore = "Kessler was a salvage pilot when the first collision happened. She watch
 backstory = "Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
 
 Now she carries a little orbit of her own, a ring of scrap held by her magnetic glove, and every hit she lands feeds it. Kestrel calls her the best salvager it has ever had. Kessler says she is only borrowing the pieces until the next collision."
-description = "Zone and chain-damage Mage. Cascade turns each ability hit into scrap shards that power her next hit. Shrapnel Burst wounds a circle after a short delay. Debris Field cuts enemy healing and shielding and hands what it stops to allies inside. Clear Orbit spends her shards to cleanse and shield an ally. Kessler Syndrome bounces between enemies, gaining bounces on low-health Voyagers."
+description = "Zone and chain-damage Mage. Cascade turns each ability hit into scrap shards that power her next hit. Shrapnel Burst wounds a circle after a short delay. Scrap Field cuts enemy healing and shielding and hands what it stops to allies inside. Clear Orbit spends her shards to cleanse and shield an ally. Kessler Syndrome bounces between enemies, gaining bounces on low-health Voyagers."
 max_hp = 540.0
 hp_per_level = 82.0
 hp_regen = 1.4

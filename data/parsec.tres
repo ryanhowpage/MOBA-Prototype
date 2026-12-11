@@ -27,7 +27,7 @@ cooldown_per_rank = -0.75
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
-display_name = "Bulwark"
+display_name = "Provoke"
 kind = "repulse"
 cooldown = 12.0
 mana_cost = 45.0
@@ -90,7 +90,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Bracing"
-description = "Bulwark cuts damage for 1 s longer."
+description = "Provoke cuts damage for 1 s longer."
 ability_mods = {"W": {"self_damage_cut_duration": 1.0}}
 bot_weight = 0.8
 
@@ -121,14 +121,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Stand Ground"
-description = "Bulwark taunts 0.25 s longer."
+description = "Provoke taunts 0.25 s longer."
 ability_mods = {"W": {"taunt_duration": 0.25}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Bulwark"
-description = "Bulwark reaches 1 m farther."
+display_name = "Wide Provoke"
+description = "Provoke reaches 1 m farther."
 ability_mods = {"W": {"radius": 1.0}}
 bot_weight = 0.8
 
@@ -166,7 +166,7 @@ title = "Long-haul jumper"
 faction = "Drifter"
 lore = "A Drifter long-haul pilot whose jump drive was never meant to stop inside an atmosphere. Parsec straps it to his back anyway. He arrives from far away, lands hard, and never once has he turned around to see what he hit."
 backstory = "Parsec flew long-haul jumps for the Drifters, skipping cargo across the corridor with a short-range jump drive that was never meant to stop inside an atmosphere. When his ship broke up in Year 42, the drive survived. Parsec strapped it to his back.\n\nHe arrives from far away, lands hard, and never once has he turned around to see what he hit. Parsec likes it that way: he says looking back is for people who are going somewhere. Quasar's beam erupts on whatever he knocks into the air, and Goobler and the Pickler have learned to be standing exactly where it comes down."
-description = "Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Bulwark's taunt, and every dash leaves him harder to kill for a moment."
+description = "Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Provoke's taunt, and every dash leaves him harder to kill for a moment."
 max_hp = 670.0
 hp_per_level = 104.0
 hp_regen = 1.8
