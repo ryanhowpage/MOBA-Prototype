@@ -89,7 +89,7 @@ pull_distance = 1.5
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Long Field"
+display_name = "Lingering Line"
 description = "Field Line's line lasts 5 s."
 ability_mods = {"Q": {"trail_duration": 2.0}}
 bot_weight = 1.0
@@ -153,7 +153,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Supernova"
+display_name = "Wide Core"
 description = "Neutron Core is 4 m wide."
 ability_mods = {"R": {"radius": 1.0}}
 bot_weight = 1.0

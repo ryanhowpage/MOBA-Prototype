@@ -117,14 +117,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Long Step"
+display_name = "Long Backstep"
 description = "Step Back carries you 2 m farther."
 ability_mods = {"E": {"cast_range": 2.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Quick Step"
+display_name = "Quick Retreat"
 description = "Step Back's cooldown is 3 s shorter."
 ability_mods = {"E": {"cooldown": -3.0}}
 bot_weight = 1.0

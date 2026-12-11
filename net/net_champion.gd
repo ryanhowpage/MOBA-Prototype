@@ -791,9 +791,9 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 
 ## F5..F8 (5v5): ask the server to start team buff `index`. It answers with
 ## a notice if it didn't start.
-func order_team_buff(index: int) -> void:
+func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void:
 	if alive:
-		net.send_team_buff(index)
+		net.send_team_buff(index, point, lane_index)
 
 
 ## 5: ask the server to fire our relic's active. Checked here first so the

@@ -108,7 +108,7 @@ static func _cell_key(cx: int, cz: int) -> int:
 
 func _swept(u, t: int) -> bool:
 	if u.stealthed:
-		return Game.match_time < reveal_wards_until[t]
+		return u.is_ward and Game.match_time < reveal_wards_until[t]
 	return Game.match_time < reveal_all_until[t]
 
 

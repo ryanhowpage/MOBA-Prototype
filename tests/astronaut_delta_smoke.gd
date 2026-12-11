@@ -224,6 +224,9 @@ func _samples(me: Vector3) -> void:
 	print("\n== Field samples on three teams")
 	_park([astro])
 	_place(astro, me)
+	# Samples start early in the match, so clear any that already drifted in.
+	for old in FieldSample.all():
+		old.queue_free()
 	astro._sample_next = Game.match_time
 	await _frames(3)
 	astro._sample_next = Game.match_time + 1000.0

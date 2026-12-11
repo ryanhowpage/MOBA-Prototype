@@ -76,6 +76,16 @@ var _detail := preload("res://ui/voyager_select_detail.gd").new()
 var _ready_btn: Button
 var _start_btn: Button
 var _spire_panel := preload("res://ui/spire_select.gd").new()
+## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
+var _jammer := JammerPickPanel.new()
+## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
+var _jammer_placed := false
+## Last teammate ping shown, so each ping flashes once.
+var _jammer_ping_id := -1
+## The captain's chosen spot before Place Jammer (-1 = none).
+var _jammer_choice := -1
+## Seconds left on the Jammer pick (draft_state.jammer.time_left, counted down here).
+var _jammer_left := 0.0
 var _resume_draft: Button
 var _lock_btn: Button
 ## Spectate (from a seat) or Play (back to a seat), lobby only.
@@ -166,7 +176,9 @@ func _fit_window() -> void:
 func _process(delta: float) -> void:
 	if _turn_banner != null and _turn_banner.visible:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
-	if _time_left > 0.0:
+	if _jammer_left > 0.0:
+		_jammer_left = maxf(0.0, _jammer_left - delta)
+	if _time_left > 0.0 or _jammer_on():
 		_time_left = maxf(0.0, _time_left - delta)
 		_update_banner()
 	elif _reserve_team() >= 0:
@@ -373,6 +385,17 @@ func _build() -> void:
 		_grid.add_child(card)
 		_cards[c.resource_path] = card
 	mid.add_child(_detail)
+	mid.add_child(_jammer)
+	_jammer.hide()
+	# The captain's choice goes to the server as the team's hover (teammates
+	# see it live); Place Jammer sends it as the final spot.
+	_jammer.spot_chosen.connect(func(i: int) -> void:
+		_jammer_choice = i
+		_net_call("send_jammer_hover", i)
+		_refresh())
+	_jammer.spot_pinged.connect(func(i: int) -> void: _net_call("send_jammer_ping", i))
+	_jammer.confirm_requested.connect(_place_jammer)
+	_jammer.fog_changed.connect(_refresh)
 
 	# Bottom bar: spells, the loadout and bond line, then the main buttons.
 	var bar := PanelContainer.new()
@@ -457,7 +480,7 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_draft_pick.set_item_metadata(0, Competition.FORMAT_STANDARD)
 	_draft_pick.add_item("Tournament")
 	_draft_pick.set_item_metadata(1, Competition.FORMAT_TOURNAMENT)
-	_draft_pick.tooltip_text = "Standard: hidden bans all at once, then picks.\nTournament: one ban at a time, seen by everyone, in two phases around the picks; teams can pause (F9)."
+	_draft_pick.tooltip_text = "Standard: hidden bans all at once, then picks.\nTournament: one ban at a time, seen by everyone, in two phases around the picks; teams can pause (Menu > Pause, or F9)."
 	_draft_pick.item_selected.connect(func(i: int) -> void:
 		net.send_lobby_rules({"draft": _draft_pick.get_item_metadata(i)}))
 	_comp_row.add_child(_draft_pick)
@@ -609,7 +632,17 @@ func _draw_comp() -> void:
 
 
 func _team_box(team: int) -> Dictionary:
-	return VoyagerSelectLayout.team_panel(team, "")
+	var box := VoyagerSelectLayout.team_panel(team, "")
+	# The team's Jammer line under the seats while the Jammer pick runs.
+	var jam := VBoxContainer.new()
+	jam.add_theme_constant_override("separation", 2)
+	jam.hide()
+	jam.add_child(HSeparator.new())
+	jam.add_child(DarkRelay.label("", 13, VoyagerSelectLayout.DIM))
+	jam.add_child(DarkRelay.label("", 15, VoyagerSelectLayout.TEXT))
+	box.box.add_child(jam)
+	box["jammer"] = jam
+	return box
 
 
 func _make_card(d: ChampionData) -> PanelContainer:
@@ -673,8 +706,122 @@ func _on_card_input(event: InputEvent, path: String) -> void:
 func _lock() -> void:
 	if net.draft_state.get("spire", false):
 		return
+	if _jammer_on():
+		_place_jammer()
+		return
 	if _selected != "" and _my_action() != null:
 		net.send_lock(_selected)
+
+
+# ------------------------------------------------------------ Jammer pick
+
+## True while the draft's final phase carries a Jammer pick (5v5 Relay Prime).
+func _jammer_on() -> bool:
+	var st := net.draft_state if net != null else {}
+	return _phase() == DedicatedServer.PHASE_DRAFT and st.get("phase", "") == Draft.PHASE_FINAL \
+		and (st.has("jammer") or st.has("jammer_teams")) and not st.get("spire", false)
+
+
+func _jammer_captain() -> bool:
+	if net.spectating:
+		return false
+	var j: Dictionary = net.draft_state.get("jammer", {})
+	return int(j.get("captain_seat", -2)) == int(net.lobby.get("seat", -1))
+
+
+## Calls a client method the draft's network side provides (absent on an old build).
+func _net_call(method: String, arg) -> void:
+	if net != null and net.has_method(method):
+		net.call(method, arg)
+
+
+func _place_jammer() -> void:
+	if not _jammer_on() or not _jammer_captain() or _jammer_placed:
+		return
+	if _jammer_choice < 0:
+		return
+	_net_call("send_jammer_spot", _jammer_choice)
+	_jammer_placed = true
+	_refresh()
+
+
+func _captain_name(t: int, seat: int) -> String:
+	var teams: Array = net.draft_state.get("teams", [])
+	if t < teams.size() and seat >= 0 and seat < teams[t].size():
+		return str(teams[t][seat].get("name", ""))
+	return ""
+
+
+## Feeds the panel from the draft state (players: own team only; spectators: both).
+func _draw_jammer() -> void:
+	var st := net.draft_state
+	var team := int(net.lobby.get("team", 0))
+	if net.spectating:
+		if _jammer.role != JammerPickPanel.Role.SPECTATOR:
+			_jammer.setup(JammerPickPanel.Role.SPECTATOR, 0)
+		var both: Array = st.get("jammer_teams", [])
+		for t in 2:
+			var e: Dictionary = both[t] if t < both.size() else {}
+			var cap := _captain_name(t, int(e.get("captain_seat", -1)))
+			if _jammer.captain_names[t] != cap:
+				_jammer.captain_names[t] = cap
+				_jammer.setup(JammerPickPanel.Role.SPECTATOR, 0)
+			_jammer.set_team_state(t, int(e.get("spot", -1)), int(e.get("hover", -1)))
+	else:
+		var role := JammerPickPanel.Role.CAPTAIN if _jammer_captain() else JammerPickPanel.Role.TEAMMATE
+		if _jammer.role != role or _jammer.local_team != team:
+			_jammer.setup(role, clampi(team, 0, 1))
+		var j: Dictionary = st.get("jammer", {})
+		var spot := int(j.get("spot", -1))
+		# The server keeps the spot once placed (or picked at random when time ran out).
+		if spot >= 0:
+			_jammer_placed = true
+			_jammer_choice = spot
+		var hov := int(j.get("hover", -1))
+		if role == JammerPickPanel.Role.CAPTAIN:
+			# Our own choice shows at once; the server's hover echo follows.
+			_jammer.set_team_state(_jammer.local_team, _jammer_choice, -1)
+		else:
+			# Teammates: the captain's choice (the server's hover) until it's placed.
+			_jammer.set_team_state(_jammer.local_team, spot, hov if spot < 0 else -1)
+		var ping: Dictionary = j.get("ping", {})
+		if not ping.is_empty() and int(ping.get("id", -1)) != _jammer_ping_id:
+			_jammer_ping_id = int(ping.get("id", -1))
+			_jammer.ping(_jammer.local_team, int(ping.get("spot", -1)))
+	_jammer.set_placed(_jammer_placed)
+	_jammer.set_time_left(_jammer_time())
+	_draw_jammer_lines()
+
+
+## "Your Jammer" / "Enemy Jammer" under each team's seats (spectators: both teams).
+func _draw_jammer_lines() -> void:
+	var mine := int(net.lobby.get("team", 0))
+	for t in _team_boxes.size():
+		var jam: VBoxContainer = _team_boxes[t].jammer
+		jam.visible = t < 2
+		if t >= 2:
+			continue
+		var head: Label = jam.get_child(1)
+		var line: Label = jam.get_child(2)
+		var shown: bool = _jammer.map.shown_teams.has(t)
+		if net.spectating:
+			head.text = ("Blue" if t == 0 else "Red") + " Jammer"
+		else:
+			head.text = "Your Jammer" if t == mine else "Enemy Jammer"
+		var spot: int = _jammer.picks[t]
+		if not shown:
+			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
+		elif spot >= 0:
+			line.text = _jammer.spot_name(spot) + ("" if _jammer_placed or net.spectating else "  (not final)")
+		elif net.spectating or not _jammer_captain():
+			line.text = "Captain is choosing…"
+		else:
+			line.text = "Not placed"
+		line.add_theme_color_override("font_color", VoyagerSelectLayout.DIM if not shown else VoyagerSelectLayout.TEXT)
+
+
+func _jammer_time() -> float:
+	return _jammer_left
 
 
 ## True if we may change the lobby settings and start: the server says so
@@ -751,6 +898,8 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
+	# The Jammer pick has its own clock (it can outlast the final phase's).
+	_jammer_left = float(state.get("jammer", {}).get("time_left", 0.0))
 	_reserve_left = state.get("reserve", []).duplicate()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
@@ -856,9 +1005,18 @@ func _refresh() -> void:
 	_spire_panel.visible = spire
 	if spire:
 		_spire_panel.display(net.draft_state, l.get("team", -1), l.get("seat", -1))
-	_scroll.visible = drafting and not spire
-	_filter.visible = drafting and not spire
-	_detail.visible = drafting and not spire
+	var jam := _jammer_on()
+	_scroll.visible = drafting and not spire and not jam
+	_filter.visible = drafting and not spire and not jam
+	_detail.visible = drafting and not spire and not jam
+	_jammer.visible = jam
+	if jam:
+		_draw_jammer()
+	else:
+		_jammer_placed = false
+		_jammer_choice = -1
+		for box in _team_boxes:
+			box.jammer.hide()
 	var watching := net.spectating
 	_spell_picker.visible = drafting and not watching and net.draft_state.get("phase", "") != Draft.PHASE_DONE
 	_bans.visible = drafting and not spire
@@ -872,7 +1030,7 @@ func _refresh() -> void:
 	_start_btn.tooltip_text = ("Start a match where every seat is a bot, with the full draft, and watch it" if watch_bots
 		else "Start the draft without waiting for everyone to be ready (lobby leader only)")
 	_resume_draft.visible = drafting and net.draft_state.get("pick_paused", false) and l.get("referee", false)
-	_lock_btn.visible = drafting and not watching and not spire
+	_lock_btn.visible = drafting and not watching and not spire and (not jam or _jammer_captain())
 	_spectate_btn.visible = phase == DedicatedServer.PHASE_LOBBY
 	var sel: Dictionary = l.get("selection", {})
 	_first_sel.visible = phase == DedicatedServer.PHASE_SELECTION and not sel.is_empty()
@@ -888,7 +1046,12 @@ func _refresh() -> void:
 		_lock_btn.text = ("Ban " if act[2] >= 0 else "Lock In ") + (_name_of(_selected) if _selected != "" else "") + "  (Enter)"
 	else:
 		_lock_btn.text = "Lock In  (Enter)"
-	_draw_broadcast(drafting and not spire and watching)
+	if jam:
+		var spot: int = _jammer.picks[_jammer.local_team]
+		_lock_btn.disabled = spot < 0 or _jammer_placed
+		_lock_btn.text = "Jammer Placed" if _jammer_placed else ("Place Jammer At %d  (Enter)" % (spot + 1) if spot >= 0 else "Place Jammer  (Enter)")
+		_title.text = "Voyager Select  ·  " + ("Jammer Placement" if watching else "Place Your Jammer")
+	_draw_broadcast(drafting and not spire and watching and not jam)
 	_draw_teams(drafting)
 	_draw_spectators()
 	if drafting:
@@ -1110,6 +1273,15 @@ func _draw_turn_banner() -> void:
 		_:
 			text = "DRAFT COMPLETE"
 			col = COL_DIM
+			if _jammer_on():
+				if net.spectating:
+					text = "JAMMER PICK  ·  SPECTATING"
+					col = DarkRelay.UI_LINE
+				else:
+					var cap := _captain_name(mine, int(net.draft_state.get("jammer", {}).get("captain_seat", -1)))
+					text = "JAMMER PICK  ·  CAPTAIN: %s%s" % [cap.to_upper(), " (YOU)" if _jammer_captain() else ""]
+					col = _banner_color(mine)
+					_turn_mine = _jammer_captain() and not _jammer_placed
 	if text == "":
 		_turn_banner.visible = false
 		return
@@ -1245,7 +1417,10 @@ func _update_banner() -> void:
 	if rt >= 0:
 		_header.show_time(float(_reserve_left[rt]), true)
 	else:
-		_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
+		if _jammer_on():
+			_header.show_time(_jammer_left, _jammer_left > 0.0)
+		else:
+			_header.show_time(_time_left, _phase() == DedicatedServer.PHASE_DRAFT and _time_left > 0.0)
 	var l := net.lobby
 	match _phase():
 		DedicatedServer.PHASE_LOBBY:
@@ -1280,6 +1455,11 @@ func _update_banner() -> void:
 					_status.text = "Click a Voyager, then press Lock In  (Enter)" if act != null else ""
 				Draft.PHASE_FINAL, Draft.PHASE_DONE:
 					_status.text = "Draft complete. The match loads in %d s" % secs
+					if _jammer_on():
+						_status.text = ("Both captains are placing their Jammers, live" if net.spectating
+							else ("Pick a spot on your half, then press Place Jammer  (Enter)" if _jammer_captain()
+							else "Your captain is placing the team Jammer. Click a spot to ping it."))
+						_jammer.set_time_left(_jammer_time())
 			if st.get("pick_paused", false) and not st.active.is_empty():
 				var pending: Array = st.active[0]
 				_status.text = "Draft paused: %s has nothing hovered" % st.teams[pending[0]][pending[1]].name

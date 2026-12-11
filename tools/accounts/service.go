@@ -1,0 +1,264 @@
+package main
+
+import (
+	"context"
+	"crypto/x509"
+	"database/sql"
+	_ "embed"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"golang.org/x/crypto/nacl/box"
+	"io"
+	"log"
+	_ "modernc.org/sqlite"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed schema.sql
+var schema string
+var version = "development"
+
+type config struct {
+	dir, publicURL, clientID, discordAPI, authorize string
+	admins, servers                                 map[string]bool
+}
+type bucket struct {
+	last   time.Time
+	tokens float64
+}
+type service struct {
+	cfg           config
+	db            *sql.DB
+	client        *http.Client
+	now           func() time.Time
+	mu            sync.RWMutex
+	keys          keys
+	secret        string
+	signupWebhook string
+	cup           *cup
+	limits        map[string]bucket
+	sweep         time.Time
+}
+
+func list(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out[p] = true
+		}
+	}
+	return out
+}
+func openService(cfg config) (*service, error) {
+	if e := os.MkdirAll(cfg.dir, 0700); e != nil {
+		return nil, e
+	}
+	k, e := loadKeys(cfg.dir)
+	if e != nil {
+		return nil, e
+	}
+	db, e := sql.Open("sqlite", filepath.Join(cfg.dir, "accounts.db")+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_txlock=immediate")
+	if e != nil {
+		return nil, e
+	}
+	db.SetMaxOpenConns(1)
+	if _, e = db.Exec(schema); e != nil {
+		db.Close()
+		return nil, e
+	}
+	if _, e = db.Exec(cupSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
+	c, e := loadCup(cupJSON)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	s.reloadSecrets()
+	return s, nil
+}
+func (s *service) reloadSecrets() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.secret, s.signupWebhook = "", ""
+	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
+	if e != nil {
+		return
+	}
+	msg, ok := box.OpenAnonymous(nil, b, &s.keys.boxPub, &s.keys.boxPriv)
+	if !ok {
+		return
+	}
+	var v struct {
+		Secret  string `json:"discord_client_secret"`
+		Webhook string `json:"signup_webhook"`
+	}
+	if json.Unmarshal(msg, &v) == nil {
+		s.secret = v.Secret
+		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
+			s.signupWebhook = v.Webhook
+		}
+	}
+}
+func (s *service) credentials() (keys, string) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.keys, s.secret
+}
+func respond(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+type problem struct {
+	status    int
+	code, msg string
+	extra     map[string]any
+}
+
+func (p problem) Error() string               { return p.code }
+func fail(status int, code, msg string) error { return problem{status, code, msg, nil} }
+func bad() error                              { return fail(400, "invalid", "The request is invalid.") }
+func denied() error                           { return fail(401, "unauthorized", "Sign in again to continue.") }
+func revoked() error                          { return fail(401, "revoked", "Please sign in again.") }
+
+type endpoint func(http.ResponseWriter, *http.Request) error
+
+func handle(fn endpoint) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if e := fn(w, r); e != nil {
+			var p problem
+			if !errors.As(e, &p) {
+				p = problem{500, "internal", "The service is temporarily unavailable.", nil}
+				log.Print("account request failed internally")
+			}
+			v := map[string]any{"error": p.code, "message": p.msg}
+			for k, a := range p.extra {
+				v[k] = a
+			}
+			respond(w, p.status, v)
+		}
+	}
+}
+func body(w http.ResponseWriter, r *http.Request, v any) error {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	if d.Decode(v) != nil || d.Decode(&struct{}{}) != io.EOF {
+		return bad()
+	}
+	return nil
+}
+func remote(r *http.Request) string {
+	host, _, e := net.SplitHostPort(r.RemoteAddr)
+	if e != nil {
+		return ""
+	}
+	return host
+}
+func (s *service) allow(ip string, auth bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
+	if now.Sub(s.sweep) > time.Minute {
+		for k, v := range s.limits {
+			if now.Sub(v.last) > 5*time.Minute {
+				delete(s.limits, k)
+			}
+		}
+		s.sweep = now
+	}
+	cap := 30.
+	if auth {
+		ip = "auth:" + ip
+		cap = 10
+	}
+	b, ok := s.limits[ip]
+	if !ok {
+		b.tokens = cap
+	} else {
+		b.tokens = min(cap, b.tokens+now.Sub(b.last).Minutes()*cap)
+	}
+	b.last = now
+	ok = b.tokens >= 1
+	if ok {
+		b.tokens--
+	}
+	s.limits[ip] = b
+	return ok
+}
+func (s *service) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		_, secret := s.credentials()
+		mode := "ready"
+		if secret == "" || s.cfg.clientID == "" {
+			mode = "setup"
+		}
+		respond(w, 200, map[string]any{"ok": true, "mode": mode, "version": version})
+	})
+	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, r *http.Request) {
+		k, _ := s.credentials()
+		rows := []map[string]string{}
+		for id, key := range k.public {
+			der, _ := x509.MarshalPKIXPublicKey(key)
+			rows = append(rows, map[string]string{"kid": id, "alg": "RS256", "pem": string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))})
+		}
+		respond(w, 200, map[string]any{"keys": rows})
+	})
+	mux.HandleFunc("GET /v1/box-key", func(w http.ResponseWriter, r *http.Request) {
+		k, _ := s.credentials()
+		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
+	})
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/logout": s.logout, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
+		mux.HandleFunc(route, handle(fn))
+	}
+	mux.HandleFunc("/cup/", s.cupHandler)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		auth := strings.HasPrefix(r.URL.Path, "/auth/") || strings.HasPrefix(r.URL.Path, "/v1/auth/")
+		if !s.allow(remote(r), auth) {
+			respond(w, 429, map[string]string{"error": "rate_limit", "message": "Please wait before trying again."})
+			return
+		}
+		if auth {
+			_, secret := s.credentials()
+			if secret == "" || s.cfg.clientID == "" {
+				respond(w, 503, map[string]string{"error": "setup", "message": "Discord sign-in is being configured."})
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+func (s *service) transact(ctx context.Context, fn func(*sql.Tx) error) error {
+	tx, e := s.db.BeginTx(ctx, nil)
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	if e = fn(tx); e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+func (s *service) redirectURI() string {
+	return strings.TrimRight(s.cfg.publicURL, "/") + "/auth/discord/callback"
+}
+func loopback(port, state, key, value string) string {
+	q := url.Values{"state": {state}, key: {value}}
+	return "http://127.0.0.1:" + port + "/relay-auth?" + q.Encode()
+}

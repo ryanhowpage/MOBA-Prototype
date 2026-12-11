@@ -115,7 +115,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Attract"
+display_name = "Pull In"
 description = "Polar Slam first pulls every enemy within 4 m in to you, then lands."
 ability_mods = {"W": {"pull_in_radius": 4.0}}
 bot_weight = 1.0
@@ -153,7 +153,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Event Horizon"
+display_name = "Magnet Reach"
 description = "Magnetic Collapse reaches 2 m farther."
 ability_mods = {"R": {"radius": 2.0}}
 bot_weight = 1.0

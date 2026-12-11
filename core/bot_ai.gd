@@ -168,6 +168,8 @@ func _think() -> void:
 func _think_common() -> bool:
 	if champ.hard_over_winding():
 		return true
+	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
+		return true
 	if champ.is_charging():
 		var a: AbilityData = champ.abilities[champ.charging_key]
 		if a.kind == "ram" and _enemy_valid() and Game.can_see(champ.team, enemy):
@@ -313,6 +315,9 @@ func _think_common() -> bool:
 		note = "objective" if note == "" else "push_" + note
 		return true
 
+	if not is_instance_valid(champ.carried_cell) and hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
+		return true
+
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
 		return true
@@ -411,6 +416,49 @@ func _try_trade_recall() -> bool:
 
 ## Laning: trade and use abilities on the focused enemy champion, last-hit,
 ## and otherwise hold behind its own wave on its lane.
+func _rotate_jammer() -> bool:
+	var goal: Jammer
+	for j in Game.jammers:
+		if not j.active or j.enemy_unlocked:
+			continue
+		var distance := Game.flat_dist(champ.position, j.position)
+		if j.team == champ.team:
+			if j.capturing >= 0 and distance <= 35.0:
+				goal = j
+				break
+			continue
+		if distance > 35.0:
+			continue
+		var friends := 0
+		var foes := 0
+		for c in Game.units:
+			if not is_instance_valid(c) or not c.is_champion or not c.alive:
+				continue
+			if Game.flat_dist(c.position, j.position) > 35.0:
+				continue
+			if c.team == champ.team:
+				friends += 1
+			elif Game.can_see(champ.team, c):
+				foes += 1
+		if foes == 0 or friends > foes:
+			goal = j
+	if goal == null:
+		return false
+	note = "jammer"
+	if Game.flat_dist(champ.position, goal.position) > Jammer.RULES.ring_radius - 1.0:
+		champ.order_move(goal.position)
+	elif _enemy_valid() and Game.flat_dist(champ.position, enemy.position) <= champ.attack_range:
+		champ.order_attack(enemy)
+	else:
+		for u in Game.units:
+			if is_instance_valid(u) and u.is_monster and u.alive and u.targetable and u.attack_target == champ:
+				if Game.flat_dist(u.position, goal.position) <= Jammer.RULES.ring_radius:
+					_hit_monster(u)
+					return true
+		champ.stop()
+	return true
+
+
 func _think_lane(hp_ratio: float) -> void:
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.
@@ -1154,32 +1202,76 @@ func _enemy_valid() -> bool:
 	return enemy != null and is_instance_valid(enemy) and enemy.alive
 
 
-## 5v5: starts a team buff when the moment fits, paid only from pool gold
-## (bots never top up from their own). Shield Lattice when a fight goes badly,
-## Overcharge when its side outnumbers the enemy in a fight, and with a rich
-## pool late on, Reinforced Wave or Relay Sweep. Returns true if one started.
-func _try_team_buff(hp_ratio: float) -> bool:
+func _try_team_buff(_hp_ratio: float) -> bool:
 	var ts = Game.team_systems
-	if ts == null or ts.active_buff[champ.team] != null:
+	if ts == null or not ts.calldowns_enabled() or not ts.unlocked_teams[champ.team]:
 		return false
-	var cost: int = Game.rules.buff_cost
-	var pool: int = Game.pool.available(champ.team)
-	if pool < cost:
+	var foes := _visible_enemies()
+	var fighting: bool = _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) <= ts.rules.calldown_fight_range
+	for id in ["supply_pod", "rail_strike", "recon_satellite", "siege_walker"]:
+		var b: TeamBuffData = ts.buff_by_id(id)
+		if Game.pool.available(champ.team) < b.cost or ts.why_cannot_buff(champ, b) != "":
+			continue
+		var point := Vector3.INF
+		var lane_index := -1
+		match id:
+			"supply_pod":
+				if not fighting:
+					continue
+				var injured := []
+				for u in ts._team_champions(champ.team):
+					if u.alive and u.hp < u.max_hp * ts.rules.pod_bot_injured and Game.flat_dist(champ.global_position, u.global_position) <= b.cast_range:
+						injured.append(u)
+				if injured.size() < ts.rules.pod_bot_min_allies:
+					continue
+				point = Vector3.ZERO
+				for ally in injured:
+					point += ally.global_position
+				point /= injured.size()
+			"rail_strike":
+				for u in foes:
+					if not u.is_champion:
+						continue
+					var count := 0
+					for v in foes:
+						if v.is_champion and Game.flat_dist(u.global_position, v.global_position) <= b.radius and (v.is_slowed() or v.is_stunned() or v.is_rooted() or v.is_channeling()):
+							count += 1
+					var trapped: bool = u.current_move_speed() * b.warning < b.radius or u.stun_time >= b.warning or u.root_until - Game.match_time >= b.warning
+					if count >= ts.rules.rail_bot_min_targets or (trapped and u.hp < u.max_hp * ts.rules.rail_bot_execute):
+						point = u.global_position
+						break
+				if not point.is_finite():
+					continue
+			"recon_satellite":
+				var unseen := 0
+				for u in ts._team_champions(1 - champ.team):
+					if u.alive and Game.match_time - float(ts.calldown_last_seen[champ.team].get(u, 0.0)) >= ts.rules.recon_bot_unseen and not Game.can_see(champ.team, u):
+						unseen += 1
+				if unseen < ts.rules.recon_bot_min_unseen and not (ts.gate_state == "fight" or (ts.drone_timer >= 0.0 and ts.drone_timer <= ts.rules.objective_warning_seconds)):
+					continue
+			"siege_walker":
+				if fighting:
+					continue
+				lane_index = Game.lanes.find(ts.hauler_lane(champ.team))
+		if ts.activate_buff(champ, b, point, lane_index) == "":
+			return true
+	return false
+
+
+func _calldown_move() -> bool:
+	var ts = Game.team_systems
+	if ts == null:
 		return false
-	var pick := ""
-	if _enemy_valid() and Game.flat_dist(champ.global_position, enemy.global_position) <= 10.0:
-		if hp_ratio < 0.6 and _numbers_advantage() <= 0:
-			pick = "shield_lattice"
-		elif _numbers_advantage() >= 1:
-			pick = "overcharge"
-	elif pool >= cost * 2 and Game.match_time > 900.0:
-		pick = "reinforced_wave" if _rng.randf() < 0.6 else "relay_sweep"
-	if pick == "":
-		return false
-	var b = ts.buff_by_id(pick)
-	if b == null or ts.why_cannot_buff(champ, b) != "":
-		return false
-	return ts.activate_buff(champ, b) == ""
+	for e in ts.calldown_events:
+		var distance := Game.flat_dist(champ.global_position, e.point)
+		if e.team != champ.team and e.buff.id == "rail_strike" and not e.landed and distance <= e.buff.radius + champ.radius:
+			var away: Vector3 = e.point.direction_to(champ.global_position) if distance > 0.0 else Vector3.RIGHT
+			champ.order_move(Game.clamp_to_map(e.point + away * (e.buff.radius + champ.radius * 2.0)))
+			return true
+		if e.team == champ.team and e.buff.id == "supply_pod" and e.landed and not e.seen.has(champ) and champ.hp < champ.max_hp * ts.rules.pod_bot_collect and distance <= ts.rules.pod_bot_seek_range:
+			champ.order_move(e.point)
+			return true
+	return false
 
 
 
@@ -3291,7 +3383,7 @@ func _try_ward() -> bool:
 ## True if one of the team's own wards already sees `p`.
 func _ally_ward_near(p: Vector3, r := WARD_OVERLAP) -> bool:
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_ward and u.team == champ.team and not u is NullBuoy \
+		if is_instance_valid(u) and u.alive and u.is_ward and u.team == champ.team and not u is NullBuoy and not u is SupplyPod \
 				and Game.flat_dist(u.global_position, p) <= r:
 			return true
 	return false
@@ -3373,7 +3465,7 @@ func _try_null_buoy() -> bool:
 	if not champ.placed_null_buoys.is_empty():
 		return false
 	for u in Game.visible_enemies_of(champ.team):
-		if u.is_ward and not u is NullBuoy and Game.flat_dist(u.global_position, champ.global_position) < 12.0:
+		if u.is_ward and not u is NullBuoy and not u is SupplyPod and Game.flat_dist(u.global_position, champ.global_position) < 12.0:
 			return champ.order_place_null_buoy(u.global_position, NULL_BUOY)
 	if Game.match_time < NULL_BUOY_AFTER:
 		return false

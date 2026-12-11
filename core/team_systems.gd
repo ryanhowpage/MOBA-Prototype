@@ -8,6 +8,8 @@ extends Node
 
 ## A Salvage drone pack spawned; `count` is how many have spawned so far.
 signal koi_captured(team: int)
+signal calldowns_unlocked(team: int)
+
 signal drones_spawned(count)
 ## A team picked up a pack's salvage.
 signal drones_taken(team, packs)
@@ -15,8 +17,7 @@ signal drones_taken(team, packs)
 signal pool_items_unlocked(team)
 ## `champ` started team buff `buff` (TeamBuffData) for `team`.
 signal buff_started(team, buff, champ)
-## `team`'s buff ran out.
-signal buff_ended(team, buff)
+
 ## The Relay gate's creature has formed: a fight can start.
 const GATE_FIRST_SPAWN := 1080.0
 signal hauler_notice(message: String)
@@ -67,16 +68,19 @@ var teleports_done := 0
 ## Match time at which each team's pool items unlock (INF until known).
 var _unlock_at := [INF, INF, INF]
 
-## Team buffs (data/team_buffs/), in HUD / F5..F8 order.
+## Once-per-team calldowns in HUD order.
 var buffs: Array = []
-## Per team: the running TeamBuffData, or null.
-var active_buff: Array = [null, null, null]
-## Per team: match time the running buff ends.
-var buff_ends_at := [0.0, 0.0, 0.0]
-## Per team: buff id -> match time it can be bought again.
-var buff_ready_at: Array = [{}, {}, {}]
-## Per team: reinforced waves still to spawn (Reinforced Wave).
-var reinforced_waves := [0, 0, 0]
+var unlocked_teams := [false, false, false]
+var team_size := 5
+var calldown_usage: Array = [{}, {}, {}]
+var lockout_until := [0.0, 0.0, 0.0]
+
+
+var calldown_events: Array = []
+var deployed_walkers: Array[SiegeWalker] = []
+var pod_heals: Array = []
+var scanned_until := {}
+var calldown_last_seen: Array = [{}, {}, {}]
 
 ## Relay gate (objective B): "closed" until 18:00,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
@@ -100,7 +104,64 @@ var _drone_warned := 0
 var _gate_warned_for := -1.0
 
 
+const JAMMER_SCENE := preload("res://entities/jammer.tscn")
+var jammers_enabled := false
+var jammers_online := false
+var _jammer_warned := false
+var _jammer_unlocked := [false, false]
+
+func _unlock_jammer_team(team: int) -> void:
+	if not _jammer_unlocked[team]:
+		_jammer_unlocked[team] = true
+		for jammer in Game.jammers:
+			if jammer.team != team:
+				jammer.enemy_unlocked = true
+		unlock_calldowns(team)
+
+func _spawn_jammers() -> void:
+	for team in 2:
+		var spot: int = Game.picked_match_setup.get("jammer_spot", {}).get(team, -1)
+		if spot < 0 or spot >= Jammer.RULES.spots.size():
+			spot = randi_range(0, Jammer.RULES.spots.size() - 1)
+		var jammer: Jammer = JAMMER_SCENE.instantiate()
+		jammer.team = team
+		jammer.position = Jammer.RULES.world(spot, team)
+		add_child(jammer)
+
+func _tick_jammers(delta: float) -> void:
+	if not _jammer_warned and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
+		_jammer_warned = true
+		objective_soon.emit("jammers")
+	if not jammers_online and Game.match_time >= Jammer.RULES.active_at:
+		jammers_online = true
+		hauler_notice.emit("Jammers online")
+		for j in Game.jammers:
+			j.active = true
+		Game.invalidate_walk_obstacles()
+	if Game.match_time >= Jammer.RULES.fallback_unlock:
+		for t in 2:
+			_unlock_jammer_team(t)
+		for jammer in Game.jammers:
+			jammer.active = false
+			jammer.capturing = -1
+			jammer.contested = false
+			if not jammer.captured:
+				jammer.progress = 0.0
+	for j in Game.jammers:
+		var active_delta := clampf(Game.match_time - Jammer.RULES.active_at, 0.0, delta)
+		if j.tick(active_delta):
+			var team: int = 1 - j.team
+			_unlock_jammer_team(team)
+			for champ in _team_champions(team):
+				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
+			hauler_notice.emit("%s captured the enemy Jammer" % Game.team_name(team))
+			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
+		j.update_visual()
+
 func _ready() -> void:
+	if jammers_enabled:
+		_spawn_jammers()
+	Game.picked_match_setup.erase("jammer_spot")
 	Game.unit_died.connect(_on_unit_died)
 	drones_on = Game.mode_rules().salvage_drones
 	if drones_on:
@@ -113,6 +174,9 @@ func _ready() -> void:
 		var at: float = Game.mode_rules().pool_unlock_seconds
 		_unlock_at = [at, at, at]
 	buffs = load_buffs()
+	if OS.is_debug_build() and OS.get_cmdline_user_args().has("--unlock-calldowns"):
+		for team in Game.teams():
+			unlock_calldowns.call_deferred(team)
 	var r = Game.map_info.get("reactor")
 	reactor = r if r is CaptureReactor else null
 	if Game.mode_rules().relay_gate:
@@ -124,6 +188,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if Game.game_over:
 		return
+	if jammers_enabled:
+		_tick_jammers(delta)
 	if reactor != null:
 		reactor.tick(delta)
 	if drone_timer >= 0.0 and drone_timer < INF:
@@ -141,8 +207,13 @@ func _process(delta: float) -> void:
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
 			pool_items_unlocked.emit(t)
-		if active_buff[t] != null and Game.match_time >= buff_ends_at[t]:
-			_end_buff(t)
+	if calldowns_enabled():
+		for t in Game.teams():
+			if unlocked_teams[t]:
+				for u in _team_champions(1 - t):
+					if u.alive and Game.can_see(t, u):
+						calldown_last_seen[t][u] = Game.match_time
+	_tick_calldowns(delta)
 	_tick_relay_gate()
 	_tick_hauler()
 
@@ -572,87 +643,220 @@ func buff_by_id(id: String) -> TeamBuffData:
 	return null
 
 
-## Seconds left on `team`'s running buff (0 if none).
-func buff_time_left(team: int) -> float:
-	if active_buff[team] == null:
-		return 0.0
-	return maxf(0.0, buff_ends_at[team] - Game.match_time)
+func calldowns_enabled() -> bool:
+	return team_size == 5 and Game.map_id == MatchSetup.MAP_PRIME and Game.mode_rules().calldowns
 
 
-## Seconds until `team` may buy `buff` again after it last ran (0 if ready).
-func buff_cooldown_left(team: int, buff: TeamBuffData) -> float:
-	return maxf(0.0, float(buff_ready_at[team].get(buff.id, 0.0)) - Game.match_time)
+func unlock_calldowns(team: int) -> void:
+	if not calldowns_enabled() or not Game.is_team(team) or unlocked_teams[team]:
+		return
+	unlocked_teams[team] = true
+	calldowns_unlocked.emit(team)
+	Game.emit_fx("calldowns_unlocked", null, Vector3.ZERO, {"team": team})
 
 
-## Why `champ` can't start `buff` now, or "".
 func why_cannot_buff(champ, buff: TeamBuffData) -> String:
-	if buff == null:
-		return "No such buff"
-	if not champ.alive:
-		return "Can't start a team buff while dead"
+	if buff == null or not calldowns_enabled():
+		return "Ordnance unavailable"
 	var t: int = champ.team
-	if active_buff[t] != null:
-		return "%s is already running (one team buff at a time)" % active_buff[t].display_name
-	var cd := buff_cooldown_left(t, buff)
-	if cd > 0.0:
-		return "%s is on cooldown (%d s)" % [buff.display_name, ceili(cd)]
-	if not Game.pool.can_afford(champ, rules.buff_cost):
-		return "Not enough gold: %s costs %d (pool first, then yours)" % [buff.display_name, rules.buff_cost]
+	if not unlocked_teams[t]:
+		return "Capture the enemy Jammer"
+	if calldown_usage[t].has(buff.id):
+		return "Used"
+	if not champ.alive:
+		return "Cannot call while dead"
+	if Game.match_time < lockout_until[t]:
+		return "Ordnance ready in %d s" % ceili(lockout_until[t] - Game.match_time)
+	if not Game.pool.can_afford(champ, buff.cost):
+		return "Not enough gold: %s costs %d (pool first, then yours)" % [buff.display_name, buff.cost]
 	return ""
 
 
-## Pays for and starts `buff` for `champ`'s team. Returns "" on success,
-## otherwise why not (nothing is paid).
-func activate_buff(champ, buff: TeamBuffData) -> String:
+func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index := -1) -> String:
 	var why := why_cannot_buff(champ, buff)
 	if why != "":
 		return why
-	if not Game.pool.pay(champ, rules.buff_cost):
+	if buff.id in ["supply_pod", "rail_strike"]:
+		if not point.is_finite() or not point.is_equal_approx(Game.clamp_to_map(point)):
+			return "Pick a point on the map"
+		if buff.id == "supply_pod" and Game.flat_dist(champ.global_position, point) > buff.cast_range:
+			return "Supply Pod is out of range"
+		if buff.id == "rail_strike" and (Game.vision == null or not Game.vision.point_seen(champ.team, Vector2(point.x, point.z))):
+			return "Pick visible ground"
+	elif buff.id == "siege_walker" and (lane_index < 0 or lane_index >= Game.lanes.size()):
+		return "Pick a lane"
+	if not Game.pool.pay(champ, buff.cost):
 		return "Not enough gold"
 	var t: int = champ.team
-	active_buff[t] = buff
-	buff_ends_at[t] = Game.match_time + buff.duration
-	match buff.effect:
-		"stats":
-			for c in _team_champions(t):
-				c.buff_stats = buff.stats.duplicate()
-				c.recalculate_stats()
-		"lattice":
-			for c in _team_champions(t):
-				if c.alive:
-					var amt: float = buff.shield_base + buff.shield_per_level * (c.level - 1)
-					c.grant_shield(amt, buff.duration)
-		"sweep":
+	lockout_until[t] = Game.match_time + rules.calldown_lockout
+	var stats := {"time": Game.match_time}
+	calldown_usage[t][buff.id] = stats
+	var event := {"buff": buff, "team": t, "caller": champ, "level": champ.level,
+		"point": point, "start": Game.match_time, "landed": false, "seen": {}, "stats": stats}
+	match buff.id:
+		"recon_satellite":
+			event.point = Game.map_info[t].fountain
+			event["end_point"] = Game.map_info[1 - t].fountain
+			Game.emit_fx("calldown_recon", null, event.point, {"end_point": event.end_point, "duration": buff.sweep_seconds})
 			if Game.vision != null:
-				Game.vision.reveal_all_until[t] = Game.match_time + buff.reveal_seconds
 				Game.vision.reveal_wards_until[t] = Game.match_time + buff.ward_reveal_seconds
-		"wave":
-			reinforced_waves[t] = buff.waves
+		"supply_pod":
+			Game.emit_fx("calldown_pod_fall", null, point, {"radius": buff.radius, "duration": buff.warning})
+		"rail_strike":
+			Game.emit_fx("calldown_rail_warn", null, point, {"radius": buff.radius, "duration": buff.warning})
+		"siege_walker":
+			var lane = Game.lanes[lane_index]
+			var pos: Vector3 = Game.map_info[t].minion_spawns[lane_index]
+			for tower in lane.structures[t]:
+				if is_instance_valid(tower) and tower is Tower and tower.alive:
+					pos = tower.global_position
+					break
+			event.point = pos
+			event["lane"] = lane
+			Game.emit_fx("calldown_walker_drop", null, pos, {"duration": buff.warning, "team": t})
+	calldown_events.append(event)
 	buff_started.emit(t, buff, champ)
 	return ""
 
 
-func _end_buff(t: int) -> void:
-	var buff: TeamBuffData = active_buff[t]
-	active_buff[t] = null
-	buff_ready_at[t][buff.id] = Game.match_time + rules.buff_cooldown
-	if buff.effect == "stats":
-		for c in _team_champions(t):
-			c.buff_stats = {}
-			c.recalculate_stats()
-	if buff.effect == "wave":
-		reinforced_waves[t] = 0
-	buff_ended.emit(t, buff)
+func calldown_state(c) -> Dictionary:
+	if not calldowns_enabled():
+		return {}
+	var t: int = c.team
+	var rows := []
+	var enemy_used := []
+	for b in buffs:
+		var why := why_cannot_buff(c, b)
+		var state := "Ready"
+		if not unlocked_teams[t]:
+			state = "Locked"
+		elif calldown_usage[t].has(b.id):
+			state = "Used"
+		elif lockout_until[t] > Game.match_time:
+			state = "Lockout %d s" % ceili(lockout_until[t] - Game.match_time)
+		rows.append({"id": b.id, "name": b.display_name, "color": b.color, "cost": b.cost,
+			"state": state, "why": why, "range": b.cast_range, "radius": b.radius})
+		if calldown_usage[1 - t].has(b.id):
+			enemy_used.append(b.id)
+	var events := []
+	for e in calldown_events:
+		var b: TeamBuffData = e.buff
+		var data := {"id": b.id, "team": e.team, "pos": e.point, "start": e.start,
+			"land_at": e.start + b.warning, "expires_at": e.start + b.warning + b.duration,
+			"radius": b.radius, "landed": e.landed}
+		if b.id == "recon_satellite":
+			data["end_point"] = e.end_point
+			data.expires_at = e.start + b.sweep_seconds
+		elif b.id == "supply_pod":
+			if e.landed and e.team != t and (not is_instance_valid(e.pod) or not Game.can_see(t, e.pod)):
+				continue
+			data["pod_id"] = int(e.pod.get_meta("net_id", e.pod.get_instance_id())) if e.has("pod") and is_instance_valid(e.pod) else 0
+			data["hits_left"] = e.pod.hp if e.has("pod") and is_instance_valid(e.pod) else b.hits
+		events.append(data)
+	var marks := {}
+	for u in scanned_until:
+		if is_instance_valid(u) and u.team == t and Game.match_time < scanned_until[u]:
+			marks[int(u.get_meta("net_id", u.get_instance_id()))] = scanned_until[u]
+	var walkers := []
+	for walker in deployed_walkers:
+		if walker.alive:
+			walkers.append({"team": walker.team, "pos": walker.global_position})
+	return {"walkers": walkers, "scanned": marks, "rows": rows, "pool": Game.pool.available(t), "enemy": enemy_used, "events": events,
+		"unlocked": unlocked_teams[t], "lockout": maxf(0, lockout_until[t] - Game.match_time)}
 
 
-## Damage multiplier for `team`'s towers and recaptured ruins (Shield Lattice).
-func structure_damage_mult(team: int) -> float:
-	if not Game.is_team(team):
-		return 1.0
-	var b = active_buff[team]
-	if b != null and b.effect == "lattice":
-		return b.structure_damage_taken
-	return 1.0
+func _tick_calldowns(delta: float) -> void:
+	for i in range(pod_heals.size() - 1, -1, -1):
+		var h: Dictionary = pod_heals[i]
+		if not is_instance_valid(h.target) or not h.target.alive:
+			pod_heals.remove_at(i)
+			continue
+		var step := minf(delta, h.left)
+		var before: float = h.target.hp
+		h.target.heal(h.rate * step, h.caller)
+		h.stats["heals"] = float(h.stats.get("heals", 0.0)) + maxf(0.0, h.target.hp - before)
+		h.left -= step
+		if h.left <= 0.0:
+			pod_heals.remove_at(i)
+	for i in range(calldown_events.size() - 1, -1, -1):
+		var e: Dictionary = calldown_events[i]
+		var b: TeamBuffData = e.buff
+		var elapsed: float = Game.match_time - e.start
+		if b.id == "recon_satellite":
+			var line: Vector3 = e.end_point - e.point
+			var progress := clampf(elapsed / b.sweep_seconds, 0.0, 1.0)
+			for u in _team_champions(1 - e.team):
+				var along: float = (u.global_position - e.point).dot(line) / maxf(line.length_squared(), 0.001)
+				if u.alive and (not u.stealthed or Game.can_see(e.team, u)) and not e.seen.has(u) and clampf(along, 0.0, 1.0) <= progress:
+					e.seen[u] = true
+					u.reveal_to(e.team, b.reveal_seconds)
+					Game.emit_fx("calldown_reveal_mark", u, u.global_position, {"duration": b.reveal_seconds})
+					scanned_until[u] = Game.match_time + b.reveal_seconds
+					e.stats["reveals"] = e.seen.size()
+			if progress >= 1.0:
+				calldown_events.remove_at(i)
+			continue
+		if elapsed < b.warning:
+			continue
+		if b.id == "siege_walker":
+			var walker := SiegeWalker.new()
+			walker.deploy(e.team, b, e.lane, e.stats)
+			Game.world.add_child(walker)
+			walker.global_position = e.point
+			deployed_walkers.append(walker)
+			walker.tree_exiting.connect(func(): deployed_walkers.erase(walker), CONNECT_ONE_SHOT)
+			calldown_events.remove_at(i)
+			continue
+		if not e.landed:
+			e.landed = true
+			_calldown_impact(e)
+		if elapsed >= b.warning + b.duration or (b.id == "supply_pod" and (not is_instance_valid(e.pod) or not e.pod.alive)):
+			calldown_events.remove_at(i)
+			continue
+		if b.id == "supply_pod":
+			for u in _team_champions(e.team):
+				if u.alive and not e.seen.has(u) and Game.flat_dist(e.point, u.global_position) <= b.touch_range:
+					e.seen[u] = true
+					Game.emit_fx("calldown_pod_open", e.pod, e.point)
+					var shield: float = b.shield + b.shield_per_level * e.level
+					var old_shield: float = u.shield
+					u.grant_shield(shield, b.shield_seconds, e.caller)
+					pod_heals.append({"target": u, "caller": e.caller, "left": b.heal_seconds, "rate": u.max_hp * b.heal_fraction / b.heal_seconds, "stats": e.stats})
+					u.apply_haste(b.haste, 0.0, b.haste_seconds)
+					e.stats["shields"] = float(e.stats.get("shields", 0.0)) + maxf(0.0, u.shield - old_shield)
+		else:
+			for u in Game.units:
+				if _strike_target(u, e) and Game.flat_dist(e.point, u.global_position) <= b.radius:
+					u.apply_slow(b.slow, delta)
+
+
+func _strike_target(u, e: Dictionary) -> bool:
+	return is_instance_valid(u) and u.alive and u.team != e.team and not u.is_structure and not u is RelayBeast and (u.is_champion or u is Minion or u.is_monster)
+
+
+func _calldown_impact(e: Dictionary) -> void:
+	var b: TeamBuffData = e.buff
+	var pod := b.id == "supply_pod"
+	Game.emit_fx("calldown_pod_land" if pod else "calldown_rail_hit", null, e.point, {"radius": b.radius, "duration": b.duration, "team": e.team})
+	if pod:
+		var supply := SupplyPod.new()
+		supply.setup_pod(e.team, b)
+		Game.world.add_child(supply)
+		supply.global_position = e.point
+		e["pod"] = supply
+	for u in Game.units.duplicate():
+		if not _strike_target(u, e) or Game.flat_dist(e.point, u.global_position) > b.radius:
+			continue
+		var damage: float = b.damage + b.damage_per_level * e.level
+		if not pod and not u.is_champion:
+			damage *= b.unit_fraction
+		var dealt: float = u.take_damage(damage, e.caller, Unit.DMG_ENERGY)
+		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
+		if not u.alive:
+			e.stats["kills"] = int(e.stats.get("kills", 0)) + 1
+		elif pod:
+			var away: Vector3 = (u.global_position - e.point).normalized()
+			u.knock_to(Game.clamp_to_map(u.global_position + away * b.knockback), b.knockback_speed)
 
 
 ## Damage multiplier for structures hit by `source`'s team: the Leviathan
@@ -685,18 +889,7 @@ func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 		mults["hp"] = maxf(float(mults.get("hp", 1.0)), rules.siege_minion_hp_mult)
 		mults["damage"] = maxf(float(mults.get("damage", 1.0)), rules.siege_minion_damage_mult)
 		return true
-	return _take_wave_boost(team, mults)
-
-
-func _take_wave_boost(team: int, mults: Dictionary) -> bool:
-	var b = active_buff[team]
-	if reinforced_waves[team] <= 0 or b == null or b.effect != "wave":
-		# A reactor capture (The Delta) empowers waves too.
-		return reactor != null and reactor.take_wave(team, mults)
-	reinforced_waves[team] -= 1
-	mults["hp"] = b.minion_hp_mult
-	mults["damage"] = b.minion_damage_mult
-	return true
+	return reactor != null and reactor.take_wave(team, mults)
 
 
 func _team_champions(t: int) -> Array:
@@ -831,6 +1024,8 @@ func _warn_gate() -> void:
 static func soon_notice(kind: String, seconds: float, team_count := 2) -> String:
 	var s := int(round(seconds))
 	match kind:
+		"jammers":
+			return "Jammers come online in %d s" % s
 		"drones":
 			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
 		"hauler":

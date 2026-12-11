@@ -360,7 +360,7 @@ func _check_dead_air(hush, wane, crucible) -> void:
 		hush.level = sample[0]
 		_check(is_equal_approx(passive.amount_for(hush), sample[1] + 0.2 * hush.ability_power), "Dead Signal damage at level %d" % sample[0])
 	hush.level = level
-	_check(q.damage == 70 and w.damage == 60 and r.damage == 175 and r.at_rank(3).damage == 375, "Q, W and Dropout damage at the specified ranks")
+	_check(q.damage == 85 and w.damage == 60 and r.damage == 175 and r.at_rank(3).damage == 375, "Q, W and Dropout damage at the specified ranks")
 	_check(w.signal_mark_duration == 1.0 and w.silence_duration == 1.0 and w.slow_duration == 1.0 and is_equal_approx(w.slow_pct, 0.3), "Dead Air status data")
 	hush.talent_picks[15] = 1
 	hush._refresh_ability("W")

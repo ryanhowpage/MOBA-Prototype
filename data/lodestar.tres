@@ -126,7 +126,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Clear Skies"
+display_name = "True Heading"
 description = "Polaris Ward removes all crowd control, not only slows."
 ability_mods = {"E": {"cleanses": true}}
 bot_weight = 1.0

@@ -1,0 +1,76 @@
+name: Deploy accounts
+on:
+  push:
+    branches: [beta/nebula-touched]
+    paths:
+      - tools/accounts/**
+      - deploy/accounts/**
+      - data/accounts/box.pub
+      - .github/workflows/deploy-accounts.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: deploy-accounts
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/accounts/go.mod
+          cache-dependency-path: tools/accounts/go.sum
+      - name: Verify service
+        working-directory: tools/accounts
+        run: |
+          go vet ./...
+          go test -race ./...
+      - name: Build account service
+        working-directory: tools/accounts
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-X main.version=$GITHUB_SHA" -o "$RUNNER_TEMP/dist/relay-accounts" .
+          go build -o "$RUNNER_TEMP/dist/seal" ./cmd/seal
+          cd "$RUNNER_TEMP/dist"
+          sha256sum relay-accounts > relay-accounts.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: accounts-build
+          path: ${{ runner.temp }}/dist/
+  release:
+    if: github.ref == 'refs/heads/beta/nebula-touched'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: accounts-build
+          path: dist
+      - name: Seal Discord credential
+        env:
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          SIGNUP_WEBHOOK: ${{ secrets.SIGNUP_WEBHOOK }}
+        run: |
+          set +x
+          if [ -z "$DISCORD_CLIENT_SECRET" ]; then echo "::warning::DISCORD_CLIENT_SECRET is not set: the service stays in setup mode"; fi
+          if [ ! -f data/accounts/box.pub ]; then echo "::notice::data/accounts/box.pub not committed yet: no sealed secret this run"; fi
+          chmod +x dist/seal
+          dist/seal -pub data/accounts/box.pub -out dist/secrets.sealed
+      - name: Publish account service
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view accounts >/dev/null 2>&1; then
+            gh release create accounts --target "$GITHUB_SHA" --title 'Relay Accounts' --prerelease --latest=false --notes 'Account service release'
+          fi
+          files=(dist/relay-accounts deploy/accounts/accounts.env deploy/accounts/*.service deploy/accounts/*.timer deploy/accounts/relay-accounts-update.sh)
+          if [[ -f dist/secrets.sealed ]]; then files+=(dist/secrets.sealed); fi
+          gh release upload accounts "${files[@]}" --clobber
+          gh release upload accounts dist/relay-accounts.sha256 --clobber

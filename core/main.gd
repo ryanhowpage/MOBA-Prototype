@@ -59,6 +59,13 @@ func _ready() -> void:
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
 	Game.picked_champion = pick
+	var spots = select.get("jammer_spots")
+	var team_spots := {}
+	if spots is Array:
+		for team in mini(2, spots.size()):
+			if spots[team] is int:
+				team_spots[team] = spots[team]
+	Game.picked_match_setup = {"jammer_spot": team_spots}
 	Game.picked_team_size = team_size
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
 	Game.picked_random_bots = select.get("random_bots") == true
@@ -194,9 +201,7 @@ func _finish_loading(screen: MatchLoading) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	# F1 at any point in a match: back to champion select (the match restarts).
 	if _started and Keybinds.pressed(event, "champion_select"):
-		Game.picked_champion = null
-		Game.picked_spire_lineup = []
-		get_tree().reload_current_scene()
+		change_voyager()
 	# Esc: back to the main menu before the match starts. In a match it opens
 	# Settings (Leave Match is a button there); open panels, the shop and
 	# targeting see Esc first and close or cancel instead.
@@ -209,6 +214,31 @@ func _unhandled_input(event: InputEvent) -> void:
 			_to_main_menu()
 			return
 		Audio.toggle_settings()
+
+
+## Settings > Change Voyager (and the post-game button) shows only when this
+## is true: single player, once the match has started.
+func can_change_voyager() -> bool:
+	return _started
+
+
+## Settings > Change Voyager, the post-game Change Voyager button and the
+## champion_select key: back to Voyager select (the match restarts).
+func change_voyager() -> void:
+	Game.picked_champion = null
+	Game.picked_spire_lineup = []
+	get_tree().reload_current_scene()
+
+
+## The post-game Play Again button and the restart key: the same match again
+## with the same pick.
+func play_again() -> void:
+	get_tree().reload_current_scene()
+
+
+## Settings > Pause: single player has no pause (the key is online only).
+func can_pause() -> bool:
+	return false
 
 
 ## Settings > Leave Match: back to the main menu. If the menu can't be
@@ -315,6 +345,8 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
 			var ts := TeamSystems.new()
+			ts.jammers_enabled = JammerRules.enabled(Game.map_id, size, Game.team_count)
+			ts.team_size = size
 			ts.rules = TEAM_RULES
 			add_child(ts)
 			Game.team_systems = ts
