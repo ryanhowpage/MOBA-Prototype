@@ -36,15 +36,17 @@ type bucket struct {
 	tokens float64
 }
 type service struct {
-	cfg    config
-	db     *sql.DB
-	client *http.Client
-	now    func() time.Time
-	mu     sync.RWMutex
-	keys   keys
-	secret string
-	limits map[string]bucket
-	sweep  time.Time
+	cfg           config
+	db            *sql.DB
+	client        *http.Client
+	now           func() time.Time
+	mu            sync.RWMutex
+	keys          keys
+	secret        string
+	signupWebhook string
+	cup           *cup
+	limits        map[string]bucket
+	sweep         time.Time
 }
 
 func list(s string) map[string]bool {
@@ -73,14 +75,23 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	if _, e = db.Exec(cupSchema); e != nil {
+		db.Close()
+		return nil, e
+	}
+	c, e := loadCup(cupJSON)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	s.reloadSecrets()
 	return s, nil
 }
 func (s *service) reloadSecrets() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.secret = ""
+	s.secret, s.signupWebhook = "", ""
 	b, e := os.ReadFile(filepath.Join(s.cfg.dir, "secrets.sealed"))
 	if e != nil {
 		return
@@ -90,10 +101,14 @@ func (s *service) reloadSecrets() {
 		return
 	}
 	var v struct {
-		Secret string `json:"discord_client_secret"`
+		Secret  string `json:"discord_client_secret"`
+		Webhook string `json:"signup_webhook"`
 	}
 	if json.Unmarshal(msg, &v) == nil {
 		s.secret = v.Secret
+		if strings.HasPrefix(v.Webhook, "https://discord.com/api/webhooks/") {
+			s.signupWebhook = v.Webhook
+		}
 	}
 }
 func (s *service) credentials() (keys, string) {
@@ -205,9 +220,10 @@ func (s *service) routes() http.Handler {
 		k, _ := s.credentials()
 		respond(w, 200, map[string]string{"box_pub": base64.StdEncoding.EncodeToString(k.boxPub[:])})
 	})
-	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/logout": s.logout, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction} {
+	for route, fn := range map[string]endpoint{"GET /auth/discord/start": s.start, "GET /auth/discord/callback": s.callback, "POST /v1/auth/redeem": s.redeem, "POST /v1/session": s.refresh, "POST /v1/logout": s.logout, "GET /v1/me": s.me, "POST /v1/me/name": s.rename, "GET /v1/me/matches": s.history, "GET /v1/revoked": s.revocations, "POST /v1/matches": s.match, "GET /admin": s.adminPage, "GET /admin/api/accounts": s.adminSearch, "POST /admin/api/{action}": s.adminAction, "GET /admin/cup": s.cupAdminPage, "GET /admin/cup/api/teams": s.cupAdminTeams, "GET /admin/cup/api/export": s.cupAdminExport, "POST /admin/cup/api/{action}": s.cupAdminAction} {
 		mux.HandleFunc(route, handle(fn))
 	}
+	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")

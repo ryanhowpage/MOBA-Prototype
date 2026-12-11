@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Tournament Signups</title>
+<style>
+body{background:#0a0c1a;color:#eef1fb;font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px}
+h1{font-size:22px;margin:0 0 4px}.dim{color:#8a92b8}a{color:#4fc3f7}
+table{border-collapse:collapse;width:100%;margin-top:16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #2a2f5c;vertical-align:top}th{color:#8a92b8;font-weight:600}
+.berth{color:#4fc3f7}.waitlist{color:#ffc857}.gone{color:#ff5d73}
+button{font:inherit;padding:6px 12px;border-radius:8px;border:0;background:#4fc3f7;color:#06121c;cursor:pointer;margin:2px}
+button.sec{background:#191d40;color:#eef1fb;border:1px solid #2a2f5c}button.warn{background:#ff5d73}
+#err{color:#ff5d73;margin-top:8px}.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style></head><body>
+<p><a href="/admin">Accounts</a></p>
+<h1>Tournament Signups</h1><div class="dim" id="sum">Loading...</div>
+<div class="bar"><button id="open">Open Signups</button><button id="close" class="sec">Close Signups</button>
+<button id="csv" class="sec">Download CSV</button><button id="json" class="sec">Download teams.json</button>
+<button id="final" class="warn">Finalize The Field</button></div>
+<div id="err"></div>
+<table id="t" hidden><thead><tr><th>#</th><th>Team</th><th>Place</th><th>Players (Discord)</th><th>Signed Up (UTC)</th><th>Check-In</th><th></th></tr></thead><tbody></tbody></table>
+<script>
+let data = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const phases = {not_open: "Signups are closed (not launched yet).", upcoming: "Signups open soon.", open: "Signups are open.", locked: "Rosters are locked.", checkin: "Check-in is open.", started: "The event has started.", final: "The field is final."};
+async function load() {
+	const r = await fetch("/admin/cup/api/teams");
+	if (r.status === 401) { location.href = "/admin/cup"; return; }
+	if (!r.ok) { $("err").textContent = "Could not load the signups (" + r.status + ")."; return; }
+	data = await r.json();
+	const o = data.overview, teams = data.teams;
+	const active = teams.filter(t => t.status === "berth" || t.status === "waitlist");
+	$("sum").textContent = (phases[o.phase] || o.phase) + " " + o.berths_taken + " of " + o.cap + " berths filled, " + o.waitlist + " on the waitlist, " + (teams.length - active.length) + " withdrawn or removed. Refreshes every 30 seconds.";
+	$("open").hidden = o.phase !== "not_open";
+	$("close").hidden = o.phase === "not_open" || o.phase === "final";
+	$("final").hidden = !["locked", "checkin", "started"].includes(o.phase);
+	$("t").querySelector("tbody").innerHTML = teams.map((t, i) => {
+		const live = t.status === "berth" || t.status === "waitlist";
+		const place = t.status === "berth" ? "Berth " + t.position : t.status === "waitlist" ? "Waitlist " + t.position : t.status;
+		const acts = live && o.phase !== "final" ? `<button class="sec" data-a="${t.checked_in ? "uncheckin" : "checkin"}" data-id="${esc(t.id)}">${t.checked_in ? "Undo Check-In" : "Check In"}</button><button class="warn" data-a="remove" data-id="${esc(t.id)}" data-name="${esc(t.name)}">Remove</button>` : "";
+		return `<tr><td>${i + 1}</td><td><b>${esc(t.name)}</b> [${esc(t.tricode)}]</td><td class="${live ? t.status : "gone"}">${esc(place)}${t.final_slot ? " · Final slot " + t.final_slot : ""}</td><td>${(t.players || []).map(p => esc(p.ign) + ` <span class="dim">(${esc(p.discord)})</span>`).join("<br>")}</td><td>${esc((t.registered_at || "").replace("T", " ").slice(0, 16))}</td><td>${t.checked_in ? "Yes" : ""}</td><td>${acts}</td></tr>`;
+	}).join("");
+	$("t").hidden = !teams.length;
+}
+async function act(action, id) {
+	$("err").textContent = "";
+	const r = await fetch("/admin/cup/api/" + action, {method: "POST", headers: {"Content-Type": "application/x-www-form-urlencoded"}, body: new URLSearchParams({id: id || ""})});
+	if (!r.ok) { const b = await r.json().catch(() => ({})); $("err").textContent = b.message || "That did not work (" + r.status + ")."; }
+	return r;
+}
+function download(name, type, text) {
+	const a = document.createElement("a");
+	a.href = URL.createObjectURL(new Blob([text], {type}));
+	a.download = name; a.click();
+}
+document.addEventListener("click", async e => {
+	const b = e.target.closest("button[data-a]");
+	if (!b) return;
+	if (b.dataset.a === "remove" && !confirm("Remove " + b.dataset.name + "? The waitlist moves up.")) return;
+	await act(b.dataset.a, b.dataset.id); load();
+});
+$("open").onclick = async () => { if (confirm("Open signups? Teams can register on relaymoba.com/tournament right away.")) { await act("open"); load(); } };
+$("close").onclick = async () => { if (confirm("Close signups? Nobody can register or edit until you open them again.")) { await act("close"); load(); } };
+$("final").onclick = async () => { if (confirm("Finalize the field? Checked-in teams take the 12 slots and the Stage 1 draw is made. This cannot be undone.")) { const r = await act("finalize"); if (r.ok) download("teams.json", "application/json", JSON.stringify(await r.json(), null, 2)); load(); } };
+$("json").onclick = async () => { const r = await fetch("/admin/cup/api/export"); if (r.ok) download("teams.json", "application/json", JSON.stringify(await r.json(), null, 2)); };
+$("csv").onclick = () => {
+	if (!data) return;
+	const rows = [["team", "tricode", "status", "position", "ign", "discord", "registered_at", "checked_in"]];
+	data.teams.forEach(t => (t.players || []).forEach(p => rows.push([t.name, t.tricode, t.status, t.position ?? "", p.ign, p.discord, t.registered_at || "", t.checked_in ? "yes" : ""])));
+	download("signups.csv", "text/csv", rows.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\n"));
+};
+load(); setInterval(load, 30000);
+</script></body></html>
