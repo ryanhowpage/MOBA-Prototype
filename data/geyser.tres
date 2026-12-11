@@ -1,0 +1,206 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/geyser_passive.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Crackline"
+kind = "crackline"
+damage = 70
+damage_per_rank = 35
+bonus_ad_ratio = 0
+damage_type = "energy"
+bonus_hp_damage = 0.05
+cooldown = 11
+cooldown_per_rank = -0.5
+mana_cost = 50
+cast_range = 8
+kit_text = "After one second the line erupts, knocking enemies up for 0.75 s."
+width = 1.5
+delay = 1
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Steam Mantle"
+kind = "steam_mantle"
+damage = 15
+damage_per_rank = 7
+bonus_ad_ratio = 0
+damage_type = "energy"
+bonus_hp_damage = 0.01
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 0
+kit_text = "Shield yourself for three seconds and scald nearby enemies each second while shielded."
+radius = 2
+duration = 3
+self_shield = 80
+self_shield_per_rank = 40
+bonus_hp_ratio = 0.08
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Blowhole"
+kind = "blowhole"
+damage = 50
+damage_per_rank = 25
+bonus_ad_ratio = 0
+damage_type = "energy"
+bonus_hp_damage = 0.04
+cooldown = 15
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 4
+kit_text = "Rise out of reach for 0.75 s, then land and slow nearby enemies."
+radius = 1.5
+duration = 0.75
+slow_pct = 0.3
+slow_duration = 1
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Cryovolcano"
+kind = "cryovolcano"
+damage = 60
+damage_per_rank = 30
+bonus_ad_ratio = 0
+damage_type = "energy"
+bonus_hp_damage = 0.04
+cooldown = 120
+cooldown_per_rank = -10
+mana_cost = 100
+cast_range = 8
+kit_text = "Three rings erupt from the centre outward. Each hits its own band and can knock an enemy up for 0.5 s."
+radius = 6
+delay = 0.5
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Thin Crust"
+description = "Each cast leaves a crack that erupts after 1.25 s, damaging enemies and knocking them up for 0.5 s."
+trigger = "always"
+effect = "thin_crust"
+crack_delay = 1.25
+crust_cap_s = 6
+ring_cap = 2
+window_s = 4
+window_max_s = 2
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Crack"
+ability_mods = {"Q":{"cast_range":2}}
+description = "Crackline reaches 10 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Crack"
+passive_mods = {"crack_delay":-0.25}
+description = "Thin Crust erupts after one second."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Scalding Mantle"
+ability_mods = {"W":{"damage_amp_pct":0.5}}
+description = "Steam Mantle scalds deal 50% more damage."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Thick Mantle"
+ability_mods = {"W":{"self_shield":60,"bonus_hp_ratio":0.03}}
+description = "Gain 60 more shield plus 3% bonus health."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "High Jet"
+ability_mods = {"E":{"cast_range":2}}
+description = "Blowhole reaches 6 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Hot Landing"
+ability_mods = {"E":{"geyser_landing_knockup":0.4}}
+description = "Blowhole knocks enemies up for 0.4 s on landing."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Big Eruption"
+ability_mods = {"R":{"radius":1}}
+description = "Cryovolcano reaches a radius of 7 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Frost Haze"
+ability_mods = {"R":{"field_slow_pct":0.3,"slow_field_duration":2}}
+description = "After the last ring the zone slows enemies by 30% for two seconds."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.101961, 0.309804, 0.4, 1)
+display_name = "Geyser"
+title = "The Ice Moon"
+champion_class = "Engage"
+secondary_class = "Warden"
+faction = "Drifter"
+color_mark = "checks"
+lore = "Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep."
+backstory = "Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back. He doesn't speak. He just walks where the ground is thin, and the ground does the talking."
+description = "Crack the ground and lift groups of enemies with delayed eruptions."
+max_hp = 670
+hp_per_level = 106
+hp_regen = 1.8
+max_mana = 350
+mana_per_level = 25
+mana_regen = 3.75
+mana_regen_per_level = 0.18
+attack_damage = 58
+ad_per_level = 3.3
+attack_speed = 0.64
+attack_range = 1.4
+projectile_speed = 0
+armor = 32
+armor_per_level = 4.5
+energy_resist = 32
+energy_resist_per_level = 1.75
+move_speed = 3.6
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

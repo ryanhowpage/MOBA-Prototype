@@ -106,6 +106,11 @@ const RECIPES := {
 	# Hawser (Voyager Test): dock-navy steel cable with a cyan glow ("cable"):
 	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
 	# (visuals/hawser_fx.gd draws the bespoke parts).
+	"geyser:Q": ["1A4F66", "8FE9FF", "frost", "", "wings", ""],
+	"geyser:W": ["5699A8", "DAFBFF", "frost", "hex", "ring", ""],
+	"geyser:E": ["477E94", "ACEDFF", "frost", "", "burst", ""],
+	"geyser:R": ["32768D", "ABF8FF", "frost", "spiral", "nova", ""],
+	"passive:geyser": ["497F98", "B1E9F4", "frost", "", "ring", ""],
 	"hawser:Q": ["2C8FB8", "5FD3FF", "cable", "", "wings", ""],
 	"hawser:W": ["1D5F7A", "9FE8FF", "cable", "", "burst", "claw"],
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],

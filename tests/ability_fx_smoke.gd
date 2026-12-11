@@ -245,6 +245,8 @@ func _test_champion(d: ChampionData) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		if a.kind == "image_swap":
+			Afterimage.spawn(p, 3.0)
 		var stow_minion: Minion = null
 		if a.kind in ["gut_hook", "jump_ship"]:
 			# Stowaway's melee reach: stand next to the enemy (fresh vision).
@@ -279,7 +281,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)
 		_check(_fx_count() > before and what != "", "%s draws its effect (%d effect nodes%s)" % [k, _fx_count() - before, what])
-		await _wait(0.6)
+		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.6)
 		if not p.alive:
 			p.revive_now()
 	if d.passive != null:
@@ -637,6 +639,8 @@ func _test_statuses() -> void:
 	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
 	_check(pet_sfx != null, "pets get their status effects")
 	_status_koi = PrismKoiCamp.new()
+	_place(u, Vector3(-4, 0, -4))
+	u.set_process(false)
 	_status_koi.position = Vector3(-45, 0, -45)
 	_status_koi.owner_team = u.team
 	var had_koi := Game.map_info.has("koi")
@@ -682,6 +686,11 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"steam_mantle":
+			if on and u.geyser == null:
+				u.geyser = GeyserKit.new()
+			if u.geyser != null:
+				u.geyser.mantle_left = t
 		"river_current":
 			if is_instance_valid(_status_koi):
 				_status_koi.current_until = Game.match_time + t
