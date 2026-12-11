@@ -29,8 +29,6 @@ var _jaws: Array[Node3D] = []
 var _buffers: Array[Node3D] = []
 ## Seconds since the last Runaway Train cast (1 s drive + recovery).
 var _r_t := 99.0
-## The chains between the enemies he has linked (visuals/coupler_fx.gd), made once.
-var _links: Node3D
 
 
 func _build() -> void:
@@ -143,12 +141,8 @@ func on_revive() -> void:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
-	if _links == null:
-		var c = get_parent()
-		if c is Champion:
-			_links = CouplerFx.LinkLines.new()
-			_links.champ = c
-			c.add_child(_links)
+	if get_parent() is Champion:
+		CouplerFx.ensure_drawer()
 	_r_t += delta
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()

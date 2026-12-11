@@ -1780,12 +1780,20 @@ func _apply_coupler(pairs: Array) -> void:
 	for u in _units.values():
 		if is_instance_valid(u) and u is Champion and u.coupler != null:
 			u.coupler.links.clear()
+	# Pairs whose Coupler this client hasn't seen yet still draw (CouplerFx).
+	CouplerFx.orphan_links.clear()
 	for row in pairs:
 		var c = _units.get(row[0])
 		var a = _units.get(row[1])
 		var b = _units.get(row[2])
-		if is_instance_valid(c) and c is Champion and c.coupler != null and is_instance_valid(a) and is_instance_valid(b):
+		if not is_instance_valid(a) or not is_instance_valid(b):
+			continue
+		if is_instance_valid(c) and c is Champion and c.coupler != null:
 			c.coupler.links.append({"a": a, "b": b, "left": row[3]})
+		else:
+			CouplerFx.orphan_links.append({"a": a, "b": b, "left": row[3]})
+	if not pairs.is_empty():
+		CouplerFx.ensure_drawer()
 func _apply_geyser(state: Dictionary) -> void:
 	for id in _units:
 		var c = _units[id]

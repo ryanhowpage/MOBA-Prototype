@@ -3289,6 +3289,13 @@ func _collect_effects() -> Array:
 			var marked = ev.get("tgt")
 			e["team"] = marked.team if is_instance_valid(marked) else -1
 			e["unit"] = marked
+		elif CouplerFx.is_target_passive(ev):
+			# Coupler's Slack copies, Drawbar pulls and Runaway Train impacts
+			# show where the victim is seen, even with Coupler in fog. The kit
+			# emits them at the victim's position, so Coupler's spot never leaks.
+			var victim = ev.get("tgt")
+			e["visible_target"] = victim
+			e["target_team"] = victim.team if victim != null and is_instance_valid(victim) else -1
 		elif ZerusFx.is_target_passive(ev):
 			e["visible_target"] = ev.get("tgt")
 			var vt = ev.get("tgt")

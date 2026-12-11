@@ -88,7 +88,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 					partner.apply_slow(strength, duration)
 		partner.coupler_copying = false
 		if applied:
-			Game.emit_fx("passive", c, null, {"effect": "slack", "target": partner})
+			Game.emit_fx("passive", c, partner.global_position, {"effect": "slack", "target": partner})
 
 static func hitch(c, target) -> void:
 	if not eligible(target):
@@ -169,7 +169,7 @@ func draw_arrive(c, a: AbilityData) -> void:
 		if u.belay_time <= 0.0:
 			var dest: Vector3 = u.global_position.move_toward(target.global_position, a.pull_distance)
 			u.knock_to(HawserKit.clear_destination(u, dest), a.speed)
-			Game.emit_fx("passive", c, null, {"effect":"drawbar_pull", "target":u})
+			Game.emit_fx("passive", c, u.global_position, {"effect":"drawbar_pull", "target":u})
 		AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), splash)
 	AbilityRunner.hit(c, target, AbilityRunner.scaled_damage(c, a), a)
 
@@ -197,7 +197,7 @@ func finish_train(c) -> void:
 		if not eligible(u):
 			continue
 		AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-		Game.emit_fx("passive", c, null, {"effect":"train_end", "target":u, "wall":blocked.has(i)})
+		Game.emit_fx("passive", c, u.global_position, {"effect":"train_end", "target":u, "wall":blocked.has(i)})
 		if eligible(u):
 			survivors.append(u)
 	for i in range(1, survivors.size()):

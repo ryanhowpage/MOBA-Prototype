@@ -11,7 +11,8 @@ extends RefCounted
 ##   AbilityFx.cast     cast() for coupler:W and coupler:R
 ##   AbilityFx.passive  on_passive() for the kit's events: slack,
 ##                      drawbar_pull, train_grab, train_end
-##   models/coupler.gd  LinkLines on every Coupler (draws CouplerKit.links_of)
+##   models/coupler.gd  ensure_drawer(): one world-level LinkLines draws every
+##                      Coupler's CouplerKit.links_of (plus orphan_links)
 
 const LIME := Color(0.84, 1.0, 0.35)
 const STEEL := Color(0.62, 0.66, 0.5)
@@ -23,6 +24,11 @@ const KIT_PATH := "res://abilities/coupler_kit.gd"
 
 static var _kit: Script = null
 static var _kit_checked := false
+## The one chain drawer in the world (LinkLines), made on first use.
+static var _drawer: Node3D = null
+## Online: linked pairs whose Coupler this client hasn't seen yet
+## (ClientWorld._apply_coupler fills it each snapshot), drawn all the same.
+static var orphan_links: Array = []
 
 
 ## True for a unit built from data/coupler.tres.
@@ -41,6 +47,38 @@ static func links_of(c) -> Array:
 		return []
 	var out = _kit.links_of(c)
 	return out if out is Array else []
+
+
+## Victim-side passive events: drawn where the victim is seen, even when
+## Coupler himself is hidden (DedicatedServer routes them by the victim).
+static func is_target_passive(ev: Dictionary) -> bool:
+	return ev.get("st") == "passive:coupler" and ev.get("pe") in ["slack", "drawbar_pull", "train_end"]
+
+
+## Makes the world's chain drawer if there isn't one. It lives in the game
+## world, not on Coupler, so a Coupler in fog (hidden) doesn't hide chains
+## between enemies the viewer can see.
+static func ensure_drawer() -> void:
+	if is_instance_valid(_drawer) and _drawer.is_inside_tree():
+		return
+	var parent: Node = Game.world if Game.world != null and is_instance_valid(Game.world) and Game.world.is_inside_tree() else null
+	if parent == null:
+		var tree := Engine.get_main_loop() as SceneTree
+		parent = tree.current_scene if tree != null else null
+	if parent == null:
+		return
+	_drawer = LinkLines.new()
+	parent.add_child(_drawer)
+
+
+## Every chain to draw: each Coupler's links, then the orphans.
+static func all_links() -> Array:
+	var out := []
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.coupler != null:
+			out.append_array(links_of(u))
+	out.append_array(orphan_links)
+	return out
 
 
 static func _aim_dir(ev: Dictionary, u) -> Vector3:
@@ -133,9 +171,8 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			# Crowd control ran down a chain: the partner's links flash white
 			# and a ring snaps round the partner.
 			if AbilityFx._ok(t):
-				var lines = u.get_node_or_null("CouplerLinks") if AbilityFx._ok(u) else null
-				if lines != null:
-					lines.pulse(t)
+				if is_instance_valid(_drawer):
+					_drawer.pulse(t)
 				var r := AbilityFx.attach_root(t, 0.6)
 				if r != null:
 					AbilityFx.shock_ring(r, Vector3(0, 1.0, 0), LIME, 0.9, 0.3, 0.08)
@@ -150,7 +187,9 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			return true
 		"train_grab":
 			if AbilityFx._ok(t) and AbilityFx._ok(u):
+				_clear_grab(u, t)
 				var line = AbilityFx.Tether.new()
+				line.name = "TrainGrab%d" % t.get_instance_id()
 				line.caster = u
 				line.shot = t
 				line.color = LIME
@@ -162,6 +201,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 					AbilityFx.shock_ring(r, Vector3(0, 1.0, 0), LIME, 0.8, 0.25, 0.08)
 			return true
 		"train_end":
+			_clear_grab(u, t)
 			if AbilityFx._ok(t):
 				var p: Vector3 = t.global_position
 				var r := AbilityFx.spawn_root(Vector3(p.x, 0.0, p.z), 1.0)
@@ -176,16 +216,26 @@ static func on_passive(ev: Dictionary, u) -> bool:
 	return false
 
 
+## Drops Runaway Train's grab chain from Coupler to `t` (the drive ended,
+## maybe early: a wall, a stun, death).
+static func _clear_grab(u, t) -> void:
+	if not AbilityFx._ok(u) or t == null or not is_instance_valid(t):
+		return
+	var old = u.get_node_or_null("TrainGrab%d" % t.get_instance_id())
+	if old != null:
+		u.remove_child(old)
+		old.queue_free()
+
+
 # ------------------------------------------------------------ effect nodes
 
-## The chains between every pair Coupler has linked (Slack), visible to both
-## teams wherever both ends can be seen. One per Coupler, made by his model;
-## it rides on his Voyager but draws in world space. Each chain is a scrolling
+## The chains between every linked pair (Slack), visible to both teams
+## wherever both ends can be seen, whether or not Coupler is. One in the
+## world (CouplerFx.ensure_drawer) for every Coupler. Each chain is a scrolling
 ## lime beam with steel links strung along it, sagging a little, fading in
 ## its last half second.
 class LinkLines extends Node3D:
 	const LINKS_PER := 7
-	var champ: Node3D
 	## One entry per drawn chain: {beam, mat, links: [MeshInstance3D], pulse}.
 	var _pool: Array = []
 	var _link_mesh: TorusMesh
@@ -249,16 +299,13 @@ class LinkLines extends Node3D:
 				li.visible = false
 
 	func _process(delta: float) -> void:
-		if not is_instance_valid(champ):
-			queue_free()
-			return
 		global_transform = Transform3D.IDENTITY
 		for id in _pulses.keys():
 			_pulses[id] = float(_pulses[id]) - delta
 			if float(_pulses[id]) <= 0.0:
 				_pulses.erase(id)
 		var n := 0
-		for l in CouplerFx.links_of(champ):
+		for l in CouplerFx.all_links():
 			if not (l is Dictionary):
 				continue
 			var a = l.get("a")

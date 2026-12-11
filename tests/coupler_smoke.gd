@@ -72,6 +72,7 @@ func _ready() -> void:
 	test_train()
 	test_wall()
 	test_snapshot()
+	test_fog()
 	print("Coupler smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -241,5 +242,33 @@ func test_snapshot() -> void:
 	check(CouplerKit.links_of(replica).size() == 1 and replica.coupler.links[0].a == foes[0] and replica.coupler.links[0].left == 4, "client restores chain endpoints and remaining lifetime")
 	client._apply_coupler([])
 	check(CouplerKit.links_of(replica).is_empty(), "client removes absent links")
+	net.free()
+	client.free()
+
+
+## Chains between visible enemies show even when Coupler is hidden (fog) or
+## unknown to this client; victim-side events route by the victim.
+func test_fog() -> void:
+	reset()
+	link(0, 1)
+	CouplerFx.ensure_drawer()
+	var drawer: Node = CouplerFx._drawer
+	check(drawer != null and drawer.get_parent() == self, "chain drawer lives in the world, not on Coupler")
+	c.visible = false
+	check(drawer != null and drawer.is_visible_in_tree(), "hiding Coupler leaves the chains drawable")
+	c.visible = true
+	var net := DedicatedServer.new()
+	var client := ClientWorld.new()
+	c.set_meta("net_id", 51)
+	foes[0].set_meta("net_id", 52)
+	foes[1].set_meta("net_id", 53)
+	client._units = {52: foes[0], 53: foes[1]}
+	client._apply_coupler(net._coupler_state(-1))
+	check(CouplerFx.orphan_links.size() == 1 and CouplerFx.orphan_links[0].a == foes[0], "client keeps a chain whose Coupler it hasn't seen")
+	check(CouplerFx.all_links().size() == 2, "drawer draws Coupler's own links and the orphan")
+	client._apply_coupler([])
+	check(CouplerFx.orphan_links.is_empty(), "orphan chains clear with the next snapshot")
+	check(CouplerFx.is_target_passive({"st": "passive:coupler", "pe": "slack"}) and not CouplerFx.is_target_passive({"st": "passive:coupler", "pe": "train_grab"}), "Slack copies route by the victim")
+	check(load("res://data/coupler.tres").abilities.all(func(a): return a.deals_damage() == (a.key != "W")), "Hitch Chain, Drawbar and Runaway Train count as damaging")
 	net.free()
 	client.free()

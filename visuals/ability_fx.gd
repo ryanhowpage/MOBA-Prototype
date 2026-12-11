@@ -479,6 +479,14 @@ static func passive(ev: Dictionary) -> void:
 	if EpochFx.on_passive(ev, null):
 		return
 	var u = ev.get("unit")
+	# Coupler's victim-side events draw on the victim, even with Coupler
+	# unseen (online he may not exist on this client yet).
+	if CouplerFx.is_target_passive(ev):
+		var victim = ev.get("tgt")
+		var vt := Game.viewer_team()
+		if _ok(victim) and victim.alive and (vt < 0 or victim.team == vt or Game.can_see(vt, victim)):
+			CouplerFx.on_passive(ev, u)
+		return
 	if ZerusFx.is_target_passive(ev):
 		u = ev.get("tgt")
 		var team := Game.viewer_team()
