@@ -336,6 +336,11 @@ func _run() -> void:
 	ally.recalculate_stats()
 	Relics.on_cc(me, ally)
 	_check(is_equal_approx(ally.armor, ar0), "Bastion Field: crowd control on an ally doesn't count")
+	me.relic_ready_at = 0.0
+	var speed_up := AbilityData.new()
+	speed_up.kind = "haste"
+	AbilityRunner.execute(me, speed_up, me.global_position)
+	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)), "Bastion Field: casting a buff (a speed boost) triggers it too")
 	give.call("gravity_anchor")
 	var d0 := Game.flat_dist(me.global_position, foe.global_position)
 	why = Relics.use_active(me)

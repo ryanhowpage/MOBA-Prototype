@@ -108,6 +108,13 @@ static func on_support(caster, target, kind: String) -> void:
 		_bastion_field(caster)
 
 
+## Bastion Field: `caster` cast a buff on an ally or itself
+## (AbilityRunner.ALLY_BUFF_KINDS); heals and shields come through on_support.
+static func on_ally_spell(caster) -> void:
+	if caster != null and is_instance_valid(caster):
+		_bastion_field(caster)
+
+
 ## Bastion Field: `src` crowd-controlled `target`. Counts against enemy Voyagers only.
 static func on_cc(src, target) -> void:
 	if target != null and is_instance_valid(target) and target.is_champion and src != null \
