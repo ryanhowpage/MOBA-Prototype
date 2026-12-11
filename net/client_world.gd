@@ -820,6 +820,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		var flags: int = r[6]
 		if u is Monster and u.model_id() == "prism_koi":
 			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
+		elif u is Monster and flags & DedicatedServer.FLAG_UNIT_MODE and u.model_id() == "relay_beast":
+			# An enraged Leviathan glows red, also for late joiners.
+			var la := MonsterAnim.of(u)
+			if la is LeviathanAnim:
+				la.enrage()
 		var flags2: int = r[10] if r.size() > 10 else 0
 		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0

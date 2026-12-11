@@ -52,8 +52,11 @@ func _run() -> void:
 	var foe_hp: float = foe.hp
 	Game.match_time += 4
 	ship._think(0)
-	_check(me.hp < before and foe.hp == foe_hp, "slam hits the highest contributor within the three-meter area")
-	Game.match_time += 6
+	_check(ship.slam_at != null and ship.is_winding_up() and me.hp == before, "the slam winds up on the highest contributor before it lands")
+	Game.match_time += SalvageHauler.WINDUP
+	ship._think(0)
+	_check(me.hp < before and foe.hp == foe_hp and ship.slam_at == null, "slam hits the highest contributor within the three-meter area")
+	Game.match_time += 10
 	ship._think(0)
 	_check(ship.hp == ship.max_hp and ship.hits.is_empty(), "ten seconds without damage resets the Hauler")
 	var allies := ts._team_champions(me.team)

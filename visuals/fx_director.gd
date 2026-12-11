@@ -17,7 +17,8 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
-	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
+	"npc_move", "npc_impact"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -146,6 +147,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# pulse or blast radius.
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
+	if kind == "npc_move" or kind == "npc_impact":
+		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
+		# move, its wind-up, and its warning shape's size and facing.
+		for k in ["mv", "dur", "r", "len", "ang", "yaw"]:
+			if info.has(k):
+				ev[k] = info[k]
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
@@ -391,6 +398,10 @@ static func play(ev: Dictionary) -> void:
 				var sa := SentinelAnim.of_sentinel(pu)
 				if sa != null:
 					sa.pulse()
+		"npc_move":
+			NpcMoveFx.move(ev)
+		"npc_impact":
+			NpcMoveFx.impact(ev)
 		"beast_slam_windup":
 			# Online: the Relay leviathan's slam ring (offline RelayBeast drew it).
 			if _beast_slam_seen(ev):
