@@ -77,7 +77,29 @@ func _run() -> void:
 	check(me.max_mana <= 0.0 or is_equal_approx(me.mana, me.max_mana * 0.65), "restores 15% max mana")
 	check(not n.is_ready() and is_equal_approx(n.ready_at, 270.0), "relights 90 s later")
 	# Brush strips across the river at the mid crossing, both sides.
+	var sb := SightBlockers.current()
 	for p in [Vector2(-5.74, -2.74), Vector2(-2.74, -5.74), Vector2(5.74, 2.74), Vector2(2.74, 5.74)]:
-		check(SightBlockers.current().cloud_at(p) != -1, "river brush at %s" % p)
+		check(sb.cloud_at(p) != -1, "river brush at %s" % p)
+	# Each strip is one cloud across the whole river, so two Voyagers in it see
+	# each other even on opposite sides of the river line.
+	check(sb.cloud_at(Vector2(-5.74, -2.74)) == sb.cloud_at(Vector2(-2.74, -5.74)), "top-left strip is one cloud")
+	check(sb.cloud_at(Vector2(5.74, 2.74)) == sb.cloud_at(Vector2(2.74, 5.74)), "bottom-right strip is one cloud")
+	check(sb.cloud_at(Vector2(-5.74, -2.74)) != sb.cloud_at(Vector2(5.74, 2.74)), "the two strips are separate clouds")
+	# Untargetable or in stasis (long jumps): no pickup.
+	Game.match_time = 400.0
+	me.hp = me.max_hp * 0.5
+	me.targetable = false
+	n._process(0.1)
+	check(n.is_ready() and is_equal_approx(me.hp, me.max_hp * 0.5), "untargetable Voyager can't take it")
+	me.targetable = true
+	# Fog-honest: a team only learns the relight time while it sees the node.
+	var foe_team := 1 - me.team
+	Game.vision.rebuild()
+	var seen_before: float = n.known_for(foe_team)
+	n.take(me)
+	var sees: bool = Game.vision.point_seen(foe_team, Vector2(n.global_position.x, n.global_position.z))
+	check(sees or is_equal_approx(n.known_for(foe_team), seen_before), "an unseen pickup doesn't tell the other team (sees=%s)" % sees)
+	check(is_equal_approx(n.known_for(me.team), n.ready_at), "the taker's team knows the relight time")
+	check(is_equal_approx(n.known_for(-1), n.ready_at), "spectators see the true time")
 	print("ALL PASSED" if failures == 0 else "FAILED: %d" % failures)
 	get_tree().quit(1 if failures else 0)

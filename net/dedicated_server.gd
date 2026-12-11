@@ -2846,6 +2846,10 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 		var drop: Array = props.get("drop", [])
 		if not drop.is_empty() and not _point_seen(champ.team, Vector3(drop[0], 0, drop[1])):
 			out["drop"] = []
+	if props.has("repair"):
+		if out == props:
+			out = props.duplicate()
+		out["repair"] = _repair_for(champ.team)
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return out
@@ -2853,6 +2857,14 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 	if out == props:
 		out = props.duplicate()
 	out["samples"] = smp
+	return out
+
+
+## Repair Node relight times as `team` last saw them (fog-honest).
+func _repair_for(team: int) -> Array:
+	var out := []
+	for n in Game.map_info.get("repair_nodes", []):
+		out.append(n.known_for(team) if is_instance_valid(n) else 0.0)
 	return out
 
 

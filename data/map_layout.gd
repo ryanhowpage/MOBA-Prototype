@@ -124,6 +124,10 @@ extends Resource
 ## hidden from enemies outside it (core/vision.gd). Walkable; they never block
 ## sight through them. Keep each one star-shaped around its middle.
 @export var clouds: Array[PackedVector2Array] = []
+## Brush that straddles the river (Relay Prime: the strips across it by the
+## mid crossing), each copied only to red's side, (-x, -z), so it stays one
+## cloud instead of two halves meeting on the river line.
+@export var river_clouds: Array[PackedVector2Array] = []
 @export var wall_thickness := 0.8
 @export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
