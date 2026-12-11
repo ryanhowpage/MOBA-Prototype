@@ -76,6 +76,7 @@ var withdrawing := false
 
 func _retreat() -> void:
 	withdrawing = true
+	_koi_seen_at = Vector3.INF
 	super._retreat()
 
 
@@ -213,7 +214,8 @@ func _river_objective(hp_ratio: float) -> bool:
 	if not Game.map_info.has("koi"):
 		return false
 	if is_instance_valid(_river_target):
-		if _enemy_champion_count_near(_river_target.global_position, tune.koi_danger_radius) >= 2:
+		if _enemy_champion_count_near(_river_target.global_position, tune.koi_danger_radius) >= 2 \
+				or (_koi_seen_at.is_finite() and _enemy_champion_count_near(_koi_seen_at, tune.koi_danger_radius) >= 2):
 			_leave_river(true)
 			_retreat()
 			return true
@@ -229,6 +231,7 @@ func _river_objective(hp_ratio: float) -> bool:
 		if is_instance_valid(camp) and camp.is_alive() and _weakest(camp.monsters) != null:
 			return false
 		_river_target = _safe_koi()
+		_koi_seen_at = Vector3.INF
 		if _river_target == null:
 			return false
 		var travel := _travel_time(_river_target.global_position)
