@@ -82,10 +82,12 @@ var cc_was_stun := false
 ## stun or slow it; allies when they heal or shield it. See note_assist() and
 ## Game._assisters().
 var assist_marks := {}
-## Post-game numbers (core/match_stats.gd). Champions create one; other units
-## leave it null.
+## Coupler (CouplerKit): the Couplers that have this unit in a Slack link,
+## and true while a copied effect is being applied (so it never copies again).
 var coupler_owners: Array = []
 var coupler_copying := false
+## Post-game numbers (core/match_stats.gd). Champions create one; other units
+## leave it null.
 var stats: MatchStats = null
 ## Towers, gates and monsters only: champion -> match_time its damage last
 ## landed here, for tower and objective takedowns (MatchStats.takedown_champions).
