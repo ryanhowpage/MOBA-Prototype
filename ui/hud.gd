@@ -248,7 +248,7 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -1064, 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
@@ -544,6 +544,12 @@ func _place_feed() -> void:
 ## the chips, down to 440 px (below that it runs past the chips).
 func _fit_shop() -> void:
 	var height := get_viewport().get_visible_rect().size.y
+	# Three catalog columns when they fit beside the rail and details; two on
+	# narrow windows and big UI scales (1280x720 at 130%).
+	var width := get_viewport().get_visible_rect().size.x
+	var cols := 3 if width - 32.0 >= ShopPanel.width_for(3) else 2
+	_shop.set_columns(cols)
+	_shop.offset_left = _shop.offset_right - ShopPanel.width_for(cols)
 	var top := TopBar.bar_size().y + 4.0
 	var room := height - top + _shop.offset_bottom
 	_shop.custom_minimum_size.y = clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)

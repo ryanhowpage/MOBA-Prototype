@@ -85,6 +85,8 @@ var _rail_buttons := {}
 ## The quick-buy queue. Ticked here every frame, even while the shop is shut.
 var quick_buy: QuickBuy = null
 var _pin: Button
+var _cat_scroll: ScrollContainer
+var _columns := 3
 ## Search and filters.
 var _search: LineEdit
 var _clear: Button
@@ -175,7 +177,8 @@ func _ready() -> void:
 	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Keeps its width when filters leave only a few tiles.
-	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * 3 + 12 + 12, 0)
+	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * _columns + 12 + 12, 0)
+	_cat_scroll = cat_scroll
 	body.add_child(cat_scroll)
 	var catalog := VBoxContainer.new()
 	catalog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -197,7 +200,7 @@ func _ready() -> void:
 		title.add_theme_color_override("font_color", COL_DIM)
 		catalog.add_child(title)
 		var grid := GridContainer.new()
-		grid.columns = 3
+		grid.columns = _columns
 		grid.add_theme_constant_override("h_separation", 6)
 		grid.add_theme_constant_override("v_separation", 4)
 		catalog.add_child(grid)
@@ -265,6 +268,22 @@ func sell_slot(slot: int) -> bool:
 	if ok and quick_buy != null:
 		quick_buy.pause_visit()
 	return ok
+
+
+## The panel's width with `columns` catalog columns: margins, rail, catalog
+## (tiles plus gaps and scroll bar), details and the gaps between them.
+static func width_for(columns: int) -> float:
+	return 20.0 + RAIL_WIDTH + 10.0 + TILE_SIZE.x * columns + 24.0 + 10.0 + DETAILS_WIDTH + 16.0
+
+
+## Lays the catalog out in `columns` columns (3, or 2 on narrow screens and
+## big UI scales; the HUD picks with width_for).
+func set_columns(columns: int) -> void:
+	_columns = clampi(columns, 1, 3)
+	for sec in _sections:
+		(sec["grid"] as GridContainer).columns = _columns
+	if _cat_scroll != null:
+		_cat_scroll.custom_minimum_size.x = TILE_SIZE.x * _columns + 12 + 12
 
 
 # ------------------------------------------------------------ building
