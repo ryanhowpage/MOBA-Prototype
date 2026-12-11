@@ -2,6 +2,84 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-11",
+			"group": "Voyagers",
+			"heading": "Rivet",
+			"title": "Voyagers: Rivet",
+			"order": 0,
+			"notes": [
+				"Renamed Rivet's level 20 Overtime talent to Double Shift, so it no longer shares a name with his E. What it does is unchanged."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Team Ordnance",
+			"title": "Systems: Team Ordnance",
+			"order": 1,
+			"notes": [
+				"A walking Siege Walker no longer resends the whole Ordnance strip every moment, which cut online network traffic.",
+				"Enemy Supply Pod announcements, whistles and drop flares no longer show through fog of war before the pod lands.",
+				"Aimed Ordnance cancels when you die, the match ends, your team's lockout starts or you pick a Teleport. Clicks on the HUD no longer fire it, and minimap clicks at the map's edges and corners work.",
+				"A Supply Pod first seen online, or after reconnecting, shows its real remaining lifetime.",
+				"Ordnance keys do nothing in modes without Team Ordnance, such as The Spire, instead of causing an error."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Jammer",
+			"title": "Systems: Jammer",
+			"order": 2,
+			"notes": [
+				"Play Again in an offline match keeps the Jammer spots you picked.",
+				"The South and West Major Camp spots in Voyager Select now line up with the Jammer's capture circle.",
+				"The online draft banner confirms when your captain has placed the team's Jammer.",
+				"Bots capturing or defending a Jammer now fight enemies contesting the ring instead of standing still."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Spectating",
+			"title": "Systems: Spectating",
+			"order": 3,
+			"notes": [
+				"Spectator and replay team views show Repair Nodes as that team last saw them, so an unseen pickup no longer gives it away."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Tutorial",
+			"title": "Systems: Tutorial",
+			"order": 4,
+			"notes": [
+				"The lesson card sits below the score bar instead of covering it.",
+				"A lethal follow-up shot from a basic attack now counts for the training dummy lesson."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Interface",
+			"title": "Systems: Interface",
+			"order": 5,
+			"notes": [
+				"The draft mode and Window Mode tooltips show your current key bindings."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Launcher",
+			"title": "Systems: Launcher",
+			"order": 6,
+			"notes": [
+				"The launcher checks that a download belongs to the channel you picked before installing it."
+			]
+		},
+		{
 			"date": "2026-12-10",
 			"group": "New Mechanics",
 			"heading": "Jammer and Team Ordnance",
