@@ -220,12 +220,30 @@ func _run() -> void:
 	var as_bare := me.attack_speed
 	give.call("railcharge")
 	var rc: RelicData = me.relic
-	_check(is_equal_approx(me.attack_damage - kin_bare, rc.stats_at(1)["attack_damage"]) and me.attack_speed > as_bare,
-			"Relic stats: Railcharge I gives +%d KIN and attack speed" % rc.stats_at(1)["attack_damage"])
-	_check(rc.text_at(1).begins_with("+15 KIN, +10% attack speed"), "Relic text starts with its stats (%s)" % rc.text_at(1))
-	me.relic_tier = 3
+	var ap_bare := me.ability_power
+	me.relic = null
 	me.recalculate_stats()
-	_check(is_equal_approx(me.attack_damage - kin_bare, rc.stats_at(3)["attack_damage"]), "Relic stats follow the tier (III: +%d KIN)" % rc.stats_at(3)["attack_damage"])
+	ap_bare = me.ability_power
+	give.call("railcharge")
+	_check(me.attack_speed > as_bare, "Relic stats: Railcharge I gives attack speed")
+	var adapt: float = rc.stats_at(1)[RelicData.ADAPTIVE]
+	if me.adaptive_is_energy({}):
+		_check(is_equal_approx(me.ability_power - ap_bare, adapt), "Adaptive stat: an NRG kit with no items gets +%d NRG" % adapt)
+	else:
+		_check(is_equal_approx(me.attack_damage - kin_bare, roundf(adapt * RelicData.ADAPTIVE_KIN)), "Adaptive stat: a KIN kit with no items gets +%d KIN" % roundf(adapt * RelicData.ADAPTIVE_KIN))
+	me.add_timed_stats("test_nrg", {"ability_power": 100.0}, 30.0)
+	_check(is_equal_approx(me.ability_power - ap_bare, 100.0 + adapt) and is_equal_approx(me.attack_damage, kin_bare), "Adaptive stat: building NRG makes it NRG")
+	me.timed_stats.erase("test_nrg")
+	me.add_timed_stats("test_kin", {"attack_damage": 100.0}, 30.0)
+	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(adapt * RelicData.ADAPTIVE_KIN)) and is_equal_approx(me.ability_power, ap_bare), "Adaptive stat: building KIN makes it KIN")
+	me.timed_stats.erase("test_kin")
+	me.recalculate_stats()
+	_check(rc.text_at(1).begins_with("+25 NRG or +15 KIN"), "Relic text starts with its stats (%s)" % rc.text_at(1))
+	me.relic_tier = 3
+	me.add_timed_stats("test_kin", {"attack_damage": 100.0}, 30.0)
+	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(rc.stats_at(3)[RelicData.ADAPTIVE] * RelicData.ADAPTIVE_KIN)), "Relic stats follow the tier")
+	me.timed_stats.erase("test_kin")
+	me.recalculate_stats()
 	give.call("railcharge")
 	me.relic_counter = 0
 	var hp2 := foe2.hp

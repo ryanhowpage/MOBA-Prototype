@@ -14,6 +14,6 @@ amount_b = PackedFloat32Array(35, 28, 22)
 duration = PackedFloat32Array(4, 4, 4)
 stats = {
 "max_hp": [150.0, 225.0, 300.0],
-"attack_damage": [12.0, 18.0, 25.0],
+"adaptive": [20.0, 30.0, 42.0],
 "lifesteal": [0.04, 0.06, 0.08]
 }

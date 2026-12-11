@@ -14,7 +14,7 @@ duration = PackedFloat32Array(3, 3, 3)
 amount_b = PackedFloat32Array(40, 60, 80)
 cooldown = PackedFloat32Array(6, 6, 6)
 stats = {
-"ability_power": [20.0, 30.0, 40.0],
+"adaptive": [20.0, 30.0, 40.0],
 "ability_haste": [10.0, 15.0, 20.0],
 "heal_shield_power": [0.05, 0.08, 0.1]
 }

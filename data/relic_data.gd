@@ -38,6 +38,11 @@ const STAT_NAMES := {
 	"attack_speed_pct": "attack speed", "crit_chance": "crit chance", "lifesteal": "lifesteal",
 	"armor_pen": "kinetic pen", "energy_pen": "energy pen", "heal_shield_power": "heal and shield power",
 }
+## "adaptive": NRG or KIN, whichever the holder is building (Champion
+## recalculate_stats). The number is the NRG amount; as KIN it gives
+## ADAPTIVE_KIN of it (KIN is worth more per point).
+const ADAPTIVE := "adaptive"
+const ADAPTIVE_KIN := 0.6
 ## Stats stored as fractions (0.1) and shown as percents (+10%).
 const PERCENT_STATS := ["attack_speed_pct", "crit_chance", "lifesteal", "armor_pen", "energy_pen", "heal_shield_power"]
 
@@ -63,6 +68,9 @@ func stats_text(tier: int) -> String:
 	var parts := PackedStringArray()
 	var st := stats_at(tier)
 	for k in st:
+		if k == ADAPTIVE:
+			parts.append("+%s NRG or +%s KIN (whichever you're building)" % [_num(st[k]), _num(roundf(st[k] * ADAPTIVE_KIN))])
+			continue
 		var pct: bool = k in PERCENT_STATS
 		parts.append("+%s%s %s" % [_num(st[k] * 100.0 if pct else st[k]), "%" if pct else "", STAT_NAMES.get(k, String(k).capitalize())])
 	return ", ".join(parts)

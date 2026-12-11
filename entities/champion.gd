@@ -3359,9 +3359,18 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, synergy_stats[k])
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
-	# Relay gate relic: flat stats per tier (RelicData.stats).
+	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
+	# stat becomes NRG or KIN, whichever the rest of the build leans toward.
 	if relic != null and relic_tier > 0:
-		_add_bonuses(b, relic.stats_at(relic_tier))
+		var rs: Dictionary = relic.stats_at(relic_tier)
+		if rs.has(RelicData.ADAPTIVE):
+			var amt: float = rs[RelicData.ADAPTIVE]
+			rs.erase(RelicData.ADAPTIVE)
+			if adaptive_is_energy(b):
+				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
+			else:
+				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
+		_add_bonuses(b, rs)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3426,6 +3435,23 @@ func recalculate_stats() -> void:
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
+
+
+## Whether an adaptive relic stat gives NRG (true) or KIN: the bonus stat
+## `b` (items, buffs) has more of, compared by gold value (1 KIN ~ 1.6 NRG);
+## with neither, the Voyager's kit decides (its abilities' NRG ratios
+## against their KIN ratios).
+func adaptive_is_energy(b: Dictionary) -> bool:
+	var nrg := float(b.get("ability_power", 0.0)) * RelicData.ADAPTIVE_KIN
+	var kin := float(b.get("attack_damage", 0.0))
+	if not is_equal_approx(nrg, kin):
+		return nrg > kin
+	var ap := 0.0
+	var ad := 0.0
+	for k in abilities:
+		ap += float(abilities[k].get("ap_ratio"))
+		ad += float(abilities[k].get("ad_ratio"))
+	return ap > ad
 
 
 func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:
