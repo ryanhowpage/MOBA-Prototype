@@ -270,7 +270,7 @@ signal disconnected
 ## 111 changes Team Ordnance activation and replicated state.
 ## 112 is DEV's (Dec 11 sweep).
 ## 113 (Voyager Test): Hawser's Belay/Snag/Hard Over state and effect events.
-const PROTOCOL_VERSION := 113
+const PROTOCOL_VERSION := 114
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).

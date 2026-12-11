@@ -80,8 +80,6 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 		"crackline":
 			pos = origin + dir * a.cast_range
 			queue_event("line", a.delay, pos, {"start": origin, "ability": a})
-			if AbilityFx.enabled():
-				AbilityFx.beam(origin + Vector3.UP * 0.04, pos + Vector3.UP * 0.04, Color("8FE9FF"), a.delay, a.width * 0.5)
 			fx(c, "line", pos, {"dur": a.delay, "r": a.width})
 		"steam_mantle":
 			pos = origin
