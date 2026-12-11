@@ -142,18 +142,20 @@ static func _bastion_field(champ) -> void:
 
 
 ## Phase Drive: after `amount_b` s out of combat with enemy Voyagers, the
-## holder's next attack or ability on an enemy Voyager also deals
+## holder's next attack or ability that lands on an enemy Voyager also deals
 ## `duration`% of that Voyager's max health as true damage. Dealing or taking
-## damage from enemy Voyagers is combat.
-static func _phase_opener(champ, target) -> void:
+## damage from enemy Voyagers is combat. `dealt` is what the hit did: a hit
+## that did nothing (parried, in stasis) neither counts nor spends it, and a
+## hit that kills still counts as combat.
+static func _phase_opener(champ, target, dealt: float) -> void:
 	var t := _tier_of(champ, "phase_drive")
-	if t <= 0 or target == null or not is_instance_valid(target) or not target.alive \
+	if t <= 0 or dealt <= 0.0 or target == null or not is_instance_valid(target) \
 			or not target.is_champion or target.team == champ.team:
 		return
 	var r: RelicData = champ.relic
 	var last := float(champ.get_meta("phase_combat_at", -INF))
 	_note_combat(champ)
-	if Game.match_time - last < r.at(r.amount_b, t):
+	if Game.match_time - last < r.at(r.amount_b, t) or not target.alive or target.in_stasis():
 		return
 	target.take_damage(target.max_hp * r.at(r.duration, t) / 100.0, champ, Unit.DMG_TRUE)
 	Game.emit_fx("relic", target, null, {"relic": r, "cue": "opener", "source": champ})
@@ -165,8 +167,9 @@ static func _note_combat(champ) -> void:
 
 
 ## One of `caster`'s abilities hit `target`.
-static func on_ability_hit(caster, target, a: AbilityData) -> void:
-	_phase_opener(caster, target)
+## `dealt` is the damage the hit did (0 when parried or blocked).
+static func on_ability_hit(caster, target, a: AbilityData, dealt := 1.0) -> void:
+	_phase_opener(caster, target, dealt)
 	var t := _tier_of(caster, "singularity_lens")
 	if t <= 0 or a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
@@ -182,7 +185,6 @@ static func on_ability_hit(caster, target, a: AbilityData) -> void:
 
 ## `champ` released an attack at `target` (Railcharge counts them).
 static func on_attack(champ, target) -> void:
-	_phase_opener(champ, target)
 	var t := _tier_of(champ, "railcharge")
 	if t <= 0 or not is_instance_valid(target) or target.is_structure or not target.is_proc_target(true):
 		return
@@ -214,6 +216,12 @@ static func on_attack(champ, target) -> void:
 	if best != null:
 		best.take_damage(champ.attack_damage * r.at(r.amount, t) / 100.0, champ, champ.attack_damage_type)
 		Game.emit_fx("relic", best, null, {"relic": r, "cue": "pierce", "source": champ, "target": target})
+
+
+## `champ`'s basic attack landed on `target` for `dealt` (Phase Drive's
+## opener waits for the hit, so a ranged shot in flight doesn't trigger it).
+static func on_attack_landed(champ, target, dealt: float) -> void:
+	_phase_opener(champ, target, dealt)
 
 
 ## `champ` took `amount` damage (after armor and shields) from `source`.

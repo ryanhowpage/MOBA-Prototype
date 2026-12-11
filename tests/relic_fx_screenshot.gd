@@ -66,7 +66,7 @@ func _start() -> void:
 		["phase_drive_opener", func():
 			give.call("phase_drive")
 			me.set_meta("phase_combat_at", -INF)
-			Relics.on_attack(me, foes[0])],
+			Relics.on_attack_landed(me, foes[0], 10.0)],
 		["phase_drive_reset", func():
 			give.call("phase_drive")
 			me.cooldowns["Q"] = 8.0

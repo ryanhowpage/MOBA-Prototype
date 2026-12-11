@@ -3357,6 +3357,10 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
+	# The relic's adaptive stat follows the lasting build (items, talents,
+	# bonds, forge, stat points), not timed buffs, so a fight buff such as
+	# Momentum Core's KIN can't flip it mid-fight.
+	var energy := adaptive_is_energy(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else true
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
@@ -3366,7 +3370,7 @@ func recalculate_stats() -> void:
 		if rs.has(RelicData.ADAPTIVE):
 			var amt: float = rs[RelicData.ADAPTIVE]
 			rs.erase(RelicData.ADAPTIVE)
-			if adaptive_is_energy(b):
+			if energy:
 				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
 			else:
 				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
@@ -3437,6 +3441,20 @@ func recalculate_stats() -> void:
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
 
 
+## `b` (bonuses before timed buffs) plus forge and stat-point picks: the
+## lasting build that decides a relic's adaptive stat.
+func _lasting_bonuses(b: Dictionary) -> Dictionary:
+	var out := b.duplicate()
+	ForgeRules.get_rules().add_bonuses(self, out)
+	var sp_rules := StatPointRules.get_rules()
+	for id in stat_point_picks:
+		var opt := sp_rules.find(id)
+		if opt == null:
+			continue
+		for k in opt.stats:
+			out[k] = float(out.get(k, 0.0)) + float(opt.stats[k]) * float(stat_point_picks[id])
+	return out
+
 ## Whether an adaptive relic stat gives NRG (true) or KIN: the bonus stat
 ## `b` (items, buffs) has more of, compared by gold value (1 KIN ~ 1.6 NRG);
 ## with neither, the Voyager's kit decides (its abilities' NRG ratios
@@ -3451,6 +3469,9 @@ func adaptive_is_energy(b: Dictionary) -> bool:
 	for k in abilities:
 		ap += float(abilities[k].get("ap_ratio"))
 		ad += float(abilities[k].get("ad_ratio"))
+	if is_equal_approx(ap, ad):
+		# Kits that scale through other ratios (the Drone Druid's broods).
+		return data != null and data.champion_class in ["Mage", "Enchanter"]
 	return ap > ad
 
 
@@ -3615,6 +3636,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:

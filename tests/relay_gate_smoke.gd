@@ -148,7 +148,8 @@ func _run() -> void:
 	_check(puppet.relic_choice_pending and puppet.relic_loadout == srv_ally.relic_loadout, "and the client's champion shows the same picker")
 	await _skip(3.0)
 	_check(srv_ally.relic == srv_ally.relic_loadout[0] and not srv_ally.relic_choice_pending, "when the window runs out the first relic is taken")
-	ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally))
+	_check(ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)), "the client sees the new relic as a change (so it recalculates stats)")
+	_check(not ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)), "and the same state again isn't a change")
 	_check(puppet.relic == srv_ally.relic and puppet.relic_tier == 1 and not puppet.relic_choice_pending, "and the client shows it (%s)" % (puppet.relic.display_name if puppet.relic else "none"))
 	puppet.free()
 	srv_ally.remove_meta("human_peer")
@@ -228,22 +229,33 @@ func _run() -> void:
 	ap_bare = me.ability_power
 	give.call("phase_drive")
 	var adapt: float = rc.stats_at(1)[RelicData.ADAPTIVE]
+	var druid := Champion.new()
+	druid.data = load("res://data/drone_druid.tres")
+	_check(druid.adaptive_is_energy({}), "Adaptive stat: an Enchanter with no NRG ratios (Drone Druid) defaults to NRG")
+	druid.free()
 	if me.adaptive_is_energy({}):
 		_check(is_equal_approx(me.ability_power - ap_bare, adapt), "Adaptive stat: an NRG kit with no items gets +%d NRG" % adapt)
 	else:
 		_check(is_equal_approx(me.attack_damage - kin_bare, roundf(adapt * RelicData.ADAPTIVE_KIN)), "Adaptive stat: a KIN kit with no items gets +%d KIN" % roundf(adapt * RelicData.ADAPTIVE_KIN))
-	me.add_timed_stats("test_nrg", {"ability_power": 100.0}, 30.0)
+	me.synergy_stats["test_nrg"] = {"ability_power": 100.0}
+	me.recalculate_stats()
 	_check(is_equal_approx(me.ability_power - ap_bare, 100.0 + adapt) and is_equal_approx(me.attack_damage, kin_bare), "Adaptive stat: building NRG makes it NRG")
-	me.timed_stats.erase("test_nrg")
-	me.add_timed_stats("test_kin", {"attack_damage": 100.0}, 30.0)
-	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(adapt * RelicData.ADAPTIVE_KIN)) and is_equal_approx(me.ability_power, ap_bare), "Adaptive stat: building KIN makes it KIN")
+	# A timed KIN buff mid-fight (Momentum Core) doesn't flip an NRG build.
+	me.add_timed_stats("test_kin", {"attack_damage": 150.0}, 30.0)
+	_check(is_equal_approx(me.ability_power - ap_bare, 100.0 + adapt), "Adaptive stat: a timed KIN buff doesn't flip an NRG build")
 	me.timed_stats.erase("test_kin")
+	me.synergy_stats.erase("test_nrg")
+	me.synergy_stats["test_kin"] = {"attack_damage": 100.0}
+	me.recalculate_stats()
+	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(adapt * RelicData.ADAPTIVE_KIN)) and is_equal_approx(me.ability_power, ap_bare), "Adaptive stat: building KIN makes it KIN")
+	me.synergy_stats.erase("test_kin")
 	me.recalculate_stats()
 	_check(rc.text_at(1).begins_with("+40 NRG or +24 KIN"), "Relic text starts with its stats (%s)" % rc.text_at(1))
 	me.relic_tier = 3
-	me.add_timed_stats("test_kin", {"attack_damage": 100.0}, 30.0)
+	me.synergy_stats["test_kin"] = {"attack_damage": 100.0}
+	me.recalculate_stats()
 	_check(is_equal_approx(me.attack_damage - kin_bare, 100.0 + roundf(rc.stats_at(3)[RelicData.ADAPTIVE] * RelicData.ADAPTIVE_KIN)), "Relic stats follow the tier")
-	me.timed_stats.erase("test_kin")
+	me.synergy_stats.erase("test_kin")
 	me.recalculate_stats()
 	give.call("railcharge")
 	me.relic_counter = 0
@@ -282,19 +294,25 @@ func _run() -> void:
 	foe.shield = 0.0
 	var fhp := foe.hp
 	Relics.on_attack(me, foe)
+	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: releasing an attack doesn't fire it (it waits for the hit)")
+	Relics.on_attack_landed(me, foe, 0.0)
+	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: a hit that did nothing (parried) doesn't fire or spend it")
+	Relics.on_attack_landed(me, foe, 10.0)
 	var want_true := foe.max_hp * pdr.at(pdr.duration, 1) / 100.0
 	_check(fhp - foe.hp >= want_true - 0.5, "Phase Drive: the first hit out of combat deals %.1f%% max health true damage (%.0f)" % [pdr.at(pdr.duration, 1), fhp - foe.hp])
 	fhp = foe.hp
-	Relics.on_attack(me, foe)
+	Relics.on_attack_landed(me, foe, 10.0)
 	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: the next hit right after doesn't")
 	await _skip(pdr.at(pdr.amount_b, 1) + 0.5)
 	fhp = foe.hp
-	Relics.on_ability_hit(me, foe, AbilityData.new())
+	Relics.on_ability_hit(me, foe, AbilityData.new(), 0.0)
+	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: a parried ability doesn't fire it")
+	Relics.on_ability_hit(me, foe, AbilityData.new(), 20.0)
 	_check(fhp - foe.hp >= want_true - 0.5, "Phase Drive: %d s out of combat arms it again (an ability hit)" % pdr.at(pdr.amount_b, 1))
 	me.set_meta("phase_combat_at", Game.match_time - 10.0)
 	Relics.on_damaged(me, 50.0, foe)
 	fhp = foe.hp
-	Relics.on_attack(me, foe)
+	Relics.on_attack_landed(me, foe, 10.0)
 	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: taking a hit from an enemy Voyager is combat")
 	_check(Relics.default_loadout("Assassin").size() == 3 and Relics.default_loadout("Assassin")[0].champion_class == "Assassin", "Assassins default to an Assassin relic")
 	_put(foe, Vector3(3, 0, 10))
