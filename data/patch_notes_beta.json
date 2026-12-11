@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"Fixed: online, other players now see the cast animations of the Drone Druid's brood abilities and of Solstice's Night-stance casts (they stood still before).",
+			"Fixed: ability animations now hit when the spell fires. Throws, shoves, aimed shots, stomps, slams, uppercuts and summons used to wind up first and strike about 0.2 s after the shot had already left.",
 			"Hullplate Armor: health 200 -> 250.",
 			"Flak Vest: Kinetic Resist 15 -> 20.",
 			"Faraday Weave: Energy Resist 15 -> 20.",

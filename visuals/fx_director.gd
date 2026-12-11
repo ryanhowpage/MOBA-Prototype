@@ -550,8 +550,20 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
 		return
 	var st: String = ev.get("st", "")
-	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+
+
+## The model's cast key ("Q", "CQ", ...) from a cast effect key: "solstice:Q/night"
+## (a stance variant) and "drone_druid:W2" (a brood ability) both name the
+## plain key the model poses, as your own and offline casts already do.
+static func puppet_cast_key(st: String) -> String:
+	if not st.contains(":") or st.begins_with("item:") or st.begins_with("spell:"):
+		return ""
+	var k := st.get_slice(":", 1).get_slice("/", 0)
+	if k.length() == 2 and k[0] in "QWER" and k[1].is_valid_int():
+		k = k[0]
+	return k
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit
