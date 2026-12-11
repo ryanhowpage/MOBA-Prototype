@@ -3314,6 +3314,7 @@ func order_pick_relic(index: int) -> bool:
 	relic = relic_loadout[clampi(index, 0, relic_loadout.size() - 1)]
 	relic_tier = 1
 	relic_choice_pending = false
+	recalculate_stats()
 	Game.emit_fx("relic_won", self, null, {"relic": relic})
 	return true
 
@@ -3357,6 +3358,9 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, synergy_stats[k])
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	# Relay gate relic: flat stats per tier (RelicData.stats).
+	if relic != null and relic_tier > 0:
+		_add_bonuses(b, relic.stats_at(relic_tier))
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()

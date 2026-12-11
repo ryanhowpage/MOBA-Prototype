@@ -213,14 +213,28 @@ func _run() -> void:
 		me.relic = Relics.by_id(id)
 		me.relic_tier = 1
 		me.relic_ready_at = 0.0
+		me.recalculate_stats()
+	me.relic = null
+	me.recalculate_stats()
+	var kin_bare := me.attack_damage
+	var as_bare := me.attack_speed
+	give.call("railcharge")
+	var rc: RelicData = me.relic
+	_check(is_equal_approx(me.attack_damage - kin_bare, rc.stats_at(1)["attack_damage"]) and me.attack_speed > as_bare,
+			"Relic stats: Railcharge I gives +%d KIN and attack speed" % rc.stats_at(1)["attack_damage"])
+	_check(rc.text_at(1).begins_with("+15 KIN, +10% attack speed"), "Relic text starts with its stats (%s)" % rc.text_at(1))
+	me.relic_tier = 3
+	me.recalculate_stats()
+	_check(is_equal_approx(me.attack_damage - kin_bare, rc.stats_at(3)["attack_damage"]), "Relic stats follow the tier (III: +%d KIN)" % rc.stats_at(3)["attack_damage"])
 	give.call("railcharge")
 	me.relic_counter = 0
 	var hp2 := foe2.hp
-	for i in 4:
+	var every := int(rc.at(rc.amount_b, 1))
+	for i in every - 1:
 		Relics.on_attack(me, foe)
-	_check(is_equal_approx(foe2.hp, hp2), "Railcharge: attacks 1-4 don't pierce")
+	_check(is_equal_approx(foe2.hp, hp2), "Railcharge: attacks 1-%d don't pierce" % (every - 1))
 	Relics.on_attack(me, foe)
-	_check(foe2.hp < hp2, "Railcharge: the fifth pierces to the enemy behind (%.0f -> %.0f)" % [hp2, foe2.hp])
+	_check(foe2.hp < hp2, "Railcharge: attack %d pierces to the enemy behind (%.0f -> %.0f)" % [every, hp2, foe2.hp])
 	give.call("momentum_core")
 	var ad0 := me.attack_damage
 	Relics.on_damaged(me, 400.0)
@@ -250,13 +264,37 @@ func _run() -> void:
 	Relics.on_ability_hit(me, foe, area)
 	_check(foe.is_slowed(), "Singularity Lens: area abilities slow")
 	give.call("resonance_prism")
+	ally.shield = 0.0
+	ally.set_meta("resonance_prism_ready", -INF)
 	Relics.on_support(me, ally, "heal")
+	var rp: RelicData = me.relic
 	_check(ally.haste_time > 0.0, "Resonance Prism: heals give move speed")
+	_check(is_equal_approx(ally.shield, rp.at(rp.amount_b, 1)), "Resonance Prism: and a %d shield (%.0f)" % [rp.at(rp.amount_b, 1), ally.shield])
+	var sh1 := ally.shield
+	Relics.on_support(me, ally, "heal")
+	_check(is_equal_approx(ally.shield, sh1), "Resonance Prism: the shield waits %d s per ally" % rp.at(rp.cooldown, 1))
 	give.call("bastion_field")
+	ally.timed_stats.erase("bastion_field")
+	ally.recalculate_stats()
 	var ar0 := ally.armor
-	Relics.on_support(me, ally, "shield")
+	var er0 := ally.energy_resist
+	Relics.on_cc(me, foe)
 	var bf: RelicData = me.relic
-	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)), "Bastion Field: shielding gives nearby allies +%d Kinetic Resist" % bf.at(bf.amount, 1))
+	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)) and is_equal_approx(ally.energy_resist - er0, bf.at(bf.amount, 1)),
+			"Bastion Field: crowd-controlling an enemy Voyager gives nearby allies +%d Kinetic and Energy Resist" % bf.at(bf.amount, 1))
+	_check(me.relic_ready_at > Game.match_time, "Bastion Field: then waits %d s" % bf.at(bf.cooldown, 1))
+	ally.timed_stats.erase("bastion_field")
+	ally.recalculate_stats()
+	Relics.on_support(me, ally, "shield")
+	_check(is_equal_approx(ally.armor, ar0), "Bastion Field: a shield during the wait does nothing")
+	me.relic_ready_at = 0.0
+	Relics.on_support(me, ally, "shield")
+	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)), "Bastion Field: shielding anyone triggers it too")
+	me.relic_ready_at = 0.0
+	ally.timed_stats.erase("bastion_field")
+	ally.recalculate_stats()
+	Relics.on_cc(me, ally)
+	_check(is_equal_approx(ally.armor, ar0), "Bastion Field: crowd control on an ally doesn't count")
 	give.call("gravity_anchor")
 	var d0 := Game.flat_dist(me.global_position, foe.global_position)
 	why = Relics.use_active(me)

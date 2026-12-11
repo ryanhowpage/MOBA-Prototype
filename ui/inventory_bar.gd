@@ -241,9 +241,9 @@ func _refresh_relic(s: Dictionary) -> void:
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	l.text = ROMAN[tier - 1]
 	_font_color(l, rim.lightened(0.3))
-	var cd_left := 0.0
+	# Active relics and passives with an internal cooldown (Bastion Field) shade while recharging.
+	var cd_left := maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
 	if r.active:
-		cd_left = maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
 		key.visible = true
 		key.text = Keybinds.short_label("relic_active", "")
 		key.modulate = Color.WHITE
@@ -264,6 +264,8 @@ static func relic_tip(r: RelicData, tier: int, cd_left := 0.0) -> String:
 	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "active" if r.active else "passive", r.text_at(tier)]
 	if r.active:
 		tip += "\nActive (%s): %s" % [Hud._k("relic_active"), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
+	elif cd_left > 0.0:
+		tip += "\nReady again in %d s" % int(ceilf(cd_left))
 	if tier < Relics.MAX_TIER:
 		tip += "\nNext Relay gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
 	else:

@@ -59,6 +59,7 @@ static func default_loadout(champion_class: String) -> Array:
 static func award(champ, pick_seconds: float) -> void:
 	if champ.relic != null:
 		champ.relic_tier = mini(MAX_TIER, champ.relic_tier + 1)
+		champ.recalculate_stats()
 		Game.emit_fx("relic_upgraded", champ, null, {"relic": champ.relic, "tier": champ.relic_tier})
 		return
 	if champ.relic_loadout.is_empty():
@@ -94,13 +95,38 @@ static func on_support(caster, target, kind: String) -> void:
 	if t > 0 and target != null and is_instance_valid(target) and target.alive:
 		var r: RelicData = caster.relic
 		target.apply_haste(r.at(r.amount, t) / 100.0, 0.0, r.at(r.duration, t))
-	t = _tier_of(caster, "bastion_field")
-	if t > 0 and kind == "shield":
-		var r: RelicData = caster.relic
-		for u in Game.units:
-			if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team:
-				if Game.flat_dist(u.global_position, caster.global_position) <= r.radius + u.radius:
-					u.add_timed_stats("bastion_field", {"armor": r.at(r.amount, t)}, r.at(r.duration, t))
+		# Plus a small shield, once per ally every `cooldown` seconds.
+		var ready_at := float(target.get_meta("resonance_prism_ready", -INF))
+		if r.at(r.amount_b, t) > 0.0 and Game.match_time >= ready_at:
+			target.set_meta("resonance_prism_ready", Game.match_time + r.at(r.cooldown, t))
+			target.add_shield(r.at(r.amount_b, t), r.at(r.duration, t), caster)
+	if kind == "shield":
+		_bastion_field(caster)
+
+
+## Bastion Field: `src` crowd-controlled `target`. Counts against enemy Voyagers only.
+static func on_cc(src, target) -> void:
+	if target != null and is_instance_valid(target) and target.is_champion and src != null \
+			and is_instance_valid(src) and src.get("team") != target.team:
+		_bastion_field(src)
+
+
+## Bastion Field: allied Voyagers within its radius of `champ` (`champ` too)
+## get +amount Kinetic Resist and Energy Resist for `duration` s, at most once
+## every `cooldown` s. Triggered by shielding anyone or crowd-controlling an
+## enemy Voyager.
+static func _bastion_field(champ) -> void:
+	var t := _tier_of(champ, "bastion_field")
+	if t <= 0 or not champ.alive or Game.match_time < champ.relic_ready_at:
+		return
+	var r: RelicData = champ.relic
+	champ.relic_ready_at = Game.match_time + r.at(r.cooldown, t)
+	var amt := r.at(r.amount, t)
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team:
+			if Game.flat_dist(u.global_position, champ.global_position) <= r.radius + u.radius:
+				u.add_timed_stats("bastion_field", {"armor": amt, "energy_resist": amt}, r.at(r.duration, t))
+	Game.emit_fx("relic_active", champ, null, {"relic": r})
 
 
 ## One of `caster`'s abilities hit `target`.
@@ -121,11 +147,13 @@ static func on_attack(champ, target) -> void:
 	var t := _tier_of(champ, "railcharge")
 	if t <= 0 or not is_instance_valid(target) or target.is_structure or not target.is_proc_target(true):
 		return
+	var r: RelicData = champ.relic
+	# amount_b: which attack pierces (every Nth); 5 if unset.
+	var every := int(r.at(r.amount_b, t)) if r.at(r.amount_b, t) > 0.0 else 5
 	champ.relic_counter += 1
-	if champ.relic_counter < 5:
+	if champ.relic_counter < every:
 		return
 	champ.relic_counter = 0
-	var r: RelicData = champ.relic
 	var dir: Vector3 = target.global_position - champ.global_position
 	dir.y = 0.0
 	if dir.length() < 0.01:

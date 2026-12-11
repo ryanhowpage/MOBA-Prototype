@@ -12,3 +12,8 @@ color = Color(0.7, 0.75, 0.85, 1)
 amount = PackedFloat32Array(10, 15, 20)
 amount_b = PackedFloat32Array(18, 24, 30)
 duration = PackedFloat32Array(4, 4, 4)
+stats = {
+"max_hp": [175.0, 260.0, 350.0],
+"armor": [15.0, 22.0, 30.0],
+"energy_resist": [15.0, 22.0, 30.0]
+}

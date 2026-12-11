@@ -10,3 +10,8 @@ champion_class = "Assassin"
 description = "After a takedown you're hidden for {c} s (enemies within 2.5 m still see you)."
 color = Color(0.6, 0.6, 1, 1)
 duration = PackedFloat32Array(1.5, 2, 2.5)
+stats = {
+"attack_damage": [15.0, 22.0, 30.0],
+"ability_haste": [8.0, 12.0, 15.0],
+"armor_pen": [0.05, 0.08, 0.1]
+}

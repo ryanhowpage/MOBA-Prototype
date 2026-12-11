@@ -7,7 +7,14 @@ script = ExtResource("1_relic")
 id = "resonance_prism"
 display_name = "Resonance Prism"
 champion_class = "Enchanter"
-description = "Your heals and shields also give +{a}% move speed for {c} s."
+description = "Your heals and shields also give +{a}% move speed for {c} s and a {b} shield for {c} s (the shield once per ally every {cd} s)."
 color = Color(0.5, 1, 0.75, 1)
-amount = PackedFloat32Array(15, 20, 25)
-duration = PackedFloat32Array(2.5, 2.5, 3)
+amount = PackedFloat32Array(20, 25, 30)
+duration = PackedFloat32Array(3, 3, 3)
+amount_b = PackedFloat32Array(40, 60, 80)
+cooldown = PackedFloat32Array(6, 6, 6)
+stats = {
+"ability_power": [20.0, 30.0, 40.0],
+"ability_haste": [10.0, 15.0, 20.0],
+"heal_shield_power": [0.05, 0.08, 0.1]
+}
