@@ -210,10 +210,10 @@ func _terrain_checks() -> void:
 	foe.global_position = Vector3(-38.0, 0, 4.5)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance down an open corridor is seen")
-	# Clouds: the top-lane entryway cloud round (-63.9, -6.1), 2.2 m deep
-	# across the lane and 4.5 m long along it. Sight lines run along +x,
+	# Clouds: the top-lane entryway cloud round (-65, -6), filling the wall gap:
+	# 3 m deep across the lane and about 11 m long along it. Sight lines run along +x,
 	# into the jungle; the same-cloud check runs along the lane (z).
-	var cloud_pt := Vector3(-63.9, 0, -6.1)
+	var cloud_pt := Vector3(-65.0, 0, -6.0)
 	foe.global_position = cloud_pt
 	foe.cloud_exposed_until = 0.0
 	me.global_position = cloud_pt + Vector3(7.0, 0, 0)
