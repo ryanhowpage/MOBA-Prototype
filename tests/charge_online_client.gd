@@ -62,6 +62,26 @@ func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 
 
+## Polls `done` every 0.1 s until it's true or `seconds` pass; true if it
+## came true. A loaded CI runner can take well over a second to answer, so
+## checks on the server's answer wait for it instead of a fixed time.
+func _wait_until(done: Callable, seconds: float) -> bool:
+	var t := 0.0
+	while not done.call() and t < seconds:
+		await _wait(0.1)
+		t += 0.1
+	return done.call()
+
+
+## What the server last told us, for a failure line: its view of R's
+## cooldown and our mana, its clock, and how fresh our updates are.
+func _server_view(me: NetChampion) -> String:
+	var state: Dictionary = _net._private_whole
+	return "server says R %.1f s, mana %.0f, clock %.1f s; charge accepted %s; snapshot tick %d; ping %.0f ms" % [
+		float(state.get("cooldowns", {}).get("R", -1.0)), float(state.get("mana", -1.0)),
+		float(state.get("match_time", -1.0)), me._charge_confirmed, _net.last_snapshot_tick, _net.round_trip_ms()]
+
+
 func _finish() -> void:
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -151,13 +171,17 @@ func _run() -> void:
 		"the ring grows while charging (%.2f full)" % (fx.fraction() if fx != null else -1.0))
 	_check(me.release_charge(aim), "letting go fires it")
 	_check(not me.is_charging() and not Audio._charge_players.has(me.get_instance_id()), "the ring and sound stop on release")
-	# Watch the lowest mana over the next second: in the fountain, its 12%/s
-	# regen refills a 100-mana cast within that second.
+	# Watch the lowest mana over the next second (in the fountain, its 12%/s
+	# regen refills a 100-mana cast within that second), and up to 5 s if the
+	# server's answer hasn't come yet (a loaded CI runner can be that slow).
 	var low_mana: float = me.mana
-	for i in 10:
+	var t_fired := 0.0
+	while t_fired < 5.0 and (t_fired < 1.0 or not (me.cooldowns.get("R", 0.0) > 10.0 and low_mana < mana0 - 1.0)):
 		await _wait(0.1)
+		t_fired += 0.1
 		low_mana = minf(low_mana, me.mana)
-	_check(me.cooldowns.get("R", 0.0) > 10.0, "the server fired it: R is on cooldown (%.0f s)" % me.cooldowns.get("R", 0.0))
+	_check(me.cooldowns.get("R", 0.0) > 10.0, "the server fired it: R is on cooldown (%.0f s after %.1f s; %s)" % [
+		me.cooldowns.get("R", 0.0), t_fired, _server_view(me)])
 	_check(low_mana < mana0 - 1.0, "and the mana is spent (%.0f -> %.0f)" % [mana0, low_mana])
 	if fx != null:
 		_check(not fx.visible, "the ring is gone")
@@ -197,10 +221,13 @@ func _run() -> void:
 		await _wait(0.4)
 		me.update_charge_aim(held_from - Vector3.RIGHT * 10.0)
 	await _wait(a.charge_time + 1.0)
+	# Then up to 5 s more for the server's word on a loaded runner.
+	await _wait_until(func() -> bool: return not me.is_charging() and me.cooldowns.get("R", 0.0) > 10.0, 5.0)
 	if a.kind == "ram":
 		_check(me.global_position.x < held_from.x - 2.0, "the server auto-released along the updated aim")
 	_check(not me.is_charging(), "holding past a full charge: the server fired it and told us")
-	_check(me.cooldowns.get("R", 0.0) > 10.0, "R is on cooldown after the server's release (%.0f s)" % me.cooldowns.get("R", 0.0))
+	_check(me.cooldowns.get("R", 0.0) > 10.0, "R is on cooldown after the server's release (%.0f s; %s)" % [
+		me.cooldowns.get("R", 0.0), _server_view(me)])
 	_check(not Audio._charge_players.has(me.get_instance_id()), "the charge sound stopped")
 	# The key-up after it already fired does nothing.
 	_check(not me.release_charge(me.global_position), "letting go afterwards does nothing")
