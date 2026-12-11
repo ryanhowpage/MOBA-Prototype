@@ -72,7 +72,7 @@ func _pose(delta: float) -> void:
 	if cast > 0.0:
 		match cast_kind:
 			"skillshot":
-				# Rivet Gun: arm out, then a hard recoil.
+				# Bolt Gun: arm out, then a hard recoil.
 				var kick := ease01(t * 5.0)
 				arm_r.rotation = Vector3(-1.5 * env + 0.3 * kick * env, 0, -0.05)
 				torso.rotation.x -= 0.12 * kick * env

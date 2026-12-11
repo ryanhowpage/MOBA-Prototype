@@ -69,13 +69,13 @@ func _start() -> void:
 
 	# Top lane: you in the lane by an entryway, an enemy in the lane cloud
 	# and one behind the block in the jungle.
-	_put(me, Vector3(-56.0, 0, 2.0))
+	_put(me, Vector3(-70.5, 0, -6.1))
 	_put(blues[1], Vector3(-55, 0, 55))
 	_put(reds[0], Vector3(-63.9, 0, -6.1))
 	_put(reds[1], Vector3(-39.5, 0, -1.0))
 	_put(reds[2], Vector3(55, 0, -54))
-	cam.global_position = Vector3(-50.0, 28.0, 12.0)
-	cam.look_at(Vector3(-50.0, 0, 3.0))
+	cam.global_position = Vector3(-62.0, 28.0, 5.0)
+	cam.look_at(Vector3(-62.0, 0, -4.0))
 	await _frames(20)
 	_shot("fog_lane.png")
 	get_tree().quit()

@@ -444,7 +444,7 @@ var last_hit_at := -100.0
 ## of the last hits, and target -> match time it can be Hunted again.
 var _hunt_hits := {}
 var _hunt_ready := {}
-## New BETA Voyagers: Scaffold Wall goes up this much faster after a Rivet Gun
+## New BETA Voyagers: Scaffold Wall goes up this much faster after a Bolt Gun
 ## hit; Reform's kill refund watch; Flock Strike's takedown resets; Scatter's
 ## hide-after; Tow Back's start point; Running Repairs' last hit time.
 var wall_speedup := 0.0

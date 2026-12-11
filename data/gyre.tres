@@ -129,7 +129,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Tailwind"
+display_name = "Storm Rush"
 description = "Eye of the Storm also gives both of you 25% move speed for 2 s."
 ability_mods = {"E": {"buff_duration": 2.0, "move_speed_pct": 0.25}}
 bot_weight = 1.0

@@ -127,7 +127,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Wide Spin"
+display_name = "Wide Tail"
 description = "Tail Spin reaches 3.3 m."
 ability_mods = {"E": {"radius": 0.8}}
 bot_weight = 1.0

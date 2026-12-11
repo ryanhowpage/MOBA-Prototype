@@ -43,7 +43,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Overclock"
+display_name = "Hair Trigger"
 kind = "haste"
 cooldown = 16.0
 mana_cost = 45.0
@@ -124,14 +124,14 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Overvolt"
-description = "Overclock gives 20% more attack speed and lasts 1 s longer."
+description = "Hair Trigger gives 20% more attack speed and lasts 1 s longer."
 ability_mods = {"E": {"attack_speed_pct": 0.2, "duration": 1.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Emergency Vent"
-description = "Overclock also removes stuns, slows and silences from you."
+description = "Hair Trigger also removes stuns, slows and silences from you."
 ability_mods = {"E": {"cleanses": true}}
 bot_weight = 0.8
 
@@ -168,7 +168,7 @@ title = "Sentry gunner"
 faction = "Halcyon"
 lore = "Spent eleven years alone on Halcyon's outer gun platform watching the nebula. Vesper has seen things in there move, and shoots before asking what they are."
 backstory = "In Year 33 Halcyon put a gun platform on Buoy Nine to watch the corridor, and Vesper volunteered for the first shift. She never asked to be relieved. She has spent eleven years alone out there, watching the nebula through her scope. Her pattern is printed with a longer neural lag allowance than standard, because she stares so long the reactor has trouble telling when she is awake.\n\nVesper has seen things in the nebula move, and shoots before asking what they are. She talks to almost nobody except Keel's escort crews who bring her supplies, and Chorus, whose voice relays her targets back to the station. Sable keeps the dark on the same docks Vesper keeps lit, and the two have never met."
-description = "Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Overclock to shred anyone who reaches you."
+description = "Long-range, low-mobility gunner. Snipe from far away with Longshot, guard your flank with Proximity Mine, and Hair Trigger to shred anyone who reaches you."
 max_hp = 600.0
 hp_per_level = 95.0
 hp_regen = 1.5

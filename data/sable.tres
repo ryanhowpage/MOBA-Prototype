@@ -80,7 +80,7 @@ damage_type = "kinetic"
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Wide Arc"
+display_name = "Wide Cut"
 description = "Cut sweeps a wider arc (110 degrees)."
 ability_mods = {"Q": {"cone_angle": 30.0}}
 bot_weight = 1.0
@@ -106,7 +106,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Long Throw"
+display_name = "Far Throw"
 description = "Throw flies 3 m farther."
 ability_mods = {"W": {"cast_range": 3.0}}
 bot_weight = 1.0
@@ -137,7 +137,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Long Night"
+display_name = "Night Reach"
 description = "Dead of Night reaches 14 m."
 ability_mods = {"R": {"radius": 4.0}}
 bot_weight = 1.0

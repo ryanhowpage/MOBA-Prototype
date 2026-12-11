@@ -104,7 +104,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Permafrost"
+display_name = "Flash Freeze"
 description = "Cryo Field also stuns each enemy inside once, for 0.75 s."
 ability_mods = {"W": {"stun_duration": 0.75}}
 bot_weight = 1.0
