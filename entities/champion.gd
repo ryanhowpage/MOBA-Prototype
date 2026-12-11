@@ -2577,7 +2577,7 @@ func on_takedown(victim) -> void:
 			cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
-	Relics.on_takedown(self)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -2591,6 +2591,7 @@ func on_assist(victim) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -3314,7 +3315,8 @@ func order_pick_relic(index: int) -> bool:
 	relic = relic_loadout[clampi(index, 0, relic_loadout.size() - 1)]
 	relic_tier = 1
 	relic_choice_pending = false
-	Game.emit_fx("relic_won", self, null, {"relic": relic})
+	recalculate_stats()
+	Game.emit_fx("relic", self, null, {"relic": relic, "cue": "won"})
 	return true
 
 
@@ -3355,8 +3357,24 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
+	# The relic's adaptive stat follows the lasting build (items, talents,
+	# bonds, forge, stat points), not timed buffs, so a fight buff such as
+	# Momentum Core's KIN can't flip it mid-fight.
+	var energy := adaptive_is_energy(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else true
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
+	# stat becomes NRG or KIN, whichever the rest of the build leans toward.
+	if relic != null and relic_tier > 0:
+		var rs: Dictionary = relic.stats_at(relic_tier)
+		if rs.has(RelicData.ADAPTIVE):
+			var amt: float = rs[RelicData.ADAPTIVE]
+			rs.erase(RelicData.ADAPTIVE)
+			if energy:
+				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
+			else:
+				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
+		_add_bonuses(b, rs)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3421,6 +3439,40 @@ func recalculate_stats() -> void:
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
+
+
+## `b` (bonuses before timed buffs) plus forge and stat-point picks: the
+## lasting build that decides a relic's adaptive stat.
+func _lasting_bonuses(b: Dictionary) -> Dictionary:
+	var out := b.duplicate()
+	ForgeRules.get_rules().add_bonuses(self, out)
+	var sp_rules := StatPointRules.get_rules()
+	for id in stat_point_picks:
+		var opt := sp_rules.find(id)
+		if opt == null:
+			continue
+		for k in opt.stats:
+			out[k] = float(out.get(k, 0.0)) + float(opt.stats[k]) * float(stat_point_picks[id])
+	return out
+
+## Whether an adaptive relic stat gives NRG (true) or KIN: the bonus stat
+## `b` (items, buffs) has more of, compared by gold value (1 KIN ~ 1.6 NRG);
+## with neither, the Voyager's kit decides (its abilities' NRG ratios
+## against their KIN ratios).
+func adaptive_is_energy(b: Dictionary) -> bool:
+	var nrg := float(b.get("ability_power", 0.0)) * RelicData.ADAPTIVE_KIN
+	var kin := float(b.get("attack_damage", 0.0))
+	if not is_equal_approx(nrg, kin):
+		return nrg > kin
+	var ap := 0.0
+	var ad := 0.0
+	for k in abilities:
+		ap += float(abilities[k].get("ap_ratio"))
+		ad += float(abilities[k].get("ad_ratio"))
+	if is_equal_approx(ap, ad):
+		# Kits that scale through other ratios (the Drone Druid's broods).
+		return data != null and data.champion_class in ["Mage", "Enchanter"]
+	return ap > ad
 
 
 func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:
@@ -3584,6 +3636,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:
@@ -3978,7 +4031,7 @@ func _on_damaged(_amount: float, _source) -> void:
 		last_hit_at = Game.match_time
 	if _amount > 0.0 and health_damage_taken.has_connections():
 		health_damage_taken.emit(_amount, hitter)
-	Relics.on_damaged(self, _amount)
+	Relics.on_damaged(self, _amount, _source)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:

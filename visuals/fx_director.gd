@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact"]
+	"npc_move", "npc_impact", "relic"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -147,6 +147,14 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# pulse or blast radius.
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
+	if kind == "relic":
+		# Relay gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
+		var rr = info.get("relic")
+		ev["rid"] = rr.id if rr is RelicData else str(info.get("rid", ""))
+		ev["rk"] = str(info.get("cue", ""))
+		ev["tgt"] = info.get("target")
+		ev["r"] = float(info.get("r", 0.0))
+		ev["d"] = float(info.get("d", 0.0))
 	if kind == "npc_move" or kind == "npc_impact":
 		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
 		# move, its wind-up, and its warning shape's size and facing.
@@ -351,6 +359,8 @@ static func play(ev: Dictionary) -> void:
 		return
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"relic":
+			RelicFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
