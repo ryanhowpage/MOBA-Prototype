@@ -326,13 +326,14 @@ func (c *Channel) Update(progress Progress) error {
 }
 
 // Launch starts the installed game.
-func (c *Channel) Launch() error {
+func (c *Channel) Launch(env ...string) error {
 	exe := c.InstalledExe()
 	if exe == "" {
 		return fmt.Errorf("the %s game is not installed", Label(c.ID))
 	}
 	cmd := exec.Command(exe, c.State().Args...)
 	cmd.Dir = filepath.Dir(exe)
+	cmd.Env = append(os.Environ(), env...)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("could not start %s: %v", filepath.Base(exe), err)
 	}

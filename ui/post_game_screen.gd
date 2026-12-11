@@ -73,12 +73,57 @@ var next_draft_in := -1.0
 
 var _best := {}
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+## Single player: show the Change Voyager button (off in the Practice Range).
+var can_change_voyager := true
+
+## Single player footer buttons (the restart and champion_select keys and
+## Esc still work).
+signal play_again_pressed
+signal change_voyager_pressed
+signal main_menu_pressed
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_compute_best()
 	size = Vector2(WIDTH, height())
+	if not online:
+		_build_buttons()
+
+
+func _build_buttons() -> void:
+	var row := HBoxContainer.new()
+	row.name = "PostGameButtons"
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 8)
+	add_child(row)
+	row.anchor_left = 1.0
+	row.anchor_right = 1.0
+	row.anchor_top = 1.0
+	row.anchor_bottom = 1.0
+	row.offset_left = -620.0
+	row.offset_right = -14.0
+	row.offset_top = -FOOT_H - 4.0
+	row.offset_bottom = -8.0
+	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
+	again.pressed.connect(func() -> void: play_again_pressed.emit())
+	if can_change_voyager:
+		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
+		change.pressed.connect(func() -> void: change_voyager_pressed.emit())
+	var menu := _button(row, "Main Menu", "PostGameMainMenu", "Back to the main menu.")
+	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
+
+
+func _button(row: HBoxContainer, text: String, node_name: String, tip: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.name = node_name
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 14)
+	b.custom_minimum_size = Vector2(140, 0)
+	row.add_child(b)
+	return b
 
 
 ## Sets the rows and works out each column's best value.
@@ -216,9 +261,10 @@ func _draw() -> void:
 	var hint := "Hold Tab: items and spells   "
 	if online:
 		hint += ("Next draft in %d s   " % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon   ") + "Esc: leave"
+		draw_string(font, Vector2(0, size.y - 14), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, COL_DIM)
 	else:
-		hint += "R: play again   F1: other Voyager   Esc: main menu"
-	draw_string(font, Vector2(0, size.y - 14), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, COL_DIM)
+		# The buttons sit on the right of the footer.
+		draw_string(font, Vector2(18, size.y - 18), hint.strip_edges(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, COL_DIM)
 
 
 func _draw_mvp(font: Font, y: float) -> void:

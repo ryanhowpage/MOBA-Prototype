@@ -261,6 +261,9 @@ func _build() -> void:
 	var practice := _button("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_play_box.add_child(practice)
+	var tutorial := _button("Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial", open_tutorial)
+	tutorial.name = "TutorialButton"
+	_play_box.add_child(_feature_tip(tutorial, "Learn To Play With A Guided Offline Lesson", "tutorial"))
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
@@ -667,6 +670,21 @@ func open_practice_range() -> void:
 	_save_config(_address.text.strip_edges(), int(_port.value))
 	Game.picked_champion = PracticeRange.last_pick
 	MatchLoading.change(self, PRACTICE_SCENE, "Practice Range", show_load_error)
+
+
+func open_tutorial() -> void:
+	var picker := PopupMenu.new()
+	picker.name = "TutorialPicker"
+	add_child(picker)
+	for id in Tutorial.VOYAGERS:
+		var d: ChampionData = load("res://data/%s.tres" % id)
+		picker.add_icon_item(AbilityIcons.portrait(d), "%s · %s" % [d.display_name, d.champion_class])
+		picker.set_item_icon_max_width(picker.item_count - 1, 36)
+	picker.index_pressed.connect(func(i: int) -> void:
+		Game.picked_champion = load("res://data/%s.tres" % Tutorial.VOYAGERS[i])
+		MatchLoading.change(self, "res://tutorial.tscn", "Tutorial", show_load_error))
+	picker.popup_hide.connect(picker.queue_free)
+	picker.popup_centered()
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.

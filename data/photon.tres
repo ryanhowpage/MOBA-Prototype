@@ -75,7 +75,7 @@ bounce_share = 0.5
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Polished Glass"
+display_name = "Polished Mirror"
 description = "Place Mirror lasts 3 s longer."
 ability_mods = {"Q": {"duration": 3.0}}
 bot_weight = 1.0
@@ -120,7 +120,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Beam"
+display_name = "Wide Laser"
 description = "Laser is 0.6 m wider."
 ability_mods = {"R": {"width": 0.6}}
 bot_weight = 0.8
@@ -132,7 +132,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Overcharge"
+display_name = "Quick Charge"
 description = "Laser fires 0.3 s sooner."
 ability_mods = {"R": {"delay": -0.3}}
 bot_weight = 1.0

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -23,7 +24,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.8"
+const Version = "1.0.9"
 
 // vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
 // playing them against bots before they ship. The DEV tester code unlocks it.
@@ -34,18 +35,22 @@ func private(id string) bool { return id == "beta" || id == "vtest" }
 
 // View is everything the window shows; the UI renders it as-is.
 type View struct {
-	Channel   string         `json:"channel"`
-	Label     string         `json:"label"`
-	Installed string         `json:"installed"`
-	Latest    string         `json:"latest"`
-	Notes     []updater.Note `json:"notes"`
-	Button    string         `json:"button"`
-	CanPress  bool           `json:"canPress"`
-	Busy      bool           `json:"busy"`
-	Status    string         `json:"status"`
-	Bad       bool           `json:"bad"`
-	Percent   float64        `json:"percent"`
-	Version   string         `json:"version"`
+	Player         Player         `json:"player"`
+	Matches        []Match        `json:"matches"`
+	Waiting        bool           `json:"waiting"`
+	AccountMessage string         `json:"accountMessage"`
+	Channel        string         `json:"channel"`
+	Label          string         `json:"label"`
+	Installed      string         `json:"installed"`
+	Latest         string         `json:"latest"`
+	Notes          []updater.Note `json:"notes"`
+	Button         string         `json:"button"`
+	CanPress       bool           `json:"canPress"`
+	Busy           bool           `json:"busy"`
+	Status         string         `json:"status"`
+	Bad            bool           `json:"bad"`
+	Percent        float64        `json:"percent"`
+	Version        string         `json:"version"`
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
@@ -53,13 +58,16 @@ type View struct {
 
 // App holds the launcher's state between the UI and the updater.
 type App struct {
-	mu       sync.Mutex
-	dir      string
-	channels map[string]*updater.Channel
-	view     View
-	checkErr map[string]error
-	betaCode string
-	push     func(View) // sends the view to the window
+	accounts    *accountClient
+	flowMu      sync.Mutex
+	cancelLogin context.CancelFunc
+	mu          sync.Mutex
+	dir         string
+	channels    map[string]*updater.Channel
+	view        View
+	checkErr    map[string]error
+	betaCode    string
+	push        func(View) // sends the view to the window
 }
 
 type prefs struct {
@@ -93,6 +101,8 @@ func baseURL(dir string) string {
 // NewApp sets up every channel next to the launcher exe.
 func NewApp(dir string) *App {
 	a := &App{dir: dir, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}}
+	a.accounts = newAccountClient(dir)
+	a.view.Player = a.accounts.Player
 	url := baseURL(dir)
 	for _, id := range channelIDs {
 		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id)}
@@ -361,7 +371,9 @@ func (a *App) Press() {
 		return
 	}
 	a.update(func(v *View) { v.Status = "Starting the " + updater.Label(id) + " game..." })
-	if err := c.Launch(); err != nil {
+	env, msg := a.accounts.play()
+	a.accountView(msg)
+	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)
 		return
 	}

@@ -308,6 +308,9 @@ func _think_common() -> bool:
 		note = "objective" if note == "" else "push_" + note
 		return true
 
+	if not is_instance_valid(champ.carried_cell) and hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
+		return true
+
 	# 5v5: base-teleport toward its lane when that beats the walk.
 	if champ.at_fountain() and _try_base_teleport():
 		return true
@@ -365,6 +368,49 @@ func _try_trade_recall() -> bool:
 
 ## Laning: trade and use abilities on the focused enemy champion, last-hit,
 ## and otherwise hold behind its own wave on its lane.
+func _rotate_jammer() -> bool:
+	var goal: Jammer
+	for j in Game.jammers:
+		if not j.active or j.enemy_unlocked:
+			continue
+		var distance := Game.flat_dist(champ.position, j.position)
+		if j.team == champ.team:
+			if j.capturing >= 0 and distance <= 35.0:
+				goal = j
+				break
+			continue
+		if distance > 35.0:
+			continue
+		var friends := 0
+		var foes := 0
+		for c in Game.units:
+			if not is_instance_valid(c) or not c.is_champion or not c.alive:
+				continue
+			if Game.flat_dist(c.position, j.position) > 35.0:
+				continue
+			if c.team == champ.team:
+				friends += 1
+			elif Game.can_see(champ.team, c):
+				foes += 1
+		if foes == 0 or friends > foes:
+			goal = j
+	if goal == null:
+		return false
+	note = "jammer"
+	if Game.flat_dist(champ.position, goal.position) > Jammer.RULES.ring_radius - 1.0:
+		champ.order_move(goal.position)
+	elif _enemy_valid() and Game.flat_dist(champ.position, enemy.position) <= champ.attack_range:
+		champ.order_attack(enemy)
+	else:
+		for u in Game.units:
+			if is_instance_valid(u) and u.is_monster and u.alive and u.targetable and u.attack_target == champ:
+				if Game.flat_dist(u.position, goal.position) <= Jammer.RULES.ring_radius:
+					_hit_monster(u)
+					return true
+		champ.stop()
+	return true
+
+
 func _think_lane(hp_ratio: float) -> void:
 	# A tower has turned on it: step back out of its reach, unless it is
 	# about to bring that tower down.

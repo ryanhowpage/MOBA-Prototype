@@ -85,7 +85,7 @@ damage_type = "energy"
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Twin Suns"
+display_name = "Double Sunspot"
 description = "Sunspot holds 2 charges."
 ability_mods = {"Q": {"charges": 1}}
 bot_weight = 1.0

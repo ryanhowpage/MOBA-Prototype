@@ -40,7 +40,7 @@ cooldown_per_rank = -0.5
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Fade"
+display_name = "Void Cut"
 kind = "cone"
 cooldown = 13.0
 mana_cost = 40.0
@@ -175,7 +175,7 @@ faction = "Drifter"
 lore = "Nobody has seen Null without the helmet, and no station registered their pattern, yet it is on file at both. They step through the dark as if it were a door, and whenever the Prime Gate stirs, Null is already there."
 backstory = "Null's pattern is on file at both reactors, which should be impossible: no station has a record of registering it. The prints come out of the vat already suited, helmet sealed, and walk off without a word. Technicians who tried to open the helmet found nothing behind the visor but dark, and stopped trying.\n\nNull steps through the dark as if it were a door. Glass claims to have known Null before the helmet, on Buoy Seven during the Darkening, and the two trained together in the corridor afterwards. Null has never confirmed it. Ion has tried to trace where Null's pattern came from, and found only that it is older than the colony. Whenever the Prime Gate stirs, Null is already there, watching it."
 story_role = "Main character"
-description = "Melee assassin. Blink onto a wounded target, finish them with Void Edge, and cut down anyone who follows with Fade."
+description = "Melee assassin. Blink onto a wounded target, finish them with Void Edge, and cut down anyone who follows with Void Cut."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.5

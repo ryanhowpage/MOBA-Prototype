@@ -1,0 +1,56 @@
+# Relay Accounts
+
+Relay Accounts exchanges Discord identity for a Relay session. The launcher opens a browser for sign-in and completes the exchange through its own loopback listener. The game receives a one-day RS256 JWT. The service keeps Discord's identifier, username, global name and avatar hash. It requests only the `identify` scope and discards the provider tokens after fetching the profile.
+
+## Local development
+
+Use the Go version declared in `go.mod`. From `tools/accounts` run:
+
+```sh
+go vet ./...
+go test ./...
+go build -o relay-accounts .
+ACCOUNTS_STATE_DIR="$(mktemp -d)" ACCOUNTS_PUBLIC_URL=http://127.0.0.1:8080 ./relay-accounts --http 127.0.0.1:8080
+```
+
+The local example starts in setup mode. Use `GET /healthz`, `GET /v1/box-key` and `GET /v1/keys` to check initialization. Tests exercise sign-in with an in-process fake Discord provider and new random keys and credentials. The HTTP listener is intended for local testing. Deployed instances serve HTTPS directly, renew their certificate with ACME and use port 80 for validation, redirection and a loopback-only updater health probe.
+
+## Provisioning and releases
+
+1. Configure DNS for `accounts.relaymoba.com` and register `https://accounts.relaymoba.com/auth/discord/callback` as the Discord redirect. Set the Actions secret `DISCORD_CLIENT_SECRET`. The public client ID is in `deploy/accounts/accounts.env`.
+2. The DEV workflow tests the module, builds a static Linux/amd64 binary and publishes the `accounts` prerelease. On a new Ubuntu 24.04 host use `deploy/accounts/cloud-init-accounts.sh` as user data after that release is available. It installs the unprivileged service and the root updater. Set `ACCOUNTS_ADMIN_DISCORD_IDS` and `ACCOUNTS_SERVER_IPS` to the intended comma-separated IDs and source IPs in the tracked environment file. Empty lists grant no access. The match endpoint checks the actual network peer.
+3. Claude retrieves the base64 `box_pub` value from the HTTPS box-key endpoint into `data/accounts/box.pub` and the full keys JSON into `data/accounts/keys.json`. Verify these public keys against the host before committing. The service generates both private keys on the host. They stay under `/var/lib/relay-accounts`.
+4. With the public box key present, Actions encrypts the Discord credential as a NaCl anonymous sealed box. Only the sealed bytes are uploaded. The updater polls every two minutes, verifies the binary checksum, installs config and binary atomically per file, and probes HTTPS health. If a replacement fails health checks it restores the previous binary and config. The sealed file reloads on SIGHUP or within 30 seconds. To rotate the Discord credential in Actions, update the secret and run the DEV workflow again.
+5. Confirm `/healthz` reports `ready` and the expected build SHA. Coordinate launcher and game compatibility before enforcing account login. The local tests do not provision a host, request an ACME certificate or use a real Discord account.
+
+## API
+
+| Endpoint | Caller and result |
+| --- | --- |
+| GET /auth/discord/start, GET /auth/discord/callback | Browser OAuth flow. Launcher passes port, state and SHA-256 verifier challenge. Admin sign-in uses mode=web. |
+| POST /v1/auth/redeem | One-use handoff code and verifier yield account, session JWT, refresh token and expiry. |
+| POST /v1/session, POST /v1/logout | Rotate or revoke a refresh token. Reuse of a revoked token invalidates the account's remaining refresh tokens. |
+| GET /v1/me, POST /v1/me/name | Bearer session retrieves the profile or changes its unique display name. Renaming returns fresh credentials. |
+| GET /v1/me/matches | Bearer session retrieves the newest 20 results by default, up to 50. |
+| GET /v1/revoked | Public ban and session invalidation data for game servers. |
+| POST /v1/matches | Allowlisted game servers send a UUIDv4 match ID and the game's result dictionary. Duplicate reports return 200, new reports return 201. |
+| GET /admin | Discord-authenticated administrative search and account actions. |
+
+Clients receive JSON error codes and player-readable messages. Authentication endpoints return 503 during setup. The service limits authentication requests to 10 per IP per minute and other routes to 30. Deploy it at the network edge so it sees the game server's actual source IP. Configure proxies and access logs to exclude OAuth query strings, cookies and authorization headers.
+
+## Account administration
+
+Run the CLI as the service user with the same state directory, for example `sudo -u relay-accounts /usr/local/bin/relay-accounts admin list`.
+
+```text
+admin list [search]
+admin ban ACCOUNT 1d|7d|30d|permanent REASON
+admin unban ACCOUNT
+admin rename ACCOUNT DISPLAY NAME
+admin signout ACCOUNT
+admin rotate-key
+```
+
+Changes are recorded in `admin.log`. Grant or remove Discord admin IDs in the environment file. The admin flag updates at sign-in. Signing key rotation retains older public keys for existing sessions. The running service loads the new signer within 30 seconds or on SIGHUP. Publish refreshed public keys for game servers before relying on the new signer.
+
+SQLite uses WAL. After 09:00 UTC the service makes an online snapshot for the day and retains the newest 14 in `backups/`. Expired short-lived sign-in rows are cleaned hourly. Refresh records are kept for seven days after expiry for reuse detection. Restore a database snapshot with the service stopped into a clean state directory, retaining the original host keys and keeping the database and key material accessible only to the service user.

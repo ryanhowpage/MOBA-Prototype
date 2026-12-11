@@ -1,0 +1,86 @@
+[
+  {
+    "id": "move",
+    "title": "Walk the Deck",
+    "prompt": "Right-click the highlighted floor marker to walk there. Visit all three in order.",
+    "trigger": "markers",
+    "target": "marker"
+  },
+  {
+    "id": "camera",
+    "title": "Center Your Camera",
+    "prompt": "Hold {key:center_camera} to bring your Voyager back into view.",
+    "trigger": "camera",
+    "target": "player"
+  },
+  {
+    "id": "attack",
+    "title": "Basic Attacks",
+    "prompt": "Right-click the training dummy to attack. Keep hitting it until its health runs out.",
+    "trigger": "dummy",
+    "target": "dummy"
+  },
+  {
+    "id": "last_hit",
+    "title": "Earn Gold",
+    "prompt": "Land the final hit on two enemy minions. Watch for the gold reward.",
+    "trigger": "last_hits",
+    "target": "minion"
+  },
+  {
+    "id": "abilities",
+    "title": "Learn Your Abilities",
+    "prompt": "Learn {ability:Q}, {ability:W} and {ability:E} with {key:level_ability_q}, {key:level_ability_w} and {key:level_ability_e}. Cast each with {key:ability_q}, {key:ability_w} and {key:ability_e}. Try the dummies or aim near yourself.",
+    "trigger": "casts",
+    "target": "dummy"
+  },
+  {
+    "id": "ultimate",
+    "title": "Use Your Ultimate",
+    "prompt": "At level six, learn {ability:R} with {key:level_ability_r}. Use {key:ability_r} to cast it.",
+    "trigger": "ultimate",
+    "target": "dummy"
+  },
+  {
+    "id": "shop",
+    "title": "Buy a Starter",
+    "prompt": "At the fountain, press {key:toggle_shop}. Buy a starter item, then close the shop.",
+    "trigger": "purchase",
+    "target": "base"
+  },
+  {
+    "id": "recall",
+    "title": "Recall and Heal",
+    "prompt": "Press {key:recall} and stand still until you return to base. Stay there until fully healed.",
+    "trigger": "healed",
+    "target": "base"
+  },
+  {
+    "id": "passive",
+    "title": "Know Your Passive",
+    "prompt": "{passive}",
+    "trigger": "continue",
+    "target": "player"
+  },
+  {
+    "id": "lane",
+    "title": "Push the Lane",
+    "prompt": "Follow the friendly wave. Let your minions draw tower fire, then help destroy the tower.",
+    "trigger": "tower_down",
+    "target": "tower"
+  },
+  {
+    "id": "duel",
+    "title": "Win the Duel",
+    "prompt": "Defeat the enemy Voyager. If you fall, respawn and try again.",
+    "trigger": "bot_down",
+    "target": "bot"
+  },
+  {
+    "id": "finish",
+    "title": "Tutorial Complete",
+    "prompt": "You learned to fight, shop, recall and push a lane. Take those skills into a bot match.",
+    "trigger": "finish",
+    "target": ""
+  }
+]

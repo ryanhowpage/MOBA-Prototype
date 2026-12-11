@@ -1,0 +1,25 @@
+[Unit]
+Description=Relay player account service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=relay-accounts
+Group=relay-accounts
+EnvironmentFile=/etc/relay-accounts/accounts.env
+ExecStart=/usr/local/bin/relay-accounts
+WorkingDirectory=/var/lib/relay-accounts
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+StateDirectory=relay-accounts
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

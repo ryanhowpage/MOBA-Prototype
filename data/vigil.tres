@@ -96,7 +96,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Undertow"
+display_name = "Heavy Wake"
 description = "Breakwater slows for 1 s longer."
 ability_mods = {"W": {"slow_duration": 1.0}}
 bot_weight = 0.8
@@ -108,7 +108,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Hold The Breach"
+display_name = "Hold The Gap"
 description = "Breakwater also shields you for 8% of your max health."
 ability_mods = {"W": {"self_shield_hp_ratio": 0.08}}
 bot_weight = 1.0
@@ -153,7 +153,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
-display_name = "Feeding Glass"
+display_name = "Feeding Edge"
 description = "Let It Take Me gives 25% more lifesteal."
 ability_mods = {"R": {"lifesteal_buff_pct": 0.25}}
 bot_weight = 0.8

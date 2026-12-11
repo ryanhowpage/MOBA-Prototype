@@ -117,7 +117,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Arc"
+display_name = "Broad Cut"
 description = "Balance Cut sweeps a 30 degree wider arc."
 ability_mods = {"Q": {"cone_angle": 30.0}}
 bot_weight = 0.8

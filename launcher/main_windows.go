@@ -52,6 +52,11 @@ func main() {
 		b, _ := json.Marshal(v)
 		w.Dispatch(func() { w.Eval("window.render && render(" + string(b) + ")") })
 	}
+	w.Bind("launcherSignIn", func() { go app.signIn(openPath) })
+	w.Bind("launcherCancelSignIn", app.cancelSignIn)
+	w.Bind("launcherSignOut", func() { go app.signOut() })
+	w.Bind("launcherProfile", func() { go app.profile(false, "") })
+	w.Bind("launcherRename", func(name string) { go app.profile(true, name) })
 	w.Bind("launcherView", func() View { return app.View() })
 	w.Bind("launcherPick", func(id string) { go app.Pick(id) })
 	w.Bind("launcherPress", func() { go app.Press() })
