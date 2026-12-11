@@ -262,7 +262,9 @@ signal disconnected
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
 ## 111 changes Team Ordnance activation and replicated state.
-const PROTOCOL_VERSION := 112
+## 113: "npc_move" / "npc_impact" events (the Leviathan's Wing Gust, Abyssal
+##      Dive and Enrage, and the Salvage Haulers' telegraphed slam).
+const PROTOCOL_VERSION := 113
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).

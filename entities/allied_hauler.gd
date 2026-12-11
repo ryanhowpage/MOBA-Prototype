@@ -1,5 +1,8 @@
 class_name AlliedHauler
 extends Minion
+## A captured Salvage Hauler pushing a lane for its team: a cannon-like
+## minion that slams the ground in front of it (SalvageHauler.slam). Its
+## war-drone model poses its wind-up and slam (visuals/hauler_anim.gd).
 
 
 func configure_ship(t: int, health: float) -> void:
@@ -26,5 +29,13 @@ func _build_visual() -> void:
 
 func _release_attack(target) -> void:
 	if is_instance_valid(target) and target.alive:
+		# The slam's "npc_impact" event plays the strike, offline and online.
 		SalvageHauler.slam(self, target.global_position)
-		play_strike()
+
+
+## Visual only: the drone's slam (its model has a MonsterAnim, not a
+## CreepAnim).
+func play_strike() -> void:
+	var a := MonsterAnim.of(self)
+	if a != null:
+		a.strike()
