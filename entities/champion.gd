@@ -2578,6 +2578,7 @@ func on_takedown(victim) -> void:
 	if pet_up():
 		pet.on_owner_takedown()
 	Relics.on_takedown(self)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -2591,6 +2592,7 @@ func on_assist(victim) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()

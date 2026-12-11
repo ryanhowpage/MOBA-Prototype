@@ -40,6 +40,14 @@ ICONS = {
         L('<path d="M52,92 L76,92 M64,92 L64,106"/>', 3),
         L('<path d="M64,40 L64,76"/>', 1.6),
     ])),
+    # Assassin: a coiled spring inside a refresh arrow (cooldowns snapping back).
+    "reset_coil": ((1, 0.35, 0.55), "".join([
+        L('<path d="M98,48 A40,40 0 1 0 104,78"/>', 3, "ACC"),
+        F('<path d="M92,36 L108,46 L94,58 Z"/>', "ACC"),
+        S('<path d="M44,50 L84,50 L44,62 L84,62 L44,74 L84,74 L44,86 L84,86" fill="none"/>', 3.5),
+        L('<path d="M40,50 L48,50 M80,86 L88,86"/>', 3),
+        DOT(64, 68, 3.5),
+    ])),
     # Engage: an anchor with arrows pulling inward.
     "gravity_anchor": ((0.55, 0.45, 1), "".join([
         RING(64, 38, 7, 3),

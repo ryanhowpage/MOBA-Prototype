@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RelicData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/relic_data.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = "reset_coil"
+display_name = "Reset Coil"
+champion_class = "Assassin"
+description = "A kill or assist on an enemy Voyager takes {a}% off the time left on your Q, W and E cooldowns."
+color = Color(1, 0.35, 0.55, 1)
+amount = PackedFloat32Array(30, 40, 50)
+stats = {
+"attack_damage": [15.0, 22.0, 30.0],
+"ability_haste": [8.0, 12.0, 15.0],
+"armor_pen": [0.05, 0.08, 0.1]
+}

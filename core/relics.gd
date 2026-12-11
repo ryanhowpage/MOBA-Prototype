@@ -12,7 +12,7 @@ const MAX_TIER := 3
 static var _cache: Array = []
 
 
-## All eight relics, in a fixed order (by class, as in the design doc).
+## Every relic, in a fixed order (by class, as in the design doc, then by id).
 static func all() -> Array:
 	if not _cache.is_empty():
 		return _cache
@@ -26,7 +26,10 @@ static func all() -> Array:
 			var res = load(DIR + file)
 			if res is RelicData:
 				_cache.append(res)
-	_cache.sort_custom(func(a, b): return order.find(a.champion_class) < order.find(b.champion_class))
+	_cache.sort_custom(func(a, b):
+		var ca := order.find(a.champion_class)
+		var cb := order.find(b.champion_class)
+		return ca < cb if ca != cb else a.id < b.id)
 	return _cache
 
 
@@ -191,6 +194,19 @@ static func on_damaged(champ, amount: float) -> void:
 		var r: RelicData = champ.relic
 		var cap: float = champ.max_hp * r.at(r.amount_b, t) / 100.0
 		champ.add_shield(amount * r.at(r.amount, t) / 100.0, r.at(r.duration, t), champ, cap, false)
+
+
+## `champ` got a kill or an assist on an enemy Voyager (Reset Coil).
+static func on_takedown_or_assist(champ) -> void:
+	var t := _tier_of(champ, "reset_coil")
+	if t <= 0:
+		return
+	var r: RelicData = champ.relic
+	var keep := 1.0 - r.at(r.amount, t) / 100.0
+	for k in ["Q", "W", "E"]:
+		if champ.cooldowns.has(k) and champ.cooldowns[k] > 0.0:
+			champ.cooldowns[k] *= keep
+	Game.emit_fx("relic_active", champ, null, {"relic": r})
 
 
 ## `champ` took part in a takedown.

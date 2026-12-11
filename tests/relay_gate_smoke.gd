@@ -256,6 +256,16 @@ func _run() -> void:
 	_check(me.stealthed and not Game.can_see(red, me), "Phase Drive: hidden after a takedown")
 	await _skip(1.5)
 	_check(not me.stealthed, "Phase Drive: visible again after 1 s")
+	give.call("reset_coil")
+	var rcl: RelicData = me.relic
+	me.cooldowns["Q"] = 10.0
+	me.cooldowns["R"] = 10.0
+	me.on_assist(foe)
+	_check(is_equal_approx(me.cooldowns["Q"], 10.0 * (1.0 - rcl.at(rcl.amount, 1) / 100.0)) and is_equal_approx(me.cooldowns["R"], 10.0),
+			"Reset Coil: an assist takes %d%% off Q/W/E cooldowns, not R (Q %.1f, R %.1f)" % [rcl.at(rcl.amount, 1), me.cooldowns["Q"], me.cooldowns["R"]])
+	me.cooldowns["Q"] = 0.0
+	me.cooldowns["R"] = 0.0
+	_check(Relics.default_loadout("Assassin").size() == 3 and Relics.default_loadout("Assassin")[0].champion_class == "Assassin", "Assassins default to an Assassin relic")
 	_put(foe, Vector3(3, 0, 10))
 	_put(foe2, Vector3(5, 0, 10))
 	give.call("singularity_lens")
