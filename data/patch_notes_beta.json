@@ -15,6 +15,13 @@
 			"The online draft banner confirms when your captain has placed the team Jammer.",
 			"Bots capturing a Jammer now engage enemies contesting the ring."
 		]},
+        {"date":"2026-12-11","title":"Fixes","notes":[
+          "Manual launcher dry runs now respect the selected publish mode.",
+          "Removing a Discord administrator takes effect on their next admin request.",
+          "Voyager Test retries publishing when the previous upload failed.",
+          "The launcher checks the manifest channel before offering a build for installation.",
+          "Updated the held Torque and Klaxon branch to build with current DEV for Voyager Test."
+        ]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
       "Bot fix: a jungle bot no longer gives up on a Prism Koi that flees into the river brush by mid; it checks where the fish vanished first.",
