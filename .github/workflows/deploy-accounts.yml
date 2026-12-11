@@ -55,6 +55,7 @@ jobs:
       - name: Seal Discord credential
         env:
           DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          SIGNUP_WEBHOOK: ${{ secrets.SIGNUP_WEBHOOK }}
         run: |
           set +x
           if [ -z "$DISCORD_CLIENT_SECRET" ]; then echo "::warning::DISCORD_CLIENT_SECRET is not set: the service stays in setup mode"; fi

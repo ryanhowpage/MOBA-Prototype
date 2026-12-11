@@ -31,7 +31,12 @@ func run() error {
 	}
 	var key [32]byte
 	copy(key[:], raw)
-	plain, e := json.Marshal(map[string]string{"discord_client_secret": secret})
+	fields := map[string]string{"discord_client_secret": secret}
+	// Optional: the private Discord channel webhook that gets a message per tournament signup.
+	if hook := strings.TrimSpace(os.Getenv("SIGNUP_WEBHOOK")); hook != "" {
+		fields["signup_webhook"] = hook
+	}
+	plain, e := json.Marshal(fields)
 	if e != nil {
 		return e
 	}
