@@ -136,6 +136,30 @@ extends Resource
 @export var beast_slam_radius := 5.0
 ## Energy damage.
 @export var beast_slam_damage := 160.0
+## Wing Gust: a telegraphed cone in front of it, then energy damage and a
+## knockback away from it for everyone inside. Range and knockback in meters,
+## the angle is the cone's full width in degrees.
+@export var beast_gust_every := 12.0
+@export var beast_gust_windup := 1.0
+@export var beast_gust_range := 8.0
+@export var beast_gust_angle := 90.0
+@export var beast_gust_damage := 120.0
+@export var beast_gust_knockback := 3.0
+## Abyssal Dive: once per fight, when its health first drops below this
+## fraction, it sinks out of reach and resurfaces under the farthest fighter.
+## `beast_dive_hidden` is the whole time it can't be hit (sinking plus the
+## warning ring, which shows for `beast_dive_windup`).
+@export var beast_dive_at := 0.5
+@export var beast_dive_hidden := 1.5
+@export var beast_dive_windup := 1.2
+@export var beast_dive_radius := 3.0
+## Energy damage, and the knockup in seconds.
+@export var beast_dive_damage := 200.0
+@export var beast_dive_knockup := 0.75
+## Enrage: for the last this many seconds of the fight it attacks faster.
+@export var beast_enrage_last := 20.0
+## Fraction added to its attack speed while enraged (0.3 = +30%).
+@export var beast_enrage_attack_speed := 0.3
 ## After a win, a player has this long to pick a relic before the first of
 ## their loadout is chosen for them.
 @export var relic_pick_seconds := 20.0

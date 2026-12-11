@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"New: the Relay Leviathan has a full moveset, each move warned on the ground before it lands. Tail Lash (its basic attack) whips the nearest Voyager. Void Slam rears up and crashes down on a ring. Wing Gust shows an 8 m cone in front of it, then deals 120 energy damage and knocks Voyagers back 3 m. Abyssal Dive happens once, below half health: it sinks out of reach for 1.5 s, then bursts up under the farthest fighter for 200 energy damage and a 0.75 s knockup. Enrage: for the last 20 seconds of the fight it attacks 30% faster and glows red. Every move has its own animation, plus a glide while it moves and a death collapse.",
+			"New: the Salvage Hauler is now a big armored war drone with four rotors, clamp arms and a red sensor eye instead of a cargo ship (a captured one glows in its team's color). Its slam is easy to see now: a gold warning ring marks the spot for 0.75 s while the drone rears up, then it crashes its clamps down. A captured Hauler pushing a lane plays the same slam online too. Damage and timing are unchanged.",
 			"Relics show in your item grid: a new relic slot under the ward slot holds your relic's icon with a rim in its color, its tier (I-III) and, for an active relic, its key and cooldown. Hover it for the effect and the next tier. Before your first Relay gate win it lists your loadout, it pulses while a pick waits, and it flashes when you win or upgrade a relic. The text line under the Ordnance strip is gone.",
 			"All 8 relics have their own icons, also shown in the Relay gate pick window and the Voyager select relic dropdowns.",
 			"Balance: Chorus's Patch Note heals for 105 (was 85), and Feedback deals 65 (was 55) and slows by 40% (was 35%).",
@@ -9,7 +11,7 @@
 			"Balance: Lodestar's Starline deals 85 (was 70).",
 			"Balance: Oort's Fling Shard deals 80 (was 70).",
 			"Balance: Magnetar's Repulse deals 70 (was 60).",
-			"The Siege Walker and the captured Salvage Hauler have their own minimap icons: a two-legged walker and a barge hull, in the owning team's color.",
+			"The Siege Walker and the captured Salvage Hauler have their own minimap icons: a two-legged walker and a four-rotor drone, in the owning team's color.",
 			"Moving Siege Walkers now update their minimap markers without resending the entire Ordnance strip.",
 			"Enemy Supply Pod announcements, whistles and flares now respect fog of war.",
 			"Supply Pods show their remaining lifetime when first seen online or after reconnecting.",

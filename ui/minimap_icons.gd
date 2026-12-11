@@ -23,15 +23,19 @@ static func walker(canvas: CanvasItem, p: Vector2, col: Color) -> void:
 	canvas.draw_line(p + Vector2(-3, -2.5), p + Vector2(3, -2.5), Color(1, 1, 1, 0.9), 1.4)
 
 
-## Captured Salvage Hauler: a wide barge hull (flat deck, tapered keel) with
-## a small cabin on deck.
+## Captured Salvage Hauler: the war drone seen from above, a pointed hull
+## with four rotor rings on swept arms and a bright sensor eye at the nose.
 static func hauler(canvas: CanvasItem, p: Vector2, col: Color) -> void:
 	var outline := Color(DarkRelay.VOID, 0.9)
-	var cabin := PackedVector2Array([p + Vector2(-1.5, -5), p + Vector2(3, -5), p + Vector2(3, -1), p + Vector2(-1.5, -1)])
-	canvas.draw_colored_polygon(cabin, col.lightened(0.25))
-	cabin.append(cabin[0])
-	canvas.draw_polyline(cabin, outline, 1.0)
-	var hull := PackedVector2Array([p + Vector2(-7, -1), p + Vector2(7, -1), p + Vector2(4, 4), p + Vector2(-4, 4)])
+	var rotors := [Vector2(-5, -4), Vector2(5, -4), Vector2(-5, 4), Vector2(5, 4)]
+	for r in rotors:
+		canvas.draw_line(p, p + r, outline, 3.0)
+	for r in rotors:
+		canvas.draw_line(p, p + r, col, 1.4)
+		canvas.draw_circle(p + r, 2.6, outline)
+		canvas.draw_circle(p + r, 1.8, col.lightened(0.2))
+	var hull := PackedVector2Array([p + Vector2(0, -6), p + Vector2(3.5, -1), p + Vector2(2.5, 4), p + Vector2(-2.5, 4), p + Vector2(-3.5, -1)])
 	canvas.draw_colored_polygon(hull, col)
 	hull.append(hull[0])
 	canvas.draw_polyline(hull, outline, 1.0)
+	canvas.draw_circle(p + Vector2(0, -2.5), 1.2, Color(1, 1, 1, 0.95))
