@@ -288,7 +288,7 @@ func _run() -> void:
 		_check(caption.begins_with(group), "%s is shown under %s" % [id, group])
 	_check(got == want, "shop shows the saved build first: %s" % ", ".join(got))
 	_check(shop._rec_path_buttons[0].has_theme_color_override("font_color"), "its path button is marked in gold")
-	var next := shop._suggested_next()
+	var next := shop.suggested_next()
 	_check(next != null and next.id == want[0], "Suggested next follows it (%s)" % (next.id if next != null else "none"))
 
 	SavedBuilds.delete_build(SavedBuilds.champion_id(data), 0)

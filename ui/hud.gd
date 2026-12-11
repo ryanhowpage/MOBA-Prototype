@@ -46,6 +46,8 @@ var _help_scroll := ScrollContainer.new()
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
+## Buy Next button and the quick-buy queue, over the item grid.
+var _quick_buy: QuickBuyBar
 var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
@@ -246,12 +248,17 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -1064, 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
+	_quick_buy = QuickBuyBar.new()
+	_quick_buy.shop = _shop
+	add_child(_quick_buy)
+	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
+	_anchor(_quick_buy, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y - 6 - QuickBuyBar.HEIGHT, -pw - 8, -8 - grid.y - 6)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()

@@ -240,6 +240,9 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var purchasable := true
 ## Consumables only: how many one champion can carry.
 @export var max_stack := 1
+## The shop's category tab ("attack", "ability", "defense" or "utility").
+## Empty: Shop.category_of works it out from the item's stats.
+@export var shop_category := ""
 
 @export_group("Stats")
 @export var attack_damage := 0.0
