@@ -180,9 +180,10 @@ static func held_aura(u, rec: Dictionary, secs: float, sparks: bool) -> void:
 	var tw := ring.create_tween().set_loops(int(ceil(secs / 0.8)))
 	tw.tween_property(ring, "scale", Vector3(1.4 * sc, 1, 1.4 * sc), 0.4)
 	tw.tween_property(ring, "scale", Vector3(1.25 * sc, 1, 1.25 * sc), 0.4)
-	var fade := root.create_tween()
-	fade.tween_interval(maxf(0.0, secs - 0.5))
+	# Hold, then fade every part together over the last half second.
+	var fade := root.create_tween().set_parallel(true)
+	var delay := maxf(0.0, secs - 0.5)
 	for n in [ring, inner]:
 		var m: ShaderMaterial = n.material_override
-		fade.parallel().tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.5)
-	fade.parallel().tween_property(glow, "transparency", 1.0, 0.5)
+		fade.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, 0.5).set_delay(delay)
+	fade.tween_property(glow, "transparency", 1.0, 0.5).set_delay(delay)
