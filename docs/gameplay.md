@@ -34,6 +34,15 @@ Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribut
 
 Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended purchases are listed in [the build data](../data/items/champion_builds.tres).
 
+### Relay gate relics on DEV
+
+Each relic grants stats at each tier alongside its effect. Hover over the equipped relic to see its bonuses. Phase Drive, Momentum Core and Resonance Prism grant adaptive power. A build that favors NRG receives the listed amount as NRG. A build that favors KIN receives 60% of that amount as KIN, rounded to the nearest whole point. When the build is tied, the Voyager's kit decides.
+
+- **Phase Drive.** After five seconds out of combat with enemy Voyagers, your next attack or ability to hit one deals extra true damage equal to 5%, 7.5% or 11% of its maximum health, depending on tier. A kill or assist removes 30%, 40% or 50% of the time left on Q, W and E.
+- **Bastion Field.** Crowd-controlling an enemy Voyager or casting a heal, shield or buff on an ally grants you and allied Voyagers within 6 m both Kinetic and Energy Resist. The three tiers grant 15, 30 and 45 of each resist for 4, 4 and 6 seconds respectively. The effect can trigger once every 8 seconds.
+
+Each relic has a distinct visual and sound cue that other players can see and hear online. The [relic data](../data/relics/) lists all eight effects and their tier values.
+
 ## Modes and objectives
 
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
