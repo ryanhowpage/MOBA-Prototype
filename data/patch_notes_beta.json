@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"Relics show in your item grid: a new relic slot under the ward slot holds your relic's icon with a rim in its color, its tier (I-III) and, for an active relic, its key and cooldown. Hover it for the effect and the next tier. Before your first Relay gate win it lists your loadout, it pulses while a pick waits, and it flashes when you win or upgrade a relic. The text line under the Ordnance strip is gone.",
+			"All 8 relics have their own icons, also shown in the Relay gate pick window and the Voyager select relic dropdowns.",
 			"Balance: Chorus's Patch Note heals for 105 (was 85), and Feedback deals 65 (was 55) and slows by 40% (was 35%).",
 			"Balance: Regolith's Ram Boost deals 75 (was 60) and Ore Plating shields for 140 (was 120).",
 			"Balance: Lodestar's Starline deals 85 (was 70).",

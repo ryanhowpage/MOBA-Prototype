@@ -51,8 +51,8 @@ var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
 var _river_current: Label
-## 5v5: your relic and its active, under the buff strip; the pick window.
-var _relic: Label
+## 5v5: the relic pick window (your relic itself sits in the item grid's
+## relic slot, ui/inventory_bar.gd).
 var _relic_picker: RelicPicker
 static var _playtest_notice_shown := false
 var _basics_tween: Tween
@@ -184,8 +184,6 @@ func _ready() -> void:
 		add_child(_buffs)
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
-		_relic = _label(Vector2.ZERO, 14)
-		_anchor(_relic, 0.0, 0.0, 0.0, 0.0, 18, 150 + TeamBuffBar.SIZE.y + 24, 18 + 400, 150 + TeamBuffBar.SIZE.y + 64)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -445,7 +443,7 @@ func _save_help_expanded(on: bool) -> void:
 
 ## Shows the controls reminder only when nothing covers it (shop, Tab
 ## scoreboard, post-game screen, match over), and hides the left side panels
-## (team buffs, relic, objective timers) under a full-screen overlay.
+## (team buffs, objective timers) under a full-screen overlay.
 func _refresh_side_panels() -> void:
 	if _help == null:
 		return
@@ -453,7 +451,7 @@ func _refresh_side_panels() -> void:
 	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help.visible != help_on:
 		_help.visible = help_on
-	for c in [_relic, _objectives]:
+	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open
 	if _corner != null:
@@ -605,26 +603,6 @@ func _process(_delta: float) -> void:
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
-	if _relic != null:
-		_relic.text = _relic_text()
-
-
-## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
-func _relic_text() -> String:
-	# No Relay gate on this mode (The Delta): no relics to win.
-	if champ.relic == null and not Game.mode_rules().relay_gate:
-		return ""
-	if champ.relic == null:
-		var names := PackedStringArray()
-		for r in champ.relic_loadout:
-			names.append(r.display_name)
-		return "Relic loadout: %s\n(win a Relay gate fight to pick one)" % ", ".join(names)
-	var r: RelicData = champ.relic
-	var s := "Relic: %s %s" % [r.display_name, ["I", "II", "III"][clampi(champ.relic_tier - 1, 0, 2)]]
-	if r.active:
-		var left: float = champ.relic_ready_at - Game.match_time
-		s += "   %s: %s" % [_k("relic_active"), "ready" if left <= 0.0 else "%d s" % ceili(left)]
-	return s + "\n" + r.text_at(champ.relic_tier)
 
 
 ## 5v5: announce Salvage drone events in the feed.

@@ -82,13 +82,11 @@ func _run() -> void:
 	strafe._release_attack(dome)
 	var projectiles := get_children().filter(func(n): return n is Projectile)
 	check(not projectiles.is_empty() and projectiles.back().strafe_gun == "", "dome shot carries no gun proc")
-	var hud := Hud.new()
-	hud.champ = strafe
-	strafe.relic = RelicData.new()
-	strafe.relic.active = true
-	strafe.relic_tier = 1
-	check(hud._relic_text().contains(hud._k("relic_active") + ": ready"), "relic HUD shows bound key")
-	hud.free()
+	var relic := RelicData.new()
+	relic.active = true
+	check(InventoryBar.relic_tip(relic, 1).contains("(%s): ready" % Hud._k("relic_active")), "relic slot tooltip shows bound key")
+	relic.id = "railcharge"
+	check(AbilityIcons.relic(relic) is CompressedTexture2D, "relic slot uses the drawn relic icon")
 	var zerus: ChampionData = load("res://data/zerus.tres")
 	var card := ChampionHoverCard.new()
 	card._data = zerus
