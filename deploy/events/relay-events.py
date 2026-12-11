@@ -23,6 +23,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.request
 from collections import deque
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -142,6 +143,9 @@ class Events:
         self.checkin_minutes = int(settings.get("EVENTS_CHECKIN_MINUTES", "60"))
         self.admin_key = settings.get("EVENTS_ADMIN_KEY", "")
         self.trust_proxy = settings.get("EVENTS_TRUST_PROXY", "0") == "1"
+        # Private Discord webhook (a channel only Ryan and the admins can see): one
+        # message per signup, edit, withdrawal and promotion. Blank: no messages.
+        self.notify_url = settings.get("EVENTS_NOTIFY_WEBHOOK", "").strip()
         self.origins = {o.strip() for o in settings.get("EVENTS_ORIGINS", "https://relaymoba.com").split(",") if o.strip()}
         blocklist = settings.get("EVENTS_BLOCKLIST")
         self.blocked = []
@@ -470,6 +474,66 @@ class Events:
             self.log(team_id, "checked_in")
             return self.describe(self.team_row(team_id), private=True)
 
+    # ---- private notifications -------------------------------------------
+    NOTIFY_ACTIONS = {"registered": "New signup", "edited": "Roster edited", "withdrawn": "Withdrew",
+                      "removed": "Removed by an admin", "promoted": "Moved off the waitlist",
+                      "checked_in": "Checked in"}
+
+    def pending_notices(self, limit=20):
+        """Log lines not yet sent to the webhook, oldest first, as (rowid, text).
+
+        The last sent log row is kept in meta, so a restart or a failed post
+        never loses a signup: the next pass sends it."""
+        with self.lock:
+            row = self.db.execute("SELECT value FROM meta WHERE key='notified'").fetchone()
+            if row is None:   # first run: start from now, don't replay history
+                last = self.db.execute("SELECT COALESCE(MAX(rowid), 0) FROM log").fetchone()[0]
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('notified', ?)", (str(last),))
+                return []
+            out = []
+            for l in self.db.execute("SELECT rowid, * FROM log WHERE rowid > ? ORDER BY rowid LIMIT ?",
+                                     (int(row["value"]), limit)):
+                label = self.NOTIFY_ACTIONS.get(l["action"])
+                team = self.db.execute("SELECT * FROM teams WHERE id=?", (l["team_id"],)).fetchone() if label else None
+                out.append((l["rowid"], self.notice_text(label, team) if team else None))
+            return out
+
+    def notice_text(self, label, team):
+        roster = self.roster(team["id"])
+        status, position = self.place(team["id"])
+        where = (f"berth {position} of {self.cap}" if status == "berth" else
+                 f"waitlist #{position}" if status == "waitlist" else "no longer entered")
+        active = len(self.active_ids())
+        players = ", ".join(f"{p['ign']} ({p['discord']})" for p in roster)
+        return (f"**{label}: {team['name']} [{team['tricode']}]** ({where})\n"
+                f"Captain: {roster[0]['discord'] if roster else '?'} · {len(roster)} players: {players}\n"
+                f"{self.name}: {min(active, self.cap)}/{self.cap} berths filled, {max(active - self.cap, 0)} on the waitlist")
+
+    def mark_notified(self, rowid):
+        with self.lock:
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES ('notified', ?)", (str(rowid),))
+
+    def notify_loop(self, post=None, interval=10, once=False):
+        """Send pending notices to EVENTS_NOTIFY_WEBHOOK; retries on the next pass if Discord fails."""
+        post = post or self.post_webhook
+        while True:
+            try:
+                for rowid, text in self.pending_notices():
+                    if text:
+                        post(text)
+                    self.mark_notified(rowid)
+            except Exception as exc:   # network down or rate limited: keep the row, try again later
+                print("Notify failed:", type(exc).__name__, flush=True)
+            if once:
+                return
+            time.sleep(interval)
+
+    def post_webhook(self, text):
+        data = json.dumps(dict(content=text[:1900], allowed_mentions=dict(parse=[]))).encode()
+        request = urllib.request.Request(self.notify_url, data=data, method="POST",
+                                         headers={"Content-Type": "application/json", "User-Agent": "relay-events"})
+        urllib.request.urlopen(request, timeout=10).read()
+
     # ---- admin ----------------------------------------------------------
     def is_admin(self, key):
         return bool(self.admin_key) and bool(key) and hmac.compare_digest(self.admin_key, key)
@@ -529,6 +593,38 @@ class Events:
                               checked_in=r["checked_in_at"] is not None))
         return dict(event=self.slug, name=self.name, final=self.finalized(),
                     generated_at=iso(self.clock()), teams=teams)
+
+ADMIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Signups (Admin)</title>
+<style>body{background:#0a0c1a;color:#eef1fb;font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px}
+h1{font-size:22px;margin:0 0 4px}.dim{color:#8a92b8}table{border-collapse:collapse;width:100%;margin-top:16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #2a2f5c;vertical-align:top}th{color:#8a92b8;font-weight:600}
+.berth{color:#4fc3f7}.waitlist{color:#ffc857}.gone{color:#ff5d73}input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #2a2f5c;background:#121530;color:#eef1fb}
+button{background:#4fc3f7;color:#06121c;border:0;cursor:pointer}#err{color:#ff5d73}</style></head><body>
+<h1>Signups</h1><div class="dim" id="sum">Enter the admin key to see every team.</div>
+<form id="f"><input id="k" type="password" placeholder="Admin Key" autocomplete="current-password" size="40">
+<button>Show Signups</button> <button type="button" id="csv">Download CSV</button></form><div id="err"></div>
+<table id="t" hidden><thead><tr><th>#</th><th>Team</th><th>Place</th><th>Players (Discord)</th><th>Signed Up</th><th>Check-In</th></tr></thead><tbody></tbody></table>
+<script>
+const k=document.getElementById('k');k.value=sessionStorage.getItem('ak')||'';let data=null;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function load(){document.getElementById('err').textContent='';
+ const r=await fetch('/v1/admin/teams',{headers:{Authorization:'Bearer '+k.value}});
+ if(!r.ok){document.getElementById('err').textContent=r.status==403?'That Admin Key Is Not Right.':'Could Not Load ('+r.status+').';return}
+ sessionStorage.setItem('ak',k.value);data=await r.json();const o=data.overview||{};
+ const act=data.teams.filter(t=>t.status==='berth'||t.status==='waitlist');
+ document.getElementById('sum').textContent=act.length+' teams entered ('+act.filter(t=>t.status==='berth').length+' in berths), '+(data.teams.length-act.length)+' withdrawn or removed. Refreshes every 30 seconds.';
+ document.querySelector('#t tbody').innerHTML=data.teams.map((t,i)=>{const cls=t.status==='berth'||t.status==='waitlist'?t.status:'gone';
+  const place=t.status==='berth'?'Berth '+t.position:t.status==='waitlist'?'Waitlist '+t.position:t.status;
+  return '<tr><td>'+(i+1)+'</td><td><b>'+esc(t.name)+'</b> ['+esc(t.tricode)+']</td><td class="'+cls+'">'+esc(place)+'</td><td>'+
+  (t.players||[]).map(p=>esc(p.ign)+' <span class=dim>('+esc(p.discord)+')</span>').join('<br>')+'</td><td>'+esc((t.registered_at||'').replace('T',' ').slice(0,16))+'</td><td>'+(t.checked_in?'Yes':'')+'</td></tr>'}).join('');
+ document.getElementById('t').hidden=false}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();load()};
+document.getElementById('csv').onclick=()=>{if(!data)return;const rows=[['team','tricode','status','position','ign','discord','registered_at']];
+ data.teams.forEach(t=>(t.players||[]).forEach(p=>rows.push([t.name,t.tricode,t.status,t.position??'',p.ign,p.discord,t.registered_at||''])));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\\n')],{type:'text/csv'}));a.download='signups.csv';a.click()};
+if(k.value)load();setInterval(()=>{if(data)load()},30000);
+</script></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -601,6 +697,8 @@ class Handler(BaseHTTPRequestHandler):
         events = self.server.events
         path = self.path.split("?", 1)[0]
         try:
+            if (method, path) == ("GET", "/admin"):
+                return self.send_admin_page()
             if path.startswith("/v1/admin"):
                 if not events.is_admin(self.bearer()):
                     raise Refusal(403, "Admin Key Required")
@@ -677,6 +775,19 @@ class Handler(BaseHTTPRequestHandler):
             raise Refusal(404, "Unknown Endpoint")
         return result
 
+    def send_admin_page(self):
+        """The private signup list: asks for the admin key in the browser and reads /v1/admin/teams."""
+        data = ADMIN_PAGE.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Robots-Tag", "noindex")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_GET(self):
         self.handle_any("GET")
 
@@ -696,4 +807,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     server = ThreadingHTTPServer((os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 7790))), Handler)
     server.events = Events(os.environ)
+    if server.events.notify_url:
+        threading.Thread(target=server.events.notify_loop, daemon=True).start()
     server.serve_forever()

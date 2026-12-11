@@ -228,6 +228,44 @@ class EventsTests(unittest.TestCase):
         export = self.call("GET", "/v1/admin/export", token=ADMIN)[1]
         self.assertEqual((export["teams"][0]["color"], export["teams"][0]["logo"][-3:]), ("#4FC3F7", "v=3"))
 
+    def test_every_signup_reaches_the_private_channel(self):
+        sent = []
+        self.events.notify_loop(post=sent.append, once=True)      # first pass only sets the start point
+        first = self.register(1)
+        for n in (2, 3, 4):
+            self.register(n)
+        self.events.notify_loop(post=sent.append, once=True)
+        self.assertEqual(len(sent), 4)
+        self.assertIn("New signup: Team 1 [T1X]** (berth 1 of 3)", sent[0])
+        self.assertIn("Player 1-0 (p1_0)", sent[0])
+        self.assertIn("waitlist #1", sent[3])
+        self.assertIn("3/3 berths filled, 1 on the waitlist", sent[3])
+
+        def down(text):
+            raise OSError("discord down")
+        self.call("DELETE", f"/v1/teams/{first['id']}", token=first["token"])
+        self.events.notify_loop(post=down, once=True)              # failure keeps the notices
+        self.events.notify_loop(post=sent.append, once=True)
+        self.assertIn("Withdrew: Team 1", sent[4])
+        self.assertIn("Moved off the waitlist: Team 4", sent[5])
+        self.events.notify_loop(post=sent.append, once=True)
+        self.assertEqual(len(sent), 6)                             # nothing sent twice
+
+    def test_admin_page_is_private(self):
+        conn = HTTPConnection(*self.server.server_address)
+        conn.request("GET", "/admin")
+        response = conn.getresponse()
+        page = response.read().decode()
+        conn.close()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("X-Robots-Tag"), "noindex")
+        self.assertIn("/v1/admin/teams", page)
+        self.assertNotIn("p1_0", page)                              # no data without the key
+        self.register(1)
+        self.assertEqual(self.call("GET", "/v1/admin/teams")[0], 403)
+        teams = self.call("GET", "/v1/admin/teams", token=ADMIN)[1]["teams"]
+        self.assertEqual(teams[0]["players"][0]["discord"], "p1_0")
+
     def test_bad_requests(self):
         self.assertEqual(self.call("POST", "/v1/teams", ["x"])[0], 400)
         self.assertEqual(self.call("GET", "/v1/nope")[0], 404)

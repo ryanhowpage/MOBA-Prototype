@@ -45,6 +45,7 @@ they're switched on (`EVENTS_ENABLED=1`, or the launch button calling
 | `POST /v1/teams/<id>/checkin` | edit token, check-in window | check in |
 | `PUT /v1/teams/<id>/logo` | edit token, while open | upload logo (body = PNG/JPG bytes, `Content-Type: image/png` or `image/jpeg`) |
 | `GET /v1/teams/<id>/logo` | anyone | the logo image |
+| `GET /admin` | none (the page asks for the admin key) | private signup list: every team, place, players and Discord names, refreshes every 30 s, CSV download |
 | `GET /v1/admin/teams` | admin key | every team, Discord names, last 200 log lines |
 | `PUT /v1/admin/teams/<id>` | admin key | edit any time; `"checked_in": true/false` too |
 | `DELETE /v1/admin/teams/<id>` | admin key | remove a team |
@@ -93,3 +94,14 @@ PR, adds the nav link) and opens signups. To close signups again:
 `curl -X POST -H "Authorization: Bearer <key>" https://events.relaymoba.com/v1/admin/close`.
 
 Back up `/var/lib/relay-events/` (the SQLite file and `logos/`) before the deadline.
+
+## Seeing every signup
+
+- **Private list:** open `https://events.relaymoba.com/admin` and paste the admin
+  key. It shows every team (berths, waitlist, withdrawn), each player's Discord
+  name and check-in, and downloads a CSV. The key stays in that browser tab only.
+- **A message per signup:** set `EVENTS_NOTIFY_WEBHOOK` in `/etc/moba/events.env`
+  to a webhook for a private Discord channel and restart `relay-events`. Every
+  signup, roster edit, withdrawal, waitlist promotion and check-in posts there.
+  The service remembers the last message it sent, so a Discord outage or a
+  restart only delays messages, never drops them.
