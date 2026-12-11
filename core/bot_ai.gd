@@ -98,6 +98,8 @@ var _build_picked := false
 ## What its last decision was ("last_hit", "trade", "retreat"...), for the
 ## sims activity report and lane-specific responses to incoming damage.
 var note := ""
+var _beast_reaction := 0.2
+var _avoiding_beast := false
 
 
 func _ready() -> void:
@@ -114,6 +116,7 @@ func _set_temperament(sim_seed: int) -> void:
 	else:
 		_rng.seed = sim_seed
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
+	_beast_reaction = tune.beast_dodge_react * (0.5 + 0.5 * temperament / maxf(tune.aggression, 0.01))
 
 
 func _physics_process(delta: float) -> void:
@@ -234,6 +237,9 @@ func _think_common() -> bool:
 
 	# An enemy tower at its ramp cap is shooting a teammate next to it: step
 	# out of the splash.
+	if _dodge_beast():
+		note = "dodge_beast"
+		return true
 	if _dodge_tower_splash():
 		note = "dodge_splash"
 		return true
@@ -1400,6 +1406,65 @@ func _minions_tanking(t) -> int:
 				and Game.flat_dist(u.global_position, t.global_position) <= t.attack_range + t.radius + u.radius:
 			n += 1
 	return n
+
+
+## React to the ground warning even when there is no enemy Voyager to target.
+func _dodge_beast() -> bool:
+	var beast: RelayBeast = Game.team_systems.beast if is_instance_valid(Game.team_systems) else null
+	if not is_instance_valid(beast) or not beast.alive or not Game.can_see(champ.team, beast):
+		_avoiding_beast = false
+		return false
+	var warning := beast.telegraph()
+	if warning.is_empty() or warning.elapsed < _beast_reaction:
+		_avoiding_beast = false
+		return false
+	var center: Vector3 = warning.center
+	center.y = champ.global_position.y
+	var offset: Vector3 = champ.global_position - center
+	var reach: float = warning.radius + champ.radius
+	if offset.length() > reach + 3.0:
+		_avoiding_beast = false
+		return false
+	var gust: bool = warning.kind == "gust"
+	if (gust and not beast.in_gust(champ)) or (not gust and offset.length() > reach):
+		# Finish the escape order and keep the objective planner from walking
+		# straight back into the same live warning.
+		return _avoiding_beast
+	var outward := offset.normalized() if offset.length_squared() > 0.0001 else Vector3.RIGHT
+	var exits: Array[Vector3] = []
+	if gust:
+		for sign_side in [-1.0, 1.0]:
+			var edge: Vector3 = warning.dir.rotated(Vector3.UP, sign_side * deg_to_rad(warning.angle * 0.5))
+			var normal := edge.rotated(Vector3.UP, sign_side * PI * 0.5)
+			exits.append(center + edge * maxf(0.0, offset.dot(edge)) + normal * (champ.radius + 0.8))
+		exits.append(center + outward * (reach + 0.8))
+	else:
+		for turn in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, PI]:
+			exits.append(center + outward.rotated(Vector3.UP, turn) * (reach + 0.8))
+	var destination := Vector3.ZERO
+	var shortest := INF
+	for candidate in exits:
+		var spot := Game.clamp_to_map(candidate)
+		if Game.flat_dist(spot, candidate) > 0.2 or _in_enemy_tower_range(spot, champ.radius):
+			continue
+		if _enemy_champion_count_near(spot, 5.0) > 0 and _odds_at(spot) < 1.0:
+			continue
+		var distance := Game.flat_dist(champ.global_position, spot)
+		if distance < shortest:
+			shortest = distance
+			destination = spot
+	if shortest == INF:
+		return false
+	_avoiding_beast = true
+	if shortest > champ.current_move_speed() * float(warning.left) and not _enemy_valid():
+		# Beepis's Thruster Burst is a pure reposition with no combat payload.
+		for key in champ.ability_order:
+			var ability: AbilityData = champ.abilities[key]
+			if ability.display_name == "Thruster Burst" and shortest <= ability.cast_range and champ.can_cast(key):
+				if champ.cast(key, destination):
+					return true
+	champ.order_move(destination)
+	return true
 
 
 ## An enemy tower whose next shot splashes (ramp cap, data/tower_rules.gd)
@@ -4835,6 +4900,9 @@ func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 func _do_gate(plan: BotTeamPlan) -> bool:
 	var beast = Game.team_systems.beast
 	if is_instance_valid(beast) and Game.can_see(champ.team, beast):
+		if not beast.targetable:
+			champ.stop()
+			return true
 		_hit_monster(beast)
 	else:
 		champ.order_move(plan.pos)
