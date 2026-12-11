@@ -111,6 +111,14 @@ const RECIPES := {
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
 	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
 	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
+	# Geyser (Voyager Test): ice-moon steam, pale ice-cyan cracks and white
+	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
+	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
+	"geyser:Q": ["3E9EC4", "8FE9FF", "vent", "cracks", "implode", ""],
+	"geyser:W": ["5FB7D6", "F2FBFF", "vent", "", "nova", ""],
+	"geyser:E": ["2E86AD", "D8F6FF", "vent", "", "pillar", ""],
+	"geyser:R": ["1F79A3", "B8F2FF", "vent", "cracks", "crown", ""],
+	"passive:geyser": ["3592B8", "8FE9FF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
