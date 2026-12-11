@@ -39,10 +39,16 @@ func _ready() -> void:
 		await get_tree().process_frame
 	check(scene._started and scene.steps.size() == 12, "tutorial starts with twelve steps")
 	if scene._started:
+		var card := scene.lesson.heading.get_parent().get_parent().get_parent() as PanelContainer
+		check(card.get_global_rect().position.y >= TopBar.bar_size().y, "lesson clears the score bar")
 		var old := ConfigFile.new()
 		var existed := old.load(PlayerProfile.CONFIG_PATH) == OK
 		for i in 11:
-			scene.lesson.skip.pressed.emit()
+			if scene.trigger == "dummy":
+				scene.dummy.defeated.emit(scene.player, "double_shot")
+				scene._process(0.0)
+			else:
+				scene.lesson.skip.pressed.emit()
 			await get_tree().process_frame
 			check(scene.lesson.heading.text.begins_with("%d / 12" % (i + 2)), "step card updates to " + str(i + 2))
 		check(scene.trigger == "finish" and scene.lesson.proceed.visible and PlayerProfile.tutorial_done(), "Skip Step reaches the completion card and saves completion")

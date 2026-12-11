@@ -480,7 +480,11 @@ func _build_comp_row(col: VBoxContainer) -> void:
 	_draft_pick.set_item_metadata(0, Competition.FORMAT_STANDARD)
 	_draft_pick.add_item("Tournament")
 	_draft_pick.set_item_metadata(1, Competition.FORMAT_TOURNAMENT)
-	_draft_pick.tooltip_text = "Standard: hidden bans all at once, then picks.\nTournament: one ban at a time, seen by everyone, in two phases around the picks; teams can pause (Menu > Pause, or F9)."
+	var update_hint := func() -> void:
+		_draft_pick.tooltip_text = "Standard: hidden bans all at once, then picks.\nTournament: one ban at a time, seen by everyone, in two phases around the picks; teams can pause (Menu > Pause, or %s)." % Keybinds.labels("pause_match")
+	update_hint.call()
+	_draft_pick.mouse_entered.connect(update_hint)
+	_draft_pick.focus_entered.connect(update_hint)
 	_draft_pick.item_selected.connect(func(i: int) -> void:
 		net.send_lobby_rules({"draft": _draft_pick.get_item_metadata(i)}))
 	_comp_row.add_child(_draft_pick)
