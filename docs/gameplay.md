@@ -4,7 +4,7 @@
 
 In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the team's Jammer at one of five marked sites. Teammates can see the captain's hover. Bot captains and expired timers choose a random site.
 
-Both Jammers come online at 8:30. The objective timer gives 45 seconds of warning. Stand inside the enemy Jammer's six-meter ring for 20 seconds alone, 15 with two Voyagers or 12 with three or more. A living defender freezes progress. An empty ring loses 10% per second. Camp monsters can share the ring. A capture unlocks Team Calldowns and pays every capturing teammate 50 gold. The powered-down body stays in place. Both teams gain access to calldowns by 25:00.
+Both Jammers come online at 8:30. The objective timer gives 45 seconds of warning. Stand inside the enemy Jammer's six-meter ring for 20 seconds alone, 15 with two Voyagers or 12 with three or more. A living defender freezes progress. An empty ring loses 10% per second. Camp monsters can share the ring. A capture unlocks Ordnance and pays every capturing teammate 50 gold. The powered-down body stays in place. Both teams gain access to Ordnance by 25:00.
 
 A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the drone respawn timer (5 minutes; the objective timer and 45-second warning name it). It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. Ten seconds without damage resets it.
 
