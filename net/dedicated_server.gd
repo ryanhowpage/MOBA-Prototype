@@ -262,7 +262,7 @@ signal disconnected
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
 ## 111 changes Team Ordnance activation and replicated state.
-const PROTOCOL_VERSION := 111
+const PROTOCOL_VERSION := 112
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2432,6 +2432,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 	elif u is SupplyPod:
 		d.kind = "supply_pod"
+		d.life = u.life
 		d.max_hp = u.max_hp
 	elif u is AlliedHauler:
 		d.kind = "allied_hauler"
@@ -2624,6 +2625,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {},
 		"relic": _relic_state(c),
 		"buffs": _buff_state(c),
+		"walkers": Game.team_systems.walker_markers() if Game.team_systems != null else [],
 		"bonds": Game.synergies.hud_rows(c) if Game.synergies != null else [],
 		"sweep_until": Game.vision.reveal_all_until[c.team] if Game.vision is Vision else 0.0,
 		"caps": _sight_caps(c.team) if caps == null else caps,
@@ -2869,12 +2871,16 @@ func _repair_for(team: int) -> Array:
 ## `props` for a spectator or the recorder: every team's field samples, each
 ## with its team (sent while there are any, and once more when the last goes).
 func _props_for_watcher(sp: Dictionary, props: Dictionary) -> Dictionary:
-	var smp := FieldSample.positions_all()
-	if smp.is_empty() and not sp.get("had_samples", false):
-		return props
-	sp["had_samples"] = not smp.is_empty()
 	var out := props.duplicate()
-	out["samples"] = smp
+	if not props.get("repair", []).is_empty():
+		var by_team := []
+		for team in Game.teams():
+			by_team.append(_repair_for(team))
+		out["repair_by_team"] = by_team
+	var smp := FieldSample.positions_all()
+	if not smp.is_empty() or sp.get("had_samples", false):
+		sp["had_samples"] = not smp.is_empty()
+		out["samples"] = smp
 	return out
 
 

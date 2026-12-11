@@ -90,6 +90,15 @@ func mustUpdate(t *testing.T, c *Channel) {
 	}
 }
 
+func TestWrongChannel(t *testing.T) {
+	b, c := setup(t)
+	b.publish("vtest", "preview", map[string]string{"Game.exe": "preview"})
+	b.manifests["beta"] = b.manifests["vtest"]
+	if err := c.Check(nil); err == nil || c.Manifest != nil || c.UpdateNeeded() {
+		t.Fatal("wrong channel became installable")
+	}
+}
+
 func TestFreshInstallThenIncrementalUpdate(t *testing.T) {
 	b, c := setup(t)
 	b.publish("beta", "v1", map[string]string{"Game.exe": "exe-v1", "data/a.pck": "aaaa", "data/b.txt": "bbbb", "old.txt": "gone soon"})

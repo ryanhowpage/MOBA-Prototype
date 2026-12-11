@@ -76,6 +76,27 @@ func _run() -> void:
 	me.gold = 2000
 	var controller := PlayerController.new()
 	controller.champ = me
+	Game.team_systems = null
+	controller.start_team_buff(1)
+	_check(controller.aimed_calldown == -1, "offline Ordnance input ignores modes without TeamSystems")
+	Game.team_systems = ts
+	controller.teleport_picking = true
+	controller.start_team_buff(1)
+	_check(not controller.teleport_picking, "ground targeting replaces Teleport pick")
+	ts.lockout_until[t] = Game.match_time + 1
+	controller._process(0.0)
+	_check(controller.aimed_calldown == -1, "shared lockout cancels ground targeting")
+	ts.lockout_until[t] = Game.match_time
+	controller.start_team_buff(1)
+	me.alive = false
+	controller._process(0.0)
+	me.alive = true
+	_check(controller.aimed_calldown == -1, "death cancels ground targeting")
+	controller.start_team_buff(1)
+	Game.game_over = true
+	controller._process(0.0)
+	Game.game_over = false
+	_check(controller.aimed_calldown == -1, "match end cancels ground targeting")
 	controller.start_team_buff(1)
 	_check(controller.aimed_calldown == 1, "pod targeting opens")
 	controller._try_ground_calldown(me.global_position + Vector3.RIGHT * 40.0)
@@ -86,6 +107,8 @@ func _run() -> void:
 	var center := me.global_position + Vector3.RIGHT
 	_check(ts.activate_buff(me, pod, Vector3.INF) != "" and me.gold == 2000, "missing ground target costs nothing")
 	_check(ts.activate_buff(me, pod, center) == "", "place a pod")
+	_check(not ts.calldown_state(foe).events.any(func(row): return row.id == pod.id), "hidden pod warning omitted from enemy state")
+	_check(ts.calldown_state(me).events.any(func(row): return row.id == pod.id), "own pod warning included")
 	me.hp = me.max_hp * 0.5
 	await _skip(pod.warning)
 	var e: Dictionary = ts.calldown_events.back()
@@ -101,12 +124,13 @@ func _run() -> void:
 	var server := DedicatedServer.new()
 	server._peers[2] = {"champ": foe}
 	box.set_meta("net_id", 10001)
+	_check(is_equal_approx(server._describe(box).get("life", -1.0), box.life), "pod spawn carries its remaining life")
 	server._build_tick_view()
 	_check(not server._team_view[foe.team].has(box), "server omits the hidden 3D pod from enemy snapshots")
 	for effect in ["calldown_pod_fall", "calldown_pod_land", "calldown_pod_open", "calldown_pod_end", "calldown_walker_step"]:
 		server._new_fx_events.append(FxDirector.describe(effect, null, center, {"team": t}))
 	var visible_fx := server._effects_for(2, foe.team, server._collect_effects())
-	_check(visible_fx.size() == 1 and visible_fx[0].e == "calldown_pod_fall", "enemy receives the warning but no hidden impact or activity")
+	_check(visible_fx.is_empty(), "enemy receives no hidden warning, impact or activity")
 	server.free()
 	box.take_damage(100, foe)
 	_check(box.hp == pod.hits, "pod ignores ability damage")
@@ -156,7 +180,8 @@ func _run() -> void:
 	_check(ships.size() == 1 and ships[0].lane == Game.lanes[1] and ships[0].max_hp == walker.health + maxi(0, floori(Game.match_time / 60) - walker.scaling_minute) * walker.health_per_minute, "walker lane and early health")
 	if not ships.is_empty():
 		var ship: SiegeWalker = ships[0]
-		var markers: Array = ts.calldown_state(foe).walkers
+		_check(not DedicatedServer._buff_state(foe).has("walkers"), "walker motion is independent of the Ordnance strip")
+		var markers: Array = ts.walker_markers()
 		_check(markers.size() == 1 and markers[0].pos == ship.global_position, "enemy minimap receives a position without needing a walker puppet")
 		var tower = Game.lanes[1].structures[1 - t][0]
 		_check(ship._attack_damage_against(tower) == walker.damage and ship._attack_damage_against(me) == walker.damage * walker.champion_fraction, "walker damage by target")

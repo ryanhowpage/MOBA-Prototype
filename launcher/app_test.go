@@ -190,8 +190,11 @@ func TestVoyagerTestChannel(t *testing.T) {
 		Files: []updater.File{{Path: "Game.exe", Size: int64(len(exe)), SHA256: hex.EncodeToString(sum[:])}}}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/channels/beta-tester42/manifest.json"),
-			strings.HasSuffix(r.URL.Path, "/channels/vtest-tester42/manifest.json"):
+		case strings.HasSuffix(r.URL.Path, "/channels/beta-tester42/manifest.json"):
+			beta := m
+			beta.Channel = "beta"
+			json.NewEncoder(w).Encode(beta)
+		case strings.HasSuffix(r.URL.Path, "/channels/vtest-tester42/manifest.json"):
 			json.NewEncoder(w).Encode(m)
 		default:
 			http.NotFound(w, r)

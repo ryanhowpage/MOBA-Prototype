@@ -100,7 +100,11 @@ func _ready() -> void:
 	var controls := _page("Controls")
 
 	_display_mode = _picker(video, "Window Mode", Display.MODE_NAMES, Display.mode, Display.set_mode)
-	_display_mode.tooltip_text = "F11 or Alt+Enter switches between windowed and fullscreen."
+	var update_hint := func() -> void:
+		_display_mode.tooltip_text = "Switch between windowed and fullscreen. Keys: %s" % Keybinds.labels("toggle_fullscreen")
+	update_hint.call()
+	_display_mode.mouse_entered.connect(update_hint)
+	_display_mode.focus_entered.connect(update_hint)
 	Display.mode_changed.connect(_display_mode.select)
 	var fps_names := []
 	for value in Display.FPS_CAPS:

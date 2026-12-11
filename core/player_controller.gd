@@ -197,10 +197,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Keybinds.pressed(event, "restart"):
 			get_tree().reload_current_scene()
 		return
-	if aimed_calldown >= 0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_try_ground_calldown(cam.mouse_ground_point())
-		get_viewport().set_input_as_handled()
-		return
 	# Esc cancels a pending pick (ward preview, base teleport, attack-move)
 	# before it can open Settings.
 	if event.is_action_pressed("main_menu") and (_ward_preview != null or teleport_picking or _awaiting_attack_move):
@@ -224,6 +220,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# even when the button it hit was rebuilt (and left the tree) mid-click.
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
 			and hud != null and hud.mouse_over_ui():
+		get_viewport().set_input_as_handled()
+		return
+	if aimed_calldown >= 0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_try_ground_calldown(cam.mouse_ground_point())
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -297,6 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if hud != null:
 					hud.notice(why)
 			else:
+				cancel_calldown()
 				teleport_picking = not teleport_picking
 				if teleport_picking and hud != null:
 					hud.notice("Teleport: left-click a lit destination (map or minimap)")
@@ -385,10 +386,18 @@ func use_slot(slot: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if aimed_calldown >= 0 and champ is NetChampion:
-		var rows: Array = champ.team_buffs.get("rows", [])
-		if rows.size() > aimed_calldown and rows[aimed_calldown].state == "Used":
+	var picking_lane := hud != null and hud._buffs != null and hud._buffs.choosing_lane
+	if aimed_calldown >= 0 or picking_lane:
+		if not is_instance_valid(champ) or not champ.alive or Game.game_over:
 			cancel_calldown()
+		else:
+			var index := 3 if picking_lane else aimed_calldown
+			if champ is NetChampion:
+				var rows: Array = champ.team_buffs.get("rows", [])
+				if index >= rows.size() or rows[index].state != "Ready":
+					cancel_calldown()
+			elif Game.team_systems == null or Game.team_systems.why_cannot_buff(champ, Game.team_systems.buffs[index]) != "":
+				cancel_calldown()
 	if is_instance_valid(calldown_range) and is_instance_valid(champ):
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
@@ -472,6 +481,8 @@ func cancel_calldown() -> void:
 
 
 func start_team_buff(index: int) -> void:
+	if Game.team_systems == null and not champ is NetChampion:
+		return
 	cancel_calldown()
 	var ts = Game.team_systems
 	var state: Dictionary = ts.calldown_state(champ) if ts != null else champ.team_buffs
@@ -480,11 +491,17 @@ func start_team_buff(index: int) -> void:
 		index = 3
 	if state.is_empty() or index < 0 or index >= state.rows.size():
 		return
+	if Game.game_over or not champ.alive:
+		return
 	var row: Dictionary = state.rows[index]
 	if row.why != "":
 		if hud != null:
 			hud.notice(row.why)
 		return
+	if teleport_picking:
+		teleport_picking = false
+		if hud != null:
+			hud.listen_minimap_clicks(Callable())
 	if index == 3 and lane_index < 0:
 		if hud != null and hud._buffs != null:
 			hud._buffs.choosing_lane = true

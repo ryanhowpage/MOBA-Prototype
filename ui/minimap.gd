@@ -64,7 +64,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var p := from_map(_inside(event.position))
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
-			calldown_click.call(p, event.button_index == MOUSE_BUTTON_RIGHT)
+			calldown_click.call(Game.clamp_to_map(p), event.button_index == MOUSE_BUTTON_RIGHT)
 			accept_event()
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -291,7 +291,7 @@ func _draw() -> void:
 			draw_circle(p, 2.2, col.lightened(0.15))
 
 	if champ is NetChampion:
-		for walker in champ.team_buffs.get("walkers", []):
+		for walker in champ.walker_markers:
 			_diamond(to_map(walker.pos), 5.0, _team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).

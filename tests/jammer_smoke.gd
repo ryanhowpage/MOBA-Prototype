@@ -83,6 +83,7 @@ func _run() -> void:
 	_check(ts != null and Game.jammers.size() == 2, "Relay Prime spawns two solid Jammers")
 	if Game.jammers.size() != 2:
 		return
+	_check(Game.picked_match_setup.get("jammer_spot") == {0: 0, 1: 2}, "Play Again retains the selected spots")
 	var j: Jammer = Game.jammers[0]
 	_check(j.position.is_equal_approx(Jammer.RULES.world(0, 0))
 		and Game.jammers[1].position.is_equal_approx(Jammer.RULES.world(2, 1)),
@@ -110,6 +111,19 @@ func _run() -> void:
 	_check(not bot._rotate_jammer(), "distant laner stays on its assignment")
 	bot.champ.position = j.position + Vector3(15, 0, 0)
 	_check(bot._rotate_jammer(), "nearby laner rotates to an open Jammer")
+	# A defending bot can acquire a visible opponent across the ring before its
+	# normal target selection has picked one.
+	_place(1, 0, j.position)
+	bot.champ = _champs(0)[0]
+	bot.champ.position = j.position + Vector3.LEFT * 3
+	var invader: Champion = _champs(1)[0]
+	invader.position = j.position + Vector3.RIGHT * 3
+	j.capturing = 1
+	Game.vision.rebuild()
+	_check(bot._rotate_jammer() and bot.champ.attack_target == invader, "defender pursues a contesting Voyager")
+	bot.champ.stop()
+	j.capturing = -1
+	_place(0, 0, j.position)
 	bot.free()
 	var sound_enabled := Audio.enabled
 	Audio.enabled = false

@@ -1,7 +1,7 @@
 class_name FxCatalog
 extends RefCounted
 
-const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_pod_fall", "calldown_rail_warn", "calldown_walker_drop"]
+const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_rail_warn", "calldown_walker_drop"]
 
 ## Shared keys for server announcements and optional production audio.
 const CALLDOWNS := {
