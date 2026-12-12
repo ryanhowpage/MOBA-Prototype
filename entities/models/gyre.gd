@@ -102,12 +102,8 @@ func _pose(delta: float) -> void:
 			tilt.z = 0.45 * env
 			spin_rate += 6.0 * env
 		"E":
-			# Eye of the Storm: a braced guard, the rings swung upright like a
-			# wheel she rides in on.
-			hips.position.y -= 0.12 * env
-			torso.rotation.x += 0.35 * env
-			arm_l.rotation = Vector3(0.7 * env, 0, 0.4 * env)
-			arm_r.rotation = Vector3(0.7 * env, 0, -0.4 * env)
+			# Eye of the Storm: the rings swung upright like a wheel (the body
+			# takes the "guard" move from ability_anims).
 			tilt.x = 1.4 * env
 			spin_rate += 4.0 * env
 		"R":

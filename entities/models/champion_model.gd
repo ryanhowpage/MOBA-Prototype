@@ -48,11 +48,13 @@ var stunned := false
 var ability_anims := {}
 ## How long (seconds) the current cast pose plays: set by on_cast() from the
 ## key and kind. Ultimates play longer so they read bigger than Q/W/E, and
-## held abilities (channels, laser, long jump) keep their pose while they last.
+## held abilities (laser, long jump) keep their pose while they last.
 var cast_len := CAST_LEN
 const CAST_LEN := 0.45
 const ULT_CAST_LEN := 0.75
-const HELD_CAST_LEN := {"channel_beam": 3.0, "laser": 1.2, "long_jump": 1.1}
+## (Quasar's beam is posed by its model for the whole channel, so it isn't
+## listed: its cast pose is the 0.75 s ultimate wind-up.)
+const HELD_CAST_LEN := {"laser": 1.2, "long_jump": 1.5}
 ## Keys this model poses itself in _pose() (cast_key == "Q" ...), instead of
 ## a move from ability_anims. Listed so tests know every key is covered.
 var custom_casts: Array = []
