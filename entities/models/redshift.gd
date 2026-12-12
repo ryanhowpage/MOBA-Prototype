@@ -4,10 +4,17 @@ extends ChampionModel
 ## pink, a swept visor, small shoulder fins like a racing hull and a long
 ## scarf that streams behind her. A glowing blade of light runs along her
 ## right forearm. Two faint red afterimages of her trail behind, further back
-## the faster she moves. Each spell has its own move: a thrust as she slips
-## through (Q), a gathering crouch as Blur kicks in (W), a vanish as she
-## swaps with her image (E) and a pointed aim as she marks Light Delay's
-## target (R). She falls forward, still running, when she dies.
+## the faster she moves. Each spell has its own hand-made pose:
+##   Q Slip: a low dashing lunge, the light blade swept flat across and out
+##           to her right, the left arm trailing behind.
+##   W Blur: frozen mid-sprint, up off the floor, arms pumping, the stripes
+##           flaring as the images pull in.
+##   E Recall Image: whips round to look back over her left shoulder,
+##                   reaching for the image, blade across her chest.
+##   R Light Delay: a fencer's lunge, side-on, the blade arm locked straight
+##                  at the target, back hand curled high, scarf lifting and
+##                  the visor locking on bright.
+## She falls forward, still running, when she dies.
 
 var _scarf: Node3D
 var _scarf_links: Array = []
@@ -19,7 +26,7 @@ var _stripe_mat: StandardMaterial3D
 
 
 func _build() -> void:
-	ability_anims = {"Q": "thrust:r", "W": "power", "E": "vanish", "R": "aim:r"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var suit := DarkRelay.hull_mat(Color(0.08, 0.05, 0.07))
 	suit.roughness = 0.4
@@ -111,10 +118,70 @@ func _pose(_delta: float) -> void:
 		_scarf_links[i].rotation.x = -0.12 * (1.0 - move_blend) + sin(time * 7.0 + i * 0.8) * (0.04 + move_blend * 0.1)
 	_blade_mat.emission_energy_multiplier = blade
 	_visor_mat.emission_energy_multiplier = visor
+	if cast_pulse > 0.0:
+		_cast_pose()
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## The ability poses, over the walk, idle and scarf. The front is +Z and
+## arm_l is on +X; a positive arm rotation.y swings a raised arm toward +X.
+func _cast_pose() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Slip: a low dashing lunge, the light blade swept flat across
+			# her chest and out to the right; the left arm trails behind.
+			var go := ease01(t / 0.1)
+			hips.position.y -= 0.2 * go * w
+			torso.rotation.x += 0.55 * go * w
+			head.rotation.x -= 0.4 * go * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, go * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.7, go * w)
+			_arm(arm_r, Vector3(-1.45, lerpf(0.9, -0.9, go), 0.0), w)
+			_arm(arm_l, Vector3(0.9, 0.0, 0.3), go * w)
+			_scarf.rotation.x += 0.5 * go * w
+		"W":
+			# Blur: frozen mid-sprint, up off the floor, legs split, left arm
+			# pumped high in front and right arm driven back, chest up.
+			var pop := ease01(t / 0.08)
+			var bounce := absf(sin(time * 18.0)) * 0.04
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.75, pop * w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.55, pop * w)
+			_arm(arm_l, Vector3(-1.9, 0.0, 0.15), pop * w)
+			_arm(arm_r, Vector3(0.9, 0.0, -0.15), pop * w)
+			torso.rotation.x += 0.2 * pop * w
+			torso.rotation.y += 0.2 * pop * w
+			head.rotation.x -= 0.2 * pop * w
+			hips.position.y += (0.07 * pop + bounce) * w
+		"E":
+			# Recall Image: whips round to look back over her left shoulder,
+			# the left hand reaching back for the image, blade across her chest.
+			var turn := ease01(t / 0.1)
+			hips.rotation.y += 0.35 * turn * w
+			torso.rotation.y += 1.0 * turn * w
+			head.rotation.y += 0.9 * turn * w
+			_arm(arm_l, Vector3(-1.4, 1.2, 0.0), turn * w)
+			_arm(arm_r, Vector3(-1.2, 0.0, 0.9), turn * w)
+			leg_l.rotation.x += 0.25 * turn * w
+			leg_r.rotation.x -= 0.2 * turn * w
+		"R":
+			# Light Delay: a fencer's lunge, side-on with the right foot
+			# leading, the blade arm locked straight at the target (its yaw
+			# undoes the body's turn), the back hand curled high over her head.
+			var lunge := ease01(t / 0.12)
+			hips.rotation.y -= 0.5 * lunge * w
+			torso.rotation.y -= 0.7 * lunge * w
+			hips.position.y -= 0.18 * lunge * w
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.85, lunge * w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.6, lunge * w)
+			_arm(arm_r, Vector3(-1.57, 1.15, 0.0), lunge * w)
+			_arm(arm_l, Vector3(-2.6, 0.0, 0.9), lunge * w)
+			head.rotation.y += 1.0 * lunge * w
+			_scarf.rotation.x += 0.9 * lunge * w
 
 
 ## Her afterimages catch up and fade into her as she falls.

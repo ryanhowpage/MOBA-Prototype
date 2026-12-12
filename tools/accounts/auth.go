@@ -117,6 +117,7 @@ func (s *service) callback(w http.ResponseWriter, r *http.Request) error {
 		return signInFailure(w, 502, "Discord did not complete sign-in")
 	}
 	var token string
+	var webDenied bool
 	e = s.transact(r.Context(), func(tx *sql.Tx) error {
 		a, e := s.upsert(tx, u)
 		if e != nil {
@@ -124,7 +125,8 @@ func (s *service) callback(w http.ResponseWriter, r *http.Request) error {
 		}
 		if mode == "web" {
 			if !a.admin {
-				return fail(403, "forbidden", "Administrator access required")
+				webDenied = true
+				return nil
 			}
 			token, e = s.jwt(a)
 			return e
@@ -139,6 +141,9 @@ func (s *service) callback(w http.ResponseWriter, r *http.Request) error {
 			return signInFailure(w, p.status, p.msg)
 		}
 		return signInFailure(w, 500, "the account could not be loaded")
+	}
+	if webDenied {
+		return signInFailure(w, 403, "Administrator access required")
 	}
 	if mode == "web" {
 		http.SetCookie(w, &http.Cookie{Name: "ra_session", Value: token, Path: "/admin", MaxAge: 86400, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})

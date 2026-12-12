@@ -24,7 +24,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.9"
+const Version = "1.0.10"
 
 // vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
 // playing them against bots before they ship. The DEV tester code unlocks it.
@@ -184,7 +184,11 @@ func (a *App) EnterCode(code string) {
 	}
 	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
 	var m updater.Manifest
-	if err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m); err != nil {
+	err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m)
+	if err == nil && m.Channel != probe.ID {
+		err = fmt.Errorf("expected DEV manifest, got %q", m.Channel)
+	}
+	if err != nil {
 		msg := "That tester code isn't recognized."
 		if !errors.Is(err, updater.ErrNotPublished) {
 			msg = sentence(err.Error())

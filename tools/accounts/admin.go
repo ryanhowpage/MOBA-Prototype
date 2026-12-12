@@ -42,7 +42,7 @@ func (s *service) adminIdentity(r *http.Request) (account, error) {
 		return account{}, denied()
 	}
 	a, e := s.identity(s.db, c.Value)
-	if e == nil && !a.admin {
+	if e == nil && !s.cfg.admins[a.did] {
 		e = fail(403, "forbidden", "Administrator access required.")
 	}
 	return a, e

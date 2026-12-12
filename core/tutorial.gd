@@ -39,7 +39,7 @@ func _prepare_targets() -> void:
 	dummy.position = dummy.home
 	dummies.append(dummy)
 	dummy.defeated.connect(func(killer, source) -> void:
-		if trigger == "dummy" and killer == player and source is String and source == "attack":
+		if trigger == "dummy" and killer == player and source is String and source in ["attack", "double_shot"]:
 			basic_takedown = true)
 
 

@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(git rev-parse --short=7 HEAD)
-          if [ -n "$CALL_CHANNEL" ]; then
+          if [ "$CALL_CHANNEL" = "vtest" ]; then
             # Called by voyager-test.yml: GITHUB_REF is the caller's (DEV),
             # the checkout is test/voyagers.
             channel=$CALL_CHANNEL; mode=publish

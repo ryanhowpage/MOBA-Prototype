@@ -1,7 +1,7 @@
 class_name RelicPicker
 extends PanelContainer
 ## 5v5: after your team's first Relay gate win, offers the 3 relics of your
-## loadout to pick one (click it). If you don't pick in time the first is
+## loadout, each with its icon, to pick one (click it). If you don't pick in time the first is
 ## chosen for you. Hidden otherwise. Picking goes through
 ## Champion.order_pick_relic.
 
@@ -48,5 +48,13 @@ func _process(_delta: float) -> void:
 			b.text = "%s\n%s" % [r.display_name, r.text_at(1)]
 			b.add_theme_font_size_override("font_size", 13)
 			b.add_theme_color_override("font_color", r.color)
+			# The relic's icon on the left, the same picture its slot shows after the pick.
+			b.icon = AbilityIcons.relic(r)
+			b.expand_icon = false
+			b.add_theme_constant_override("icon_max_width", 48)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_stylebox_override("normal", DarkRelay.panel_style(Color(r.color, 0.7), 2, 8))
+			b.add_theme_stylebox_override("hover", DarkRelay.panel_style(Color(r.color.lightened(0.3), 1.0), 3, 8))
+			b.add_theme_stylebox_override("pressed", DarkRelay.panel_style(Color(r.color.lightened(0.3), 1.0), 3, 8))
 			b.pressed.connect(func(): champ.order_pick_relic(i))
 			_row.add_child(b)

@@ -46,13 +46,15 @@ var _help_scroll := ScrollContainer.new()
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
+## Buy Next button and the quick-buy queue, over the item grid.
+var _quick_buy: QuickBuyBar
 var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
 var _buffs: TeamBuffBar
 var _river_current: Label
-## 5v5: your relic and its active, under the buff strip; the pick window.
-var _relic: Label
+## 5v5: the relic pick window (your relic itself sits in the item grid's
+## relic slot, ui/inventory_bar.gd).
 var _relic_picker: RelicPicker
 static var _playtest_notice_shown := false
 var _basics_tween: Tween
@@ -86,6 +88,10 @@ const HELP_TOP := 46.0
 ## Remembers whether the controls reminder is open (F2) between matches.
 const HUD_CONFIG := "user://hud.cfg"
 const FEED_HEIGHT := 170.0
+## The shop's height when the window has room for it (see _fit_shop).
+const SHOP_MIN_HEIGHT := 528.0
+## The shortest the shop gets on a small window.
+const SHOP_FLOOR_HEIGHT := 440.0
 const FEED_WIDTH := 404.0
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
@@ -180,8 +186,6 @@ func _ready() -> void:
 		add_child(_buffs)
 		_anchor(_buffs, 0.0, 0.0, 0.0, 0.0, 16, 150, 16 + TeamBuffBar.SIZE.x, 150 + TeamBuffBar.SIZE.y + 18)
 		_buffs.pressed.connect(func(i): team_buff_pressed.emit(i))
-		_relic = _label(Vector2.ZERO, 14)
-		_anchor(_relic, 0.0, 0.0, 0.0, 0.0, 18, 150 + TeamBuffBar.SIZE.y + 24, 18 + 400, 150 + TeamBuffBar.SIZE.y + 64)
 		_relic_picker = RelicPicker.new()
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
@@ -243,13 +247,20 @@ func _ready() -> void:
 	_shop.champ = champ
 	_shop.visible = false
 	add_child(_shop)
-	# Down to just above the item bar, but never shorter than 528 px.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
-	_shop.custom_minimum_size = Vector2(0, 528)
+	# Down to just above the item bar; _fit_shop keeps it under the score bar.
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
+	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
+	_quick_buy = QuickBuyBar.new()
+	_quick_buy.shop = _shop
+	# The talent and stat pickers sit in the same spot: the strip waits for them.
+	_quick_buy.blockers = [_talents, _stat_points]
+	add_child(_quick_buy)
+	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
+	_anchor(_quick_buy, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y - 6 - QuickBuyBar.HEIGHT, -pw - 8, -8 - grid.y - 6)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -441,7 +452,7 @@ func _save_help_expanded(on: bool) -> void:
 
 ## Shows the controls reminder only when nothing covers it (shop, Tab
 ## scoreboard, post-game screen, match over), and hides the left side panels
-## (team buffs, relic, objective timers) under a full-screen overlay.
+## (team buffs, objective timers) under a full-screen overlay.
 func _refresh_side_panels() -> void:
 	if _help == null:
 		return
@@ -449,7 +460,7 @@ func _refresh_side_panels() -> void:
 	_feed.visible = help_on and not (_note != null and _note.is_open())
 	if _help.visible != help_on:
 		_help.visible = help_on
-	for c in [_relic, _objectives]:
+	for c in [_objectives]:
 		if c != null and is_instance_valid(c):
 			c.visible = not _overlay_open
 	if _corner != null:
@@ -513,7 +524,7 @@ func _place_feed() -> void:
 		half_height = minf(half_height, _relic_picker.offset_top - 8.0)
 	if _recall != null:
 		half_height = minf(half_height, screen.y / 2.0 + _recall.offset_top - 8.0)
-	# Stay above the objective status line (cell and ruin channels) at the bottom centre.
+	# Stay above the objective status line (cell and ruin channels) at the bottom center.
 	half_height = minf(half_height, screen.y / 2.0 + _objective_status.offset_top - 8.0)
 	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
 		half_height = minf(half_height, screen.y / 2.0 + _minimap.offset_top - 8.0)
@@ -529,9 +540,22 @@ func _place_feed() -> void:
 	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
 
 
+## Keeps the shop between the score bar and the bond chips over the ability
+## bar. Tall windows get the full 528 px; short ones (720p) shrink the shop
+## (its lists scroll) instead of letting it cover the "gold even" line or
+## the chips, down to 440 px (below that it runs past the chips).
 func _fit_shop() -> void:
 	var height := get_viewport().get_visible_rect().size.y
-	_shop.offset_top = clampf(height - _shop.custom_minimum_size.y - 8.0, 0.0, 48.0)
+	# Three catalog columns when they fit beside the rail and details; two on
+	# narrow windows and big UI scales (1280x720 at 130%).
+	var width := get_viewport().get_visible_rect().size.x
+	var cols := 3 if width - 32.0 >= ShopPanel.width_for(3) else 2
+	_shop.set_columns(cols)
+	_shop.offset_left = _shop.offset_right - ShopPanel.width_for(cols)
+	var top := TopBar.bar_size().y + 4.0
+	var room := height - top + _shop.offset_bottom
+	_shop.custom_minimum_size.y = clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
+	_shop.offset_top = clampf(height + _shop.offset_bottom - _shop.custom_minimum_size.y, top, maxf(top, 48.0))
 
 
 
@@ -594,26 +618,6 @@ func _process(_delta: float) -> void:
 	elif champ.is_channeling():
 		_recall.max_value = maxf(champ.channel_time, 0.01)
 		_recall.value = champ.channel_time - champ.channel_left
-	if _relic != null:
-		_relic.text = _relic_text()
-
-
-## "Relic: Railcharge II" plus the active's state, or the loadout before a win.
-func _relic_text() -> String:
-	# No Relay gate on this mode (The Delta): no relics to win.
-	if champ.relic == null and not Game.mode_rules().relay_gate:
-		return ""
-	if champ.relic == null:
-		var names := PackedStringArray()
-		for r in champ.relic_loadout:
-			names.append(r.display_name)
-		return "Relic loadout: %s\n(win a Relay gate fight to pick one)" % ", ".join(names)
-	var r: RelicData = champ.relic
-	var s := "Relic: %s %s" % [r.display_name, ["I", "II", "III"][clampi(champ.relic_tier - 1, 0, 2)]]
-	if r.active:
-		var left: float = champ.relic_ready_at - Game.match_time
-		s += "   %s: %s" % [_k("relic_active"), "ready" if left <= 0.0 else "%d s" % ceili(left)]
-	return s + "\n" + r.text_at(champ.relic_tier)
 
 
 ## 5v5: announce Salvage drone events in the feed.
@@ -642,7 +646,9 @@ func _connect_team_systems() -> void:
 			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
 		else:
 			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
-	ts.buff_started.connect(func(t, b, who): notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
+	ts.buff_started.connect(func(t, b, who, point):
+		if b.id != "supply_pod" or Game.viewer_sees_landing(t, point):
+			notice("%s started %s (%s)" % [who.unit_name, b.display_name, Game.team_name(t)], b.color))
 	ts.calldowns_unlocked.connect(func(t): notice("%s unlocked Ordnance" % Game.team_name(t), Game.team_color(t)))
 
 
@@ -861,6 +867,8 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	if _quick_buy != null and _quick_buy.mouse_over(m):
+		return true
 	# The corner buttons (Send Note, Controls, Menu).
 	for c in [_note_button, _controls_button, _menu_button]:
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):

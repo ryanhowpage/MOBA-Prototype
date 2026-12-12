@@ -146,7 +146,7 @@ func _layout() -> void:
 		_cover(v)
 
 
-## Sizes `v` to cover the whole menu at the clip's aspect ratio, centred
+## Sizes `v` to cover the whole menu at the clip's aspect ratio, centered
 ## (the edges that don't fit are cut off, never stretched).
 func _cover(v: VideoStreamPlayer) -> void:
 	var tex := v.get_video_texture()

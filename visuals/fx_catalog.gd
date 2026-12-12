@@ -1,7 +1,7 @@
 class_name FxCatalog
 extends RefCounted
 
-const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_pod_fall", "calldown_rail_warn", "calldown_walker_drop"]
+const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_rail_warn", "calldown_walker_drop"]
 
 ## Shared keys for server announcements and optional production audio.
 const CALLDOWNS := {
@@ -35,7 +35,7 @@ const CALLDOWNS := {
 ## A champion shares one motif across its kit so it reads as one character;
 ## colors, ground, form and shape tell its abilities apart. Each champion also
 ## owns its own spot on the color wheel (Flashpoint orange, Shear welding
-## yellow, Regolith dusty grey...), so two kits never look alike in a fight;
+## yellow, Regolith dusty gray...), so two kits never look alike in a fight;
 ## pick a free hue for a new champion. Team (who cast it) and what a zone does
 ## (hazard, slow or damage rim) are drawn by AbilityFx on top, not here. Every recipe is
 ## different (tests/ability_fx_smoke.gd checks). Something missing here (a new

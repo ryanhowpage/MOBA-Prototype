@@ -17,7 +17,8 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
-	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
+	"npc_move", "npc_impact", "relic"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -146,6 +147,20 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# pulse or blast radius.
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
+	if kind == "relic":
+		# Relay gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
+		var rr = info.get("relic")
+		ev["rid"] = rr.id if rr is RelicData else str(info.get("rid", ""))
+		ev["rk"] = str(info.get("cue", ""))
+		ev["tgt"] = info.get("target")
+		ev["r"] = float(info.get("r", 0.0))
+		ev["d"] = float(info.get("d", 0.0))
+	if kind == "npc_move" or kind == "npc_impact":
+		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
+		# move, its wind-up, and its warning shape's size and facing.
+		for k in ["mv", "dur", "r", "len", "ang", "yaw"]:
+			if info.has(k):
+				ev[k] = info[k]
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
@@ -344,6 +359,8 @@ static func play(ev: Dictionary) -> void:
 		return
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"relic":
+			RelicFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
@@ -391,6 +408,10 @@ static func play(ev: Dictionary) -> void:
 				var sa := SentinelAnim.of_sentinel(pu)
 				if sa != null:
 					sa.pulse()
+		"npc_move":
+			NpcMoveFx.move(ev)
+		"npc_impact":
+			NpcMoveFx.impact(ev)
 		"beast_slam_windup":
 			# Online: the Relay leviathan's slam ring (offline RelayBeast drew it).
 			if _beast_slam_seen(ev):
@@ -529,8 +550,20 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
 		return
 	var st: String = ev.get("st", "")
-	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+
+
+## The model's cast key ("Q", "CQ", ...) from a cast effect key: "solstice:Q/night"
+## (a stance variant) and "drone_druid:W2" (a brood ability) both name the
+## plain key the model poses, as your own and offline casts already do.
+static func puppet_cast_key(st: String) -> String:
+	if not st.contains(":") or st.begins_with("item:") or st.begins_with("spell:"):
+		return ""
+	var k := st.get_slice(":", 1).get_slice("/", 0)
+	if k.length() == 2 and k[0] in "QWER" and k[1].is_valid_int():
+		k = k[0]
+	return k
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit

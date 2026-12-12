@@ -138,7 +138,7 @@ Oda refused to evacuate then, and refuses to step back now. The frame stands at 
 
 **In-game lore:** Halcyon's signal-keeper tunes every hailing channel on the station by hand. When she broadcasts, a crew stops talking over each other and starts moving like one ship, and the rest of the station quietly turns its own receivers up.
 
-After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise cancelled itself out. The station has been listening to her since.
+After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise canceled itself out. The station has been listening to her since.
 
 She thinks of a crew as a chord: separate notes that sound right only when they hit together. When she broadcasts, people stop talking over each other and start moving like one ship. Chorus sings the frequencies she tunes, and the two of them run Halcyon's signal room in shifts. The rest of the station has quietly started turning its receivers up whenever she is on.
 
@@ -518,7 +518,7 @@ She still turns slowly toward wherever the station needs to go, even in her slee
 
 **In-game lore:** A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original. Lately the copies have started to disagree about the night the crew voted to split.
 
-Lumen is not one drone. It is a medical intelligence licensed to the Wayfarer's sick bay before the Split, and every copy shares the same first memory: the night the crew voted to separate. Halcyon runs most of them, but Kestrel kept a licence too. Both stations print Lumen units, and every one of them believes it is the original.
+Lumen is not one drone. It is a medical intelligence licensed to the Wayfarer's sick bay before the Split, and every copy shares the same first memory: the night the crew voted to separate. Halcyon runs most of them, but Kestrel kept a license too. Both stations print Lumen units, and every one of them believes it is the original.
 
 On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half a second when their eyes meet, both waiting for the other to triage first. Beepis ferries spare units between stations. Cordon and Lumen guard each other, Chorus and Lumen hum on the same network, and Orrery's little planets circle Lumen's halo when they work together. Lately the copies have started to remember the Split differently, and the Halcyon Lumens and the Kestrel Lumens no longer agree on who voted for what.
 
@@ -768,7 +768,7 @@ Roche learned to catch it mid-fight, pulling the energy out of an enemy's repair
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Home | Home's surface programme, then the Prime Gate in Year 42 | Dry Dock Repairs (with Drydock); Ground Support (with Capcom) |
+| Tank | Home | Home's surface program, then the Prime Gate in Year 42 | Dry Dock Repairs (with Drydock); Ground Support (with Capcom) |
 
 **In-game lore:** Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving.
 
@@ -1039,7 +1039,7 @@ Burst Seal: A piercing line of foam slows enemies. Patch: Shield a nearby ally o
 
 Born on a Drifter skimmer, Zerus spent years flying the nebula's edge with a scoop intake, collecting the fine violet dust the Drifters press into fuel. In Year 41, when every buoy went dark for twelve hours, he was deep in a dust bank. The scoop seal failed and the cabin filled. Nobody expected the skimmer back. When the buoys came on again it was drifting toward the Relay, and Zerus was alive inside, coughing up dust that would not stay on the floor. He has not stopped breathing violet since.
 
-The dust never left. Zerus can let it out until a whole corridor is grey with it, or pull it in so hard it turns to black glass along his arms. When he condenses, the dust grinds against itself and builds a static charge. The first blade he grew this way snapped off in a fight, still humming, and Drifter smiths set it on a hilt: the Zerus Blade, which strikes with a thunderclap the moment a spell lands. Copies sold along the Relay carry his name. Both stations have tried to buy his pattern to print it; the Drifters refused both. He fights for whichever side pays the skimmer crews' fuel debts this month, and says the dust doesn't care which. He is one of the Nebula-Touched.
+The dust never left. Zerus can let it out until a whole corridor is gray with it, or pull it in so hard it turns to black glass along his arms. When he condenses, the dust grinds against itself and builds a static charge. The first blade he grew this way snapped off in a fight, still humming, and Drifter smiths set it on a hilt: the Zerus Blade, which strikes with a thunderclap the moment a spell lands. Copies sold along the Relay carry his name. Both stations have tried to buy his pattern to print it; the Drifters refused both. He fights for whichever side pays the skimmer crews' fuel debts this month, and says the dust doesn't care which. He is one of the Nebula-Touched.
 
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 

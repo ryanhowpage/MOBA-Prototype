@@ -98,6 +98,8 @@ var _build_picked := false
 ## What its last decision was ("last_hit", "trade", "retreat"...), for the
 ## sims activity report and lane-specific responses to incoming damage.
 var note := ""
+var _beast_reaction := 0.2
+var _avoiding_beast := false
 
 
 func _ready() -> void:
@@ -114,6 +116,7 @@ func _set_temperament(sim_seed: int) -> void:
 	else:
 		_rng.seed = sim_seed
 	temperament = tune.aggression * (1.0 + _rng.randf_range(-tune.temperament_spread, tune.temperament_spread))
+	_beast_reaction = tune.beast_dodge_react * (0.5 + 0.5 * temperament / maxf(tune.aggression, 0.01))
 
 
 func _physics_process(delta: float) -> void:
@@ -121,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not champ.alive:
 		_recovering = false
+		_avoiding_beast = false
 		_ranged_hits.clear()
 		_poke_until = -INF
 		_slipped_at = -INF
@@ -234,6 +238,9 @@ func _think_common() -> bool:
 
 	# An enemy tower at its ramp cap is shooting a teammate next to it: step
 	# out of the splash.
+	if _dodge_beast():
+		note = "dodge_beast"
+		return true
 	if _dodge_tower_splash():
 		note = "dodge_splash"
 		return true
@@ -404,6 +411,10 @@ func _rotate_jammer() -> bool:
 	elif _enemy_valid() and Game.flat_dist(champ.position, enemy.position) <= champ.attack_range:
 		champ.order_attack(enemy)
 	else:
+		for foe in _visible_enemies():
+			if foe.is_champion and foe.targetable and Game.flat_dist(foe.position, goal.position) <= Jammer.RULES.ring_radius:
+				champ.order_attack(foe)
+				return true
 		for u in Game.units:
 			if is_instance_valid(u) and u.is_monster and u.alive and u.targetable and u.attack_target == champ:
 				if Game.flat_dist(u.position, goal.position) <= Jammer.RULES.ring_radius:
@@ -1398,6 +1409,94 @@ func _minions_tanking(t) -> int:
 	return n
 
 
+## React to the ground warning even when there is no enemy Voyager to target.
+func _dodge_beast() -> bool:
+	var beast: RelayBeast = Game.team_systems.beast if is_instance_valid(Game.team_systems) else null
+	if not is_instance_valid(beast) or not beast.alive or champ.is_rooted():
+		# Rooted, it can't walk out: keep fighting instead of dropping its target.
+		_avoiding_beast = false
+		return false
+	var warning := beast.telegraph()
+	if warning.is_empty() or warning.elapsed < _beast_reaction:
+		_avoiding_beast = false
+		return false
+	# The Dive's ring shows under a fighter far from the sunken beast: what
+	# counts is whether this team can see the ring.
+	var seen: bool = Game.can_see(champ.team, beast) or (warning.kind == "dive" and _point_visible(warning.center))
+	if not seen:
+		_avoiding_beast = false
+		return false
+	var center: Vector3 = warning.center
+	center.y = champ.global_position.y
+	var offset: Vector3 = champ.global_position - center
+	var reach: float = warning.radius + champ.radius
+	if offset.length() > reach + 3.0:
+		_avoiding_beast = false
+		return false
+	var gust: bool = warning.kind == "gust"
+	if (gust and not beast.in_gust(champ)) or (not gust and offset.length() > reach):
+		# Finish the escape order and keep the objective planner from walking
+		# straight back into the same live warning.
+		return _avoiding_beast
+	var outward := offset.normalized() if offset.length_squared() > 0.0001 else Vector3.RIGHT
+	var exits: Array[Vector3] = []
+	if gust:
+		for sign_side in [-1.0, 1.0]:
+			var edge: Vector3 = warning.dir.rotated(Vector3.UP, sign_side * deg_to_rad(warning.angle * 0.5))
+			var normal := edge.rotated(Vector3.UP, sign_side * PI * 0.5)
+			exits.append(center + edge * maxf(0.0, offset.dot(edge)) + normal * (champ.radius + 0.8))
+		exits.append(center + outward * (reach + 0.8))
+		# Wider fallbacks for when a pit wall blocks the near exits.
+		for turn in [PI / 2.0, -PI / 2.0, 3.0 * PI / 4.0, -3.0 * PI / 4.0]:
+			exits.append(center + warning.dir.rotated(Vector3.UP, turn) * (champ.radius + 1.5) + outward * 0.5)
+	else:
+		for turn in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, PI]:
+			exits.append(center + outward.rotated(Vector3.UP, turn) * (reach + 0.8))
+	var destination := Vector3.ZERO
+	var shortest := INF
+	for candidate in exits:
+		# Walls and rocks push a walk target back (Unit.walk_destination), so
+		# judge where it would really stop.
+		var spot := Game.push_out_of_rocks(Game.clamp_to_map(candidate), champ.radius, champ.global_position)
+		spot.y = champ.global_position.y
+		if Game.flat_dist(spot, candidate) > 0.2 or _in_enemy_tower_range(spot, champ.radius):
+			continue
+		if gust and _in_beast_gust(beast, spot):
+			continue
+		if _enemy_champion_count_near(spot, 5.0) > 0 and _odds_at(spot) < 1.0:
+			continue
+		var distance := Game.flat_dist(champ.global_position, spot)
+		if distance < shortest:
+			shortest = distance
+			destination = spot
+	if shortest == INF:
+		_avoiding_beast = false
+		return false
+	_avoiding_beast = true
+	if shortest > champ.current_move_speed() * float(warning.left) and not _enemy_valid():
+		# Beepis's Thruster Burst is a pure reposition with no combat payload.
+		for key in champ.ability_order:
+			var ability: AbilityData = champ.abilities[key]
+			if ability.display_name == "Thruster Burst" and shortest <= ability.cast_range and champ.can_cast(key):
+				if champ.cast(key, destination):
+					return true
+	champ.order_move(destination)
+	return true
+
+
+## True when ground point `p` lies in the Leviathan's live Wing Gust cone
+## (RelayBeast.in_gust, for a spot instead of a unit; champ.radius as size).
+func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
+	var w := beast.telegraph()
+	var to := Vector3(p.x - beast.global_position.x, 0.0, p.z - beast.global_position.z)
+	var d := to.length()
+	if d > float(w.radius) + champ.radius:
+		return false
+	if d <= champ.radius + 0.3:
+		return true
+	return rad_to_deg(Vector3(w.dir).angle_to(to / d)) <= float(w.angle) * 0.5
+
+
 ## An enemy tower whose next shot splashes (ramp cap, data/tower_rules.gd)
 ## is on a teammate standing within the splash of it: walks straight away
 ## from that teammate. Returns true if it moved.
@@ -2090,37 +2189,20 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if enemy.is_champion and dist <= a.cast_range and (dist < a.pin_distance or StrafeKit.knock_path(champ, enemy, a, Vector3.FORWARD).wall):
 					return champ.cast(k, _predict(dist / a.speed))
 			"turn_the_tide":
-				# Roche: cleanse a disabled ally first, else shield the lowest
-				# ally once the bank has something in it.
-				var pick = null
-				var low := 1.0
-				for u in Game.units:
-					if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
-						continue
-					if Game.flat_dist(champ.global_position, u.global_position) > a.cast_range:
-						continue
-					if u.stun_time > 0.0 or u.silence_time > 0.0 or u.is_rooted():
-						pick = u
-						break
-					var ratio: float = u.hp / maxf(u.max_hp, 1.0)
-					if ratio < low and ratio < 0.6:
-						low = ratio
-						pick = u
-				if pick != null and (pick.stun_time > 0.0 or pick.silence_time > 0.0 or pick.is_rooted() or champ.roche_bank >= 60.0 or low < 0.35):
-					return champ.cast(k, pick.global_position)
+				var t = _roche_tide_pick(a)
+				if t != null:
+					return champ.cast(k, t.global_position)
 			"tidebind":
-				# Roche: drain a shielded Voyager, or slow a diver. Not when low.
-				if enemy.is_champion and dist <= a.cast_range and hp_ratio > 0.3 and (enemy.shield > 0.0 or dist < 3.5):
-					return champ.cast(k, enemy.global_position)
+				# Roche: tether a Voyager that will stay in the leash for the
+				# whole tether (a shielded one, one diving it or an ally, or any
+				# in a fight its side isn't losing) so the slow lands at the
+				# end. Not when low.
+				var t = _roche_tether_pick(a, hp_ratio)
+				if t != null:
+					return champ.cast(k, t.global_position)
 			"roche_limit":
-				# Roche: two or more enemy Voyagers in reach, or a diver on an ally.
-				if enemy.is_champion and dist <= a.radius:
-					var inside := 0
-					for other in _visible_enemies():
-						if other.is_champion and Game.flat_dist(champ.global_position, other.global_position) <= a.radius:
-							inside += 1
-					if inside >= 2 or enemy.hp < enemy.max_hp * 0.4:
-						return champ.cast(k, champ.global_position)
+				if _roche_limit_worth(a):
+					return champ.cast(k, champ.global_position)
 			"unfurl":
 				# Vela: escape a diver or when hurt; chase a fleeing low Voyager.
 				if enemy.is_champion and (dist < 3.0 or hp_ratio < 0.4 \
@@ -2318,9 +2400,9 @@ func _try_abilities(hp_ratio: float) -> bool:
 					if best != null:
 						return champ.cast(k, best.global_position)
 			"beacon":
-				# Rally the team toward the fight when ahead.
-				if enemy.is_champion and dist <= a.cast_range + 4.0 and _numbers_advantage() >= 0 and hp_ratio > 0.35:
-					return champ.cast(k, champ.global_position.lerp(enemy.global_position, 0.6))
+				var spot = _north_star_spot(a, hp_ratio)
+				if spot != null:
+					return champ.cast(k, spot)
 			"scatter":
 				# Slip out when low.
 				if hp_ratio < 0.25 and dist <= 8.0:
@@ -3497,6 +3579,12 @@ func _try_support() -> bool:
 				var t = _heal_target(a)
 				if t != null:
 					return champ.cast(k, t.global_position)
+			"turn_the_tide":
+				# Roche: shields and cleanses whether or not it has a fight
+				# target of its own (an ally can be dived out of its sight).
+				var t = _roche_tide_pick(a)
+				if t != null:
+					return champ.cast(k, t.global_position)
 			"haste":
 				# Tempo, Uplink: a haste it can hand to an ally goes to the
 				# ally who needs it (the self-only kind is in _try_abilities).
@@ -3568,6 +3656,9 @@ func _try_support() -> bool:
 							hurt += 1
 					if hurt >= 2 or (hurt >= 1 and _enemy_champion_near(champ, 8.0)):
 						return champ.cast(k, champ.global_position)
+					var ally = _support_pick(a.cast_range, tune.group_heal_below, tune.group_heal_below, true)
+					if ally != null:
+						return champ.cast(k, ally.global_position)
 			"bounce_signal":
 				# Carrier: heal a hurt ally in reach (it hops on from there).
 				var t = _support_pick(a.cast_range, tune.heal_below, tune.heal_under_fire_below)
@@ -3600,9 +3691,14 @@ func _try_support() -> bool:
 				# Go on the air in a team fight: two or more allies close by and an enemy Voyager near.
 				if _allies_within(a.ally_radius) >= 2 and _enemy_champions_within(10.0) >= 1:
 					return champ.cast(k, champ.global_position)
+			"planet_align":
+				for p in PlanetOrbiter.planets_of(champ):
+					var target = PlanetOrbiter._nearest_enemy(champ, p.global_position, a.radius)
+					if target != null and target.is_champion:
+						return champ.cast(k, champ.global_position)
 			"grand_orrery":
-				# Everyone gets planets: worth it when a fight is on.
-				if _allies_within(10.0) >= 1 and _enemy_champions_within(8.0) >= 1:
+				# Planets reach every lane. An ally already trading can use Align from there.
+				if (_align_ready() and _ally_fighting_champion(INF) != null) or (_allies_within(10.0) >= 1 and _enemy_champions_within(8.0) >= 1):
 					return champ.cast(k, champ.global_position)
 			"ally_pull":
 				# Reel in an ally who is low or stunned with an enemy on top of it.
@@ -3798,10 +3894,11 @@ func _crate_spot(a: AbilityData):
 		if _enemy_champions_within(10.0) >= 1 and (_hurt_ally(6.0, 0.6) != null or champ.hp < champ.max_hp * 0.5):
 			return champ.global_position
 		return null
-	var spot = _crate_for_ally(a, 0.8)
+	var healing: bool = champ.supply_next == 0
+	var spot = _crate_for_ally(a, 0.85 if healing else 0.8)
 	if spot != null:
 		return spot
-	if _enemy_champions_within(9.0) >= 1:
+	if not healing and _enemy_champions_within(9.0) >= 1:
 		# A fight is starting: at the feet of the ally nearest the enemy (they
 		# can use it soonest), else its own.
 		var front = null
@@ -3894,7 +3991,10 @@ func _try_grab_crate(hp_ratio: float) -> bool:
 				var ally_hp: float = u.hp / maxf(u.max_hp, 1.0)
 				if ally_hp >= 0.85 or ally_hp > hp_ratio + 0.1:
 					continue
-			if Game.flat_dist(u.global_position, c.global_position) < d:
+			var ally_distance := Game.flat_dist(u.global_position, c.global_position)
+			if not c.can_take(u) or (ally_distance > c.pickup_radius + u.radius and (u.is_rooted() or u.is_stunned())):
+				continue
+			if ally_distance < d:
 				nearer = true
 				break
 		if nearer or _in_enemy_tower_range(c.global_position, champ.radius + 0.5):
@@ -3980,6 +4080,158 @@ func _route_spot(e):
 		if Game.flat_dist(spot, e.global_position) > reach or _in_enemy_tower_range(spot, 0.5):
 			continue
 		return spot
+	return null
+
+
+## Roche's Turn the Tide (W): cleanses and shields an ally (or itself) for
+## its base plus the Tidal Mass bank. First a disabled Voyager that enemies
+## are on, then the lowest one under fire (below 70%), then any one below
+## 45%; with a nearly full bank, any one under fire, so the bank isn't lost
+## to the out-of-combat drain. Null if nobody needs it.
+func _roche_tide_pick(a: AbilityData):
+	var full: bool = float(champ.get("roche_bank") if champ.get("roche_bank") != null else 0.0) >= RocheKit.bank_cap(champ) * 0.8
+	var best = null
+	var best_score := 0.0
+	for u in Game.units:
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u.targetable and not u.in_stasis()):
+			continue
+		if u != champ and Game.flat_dist(champ.global_position, u.global_position) > a.cast_range + u.radius:
+			continue
+		var fire := _under_fire(u)
+		var ratio: float = u.hp / maxf(u.max_hp, 1.0)
+		var score := 0.0
+		if fire and (u.is_stunned() or u.is_rooted() or u.is_silenced()):
+			score = 3.0 - ratio
+		elif fire and ratio < 0.7:
+			score = 2.0 - ratio
+		elif ratio < 0.45 and _enemy_champion_near(u, 9.0):
+			score = 1.5 - ratio
+		elif fire and full:
+			score = 1.0 - ratio
+		if score > 0.0 and u != champ and _is_carry(u):
+			score += 0.2
+		if score > best_score:
+			best_score = score
+			best = u
+	return best
+
+
+## Roche's Tidebind (E) target: an enemy Voyager in cast range that should
+## stay within the leash until the tether ends (its slow lands only then).
+## A shielded one (the drain pays off at once), one diving Roche or an ally
+## close by, or the nearest one in a fight Roche's side isn't losing.
+func _roche_tether_pick(a: AbilityData, hp_ratio: float):
+	if hp_ratio <= 0.3:
+		return null
+	var best = null
+	var best_score := 0.0
+	for e in _visible_enemies():
+		if not (e.is_champion and e.alive and e.targetable):
+			continue
+		var d: float = Game.flat_dist(champ.global_position, e.global_position)
+		if d > a.cast_range + e.radius:
+			continue
+		var score := 0.0
+		if e.shield > 0.0:
+			score = 3.0 + e.shield / 100.0
+		elif e.attack_target != null and is_instance_valid(e.attack_target) and e.attack_target.team == champ.team and e.attack_target.is_champion:
+			score = 2.0
+		elif d <= a.cast_range * 0.75 and _numbers_advantage_at(e.global_position) >= 0:
+			score = 1.0
+		score += (a.cast_range - d) * 0.05
+		if score > best_score and not _in_enemy_tower_range(champ.global_position.move_toward(e.global_position, 1.0), 0.0):
+			best_score = score
+			best = e
+	return best
+
+
+## Roche Limit (R): a 7 m zone on Roche (cast hit, 2 m pull, shield shatter,
+## 50% theft inside, allies cleansed). Worth it with two or more enemy
+## Voyagers in it; with one that is low, shielded or diving an ally when an
+## ally is there to follow up; or to cleanse two disabled allies.
+func _roche_limit_worth(a: AbilityData) -> bool:
+	var inside := []
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.radius - 0.5:
+			inside.append(e)
+	if inside.size() >= 2:
+		return true
+	var allies := 0
+	var disabled := 0
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and Game.flat_dist(champ.global_position, u.global_position) <= a.radius:
+			if u != champ:
+				allies += 1
+			if u.is_stunned() or u.is_rooted() or u.is_silenced():
+				disabled += 1
+	if disabled >= 2:
+		return true
+	if inside.size() == 1 and allies >= 1:
+		var e = inside[0]
+		if e.hp < e.max_hp * 0.4 or e.shield >= 150.0:
+			return true
+		var tgt = e.attack_target
+		if tgt != null and is_instance_valid(tgt) and tgt.is_champion and tgt.team == champ.team and tgt.hp < tgt.max_hp * 0.5:
+			return true
+	return false
+
+
+## Lodestar's North Star (R): a star allies within beacon_range rush toward
+## (move speed, a shield on arrival) that stuns enemies on it when it ends.
+## Only with at least one ally in rally range. An ally in trouble: plant it
+## on Lodestar's side of that ally, away from the enemies, so the ally runs
+## to safety and picks up the shield. Winning (numbers ahead, healthy): plant
+## it on an enemy Voyager that can't walk off it (rooted, stunned, slowed) or
+## between the allies and the fight, so they rush in shielded. Null if none.
+func _north_star_spot(a: AbilityData, hp_ratio: float):
+	var allies := []
+	for u in Game.units:
+		if u != champ and is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
+				and Game.flat_dist(champ.global_position, u.global_position) <= a.beacon_range:
+			allies.append(u)
+	if allies.is_empty():
+		return null
+	var foes := []
+	for e in _visible_enemies():
+		if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range + 6.0:
+			foes.append(e)
+	if foes.is_empty():
+		return null
+	var hurt = null
+	for u in allies:
+		if u.hp < u.max_hp * 0.4 and _under_fire(u) and (hurt == null or u.hp / u.max_hp < hurt.hp / hurt.max_hp):
+			hurt = u
+	if hurt != null:
+		var threat: Vector3 = Vector3.ZERO
+		for e in foes:
+			threat += e.global_position
+		threat /= float(foes.size())
+		var away: Vector3 = threat.direction_to(hurt.global_position)
+		away.y = 0.0
+		var spot: Vector3 = hurt.global_position + away.normalized() * 4.0
+		if Game.flat_dist(champ.global_position, spot) <= a.cast_range and not _in_enemy_tower_range(spot, 0.0):
+			return spot
+		return null
+	if hp_ratio < 0.35 or _numbers_advantage() < 0:
+		return null
+	for e in foes:
+		if (e.is_stunned() or e.is_rooted() or e.is_slowed()) \
+				and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range \
+				and not _in_enemy_tower_range(e.global_position, 0.0):
+			return e.global_position
+	if _numbers_advantage() >= 1 and allies.size() >= 2:
+		var center: Vector3 = Vector3.ZERO
+		for u in allies:
+			center += u.global_position
+		center /= float(allies.size())
+		var target = foes[0]
+		for e in foes:
+			if Game.flat_dist(center, e.global_position) < Game.flat_dist(center, target.global_position):
+				target = e
+		var spot: Vector3 = center.lerp(target.global_position, 0.7)
+		if Game.flat_dist(champ.global_position, spot) <= a.cast_range and not _in_enemy_tower_range(spot, 0.0):
+			return spot
 	return null
 
 
@@ -4890,6 +5142,9 @@ func _do_drones(plan: BotTeamPlan, _hp_ratio: float) -> bool:
 func _do_gate(plan: BotTeamPlan) -> bool:
 	var beast = Game.team_systems.beast
 	if is_instance_valid(beast) and Game.can_see(champ.team, beast):
+		if not beast.targetable:
+			champ.stop()
+			return true
 		_hit_monster(beast)
 	else:
 		champ.order_move(plan.pos)
@@ -5010,6 +5265,14 @@ func _retreat() -> void:
 			# A backward dash (Step Back, Recoil) goes away from its aim.
 			champ.cast(k, champ.global_position * 2.0 - home if a.backward else home)
 			return
+		if a.kind == "waypoint" and champ._recast_until.get(k, 0.0) > Game.match_time and champ.can_cast(k):
+			var marker = champ._waypoint
+			if is_instance_valid(marker) and not marker.is_queued_for_deletion() and not champ.is_grounded():
+				var landing: Vector3 = marker.global_position
+				if Game.flat_dist(landing, home) < Game.flat_dist(champ.global_position, home) and not _in_enemy_tower_range(landing, champ.radius):
+					if champ.cast(k, landing):
+						champ.order_move(waypoint)
+						return
 		if a.kind == "image_swap" and champ.can_cast(k) and _enemy_valid():
 			# Back to an afterimage that is farther from the enemy.
 			var img = Afterimage.live_of(champ)

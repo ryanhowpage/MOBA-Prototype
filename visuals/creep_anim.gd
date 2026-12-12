@@ -122,7 +122,7 @@ func _process(delta: float) -> void:
 	var walk_goal := clampf(speed / 2.5, 0.0, 1.0)
 	_walk = move_toward(_walk, walk_goal, delta * 5.0)
 	# Wind-up: builds while the attack winds up (a quarter of the attack
-	# period), drops fast when it is cancelled.
+	# period), drops fast when it is canceled.
 	if u.is_winding_up() and u.alive:
 		_wind = move_toward(_wind, 1.0, delta / 0.2)
 	else:

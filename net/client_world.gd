@@ -517,6 +517,7 @@ func _make_unit(d: Dictionary):
 		"supply_pod":
 			u = SupplyPod.new()
 			u.setup_pod(team, preload("res://data/team_buffs/supply_pod.tres"))
+			u.life = float(d.get("life", u.life))
 		"allied_hauler":
 			u = AlliedHauler.new()
 			u.configure_ship(team, d.max_hp)
@@ -823,6 +824,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		var flags: int = r[6]
 		if u is Monster and u.model_id() == "prism_koi":
 			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
+		elif u is Monster and flags & DedicatedServer.FLAG_UNIT_MODE and u.model_id() == "relay_beast":
+			# An enraged Leviathan glows red, also for late joiners.
+			var la := MonsterAnim.of(u)
+			if la is LeviathanAnim:
+				la.enrage()
 		var flags2: int = r[10] if r.size() > 10 else 0
 		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
@@ -1020,10 +1026,15 @@ static func _set_bonds(c, rows: Array) -> void:
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
 ## Copies the server's relic state onto our champion, for the HUD's relic
 ## line and pick window (ui/relic_picker.gd).
-static func _set_relic(c, r: Dictionary) -> void:
+## Applies the server's relic state; true when the relic or its tier changed
+## (the relic's stats then need a recalculate_stats).
+static func _set_relic(c, r: Dictionary) -> bool:
 	var id: String = r.get("id", "")
-	c.relic = Relics.by_id(id) if id != "" else null
-	c.relic_tier = int(r.get("tier", 0))
+	var rd: RelicData = Relics.by_id(id) if id != "" else null
+	var tier := int(r.get("tier", 0))
+	var changed: bool = rd != c.relic or tier != c.relic_tier
+	c.relic = rd
+	c.relic_tier = tier
 	c.relic_ready_at = float(r.get("ready", 0.0))
 	c.relic_choice_pending = bool(r.get("pending", false))
 	c.relic_choice_until = float(r.get("until", 0.0))
@@ -1031,10 +1042,11 @@ static func _set_relic(c, r: Dictionary) -> void:
 	if c.relic_loadout.map(func(x): return x.id) != ids:
 		var loadout := []
 		for x in ids:
-			var rd := Relics.by_id(x)
-			if rd != null:
-				loadout.append(rd)
+			var lr := Relics.by_id(x)
+			if lr != null:
+				loadout.append(lr)
 		c.relic_loadout = loadout
+	return changed
 
 
 func _apply_private(me: Dictionary) -> void:
@@ -1208,6 +1220,10 @@ func _apply_private(me: Dictionary) -> void:
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
+	# A new relic or tier brings new stats (DedicatedServer._private_state
+	# doesn't send derived stats).
+	if me.has("relic") and _set_relic(c, me["relic"]):
+		restat = true
 	if restat:
 		c.recalculate_stats()
 		c.inventory_changed.emit(c)
@@ -1223,11 +1239,13 @@ func _apply_private(me: Dictionary) -> void:
 	if me.has("jammers"):
 		_apply_jammers(me.jammers)
 	_apply_reactor(me.get("reactor", {}))
-	if me.has("relic"):
-		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
 		_sync_calldown_warnings(c.team_buffs)
+	if me.has("walkers"):
+		c.walker_markers = me.walkers
+	elif me.has("buffs") and c.team_buffs.has("walkers"):
+		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
@@ -1806,16 +1824,20 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
-	_sync_repair_nodes(props.get("repair", []))
+	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
 
 
 ## Repair Nodes: the match time each lights up, in Game.map_info order (the
 ## server sends them in the same order; both build the map the same way).
-func _sync_repair_nodes(lit_at: Array) -> void:
+func _sync_repair_nodes(lit_at: Array, by_team: Array = []) -> void:
 	var nodes: Array = Game.map_info.get("repair_nodes", [])
 	for i in mini(nodes.size(), lit_at.size()):
 		if is_instance_valid(nodes[i]):
 			nodes[i].ready_at = float(lit_at[i])
+			var known := []
+			for times in by_team:
+				known.append(times[i] if i < times.size() else lit_at[i])
+			nodes[i].watcher_ready_at = known
 
 
 ## Relay cells (Power and Signal) on the ground or carried, from the server's
