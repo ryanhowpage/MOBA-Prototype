@@ -1,5 +1,6 @@
-# Temporary diagnostic (thread "Fix DEV server instant disconnect"): probes
-# the DEV server from a runner. Runs only on pushes to diag/** branches.
+# Temporary diagnostic (thread "Fix DEV server instant disconnect"): joins the
+# DEV server with clients from several protocol versions to see which one the
+# running server process answers. Runs only on pushes to diag/** branches.
 name: Diag DEV server
 on:
   push:
@@ -9,22 +10,21 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [f8caa58b, dd7b9e39, c23a7d0a, 414e0289, e8308f36]
     steps:
       - uses: actions/checkout@v4
-      - name: Lobby service and replay port
-        run: |
-          host=64.177.120.206
-          echo "== lobby /v1/matches"; curl -sS -m 10 "http://$host:7780/v1/matches" || echo "lobby unreachable"
-          echo; echo "== replay share TCP 7778"; curl -sS -m 10 -o /dev/null -w '%{http_code}\n' "http://$host:7778/" || echo "replay port unreachable"
+        with:
+          ref: ${{ matrix.ref }}
       - name: Godot
         run: |
           curl -fsSL -o /tmp/g.zip https://github.com/godotengine/godot-builds/releases/download/4.7.1-stable/Godot_v4.7.1-stable_linux.x86_64.zip
           unzip -q /tmp/g.zip -d /tmp/g && mv /tmp/g/Godot_v4.7.1-stable_linux.x86_64 /tmp/godot && chmod +x /tmp/godot
-      - name: Raw ENet probe
+      - name: Join with this ref's client
         run: |
-          for i in 1 2 3; do timeout 30 /tmp/godot --headless --script tools/ci/enet_probe.gd -- 64.177.120.206 7778 2>&1 | grep probe; sleep 5; done
-      - name: Game client join (full log)
-        run: |
+          grep -o 'const PROTOCOL_VERSION := [0-9]*' net/dedicated_server.gd
           /tmp/godot --headless --path . --import > /dev/null 2>&1 || true
-          timeout 90 /tmp/godot --headless --path . res://tests/server_smoke.tscn -- --address=64.177.120.206 --port=7778 2>&1 | grep -v "^\s*$" | head -80 || true
+          timeout 40 /tmp/godot --headless --path . res://tests/server_smoke.tscn -- --address=64.177.120.206 --port=7778 2>&1 | grep -E "^(PASS|FAIL)" | head -4 || true
