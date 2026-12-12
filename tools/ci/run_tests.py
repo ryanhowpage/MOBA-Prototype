@@ -12,7 +12,7 @@ listed in ONLINE below) plus EXTRA_OFFLINE. Each runs alone and passes when
 Godot exits 0.
 
 Online tests: ONLINE lists each test as steps. "server" steps start in the
-background and must print the DedicatedServer "listening" line before the
+background and must print the ServerMain "maps warmed up" line before the
 next step starts; "bg" steps start in the background; "par" steps start in
 the background and must exit 0 by the end; "wait" steps wait for a line in
 the server's output; "run" steps are waited for and must exit 0. Every background process is stopped at the end.
@@ -47,7 +47,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TIMES_FILE = Path(__file__).with_name("test_times.json")
-LISTEN_RE = re.compile(r"DedicatedServer: listening on UDP")
+# A server opens its port before warming up its maps (net/server_main.gd),
+# so a test client starts once the warm-up line is out, as before.
+LISTEN_RE = re.compile(r"ServerMain: maps warmed up")
 
 SERVER = "res://net/server.tscn"
 QUICK_END = "res://tests/quick_end_server.tscn"
