@@ -73,6 +73,16 @@
 			"Network protocol 112: update the game and the server together.",
 			"New hand-made cast animations for Glass, Solstice, Photon, Kite and Kessler: each of their Q, W, E and R now has its own pose built around their gear (Glass's knives, Solstice's sun and moon, Photon's mirrors, Kite's drones and Kessler's scrap ring) instead of moves shared with other Voyagers.",
 			"New hand-made cast animations for Sable, Wane, Redshift, Vela and Lodestar: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers.",
+			"Bots now step out of the Relay Leviathan's Wing Gust, Abyssal Dive and Void Slam.",
+			"Meridian bots now blink to an active Waypoint closer to home when retreating if the marker is outside enemy tower range.",
+			"Mirage bots can now place Oasis on a wounded ally under attack beyond the reach of a self-centered dome.",
+			"Capcom bots save healing crates for injured Voyagers. Allied bots can collect a crate when a closer teammate cannot reach it.",
+			"Orrery bots use Grand Orrery and Align to help teammates fighting in other lanes.",
+			"Roche bots use Turn the Tide on any ally (or themselves) who is hurt and under fire, cleanse a stunned or rooted ally first, and spend a nearly full Tidal Mass bank before it drains, even when they have no fight target of their own.",
+			"Roche bots tether shielded Voyagers and divers with Tidebind, or any Voyager close by in an even fight, so the slow at the end lands more often.",
+			"Roche bots cast Roche Limit on two or more enemy Voyagers, on a low, heavily shielded or diving Voyager when an ally is there to follow up, or to cleanse two disabled allies.",
+			"Lodestar bots only plant North Star when an ally is in rally range: behind a hurt ally so they run to safety and pick up the shield, on top of a stunned, rooted or slowed enemy Voyager, or between allies and the fight when ahead.",
+			"New hand-made cast animations for Vesper, Rover, Salvor, Tachyon and Parsec: each of their Q, W, E and R now has its own pose instead of a move shared with other Voyagers, and each gets a death beat of their own (Vesper's cannon rolls off her shoulder, Rover's mast droops, Salvor drops his hook, Tachyon's clock halo flies apart and Parsec's shield slides off).",
 			"New hand-made cast animations for Gyre, Quasar, Goobler, Magnetar and Albedo: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers, and each has a death beat of their own (Gyre's storm rings close in, Quasar's core pinches out, Goobler's grapple misfires, Magnetar's core drops into the collar, Albedo's mirror panels fold shut)."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
