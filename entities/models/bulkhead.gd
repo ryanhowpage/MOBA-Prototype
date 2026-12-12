@@ -158,8 +158,10 @@ func _pose(_delta: float) -> void:
 ## the pistons swing up and limp as the door topples.
 func _death_extra(d: float) -> void:
 	var snap := ease01((d - 0.15) / 0.35)
-	_slats.position = Vector3(0.05 * snap, 0.28 - 0.2 * snap, 0.205 + 0.2 * snap)
-	_slats.rotation.x = -0.6 * snap
+	# The sheared slat panel slips down and hangs crooked against the hull
+	# instead of swinging out ahead, so the forward topple doesn't bury it.
+	_slats.position = Vector3(0.06 * snap, 0.28 - 0.08 * snap, 0.205)
+	_slats.rotation.z = 0.35 * snap
 	_sensor.rotation.z = 1.1 * snap
 	_sensor.position.x = 0.25 * snap
 	for i in _arms.size():

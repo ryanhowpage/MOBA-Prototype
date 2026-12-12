@@ -114,12 +114,14 @@ func _pose(_delta: float) -> void:
 			var aim := ease01(t / 0.08)
 			var kick := ease01((t - 0.1) / 0.06) * (1.0 - ease01((t - 0.45) / 0.35))
 			_torso.rotation.y += 0.65 * aim * env
-			_gun.rotation.y -= 0.21 * aim * env
+			# The gun stays out at her right side, barrel angled a little
+			# outward, so the recoil slides it past the chest, not into it.
+			_gun.rotation.y -= 0.05 * aim * env
 			_gun.position.y += 0.32 * aim * env
-			_gun.position.x += 0.1 * aim * env
+			_gun.position.x -= 0.1 * aim * env
 			_leg_l.rotation.x -= 0.35 * env
 			_leg_r.rotation.x += 0.3 * env
-			_gun.position.z -= 0.35 * kick
+			_gun.position.z -= 0.14 * kick
 			_gun.rotation.x -= 0.35 * kick
 			_torso.rotation.x -= 0.25 * kick
 			_hips.position.z -= 0.06 * kick
@@ -145,6 +147,7 @@ func _pose(_delta: float) -> void:
 			var up := ease01(t / 0.12)
 			var down := ease01((t - 0.6) / 0.3)
 			var hold := up * (1.0 - down) * env
+			_settle_legs(hold)
 			_gun.rotation.x -= 1.35 * hold
 			_gun.rotation.z += 0.35 * hold
 			_gun.position.y += 0.15 * hold
@@ -164,6 +167,7 @@ func _pose(_delta: float) -> void:
 			# The hips only sink as far as the swung legs allow, so the feet
 			# never dip through the floor on the way down or back up.
 			var g := go * env
+			_settle_legs(g)
 			var back := 1.25 * g
 			var reach := 0.955 * cos(back) + 0.19 * sin(back)
 			_hips.position.y -= minf(0.34 * g, maxf(0.0, 0.94 - reach))
@@ -172,13 +176,35 @@ func _pose(_delta: float) -> void:
 			_leg_r.rotation.x += back
 			_torso.rotation.x -= 0.1 * go * env + 0.22 * kick
 			_gun.position.y += 0.36 * go * env
-			_gun.position.x += 0.1 * go * env
-			_gun.rotation.y -= 0.21 * go * env
-			_gun.position.z -= 0.45 * kick
+			_gun.position.x -= 0.06 * go * env
+			_gun.rotation.y -= 0.05 * go * env
+			_gun.position.z -= 0.22 * kick
 			_gun.rotation.x -= 0.28 * kick
 			_packs[0].rotation.z -= 0.7 * go * env
 			_packs[1].rotation.z += 0.7 * go * env
 			_flame_mat.emission_energy_multiplier += 5.0 * kick
+	# Whatever the walk and the pose did to the legs, the boots stay on the
+	# floor while casting: the hips rise to the lower of the two boots.
+	if cast_pulse > 0.0:
+		var need := maxf(_leg_drop(_leg_l), _leg_drop(_leg_r))
+		if _hips.position.y < need:
+			_hips.position.y = lerpf(_hips.position.y, need, env)
+
+
+## Blends the walk's leg swing and foot lift out by `k`, so a cast pose
+## starts from standing legs.
+func _settle_legs(k: float) -> void:
+	_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, k)
+	_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, k)
+	_leg_l.position.y *= 1.0 - k
+	_leg_r.position.y *= 1.0 - k
+
+
+## How far below the hip this leg's boot reaches (toe when swung back, heel
+## when swung forward), less its walk lift.
+func _leg_drop(leg: Node3D) -> float:
+	var a := leg.rotation.x
+	return 0.955 * cos(a) + (0.19 * sin(a) if a > 0.0 else -0.07 * sin(a)) - leg.position.y
 
 
 ## Death: the railgun slips from her hands and tips over, and both
