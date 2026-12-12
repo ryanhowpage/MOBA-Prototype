@@ -24,7 +24,7 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.10"
+const Version = "1.0.11"
 
 // vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
 // playing them against bots before they ship. The DEV tester code unlocks it.
