@@ -59,6 +59,14 @@ func _ready() -> void:
 		delay_control.offset_right = -16
 		delay_control.offset_top = -bottom - 36
 		delay_control.offset_bottom = -bottom
+		var decisions := preload("res://ui/referee_decisions.gd").new()
+		decisions.net = net
+		add_child(decisions)
+		decisions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+		decisions.offset_left = -246
+		decisions.offset_right = -16
+		decisions.offset_top = -bottom - 76
+		decisions.offset_bottom = -bottom - 40
 
 
 ## How far up from the bottom edge the HUD minimap reaches (positive pixels).
