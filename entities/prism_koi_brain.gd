@@ -2,6 +2,8 @@ class_name PrismKoiBrain
 extends RefCounted
 
 const ALONG := Vector3(0.70710678, 0.0, 0.70710678)
+## How fast a hit fish dashes along the river.
+const FLEE_SPEED := 6.0
 var flee_until := -1.0
 var last_hit := -INF
 var direction := 1.0
@@ -23,7 +25,7 @@ func damaged(m, _amount: float, source) -> void:
 func think(m, delta: float) -> bool:
 	m.attack_target = null
 	if Game.match_time < flee_until:
-		m.move_speed = 6.0
+		m.move_speed = FLEE_SPEED
 		var pos: Vector3 = m.global_position + ALONG * direction * 2.0
 		if pos.dot(m.home) <= 0.0 or Game.flat_dist(pos, Game.clamp_to_map(pos)) > 0.1:
 			direction *= -1.0
