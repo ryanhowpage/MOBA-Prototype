@@ -13,6 +13,7 @@ var _flame_l: MeshInstance3D
 var _flame_r: MeshInstance3D
 var _rail_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
+var _packs: Array[Node3D] = []
 
 
 func _build() -> void:
@@ -44,6 +45,7 @@ func _build() -> void:
 	# Twin backpack thrusters with flames pointing down and back.
 	for side in [-1.0, 1.0]:
 		var pack := pivot(Vector3(0.15 * side, 0.46, -0.2), _torso)
+		_packs.append(pack)
 		part(cyl(0.08, 0.1, 0.44, 8), mat_hull, Vector3.ZERO, Vector3(-12, 0, 0), Vector3.ONE, pack)
 		part(cyl(0.085, 0.085, 0.04, 8), mat_tint, Vector3(0, -0.2, 0.04), Vector3(-12, 0, 0), Vector3.ONE, pack)
 		var flame := part(cyl(0.07, 0.0, 0.35, 8), null, Vector3(0, -0.38, 0.0), Vector3(-12, 0, 0), Vector3.ONE, pack)
@@ -93,39 +95,100 @@ func _pose(_delta: float) -> void:
 	_flame_mat.emission_energy_multiplier = 2.0 + burst * 4.0
 
 	# Joints only the ability poses move start from rest each frame.
+	_gun.position.x = -0.12
 	_gun.position.y = 0.3
 	_gun.rotation.y = deg_to_rad(12.0)
+	_gun.rotation.z = 0.0
+	_hips.position.z = 0.0
+	for p in _packs:
+		p.rotation = Vector3.ZERO
+		p.position.z = -0.2
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Rail Spike: the railgun comes up to the shoulder, then kicks back.
-			var kick := ease01((t - 0.3) / 0.1) * (1.0 - ease01((t - 0.5) / 0.3))
-			_gun.position.y += 0.3 * env
+			# Rail Spike: snaps side-on in a standing stagger, railgun up at
+			# the shoulder and aimed straight down the line, then the shot
+			# kicks the gun and her shoulders back.
+			var aim := ease01(t / 0.08)
+			var kick := ease01((t - 0.1) / 0.06) * (1.0 - ease01((t - 0.45) / 0.35))
+			_torso.rotation.y += 0.65 * aim * env
+			_gun.rotation.y -= 0.21 * aim * env
+			_gun.position.y += 0.32 * aim * env
+			_gun.position.x += 0.1 * aim * env
+			_leg_l.rotation.x -= 0.35 * env
+			_leg_r.rotation.x += 0.3 * env
 			_gun.position.z -= 0.35 * kick
-			_gun.rotation.x -= 0.3 * kick
-			_torso.rotation.y += 0.25 * env
-			_torso.rotation.x -= 0.2 * kick
+			_gun.rotation.x -= 0.35 * kick
+			_torso.rotation.x -= 0.25 * kick
+			_hips.position.z -= 0.06 * kick
 		"W":
-			# Thruster Burst: crouch, then the packs blast Beepis forward.
-			var crouch := ease01(t / 0.2)
-			_hips.position.y -= 0.18 * crouch * (1.0 - ease01((t - 0.3) / 0.3)) * env
-			_torso.rotation.x += 0.55 * env
-			_leg_l.rotation.x += 0.5 * env
-			_leg_r.rotation.x -= 0.3 * env
+			# Thruster Burst: throws herself forward flat out, the packs
+			# swung to blast straight back, legs trailing and the railgun
+			# tucked along her side.
+			var go := ease01(t / 0.12)
+			_hips.position.y += 0.1 * go * env
+			_hips.position.z += 0.3 * go * env
+			_torso.rotation.x += 0.75 * go * env
+			_leg_l.rotation.x += 0.75 * go * env
+			_leg_r.rotation.x += 0.45 * go * env
+			for p in _packs:
+				p.rotation.x += 0.8 * go * env
+				p.position.z -= 0.12 * go * env
+			_gun.rotation.y -= 0.35 * go * env
+			_gun.rotation.x -= 0.7 * go * env
+			_gun.position.y -= 0.05 * go * env
 		"E":
-			# Charged Slug: the gun swings muzzle-up to load, then snaps level.
-			var up := ease01(t / 0.25)
-			var down := ease01((t - 0.35) / 0.15)
-			_gun.rotation.x -= 1.3 * up * (1.0 - down) * env
-			_torso.rotation.x -= 0.15 * up * env
+			# Charged Slug: swings the railgun muzzle-up to load the slug,
+			# leaning back with the rail blazing, then levels it again.
+			var up := ease01(t / 0.12)
+			var down := ease01((t - 0.6) / 0.3)
+			var hold := up * (1.0 - down) * env
+			_gun.rotation.x -= 1.35 * hold
+			_gun.rotation.z += 0.35 * hold
+			_gun.position.y += 0.15 * hold
+			_torso.rotation.x -= 0.25 * hold
+			_torso.rotation.y -= 0.4 * hold
+			_leg_r.rotation.x -= 0.3 * hold
+			_leg_l.rotation.x += 0.15 * hold
+			_rail_mat.emission_energy_multiplier += 5.0 * hold
+			for p in _packs:
+				p.rotation.x += 0.35 * hold
 		"R":
-			# Long Haul: drops to one knee and sights down the barrel.
-			var go := ease01(t * 3.0)
-			_hips.position.y -= 0.32 * go * env
-			_leg_l.rotation.x -= 1.0 * go * env
-			_leg_r.rotation.x += 0.9 * go * env
-			_gun.position.y += 0.22 * go * env
-			_gun.rotation.y -= 0.2 * go * env
-			_torso.rotation.x += 0.2 * go * env
+			# Long Haul: drops to one knee, splays the packs out as braces,
+			# sights down the barrel and fires a huge recoiling shot, then
+			# holds the scope on the target.
+			var go := ease01(t / 0.12)
+			var kick := ease01((t - 0.12) / 0.05) * (1.0 - ease01((t - 0.22) / 0.25))
+			# The hips only sink as far as the swung legs allow, so the feet
+			# never dip through the floor on the way down or back up.
+			var g := go * env
+			var back := 1.25 * g
+			var reach := 0.955 * cos(back) + 0.19 * sin(back)
+			_hips.position.y -= minf(0.34 * g, maxf(0.0, 0.94 - reach))
+			_hips.position.z -= 0.12 * kick
+			_leg_l.rotation.x -= 1.1 * g
+			_leg_r.rotation.x += back
+			_torso.rotation.x -= 0.1 * go * env + 0.22 * kick
+			_gun.position.y += 0.36 * go * env
+			_gun.position.x += 0.1 * go * env
+			_gun.rotation.y -= 0.21 * go * env
+			_gun.position.z -= 0.45 * kick
+			_gun.rotation.x -= 0.28 * kick
+			_packs[0].rotation.z -= 0.7 * go * env
+			_packs[1].rotation.z += 0.7 * go * env
+			_flame_mat.emission_energy_multiplier += 5.0 * kick
+
+
+## Death: the railgun slips from her hands and tips over, and both
+## thrusters sputter out.
+func _death_extra(d: float) -> void:
+	var drop := ease01(d / 0.5)
+	_gun.position.y = 0.3 - 0.25 * drop
+	_gun.rotation.z = 0.9 * drop
+	_gun.rotation.x = 0.4 * drop
+	var sputter := (1.0 - ease01(d / 0.6)) * absf(sin(d * 45.0))
+	_flame_l.scale = Vector3(1.0, 0.05 + sputter, 1.0)
+	_flame_r.scale = _flame_l.scale
+	_flame_mat.emission_energy_multiplier = 3.0 * sputter

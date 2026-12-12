@@ -12,6 +12,7 @@ var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
 var _ring_age: Array[float] = [9.0, 9.0, 9.0]
 var _ring_next := 0
+var _petals: Array[Node3D] = []
 
 
 func _build() -> void:
@@ -34,6 +35,7 @@ func _build() -> void:
 	for i in 3:
 		var petal := pivot(Vector3.ZERO, _crown)
 		petal.rotation.y = TAU * i / 3.0
+		_petals.append(petal)
 		part(cyl(0.26, 0.05, 0.06, 12), mat_hull, Vector3(0, 0.12, 0.24), Vector3(40, 0, 0), Vector3.ONE, petal)
 		part(cyl(0.015, 0.015, 0.2, 4), mat_tint, Vector3(0, 0.08, 0.12), Vector3(55, 0, 0), Vector3.ONE, petal)
 	for i in 3:
@@ -63,7 +65,17 @@ func _emit_ring() -> void:
 func _pose(delta: float) -> void:
 	_mast.position.y = HOVER + sin(time * 2.0) * 0.06
 	_mast.rotation.x = move_blend * 0.15 + sin(time * 1.3) * 0.02
-	_crown.rotation.y += delta * (0.6 + cast_pulse * 6.0)
+	# How fast each ability whirls the crown (Patch Note holds it still to
+	# aim at the ally; Uplink whirls it fastest).
+	var whirl := 6.0
+	match cast_key:
+		"Q":
+			whirl = 14.0
+		"W":
+			whirl = -0.6
+		"E":
+			whirl = 2.0
+	_crown.rotation.y += delta * (0.6 + cast_pulse * whirl)
 	_node_mat.emission_energy_multiplier = 2.0 + windup_blend * 3.0 + cast_pulse * 4.0 + sin(time * 3.0) * 0.4
 	for i in _rings.size():
 		_ring_age[i] += delta
@@ -77,30 +89,58 @@ func _pose(delta: float) -> void:
 
 	# Joints only the ability poses move start from rest each frame.
 	_crown.rotation.x = 0.0
+	_crown.rotation.z = 0.0
+	_crown.position.y = 1.45
 	_mast.rotation.z = 0.0
+	_mast.position.z = 0.0
 	_crown.scale = Vector3.ONE
+	for p in _petals:
+		p.rotation.x = 0.0
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Uplink: the mast springs up and the crown whirls.
-			_mast.position.y += 0.3 * sin(PI * clampf(t / 0.6, 0.0, 1.0))
-			_crown.rotation.y += delta * 12.0 * env
+			# Uplink: the mast springs straight up, the crown shooting up
+			# its stalk and whirling, the petals folded up into a spike that
+			# flutters as it transmits.
+			var spring := ease01(t / 0.1)
+			_mast.position.y += 0.35 * sin(PI * clampf(t / 0.7, 0.0, 1.0))
+			_crown.position.y += 0.08 * spring * env
+			for i in _petals.size():
+				_petals[i].rotation.x = (-0.65 + 0.15 * sin(t * 50.0 + i * 2.0)) * spring * env
 		"W":
-			# Patch Note: the mast bows toward the ally it mends.
-			_mast.rotation.x += 0.4 * env
-			_crown.rotation.x += 0.3 * env
+			# Patch Note: the whole mast leans out sideways toward the ally,
+			# the crown turned to face them with its dishes opened wide.
+			var lean := ease01(t / 0.14)
+			_mast.rotation.z += 0.55 * lean * env
+			_mast.rotation.x += 0.15 * lean * env
+			_crown.rotation.z -= 0.35 * lean * env
+			_crown.rotation.x += 0.4 * lean * env
+			for p in _petals:
+				p.rotation.x = 0.45 * lean * env
 		"E":
-			# Feedback: rears back, then snaps forward as the blast leaves.
-			var snap := ease01((t - 0.25) / 0.12)
-			_mast.rotation.x += lerpf(-0.35, 0.3, snap) * env
-			_crown.scale = Vector3.ONE * (1.0 + 0.4 * snap * env)
+			# Feedback: rears back, then snaps forward as the blast leaves,
+			# the petals clamped shut into a horn and the crown swelling,
+			# the recoil knocking the mast back on its pod.
+			var snap := ease01((t - 0.06) / 0.08)
+			var rear := ease01(t / 0.06)
+			_mast.rotation.x += lerpf(-0.45 * rear, 0.45, snap) * env
+			_mast.position.z -= 0.18 * snap * env
+			_crown.rotation.x += 0.35 * snap * env
+			_crown.scale = Vector3.ONE * (1.0 + 0.45 * snap * env)
+			for p in _petals:
+				p.rotation.x = -0.4 * snap * env
 		"R":
-			# Broadcast: rises high, the crown opening wide and swaying.
-			_mast.position.y += 0.45 * env
-			_mast.rotation.z += sin(time * 6.0) * 0.08 * env
-			_crown.scale = Vector3.ONE * (1.0 + 0.6 * env)
+			# Broadcast: rises high, the crown lifted and opened flat out
+			# wide, the mast swaying as it sends.
+			var up := ease01(t / 0.18)
+			_mast.position.y += 0.5 * up * env
+			_mast.rotation.z += sin(t * 14.0) * 0.12 * up * env
+			_crown.position.y += 0.06 * up * env
+			_crown.scale = Vector3.ONE * (1.0 + 0.6 * up * env)
+			for p in _petals:
+				p.rotation.x = 0.6 * up * env
 
 
 ## Death: the mast loses its hover, drops onto its pod and the crown stops.
