@@ -132,7 +132,7 @@ func _pose(delta: float) -> void:
 				# and the filings stream out behind him.
 				var go := ease01(t / 0.08)
 				hips.rotation.y += 1.1 * go * env
-				hips.position.y -= 0.08 * go * env
+				hips.position.y -= 0.05 * go * env
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, go * env)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.4, go * env)
 				torso.rotation.x += 0.2 * go * env

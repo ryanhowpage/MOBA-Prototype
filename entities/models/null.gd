@@ -108,7 +108,7 @@ func _pose(_delta: float) -> void:
 				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.04))
 				var lunge := ease01((t - 0.05) / 0.07)
 				var screw := ease01((t - 0.15) / 0.65)
-				hips.position.y -= (0.06 * lunge + 0.05 * coil) * w
+				hips.position.y -= (0.05 * lunge + 0.042 * coil) * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, lunge * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, lunge * w)
 				torso.rotation.x += (0.45 * lunge + 0.3 * coil) * w

@@ -70,7 +70,7 @@ func _pose(_delta: float) -> void:
 				_arm(arm_r, Vector3(-0.35, 0.0, -0.35), plant * w)
 				_driver.rotation.x = lerpf(_driver.rotation.x, 0.2, plant * w)
 				_arm(arm_l, Vector3(-0.9 + judder, 0.0, -0.55), plant * w)
-				hips.position.y -= (0.1 * plant + judder) * w
+				hips.position.y -= (0.05 * plant + judder) * w
 				torso.rotation.x += (0.3 + judder) * plant * w
 				torso.rotation.y += 0.25 * plant * w
 				piston += (5.0 + 3.0 * float(fmod(time * 12.0, 1.0) < 0.5)) * plant * w
@@ -80,7 +80,7 @@ func _pose(_delta: float) -> void:
 				var go := ease01(t / 0.07)
 				torso.rotation.y -= 0.85 * go * w
 				torso.rotation.x += 0.3 * go * w
-				hips.position.y -= 0.1 * go * w
+				hips.position.y -= 0.05 * go * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, go * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, go * w)
 				_arm(arm_l, Vector3(-0.35, 0.0, -0.25), go * w)
@@ -105,7 +105,7 @@ func _pose(_delta: float) -> void:
 				var air := sin(PI * clampf((t - 0.05) / 0.4, 0.0, 1.0))
 				var drive := ease01((t - 0.4) / 0.07)
 				var pump := maxf(sin(time * 34.0), 0.0) * drive
-				hips.position.y += (0.55 * air - 0.18 * crouch - 0.14 * drive) * w
+				hips.position.y += (0.55 * air - 0.05 * crouch - 0.05 * drive) * w
 				leg_l.rotation.x -= 0.6 * air * w
 				leg_r.rotation.x -= 0.3 * air * w
 				leg_l.rotation.x -= 0.3 * drive * w
@@ -115,14 +115,14 @@ func _pose(_delta: float) -> void:
 				_arm(arm_r, Vector3(x, 0.0, -0.15), w)
 				_arm(arm_l, Vector3(x, 0.0, -0.4), w)
 				_driver.rotation.x = lerpf(_driver.rotation.x, lerpf(-1.3, 0.0, drive), w)
-				_driver.position.y -= 0.1 * pump * w
+				_driver.position.y -= 0.03 * pump * w
 				piston += (3.0 + 6.0 * pump) * w
 	_piston_mat.emission_energy_multiplier = piston
 
 
-## Death: the driver slips out of his hand and clangs to the deck beside him.
+## Death: the driver rolls loose in his slack grip and its piston light dies.
 func _death_extra(d: float) -> void:
 	var fall := ease01((d - 0.05) / 0.35)
-	_driver.rotation = Vector3(lerpf(-1.48, 0.3, fall), 0.0, 1.2 * fall)
-	_driver.position = Vector3(0.0, -0.08 - 0.3 * fall, 0.25 * fall)
+	_driver.rotation = Vector3(-1.48, 0.0, 2.6 * fall)
+	_driver.position = Vector3(0.0, -0.08, 0.0)
 	_piston_mat.emission_energy_multiplier = 1.2 * (1.0 - fall)
