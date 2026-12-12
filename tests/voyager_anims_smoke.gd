@@ -3,7 +3,7 @@ extends Node
 ## project folder:
 ##   godot --headless --path . res://tests/voyager_anims_smoke.tscn
 ## 1. Models: every Voyager listed in ANIMATED has a move for each of Q, W,
-##    E and R (ChampionModel.ability_anims), four different moves, and each
+##    E and R (ChampionModel.custom_casts), four different moves, and each
 ##    cast visibly moves the body away from its idle pose and from the other
 ##    three casts. Its death animation drops the body to the floor and fades
 ##    its glow, and on_revive() puts it back.
@@ -212,6 +212,25 @@ func _test_match() -> void:
 
 	# Online: a puppet falls when the death message arrives.
 	foe.puppet = true
+	var ev := {"e": "cast", "unit": foe, "st": "corvid:R", "ak": "dash"}
+	foe.model.cast_key = "R"
+	foe.model.on_cast("dash")
+	foe.model.update_state(DT, 0.0, 0.0, false, false)
+	var pulse: float = foe.model.cast_pulse
+	FxDirector.play(ev, true)
+	_check(pulse < 1.0 and foe.model.cast_pulse == pulse, "predicted FX do not restart a cast")
+	foe.dashing = true
+	foe._update_model(DT)
+	_check(foe.model.cast_pulse < pulse, "a dash snapshot does not restart an active pose")
+	foe.dashing = false
+	foe._update_model(DT)
+	foe.model.cast_pulse = 0.0
+	foe.dashing = true
+	foe._update_model(DT)
+	_check(foe.model.cast_key == "" and foe.model.cast_pulse > 0.0, "an idle puppet gets a plain dash")
+	foe.dashing = false
+	FxDirector.play(ev)
+	_check(foe.model.cast_key == "R" and foe.model.cast_pulse == 1.0, "a remote event still poses the puppet")
 	foe.alive = false
 	Game.unit_died.emit(foe, me)
 	await _frames(3)

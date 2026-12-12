@@ -2311,14 +2311,21 @@ func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	p.private_last2 = last
 	p.private_last = state
 	out["_seq"] = sends
-	if out.has("_whole"):
-		# A whole private state runs 2-3 KB, over ENet's ~1.4 KB MTU, so it
-		# goes reliably (ENet splits and resends it). Changed keys stay small
-		# and unreliable; a lost one is covered by the next two sends.
+	if _private_needs_reliable(out):
+		# Transport only. A large delta still merges by key, never as a whole.
 		_private_full.rpc_id(peer_id, out)
 	else:
 		_private.rpc_id(peer_id, out)
 	_tally("private", out)
+
+
+## Allow for RPC framing even before the node path is cached. Encoding the
+## path, method and argument as Variants overestimates the compact RPC header.
+const PRIVATE_MTU := 1392
+
+
+func _private_needs_reliable(out: Dictionary) -> bool:
+	return out.has("_whole") or var_to_bytes([get_path(), &"_private", out]).size() > PRIVATE_MTU
 
 
 static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
@@ -4950,8 +4957,7 @@ func _private(me: Dictionary) -> void:
 	snapshot_received.emit(0, [], _private_whole.duplicate())
 
 
-## Whole private states (_send_private): reliable, because they're bigger
-## than one unreliable packet may be.
+## Whole private states and oversized deltas share the reliable channel.
 @rpc("authority", "call_remote", "reliable")
 func _private_full(me: Dictionary) -> void:
 	_private(me)
