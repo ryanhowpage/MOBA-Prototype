@@ -2,6 +2,9 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-12","title":"Objectives and bots","notes":[
+			"Balance: Meridian's Prime Meridian deals 130 (was 120) + 80% NRG (was 50%).",
+			"Balance: Chorus's Harmonics reaches 7 m for both chords (Dissonance was 4 m), is worth 40 (was 30) + 25% NRG (was 15%) and has a 1 s cooldown (was 2 s). Uplink's cooldown is 8 s (was 10) and it lasts 4 s (was 3). Patch Note costs 50 mana (was 60) with a 10 s cooldown (was 11). Feedback costs 35 mana (was 40).",
+			"Balance: Mirage's Shimmer hides the saved ally for 2 s (was 1 s), and Heat Haze shields for 100 (was 95).",
 			"Servers start and offline matches load faster by using precomputed routes around lane walls.",
 			"Tournament referees can now review flagged orders by player and match time from each game on the Referee Desk.",
 			"Tournament referees can now scrub through the full match recording, pan and zoom the replay map, and return to live play during or after a pause.",
