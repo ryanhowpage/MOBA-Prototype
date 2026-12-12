@@ -7,9 +7,9 @@ extends ChampionModel
 ##   Q Ladle Sweep: both ladles locked together and swung flat from her left
 ##                  to her right like a shovel, the shoulders turning through
 ##                  it, the ring tipping with the swing.
-##   W Forge Ward: cups the left ladle out toward the ally and tips it to pour,
-##                 the right ladle tucked to the grill, the ring lifting to
-##                 her chest.
+##   W Forge Ward: leans hard to the left and hoists the left ladle up high
+##                 to that side, tipping it to pour the ward down, the right
+##                 arm low and back; the ring lifts to her chest.
 ##   E Quench: an underhand hurl, the right ladle flung from behind the hip up
 ##             past the shoulder as she steps into it, the bowl tipping to
 ##             throw its contents.
@@ -86,17 +86,22 @@ func _pose(delta: float) -> void:
 			_ring.rotation.z = -0.35 * sweep * w
 			_ring.rotation.x = 0.15 * sweep * w
 		"W":
-			# Forge Ward: the left ladle held out to the ally and tipped to pour.
-			var reach := ease01(t / 0.09)
+			# Forge Ward: leans hard to the left and hoists the ladle up high out
+			# to that side, tipping it to pour the ward down over the ally; the
+			# right arm hangs low and back to balance.
+			var hoist := ease01(t / 0.09)
 			var pour := ease01((t - 0.08) / 0.12)
-			_arm(arm_l, Vector3(-1.75, 0.0, 0.15), reach * w)
+			torso.rotation.z += 0.32 * hoist * w
+			hips.position.x += 0.06 * hoist * w
+			_arm(arm_l, Vector3(-2.4, 0.0, 0.85), hoist * w)
 			hand_l.rotation.z = -1.1 * pour * w
-			_arm(arm_r, Vector3(-1.05, 0.0, 0.62), reach * w)
-			torso.rotation.y -= 0.3 * reach * w
-			torso.rotation.x -= 0.08 * reach * w
-			_ring.position.y = lerpf(_ring.position.y, 1.35, reach * w)
-			_ring.scale = Vector3.ONE * (1.0 - 0.15 * reach * w)
-			_ring.rotation.x = -0.25 * reach * w
+			_arm(arm_r, Vector3(0.5, 0.0, -0.45), hoist * w)
+			head.rotation.z += 0.2 * hoist * w
+			head.rotation.x -= 0.3 * hoist * w
+			leg_r.rotation.z = -0.18 * hoist * w
+			_ring.position.y = lerpf(_ring.position.y, 1.35, hoist * w)
+			_ring.scale = Vector3.ONE * (1.0 - 0.15 * hoist * w)
+			_ring.rotation.x = -0.25 * hoist * w
 		"E":
 			# Quench: an underhand hurl from behind the hip, stepping in.
 			var back := ease01(t / 0.05)

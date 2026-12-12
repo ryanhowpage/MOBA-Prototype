@@ -6,12 +6,12 @@ extends ChampionModel
 ## up and the back plates vent) and Orbit Lock (the halo locks into a ring).
 ## She walks with a long, forward-leaning boxer's stride. Each spell has its
 ## own hand-made pose:
-##   Q Swing In: launches in a long low lunge, the right gauntlet driving out
-##               ahead, the left arm flung back and the back plates swept
-##               flat with the speed.
-##   W Heat Flare: claps the gauntlets together in front of her chest, then
-##                 tears them apart wide at shoulder height as the plates
-##                 fan open and the halo flares.
+##   Q Swing In: a looping hook, skipping in sideways with the torso wound
+##               right and the right gauntlet coming round flat at shoulder
+##               height from her side to the front.
+##   W Heat Flare: bows deep with both arms flung down and back so the back
+##                 plates face the sky and vent as they fan open and the
+##                 halo flares.
 ##   E Aphelion: springs back out, chest leaning away, both legs swinging
 ##               forward and the arms shoving down in front as the hips lift.
 ##   R Orbit Lock: shoots the left hand out to latch on, then pivots a full
@@ -84,31 +84,39 @@ func _pose(delta: float) -> void:
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Swing In: a long low lunge, the right gauntlet driving out ahead.
-			var go := ease01(t / 0.1)
-			_arm(arm_r, Vector3(-1.65, 0.0, 0.05), go * w)
-			_arm(arm_l, Vector3(0.95, 0.0, 0.3), go * w)
-			torso.rotation.x += 0.5 * go * w
-			torso.rotation.y += 0.3 * go * w
-			head.rotation.x -= 0.35 * go * w
-			hips.position.y -= 0.22 * go * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
-			for pl in _plates:
-				pl.rotation.x -= 0.9 * go * w
-		"W":
-			# Heat Flare: a clap in front of the chest, then torn apart wide.
-			var clap := ease01(t / 0.07)
-			var tear := ease01((t - 0.09) / 0.1)
-			_arm(arm_l, Vector3(lerpf(-1.4, -1.35, tear), 0.0, lerpf(-0.42, 1.45, tear)), clap * w)
-			_arm(arm_r, Vector3(lerpf(-1.4, -1.35, tear), 0.0, lerpf(0.42, -1.45, tear)), clap * w)
-			torso.rotation.x += (0.15 * clap * (1.0 - tear) - 0.2 * tear) * w
-			head.rotation.x -= 0.3 * tear * w
+			# Swing In: a looping hook. She skips in sideways, torso wound right,
+			# and the right gauntlet comes round flat at shoulder height in a wide
+			# arc from her side to the front; the back plates flare with the swing.
+			var go := ease01(t / 0.06)
+			var hook := ease01((t - 0.04) / 0.12)
+			torso.rotation.y += lerpf(-0.75, 0.55, hook) * go * w
+			torso.rotation.z -= 0.15 * go * w
+			_arm(arm_r, Vector3(-1.4, 0.0, lerpf(-1.45, 0.3, hook)), go * w)
+			_arm(arm_l, Vector3(-1.0, 0.0, -0.6), go * w)
+			head.rotation.y -= 0.3 * hook * go * w
+			hips.position.y -= 0.06 * go * w
+			leg_l.rotation.z = 0.22 * go * w
+			leg_r.rotation.z = -0.12 * go * w
 			for i in _plates.size():
-				_plates[i].rotation.x -= 0.8 * tear * w
-				_plates[i].rotation.z += (i - 1) * 0.5 * tear * w
-			_halo.scale *= 1.0 + 0.5 * tear * w
-			_hot.emission_energy_multiplier += 3.0 * tear * w
+				_plates[i].rotation.z += (i - 1) * 0.6 * hook * w
+		"W":
+			# Heat Flare: she bows deep, arms flung straight down and back with
+			# the fists open, so the back plates face the sky and vent; the halo
+			# swells as the heat goes out.
+			var bow := ease01(t / 0.08)
+			var vent := ease01((t - 0.06) / 0.12)
+			torso.rotation.x += 0.8 * bow * w
+			head.rotation.x -= 0.25 * bow * w
+			hips.position.z -= 0.08 * bow * w
+			_arm(arm_l, Vector3(0.75, 0.0, 0.35), bow * w)
+			_arm(arm_r, Vector3(0.75, 0.0, -0.35), bow * w)
+			leg_l.rotation.x += 0.12 * bow * w
+			leg_r.rotation.x += 0.12 * bow * w
+			for i in _plates.size():
+				_plates[i].rotation.x -= 0.8 * vent * w
+				_plates[i].rotation.z += (i - 1) * 0.5 * vent * w
+			_halo.scale *= 1.0 + 0.5 * vent * w
+			_hot.emission_energy_multiplier += 3.0 * vent * w
 		"E":
 			# Aphelion: springs back out, legs swinging forward, arms shoving down.
 			var push := ease01(t / 0.1)
