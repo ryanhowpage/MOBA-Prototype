@@ -3,7 +3,20 @@ extends ChampionModel
 ## around the waist (faster while casting, and spun up hard through the
 ## Transfer Orbit wind-up), folded solar fins on the back open wide for the
 ## jump, two amber marker buoys ride the shoulders, and a wide visor band
-## wraps the head. Teal hull, amber running lights.
+## wraps the head. Teal hull, amber running lights. Each spell has its own
+## hand-made pose:
+##   Q Lock Point: the right gauntlet comes down overhand like a mallet on a
+##                 stake, the gyro snaps level and stops dead.
+##   W Co-Orbit: the left arm reaches out flat to the ally and the body turns
+##               a quarter round after it, the gyro tipping up on edge.
+##   E Mooring Line: the right shoulder buoy fires out along the arm on a
+##                   glowing line, then both gauntlets haul it back in while
+##                   leaning back on the heels.
+##   R Transfer Orbit: drops into a launch crouch with the arms swept back,
+##                     the solar fins snapping fully open and the gyro tipped
+##                     up spinning hard, head up at the destination.
+## Death: the gyro wobbles, slows and slumps down round the waist, and the
+## fins fold flat.
 
 var _gyro: Node3D
 var _gyro_mat: StandardMaterial3D
@@ -11,12 +24,17 @@ var _fins: Array[Node3D] = []
 var _buoys: Array[Node3D] = []
 var _lamp_mat: StandardMaterial3D
 var _spin := 0.0
+var _line: MeshInstance3D
+var _death_spin := 0.0
+
+const BUOY_REST := Vector3(0, 0.12, 0)
+const ARM_LEN := 0.62
 
 const AMBER := Color(1.0, 0.76, 0.29)
 
 
 func _build() -> void:
-	ability_anims = {"Q": "plant:r", "W": "bless:l", "E": "pull:r", "R": "power"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	humanoid({"hip": 0.86, "hip_w": 0.18, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.5, "torso_d": 0.38, "head_r": 0.15, "arm_w": 0.15})
 	lean = 0.08
@@ -51,6 +69,10 @@ func _build() -> void:
 		part(cyl(0.13, 0.13, 0.05, 10), _lamp_mat, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, b)
 		part(sphere(0.04), _lamp_mat, Vector3(0, 0.16, 0), Vector3.ZERO, Vector3.ONE, b)
 		_buoys.append(b)
+	# The mooring line, shown while E's buoy flies: a thin glowing cable
+	# down the right arm from the hand to the buoy (both in arm space).
+	_line = part(box(0.025, 1.0, 0.025), _lamp_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, arm_r)
+	_line.visible = false
 	# Heavy mooring gauntlets and wide boots.
 	for h in [hand_l, hand_r]:
 		part(box(0.2, 0.18, 0.2), mat_trim, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, h)
@@ -91,3 +113,110 @@ func _pose(delta: float) -> void:
 	arm_r.rotation.x -= windup_blend * 1.5 + attack_kick * 0.6
 	arm_l.rotation.x -= windup_blend * 1.1 + attack_kick * 0.4
 	torso.rotation.x += attack_kick * 0.15
+	_buoys[1].position = BUOY_REST + Vector3(0, sin(time * 2.2 + PI) * 0.02, 0)
+	_line.visible = false
+	if cast_pulse <= 0.0:
+		return
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Lock Point: the right gauntlet raised high, then brought down
+			# overhand like a mallet on a stake; the left fist braced at the
+			# hip; the gyro snaps level and stops dead.
+			var up := ease01(t / 0.06)
+			var down := ease01((t - 0.06) / 0.07)
+			_arm(arm_r, Vector3(lerpf(lerpf(-0.6, -2.9, up), -0.75, down), 0.0, -0.12), w)
+			_arm(arm_l, Vector3(0.25, 0.0, 0.45), w)
+			torso.rotation.x += lerpf(-0.15 * up, 0.38, down) * w
+			torso.rotation.y += 0.2 * down * w
+			leg_r.rotation.x -= 0.32 * down * w
+			leg_l.rotation.x += 0.28 * down * w
+			hips.position.y -= 0.05 * down * w
+			_gyro.rotation.x = lerpf(_gyro.rotation.x, 0.0, w)
+			_spin -= rate * delta * down * w
+		"W":
+			# Co-Orbit: the left arm reaches out flat to the ally, palm open,
+			# and the body turns a quarter round after it; the gyro tips up
+			# on edge like an orbit drawn round them both.
+			var reach := ease01(t / 0.08)
+			_arm(arm_l, Vector3(-0.2, 0.0, 1.5), reach * w)
+			_arm(arm_r, Vector3(-1.0, 0.0, 0.45), reach * w)
+			hips.rotation.y += 0.85 * reach * w
+			torso.rotation.z -= 0.14 * reach * w
+			head.rotation.y += 0.4 * reach * w
+			leg_l.rotation.z = 0.14 * reach * w
+			_gyro.rotation.x = lerpf(_gyro.rotation.x, 1.25, reach * w)
+		"E":
+			# Mooring Line: the right arm throws out straight and its
+			# shoulder buoy fires down the arm on a glowing line, then both
+			# gauntlets haul it back in, leaning back on the heels.
+			var throw := ease01(t / 0.06)
+			var out := ease01(t / 0.12)
+			var haul := ease01((t - 0.35) / 0.3)
+			var x := lerpf(-1.6 * throw, -0.75, haul)
+			_arm(arm_r, Vector3(x, 0.0, -0.05), w)
+			_arm(arm_l, Vector3(lerpf(-0.6, -1.0, haul), 0.0, lerpf(0.3, -0.2, haul)), w)
+			torso.rotation.x += lerpf(0.2 * throw, -0.28, haul) * w
+			torso.rotation.y += 0.15 * haul * w
+			leg_l.rotation.x -= 0.32 * haul * w
+			leg_r.rotation.x += 0.22 * haul * w
+			# The buoy runs from the shoulder out past the hand and back.
+			var reach := 1.9 * out * (1.0 - haul) * w
+			var buoy_y := BUOY_REST.y - (ARM_LEN + 0.15) * minf(out * 3.0, 1.0) * w - reach
+			_buoys[1].position = Vector3(0.0, buoy_y, 0.0)
+			var span := -ARM_LEN - buoy_y
+			if span > 0.05:
+				_line.visible = true
+				_line.position = Vector3(0.0, -ARM_LEN - span * 0.5, 0.0)
+				_line.scale = Vector3(1.0, span, 1.0)
+		"R":
+			# Transfer Orbit: drops into a launch crouch with the arms swept
+			# back, the fins snap fully open and the gyro tips up, spinning
+			# hard; head up at where it's going.
+			var crouch := ease01(t / 0.08)
+			var snap_open := ease01(t / 0.12)
+			_arm(arm_l, Vector3(0.75, 0.0, 0.55), crouch * w)
+			_arm(arm_r, Vector3(0.75, 0.0, -0.55), crouch * w)
+			leg_l.rotation.x -= 0.42 * crouch * w
+			leg_r.rotation.x += 0.38 * crouch * w
+			hips.position.y -= 0.12 * crouch * w
+			torso.rotation.x += 0.32 * crouch * w
+			head.rotation.x -= 0.55 * crouch * w
+			for i in _fins.size():
+				var s := -1.0 if i == 0 else 1.0
+				_fins[i].rotation_degrees = _fins[i].rotation_degrees.lerp(Vector3(-40, 0, 85 * s), snap_open * w)
+			_gyro.rotation.x = lerpf(_gyro.rotation.x, 0.9, snap_open * w)
+			_spin += 10.0 * delta * w
+			_gyro_mat.emission_energy_multiplier += 3.0 * w
+	_plant_feet()
+
+
+## Death: the gyro wobbles, slows and slumps down round the waist, and the
+## fins fold flat against the back.
+func _death_extra(d: float) -> void:
+	var slump := ease01((d - 0.2) / 0.5)
+	_death_spin += (1.0 - ease01(d / 0.7)) * 0.15
+	_gyro.rotation = Vector3(0.12 + 0.3 * slump + sin(d * 20.0) * 0.12 * (1.0 - slump), _spin + _death_spin, 0.15 * slump)
+	_gyro.position.y = 0.02 - 0.18 * slump
+	for i in _fins.size():
+		var s := -1.0 if i == 0 else 1.0
+		_fins[i].rotation_degrees = Vector3(-10 + 55 * slump, 0, (8 - 6 * slump) * s)
+
+
+func on_revive() -> void:
+	super.on_revive()
+	_death_spin = 0.0
+	_gyro.position.y = 0.02
+	_gyro.rotation.z = 0.0
+
+
+## Keeps both feet on or above the floor: the legs have no knees, so a
+## crouch has to come from spreading them; this lifts the hips back up by
+## however far the lowest straight leg would reach below the ground.
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+func _leg_reach(leg: Node3D) -> float:
+	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y
