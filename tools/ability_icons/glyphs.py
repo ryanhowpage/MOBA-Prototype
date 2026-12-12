@@ -1956,3 +1956,42 @@ GLYPHS.update({
   + S(f'<path d="{SHIELD}" transform="translate(30,36) scale(0.4) translate(-64,-64)"/>', 3)
   + HALO(100, 42, 14) + DOT(100, 42, 4) + L('<path d="M96,30 L104,22 M106,40 L118,38 M104,52 L112,58"/>', 2.2),
 })
+
+# Hawser: Halcyon mooring rigger. Braided cable and a weighted grapnel head (WHT), cyan glow (ACC).
+def GRAP(cx, cy, r=9):  # the fist-sized weighted cable head, glowing
+    return HALO(cx, cy, r + 8) + S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', 3) + DOT(cx, cy, r * 0.38)
+GLYPHS.update({
+# Tip Weight: a cable ending in a glowing weight, the outer band of its reach ringed.
+"hawser_passive":
+  L('<path d="M34,30 A64,64 0 0 1 98,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M34,50 A44,44 0 0 1 78,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M30,98 Q44,72 70,60"/>', 3, "WHT")
+  + GRAP(76, 56, 10)
+  + L('<path d="M92,36 L98,28 M96,58 L106,60 M84,74 L90,82"/>', 2.4, "WHT"),
+# Whipcrack: the cable lashed out in an arc, cracking at the tip.
+"hawser_q":
+  L('<path d="M18,104 Q24,46 84,30"/>', 4, "WHT")
+  + L('<path d="M30,108 Q44,64 96,52"/>', 2.4, "ACC") + L('<path d="M40,114 Q62,84 104,78"/>', 1.8, "ACC")
+  + F(star(92, 28, 13, 4, 6), "ACC") + DOT(92, 28, 4),
+# Snag: a grapnel hook flying down a line, its cable trailing behind.
+"hawser_w":
+  L('<path d="M14,112 L66,60"/>', 3, "WHT").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="7 4"')
+  + S('<path d="M66,60 L84,42 M84,42 L76,30 M84,42 L98,46 M84,42 L94,28"/>', 5)
+  + L('<path d="M76,30 L70,36 M98,46 L94,52 M94,28 L102,26"/>', 3, "WHT")
+  + HALO(84, 42, 14),
+# Belay: an anchor spiked into the ground with a rope loop through its ring.
+"hawser_e":
+  S('<path d="M60,30 L68,30 L68,92 L60,92 Z"/>', 3)
+  + L('<path d="M34,76 Q40,102 64,104 Q88,102 94,76"/>', 4.5, "WHT")
+  + L('<path d="M28,82 L34,74 L42,80 M100,82 L94,74 L86,80"/>', 3, "WHT")
+  + RING(64, 24, 9, 3.5, "ACC") + L('<path d="M48,46 L80,46"/>', 4, "ACC")
+  + L('<path d="M16,114 L112,114"/>', 2, "ACC"),
+# Hard Over: a cable swirled round in a full turn, two bodies flung off it.
+"hawser_r":
+  HALO(64, 64, 28)
+  + L('<path d="M64,64 m-34,0 a34,34 0 1 1 22,32"/>', 4, "WHT")
+  + arrow(52, 96, 40, 92, 3.5, "WHT", 9)
+  + GRAP(64, 64, 8)
+  + DOT(104, 30, 7, "ACC") + DOT(112, 52, 7, "ACC")
+  + L('<path d="M86,40 L98,33 M92,58 L104,54"/>', 2.4, "ACC"),
+})

@@ -1,0 +1,191 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Whipcrack"
+kind = "whipcrack"
+damage = 65
+damage_per_rank = 35
+bonus_ad_ratio = 0.8
+damage_type = "kinetic"
+cooldown = 7
+cooldown_per_rank = -0.5
+mana_cost = 35
+cast_range = 4.5
+cone_angle = 90
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Snag"
+kind = "snag"
+max_hits = 1
+damage = 50
+damage_per_rank = 30
+bonus_ad_ratio = 0.5
+damage_type = "kinetic"
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 8
+speed = 20
+width = 0.6
+duration = 2
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Belay"
+kind = "belay"
+damage = 0
+damage_per_rank = 0
+bonus_ad_ratio = 0
+damage_type = "kinetic"
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 45
+cast_range = 0
+duration = 3
+damage_cut_pct = 0.2
+radius = 3.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Hard Over"
+kind = "hard_over"
+max_hits = 2
+damage = 150
+damage_per_rank = 75
+bonus_ad_ratio = 0.9
+damage_type = "kinetic"
+cooldown = 100
+cooldown_per_rank = -10
+mana_cost = 100
+cast_range = 4.5
+delay = 0.5
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Tip Weight"
+description = "Hits in the outer meter of cable reach deal 25% bonus damage. Tip hits against Voyagers and large monsters heal 3% max health once per attack or cast."
+trigger = "always"
+effect = "tip_weight"
+amount = 0.25
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Extra Cable"
+ability_mods = {"Q":{"cast_range":0.5},"W":{"cast_range":0.5},"E":{"radius":0.5},"R":{"cast_range":0.5}}
+description = "All cable reaches extend by 0.5 m."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Weighted Tip"
+passive_mods = {"amount":0.1}
+description = "Tip hits deal 35% bonus damage."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Double Snag"
+ability_mods = {"W":{"max_hits":1}}
+description = "Use both Yank and Reel, once each."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Barbed Snag"
+ability_mods = {"W":{"slow_pct":0.3}}
+description = "Snag slows its target by 30%."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Long Belay"
+ability_mods = {"E":{"duration":1.0}}
+description = "Belay lasts four seconds."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Sweep Lash"
+ability_mods = {"E":{"slow_pct":0.15}}
+description = "Belay sweeps slow by 15% for one second."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Three Lines"
+ability_mods = {"R":{"max_hits":1}}
+description = "Hard Over flings up to three Voyagers."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Rope Burn"
+ability_mods = {"R":{"target_max_hp_ratio":0.04}}
+description = "Hard Over also deals 4% of each target’s max health."
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.113725, 0.372549, 0.478431, 1)
+display_name = "Hawser"
+title = "The Mooring Rigger"
+champion_class = "Fighter"
+secondary_class = "Warden"
+faction = "Halcyon"
+color_mark = "peaks"
+lore = "Hawser moored ships at Halcyon's busiest dock for twenty years."
+backstory = "Hawser could drop a grapnel through a cargo ring at forty metres in zero gravity and swing a drifting shuttle back into its berth. When raiders boarded the dock, she reached for the line."
+description = "Strike with the tip of a weighted cable. Snag lets Hawser pull an enemy closer or reel herself toward it. Belay anchors her, and Hard Over flings enemy Voyagers toward her crew."
+max_hp = 620
+hp_per_level = 98
+hp_regen = 1.8
+max_mana = 320
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 62
+ad_per_level = 3.4
+attack_speed = 0.68
+attack_range = 3
+projectile_speed = 0
+armor = 27
+armor_per_level = 4
+energy_resist = 32
+energy_resist_per_level = 1.5
+move_speed = 3.7
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

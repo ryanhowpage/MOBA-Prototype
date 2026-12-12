@@ -366,7 +366,7 @@ func _fill_stats(d: ChampionData) -> void:
 	for c in _stats.get_children():
 		_stats.remove_child(c)
 		c.queue_free()
-	var ranged := "Melee" if d.attack_range < 3.0 else "%s m" % AbilityText._n(d.attack_range)
+	var ranged := "Melee" if d.attack_style() == "Melee" else "%s m" % AbilityText._n(d.attack_range)
 	var pairs := [
 		["Health", str(int(d.max_hp))], ["Mana", str(int(d.max_mana)) if d.max_mana > 0.0 else "None"],
 		["Attack", str(int(d.attack_damage))], ["Range", ranged],

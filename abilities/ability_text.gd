@@ -118,6 +118,21 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Pierces enemies."
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
+		"whipcrack":
+			s = "Lash a 90-degree arc for %s kinetic damage. Tip hits slow by 35%% for one second." % dmg
+		"snag":
+			s = "Hit the first enemy for %s kinetic damage and tether it for two seconds. Recast while moving toward it to Reel, or otherwise to Yank." % dmg
+		"belay":
+			var active := learned if learned != null else a
+			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a 120-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100)]
+			if active.slow_pct > 0.0:
+				s += " Sweep hits slow by %d%% for one second." % roundi(active.slow_pct * 100)
+		"hard_over":
+			var active := learned if learned != null else a
+			s = "After %s s, fling up to %d nearby Voyagers, nearest first, five meters for %s kinetic damage and a one-second stun." % [_n(active.delay), active.max_hits, dmg]
+			if active.target_max_hp_ratio > 0.0:
+				s += " Each target takes additional damage equal to %d%% of its maximum health." % roundi(active.target_max_hp_ratio * 100)
+			s += " A collision adds 100 damage and half a second of stun."
 		"siren_pulse":
 			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
 		"red_light":
@@ -764,7 +779,7 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 		parts.append("Damage grows with %s%% of your max health." % _n(a.max_hp_ratio * 100.0))
 	if _field(a, "ally_pass_shield", 0.0) > 0.0:
 		parts.append("Shields the first ally it passes through for %s." % _ranked(a, "ally_pass_shield", "ally_pass_shield_per_rank", 0))
-	if _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
+	if a.kind not in ["snag", "hard_over"] and _field(a, "max_hits", 0) > 1 and not _field(a, "pierce", false):
 		parts.append("Hits up to %d enemies." % a.max_hits)
 	if _field(a, "wall_speedup", 0.0) > 0.0:
 		parts.append("Hitting an enemy Voyager makes your next wall go up %s s faster." % _n(a.wall_speedup))

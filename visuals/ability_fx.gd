@@ -124,6 +124,8 @@ const MOTIFS := {
 	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
 	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
 	# and floaty, streaming off rather than falling.
+	# Hawser: braided cable links flicked off the line, steel-cyan sparks.
+	"cable": {"tex": "link", "tex2": "slash", "g": Vector3(0, -3, 0), "size": 0.12, "life": 0.55, "speed": 3.6, "spin": true, "damping": 2.0},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 }
 
@@ -236,6 +238,9 @@ static func cast(ev: Dictionary) -> void:
 		return
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
+		return
+	# Hawser's Whipcrack, Belay and Hard Over draw their own (visuals/hawser_fx.gd).
+	if HawserFx.is_hawser(u) and HawserFx.cast(ev, u, rec):
 		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
@@ -479,6 +484,9 @@ static func passive(ev: Dictionary) -> void:
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
 	if not _ok(u):
+		return
+	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.
+	if HawserFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

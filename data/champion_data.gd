@@ -113,7 +113,7 @@ func energy_damage_share() -> float:
 
 
 func attack_style() -> String:
-	return "Melee" if attack_range < 3.0 else "Ranged"
+	return "Melee" if attack_range < 3.0 or (passive != null and passive.effect == "tip_weight") else "Ranged"
 
 
 func class_and_style() -> String:

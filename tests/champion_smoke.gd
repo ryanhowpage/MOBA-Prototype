@@ -464,6 +464,13 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
 		return
+	if pd.effect == "tip_weight":
+		_place(enemy, p.global_position + Vector3.RIGHT * (p.radius + enemy.radius + 2.5))
+		p.hp = p.max_hp * 0.5
+		var hp_before_tip: float = p.hp
+		p._release_attack(enemy)
+		_check(p.hp >= hp_before_tip + p.max_hp * 0.03 - 0.01, label + ": a cable-tip attack heals Hawser")
+		return
 	match pd.trigger:
 		"attack_count":
 			for i in pd.count:
@@ -1257,6 +1264,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	if a.is_burst():
 		_check(p.is_burst_recast(a.key) and p.charges_ready(a.key) == a.charges - 1 and p.cooldowns[a.key] == 0.0, label + ": first charge opens the burst window")
+	elif a.kind == "snag":
+		_check(p.cooldowns.W == 0.0 and p.hawser.snag_in_flight and not p.can_cast("W"), label + ": no second throw while the cooldown is deferred")
 	else:
 		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
 	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
@@ -2029,6 +2038,16 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
 		"redline":
 			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"whipcrack":
+			_check(enemy.hp < hp_before, label + ": cable hits the enemy")
+		"snag":
+			await _wait(0.45)
+			_check(p.hawser.snagged == enemy, label + ": first enemy is snagged")
+		"belay":
+			_check(p.belay_time > 0.0, label + ": anchored")
+		"hard_over":
+			await _wait(1.15)
+			_check(enemy.hp < hp_before, label + ": flung enemy takes landing damage")
 		"siren_pulse":
 			_check(enemy.hp < hp_before and enemy.is_slowed(), label + ": hits and slows the line")
 		"red_light":

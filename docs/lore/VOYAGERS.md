@@ -468,6 +468,20 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Hawser, The Mooring Rigger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Halcyon | Halcyon orbital docks; ties to the Halcyon dock crews | None yet |
+
+**In-game lore:** Hawser moored ships at Halcyon's busiest dock for twenty years.
+
+Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty metres in zero gravity and swing a drifting shuttle back into its berth.
+
+When raiders boarded the dock, she reached for the line.
+
+**Kit:** Tip Weight makes every attack and ability that lands with the outer metre of its reach deal 25% more damage, and tip hits on Voyagers and large monsters heal her. Whipcrack lashes a 4.5 m arc and slows what the tip catches, Snag hooks the first enemy on an 8 m line and lets her Yank them in or Reel herself to them, Belay anchors her so she can't be moved and her attacks sweep, and Hard Over swings up to two enemy Voyagers round her and flings them, harder into walls or each other. Getting inside her reach is the counterplay.
+
 ## Klaxon, The Alarm
 
 | Class | Faction | Base | Bonds |

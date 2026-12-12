@@ -63,7 +63,7 @@ static func build(d: ChampionData, minimum: Vector2, portrait_side: int, show_st
 	# wrap onto two lines when even that is too wide, instead of "The Dron...".
 	name_label.resized.connect(fit_name.bind(name_label, cls))
 	if show_stats:
-		var ranged := "melee" if d.attack_range < 3.0 else "range %.1f" % d.attack_range
+		var ranged := "melee" if d.attack_style() == "Melee" else "range %.1f" % d.attack_range
 		cls.tooltip_text = "%s · %s · %d HP  %d KIN  %s" % [d.class_and_style(), d.faction, int(d.max_hp), int(d.attack_damage), ranged]
 	return card
 

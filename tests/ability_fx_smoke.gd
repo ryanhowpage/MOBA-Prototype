@@ -295,7 +295,10 @@ func _test_champion(d: ChampionData) -> void:
 				enemy.revive_now()
 			AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q)
 		else:
-			p._fire_passive(d.passive, enemy)
+			if d.passive.effect == "tip_weight":
+				HawserKit.tip_effect(p, enemy, false)
+			else:
+				p._fire_passive(d.passive, enemy)
 		if d.passive.effect == "double_shot":
 			_place(enemy, p.global_position + Vector3.RIGHT * 4.0)
 			enemy.hp = enemy.max_hp
