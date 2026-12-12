@@ -176,8 +176,11 @@ Extra matches listen on UDP 7781 through 7796 and exit after five idle minutes.
 They record replays in the usual directory. The default process serves downloads.
 
 Set `MAX_MATCHES` in `/etc/moba/lobby.env` and restart `moba-lobby.service`
-to change the cap. It includes the default match. Start at two until a capacity
-test on that machine supports raising it.
+to change the cap. It includes the default match. The default is one: a 60 Hz
+5v5 match uses about 0.65 to 0.7 of a core, so a 1 vCPU box (LIVE, DEV) holds
+one match cleanly (performance audit, 12/12; the 12/9 figure of 0.34 core per
+match was measured at 30 Hz). Raise it only on a bigger box, after a capacity
+test there at `--tick-rate=60`.
 
 
 During an update, existing players and spectators finish on their current build.

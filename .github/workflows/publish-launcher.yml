@@ -60,7 +60,7 @@ on:
         default: ""
 
 concurrency:
-  group: publish-launcher-${{ inputs.channel || github.event.inputs.channel || github.ref_name }}
+  group: publish-launcher-${{ inputs.channel || github.event.inputs.channel || github.ref_name }}-${{ inputs.ref || github.ref_name }}
   # A newer DEV push replaces a queued or running one (the manifest goes up
   # last, so a cancelled run never leaves a half build). Main never cancels.
   cancel-in-progress: ${{ (inputs.channel || github.event.inputs.channel) != 'main' && github.ref_name != 'main' }}
@@ -205,7 +205,25 @@ jobs:
           echo "Files the import changed (not shipped as code changes):"
           git status --porcelain --untracked-files=no | head -20 || true
           export RELAY_BUILD_COMMIT="$(git rev-parse --short=7 HEAD)"
-          ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --path . --export-release "$PRESET" "$OUT/$EXE" > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          # Shader baking (export preset option) only runs when the editor has a
+          # real RenderingDevice renderer, never under --headless. Try a windowed
+          # D3D12 export first; if it fails or bakes nothing, fall back to the
+          # plain headless export so a publish never breaks over it.
+          godot=~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+          rm -rf .godot/exported/*/shader_baker 2>/dev/null || true
+          baked=false
+          if timeout 1500 "$godot" --path . --rendering-driver d3d12 --export-release "$PRESET" "$OUT/$EXE" > export.log 2>&1 \
+              && test -s "$OUT/$EXE" && ls -d .godot/exported/*/shader_baker/*/* > /dev/null 2>&1; then
+            baked=true
+            echo "Shader baker: baked shaders for $(ls -d .godot/exported/*/shader_baker/*/*)"
+            find .godot/exported/*/shader_baker -type f | wc -l | xargs echo "Shader baker: files"
+          else
+            echo "::warning::Shader baking did not run on this runner (no D3D12 device?); exporting without baked shaders."
+            grep -iE "error|d3d12|vulkan|opengl|renderer" export.log | head -15 || true
+            rm -f "$OUT/$EXE"
+            "$godot" --headless --path . --export-release "$PRESET" "$OUT/$EXE" > export.log 2>&1 || { tail -40 export.log; exit 1; }
+          fi
+          echo "shader_baked=$baked" >> "$GITHUB_STEP_SUMMARY"
           grep -E "^Build info:" export.log || true
           tail -5 export.log
           test -s "$OUT/$EXE"

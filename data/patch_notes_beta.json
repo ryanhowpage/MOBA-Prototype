@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-12","title":"Objectives and bots","notes":[
 			"Tournament referees can now review flagged orders by player and match time from each game on the Referee Desk.",
+			"Tournament referees can now scrub through the full match recording, pan and zoom the replay map, and return to live play during or after a pause.",
 			"Tournament referees can now remake a match or award a win to a team from the spectator screen after confirming their choice.",
 			"DEV access now comes from the DEV Tester role in the Relay Discord. Sign in with Discord in the launcher (1.0.11 or newer) and DEV turns on by itself, with no tester code. The DEV server only seats signed-in DEV Testers, and players without the role are told how to get it. Guests can still play practice and bot games offline.",
 			"Roche's Tidal Tithe heals and shields and Turn The Tide shields now trigger support relics, as do Umbra's and Kessler's self and ally shields.",
