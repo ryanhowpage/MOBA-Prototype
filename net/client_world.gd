@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("geyser"):
+		_apply_geyser(state.geyser)
 	if state.has("hawser"):
 		_apply_hawser(state.hawser)
 	if state.has("zerus_watch"):
@@ -1088,6 +1090,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("geyser"):
+		_apply_geyser(me.geyser)
 	if me.has("hawser"):
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
@@ -1786,6 +1790,15 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_geyser(state: Dictionary) -> void:
+	for id in _units:
+		var c = _units[id]
+		if is_instance_valid(c) and c is Champion and c.geyser != null:
+			var hull: Array = state.hulls.get(id, [0.0, 0.0])
+			c.geyser.mantle_left = hull[0]
+			c.jump_time = hull[1]
 
 
 func _apply_hawser(states: Dictionary) -> void:

@@ -339,7 +339,7 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
@@ -404,7 +404,7 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0:
 		return

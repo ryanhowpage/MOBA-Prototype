@@ -141,7 +141,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		var want := "champions/%s_%s" % [id, Audio.form_slot(p, k.to_lower())]
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
 		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
-		await _wait(0.4)
+		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.4)
 
 
 ## Sends the last Game.fx `kind` event the way the server does and checks the

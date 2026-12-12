@@ -137,4 +137,9 @@ BACK = {
 		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
 		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
+"geyser": dict(
+	base="Drifter ice moon",
+	ties="Drifter settlers",
+	story=["Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.", "He doesn't speak. He just walks where the ground is thin, and the ground does the talking."],
+),
 }

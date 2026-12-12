@@ -7,7 +7,7 @@ extends Node
 ## stun. Prints PASS/FAIL lines; exits 1 on any failure.
 
 ## Voyagers that ship before their pair bonds are designed (bonds go to Ryan for approval).
-const BONDS_PENDING := ["drone_druid", "stowaway", "torque", "klaxon", "hawser"]
+const BONDS_PENDING := ["drone_druid", "stowaway", "torque", "klaxon", "hawser", "geyser"]
 var _failures := 0
 
 

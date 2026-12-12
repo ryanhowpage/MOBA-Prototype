@@ -265,6 +265,8 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
+		return true
 	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
 		if _hawser_decision():
 			return true
@@ -356,6 +358,49 @@ func _minion_aggro_risk() -> bool:
 			if count >= tune.minion_aggro_count:
 				return true
 	return false
+
+
+func _geyser_decision() -> bool:
+	var origin: Vector3 = champ.global_position
+	var foes := []
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and u.targetable and Game.can_see(champ.team, u) and Game.flat_dist(origin, u.global_position) <= champ.abilities.R.cast_range:
+			foes.append(u)
+	var cluster := 0
+	var best_score := 0
+	var aim: Vector3 = enemy.global_position
+	var line_hits := 0
+	var line: Vector3 = aim
+	for u in foes:
+		var count := 0
+		var hits := 0
+		var lead: Vector3 = u.global_position + u.velocity * champ.abilities.Q.delay
+		var end := origin + origin.direction_to(lead) * float(champ.abilities.Q.cast_range)
+		for other in foes:
+			if Game.flat_dist(u.global_position, other.global_position) <= champ.abilities.R.radius:
+				count += 1
+			var predicted: Vector3 = other.global_position + other.velocity * champ.abilities.Q.delay
+			if predicted.distance_to(Geometry3D.get_closest_point_to_segment(predicted, origin, end)) <= champ.abilities.Q.width * 0.5:
+				hits += 1
+		var score := count * 2 + int(u.is_slowed() or u.is_stunned())
+		if score > best_score:
+			best_score = score
+			cluster = count
+			aim = u.global_position
+		if hits > line_hits:
+			line_hits = hits
+			line = lead
+	if cluster >= 2 and champ.cast("R", aim):
+		return true
+	if (Game.flat_dist(origin, enemy.global_position) <= 2 or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", origin):
+		return true
+	if champ.can_cast("E"):
+		if _shot_incoming(5):
+			var dir := origin.direction_to(enemy.global_position)
+			return champ.cast("E", origin + Vector3(-dir.z, 0, dir.x) * float(champ.abilities.E.cast_range))
+		if cluster >= 2 and Game.flat_dist(origin, aim) <= champ.abilities.E.cast_range and not _in_enemy_tower_range(aim, champ.radius):
+			return champ.cast("E", aim)
+	return line_hits > 0 and champ.cast("Q", line)
 
 
 func _hawser_decision() -> bool:
