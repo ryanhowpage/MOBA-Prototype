@@ -29,6 +29,12 @@ var _river_retry_at := {}
 ## chased to that spot instead of the bot walking back to the camp.
 var _koi_seen_at := Vector3.INF
 var _koi_seen_time := -INF
+## Where a Koi seen fleeing will stop: its last seen spot plus the rest of
+## its dash along the river (the scatter cue shows that way). A fish that
+## vanishes mid-flee is searched for there, not where it was last seen.
+var _koi_search_at := Vector3.INF
+## True once the bot has stepped into the brush by the search spot.
+var _koi_brush_checked := false
 ## Level from which it takes the Salvage drones on its own. With an allied
 ## champion at the pit it starts at `drone_level_with_help`.
 @export var drone_level := 9
@@ -77,6 +83,7 @@ var withdrawing := false
 func _retreat() -> void:
 	withdrawing = true
 	_koi_seen_at = Vector3.INF
+	_koi_search_at = Vector3.INF
 	super._retreat()
 
 
@@ -232,6 +239,7 @@ func _river_objective(hp_ratio: float) -> bool:
 			return false
 		_river_target = _safe_koi()
 		_koi_seen_at = Vector3.INF
+		_koi_search_at = Vector3.INF
 		if _river_target == null:
 			return false
 		var travel := _travel_time(_river_target.global_position)
@@ -242,19 +250,49 @@ func _river_objective(hp_ratio: float) -> bool:
 	if fish == null:
 		# A fleeing fish can swim into brush (the river strips by mid). Check
 		# where it vanished before giving up on it.
-		if _koi_seen_at.is_finite() and Game.match_time - _koi_seen_time <= gank_give_up \
-				and Game.flat_dist(champ.global_position, _koi_seen_at) > 1.0:
-			champ.order_move(_koi_seen_at)
+		var goal := _koi_search_at if _koi_search_at.is_finite() else _koi_seen_at
+		var searching := goal.is_finite() and Game.match_time - _koi_seen_time <= gank_give_up
+		if searching and Game.flat_dist(champ.global_position, goal) <= 1.0 and not _koi_brush_checked:
+			# Still hidden where it should be: it sits in brush. Step in.
+			_koi_brush_checked = true
+			var bush := _brush_near(goal)
+			if bush.is_finite():
+				_koi_search_at = bush
+				goal = bush
+		if searching and Game.flat_dist(champ.global_position, goal) > 1.0:
+			champ.order_move(goal)
 		else:
 			_koi_seen_at = Vector3.INF
+			_koi_search_at = Vector3.INF
 			champ.order_move(camp.global_position)
 	else:
 		_koi_seen_at = fish.global_position
 		_koi_seen_time = Game.match_time
+		_koi_search_at = _koi_seen_at
+		_koi_brush_checked = false
+		if fish.brain is PrismKoiBrain and Game.match_time < fish.brain.flee_until:
+			var ahead: float = PrismKoiBrain.FLEE_SPEED * (fish.brain.flee_until - Game.match_time) + 2.0
+			_koi_search_at = camp.clamp_swim_position(_koi_seen_at + PrismKoiBrain.ALONG * fish.brain.direction * ahead, fish.radius) \
+					if camp is PrismKoiCamp else Game.clamp_to_map(_koi_seen_at + PrismKoiBrain.ALONG * fish.brain.direction * ahead)
 		if fish.brain is PrismKoiBrain:
 			_river_deadline = maxf(_river_deadline, fish.brain.last_hit + gank_give_up)
 		_fight_monster(fish)
 	return true
+
+
+## A point inside the brush within `reach` m of `p` (nearest first), or INF.
+func _brush_near(p: Vector3, reach := 4.0) -> Vector3:
+	var blk = Game.vision._blk if Game.vision is Vision else null
+	if blk == null or blk.clouds.is_empty():
+		return Vector3.INF
+	if blk.cloud_at(Vector2(p.x, p.z)) >= 0:
+		return p
+	for r in [1.0, 2.0, 3.0, reach]:
+		for i in 12:
+			var q: Vector3 = p + Vector3(cos(TAU * i / 12.0), 0.0, sin(TAU * i / 12.0)) * r
+			if blk.cloud_at(Vector2(q.x, q.z)) >= 0:
+				return Game.clamp_to_map(q)
+	return Vector3.INF
 
 
 func _leave_river(defer_retry := false) -> void:
@@ -264,6 +302,7 @@ func _leave_river(defer_retry := false) -> void:
 		camp = null
 	_river_target = null
 	_koi_seen_at = Vector3.INF
+	_koi_search_at = Vector3.INF
 
 
 func _koi_due(c: PrismKoiCamp) -> bool:
