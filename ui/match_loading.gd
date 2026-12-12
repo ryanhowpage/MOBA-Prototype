@@ -34,6 +34,15 @@ const MAT_MIXES := [
 	{"unshaded": true, "emission": true},
 	{"cull": BaseMaterial3D.CULL_FRONT, "emission": true},
 	{"alpha_prepass": true},
+	{"unshaded": true, "alpha": true, "add": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true},
+	{"unshaded": true, "alpha": true, "tex": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true},
+	{"unshaded": true, "alpha": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true, "emission": true},
+	{"unshaded": true, "alpha": true, "emission": true},
+	{"unshaded": true, "alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
+	{"emission": true},
+	{"alpha": true, "emission": true},
+	{"alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
+	{"cull": BaseMaterial3D.CULL_DISABLED},
 ]
 var bar := ProgressBar.new()
 var stage := Label.new()
@@ -169,6 +178,11 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(vp, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(vp, mix_material(mix))
+	# Shaders built in code rather than loaded from visuals/shaders/.
+	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		_warm_mesh(vp, mat)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not await step(95, "Preparing Effects"):
 		return false
@@ -207,7 +221,11 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 
 static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
 	var fx := MeshInstance3D.new()
-	fx.mesh = QuadMesh.new()
+	# A sphere shows front and back faces, so CULL_FRONT mixes draw too.
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	fx.mesh = sphere
 	fx.material_override = mat
 	vp.add_child(fx)
 
