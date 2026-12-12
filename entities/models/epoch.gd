@@ -10,7 +10,10 @@ extends ChampionModel
 ##
 ## Clips: idle checks the watch on the back of her glove and taps the core in
 ## time with its pulse; walk swings the tails; the attack is a two-finger
-## flick; Second Hand (Q) is an overhand throw of the long hand; Wind Up (W)
+## flick; Second Hand (Q) reaches back over her shoulder, plucks the long
+## hand off the halo and darts it forward from an upright stance with a
+## flick of the wrist, the other hand on her core (the hand grows back on
+## the dial); Wind Up (W)
 ## turns the key in the air while the halo ratchets one notch; Leap Second (E)
 ## snaps her fingers and freezes mid-step; Midnight (R) raises both arms to
 ## twelve as the halo grows and its hands swing up to meet them over the 1 s
@@ -64,8 +67,7 @@ var _death_hour := 0.0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r"}
-	custom_casts = ["W", "E", "R"]
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.64})
 	lean = 0.08
@@ -261,8 +263,27 @@ func _pose(delta: float) -> void:
 
 	var w := cast_env()
 	var t := cast_t()
+	halo_minute.scale = Vector3.ONE
 	if cast_pulse > 0.0:
 		match cast_key:
+			"Q":
+				# Second Hand: reaches back over the right shoulder to the
+				# halo, plucks the long hand off it and darts it forward at
+				# eye level with a flick of the wrist, standing upright with
+				# the left hand over the core; the hand grows back on the dial.
+				var reach := ease01(t / 0.05)
+				var dart := ease01((t - 0.05) / 0.07)
+				_arm(arm_r, Vector3(lerpf(lerpf(-1.2, -2.95, reach), -1.62, dart), 0.0, lerpf(-0.15, 0.05, dart)), w)
+				hand_r.rotation.x = lerpf(-0.9 * reach, 0.75, dart) * w
+				_arm(arm_l, Vector3(-1.05, 0.0, -0.72), w)
+				torso.rotation.x += 0.1 * dart * w
+				leg_l.rotation.x -= 0.22 * dart * w
+				leg_r.rotation.x += 0.18 * dart * w
+				if head != null:
+					head.rotation.y = lerpf(head.rotation.y, 0.0, w)
+					head.rotation.x = lerpf(head.rotation.x, -0.1 * (1.0 - dart), w)
+				var plucked := ease01((t - 0.04) / 0.04) * (1.0 - ease01((t - 0.45) / 0.4))
+				halo_minute.scale = Vector3(1.0, maxf(1.0 - plucked, 0.02), 1.0)
 			"W":
 				# Turns the brass key in the air, one hard quarter-turn at a
 				# time, while the halo ratchets a notch.

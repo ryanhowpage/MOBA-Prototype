@@ -2,7 +2,15 @@ extends ChampionModel
 ## Shear, Fighter: a lean, forward-leaning figure in a flipped-down welding
 ## mask with a narrow slit, a long plasma saw blade along the extended right
 ## forearm with a hot magenta edge, and sparks trailing behind it. The blade
-## slashes across on an attack and the whole body lunges on a cast.
+## slashes across on an attack, and each ability has its own pose:
+##   Q Spin Cut: drops into a wide crouch and whirls one full turn with the
+##               blade held out flat and low, the free arm tucked in.
+##   W Finishing Cut: the blade raised straight up overhead, gripped at the
+##                    wrist by the free hand, head back, glowing white-hot.
+##   E Cutting Torch Dash: launched forward low and flat, free arm reaching
+##                         ahead and the blade trailing behind like a torch.
+## Items and spells get a short forward lunge. Death: the blade sputters
+## out, the sparks die and the welding mask flips up as Shear falls.
 ##
 ## Molten Breach (R) has its own two-part move: while R is held the body
 ## sinks into a braced crouch, the saw arm cocks back low and shudders, the
@@ -12,6 +20,8 @@ extends ChampionModel
 
 var _blade_mat: StandardMaterial3D
 var _sparks: Array[MeshInstance3D] = []
+var _mask: Node3D
+var _edge: MeshInstance3D
 ## 0..1: how far into the rev crouch, and into the ram, Molten Breach is.
 var _rev := 0.0
 var _ram := 0.0
@@ -21,24 +31,23 @@ var _rev_t := 0.0
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "spin", "W": "uppercut:r", "E": "lunge:r"}
-	custom_casts = ["R"]
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.6})
 	lean = 0.25
 	# Welding mask with a narrow slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, head)
-	part(box(0.24, 0.26, 0.04), mat_trim, Vector3(0, -0.01, 0.14), Vector3(-8, 0, 0), Vector3.ONE, head)
-	part(box(0.16, 0.022, 0.03), mat_core, Vector3(0, 0.03, 0.165), Vector3.ZERO, Vector3.ONE, head)
+	# The mask plate hangs from a hinge at the brow so it can flip up.
+	_mask = pivot(Vector3(0, 0.13, 0.13), head)
+	part(box(0.24, 0.26, 0.04), mat_trim, Vector3(0, -0.14, 0.01), Vector3(-8, 0, 0), Vector3.ONE, _mask)
+	part(box(0.16, 0.022, 0.03), mat_core, Vector3(0, -0.1, 0.035), Vector3.ZERO, Vector3.ONE, _mask)
 	part(box(0.41, 0.04, 0.25), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Saw housing on the forearm and the long plasma blade.
 	part(box(0.16, 0.3, 0.16), mat_trim, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
 	part(box(0.03, 0.95, 0.1), mat_hull, Vector3(-0.07, -0.2, 0.0), Vector3.ZERO, Vector3.ONE, hand_r)
-	part(box(0.035, 0.95, 0.025), _blade_mat, Vector3(-0.07, -0.2, 0.06), Vector3.ZERO, Vector3.ONE, hand_r)
+	_edge = part(box(0.035, 0.95, 0.025), _blade_mat, Vector3(-0.07, -0.2, 0.06), Vector3.ZERO, Vector3.ONE, hand_r)
 	var spark_mat := DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	for i in 5:
 		_sparks.append(part(box(0.03, 0.03, 0.03), spark_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
@@ -47,11 +56,57 @@ func _build() -> void:
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	_track_breach(delta)
-	var lunge := ease01(cast_pulse * 1.5) * (1.0 - _ram)
+	_mask.rotation = Vector3.ZERO
+	_edge.visible = true
+	var own := cast_pulse > 0.0 and (cast_key == "Q" or cast_key == "W" or cast_key == "E")
+	var lunge := 0.0 if own else ease01(cast_pulse * 1.5) * (1.0 - _ram)
 	torso.rotation.x += 0.12 + lunge * 0.25
 	arm_l.rotation = Vector3(-0.3 - step * 0.4, 0, 0.3)
 	arm_r.rotation = Vector3(-1.35 - lunge * 0.2, -0.5 + windup_blend * -0.6 + attack_kick * 1.4, -0.1)
 	var heat := 0.0
+	var trail := 0.0
+	if own:
+		var t := cast_t()
+		var w := cast_env()
+		match cast_key:
+			"Q":
+				# Spin Cut: drops into a wide crouch and whirls one full turn
+				# with the blade held out flat and low, free arm tucked in.
+				var drop := ease01(t / 0.05)
+				hips.rotation.y += TAU * ease01((t - 0.02) / 0.22)
+				leg_l.rotation.z = 0.3 * drop * w
+				leg_r.rotation.z = -0.3 * drop * w
+				hips.position.y -= 0.1 * drop * w
+				torso.rotation.x += 0.25 * drop * w
+				_arm(arm_r, Vector3(-0.55, 0.0, -1.2), drop * w)
+				_arm(arm_l, Vector3(-1.25, 0.0, -0.65), drop * w)
+				heat = 2.0 * w
+				trail = w
+			"W":
+				# Finishing Cut: the blade raised straight up overhead, the
+				# free hand gripping the wrist, head back, white-hot.
+				var up := ease01(t / 0.08)
+				_arm(arm_r, Vector3(-2.95, 0.0, -0.12), up * w)
+				_arm(arm_l, Vector3(-2.6, 0.0, -0.42), up * w)
+				torso.rotation.x -= 0.32 * up * w
+				head.rotation.x -= 0.4 * up * w
+				leg_l.rotation.x -= 0.2 * up * w
+				leg_r.rotation.x += 0.12 * up * w
+				heat = 4.0 * up * w
+			"E":
+				# Cutting Torch Dash: launched forward low and flat, the free
+				# arm reaching ahead and the blade trailing behind like a torch.
+				var go := ease01(t / 0.07)
+				torso.rotation.x += 0.5 * go * w
+				leg_l.rotation.x -= 0.5 * go * w
+				leg_r.rotation.x += 0.62 * go * w
+				hips.position.y -= 0.12 * go * w
+				_arm(arm_l, Vector3(-1.65, 0.0, 0.12), go * w)
+				_arm(arm_r, Vector3(0.95, 0.0, -0.3), go * w)
+				head.rotation.x -= 0.25 * go * w
+				heat = 3.0 * w
+				trail = 1.5 * w
+		_plant_feet()
 	if _rev > 0.0:
 		# Rev: crouch, twist the saw arm back and low, brace with the other.
 		var shake := sin(time * 95.0) * 0.04 * _rev_fill
@@ -74,7 +129,7 @@ func _pose(delta: float) -> void:
 	if not is_inside_tree():
 		return
 	var tip := hand_r.global_position
-	var hot := maxf(_rev * _rev_fill, _ram)
+	var hot := maxf(maxf(_rev * _rev_fill, _ram), trail)
 	for i in _sparks.size():
 		var t := fmod(time * (2.5 + 6.0 * hot) + i * 0.2, 1.0)
 		var s := _sparks[i]
@@ -107,3 +162,24 @@ func _track_breach(delta: float) -> void:
 	_rev = move_toward(_rev, 1.0 if charging else 0.0, delta * (6.0 if charging else 10.0))
 	var ram_on := dashing or (cast_key == "R" and cast_pulse > 0.35)
 	_ram = move_toward(_ram, 1.0 if ram_on else 0.0, delta * (14.0 if ram_on else 4.0))
+
+
+## Death: the blade edge sputters and goes dark, the sparks die off and the
+## welding mask flips up off the face.
+func _death_extra(d: float) -> void:
+	_edge.visible = d < 0.15 or (d < 0.55 and fmod(d * 13.0, 1.0) < 0.5)
+	var flip := ease01((d - 0.2) / 0.3)
+	_mask.rotation = Vector3(-1.4 * flip, 0.0, 0.0)
+	for i in _sparks.size():
+		_sparks[i].scale = Vector3.ONE * maxf(0.0, 1.0 - d * 2.5)
+
+
+## Keeps both feet on or above the floor: the legs have no knees, so a
+## crouch has to come from spreading them; this lifts the hips back up by
+## however far the lowest straight leg would reach below the ground.
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+func _leg_reach(leg: Node3D) -> float:
+	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y

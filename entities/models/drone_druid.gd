@@ -7,11 +7,22 @@ extends ChampionModel
 ## bees for Bramble (melee), long amber wasps for Hornet (ranged), round
 ## copper beetles for Carapace (cannon). Idle: tends the lantern, drones
 ## orbit. Walk: a slow, robed glide with the staff as a walking stick.
-## Attack: a staff flick that throws a drone forward. Q (spawns) plants the
-## staff and kneels as a pod grows; W (buffs) raises the staff, lantern
-## pulsing; E (focus) points the staff at the target; R (Brood Shift) taps
-## the staff on the ground and the drones morph. Death: the drones scatter
-## and he kneels, the lantern going dark.
+## Attack: a staff flick that throws a drone forward. Casts:
+##   Q Brood Shift: twirls the staff like a baton out in front of him, the
+##                  lantern wheeling round, as the drones pull in and morph.
+##   W, by brood: Thornhide hunkers down behind the staff, arms crossed,
+##                the bees clamping tight round his chest; Stinger Frenzy
+##                pumps the staff straight up overhead with the wasps
+##                swarming high; Commandeer levels the staff forward like a
+##                sceptre, free palm raised, the beetles lining up ahead.
+##   E, by brood: Overrun sweeps the staff low across the front, herding,
+##                as the bees dive out ahead; Crossfire flings both arms out
+##                to the sides and the wasps split two and two; Bombard lobs
+##                the staff up and over from behind, the beetles arcing out.
+##   R taps the staff on the ground (lift, then strike down); by brood the
+##     drones dive to the soil (Sprout), climb high (Hornet Nest) or close
+##     into a shell round him (Carapace Hatch).
+## Death: the drones scatter and he kneels, the lantern going dark.
 
 const BROOD_COLORS := [Color("8CFF5A"), Color("FFC23A"), Color("FF8A4A")]
 const MOSS := Color(0.2, 0.33, 0.16)
@@ -32,11 +43,19 @@ var _forms: Array = []          ## [drone][brood] -> Node3D
 var _brood := -1
 var _morph := 0.0               ## 1 right after a brood change, decays to 0.
 var _scatter := 0.0             ## Death: drones fly outward.
+## Cast drone formation, set each frame by _pose: the ring's offset from its
+## rest spot, a radius multiplier, extra spin, and 0..1 for splitting the
+## drones two and two out to the sides (Crossfire).
+var _ring_off := Vector3.ZERO
+var _ring_k := 1.0
+var _ring_spin := 0.0
+var _split := 0.0
+
+const RING_REST := Vector3(0, 1.75, 0)
 
 
 func _build() -> void:
-	custom_casts = ["R"]
-	ability_anims = {"Q": "summon", "W": "raise", "E": "aim"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	var robe_mat := DarkRelay.hull_mat(MOSS)
 	DarkRelay.add_rim(robe_mat, team_color, 0.04, 2.2)
@@ -90,7 +109,7 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		part(cyl(0.04, 0.04, 0.02, 6), DarkRelay.glow_mat(HONEY, 0.9), Vector3(0.14 * side, 0.02, 0.13), Vector3(90, 0, 0), Vector3.ONE, torso)
 	# Drones circling his shoulders.
-	_drone_ring = pivot(Vector3(0, 1.75, 0))
+	_drone_ring = pivot(RING_REST)
 	for i in DRONES:
 		var d := pivot(Vector3.ZERO, _drone_ring)
 		var mat := DarkRelay.glow_mat(BROOD_COLORS[0], 1.6)
@@ -174,6 +193,10 @@ func on_revive() -> void:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
+	_ring_off = Vector3.ZERO
+	_ring_k = 1.0
+	_ring_spin = 0.0
+	_split = 0.0
 	_set_brood(_current_brood())
 	_morph = maxf(_morph - delta * 2.5, 0.0)
 	var run := minf(stride_scale, 1.0)
@@ -212,6 +235,25 @@ func _pose(delta: float) -> void:
 		torso.rotation.x += 0.35 * strike * w
 		torso.rotation.y += -0.3 * lift * w
 		hips.position.y -= 0.1 * strike * w
+		# The drones act out the brood's ultimate.
+		var go := ease01(t / 0.25) * w
+		match _brood:
+			0:
+				_ring_off = Vector3(0.0, -1.35, 0.6) * go
+				_ring_k = 1.0 + 0.6 * go
+			1:
+				_ring_off = Vector3(0.0, 0.85, 0.0) * go
+				_ring_spin = 6.0 * go
+			_:
+				_ring_off = Vector3(0.0, -0.55, 0.0) * go
+				_ring_k = 1.0 - 0.3 * go
+				_ring_spin = 3.0 * go
+	if cast_pulse > 0.0 and cast_key == "Q":
+		_pose_shift()
+	elif cast_pulse > 0.0 and cast_key == "W":
+		_pose_w()
+	elif cast_pulse > 0.0 and cast_key == "E":
+		_pose_e()
 	# Lantern sways under the crook; it flares on casts and brood changes.
 	_lantern.rotation.z = 0.25 * sin(time * 2.1) * (0.3 + run) - 0.3 * run
 	_lantern.rotation.x = 0.15 * sin(time * 1.7)
@@ -220,15 +262,139 @@ func _pose(delta: float) -> void:
 
 
 func _pose_drones(delta: float) -> void:
-	_drone_ring.rotation.y += delta * (1.6 + 1.5 * cast_pulse + 4.0 * _morph)
+	_drone_ring.position = RING_REST + _ring_off
+	_drone_ring.rotation.y += delta * (1.6 + 1.5 * cast_pulse + 4.0 * _morph + _ring_spin) * (1.0 - _split)
 	for i in _drones.size():
 		var a := TAU * i / DRONES
-		var r := 0.45 + 0.08 * sin(time * 1.3 + i) + 0.25 * _morph + 1.6 * _scatter
+		var r := (0.45 + 0.08 * sin(time * 1.3 + i) + 0.25 * _morph) * _ring_k + 1.6 * _scatter
 		var y := 0.06 * sin(time * 3.0 + i * 1.7) - 0.25 * (i % 2) + 0.4 * _scatter * (1.0 if i % 2 == 0 else -0.5)
 		_drones[i].position = Vector3(cos(a) * r, y, sin(a) * r)
+		if _split > 0.0:
+			# Crossfire: two drones out to each side, level with the hands,
+			# undoing the ring's own turn so they stay to his left and right.
+			var side := 1.0 if i < DRONES / 2 else -1.0
+			var to := Vector3(side * (1.0 + 0.15 * (i % 2)), -0.35 + 0.2 * (i % 2), 0.15).rotated(Vector3.UP, -_drone_ring.rotation.y)
+			_drones[i].position = _drones[i].position.lerp(to, _split)
 		# Fly tangent to the ring, with a quick wobble.
 		_drones[i].rotation = Vector3(0.1 * sin(time * 9.0 + i), -a, 0.0)
 		_drones[i].scale = Vector3.ONE * (1.0 - 0.35 * _morph * (1.0 - _morph) * 4.0)
+
+
+## Keeps the staff pointing at `world_pitch` radians from straight up
+## (positive tips it forward), whatever the right arm is doing.
+func _staff_pitch(world_pitch: float) -> void:
+	_staff.rotation = Vector3(world_pitch - arm_r.rotation.x, 0.0, 0.0)
+
+
+## Q Brood Shift: the staff twirled like a baton out in front, the lantern
+## wheeling round; the drones pull in close and spin while they morph.
+func _pose_shift() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	var up := ease01(t / 0.06)
+	_arm(arm_r, Vector3(-1.75, 0.0, 0.05), up * w)
+	_arm(arm_l, Vector3(-1.2, 0.0, -0.35), up * w)
+	var spin := TAU * ease01(t / 0.4)
+	_staff.rotation = _staff.rotation.lerp(Vector3(1.75, 0.0, 0.0), up * w)
+	_staff.rotation.y = spin * w
+	head.rotation.x += 0.2 * up * w
+	torso.rotation.x -= 0.06 * up * w
+	_ring_k = 1.0 - 0.35 * w
+	_ring_spin = 8.0 * w
+
+
+## W, one pose per brood.
+func _pose_w() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	var go := ease01(t / 0.08)
+	var k := go * w
+	match _brood:
+		0:
+			# Thornhide: hunkers behind the staff held upright at his chest,
+			# forearm crossed over it, head down; the bees clamp tight
+			# round his chest.
+			_arm(arm_r, Vector3(-1.05, 0.0, 0.45), k)
+			_arm(arm_l, Vector3(-1.3, 0.0, -0.8), k)
+			_staff.rotation = _staff.rotation.lerp(Vector3(1.0, 0.0, -0.4), k)
+			torso.rotation.x += 0.28 * k
+			head.rotation.x += 0.35 * k
+			leg_l.rotation.z = 0.12 * k
+			leg_r.rotation.z = -0.12 * k
+			_ring_off = Vector3(0.0, -0.5, 0.0) * k
+			_ring_k = 1.0 - 0.4 * k
+		1:
+			# Stinger Frenzy: the staff pumped straight up overhead, the
+			# free fist pumping, the wasps swarming high and fast.
+			var pump := sin(clampf(t / 0.6, 0.0, 1.0) * TAU * 2.0) * 0.2
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-2.75 + pump, 0.0, -0.2), k)
+			_staff_pitch(0.0)
+			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_arm(arm_l, Vector3(-2.2 - pump, 0.0, 0.5), k)
+			head.rotation.x -= 0.4 * k
+			torso.rotation.x -= 0.12 * k
+			_ring_off = Vector3(0.0, 0.55, 0.0) * k
+			_ring_spin = 9.0 * k
+		_:
+			# Commandeer: the staff levelled forward like a sceptre, the free
+			# palm raised; the beetles line up ahead of him.
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.45, 0.0, 0.0), k)
+			_staff_pitch(1.45)
+			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_arm(arm_l, Vector3(-2.0, 0.0, 0.45), k)
+			torso.rotation.x += 0.1 * k
+			leg_l.rotation.x -= 0.25 * k
+			leg_r.rotation.x += 0.2 * k
+			_ring_off = Vector3(0.0, -0.35, 0.75) * k
+			_ring_k = 1.0 - 0.45 * k
+
+
+## E, one pose per brood.
+func _pose_e() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	match _brood:
+		0:
+			# Overrun: the staff swept low across the front, herding, as the
+			# bees dive out ahead and low.
+			var go := ease01(t / 0.06)
+			var sweep := ease01((t - 0.03) / 0.16)
+			var k := go * w
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.0, 0.0, -0.1), k)
+			_staff_pitch(1.75)
+			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			torso.rotation.y += lerpf(0.6, -0.55, sweep) * k
+			torso.rotation.x += 0.22 * k
+			_arm(arm_l, Vector3(-0.6, 0.0, 0.6), k)
+			leg_l.rotation.x -= 0.25 * k
+			leg_r.rotation.x += 0.22 * k
+			_ring_off = Vector3(0.0, -1.0, 0.9) * k
+		1:
+			# Crossfire: both arms flung out to the sides, the staff upright
+			# in the outflung right hand; the wasps split two and two to
+			# either side.
+			var fling := ease01(t / 0.07)
+			var k := fling * w
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.25, 0.0, -1.4), k)
+			_staff.rotation = _staff.rotation.lerp(Vector3(0.25, 0.0, 1.4), k)
+			_arm(arm_l, Vector3(-0.25, 0.0, 1.4), k)
+			torso.rotation.x -= 0.1 * k
+			head.rotation.x -= 0.1 * k
+			_split = k
+		_:
+			# Bombard: the staff lobbed from behind up and over the head,
+			# the beetles arcing out ahead.
+			var back := ease01(t / 0.05)
+			var lob := ease01((t - 0.05) / 0.1)
+			var k := w
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(lerpf(lerpf(-0.3, 0.6, back), -2.35, lob), 0.0, -0.15), k)
+			_staff_pitch(lerpf(-0.5, 0.8, lob))
+			_staff.rotation = Vector3(lerpf(0.2, _staff.rotation.x, k), 0.0, lerpf(0.3, 0.0, k))
+			_arm(arm_l, Vector3(lerpf(-0.6, 0.3, lob), 0.0, 0.3), k)
+			torso.rotation.x += lerpf(-0.2 * back, 0.25, lob) * k
+			leg_l.rotation.x -= 0.25 * lob * k
+			leg_r.rotation.x += 0.22 * lob * k
+			_ring_off = Vector3(0.0, 0.5 * sin(PI * lob), 1.1 * lob) * k
 
 
 func _death_extra(d: float) -> void:
