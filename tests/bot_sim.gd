@@ -19,6 +19,8 @@ extends Node
 ## The summary lists each team's Voyagers under "rosters" (data file names)
 ## and what each one holds at the end under "inventories", which
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
+## Each inventory row also has "buys": [game seconds, item id] for every item
+## that arrived, in order (finished combines included), for item timing stats.
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
@@ -113,6 +115,10 @@ var _tower_deaths := 0
 var _items_path := ""
 var _inv_last := {}
 var _item_events: Array = []
+## Always on: champion instance id -> [[game seconds, item id], ...] for every
+## item that showed up in the inventory (buys and finished combines), in order.
+## Written per Voyager as "buys" under "inventories" (review sheets read it).
+var _buys := {}
 
 
 func _ready() -> void:
@@ -235,8 +241,7 @@ func _start() -> void:
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
-			if _items_path != "":
-				_sample_items()
+			_sample_items()
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
@@ -725,11 +730,18 @@ func _sample_items() -> void:
 		for id in now:
 			for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
 				var it := Shop.get_item(id)
+				if not _buys.has(c.get_instance_id()):
+					_buys[c.get_instance_id()] = []
+				_buys[c.get_instance_id()].append([snappedf(Game.match_time, 0.5), id])
+				if _items_path == "":
+					continue
 				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
 					"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
 					"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
 					"level": c.level, "earned": int(c.stats.gold_earned)})
 		for id in last:
+			if _items_path == "":
+				break
 			for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
 				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
 					"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
@@ -856,6 +868,7 @@ func _inventories() -> Array:
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
 		row["casts"] = u.cast_counts.duplicate()
+		row["buys"] = _buys.get(u.get_instance_id(), [])
 		out[u.team].append(row)
 	return out
 
