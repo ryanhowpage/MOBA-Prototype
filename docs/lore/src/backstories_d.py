@@ -1,6 +1,8 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
+"torque": dict(base="Kestrel mining rig", ties="Kestrel deep-core mining crews.", story=["Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.", "He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him."]),
+"klaxon": dict(base="Kestrel refinery", ties="Kestrel station alarm systems.", story=["Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire, it kept every worker's eyes on it and walked them all to the exits.", "Now it walks into fights the same way and makes sure the enemy only looks at it."]),
 "drone_druid": dict(base="Drifter grove-barges", ties="Tends the war's minion drones.", story=["Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.", 'Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.']),
 "summit": dict(
 	base="Prime Gate",
@@ -126,5 +128,12 @@ BACK = {
 	story=[
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
+	]),
+"stowaway": dict(
+	base="Wherever the freight goes; the Drifter barges carry her without knowing it",
+	ties="The Drifters hire her to get inside places; she has never once paid for passage.",
+	story=[
+		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
+		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
 }

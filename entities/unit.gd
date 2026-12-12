@@ -101,6 +101,10 @@ var stealthed := false
 ## Drogue's Drop is coming down on this unit until this match time (its
 ## warning ring follows it; synced as a status flag).
 var drop_marked_until := 0.0
+## Stowaway's Stow (StowawayKit): the Voyager riding inside this minion, and
+## seconds left on the ride (synced as a status flag: the carrier shimmers).
+var stow_rider = null
+var stow_carry_left := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -159,6 +163,11 @@ var overclock_time := 0.0
 var jam_time := 0.0
 var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
+## Torque's Redline: seconds left of immunity to slows and roots.
+var redline_time := 0.0
+## Torque's Lug Wrench: stun to apply when this unit's drag ends, and who dragged it.
+var wrench_stun := 0.0
+var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
@@ -239,6 +248,8 @@ var flock_stacks := 0
 var flock_time := 0.0
 ## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
 ## on its own while taunt_time lasts.
+var drawn_fire_source = null
+var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
 ## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
@@ -392,6 +403,13 @@ func _simulate(delta: float) -> void:
 func _tick_status(delta: float) -> bool:
 	if not alive:
 		return false
+	if drawn_fire_time > 0.0:
+		var grace_delta := delta
+		if is_instance_valid(drawn_fire_source) and taunt_by == drawn_fire_source and taunt_by.alive:
+			grace_delta = maxf(0.0, delta - taunt_time)
+		drawn_fire_time = maxf(0.0, drawn_fire_time - grace_delta)
+		if drawn_fire_time <= 0.0:
+			drawn_fire_source = null
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -706,12 +724,22 @@ func _release_attack(t) -> void:
 	# The whole attack crits, empowered bonus included. Rolled now so a
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
-	if crit:
+	var forced := _forced_crit_mult(t)
+	if forced > 0.0:
+		crit = true
+		dmg *= maxf(forced, Crits.attack_mult_on(self, t))
+	elif crit:
 		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	_deliver_attack(t, dmg, instant, echoes, empowered, crit)
+
+
+## A guaranteed crit for this attack (its multiplier, spent), or 0 for none
+## (Stowaway's Free Ride).
+func _forced_crit_mult(_t) -> float:
+	return 0.0
 
 
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
@@ -855,6 +883,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = amount
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
+	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
+		# A Truss construct credits its maker, even when the maker is elsewhere.
+		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
+			dmg *= 1.0 + drawn_fire_source.data.passive.amount
+	if self is Champion and self.red_light_time > 0.0:
+		var prevented: float = dmg * self.abilities.W.damage_cut_pct
+		self.red_light_absorbed += prevented
+		dmg -= prevented
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
@@ -1172,7 +1208,7 @@ func is_grounded() -> bool:
 ## blinking, but it can still attack and cast. A longer root replaces a
 ## shorter one. Returns true if it took hold.
 func apply_root(duration: float) -> bool:
-	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
 	_on_rooted()
@@ -1195,7 +1231,7 @@ func apply_knockup(duration: float) -> bool:
 
 
 func is_rooted() -> bool:
-	return root_until > Game.match_time
+	return redline_time <= 0.0 and root_until > Game.match_time
 
 
 ## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
@@ -1298,7 +1334,7 @@ func _tick_leash(delta: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
-	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
 		return
 	var strength := clampf(pct, 0.0, 0.99)
 	var seconds := cc_duration(duration)
@@ -1336,15 +1372,15 @@ func is_stunned() -> bool:
 
 
 func is_slowed() -> bool:
-	return slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis())
+	return redline_time <= 0.0 and (slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis()))
 
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
 	if is_rooted():
 		return 0.0
-	var slow := slow_pct if slow_time > 0.0 else 0.0
-	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
+	var slow := slow_pct if slow_time > 0.0 and redline_time <= 0.0 else 0.0
+	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
@@ -1457,6 +1493,8 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	wrench_stun = 0.0
+	wrench_source = null
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
@@ -1472,6 +1510,12 @@ func _tick_knock(delta: float) -> void:
 	if d <= step:
 		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
 		knocked = false
+		if wrench_stun > 0.0:
+			apply_stun(wrench_stun)
+			if wrench_source != null and wrench_source.get_ref() != null:
+				mark_cc(wrench_source.get_ref(), wrench_stun, true)
+			wrench_stun = 0.0
+			wrench_source = null
 	else:
 		global_position += to / d * step
 
@@ -1550,8 +1594,11 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var d := to.length()
 	if d < 0.001:
 		return
-	var step := minf(d, current_move_speed() * delta)
 	var dir := to / d
+	var speed := current_move_speed()
+	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
+		speed *= 1.0 + self.abilities.W.move_speed_pct
+	var step := minf(d, speed * delta)
 	var next: Vector3 = Game.slide_past_rocks(global_position, global_position + dir * step, radius)
 	# Wedged against a rock (the slide barely moves it): try walking off at
 	# an angle, so it rounds the rock instead of pressing into it.

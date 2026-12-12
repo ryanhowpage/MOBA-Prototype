@@ -307,6 +307,22 @@ extends Resource
 ##             flies out of sight for flight_time while a warning ring follows
 ##             it, then lands on it (or on where it was last seen) for
 ##             `damage` within `radius` (Drop).
+## gut_hook:   two stabs `stab_delay` apart on the enemy nearest the cursor
+##             within cast_range; the second deals slowed_bonus more to a
+##             slowed target; slow_pct > 0 slows on the first stab (Stowaway's
+##             Gut Hook; abilities/stowaway_kit.gd).
+## stow:       hides inside a lane minion (either team, not cannon or super)
+##             within cast_range for `duration` s, moving with it; recast to
+##             hop to another within hop_range (`hops` times) or to leave. If
+##             the minion dies she pops out stunned for stun_duration (Stow).
+## jump_ship:  leaps onto the enemy nearest the cursor within cast_range
+##             (stowed_cast_range from inside a minion) for `damage` and a
+##             silence_duration silence (Jump Ship).
+## breakout:   marks the enemy Voyager nearest the cursor within cast_range for
+##             `duration` s; recast (`bursts` times) to burst out of the minion
+##             within burst_range of it nearest the caster, straight onto it,
+##             for `damage`. A takedown on it refunds mark_takedown_refund of
+##             the cooldown (and gives takedown_camo s of camouflage) (Breakout).
 ## target_shot: a homing shot at the enemy Voyager nearest the cursor within cast_range.
 ## light_delay: marks the enemy Voyager nearest the cursor within cast_range
 ##             for `delay` seconds (a Construct "delay"); then the caster
@@ -362,7 +378,7 @@ extends Resource
 
 @export var key := "Q"
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.
 @export var brood_slot := 0
 @export var brood_health_pct := 0.0
@@ -453,6 +469,7 @@ extends Resource
 @export var inner_radius := 0.0
 @export var warning_lead := 0.0
 @export var land_field_slow := 0.0
+@export var blowout_radius := 0.0
 @export var cone_angle := 60.0
 ## Full width of the center strip, in meters.
 @export var band_width := 0.0
@@ -735,6 +752,7 @@ extends Resource
 ## feedback_damage (+feedback_per_rank) + feedback_ap_ratio x the caster's
 ## Energy as energy damage, at most once per feedback_interval s each.
 @export var decoy_attack_share := 0.0
+@export var pulse_share := 0.0
 @export var taunt_radius := 0.0
 @export var taunt_per_rank := 0.0
 @export var feedback_damage := 0.0
@@ -1179,6 +1197,22 @@ extends Resource
 @export var strike_cut := 0.0
 ## pod_spike: share of the first hit dealt again from behind.
 @export var back_hit_share := 0.0
+@export_group("Stowaway (DEV)")
+## gut_hook: seconds between the two stabs, and the second stab's bonus
+## against a slowed target.
+@export var stab_delay := 0.2
+@export var slowed_bonus := 0.5
+## stow: hops to another minion per Stow, and how far a hop reaches.
+@export var hops := 1
+@export var hop_range := 3.0
+## jump_ship: leap range when cast from inside a minion.
+@export var stowed_cast_range := 5.0
+## breakout: bursts per mark, reach from the minion to the target, takedown
+## refund share and camouflage seconds.
+@export var bursts := 1
+@export var burst_range := 8.0
+@export var mark_takedown_refund := 0.5
+@export var takedown_camo := 0.0
 
 
 ## True for an ability that charges while its key is held (charge_time > 0).
@@ -1232,19 +1266,21 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop"] \
+	return kind in ["stow", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "jump_ship", "all_hands"] \
 		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
 
 
 ## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
-## Orbital Swap): a grounded caster can't recast them.
+## Orbital Swap, Breakout's burst): a grounded caster can't recast them.
+## (Stow's recast is handled in StowawayKit.recast: grounded, it can only
+## leave the minion in place, never hop.)
 func recast_moves_caster() -> bool:
-	return kind in ["engage_dash", "reform", "waypoint", "pet_heel"]
+	return kind in ["engage_dash", "reform", "waypoint", "pet_heel", "breakout"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.

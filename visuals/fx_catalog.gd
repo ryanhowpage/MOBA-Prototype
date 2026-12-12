@@ -70,6 +70,11 @@ const RECIPES := {
 	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
 	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
+	"klaxon:Q": ["CE343C", "FF4B4B", "steam", "rings", "burst", "wave"],
+	"klaxon:W": ["8F1D1D", "FFC04A", "steam", "hex", "ring", ""],
+	"klaxon:E": ["BB2832", "FFE7A3", "steam", "cracks", "wings", ""],
+	"klaxon:R": ["EE3D38", "FF9A50", "steam", "rings", "pillar", ""],
+	"passive:klaxon": ["A5262D", "FF4B4B", "steam", "", "crown", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
 	"drone_druid:R": ["2F6B2A", "B7E04A", "designator", "reticle", "ring", ""],
@@ -93,12 +98,24 @@ const RECIPES := {
 	"passive:payload": ["8A9A5B", "FF3B30", "designator", "", "crown", ""],
 	"passive:payload/paint": ["B0C078", "FF3B30", "designator", "", "ring", ""],
 	"passive:payload/strike": ["E8F0C0", "FF3B30", "designator", "", "nova", ""],
+	"torque:Q": ["7A4A12", "FFB000", "steam", "spokes", "burst", ""],
+	"torque:W": ["AA660F", "FFBA32", "steam", "hex", "ring", ""],
+	"torque:E": ["D78921", "FFDC78", "steam", "cracks", "implode", ""],
+	"torque:R": ["FF9D00", "FFE688", "steam", "spokes", "nova", ""],
+	"passive:torque": ["AB631C", "FFB000", "steam", "", "spiral", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
 	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
 	"drogue:R": ["4A5260", "FF8A3D", "reentry", "sigil", "nova", ""],
 	"passive:drogue": ["5A6474", "FFB070", "reentry", "", "ring", ""],
+	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
+	# hook-knife crescents, hatch slams and bursting crates.
+	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
+	"stowaway:W": ["8A5A9C", "E07BFF", "cargo", "", "implode", ""],
+	"stowaway:E": ["C45BE6", "FFFFFF", "cargo", "", "wings", ""],
+	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "reticle", "nova", ""],
+	"passive:stowaway": ["9A4AB8", "F0A8FF", "cargo", "", "ring", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],

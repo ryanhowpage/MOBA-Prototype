@@ -468,6 +468,20 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Klaxon, The Alarm
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | None yet |
+
+**In-game lore:** Klaxon led every worker out of a burning Kestrel refinery.
+
+Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire, it kept every worker's eyes on it and walked them all to the exits.
+
+Now it walks into fights the same way and makes sure the enemy only looks at it.
+
+**Kit:** Siren Pulse slows a line of enemies, Red Light braces and pays back part of the damage it soaked, All Hands charges and taunts the first enemy Voyager it hits, and Red Alert taunts everyone around it after a short warning. Enemies it taunts take more damage from its allies (Drawn Fire). Stepping out of the Red Alert ring during the warning is the counterplay.
+
 ## Lagrange, The Still Point
 
 | Class | Faction | Base | Bonds |
@@ -834,6 +848,22 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 **Ties:** Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.
 
+## Stowaway, The Hidden Passenger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | None yet |
+
+**In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
+
+Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.
+
+The Drifters don't ask how she gets in. They ask her to get in somewhere for them.
+
+**Kit:** Stow hides her inside a lane minion of either team and rides it toward the enemy. Jump Ship leaps out onto a target and silences it, Gut Hook stabs twice (harder on slowed targets), and Breakout marks an enemy Voyager so she can burst from any minion near it. Free Ride heals her while she rides and makes her first hit after leaving a minion crit. Clearing the wave she hides in is the counterplay.
+
+**Ties:** The Drifters hire her to get inside places; she has never once paid for passage.
+
 ## Strafe, The Double Tap
 
 | Class | Faction | Base | Bonds |
@@ -875,6 +905,20 @@ Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between 
 Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
 
 **Ties:** Story owner to check against canon (draft from the Vela v1 design).
+## Torque, The Drill Rig
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | None yet |
+
+**In-game lore:** Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core.
+
+Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.
+
+He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him.
+
+**Kit:** Flywheel stores part of the damage he takes from enemy Voyagers and towers and adds it to his next Spanner Swing or Lug Wrench. Spanner Swing sweeps a wide arc and slows, Clutch makes him unstoppable for 2 s while he walks in, Lug Wrench drags one enemy behind him and stuns it, and Redline overspins the flywheel so every attack releases a shockwave. Kiting him before he connects is the counterplay.
+
 ## Truss, Field engineer
 
 | Class | Faction | Base | Bonds |
