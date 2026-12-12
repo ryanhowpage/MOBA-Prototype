@@ -689,6 +689,12 @@ func start_server() -> Error:
 	return OK
 
 
+## Starts the idle countdown (--exit-when-idle) over, so time spent warming
+## up maps after the port opened doesn't count as idle.
+func restart_idle_clock() -> void:
+	_occupied_ms = Time.get_ticks_msec()
+
+
 func _read_args() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in args.size():
