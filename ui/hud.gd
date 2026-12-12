@@ -46,6 +46,8 @@ var _help_scroll := ScrollContainer.new()
 var _help: Label
 var _items: InventoryBar
 var _shop: ShopPanel
+## Buy Next button and the quick-buy queue, over the item grid.
+var _quick_buy: QuickBuyBar
 var _talents: TalentPicker
 var _stat_points: StatPointPicker
 ## 5v5: team buff strip (F5..F8) on the left edge.
@@ -246,12 +248,19 @@ func _ready() -> void:
 	_shop.visible = false
 	add_child(_shop)
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
-	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -960, 48, -16, -210)
+	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	get_viewport().size_changed.connect(_fit_shop)
 	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
+	_quick_buy = QuickBuyBar.new()
+	_quick_buy.shop = _shop
+	# The talent and stat pickers sit in the same spot: the strip waits for them.
+	_quick_buy.blockers = [_talents, _stat_points]
+	add_child(_quick_buy)
+	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
+	_anchor(_quick_buy, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y - 6 - QuickBuyBar.HEIGHT, -pw - 8, -8 - grid.y - 6)
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -537,6 +546,12 @@ func _place_feed() -> void:
 ## the chips, down to 440 px (below that it runs past the chips).
 func _fit_shop() -> void:
 	var height := get_viewport().get_visible_rect().size.y
+	# Three catalog columns when they fit beside the rail and details; two on
+	# narrow windows and big UI scales (1280x720 at 130%).
+	var width := get_viewport().get_visible_rect().size.x
+	var cols := 3 if width - 32.0 >= ShopPanel.width_for(3) else 2
+	_shop.set_columns(cols)
+	_shop.offset_left = _shop.offset_right - ShopPanel.width_for(cols)
 	var top := TopBar.bar_size().y + 4.0
 	var room := height - top + _shop.offset_bottom
 	_shop.custom_minimum_size.y = clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
@@ -852,6 +867,8 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	if _quick_buy != null and _quick_buy.mouse_over(m):
+		return true
 	# The corner buttons (Send Note, Controls, Menu).
 	for c in [_note_button, _controls_button, _menu_button]:
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):
