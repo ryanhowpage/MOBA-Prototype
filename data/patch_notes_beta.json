@@ -2,7 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-12","title":"Objectives and bots","notes":[
-			"Fixed: Wing Gust and Leviathan enrage now land on time, shots miss during Dive, and hidden Hauler slams stay in fog. Bots resume fighting outside Wing Gust and Roche skips ineligible Tidebind targets."
+			"Fixed: Wing Gust and Leviathan enrage now land on time, shots miss during Dive, and hidden Hauler slams stay in fog. Bots resume fighting outside Wing Gust and Roche skips ineligible Tidebind targets.",
+			"Fixed the relic picker and shop layout on small screens. Quick Buy now skips owned items and clears pinned parts when their finished item is bought. Buy Next explains when the inventory is full."
 		]},
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Fixed: the DEV server was stuck on an old build since Dec 10 and dropped every player before the lobby. New server builds now open their port before preparing the maps, so the server installs each new build again.",
