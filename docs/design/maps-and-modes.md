@@ -1,0 +1,96 @@
+# Maps And Modes
+
+_Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+
+## Maps and modes
+
+> **Maps and modes.** One client plays every mode. The main menu's **Single
+> Player** button, centered with the others, opens a map dropdown when you
+> click it: **Relay Prime (5v5)**, **The Delta (3v3v3)**, three teams of three
+> on a triangle map, and **The Spire (1v1 to 4v4)**, the small single-lane
+> modes. Picking one opens Voyager select. Voyager select can still switch
+> team size and The Delta. Host game and the lobby pick any of the three maps
+> online (`--map=prime|delta|spire` on the dedicated server). The Delta's
+> build steps all passed their tests:
+>
+> 1. Three teams in the core (`tests/three_teams_core_smoke.tscn`)
+> 2. Triangle map (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
+> 3. Spawning and waves (`tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
+> 4. Objectives (`tests/three_team_objectives_smoke.tscn`)
+> 5. Bots (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
+> 6. UI (`tests/three_team_ui_smoke.tscn`)
+> 7. Online: the dedicated server plays The Delta with three teams
+>    (`tests/delta_online_smoke.tscn`)
+>
+> **How The Delta is won: last team standing.** When a core falls, its team
+> is out: its Voyagers stay dead (they can watch), its towers, gates and
+> minions leave the map, no more waves go down the lanes toward it, and nobody
+> counts it as an enemy. Each Voyager on the team that destroyed the core
+> gets 250 gold. The other two teams play on, and the last team left wins.
+> Bots group on the lane toward the remaining enemy as soon as a team is out,
+> and from then on every wave comes out as super minions, towers, gates
+> and cores take 1.5x damage. Both core towers must fall before their core can be hit,
+> including the tower facing the eliminated team.
+> **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
+> `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
+> shields you give other Voyagers, from abilities and passives, are 20%
+> stronger on The Delta; heals on yourself are not). Other modes use the
+> defaults in `data/mode_rules.gd` (1.0x, no elimination gold, no final-duel
+> boosts). Test:
+> `godot --headless --path . res://tests/delta_elimination_smoke.tscn`.
+>
+> **The Delta's map and objective.** The triangle is about 20% larger than
+> it was (96 m lanes, outer towers 32 m from each base) and has terrain like
+> Relay Prime: solid hull blocks shape each jungle, brush clouds hide you,
+> and a rim plus a walkable outline (`Game.map_bounds`) keeps everyone on the
+> deck. Terrain is laid out once in `data/map/triangle.tres` for one sixth of
+> the map and mirrored and turned, so all three jungles match. There are no
+> Salvage drones, Relay gate or relics on The Delta (`salvage_drones`,
+> `relay_gate` in `delta.tres`); base teleport opens at 11:00 and pool items
+> unlock at 18:00. Lane minions pay 30% more (`minion_gold_mult`) and camps
+> read `data/map/delta_*_camp.tres`. Its objective is the **Reactor** at the
+> center (`entities/capture_reactor.gd`, numbers in `data/reactor_rules.tres`):
+> it opens at 8:00 (every team is warned 45 s before); stand in its ring with no enemy Voyager there for 20 s to
+> capture it (each extra allied Voyager in the ring charges it 25% faster; two teams in it freeze the charge, leaving drains yours) for
+> 150 gold each, 150 pool gold and 4 empowered waves (+50%). Each allied Voyager also earns
+> 1 gold per second, and the team deals 15% more damage to structures, until the Reactor reforms 3 minutes later. Tests: `res://tests/triangle_map_smoke.tscn`,
+> `res://tests/reactor_smoke.tscn`, `res://tests/three_team_objectives_smoke.tscn`.
+
+## 5v5 mode: map and team systems
+
+Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
+
+**Map.** A mirrored square about 139 m across: blue bottom-left, red top-right. Three lanes (top, middle, bottom), each with three towers and a gate per team, then two core towers and the core. Each tower is shielded until the one in front of it falls, and a gate opens once the last tower in front of it falls; destroying it makes the other team's minions on that lane spawn as super minions, and opens the core towers (any one gate is enough). Towers take half damage for the first 6 minutes. Tower shots ramp up on Voyagers (DEV): 150, 210, then 270 from the third shot in a row, kept when the tower switches Voyagers; at full ramp each bolt also splashes half its damage on enemies within 2.5 m. The ramp drops after 2 shots in a row at minions or 5 s without a Voyager shot (`data/tower_rules.tres`; test: `tests/tower_ramp_smoke.tscn`). A river runs corner to corner, with the **Salvage drone** pit on one side and the **Relay gate** pit on the other. On Relay Prime the land camps first appear at 0:30. Each river half has a Prism Koi at 3:15, returning 150 seconds after capture. The killing team gains 30% movement speed inside that half for 30 seconds and a 75-second Wake Beacon. Four jungle quadrants each hold three minor camps and one major camp. The jungle is solid hull blocks cut by corridors 4.5 m wide (half a lane) that open into a clearing around each camp, with entrances from both lanes beside it, the river and the objective pit; anyone can clear them, monsters fight back and walk home if you pull them too far. Bots spread across the lanes, and a bot set to Jungle plays the jungle instead (see below).
+
+**Team gold pool** (team buffs panel on the left, top right corner): whenever a Voyager earns gold, they keep all of it and their team's pool gains an extra 10% on top. It pays for ruin recaptures, team buffs, and for items once your team has unlocked that with Salvage drones.
+
+**G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
+
+- **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Truss's Dug In reduces the gold price and paid channel time by 25% (225 / 338 / 506 gold and a 3-second channel). Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
+- **Salvage drones.** At 6:00 four drones spawn in their pit and fight back as a pack (1600 health, 35 Kinetic and Energy Resist, 60 damage shots). Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 250 gold each and 400 to the pool. The next pack comes 5 minutes after one is taken. The first team to take three can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
+- **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 120 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: your furthest standing tower in each lane, any ruin your team holds, or a beacon. 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
+- **Team buffs.** F5 to F8, or click one in the strip on the left. Each costs 400 (pool gold first, then your own), only one runs per team at a time, and each has its own 3-minute cooldown after it ends. **Overcharge** (F5): +10% attack speed and +10 ability haste for every ally, 60 s. **Shield Lattice** (F6): every ally gets a 150 + 15 per level shield, and your towers and ruins take 25% less damage, 60 s. **Relay Sweep** (F7): the whole map is revealed for 8 s and enemy wards for 60 s. **Reinforced Wave** (F8): your next 3 waves in every lane get +30% health and damage. The strip also shows the enemy's running buff. Bots use them too, from pool gold only.
+- **Relay Leviathan.** At 18:00 the creature appears in the river gate pit. Attack it to start a 90-second fight. Winning participants receive relics, and every allied Voyager receives 100 gold plus 50 for each previous win. From the third win onward, the winner gains 150 seconds of stronger waves and structure damage. The creature reforms after three minutes.
+- **Salvage Hauler.** A team's second drone pack kill unlocks the Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same five-minute timer. Defeat it for 150 gold and 300 XP per allied Voyager and an allied ship that pushes the lane with the most enemy towers for up to two minutes.
+- **Relics.** Each Voyager brings three relics: by default their own class's relic and the next two, or pick three yourself in the "Relics (pick 3)" row on Voyager select (5v5 offline). Winning a gate fight lets you pick one of them (20 s, the first is chosen if time runs out); winning again with the same relic upgrades it, up to tier 3. The relic shows under the team buff strip. **Gravity Anchor** (Engage, active on 8): pull nearby enemies toward you. **Bastion Field** (Warden): when you shield anyone, allies near you get bonus Kinetic Resist. **Resonance Prism** (Enchanter): your heals and shields also give move speed. **Singularity Lens** (Mage): your area abilities slow. **Railcharge** (Marksman): every fifth attack pierces to an enemy behind the target. **Momentum Core** (Fighter): damage taken builds Kinetic. **Hull Plating** (Tank): part of the damage you take comes back as a shield. **Phase Drive** (Assassin): a takedown hides you for a moment. Tier numbers are in each relic's tooltip.
+- **Pair synergies.** Some Voyager pairs on the same team are bonded (shown under the teams on Voyager select, and over your ability bar in a match, lit while active). Sanctuary (Cordon + Lumen): +10 Kinetic Resist while within 6 m. Tailwind (Beepis + Lumen): a little extra move speed all match. Aftershock (Regolith + Flashpoint): Flashpoint's abilities deal 60 + 8 per level extra to a target Regolith stunned, every 8 s. Bonds work in every team size.
+
+
+**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, team buff cost and cooldown, Leviathan timers, rewards and combat), `data/team_buffs/*.tres` (one file per buff), `data/relics/*.tres` (one file per relic, numbers per tier), `data/synergies/*.tres` (one file per bond).
+
+**Jungle bots.** A bot on Jungle routes between camps by how soon it can start each one: the walk, or the wait for the camp to respawn if that is longer, so it heads for a camp that will be up when it gets there. Camps on the enemy's side cost a little extra and open from level 5, or from level 3 when the enemy's top monster farmer is seen elsewhere or dead (counter-jungling). It takes the major camps from level 4 once it reckons it can win the fight alone, and uses their relay cell: it plants a Signal Cell where it is, and takes a Power Cell to the nearest allied tower to overload it (or to the fountain to cash in). It takes the Salvage drones from level 9, or level 6 with an ally at the pit, and picks up the salvage. From level 3 it ganks an enemy Voyager it can see near it when that enemy is hurt or already fighting one of its allies and the fight odds there are good, and gives up after 10 s or at an enemy tower. While it's still too weak for a camp, or nothing respawns soon, it helps the nearest lane. Its thresholds are exports on `core/jungle_ai.gd` and in `data/bot_tuning.tres`.
+
+**Bots as a team.** Bots weigh every fight by *fight odds*: the health and damage of both sides near the spot, towers included (1.0 is even). They trade in lane when the odds are good, go all in on an enemy they expect to kill in a few seconds, stay in a winning fight down to 18% health instead of 30%, and back off when the odds turn. Each bot rolls its own temperament, a little braver or more careful. Each team also makes one call on the neutral objectives (`core/bot_team_plan.gd`): it gathers at the Salvage pit just before the drones spawn (three bots early, the whole team from 14:00; the jungle bot keeps farming until it is time to walk over), gathers for the Relay Leviathan at 18:00, contests the Hauler and escorts or defends its push, and comes to defend a major camp an enemy is taking. When the enemy team shows up at the objective, healthy allies nearby come to help and they fight it out while the odds allow (on The Delta, fight odds count only the team they are fighting, since the third team is as likely to hit either side, and the drone call follows each pack to its pocket); when they are clearly losing there, the team backs off for a moment. All of these numbers live in `data/bot_tuning.tres`.
+
+**Bots pushing and picking fights.** Bots hit enemy towers while two or more of their minions stand in the tower's reach and the tower isn't shooting them (or when they can finish it off), and hit gates and the core whenever the enemy Voyagers there don't outweigh them. They step back out when a tower turns on them. When a team has two more Voyagers alive than the enemy (after a won fight), or from 20:00 whenever the numbers are even, it calls a group push down the lane whose enemy structure is closest, most hurt and has its own wave furthest up; the push ends when the enemy respawns or the team loses the fight there. When two or more enemy Voyagers gather at one of their structures, the nearest bots come to defend it. In fights a bot focuses the enemy Voyager it can kill fastest, favoring one its allies are already hitting and avoiding one under its own tower, steps in for a free hit when an enemy goes for a last hit, and walks out of a fight its side is losing before it gets low. The numbers are under Targeting and Pushing in `data/bot_tuning.tres`.
+
+**The Spire's rules:** The Spire has its own tuning file, `data/modes/spire.tres` (see `data/mode_rules.gd`): shorter respawns (3 s + 1 s per level), a 6 s recall, 100 extra starting gold, bigger minion waves as teams grow (`wave_extra_minions`, `cannon_every_by_size`) and overtime (`overtime_seconds`): from then on every wave is super minions and structures take 50% more damage, plus 25% more each minute (`overtime_ramp_per_minute`), and the kill feed announces it. Test: `godot --headless --path . res://tests/spire_rules_smoke.tscn`.
+
+**The Spire Beacon:** The Spire's capture objective at mid-lane (`data/spire_beacon.tres`, a `ReactorRules` with the "beacon" look; `ModeRules.reactor` in `data/modes/spire.tres`). It opens at 5:00. Hold its ring alone for 15 s to capture it: 100 gold for each Voyager, 2 empowered waves (+30%), and enemies within 14 m are revealed while you hold it. It recharges 2:30 later. Main ticks it, because The Spire has no team systems. `Game.reactor()` returns it, or The Delta's Reactor. Bots group for it through `BotTeamPlan`. Tests: `res://tests/spire_beacon_smoke.tscn`, and online `res://tests/spire_beacon_online_client.tscn` against a `--map=spire` server. Screenshots: `res://tests/spire_beacon_capture.tscn -- <folder>` (needs a display).
+
+**Spire cover and flank camps:** eight cover blocks (`LaneMap.COVER_BLOCKS`, blue's north quarter as `Rect2`s, mirrored by `LaneMap.cover_blocks()`) join the base walls in the map's one `LaneWalls`, so they block walking and sight and units path round their corners. Two flank camps (`data/map/spire_camp.tres`) sit at mid, 13 m either side of the lane. At 3v3 and up, the last bot of each team is a `JungleAI` that farms them (`Main.SPIRE_CAMP_BOT_SIZE`). Test: `res://tests/spire_flanks_smoke.tscn`.
+
+**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta, or `--spire --team-size=N` for The Spire at 1v1 to 4v4, which also reports each team's average level, gold earned and CS) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, structures lost per team, won team fights and how many led to a structure within 90 s, and deaths under enemy towers, plus a `SIM_JSON` line. `--items=path.json` also writes every Voyager's item buys and sells with match time, level and gold. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
+
+**Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (team buffs), `tests/relay_gate_smoke.tscn` (on-map Leviathan, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes), `tests/relay_prime_bounds_smoke.tscn` (movement stays on Relay Prime: walks, dashes, blinks, leaps, knockbacks, every Voyager's abilities, bots; rim wall and Relay floor nodes). Screenshots of the edge and the Relay floor: `godot --path . res://tests/relay_prime_walls_capture.tscn -- <folder>`.

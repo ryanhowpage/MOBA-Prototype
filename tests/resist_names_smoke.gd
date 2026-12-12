@@ -5,12 +5,15 @@ extends Node
 ## never "armor", "magic resist" or a lowercase "energy resist", and "kinetic
 ## pen" instead of "armor pen". Code keeps `armor` and `energy_resist`.
 ## 1. Item tooltips (stat_text) use the new names.
-## 2. Every prose string in data/ (.tres and patch notes) and README.md avoids
+## 2. Every prose string in data/ (.tres and patch notes), README.md and the docs/ guides avoid
 ##    the old names. Item names (Hullplate Armor, Armored Thrusters), physical
 ##    "armor plate" flavor and the rename's own patch note are allowed.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 const ALLOWED := ["Hullplate Armor", "Armored Thrusters", "Armored and Insulated", "Armored to Insulated", "armor plate", "late Armor to"]
+
+## docs/ folders checked like README.md.
+const DOC_DIRS := ["res://docs/guides", "res://docs/ops", "res://docs/design", "res://docs/art-audio"]
 
 var _failures := 0
 
@@ -58,6 +61,12 @@ func _check_text() -> void:
 	print("\n== Data and docs")
 	var files: Array = ["res://README.md", "res://data/patch_notes.json"]
 	_collect("res://data", files)
+	# The player-facing guides that used to live in README.md (lore, the
+	# Unreal handoff and the archive quote code names, so they are left out).
+	for d in DOC_DIRS:
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".md"):
+				files.append(d.path_join(f))
 	var str_re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
 	var bad := 0
 	for path in files:

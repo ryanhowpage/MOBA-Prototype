@@ -120,7 +120,7 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
  <p>The sheet reads the Voyager files themselves, so a new Voyager or a changed number shows up as soon as the data is refreshed. Two ways:</p>
  <ol>
   <li><b>Automatic with each launch:</b> the thread that ships a Voyager to DEV reruns the sheet's data build and republishes it. The source line above shows the DEV commit the sheet was built from.</li>
-  <li><b>Right now, from your PC:</b> pick every file in <code>C:\Users\ryanh\MOBA-prototype\data</code> (Ctrl+A in the picker; add <code>README.md</code> from the folder above for ability summaries). Only Voyager files are read. This browser remembers them until you switch back.</li>
+  <li><b>Right now, from your PC:</b> pick every file in <code>C:\Users\ryanh\MOBA-prototype\data</code> (Ctrl+A in the picker; add <code>docs\design\voyagers-and-match.md</code> for ability summaries). Only Voyager files are read. This browser remembers them until you switch back.</li>
  </ol>
  <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres,.md"><button type="button" class="sm" id="useSnap" hidden>Switch back to the DEV snapshot</button></div>
  <p class="msg" id="fmsg"></p>

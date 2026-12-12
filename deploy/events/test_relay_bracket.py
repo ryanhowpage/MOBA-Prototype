@@ -2,6 +2,8 @@
 import copy
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -164,6 +166,61 @@ class ServiceTest(unittest.TestCase):
                      eliminated_at=None if i==idx else 90+i) for i,t in enumerate(sides)]
         return dict(event_match="cup:"+m["id"], duration_seconds=100, teams=rows, winner=idx,
                     winner_name=rows[idx]["name"], placement=[idx]+[i for i in range(len(rows)) if i!=idx])
+
+    def score_game(self, filename):
+        self.post("import", self.export)
+        self.post("start", {"round": 1})
+        match = next(m for m in self.req("/v1/admin/event")["matches"] if m["id"] == "S1R1A")
+        (self.results / filename).write_text(json.dumps(self.game(match)))
+        self.http.app.scan()
+
+    def test_private_integrity(self):
+        key = "match_a.json"
+        path = "/v1/admin/integrity/" + key
+        self.req(path, key=None, status=401)
+        self.req(path, key="wrong", status=401)
+        self.req(path, status=404)
+        self.score_game(key)
+        self.req(path, status=404)
+        seat = dict(team=0, seat=1, player="Private Name", findings={
+            "fast_target": dict(count=14, examples=[dict(order="attack", match_s=67, visible_ms=23)])})
+        report = dict(version=1, event_match="cup:S1R1A", seats=[seat], replay="private.rrep")
+        file = self.results / ("integrity_" + key)
+        file.write_text(json.dumps(report))
+        self.http.app.scan()
+        self.assertEqual(self.req(path), dict(seats=[seat], skipped_rows=0))
+        self.req(path, key=None, status=401)
+        self.req("/v1/admin/integrity/../" + key, status=404)
+        self.req("/v1/integrity/" + key, key=None, status=404)
+        self.req("/" + file.name, key=None, status=404)
+        self.assertEqual(self.req("/v1/admin/event")["results"], [])
+        for url in ["/v1/event", "/event.js", "/", "/v1/admin/event"]:
+            body = self.req(url, key=None if "admin" not in url else "test-admin", raw=True)
+            self.assertNotIn("Private Name", body)
+            self.assertNotIn("fast_target", body)
+        file.write_text(json.dumps(dict(report, event_match="cup:S1R1B")))
+        self.req(path, status=404)
+        file.write_text("{")
+        self.req(path, status=503)
+        file.write_text(json.dumps(report))
+        self.post("void", {"match":"S1R1A", "game":key})
+        self.req(path, status=404)
+
+    @unittest.skipUnless(os.environ.get("GODOT"), "Set GODOT to run the game-server copy test")
+    def test_server_integrity_copy(self):
+        run = subprocess.run([os.environ["GODOT"], "--headless", "--path", str(HERE.parents[1]),
+                              "res://tests/competition_smoke.tscn", "--", "--emit-test-integrity"],
+                             capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        copies = [json.loads(line.split(" ", 1)[1]) for line in run.stdout.splitlines()
+                  if line.startswith("TEST_INTEGRITY ")]
+        self.assertEqual(len(copies), 1, run.stdout + run.stderr)
+        copy = copies[0]
+        self.score_game(copy["game"])
+        (self.results / copy["file"]).write_text(json.dumps(copy["report"]))
+        seat = self.req("/v1/admin/integrity/" + copy["game"])["seats"][0]
+        self.assertEqual((seat["team"], seat["seat"], seat["player"]), (0, 0, "Test Ref Seat"))
+        self.assertAlmostEqual(seat["findings"]["fogged_target"]["examples"][0]["match_s"], 123.4)
 
     def test_event_day_and_reload(self):
         self.post("import", self.export)
