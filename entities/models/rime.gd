@@ -3,7 +3,18 @@ extends ChampionModel
 ## arm only and a curved cryo-pod lid worn as a shield on the right arm. Pale
 ## ice light glows from the chest seam and eyes, and frost breath trails from
 ## the helmet. The lid bashes on an attack; on a cast the crystals flare and
-## grow.
+## grow. Each spell has its own hand-made pose:
+##   Q Ice Lance: the crystal arm drives straight out like a spear, the lid
+##                arm pulled back, shoulder crystals spiking.
+##   W Cryo Field: head bowed, arms spread low with palms down, and one long
+##                 frost breath billows out and down over the ground.
+##   E Frost Shell: turns side-on behind the cryo-pod lid, swung across his
+##                  front, the crystal arm braced against it.
+##   R Deep Freeze: the crystal arm rises high, then chops down to point at
+##                  the spot as the crystals burst huge and he shivers.
+
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.19
 
 var _lid: Node3D
 var _crystals: Node3D
@@ -13,9 +24,7 @@ var _breath_mat: StandardMaterial3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "throw:r", "W": "plant:l", "E": "guard", "R": "slam"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.45
@@ -45,11 +54,127 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-0.6 - windup_blend * 0.2 - attack_kick * 0.6, 0.6, -0.2)
-	var g := 1.0 + cast_pulse * 0.5
+	_lid.position = Vector3(-0.14, -0.3, 0.12)
+	_lid.rotation = Vector3.ZERO
+	_crystals.rotation = Vector3.ZERO
+	_crystals.position = Vector3(0.3, 0.74, 0)
+	var g := 1.0
+	var glow := 1.0
+	var puff := 0.0
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Ice Lance: the crystal arm drives straight out like a spear, left
+			# shoulder leading, the lid arm pulled back; shoulder crystals spike.
+			var drive := ease01((t - 0.02) / 0.06)
+			_arm(arm_l, Vector3(lerpf(0.3, -1.6, drive), 0.0, -0.08 * drive), ease01(t / 0.02) * w)
+			_arm(arm_r, Vector3(0.4, 0.3, -0.25), drive * w)
+			torso.rotation.y -= 0.45 * drive * w
+			leg_l.rotation.x -= 0.3 * drive * w
+			leg_r.rotation.x += 0.2 * drive * w
+			g += 0.7 * drive * w
+			glow += 3.0 * drive * w
+		"W":
+			# Cryo Field: head bowed, arms spread low with palms down, and one
+			# long frost breath billows out and down over the ground.
+			var bow := ease01(t / 0.08)
+			torso.rotation.x += 0.3 * bow * w
+			head.rotation.x += 0.45 * bow * w
+			_arm(arm_l, Vector3(-0.65, 0.0, 0.7), bow * w)
+			_arm(arm_r, Vector3(-0.65, 0.3, -0.7), bow * w)
+			leg_l.rotation.z = 0.12 * bow * w
+			leg_r.rotation.z = -0.12 * bow * w
+			puff = bow * w
+			g += 0.3 * w
+			glow += 2.0 * w
+		"E":
+			# Frost Shell: turns side-on behind the cryo-pod lid, swung across
+			# his front, with the crystal arm braced against its back.
+			var brace := ease01(t / 0.06)
+			hips.position.y -= 0.02 * brace * w
+			leg_l.rotation.z = 0.15 * brace * w
+			leg_r.rotation.z = -0.15 * brace * w
+			torso.rotation.y += 0.55 * brace * w
+			_arm(arm_r, Vector3(-1.45, 0.0, 0.45), brace * w)
+			_arm(arm_l, Vector3(-1.2, 0.0, -0.55), brace * w)
+			_lid.rotation.y = -0.4 * brace * w
+			_lid.position.y -= 0.12 * brace * w
+			head.rotation.x += 0.15 * brace * w
+			g += 0.3 * w
+			glow += 2.5 * w
+		"R":
+			# Deep Freeze: the crystal arm rises high, then chops down to point
+			# at the spot as the shoulder crystals burst huge and he shivers.
+			var rise := ease01(t / 0.07)
+			var chop := ease01((t - 0.07) / 0.07)
+			var shiver := sin(time * 50.0) * 0.03 * chop * w
+			_arm(arm_l, Vector3(lerpf(-2.9, -1.2, chop) + shiver, 0.0, 0.2), rise * w)
+			_arm(arm_r, Vector3(-0.3, 0.4, -0.9), rise * w)
+			torso.rotation.x += (-0.2 * rise * (1.0 - chop) + 0.25 * chop) * w
+			torso.rotation.z += shiver
+			head.rotation.x += (-0.35 * rise * (1.0 - chop) + 0.2 * chop) * w
+			leg_l.rotation.z = 0.15 * rise * w
+			leg_r.rotation.z = -0.15 * rise * w
+			_crystals.position.x += 0.14 * chop * w
+			# Tipped out from the head so the grown prisms clear it.
+			_crystals.rotation.z = -0.3 * chop * w
+			g += 1.4 * chop * w
+			glow += 5.0 * chop * w
 	_crystals.scale = Vector3.ONE * g
-	_crystal_mat.emission_energy_multiplier = 1.0 + cast_pulse * 1.8
+	_crystal_mat.emission_energy_multiplier = glow
 	for i in _breath.size():
-		var t := fmod(time * 0.6 + i / 3.0, 1.0)
-		_breath[i].position = Vector3(0, -0.05 + t * 0.15, 0.2 + t * 0.35)
-		_breath[i].scale = Vector3.ONE * (0.6 + t * 1.2)
-	_breath_mat.albedo_color.a = 0.4
+		var bt := fmod(time * 0.6 + i / 3.0, 1.0)
+		var rest := Vector3(0, -0.05 + bt * 0.15, 0.2 + bt * 0.35)
+		var gust := Vector3(0.0, -0.1 - 0.25 * i, 0.35 + 0.4 * i)
+		_breath[i].position = rest.lerp(gust, puff)
+		_breath[i].scale = Vector3.ONE * lerpf(0.6 + bt * 1.2, 2.5 + i, puff)
+		_breath[i].visible = true
+	_breath_mat.albedo_color.a = 0.4 + 0.25 * puff
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
+
+
+## Death: the ice crystals crack and shrink away to nothing, and the
+## cryo-pod lid slips off his arm and falls.
+func _death_extra(d: float) -> void:
+	var crack := ease01((d - 0.1) / 0.5)
+	_crystals.scale = Vector3.ONE * maxf(1.0 - crack, 0.01)
+	_crystals.rotation.y = 1.2 * crack
+	var slip := ease01((d - 0.2) / 0.45)
+	_lid.position = Vector3(-0.14 - 0.2 * slip, -0.3 - 0.3 * slip, 0.12 + 0.1 * slip)
+	_lid.rotation = Vector3(0.6 * slip, 0.0, -1.2 * slip)
+	for b in _breath:
+		b.visible = d < 0.3
