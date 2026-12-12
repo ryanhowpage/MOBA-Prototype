@@ -2,17 +2,30 @@ extends ChampionModel
 ## Crucible, Warden: a heavy foundry worker in half-melted furnace plate with
 ## a glowing grill in the chest, crucible-ladle gauntlets still hot, and a
 ## slow ring of violet glass shards orbiting her waist. The ring spins faster
-## and the grill flares on a cast; the ladles glow on a wind-up.
+## and the grill flares on a cast; the ladles glow on a wind-up. Each spell
+## has its own hand-made pose:
+##   Q Ladle Sweep: both ladles locked together and swung flat from her left
+##                  to her right like a shovel, the shoulders turning through
+##                  it, the ring tipping with the swing.
+##   W Forge Ward: cups the left ladle out toward the ally and tips it to pour,
+##                 the right ladle tucked to the grill, the ring lifting to
+##                 her chest.
+##   E Quench: an underhand hurl, the right ladle flung from behind the hip up
+##             past the shoulder as she steps into it, the bowl tipping to
+##             throw its contents.
+##   R Crucible: drops into a wide crouch and slams both ladles down in front
+##               of her; the glass ring falls to the floor and spreads wide
+##               around her as the grill blazes.
+## Death: the glass ring stops, drops and lands tilted on the floor.
 
 var _ring: Node3D
 var _grill_mat: StandardMaterial3D
 var _ladle_mat: StandardMaterial3D
+var _spin := 0.0
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "sweep:r", "W": "bless:l", "E": "throw:r", "R": "plant:r"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.17, "leg_w": 0.21, "torso_w": 0.66, "torso_h": 0.62, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.17, "arm_len": 0.6})
@@ -42,12 +55,105 @@ func _build() -> void:
 		part(prism(0.1, 0.18, 0.1), shard_mat, Vector3(cos(a) * 0.84, 0, sin(a) * 0.84), Vector3(0, -rad_to_deg(a), 0), Vector3.ONE, _ring)
 
 
-func _pose(_delta: float) -> void:
+func _pose(delta: float) -> void:
 	pose_humanoid()
-	var lift := ease01(cast_pulse * 1.3)
-	arm_l.rotation = Vector3(-0.35 - lift * 0.9 - step * 0.2, 0, 0.32)
-	arm_r.rotation = Vector3(-0.35 - lift * 0.9 + step * 0.2 - attack_kick * 0.6, 0, -0.32)
-	_ring.rotation.y = time * (0.6 + cast_pulse * 4.0)
-	_ring.position.y = 1.0 + sin(time * 1.3) * 0.05
+	arm_l.rotation = Vector3(-0.35 - step * 0.2, 0, 0.32)
+	arm_r.rotation = Vector3(-0.35 + step * 0.2 - attack_kick * 0.6, 0, -0.32)
+	hand_l.rotation = Vector3.ZERO
+	hand_r.rotation = Vector3.ZERO
+	_spin += delta * (0.6 + cast_pulse * 4.0)
+	_ring.rotation = Vector3(0, _spin, 0)
+	_ring.position = Vector3(0, 1.0 + sin(time * 1.3) * 0.05, 0)
+	_ring.scale = Vector3.ONE
 	_grill_mat.emission_energy_multiplier = 1.8 + cast_pulse * 3.0
-	_ladle_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + attack_kick * 1.5
+	_ladle_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + attack_kick * 1.5 + cast_pulse * 1.5
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Ladle Sweep: both ladles together, swung flat left to right.
+			var cock := ease01(t / 0.05)
+			var sweep := ease01((t - 0.04) / 0.13)
+			var yaw := lerpf(0.75, -0.8, sweep) * cock
+			torso.rotation.y += yaw * w
+			_arm(arm_l, Vector3(-1.25, 0.0, -0.5), cock * w)
+			_arm(arm_r, Vector3(-1.25, 0.0, 0.25), cock * w)
+			hand_l.rotation.z = -0.5 * cock * w
+			hand_r.rotation.z = 0.5 * cock * w
+			hips.position.y -= 0.08 * cock * w
+			leg_l.rotation.x -= 0.3 * w
+			leg_r.rotation.x += 0.25 * w
+			_ring.rotation.z = -0.35 * sweep * w
+			_ring.rotation.x = 0.15 * sweep * w
+		"W":
+			# Forge Ward: the left ladle held out to the ally and tipped to pour.
+			var reach := ease01(t / 0.09)
+			var pour := ease01((t - 0.08) / 0.12)
+			_arm(arm_l, Vector3(-1.75, 0.0, 0.15), reach * w)
+			hand_l.rotation.z = -1.1 * pour * w
+			_arm(arm_r, Vector3(-1.05, 0.0, 0.62), reach * w)
+			torso.rotation.y -= 0.3 * reach * w
+			torso.rotation.x -= 0.08 * reach * w
+			_ring.position.y = lerpf(_ring.position.y, 1.35, reach * w)
+			_ring.scale = Vector3.ONE * (1.0 - 0.15 * reach * w)
+			_ring.rotation.x = -0.25 * reach * w
+		"E":
+			# Quench: an underhand hurl from behind the hip, stepping in.
+			var back := ease01(t / 0.05)
+			var fling := ease01((t - 0.04) / 0.12)
+			arm_r.rotation = arm_r.rotation.lerp(Vector3(lerpf(0.75, -2.0, fling), 0.0, -0.18), back * w)
+			hand_r.rotation.x = -1.2 * fling * w
+			_arm(arm_l, Vector3(0.35, 0.0, 0.5), back * w)
+			torso.rotation.y += lerpf(-0.35, 0.3, fling) * back * w
+			torso.rotation.x += lerpf(0.2, -0.12, fling) * back * w
+			leg_l.rotation.x -= 0.45 * fling * w
+			leg_r.rotation.x += 0.3 * fling * w
+		"R":
+			# Crucible: wide crouch, both ladles slammed down; the ring hits the floor.
+			var lift := ease01(t / 0.06)
+			var slam := ease01((t - 0.06) / 0.08)
+			var arms := lerpf(-2.7, -0.95, slam) * lift
+			_arm(arm_l, Vector3(arms, 0.0, 0.3), w)
+			_arm(arm_r, Vector3(arms, 0.0, -0.3), w)
+			hips.position.y -= 0.32 * slam * w
+			leg_l.rotation = Vector3(-0.35 * slam * w + leg_l.rotation.x * (1.0 - w), 0, 0.3 * slam * w)
+			leg_r.rotation = Vector3(0.1 * slam * w + leg_r.rotation.x * (1.0 - w), 0, -0.3 * slam * w)
+			torso.rotation.x += (-0.2 * lift * (1.0 - slam) + 0.45 * slam) * w
+			head.rotation.x -= 0.3 * slam * w
+			var drop := ease01((t - 0.1) / 0.12)
+			_ring.position.y = lerpf(_ring.position.y, 0.16, drop * w)
+			_ring.scale = Vector3(1.0 + 0.9 * drop * w, 1.0, 1.0 + 0.9 * drop * w)
+			_grill_mat.emission_energy_multiplier += 3.0 * slam * w
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The ring stops, drops and lands tilted on the floor beside the body
+	# (placed in the champion's frame, so the fall's own tip doesn't sink it).
+	# The body as it falls (its tip and sink, without where it stands).
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var fall := ease01(d / 0.5)
+	var start := body * Transform3D(Basis(Vector3.UP, _spin), Vector3(0, 1.0, 0))
+	var rest := Transform3D(Basis.from_euler(Vector3(0.12, _spin, 0.08)), Vector3(0, 0.14, 0))
+	_ring.transform = body.affine_inverse() * start.interpolate_with(rest, fall)

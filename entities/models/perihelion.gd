@@ -4,6 +4,20 @@ extends ChampionModel
 ## visor and a broken flare halo behind the head. Everything burns brighter
 ## the closer she is to a fight: wind-ups, casts, Heat Flare (the halo spins
 ## up and the back plates vent) and Orbit Lock (the halo locks into a ring).
+## She walks with a long, forward-leaning boxer's stride. Each spell has its
+## own hand-made pose:
+##   Q Swing In: launches in a long low lunge, the right gauntlet driving out
+##               ahead, the left arm flung back and the back plates swept
+##               flat with the speed.
+##   W Heat Flare: claps the gauntlets together in front of her chest, then
+##                 tears them apart wide at shoulder height as the plates
+##                 fan open and the halo flares.
+##   E Aphelion: springs back out, chest leaning away, both legs swinging
+##               forward and the arms shoving down in front as the hips lift.
+##   R Orbit Lock: shoots the left hand out to latch on, then pivots a full
+##                 turn on the spot around it, leaning out with the right
+##                 fist cocked, the halo swelling into a ring.
+## Death: the halo slides down behind her head and the back plates fold shut.
 
 var _hot: StandardMaterial3D
 var _vent: StandardMaterial3D
@@ -12,9 +26,14 @@ var _plates: Array[Node3D] = []
 
 
 func _build() -> void:
-	ability_anims = {"Q": "lunge:r", "W": "power", "E": "leap", "R": "pull:l"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.96, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.54, "torso_h": 0.56, "torso_d": 0.32, "head_r": 0.15, "arm_w": 0.14})
+	# A long, driving stride, leaning in like a boxer closing distance.
+	stride = 0.5
+	foot_lift = 0.09
+	arm_swing = 0.5
+	lean = 0.24
 	_hot = DarkRelay.glow_mat(tint, 2.0)
 	_vent = DarkRelay.glow_mat(tint.lerp(Color("FFF0C8"), 0.5), 1.2)
 	# Cracked visor across the face.
@@ -54,9 +73,99 @@ func _pose(delta: float) -> void:
 	# The halo spins while she burns and locks into a full ring on Orbit Lock.
 	_halo.rotation.z += delta * (6.0 if flaring else 0.4)
 	_halo.scale = Vector3.ONE * (1.0 + cast_pulse * 0.4 + (0.25 if locked else 0.0))
+	_halo.position = Vector3(0, 0.05, -0.16)
 	for i in _plates.size():
 		_plates[i].rotation.x = -(0.5 if flaring else 0.05) - attack_kick * 0.1
 		_plates[i].rotation.z = (i - 1) * (0.35 if flaring else 0.12)
 	# Basic attack: a right gauntlet haymaker, the left guarding the face.
 	arm_r.rotation.x -= windup_blend * 1.4 + attack_kick * 0.6
 	arm_l.rotation.x -= 0.25 + attack_kick * 0.3
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Swing In: a long low lunge, the right gauntlet driving out ahead.
+			var go := ease01(t / 0.1)
+			_arm(arm_r, Vector3(-1.65, 0.0, 0.05), go * w)
+			_arm(arm_l, Vector3(0.95, 0.0, 0.3), go * w)
+			torso.rotation.x += 0.5 * go * w
+			torso.rotation.y += 0.3 * go * w
+			head.rotation.x -= 0.35 * go * w
+			hips.position.y -= 0.22 * go * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
+			for pl in _plates:
+				pl.rotation.x -= 0.9 * go * w
+		"W":
+			# Heat Flare: a clap in front of the chest, then torn apart wide.
+			var clap := ease01(t / 0.07)
+			var tear := ease01((t - 0.09) / 0.1)
+			_arm(arm_l, Vector3(lerpf(-1.4, -1.35, tear), 0.0, lerpf(-0.42, 1.45, tear)), clap * w)
+			_arm(arm_r, Vector3(lerpf(-1.4, -1.35, tear), 0.0, lerpf(0.42, -1.45, tear)), clap * w)
+			torso.rotation.x += (0.15 * clap * (1.0 - tear) - 0.2 * tear) * w
+			head.rotation.x -= 0.3 * tear * w
+			for i in _plates.size():
+				_plates[i].rotation.x -= 0.8 * tear * w
+				_plates[i].rotation.z += (i - 1) * 0.5 * tear * w
+			_halo.scale *= 1.0 + 0.5 * tear * w
+			_hot.emission_energy_multiplier += 3.0 * tear * w
+		"E":
+			# Aphelion: springs back out, legs swinging forward, arms shoving down.
+			var push := ease01(t / 0.1)
+			var hop := sin(PI * clampf(t / 0.6, 0.0, 1.0))
+			torso.rotation.x -= 0.4 * push * w
+			head.rotation.x += 0.25 * push * w
+			_arm(arm_l, Vector3(-0.75, 0.0, 0.35), push * w)
+			_arm(arm_r, Vector3(-0.75, 0.0, -0.35), push * w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.55, push * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.25, push * w)
+			hips.position.y += 0.16 * hop * w
+			hips.position.z -= 0.1 * push * w
+			for pl in _plates:
+				pl.rotation.x += 0.15 * push * w
+		"R":
+			# Orbit Lock: the left hand latches on, then a full turn round it.
+			var latch := ease01(t / 0.09)
+			var turn := ease01((t - 0.12) / 0.45)
+			_arm(arm_l, Vector3(-1.55, 0.0, 0.15), latch * w)
+			_arm(arm_r, Vector3(-2.3, 0.0, -0.55), latch * w)
+			# (Done before the pose fades, so the turn never unwinds.)
+			hips.rotation.y += TAU * turn
+			torso.rotation.z -= 0.28 * latch * w
+			torso.rotation.x += 0.12 * latch * w
+			hips.position.y -= 0.08 * latch * w
+			leg_l.rotation.z = 0.12 * latch * w
+			leg_r.rotation.z = -0.12 * latch * w
+			_halo.scale *= 1.0 + 0.7 * latch * w
+			_halo.rotation.z += delta * 14.0 * w
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The halo slides down behind her head and the plates fold shut.
+	var sag := ease01(d / 0.6)
+	_halo.position = Vector3(0, 0.05 - 0.32 * sag, -0.16 - 0.04 * sag)
+	_halo.scale = Vector3.ONE * (1.0 - 0.3 * sag)
+	for i in _plates.size():
+		_plates[i].rotation = Vector3(0.1 * sag, 0, (i - 1) * 0.12 * (1.0 - sag))
