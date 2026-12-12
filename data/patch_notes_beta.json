@@ -71,6 +71,7 @@
 			"Build creator rows use drawn up, down and remove icons instead of plain ^ v X text.",
 			"The Patch Notes subtitle writes Protocol with a capital P, like the main menu.",
 			"New hand-made cast animations for Glass, Solstice, Photon, Kite and Kessler: each of their Q, W, E and R now has its own pose built around their gear (Glass's knives, Solstice's sun and moon, Photon's mirrors, Kite's drones and Kessler's scrap ring) instead of moves shared with other Voyagers.",
+			"New hand-made cast animations for Hush, Cinder, Comet, Rime and Flashpoint: each of their Q, W, E and R now has its own pose instead of a move shared with other Voyagers, plus a death beat of their own.",
 			"New hand-made cast animations for Sable, Wane, Redshift, Vela and Lodestar: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers.",
 			"Bots now step out of the Relay Leviathan's Wing Gust, Abyssal Dive and Void Slam.",
 			"Meridian bots now blink to an active Waypoint closer to home when retreating if the marker is outside enemy tower range.",
@@ -88,7 +89,8 @@
 			"New: Buy Next. The shop's footer button now buys the next item on your recommended build (or the part of it you can afford) instead of only selecting it, and a Buy Next button sits over your item grid whenever you are at your fountain or dead, so a quick trip home needs no shop window.",
 			"New: quick buy. Pin up to 3 items in the shop (Pin To Quick Buy). Whenever you can shop, their parts are bought for you in order as your gold allows, and the pins show over your item grid (left-click opens one in the shop, right-click unpins it). After you sell or undo, quick buy pauses until you leave the fountain, so it never buys back what you just sold.",
 			"Network protocol 112: update the game and the server together.",
-			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers."
+			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers.",
+			"Bulkhead, Beepis, Truss, Regolith, Lumen, Cadence and Chorus have redone cast animations: each Q, W, E and R pose is bigger and easier to tell apart from the others."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
