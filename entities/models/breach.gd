@@ -2,7 +2,12 @@ extends ChampionModel
 ## Breach, Engage: a huge hunched juggernaut in boarding armor, head sitting
 ## low between massive shoulders, a breaching ram on the left arm ringed with
 ## coral charge rings. The chest vent glows as an attack winds up and blazes
-## on a cast, and the ram punches forward.
+## on a cast. Idle: he rolls the ram arm as its rings ripple. Each spell has
+## its own hand-made pose, all built round the ram: a dropped-shoulder charge
+## with the ram slamming off the forearm (Q Breaching Charge); the ram pounded
+## down into the deck (W Shockwave); braced behind the ram held upright like a
+## bulkhead (E Assault Plating); and a near-flat flying ram punch, the ram
+## jack-hammering (R Hull Breach). On death the ram arm drops dead.
 
 var _ram: Node3D
 var _vent_mat: StandardMaterial3D
@@ -10,9 +15,7 @@ var _ring_mat: StandardMaterial3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "lunge:l", "W": "stomp", "E": "power", "R": "leap"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.9, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.72, "torso_h": 0.6, "torso_d": 0.48, "head_r": 0.15, "arm_w": 0.2, "arm_len": 0.62})
 	stride = 0.45
@@ -40,8 +43,100 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	# The ram arm is carried forward, ready.
-	arm_l.rotation.x = -1.2 - windup_blend * 0.2 - attack_kick * 0.35 - cast_pulse * 0.3
-	_ram.position.z = attack_kick * 0.3 + cast_pulse * 0.25
-	torso.rotation.x += 0.12 + cast_pulse * 0.2
-	_vent_mat.emission_energy_multiplier = 0.8 + windup_blend * 3.0 + cast_pulse * 5.0
-	_ring_mat.emission_energy_multiplier = 1.2 + windup_blend * 2.0 + cast_pulse * 3.0
+	arm_l.rotation.x = -1.2 - windup_blend * 0.2 - attack_kick * 0.35
+	_ram.position = Vector3(0, -0.05, attack_kick * 0.3)
+	_ram.rotation = Vector3.ZERO
+	torso.rotation.x += 0.12
+	var vent := 0.8 + windup_blend * 3.0
+	var rings := 1.2 + windup_blend * 2.0
+	# Idle: every 5 s he works the ram arm in, the ram rocking on his forearm,
+	# and the charge rings pulse up the ram in a ripple.
+	var still := idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var cycle := fmod(time, 5.0)
+	if cycle < 1.4:
+		var k := sin(PI * cycle / 1.4) * still
+		_ram.rotation.x = 0.35 * sin(cycle * 4.5) * k
+		arm_l.rotation.z -= 0.25 * k
+		arm_l.rotation.x -= 0.2 * k
+		torso.rotation.y += 0.12 * k
+		rings += 2.5 * maxf(sin(cycle * 14.0), 0.0) * k
+	if cast_pulse > 0.0:
+		var t := cast_t()
+		var w := cast_env()
+		match cast_key:
+			"Q":
+				# Breaching Charge: drops a shoulder and drives the ram arm out
+				# level, the ram slamming forward off the forearm; the free arm
+				# pumps back.
+				var go := ease01(t / 0.07)
+				var punch := ease01((t - 0.03) / 0.06)
+				torso.rotation.x += 0.4 * go * w
+				torso.rotation.y += 0.3 * go * w
+				hips.position.y -= 0.1 * go * w
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, go * w)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, go * w)
+				_arm(arm_l, Vector3(-1.57, 0.0, -0.15), go * w)
+				_arm(arm_r, Vector3(0.7, 0.0, -0.2), go * w)
+				_ram.rotation.x = PI * 0.5 * go * w
+				_ram.position = _ram.position.lerp(Vector3(0.0, -0.4, 0.0), punch * w)
+				vent += 4.0 * w
+				rings += 4.0 * punch * w
+			"W":
+				# Shockwave: pounds the ram straight down into the deck at his
+				# feet, hunched over it, the vent blasting.
+				var lift := ease01(t / 0.05)
+				var pound := ease01((t - 0.05) / 0.06)
+				hips.position.y -= 0.16 * pound * w
+				torso.rotation.x += (0.5 * pound - 0.15 * lift * (1.0 - pound)) * w
+				leg_l.rotation.z = 0.15 * pound * w
+				leg_r.rotation.z = -0.15 * pound * w
+				_arm(arm_l, Vector3(lerpf(-2.2, -0.45, pound), 0.0, -0.1), lift * w)
+				_arm(arm_r, Vector3(-0.3, 0.0, -0.6), lift * w)
+				_ram.rotation.x = lerpf(0.0, PI * 0.5, pound) * w
+				vent += 6.0 * pound * w
+				rings += 3.0 * w
+			"E":
+				# Assault Plating: braces behind the ram held upright before his
+				# chest like a bulkhead, right fist pressed to it, chest vent
+				# blazing.
+				var brace := ease01(t / 0.08)
+				hips.position.y -= 0.08 * brace * w
+				leg_l.rotation.x -= 0.25 * brace * w
+				leg_r.rotation.x += 0.2 * brace * w
+				_arm(arm_l, Vector3(-1.25, 0.0, -0.55), brace * w)
+				_arm(arm_r, Vector3(-1.2, 0.0, 0.6), brace * w)
+				torso.rotation.x -= 0.1 * brace * w
+				head.rotation.x += 0.15 * brace * w
+				_ram.rotation.x = -0.35 * brace * w
+				vent += 7.0 * brace * w
+				rings += 2.0 * w
+			"R":
+				# Hull Breach: a coiled crouch, then he flies ram-first nearly
+				# flat, legs trailing, the ram jack-hammering out and back as he
+				# punches through, rings blazing.
+				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.05))
+				var fly := ease01((t - 0.05) / 0.08)
+				var hammer := maxf(sin(time * 28.0), 0.0) * fly
+				hips.position.y += (0.22 * fly - 0.2 * coil) * w
+				torso.rotation.x += (0.85 * fly + 0.3 * coil) * w
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.55, fly * w)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, fly * w)
+				_arm(arm_l, Vector3(-2.3, 0.0, -0.1), fly * w)
+				_arm(arm_r, Vector3(0.9, 0.0, -0.3), fly * w)
+				head.rotation.x -= 0.6 * fly * w
+				_ram.rotation.x = PI * 0.5 * fly * w
+				_ram.position = _ram.position.lerp(Vector3(0.0, -0.25 - 0.3 * hammer, 0.0), fly * w)
+				vent += 8.0 * w
+				rings += 6.0 * w
+	_vent_mat.emission_energy_multiplier = vent
+	_ring_mat.emission_energy_multiplier = rings
+
+
+## Death: the ram arm drops dead, the ram slipping off the forearm, and its
+## charge rings sputter out.
+func _death_extra(d: float) -> void:
+	var drop := ease01((d - 0.1) / 0.4)
+	arm_l.rotation.x = lerpf(arm_l.rotation.x, 0.2, drop)
+	_ram.position = Vector3(0.0, -0.05 - 0.25 * drop, 0.0)
+	_ram.rotation = Vector3(0.9 * drop, 0.0, 0.0)
+	_ring_mat.emission_energy_multiplier = 4.0 * float(fmod(d * 9.0, 1.0) < 0.3) * (1.0 - drop)

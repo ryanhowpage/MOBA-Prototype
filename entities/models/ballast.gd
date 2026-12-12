@@ -2,16 +2,21 @@ extends ChampionModel
 ## Ballast, Tank: a broad hauler in an exo-frame with a full cargo container
 ## strapped to its back, towering over its small head. Olive load lights run
 ## along the container's edges and flash on a cast; attacks are a heavy
-## right-hand shove.
+## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
+## has its own hand-made pose, all built round the container: a head-down
+## sled-push drive (Q Heave); hunkered under it, fists on the straps (W
+## Ballast Plating); dropping it on the deck behind him with a thud (E Dead
+## Weight); and heaving it overhead, hurling it ahead and charging after it
+## (R Jettison). On death the container slides off and tips over.
 
 var _crate: Node3D
 var _load_mat: StandardMaterial3D
+## Where the container rides on his back (torso space).
+const CRATE_AT := Vector3(0, 0.95, -0.5)
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "lunge:r", "W": "guard", "E": "slam", "R": "leap"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.7, "torso_h": 0.55, "torso_d": 0.4, "head_r": 0.13, "arm_w": 0.17, "arm_len": 0.6})
 	stride = 0.4
@@ -46,8 +51,99 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation.x += -windup_blend * 0.5 - attack_kick * 1.3
-	_crate.rotation.x = -move_blend * 0.08 + sin(gait_phase * 2.0) * stride_scale * 0.03
-	var heave := ease01(cast_pulse * 2.0 - 0.6)
-	_crate.position.y = 0.95 + heave * 0.12
-	torso.rotation.x += heave * 0.15
-	_load_mat.emission_energy_multiplier = 1.0 + cast_pulse * 4.0
+	_crate.position = CRATE_AT
+	_crate.rotation = Vector3(-move_blend * 0.08 + sin(gait_phase * 2.0) * stride_scale * 0.03, 0.0, 0.0)
+	var lights := 1.0
+	# Idle: every 6 s he hitches the container higher with a shrug and
+	# settles it back down with a little sway.
+	var still := idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var cycle := fmod(time, 6.0)
+	if cycle < 1.2:
+		var k := sin(PI * cycle / 1.2) * still
+		_crate.position.y += 0.08 * k
+		_crate.rotation.z = sin(cycle * 9.0) * 0.04 * k
+		arm_l.rotation.x -= 0.35 * k
+		arm_r.rotation.x -= 0.35 * k
+		hips.position.y += 0.02 * k
+	if cast_pulse > 0.0:
+		lights = _cast_pose()
+	_load_mat.emission_energy_multiplier = lights
+
+
+## The ability poses, over the walk and idle. The container hangs off the
+## torso; returns the load-light glow.
+func _cast_pose() -> float:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Heave: drives off head-down in a long stride, both fists low
+			# and forward like a sled push, the container pitching forward.
+			var go := ease01(t / 0.08)
+			torso.rotation.x += 0.6 * go * w
+			hips.position.y -= 0.1 * go * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
+			_arm(arm_l, Vector3(-1.0, 0.0, -0.2), go * w)
+			_arm(arm_r, Vector3(-1.0, 0.0, 0.2), go * w)
+			head.rotation.x -= 0.45 * go * w
+			_crate.rotation.x += 0.3 * go * w
+			_crate.position.z += 0.1 * go * w
+			return 1.0 + 3.0 * w
+		"W":
+			# Ballast Plating: hunkers down under the load, fists clamped on
+			# the straps at his chest, head ducked; the container sinks onto
+			# his shoulders and every load light flares.
+			var hunker := ease01(t / 0.1)
+			hips.position.y -= 0.14 * hunker * w
+			leg_l.rotation.x -= 0.3 * hunker * w
+			leg_r.rotation.x += 0.2 * hunker * w
+			leg_l.rotation.z = 0.12 * hunker * w
+			leg_r.rotation.z = -0.12 * hunker * w
+			torso.rotation.x += 0.35 * hunker * w
+			_arm(arm_l, Vector3(-1.0, 0.0, -0.7), hunker * w)
+			_arm(arm_r, Vector3(-1.0, 0.0, 0.7), hunker * w)
+			head.rotation.x += 0.3 * hunker * w
+			_crate.position = CRATE_AT.lerp(Vector3(0.0, 0.82, -0.38), hunker * w)
+			return 1.0 + 7.0 * hunker * w
+		"E":
+			# Dead Weight: squats and drops the container off his back onto
+			# the deck behind him with a thud, arms thrown out wide.
+			var drop := ease01(t / 0.1)
+			var thud := sin(PI * clampf((t - 0.08) / 0.12, 0.0, 1.0))
+			hips.position.y -= (0.2 * drop + 0.04 * thud) * w
+			leg_l.rotation.z = 0.2 * drop * w
+			leg_r.rotation.z = -0.2 * drop * w
+			torso.rotation.x -= 0.1 * drop * w
+			_arm(arm_l, Vector3(-0.5, 0.0, 1.15), drop * w)
+			_arm(arm_r, Vector3(-0.5, 0.0, -1.15), drop * w)
+			_crate.position = CRATE_AT.lerp(Vector3(0.0, -0.05, -0.75), drop * w)
+			_crate.rotation.x -= 0.15 * thud * w
+			return 1.0 + 4.0 * thud * w + 1.0 * w
+		"R":
+			# Jettison: heaves the whole container up over his head and
+			# hurls it out ahead, then charges after it head-down.
+			var heave := ease01(t / 0.07)
+			var hurl := ease01((t - 0.07) / 0.08)
+			var charge := ease01((t - 0.15) / 0.15)
+			_arm(arm_l, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, 0.25), w)
+			_arm(arm_r, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, -0.25), w)
+			torso.rotation.x += (-0.25 * heave * (1.0 - hurl) + 0.3 * hurl + 0.25 * charge) * w
+			hips.position.y -= 0.08 * hurl * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, charge * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, charge * w)
+			head.rotation.x -= 0.3 * charge * w
+			var over := CRATE_AT.lerp(Vector3(0.0, 1.65, 0.0), heave)
+			_crate.position = CRATE_AT.lerp(over.lerp(Vector3(0.0, 1.0, 2.6), hurl), w)
+			_crate.rotation.x = lerpf(_crate.rotation.x, -1.2 * heave - 1.6 * hurl, w)
+			return 1.0 + 6.0 * w
+	return 1.0
+
+
+## Death: the straps give and the container slides off his back and tips
+## over behind him, its load lights dying.
+func _death_extra(d: float) -> void:
+	var slide := ease01((d - 0.15) / 0.5)
+	_crate.position = CRATE_AT + Vector3(0.0, -0.75 * slide, -0.35 * slide)
+	_crate.rotation = Vector3(-0.9 * slide, 0.0, 0.3 * slide)
+	_load_mat.emission_energy_multiplier = 3.0 * float(fmod(d * 10.0, 1.0) < 0.5) * (1.0 - slide)
