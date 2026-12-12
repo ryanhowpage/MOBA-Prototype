@@ -18,6 +18,9 @@ extends ChampionModel
 ## Death: the gyro wobbles, slows and slumps down round the waist, and the
 ## fins fold flat.
 
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.2
+
 var _gyro: Node3D
 var _gyro_mat: StandardMaterial3D
 var _fins: Array[Node3D] = []
@@ -219,5 +222,14 @@ func _plant_feet() -> void:
 	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
 
 
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
 func _leg_reach(leg: Node3D) -> float:
-	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y
