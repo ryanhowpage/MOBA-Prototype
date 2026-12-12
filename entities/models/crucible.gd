@@ -18,6 +18,9 @@ extends ChampionModel
 ##               around her as the grill blazes.
 ## Death: the glass ring stops, drops and lands tilted on the floor.
 
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.21
+
 var _ring: Node3D
 var _grill_mat: StandardMaterial3D
 var _ladle_mat: StandardMaterial3D
@@ -125,7 +128,7 @@ func _pose(delta: float) -> void:
 			leg_r.rotation = Vector3(0.1 * slam * w + leg_r.rotation.x * (1.0 - w), 0, -0.3 * slam * w)
 			torso.rotation.x += (-0.2 * lift * (1.0 - slam) + 0.45 * slam) * w
 			head.rotation.x -= 0.3 * slam * w
-			var drop := ease01((t - 0.1) / 0.12)
+			var drop := ease01((t - 0.08) / 0.1)
 			_ring.position.y = lerpf(_ring.position.y, 0.16, drop * w)
 			_ring.scale = Vector3(1.0 + 0.9 * drop * w, 1.0, 1.0 + 0.9 * drop * w)
 			_grill_mat.emission_energy_multiplier += 3.0 * slam * w
@@ -141,16 +144,27 @@ func _feet_on_floor() -> void:
 
 
 func _foot_fit(leg: Node3D) -> void:
-	var reach := hip_height * cos(leg.rotation.z)
-	if reach <= 0.0:
-		return
-	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
-	# A few passes, since the tilted sole needs more room the further it swings.
-	for i in 3:
-		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
-		if room >= reach * cos(leg.rotation.x):
+	# The sole's four corners (from ChampionModel.humanoid: toe 1.25, heel
+	# 0.55 and half width 0.525 leg widths) must stay above the floor; if
+	# one would dip below, the leg swings further the way it already leans
+	# (back when straight) until the whole sole clears.
+	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
 			return
-		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole, in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
 
 
 func _death_extra(d: float) -> void:
