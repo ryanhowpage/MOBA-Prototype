@@ -6,8 +6,8 @@ extends ChampionModel
 ## winds up. Each spell has its own hand-made pose:
 ##   Q Peck Swarm: a crouched "go" command, left hand on her knee, right arm
 ##                 thrust straight at the target, the shells pushing off her.
-##   W Scatter: a star jump, arms and legs flung wide, head back, every shell
-##              blown far off her body.
+##   W Scatter: a sideways break, the body thrown over to her left, both arms
+##              flung out flat to that side, every shell blown far off.
 ##   E Reform: curled tight into a crouch, arms wrapped in, head down, the
 ##             shells snapping back flat.
 ##   R Flock Strike: a deep side-on lunge, arms flung straight out in one line
@@ -78,7 +78,7 @@ func _pose(_delta: float) -> void:
 			# Peck Swarm: a crouched "go" command, left hand on her knee,
 			# right arm thrust straight at the target; the shells push off.
 			var go := ease01(t / 0.08)
-			hips.position.y -= 0.15 * go * w
+			hips.position.y -= 0.07 * go * w
 			torso.rotation.x += 0.35 * go * w
 			head.rotation.x -= 0.25 * go * w
 			leg_l.rotation.x -= 0.4 * go * w
@@ -88,23 +88,25 @@ func _pose(_delta: float) -> void:
 			lift = 0.1 * go * w
 			eye += 3.0 * w
 		"W":
-			# Scatter: a star jump, arms and legs flung wide, head back; every
-			# shell blown far off her body.
+			# Scatter: a sideways break, the body thrown over to her left,
+			# both arms flung out flat to that side, the right leg kicked out
+			# the other way and the head ducked; every shell blown far off.
 			var burst := ease01(t / 0.08)
-			hips.position.y += 0.14 * burst * w
-			leg_l.rotation.z = 0.35 * burst * w
-			leg_r.rotation.z = -0.35 * burst * w
-			_arm(arm_l, Vector3(-2.5, 0.0, 0.75), burst * w)
-			_arm(arm_r, Vector3(-2.5, 0.0, -0.75), burst * w)
-			torso.rotation.x -= 0.15 * burst * w
-			head.rotation.x -= 0.3 * burst * w
+			torso.rotation.z += 0.5 * burst * w
+			torso.rotation.y += 0.3 * burst * w
+			hips.position.x += 0.08 * burst * w
+			leg_r.rotation.z = -0.45 * burst * w
+			leg_l.rotation.z = 0.05 * burst * w
+			_arm(arm_l, Vector3(-0.2, 0.0, 1.5), burst * w)
+			_arm(arm_r, Vector3(-1.3, 0.0, 1.0), burst * w)
+			head.rotation.x += 0.25 * burst * w
 			lift = 0.17 * burst * w
 			eye += 4.0 * w
 		"E":
 			# Reform: curled tight into a crouch, arms wrapped in, head down,
 			# the shells snapping back flat against her.
 			var curl := ease01(t / 0.08)
-			hips.position.y -= 0.3 * curl * w
+			hips.position.y -= 0.1 * curl * w
 			torso.rotation.x += 0.65 * curl * w
 			head.rotation.x += 0.4 * curl * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, curl * w)
@@ -120,7 +122,7 @@ func _pose(_delta: float) -> void:
 			# back through the turned body; blades at full length, the shells
 			# lifted off in a cloud and every eye blazing.
 			var strike := ease01(t / 0.1)
-			hips.position.y -= 0.25 * strike * w
+			hips.position.y -= 0.09 * strike * w
 			hips.rotation.y += 0.3 * strike * w
 			torso.rotation.y += 1.0 * strike * w
 			torso.rotation.x += 0.15 * strike * w

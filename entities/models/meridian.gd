@@ -95,9 +95,9 @@ func _pose(_delta: float) -> void:
 				var drag := ease01(t / 0.35)
 				var dip := ease01(t / 0.08)
 				_arm(arm_r, Vector3(-0.9, lerpf(0.55, -0.55, drag), 0.0), dip * w)
-				_staff.rotation = Vector3(lerpf(_staff.rotation.x, 2.9, dip * w), 0.0, 0.0)
+				_staff.rotation = Vector3(lerpf(_staff.rotation.x, 2.0, dip * w), 0.0, 0.0)
 				_arm(arm_l, Vector3(-0.3, 0.0, 0.5), w)
-				hips.position.y -= 0.15 * dip * w
+				hips.position.y -= 0.07 * dip * w
 				torso.rotation.x += 0.3 * dip * w
 				head.rotation.x += 0.25 * dip * w
 				leg_r.rotation.x -= 0.35 * w
@@ -135,16 +135,16 @@ func _pose(_delta: float) -> void:
 				# rises off her waist and swells into a great turning globe.
 				var kneel := ease01(t / 0.13)
 				var rise := ease01(t / 0.5)
-				hips.position.y -= 0.36 * kneel * w
+				hips.position.y -= 0.14 * kneel * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.95, kneel * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.9, kneel * w)
 				_arm(arm_r, Vector3(-0.95, 0.0, 0.18), kneel * w)
 				_arm(arm_l, Vector3(-1.05, 0.0, -0.5), kneel * w)
 				_staff.rotation = _staff.rotation.lerp(Vector3(0.95, 0.0, -0.18), kneel * w)
 				head.rotation.x -= 0.2 * kneel * w
-				grid_pos = GRID_REST.lerp(Vector3(0.0, 0.75, 0.0), kneel * w)
+				grid_pos = GRID_REST.lerp(Vector3(0.0, 0.95, 0.0), kneel * w)
 				grid_tilt = PI * 0.5 * kneel * w
-				grid_scale = 1.0 + (0.9 + 0.8 * rise) * kneel * w
+				grid_scale = 1.0 + (0.7 + 0.6 * rise) * kneel * w
 				grid_speed = 5.0
 				glow += 6.0 * w
 	_grid.position = grid_pos
