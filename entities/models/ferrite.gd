@@ -114,7 +114,7 @@ func _pose(delta: float) -> void:
 				# his sides; the magnet swings up over his head, the plates
 				# lift off his skin and the filings fan out round him.
 				var snap := ease01(t / 0.1)
-				hips.position.y -= 0.05 * snap * env
+				hips.position.y -= (0.05 * snap * env) * (1.0 - move_blend)
 				leg_l.rotation.z = 0.18 * snap * env
 				leg_r.rotation.z = -0.18 * snap * env
 				_arm(arm_l, Vector3(-0.3, 0.0, 0.75), snap * env)
@@ -132,7 +132,7 @@ func _pose(delta: float) -> void:
 				# and the filings stream out behind him.
 				var go := ease01(t / 0.08)
 				hips.rotation.y += 1.1 * go * env
-				hips.position.y -= 0.05 * go * env
+				hips.position.y -= (0.05 * go * env) * (1.0 - move_blend)
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, go * env)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.4, go * env)
 				torso.rotation.x += 0.2 * go * env

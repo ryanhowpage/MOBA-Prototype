@@ -72,7 +72,7 @@ func _pose(_delta: float) -> void:
 				var punch := ease01((t - 0.03) / 0.06)
 				torso.rotation.x += 0.4 * go * w
 				torso.rotation.y += 0.3 * go * w
-				hips.position.y -= 0.05 * go * w
+				hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, go * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, go * w)
 				_arm(arm_l, Vector3(-1.57, 0.0, -0.15), go * w)
@@ -86,7 +86,7 @@ func _pose(_delta: float) -> void:
 				# feet, hunched over it, the vent blasting.
 				var lift := ease01(t / 0.05)
 				var pound := ease01((t - 0.05) / 0.06)
-				hips.position.y -= 0.05 * pound * w
+				hips.position.y -= (0.05 * pound * w) * (1.0 - move_blend)
 				torso.rotation.x += (0.5 * pound - 0.15 * lift * (1.0 - pound)) * w
 				leg_l.rotation.z = 0.15 * pound * w
 				leg_r.rotation.z = -0.15 * pound * w
@@ -100,7 +100,7 @@ func _pose(_delta: float) -> void:
 				# chest like a bulkhead, right fist pressed to it, chest vent
 				# blazing.
 				var brace := ease01(t / 0.08)
-				hips.position.y -= 0.05 * brace * w
+				hips.position.y -= (0.05 * brace * w) * (1.0 - move_blend)
 				leg_l.rotation.x -= 0.25 * brace * w
 				leg_r.rotation.x += 0.2 * brace * w
 				_arm(arm_l, Vector3(-1.25, 0.0, -0.55), brace * w)
@@ -117,7 +117,7 @@ func _pose(_delta: float) -> void:
 				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.05))
 				var fly := ease01((t - 0.05) / 0.08)
 				var hammer := maxf(sin(time * 28.0), 0.0) * fly
-				hips.position.y += (0.22 * fly - 0.05 * coil) * w
+				hips.position.y += (0.22 * fly - 0.05 * coil * (1.0 - move_blend)) * w
 				torso.rotation.x += (0.85 * fly + 0.3 * coil) * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.55, fly * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, fly * w)

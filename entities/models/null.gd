@@ -92,7 +92,7 @@ func _pose(_delta: float) -> void:
 				# Void Cut: a low, wide backhand sweep, the blade carried flat
 				# from far left to far right in front of it as it twists.
 				var cut := ease01(t / 0.12)
-				hips.position.y -= 0.04 * w
+				hips.position.y -= (0.04 * w) * (1.0 - move_blend)
 				leg_l.rotation.x -= 0.3 * w
 				leg_r.rotation.x += 0.25 * w
 				_arm(arm_r, Vector3(-1.45, 0.0, lerpf(0.7, -1.3, cut)), w)
@@ -108,7 +108,7 @@ func _pose(_delta: float) -> void:
 				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.04))
 				var lunge := ease01((t - 0.05) / 0.07)
 				var screw := ease01((t - 0.15) / 0.65)
-				hips.position.y -= (0.05 * lunge + 0.042 * coil) * w
+				hips.position.y -= ((0.05 * lunge + 0.042 * coil) * w) * (1.0 - move_blend)
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, lunge * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, lunge * w)
 				torso.rotation.x += (0.45 * lunge + 0.3 * coil) * w

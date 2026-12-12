@@ -81,7 +81,7 @@ func _cast_pose() -> float:
 			# and forward like a sled push, the container pitching forward.
 			var go := ease01(t / 0.08)
 			torso.rotation.x += 0.6 * go * w
-			hips.position.y -= 0.05 * go * w
+			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
 			_arm(arm_l, Vector3(-1.0, 0.0, -0.2), go * w)
@@ -112,7 +112,7 @@ func _cast_pose() -> float:
 			# arms swinging back past his hips; on the thud he rocks upright.
 			var drop := ease01(t / 0.1)
 			var thud := sin(PI * clampf((t - 0.08) / 0.12, 0.0, 1.0))
-			hips.position.y -= 0.03 * thud * w
+			hips.position.y -= (0.03 * thud * w) * (1.0 - move_blend)
 			torso.rotation.x += (0.45 * drop - 0.2 * thud) * w
 			head.rotation.x -= 0.3 * drop * w
 			leg_l.rotation.x -= 0.2 * drop * w
@@ -131,7 +131,7 @@ func _cast_pose() -> float:
 			_arm(arm_l, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, 0.25), w)
 			_arm(arm_r, Vector3(lerpf(lerpf(-0.6, -3.0, heave), -1.6, hurl), 0.0, -0.25), w)
 			torso.rotation.x += (-0.25 * heave * (1.0 - hurl) + 0.3 * hurl + 0.25 * charge) * w
-			hips.position.y -= 0.05 * hurl * w
+			hips.position.y -= (0.05 * hurl * w) * (1.0 - move_blend)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, charge * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, charge * w)
 			head.rotation.x -= 0.3 * charge * w

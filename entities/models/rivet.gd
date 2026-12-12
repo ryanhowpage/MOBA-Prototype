@@ -70,7 +70,7 @@ func _pose(_delta: float) -> void:
 				_arm(arm_r, Vector3(-0.35, 0.0, -0.35), plant * w)
 				_driver.rotation.x = lerpf(_driver.rotation.x, 0.2, plant * w)
 				_arm(arm_l, Vector3(-0.9 + judder, 0.0, -0.55), plant * w)
-				hips.position.y -= (0.05 * plant + judder) * w
+				hips.position.y -= ((0.05 * plant + judder) * w) * (1.0 - move_blend)
 				torso.rotation.x += (0.3 + judder) * plant * w
 				torso.rotation.y += 0.25 * plant * w
 				piston += (5.0 + 3.0 * float(fmod(time * 12.0, 1.0) < 0.5)) * plant * w
@@ -80,7 +80,7 @@ func _pose(_delta: float) -> void:
 				var go := ease01(t / 0.07)
 				torso.rotation.y -= 0.85 * go * w
 				torso.rotation.x += 0.3 * go * w
-				hips.position.y -= 0.05 * go * w
+				hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, go * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, go * w)
 				_arm(arm_l, Vector3(-0.35, 0.0, -0.25), go * w)
@@ -105,7 +105,7 @@ func _pose(_delta: float) -> void:
 				var air := sin(PI * clampf((t - 0.05) / 0.4, 0.0, 1.0))
 				var drive := ease01((t - 0.4) / 0.07)
 				var pump := maxf(sin(time * 34.0), 0.0) * drive
-				hips.position.y += (0.55 * air - 0.05 * crouch - 0.05 * drive) * w
+				hips.position.y += (0.55 * air - (0.05 * crouch + 0.05 * drive) * (1.0 - move_blend)) * w
 				leg_l.rotation.x -= 0.6 * air * w
 				leg_r.rotation.x -= 0.3 * air * w
 				leg_l.rotation.x -= 0.3 * drive * w
