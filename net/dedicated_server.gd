@@ -266,7 +266,8 @@ signal disconnected
 ##      Dive and Enrage, and the Salvage Haulers' telegraphed slam); an enraged
 ##      Leviathan sets FLAG_UNIT_MODE.
 ## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
-const PROTOCOL_VERSION := 114
+## 115: private relic state includes timed bonuses, including fields from allies.
+const PROTOCOL_VERSION := 115
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2742,7 +2743,9 @@ static func _relic_state(c) -> Dictionary:
 		loadout.append(r.id)
 	return {"id": c.relic.id if c.relic != null else "", "tier": c.relic_tier,
 		"ready": c.relic_ready_at, "pending": c.relic_choice_pending,
-		"until": c.relic_choice_until, "loadout": loadout}
+		"until": c.relic_choice_until, "loadout": loadout,
+		"bastion_field": c.timed_stats.get("bastion_field", {}),
+		"momentum_core": c.timed_stats.get("momentum_core", {})}
 
 
 ## The Ordnance strip state for c's HUD, trimmed for the wire: the pool total
