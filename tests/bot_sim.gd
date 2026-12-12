@@ -855,6 +855,7 @@ func _inventories() -> Array:
 			row["cc_seconds"] = snappedf(st.cc_seconds, 0.1)
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
+		row["casts"] = u.cast_counts.duplicate()
 		out[u.team].append(row)
 	return out
 
