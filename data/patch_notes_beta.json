@@ -3,6 +3,9 @@
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Discord sign-in: players signed in with Discord in the launcher join DEV under their account name, so names can't be faked and bans stick to the account. Players who aren't signed in can still join as guests for now.",
+			"Fixed: the Prism Koi stays in its half of the river. When hit it no longer swims into the mid lane, the side lane or the brush by mid, and it never darts more than 12 m up or down the river from its spot.",
+			"Prism Koi: easier to catch. Its dart is now 4.2 m/s (was 6), a little faster than a Voyager's base speed, and after each 2 s dart it can be hit for 3 s before it can dart again.",
+			"Bot fix: a jungle bot no longer loses its own Prism Koi when the fish darts out of sight; it heads to where the dart ends and checks nearby brush.",
 			"Fixed: online, other players now see the cast animations of the Drone Druid's brood abilities and of Solstice's Night-stance casts (they stood still before).",
 			"Fixed: ability animations now hit when the spell fires. Throws, shoves, aimed shots, stomps, slams, uppercuts and summons used to wind up first and strike about 0.2 s after the shot had already left.",
 			"Ultimates now play a longer cast animation than Q, W and E so they read bigger, and Photon's Laser and Parsec's jump hold their pose while they last (all casts used to end after 0.45 s).",
@@ -95,7 +98,8 @@
 			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers.",
 			"New hand-made cast animations for Gyre, Quasar, Goobler, Magnetar and Albedo: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers, and each has a death beat of their own (Gyre's storm rings close in, Quasar's core pinches out, Goobler's grapple misfires, Magnetar's core drops into the collar, Albedo's mirror panels fold shut).",
 			"Bulkhead, Beepis, Truss, Regolith, Lumen, Cadence and Chorus have redone cast animations: each Q, W, E and R pose is bigger and easier to tell apart from the others.",
-			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping."
+			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping.",
+			"Vigil, Coil, Epoch, Shear and The Drone Druid now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
