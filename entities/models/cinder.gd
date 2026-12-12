@@ -5,10 +5,16 @@ extends ChampionModel
 ## white-hot visor slit, and long heat blades along both forearms. Thruster
 ## heels flare when she dashes.
 ##
-## Each spell has its own pose over the cast pulse: a wide two-blade sweep
-## (Q Ember Slash), a stamp and fists-down crouch as every seam flares white
-## (W Flashover), a sprinter's lean with heels blazing (E Re-entry), and a
-## coiled launch crouch, blades back, before she streaks through (R Burnout).
+## Each spell has its own hand-made pose:
+##   Q Ember Slash: both blades cocked to her left, then one flat sweep
+##                  across to the right, hips turning with it.
+##   W Flashover: she hugs herself tight, hunched, and every seam flashes
+##                white while the fin shards fan out sideways.
+##   E Re-entry: tucks into a burning ball, knees to chest, heels blazing,
+##               like a capsule coming in.
+##   R Burnout: lifts off on her heel thrusters, back arched, head thrown
+##              back, blades swept low behind and the fin standing on end,
+##              shaking with heat the whole way.
 ## Her basic attack alternates slashes from each blade.
 
 var _blade_mat: StandardMaterial3D
@@ -21,7 +27,7 @@ var _swing := 0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "sweep:r", "W": "stomp", "E": "vanish", "R": "lunge"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var scorch := DarkRelay.hull_mat(Color(0.16, 0.1, 0.09))
 	scorch.roughness = 0.8
@@ -80,45 +86,75 @@ func _pose(_delta: float) -> void:
 	var seam := 2.0 + sin(time * 5.0) * 0.3 + windup_blend
 	var blade := 2.2 + windup_blend * 3.0 + attack_kick * 2.0
 	var heel := 1.0 + move_blend * 2.0
-	var t := 1.0 - cast_pulse
-	var env := ease01(cast_pulse * 2.5)
-	var key := cast_key if cast_pulse > 0.0 else ""
-	match key:
+	var fin_x := 0.0
+	var fin_z := 0.0
+	for b in _blades:
+		b.position = Vector3(0, -0.4, 0.06)
+		b.rotation = Vector3.ZERO
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Ember Slash: both blades sweep wide across in front.
-			var cut := ease01((t - 0.1) * 5.0)
-			arm_l.rotation = Vector3(-1.5 * env, 0, lerpf(1.2, -0.4, cut) * env)
-			arm_r.rotation = Vector3(-1.5 * env, 0, lerpf(-1.2, 0.4, cut) * env)
-			torso.rotation.y += lerpf(0.5, -0.5, cut) * env
-			blade += 5.0 * env
+			# Ember Slash: both blades cocked to her left at shoulder height,
+			# then one flat sweep across to the right, hips turning with it.
+			var cock := ease01(t / 0.04)
+			var cut := ease01((t - 0.03) / 0.1)
+			_arm(arm_l, Vector3(-1.45, 0.0, lerpf(1.0, -0.55, cut)), cock * w)
+			_arm(arm_r, Vector3(-1.5, 0.0, lerpf(0.75, -1.2, cut)), cock * w)
+			torso.rotation.y += lerpf(0.6, -0.65, cut) * cock * w
+			hips.rotation.y += lerpf(0.2, -0.25, cut) * cock * w
+			leg_l.rotation.x -= 0.25 * cock * w
+			hips.position.y -= 0.03 * cock * w
+			blade += 6.0 * cut * w
 		"W":
-			# Flashover: a stamp and a fists-down crouch; every seam goes white.
-			hips.position.y -= 0.15 * env
-			arm_l.rotation = Vector3(0.2 * env, 0, 0.5 * env)
-			arm_r.rotation = Vector3(0.2 * env, 0, -0.5 * env)
-			torso.rotation.x += 0.25 * env
-			leg_l.rotation.x = -0.4 * env
-			seam += 7.0 * env
-			heel += 3.0 * env
+			# Flashover: she hugs herself tight, hunched over, then every seam
+			# flashes white and the fin shards fan out sideways.
+			var hug := ease01(t / 0.06)
+			var flash := ease01((t - 0.04) / 0.06) * (1.0 - ease01((t - 0.3) / 0.5))
+			_arm(arm_l, Vector3(-1.25, 0.0, -1.05), hug * w)
+			_arm(arm_r, Vector3(-1.35, 0.0, 1.05), hug * w)
+			torso.rotation.x += 0.35 * hug * w
+			head.rotation.x += 0.3 * hug * w
+			hips.position.y -= 0.03 * hug * w
+			fin_z = 0.5 * flash * w
+			seam += 9.0 * flash * w
+			heel += 2.0 * flash * w
 		"E":
-			# Re-entry: a sprinter's lean, heels blazing.
-			torso.rotation.x += 0.45 * env
-			arm_l.rotation = Vector3(0.8 * env, 0, 0.2 * env)
-			arm_r.rotation = Vector3(0.8 * env, 0, -0.2 * env)
-			leg_l.rotation.x = -0.6 * env
-			leg_r.rotation.x = 0.6 * env
-			heel += 6.0 * env
+			# Re-entry: tucks into a burning ball, knees to chest, arms around
+			# her shins, heels blazing: a capsule coming in.
+			var tuck := ease01(t / 0.07) * (1.0 - ease01((t - 0.55) / 0.3))
+			hips.position.y += 0.3 * tuck * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.45, tuck * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -1.3, tuck * w)
+			torso.rotation.x += 0.65 * tuck * w
+			head.rotation.x += 0.35 * tuck * w
+			_arm(arm_l, Vector3(-0.75, 0.0, 0.05), tuck * w)
+			_arm(arm_r, Vector3(-0.75, 0.0, -0.05), tuck * w)
+			fin_x = 0.4 * tuck * w
+			heel += 7.0 * w
 		"R":
-			# Burnout: a coiled launch crouch, blades back, everything flaring.
-			hips.position.y -= 0.2 * env
-			torso.rotation.x += 0.5 * env
-			arm_l.rotation = Vector3(1.0 * env, 0, 0.6 * env)
-			arm_r.rotation = Vector3(1.0 * env, 0, -0.6 * env)
-			seam += 5.0 * env
-			blade += 5.0 * env
-			heel += 8.0 * env
+			# Burnout: lifts off on her heel thrusters, back arched, head
+			# thrown back, blades swept low behind her and the fin standing on
+			# end, shaking with heat the whole way.
+			var lift := ease01(t / 0.12)
+			var down := ease01((t - 0.8) / 0.2)
+			var k := lift * (1.0 - down) * w
+			var shake := sin(time * 47.0) * 0.04 * k
+			hips.position.y += 0.28 * k + shake * 0.5
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.15, k)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.3, k)
+			torso.rotation.x -= 0.35 * k
+			torso.rotation.z += shake
+			head.rotation.x -= 0.4 * k
+			_arm(arm_l, Vector3(0.6, 0.0, 0.55), lift * w)
+			_arm(arm_r, Vector3(0.6, 0.0, -0.55), lift * w)
+			fin_x = -0.7 * k
+			seam += 6.0 * w
+			blade += 6.0 * w
+			heel += 10.0 * w
 	for i in _fin.size():
-		_fin[i].rotation.x = sin(time * 6.0 + i) * 0.05 + move_blend * 0.25 + cast_pulse * 0.3
+		_fin[i].position = Vector3(0, 0.66 - i * 0.1, -0.13 - i * 0.025)
+		_fin[i].rotation = Vector3(sin(time * 6.0 + i) * 0.05 + move_blend * 0.25 + fin_x, 0.0, fin_z * (i - 2.0) * 0.5)
 	_seam_mat.emission_energy_multiplier = seam
 	_blade_mat.emission_energy_multiplier = blade
 	_heel_mat.emission_energy_multiplier = heel
@@ -127,3 +163,15 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## Death: the fin shards snap off one by one and drop, and the forearm
+## blades sag off her arms as she cools.
+func _death_extra(d: float) -> void:
+	for i in _fin.size():
+		var k := ease01((d - 0.1 - i * 0.08) / 0.3)
+		_fin[i].position = Vector3(0.08 * (i - 2.0) * k, 0.66 - i * 0.1 - 0.35 * k, -0.13 - i * 0.025 - 0.25 * k)
+		_fin[i].rotation = Vector3(-1.2 * k, 0.0, (0.9 if i % 2 == 0 else -0.9) * k)
+	var sag := ease01((d - 0.2) / 0.4)
+	for i in _blades.size():
+		_blades[i].rotation = Vector3(0.9 * sag, 0.0, (0.5 if i == 0 else -0.5) * sag)

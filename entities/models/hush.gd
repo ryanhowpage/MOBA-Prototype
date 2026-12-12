@@ -2,32 +2,45 @@ extends ChampionModel
 ## Hush, Assassin: a small comms tech crouched low with an oversized headset
 ## whose earcups are cracked open, twin short blades held low, and violet
 ## static crawling over her. Static flickers on and off; on a cast she leans
-## in and two faint after-images trail behind her.
+## in and two faint after-images show. Each spell has its own hand-made pose:
+##   Q Feedback Spike: the left hand clamps her earcup, the right blade jabs
+##                     straight out and the static shoots down it.
+##   W Dead Air: both earcups snap open, she drops into a wide crouch with
+##               her arms flat out low and the static spreads into a ring.
+##   E Signal Jump: her body squeezes into a thin, tall glitching line and
+##                  her after-images flash up ahead, where she lands.
+##   R Dropout: a flying dive with both blades crossed in an X before her
+##              face, back leg stretched out, after-images strung out behind.
 
 var _static: Array[MeshInstance3D] = []
 var _ghosts: Array[Node3D] = []
+var _cups: Array[Node3D] = []
+var _blades: Array[Node3D] = []
 var _blade_mat: StandardMaterial3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "throw:l", "W": "spin", "E": "vanish:l", "R": "lunge:r"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	death_side = -1.0
 	humanoid({"hip": 0.82, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.44, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.08, "arm_len": 0.5})
 	lean = 0.3
 	# Oversized headset: a band and two big cracked earcups.
 	part(torus(0.15, 0.18, 16), mat_trim, Vector3(0, 0.04, 0), Vector3(0, 0, 90), Vector3(1, 1, 0.4), head)
+	# (The earcups are pivots so they can snap open: _cups[0] right, [1] left.)
 	for side in [-1.0, 1.0]:
-		part(cyl(0.09, 0.09, 0.08, 10), mat_hull, Vector3(0.17 * side, 0, 0), Vector3(0, 0, 90), Vector3.ONE, head)
-		part(box(0.02, 0.1, 0.02), mat_core, Vector3(0.22 * side, 0.01, 0.02), Vector3(0, 0, 30 * side), Vector3.ONE, head)
+		var cup := pivot(Vector3(0.17 * side, 0, 0), head)
+		part(cyl(0.09, 0.09, 0.08, 10), mat_hull, Vector3.ZERO, Vector3(0, 0, 90), Vector3.ONE, cup)
+		part(box(0.02, 0.1, 0.02), mat_core, Vector3(0.05 * side, 0.01, 0.02), Vector3(0, 0, 30 * side), Vector3.ONE, cup)
+		_cups.append(cup)
 	part(box(0.18, 0.03, 0.04), mat_core, Vector3(0, 0, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.36, 0.04, 0.24), mat_team, Vector3(0, 0.55, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Twin blades.
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
 	for hand in [hand_l, hand_r]:
-		part(box(0.03, 0.04, 0.38), _blade_mat, Vector3(0, -0.02, 0.18), Vector3.ZERO, Vector3.ONE, hand)
+		var b := pivot(Vector3.ZERO, hand)
+		part(box(0.03, 0.04, 0.38), _blade_mat, Vector3(0, -0.02, 0.18), Vector3.ZERO, Vector3.ONE, b)
+		_blades.append(b)
 	# Static dashes that flicker over the body.
 	var st_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.35), 2.2)
 	for i in 6:
@@ -43,15 +56,117 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	var lunge := ease01(cast_pulse * 1.5)
-	torso.rotation.x += 0.15 + lunge * 0.3
+	hips.scale = Vector3.ONE
+	torso.scale = Vector3.ONE
+	torso.rotation.x += 0.15
 	arm_l.rotation = Vector3(-0.9 - attack_kick * 0.8, 0, 0.3)
 	arm_r.rotation = Vector3(-0.9 - windup_blend * 0.4 - attack_kick * 0.4, 0, -0.3)
-	for i in _static.size():
-		var on := fmod(time * 7.0 + i * 0.37, 1.0) < 0.45
-		_static[i].visible = on
-		_static[i].position.x = sin(time * 13.0 + i * 2.1) * 0.08
+	for i in _cups.size():
+		_cups[i].rotation = Vector3.ZERO
+		_cups[i].position = Vector3(0.17 * (i * 2 - 1), 0.0, 0.0)
+	for b in _blades:
+		b.position = Vector3.ZERO
+		b.rotation = Vector3.ZERO
+	var flicker := 7.0
+	var spread := 1.0
+	var reach := 0.0
 	for i in _ghosts.size():
 		var g := _ghosts[i]
 		g.visible = cast_pulse > 0.05
 		g.position = Vector3((i * 2 - 1) * 0.22, 0, -0.35 - i * 0.2) * (0.5 + cast_pulse)
+		g.rotation = Vector3.ZERO
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Feedback Spike: the left hand clamps the left earcup, head tipped
+			# into it; the right blade jabs dead ahead and the static shoots
+			# out along it.
+			var snap := ease01(t / 0.06)
+			var spike := snap * (1.0 - ease01((t - 0.2) / 0.3))
+			_arm(arm_l, Vector3(-2.5, 0.0, -0.5), snap * w)
+			_arm(arm_r, Vector3(-1.55, 0.0, 0.08), snap * w)
+			_blades[1].rotation.x = 1.5 * snap * w
+			head.rotation.z += 0.3 * snap * w
+			torso.rotation.y += 0.3 * snap * w
+			_cups[1].rotation.z = 0.25 * snap * w
+			reach = 0.9 * spike * w
+			flicker = 20.0
+		"W":
+			# Dead Air: both earcups snap open, she drops into a wide crouch,
+			# arms flat out low over the ground, the static spreading wide.
+			var drop := ease01(t / 0.07)
+			hips.position.y -= 0.05 * drop * w
+			leg_l.rotation.z = 0.32 * drop * w
+			leg_r.rotation.z = -0.32 * drop * w
+			_arm(arm_l, Vector3(-0.35, 0.0, 1.35), drop * w)
+			_arm(arm_r, Vector3(-0.35, 0.0, -1.35), drop * w)
+			head.rotation.x += 0.35 * drop * w
+			torso.rotation.x += 0.2 * drop * w
+			for i in _cups.size():
+				var side := float(i * 2 - 1)
+				_cups[i].rotation.z = 1.1 * side * drop * w
+				_cups[i].position.x += 0.06 * side * drop * w
+			spread = 1.0 + 4.0 * drop * w
+			flicker = 3.0
+		"E":
+			# Signal Jump: she squeezes into a thin, tall glitching line,
+			# arms pinned, and her after-images flash up ahead where she lands.
+			var zap := sin(PI * clampf(t / 0.35, 0.0, 1.0))
+			var jit := 0.08 * float(fmod(time * 30.0, 1.0) < 0.5) * zap
+			# (Thin through the hips, tall through the torso, so the feet stay
+			# on the floor.)
+			hips.scale = Vector3(1.0 - 0.65 * zap * w + jit, 1.0, 1.0 - 0.65 * zap * w)
+			torso.scale = Vector3(1.0, 1.0 + 0.3 * zap * w, 1.0)
+			_arm(arm_l, Vector3(0.0, 0.0, 0.0), zap * w)
+			_arm(arm_r, Vector3(0.0, 0.0, 0.0), zap * w)
+			head.rotation.y = sin(time * 40.0) * 0.3 * zap * w
+			for i in _ghosts.size():
+				_ghosts[i].position = Vector3((i * 2 - 1) * 0.1, 0.0, 0.6 + i * 0.5) * ease01(t / 0.1)
+			flicker = 30.0
+		"R":
+			# Dropout: a flying dive, both blades crossed in an X before her
+			# face, back leg stretched out behind, after-images strung out
+			# behind her in a line; the earcups flare open.
+			var dive := ease01(t / 0.12)
+			var land := ease01((t - 0.7) / 0.25)
+			var k := dive * (1.0 - land) * w
+			hips.position.y -= 0.15 * k
+			torso.rotation.x += 0.75 * k
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.65, k)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.0, k)
+			_arm(arm_l, Vector3(-1.75, 0.0, -0.75), dive * w)
+			_arm(arm_r, Vector3(-1.75, 0.0, 0.75), dive * w)
+			_blades[0].rotation.x = 0.9 * dive * w
+			_blades[1].rotation.x = 0.9 * dive * w
+			head.rotation.x -= 0.3 * k
+			for i in _cups.size():
+				_cups[i].rotation.y = 0.8 * float(i * 2 - 1) * k
+			for i in _ghosts.size():
+				_ghosts[i].position = Vector3(0.0, -0.15 * k, -0.7 - 0.7 * i) * dive
+				_ghosts[i].rotation.x = 0.6 * k
+			reach = -0.25 * k
+			flicker = 14.0
+	for i in _static.size():
+		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
+		_static[i].visible = on
+		_static[i].position = Vector3(sin(time * 13.0 + i * 2.1) * 0.08 * spread, 0.25 + i * 0.08, 0.12 + reach * (0.4 + i * 0.12))
+		_static[i].scale = Vector3(spread, 1.0, 1.0)
+
+
+## Death: the earcups pop off the headset and drop, both blades slip from
+## her hands, and the static stutters faster and faster, then cuts out.
+func _death_extra(d: float) -> void:
+	var pop := ease01((d - 0.05) / 0.35)
+	for i in _cups.size():
+		var side := float(i * 2 - 1)
+		_cups[i].position = Vector3((0.17 + 0.15 * pop) * side, -0.3 * pop, 0.05 * pop)
+		_cups[i].rotation = Vector3(1.4 * pop, 0.0, 1.8 * side * pop)
+	var slip := ease01((d - 0.15) / 0.4)
+	for i in _blades.size():
+		_blades[i].position = Vector3(0.0, -0.12 * slip, 0.05 * slip)
+		_blades[i].rotation = Vector3(1.3 * slip, 0.0, (0.8 if i == 0 else -0.8) * slip)
+	for i in _static.size():
+		_static[i].visible = d < 0.6 and fmod(d * (10.0 + 50.0 * d) + i * 0.37, 1.0) < 0.4
+	for g in _ghosts:
+		g.visible = false
