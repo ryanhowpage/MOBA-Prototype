@@ -1028,10 +1028,8 @@ static func _set_bonds(c, rows: Array) -> void:
 
 
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
-## Copies the server's relic state onto our champion, for the HUD's relic
-## line and pick window (ui/relic_picker.gd).
-## Applies the server's relic state; true when the relic or its tier changed
-## (the relic's stats then need a recalculate_stats).
+## Apply the HUD's relic and picker state. Recalculate stats when the relic,
+## tier or a timed bonus changes, including a change in stack strength.
 static func _set_relic(c, r: Dictionary) -> bool:
 	var id: String = r.get("id", "")
 	var rd: RelicData = Relics.by_id(id) if id != "" else null
@@ -1050,6 +1048,15 @@ static func _set_relic(c, r: Dictionary) -> bool:
 			if lr != null:
 				loadout.append(lr)
 		c.relic_loadout = loadout
+	# A nearby ally can grant Bastion Field even before we own a relic.
+	for key in ["bastion_field", "momentum_core"]:
+		var buff: Dictionary = r.get(key, {})
+		if float(buff.get("until", 0.0)) > Game.match_time:
+			if c.timed_stats.get(key, {}).get("stats") != buff.stats:
+				changed = true
+			c.timed_stats[key] = buff
+		elif c.timed_stats.erase(key):
+			changed = true
 	return changed
 
 

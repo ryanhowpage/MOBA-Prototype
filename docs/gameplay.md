@@ -47,7 +47,7 @@ Each relic has a distinct visual and sound cue that other players can see and he
 
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
 
-Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
+Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away along the river when hit (4.2 m/s), takes 30% less damage during its two-second dart, can't dart again for three seconds after one ends, and returns home to heal after eight seconds without damage. It stays in its river half: never more than 12 m from its spot and never into a lane or the brush by mid. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 
 Offline games show a ring around each tower marking its attack range. In online matches the ring is hidden for players and spectators.
 

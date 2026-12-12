@@ -23,11 +23,16 @@ func _boot() -> void:
 		return
 	var net := DedicatedServer.instance(get_tree())
 	if not net.is_server:
-		# Once per process, before the port opens: nobody can be waiting yet.
-		_warm_up_maps()
+		# Open the port first, then warm up: the box's deploy check gives a new
+		# build 30 s to log "listening on UDP", and the warm-up alone takes
+		# longer than that on the 1-vCPU DEV server, so every new build was
+		# rolled back to the old one. Nobody can be seated during the warm-up:
+		# connections wait in the socket until the first frame after it.
 		if net.start_server() != OK:
 			get_tree().quit(1)
 			return
+		_warm_up_maps()
+		net.restart_idle_clock()
 	net.world_ready(self)
 
 
@@ -39,7 +44,7 @@ func _boot() -> void:
 func _warm_up_maps() -> void:
 	var t0 := Time.get_ticks_msec()
 	# A server never draws: skip the visual-only work (start_server sets this
-	# too, after the warm-up).
+	# too).
 	Game.presentation = false
 	for map in MatchSetup.MAPS:
 		Game.reset()

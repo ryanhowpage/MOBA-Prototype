@@ -166,9 +166,14 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 
 
 func _move_toward(target: Vector3, delta: float) -> void:
+	var before := global_position
 	super(target, delta)
 	if brain is PrismKoiBrain and camp is PrismKoiCamp:
-		global_position = camp.clamp_swim_position(global_position, radius)
+		# Knocked out of bounds, the Koi swims back in (its brain aims inside)
+		# instead of snapping to the edge; inside, it can't leave.
+		var inside: Vector3 = camp.clamp_swim_position(global_position, radius)
+		if Game.flat_dist(before, camp.clamp_swim_position(before, radius)) <= 0.05 or Game.flat_dist(global_position, inside) <= 0.3:
+			global_position = inside
 
 
 func _on_damaged(amount: float, source) -> void:

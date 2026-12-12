@@ -160,8 +160,7 @@ static func _totality(c, a: AbilityData) -> void:
 			# Full Share: allies are also healed for part of what they got.
 			u.heal(got * a.ally_heal_share, c)
 		Game.emit_fx("shielded", u, null, {"ability": a, "source": c})
-		if u != c:
-			Relics.on_support(c, u, "shield")
+		Relics.on_support(c, u, "shield")
 	Game.emit_fx("buffed", c, null, {"ability": a, "source": c})
 
 
@@ -228,6 +227,7 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 			if a.empty_share > 0.0:
 				# Shield Step: the ally is shielded too.
 				t.grant_shield(AbilityRunner.ally_amount(c, t, a.empty_share + a.empty_share_hp_ratio * c.bonus_health()), 2.5, c)
+				Relics.on_support(c, t, "shield")
 				Game.emit_fx("shielded", t, null, {"ability": a, "source": c})
 			Game.emit_fx("buffed", t, null, {"ability": a, "source": c})
 		else:
@@ -371,12 +371,12 @@ static func _clear_orbit(k, a: AbilityData, point: Vector3) -> void:
 	t.cleanse(0.0)
 	t.grant_shield(AbilityRunner.ally_amount(k, t, amount), a.duration, k)
 	Game.emit_fx("shielded", t, null, {"ability": a, "source": k})
-	if t != k:
-		Relics.on_support(k, t, "shield")
-		if a.also_caster:
-			# Shared Orbit: Kessler keeps half.
-			k.grant_shield(amount * 0.5, a.duration, k)
-			Game.emit_fx("shielded", k, null, {"ability": a, "source": k})
+	Relics.on_support(k, t, "shield")
+	if t != k and a.also_caster:
+		# Shared Orbit: Kessler keeps half.
+		k.grant_shield(amount * 0.5, a.duration, k)
+		Relics.on_support(k, k, "shield")
+		Game.emit_fx("shielded", k, null, {"ability": a, "source": k})
 
 
 ## Kessler Syndrome's first target: the enemy nearest `point` within range.

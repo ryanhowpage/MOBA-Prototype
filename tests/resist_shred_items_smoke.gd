@@ -179,3 +179,15 @@ func _run() -> void:
 	me.inventory._tick_auras()
 	_check(is_equal_approx(foe.energy_resist, er0 - 15.0), "Codito's bigger strip wins and isn't overwritten (%.1f)" % foe.energy_resist)
 	_check(ally.armor >= 0.0 and not ally.timed_stats.has("item_kinetic_shred"), "allies aren't stripped")
+
+	_equip(me, ["faraday_shroud", "mask_of_marples"])
+	var decoy := Decoy.new()
+	decoy.maker = foe
+	decoy.team = foe.team
+	me.set_meta("phase_combat_at", -INF)
+	me._on_damaged(0.0, foe)
+	_check(me.inventory.resist_stacks == 0 and me.inventory._shroud_left == 0.0, "Absorbed damage gives no Mask stacks or Shroud healing")
+	me._on_damaged(1.0, decoy)
+	_check(me.inventory.resist_stacks == 1 and me.inventory._shroud_left > 0.0, "Decoy damage triggers Mask and Shroud")
+	_check(me.get_meta("phase_combat_at") == Game.match_time, "Decoy damage counts as combat for Phase Drive")
+	decoy.free()
