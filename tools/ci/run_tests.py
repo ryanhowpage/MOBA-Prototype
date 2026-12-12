@@ -220,9 +220,10 @@ def all_tests() -> dict[str, list[dict]]:
 		name = path.stem
 		if name not in SERVER_ONLY:
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
-	# status_file_smoke starts its own server; give it its own port.
-	if "status_file_smoke" in tests:
-		tests["status_file_smoke"] = [{"kind": "run", "scene": t("status_file_smoke"), "args": ["--port={port}"]}]
+	# These scenes start their own server and need a unique port.
+	for name in ("status_file_smoke", "referee_replay_smoke"):
+		if name in tests:
+			tests[name] = [run(t(name))]
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]

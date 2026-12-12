@@ -146,6 +146,7 @@ func _process(delta: float) -> void:
 	var can_rewind := net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
 	if can_rewind and _instant_replay == null:
 		_instant_replay = RefereeReplay.new()
+		_instant_replay.net = net
 		add_child(_instant_replay)
 	elif not can_rewind and _instant_replay != null:
 		_instant_replay.hide()
@@ -263,6 +264,7 @@ func _place_stream() -> void:
 	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
 	if _instant_replay != null:
 		_instant_replay.replay_button.position.y = _follow_panel.offset_bottom + 8
+		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
 	_graph.offset_top = push + 180

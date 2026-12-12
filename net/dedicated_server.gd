@@ -80,6 +80,8 @@ extends Node
 signal connected_to_server
 ## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
 signal lobby_received(info: Dictionary)
+signal referee_chunk(request: int, duration: float, packet: PackedByteArray)
+signal replay_reset
 ## The draft changed (see Draft.state_for).
 signal draft_received(state: Dictionary)
 signal welcomed(champ_id: int, team: int)
@@ -267,7 +269,8 @@ signal disconnected
 ##      Leviathan sets FLAG_UNIT_MODE.
 ## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
 ## 115: private relic state includes timed bonuses, including fields from allies.
-const PROTOCOL_VERSION := 115
+## 116: referees can request a recording chunk during a tournament match.
+const PROTOCOL_VERSION := 116
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -900,6 +903,7 @@ func _start_recording() -> void:
 		_rec = null
 		return
 	if _tournament():
+		_rec.enable_seeking()
 		_orders = PlayerOrderLog.new()
 		if not _orders.open(_rec.path, header, comp.event_match):
 			_orders = null
@@ -1324,6 +1328,35 @@ func _send_surrender_state(team: int, voters: Array) -> void:
 
 func _match_referee() -> bool:
 	return _tournament() and phase == PHASE_MATCH and not _remaking and is_instance_valid(world) and not Game.game_over and _referees.has(_admin_sender())
+
+
+# The admin credential alone does not grant replay access to a seated player.
+# Keep this separate from pause state so review survives a live resume.
+func _can_review(peer_id: int) -> bool:
+	return is_server and _tournament() and phase == PHASE_MATCH and not _remaking \
+		and is_instance_valid(world) and not Game.game_over and _rec != null \
+		and _referees.has(peer_id) and not _peers.has(peer_id) \
+		and _spectators.get(peer_id, {}).get("welcomed", false)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func rpc_review_chunk(request: int, seconds: float) -> void:
+	var peer_id := _admin_sender()
+	if not _can_review(peer_id):
+		return
+	var sp: Dictionary = _spectators[peer_id]
+	var now := Time.get_ticks_msec()
+	if now < sp.get("review_after", 0):
+		return
+	sp.review_after = now + 250
+	# One bounded answer to the authenticated sender, on its own channel.
+	_review_chunk.rpc_id(peer_id, request, _rec.duration, _rec.chunk_at(seconds))
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _review_chunk(request: int, duration: float, packet: PackedByteArray) -> void:
+	if not is_server and RefereeReplay.eligible(lobby, spectating, replaying):
+		referee_chunk.emit(request, duration, packet)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -4594,6 +4627,7 @@ func leave() -> void:
 
 
 func _clear_client_state() -> void:
+	replay_reset.emit()
 	display_spectator_delay = 0.0
 	my_champ_id = 0
 	my_team = -1
@@ -4821,6 +4855,7 @@ func _draft(state: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(champ_id: int, team: int) -> void:
+	replay_reset.emit()
 	# A new match (first join, or the server restarted): drop the old one's units.
 	_reset_world_messages(true)
 	known_units.clear()
