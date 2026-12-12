@@ -308,7 +308,7 @@ func _pose_shift() -> void:
 	hips.rotation.y += 0.75 * turn * w
 	torso.rotation.y += 0.35 * turn * w
 	head.rotation.y += 0.5 * turn * w
-	torso.rotation.z -= 0.12 * turn * w
+	torso.rotation.z -= 0.05 * turn * w
 	_arm(arm_l, Vector3(-1.45 + beckon, 0.0, 0.95), up * w)
 	_arm(arm_r, Vector3(-0.35, 0.0, -0.3), up * w)
 	leg_l.rotation.x -= 0.25 * turn * w
@@ -316,7 +316,10 @@ func _pose_shift() -> void:
 	var spin := TAU * ease01(t / 0.4)
 	_staff.rotation = _staff.rotation.lerp(Vector3(1.75, 0.0, 0.0), up * w)
 	_staff.rotation.y = spin * w
-	_ring_k = 1.0 - 0.35 * w
+	# The ring tightens only a little and lifts clear of the hood, so the
+	# drones never pass through his head while he turns.
+	_ring_k = 1.0 - 0.15 * w
+	_ring_off = Vector3(0.0, 0.25, 0.0) * w
 	_ring_spin = 8.0 * w
 
 

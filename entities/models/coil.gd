@@ -97,10 +97,10 @@ func _pose(_delta: float) -> void:
 		# it to charge it; the right coil rings spin up.
 		var wind := ease01(t / 0.07)
 		var sweep := ease01((t - 0.03) / 0.1)
-		_arm(arm_r, Vector3(0.55, 0.0, -0.35), wind * env)
+		_arm(arm_r, Vector3(0.55, 0.0, -0.8), wind * env)
 		# The sweep stays in front of the chest so the big gauntlet never
 		# passes through the body.
-		_arm(arm_l, Vector3(lerpf(-1.3, -0.95, sweep), 0.0, lerpf(0.2, -0.3, sweep)), wind * env)
+		_arm(arm_l, Vector3(lerpf(-1.3, -1.35, sweep), 0.0, lerpf(0.2, 0.0, sweep)), wind * env)
 		hand_r.rotation.y = TAU * 2.0 * ease01(t / 0.6) * env
 		torso.rotation.y += 0.5 * wind * env
 		torso.rotation.x += 0.12 * wind * env
@@ -129,7 +129,7 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation.z += clap * 0.45
 		arm_l.rotation.x -= clap * 0.5
 		arm_r.rotation.x -= clap * 0.5
-	if cast_pulse > 0.0 and (cast_key == "W" or cast_key == "E" or cast_key == "R"):
+	if cast_pulse > 0.0:
 		_plant_feet()
 	_arc_mat.emission_energy_multiplier = 1.5 + (6.0 * cast_pulse if cast_key == "R" else 0.0) + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
