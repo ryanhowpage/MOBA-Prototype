@@ -3,11 +3,21 @@ extends ChampionModel
 ## suit with a pale vest and mission patches, a headset with a boom mic and a
 ## gold visor, a glowing tablet in the left hand, a comms pack with a folding
 ## dish on the back, and a little supply drone-crate hovering at the shoulder.
-## Poses: Q points up and the crate drone shoots off to call the drop; W
-## leans into the mic and pushes a burst out of the dish; E raises the tablet
-## overhead and the dish sweeps round; R throws both arms up as the drone
-## spins and the dish locks skyward. Basic attack: a flick of the tablet
-## that zaps a comm bolt.
+## Each spell has its own hand-made pose:
+##   Q Drop Crate: taps the drop in on the tablet, head down, and the crate
+##                 drone dives out ahead to the drop point, then flies home.
+##   W Comms Burst: leans in shouting into the boom mic, the dish flips over
+##                  her shoulder to aim ahead and the right arm points down
+##                  the line; the burst kicks her back a step.
+##   E Ground Track: holds the tablet up at arm's length like a window and
+##                   scans the ground left to right through it, whip antenna
+##                   stretched tall, the dish spinning.
+##   R Resupply: springs onto her toes with both arms flung up in a wide V,
+##               tablet high, as the crate drone rockets straight up and
+##               spins; the dish locks skyward.
+## Basic attack: a flick of the tablet that zaps a comm bolt. Death: the
+## crate drone loses power and tumbles to the floor beside her, the dish
+## folds and the antenna droops.
 
 var _crate: Node3D
 var _crate_spin: Node3D
@@ -19,9 +29,11 @@ var _antenna: Node3D
 var _boom: Node3D
 var _cast_age := 9.0
 
+const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
+
 
 func _build() -> void:
-	ability_anims = {"Q": "plant:l", "W": "thrust:r", "E": "aim:r", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.96, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.54, "torso_d": 0.26, "head_r": 0.16, "arm_w": 0.1, "arm_len": 0.6})
 	stride = 0.5
@@ -73,7 +85,7 @@ func _build() -> void:
 	for h in [hand_l, hand_r]:
 		part(box(0.11, 0.09, 0.11), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, h)
 	# The supply drone-crate at the right shoulder: a crate with four rotors.
-	_crate = pivot(Vector3(-0.62, 1.55, -0.05))
+	_crate = pivot(CRATE_REST)
 	_crate_spin = pivot(Vector3.ZERO, _crate)
 	part(box(0.3, 0.26, 0.3), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _crate_spin)
 	part(box(0.32, 0.04, 0.32), mat_tint, Vector3(0, 0.06, 0), Vector3.ZERO, Vector3.ONE, _crate_spin)
@@ -100,7 +112,7 @@ func _pose(delta: float) -> void:
 	head.rotation = Vector3(0.18 * still * (0.5 + 0.5 * sin(time * 0.7)), sin(time * 0.5) * 0.25 * still, 0)
 	_tablet_glow.emission_energy_multiplier = 1.4 + 0.4 * sin(time * 5.0) + cast_pulse * 2.0
 	_antenna.rotation = Vector3(-move_blend * 0.35 + sin(time * 3.0) * 0.05, 0, sin(time * 2.0) * 0.04)
-	_dish_arm.rotation.y = sin(time * 0.6) * 0.6 * still
+	_dish_arm.rotation = Vector3(0.0, sin(time * 0.6) * 0.6 * still, 0.0)
 	_boom.rotation.y = 0.0
 	_dish.rotation.x = 0.0
 	# Basic attack: a flick of the tablet and a point with the right hand.
@@ -108,35 +120,105 @@ func _pose(delta: float) -> void:
 	arm_l.rotation.x -= attack_kick * 0.35
 	torso.rotation.y += attack_kick * 0.2
 	# The crate drone bobs at the shoulder.
-	var crate_home := Vector3(-0.62, 1.55 + sin(time * 2.4) * 0.06, -0.05)
+	var crate_home := CRATE_REST + Vector3(0.0, sin(time * 2.4) * 0.06, 0.0)
 	_crate_spin.rotation.y += delta * (1.2 + cast_pulse * 9.0)
-	var p := cast_pulse
-	if p > 0.0:
+	_antenna.scale = Vector3.ONE
+	_crate_spin.rotation.x = 0.0
+	_crate_spin.rotation.z = 0.0
+	var snap := false
+	if cast_pulse > 0.0:
+		var t := cast_t()
+		var w := cast_env()
 		match cast_key:
 			"Q":
-				# Points skyward and the drone shoots off to call the drop, then drifts back.
-				arm_r.rotation = Vector3(-2.7 * p, 0, -0.2 * p)
-				head.rotation.x -= 0.5 * p
-				crate_home += Vector3(0.0, 2.2 * p * p, 0.5 * p)
+				# Drop Crate: the right finger taps the drop in on the tablet,
+				# head bowed over it; the crate drone dives out ahead and low
+				# to the drop point, then climbs home.
+				var tap := ease01(t / 0.06)
+				var press := sin(PI * clampf((t - 0.04) / 0.1, 0.0, 1.0))
+				_arm(arm_l, Vector3(-1.2, 0.0, -0.15), w)
+				_arm(arm_r, Vector3(-1.05 + 0.2 * press, 0.0, 0.62), tap * w)
+				head.rotation.x = lerpf(head.rotation.x, 0.55, w)
+				head.rotation.y *= 1.0 - w
+				torso.rotation.x += 0.18 * w
+				var dive := ease01(t / 0.18) * (1.0 - ease01((t - 0.55) / 0.4))
+				crate_home = crate_home.lerp(Vector3(-0.2, 0.55, 1.9), dive)
+				_crate_spin.rotation.x = 0.5 * dive
+				snap = true
 			"W":
-				# Leans into the mic and pushes the burst out with an open palm.
-				torso.rotation.x += 0.25 * p
-				arm_r.rotation = Vector3(-1.55 * p, 0, -0.1)
-				_boom.rotation.y = -0.3 * p
-				_dish_arm.rotation.y = 0.0
-				_dish.rotation.x = -0.6 * p
+				# Comms Burst: chin into the mic, the dish swings over the
+				# shoulder to point ahead, the right arm points down the line;
+				# the burst kicks her back onto the rear foot.
+				var aim := ease01(t / 0.06)
+				var kick := ease01((t - 0.06) / 0.06) * (1.0 - ease01((t - 0.3) / 0.4))
+				_arm(arm_r, Vector3(-1.5 - 0.35 * kick, 0.15, 0.05), aim * w)
+				_arm(arm_l, Vector3(-0.35, 0.0, 0.55), aim * w)
+				torso.rotation.x += (0.28 * aim - 0.4 * kick) * w
+				torso.rotation.y += 0.25 * aim * w
+				head.rotation.x = lerpf(head.rotation.x, 0.2 - 0.3 * kick, w)
+				head.rotation.y *= 1.0 - w
+				_boom.rotation.y = -0.35 * w
+				_dish_arm.rotation = Vector3(1.25 * aim * w, 0.0, 0.0)
+				_antenna.rotation.x -= 0.6 * kick * w
+				leg_l.rotation.x += 0.3 * kick * w
+				leg_r.rotation.x -= 0.15 * kick * w
 			"E":
-				# Raises the tablet overhead; the dish sweeps all the way round.
-				arm_l.rotation = Vector3(-1.05 - 1.5 * p, 0, 0.25 - 0.15 * p)
-				_dish_arm.rotation.y = _cast_age * 9.0 if p > 0.05 else _dish_arm.rotation.y
-				head.rotation.x -= 0.35 * p
+				# Ground Track: the tablet held up at arm's length like a
+				# window, both hands on it, scanning the ground left to right;
+				# the whip antenna stretches tall and the dish spins.
+				var up := ease01(t / 0.08)
+				var scan := lerpf(0.55, -0.55, ease01((t - 0.05) / 0.6))
+				_arm(arm_l, Vector3(-1.75, 0.0, -0.3), up * w)
+				_arm(arm_r, Vector3(-1.7, 0.0, 0.45), up * w)
+				torso.rotation.y += scan * up * w
+				torso.rotation.x -= 0.08 * up * w
+				head.rotation = head.rotation.lerp(Vector3(0.15, 0.0, 0.0), w)
+				_antenna.scale = Vector3(1.0, 1.0 + 0.6 * up * w, 1.0)
+				_dish_arm.rotation.y = _cast_age * 9.0
 			"R":
-				# Both arms up, dish locked skyward, the drone spins up overhead.
-				arm_l.rotation = Vector3(-2.6 * p, 0, 0.5 * p)
-				arm_r.rotation = Vector3(-2.6 * p, 0, -0.5 * p)
-				_dish.rotation.x = 0.9 * p
-				crate_home = crate_home.lerp(Vector3(0, 2.6, 0), p)
-				hips.position.y += 0.06 * sin(minf(_cast_age, 0.4) * PI / 0.4) * p
-	_crate.position = _crate.position.lerp(crate_home, clampf(delta * 10.0, 0.0, 1.0))
+				# Resupply: a dip, then up on her toes with both arms flung up
+				# in a wide V; the crate drone rockets straight up overhead and
+				# spins hard, the dish locks skyward.
+				var dip := ease01(t / 0.06) * (1.0 - ease01((t - 0.06) / 0.08))
+				torso.rotation.x += 0.2 * dip * w
+				var fling := ease01((t - 0.06) / 0.1)
+				_arm(arm_l, Vector3(-2.75, 0.0, 0.75), fling * w)
+				_arm(arm_r, Vector3(-2.75, 0.0, -0.75), fling * w)
+				hips.position.y += 0.07 * fling * w
+				leg_l.rotation.x -= 0.06 * fling * w
+				leg_r.rotation.x += 0.06 * fling * w
+				torso.rotation.x -= 0.18 * fling * w
+				head.rotation = head.rotation.lerp(Vector3(-0.5, 0.0, 0.0), fling * w)
+				_dish.rotation.x = 0.9 * w
+				crate_home = crate_home.lerp(Vector3(0.0, 3.4, 0.0), fling * w)
+				snap = true
+	# Casts move the drone fast enough to read at the cast.
+	_crate.position = _crate.position.lerp(crate_home, clampf(delta * (24.0 if snap else 10.0), 0.0, 1.0))
 	if stunned:
 		head.rotation.z = sin(time * 9.0) * 0.15
+
+
+func on_revive() -> void:
+	super.on_revive()
+	_crate.position = CRATE_REST
+	_crate_spin.rotation = Vector3.ZERO
+
+
+## Death: the crate drone loses power and tumbles to the floor beside her
+## (placed in the space she falls in, so it lands on the ground rather than
+## riding the body down), the dish folds flat and the antenna droops.
+func _death_extra(d: float) -> void:
+	var fall := ease01((d - 0.05) / 0.45)
+	var bounce := sin(PI * clampf((d - 0.5) / 0.2, 0.0, 1.0)) * 0.12
+	var start := CRATE_REST
+	var land := Vector3(-0.8, 0.17 + bounce, 0.35)
+	var p := start.lerp(land, fall)
+	p.y = lerpf(start.y, land.y, fall * fall)
+	# Undo the body's own fall so the crate drops straight to the floor.
+	_crate.position = transform.affine_inverse() * p
+	_crate_spin.rotation = Vector3(0.9 * fall, _crate_spin.rotation.y, 0.5 * fall)
+	var fold := ease01((d - 0.2) / 0.4)
+	_dish.rotation.x = -1.2 * fold
+	_dish_arm.rotation = Vector3(0.0, 0.0, -0.9 * fold)
+	_antenna.rotation = Vector3(0.25 * fold, 0.0, 1.1 * fold)
+
