@@ -186,3 +186,17 @@ func _cast_pose() -> void:
 			for gm in _gaunt_mats:
 				gm.emission_energy_multiplier += 5.0 * lock * w
 			_core_mat.emission_energy_multiplier += 4.0 * lock * w
+
+
+## Death: the core flares once and pinches out, the jet lance collapses, and
+## the accretion rings slip down her back, tipping off their axis.
+func _death_extra(d: float) -> void:
+	var flare := sin(PI * clampf(d / 0.3, 0.0, 1.0))
+	var out := ease01((d - 0.25) / 0.45)
+	_core.scale = Vector3.ONE * maxf((1.0 + 0.9 * flare) * (1.0 - 0.85 * out), 0.05)
+	_jets.scale = Vector3(1.0 - 0.5 * out, maxf(1.0 - 0.95 * ease01(d / 0.4), 0.05), 1.0 - 0.5 * out)
+	var slip := ease01((d - 0.1) / 0.6)
+	for k in _rings.size():
+		_rings[k].position = RING_AT + Vector3(0.0, -0.3 * slip, -0.08 * slip)
+		_rings[k].rotation.z += (0.7 if k == 0 else -0.6) * slip
+		_rings[k].scale = Vector3.ONE * (1.0 + 0.2 * slip)

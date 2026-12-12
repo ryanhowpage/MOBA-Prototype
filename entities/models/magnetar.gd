@@ -143,10 +143,10 @@ func _pose(delta: float) -> void:
 				torso.rotation.x += 0.3 * cup * w
 				_arm(arm_l, Vector3(-0.95, 0.0, -0.35), cup * w)
 				_arm(arm_r, Vector3(-0.95, 0.0, 0.35), cup * w)
-				head.position = head.position.lerp(Vector3(0.0, 0.2, 0.5), cup * w)
+				head.position = head.position.lerp(Vector3(0.0, 0.45, 0.5), cup * w)
 				core_size = 1.0 + (0.9 - 1.3 * crush + throb) * cup * w
 				for f in _field_tilts:
-					f.scale = Vector3.ONE * (1.0 + (0.3 + 0.8 * crush) * cup * w)
+					f.scale = Vector3.ONE * (1.0 + (0.2 + 0.5 * crush) * cup * w)
 				ring_speed = 7.0
 				glow += (4.0 + 8.0 * crush) * w
 				coat_flare = 0.2 * cup * w
@@ -161,3 +161,15 @@ func _pose(delta: float) -> void:
 		plate.rotation.x = (-step * 0.25 + move_blend * 0.2 - coat_flare) * float(c[1])
 	if stunned:
 		head.position.x = sin(time * 9.0) * 0.04
+
+
+## Death: the hovering core drops into the collar and shrinks to a spark, the
+## field rings collapse inward round it and lie flat.
+func _death_extra(d: float) -> void:
+	var sink := ease01(d / 0.6)
+	head.position = Vector3(0.0, lerpf(0.98, 0.62, sink), 0.0)
+	_core.scale = Vector3.ONE * maxf(1.0 - 0.8 * sink, 0.05)
+	var fold := ease01((d - 0.1) / 0.5)
+	for i in _field_tilts.size():
+		_field_tilts[i].rotation = _field_tilts[i].rotation.lerp(Vector3(0.0, i * 2.1, 0.0), fold)
+		_field_tilts[i].scale = Vector3.ONE * maxf(1.0 - 0.75 * fold, 0.05)

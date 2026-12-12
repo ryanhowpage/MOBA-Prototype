@@ -171,3 +171,15 @@ func _pose(delta: float) -> void:
 	var lit := maxf(maxf(cast_pulse, flash), minf(_plate_glow, 1.0))
 	_mirror.emission_energy_multiplier = 1.0 + lit * 4.0 + flash * 4.0 + sin(time * 2.0) * 0.2
 	_visor.emission_energy_multiplier = 2.6 + windup_blend * 1.2 + cast_pulse * 3.0
+
+
+## Death: the mirror shield slips in the grip and swings face-down, and the
+## reflector panels fold shut behind the shoulders one after another.
+func _death_extra(d: float) -> void:
+	var slip := ease01((d - 0.1) / 0.45)
+	_shield.rotation = _shield.rotation.lerp(Vector3(0.1, 0.4, 0.5), slip)
+	for i in _panel_nodes.size():
+		var shut := ease01((d - 0.08 * i) / 0.4)
+		var p := _panel_nodes[i]
+		p.position = p.position.lerp(Vector3((i - 1.5) * 0.05, -0.05, -0.02 * i), shut)
+		p.rotation_degrees = p.rotation_degrees.lerp(Vector3(-75.0, 0.0, 0.0), shut)

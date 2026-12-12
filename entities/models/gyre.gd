@@ -143,13 +143,16 @@ func _pose(delta: float) -> void:
 				var quake := sin(time * 36.0) * 0.02 * slam
 				_arm(arm_l, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(0.15, -0.2, slam)), up * w)
 				_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(-0.15, 0.2, slam)), up * w)
-				hips.position.y -= (0.24 * slam - quake) * w
+				hips.position.y -= (0.16 * slam - quake) * w
 				torso.rotation.x += (0.5 * slam - 0.2 * up * (1.0 - slam)) * w
 				leg_l.rotation.x -= 0.35 * slam * w
 				leg_r.rotation.x += 0.3 * slam * w
 				leg_l.rotation.z = 0.15 * slam * w
 				leg_r.rotation.z = -0.15 * slam * w
-				ring_pos.y -= 0.5 * slam * w
+				ring_pos.y -= 0.3 * slam * w
+				# Held level against the forward pitch so the wide rings lie on
+				# the floor instead of cutting into it.
+				tilt.x = -torso.rotation.x * slam * w
 				swell = 1.0 + (0.4 * slam + 1.4 * grow) * w
 				spot += 8.0 * w
 				spin_rate += 10.0 * w
@@ -174,3 +177,17 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## Death: the storm breaks up. The rings wobble off their axis and close in
+## tight round her, the hand vortices snuff out and the cloud cloak puffs up.
+func _death_extra(d: float) -> void:
+	var a := ease01(d / 0.5)
+	var wob := sin(d * 18.0) * 0.5 * (1.0 - ease01((d - 0.6) / 0.4))
+	_rings.rotation = Vector3(0.3 * a + 0.2 * wob, 0.0, 0.2 * a - 0.15 * wob)
+	_rings.position = Vector3(0.0, 0.25 + 0.1 * a, 0.0)
+	_rings.scale = Vector3(1.0 - 0.45 * a, 1.0, 1.0 - 0.45 * a)
+	for v in _vortex:
+		v.scale = Vector3.ONE * maxf(1.0 - ease01(d / 0.35), 0.01)
+	for i in _puffs.size():
+		_puffs[i].scale = Vector3.ONE * (1.0 + 0.5 * ease01((d - 0.05 * i) / 0.5))

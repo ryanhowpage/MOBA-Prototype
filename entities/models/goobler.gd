@@ -176,3 +176,15 @@ func _pose(delta: float) -> void:
 	_hook.rotation.y += delta * (2.0 + windup_blend * 10.0)
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
+
+
+## Death: the launcher misfires, the grapple head jerks out on its line and
+## reels back, and the back jets sputter and die.
+func _death_extra(d: float) -> void:
+	var drop := sin(PI * clampf(d / 0.6, 0.0, 1.0))
+	var dangle := sin(d * 14.0) * 0.06 * (1.0 - ease01((d - 0.5) / 0.4))
+	_hook.position.y = -0.25 - 0.2 * drop + dangle
+	var sputter := 1.0 if fmod(d * 9.0, 1.0) < 0.5 else 0.35
+	var fade := 1.0 - ease01((d - 0.2) / 0.5)
+	for j in _jets:
+		j.scale = Vector3(1.0, maxf(sputter * fade * 1.3, 0.02), 1.0)
