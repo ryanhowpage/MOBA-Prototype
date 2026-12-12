@@ -329,6 +329,29 @@ class Bracket:
         self.state["issues"].pop(key, None)
         self.save("ingest", match=mid, file=key)
 
+    def integrity(self, key):
+        # Restrict lookup to scored games of this event, excluding voids and manual keys.
+        missing = Error(404, "No integrity report is available for this game.")
+        if not self.cup or not re.fullmatch(r"match_[A-Za-z0-9_-]+\.json", key):
+            raise missing
+        mid = self.state["processed"].get(key)
+        if not mid or key not in self.match(mid)["games"]:
+            raise missing
+        path = self.results / ("integrity_" + key)
+        if path.is_symlink() or not path.is_file():
+            raise missing
+        try:
+            report = read_json(path.read_bytes())
+        except FileNotFoundError:
+            raise missing
+        except (ValueError, RecursionError):
+            raise Error(503, "The integrity report is unreadable.")
+        if not isinstance(report, dict) or report.get("version") != 1 or not isinstance(report.get("seats"), list):
+            raise Error(503, "The integrity report is unreadable.")
+        if report.get("event_match") != self.state["event"] + ":" + mid:
+            raise missing
+        return {"seats": report["seats"], "skipped_rows": report.get("skipped_rows", 0)}
+
     def issue(self, key, status, detail):
         self.state["issues"][key] = {"file": key, "status": status, "error": detail}
         self.save(status, file=key)
@@ -627,6 +650,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise Error(400, "Expected a JSON object")
                 result = app.action(action, data)
+            elif path.startswith("/v1/admin/integrity/"):
+                with app.lock:
+                    result = app.integrity(path.removeprefix("/v1/admin/integrity/"))
             elif path == "/v1/health":
                 result = {"ok": True}
             elif path in ("/v1/event", "/event.js", "/v1/admin/event"):
