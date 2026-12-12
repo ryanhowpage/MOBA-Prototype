@@ -256,6 +256,8 @@ func _ready() -> void:
 	_shop.visibility_changed.connect(_refresh_side_panels)
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
+	# The talent and stat pickers sit in the same spot: the strip waits for them.
+	_quick_buy.blockers = [_talents, _stat_points]
 	add_child(_quick_buy)
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
 	_anchor(_quick_buy, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y - 6 - QuickBuyBar.HEIGHT, -pw - 8, -8 - grid.y - 6)
@@ -557,19 +559,6 @@ func _fit_shop() -> void:
 
 
 
-## The talent and stat point pickers sit over the item grid; while the
-## quick-buy strip shows there, they move up above it.
-func _place_pickers() -> void:
-	var bottom := PICKER_BOTTOM
-	if _quick_buy != null and _quick_buy.visible:
-		bottom = 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 6.0
-	for pair in [[_talents, TalentPicker.SIZE.y], [_stat_points, StatPointPicker.SIZE.y]]:
-		var c: Control = pair[0]
-		if c != null and c.offset_bottom != -bottom:
-			c.offset_bottom = -bottom
-			c.offset_top = -bottom - float(pair[1])
-
-
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
 	c.anchor_left = al
 	c.anchor_top = at
@@ -610,7 +599,6 @@ func _process(_delta: float) -> void:
 	if _buffs != null:
 		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
-	_place_pickers()
 	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:

@@ -15,6 +15,9 @@ const HEIGHT := PIN_SIZE * 2 + ROW_GAP
 const COL_DIM := Color(0.7, 0.7, 0.7)
 
 var shop: ShopPanel = null
+## Panels that use the same spot (the talent and stat point pickers): while
+## one shows, the strip hides. Quick buy keeps buying either way.
+var blockers: Array = []
 var _next: Button
 var _label: Label
 var _pins: Array = []   ## Buttons, one per QuickBuy.MAX_PINS.
@@ -94,6 +97,9 @@ func _process(_delta: float) -> void:
 	# Small windows and big UI scales: step aside for the open shop.
 	if visible and shop.visible and shop.get_global_rect().intersects(get_global_rect()):
 		visible = false
+	for b in blockers:
+		if b != null and is_instance_valid(b) and (b as Control).visible:
+			visible = false
 
 
 ## True if the mouse is over a visible button here (the gaps between them

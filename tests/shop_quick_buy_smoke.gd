@@ -232,7 +232,12 @@ func _run() -> void:
 	var nb: Button = hud._quick_buy._next
 	if nb.is_visible_in_tree():
 		_check(hud._quick_buy.mouse_over(nb.get_global_rect().get_center()), "the strip's buttons count as HUD under the mouse")
-	_check(is_equal_approx(hud._talents.offset_bottom, -(8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 6.0)), "the talent picker moves up above the strip")
+	var talents_were: bool = hud._talents.visible
+	hud._talents.visible = true
+	hud._quick_buy._process(0.0)
+	_check(not hud._quick_buy.visible, "the strip hides while the talent picker shows")
+	hud._talents.visible = talents_were
+	await _frames(2)
 
 	print("\n== 6. Review fixes")
 	var ward: ItemData = null
@@ -266,6 +271,25 @@ func _run() -> void:
 	await get_tree().create_timer(QuickBuy.BUY_INTERVAL * 3.5).timeout
 	_check(me.inventory.has_item("crimson_reaver"), "the next pin is bought")
 	_check(qb._pending == 0.0, "offline the in-flight wait clears at once")
+	# Full inventory and too little gold for pin 1: the slot block (not the
+	# gold) decides, so pin 2, which frees a slot, is still bought.
+	qb.pins.clear()
+	_clear(me)
+	for i in 4:
+		me.inventory.slots[i] = filler
+	me.inventory.slots[4] = Shop.get_item("leech_fang")
+	me.inventory.slots[5] = Shop.get_item("iron_edge")
+	me.inventory.notify_changed()
+	me.gold = Shop.buy_price(me, reaver) + 10
+	var dear: ItemData = Shop.get_item("chrono_charm")
+	if dear == null or dear.cost <= me.gold:
+		for it in Shop.items_by_tier("completed"):
+			if QuickBuy.pinnable(it) and it.cost > me.gold and it != reaver:
+				dear = it
+				break
+	qb.pin(dear)
+	qb.pin(reaver)
+	_check(qb.active_target() == reaver, "full inventory: a pin costing more than your gold doesn't block the next")
 	# Gold-only shortfall still saves up instead of skipping ahead.
 	qb.pins.clear()
 	_clear(me)

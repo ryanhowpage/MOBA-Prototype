@@ -143,7 +143,6 @@ func tick(delta: float) -> void:
 func active_target() -> ItemData:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return null
-	var gold := Shop.spendable_gold(champ)
 	for id in pins:
 		var it := Shop.get_item(id)
 		if it == null:
@@ -152,7 +151,9 @@ func active_target() -> ItemData:
 			continue
 		if Shop.next_step_toward(champ, it) != null:
 			return it
-		if gold < Shop.buy_price(champ, it):
+		# Save up only when gold is all that's missing; a full inventory
+		# (checked before gold) or another block moves on to the next pin.
+		if Shop.why_cannot_buy(champ, it) == "Not enough gold":
 			return null
 	return null
 
