@@ -118,7 +118,7 @@ func _run() -> void:
 		if (pick["button"] as Button).icon == (pick["item"] as ItemData).icon:
 			iconed += 1
 	_check(iconed == shop._rec_picks.size(), "every pick shows its item icon (%d / %d)" % [iconed, shop._rec_picks.size()])
-	var next := shop._suggested_next()
+	var next := shop.suggested_next()
 	_check(next != null and next.id == want[0], "Suggested next is the path's starter (%s)" % (next.id if next != null else "none"))
 
 	shop._show_path(1)
@@ -132,7 +132,7 @@ func _run() -> void:
 	# Owning the starter moves Suggested next on to the boots.
 	champ.inventory.add(Shop.get_item(want2[0]))
 	await _frames(2)
-	next = shop._suggested_next()
+	next = shop.suggested_next()
 	_check(next != null and next.id == want2[1], "after the starter, Suggested next is the boots (%s)" % (next.id if next != null else "none"))
 	shop.show()
 	await _frames(2)
