@@ -5,7 +5,7 @@ extends Control
 ## Camera > Portrait Position, Display.portrait_place; ui/hud.gd places it), in ally camera key order (AllyWatch.allies), each with a
 ## health bar and its key. Hold left-click on one to look at that ally
 ## (CameraRig.portrait_look); let go to look back. A portrait pulses red while
-## that ally is in trouble and greys out while they are dead. Read-only: it
+## that ally is in trouble and grays out while they are dead. Read-only: it
 ## only moves the camera. Hidden when the option is off or you have no allies.
 
 const SLOT := 36.0

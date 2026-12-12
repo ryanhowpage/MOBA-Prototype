@@ -12,7 +12,7 @@ var _plant_mat: StandardMaterial3D
 func _build() -> void:
 	# Each ability has its own move (ChampionModel._ability_pose) and
 	# the death its own fall.
-	ability_anims = {"Q": "bless:r", "W": "thrust", "E": "plant:l", "R": "raise"}
+	ability_anims = {"Q": "bless:r", "W": "summon", "E": "plant:l", "R": "raise"}
 	death_style = "kneel"
 	humanoid({"hip": 0.85, "torso_w": 0.44, "torso_h": 0.55, "torso_d": 0.3, "head_r": 0.17, "arm_len": 0.58})
 	# Long coat skirt to the knees.

@@ -573,6 +573,9 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	# Gravlock Bulwark: the slower's item grounds a slowed enemy.
 	if is_instance_valid(src) and src.team != team and src.get("inventory") != null:
 		src.inventory.on_cc_applied(self)
+	# Bastion Field (relic): crowd-controlling an enemy Voyager shields up nearby allies.
+	if is_instance_valid(src) and src.get("is_champion") == true:
+		Relics.on_cc(src, self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).

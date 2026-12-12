@@ -8,7 +8,7 @@ extends ChampionModel
 ##
 ## Each spell has its own pose over the cast pulse: a two-handed shove that
 ## throws the rings forward (Q Squall), one arm flung toward the ally while
-## the rings spin up and tilt (W Storm Wall), a low lunge with the rings
+## the rings spin up and tilt (W Storm Wall), a braced guard with the rings
 ## swung upright like a wheel (E Eye of the Storm), and both arms raised as
 ## the rings swell outward and the red spot flares (R Great Red Spot). Her
 ## basic attack is a flick of a vortex from the right hand.
@@ -23,7 +23,7 @@ var _spin := 0.0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "thrust:r", "W": "summon", "E": "leap", "R": "power"}
+	ability_anims = {"Q": "thrust:r", "W": "summon", "E": "guard", "R": "power"}
 	death_style = "spin"
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.54, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.58})
 	stride = 0.5
@@ -102,12 +102,8 @@ func _pose(delta: float) -> void:
 			tilt.z = 0.45 * env
 			spin_rate += 6.0 * env
 		"E":
-			# Eye of the Storm: a low lunge, the rings swung upright like a
-			# wheel she rides in on.
-			hips.position.y -= 0.12 * env
-			torso.rotation.x += 0.35 * env
-			arm_l.rotation = Vector3(0.7 * env, 0, 0.4 * env)
-			arm_r.rotation = Vector3(0.7 * env, 0, -0.4 * env)
+			# Eye of the Storm: the rings swung upright like a wheel (the body
+			# takes the "guard" move from ability_anims).
 			tilt.x = 1.4 * env
 			spin_rate += 4.0 * env
 		"R":

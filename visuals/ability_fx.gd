@@ -1345,7 +1345,7 @@ static func dress_field(field) -> void:
 
 # ------------------------------------------------------------------ Summit
 
-## Summit's glacier white, rope red and rock grey, drawn beside the gold of
+## Summit's glacier white, rope red and rock gray, drawn beside the gold of
 ## its recipes.
 const SUMMIT_SNOW := Color("E8F4FF")
 const SUMMIT_ROPE := Color("D9443A")
@@ -2226,7 +2226,7 @@ static func event_horizon_tier(slow_pct: float) -> int:
 
 ## Grav Well's lingering well (Monolith's Q, DEV rework): after the slam, a
 ## vortex stays on the ground for `duration` seconds with a dotted slow rim
-## (mark_zone), motes spiralling in, then fades. The replicated field owns its timing.
+## (mark_zone), motes spiraling in, then fades. The replicated field owns its timing.
 static func grav_well(pos: Vector3, team: int, ability, radius: float, duration := 1.5) -> GravWell:
 	var rec := FxCatalog.recipe("monolith:Q/well", "area")
 	var w := GravWell.new()
@@ -2364,7 +2364,7 @@ static func crown(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	flash(root, Vector3(0, 2.2 * sc, 0), rec.color, 0.8 * sc, 0.3)
 
 
-## Motes spiralling up around the body.
+## Motes spiraling up around the body.
 static func spiral(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var s := motif_spec(rec, "aura", sc)
 	s["ring"] = [0.7 * sc, 0.8 * sc]

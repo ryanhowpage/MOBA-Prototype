@@ -6,8 +6,16 @@ extends ChampionModel
 ## float at her shoulders. Her stance shows on them: by Day the sun rides high
 ## and blazes while the moon sinks and dims; by Night they trade places; in
 ## her dual stance (Solstice) both blaze and circle her. Each spell has its
-## own move (ability_anims): a throw for Sunbolt, a planted cast for Noon, a
-## spin for Twilight and both arms raised for Solstice.
+## own hand-made pose:
+##   Q Sunbolt: the gold hand snaps out flat at the target and the sun darts
+##              to her palm; the night hand pulls back to the hip.
+##   W Noon: one gold arm stabs straight up and the sun leaps to the zenith,
+##           flaring; chin up, the night arm low and out.
+##   E Twilight: she folds behind the night sleeve, crouched, the moon
+##               swinging in front of her face and the sun dimming.
+##   R Solstice: stretches up tall with both arms spread level, chest open,
+##               head back, the sun and moon flung out to her two hands
+##               before they start to circle.
 
 var _sun: Node3D
 var _moon: Node3D
@@ -22,7 +30,7 @@ var _dual := 0.0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r", "W": "plant:l", "E": "spin", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.54, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1})
 	stride = 0.45
@@ -87,17 +95,83 @@ func _pose(delta: float) -> void:
 		var ring := Vector3(sin(_orbit) * 0.7, 1.65 + bob, cos(_orbit) * 0.7)
 		sun_pos = sun_pos.lerp(ring, _dual)
 		moon_pos = moon_pos.lerp(Vector3(-ring.x, 1.65 - bob, -ring.z), _dual)
-	_sun.position = sun_pos + Vector3(0, cast_pulse * 0.2, 0)
-	_moon.position = moon_pos + Vector3(0, cast_pulse * 0.2, 0)
-	_sun.rotation.z = time * 0.6
-	var sun_on := maxf(1.0 - _night, _dual)
-	var moon_on := maxf(_night, _dual)
-	_sun.scale = Vector3.ONE * lerpf(0.7, 1.15, sun_on)
-	_moon.scale = Vector3.ONE * lerpf(0.7, 1.15, moon_on)
-	_sun_mat.emission_energy_multiplier = lerpf(1.2, 4.5, sun_on) + cast_pulse * 2.0
-	_moon_mat.emission_energy_multiplier = lerpf(0.8, 3.6, moon_on) + cast_pulse * 2.0
-	_ray_mat.emission_energy_multiplier = lerpf(0.8, 2.6, sun_on)
-	_crescent_mat.emission_energy_multiplier = lerpf(0.8, 2.6, moon_on)
-	_robe.rotation.x = -move_blend * 0.1
+	_robe.rotation = Vector3(-move_blend * 0.1, 0.0, 0.0)
 	arm_r.rotation = Vector3(-0.6 - windup_blend * 0.8 + attack_kick * 0.3, 0, -0.35)
 	arm_l.rotation = Vector3(-0.6 - windup_blend * 0.3, 0, 0.35)
+	var sun_on := maxf(1.0 - _night, _dual)
+	var moon_on := maxf(_night, _dual)
+	var sun_scale := lerpf(0.7, 1.15, sun_on)
+	var moon_scale := lerpf(0.7, 1.15, moon_on)
+	var sun_glow := lerpf(1.2, 4.5, sun_on)
+	var moon_glow := lerpf(0.8, 3.6, moon_on)
+	if cast_pulse > 0.0:
+		var t := cast_t()
+		var w := cast_env()
+		match cast_key:
+			"Q":
+				# Sunbolt: the gold hand snaps out flat at the target, the sun
+				# darts to the palm and rides the bolt out; night hand to hip.
+				var snap := ease01(t / 0.12)
+				_arm(arm_r, Vector3(-1.6, 0.0, 0.08), snap * w)
+				_arm(arm_l, Vector3(0.45, 0.0, 0.3), w)
+				torso.rotation.y += lerpf(0.35, -0.3, snap) * w
+				torso.rotation.x += 0.1 * snap * w
+				leg_r.rotation.x -= 0.25 * snap * w
+				head.rotation.y -= 0.15 * snap * w
+				sun_pos = sun_pos.lerp(Vector3(-0.24, 1.55, 0.85 + 0.4 * snap), snap * w)
+				sun_glow += 4.0 * snap * w
+			"W":
+				# Noon: one gold arm stabs straight up, the sun leaps overhead
+				# and flares; chin up, the night arm low and out to the side.
+				var up := ease01(t / 0.12)
+				_arm(arm_r, Vector3(-3.1, 0.0, 0.05), up * w)
+				_arm(arm_l, Vector3(0.1, 0.0, 0.75), w)
+				torso.rotation.z -= 0.12 * up * w
+				torso.rotation.x -= 0.08 * up * w
+				head.rotation.x -= 0.45 * up * w
+				hips.position.y += 0.04 * up * w
+				sun_pos = sun_pos.lerp(Vector3(-0.15, 2.55, 0.0), up * w)
+				sun_scale = lerpf(sun_scale, 1.7, up * w)
+				sun_glow += 6.0 * up * w
+				moon_glow *= 1.0 - 0.6 * w
+			"E":
+				# Twilight: folds behind the night sleeve in a crouch, the moon
+				# swinging in front of her face and the sun going dim.
+				var wrap := ease01(t / 0.1)
+				hips.position.y -= 0.16 * wrap * w
+				torso.rotation.x += 0.32 * wrap * w
+				torso.rotation.y += 0.4 * wrap * w
+				head.rotation.x += 0.25 * wrap * w
+				_arm(arm_l, Vector3(-1.75, 0.0, -1.0), wrap * w)
+				_arm(arm_r, Vector3(-0.2, 0.0, 0.6), wrap * w)
+				_robe.rotation.x += 0.1 * wrap * w
+				moon_pos = moon_pos.lerp(Vector3(0.05, 1.3, 0.55), wrap * w)
+				moon_scale = lerpf(moon_scale, 1.4, wrap * w)
+				moon_glow += 3.0 * wrap * w
+				sun_glow *= 1.0 - 0.8 * wrap * w
+			"R":
+				# Solstice: stretches up tall with both arms spread level,
+				# chest open and head back; the sun and moon are flung out to
+				# her hands, blazing, before they begin to circle her.
+				var open := ease01(t / 0.13)
+				hips.position.y += 0.05 * open * w
+				torso.rotation.x -= 0.22 * open * w
+				head.rotation.x -= 0.5 * open * w
+				_arm(arm_r, Vector3(-0.15, 0.0, -1.5), open * w)
+				_arm(arm_l, Vector3(-0.15, 0.0, 1.5), open * w)
+				_robe.rotation.x -= 0.15 * open * w
+				sun_pos = sun_pos.lerp(Vector3(-1.15, 1.7, 0.15), open * w)
+				moon_pos = moon_pos.lerp(Vector3(1.15, 1.7, 0.15), open * w)
+				sun_scale = lerpf(sun_scale, 1.5, open * w)
+				moon_scale = lerpf(moon_scale, 1.5, open * w)
+				sun_glow += 5.0 * open * w
+				moon_glow += 5.0 * open * w
+	_sun.position = sun_pos
+	_moon.position = moon_pos
+	_sun.rotation.z = time * 0.6
+	_sun.scale = Vector3.ONE * sun_scale
+	_moon.scale = Vector3.ONE * moon_scale
+	_sun_mat.emission_energy_multiplier = sun_glow
+	_moon_mat.emission_energy_multiplier = moon_glow
+	_ray_mat.emission_energy_multiplier = lerpf(0.8, 2.6, sun_on)
+	_crescent_mat.emission_energy_multiplier = lerpf(0.8, 2.6, moon_on)

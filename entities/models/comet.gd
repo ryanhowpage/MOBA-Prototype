@@ -2,11 +2,20 @@ extends ChampionModel
 ## Comet, Engage: a Drifter ice-hauler made of the comet he rode. A frosted
 ## glass head with a bright nucleus, a long tail of ice chunks that streams
 ## out harder the faster he runs, frost-white gauntlets and a hauler's chest
-## rig with a team-colored strap. Shoulder vents puff cold mist. Each spell has
-## its own pose: a sidearm throw of the shard (Q), arms crossed as the shell
-## frosts over (W), a full spin with the tail sweeping round (E) and a low,
-## leaning sprinter's crouch as Long Burn launches (R). The right gauntlet
-## frosts brighter while an attack winds up.
+## rig with a team-colored strap. Shoulder vents puff cold mist. The right
+## gauntlet frosts brighter while an attack winds up. Each spell has its own
+## hand-made pose:
+##   Q Ice Shard: a straight right jab, left fist pulled back to the hip,
+##                the tail whipping the other way.
+##   W Coma Shell: hunched down with his fists on his knees while the tail
+##                 curls up and over his head like a shell; vents puffing.
+##   E Tail Spin: a sharp half-turn of the hips, one arm flung out, the tail
+##                laid flat and dragged round in a wide sweep, then back.
+##   R Long Burn: a head-first charge, body pitched low, arms swept back,
+##                legs driving and the tail stretched long behind.
+
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.15
 
 var _tail: Node3D
 var _tail_bits: Array = []
@@ -17,9 +26,7 @@ var _vents: Array = []
 
 
 func _build() -> void:
-	# Body moves per ability (ChampionModel ability_anims) and the fall on death;
-	# _pose() adds this Voyager's own prop and glow work on top.
-	ability_anims = {"Q": "throw:r", "W": "guard", "E": "spin", "R": "lunge"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.95, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.44, "torso_h": 0.52, "torso_d": 0.3, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
 	stride = 0.6
@@ -73,45 +80,125 @@ func _pose(_delta: float) -> void:
 	for i in _tail_bits.size():
 		var seg: Node3D = _tail_bits[i]
 		seg.rotation = Vector3(-0.05 * stream, sin(time * 3.0 - i * 0.6) * (0.12 + 0.05 * i) * (1.0 - stream * 0.5), 0)
+		seg.position = Vector3(0, -0.01, -0.17 if i > 0 else 0.0)
 	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
 	_fist_mat.emission_energy_multiplier = 1.2 + windup_blend * 4.0 + attack_kick * 4.0
 	var glow := 3.5 + sin(time * 4.0) * 0.4
 	for v in _vents:
 		v.scale = Vector3.ONE * (1.0 + sin(time * 5.0) * 0.08 + move_blend * 0.15)
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
-	if cast > 0.0:
-		match cast_key:
-			"Q":
-				# Ice Shard: a sidearm throw across the body.
-				var throw := ease01(t * 4.0)
-				arm_r.rotation = Vector3(-1.4 * env, 0, -1.1 * (1.0 - throw) * env)
-				torso.rotation.y = 0.35 * env - 0.6 * throw * env
-				glow += 2.0 * env
-			"W":
-				# Frost Shell: arms crossed over the chest as the shell frosts over.
-				arm_l.rotation = Vector3(-1.5 * env, 0.0, -0.9 * env)
-				arm_r.rotation = Vector3(-1.5 * env, 0.0, 0.9 * env)
-				hips.position.y -= 0.05 * env
-				glow += 3.0 * env
-			"E":
-				# Tail Spin: a full turn with the tail sweeping round, arms out.
-				torso.rotation.y = TAU * ease01(t * 1.6) * env
-				arm_l.rotation = Vector3(0, 0, 1.3 * env)
-				arm_r.rotation = Vector3(0, 0, -1.3 * env)
-				_tail.rotation.x = -0.9 * env
-			"R":
-				# Long Burn: a deep sprinter's crouch, leaning all in, nucleus blazing.
-				hips.position.y -= 0.12 * env
-				torso.rotation.x = 0.55 * env
-				arm_l.rotation = Vector3(0.9 * env, 0, 0.2)
-				arm_r.rotation = Vector3(0.9 * env, 0, -0.2)
-				_tail.rotation.x = -1.0 * env
-				glow += 6.0 * env
+	_tail.scale = Vector3.ONE
+	_nucleus.visible = true
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Ice Shard: a straight right jab, the left fist pulled back to
+			# the hip and the tail whipping the other way.
+			var cock := ease01(t / 0.03)
+			var jab := ease01((t - 0.03) / 0.05)
+			_arm(arm_r, Vector3(lerpf(0.35, -1.6, jab), 0.0, 0.08 * jab), cock * w)
+			_arm(arm_l, Vector3(0.45, 0.0, 0.15), cock * w)
+			torso.rotation.y += lerpf(-0.25, 0.45, jab) * cock * w
+			_tail.rotation.y -= 0.7 * jab * w
+			leg_l.rotation.x -= 0.2 * jab * w
+			leg_r.rotation.x += 0.15 * jab * w
+			glow += 3.0 * jab * w
+		"W":
+			# Coma Shell: hunched down, fists on his knees, while the tail
+			# curls up and over his head like a shell; the vents puff hard.
+			var curl := ease01(t / 0.08)
+			hips.position.y -= 0.03 * curl * w
+			leg_l.rotation.z = 0.2 * curl * w
+			leg_r.rotation.z = -0.2 * curl * w
+			torso.rotation.x += 0.45 * curl * w
+			head.rotation.x -= 0.3 * curl * w
+			_arm(arm_l, Vector3(-0.35, 0.0, 0.25), curl * w)
+			_arm(arm_r, Vector3(-0.35, 0.0, -0.25), curl * w)
+			_tail.rotation.x = lerpf(_tail.rotation.x, 1.35, curl * w)
+			for i in _tail_bits.size():
+				_tail_bits[i].rotation.x += 0.32 * curl * w
+			for v in _vents:
+				v.scale *= 1.0 + 0.9 * curl * w
+			glow += 2.5 * w
+		"E":
+			# Tail Spin: a sharp half-turn of the hips with the left arm flung
+			# out; the tail lies flat and drags round in a wide sweep, then he
+			# turns back.
+			var whip := ease01(t / 0.1)
+			var back := ease01((t - 0.35) / 0.4)
+			var turn := whip * (1.0 - back)
+			hips.rotation.y -= 2.3 * turn * w
+			torso.rotation.z -= 0.15 * turn * w
+			_arm(arm_l, Vector3(-0.3, 0.0, 1.4), whip * w)
+			_arm(arm_r, Vector3(-0.8, 0.0, 0.5), whip * w)
+			_tail.rotation = Vector3(0.1, lerpf(_tail.rotation.y, 1.2 * turn - 0.6 * back, w), 0.0)
+			for seg in _tail_bits:
+				seg.rotation.y = 0.18 * turn * w
+			_tail.scale = Vector3.ONE * (1.0 + 0.3 * turn * w)
+		"R":
+			# Long Burn: a head-first charge, body pitched low, arms swept
+			# back, legs driving and the tail stretched long behind him.
+			var go := ease01(t / 0.1)
+			var stop := ease01((t - 0.85) / 0.15)
+			var k := go * (1.0 - stop) * w
+			var stride_x := sin(t * 34.0) * 0.6 * k
+			torso.rotation.x += 0.85 * k
+			head.rotation.x -= 0.55 * k
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, stride_x - 0.15, k)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -stride_x - 0.15, k)
+			_arm(arm_l, Vector3(0.95, 0.0, 0.25), go * w)
+			_arm(arm_r, Vector3(0.95, 0.0, -0.25), go * w)
+			_tail.rotation.x = lerpf(_tail.rotation.x, -0.9, k)
+			_tail.scale = Vector3(1.0, 1.0, 1.0 + 0.7 * k)
+			glow += 6.0 * w
 	_nucleus_mat.emission_energy_multiplier = glow
-	_nucleus.scale = Vector3.ONE * (1.0 + cast * 0.4)
+	_nucleus.scale = Vector3.ONE * (1.0 + cast_pulse * 0.4)
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
+
+
+## Death: the tail breaks up, its ice chunks tumbling loose and dropping,
+## and the nucleus gutters like a dying star before it goes out.
+func _death_extra(d: float) -> void:
+	for i in _tail_bits.size():
+		var k := ease01((d - 0.05 - i * 0.05) / 0.35)
+		var seg: Node3D = _tail_bits[i]
+		seg.rotation = Vector3(0.5 * k, (0.7 if i % 2 == 0 else -0.7) * k, 0.4 * k)
+		seg.position = Vector3(0.04 * k * (1 if i % 2 == 0 else -1), -0.01 - 0.12 * k, -0.17 if i > 0 else 0.0)
+	_nucleus.visible = d < 0.7 and fmod(d * (6.0 + 30.0 * d), 1.0) < 0.6

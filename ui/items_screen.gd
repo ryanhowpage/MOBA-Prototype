@@ -713,15 +713,13 @@ func _make_row(index: int, it: ItemData) -> Control:
 	var price := DarkRelay.label(str(it.cost), 13)
 	price.add_theme_color_override("font_color", COL_GOLD)
 	row.add_child(price)
-	for spec in [["^", -1, "Buy earlier"], ["v", 1, "Buy later"]]:
-		var b := _button(spec[0])
-		b.custom_minimum_size = Vector2(26, 26)
+	for spec in [["up", -1, "Buy earlier"], ["down", 1, "Buy later"]]:
+		var b := _glyph_btn(spec[0])
 		b.tooltip_text = spec[2]
 		b.disabled = not _can_move(index, spec[1])
 		b.pressed.connect(_move.bind(index, spec[1]))
 		row.add_child(b)
-	var x := _button("X")
-	x.custom_minimum_size = Vector2(26, 26)
+	var x := _glyph_btn("close")
 	x.tooltip_text = "Remove"
 	x.pressed.connect(_remove.bind(index))
 	row.add_child(x)
@@ -802,6 +800,15 @@ func _button(t: String) -> Button:
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 14)
+	return b
+
+
+## A small square button that shows a drawn glyph (see DarkRelay.glyph_icon).
+func _glyph_btn(kind: String) -> Button:
+	var b := _button("")
+	b.icon = DarkRelay.glyph_icon(kind)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(26, 26)
 	return b
 
 

@@ -119,12 +119,12 @@ func _pose_clip(m: ChampionModel, clip: String) -> void:
 			_run_for(m, 0.3)
 			m.cast_key = clip
 			m.on_cast("")
-			_run_for(m, {"Q": 0.2, "W": 0.2, "E": 0.2, "R": 0.6}[clip])
+			_run_for(m, {"Q": 0.12, "W": 0.12, "E": 0.12, "R": 0.15}[clip])
 		"R late":
 			_run_for(m, 0.3)
 			m.cast_key = "R"
 			m.on_cast("")
-			_run_for(m, 1.03)
+			_run_for(m, 0.32)
 		"death":
 			_run_for(m, 0.3)
 			m.on_death()

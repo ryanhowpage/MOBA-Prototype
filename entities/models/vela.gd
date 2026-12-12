@@ -3,7 +3,16 @@ extends ChampionModel
 ## back rig (pale-blue foil with sun-gold seams), a long rifle with a
 ## sail-shaped stock, and a navigator's cap with goggles. The sails angle
 ## wider the faster she runs, spread fully when Full Sail is ready, and blaze
-## gold through Solar Sail. Death: the sails fold and drift down over her.
+## gold through Solar Sail. Each spell has its own hand-made pose:
+##   Q Sail Shot: a hard recoil, rifle kicking high as she rocks back onto
+##                her rear foot, both sails snapping forward with the shot.
+##   W Unfurl: stands tall, rifle brought up vertical at port arms, left arm
+##             thrown wide, the sails opening wider than they ever do.
+##   E Tack: leans hard into a turn, legs crossing, rifle swung low across
+##           her hips, one sail swinging round across her front.
+##   R Solar Sail: drops to one knee and raises the rifle overhead in both
+##                 hands like a mast, sails spread full and tipped to the sun.
+## Death: the sails fold and drift down over her.
 
 var _sails: Array[Node3D] = []
 var _sail_mats: Array[StandardMaterial3D] = []
@@ -16,7 +25,7 @@ const GOLD := Color("F2C14E")
 
 
 func _build() -> void:
-	ability_anims = {"Q": "aim:r", "W": "power", "E": "lunge:l", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.86, "hip_w": 0.11, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.2, "head_r": 0.14, "arm_w": 0.085, "arm_len": 0.54})
 	# Navigator's cap with a short brim, goggles pushed up on it.
@@ -70,6 +79,79 @@ func _pose(_delta: float) -> void:
 	arm_l.rotation = Vector3(-1.2 - windup_blend * 0.1, 0, 0.45)
 	# Keep the barrel level and pointing ahead while the arm is raised.
 	_rifle.rotation.x = 1.4 + attack_kick * 0.35
+	if cast_pulse > 0.0:
+		_cast_pose()
+
+
+## The ability poses, over the walk and idle. The rifle's barrel runs along
+## the hand's +Z, so its pitch is arm.x + rifle.x: about 0 is level ahead,
+## -PI/2 points straight up. Sail hinges: +x tips the sail forward, y/z
+## spread it (mirrored by `side`).
+func _cast_pose() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Sail Shot: the recoil kicks the rifle high and rocks her back
+			# onto her rear foot; both sails snap forward with the shot.
+			var kick := ease01(t / 0.06) * (1.0 - ease01((t - 0.2) / 0.4))
+			arm_r.rotation.x -= 0.55 * kick * w
+			arm_l.rotation.x -= 0.45 * kick * w
+			_rifle.rotation.x -= 0.25 * kick * w
+			torso.rotation.x -= 0.25 * kick * w
+			head.rotation.x += 0.15 * kick * w
+			leg_r.rotation.x += 0.35 * w
+			leg_l.rotation.x -= 0.15 * w
+			for s in _sails:
+				s.rotation.x += 0.7 * kick * w
+		"W":
+			# Unfurl: stands tall, the rifle brought up vertical at port arms
+			# and the left arm thrown wide; the sails open wider than ever.
+			var open := ease01(t / 0.1)
+			_arm(arm_r, Vector3(-0.5, 0.0, 0.25), open * w)
+			_rifle.rotation.x = lerpf(_rifle.rotation.x, -1.07, open * w)
+			_arm(arm_l, Vector3(-0.2, 0.0, 1.35), open * w)
+			torso.rotation.x -= 0.15 * open * w
+			head.rotation.x -= 0.25 * open * w
+			hips.position.y += 0.03 * open * w
+			for i in _sails.size():
+				var side := -1.0 if i == 0 else 1.0
+				_sails[i].rotation = _sails[i].rotation.lerp(Vector3(-0.3, 0.45 * side, -0.95 * side), open * w)
+		"E":
+			# Tack: leans hard into the turn, hips swung out, legs crossing;
+			# the rifle carried low across her hips, the left arm out for
+			# balance and the right sail swinging round across her front.
+			var lean := ease01(t / 0.1)
+			torso.rotation.z += 0.35 * lean * w
+			hips.rotation.y += 0.5 * lean * w
+			hips.position.x += 0.08 * lean * w
+			head.rotation.z -= 0.2 * lean * w
+			leg_r.rotation.z = 0.2 * lean * w
+			leg_l.rotation.z = 0.12 * lean * w
+			_arm(arm_r, Vector3(-0.7, 0.0, 0.7), lean * w)
+			_rifle.rotation.x = lerpf(_rifle.rotation.x, 0.7, lean * w)
+			_arm(arm_l, Vector3(-0.4, 0.0, 1.1), lean * w)
+			_sails[0].rotation.y += 0.9 * lean * w
+			_sails[0].rotation.x += 0.4 * lean * w
+			_sails[1].rotation.z -= 0.3 * lean * w
+		"R":
+			# Solar Sail: drops to one knee and raises the rifle overhead in
+			# both hands, barrel up like a mast; the sails spread full and tip
+			# forward to catch the sun, her head tilted up to it.
+			var rise := ease01(t / 0.13)
+			hips.position.y -= 0.34 * rise * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.0, rise * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.95, rise * w)
+			_arm(arm_r, Vector3(-2.95, 0.0, 0.22), rise * w)
+			_arm(arm_l, Vector3(-2.95, 0.0, -0.22), rise * w)
+			_rifle.rotation.x = lerpf(_rifle.rotation.x, 1.38, rise * w)
+			torso.rotation.x -= 0.12 * rise * w
+			head.rotation.x -= 0.45 * rise * w
+			for i in _sails.size():
+				var side := -1.0 if i == 0 else 1.0
+				_sails[i].rotation = _sails[i].rotation.lerp(Vector3(0.25, 0.55 * side, -1.15 * side), rise * w)
+			for m in _sail_mats:
+				m.emission_energy_multiplier += 2.0 * rise * w
 
 
 func _death_extra(d: float) -> void:

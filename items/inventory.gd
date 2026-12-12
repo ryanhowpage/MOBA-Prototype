@@ -327,6 +327,8 @@ func clear_slot(slot: int) -> void:
 	var it := get_slot(slot)
 	if it == null:
 		return
+	if it.effect == "shroud_heal":
+		_stop_shroud_heal()
 	if it.effect == "utility_quest":
 		quest_gold = 0.0
 	if slot == WARD_SLOT:
@@ -635,6 +637,8 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	_on_damaged_more(source, taken)
 	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
 		_stack_resists()
+	if source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != champ.team:
+		_start_shroud_heal()
 	_check_grounding()
 	if _last_stand_cooldown > 0.0:
 		return
@@ -649,6 +653,39 @@ func on_damaged(source = null, taken := 0.0) -> void:
 ## "grounding" (Dielectric Scope): dropping below `hp_threshold` of max
 ## health gives a shield of `shield` + `shield_per_level` x level that
 ## absorbs only `damage_type` damage, for `duration` s, every `cooldown` s.
+## "shroud_heal" (Faraday Shroud): damage from an enemy Voyager heals
+## `missing_pct` of your missing health (measured at the hit) over
+## `duration` s. A new hit restarts the heal with the new amount.
+var _shroud_rate := 0.0
+var _shroud_left := 0.0
+
+
+func _start_shroud_heal() -> void:
+	var it := find_effect("shroud_heal")
+	if it == null or not champ.alive:
+		return
+	var dur: float = maxf(0.1, it.param("duration", 5.0))
+	_shroud_rate = it.param("missing_pct", 0.01) * maxf(0.0, champ.max_hp - champ.hp) / dur
+	_shroud_left = dur
+
+
+func _stop_shroud_heal() -> void:
+	_shroud_left = 0.0
+	_shroud_rate = 0.0
+
+
+func _tick_shroud_heal(delta: float) -> void:
+	if _shroud_left <= 0.0 or champ.puppet:
+		return
+	if not champ.alive or find_effect("shroud_heal") == null:
+		_shroud_left = 0.0
+		return
+	var dt: float = minf(delta, _shroud_left)
+	_shroud_left -= delta
+	if _shroud_rate > 0.0:
+		champ.heal(_shroud_rate * dt, null)
+
+
 func _check_grounding() -> void:
 	if _grounding_cooldown > 0.0:
 		return
@@ -696,6 +733,7 @@ func typed_shield(kind: int) -> float:
 
 ## The champion died: item shields and damage cuts from this life end.
 func on_death() -> void:
+	_stop_shroud_heal()
 	_grounding_shield = 0.0
 	_dash_guard_until.clear()
 
@@ -1038,10 +1076,11 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 				if crit:
 					_crit_bounce(it, target, amount)
 			"momentum":
-				if _momentum >= 1.0 and not target.is_structure:
+				if _momentum >= 1.0 and _enemy_champ(target):
 					_momentum = 0.0
-					target.apply_slow(it.param("slow_pct", 0.4), it.param("slow_duration", 1.0))
+					target.apply_slow(it.param("slow_pct", 0.5), it.param("slow_duration", 1.0))
 					target.mark_cc(champ, it.param("slow_duration", 1.0), false)
+					_item_damage(target, it.param("damage", 0.0) + it.param("damage_per_level", 0.0) * champ.level, Unit.DMG_KINETIC)
 					_fx(target, it)
 	# Harmonic Conduit's buff on this champion (given by an allied enchanter).
 	if champ.conduit_until > _now() and not target.is_structure and is_instance_valid(target) and target.alive:
@@ -1284,6 +1323,7 @@ func on_takedown() -> void:
 
 
 func _tick_new_passives(delta: float) -> void:
+	_tick_shroud_heal(delta)
 	_since_damaged += delta
 	_primer_cooldown = maxf(0.0, _primer_cooldown - delta)
 	_lifeline_cooldown = maxf(0.0, _lifeline_cooldown - delta)

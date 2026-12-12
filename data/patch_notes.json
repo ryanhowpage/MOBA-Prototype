@@ -2,6 +2,84 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-11",
+			"group": "Voyagers",
+			"heading": "Rivet",
+			"title": "Voyagers: Rivet",
+			"order": 0,
+			"notes": [
+				"Renamed Rivet's level 20 Overtime talent to Double Shift, so it no longer shares a name with his E. What it does is unchanged."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Team Ordnance",
+			"title": "Systems: Team Ordnance",
+			"order": 1,
+			"notes": [
+				"A walking Siege Walker no longer resends the whole Ordnance strip every moment, which cut online network traffic.",
+				"Enemy Supply Pod announcements, whistles and drop flares no longer show through fog of war before the pod lands.",
+				"Aimed Ordnance cancels when you die, the match ends, your team's lockout starts or you pick a Teleport. Clicks on the HUD no longer fire it, and minimap clicks at the map's edges and corners work.",
+				"A Supply Pod first seen online, or after reconnecting, shows its real remaining lifetime.",
+				"Ordnance keys do nothing in modes without Team Ordnance, such as The Spire, instead of causing an error."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Jammer",
+			"title": "Systems: Jammer",
+			"order": 2,
+			"notes": [
+				"Play Again in an offline match keeps the Jammer spots you picked.",
+				"The South and West Major Camp spots in Voyager Select now line up with the Jammer's capture circle.",
+				"The online draft banner confirms when your captain has placed the team's Jammer.",
+				"Bots capturing or defending a Jammer now fight enemies contesting the ring instead of standing still."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Spectating",
+			"title": "Systems: Spectating",
+			"order": 3,
+			"notes": [
+				"Spectator and replay team views show Repair Nodes as that team last saw them, so an unseen pickup no longer gives it away."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Tutorial",
+			"title": "Systems: Tutorial",
+			"order": 4,
+			"notes": [
+				"The lesson card sits below the score bar instead of covering it.",
+				"A lethal follow-up shot from a basic attack now counts for the training dummy lesson."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Interface",
+			"title": "Systems: Interface",
+			"order": 5,
+			"notes": [
+				"The draft mode and Window Mode tooltips show your current key bindings."
+			]
+		},
+		{
+			"date": "2026-12-11",
+			"group": "Systems",
+			"heading": "Launcher",
+			"title": "Systems: Launcher",
+			"order": 6,
+			"notes": [
+				"The launcher checks that a download belongs to the channel you picked before installing it."
+			]
+		},
+		{
 			"date": "2026-12-10",
 			"group": "New Mechanics",
 			"heading": "Jammer and Team Ordnance",
@@ -1803,7 +1881,7 @@
 			"date": "2026-12-02",
 			"title": "Bug fix: Signal beacons online",
 			"notes": [
-				"Fixed: in online matches a planted Signal Cell beacon showed as a plain grey capsule and revealed no fog of war. It now shows its beacon mast and reveals the area around it for its team, like offline."
+				"Fixed: in online matches a planted Signal Cell beacon showed as a plain gray capsule and revealed no fog of war. It now shows its beacon mast and reveals the area around it for its team, like offline."
 			]
 		},
 		{
@@ -1856,7 +1934,7 @@
 			"title": "Attack-move fixes",
 			"notes": [
 				"Fix: A + left-click on a Voyager's head or upper body attacks that Voyager. Before, the click landed on the ground behind it and could attack a minion standing there. Right-click and the hover outline follow the whole model now too.",
-				"Fix: A + left-click on the edge of a tower, core or other big unit attacks it, not a minion beside it whose centre was a little closer. Attack-move now always goes for the unit the hover outline shows, and only falls back to the nearest enemy when nothing is under the cursor.",
+				"Fix: A + left-click on the edge of a tower, core or other big unit attacks it, not a minion beside it whose center was a little closer. Attack-move now always goes for the unit the hover outline shows, and only falls back to the nearest enemy when nothing is under the cursor.",
 				"Fix: attack-move on open ground inside an enemy Shelter Dome walks in instead of attacking the shell. Clicking the dome's wall still attacks it.",
 				"Fix: attack-move on open ground is a real attack-move. Your Voyager walks to the click and attacks the nearest enemy that comes into attack range on the way, then walks on once it dies or leaves range. Before, it was a plain move that ignored enemies. Works online too.",
 				"Fix: A + left-click right on a ward attacks it. Before, it walked you to the ward.",

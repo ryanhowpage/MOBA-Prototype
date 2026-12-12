@@ -81,36 +81,74 @@ func _pose(delta: float) -> void:
 	_lens_mat.emission_energy_multiplier = 2.6 + windup_blend * 3.0 + cast_pulse * 3.0
 	# The rivet driver kicks back on each attack (an arc bolt).
 	_driver.rotation.x = -windup_blend * 0.5 + attack_kick * 0.6
-	_claw.rotation.x = 0.0
-	_frame.rotation.x = 0.0
+	_claw.rotation = Vector3.ZERO
+	_driver.rotation.y = 0.0
+	_driver.rotation.z = 0.0
+	_frame.rotation = Vector3.ZERO
 	_frame.position.y = 0.15
+	_lens.rotation.x = 0.0
 	_hull.scale = Vector3.ONE
 	for p in _plates:
 		p.scale = Vector3.ONE
+		p.position = Vector3.ZERO
 	var t := cast_t()
 	var env := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Arc Turret: the back frame swings over and drops a folded tripod
-			# as he backs off.
-			_frame.rotation.x = -1.6 * ease01(t / 0.3) * env
-			_body.position.z = -0.25 * env
+			# Arc Turret: the back frame swings out and down behind him like
+			# a tripod being planted, the hull pitching forward against it,
+			# both arms spread wide to set the legs, as he backs off.
+			var plant := ease01(t / 0.16)
+			_frame.rotation.x = -1.9 * plant * env
+			_hull.rotation.x += 0.4 * plant * env
+			_body.position.z = -0.3 * env
+			_body.position.y += 0.12 * plant * env
+			_claw.rotation.y = 0.8 * plant * env
+			_driver.rotation.y = -0.8 * plant * env
+			_lens.rotation.x = 0.5 * plant * env
 		"W":
-			# Blast Wall: dips and slams his hull into the deck.
-			var slam := ease01((t - 0.15) / 0.12)
-			_body.position.y = lerpf(HOVER + 0.3, 0.32, slam) if t < 0.5 else lerpf(0.32, HOVER, ease01((t - 0.5) / 0.3))
-			_hull.scale = Vector3(1.0 + 0.12 * slam * env, 1.0 - 0.12 * slam * env, 1.0 + 0.12 * slam * env)
+			# Blast Wall: bobs up, then slams his hull into the deck, the
+			# plates bursting out, both arms hammering the floor and the
+			# back frame shooting up straight like the rising wall.
+			var slam := ease01((t - 0.06) / 0.1)
+			var rise := 1.0 - ease01((t - 0.55) / 0.35)
+			var hop := sin(PI * clampf(t / 0.1, 0.0, 1.0)) * (1.0 - slam)
+			_body.position.y = lerpf(HOVER, 0.47, slam * rise) + 0.2 * hop
+			_hull.scale = Vector3(1.0 + 0.14 * slam * env, 1.0 - 0.14 * slam * env, 1.0 + 0.14 * slam * env)
+			_claw.rotation.x = 1.0 * slam * env
+			_driver.rotation.x += 1.0 * slam * env
+			_frame.position.y = 0.15 + 0.3 * slam * env
+			_frame.rotation.x = 0.25 * slam * env
+			for k in _plates.size():
+				var a := TAU * (k + 0.5) / 4.0
+				_plates[k].position = Vector3(sin(a), -0.2, cos(a)) * 0.14 * slam * env
+				_plates[k].scale = Vector3.ONE * (1.0 + 0.3 * slam * env)
 		"E":
-			# Tripwire: flicks a puck out with the claw.
-			_claw.rotation.x = lerpf(0.9, -1.2, ease01((t - 0.1) / 0.15)) * env
+			# Tripwire: banks and turns into the throw, the claw winding back
+			# then flinging the puck out sideways, the lens tracking it and
+			# the rivet driver tucked out of the way.
+			var wind := ease01(t / 0.04)
+			var fling := ease01((t - 0.04) / 0.1)
+			_hull.rotation.y += lerpf(-0.4 * wind, 0.75, fling) * env
+			_hull.rotation.z += 0.35 * fling * env
+			_body.position.x = 0.18 * fling * env
+			_claw.rotation.x = lerpf(1.0 * wind, -1.5, fling) * env
+			_claw.rotation.y = lerpf(0.6 * wind, -0.3, fling) * env
+			_driver.rotation.x += 0.9 * env
+			_lens.rotation.y = -0.6 * fling * env
 		"R":
-			# Keystone: rises higher, spins once and beams power down from the lens.
-			_body.position.y += 0.6 * env
+			# Keystone: rises higher, spins once and beams power down from the
+			# lens, plates locking outward and the frame raised like a mast.
+			var up := ease01(t / 0.18)
+			_body.position.y += 0.6 * up * env
 			_hull.rotation.y = TAU * ease01(t / 0.7)
-			_lens.rotation.x = 0.9 * env
+			_lens.rotation.x = 0.9 * up * env
 			_lens_mat.emission_energy_multiplier += 4.0 * env
+			_frame.position.y = 0.15 + 0.2 * up * env
+			_claw.rotation.z = -0.6 * up * env
+			_driver.rotation.z = 0.6 * up * env
 			for p in _plates:
-				p.scale = Vector3.ONE * (1.0 + 0.25 * env)
+				p.scale = Vector3.ONE * (1.0 + 0.35 * up * env)
 
 
 ## Death: thrusters cut out, he drops and rolls, and the hull plates pop open.

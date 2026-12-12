@@ -99,7 +99,7 @@ func _test_votes() -> void:
 	var c := SurrenderVote.new(_rules())
 	c.start(2, 31, "G", 1000.0)
 	c.cancel(2)
-	_check(not c.active(2) and c.start(2, 31, "G", 1001.0) == "", "a cancelled vote (team knocked out) leaves no retry wait")
+	_check(not c.active(2) and c.start(2, 31, "G", 1001.0) == "", "a canceled vote (team knocked out) leaves no retry wait")
 
 	# Tournaments and the off switch.
 	var r := _rules()
@@ -129,7 +129,7 @@ func _run_banner() -> void:
 	_check(text.contains(Keybinds.label("surrender")) and not box._yes.disabled and not box._no.disabled, "names the keys and both buttons work before voting")
 	net._surrender_state({"active": true, "by": "Ana", "yes": 3, "no": 1, "needed": 4, "voters": 5, "left": 40.0, "mine": "yes"})
 	await get_tree().process_frame
-	_check(box._yes.disabled and not box._no.disabled and box._sub.text.contains("You voted yes"), "after voting yes: Vote Yes greys out, Vote No stays")
+	_check(box._yes.disabled and not box._no.disabled and box._sub.text.contains("You voted yes"), "after voting yes: Vote Yes grays out, Vote No stays")
 	var was_place: String = Display.portrait_place
 	Display.portrait_place = "right"
 	await get_tree().process_frame

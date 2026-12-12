@@ -268,6 +268,9 @@ signal disconnected
 ##     state; "clutch", "redline", "red_light" and "drawn_fire" (FLAGS2 bits
 ##     10, 21, 8 and 9).
 ## 111 changes Team Ordnance activation and replicated state.
+## 113: "npc_move" / "npc_impact" events (the Leviathan's Wing Gust, Abyssal
+##      Dive and Enrage, and the Salvage Haulers' telegraphed slam); an enraged
+##      Leviathan sets FLAG_UNIT_MODE.
 ## 112 is DEV's (Dec 11 sweep).
 ## 113 (Voyager Test): Hawser's Belay/Snag/Hard Over state and effect events.
 ## 114 (Voyager Test): Geyser's Steam Mantle/Blowhole state and effect events.
@@ -2541,6 +2544,8 @@ static func _flags_of(u) -> int:
 		f |= FLAG_UNIT_MODE
 	if u is Champion and u.second_wind_active:
 		f |= FLAG_UNIT_MODE
+	if u is RelayBeast and u.enraged:
+		f |= FLAG_UNIT_MODE
 	if u.alive:
 		f |= FLAG_ALIVE
 	if u.targetable:
@@ -3301,6 +3306,10 @@ func _collect_effects() -> Array:
 			var vt = ev.get("tgt")
 			# The victim's own team always sees what happens to them, even alone in fog.
 			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
+		elif ev.e == "npc_move" and ev.get("mv") == "dive":
+			# Abyssal Dive's ring sits under a fighter far from the sunken
+			# Leviathan: send it only where that spot is seen.
+			pass
 		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
 			e["unit"] = u
