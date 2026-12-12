@@ -48,4 +48,11 @@ func _run() -> void:
 			if kind == "gust":
 				_check(not beast.in_gust(me), "bot clears gust cone")
 		beast.global_position = center
+	# Rooted inside a slam ring: it can't walk out, so it keeps its target.
+	_teleport(me, beast.home + Vector3(0, 0, 3))
+	beast._start_slam(me.global_position)
+	Game.vision.rebuild()
+	beast._think(bot._beast_reaction + STEP)
+	me.apply_root(2.0)
+	_check(not bot._dodge_beast() and not bot._avoiding_beast, "rooted in the slam ring it doesn't order an escape")
 	bot.queue_free()

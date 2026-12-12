@@ -124,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not champ.alive:
 		_recovering = false
+		_avoiding_beast = false
 		_ranged_hits.clear()
 		_poke_until = -INF
 		_slipped_at = -INF
@@ -1411,11 +1412,18 @@ func _minions_tanking(t) -> int:
 ## React to the ground warning even when there is no enemy Voyager to target.
 func _dodge_beast() -> bool:
 	var beast: RelayBeast = Game.team_systems.beast if is_instance_valid(Game.team_systems) else null
-	if not is_instance_valid(beast) or not beast.alive or not Game.can_see(champ.team, beast):
+	if not is_instance_valid(beast) or not beast.alive or champ.is_rooted():
+		# Rooted, it can't walk out: keep fighting instead of dropping its target.
 		_avoiding_beast = false
 		return false
 	var warning := beast.telegraph()
 	if warning.is_empty() or warning.elapsed < _beast_reaction:
+		_avoiding_beast = false
+		return false
+	# The Dive's ring shows under a fighter far from the sunken beast: what
+	# counts is whether this team can see the ring.
+	var seen: bool = Game.can_see(champ.team, beast) or (warning.kind == "dive" and _point_visible(warning.center))
+	if not seen:
 		_avoiding_beast = false
 		return false
 	var center: Vector3 = warning.center
@@ -1438,14 +1446,22 @@ func _dodge_beast() -> bool:
 			var normal := edge.rotated(Vector3.UP, sign_side * PI * 0.5)
 			exits.append(center + edge * maxf(0.0, offset.dot(edge)) + normal * (champ.radius + 0.8))
 		exits.append(center + outward * (reach + 0.8))
+		# Wider fallbacks for when a pit wall blocks the near exits.
+		for turn in [PI / 2.0, -PI / 2.0, 3.0 * PI / 4.0, -3.0 * PI / 4.0]:
+			exits.append(center + warning.dir.rotated(Vector3.UP, turn) * (champ.radius + 1.5) + outward * 0.5)
 	else:
 		for turn in [0.0, PI / 4.0, -PI / 4.0, PI / 2.0, -PI / 2.0, PI]:
 			exits.append(center + outward.rotated(Vector3.UP, turn) * (reach + 0.8))
 	var destination := Vector3.ZERO
 	var shortest := INF
 	for candidate in exits:
-		var spot := Game.clamp_to_map(candidate)
+		# Walls and rocks push a walk target back (Unit.walk_destination), so
+		# judge where it would really stop.
+		var spot := Game.push_out_of_rocks(Game.clamp_to_map(candidate), champ.radius, champ.global_position)
+		spot.y = champ.global_position.y
 		if Game.flat_dist(spot, candidate) > 0.2 or _in_enemy_tower_range(spot, champ.radius):
+			continue
+		if gust and _in_beast_gust(beast, spot):
 			continue
 		if _enemy_champion_count_near(spot, 5.0) > 0 and _odds_at(spot) < 1.0:
 			continue
@@ -1454,6 +1470,7 @@ func _dodge_beast() -> bool:
 			shortest = distance
 			destination = spot
 	if shortest == INF:
+		_avoiding_beast = false
 		return false
 	_avoiding_beast = true
 	if shortest > champ.current_move_speed() * float(warning.left) and not _enemy_valid():
@@ -1465,6 +1482,19 @@ func _dodge_beast() -> bool:
 					return true
 	champ.order_move(destination)
 	return true
+
+
+## True when ground point `p` lies in the Leviathan's live Wing Gust cone
+## (RelayBeast.in_gust, for a spot instead of a unit; champ.radius as size).
+func _in_beast_gust(beast: RelayBeast, p: Vector3) -> bool:
+	var w := beast.telegraph()
+	var to := Vector3(p.x - beast.global_position.x, 0.0, p.z - beast.global_position.z)
+	var d := to.length()
+	if d > float(w.radius) + champ.radius:
+		return false
+	if d <= champ.radius + 0.3:
+		return true
+	return rad_to_deg(Vector3(w.dir).angle_to(to / d)) <= float(w.angle) * 0.5
 
 
 ## An enemy tower whose next shot splashes (ramp cap, data/tower_rules.gd)
@@ -4004,7 +4034,7 @@ func _roche_tide_pick(a: AbilityData):
 	var best = null
 	var best_score := 0.0
 	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team):
+		if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u.targetable and not u.in_stasis()):
 			continue
 		if u != champ and Game.flat_dist(champ.global_position, u.global_position) > a.cast_range + u.radius:
 			continue
@@ -4105,7 +4135,7 @@ func _north_star_spot(a: AbilityData, hp_ratio: float):
 		return null
 	var foes := []
 	for e in _visible_enemies():
-		if e.is_champion and e.alive and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range + 6.0:
+		if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range + 6.0:
 			foes.append(e)
 	if foes.is_empty():
 		return null

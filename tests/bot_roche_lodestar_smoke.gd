@@ -102,6 +102,10 @@ func _run() -> void:
 	glass.hp = glass.max_hp * 0.5
 	glass.assist_marks[vesper] = Game.match_time
 	_check(roche_bot._roche_tide_pick(w) == glass, "Turn the Tide: the hurt ally under fire")
+	kite.hp = kite.max_hp * 0.25
+	kite.assist_marks[vesper] = Game.match_time
+	kite.enter_stasis(3.0)
+	_check(roche_bot._roche_tide_pick(w) == glass, "Turn the Tide: skips an ally in Stasis")
 	# Roche E
 	var e: AbilityData = roche.abilities.E
 	vesper.shield = 120.0
