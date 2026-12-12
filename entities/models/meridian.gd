@@ -160,7 +160,7 @@ func _pose(_delta: float) -> void:
 ## tips, and the compass needle spins.
 func _death_extra(d: float) -> void:
 	var drop := ease01((d - 0.1) / 0.45)
-	_staff.rotation = Vector3(_staff.rotation.x + 1.3 * drop, 0.0, 0.6 * drop)
+	_staff.rotation = Vector3(_staff.rotation.x - 0.4 * drop, 0.0, 0.6 * drop)
 	_grid.position = GRID_REST + Vector3(0.0, -0.9 * drop, 0.0)
 	_grid.rotation = Vector3(0.35 * drop, _grid.rotation.y, 0.2 * drop)
 	_needle.rotation.z = d * 25.0 * (1.0 - d * 0.5)

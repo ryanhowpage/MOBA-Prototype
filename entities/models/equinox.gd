@@ -160,8 +160,8 @@ func _cast_pose() -> float:
 ## The blades slip from his hands and the yoke tips over and drops.
 func _death_extra(d: float) -> void:
 	var slip := ease01((d - 0.15) / 0.4)
-	_blade_r.rotation = Vector3(1.4 * slip, 0.0, 0.5 * slip)
-	_blade_l.rotation = Vector3(1.1 * slip, 0.0, -0.6 * slip)
+	_blade_r.rotation = Vector3(0.6 * slip, 0.0, 0.5 * slip)
+	_blade_l.rotation = Vector3(0.5 * slip, 0.0, -0.6 * slip)
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
 	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)
