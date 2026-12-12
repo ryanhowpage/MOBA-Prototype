@@ -15,6 +15,9 @@ const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 static var _by_team := {}
 
+## Average time before reacting to a visible Leviathan warning, in seconds.
+@export var beast_dodge_react := 0.2
+
 ## Recall Image to leave a losing Slip trade.
 @export var redshift_recall_trade := true
 ## Step out of ranged pressure while Redshift's Slip is on cooldown.
