@@ -90,6 +90,9 @@ def bg(scene: str, *args: str) -> dict:
 # each test script. Name -> steps.
 ONLINE: dict[str, list[dict]] = {
 	"account_required_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_join": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--test-dev-ticket", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--expect-dev-reject")],
+	"account_dev_spectator_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator", "--expect-dev-reject")],
 	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],

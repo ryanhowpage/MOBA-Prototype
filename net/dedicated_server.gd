@@ -3771,6 +3771,8 @@ func _admit_account(peer_id: int, ticket: String) -> Dictionary:
 		var message := "Your sign-in expired. Restart the game from the launcher." if identity.error == "expired" else "Sign in with Discord in the launcher to play online."
 		if identity.error == "banned":
 			message = "This account is banned."
+		elif identity.error == "dev_required":
+			message = "DEV is for DEV Testers. Ask for the DEV Tester role in the Relay Discord."
 		_disconnect_account(peer_id, message)
 	return identity
 
