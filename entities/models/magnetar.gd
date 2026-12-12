@@ -100,6 +100,7 @@ func _pose(delta: float) -> void:
 				for f in _field_tilts:
 					f.rotation = f.rotation.lerp(Vector3(PI * 0.5, 0.0, 0.0), bolt * w)
 				ring_speed = 4.0
+				coat_flare = 0.35 * w
 				_emit_mat.emission_energy_multiplier += 6.0 * dart * w
 			"W":
 				# Repulse: both palms shoved out to the sides, chest out; the
@@ -128,6 +129,7 @@ func _pose(delta: float) -> void:
 				for f in _field_tilts:
 					f.scale = Vector3.ONE * (1.0 - 0.4 * yank * w)
 				ring_speed = -3.0
+				coat_flare = 0.3 * w
 			"R":
 				# Neutron Core: crouches with both hands cupped low in front;
 				# the core sinks down between them and swells, then crushes
@@ -135,7 +137,7 @@ func _pose(delta: float) -> void:
 				var cup := ease01(t / 0.12)
 				var crush := ease01((t - 0.2) / 0.6)
 				var throb := sin(time * 30.0) * 0.05 * cup
-				hips.position.y -= 0.16 * cup * w
+				hips.position.y -= 0.07 * cup * w
 				leg_l.rotation.x -= 0.35 * cup * w
 				leg_r.rotation.x += 0.3 * cup * w
 				leg_l.rotation.z = 0.12 * cup * w
@@ -149,7 +151,7 @@ func _pose(delta: float) -> void:
 					f.scale = Vector3.ONE * (1.0 + (0.2 + 0.5 * crush) * cup * w)
 				ring_speed = 7.0
 				glow += (4.0 + 8.0 * crush) * w
-				coat_flare = 0.2 * cup * w
+				coat_flare = 0.45 * cup * w
 	_ring_t += delta * ring_speed
 	for i in _fields.size():
 		_fields[i].rotation.y = _ring_t * (1.2 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0)

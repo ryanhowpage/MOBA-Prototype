@@ -7,8 +7,9 @@ extends ChampionModel
 ## on her head drift and the rings never stop turning.
 ##
 ## Each spell has its own hand-made pose: both vortex hands sweep across in a
-## gust as the rings tip into the cone (Q Squall); hands drawn up from the
-## floor as the rings stand on edge in front like a wall (W Storm Wall); one
+## gust as the rings tip into the cone (Q Squall); one palm planted out while
+## the other hand sweeps a flat arc across the front, the rings standing on
+## edge like a wall (W Storm Wall); one
 ## arm flung to the ally with the rings swinging over to them (E Eye of the
 ## Storm); and hands hoisted overhead then driven into the floor, the rings
 ## dropping and swelling outward as the spot burns (R Great Red Spot). Her
@@ -104,16 +105,20 @@ func _pose(delta: float) -> void:
 				ring_pos.z += 0.2 * sweep * w
 				spin_rate += 6.0 * w
 			"W":
-				# Storm Wall: feet wide, both hands drawn up from the floor to
-				# overhead in front of her; the rings stand up on edge, a wall
-				# facing the front, spinning hard.
+				# Storm Wall: the left palm planted out at chest height like a
+				# stop sign while the right hand sweeps a flat arc from her side
+				# across the front, drawing the wall; the torso twists with the
+				# sweep and her weight rocks onto the left leg. The rings stand
+				# up on edge in front, spinning hard.
 				var draw := ease01(t / 0.13)
-				hips.position.y -= 0.1 * w
-				leg_l.rotation.z = 0.2 * w
-				leg_r.rotation.z = -0.2 * w
-				_arm(arm_l, Vector3(lerpf(-0.2, -2.5, draw), 0.0, 0.25), w)
-				_arm(arm_r, Vector3(lerpf(-0.2, -2.5, draw), 0.0, -0.25), w)
-				torso.rotation.x += lerpf(0.3, -0.15, draw) * w
+				var sweep := ease01((t - 0.03) / 0.16)
+				_arm(arm_l, Vector3(-1.45, 0.0, -0.15), draw * w)
+				_arm(arm_r, Vector3(-1.35, 0.0, lerpf(-1.3, 0.35, sweep)), draw * w)
+				torso.rotation.y += lerpf(-0.45, 0.4, sweep) * w
+				torso.rotation.z += 0.12 * draw * w
+				hips.position.x += 0.06 * draw * w
+				leg_l.rotation.z = 0.08 * draw * w
+				leg_r.rotation.z = -0.22 * draw * w
 				tilt.x = PI * 0.5 * draw * w
 				ring_pos += Vector3(0.0, 0.2, 0.35) * draw * w
 				swell = 1.0 + 0.25 * draw * w
@@ -143,7 +148,7 @@ func _pose(delta: float) -> void:
 				var quake := sin(time * 36.0) * 0.02 * slam
 				_arm(arm_l, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(0.15, -0.2, slam)), up * w)
 				_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(-0.15, 0.2, slam)), up * w)
-				hips.position.y -= (0.16 * slam - quake) * w
+				hips.position.y -= (0.07 * slam - quake) * w
 				torso.rotation.x += (0.5 * slam - 0.2 * up * (1.0 - slam)) * w
 				leg_l.rotation.x -= 0.35 * slam * w
 				leg_r.rotation.x += 0.3 * slam * w
