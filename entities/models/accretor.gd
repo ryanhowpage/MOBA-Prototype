@@ -115,7 +115,7 @@ func _pose(delta: float) -> void:
 			hips.position.z -= 0.05 * rake * w
 			leg_l.rotation.x -= 0.2 * rake * w
 			leg_r.rotation.x += 0.15 * rake * w
-			g = 1.0 + (0.2 * reach * (1.0 - rake) - 0.45 * rake) * w
+			g = 1.0 + (0.2 * reach * (1.0 - rake) - 0.18 * rake) * w
 			spin = 0.9 + 7.0 * w
 		"W":
 			# Dense: a squat, fists ground together, plates flaring.
@@ -180,8 +180,11 @@ func _foot_fit(leg: Node3D) -> void:
 	# The sole's four corners (from ChampionModel.humanoid: toe 1.25, heel
 	# 0.55 and half width 0.525 leg widths) must stay above the floor; if
 	# one would dip below, the leg swings further the way it already leans
-	# (back when straight) until the whole sole clears.
-	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	# (a straight pair splits: left forward, right back) until the whole
+	# sole clears, so the legs' average pitch, which tilts robes, stays even.
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
 	for i in 40:
 		if _sole_low(leg) >= 0.0:
 			return
