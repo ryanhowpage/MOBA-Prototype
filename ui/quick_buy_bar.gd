@@ -77,7 +77,7 @@ func _process(_delta: float) -> void:
 	var items := qb.items()
 	(_label.get_parent() as Control).visible = not items.is_empty()
 	_label.text = "Quick Buy (Paused)" if qb.paused() and champ.can_shop() else "Quick Buy"
-	var working := qb.next_step()
+	var working := qb.active_target() if champ.can_shop() else null
 	for i in _pins.size():
 		var b: Button = _pins[i]
 		b.visible = i < items.size()
@@ -88,9 +88,23 @@ func _process(_delta: float) -> void:
 		b.text = "" if it.icon != null else it.display_name.left(3)
 		var left := Shop.buy_price(champ, it)
 		b.tooltip_text = "%s: %d gold to go\nBought for you whenever you can shop.\nLeft-click: open in the shop   Right-click: unpin" % [it.display_name, left]
-		# The pin being bought toward glows gold while you can afford a step.
-		b.modulate = Color(1.0, 0.9, 0.5) if i == 0 and working != null else Color.WHITE
+		# The pin being bought toward glows gold while a step is affordable.
+		b.modulate = Color(1.0, 0.9, 0.5) if it == working else Color.WHITE
 	visible = _next.visible or not items.is_empty()
+	# Small windows and big UI scales: step aside for the open shop.
+	if visible and shop.visible and shop.get_global_rect().intersects(get_global_rect()):
+		visible = false
+
+
+## True if the mouse is over a visible button here (the gaps between them
+## let clicks through to the map).
+func mouse_over(m: Vector2) -> bool:
+	if not is_visible_in_tree():
+		return false
+	for b in _pins + [_next]:
+		if (b as Control).is_visible_in_tree() and (b as Control).get_global_rect().has_point(m):
+			return true
+	return false
 
 
 func _on_pin_clicked(i: int) -> void:

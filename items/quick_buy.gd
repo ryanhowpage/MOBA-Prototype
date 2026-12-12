@@ -11,6 +11,10 @@ extends RefCounted
 ## same order the shop's Buy button sends, so the server validates it online
 ## and nothing new crosses the network.
 ##
+## One buy is in flight at a time: online the inventory and gold only change
+## with the next snapshot, so it waits for inventory_changed (or
+## PENDING_TIMEOUT) before working out the next step.
+##
 ## After a manual sell or Undo it pauses until the player leaves the fountain
 ## (or respawns), so it never buys back what the player just sold or undid.
 
@@ -18,6 +22,8 @@ const MAX_PINS := 3
 ## Seconds between automatic buys. Online the inventory only updates with the
 ## next snapshot, so buys are spaced out instead of fired every frame.
 const BUY_INTERVAL := 0.4
+## Longest wait for the inventory to change after a buy before trying again.
+const PENDING_TIMEOUT := 2.0
 
 signal changed
 
@@ -27,16 +33,21 @@ var pins: Array[String] = []
 var _wait := 0.0
 var _paused := false
 var _could_shop := false
+## Seconds left waiting for the last buy to show in the inventory (0: none).
+var _pending := 0.0
 
 
 func _init(c = null) -> void:
 	champ = c
+	if champ != null and champ.has_signal("inventory_changed"):
+		champ.inventory_changed.connect(func(_c) -> void: _pending = 0.0)
 
 
-## True if `item` can be pinned at all (consumables and Forge Cores can't).
+## True if `item` can be pinned at all (consumables, Forge Cores and
+## ward-slot items can't).
 static func pinnable(item: ItemData) -> bool:
 	return item != null and item.purchasable and not item.is_consumable() \
-			and item.effect != "forge_core"
+			and item.effect != "forge_core" and not item.ward_slot
 
 
 func has(id: String) -> bool:
@@ -95,7 +106,7 @@ func items() -> Array:
 ## The item that would be bought right now for the first pin that can still
 ## be worked on, or null (nothing pinned, or saving up).
 func next_step() -> ItemData:
-	var target := _current_target()
+	var target := active_target()
 	return Shop.next_step_toward(champ, target) if target != null else null
 
 
@@ -111,27 +122,38 @@ func tick(delta: float) -> void:
 		if not can_shop:
 			_paused = false
 	_wait = maxf(0.0, _wait - delta)
-	if not can_shop or _paused or _wait > 0.0 or pins.is_empty():
+	_pending = maxf(0.0, _pending - delta)
+	if not can_shop or _paused or _wait > 0.0 or _pending > 0.0 or pins.is_empty():
 		return
 	var step := next_step()
 	if step == null:
 		return
 	_wait = BUY_INTERVAL
-	champ.order_buy(step.id)
+	# Set first: inventory_changed clears it, during order_buy offline and
+	# with the next snapshot online.
+	_pending = PENDING_TIMEOUT
+	if not champ.order_buy(step.id):
+		_pending = 0.0
 
 
-## The first pin that can ever be bought now: pins blocked for good (another
-## item of the same unique group held, or the active-item cap) are skipped.
-func _current_target() -> ItemData:
-	if champ == null or champ.inventory == null:
+## The pin being bought toward: the first one with a step to buy now. A pin
+## that only lacks gold stops the search (save up for it rather than spend on
+## a later pin); one blocked for another reason (unique group, active cap, no
+## free slot) is skipped. Null if nothing is pinned or it is saving up.
+func active_target() -> ItemData:
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return null
+	var gold := Shop.spendable_gold(champ)
 	for id in pins:
 		var it := Shop.get_item(id)
 		if it == null:
 			continue
 		if Shop.group_conflict(champ.inventory, it) or Shop.active_limit_reached(champ.inventory, it):
 			continue
-		return it
+		if Shop.next_step_toward(champ, it) != null:
+			return it
+		if gold < Shop.buy_price(champ, it):
+			return null
 	return null
 
 

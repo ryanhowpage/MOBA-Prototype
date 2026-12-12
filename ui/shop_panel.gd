@@ -879,8 +879,10 @@ func _on_suggest_pressed() -> void:
 ## of it you can afford) and shows that item. Returns true if it bought.
 ## The HUD's Buy Next button calls this too.
 func buy_next() -> bool:
+	if champ == null or not is_instance_valid(champ):
+		return false
 	var next := suggested_next()
-	if next == null or champ == null:
+	if next == null:
 		return false
 	if visible:
 		_select(next, -1)
@@ -1047,6 +1049,8 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 ## Next item to buy on the shown recommended path, or on the class build when
 ## the champion has no recommended paths.
 func suggested_next() -> ItemData:
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return null
 	if not _rec_paths.is_empty():
 		var path: Dictionary = _rec_paths[_rec_index]
 		var custom: bool = path.get("custom", false)

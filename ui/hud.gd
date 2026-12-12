@@ -557,6 +557,19 @@ func _fit_shop() -> void:
 
 
 
+## The talent and stat point pickers sit over the item grid; while the
+## quick-buy strip shows there, they move up above it.
+func _place_pickers() -> void:
+	var bottom := PICKER_BOTTOM
+	if _quick_buy != null and _quick_buy.visible:
+		bottom = 8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 6.0
+	for pair in [[_talents, TalentPicker.SIZE.y], [_stat_points, StatPointPicker.SIZE.y]]:
+		var c: Control = pair[0]
+		if c != null and c.offset_bottom != -bottom:
+			c.offset_bottom = -bottom
+			c.offset_top = -bottom - float(pair[1])
+
+
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
 	c.anchor_left = al
 	c.anchor_top = at
@@ -597,6 +610,7 @@ func _process(_delta: float) -> void:
 	if _buffs != null:
 		_buffs.visible = not overlay and (Game.team_systems.calldowns_enabled() if Game.team_systems != null else not champ.team_buffs.is_empty())
 	_update_bonds(_delta)
+	_place_pickers()
 	_watch_quest()
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
@@ -865,6 +879,8 @@ func mouse_over_ui() -> bool:
 	for c in [_shop, _items, _panel, _minimap, _talents, _stat_points, _buffs, _relic_picker, _portraits]:
 		if c != null and c.visible and (c as Control).get_global_rect().has_point(m):
 			return true
+	if _quick_buy != null and _quick_buy.mouse_over(m):
+		return true
 	# The corner buttons (Send Note, Controls, Menu).
 	for c in [_note_button, _controls_button, _menu_button]:
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):

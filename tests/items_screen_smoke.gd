@@ -270,7 +270,7 @@ func _run() -> void:
 	shop.apply_filters()
 	await _frames(3)
 	var catalog := shop._no_match.get_parent() as Control
-	_check(shop._no_match.visible and catalog.size.x >= ShopPanel.TILE_SIZE.x * 3, "catalog retains its width when search hides all tiles")
+	_check(shop._no_match.visible and catalog.size.x >= ShopPanel.TILE_SIZE.x * shop._columns, "catalog retains its width when search hides all tiles")
 	shop.clear_filters()
 	_check(shop._rec_paths.size() == rec.size() + 1, "shop lists the saved build plus %d recommended paths" % rec.size())
 	var got := []

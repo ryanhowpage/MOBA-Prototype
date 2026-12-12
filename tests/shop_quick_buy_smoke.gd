@@ -229,4 +229,48 @@ func _run() -> void:
 	await _frames(2)
 	_check(shop._pin.visible and shop._pin.text == "Unpin From Quick Buy", "the details offer Unpin for a pinned item")
 	await _shot("quick_buy_hud.png")
+	var nb: Button = hud._quick_buy._next
+	if nb.is_visible_in_tree():
+		_check(hud._quick_buy.mouse_over(nb.get_global_rect().get_center()), "the strip's buttons count as HUD under the mouse")
+	_check(is_equal_approx(hud._talents.offset_bottom, -(8.0 + InventoryBar.GRID_SIZE.y + 6.0 + QuickBuyBar.HEIGHT + 6.0)), "the talent picker moves up above the strip")
+
+	print("\n== 6. Review fixes")
+	var ward: ItemData = null
+	for it in Shop.all_items():
+		if it.ward_slot and it.purchasable:
+			ward = it
+	_check(ward == null or not QuickBuy.pinnable(ward), "ward-slot items can't be pinned")
+	# Six full slots holding the reaver's parts: a pin with no free slot is
+	# skipped and the reaver (which frees a slot) is bought.
+	qb.pins.clear()
+	_clear(me)
+	var filler := Shop.get_item("cloth_vest") if Shop.get_item("cloth_vest") != null else Shop.get_item("vital_cell")
+	for i in 4:
+		me.inventory.slots[i] = filler
+	me.inventory.slots[4] = Shop.get_item("leech_fang")
+	me.inventory.slots[5] = Shop.get_item("iron_edge")
+	me.inventory.notify_changed()
+	var blocked: ItemData = null
+	for it in Shop.items_by_tier("component"):
+		if QuickBuy.pinnable(it) and it.recipe.is_empty() and it.id != "leech_fang" and it.id != "iron_edge" and it != filler:
+			blocked = it
+			break
+	me.gold = 5000
+	qb.pin(blocked)
+	qb.pin(reaver)
+	_check(qb.active_target() == reaver, "a pin with no free slot is skipped for the next one")
+	# Leave and come back: section 5 paused the queue for that visit.
+	_put(me, mid)
+	await _frames(3)
+	_put(me, fountain)
+	await get_tree().create_timer(QuickBuy.BUY_INTERVAL * 3.5).timeout
+	_check(me.inventory.has_item("crimson_reaver"), "the next pin is bought")
+	_check(qb._pending == 0.0, "offline the in-flight wait clears at once")
+	# Gold-only shortfall still saves up instead of skipping ahead.
+	qb.pins.clear()
+	_clear(me)
+	me.gold = 100
+	qb.pin(reaver)
+	qb.pin(Shop.get_item("armor_breaker"))
+	_check(qb.active_target() == null, "short on gold: saves up for the first pin")
 	_finish()
