@@ -11,9 +11,9 @@ extends ChampionModel
 ##                    feeding line off the hip spool as it pays out.
 ##   W Lifeline: digs in with the left boot forward and leans right back,
 ##               hauling hand over hand as the spool reels in.
-##   E Momentum Shot: the right glove thrust straight out, braced at the
-##                    wrist by the left hand; the recoil rocks him back and
-##                    the pack vents puff.
+##   E Momentum Shot: side-on like a pitcher, the right glove flung up and
+##                    forward with the left arm thrown back; the recoil hops
+##                    him back and the pack vents puff.
 ##   R Slingshot Corridor: wide stance, both hands pressed together pointing
 ##                         down the corridor, then swept apart to the sides
 ##                         to open it, helmet up, the pack at full burn.
@@ -124,16 +124,21 @@ func _pose(delta: float) -> void:
 			_arm(arm_r, Vector3(-1.45 + 0.35 * haul, 0.0, 0.18), dig * w)
 			spool_spin = -28.0 * w
 		"E":
-			# Momentum Shot: the glove thrust out, braced at the wrist; recoil.
-			var shove := ease01(t / 0.07)
+			# Momentum Shot: side-on like a pitcher, the right glove flung up and
+			# forward at the target with the left arm thrown back for balance; the
+			# recoil hops him back on the rear boot.
+			var fling := ease01(t / 0.08)
 			var kick := ease01((t - 0.08) / 0.05) * (1.0 - ease01((t - 0.2) / 0.4))
-			_arm(arm_r, Vector3(-1.57 + 0.3 * kick, 0.0, -0.02), shove * w)
-			_arm(arm_l, Vector3(-1.35 + 0.25 * kick, 0.0, -0.42), shove * w)
-			torso.rotation.y += 0.3 * shove * w
-			torso.rotation.x -= 0.25 * kick * w
-			head.rotation.x -= 0.15 * kick * w
-			leg_r.rotation.x += 0.35 * shove * w
-			leg_l.rotation.x -= 0.1 * shove * w
+			torso.rotation.y -= 0.65 * fling * w
+			torso.rotation.z += 0.18 * fling * w
+			_arm(arm_r, Vector3(-2.2 + 0.35 * kick, 0.0, -0.15), fling * w)
+			_arm(arm_l, Vector3(0.75, 0.0, 0.7), fling * w)
+			head.rotation.y += 0.45 * fling * w
+			head.rotation.x -= 0.2 * fling * w
+			hips.position.y += 0.07 * kick * w
+			hips.position.z -= 0.08 * kick * w
+			leg_l.rotation.x -= 0.4 * fling * w
+			leg_r.rotation.x += 0.3 * fling * w
 			glove_flash = 7.0 * w
 			flare += 1.5 * kick * w
 		"R":

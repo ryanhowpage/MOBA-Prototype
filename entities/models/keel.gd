@@ -8,8 +8,9 @@ extends ChampionModel
 ##                ally, then heaves it back over the shoulder, leaning away.
 ##   W Brace: brings the anchor down across his chest like a barrier bar,
 ##            both hands on the shaft, legs set wide.
-##   E Anchor Drop: swings the anchor up over his head and brings it crashing
-##                  down in front, flukes first, folding into a deep lunge.
+##   E Anchor Drop: a sidearm hammer swing, the anchor wound out to his
+##                  right at hip height and whipped round in front of him,
+##                  both hands on the ring, legs set wide.
 ##   R Last Line: hoists the anchor straight up overhead, ring to the sky and
 ##                blazing, chest out, the left arm thrown wide behind him to
 ##                cover the team.
@@ -84,18 +85,22 @@ func _pose(_delta: float) -> void:
 			torso.rotation.x += 0.1 * bar * w
 			head.rotation.x += 0.1 * bar * w
 		"E":
-			# Anchor Drop: swung up overhead, crashed down in front.
-			var up := ease01(t / 0.07)
-			var down := ease01((t - 0.07) / 0.08)
-			arot = arot.lerp(Vector3(lerpf(-2.9, -1.15, down), 0.0, 0.0), up * w)
-			apos = apos.lerp(Vector3(-0.15, lerpf(0.95, 0.5, down), lerpf(0.0, 0.32, down)), up * w)
-			var arms := lerpf(-2.9, -1.05, down)
-			_arm(arm_r, Vector3(arms, 0.0, -0.12), up * w)
-			_arm(arm_l, Vector3(arms, 0.0, -0.3), up * w)
-			torso.rotation.x += (-0.2 * up * (1.0 - down) + 0.45 * down) * w
-			hips.position.y -= 0.25 * down * w
-			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.65, down * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, down * w)
+			# Anchor Drop: a sidearm hammer swing. He winds the anchor out to his
+			# right, flukes trailing at hip height, then whips it round in front of
+			# him with both hands on the ring, hips sinking into a wide stance.
+			var wind := ease01(t / 0.07)
+			var whip := ease01((t - 0.07) / 0.09)
+			var yaw := lerpf(-1.25, 0.65, whip)
+			var dir := Vector3(sin(yaw), 0.0, cos(yaw))
+			arot = arot.lerp(Vector3(-1.57, yaw, 0.0), wind * w)
+			apos = apos.lerp(Vector3(-0.15, 0.3, 0.32) + dir * 0.75, wind * w)
+			torso.rotation.y += lerpf(-0.6, 0.5, whip) * wind * w
+			torso.rotation.x += 0.15 * wind * w
+			_arm(arm_r, Vector3(-0.95, 0.0, lerpf(-0.55, 0.25, whip)), wind * w)
+			_arm(arm_l, Vector3(-0.95, 0.0, lerpf(-0.75, 0.05, whip)), wind * w)
+			hips.position.y -= 0.12 * wind * w
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - wind * w), 0, 0.28 * wind * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - wind * w), 0, -0.28 * wind * w)
 		"R":
 			# Last Line: hoisted straight up, ring blazing, left arm out wide behind.
 			var hoist := ease01(t / 0.14)

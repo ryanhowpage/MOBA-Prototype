@@ -7,15 +7,15 @@ extends ChampionModel
 ##   Q Fracture Line: the right hand rises high and chops straight down
 ##                    along the line, the ring flipping upright to slice
 ##                    along it.
-##   W Turn the Tide: palms turned up, both arms lift from low at her sides
-##                    to overhead, the ring rising up her body to crown her
-##                    head.
+##   W Turn the Tide: a half pirouette on her toes, the left arm held out
+##                    level and swept from her side round to the front,
+##                    the right palm on her chest; the ring tips after it.
 ##   E Tidebind: the left palm thrust out at the target, then clenched and
 ##               dragged back to her chest as she leans away, the ring
 ##               tipping toward the target.
-##   R Roche Limit: rises onto her toes with both arms up in a wide V, then
-##                  pulls them down together to her chest as if hauling a
-##                  moon in; the ring flies out wide and sinks to her knees.
+##   R Roche Limit: drops to one knee and slaps both palms flat on the
+##                  floor, then rises with both arms spread level to the
+##                  sides; the ring sinks to the floor and flies out wide.
 ## Death: the ring collapses and the chips fall like rubble.
 
 var _ring: Node3D
@@ -97,17 +97,21 @@ func _pose(delta: float) -> void:
 			tilt_z = lerpf(tilt_z, PI * 0.5, chop * w)
 			tilt_x = lerpf(tilt_x, 0.0, chop * w)
 		"W":
-			# Turn the Tide: palms up, arms lifting overhead; the ring crowns her.
-			var lift := ease01(t / 0.16)
-			_arm(arm_l, Vector3(lerpf(-0.35, -2.75, lift), 0.0, lerpf(0.9, 0.35, lift)), ease01(t / 0.04) * w)
-			_arm(arm_r, Vector3(lerpf(-0.35, -2.75, lift), 0.0, lerpf(-0.9, -0.35, lift)), ease01(t / 0.04) * w)
-			head.rotation.x -= 0.35 * lift * w
-			torso.rotation.x -= 0.1 * lift * w
-			hips.position.y += 0.03 * lift * w
-			ring_y = lerpf(ring_y, 1.95, lift * w)
-			wide = lerpf(wide, 0.6, lift * w)
-			tilt_x = lerpf(tilt_x, 0.0, lift * w)
-			tilt_z = lerpf(tilt_z, 0.0, lift * w)
+			# Turn the Tide: a half pirouette on her toes, the left arm held out
+			# level and swept round from her side to the front to hand out the
+			# shield, the right palm laid on her chest; the ring tips after the arm.
+			var turn := ease01(t / 0.08)
+			var sweep := ease01((t - 0.04) / 0.18)
+			torso.rotation.y += lerpf(-0.7, 0.45, sweep) * turn * w
+			head.rotation.y += lerpf(-0.4, 0.35, sweep) * turn * w
+			hips.position.y += 0.05 * turn * w
+			torso.rotation.z -= 0.12 * turn * w
+			_arm(arm_l, Vector3(lerpf(-0.15, -1.45, sweep), 0.0, lerpf(1.45, 0.25, sweep)), turn * w)
+			_arm(arm_r, Vector3(-1.1, 0.0, 0.95), turn * w)
+			leg_l.rotation.z = 0.12 * turn * w
+			leg_r.rotation.x += 0.25 * turn * w
+			tilt_z = lerpf(tilt_z, -0.45, turn * w)
+			tilt_x = lerpf(tilt_x, 0.35 * sweep, turn * w)
 		"E":
 			# Tidebind: left palm thrust out, then clenched and dragged back.
 			var thrust := ease01(t / 0.07)
@@ -121,20 +125,23 @@ func _pose(delta: float) -> void:
 			_arm(arm_r, Vector3(0.2, 0.0, -0.5), thrust * w)
 			tilt_x = lerpf(tilt_x, 0.75, thrust * w)
 		"R":
-			# Roche Limit: a wide V overhead, hauled down to the chest.
-			var up := ease01(t / 0.06)
-			var haul := ease01((t - 0.07) / 0.11)
-			_arm(arm_l, Vector3(lerpf(-2.6, -1.25, haul), 0.0, lerpf(0.75, -0.45, haul)), up * w)
-			_arm(arm_r, Vector3(lerpf(-2.6, -1.25, haul), 0.0, lerpf(-0.75, 0.45, haul)), up * w)
-			hips.position.y += (0.06 * up * (1.0 - haul) - 0.12 * haul) * w
-			torso.rotation.x += (-0.2 * up * (1.0 - haul) + 0.3 * haul) * w
-			head.rotation.x += (-0.4 * up * (1.0 - haul) + 0.2 * haul) * w
-			leg_l.rotation.x -= 0.2 * haul * w
-			leg_r.rotation.x += 0.2 * haul * w
-			wide = 1.0 + 1.3 * ease01(t / 0.12) * w
-			ring_y = lerpf(ring_y, 0.45, haul * w)
-			tilt_x = lerpf(tilt_x, 0.05, haul * w)
-			tilt_z = lerpf(tilt_z, 0.0, haul * w)
+			# Roche Limit: drops to one knee and slaps both palms flat on the
+			# floor, then rises with both arms spread level to the sides; the ring
+			# sinks to the floor with the slap and flies out wide as she rises.
+			var slap := ease01(t / 0.07)
+			var rise := ease01((t - 0.14) / 0.14)
+			var kneel := slap * (1.0 - 0.7 * rise)
+			hips.position.y -= 0.3 * kneel * w
+			torso.rotation.x += 0.6 * slap * (1.0 - rise) * w
+			head.rotation.x += (0.25 * slap * (1.0 - rise) - 0.3 * rise) * w
+			leg_l.rotation.x -= 0.9 * kneel * w
+			leg_r.rotation.x += 0.45 * kneel * w
+			_arm(arm_l, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(0.15, 1.5, rise)), slap * w)
+			_arm(arm_r, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(-0.15, -1.5, rise)), slap * w)
+			ring_y = lerpf(ring_y, lerpf(0.2, 0.9, rise), slap * w)
+			wide = 1.0 + (0.2 * slap + 1.2 * rise) * w
+			tilt_x = lerpf(tilt_x, 0.0, slap * w)
+			tilt_z = lerpf(tilt_z, 0.0, slap * w)
 	_ring.position = Vector3(0, ring_y, 0)
 	_ring.basis = Basis.from_euler(Vector3(tilt_x, 0, tilt_z)) * Basis(Vector3.UP, _spin) * Basis.from_scale(Vector3(wide, 1, wide))
 	if cast_pulse > 0.0:
