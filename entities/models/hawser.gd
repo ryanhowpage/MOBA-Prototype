@@ -4,12 +4,12 @@ extends ChampionModel
 ## of worn steel cable slung over her left shoulder and a fist-sized weighted
 ## grapnel head (cyan glow) on a short length of cable from her right hand.
 ## Idle: she spins the head lazily on its line. Walk: a long stride with the
-## cable swaying. Attack: a 3 m lash, the line snapping out and back; the head
-## glows brighter just before the tip lands. Q Whipcrack is an overhand lash
-## that sweeps the full 4.5 m arc; W Snag is an underhand throw straight down
-## the line; E Belay spikes an anchor into the deck and braces; R Hard Over
-## swings the extended cable round in a full turn. Death: the cable goes slack
-## and she sinks to one knee.
+## cable swaying. Attack: a 3 m lash, the line snapping out and back; the
+## head glows brighter just before the tip lands. Q Whipcrack is a lunging
+## overhand lash that sweeps the full 4.5 m arc; W Snag is a low, wide-legged
+## underhand throw straight down the line; E Belay spikes an anchor into the
+## deck and braces; R Hard Over swings the extended cable round in a full
+## turn. Death: the cable goes slack and she sinks to one knee.
 
 const CYAN := Color(0.37, 0.83, 1.0)
 const NAVY := Color(0.11, 0.19, 0.34)
@@ -211,14 +211,33 @@ func _cast_pose() -> Vector2:
 			var sweep := ease01((t - 0.08) / 0.22)
 			_arm(arm_r, Vector3(lerpf(-2.8, -1.55, over), 0.0, -0.15), w)
 			torso.rotation.y += lerpf(0.5, -0.5, sweep) * w
+			# A lunging step into the lash: weight forward on the right foot,
+			# the left arm flung back for balance, head following the arc.
+			torso.rotation.x += 0.3 * over * w
+			torso.rotation.z -= 0.18 * sweep * w
+			head.rotation.y += lerpf(0.4, -0.5, sweep) * w
+			_arm(arm_l, Vector3(0.9 * over, 0.0, 0.6 * over), w)
+			leg_r.rotation.x -= 0.45 * over * w
+			leg_l.rotation.x += 0.3 * over * w
+			hips.position.y -= 0.04 * over * w
 			_line.rotation = _line.rotation.lerp(Vector3(0.0, 0.0, lerpf(0.75, -0.75, sweep)), w)
 			var reach := sin(PI * clampf((t - 0.05) / 0.4, 0.0, 1.0))
 			return Vector2(2.6 * w, lerpf(0.42, 4.2, reach * w))
 		"W":
 			# Snag: an underhand throw straight down the line.
 			var swing := ease01(t / 0.15)
-			_arm(arm_r, Vector3(lerpf(0.5, -1.45, swing), 0.0, -0.1), w)
+			_arm(arm_r, Vector3(lerpf(0.5, -1.95, swing), 0.0, -0.1), w)
 			torso.rotation.y -= 0.2 * swing * w
+			# A low bowler's crouch: legs split wide, chest down over the
+			# throw, the left hand on the knee and the head up along the line.
+			torso.rotation.x += 0.5 * swing * w
+			head.rotation.x -= 0.4 * swing * w
+			_arm(arm_l, Vector3(-0.5 * swing, 0.0, 0.25 * swing), w)
+			leg_l.rotation.x -= 0.4 * swing * w
+			leg_r.rotation.x += 0.45 * swing * w
+			leg_l.rotation.z -= 0.12 * swing * w
+			leg_r.rotation.z += 0.12 * swing * w
+			hips.position.y -= 0.07 * swing * w
 			_line.rotation = _line.rotation.lerp(Vector3.ZERO, w)
 			var fly := ease01((t - 0.08) / 0.18) * (1.0 - ease01((t - 0.45) / 0.25))
 			return Vector2(1.8 * w, lerpf(0.42, 6.5, fly * w))
