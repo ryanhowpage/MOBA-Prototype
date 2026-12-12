@@ -26,6 +26,12 @@ var _cum: PackedFloat32Array = PackedFloat32Array()
 ## own position several times a frame, and each answer walks every segment.
 var _memo_p := Vector3(INF, INF, INF)
 var _memo_s := 0.0
+# Curved lanes have many short segments at the bend. Cache only the
+# candidate indices, never a nearby unit's projected position.
+const PROJECTION_CELL := 4.0
+var _near_segments := {}
+var _all_segments := PackedInt32Array()
+var _no_segments := PackedInt32Array()
 
 
 func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w := 7.0) -> void:
@@ -36,6 +42,7 @@ func _init(lane_name := "", pts: PackedVector3Array = PackedVector3Array(), w :=
 	var total := 0.0
 	for i in points.size():
 		if i > 0:
+			_all_segments.append(i)
 			total += points[i - 1].distance_to(points[i])
 		_cum[i] = total
 
@@ -78,7 +85,13 @@ func progress(p: Vector3) -> float:
 		return _memo_s
 	var best_s := 0.0
 	var best_d := INF
-	for i in range(1, points.size()):
+	var segments := _all_segments
+	if points.size() > 5 and absf(p.x) <= 256.0 and absf(p.z) <= 256.0:
+		var key := Vector2i(floori(p.x / PROJECTION_CELL), floori(p.z / PROJECTION_CELL))
+		segments = _near_segments.get(key, _no_segments)
+		if segments.is_empty():
+			segments = _candidates(key)
+	for i in segments:
 		var a := points[i - 1]
 		var b := points[i]
 		var ab := Vector2(b.x - a.x, b.z - a.z)
@@ -92,6 +105,27 @@ func progress(p: Vector3) -> float:
 	_memo_p = p
 	_memo_s = best_s
 	return best_s
+
+
+# Distance to a segment changes by at most the distance walked. Relative
+# to the centre, two segment distances can close by at most one diagonal.
+# Include a rounding margin and retain original order for exact ties.
+func _candidates(key: Vector2i) -> PackedInt32Array:
+	var center := (Vector2(key) + Vector2(0.5, 0.5)) * PROJECTION_CELL
+	var distances := PackedFloat32Array()
+	var nearest := INF
+	for i in _all_segments:
+		var a := Vector2(points[i - 1].x, points[i - 1].z)
+		var b := Vector2(points[i].x, points[i].z)
+		var d := center.distance_to(Geometry2D.get_closest_point_to_segment(center, a, b))
+		nearest = minf(nearest, d)
+		distances.append(d)
+	var result := PackedInt32Array()
+	for i in _all_segments:
+		if distances[i - 1] <= nearest + PROJECTION_CELL * 1.42:
+			result.append(i)
+	_near_segments[key] = result
+	return result
 
 
 ## Distance on the ground from `p` to the lane's center line.

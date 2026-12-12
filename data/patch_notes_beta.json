@@ -13,6 +13,8 @@
 			"Bots now use Gravity Anchor to pull nearby enemy Voyagers.",
 			"Gravity Anchor now shows only the bound key, and Inertia Plating explains that a basic attack spends its charge.",
 			"Fully shielded hits no longer trigger Faraday Shroud or Mask of Marples. Damage from Mirage decoys now counts for both items and Phase Drive.",
+			"Minions use less CPU to follow lanes, avoid terrain, and move through crowds.",
+			"The loading screen now prepares ability effects and shaders, so a Voyager's first cast no longer stutters, and Windows builds ship with shaders already compiled.",
 			"Fixed: Wing Gust and Leviathan enrage now land on time, shots miss during Dive, and hidden Hauler slams stay in fog. Bots resume fighting outside Wing Gust and Roche skips ineligible Tidebind targets.",
 			"Fixed online play so large private updates arrive reliably, your own casts animate once and a dash no longer restarts an earlier ability pose.",
 			"Fixed the relic picker and shop layout on small screens. Quick Buy now skips owned items and clears pinned parts when their finished item is bought. Buy Next explains when the inventory is full."

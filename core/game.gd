@@ -133,8 +133,14 @@ var _rock_grid: ShapeGrid = null
 var _walk_circles := PackedVector3Array()
 var walk_obstacle_version := 0
 var _circle_version := -1
+# A one-metre cell, including its corners, fits within 0.708 m of its
+# centre. Certify whole cells for ordinary walkers, never a sampled path.
+const WALK_CELL_RADIUS := 0.8
+const WALK_CELL_REACH := WALK_CELL_RADIUS + 0.71
+var _clear_cells := {}
 
 func invalidate_walk_obstacles() -> void:
+	_clear_cells.clear()
 	walk_obstacle_version += 1
 	_rock_grid = null
 
@@ -168,7 +174,10 @@ const ROCK_GRID_REACH := 3.0
 ## Walls lining the lanes (map/lane_walls.gd, filled by map/terrain.gd), or
 ## null. Like the rocks they block walking only; units walking to a point
 ## behind one go round through an entryway (Unit._move_toward).
-var walls = null
+var walls = null:
+	set(value):
+		walls = value
+		invalidate_walk_obstacles()
 ## Static clouds (the map's brush), as polygons on the ground plane, filled
 ## by map/terrain.gd from MapLayout.clouds. Units inside one are hidden from
 ## enemies outside it (core/vision.gd, core/sight_blockers.gd).
@@ -176,12 +185,18 @@ var clouds: Array[PackedVector2Array] = []
 ## Walkable outline of the map on the ground plane (x, z), convex, when the
 ## deck isn't the map_half box (The Delta's triangle). Empty: the box only.
 ## clamp_to_map, clamp_near and push_out_of_rocks keep points inside it.
-var map_bounds := PackedVector2Array()
+var map_bounds := PackedVector2Array():
+	set(value):
+		map_bounds = value
+		invalidate_walk_obstacles()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
 ## size when there is none. Units there are clamped to it (clamp_to_map).
-var arena_rect := Rect2()
+var arena_rect := Rect2():
+	set(value):
+		arena_rect = value
+		invalidate_walk_obstacles()
 const ARENA_MARGIN := 12.0
 var tower_early_seconds := 0.0
 ## 5v5 team systems (core/team_pool.gd, data/team_rules.tres). Null on the
@@ -418,6 +433,8 @@ func in_arena(p: Vector3) -> bool:
 ## (where the unit stands), if given, picks the wall face a point on a wall's
 ## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers := true) -> Vector3:
+	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(p):
+		return p
 	_refresh_walk_circles()
 	var arena := in_arena(p)
 	for attempt in 4:
@@ -437,6 +454,25 @@ func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers :=
 			if _walk_point_clear(candidate, radius, include_towers, arena):
 				return candidate
 	return _walk_bounds(p, radius, arena)
+
+
+# The ordinary solver still handles every cell touching terrain. In
+# particular, the face chosen for a blocked goal can depend on the caller.
+func _clear_walk_cell(p: Vector3) -> bool:
+	if absf(p.x) > 256.0 or absf(p.z) > 256.0:
+		return false
+	var cell := Vector2i(floori(p.x), floori(p.z))
+	var known = _clear_cells.get(cell)
+	if known != null:
+		return known
+	var center := Vector3(cell.x + 0.5, 0.0, cell.y + 0.5)
+	_refresh_walk_circles()
+	var clear: bool = (arena_rect.size == Vector2.ZERO or not arena_rect.grow(ARENA_MARGIN + 1.0).has_point(Vector2(center.x, center.z))) \
+		and inside_bounds(center, WALK_CELL_REACH) == center \
+		and (walls == null or walls.disk_clear(Vector2(center.x, center.z), WALK_CELL_REACH)) \
+		and _first_rock_inside(center, WALK_CELL_REACH) == _walk_circles.size()
+	_clear_cells[cell] = clear
+	return clear
 
 
 func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
@@ -481,6 +517,8 @@ func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
 	_refresh_walk_circles()
 	if _walk_circles.is_empty() and walls == null:
 		return _walk_bounds(to, radius, in_arena(from))
+	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(to):
+		return to
 	if walls != null:
 		to = walls.push_out(to, radius, from)
 	var mv := Vector2(to.x - from.x, to.z - from.z)

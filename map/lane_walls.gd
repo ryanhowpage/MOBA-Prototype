@@ -96,6 +96,11 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 	_dist = graph.dist
 
 
+# A point deep inside a solid block may be far from every wall segment.
+func disk_clear(q: Vector2, radius: float) -> bool:
+	return radius <= GRID_REACH and block_at(q) < 0 and _first_inside(q, half + radius, radius) == segments.size()
+
+
 func is_empty() -> bool:
 	return segments.is_empty()
 
