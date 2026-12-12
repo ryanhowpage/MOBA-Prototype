@@ -97,7 +97,7 @@ func _pose(_delta: float) -> void:
 				_arm(arm_r, Vector3(-0.9, lerpf(0.55, -0.55, drag), 0.0), dip * w)
 				_staff.rotation = Vector3(lerpf(_staff.rotation.x, 2.0, dip * w), 0.0, 0.0)
 				_arm(arm_l, Vector3(-0.3, 0.0, 0.5), w)
-				hips.position.y -= 0.07 * dip * w
+				hips.position.y -= 0.05 * dip * w
 				torso.rotation.x += 0.3 * dip * w
 				head.rotation.x += 0.25 * dip * w
 				leg_r.rotation.x -= 0.35 * w
@@ -124,7 +124,7 @@ func _pose(_delta: float) -> void:
 				_arm(arm_l, Vector3(-1.45, 0.0, -0.3), shove * w)
 				_staff.rotation = _staff.rotation.lerp(Vector3(0.0, 0.0, -PI * 0.5), shove * w)
 				torso.rotation.x += 0.2 * shove * w
-				hips.position.y -= 0.1 * shove * w
+				hips.position.y -= 0.05 * shove * w
 				leg_l.rotation.z = 0.16 * shove * w
 				leg_r.rotation.z = -0.16 * shove * w
 				leg_l.rotation.x -= 0.2 * shove * w
@@ -135,7 +135,7 @@ func _pose(_delta: float) -> void:
 				# rises off her waist and swells into a great turning globe.
 				var kneel := ease01(t / 0.13)
 				var rise := ease01(t / 0.5)
-				hips.position.y -= 0.14 * kneel * w
+				hips.position.y -= 0.05 * kneel * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.95, kneel * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.9, kneel * w)
 				_arm(arm_r, Vector3(-0.95, 0.0, 0.18), kneel * w)

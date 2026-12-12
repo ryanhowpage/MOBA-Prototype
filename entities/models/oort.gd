@@ -104,7 +104,7 @@ func _pose(_delta: float) -> void:
 			# Fling Shard: a low, crouched sidearm skip; the gauntlet whips
 			# flat from behind her hip out at the target, the mitt out wide.
 			var whip := ease01(t / 0.1)
-			hips.position.y -= 0.07 * w
+			hips.position.y -= 0.05 * w
 			torso.rotation.x += 0.25 * w
 			torso.rotation.y += lerpf(0.7, -0.45, whip) * w
 			_arm(arm_r, Vector3(-1.25, lerpf(-1.4, 0.15, whip), 0.0), w)
@@ -129,7 +129,7 @@ func _pose(_delta: float) -> void:
 			# wide to the side, the gauntlet swinging across her body and the
 			# mitt thrown back.
 			var push := ease01(t / 0.1)
-			hips.position.y -= 0.08 * push * w
+			hips.position.y -= 0.05 * push * w
 			hips.position.x -= 0.06 * push * w
 			torso.rotation.x += 0.45 * push * w
 			torso.rotation.y += 0.3 * push * w

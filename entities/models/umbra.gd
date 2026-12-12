@@ -117,7 +117,7 @@ func _cast_pose() -> float:
 			_arm(arm_l, Vector3(-1.45, lerpf(1.1, -0.32, snap), 0.0), w)
 			_arm(arm_r, Vector3(-1.45, lerpf(-1.1, 0.32, snap), 0.0), w)
 			torso.rotation.x += 0.22 * snap * w
-			hips.position.y -= 0.08 * w
+			hips.position.y -= 0.05 * w
 			leg_l.rotation.x -= 0.25 * w
 			leg_r.rotation.x += 0.2 * w
 			_pauldrons[0].rotation.z = -0.35 * snap * w
@@ -133,7 +133,7 @@ func _cast_pose() -> float:
 			_arm(arm_r, Vector3(0.4, 0.0, -0.25), cover * w)
 			leg_l.rotation.z = 0.14 * cover * w
 			leg_r.rotation.z = -0.14 * cover * w
-			hips.position.y -= 0.1 * cover * w
+			hips.position.y -= 0.05 * cover * w
 			torso.rotation.x -= 0.06 * cover * w
 			_corona.scale = Vector3.ONE * (1.0 + 0.9 * cover * w)
 			return 4.0 * w
@@ -144,7 +144,7 @@ func _cast_pose() -> float:
 			torso.rotation.y -= 0.75 * go * w
 			torso.rotation.x += 0.45 * go * w
 			hips.rotation.y -= 0.25 * go * w
-			hips.position.y -= 0.14 * go * w
+			hips.position.y -= 0.05 * go * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
 			_arm(arm_l, Vector3(-0.55, 0.0, -0.45), go * w)
@@ -162,7 +162,7 @@ func _cast_pose() -> float:
 			_arm(arm_l, Vector3(-1.55, 0.0, 0.05), up * w)
 			leg_l.rotation.z = 0.2 * up * w
 			leg_r.rotation.z = -0.2 * up * w
-			hips.position.y -= 0.06 * up * w
+			hips.position.y -= 0.05 * up * w
 			torso.rotation.x -= 0.1 * up * w
 			torso.rotation.y += 0.15 * up * w
 			head.rotation.x -= 0.35 * up * w
