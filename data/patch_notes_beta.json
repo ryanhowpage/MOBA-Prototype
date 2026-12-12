@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-12","title":"Objectives and bots","notes":[
+			"Fixed: Wing Gust and Leviathan enrage now land on time, shots miss during Dive, and hidden Hauler slams stay in fog. Bots resume fighting outside Wing Gust and Roche skips ineligible Tidebind targets."
+		]},
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Fixed: the DEV server was stuck on an old build since Dec 10 and dropped every player before the lobby. New server builds now open their port before preparing the maps, so the server installs each new build again.",
 			"Discord sign-in: players signed in with Discord in the launcher join DEV under their account name, so names can't be faked and bans stick to the account. Players who aren't signed in can still join as guests for now.",
