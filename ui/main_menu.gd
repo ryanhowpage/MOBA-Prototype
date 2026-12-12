@@ -293,7 +293,8 @@ func _build() -> void:
 	col.add_child(_join_box)
 	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
 	_name = LineEdit.new()
-	_name.text = PlayerProfile.player_name()
+	_name.text = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+	_name.editable = not AccountSession.signed_in()
 	_name.max_length = PlayerProfile.MAX_LENGTH + 4
 	_name.placeholder_text = "%d To %d Letters, Digits, Spaces, - _ ." % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
 	_name.custom_minimum_size = Vector2(360, 40)
@@ -301,7 +302,9 @@ func _build() -> void:
 	_join_box.add_child(_name)
 	_name_hint = _caption("")
 	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
-	_name_hint.visible = false
+	_name_hint.visible = AccountSession.signed_in()
+	if _name_hint.visible:
+		_name_hint.text = "Signed In With Discord. Change Your Name In The Launcher."
 	_join_box.add_child(_name_hint)
 	# The directory and hosting options sit on a dark panel so they read
 	# over the background video (the Voyager select's colors).
@@ -841,7 +844,8 @@ func _name_ok() -> bool:
 		_status.text = "Pick A Name First. " + why
 		_name.grab_focus()
 		return false
-	PlayerProfile.save_name(_name.text)
+	if not AccountSession.signed_in():
+		PlayerProfile.save_name(_name.text)
 	return true
 
 

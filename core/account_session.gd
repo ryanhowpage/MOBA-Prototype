@@ -1,0 +1,74 @@
+class_name AccountSession
+extends RefCounted
+
+const DEFAULT_URL := "https://accounts.relaymoba.com"
+static var _loaded := false
+static var _token := ""
+static var _claims := {}
+
+
+static func decode_segment(segment: String) -> PackedByteArray:
+	if segment.is_empty() or segment.length() % 4 == 1 or segment.contains("="):
+		return PackedByteArray()
+	for ch in segment:
+		if not ("A" <= ch and ch <= "Z" or "a" <= ch and ch <= "z" or "0" <= ch and ch <= "9" or ch in ["-", "_"]):
+			return PackedByteArray()
+	var encoded := segment.replace("-", "+").replace("_", "/")
+	return Marshalls.base64_to_raw(encoded + "=".repeat((4 - encoded.length() % 4) % 4))
+
+
+static func json_segment(segment: String) -> Dictionary:
+	var parser := JSON.new()
+	if parser.parse(decode_segment(segment).get_string_from_utf8()) != OK:
+		return {}
+	return parser.data if parser.data is Dictionary else {}
+
+
+static func token() -> String:
+	if not _loaded:
+		_loaded = true
+		_token = OS.get_environment("RELAY_SESSION_TOKEN")
+		if OS.is_debug_build():
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--session-token="):
+					_token = arg.trim_prefix("--session-token=")
+		var parts := _token.split(".")
+		if parts.size() == 3:
+			_claims = json_segment(parts[1])
+	return _token
+
+
+static func signed_in() -> bool:
+	if token().is_empty() or not _claims.get("sub") is String or _claims.sub.is_empty():
+		return false
+	var expiry = _claims.get("exp")
+	return (expiry is int or expiry is float) and expiry > Time.get_unix_time_from_system()
+
+
+static func display_name() -> String:
+	return str(_claims.get("name", "")) if signed_in() else ""
+
+
+static func join_ticket(parent: Node, audience: String) -> String:
+	if not signed_in():
+		return ""
+	var url := OS.get_environment("RELAY_ACCOUNTS_URL").strip_edges().trim_suffix("/")
+	if url.is_empty():
+		url = DEFAULT_URL
+	var request := HTTPRequest.new()
+	request.use_threads = true
+	request.timeout = 5.0
+	request.max_redirects = 0
+	request.body_size_limit = 16384
+	parent.add_child(request)
+	var headers := PackedStringArray(["Content-Type: application/json", "Authorization: Bearer " + token()])
+	var err := request.request(url + "/v1/ticket", headers, HTTPClient.METHOD_POST, JSON.stringify({"aud": audience}))
+	if err != OK:
+		request.queue_free()
+		return ""
+	var reply: Array = await request.request_completed
+	request.queue_free()
+	if reply[0] != HTTPRequest.RESULT_SUCCESS or reply[1] != 200:
+		return ""
+	var data = JSON.parse_string(reply[3].get_string_from_utf8())
+	return str(data.get("ticket", "")) if data is Dictionary else ""

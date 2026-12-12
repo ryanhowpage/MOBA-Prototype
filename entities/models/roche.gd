@@ -2,8 +2,21 @@ extends ChampionModel
 ## Roche, Enchanter: a slender figure in a moon-gray suit with a smooth
 ## round helm, a broken ring of moon debris orbiting at the waist. The
 ## debris chips fill with silver-teal light as Roche's Tidal Mass grows,
-## the ring spins faster on casts and flies wide on Roche Limit. Death: the
-## ring collapses and the chips fall like rubble.
+## the ring spins faster on casts. She walks with a light, gliding step.
+## Each spell has its own hand-made pose:
+##   Q Fracture Line: the right hand rises high and chops straight down
+##                    along the line, the ring flipping upright to slice
+##                    along it.
+##   W Turn the Tide: a half pirouette on her toes, the left arm held out
+##                    level and swept from her side round to the front,
+##                    the right palm on her chest; the ring tips after it.
+##   E Tidebind: the left palm thrust out at the target, then clenched and
+##               dragged back to her chest as she leans away, the ring
+##               tipping toward the target.
+##   R Roche Limit: drops to one knee and slaps both palms flat on the
+##                  floor, then rises with both arms spread level to the
+##                  sides; the ring sinks to the floor and flies out wide.
+## Death: the ring collapses and the chips fall like rubble.
 
 var _ring: Node3D
 var _chips: Array[MeshInstance3D] = []
@@ -17,9 +30,14 @@ const CHIPS := 9
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r", "W": "bless", "E": "pull:l", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.88, "hip_w": 0.12, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.155, "arm_w": 0.09, "arm_len": 0.55})
+	# A light, gliding step: low feet, a soft arm swing, barely leaning.
+	stride = 0.5
+	foot_lift = 0.05
+	arm_swing = 0.22
+	lean = 0.08
 	# Smooth round helm with a crescent visor.
 	_visor_mat = DarkRelay.glow_mat(TIDE, 1.8)
 	part(box(0.22, 0.05, 0.03), _visor_mat, Vector3(0, 0.02, 0.15), Vector3(0, 0, 0), Vector3.ONE, head)
@@ -53,15 +71,101 @@ func _pose(delta: float) -> void:
 	_chip_mat.emission_energy_multiplier = 0.8 + fill * 2.6 + cast_pulse * 2.0
 	_visor_mat.emission_energy_multiplier = 1.4 + fill * 1.2
 	_spin += delta * (0.9 + cast_pulse * 6.0 + fill * 0.6)
-	_ring.rotation = Vector3(0.28, _spin, 0.12)
-	var wide := 1.0 + cast_pulse * (0.9 if cast_key == "R" else 0.3)
-	_ring.scale = Vector3(wide, 1, wide)
-	_ring.position.y = 1.0 + sin(time * 1.6) * 0.04
+	var tilt_x := 0.28
+	var tilt_z := 0.12
+	var wide := 1.0 + cast_pulse * 0.3
+	var ring_y := 1.0 + sin(time * 1.6) * 0.04
 	for i in _chips.size():
 		_chips[i].position.y = sin(time * 2.0 + i * 1.3) * 0.05
 	# A light, open stance; the right hand flicks shards on attacks.
-	arm_l.rotation = Vector3(-0.2, 0, 0.35)
-	arm_r.rotation = Vector3(-0.35 - windup_blend * 1.0 - attack_kick * 0.6, 0, -0.3)
+	arm_l.rotation = Vector3(-0.2 - step * arm_swing, 0, 0.35)
+	arm_r.rotation = Vector3(-0.35 + step * arm_swing - windup_blend * 1.0 - attack_kick * 0.6, 0, -0.3)
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Fracture Line: a chop from high straight down along the line.
+			var raise := ease01(t / 0.05)
+			var chop := ease01((t - 0.05) / 0.08)
+			_arm(arm_r, Vector3(lerpf(-2.85, -1.2, chop), 0.0, lerpf(-0.15, 0.05, chop)), raise * w)
+			_arm(arm_l, Vector3(0.4, 0.0, 0.3), raise * w)
+			torso.rotation.x += (-0.15 * raise * (1.0 - chop) + 0.3 * chop) * w
+			torso.rotation.y += 0.2 * chop * w
+			head.rotation.x += 0.15 * chop * w
+			leg_r.rotation.x -= 0.3 * chop * w
+			leg_l.rotation.x += 0.25 * chop * w
+			tilt_z = lerpf(tilt_z, PI * 0.5, chop * w)
+			tilt_x = lerpf(tilt_x, 0.0, chop * w)
+		"W":
+			# Turn the Tide: a half pirouette on her toes, the left arm held out
+			# level and swept round from her side to the front to hand out the
+			# shield, the right palm laid on her chest; the ring tips after the arm.
+			var turn := ease01(t / 0.08)
+			var sweep := ease01((t - 0.04) / 0.18)
+			torso.rotation.y += lerpf(-0.7, 0.45, sweep) * turn * w
+			head.rotation.y += lerpf(-0.4, 0.35, sweep) * turn * w
+			hips.position.y += 0.05 * turn * w
+			torso.rotation.z -= 0.12 * turn * w
+			_arm(arm_l, Vector3(lerpf(-0.15, -1.45, sweep), 0.0, lerpf(1.45, 0.25, sweep)), turn * w)
+			_arm(arm_r, Vector3(-1.1, 0.0, 0.95), turn * w)
+			leg_l.rotation.z = 0.12 * turn * w
+			leg_r.rotation.x += 0.25 * turn * w
+			tilt_z = lerpf(tilt_z, -0.45, turn * w)
+			tilt_x = lerpf(tilt_x, 0.35 * sweep, turn * w)
+		"E":
+			# Tidebind: left palm thrust out, then clenched and dragged back.
+			var thrust := ease01(t / 0.07)
+			var drag := ease01((t - 0.12) / 0.15)
+			_arm(arm_l, Vector3(lerpf(-1.6, -1.0, drag), 0.0, lerpf(0.05, -0.45, drag)), thrust * w)
+			torso.rotation.y -= 0.3 * thrust * w
+			torso.rotation.x -= 0.18 * drag * w
+			hips.position.z -= 0.05 * drag * w
+			leg_l.rotation.x -= 0.3 * thrust * w
+			leg_r.rotation.x += 0.15 * thrust * w
+			_arm(arm_r, Vector3(0.2, 0.0, -0.5), thrust * w)
+			tilt_x = lerpf(tilt_x, 0.75, thrust * w)
+		"R":
+			# Roche Limit: drops to one knee and slaps both palms flat on the
+			# floor, then rises with both arms spread level to the sides; the ring
+			# sinks to the floor with the slap and flies out wide as she rises.
+			var slap := ease01(t / 0.07)
+			var rise := ease01((t - 0.14) / 0.14)
+			var kneel := slap * (1.0 - 0.7 * rise)
+			hips.position.y -= 0.3 * kneel * w
+			torso.rotation.x += 0.6 * slap * (1.0 - rise) * w
+			head.rotation.x += (0.25 * slap * (1.0 - rise) - 0.3 * rise) * w
+			leg_l.rotation.x -= 0.9 * kneel * w
+			leg_r.rotation.x += 0.45 * kneel * w
+			_arm(arm_l, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(0.15, 1.5, rise)), slap * w)
+			_arm(arm_r, Vector3(lerpf(-0.75, -0.1, rise), 0.0, lerpf(-0.15, -1.5, rise)), slap * w)
+			ring_y = lerpf(ring_y, lerpf(0.2, 0.9, rise), slap * w)
+			wide = 1.0 + (0.2 * slap + 1.2 * rise) * w
+			tilt_x = lerpf(tilt_x, 0.0, slap * w)
+			tilt_z = lerpf(tilt_z, 0.0, slap * w)
+	_ring.position = Vector3(0, ring_y, 0)
+	_ring.basis = Basis.from_euler(Vector3(tilt_x, 0, tilt_z)) * Basis(Vector3.UP, _spin) * Basis.from_scale(Vector3(wide, 1, wide))
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
 
 
 func _death_extra(d: float) -> void:
