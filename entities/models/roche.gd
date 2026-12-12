@@ -1,5 +1,5 @@
 extends ChampionModel
-## Roche, Enchanter: a slender figure in a moon-grey suit with a smooth
+## Roche, Enchanter: a slender figure in a moon-gray suit with a smooth
 ## round helm, a broken ring of moon debris orbiting at the waist. The
 ## debris chips fill with silver-teal light as Roche's Tidal Mass grows,
 ## the ring spins faster on casts and flies wide on Roche Limit. Death: the
@@ -26,7 +26,7 @@ func _build() -> void:
 	part(box(0.14, 0.025, 0.03), _visor_mat, Vector3(0, -0.035, 0.15), Vector3(0, 0, 0), Vector3.ONE, head)
 	part(sphere(0.17, 16), mat_trim, Vector3(0, 0.0, -0.01), Vector3.ZERO, Vector3(1, 1, 0.95), head)
 	part(box(0.36, 0.035, 0.23), mat_team, Vector3(0, 0.26, 0), Vector3.ZERO, Vector3.ONE, torso)
-	# A soft collar and a long tabard panel, moon-grey.
+	# A soft collar and a long tabard panel, moon-gray.
 	part(cyl(0.16, 0.2, 0.08, 14), mat_tint, Vector3(0, 0.52, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.2, 0.42, 0.02), mat_tint, Vector3(0, -0.08, 0.125), Vector3.ZERO, Vector3.ONE, torso)
 	# The broken debris ring: chips on a tilted orbit, one gap left open.

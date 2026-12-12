@@ -76,6 +76,13 @@ var _detail := preload("res://ui/voyager_select_detail.gd").new()
 var _ready_btn: Button
 var _start_btn: Button
 var _spire_panel := preload("res://ui/spire_select.gd").new()
+## Middle of the lobby before the draft: who is ready, what happens next.
+var _waiting: Control
+var _waiting_count: Label
+var _waiting_mode: Label
+var _waiting_hint: Label
+## The last server notice shown in the status line (kept in the lobby).
+var _notice_text := ""
 ## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
 var _jammer := JammerPickPanel.new()
 ## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
@@ -153,7 +160,9 @@ func _boot() -> void:
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
-	net.notice_received.connect(func(text: String, _c: Color) -> void: _status.text = text)
+	net.notice_received.connect(func(text: String, _c: Color) -> void:
+		_notice_text = text
+		_status.text = text)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0 or net.watch_ready:
@@ -362,6 +371,7 @@ func _build() -> void:
 		_teams_row.place_team(_team_boxes[t].panel, t == 0)
 
 	var scroll := ScrollContainer.new()
+	_build_waiting(mid)
 	mid.add_child(_spire_panel)
 	_spire_panel.hide()
 	_spire_panel.chosen.connect(func(path: String): net.send_lock(path))
@@ -467,6 +477,73 @@ func _dropdown(width: float) -> OptionButton:
 		sb.content_margin_right = 8
 		o.add_theme_stylebox_override(state, sb)
 	return o
+
+
+## The card in the middle of the lobby before the draft starts: the ready
+## count, the match's map, size and draft, and what starts the draft.
+func _build_waiting(mid: VBoxContainer) -> void:
+	var center := CenterContainer.new()
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(center)
+	_waiting = center
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(520, 0)
+	var sb := VoyagerSelectLayout.seat_style(false)
+	sb.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	panel.add_child(col)
+	var head := DarkRelay.label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(head)
+	_waiting_count = DarkRelay.label("", 40, VoyagerSelectLayout.TEXT)
+	_waiting_count.name = "ReadyCount"
+	_waiting_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_waiting_count)
+	_waiting_mode = DarkRelay.label("", 15, VoyagerSelectLayout.SOFT)
+	_waiting_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_waiting_mode)
+	var line := ColorRect.new()
+	line.color = VoyagerSelectLayout.BORDER
+	line.custom_minimum_size = Vector2(0, 1)
+	col.add_child(line)
+	_waiting_hint = DarkRelay.label("", 14, VoyagerSelectLayout.DIM)
+	_waiting_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_waiting_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(_waiting_hint)
+
+
+func _draw_waiting(show: bool) -> void:
+	_waiting.visible = show
+	if not show:
+		return
+	var l := net.lobby
+	var players := 0
+	var ready := 0
+	for row in l.get("seats", []):
+		for seat in row:
+			if seat.peer != 0:
+				players += 1
+				if seat.get("ready", false):
+					ready += 1
+	_waiting_count.text = "%d of %d ready" % [ready, players]
+	_waiting_count.add_theme_color_override("font_color",
+		COL_GOOD if players > 0 and ready == players else VoyagerSelectLayout.TEXT)
+	var size: int = l.get("team_size", 0)
+	var map_id := str(l.get("map", ""))
+	var draft_kind := "Tournament draft" if l.get("comp", {}).get("draft") == "tournament" else "Standard draft"
+	_waiting_mode.text = "%s  ·  %s  ·  %s" % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id), draft_kind]
+	var hints: PackedStringArray = []
+	if l.get("comp", {}).get("draft") == "tournament":
+		hints.append("The referee starts the draft once every seat is filled.")
+	else:
+		hints.append("The draft starts when every player is ready, or when the lobby leader presses Start Now.")
+	if not net.spectating:
+		hints.append("Click an open seat to move there.")
+	_waiting_hint.text = "\n".join(hints)
 
 
 func _build_comp_row(col: VBoxContainer) -> void:
@@ -1055,6 +1132,7 @@ func _refresh() -> void:
 		_lock_btn.disabled = spot < 0 or _jammer_placed
 		_lock_btn.text = "Jammer Placed" if _jammer_placed else ("Place Jammer At %d  (Enter)" % (spot + 1) if spot >= 0 else "Place Jammer  (Enter)")
 		_title.text = "Voyager Select  ·  " + ("Jammer Placement" if watching else "Place Your Jammer")
+	_draw_waiting(phase == DedicatedServer.PHASE_LOBBY)
 	_draw_broadcast(drafting and not spire and watching and not jam)
 	_draw_teams(drafting)
 	_draw_spectators()
@@ -1433,7 +1511,10 @@ func _update_banner() -> void:
 			var cd: float = l.get("countdown", -1.0)
 			if cd >= 0.0:
 				_status.text = "Draft starts in %d..." % ceili(cd)
-			elif _status.text.begins_with("Draft starts"):
+			elif _status.text != _notice_text:
+				# Only a server notice stays up in the lobby. Every other line
+				# (the countdown, draft, Jammer, loading and results hints of a
+				# series' last game) is rebuilt below.
 				_status.text = ""
 			if _status.text == "":
 				_status.text = "Every seat must be filled for a tournament match." if l.get("comp", {}).get("draft") == "tournament" else "Press Ready when you're set. Bots fill every empty seat."

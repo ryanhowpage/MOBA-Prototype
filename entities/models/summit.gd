@@ -252,7 +252,7 @@ func on_cast(kind: String) -> void:
 		return
 	# Online puppets also send a "dash" cast when a dash starts; don't let it
 	# restart the move the ability itself already started (or start a rise).
-	if kind == "dash" and (cast_key == "R" or (_act == cast_key and _act_t < 0.6)):
+	if kind == "dash" and (cast_key == "R" or _r_phase != 0 or (_act == cast_key and _act_t < 0.6)):
 		return
 	super.on_cast(kind)
 	match cast_key:

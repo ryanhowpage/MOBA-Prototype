@@ -9,8 +9,9 @@
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/voyager-test.yml/dispatches -f ref=beta/nebula-touched
 #
 # test/voyagers is rebuilt from scratch every run (force-pushed), so never
-# commit to it directly: fix the Voyager branch instead. If a listed branch no
-# longer merges cleanly with DEV, the run fails naming it, and the last good
+# commit to it directly: fix the Voyager branch instead. Branches merge in cfg
+# order, so each must merge cleanly onto DEV plus the ones above it. If one
+# doesn't, the run fails naming it, and the last good
 # Voyager Test build stays on the launcher. Merge DEV into that branch, fix the
 # conflicts there, and run this again.
 #
@@ -51,10 +52,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: beta/nebula-touched
-          # Full history (merge bases) without file contents; git fetches
-          # only the blobs the merges need.
+          # Full history for the merge bases. (A blob:none partial clone made
+          # merges fail with "not our ref" when git fetched blobs lazily.)
           fetch-depth: 0
-          filter: blob:none
 
       - name: Merge the listed Voyager branches onto DEV
         id: merge
@@ -71,15 +71,17 @@ jobs:
           fi
           dev=$(git rev-parse --short HEAD)
           git checkout -q -B test/voyagers
+          merged=()
           for b in "${branches[@]}"; do
             git fetch -q origin "+refs/heads/$b:refs/remotes/origin/$b"
             if ! git merge -q --no-ff --no-edit -m "Voyager Test: merge $b" "origin/$b"; then
-              echo "::error::$b no longer merges cleanly with DEV. Conflicts:"
-              git diff --name-only --diff-filter=U | sed 's/^/  /'
-              echo "::error::Merge DEV into $b and fix the conflicts there, then run this again. The last good Voyager Test build stays up."
+              onto="DEV"; for m in "${merged[@]}"; do onto="$onto + $m"; done
+              echo "::error::$b does not merge cleanly onto $onto. Conflicted files: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+              echo "::error::Merge DEV (and any branch listed above it in .github/voyager-test.cfg) into $b, fix the conflicts there, then run this again. The last good Voyager Test build stays up."
               exit 1
             fi
             echo "Merged $b ($(git rev-parse --short origin/$b))"
+            merged+=("$b")
           done
           new_tree=$(git rev-parse 'HEAD^{tree}')
           old_tree=$(git ls-remote origin refs/heads/test/voyagers | cut -f1)

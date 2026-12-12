@@ -21,7 +21,7 @@ func _transitions() -> void:
 	MatchLoading.cancel(host)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_check(host.get_child_count() == 0 and not host.has_meta("scene_loading"), "Cancelled transfer stays on its original scene")
+	_check(host.get_child_count() == 0 and not host.has_meta("scene_loading"), "Canceled transfer stays on its original scene")
 	MatchLoading.change(host, "res://missing-loading-test.tscn", "Test Scene", failed)
 	await get_tree().process_frame
 	await get_tree().process_frame

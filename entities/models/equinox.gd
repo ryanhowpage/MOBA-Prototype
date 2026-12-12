@@ -3,7 +3,18 @@ extends ChampionModel
 ## dark, a balance-beam yoke across the shoulders with a lit pan and a dark
 ## pan, and a half-and-half mask. The yoke tips toward whichever side of the
 ## fight is losing: it leans with his own health share, and on Even Scales
-## the pans glow and level out.
+## the pans glow and level out. Each spell has its own hand-made pose:
+##   Q Balance Cut: both blades held level and scissored in from wide to
+##                  cross in front of him, bright over dark.
+##   W Parry: the bright blade snapped up vertical in front of his mask, the
+##            dark blade lowered behind, weight rocked onto the back foot.
+##   E Step: a long arabesque lunge, body tipped forward along one line from
+##           the bright blade's point to the raised back foot, dark blade
+##           pointing back.
+##   R Even Scales: balanced on one foot, arms spread level with both blades
+##                  hanging straight down like pans, the yoke rising and
+##                  leveling above his shoulders.
+## Death: the blades slip from his hands and the yoke tips and drops.
 
 var _bright: StandardMaterial3D
 var _dark_glow: StandardMaterial3D
@@ -11,9 +22,11 @@ var _yoke: Node3D
 var _blade_r: Node3D
 var _blade_l: Node3D
 
+const YOKE_REST := Vector3(0, 0.74, -0.16)
+
 
 func _build() -> void:
-	ability_anims = {"Q": "sweep:r", "W": "guard:l", "E": "lunge:r", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.98, "hip_w": 0.13, "leg_w": 0.14, "torso_w": 0.46, "torso_h": 0.54, "torso_d": 0.27, "head_r": 0.15, "arm_w": 0.11})
 	lean = 0.24
@@ -26,7 +39,7 @@ func _build() -> void:
 	part(box(0.13, 0.22, 0.05), dark, Vector3(0.066, 0.0, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.02, 0.26, 0.06), mat_team, Vector3(0, 0.0, 0.135), Vector3.ZERO, Vector3.ONE, head)
 	# The balance yoke: a beam, a fulcrum and two hanging pans.
-	_yoke = pivot(Vector3(0, 0.74, -0.16), torso)
+	_yoke = pivot(YOKE_REST, torso)
 	part(box(1.0, 0.04, 0.05), mat_trim, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _yoke)
 	part(prism(0.1, 0.12, 0.05), mat_team, Vector3(0, 0.07, 0), Vector3.ZERO, Vector3.ONE, _yoke)
 	part(box(0.01, 0.12, 0.01), mat_trim, Vector3(-0.48, -0.06, 0), Vector3.ZERO, Vector3.ONE, _yoke)
@@ -53,7 +66,10 @@ func _pose(_delta: float) -> void:
 	var guarding: bool = c != null and c.get("parry_time") != null and c.parry_time > 0.0
 	# The yoke leans toward the lit pan as he loses health (that's when he's
 	# strongest), sways at rest and kicks with each swing.
-	_yoke.rotation.z = (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + (attack_kick - cast_pulse) * 0.3
+	_yoke.position = YOKE_REST
+	_yoke.rotation = Vector3(0.0, 0.0, (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + attack_kick * 0.3)
+	_blade_r.rotation = Vector3.ZERO
+	_blade_l.rotation = Vector3.ZERO
 	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.
 	arm_r.rotation = Vector3(-0.5 - windup_blend * 1.4 + attack_kick * 0.8, 0, -0.25)
 	arm_l.rotation = Vector3(-0.5 - attack_kick * 0.5, 0, 0.25)
@@ -61,5 +77,91 @@ func _pose(_delta: float) -> void:
 		# Parry stance: both blades crossed in front of the chest.
 		arm_r.rotation = Vector3(-1.3, 0, 0.55)
 		arm_l.rotation = Vector3(-1.3, 0, -0.55)
-	_bright.emission_energy_multiplier = 2.6 + windup_blend * 3.0 + (2.0 if guarding else 0.0)
-	_dark_glow.emission_energy_multiplier = 1.6 + attack_kick * 2.0 + cast_pulse * 2.5
+	var pans := 0.0
+	if cast_pulse > 0.0:
+		pans = _cast_pose()
+	_bright.emission_energy_multiplier = 2.6 + windup_blend * 3.0 + (2.0 if guarding else 0.0) + pans
+	_dark_glow.emission_energy_multiplier = 1.6 + attack_kick * 2.0 + cast_pulse * 2.5 + pans
+
+
+## The ability poses, over the walk, idle and parry stance. Returns extra
+## blade and pan glow. Each blade runs along its hand's +Z, so with the arm
+## raised forward (x about -1.5) it points up unless the blade pivot pitches
+## it back down (blade.x about +1.5).
+func _cast_pose() -> float:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Balance Cut: both blades held level and scissored in from wide
+			# to cross in front of him, bright over dark.
+			var cut := ease01(t / 0.1)
+			_arm(arm_r, Vector3(-1.45, lerpf(-1.0, 0.45, cut), 0.0), w)
+			_arm(arm_l, Vector3(-1.35, lerpf(1.0, -0.45, cut), 0.0), w)
+			_blade_r.rotation.x = 1.45 * w
+			_blade_l.rotation.x = 1.35 * w
+			torso.rotation.x += 0.18 * cut * w
+			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
+			leg_l.rotation.x -= 0.3 * w
+			leg_r.rotation.x += 0.2 * w
+			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.3 * sin(t * 20.0), w)
+			return 2.5 * w
+		"W":
+			# Parry: the bright blade snapped up vertical in front of his mask,
+			# the dark blade lowered behind him; weight on the back foot.
+			var snap := ease01(t / 0.07)
+			_arm(arm_r, Vector3(-1.3, 0.0, 0.3), snap * w)
+			_arm(arm_l, Vector3(0.45, 0.0, 0.3), snap * w)
+			_blade_l.rotation.x = 1.2 * snap * w
+			torso.rotation.x -= 0.12 * snap * w
+			torso.rotation.y -= 0.2 * snap * w
+			leg_r.rotation.x += 0.3 * snap * w
+			leg_l.rotation.x -= 0.15 * snap * w
+			hips.position.y -= (0.05 * snap * w) * (1.0 - move_blend)
+			_yoke.rotation.z = lerpf(_yoke.rotation.z, -0.35, snap * w)
+			return 3.0 * w
+		"E":
+			# Step: a long arabesque lunge, body tipped forward in one line
+			# from the bright blade's point to the raised back foot; the dark
+			# blade points back along it.
+			var go := ease01(t / 0.1)
+			torso.rotation.x += 0.7 * go * w
+			head.rotation.x -= 0.5 * go * w
+			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.3, go * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.1, go * w)
+			_arm(arm_r, Vector3(-1.6, 0.0, 0.0), go * w)
+			_arm(arm_l, Vector3(1.2, 0.0, 0.12), go * w)
+			_blade_r.rotation.x = 1.55 * go * w
+			_blade_l.rotation.x = 1.9 * go * w
+			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.0, go * w)
+			return 1.5 * w
+		"R":
+			# Even Scales: balanced on his left foot, the right knee raised;
+			# arms spread level, both blades hanging straight down like pans
+			# (a quarter turn about each hand's long axis), and the yoke rises
+			# and levels above his shoulders.
+			var poise := ease01(t / 0.12)
+			hips.position.x += 0.05 * poise * w
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.85, poise * w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.0, poise * w)
+			_arm(arm_l, Vector3(0.0, 0.0, 1.5), poise * w)
+			_arm(arm_r, Vector3(0.0, 0.0, -1.5), poise * w)
+			_blade_l.rotation = Vector3(0.0, -PI * 0.5 * poise * w, 0.0)
+			_blade_r.rotation = Vector3(0.0, PI * 0.5 * poise * w, 0.0)
+			torso.rotation = torso.rotation.lerp(Vector3.ZERO, poise * w)
+			head.rotation.x = lerpf(head.rotation.x, 0.0, poise * w)
+			_yoke.position = YOKE_REST.lerp(Vector3(0.0, 0.92, -0.12), poise * w)
+			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.0, poise * w)
+			return 4.0 * w
+	return 0.0
+
+
+## The blades slip from his hands and the yoke tips over and drops.
+func _death_extra(d: float) -> void:
+	var slip := ease01((d - 0.15) / 0.4)
+	_blade_r.rotation = Vector3(0.6 * slip, 0.0, 0.5 * slip)
+	_blade_l.rotation = Vector3(0.5 * slip, 0.0, -0.6 * slip)
+	var tip := ease01((d - 0.05) / 0.5)
+	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
+	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)

@@ -14,6 +14,6 @@ recipe = ["focus_crystal", "ruby_shard"]
 identity = "Cast often, stay sturdy"
 description = "A harness of med-lines and spare cells that keeps you and your systems running.\n\nAbility haste with health, for Voyagers who want shorter cooldowns without Energy."
 unique = true
-ability_haste = 20.0
+ability_haste = 30.0
 max_hp = 200.0
 mana_regen = 1.5

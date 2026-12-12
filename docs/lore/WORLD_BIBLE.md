@@ -25,8 +25,8 @@ Astronaut tells the story through his **field log**, the voice notes and written
 | What he does not know | Capcom has read Home's report: one crossing, one station's people. Capcom is the voice in his ear and has not told him. |
 | His blind spot | He calls the stations "the colony" and the Drifters "the locals". He thinks of Home as the place everyone is going back to, when many people here were born in the corridor. |
 | Voice | Warm, curious, precise, a little formal. Logs are dated in Home's calendar and the station year ("Day 212, Year 44"). He records samples and names, and he describes people by what they do with their hands. He never writes in abilities or numbers. |
-| How the log is used | Voyager reveal text, patch-note flavour, loading-screen lines, the in-game Voyagers screen, event intros and any future story mode. Each main character gets a run of entries in which Astronaut meets them, gets something wrong about them, and learns. |
-| His arc | Observer to participant. Act 1, he catalogues. Act 2, he takes sides without meaning to. Act 3, he learns the truth about the gate, and his last entries are about what he chooses to do with it. |
+| How the log is used | Voyager reveal text, patch-note flavor, loading-screen lines, the in-game Voyagers screen, event intros and any future story mode. Each main character gets a run of entries in which Astronaut meets them, gets something wrong about them, and learns. |
+| His arc | Observer to participant. Act 1, he catalogs. Act 2, he takes sides without meaning to. Act 3, he learns the truth about the gate, and his last entries are about what he chooses to do with it. |
 
 **Sample entries** (tone reference, not final copy):
 
@@ -115,7 +115,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 | --- | --- | --- | --- | --- |
 | Color | Cyan | Amber | Violet (no team color of their own) | Warm cream |
 | What it is | The habitat, medical and research half of the Wayfarer, rebuilt as a station | The engine, foundry and mining half of the Wayfarer, anchored to the asteroid Anvil | Freelancers born or settled in the corridor itself: couriers, haulers, salvagers, pirates | Earth's mission control on the far side of the Prime Gate |
-| Runs on | The Evacuation Charter, kept by the Charter Council | The Shift Assembly: every dock and foundry crew gets a vote | Contracts, favours and reputation. The Courier Ring and the Haulers' Tally keep score | Mission protocol |
+| Runs on | The Evacuation Charter, kept by the Charter Council | The Shift Assembly: every dock and foundry crew gets a vote | Contracts, favors and reputation. The Courier Ring and the Haulers' Tally keep score | Mission protocol |
 | Believes | People first. The Charter says the colonists go home, whatever happens to the station | Work earns passage. Kestrel kept the reactors, ships and food running; it built the means to go home | Home is wherever the job is. Many Drifters were born out here and are not sure they want to leave | Bring them home. It does not yet know how many it can bring |
 | Strengths | Light, navigation, medicine, communications, shields | Industry, mining, reactors, salvage, heavy frames | Speed, mobility, knowing every gap in the corridor | Old, careful technology; outside perspective |
 | Weakness | Brittle and proud; protective to the point of paranoia | Burns hot; spends people like tools | Loyal to the contract, not the cause | Far away, and short on the truth |
@@ -159,7 +159,7 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | Lane | A channel of the relay corridor |
 | Core | A station's forward reactor. Overload it and that station abandons the sector |
 | Minions | Maintenance drones flying out to reclaim buoys |
-| Towers, gates, core towers | Defence platforms and blast gates |
+| Towers, gates, core towers | Defense platforms and blast gates |
 | Recaptured ruins | Wrecked platforms brought back online by a repair crew |
 | Respawn | Clone printing at the reactor, which only works while it runs |
 | Fog of war | Nebula interference |
@@ -194,7 +194,7 @@ These are the ideas the roster keeps coming back to. A new Voyager should touch 
 
 ## 10. Storylines in motion
 
-Open threads the roster already sets up. Use them for events, patch-note flavour and future Voyagers. None of them should be resolved without Ryan.
+Open threads the roster already sets up. Use them for events, patch-note flavor and future Voyagers. None of them should be resolved without Ryan.
 
 | Storyline | Setup in current lore | Where it could go |
 | --- | --- | --- |
