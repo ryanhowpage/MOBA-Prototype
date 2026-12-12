@@ -128,6 +128,7 @@ func _run() -> void:
 	await _double()
 	_shimmer()
 	_tooltips()
+	_bot_decisions()
 
 
 func _pace_level_one() -> void:
@@ -356,3 +357,36 @@ func _tooltips() -> void:
 	var dt := AbilityText.effect(mirage.data.abilities[1], 1)
 	_check("taunt" in dt.to_lower() and "energy damage" in dt, "Double's text names the taunt and Feedback")
 	_check(dt.count("aunt") == 1, "Double's taunt is described once")
+
+func _bot_decisions() -> void:
+	var origin := Vector3(-8, 0, 6)
+	_place(meridian, origin)
+	meridian.root_until = 0.0
+	_ready_all(meridian)
+	var direction: Vector3 = (meridian.spawn_point - origin).normalized()
+	var dest := origin + direction * 6.0
+	_check(meridian.cast("W", dest), "Meridian sets an escape marker")
+	var bot := BotAI.new()
+	bot.champ = meridian
+	bot._retreat()
+	_check(Game.flat_dist(meridian.global_position, dest) < 0.5, "retreat uses the Waypoint toward home")
+	bot.free()
+
+	_place(mirage, origin)
+	_place(meridian, origin + Vector3.LEFT * 10.0)
+	_place(ally, origin + Vector3.RIGHT * 5.5)
+	_place(red_a, ally.global_position + Vector3.RIGHT)
+	ally.hp = ally.max_hp * 0.3
+	ally.assist_marks[red_a] = Game.match_time
+	_ready_all(mirage)
+	for slot in ["Q", "W", "E"]:
+		mirage.cooldowns[slot] = 30.0
+	bot = BotAI.new()
+	bot.champ = mirage
+	_check(bot._try_support(), "Mirage spends Oasis to save a wounded ally under fire")
+	var covered := false
+	for child in Game.world.get_children():
+		if child is VisionDome and child.caster == mirage:
+			covered = Game.flat_dist(child.global_position, ally.global_position) <= child.radius
+	_check(covered, "Oasis covers the wounded ally beyond Mirage's own dome radius")
+	bot.free()
