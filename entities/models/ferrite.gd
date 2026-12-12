@@ -13,6 +13,7 @@ extends ChampionModel
 
 var _magnet: Node3D
 var _filings: Node3D
+var _filing_spin := 0.0
 var _plates: Array = []
 var _core_mat: StandardMaterial3D
 var _seam_mat: StandardMaterial3D
@@ -149,19 +150,25 @@ func _pose(delta: float) -> void:
 				var x := lerpf(lerpf(-0.6, -2.9, grab), -0.85, smash)
 				_arm(arm_l, Vector3(x, 0.0, -0.2), env)
 				_arm(arm_r, Vector3(x, 0.0, 0.2), env)
-				hips.position.y -= (0.26 * smash - rattle) * env
+				hips.position.y -= (0.16 * smash - rattle) * env
 				torso.rotation.x += (0.55 * smash - 0.2 * grab * (1.0 - smash)) * env
 				leg_l.rotation.x -= 0.45 * smash * env
 				leg_r.rotation.x += 0.35 * smash * env
 				var over := MAGNET_AT.lerp(Vector3(0.0, 1.4, 0.15), grab)
-				_magnet.position = MAGNET_AT.lerp(over.lerp(Vector3(0.0, -0.15, 0.85), smash), env)
+				_magnet.position = MAGNET_AT.lerp(over.lerp(Vector3(0.0, 0.2, 0.85), smash), env)
 				_magnet.rotation.x = lerpf(-1.4 * grab, -PI * 0.5, smash) * env
 				lift = (0.04 + rattle) * smash * env
 				swarm = 1.0 + 2.2 * smash * env
 				spin_rate += 10.0 * env
 				core += 6.0 * env
-	_filings.rotation.y += delta * spin_rate
-	_filings.scale = Vector3(swarm, 1.0, swarm)
+	# The filings ring spins on its own; in the R slam it is held level with
+	# the floor (against the torso pitch and the tipped magnet) so the wide
+	# burst stays above ground.
+	_filing_spin = fmod(_filing_spin + delta * spin_rate, TAU)
+	var level := 0.0
+	if cast_pulse > 0.0 and cast_key == "R":
+		level = -(torso.rotation.x + _magnet.rotation.x) * env
+	_filings.basis = Basis(Vector3.RIGHT, level) * Basis(Vector3.UP, _filing_spin) * Basis.from_scale(Vector3(swarm, 1.0, swarm))
 	for i in _plates.size():
 		_plates[i].position.z += lift * (1.0 + float(i % 2))
 	_core_mat.emission_energy_multiplier = core + sin(time * 2.0) * 0.3

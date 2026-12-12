@@ -112,7 +112,10 @@ func _pose(_delta: float) -> void:
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, lunge * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, lunge * w)
 				torso.rotation.x += (0.45 * lunge + 0.3 * coil) * w
-				torso.rotation.z += TAU * screw * w
+				# The corkscrew turns the whole body round the vertical (an
+				# upside-down roll at this crouch would sink into the floor).
+				hips.rotation.y += TAU * screw * w
+				torso.rotation.z += 0.3 * sin(PI * screw) * w
 				_arm(arm_r, Vector3(-1.6, 0.0, 0.05), lunge * w)
 				_arm(arm_l, Vector3(0.9, 0.0, 0.35), lunge * w)
 				_blade.rotation.x = 1.0 * lunge * w

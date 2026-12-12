@@ -117,7 +117,7 @@ func _cast_pose() -> float:
 			torso.rotation.x -= 0.1 * drop * w
 			_arm(arm_l, Vector3(-0.5, 0.0, 1.15), drop * w)
 			_arm(arm_r, Vector3(-0.5, 0.0, -1.15), drop * w)
-			_crate.position = CRATE_AT.lerp(Vector3(0.0, -0.05, -0.75), drop * w)
+			_crate.position = CRATE_AT.lerp(Vector3(0.0, 0.1, -0.75), drop * w)
 			_crate.rotation.x -= 0.15 * thud * w
 			return 1.0 + 4.0 * thud * w + 1.0 * w
 		"R":
@@ -134,7 +134,10 @@ func _cast_pose() -> float:
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, charge * w)
 			head.rotation.x -= 0.3 * charge * w
 			var over := CRATE_AT.lerp(Vector3(0.0, 1.65, 0.0), heave)
-			_crate.position = CRATE_AT.lerp(over.lerp(Vector3(0.0, 1.0, 2.6), hurl), w)
+			# The throw target is set against the torso's forward pitch, so the
+			# container flies level out ahead instead of dipping into the floor.
+			var ahead := Basis(Vector3.RIGHT, -torso.rotation.x) * Vector3(0.0, 1.0, 2.6)
+			_crate.position = CRATE_AT.lerp(over.lerp(ahead, hurl), w)
 			_crate.rotation.x = lerpf(_crate.rotation.x, -1.2 * heave - 1.6 * hurl, w)
 			return 1.0 + 6.0 * w
 	return 1.0
