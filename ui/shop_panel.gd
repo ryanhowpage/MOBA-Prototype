@@ -20,11 +20,24 @@ extends PanelContainer
 ## ItemData.STAT_FIELDS, so a new stat field gets a chip with no code change
 ## (STAT_CHIPS only gives fields short names and groups related ones).
 ##
+## The category rail on the left shows every item (All, with the recommended
+## build on top) or only one shop category (Shop.category_of: Attack,
+## Ability, Defense, Utility); it combines with the search and the chips.
+##
+## "Buy Next" in the footer buys the next step toward the shown recommended
+## path's next item (the item, or a component of it you can afford). The
+## details' Pin button adds an item to the quick-buy queue (QuickBuy), which
+## buys toward pinned items by itself whenever you can shop; the HUD's
+## QuickBuyBar shows the queue and its own Buy Next button.
+##
 ## This panel never changes game state itself: buying, selling and undo go
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
 ## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
-const TILE_SIZE := Vector2(190, 30)
+const TILE_SIZE := Vector2(196, 30)
+const RAIL_WIDTH := 96
+## Rail entries: [label, Shop category or "all"].
+const RAIL := [["All", "all"], ["Attack", "attack"], ["Ability", "ability"], ["Defense", "defense"], ["Utility", "utility"]]
 const DETAILS_WIDTH := 300
 const DETAIL_ICON := 56
 const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "advanced": "Advanced", "completed": "Completed"}
@@ -66,6 +79,14 @@ var build_target: ItemData = null
 
 ## item id -> {item, button, name, price}
 var _tiles := {}
+## The rail's category ("all" or a Shop.CATEGORIES entry).
+var category := "all"
+var _rail_buttons := {}
+## The quick-buy queue. Ticked here every frame, even while the shop is shut.
+var quick_buy: QuickBuy = null
+var _pin: Button
+var _cat_scroll: ScrollContainer
+var _columns := 3
 ## Search and filters.
 var _search: LineEdit
 var _clear: Button
@@ -150,11 +171,14 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 10)
 	root.add_child(body)
 
+	_build_rail(body)
+
 	var cat_scroll := ScrollContainer.new()
 	cat_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cat_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Keeps its width when filters leave only a few tiles.
-	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * 3 + 12 + 12, 0)
+	cat_scroll.custom_minimum_size = Vector2(TILE_SIZE.x * _columns + 12 + 12, 0)
+	_cat_scroll = cat_scroll
 	body.add_child(cat_scroll)
 	var catalog := VBoxContainer.new()
 	catalog.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -176,7 +200,7 @@ func _ready() -> void:
 		title.add_theme_color_override("font_color", COL_DIM)
 		catalog.add_child(title)
 		var grid := GridContainer.new()
-		grid.columns = 3
+		grid.columns = _columns
 		grid.add_theme_constant_override("h_separation", 6)
 		grid.add_theme_constant_override("v_separation", 4)
 		catalog.add_child(grid)
@@ -199,18 +223,20 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
 	_suggest = _button("")
-	_suggest.tooltip_text = "Next item on the recommended build for your Voyager. Only a suggestion: buy anything."
+	_suggest.tooltip_text = "Buys the next item on the recommended build for your Voyager, or the part of it you can afford. Only a suggestion: buy anything."
 	_suggest.pressed.connect(_on_suggest_pressed)
 	footer.add_child(_suggest)
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := DarkRelay.label("Green: owned   Left-click: details and build path   Right-click: buy", 14)
+	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy   Pin: quick buy", 14)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
 	if champ != null:
 		champ.inventory_changed.connect(_on_inventory_changed)
+		quick_buy = QuickBuy.new(champ)
+		quick_buy.changed.connect(_refresh)
 	visibility_changed.connect(_on_visibility_changed)
 	apply_filters()
 	_show_details()
@@ -238,7 +264,26 @@ func sell_slot(slot: int) -> bool:
 	var it: ItemData = champ.inventory.get_slot(slot)
 	if it == null or not it.purchasable:
 		return false
-	return champ.order_sell(slot)
+	var ok: bool = champ.order_sell(slot)
+	if ok and quick_buy != null:
+		quick_buy.pause_visit()
+	return ok
+
+
+## The panel's width with `columns` catalog columns: margins, rail, catalog
+## (tiles plus gaps and scroll bar), details and the gaps between them.
+static func width_for(columns: int) -> float:
+	return 20.0 + RAIL_WIDTH + 10.0 + TILE_SIZE.x * columns + 24.0 + 10.0 + DETAILS_WIDTH + 16.0
+
+
+## Lays the catalog out in `columns` columns (3, or 2 on narrow screens and
+## big UI scales; the HUD picks with width_for).
+func set_columns(columns: int) -> void:
+	_columns = clampi(columns, 1, 3)
+	for sec in _sections:
+		(sec["grid"] as GridContainer).columns = _columns
+	if _cat_scroll != null:
+		_cat_scroll.custom_minimum_size.x = TILE_SIZE.x * _columns + 12 + 12
 
 
 # ------------------------------------------------------------ building
@@ -289,7 +334,8 @@ func _make_tile(it: ItemData) -> Button:
 		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 4, TILE_SIZE.y - 4)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
-	var name_label := DarkRelay.label(it.display_name, 14)
+	# 13 px so long names fit beside a four-digit price in three columns.
+	var name_label := DarkRelay.label(it.display_name, 13)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
@@ -356,6 +402,10 @@ func _build_details() -> void:
 	_undo.tooltip_text = "Full refund. Only during this fountain visit or death."
 	_undo.pressed.connect(_on_undo_pressed)
 	_d_box.add_child(_undo)
+	_pin = _button("Pin To Quick Buy")
+	_pin.tooltip_text = "Queue it: whenever you can shop, its parts are bought for you as your gold allows. Up to %d items." % QuickBuy.MAX_PINS
+	_pin.pressed.connect(_on_pin_pressed)
+	_d_box.add_child(_pin)
 
 	_d_tree_title = DarkRelay.label("Build path", 14)
 	_d_tree_title.add_theme_color_override("font_color", COL_DIM)
@@ -516,6 +566,8 @@ static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
 
 ## True if `it` passes the search text and every selected chip.
 func item_matches(it: ItemData) -> bool:
+	if category != "all" and Shop.category_of(it) != category:
+		return false
 	for chip in _chips:
 		if (chip["button"] as Button).button_pressed and not _chip_matches(chip, it):
 			return false
@@ -562,10 +614,10 @@ func apply_filters() -> void:
 		(sec["title"] as Control).visible = any
 		(sec["grid"] as Control).visible = any
 	var on := filtering()
-	_rec_box.visible = not on
-	_no_match.visible = on and shown == 0
+	_rec_box.visible = not on and category == "all"
+	_no_match.visible = (on or category != "all") and shown == 0
 	_clear.disabled = not on
-	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on else ""
+	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or category != "all" else ""
 
 
 func clear_filters() -> void:
@@ -645,7 +697,7 @@ func _show_details() -> void:
 	var has := selected != null
 	_d_empty.visible = not has
 	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_tree_title, _d_tree,
-			_d_price, _d_reason, _buy, _sell, _d_back]:
+			_d_price, _d_reason, _buy, _sell, _d_back, _pin]:
 		c.visible = has
 	_d_icon.visible = has and selected.icon != null
 	if not has:
@@ -687,7 +739,9 @@ func _show_details() -> void:
 	_refresh()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if quick_buy != null:
+		quick_buy.tick(delta)
 	if visible:
 		_refresh()
 
@@ -734,13 +788,29 @@ func _refresh() -> void:
 		(pick["button"] as Button).modulate = Color(0.55, 1.0, 0.55) if owned else Color.WHITE
 		(pick["button"] as Button).set_pressed_no_signal(pick["item"] == selected)
 
-	var next := _suggested_next()
-	_suggest.disabled = next == null
-	_suggest.text = ("Suggested Next: %s" % next.display_name) if next != null else "Suggested Build Complete"
+	var next := suggested_next()
+	if next == null:
+		_suggest.text = "Suggested Build Complete"
+		_suggest.disabled = true
+	else:
+		var step := Shop.next_step_toward(champ, next)
+		_suggest.disabled = false
+		if step == null:
+			_suggest.text = "Next: %s (Save Up)" % next.display_name if champ.can_shop() else "Next: %s" % next.display_name
+		elif step == next:
+			_suggest.text = "Buy Next: %s (%d)" % [next.display_name, Shop.buy_price(champ, next)]
+		else:
+			_suggest.text = "Buy Next: %s (%d) For %s" % [step.display_name, Shop.buy_price(champ, step), next.display_name]
 
 	_undo.disabled = not Shop.can_undo(champ)
 	if selected == null:
 		return
+	if quick_buy != null:
+		var pinned := quick_buy.has(selected.id)
+		var owned: bool = selected.unique and champ.inventory.has_item(selected.id)
+		_pin.visible = QuickBuy.pinnable(selected)
+		_pin.text = "Unpin From Quick Buy" if pinned else ("Quick Buy Full (%d)" % QuickBuy.MAX_PINS if quick_buy.is_full() else "Pin To Quick Buy")
+		_pin.disabled = not pinned and (quick_buy.is_full() or owned)
 
 	var sel_price := Shop.buy_price(champ, selected)
 	if not selected.purchasable:
@@ -791,13 +861,33 @@ func _on_sell_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
-	champ.order_undo()
+	if champ.order_undo() and quick_buy != null:
+		quick_buy.pause_visit()
+
+
+func _on_pin_pressed() -> void:
+	if selected != null and quick_buy != null:
+		quick_buy.toggle(selected)
+		_refresh()
 
 
 func _on_suggest_pressed() -> void:
-	var next := _suggested_next()
-	if next != null:
+	buy_next()
+
+
+## Buys the next step toward the suggested next item (the item, or a part
+## of it you can afford) and shows that item. Returns true if it bought.
+## The HUD's Buy Next button calls this too.
+func buy_next() -> bool:
+	if champ == null or not is_instance_valid(champ):
+		return false
+	var next := suggested_next()
+	if next == null:
+		return false
+	if visible:
 		_select(next, -1)
+	var step := Shop.next_step_toward(champ, next)
+	return step != null and champ.order_buy(step.id)
 
 
 func _on_inventory_changed(_c) -> void:
@@ -813,6 +903,48 @@ func _on_visibility_changed() -> void:
 		_show_details()
 	elif _search != null:
 		_search.release_focus()
+
+
+# ------------------------------------------------------------- rail
+
+## The category rail: one button per RAIL entry, exactly one pressed.
+func _build_rail(parent: Control) -> void:
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size = Vector2(RAIL_WIDTH, 0)
+	rail.add_theme_constant_override("separation", 4)
+	parent.add_child(rail)
+	for entry in RAIL:
+		var b := _button(entry[0])
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(RAIL_WIDTH, 34)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
+		b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
+		var on := DarkRelay.panel_style(DarkRelay.UI_LINE, 1, 4)
+		on.bg_color = Color(DarkRelay.UI_LINE, 0.15)
+		on.set_content_margin_all(6)
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
+		if entry[1] == "all":
+			b.tooltip_text = "Every item, with your recommended build on top."
+		else:
+			b.tooltip_text = "Only %s items. Search and stat filters still apply." % entry[0].to_lower()
+		b.pressed.connect(set_category.bind(entry[1]))
+		rail.add_child(b)
+		_rail_buttons[entry[1]] = b
+	_rail_buttons["all"].set_pressed_no_signal(true)
+
+
+## Shows only `cat` items ("all" for every item) and scrolls back to the top.
+func set_category(cat: String) -> void:
+	category = cat if _rail_buttons.has(cat) else "all"
+	for key in _rail_buttons:
+		(_rail_buttons[key] as Button).set_pressed_no_signal(key == category)
+	apply_filters()
+	var scroll := _rec_box.get_parent().get_parent() as ScrollContainer
+	if scroll != null:
+		scroll.scroll_vertical = 0
 
 
 # --------------------------------------------------- recommended build
@@ -916,7 +1048,9 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 
 ## Next item to buy on the shown recommended path, or on the class build when
 ## the champion has no recommended paths.
-func _suggested_next() -> ItemData:
+func suggested_next() -> ItemData:
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return null
 	if not _rec_paths.is_empty():
 		var path: Dictionary = _rec_paths[_rec_index]
 		var custom: bool = path.get("custom", false)
