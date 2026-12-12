@@ -89,7 +89,7 @@ func _open(award: bool) -> void:
 	_dialog.show()
 	if award:
 		_title.text = "Which team should win this match?"
-		_choices.add_item("Choose a Team")
+		_choices.add_item("Choose A Team")
 		for team in int(net.lobby.team_count):
 			_choices.add_item(Game.team_name(team))
 		_confirm.text = "Confirm Award Win"
@@ -103,7 +103,7 @@ func _require_bug() -> void:
 	_bug_required = true
 	_title.text = "A remake now requires a game-breaking bug."
 	_choices.show()
-	_choices.add_item("Choose a Reason")
+	_choices.add_item("Choose A Reason")
 	_choices.add_item("Game-Breaking Bug")
 	_confirm.disabled = true
 
