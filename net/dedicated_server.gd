@@ -271,11 +271,13 @@ signal disconnected
 ## 113: "npc_move" / "npc_impact" events (the Leviathan's Wing Gust, Abyssal
 ##      Dive and Enrage, and the Salvage Haulers' telegraphed slam); an enraged
 ##      Leviathan sets FLAG_UNIT_MODE.
-## 112 is DEV's (Dec 11 sweep).
-## 113 (Voyager Test): Hawser's Belay/Snag/Hard Over state and effect events.
-## 114 (Voyager Test): Geyser's Steam Mantle/Blowhole state and effect events.
-## 115 (Voyager Test): Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 115
+## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
+## 115: private relic state includes timed bonuses, including fields from allies.
+## Voyager Test branches sit above DEV:
+## 116: Hawser's Belay/Snag/Hard Over state and effect events.
+## 117: Geyser's Steam Mantle/Blowhole state and effect events.
+## 118: Coupler's enemy links, Slack copies and Runaway Train.
+const PROTOCOL_VERSION := 118
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -468,6 +470,10 @@ var _selection := {}
 var _selected_first := -1
 ## The draft that First Selection paused started as Watch Bots.
 var _selection_bots_only := false
+var accounts: GameAccountService
+var _held_labels := {}
+var _account_replacement := false
+var _report_accounts := {}
 var _held_seats := {}  # player name -> [team, seat]
 ## The finished match's result, [winner team, stats rows], so a spectator
 ## who arrives during the results screen still gets the post-game summary.
@@ -651,6 +657,11 @@ func is_client() -> bool:
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	accounts = GameAccountService.new()
+	add_child(accounts)
+	if not accounts.configure(port):
+		return ERR_UNCONFIGURED
+	accounts.revocations_changed.connect(_kick_revoked_accounts)
 	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
@@ -687,6 +698,12 @@ func start_server() -> Error:
 		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
 		seats_per_team(), seats_per_team()])
 	return OK
+
+
+## Starts the idle countdown (--exit-when-idle) over, so time spent warming
+## up maps after the port opened doesn't count as idle.
+func restart_idle_clock() -> void:
+	_occupied_ms = Time.get_ticks_msec()
 
 
 func _read_args() -> void:
@@ -1512,7 +1529,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_spectators.erase(peer_id)
 		print("DedicatedServer: spectator %d left" % peer_id)
 		# Held tournament seats keep the match for the players reconnecting.
-		if _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
+		if not _account_replacement and _human_count() == 0 and _spectators.is_empty() and _held_seats.is_empty():
 			if phase == PHASE_DRAFT:
 				print("DedicatedServer: nobody left to watch the bot draft; back to the lobby")
 				draft = null
@@ -1532,8 +1549,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_decisions.had_leaver = true
 	_peers.erase(peer_id)
 	_free_seat(p.team, p.seat, peer_id)
-	if _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
-		_held_seats[p.name] = [p.team, p.seat]
+	if not _account_replacement and _tournament() and phase in [PHASE_DRAFT, PHASE_MATCH]:
+		var hold: String = "@" + str(p.account) if p.has("account") else p.name
+		_held_seats[hold] = [p.team, p.seat]
+		_held_labels[hold] = p.name
 		if is_instance_valid(champ):
 			champ.stop()
 			champ.remove_meta("human_peer")
@@ -1553,7 +1572,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_roster_left = 0.0  # so everyone sees the bot label straight away
 	if draft != null and phase == PHASE_DRAFT:
 		draft.set_human(p.team, p.seat, false)
-		if _human_count() == 0:
+		if _human_count() == 0 and not _account_replacement:
 			print("DedicatedServer: everyone left the draft; back to the lobby")
 			draft = null
 			phase = PHASE_LOBBY
@@ -1561,7 +1580,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 		_pick_leader()
 	# A match nobody is watching would run to the end with only bots, keeping
 	# the next group out of the lobby; drop it straight away instead.
-	if (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
+	if not _account_replacement and (phase == PHASE_MATCH or phase == PHASE_RESULTS) and _human_count() == 0 \
 			and _spectators.is_empty() and _held_seats.is_empty():
 		print("DedicatedServer: everyone left the match; back to the lobby")
 		_back_to_lobby.call_deferred()
@@ -1592,7 +1611,7 @@ func _lobby_state(peer_id: int) -> Dictionary:
 			var id: int = _seats[t][seat]
 			var p: Dictionary = _peers.get(id, {})
 			var held_name = _held_seats.find_key([t, seat])
-			row.append({"held": held_name != null, "peer": id, "name": held_name if held_name != null else p.get("name", ""), "ready": p.get("ready", false)})
+			row.append({"held": held_name != null, "peer": id, "name": _held_labels.get(held_name, held_name) if held_name != null else p.get("name", ""), "ready": p.get("ready", false)})
 		rows.append(row)
 	var p: Dictionary = _peers.get(peer_id, {})
 	var watchers: Array = []
@@ -2009,7 +2028,7 @@ func _begin_drafted_match() -> void:
 		world.process_mode = Node.PROCESS_MODE_DISABLED
 		_load_left = draft_rules.load_timeout
 	if not _held_seats.is_empty():
-		_pause_for_disconnect(str(_held_seats.keys()[0]))
+		_pause_for_disconnect(str(_held_labels.get(_held_seats.keys()[0], _held_seats.keys()[0])))
 		_broadcast_lobby()
 	print("DedicatedServer: draft done, match starts on %s" % MatchSetup.map_title(current_map()))
 
@@ -2048,6 +2067,10 @@ func _assign_champion(peer_id: int) -> void:
 	p.roster_last = {}
 	p.erase("last_props")
 	_assign_ids()
+	if p.has("account"):
+		_report_accounts[champ.get_meta("net_id")] = p.account
+	else:
+		_report_accounts.erase(champ.get_meta("net_id"))
 	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
@@ -2299,14 +2322,21 @@ func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	p.private_last2 = last
 	p.private_last = state
 	out["_seq"] = sends
-	if out.has("_whole"):
-		# A whole private state runs 2-3 KB, over ENet's ~1.4 KB MTU, so it
-		# goes reliably (ENet splits and resends it). Changed keys stay small
-		# and unreliable; a lost one is covered by the next two sends.
+	if _private_needs_reliable(out):
+		# Transport only. A large delta still merges by key, never as a whole.
 		_private_full.rpc_id(peer_id, out)
 	else:
 		_private.rpc_id(peer_id, out)
 	_tally("private", out)
+
+
+## Allow for RPC framing even before the node path is cached. Encoding the
+## path, method and argument as Variants overestimates the compact RPC header.
+const PRIVATE_MTU := 1392
+
+
+func _private_needs_reliable(out: Dictionary) -> bool:
+	return out.has("_whole") or var_to_bytes([get_path(), &"_private", out]).size() > PRIVATE_MTU
 
 
 static func _key_changed(state: Dictionary, last: Dictionary, k) -> bool:
@@ -2743,7 +2773,9 @@ static func _relic_state(c) -> Dictionary:
 		loadout.append(r.id)
 	return {"id": c.relic.id if c.relic != null else "", "tier": c.relic_tier,
 		"ready": c.relic_ready_at, "pending": c.relic_choice_pending,
-		"until": c.relic_choice_until, "loadout": loadout}
+		"until": c.relic_choice_until, "loadout": loadout,
+		"bastion_field": c.timed_stats.get("bastion_field", {}),
+		"momentum_core": c.timed_stats.get("momentum_core", {})}
 
 
 ## The Ordnance strip state for c's HUD, trimmed for the wire: the pool total
@@ -3306,9 +3338,9 @@ func _collect_effects() -> Array:
 			var vt = ev.get("tgt")
 			# The victim's own team always sees what happens to them, even alone in fog.
 			e["target_team"] = vt.team if vt != null and is_instance_valid(vt) else -1
-		elif ev.e == "npc_move" and ev.get("mv") == "dive":
-			# Abyssal Dive's ring sits under a fighter far from the sunken
-			# Leviathan: send it only where that spot is seen.
+		elif (ev.e == "npc_move" and ev.get("mv") == "dive") or (
+				ev.e in ["npc_move", "npc_impact"] and ev.get("mv") == "hauler_slam" and u is SalvageHauler):
+			# Only sight of the landing spot can reveal a distant fighter.
 			pass
 		elif team >= 0 and ev.e != "shelter_end" and not (ev.e == "monolith_cue" and ev.get("st") == "q_hum"):
 			# A unit's own effect (a cast, a hit) shows wherever the unit is seen.
@@ -3457,6 +3489,13 @@ func _on_match_ended(team: int) -> void:
 	comp.resume_left = -1.0
 	Game.paused = false
 	var path := comp.write_result(result)
+	if accounts != null and accounts.mode != "off":
+		var report := result.duplicate(true)
+		for side in report.teams:
+			for row in side.players:
+				if _report_accounts.has(row.id):
+					row["account"] = _report_accounts[row.id]
+		accounts.submit(report)
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_broadcast_lobby()
@@ -3514,6 +3553,8 @@ func _result_info(winner: int, rows: Array) -> Dictionary:
 ## the scene reloads (server_main.gd then calls world_ready).
 func _back_to_lobby() -> void:
 	_held_seats.clear()
+	_held_labels.clear()
+	_report_accounts.clear()
 	_selection = {}
 	_selected_first = -1
 	_last_result = []
@@ -3676,7 +3717,7 @@ static func _ok_pos(pos: Vector2) -> bool:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
+func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3691,24 +3732,40 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
+	var identity := _admit_account(peer_id, ticket)
+	if identity.has("error"):
+		return
+	var account: String = identity.get("account", "")
+	if not account.is_empty():
+		player_name = identity.name
+	var previous := _account_peer(_peers, account)
 	var seat := _free_seat_for_newcomer()
-	var held_name := _held_name_for(PlayerProfile.sanitize(player_name))
+	if previous != 0:
+		seat = [_peers[previous].team, _peers[previous].seat]
+	var held_name := "@" + account if not account.is_empty() else _held_name_for(PlayerProfile.sanitize(player_name))
 	var rejoining := false
 	if _tournament() and phase != PHASE_LOBBY:
 		rejoining = _held_seats.has(held_name) and phase in [PHASE_MATCH, PHASE_DRAFT]
-		seat = _held_seats[held_name] if rejoining else []
+		if rejoining:
+			seat = _held_seats[held_name]
+		elif previous == 0 or phase not in [PHASE_DRAFT, PHASE_MATCH]:
+			seat = []
 	if seat.is_empty():
 		_reject.rpc_id(peer_id, "The match is full.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	_replace_account(identity)
+	if rejoining:
+		player_name = identity.get("name", _held_labels.get(held_name, held_name))
+		_held_labels.erase(held_name)
+		_held_seats.erase(held_name)
 	_players_joined += 1
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": _unique_name(player_name, "Player %d" % _players_joined), "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
+	_peers[peer_id].merge(identity, true)
 	if rejoining:
-		_peers[peer_id].name = held_name
-		_held_seats.erase(held_name)
-		_notice_everyone(held_name + " reconnected", DarkRelay.UI_LINE)
+		_notice_everyone(str(_peers[peer_id].name) + " reconnected", DarkRelay.UI_LINE)
 	_take_seat(peer_id, seat[0], seat[1])
 	# No leader, or one who is no longer here: the newcomer leads.
 	if _leader == 0 or not _peers.has(_leader):
@@ -3731,7 +3788,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 ## Join as a spectator (the main menu's Spectate button). Same version check
 ## as rpc_hello; refused when every spectator slot is taken.
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_hash := "") -> void:
+func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_hash := "", ticket := "") -> void:
 	if not is_server:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -3746,13 +3803,20 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
-	if _spectators.size() >= max_spectators:
+	var identity := _admit_account(peer_id, ticket)
+	if identity.has("error"):
+		return
+	if identity.has("name"):
+		player_name = identity.name
+	if _spectators.size() >= max_spectators and _account_peer(_spectators, identity.get("account", "")) == 0:
 		_reject.rpc_id(peer_id, "No spectator slots left on this server.")
 		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
 		return
+	_replace_account(identity)
 	_players_joined += 1
 	var nm := _unique_name(player_name, "Spectator %d" % _players_joined)
 	_spectators[peer_id] = _new_spectator(nm, Time.get_ticks_msec())
+	_spectators[peer_id].merge(identity, true)
 	print("DedicatedServer: peer %d (%s) spectates (%s)" % [peer_id, nm, phase])
 	var joining_match := (phase == PHASE_MATCH or phase == PHASE_RESULTS) and world != null
 	if joining_match:
@@ -3766,6 +3830,63 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 		PHASE_MATCH, PHASE_RESULTS:
 			if world != null:
 				_welcome_spectator(peer_id, true)
+
+
+func _disconnect_account(peer_id: int, why: String) -> void:
+	_reject.rpc_id(peer_id, why)
+	# Remove authorization immediately. ENet drains the reliable rejection before closing.
+	_on_peer_disconnected(peer_id)
+	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if transport != null and peer_id in multiplayer.get_peers():
+		var connection := transport.get_peer(peer_id)
+		if connection != null:
+			connection.peer_disconnect_later()
+
+
+func _admit_account(peer_id: int, ticket: String) -> Dictionary:
+	if accounts == null or accounts.mode == "off":
+		return {}
+	var identity := accounts.tickets.verify(ticket, int(Time.get_unix_time_from_system()))
+	if identity.has("error"):
+		if accounts.mode == "optional" and identity.error != "banned":
+			return {}
+		var message := "Your sign-in expired. Restart the game from the launcher." if identity.error == "expired" else "Sign in with Discord in the launcher to play online."
+		if identity.error == "banned":
+			message = "This account is banned."
+		_disconnect_account(peer_id, message)
+	return identity
+
+
+func _account_peer(peers: Dictionary, account: String) -> int:
+	if not account.is_empty():
+		for id in peers:
+			if peers[id].get("account") == account:
+				return id
+	return 0
+
+
+func _replace_account(identity: Dictionary) -> void:
+	if not identity.has("account"):
+		return
+	for peers in [_peers, _spectators]:
+		for other in peers.keys():
+			var current: Dictionary = peers[other]
+			if current.get("account") == identity.account:
+				_account_replacement = true
+				_disconnect_account(other, "Signed in from another place.")
+				_account_replacement = false
+			elif str(current.name).to_lower() == str(identity.name).to_lower():
+				current.name = _unique_name(current.name, "Guest")
+				if is_instance_valid(current.get("champ")):
+					current.champ.player_name = current.name
+
+
+func _kick_revoked_accounts() -> void:
+	for peers in [_peers, _spectators]:
+		for id in peers.keys():
+			var entry: Dictionary = peers[id]
+			if entry.has("account") and accounts.tickets.revoked(entry.account, entry.issued):
+				_disconnect_account(id, "This account is banned.")
 
 
 func _check_join_build(peer_id: int, build: String, data_hash: String) -> bool:
@@ -3841,6 +3962,8 @@ func _spectator_to_player(peer_id: int, seat: Array) -> void:
 	_peers[peer_id] = {"champ": null, "team": -1, "seat": -1, "ready": false, "loaded": false,
 		"name": sp.name, "known": {}, "last": {}, "last2": {}, "tokens": ORDER_BURST,
 		"joined_at": Time.get_ticks_msec()}
+	if sp.has("account"):
+		_peers[peer_id].merge({"account": sp.account, "issued": sp.issued})
 	_take_seat(peer_id, seat[0], seat[1])
 	if _leader == 0:
 		_leader = peer_id
@@ -3910,7 +4033,7 @@ func _unique_name(raw: String, fallback: String) -> String:
 	for id in _spectators:
 		taken[str(_spectators[id].get("name", "")).to_lower()] = true
 	for held_name in _held_seats:
-		taken[str(held_name).to_lower()] = true
+		taken[str(_held_labels.get(held_name, held_name)).to_lower()] = true
 	var candidate := base
 	var n := 2
 	while taken.has(candidate.to_lower()):
@@ -3967,6 +4090,8 @@ func rpc_lobby_spectate(on: bool) -> void:
 		_peers.erase(peer_id)
 		_free_seat(p.team, p.seat, peer_id)
 		_spectators[peer_id] = _new_spectator(p.name, p.joined_at)
+		if p.has("account"):
+			_spectators[peer_id].merge({"account": p.account, "issued": p.issued})
 		if peer_id == _leader:
 			_pick_leader()
 		_update_countdown()
@@ -4498,11 +4623,31 @@ func _notification(what: int) -> void:
 
 ## Connects to a server. Listen for `lobby_received` and `draft_received`
 ## (send_ready, send_lock...), then wait for `welcomed`.
+var _join_generation := 0
+var _join_ticket := ""
+
+
 func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 	leave()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--sim-jitter="):
 			sim_jitter_ms = clampf(a.get_slice("=", 1).to_float(), 0.0, 500.0)
+	if AccountSession.signed_in():
+		_connect_with_ticket(address, server_port, _join_generation)
+		return OK
+	return _dial(address, server_port)
+
+
+func _connect_with_ticket(address: String, server_port: int, generation: int) -> void:
+	var ticket := await AccountSession.join_ticket(self, "%s:%d" % [address.to_lower(), server_port])
+	if generation != _join_generation:
+		return
+	_join_ticket = ticket
+	if _dial(address, server_port) != OK:
+		_on_server_gone()
+
+
+func _dial(address: String, server_port: int) -> Error:
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_client(address, server_port)
 	if err != OK:
@@ -4519,6 +4664,8 @@ func start_client(address: String, server_port := DEFAULT_PORT) -> Error:
 func leave() -> void:
 	if is_server:
 		return
+	_join_generation += 1
+	_join_ticket = ""
 	replaying = false
 	if multiplayer.multiplayer_peer != null and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
@@ -4556,12 +4703,15 @@ func _on_connected() -> void:
 		var server := enet.get_peer(1)
 		if server != null:
 			server.set_timeout(PEER_TIMEOUT_LIMIT, SERVER_TIMEOUT_MIN_MS, SERVER_TIMEOUT_MS)
+	var ticket := _join_ticket
+	_join_ticket = ""
 	connected_to_server.emit()
 	var fingerprint := TournamentFingerprint.identity()
+	var name_hint := AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if want_spectate:
-		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
+		rpc_spectate.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 	else:
-		rpc_hello.rpc_id(1, PROTOCOL_VERSION, PlayerProfile.player_name(), join_password, fingerprint[0], fingerprint[1])
+		rpc_hello.rpc_id(1, PROTOCOL_VERSION, name_hint, join_password, fingerprint[0], fingerprint[1], ticket)
 
 
 ## ENet's smoothed round trip to the server in milliseconds (0 offline).
@@ -4892,8 +5042,7 @@ func _private(me: Dictionary) -> void:
 	snapshot_received.emit(0, [], _private_whole.duplicate())
 
 
-## Whole private states (_send_private): reliable, because they're bigger
-## than one unreliable packet may be.
+## Whole private states and oversized deltas share the reliable channel.
 @rpc("authority", "call_remote", "reliable")
 func _private_full(me: Dictionary) -> void:
 	_private(me)

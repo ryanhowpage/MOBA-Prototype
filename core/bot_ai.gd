@@ -146,6 +146,12 @@ func _physics_process(delta: float) -> void:
 	if _decide > 0.0:
 		return
 	_decide = 0.2
+	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
+	# set, so give no orders (moves, items, casts) until it lands. Checked
+	# here so no bot's decisions (lane or jungle) run first.
+	if champ.jump_time > 0.0:
+		note = "cast"
+		return
 	_think()
 
 
@@ -187,12 +193,17 @@ func _think_common() -> bool:
 				champ.update_charge_aim(aim)
 		note = "cast"
 		return true
+	# Airborne bots never get here (see _physics_process); kept for direct calls.
+	if champ.jump_time > 0.0:
+		note = "cast"
+		return true
 	if champ.skill_points > 0:
 		_spend_skill_points()
 	# Item actives never interrupt an attack, so using one doesn't end the
 	# think. Checked first so a stasis can still save a bot that is recalling.
 	if not champ.dashing and not champ.at_fountain():
 		enemy = _pick_enemy()
+		_try_relic_active()
 		_try_item_actives(champ.hp / champ.max_hp)
 		_try_consumables()
 	# A hit can cancel the channel between two bot decisions.
@@ -1560,7 +1571,10 @@ func _dodge_beast() -> bool:
 		_avoiding_beast = false
 		return false
 	var gust: bool = warning.kind == "gust"
-	if (gust and not beast.in_gust(champ)) or (not gust and offset.length() > reach):
+	if gust and not beast.in_gust(champ):
+		_avoiding_beast = false
+		return false
+	if not gust and offset.length() > reach:
 		# Finish the escape order and keep the objective planner from walking
 		# straight back into the same live warning.
 		return _avoiding_beast
@@ -2891,7 +2905,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
 					return champ.cast(k, champ.global_position)
 			"pod_spike":
-				if dist <= a.cast_range + enemy.radius - 0.2:
+				if dist <= _cast_reach(k, a) + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
 			"radar_blackout":
 				# Break lock-on when low, or close the last few meters unseen.
@@ -2905,11 +2919,21 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, enemy.global_position)
 					if _leap_away(enemy):
 						return true
-				elif enemy.is_champion and dist <= a.cast_range and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q"):
+				elif enemy.is_champion and dist <= _cast_reach(k, a) and not DrogueKit.behind(enemy, champ.global_position) and champ.can_cast("Q"):
 					# Step behind the target for Pod Spike's second hit.
 					var behind_spot: Vector3 = enemy.global_position + enemy.global_position.direction_to(champ.global_position) * -1.5
 					if _ripcord_dive_ok(behind_spot, hp_ratio):
 						return champ.cast(k, behind_spot)
+				else:
+					# Close the gap on an enemy Voyager just out of reach, like
+					# any dash, when the dive is safe and the fight looks good.
+					# Ripcord stops at its range, so judge the dive where it lands.
+					var reach_r: float = champ.attack_range + champ.radius + enemy.radius
+					var landing := _ripcord_landing(k, a, enemy.global_position)
+					if enemy.is_champion and dist > reach_r + 1.0 and dist <= _cast_reach(k, a) + reach_r \
+							and _ripcord_dive_ok(landing, hp_ratio) and _ripcord_dive_ok(enemy.global_position, hp_ratio) \
+							and _wants_fight(enemy, tune.trade_odds):
+						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
 					return champ.cast(k, enemy.global_position)
@@ -3119,6 +3143,22 @@ func _lens_spot(target: Vector3) -> Vector3:
 	return Game.clamp_to_map(c + d1 * to.dot(d1))
 
 
+func _try_relic_active() -> void:
+	var r: RelicData = champ.relic
+	if r == null or r.id != "gravity_anchor" or champ.relic_ready_at > Game.match_time:
+		return
+	if champ.is_recalling() or champ.is_channeling() or champ.beam_channel_left > 0.0:
+		return
+	if _needs_retreat(champ.hp / champ.max_hp):
+		return
+	for e in _visible_enemies():
+		if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable or e.cc_immune_time > 0.0:
+			continue
+		if Relics.anchor_pull_distance(champ, e) > 0.0:
+			Relics.use_active(champ)
+			return
+
+
 ## Uses item actives when their simple trigger is met. Returns true
 ## if it used one.
 func _try_item_actives(hp_ratio: float) -> bool:
@@ -3302,6 +3342,14 @@ func _enemies_near(p: Vector3, dist: float) -> int:
 	return n
 
 
+## How far ability `k` reaches right now: Drogue's Q and E reach
+## High Orbit's range_mult times as far while it is ready.
+func _cast_reach(k: String, a: AbilityData) -> float:
+	if k in ["Q", "E"] and DrogueKit.orbit_ready(champ):
+		return a.cast_range * champ.data.passive.range_mult
+	return a.cast_range
+
+
 ## Drogue's Drop: he lands up to 18 m away, so judge the fight where he
 ## lands. He is healthy, the target is an enemy Voyager outside its tower,
 ## nearly dead to the Drop (or already low), and the enemies around it don't
@@ -3317,6 +3365,13 @@ func _drop_worth(a: AbilityData, dist: float, hp_ratio: float) -> bool:
 		return false
 	var guards := _enemy_champions_near(enemy.global_position, 7.0) - 1
 	return guards <= _ally_champions_near(enemy.global_position, 10.0)
+
+
+## Where Ripcord aimed at `target` lands: it stops at its (High Orbit) range.
+func _ripcord_landing(k: String, a: AbilityData, target: Vector3) -> Vector3:
+	var origin: Vector3 = champ.global_position
+	var d := minf(Game.flat_dist(origin, target), _cast_reach(k, a))
+	return Game.clamp_near(origin, origin + origin.direction_to(target) * d)
 
 
 ## Drogue's Ripcord onto or behind a target at `spot`: only while he is
@@ -3804,7 +3859,7 @@ func _try_support() -> bool:
 						and not _in_enemy_tower_range(t.global_position, 0.0):
 					return champ.cast(k, t.global_position)
 				if champ.hp < champ.max_hp * 0.3 and _enemy_champion_near(champ, 4.0):
-					var safe = _hurt_ally(a.cast_range, 1.01)
+					var safe = null
 					for u in Game.units:
 						if u != champ and is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team \
 								and u.hp > u.max_hp * 0.6 and not _enemy_champion_near(u, 4.0) \
@@ -4191,7 +4246,7 @@ func _route_spot(e):
 		var shields: bool = line.cross_shield > 0.0 and not line._touched.has(champ)
 		if not (line.ally_damage_cut > 0.0 or hastes or shields):
 			continue
-		if line.touches(champ) and not shields:
+		if line.touches(champ):
 			return null
 		var ab := Vector3(line.b.x - line.a.x, 0.0, line.b.z - line.a.z)
 		var ap := Vector3(champ.global_position.x - line.a.x, 0.0, champ.global_position.z - line.a.z)
@@ -4264,6 +4319,8 @@ func _roche_tether_pick(a: AbilityData, hp_ratio: float):
 			score = 2.0
 		elif d <= a.cast_range * 0.75 and _numbers_advantage_at(e.global_position) >= 0:
 			score = 1.0
+		if score <= 0.0:
+			continue
 		score += (a.cast_range - d) * 0.05
 		if score > best_score and not _in_enemy_tower_range(champ.global_position.move_toward(e.global_position, 1.0), 0.0):
 			best_score = score
@@ -5383,7 +5440,7 @@ func _retreat() -> void:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
 			continue
-		if a.kind in ["dash", "blink", "slip"] and champ.can_cast(k):
+		if a.kind in ["dash", "blink", "slip", "ripcord", "evac"] and champ.can_cast(k):
 			if champ.data.passive != null and champ.data.passive.effect == "clock":
 				if _enemy_valid() and _leap_away(enemy):
 					return

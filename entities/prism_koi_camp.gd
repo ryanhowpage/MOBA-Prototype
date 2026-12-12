@@ -14,11 +14,53 @@ func in_half(p: Vector2) -> bool:
 	return (p.x + p.y < 0.0) == (position.x < 0.0) and absf(p.x - p.y) * sqrt(0.5) <= river_width * 0.5
 
 
+## Meters of clear river the Koi keeps between itself and a lane's edge.
+const LANE_CLEARANCE := 3.0
+var _swim_range := Vector2(-1.0, -1.0)
+
+
+## The stretch of its river half the Koi may swim in, as distances from the
+## map center along the river: clear of every lane (plus LANE_CLEARANCE) and of
+## brush, so it never darts into mid or a side lane or hides in the mid strips.
+func swim_range(radius: float) -> Vector2:
+	if _swim_range.x >= 0.0:
+		return _swim_range
+	var axis := PrismKoiBrain.ALONG
+	var cross_river := Vector3(-axis.z, 0.0, axis.x)
+	var side := signf(position.x)
+	var home_s := side * position.dot(axis)
+	var margin := maxf(0.0, river_width * 0.5 - radius)
+	var lo := home_s
+	while lo > radius and _swim_clear(axis * side * (lo - 0.5), cross_river, margin, radius):
+		lo -= 0.5
+	var hi := home_s
+	while hi < 200.0 and _swim_clear(axis * side * (hi + 0.5), cross_river, margin, radius):
+		hi += 0.5
+	_swim_range = Vector2(lo, hi)
+	return _swim_range
+
+
+func _swim_clear(p: Vector3, cross_river: Vector3, margin: float, radius: float) -> bool:
+	for offset in [0.0, margin, -margin]:
+		var q: Vector3 = p + cross_river * offset
+		if Game.flat_dist(q, Game.clamp_to_map(q)) > 0.1:
+			return false
+		for l in Game.lanes:
+			if l.distance_to(q) < l.width * 0.5 + radius + LANE_CLEARANCE:
+				return false
+		var q2 := Vector2(q.x, q.z)
+		for poly in Game.clouds:
+			if Geometry2D.is_point_in_polygon(q2, poly):
+				return false
+	return true
+
+
 func clamp_swim_position(p: Vector3, radius: float) -> Vector3:
 	var axis := PrismKoiBrain.ALONG
 	var cross_river := Vector3(-axis.z, 0.0, axis.x)
 	var side := signf(position.x)
-	var along := side * maxf(radius, side * p.dot(axis))
+	var span := swim_range(radius)
+	var along := side * clampf(side * p.dot(axis), span.x, span.y)
 	var margin := maxf(0.0, river_width * 0.5 - radius)
 	return Game.clamp_to_map(axis * along + cross_river * clampf(p.dot(cross_river), -margin, margin))
 

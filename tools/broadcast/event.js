@@ -1,7 +1,10 @@
 // Delta Cup event data for standings.html (the stream's "Standings" scene).
-// Edit this file during the event and save: the page reloads it every 10
-// seconds. Until the event service (tournament phase 2) writes it, an admin
-// keeps it by hand. Leave a value as null for "not played yet".
+// EVENT DAY: nobody edits this file. Set feed below to the event service's
+// public address (deploy/events, e.g. "https://bracket.example.org") and the
+// page fills itself from the game servers' results every 10 seconds. The
+// rest of this file is only for rehearsals or an event without the service:
+// edit and save, and the page reloads it. Leave a value as null for "not
+// played yet".
 //
 // stage1.teams: one row per team. rounds = points earned in rounds 1-4,
 //   bonuses included, round 4 already doubled. wins = lobbies won (first
@@ -11,6 +14,7 @@
 // stage2: each match by its id. a and b are team names (or leave "" for the
 //   default label), sa and sb game wins, live true while it is on stream.
 window.DELTA_CUP = {
+  feed: "",
   title: "DELTA CUP",
   subtitle: "March 2027 · $5,000 prize pool · 12 teams",
   next: { label: "Next: Upper semifinal 1", time: "" },
