@@ -25,6 +25,8 @@ var _failed := false
 
 func _ready() -> void:
 	layer = 30
+	# SpectatorHud skips its hotkeys while this group has a member.
+	add_to_group(&"referee_match_replay")
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("090e1a")
 	add_child(backdrop)
@@ -63,6 +65,8 @@ func _ready() -> void:
 	live.text = "Return To Live"
 	controls.add_child(live)
 	live.pressed.connect(close)
+	for c: Control in [reset, _toggle, _slider, live]:
+		c.focus_mode = Control.FOCUS_NONE
 	net.referee_chunk.connect(_receive)
 	net.replay_reset.connect(close)
 	net.lobby_received.connect(_check_role)

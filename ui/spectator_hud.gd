@@ -195,6 +195,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
+	# The Full Match Replay overlay covers the live view: its keys stay out of it.
+	if event is InputEventKey and get_tree().get_first_node_in_group(&"referee_match_replay") != null:
+		return
 	for i in Keybinds.SPECTATE_FOLLOW.size():
 		if Keybinds.pressed(event, Keybinds.SPECTATE_FOLLOW[i]):
 			if i < _order.size():
