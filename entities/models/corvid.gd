@@ -3,9 +3,18 @@ extends ChampionModel
 ## Slim, in dark recon armor made of overlapping drone shells, each with a
 ## pinpoint team-colored eye; a narrow visor slit and a crest of folded drone
 ## wings. Blades of drone shell on both forearms flick out while an attack
-## winds up. Each spell has its own pose: a backhand fling of drones (Q), a
-## crouch as the shells lift off (W), a lunge forward (E) and a low coil
-## before Flock Strike (R). Scatter itself hides the body (StatusFx).
+## winds up. Each spell has its own hand-made pose:
+##   Q Peck Swarm: a crouched "go" command, left hand on her knee, right arm
+##                 thrust straight at the target, the shells pushing off her.
+##   W Scatter: a star jump, arms and legs flung wide, head back, every shell
+##              blown far off her body.
+##   E Reform: curled tight into a crouch, arms wrapped in, head down, the
+##             shells snapping back flat.
+##   R Flock Strike: a deep side-on lunge, arms flung straight out in one line
+##                   front to back, blades at full length, the shells lifted
+##                   off in a cloud and every eye blazing.
+## Scatter itself hides the body (StatusFx). Death: the shells drift off her
+## and the forearm blades fold away.
 
 var _shells: Array = []
 var _eye_mats: Array = []
@@ -14,9 +23,7 @@ var _blades: Array = []
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "sweep:r", "W": "vanish", "E": "lunge:l", "R": "spin:l"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	death_side = -1.0
 	var shell := DarkRelay.hull_mat(Color(0.14, 0.15, 0.2))
@@ -61,39 +68,72 @@ func _build() -> void:
 func _pose(_delta: float) -> void:
 	pose_humanoid()
 	arm_r.rotation = Vector3(-windup_blend * 1.2 - attack_kick * 0.5 + step * 0.4, 0, -0.1)
-	for b in _blades:
-		b.scale = Vector3(1, 1.0 + windup_blend * 0.6 + attack_kick * 0.4, 1)
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
+	var blade_len := 1.0 + windup_blend * 0.6 + attack_kick * 0.4
+	var t := cast_t()
+	var w := cast_env()
 	var lift := 0.0
 	var eye := 2.0
-	if cast > 0.0:
-		match cast_kind:
-			"skillshot":
-				# Peck Swarm: a backhand fling across the body.
-				var fling := ease01(t * 4.0)
-				arm_r.rotation = Vector3(-1.4 * env, 0, lerpf(0.9, -0.6, fling) * env)
-				torso.rotation.y = lerpf(0.4, -0.3, fling) * env
-				eye += 3.0 * env
-			"scatter":
-				# Scatter: crouch, and the shells lift off the body.
-				hips.position.y -= 0.12 * env
-				lift = 0.12 * env
-				eye += 4.0 * env
-			"reform":
-				# Reform: a lunge forward, blade arm leading.
-				leg_l.rotation.x = -0.6 * env
-				leg_r.rotation.x = 0.5 * env
-				torso.rotation.x += 0.3 * env
-				arm_r.rotation = Vector3(-1.6 * env, 0, -0.1)
-			"flock_strike":
-				# Flock Strike: a low coil, both blades back, eyes blazing.
-				hips.position.y -= 0.18 * env
-				arm_l.rotation = Vector3(0.8 * env, 0, 0.5 * env)
-				arm_r.rotation = Vector3(0.8 * env, 0, -0.5 * env)
-				torso.rotation.x += 0.35 * env
-				eye += 6.0 * env
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Peck Swarm: a crouched "go" command, left hand on her knee,
+			# right arm thrust straight at the target; the shells push off.
+			var go := ease01(t / 0.08)
+			hips.position.y -= 0.15 * go * w
+			torso.rotation.x += 0.35 * go * w
+			head.rotation.x -= 0.25 * go * w
+			leg_l.rotation.x -= 0.4 * go * w
+			leg_r.rotation.x += 0.3 * go * w
+			_arm(arm_l, Vector3(-0.6, 0.0, -0.12), go * w)
+			_arm(arm_r, Vector3(-1.55, 0.15, 0.0), go * w)
+			lift = 0.1 * go * w
+			eye += 3.0 * w
+		"W":
+			# Scatter: a star jump, arms and legs flung wide, head back; every
+			# shell blown far off her body.
+			var burst := ease01(t / 0.08)
+			hips.position.y += 0.14 * burst * w
+			leg_l.rotation.z = 0.35 * burst * w
+			leg_r.rotation.z = -0.35 * burst * w
+			_arm(arm_l, Vector3(-2.5, 0.0, 0.75), burst * w)
+			_arm(arm_r, Vector3(-2.5, 0.0, -0.75), burst * w)
+			torso.rotation.x -= 0.15 * burst * w
+			head.rotation.x -= 0.3 * burst * w
+			lift = 0.17 * burst * w
+			eye += 4.0 * w
+		"E":
+			# Reform: curled tight into a crouch, arms wrapped in, head down,
+			# the shells snapping back flat against her.
+			var curl := ease01(t / 0.08)
+			hips.position.y -= 0.3 * curl * w
+			torso.rotation.x += 0.65 * curl * w
+			head.rotation.x += 0.4 * curl * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, curl * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.2, curl * w)
+			_arm(arm_l, Vector3(-1.0, 0.0, -0.8), curl * w)
+			_arm(arm_r, Vector3(-1.0, 0.0, 0.8), curl * w)
+			lift = -0.025 * curl * w
+			blade_len *= 1.0 - 0.5 * curl * w
+			eye += 1.0 * w
+		"R":
+			# Flock Strike: a deep side-on lunge, right shoulder leading, both
+			# arms flung straight out sideways so they make one line front to
+			# back through the turned body; blades at full length, the shells
+			# lifted off in a cloud and every eye blazing.
+			var strike := ease01(t / 0.1)
+			hips.position.y -= 0.25 * strike * w
+			hips.rotation.y += 0.3 * strike * w
+			torso.rotation.y += 1.0 * strike * w
+			torso.rotation.x += 0.15 * strike * w
+			head.rotation.y -= 1.0 * strike * w
+			leg_l.rotation.z = 0.4 * strike * w
+			leg_r.rotation.z = -0.3 * strike * w
+			_arm(arm_r, Vector3(0.0, 0.0, -1.5), strike * w)
+			_arm(arm_l, Vector3(0.0, 0.0, 1.5), strike * w)
+			blade_len += 0.8 * strike * w
+			lift = 0.2 * strike * w
+			eye += 6.0 * w
+	for b in _blades:
+		b.scale = Vector3(1, blade_len, 1)
 	for i in _shells.size():
 		var p: Node3D = _shells[i]
 		p.position.z = 0.15 + lift * (1.0 + float(i % 3) * 0.5)
@@ -104,3 +144,14 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## The shells drift off her one by one as she spins down, and the forearm
+## blades fold away.
+func _death_extra(d: float) -> void:
+	for i in _shells.size():
+		var p: Node3D = _shells[i]
+		var off := ease01((d - 0.05 * float(i % 4)) / 0.6)
+		p.position.z = 0.15 + 0.22 * off * (1.0 + float(i % 3) * 0.4)
+	for b in _blades:
+		b.scale = Vector3(1, lerpf(1.0, 0.15, ease01(d / 0.4)), 1)
