@@ -81,7 +81,7 @@ func _cast_pose() -> float:
 			# and forward like a sled push, the container pitching forward.
 			var go := ease01(t / 0.08)
 			torso.rotation.x += 0.6 * go * w
-			hips.position.y -= 0.1 * go * w
+			hips.position.y -= 0.05 * go * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.65, go * w)
 			_arm(arm_l, Vector3(-1.0, 0.0, -0.2), go * w)
@@ -95,7 +95,7 @@ func _cast_pose() -> float:
 			# the straps at his chest, head ducked; the container sinks onto
 			# his shoulders and every load light flares.
 			var hunker := ease01(t / 0.1)
-			hips.position.y -= 0.14 * hunker * w
+			hips.position.y -= 0.06 * hunker * w
 			leg_l.rotation.x -= 0.3 * hunker * w
 			leg_r.rotation.x += 0.2 * hunker * w
 			leg_l.rotation.z = 0.12 * hunker * w
@@ -111,7 +111,7 @@ func _cast_pose() -> float:
 			# the deck behind him with a thud, arms thrown out wide.
 			var drop := ease01(t / 0.1)
 			var thud := sin(PI * clampf((t - 0.08) / 0.12, 0.0, 1.0))
-			hips.position.y -= (0.2 * drop + 0.04 * thud) * w
+			hips.position.y -= (0.08 * drop + 0.03 * thud) * w
 			leg_l.rotation.z = 0.2 * drop * w
 			leg_r.rotation.z = -0.2 * drop * w
 			torso.rotation.x -= 0.1 * drop * w

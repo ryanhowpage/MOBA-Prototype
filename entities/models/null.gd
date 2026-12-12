@@ -92,7 +92,7 @@ func _pose(_delta: float) -> void:
 				# Void Cut: a low, wide backhand sweep, the blade carried flat
 				# from far left to far right in front of it as it twists.
 				var cut := ease01(t / 0.12)
-				hips.position.y -= 0.08 * w
+				hips.position.y -= 0.04 * w
 				leg_l.rotation.x -= 0.3 * w
 				leg_r.rotation.x += 0.25 * w
 				_arm(arm_r, Vector3(-1.45, 0.0, lerpf(0.7, -1.3, cut)), w)
@@ -108,7 +108,7 @@ func _pose(_delta: float) -> void:
 				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.04))
 				var lunge := ease01((t - 0.05) / 0.07)
 				var screw := ease01((t - 0.15) / 0.65)
-				hips.position.y -= (0.12 * lunge + 0.08 * coil) * w
+				hips.position.y -= (0.06 * lunge + 0.05 * coil) * w
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.9, lunge * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.75, lunge * w)
 				torso.rotation.x += (0.45 * lunge + 0.3 * coil) * w
@@ -118,7 +118,7 @@ func _pose(_delta: float) -> void:
 				torso.rotation.z += 0.3 * sin(PI * screw) * w
 				_arm(arm_r, Vector3(-1.6, 0.0, 0.05), lunge * w)
 				_arm(arm_l, Vector3(0.9, 0.0, 0.35), lunge * w)
-				_blade.rotation.x = 1.0 * lunge * w
+				_blade.rotation.x = -0.35 * lunge * w
 				_blade.scale = Vector3(1.0, 1.0 + 0.5 * lunge * w, 1.0)
 				slit += 6.0 * w
 				wisp_size = 1.0 + 1.0 * w
