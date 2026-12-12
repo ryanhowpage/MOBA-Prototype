@@ -5,7 +5,7 @@ extends ChampionModel
 ## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
 ## has its own hand-made pose, all built round the container: a head-down
 ## sled-push drive (Q Heave); one hand hauling it up high, the other fist on his chest (W
-## Ballast Plating); dropping it on the deck behind him with a thud (E Dead
+## Ballast Plating); bowing to shrug it off onto the deck behind him (E Dead
 ## Weight); and heaving it overhead, hurling it ahead and charging after it
 ## (R Jettison). On death the container slides off and tips over.
 
@@ -107,16 +107,18 @@ func _cast_pose() -> float:
 			_crate.position = CRATE_AT.lerp(Vector3(0.0, 1.12, -0.46), hunker * w)
 			return 1.0 + 7.0 * hunker * w
 		"E":
-			# Dead Weight: squats and drops the container off his back onto
-			# the deck behind him with a thud, arms thrown out wide.
+			# Dead Weight: bows forward and shrugs the container off his back
+			# so it slides down onto the deck behind him with a thud, both
+			# arms swinging back past his hips; on the thud he rocks upright.
 			var drop := ease01(t / 0.1)
 			var thud := sin(PI * clampf((t - 0.08) / 0.12, 0.0, 1.0))
-			hips.position.y -= (0.08 * drop + 0.03 * thud) * w
-			leg_l.rotation.z = 0.2 * drop * w
-			leg_r.rotation.z = -0.2 * drop * w
-			torso.rotation.x -= 0.1 * drop * w
-			_arm(arm_l, Vector3(-0.5, 0.0, 1.15), drop * w)
-			_arm(arm_r, Vector3(-0.5, 0.0, -1.15), drop * w)
+			hips.position.y -= 0.03 * thud * w
+			torso.rotation.x += (0.45 * drop - 0.2 * thud) * w
+			head.rotation.x -= 0.3 * drop * w
+			leg_l.rotation.x -= 0.2 * drop * w
+			leg_r.rotation.x += 0.15 * drop * w
+			_arm(arm_l, Vector3(0.95, 0.0, 0.2), drop * w)
+			_arm(arm_r, Vector3(0.95, 0.0, -0.2), drop * w)
 			_crate.position = CRATE_AT.lerp(Vector3(0.0, 0.1, -0.75), drop * w)
 			_crate.rotation.x -= 0.15 * thud * w
 			return 1.0 + 4.0 * thud * w + 1.0 * w
