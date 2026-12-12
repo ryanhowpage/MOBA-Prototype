@@ -97,7 +97,8 @@
 			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers.",
 			"New hand-made cast animations for Gyre, Quasar, Goobler, Magnetar and Albedo: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers, and each has a death beat of their own (Gyre's storm rings close in, Quasar's core pinches out, Goobler's grapple misfires, Magnetar's core drops into the collar, Albedo's mirror panels fold shut).",
 			"Bulkhead, Beepis, Truss, Regolith, Lumen, Cadence and Chorus have redone cast animations: each Q, W, E and R pose is bigger and easier to tell apart from the others.",
-			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping."
+			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping.",
+			"Vigil, Coil, Epoch, Shear and The Drone Druid now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
