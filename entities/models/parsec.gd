@@ -3,7 +3,12 @@ extends ChampionModel
 ## swept stabilizer wings, a ram-prow helmet, a riot shield on the left arm
 ## and shock-absorber shins. The thrusters burn while he runs, flare on every
 ## cast and roar at full length during Parsec Jump; the shield locks forward
-## for Bulwark.
+## for Bulwark. Each spell has its own hand-made pose:
+##   Q Ram: shield squared to the front, a low sprinting charge.
+##   W Provoke: shield up, the right fist hammers it twice.
+##   E Hop: a knee dip and a short thruster hop, arms out.
+##   R Parsec Jump: a deep crouch, then a straight-up blast out of sight,
+##                  stretched like a missile, thrusters roaring.
 
 var _pack: Node3D
 var _jets: Array[MeshInstance3D] = []
@@ -12,7 +17,7 @@ var _shield: Node3D
 
 
 func _build() -> void:
-	ability_anims = {"Q": "lunge:l", "W": "stomp", "E": "leap", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.96, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.15, "arm_w": 0.12})
 	lean = 0.3
@@ -44,16 +49,98 @@ func _pose(_delta: float) -> void:
 	pose_humanoid()
 	var c = get_parent()
 	var jumping: bool = c != null and c.get("jump_time") != null and c.jump_time > 0.0
-	var f := maxf(move_blend * 0.7, cast_pulse) * (0.85 + sin(time * 31.0) * 0.15)
+	var f := move_blend * 0.7
+	# Basic attack: a shield-backed right hook.
+	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
+	arm_l.rotation.x -= 0.6
+	_shield.rotation = Vector3(0.0, attack_kick * 0.3, 0.0)
+	_shield.position = Vector3(0.06, -0.05, 0.08)
+	_pack.rotation = Vector3.ZERO
+	if cast_pulse > 0.0:
+		f = maxf(f, _cast_pose())
+	f *= 0.85 + sin(time * 31.0) * 0.15
 	if jumping:
 		f = 1.6 + sin(time * 40.0) * 0.2
 	for j in _jets:
 		j.scale = Vector3(1, maxf(f, 0.05), 1)
 		j.position.y = -0.36 - 0.3 * maxf(f, 0.05)
 		j.visible = f > 0.06
-	_jet_mat.emission_energy_multiplier = 3.2 + (3.0 if jumping else cast_pulse * 2.0)
-	hips.position.y += cast_pulse * 0.35
-	# Basic attack: a shield-backed right hook.
-	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
-	arm_l.rotation.x -= 0.6
-	_shield.rotation.y = attack_kick * 0.3
+	_jet_mat.emission_energy_multiplier = 3.2 + (3.0 if jumping else minf(f, 1.6) * 2.0)
+
+
+## The ability poses, over the walk and idle. Returns the thruster burn.
+func _cast_pose() -> float:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Ram: shield squared to the front, prow helmet ducked behind it,
+			# pitched low into a sprinting charge with the thrusters lit.
+			var go := ease01(t / 0.08)
+			torso.rotation.x += 0.5 * go * w
+			head.rotation.x -= 0.25 * go * w
+			hips.position.y -= 0.1 * go * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, go * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
+			_arm(arm_l, Vector3(-1.45, 0.0, -0.45), go * w)
+			_arm(arm_r, Vector3(0.6, 0.0, -0.2), go * w)
+			_shield.rotation.z = -PI * 0.5 * go * w
+			return 1.2 * w
+		"W":
+			# Provoke: shield up in front, the right fist hammers it twice,
+			# chin jutting out over the rim.
+			var raise := ease01(t / 0.05)
+			var bang := maxf(sin(PI * clampf((t - 0.02) / 0.12, 0.0, 1.0)), sin(PI * clampf((t - 0.3) / 0.12, 0.0, 1.0)))
+			_arm(arm_l, Vector3(-1.35, 0.0, -0.3), raise * w)
+			_arm(arm_r, Vector3(lerpf(-0.6, -1.35, bang), 0.0, lerpf(-1.1, 0.25, bang)), raise * w)
+			_shield.rotation.z = -PI * 0.5 * raise * w
+			torso.rotation.x -= 0.12 * raise * w
+			torso.rotation.y += 0.2 * bang * w
+			head.rotation.x -= 0.3 * raise * w
+			leg_l.rotation.z = 0.12 * raise * w
+			leg_r.rotation.z = -0.12 * raise * w
+			hips.position.y -= 0.06 * raise * w
+			return 0.6 * bang * w
+		"E":
+			# Hop: a quick knee dip and a short thruster hop, knees tucked,
+			# arms out for balance.
+			var dip := ease01(t / 0.04) * (1.0 - ease01((t - 0.04) / 0.04))
+			var air := sin(PI * clampf((t - 0.06) / 0.55, 0.0, 1.0))
+			hips.position.y += (0.4 * air - 0.12 * dip) * w
+			leg_l.rotation.x -= 0.7 * air * w
+			leg_r.rotation.x -= 0.3 * air * w
+			leg_r.position.y += 0.08 * air * w
+			_arm(arm_l, Vector3(-0.9, 0.0, 0.8), air * w)
+			_arm(arm_r, Vector3(-0.6, 0.0, -0.9), air * w)
+			return (0.4 + 1.0 * air) * w
+		"R":
+			# Parsec Jump: a deep crouch, then he blasts straight up and out of
+			# sight, body stretched like a missile, arms swept back, the shield
+			# leading and both thrusters at full roar.
+			var crouch := ease01(t / 0.08) * (1.0 - ease01((t - 0.1) / 0.06))
+			var launch := ease01((t - 0.1) / 0.1)
+			var climb := ease01((t - 0.1) / 0.6)
+			hips.position.y += (3.2 * climb + 0.25 * launch - 0.3 * crouch) * w
+			torso.rotation.x += (0.45 * crouch - 0.15 * launch) * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, lerpf(-0.9, 0.15, launch), maxf(crouch, launch) * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, lerpf(1.0, 0.3, launch), maxf(crouch, launch) * w)
+			_arm(arm_l, Vector3(lerpf(-0.4, -2.8, launch), 0.0, 0.15), maxf(crouch, launch) * w)
+			_arm(arm_r, Vector3(lerpf(0.5, 0.7, launch), 0.0, -0.25), maxf(crouch, launch) * w)
+			head.rotation.x -= 0.4 * launch * w
+			return (0.6 * crouch + 1.7 * launch) * w
+	return 0.0
+
+
+## Death: the jump pack coughs, the thrusters sputter in short bursts and
+## die, the pack slumps on its straps and the riot shield slides off his arm.
+func _death_extra(d: float) -> void:
+	var cough := 1.0 - ease01((d - 0.1) / 0.45)
+	var burst := cough > 0.02 and fmod(d * 11.0, 1.0) < 0.35
+	for j in _jets:
+		j.visible = burst
+		j.scale = Vector3(1.0, 0.25 + 0.6 * cough, 1.0)
+		j.position.y = -0.36 - 0.3 * (0.25 + 0.6 * cough)
+	_pack.rotation.x = -0.35 * ease01((d - 0.3) / 0.4)
+	var slide := ease01((d - 0.2) / 0.5)
+	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
+	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)
