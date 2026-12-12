@@ -2,16 +2,26 @@ extends ChampionModel
 ## Keel, Warden: a calm captain in a peaked cap and long coat with a teal
 ## stripe, carrying a grav anchor nearly Keel's height over the right
 ## shoulder, teal ring at the top and wide curved flukes at the bottom. The
-## anchor swings forward on an attack and slams down on a cast.
+## anchor swings forward on an attack. Standing still, the anchor rocks on
+## his shoulder and he cocks his head. Each spell has its own hand-made pose:
+##   Q Tow Cable: thrusts the anchor out level, flukes first, to hook the
+##                ally, then heaves it back over the shoulder, leaning away.
+##   W Brace: brings the anchor down across his chest like a barrier bar,
+##            both hands on the shaft, legs set wide.
+##   E Anchor Drop: swings the anchor up over his head and brings it crashing
+##                  down in front, flukes first, folding into a deep lunge.
+##   R Last Line: hoists the anchor straight up overhead, ring to the sky and
+##                blazing, chest out, the left arm thrown wide behind him to
+##                cover the team.
+## Death: the anchor slips off his shoulder and lands on the floor beside him.
 
 var _anchor: Node3D
 var _ring_mat: StandardMaterial3D
+var _ring: MeshInstance3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "pull:r", "W": "bless:l", "E": "slam", "R": "guard"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.95, "hip_w": 0.14, "torso_w": 0.48, "torso_h": 0.58, "torso_d": 0.3, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.2
@@ -28,7 +38,7 @@ func _build() -> void:
 	_anchor = pivot(Vector3(-0.32, 0.72, 0), torso)
 	part(cyl(0.05, 0.05, 1.6, 8), mat_hull, Vector3(0, -0.1, 0), Vector3.ZERO, Vector3.ONE, _anchor)
 	_ring_mat = DarkRelay.glow_mat(tint, 1.6)
-	part(torus(0.1, 0.15, 14), _ring_mat, Vector3(0, 0.75, 0), Vector3(90, 0, 0), Vector3(1, 1, 1), _anchor)
+	_ring = part(torus(0.1, 0.15, 14), _ring_mat, Vector3(0, 0.75, 0), Vector3(90, 0, 0), Vector3(1, 1, 1), _anchor)
 	part(box(0.5, 0.06, 0.06), mat_trim, Vector3(0, 0.45, 0), Vector3.ZERO, Vector3.ONE, _anchor)
 	# Curved flukes: two angled arms ending in points.
 	for s in [-1.0, 1.0]:
@@ -38,9 +48,104 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	var still := idle_weight()
 	arm_r.rotation = Vector3(-0.3, 0, -0.5)
-	# Resting: angled back over the shoulder, flukes behind and down.
+	# Resting over the shoulder; idle, it rocks there and he cocks his head.
 	var swing := attack_kick * 1.4 + windup_blend * -0.3
-	var slam := ease01(cast_pulse * 2.0 - 0.5)
-	_anchor.rotation = Vector3(-0.5 + swing + slam * 2.1, 0, -0.25)
+	var apos := Vector3(-0.32, 0.72, 0)
+	var arot := Vector3(-0.5 + swing + sin(time * 0.7) * 0.06 * still, 0, -0.25)
+	head.rotation.z = sin(time * 0.4) * 0.08 * still
+	var ring := 1.0
 	_ring_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Tow Cable: thrust out level, flukes first, then heaved back.
+			var thrust := ease01(t / 0.09)
+			var heave := ease01((t - 0.32) / 0.2)
+			arot = arot.lerp(Vector3(lerpf(-1.57, 0.35, heave), 0.0, -0.05), thrust * w)
+			apos = apos.lerp(Vector3(-0.2, lerpf(0.5, 0.72, heave), 0.15), thrust * w)
+			_arm(arm_r, Vector3(lerpf(-1.4, -0.5, heave), 0.0, -0.1), thrust * w)
+			_arm(arm_l, Vector3(lerpf(-1.4, -0.6, heave), 0.0, -0.45), thrust * w)
+			torso.rotation.x += (0.2 * thrust * (1.0 - heave) - 0.3 * heave) * w
+			leg_l.rotation.x -= (0.35 * thrust * (1.0 - heave) - 0.2 * heave) * w
+			leg_r.rotation.x += (0.25 * thrust * (1.0 - heave) + 0.25 * heave) * w
+		"W":
+			# Brace: the anchor across his chest like a bar, legs set wide.
+			var bar := ease01(t / 0.1)
+			arot = arot.lerp(Vector3(0.0, 0.0, PI * 0.5), bar * w)
+			apos = apos.lerp(Vector3(-0.1, 0.45, 0.42), bar * w)
+			_arm(arm_r, Vector3(-1.15, 0.0, 0.12), bar * w)
+			_arm(arm_l, Vector3(-1.15, 0.0, -0.12), bar * w)
+			hips.position.y -= 0.1 * bar * w
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - bar * w), 0, 0.2 * bar * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - bar * w), 0, -0.2 * bar * w)
+			torso.rotation.x += 0.1 * bar * w
+			head.rotation.x += 0.1 * bar * w
+		"E":
+			# Anchor Drop: swung up overhead, crashed down in front.
+			var up := ease01(t / 0.07)
+			var down := ease01((t - 0.07) / 0.08)
+			arot = arot.lerp(Vector3(lerpf(-2.9, -1.15, down), 0.0, 0.0), up * w)
+			apos = apos.lerp(Vector3(-0.15, lerpf(0.95, 0.5, down), lerpf(0.0, 0.32, down)), up * w)
+			var arms := lerpf(-2.9, -1.05, down)
+			_arm(arm_r, Vector3(arms, 0.0, -0.12), up * w)
+			_arm(arm_l, Vector3(arms, 0.0, -0.3), up * w)
+			torso.rotation.x += (-0.2 * up * (1.0 - down) + 0.45 * down) * w
+			hips.position.y -= 0.25 * down * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.65, down * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, down * w)
+		"R":
+			# Last Line: hoisted straight up, ring blazing, left arm out wide behind.
+			var hoist := ease01(t / 0.14)
+			arot = arot.lerp(Vector3(0.0, 0.0, 0.0), hoist * w)
+			apos = apos.lerp(Vector3(-0.3, 1.5, 0.05), hoist * w)
+			_arm(arm_r, Vector3(-2.95, 0.0, -0.12), hoist * w)
+			_arm(arm_l, Vector3(0.55, 0.0, 1.2), hoist * w)
+			torso.rotation.x -= 0.18 * hoist * w
+			head.rotation.x -= 0.35 * hoist * w
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - hoist * w), 0, 0.15 * hoist * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - hoist * w), 0, -0.15 * hoist * w)
+			ring = 1.0 + 1.0 * hoist * w
+			_ring_mat.emission_energy_multiplier += 3.0 * hoist * w
+	_anchor.position = apos
+	_anchor.rotation = arot
+	_ring.scale = Vector3.ONE * ring
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The anchor slips off his shoulder and lands flat beside him (placed in
+	# the champion's frame, so the fall doesn't swing it through the floor).
+	# The body as it falls (its tip and sink, without where it stands).
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var fall := ease01((d - 0.1) / 0.55)
+	var torso_tf := body * hips.transform * torso.transform
+	var start := torso_tf * _anchor.transform
+	var rest := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.65, 0.08, 0.1))
+	var mid := start.interpolate_with(rest, fall)
+	# Lifted on the way, so its long shaft swings clear of the floor.
+	mid.origin.y += 0.7 * sin(PI * fall)
+	_anchor.transform = torso_tf.affine_inverse() * mid
