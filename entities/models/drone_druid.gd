@@ -8,8 +8,9 @@ extends ChampionModel
 ## copper beetles for Carapace (cannon). Idle: tends the lantern, drones
 ## orbit. Walk: a slow, robed glide with the staff as a walking stick.
 ## Attack: a staff flick that throws a drone forward. Casts:
-##   Q Brood Shift: twirls the staff like a baton out in front of him, the
-##                  lantern wheeling round, as the drones pull in and morph.
+##   Q Brood Shift: turns half round to look back over his left shoulder,
+##                  beckoning the new brood in with his free hand while the
+##                  staff twirls low at his side and the drones morph.
 ##   W, by brood: Thornhide hunkers down behind the staff, arms crossed,
 ##                the bees clamping tight round his chest; Stinger Frenzy
 ##                pumps the staff straight up overhead with the wasps
@@ -286,19 +287,27 @@ func _staff_pitch(world_pitch: float) -> void:
 	_staff.rotation = Vector3(world_pitch - arm_r.rotation.x, 0.0, 0.0)
 
 
-## Q Brood Shift: the staff twirled like a baton out in front, the lantern
+## Q Brood Shift: a half turn to look back, beckoning, the staff twirled low; the lantern
 ## wheeling round; the drones pull in close and spin while they morph.
 func _pose_shift() -> void:
 	var t := cast_t()
 	var w := cast_env()
 	var up := ease01(t / 0.06)
-	_arm(arm_r, Vector3(-1.75, 0.0, 0.05), up * w)
-	_arm(arm_l, Vector3(-1.2, 0.0, -0.35), up * w)
+	# Turn back over the left shoulder and hold the look; the free hand
+	# beckons twice with a curl of the forearm.
+	var turn := ease01(t / 0.1)
+	var beckon := sin(clampf(t / 0.3, 0.0, 1.0) * TAU * 2.0) * 0.3
+	hips.rotation.y += 0.75 * turn * w
+	torso.rotation.y += 0.35 * turn * w
+	head.rotation.y += 0.5 * turn * w
+	torso.rotation.z -= 0.12 * turn * w
+	_arm(arm_l, Vector3(-1.45 + beckon, 0.0, 0.95), up * w)
+	_arm(arm_r, Vector3(-0.35, 0.0, -0.3), up * w)
+	leg_l.rotation.x -= 0.25 * turn * w
+	leg_r.rotation.x += 0.2 * turn * w
 	var spin := TAU * ease01(t / 0.4)
 	_staff.rotation = _staff.rotation.lerp(Vector3(1.75, 0.0, 0.0), up * w)
 	_staff.rotation.y = spin * w
-	head.rotation.x += 0.2 * up * w
-	torso.rotation.x -= 0.06 * up * w
 	_ring_k = 1.0 - 0.35 * w
 	_ring_spin = 8.0 * w
 
