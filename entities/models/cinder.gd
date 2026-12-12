@@ -8,8 +8,9 @@ extends ChampionModel
 ## Each spell has its own hand-made pose:
 ##   Q Ember Slash: both blades cocked to her left, then one flat sweep
 ##                  across to the right, hips turning with it.
-##   W Flashover: she hugs herself tight, hunched, and every seam flashes
-##                white while the fin shards fan out sideways.
+##   W Flashover: a wide squat, both arms flexed out to the sides with the
+##                blades up, shaking; every seam flashes white while the
+##                fin shards fan out sideways.
 ##   E Re-entry: tucks into a burning ball, knees to chest, heels blazing,
 ##               like a capsule coming in.
 ##   R Burnout: lifts off on her heel thrusters, back arched, head thrown
@@ -107,15 +108,19 @@ func _pose(_delta: float) -> void:
 			hips.position.y -= 0.03 * cock * w
 			blade += 6.0 * cut * w
 		"W":
-			# Flashover: she hugs herself tight, hunched over, then every seam
+			# Flashover: she drops into a wide squat and flexes both arms out to
+			# the sides, elbows high and blades up, shaking with heat; every seam
 			# flashes white and the fin shards fan out sideways.
-			var hug := ease01(t / 0.06)
+			var flex := ease01(t / 0.06)
 			var flash := ease01((t - 0.04) / 0.06) * (1.0 - ease01((t - 0.3) / 0.5))
-			_arm(arm_l, Vector3(-1.25, 0.0, -1.05), hug * w)
-			_arm(arm_r, Vector3(-1.35, 0.0, 1.05), hug * w)
-			torso.rotation.x += 0.35 * hug * w
-			head.rotation.x += 0.3 * hug * w
-			hips.position.y -= 0.03 * hug * w
+			var shake := sin(time * 60.0) * 0.04 * flash
+			hips.position.y -= 0.05 * flex * w
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - flex * w), 0, 0.35 * flex * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - flex * w), 0, -0.35 * flex * w)
+			_arm(arm_l, Vector3(-0.2 + shake, 0.0, 1.45), flex * w)
+			_arm(arm_r, Vector3(-0.2 - shake, 0.0, -1.45), flex * w)
+			torso.rotation.x -= 0.1 * flex * w
+			head.rotation.x -= 0.2 * flash * w
 			fin_z = 0.5 * flash * w
 			seam += 9.0 * flash * w
 			heel += 2.0 * flash * w
