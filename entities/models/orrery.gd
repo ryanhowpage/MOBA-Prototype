@@ -82,12 +82,11 @@ func _pose(delta: float) -> void:
 				# Set Orbit: a bow with both hands cupped low, then a lift up
 				# and over to the side that sets a planet on its new orbit.
 				var lift := ease01(t / 0.18)
-				hips.position.y -= 0.09 * (1.0 - lift) * env
-				torso.rotation.x += (0.3 - 0.5 * lift) * env
+				torso.rotation.x += (0.4 - 0.6 * lift) * env
 				torso.rotation.z += 0.28 * lift * env
 				head.rotation.x -= 0.35 * lift * env
-				arm_l.rotation = Vector3(lerpf(-0.35, -2.4, lift) * env, 0, (0.15 + 0.35 * lift) * env)
-				arm_r.rotation = Vector3(lerpf(-0.5, -2.1, lift) * env, 0, -0.15 * env)
+				_arm(arm_l, Vector3(lerpf(-0.35, -2.4, lift), 0.0, 0.15 + 0.35 * lift), env)
+				_arm(arm_r, Vector3(lerpf(-0.5, -2.1, lift), 0.0, -0.15), env)
 				_gear.rotation.x = -0.5 * lift * env
 				reach = 0.6 * lift * env
 			"W":
