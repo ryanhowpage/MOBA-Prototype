@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"Discord sign-in: players signed in with Discord in the launcher join DEV under their account name, so names can't be faked and bans stick to the account. Players who aren't signed in can still join as guests for now.",
 			"Fixed: the Prism Koi stays in its half of the river. When hit it no longer swims into the mid lane, the side lane or the brush by mid, and it never darts more than 12 m up or down the river from its spot.",
 			"Prism Koi: easier to catch. Its dart is now 4.2 m/s (was 6), a little faster than a Voyager's base speed, and after each 2 s dart it can be hit for 3 s before it can dart again.",
 			"Bot fix: a jungle bot no longer loses its own Prism Koi when the fish darts out of sight; it heads to where the dart ends and checks nearby brush.",
