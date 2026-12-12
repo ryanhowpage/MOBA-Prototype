@@ -60,7 +60,7 @@ func _ready() -> void:
 	controls.add_child(_slider)
 	controls.add_child(_clock)
 	var live := Button.new()
-	live.text = "Return to Live"
+	live.text = "Return To Live"
 	controls.add_child(live)
 	live.pressed.connect(close)
 	net.referee_chunk.connect(_receive)
