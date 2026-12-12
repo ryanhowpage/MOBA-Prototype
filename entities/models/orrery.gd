@@ -2,10 +2,10 @@ extends ChampionModel
 ## Orrery, Enchanter: a clockwork model of the home system. A brass-jointed
 ## figure in dark periwinkle plating with a gear halo turning behind her head,
 ## a glowing sun in her chest and three small planets on thin brass arms that
-## orbit her at different speeds. Each spell has its own pose: an open palm
-## that tosses a planet to an ally (Q), both arms pointing forward as the
-## planets line up (W), a winding twist of the body that spins them up (E),
-## and arms flung wide as the full system unfolds (R).
+## orbit her at different speeds. Each spell has its own pose: a bow and a
+## two-handed lift that sets a planet on an ally's orbit (Q), both arms
+## pointing forward as the planets line up (W), a winding twist of the body
+## that spins them up (E), and arms flung wide as the full system unfolds (R).
 
 var _gear: Node3D
 var _planets: Array[Node3D] = []
@@ -74,12 +74,21 @@ func _pose(delta: float) -> void:
 	var speed := 1.0
 	var align := 0.0
 	var sun := 2.5
+	var reach := 0.0
+	_gear.rotation.x = 0.0
 	if cast > 0.0:
 		match cast_key:
 			"Q":
-				# Set Orbit: an open palm tossing a planet forward.
-				arm_r.rotation = Vector3(-1.4 * env, 0, -0.25 * env)
-				torso.rotation.y = -0.2 * ease01(t * 4.0) * env
+				# Set Orbit: a bow with both hands cupped low, then a lift up
+				# and over to the side that sets a planet on its new orbit.
+				var lift := ease01(t / 0.18)
+				torso.rotation.x += (0.4 - 0.6 * lift) * env
+				torso.rotation.z += 0.28 * lift * env
+				head.rotation.x -= 0.35 * lift * env
+				_arm(arm_l, Vector3(lerpf(-0.35, -2.4, lift), 0.0, 0.15 + 0.35 * lift), env)
+				_arm(arm_r, Vector3(lerpf(-0.5, -2.1, lift), 0.0, -0.15), env)
+				_gear.rotation.x = -0.5 * lift * env
+				reach = 0.6 * lift * env
 			"W":
 				# Align: both arms pointing ahead, the planets lining up behind them.
 				arm_l.rotation = Vector3(-1.5 * env, 0, -0.1)
@@ -107,6 +116,8 @@ func _pose(delta: float) -> void:
 		# Align: every planet swings to point the way she faces (+Z).
 		_planets[i].rotation.y = lerp_angle(free_a, 0.0, align)
 		var stretch := 1.0 + 0.4 * (cast_pulse if cast_key == "R" else 0.0)
+		if i == 0:
+			stretch += reach
 		_planets[i].scale = Vector3(1, 1, stretch)
 		_planets[i].position.y = 1.15 + i * 0.22
 	_sun_mat.emission_energy_multiplier = sun + sin(time * 1.5) * 0.4
