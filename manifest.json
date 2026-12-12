@@ -1,0 +1,82 @@
+{
+  "commit": "2ea00404f38f6354e197e0c6ddeab0996338306a",
+  "built_at": "2026-12-12T15:14:41.347458+00:00",
+  "files": {
+    "board/index.html": {
+      "size": 57387,
+      "sha256": "c44aab1e4086076accb4719a58c84f8f9b1c26a064db08fb9a076110bfd0f427"
+    },
+    "bridge.js": {
+      "size": 1732,
+      "sha256": "55ec5fa3c3bdfe1cb91f384a8c6f448e3d3f6065300cf102a85a0baa1471722f"
+    },
+    "build-creator/index.html": {
+      "size": 3197569,
+      "sha256": "9e7e107936fca1afa8aeb7af5c10de1b645cd45bebd3ce49d278b29dd5c24692"
+    },
+    "changelist/changes.json": {
+      "size": 516321,
+      "sha256": "3df919afe00054ffac054eb3bbcc72e871ee2ba630725eee7e4884e84029caa8"
+    },
+    "changelist/index.html": {
+      "size": 13916,
+      "sha256": "dda829ffc2c09ccac0eef7fd2d32500e21cd9462ac0291e23d92b3c32b2384a7"
+    },
+    "codex-channel.js": {
+      "size": 1457,
+      "sha256": "9bd7bce2a6776366c3e39f5b29b7cee4530530c3727166925174af0cd5d02dea"
+    },
+    "item-codex/index.html": {
+      "size": 524434,
+      "sha256": "17cbd9786ce8ee380a881e184c79c5e88370d1fe675b9699f654adf11a01237c"
+    },
+    "item-rework/index.html": {
+      "size": 27854,
+      "sha256": "5098a75668309d6e14333f57c77e5c945cc90a6dacfea39eb84e279e89da03b0"
+    },
+    "item-rework/items.json": {
+      "size": 536259,
+      "sha256": "b2e8515fcf17e2534ef3d623b2f81a21a7213f1247c592d3606e231d8c358bfa"
+    },
+    "ledger/index.html": {
+      "size": 47348,
+      "sha256": "154d294e6e0d59cbeddaa5c62277fa97f33f52fc24d900d2bf735612acd249e7"
+    },
+    "live/item-codex/index.html": {
+      "size": 524437,
+      "sha256": "bac427d9166f6ad127308e7485a9e99c3e225ff4eab14d72d00518d8723b6b53"
+    },
+    "live/voyager-codex/index.html": {
+      "size": 3325972,
+      "sha256": "7c335bbf0a1fb57551eeecb530f0aef4affd7a02309b3b17d5eae785d9a0d72e"
+    },
+    "new-item/index.html": {
+      "size": 11311,
+      "sha256": "4fd7e8635d0b8baac03cb305e0878ce2720eb3ef3ce77bba150dfbe7dadd9ac6"
+    },
+    "new-voyager/index.html": {
+      "size": 20649,
+      "sha256": "1dc87363cb4016630942b332a9356588da5ed7dec57a3a6cbd2741a549e4f673"
+    },
+    "review/index.html": {
+      "size": 1537297,
+      "sha256": "748231fe812f454d2804ab2b985f18b8b526c94f0a42c00beafc9c1ce9ec8528"
+    },
+    "rework/index.html": {
+      "size": 32479,
+      "sha256": "7bc67434db7e189139a7e45ec1b44ff2bd988124907455cf5c14e5cde1be73ac"
+    },
+    "rework/voyagers.json": {
+      "size": 467754,
+      "sha256": "d2e112fa2636a3093420610e838bf8914d0355e9bc04a6a74892be53eb2c0da3"
+    },
+    "roadmap/index.html": {
+      "size": 20529,
+      "sha256": "24a18972088f37ed8fa6e3ac85c8a0bef618bc695a88979edb244605ef6e05e3"
+    },
+    "voyager-codex/index.html": {
+      "size": 3325969,
+      "sha256": "4d9c015706d7e10be096f0994be84ffce5b4940b0d92c1c8913d48a037615b75"
+    }
+  }
+}
