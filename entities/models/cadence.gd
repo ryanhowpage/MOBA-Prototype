@@ -3,10 +3,10 @@ extends ChampionModel
 ## Halcyon plating with a flared skirt of tuning fins, a crescent receiver
 ## crowning her head and a lyre-shaped antenna in her left hand whose glowing
 ## strings tremble as she works. Carrier-wave rings widen from the lyre on a
-## cast. Each spell has its own pose: a flick of the right hand that sends the
-## bouncing signal (Q), a sweeping strum across the strings (W), the lyre
-## thrust forward like a jammer to fire the static line (E), and the lyre
-## raised high over her head as she broadcasts (R).
+## cast. Each spell has its own pose: a whipping flick of the right hand that
+## sends the bouncing signal (Q), a dancing strum with a tapped foot (W), a
+## lunge with the lyre thrust out like a jammer to fire the static line (E),
+## and the lyre raised high as she arches back to broadcast (R).
 
 var _lyre: Node3D
 var _strings: Array[MeshInstance3D] = []
@@ -70,35 +70,70 @@ func _pose(_delta: float) -> void:
 	arm_l.rotation = Vector3(-1.2, 0, 0.35)
 	arm_r.rotation.x -= windup_blend * 1.0 + attack_kick * 0.3
 	_hand_mat.emission_energy_multiplier = 1.0 + windup_blend * 3.0 + attack_kick * 4.0
+	_lyre.rotation = Vector3(PI * 0.5, 0, 0)
 	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
+	var t := cast_t()
+	var env := cast_env()
 	var tremble := 0.2 + windup_blend + cast
 	var glow := 2.0
 	if cast > 0.0:
 		match cast_key:
 			"Q":
-				# Carrier: a quick flick of the right hand, the signal leaving it.
-				var flick := ease01(t * 5.0)
-				arm_r.rotation = Vector3(-1.3 * env, 0, -0.6 * (1.0 - flick) * env)
-				torso.rotation.y = -0.25 * flick * env
+				# Carrier: winds the right hand across her chest, then flicks
+				# it out wide to the right, the signal leaving it; shoulders
+				# and head whip after it, the lyre swung back for balance.
+				var flick := ease01((t - 0.04) / 0.1)
+				arm_r.rotation = Vector3(lerpf(-1.0, -1.45, flick) * env, lerpf(0.9, -0.5, flick) * env, lerpf(0.5, -0.9, flick) * env)
+				arm_l.rotation = Vector3(lerpf(-1.2, -0.3, flick * env), 0, lerpf(0.35, 0.8, flick * env))
+				torso.rotation.y = lerpf(0.3, -0.5, flick) * env
+				head.rotation.y = -0.45 * flick * env
+				leg_r.rotation.x -= 0.3 * flick * env
+				leg_l.rotation.x += 0.15 * flick * env
 			"W":
-				# Tempo: a sweeping strum across the strings.
-				arm_r.rotation = Vector3(-1.1 * env, 0, (-0.9 + 1.4 * ease01(t * 3.0)) * env)
-				torso.rotation.y = 0.2 * sin(t * PI) * env
+				# Uptempo: a dancing strum, the right hand sweeping across the
+				# strings while her shoulders sway against her hips and she
+				# taps the beat out with a raised left foot, the lyre tipped
+				# toward the strum.
+				var strum := ease01(t / 0.14)
+				var sway := sin(t * TAU * 1.5)
+				arm_r.rotation = Vector3(-1.0 * env, 0, (-1.1 + 1.6 * strum) * env)
+				arm_l.rotation = Vector3(-1.0, 0.35 * env, 0.25)
+				_lyre.rotation.z = -0.5 * strum * env
+				torso.rotation.y = 0.45 * sway * env
+				torso.rotation.z = 0.15 * sway * env
+				hips.rotation.y = -0.3 * sway * env
+				leg_l.rotation.z = 0.35 * strum * env
+				leg_l.rotation.x = -0.25 * strum * env
+				head.rotation.x = 0.2 * absf(sway) * env
 				tremble += 2.0 * env
 			"E":
-				# Static: the lyre thrust forward like a jammer.
-				arm_l.rotation = Vector3(-1.6 * env, 0, 0.1)
-				arm_r.rotation = Vector3(-1.4 * env, 0, -0.2)
-				hips.position.z = -0.05 * env
+				# Static: lunges into a jammer stance, the lyre thrust out
+				# ahead at arm's length with its strings facing the line,
+				# the right hand bracing the frame.
+				var thrust := ease01(t / 0.1)
+				arm_l.rotation = Vector3(lerpf(-1.2, -1.6, thrust * env), 0, lerpf(0.35, 0.05, thrust * env))
+				arm_r.rotation = Vector3(-1.4 * thrust * env, 0, -0.25 * thrust * env)
+				_lyre.rotation.x = PI * 0.5 - 1.3 * thrust * env
+				hips.position.y -= 0.04 * thrust * env
+				hips.position.z += 0.1 * thrust * env
+				torso.rotation.x += 0.3 * thrust * env
+				leg_l.rotation.x = -0.35 * thrust * env
+				leg_r.rotation.x = 0.35 * thrust * env
+				head.rotation.x = -0.25 * thrust * env
 				tremble += 3.0 * env
 			"R":
-				# Broadcast: the lyre raised high overhead, rising on her toes.
-				var lift := ease01(t * 2.0)
-				arm_l.rotation = Vector3(-2.9 * lift * env, 0, 0.2)
-				arm_r.rotation = Vector3(-2.4 * lift * env, 0, -0.4)
-				hips.position.y += 0.06 * env
+				# Open Channel: raises the lyre high overhead with both hands
+				# and arches back on her toes as she broadcasts, the lyre
+				# slowly turning to send in every direction.
+				var lift := ease01(t / 0.18)
+				arm_l.rotation = Vector3(-2.9 * lift * env, 0, lerpf(0.35, 0.15, lift))
+				arm_r.rotation = Vector3(-2.7 * lift * env, 0, -0.3 * lift * env)
+				_lyre.rotation.y = 1.2 * sin(t * PI) * env
+				hips.position.y += 0.07 * lift * env
+				torso.rotation.x -= 0.32 * lift * env
+				head.rotation.x = -0.45 * lift * env
+				leg_l.rotation.x = 0.12 * lift * env
+				leg_r.rotation.x = 0.12 * lift * env
 				glow += 4.0 * env
 				tremble += 2.0 * env
 	for i in _strings.size():
