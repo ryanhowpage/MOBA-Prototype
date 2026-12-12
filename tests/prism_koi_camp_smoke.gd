@@ -62,6 +62,38 @@ func _run() -> void:
 		check(Game.flat_dist(deep, Vector3.ZERO) >= span.x - 0.01, "clamp keeps the Koi off mid")
 		var far: Vector3 = site.clamp_swim_position(PrismKoiBrain.ALONG * side * 120.0, fish.radius)
 		check(side * far.dot(PrismKoiBrain.ALONG) <= span.y + 0.01, "clamp keeps the Koi off the side lane")
+	# Knocked past the dart leash while darting: it heads home, no per-frame flip.
+	var kside := signf(c.position.x)
+	fish.global_position = fish.home + PrismKoiBrain.ALONG * kside * 14.5
+	fish.brain.flee_until = Game.match_time + 1.9
+	var flips := 0
+	var last_dir: float = fish.brain.direction
+	var start_gap := absf((fish.global_position - fish.home).dot(PrismKoiBrain.ALONG))
+	for f in 12:
+		fish._think(0.05)
+		if fish.brain.direction != last_dir:
+			flips += 1
+			last_dir = fish.brain.direction
+		if fish.move_target != null:
+			fish._move_toward(fish.move_target, 0.05)
+	check(flips <= 1, "knocked past the leash, the dart doesn't ping-pong (flips %d)" % flips)
+	check(absf((fish.global_position - fish.home).dot(PrismKoiBrain.ALONG)) < start_gap - 1.0, "knocked past the leash, it darts back toward home")
+	fish.brain.flee_until = -1.0
+	# Knocked sideways out of the river: swims back, no snap.
+	var cross := Vector3(-PrismKoiBrain.ALONG.z, 0.0, PrismKoiBrain.ALONG.x)
+	fish.global_position = fish.home + cross * 7.5
+	var was := fish.global_position
+	fish._think(0.05)
+	fish._move_toward(fish.move_target, 0.05)
+	check(Game.flat_dist(was, fish.global_position) <= fish.move_speed * 0.05 + 0.01, "knocked out sideways, it swims back instead of snapping")
+	for f in 100:
+		fish._think(0.05)
+		if fish.move_target != null:
+			fish._move_toward(fish.move_target, 0.05)
+	check(Game.flat_dist(fish.global_position, c.clamp_swim_position(fish.global_position, fish.radius)) < 0.05, "and ends back inside the river")
+	fish.global_position = fish.home
+	fish.brain.last_hit = -INF
+	fish.brain.returning = false
 	# Long chase: hit every half second for 20 s; the Koi never leaves its leash
 	# or its swim range, and spends time catchable between darts.
 	var dart_time := 0.0

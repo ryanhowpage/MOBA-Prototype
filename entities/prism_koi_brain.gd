@@ -21,8 +21,7 @@ func damaged(m, _amount: float, source) -> void:
 	if last_hit < flee_until + FLEE_COOLDOWN:
 		return
 	direction = -1.0 if (m.global_position - source.global_position).dot(ALONG) < 0.0 else 1.0
-	if not _can_swim(m, m.global_position + ALONG * direction * 2.0):
-		direction *= -1.0
+	direction = _free_direction(m, direction)
 	flee_until = last_hit + 2.0
 	m.koi_flee_until = flee_until
 	Game.emit_fx("scout_scatter", m, m.global_position, {"point": m.global_position + ALONG * direction * 12.0})
@@ -32,16 +31,13 @@ func think(m, delta: float) -> bool:
 	m.attack_target = null
 	if Game.match_time < flee_until:
 		m.move_speed = FLEE_SPEED
-		var step: Vector3 = ALONG * direction * 2.0
-		if not _can_swim(m, m.global_position + step):
-			direction *= -1.0
-			step = -step
-		m.move_target = _swim_target(m, m.global_position + step)
+		direction = _free_direction(m, direction)
+		m.move_target = _swim_target(m, m.global_position + ALONG * direction * 2.0)
 		return true
 	m.move_speed = m.camp_data.move_speed
 	# Knocked or pulled out of its stretch of river: swim straight back in.
 	var inside := _swim_target(m, m.global_position)
-	if Game.flat_dist(inside, m.global_position) > 0.3:
+	if Game.flat_dist(inside, m.global_position) > 0.05:
 		m.move_target = inside
 		return true
 	if last_hit != -INF and Game.match_time - last_hit >= 8.0:
@@ -59,6 +55,16 @@ func think(m, delta: float) -> bool:
 		phase += delta * m.move_speed / 3.0
 		m.move_target = m.home + Vector3(cos(phase), 0.0, sin(phase)) * 3.0
 	return true
+
+
+## `dir` if a dart that way stays in bounds, else the other way if that one
+## does, else back toward home (knocked out past the leash or swim range).
+func _free_direction(m, dir: float) -> float:
+	if _can_swim(m, m.global_position + ALONG * dir * 2.0):
+		return dir
+	if _can_swim(m, m.global_position - ALONG * dir * 2.0):
+		return -dir
+	return 1.0 if (m.home - m.global_position).dot(ALONG) >= 0.0 else -1.0
 
 
 ## True while `p` is inside the Koi's swim range and its dart leash.
