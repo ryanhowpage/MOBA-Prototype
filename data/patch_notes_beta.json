@@ -86,7 +86,8 @@
 			"New: the shop has a category rail on the left. All shows every item with your recommended build on top; Attack, Ability, Defense and Utility show only those items, so a finished item is one click away instead of a long scroll. Search and the stat filters work inside a category.",
 			"New: Buy Next. The shop's footer button now buys the next item on your recommended build (or the part of it you can afford) instead of only selecting it, and a Buy Next button sits over your item grid whenever you are at your fountain or dead, so a quick trip home needs no shop window.",
 			"New: quick buy. Pin up to 3 items in the shop (Pin To Quick Buy). Whenever you can shop, their parts are bought for you in order as your gold allows, and the pins show over your item grid (left-click opens one in the shop, right-click unpins it). After you sell or undo, quick buy pauses until you leave the fountain, so it never buys back what you just sold.",
-			"Network protocol 112: update the game and the server together."
+			"Network protocol 112: update the game and the server together.",
+			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
