@@ -32,7 +32,7 @@ Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribut
 
 ## Items and recommended builds
 
-Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended purchases are listed in [the build data](../data/items/champion_builds.tres).
+Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended purchases are listed in [the build data](../../data/items/champion_builds.tres).
 
 ### Relay gate relics on DEV
 
@@ -41,11 +41,11 @@ Each relic grants stats at each tier alongside its effect. Hover over the equipp
 - **Phase Drive.** After five seconds out of combat with enemy Voyagers, your next attack or ability to hit one deals extra true damage equal to 5%, 7.5% or 11% of its maximum health, depending on tier. A kill or assist removes 30%, 40% or 50% of the time left on Q, W and E.
 - **Bastion Field.** Crowd-controlling an enemy Voyager or casting a heal, shield or buff on an ally grants you and allied Voyagers within 6 m both Kinetic and Energy Resist. The three tiers grant 15, 30 and 45 of each resist for 4, 4 and 6 seconds respectively. The effect can trigger once every 8 seconds.
 
-Each relic has a distinct visual and sound cue that other players can see and hear online. The [relic data](../data/relics/) lists all eight effects and their tier values.
+Each relic has a distinct visual and sound cue that other players can see and hear online. The [relic data](../../data/relics/) lists all eight effects and their tier values.
 
 ## Modes and objectives
 
-On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
+On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../../data/reactor_rules.tres)
 
 Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away along the river when hit (4.2 m/s), takes 30% less damage during its two-second dart, can't dart again for three seconds after one ends, and returns home to heal after eight seconds without damage. It stays in its river half: never more than 12 m from its spot and never into a lane or the brush by mid. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 
@@ -53,7 +53,7 @@ Offline games show a ring around each tower marking its attack range. In online 
 
 When a rebuilt tower becomes solid, living mobile units overlapping its footprint move clear immediately. Units undergoing knockback and Voyagers mid-dash or mid-jump finish their forced movement normally.
 
-Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../data/map)
+Regular camp XP depends on the camp. Scrap mites on Relay Prime and The Delta award 59 XP, Raider packs award 63, Scrap scouts award 45 and Drift jellies on The Spire award 65. [Camp data](../../data/map)
 
 Bots consider the nearby minion wave before trading and check tower coverage at the spot they would attack from. When a jungler decides whether to start or continue a clear, it considers incoming damage and visible enemy Voyagers. Injured bots also retreat from monsters that are attacking them.
 
