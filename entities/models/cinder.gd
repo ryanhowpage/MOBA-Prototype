@@ -69,7 +69,7 @@ func _build() -> void:
 	# Shin guards and thruster heels.
 	for leg in [leg_l, leg_r]:
 		part(box(0.14, 0.3, 0.06), mat_trim, Vector3(0, -0.62, 0.08), Vector3.ZERO, Vector3.ONE, leg)
-		part(cyl(0.04, 0.06, 0.1, 8), _heel_mat, Vector3(0, -0.93, -0.1), Vector3(-70, 0, 0), Vector3.ONE, leg)
+		part(cyl(0.04, 0.06, 0.1, 8), _heel_mat, Vector3(0, -0.91, -0.1), Vector3(-70, 0, 0), Vector3.ONE, leg)
 
 
 func on_attack() -> void:
@@ -105,7 +105,6 @@ func _pose(_delta: float) -> void:
 			torso.rotation.y += lerpf(0.6, -0.65, cut) * cock * w
 			hips.rotation.y += lerpf(0.2, -0.25, cut) * cock * w
 			leg_l.rotation.x -= 0.25 * cock * w
-			hips.position.y -= 0.03 * cock * w
 			blade += 6.0 * cut * w
 		"W":
 			# Flashover: she drops into a wide squat and flexes both arms out to

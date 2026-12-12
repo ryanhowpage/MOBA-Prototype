@@ -13,6 +13,9 @@ extends ChampionModel
 ##                    the suit bloating, head thrown back, shaking harder and
 ##                    harder with every vent roaring.
 
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.19
+
 var _plasma: Node3D
 var _ball: MeshInstance3D
 var _ball_mat: StandardMaterial3D
@@ -102,6 +105,8 @@ func _pose(delta: float) -> void:
 			_arm(arm_l, Vector3(-2.75, 0.0, -0.25), lift * w)
 			_arm(arm_r, Vector3(-2.75, 0.0, 0.25), lift * w)
 			_plasma.position = _plasma.position.lerp(Vector3(0, 1.3, 0.05), lift * w)
+			# Arched out in front of the helmet on the way up and down.
+			_plasma.position.z += sin(PI * lift * w) * 0.35
 			flat = lift * w
 			head.rotation.x -= 0.25 * lift * w
 			halo_s += 2.6 * lift * w
@@ -122,7 +127,7 @@ func _pose(delta: float) -> void:
 			torso.rotation.z += shake
 			head.rotation.x -= 0.5 * brace * w
 			torso.scale = Vector3.ONE * (1.0 + 0.15 * swell * w)
-			_plasma.position.z = lerpf(_plasma.position.z, 0.3, brace * w)
+			_plasma.position.z = lerpf(_plasma.position.z, 0.42, brace * w)
 			s += 1.6 * swell * w
 			halo_s += (3.0 * (1.0 - ease01((t - 0.12) / 0.3)) * swell + 0.5) * w
 			jet = brace * w
@@ -137,6 +142,37 @@ func _pose(delta: float) -> void:
 	for fl in _flames:
 		fl.visible = jet > 0.05
 		fl.scale = Vector3(1.0, maxf(jet, 0.05) * (1.0 + sin(time * 37.0) * 0.12), 1.0)
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (back when straight) until the sole's four corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
 
 
 ## Death: the plasma ball drifts up out of her hands, swells and pops, and

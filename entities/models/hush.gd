@@ -12,6 +12,9 @@ extends ChampionModel
 ##   R Dropout: a flying dive with both blades crossed in an X before her
 ##              face, back leg stretched out, after-images strung out behind.
 
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.11
+
 var _static: Array[MeshInstance3D] = []
 var _ghosts: Array[Node3D] = []
 var _cups: Array[Node3D] = []
@@ -152,6 +155,37 @@ func _pose(_delta: float) -> void:
 		_static[i].visible = on
 		_static[i].position = Vector3(sin(time * 13.0 + i * 2.1) * 0.08 * spread, 0.25 + i * 0.08, 0.12 + reach * (0.4 + i * 0.12))
 		_static[i].scale = Vector3(spread, 1.0, 1.0)
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (back when straight) until the sole's four corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
 
 
 ## Death: the earcups pop off the headset and drop, both blades slip from

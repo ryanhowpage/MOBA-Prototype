@@ -92,9 +92,10 @@ func _pose(_delta: float) -> void:
 			leg_l.rotation.z = 0.15 * brace * w
 			leg_r.rotation.z = -0.15 * brace * w
 			torso.rotation.y += 0.55 * brace * w
-			_arm(arm_r, Vector3(-1.45, 0.0, 0.75), brace * w)
+			_arm(arm_r, Vector3(-1.45, 0.0, 0.45), brace * w)
 			_arm(arm_l, Vector3(-1.2, 0.0, -0.55), brace * w)
-			_lid.rotation.y = -0.6 * brace * w
+			_lid.rotation.y = -0.4 * brace * w
+			_lid.position.y -= 0.12 * brace * w
 			head.rotation.x += 0.15 * brace * w
 			g += 0.3 * w
 			glow += 2.5 * w
@@ -112,6 +113,8 @@ func _pose(_delta: float) -> void:
 			leg_l.rotation.z = 0.15 * rise * w
 			leg_r.rotation.z = -0.15 * rise * w
 			_crystals.rotation.y = 0.4 * chop * w
+			# Tipped out from the head so the grown prisms clear it.
+			_crystals.rotation.z = -0.3 * chop * w
 			g += 1.4 * chop * w
 			glow += 5.0 * chop * w
 	_crystals.scale = Vector3.ONE * g
