@@ -4,9 +4,11 @@ extends ChampionModel
 ## seam, a tether-hook launcher strapped to the right forearm, and a frame of
 ## maneuvering jets on the back. Suit lights take the team color. The
 ## launcher's coil charges while an attack winds up and kicks on release.
-## Each spell has its own pose: a pointing call with the launcher (Q), a fist
-## raised as the jets flare gold (W), a beckoning two-arm pull (E) and a
-## braced, arms-down roar with the jets at full burn (R).
+## Each spell has its own hand-made pose: a step in, the launcher snapped out
+## firing the grapple head, a hand at the helmet calling the pet (Q); a
+## hunched crab flex with the jets blasting gold (W); one hand sweeping in to
+## the chest on a blue-jet hop back (E); and a wide braced roar, arms flung
+## down and back, shaking harder with the jets at full red burn (R).
 
 var _suit: StandardMaterial3D
 var _visor_mat: StandardMaterial3D
@@ -19,9 +21,7 @@ var _jets: Array = []
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "thrust", "W": "raise", "E": "pull:l", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	# Burnt-orange suit, matte and dented, with the team's glowing edge.
 	_suit = DarkRelay.hull_mat(Color(0.62, 0.36, 0.2))
@@ -90,65 +90,89 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-windup_blend * 1.4 - attack_kick * 0.3 + step * 0.3, 0, -0.06)
 	_coil_mat.emission_energy_multiplier = 1.0 + windup_blend * 4.0 + attack_kick * 6.0
 	_hook.position.y = -0.25 - attack_kick * 0.25
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
+	head.rotation.z = 0.0
 	var jet := 0.5 + move_blend * 0.5
 	var jet_color := Color(1.0, 0.7, 0.35)
 	var crack := 2.0
-	if cast > 0.0:
-		match cast_kind:
-			"pet_leap":
-				# Intercept Course: snaps the launcher arm out at the target,
-				# the other hand cupped at the helmet as he calls the pet in.
-				var point := ease01(t * 4.0)
-				arm_r.rotation = Vector3(-1.55 * point * env, 0, -0.05)
-				arm_l.rotation = Vector3(-2.4 * env, 0, 0.55 * env)
-				torso.rotation.y = -0.3 * point * env
-				_coil_mat.emission_energy_multiplier += 6.0 * env
-			"pet_frenzy":
-				# Solar Flare: a fist punched straight up, chest out, jets
-				# flaring gold.
-				var up := ease01(t * 3.0)
-				arm_l.rotation = Vector3(-2.9 * up * env, 0, 0.15)
-				torso.rotation.x -= 0.18 * up * env
-				jet += cast * 2.0
+	var crack_color := Color(1.0, 0.75, 0.45)
+	var jet_glow := 1.2
+	if cast_pulse > 0.0:
+		var t := cast_t()
+		var w := cast_env()
+		match cast_key:
+			"Q":
+				# Intercept Course: a step in and the launcher arm snaps out at
+				# the target, firing the grapple head down the line, the other
+				# hand at the helmet calling the pet in.
+				var point := ease01(t / 0.07)
+				_arm(arm_r, Vector3(-1.57, 0.0, 0.0), point * w)
+				_arm(arm_l, Vector3(-2.45, 0.0, 0.6), w)
+				torso.rotation.y -= 0.3 * point * w
+				leg_l.rotation.x -= 0.35 * point * w
+				leg_r.rotation.x += 0.25 * point * w
+				_hook.position.y = lerpf(_hook.position.y, -0.95, point * (1.0 - ease01((t - 0.3) / 0.3)) * w)
+				_coil_mat.emission_energy_multiplier += 6.0 * w
+				jet_glow += 2.0 * w
+			"W":
+				# Solar Flare: hunched into a crab flex, arms bowed out and
+				# down, head thrown up as the jets blast gold.
+				var flex := ease01(t / 0.1)
+				var shake := sin(time * 40.0) * 0.03 * flex
+				_arm(arm_l, Vector3(-0.45, 0.0, 0.95 + shake), flex * w)
+				_arm(arm_r, Vector3(-0.45, 0.0, -0.95 - shake), flex * w)
+				torso.rotation.x += 0.3 * flex * w
+				head.rotation.x -= 0.45 * flex * w
+				hips.position.y -= 0.08 * flex * w
+				leg_l.rotation.z = 0.12 * flex * w
+				leg_r.rotation.z = -0.12 * flex * w
+				jet += 2.2 * flex * w
 				jet_color = Color(1.0, 0.82, 0.25)
-			"pet_heel":
-				# Docking Burn: both arms reach out, then pull back to the chest
-				# in a beckoning sweep while the visor seam flashes blue.
-				var reach := 1.0 - ease01(t * 2.5)
-				arm_l.rotation = Vector3(-1.4 * reach * env - 0.3 * env, 0, 0.4 * (1.0 - reach) * env)
-				arm_r.rotation = Vector3(-1.4 * reach * env - 0.3 * env, 0, -0.4 * (1.0 - reach) * env)
-				torso.rotation.x -= 0.15 * (1.0 - reach) * env
+				jet_glow += 4.0 * w
+			"E":
+				# Docking Burn: the left hand sweeps from out wide back in to
+				# his chest as he pops back a hop on blue jets.
+				var sweep := ease01(t / 0.14)
+				var hop := sin(PI * clampf(t / 0.4, 0.0, 1.0))
+				_arm(arm_l, Vector3(lerpf(-1.3, -1.1, sweep), 0.0, lerpf(1.0, -0.55, sweep)), w)
+				_arm(arm_r, Vector3(0.35, 0.0, -0.3), w)
+				torso.rotation.y += lerpf(-0.3, 0.35, sweep) * w
+				torso.rotation.x -= 0.15 * hop * w
+				hips.position.y += 0.08 * hop * w
+				hips.position.z -= 0.06 * hop * w
+				jet += 1.2 * hop * w
 				jet_color = Color(0.45, 0.8, 1.0)
-				crack += 4.0 * env
-			"pet_grow":
+				crack += 4.0 * w
+				crack_color = Color(0.45, 0.8, 1.0)
+				jet_glow += 2.0 * w
+			"R":
 				# Red Giant: drops into a wide brace, arms flung down and back,
-				# and roars, jets at full burn and the visor crack glowing red.
-				var brace := ease01(t * 2.0)
-				arm_l.rotation = Vector3(0.7 * brace * env, 0, 0.7 * brace * env)
-				arm_r.rotation = Vector3(0.7 * brace * env, 0, -0.7 * brace * env)
-				hips.position.y -= 0.14 * env
-				leg_l.rotation.x = -0.3 * env
-				leg_r.rotation.x = 0.3 * env
-				head.rotation.x = -0.25 * brace * env
-				jet += cast * 3.0
+				# head thrown back in a roar that shakes harder as it goes;
+				# jets at full red burn and the visor crack glowing red.
+				var brace := ease01(t / 0.12)
+				var build := ease01((t - 0.1) / 0.7)
+				var shake := sin(time * 45.0) * (0.01 + 0.04 * build) * brace
+				_arm(arm_l, Vector3(0.75, 0.0, 0.75 + shake * 4.0), brace * w)
+				_arm(arm_r, Vector3(0.75, 0.0, -0.75 - shake * 4.0), brace * w)
+				hips.position.y -= (0.16 * brace + shake) * w
+				leg_l.rotation.x -= 0.35 * brace * w
+				leg_r.rotation.x += 0.35 * brace * w
+				leg_l.rotation.z = 0.15 * brace * w
+				leg_r.rotation.z = -0.15 * brace * w
+				torso.rotation.x -= 0.25 * brace * w
+				torso.rotation.z += shake * w
+				head.rotation.x -= (0.35 + 0.15 * build) * brace * w
+				jet += (2.0 + 1.5 * build) * brace * w
 				jet_color = Color(1.0, 0.3, 0.2)
-				crack += 5.0 * env
+				crack += (3.0 + 4.0 * build) * w
+				crack_color = Color(1.0, 0.3, 0.2)
+				jet_glow += 5.0 * w
 	for j in _jets:
 		j.scale = Vector3(1.0, jet, 1.0)
 	_jet_mat.albedo_color = jet_color
 	_jet_mat.emission = jet_color
-	_jet_mat.emission_energy_multiplier = 1.2 + cast * 4.0
+	_jet_mat.emission_energy_multiplier = jet_glow
 	_crack_mat.emission_energy_multiplier = crack + sin(time * 3.1) * 0.4
-	if cast_kind == "pet_grow" and cast > 0.0:
-		_crack_mat.emission = Color(1.0, 0.3, 0.2)
-	else:
-		_crack_mat.emission = Color(1.0, 0.75, 0.45)
+	_crack_mat.emission = crack_color
 	_hook.rotation.y += delta * (2.0 + windup_blend * 10.0)
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
-	elif cast <= 0.0:
-		head.rotation.z = 0.0
-		head.rotation.x = 0.0

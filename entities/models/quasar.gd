@@ -6,9 +6,17 @@ extends ChampionModel
 ## both hands. The core burns brighter with each Feed charge (passive_stacks)
 ## and flares white when full. While she channels her ultimate
 ## (beam_channel_left) she plants her feet, locks both gauntlets forward, the
-## jets stretch long and the rings spin hard. Each spell has its own move
-## (ability_anims): a thrust for Pulse, a summoning sweep for Lensing, a
-## vanish for Recoil and a power-up for Quasar.
+## jets stretch long and the rings spin hard. Each spell has its own
+## hand-made pose:
+##   Q Pulse: the right gauntlet punched straight out, left hand clamped on
+##            the wrist, the recoil rocking her back.
+##   W Lensing: both hands frame a circle before her face and the rings swing
+##              round in front of her as a lens.
+##   E Recoil: jerked backwards off her feet, arms flung forward, robe
+##             flaring, the core blinking out and back.
+##   R Quasar: braced low, both gauntlets thrust forward, the rings snap
+##             round in front of her chest as a barrel and the jet lance
+##             swings level along the beam.
 
 var _core: MeshInstance3D
 var _core_mat: StandardMaterial3D
@@ -18,10 +26,12 @@ var _jet_mat: StandardMaterial3D
 var _gaunt_mats: Array[StandardMaterial3D] = []
 var _robe: Node3D
 var _spin := 0.0
+## Where the rings and the jet lance hang behind the shoulders (torso space).
+const RING_AT := Vector3(0, 0.62, -0.22)
 
 
 func _build() -> void:
-	ability_anims = {"Q": "thrust:r", "W": "summon", "E": "vanish", "R": "power"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.98, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.56, "torso_d": 0.26, "head_r": 0.0, "arm_w": 0.1})
 	stride = 0.42
@@ -81,8 +91,12 @@ func _pose(delta: float) -> void:
 			full = maxi(c.data.passive.count, 1)
 	var fed := float(stacks) / float(full)
 	_spin += delta * (0.8 + fed * 0.8 + (6.0 if channel else 0.0) + cast_pulse * 3.0)
-	_rings[0].rotation.y = _spin
-	_rings[1].rotation.y = -_spin * 0.7
+	for k in _rings.size():
+		_rings[k].position = RING_AT
+		_rings[k].rotation = Vector3(deg_to_rad(80 + k * 20), _spin if k == 0 else -_spin * 0.7, deg_to_rad(-12 + k * 24))
+		_rings[k].scale = Vector3.ONE
+	_jets.position = RING_AT
+	_jets.rotation = Vector3.ZERO
 	_core.scale = Vector3.ONE * (1.0 + fed * 0.35 + windup_blend * 0.3 + cast_pulse * 0.6 + (0.4 if channel else 0.0))
 	_core_mat.emission_energy_multiplier = 3.0 + fed * 3.0 + (4.0 if stacks >= full else 0.0) + cast_pulse * 4.0
 	var jet := 1.0 + windup_blend * 0.3 + cast_pulse * 0.6 + (1.2 if channel else 0.0) + sin(time * 9.0) * 0.04
@@ -98,3 +112,77 @@ func _pose(delta: float) -> void:
 	else:
 		arm_l.rotation = Vector3(-0.35 - windup_blend * 0.9, 0, 0.3 - windup_blend * 0.2)
 		arm_r.rotation = Vector3(-0.35 - windup_blend * 1.1 + attack_kick * 0.3, 0, -0.3 + windup_blend * 0.25)
+	if cast_pulse > 0.0:
+		_cast_pose()
+
+
+## The ability poses, over the walk, idle or channel stance.
+func _cast_pose() -> void:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Pulse: the right gauntlet punched straight out with the left
+			# hand clamped on its wrist; the recoil rocks her back a step.
+			var punch := ease01(t / 0.06)
+			var kick := punch * (1.0 - ease01((t - 0.12) / 0.3))
+			_arm(arm_r, Vector3(-1.57, 0.0, 0.1), punch * w)
+			_arm(arm_l, Vector3(-1.35, 0.0, -0.55), punch * w)
+			torso.rotation.x -= 0.18 * kick * w
+			torso.rotation.y += 0.25 * punch * w
+			head.rotation.x += 0.1 * w
+			_gaunt_mats[1].emission_energy_multiplier += 7.0 * kick * w
+			_core_mat.emission_energy_multiplier += 3.0 * kick * w
+		"W":
+			# Lensing: both hands frame a circle before her face, and the
+			# rings swing round in front of her, standing up as a lens.
+			var frame := ease01(t / 0.1)
+			_arm(arm_l, Vector3(-1.95, 0.0, -0.55), frame * w)
+			_arm(arm_r, Vector3(-1.95, 0.0, 0.55), frame * w)
+			head.rotation.x += 0.12 * frame * w
+			for k in _rings.size():
+				var r := _rings[k]
+				r.position = r.position.lerp(Vector3(0.0, 0.85, 0.55 + 0.1 * k), frame * w)
+				r.rotation.x = lerpf(r.rotation.x, PI * 0.5, frame * w)
+				r.rotation.z = lerpf(r.rotation.z, 0.0, frame * w)
+				r.scale = Vector3.ONE * (1.0 - (0.35 - 0.1 * k) * frame * w)
+			for gm in _gaunt_mats:
+				gm.emission_energy_multiplier += 3.0 * frame * w
+		"E":
+			# Recoil: jerked back off her feet as if the core kicked, arms
+			# flung forward, the robe flaring and the core blinking out.
+			var jerk := ease01(t / 0.06)
+			torso.rotation.x -= 0.4 * jerk * w
+			head.rotation.x += 0.3 * jerk * w
+			hips.position.y += 0.06 * jerk * w
+			hips.position.z -= 0.08 * jerk * w
+			_arm(arm_l, Vector3(-1.0, 0.0, 0.15), jerk * w)
+			_arm(arm_r, Vector3(-1.0, 0.0, -0.15), jerk * w)
+			_robe.rotation.x += 0.35 * jerk * w
+			var blink := 1.0 - sin(PI * clampf(t / 0.3, 0.0, 1.0))
+			_core.scale *= lerpf(1.0, 0.3 + 0.7 * blink, w)
+			_core_mat.emission_energy_multiplier *= lerpf(1.0, 0.15 + 0.85 * blink, w)
+		"R":
+			# Quasar: braced low, both gauntlets thrust forward; the rings
+			# snap round in front of her chest as a barrel and the jet lance
+			# swings level along the beam, shaking as it fires.
+			var lock := ease01(t / 0.12)
+			var tremor := sin(time * 40.0) * 0.02 * lock
+			hips.position.y -= 0.1 * lock * w
+			leg_l.rotation.x -= 0.3 * lock * w
+			leg_r.rotation.x += 0.3 * lock * w
+			torso.rotation.x += (-0.1 + tremor) * lock * w
+			_arm(arm_l, Vector3(-1.5 + tremor, 0.0, -0.2), lock * w)
+			_arm(arm_r, Vector3(-1.5 - tremor, 0.0, 0.2), lock * w)
+			for k in _rings.size():
+				var r := _rings[k]
+				r.position = r.position.lerp(Vector3(0.0, 0.5, 0.45 + 0.3 * k), lock * w)
+				r.rotation.x = lerpf(r.rotation.x, PI * 0.5, lock * w)
+				r.rotation.z = lerpf(r.rotation.z, 0.0, lock * w)
+				r.scale = Vector3.ONE * (1.0 - (0.45 - 0.25 * k) * lock * w)
+			_jets.position = _jets.position.lerp(Vector3(0.0, 0.5, 0.35), lock * w)
+			_jets.rotation.x = PI * 0.5 * lock * w
+			_jets.scale.y *= 1.0 + 0.8 * lock * w
+			for gm in _gaunt_mats:
+				gm.emission_energy_multiplier += 5.0 * lock * w
+			_core_mat.emission_energy_multiplier += 4.0 * lock * w

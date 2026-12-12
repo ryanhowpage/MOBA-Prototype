@@ -4,10 +4,12 @@ extends ChampionModel
 ## plates; no head, just a small blinding core hovering over the collar,
 ## wrapped in three tilted field-line rings that spin. Two magnetic poles jut
 ## from the core, and ring-shaped field emitters circle each wrist. Each spell
-## has its own pose: a straight-armed bolt down the field line (Q), both palms
-## shoving outward (W), a two-handed grab pulling back (E) and arms flung wide
-## as the rings race and the core swells (R). The emitters brighten while an
-## attack winds up.
+## has its own hand-made pose: a locked arm with the core darting down the line
+## and the rings snapping into one plane (Q); palms shoved out to the sides,
+## rings and coat plates blown wide (W); a grab and yank that drags the core
+## down into the collar (E); and a low cupped crouch where the core sinks
+## between the hands, swells and then crushes small and white (R). The
+## emitters brighten while an attack winds up.
 
 var _core: MeshInstance3D
 var _core_mat: StandardMaterial3D
@@ -16,12 +18,11 @@ var _field_tilts: Array[Node3D] = []
 var _emitters: Array = []
 var _emit_mat: StandardMaterial3D
 var _coat: Array = []
+var _ring_t := 0.0
 
 
 func _build() -> void:
-	# Body moves per ability (ChampionModel ability_anims) and the fall on death;
-	# _pose() adds this Voyager's own prop and glow work on top.
-	ability_anims = {"Q": "thrust:r", "W": "power", "E": "pull", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.52, "torso_d": 0.27, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.62})
 	stride = 0.45
@@ -67,59 +68,96 @@ func _build() -> void:
 		part(box(0.16, 0.04, 0.24), mat_tint, Vector3(0, -0.95, 0.05), Vector3.ZERO, Vector3.ONE, leg)
 
 
-func _pose(_delta: float) -> void:
+func _pose(delta: float) -> void:
 	pose_humanoid()
 	var ring_speed := 1.0
 	var glow := 5.0
-	head.position.y = 0.98 + sin(time * 2.0) * 0.03
+	var core_size := 1.0
+	var coat_flare := 0.0
+	head.position = Vector3(0, 0.98 + sin(time * 2.0) * 0.03, 0)
 	arm_l.rotation = Vector3(-0.5 - windup_blend * 0.8, 0, 0.45)
 	arm_r.rotation = Vector3(-0.5 - windup_blend * 0.8 - attack_kick * 0.4, 0, -0.45)
 	_emit_mat.emission_energy_multiplier = 1.2 + windup_blend * 4.0 + attack_kick * 5.0
-	var cast := cast_pulse
-	var t := 1.0 - cast
-	var env := ease01(cast * 2.5)
-	if cast > 0.0:
+	for i in _field_tilts.size():
+		_field_tilts[i].rotation = Vector3(0.5 + i * 1.0, i * 2.1, 0)
+		_field_tilts[i].scale = Vector3.ONE
+	if cast_pulse > 0.0:
+		var t := cast_t()
+		var w := cast_env()
 		match cast_key:
 			"Q":
-				# Field Line: a straight-armed bolt along the line.
-				arm_r.rotation = Vector3(-1.55 * env, 0, -0.05)
-				arm_l.rotation = Vector3(-0.3, 0, 0.6 * env)
-				torso.rotation.y = -0.3 * ease01(t * 4.0) * env
-				ring_speed = 3.0
-			"W":
-				# Repulse: both palms shove outward, rings flare.
-				var shove := ease01(t * 5.0)
-				arm_l.rotation = Vector3(-1.4 * env, 0, 0.9 * shove * env)
-				arm_r.rotation = Vector3(-1.4 * env, 0, -0.9 * shove * env)
+				# Field Line: the right arm locks straight out, left hand braced
+				# on the forearm; the core darts forward along the line and the
+				# three rings snap into one line facing the target.
+				var bolt := ease01(t / 0.06)
+				var dart := bolt * (1.0 - ease01((t - 0.15) / 0.35))
+				_arm(arm_r, Vector3(-1.57, 0.0, 0.05), bolt * w)
+				_arm(arm_l, Vector3(-1.3, 0.0, -0.6), bolt * w)
+				torso.rotation.y -= 0.25 * bolt * w
+				leg_r.rotation.x -= 0.3 * w
+				leg_l.rotation.x += 0.2 * w
+				head.position.z += 0.3 * dart * w
 				for f in _field_tilts:
-					f.scale = Vector3.ONE * (1.0 + 0.6 * env * shove)
-				glow += 3.0 * env
+					f.rotation = f.rotation.lerp(Vector3(PI * 0.5, 0.0, 0.0), bolt * w)
+				ring_speed = 4.0
+				_emit_mat.emission_energy_multiplier += 6.0 * dart * w
+			"W":
+				# Repulse: both palms shoved out to the sides, chest out; the
+				# rings blow wide and the coat plates flare.
+				var shove := ease01(t / 0.07)
+				_arm(arm_l, Vector3(-0.35, 0.0, 1.4), shove * w)
+				_arm(arm_r, Vector3(-0.35, 0.0, -1.4), shove * w)
+				torso.rotation.x -= 0.15 * shove * w
+				leg_l.rotation.z = 0.15 * shove * w
+				leg_r.rotation.z = -0.15 * shove * w
+				for f in _field_tilts:
+					f.scale = Vector3.ONE * (1.0 + 1.0 * shove * w)
+				coat_flare = 0.6 * shove * w
+				glow += 4.0 * w
 			"E":
-				# Attract: a two-handed grab pulled back to the chest.
-				var pull := ease01(t * 3.0)
-				arm_l.rotation = Vector3(-1.5 * env + pull * 0.9 * env, 0, 0.2)
-				arm_r.rotation = Vector3(-1.5 * env + pull * 0.9 * env, 0, -0.2)
-				torso.rotation.x -= 0.15 * pull * env
-				ring_speed = -2.5
+				# Attract: both hands reach out, clench and yank back to the
+				# chest; the core is dragged down into the collar and the rings
+				# cinch tight, spinning backwards.
+				var grab := ease01(t / 0.07)
+				var yank := ease01((t - 0.07) / 0.09)
+				var x := lerpf(-1.6, -0.6, yank)
+				_arm(arm_l, Vector3(x, 0.0, lerpf(0.25, -0.35, yank)), grab * w)
+				_arm(arm_r, Vector3(x, 0.0, lerpf(-0.25, 0.35, yank)), grab * w)
+				torso.rotation.x += lerpf(0.2, -0.15, yank) * w
+				head.position.y -= 0.18 * yank * w
+				for f in _field_tilts:
+					f.scale = Vector3.ONE * (1.0 - 0.4 * yank * w)
+				ring_speed = -3.0
 			"R":
-				# Neutron Core: arms flung wide, rings racing, the core swelling.
-				arm_l.rotation = Vector3(-0.4, 0, 2.2 * env)
-				arm_r.rotation = Vector3(-0.4, 0, -2.2 * env)
-				hips.position.y += 0.08 * env
+				# Neutron Core: crouches with both hands cupped low in front;
+				# the core sinks down between them and swells, then crushes
+				# smaller and whiter while the rings race wider round it.
+				var cup := ease01(t / 0.12)
+				var crush := ease01((t - 0.2) / 0.6)
+				var throb := sin(time * 30.0) * 0.05 * cup
+				hips.position.y -= 0.16 * cup * w
+				leg_l.rotation.x -= 0.35 * cup * w
+				leg_r.rotation.x += 0.3 * cup * w
+				leg_l.rotation.z = 0.12 * cup * w
+				leg_r.rotation.z = -0.12 * cup * w
+				torso.rotation.x += 0.3 * cup * w
+				_arm(arm_l, Vector3(-0.95, 0.0, -0.35), cup * w)
+				_arm(arm_r, Vector3(-0.95, 0.0, 0.35), cup * w)
+				head.position = head.position.lerp(Vector3(0.0, 0.2, 0.5), cup * w)
+				core_size = 1.0 + (0.9 - 1.3 * crush + throb) * cup * w
+				for f in _field_tilts:
+					f.scale = Vector3.ONE * (1.0 + (0.3 + 0.8 * crush) * cup * w)
 				ring_speed = 7.0
-				glow += 7.0 * env
-	if cast <= 0.0 or cast_key != "W":
-		for f in _field_tilts:
-			f.scale = Vector3.ONE
+				glow += (4.0 + 8.0 * crush) * w
+				coat_flare = 0.2 * cup * w
+	_ring_t += delta * ring_speed
 	for i in _fields.size():
-		_fields[i].rotation.y = time * (1.2 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0) * ring_speed
+		_fields[i].rotation.y = _ring_t * (1.2 + i * 0.5) * (1.0 if i % 2 == 0 else -1.0)
 	_core_mat.emission_energy_multiplier = glow
-	_core.scale = Vector3.ONE * (1.0 + sin(time * 14.0) * 0.06 + cast * 0.6)
-	# Coat plates swing with the stride.
+	_core.scale = Vector3.ONE * (1.0 + sin(time * 14.0) * 0.06) * core_size
+	# Coat plates swing with the stride (and flare on Repulse).
 	for c in _coat:
 		var plate: Node3D = c[0]
-		plate.rotation.x = -step * 0.25 * float(c[1]) + move_blend * 0.2 * float(c[1])
+		plate.rotation.x = (-step * 0.25 + move_blend * 0.2 - coat_flare) * float(c[1])
 	if stunned:
 		head.position.x = sin(time * 9.0) * 0.04
-	else:
-		head.position.x = 0.0
