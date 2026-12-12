@@ -66,7 +66,7 @@ func _pose(_delta: float) -> void:
 			var thrust := ease01(t / 0.09)
 			var heave := ease01((t - 0.32) / 0.2)
 			arot = arot.lerp(Vector3(lerpf(-1.57, 0.35, heave), 0.0, -0.05), thrust * w)
-			apos = apos.lerp(Vector3(-0.36, lerpf(0.5, 0.72, heave), lerpf(0.45, 0.15, heave)), thrust * w)
+			apos = apos.lerp(Vector3(-0.36, lerpf(0.5, 0.72, heave), lerpf(0.66, 0.15, heave)), thrust * w)
 			_arm(arm_r, Vector3(lerpf(-1.4, -0.5, heave), 0.0, -0.1), thrust * w)
 			_arm(arm_l, Vector3(lerpf(-1.4, -0.6, heave), 0.0, -0.45), thrust * w)
 			torso.rotation.x += (0.2 * thrust * (1.0 - heave) - 0.3 * heave) * w
