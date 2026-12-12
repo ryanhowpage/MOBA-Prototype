@@ -132,7 +132,7 @@ func run() error {
 	if e != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !(u.Scheme == "https" || (*addr != "" && u.Scheme == "http")) {
 		return errors.New("invalid ACCOUNTS_PUBLIC_URL")
 	}
-	cfg := config{guildID: os.Getenv("DISCORD_GUILD_ID"), roleID: os.Getenv("DEV_TESTER_ROLE_ID"), dir: dir, publicURL: public, clientID: os.Getenv("DISCORD_CLIENT_ID"), admins: list(os.Getenv("ACCOUNTS_ADMIN_DISCORD_IDS")), servers: list(os.Getenv("ACCOUNTS_SERVER_IPS")), discordAPI: "https://discord.com/api", authorize: "https://discord.com/oauth2/authorize"}
+	cfg := config{guildID: envOr("DISCORD_GUILD_ID", defaultGuildID), roleID: envOr("DEV_TESTER_ROLE_ID", defaultRoleID), dir: dir, publicURL: public, clientID: os.Getenv("DISCORD_CLIENT_ID"), admins: list(os.Getenv("ACCOUNTS_ADMIN_DISCORD_IDS")), servers: list(os.Getenv("ACCOUNTS_SERVER_IPS")), discordAPI: "https://discord.com/api", authorize: "https://discord.com/oauth2/authorize"}
 	s, e := openService(cfg)
 	if e != nil {
 		return e
@@ -221,4 +221,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	}
+}
+
+// Relay's Discord server and its DEV Tester role (public ids). Built in so a
+// box whose installed updater predates these env keys still gets them; the
+// env file can override both.
+const (
+	defaultGuildID = "1576311094090141737"
+	defaultRoleID  = "1577408817237336084"
+)
+
+func envOr(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
 }

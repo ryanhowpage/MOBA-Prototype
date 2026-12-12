@@ -186,7 +186,9 @@ func (s *service) refreshDev(ctx context.Context, hash string) error {
 	}
 	plain, err := s.tokenCipher.Open(nil, nil, token, []byte(id))
 	if err != nil {
-		return err
+		// An unreadable stored grant can't be refreshed: drop it so the
+		// player is asked to sign in again instead of failing the session.
+		return persist(nil, false)
 	}
 	grant, err := s.exchange(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {string(plain)}})
 	if errors.Is(err, invalidGrant) {

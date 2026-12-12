@@ -56,13 +56,18 @@ func TestDiscordRefresh(t *testing.T) {
 		hours       int
 		dev, reauth bool
 	}{
-		{"without", 5, true, false}, {"without", 7, false, false}, {"invalid", 7, false, true}, {"down", 47, true, false}, {"down", 49, false, false}, {"member-down", 7, true, false}, {"legacy", 1, false, true},
+		{"without", 5, true, false}, {"without", 7, false, false}, {"invalid", 7, false, true}, {"down", 47, true, false}, {"down", 49, false, false}, {"member-down", 7, true, false}, {"legacy", 1, false, true}, {"corrupt", 7, false, true},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			f := setup(t, true)
 			session := f.login()
 			if tc.kind == "legacy" {
 				if _, err := f.s.db.Exec("UPDATE accounts SET discord_scope='identify'"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.kind == "corrupt" {
+				if _, err := f.s.db.Exec("UPDATE accounts SET discord_refresh=X'00010203'"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -117,4 +122,15 @@ func TestIdentifyOnlyMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func TestDevChannelErrors(t *testing.T) {
+	f := setup(t, true)
+	f.roleCase.Store("member")
+	session := f.login()
+	expect(t, f.request("GET", "/v1/dev-channel", "", nil), 401)
+	f.s.mu.Lock()
+	f.s.betaCode = ""
+	f.s.mu.Unlock()
+	expect(t, f.request("GET", "/v1/dev-channel", session.JWT, nil), 503)
 }
