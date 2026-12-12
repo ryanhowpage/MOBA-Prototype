@@ -350,6 +350,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
+		return "No enemy in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
@@ -388,6 +390,9 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
+	why = StowawayKit.why_no_target(caster, a, point)
+	if why != "":
+		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
@@ -416,6 +421,10 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
+	if a.kind == "stow":
+		return StowawayKit.recast(caster, a, point)
+	if a.kind == "breakout":
+		return StowawayKit.burst(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -723,6 +732,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"siren_pulse", "red_light", "all_hands", "red_alert":
+			KlaxonKit.execute(caster, a, point, dir)
 		"midnight":
 			if caster.clocks == null:
 				caster.clocks = ClockMarks.new()
@@ -1413,10 +1424,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
+		"spanner_swing", "clutch", "lug_wrench", "redline":
+			TorqueKit.execute(caster, a, point, dir)
 		_ when a.brood_slot > 0 or a.kind == "brood_shift":
 			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
+		_ when StowawayKit.handles(a.kind):
+			StowawayKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):

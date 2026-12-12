@@ -2729,6 +2729,24 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
+			"siren_pulse":
+				if dist <= a.cast_range:
+					return champ.cast(k, enemy.global_position)
+			"red_light":
+				if champ.last_hit_taken_at > Game.match_time - 1.0 or (enemy.is_champion and enemy.taunt_by == champ):
+					return champ.cast(k, champ.global_position)
+			"all_hands":
+				if _ally_champions_near(champ.global_position, 8.0) > 0:
+					var carry = null
+					for e in Game.visible_enemies_of(champ.team):
+						if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range:
+							if carry == null or e.attack_damage + e.ability_power > carry.attack_damage + carry.ability_power:
+								carry = e
+					if carry != null:
+						return champ.cast(k, carry.global_position)
+			"red_alert":
+				if _enemy_champion_count_near(champ.global_position, a.radius) >= 2 and _ally_champions_near(champ.global_position, 8.0) > 0:
+					return champ.cast(k, champ.global_position)
 			"paint":
 				# Paint lands 1.25 s late: lead the target (recasts fire the
 				# next spots the same way while the window is open).
@@ -2743,6 +2761,23 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
+			"spanner_swing":
+				var aim = TorqueKit.swing_aim(champ, a)
+				if aim != null:
+					return champ.cast(k, aim)
+			"clutch":
+				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
+					return champ.cast(k, champ.global_position)
+			"lug_wrench":
+				var lowest = null
+				for unit in TorqueKit.targets(champ, champ.global_position, a.cast_range, true):
+					if unit.is_champion and (lowest == null or unit.hp < lowest.hp):
+						lowest = unit
+				if lowest != null:
+					return champ.cast(k, lowest.global_position)
+			"redline":
+				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
+					return champ.cast(k, champ.global_position)
 			"pod_spike":
 				if dist <= _cast_reach(k, a) + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
@@ -2775,6 +2810,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
+					return champ.cast(k, enemy.global_position)
+			"gut_hook":
+				if not StowawayKit.stowed(champ) and dist <= a.cast_range + enemy.radius - 0.1:
+					return champ.cast(k, enemy.global_position)
+			"stow":
+				# Ride the wave toward an enemy Voyager; hop to the minion closest
+				# to it. Leaving is Jump Ship's job (or the ride running out).
+				if enemy.is_champion and hp_ratio > 0.3:
+					var ride = StowawayKit.bot_carrier(champ, a, enemy)
+					if ride != null:
+						return champ.cast(k, ride.global_position)
+			"jump_ship":
+				# Pounce from a minion (or on foot when healthy) on an enemy Voyager.
+				if enemy.is_champion and dist <= StowawayKit.leap_range(champ, a) + enemy.radius - 0.2 \
+						and (StowawayKit.stowed(champ) or hp_ratio > 0.45) and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, enemy.global_position)
+			"breakout":
+				# Mark a hurt enemy Voyager near a wave, then burst when a minion is close to it.
+				if StowawayKit.mark_target(champ) != null:
+					var mt = StowawayKit.mark_target(champ)
+					if champ.stow_bursts_left > 0 and StowawayKit.burst_minion(champ, a, mt) != null and hp_ratio > 0.3:
+						return champ.cast(k, mt.global_position)
+				elif enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.6 and hp_ratio > 0.35 \
+						and StowawayKit.burst_minion(champ, a, enemy) != null:
 					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.

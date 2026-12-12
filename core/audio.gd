@@ -163,7 +163,11 @@ const SPELL_SOUNDS := {
 	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot",
 	# Payload and Drogue (their own <id>_q/w/e/r files play first).
 	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
+	"spanner_swing": "cast_area", "clutch": "cast_shield", "lug_wrench": "cast_hook", "redline": "cast_empower",
+	"siren_pulse": "cast_skillshot", "red_light": "cast_shield", "all_hands": "cast_dash", "red_alert": "cast_area",
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
+	# Stowaway (her own <id>_q/w/e/r files play first).
+	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).
 	"turn_the_tide": "cast_ally_shield", "tidebind": "cast_skillshot", "roche_limit": "cast_field",
 	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",
