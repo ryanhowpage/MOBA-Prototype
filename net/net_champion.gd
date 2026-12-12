@@ -677,7 +677,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
-		FxDirector.play(ev)
+		FxDirector.play(ev, true)  # The model already posed above.
 
 
 func use_active(index: int, target_point: Vector3) -> bool:

@@ -1116,11 +1116,10 @@ func _update_model(delta: float) -> void:
 	if puppet:
 		if _model_was_winding and not winding and not StrafeKit.owns(self):
 			model.on_attack()
-		if dashing and not _model_was_dashing:
-			# A dash with no cast playing (seen mid-dash, say) is a plain dash,
-			# not a replay of the last ability's pose.
-			if model.cast_pulse <= 0.0:
-				model.cast_key = ""
+		# A snapshot has no ability key. Only supply a fallback when idle,
+		# so it cannot restart a real cast that arrived before the dash.
+		if dashing and not _model_was_dashing and model.cast_pulse <= 0.0:
+			model.cast_key = ""
 			model.on_cast("dash")
 	_model_was_winding = winding
 	_model_was_dashing = dashing

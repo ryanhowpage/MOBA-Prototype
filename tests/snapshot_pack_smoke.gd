@@ -106,6 +106,9 @@ func _run() -> void:
 	# Whole private states are reliable (2-3 KB is over ENet's ~1.4 KB MTU) and
 	# carry a send number, so a whole one landing after a newer update is dropped.
 	var cfg: Dictionary = net.get_script().get_rpc_config()
+	var large := {"_seq": 22, "text": "x".repeat(DedicatedServer.PRIVATE_MTU)}
+	_check(net._private_needs_reliable(large) and not large.has("_whole"), "large deltas use reliable transport without becoming whole")
+	_check(not net._private_needs_reliable({"gold": 1}) and net._private_needs_reliable({"_whole": true}), "small deltas stay unreliable and whole states stay reliable")
 	var full_cfg: Dictionary = cfg.get(&"_private_full", cfg.get("_private_full", {}))
 	_check(not full_cfg.is_empty() and int(full_cfg.get("transfer_mode", -1)) == MultiplayerPeer.TRANSFER_MODE_RELIABLE,
 		"whole private states go over a reliable RPC (no unreliable packets above the MTU)")
@@ -125,3 +128,5 @@ func _run() -> void:
 	_check(seen.size() == 4 and seen[-1].gold == 900, "a changed-keys update older than an applied whole state is ignored")
 	net._private({"_seq": 21, "gold": 910})
 	_check(seen.size() == 5 and seen[4].gold == 910 and seen[4].items == [], "a newer changed-keys update still merges")
+	net._private_full(large)
+	_check(seen.size() == 6 and seen[-1].gold == 910 and seen[-1].text == large.text, "a reliable delta preserves unrelated keys")
