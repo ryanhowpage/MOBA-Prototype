@@ -10,6 +10,11 @@
 <details><summary>Import Teams</summary><label>Teams file<input type="file" id="file" accept=".json,application/json"></label>
 <label>Paste teams.json<textarea id="source"></textarea></label><button id="preview">Preview Teams</button><div id="importPreview"></div></details>
 <details><summary>Recent Activity</summary><ol id="audit"></ol></details><div class="actions"><button id="logout">Sign Out</button></div></div>
+<dialog id="integrity" aria-labelledby="reportTitle">
+<div class="bar"><h2 id="reportTitle">Integrity Report</h2><form method="dialog"><button>Close</button></form></div>
+<p id="reportGame" class="muted"></p>
+<p><strong>Review leads, not proof.</strong> Network batching and chance predictions can produce these patterns. A received order does not establish execution or misconduct.</p>
+<div id="reportBody" aria-live="polite"></div></dialog>
 <dialog id="dialog"><form id="action"><h2 id="heading"></h2><div id="fields"></div><p class="error" id="actionError" role="alert"></p>
 <div class="actions"><button id="submit">Confirm</button><button type="button" id="cancel">Cancel</button></div></form></dialog></main>
 <script>
@@ -40,6 +45,7 @@ function signedIn(on) {$("login").hidden=on;$("desk").hidden=!on}
 function clearSession() {
   generation++; key="";sessionStorage.removeItem("bracket-key");state={};names.clear();orderCache.clear();signatures.clear();
   for(const id of ["steps","rounds","matches","results","audit","eventName","importPreview","fields"]) $(id).replaceChildren();
+  $("integrity").close();$("reportBody").replaceChildren();$("reportGame").textContent="";
   $("source").value="";$("file").value="";$("dialog").close();signedIn(false);
 }
 async function api(path,payload) {
@@ -145,10 +151,53 @@ function matchCard(m) {
     card.append(el("p","In the lobby: Swap Sides "+(answers.swap_sides?"yes":"no")+", First Pick: "+teamName(answers.first_pick)));
   for(const entry of m.games||[]) {
     const game=typeof entry==="string"?entry:entry.key;
-    const row=el("div",null,"row");row.append(el("code",game),button("Void",()=>ask("Void Game",[el("p","Void "+game+" in "+match+"?")],()=>post("void",{match,game}))));card.append(row);
+    const row=el("div",null,"row");row.append(el("code",game),button("Integrity Report",()=>showReport(match,game)),button("Void",()=>ask("Void Game",[el("p","Void "+game+" in "+match+"?")],()=>post("void",{match,game}))));card.append(row);
   }
   return card;
 }
+function matchTime(seconds){
+  if(!Number.isFinite(seconds) || seconds<0)return "Time unavailable";
+  const n=Math.floor(seconds);
+  return [Math.floor(n/60),n%60].map(x=>String(x).padStart(2,"0")).join(":");
+}
+function seatReport(seat){
+  const block=el("details"), side=["Blue","Red","Green"][seat.team] || "Team "+(seat.team+1);
+  const labels={apm_burst:"Order Bursts",fogged_target:"Hidden Targets",fast_target:"Fast Targeting"};
+  const count=kind=>seat.findings[kind]?.count || 0;
+  const total=Object.keys(labels).reduce((n,k)=>n+count(k),0);
+  const who=side+" · Seat "+(seat.seat+1)+(seat.player?" · "+seat.player:"");
+  block.append(el("summary",who+" · "+total+(total===1?" lead":" leads")));
+  for(const [kind,label] of Object.entries(labels)){
+    const examples=seat.findings[kind]?.examples || [];
+    const limit=count(kind)>examples.length?" (showing "+examples.length+")":"";
+    block.append(el("h3",label+" · "+count(kind)+limit));
+    for(const e of examples){
+      const detail=kind==="apm_burst"?e.orders+" orders in "+e.window_ms+" ms":
+        "Target "+e.target_id+(kind==="fast_target"?" visible for "+e.visible_ms+" ms":"");
+      const line=el("div",null,"row");
+      line.append(el("code",matchTime(e.match_s)),el("span",e.order+" · "+detail));
+      block.append(line);
+    }
+  }
+  return block;
+}
+async function showReport(match,game){
+  const dialog=$("integrity"), body=$("reportBody"), loading=el("p","Loading report…");
+  $("reportGame").textContent=match+" · "+game;
+  body.replaceChildren(loading);
+  dialog.showModal();
+  try {
+    const report=await api("integrity/"+encodeURIComponent(game));
+    if(!dialog.open || !body.contains(loading))return;
+    const seats=report.seats.sort((a,b)=>a.team-b.team || a.seat-b.seat);
+    body.replaceChildren(...seats.map(seatReport));
+    if(!seats.length)body.append(el("p","No player orders were recorded."));
+    if(report.skipped_rows)body.prepend(el("p","Incomplete order records skipped: "+report.skipped_rows,"muted"));
+  } catch(e){
+    if(dialog.open && body.contains(loading))body.replaceChildren(el("p",e.message,"error"));
+  }
+}
+$("integrity").onclose=()=>{$("reportBody").replaceChildren();$("reportGame").textContent=""};
 function resultCard(r){
   const card=el("article");card.append(el("h3",r.file),el("p",r.status+(r.error?" · "+r.error:"")));
   card.append(button("Assign",()=>{

@@ -913,17 +913,23 @@ func _start_recording() -> void:
 		_share.recording_path = _rec.path
 
 
+## Orders stop at match end. Use the exact result key, even in a best-of series.
+func _finish_order_log(result_path := "") -> void:
+	if _orders == null:
+		return
+	var order_path := _orders.path
+	_orders.close()
+	_orders = null
+	var report_script := "res://net/tournament_integrity_report.gd"
+	if ResourceLoader.exists(report_script):
+		var report = load(report_script)
+		if report != null:
+			var seats: Array = _lobby_state(RECORDER_ID).seats if result_path != "" else []
+			report.write_report(order_path, result_path, seats)
+
+
 func _stop_recording() -> void:
-	if _orders != null:
-		var order_path := _orders.path
-		_orders.close()
-		_orders = null
-		# The report ships independently in tournament phase 3B.
-		var report_script := "res://net/tournament_integrity_report.gd"
-		if ResourceLoader.exists(report_script):
-			var report = load(report_script)
-			if report != null:
-				report.write_report(order_path)
+	_finish_order_log()
 	if _decisions != null:
 		_decisions.close()
 		_decisions = null
@@ -3407,6 +3413,7 @@ func _on_match_ended(team: int) -> void:
 	comp.resume_left = -1.0
 	Game.paused = false
 	var path := comp.write_result(result)
+	_finish_order_log(path if comp.event_match != "" else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
 		for side in report.teams:
