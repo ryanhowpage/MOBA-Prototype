@@ -148,7 +148,7 @@ func _pose(delta: float) -> void:
 				var quake := sin(time * 36.0) * 0.02 * slam
 				_arm(arm_l, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(0.15, -0.2, slam)), up * w)
 				_arm(arm_r, Vector3(lerpf(-2.8, -0.75, slam), 0.0, lerpf(-0.15, 0.2, slam)), up * w)
-				hips.position.y -= (0.05 * slam - quake) * w
+				hips.position.y -= ((0.05 * slam - quake) * w) * (1.0 - move_blend)
 				torso.rotation.x += (0.5 * slam - 0.2 * up * (1.0 - slam)) * w
 				leg_l.rotation.x -= 0.35 * slam * w
 				leg_r.rotation.x += 0.3 * slam * w

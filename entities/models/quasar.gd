@@ -168,7 +168,7 @@ func _cast_pose() -> void:
 			# swings level along the beam, shaking as it fires.
 			var lock := ease01(t / 0.12)
 			var tremor := sin(time * 40.0) * 0.02 * lock
-			hips.position.y -= 0.05 * lock * w
+			hips.position.y -= (0.05 * lock * w) * (1.0 - move_blend)
 			leg_l.rotation.x -= 0.3 * lock * w
 			leg_r.rotation.x += 0.3 * lock * w
 			torso.rotation.x += (-0.1 + tremor) * lock * w

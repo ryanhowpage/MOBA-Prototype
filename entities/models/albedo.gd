@@ -110,7 +110,7 @@ func _pose(delta: float) -> void:
 				# Mirror Plate: drops to a crouch and drives the shield's edge
 				# into the floor square in front; the panels wrap round him.
 				var plant := ease01(t / 0.1)
-				hips.position.y -= 0.05 * plant * w
+				hips.position.y -= (0.05 * plant * w) * (1.0 - move_blend)
 				leg_l.rotation.x -= 0.5 * plant * w
 				leg_r.rotation.x += 0.35 * plant * w
 				torso.rotation.x += 0.3 * plant * w
@@ -124,7 +124,7 @@ func _pose(delta: float) -> void:
 				var go := ease01(t / 0.08)
 				torso.rotation.x += 0.45 * go * w
 				torso.rotation.y += 0.35 * go * w
-				hips.position.y -= 0.05 * go * w
+				hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.75, go * w)
 				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.6, go * w)
 				_arm(arm_l, Vector3(-1.2, 0.6, 0.3), go * w)
@@ -139,7 +139,7 @@ func _pose(delta: float) -> void:
 				_arm(arm_l, Vector3(-2.9, 0.0, -0.2), up * w)
 				_shield.rotation = _shield.rotation.lerp(Vector3(1.33, 0.0, 0.0), up * w)
 				_arm(arm_r, Vector3(0.25, 0.0, -0.35), up * w)
-				hips.position.y -= 0.05 * brace * w
+				hips.position.y -= (0.05 * brace * w) * (1.0 - move_blend)
 				leg_l.rotation.z = 0.15 * brace * w
 				leg_r.rotation.z = -0.15 * brace * w
 				torso.rotation.x -= 0.1 * up * w

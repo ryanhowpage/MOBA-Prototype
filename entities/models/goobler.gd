@@ -32,10 +32,11 @@ func _build() -> void:
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.55, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.16, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.35
-	# Heavy mag boots and ribbed joints in the dark undersuit.
+	# Heavy mag boots (soles resting on the floor) and ribbed joints in the
+	# dark undersuit.
 	for leg in [leg_l, leg_r]:
-		part(box(0.24, 0.18, 0.34), mat_trim, Vector3(0, -0.84, 0.05), Vector3.ZERO, Vector3.ONE, leg)
-		part(box(0.25, 0.03, 0.35), mat_team, Vector3(0, -0.93, 0.05), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.24, 0.18, 0.34), mat_trim, Vector3(0, -0.795, 0.05), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.25, 0.03, 0.35), mat_team, Vector3(0, -0.885, 0.05), Vector3.ZERO, Vector3.ONE, leg)
 		part(torus(0.09, 0.12, 12), mat_trim, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3(1, 0.6, 1), leg)
 	for arm in [arm_l, arm_r]:
 		part(torus(0.07, 0.1, 12), mat_trim, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3(1, 0.6, 1), arm)
@@ -122,7 +123,7 @@ func _pose(delta: float) -> void:
 				_arm(arm_r, Vector3(-0.45, 0.0, -0.95 - shake), flex * w)
 				torso.rotation.x += 0.3 * flex * w
 				head.rotation.x -= 0.45 * flex * w
-				hips.position.y -= 0.03 * flex * w
+				hips.position.y -= (0.03 * flex * w) * (1.0 - move_blend)
 				leg_l.rotation.z = 0.12 * flex * w
 				leg_r.rotation.z = -0.12 * flex * w
 				jet += 2.2 * flex * w
@@ -153,7 +154,7 @@ func _pose(delta: float) -> void:
 				var shake := sin(time * 45.0) * (0.01 + 0.04 * build) * brace
 				_arm(arm_l, Vector3(0.75, 0.0, 0.75 + shake * 4.0), brace * w)
 				_arm(arm_r, Vector3(0.75, 0.0, -0.75 - shake * 4.0), brace * w)
-				hips.position.y += (absf(shake) * 0.5 - 0.05 * brace) * w
+				hips.position.y += (absf(shake) * 0.5 - 0.05 * brace * (1.0 - move_blend)) * w
 				leg_l.rotation.x -= 0.35 * brace * w
 				leg_r.rotation.x += 0.35 * brace * w
 				leg_l.rotation.z = 0.15 * brace * w
