@@ -27,6 +27,47 @@ var _f: FileAccess = null
 var _t0 := 0
 var _chunk: Array = []
 var _chunk_at := 0.0
+# Only tournament recordings carry optional seek checkpoints. Older readers
+# ignore extra chunk keys. Keep offsets in memory, not a second match copy.
+var _timeline: RefereeTimeline
+var _seed := {}
+var _starts := PackedFloat64Array()
+var _offsets := PackedInt64Array()
+var duration := 0.0
+
+
+func enable_seeking() -> void:
+	_timeline = RefereeTimeline.new()
+	_seed = _timeline.checkpoint()
+
+
+func chunk_at(seconds: float) -> PackedByteArray:
+	if _timeline == null or _f == null or not is_finite(seconds) or seconds < 0 or seconds > duration:
+		return PackedByteArray()
+	var block: Dictionary
+	if seconds >= _chunk_at and not _chunk.is_empty():
+		# A referee can inspect even the first few seconds without flushing
+		# or moving the recorder's write cursor.
+		var raw := var_to_bytes(_chunk)
+		if raw.size() > RefereeTimeline.MAX_RAW:
+			return PackedByteArray()
+		block = {"size": raw.size(), "data": raw.compress(FileAccess.COMPRESSION_ZSTD),
+			"seed": _seed, "start": _chunk_at, "end": duration}
+	elif not _offsets.is_empty():
+		var i := maxi(0, _starts.bsearch(seconds, false) - 1)
+		var reader := FileAccess.open(path, FileAccess.READ)
+		if reader == null:
+			return PackedByteArray()
+		reader.seek(_offsets[i])
+		var stored = reader.get_var()
+		reader.close()
+		if not stored is Dictionary:
+			return PackedByteArray()
+		block = stored
+	else:
+		return PackedByteArray()
+	var packet := var_to_bytes(block)
+	return packet if packet.size() <= RefereeTimeline.MAX_PACKET else PackedByteArray()
 
 
 ## Opens a new file in `dir` and writes the header. False on failure.
@@ -51,6 +92,11 @@ func open(dir: String, header: Dictionary, port := 0) -> bool:
 	_f.store_var(FORMAT)
 	_f.store_var(header)
 	_f.flush()
+	_timeline = null
+	_seed = {}
+	_starts.clear()
+	_offsets.clear()
+	duration = 0.0
 	_t0 = Time.get_ticks_msec()
 	_chunk = []
 	_chunk_at = 0.0
@@ -61,7 +107,10 @@ func add(method: StringName, args: Array) -> void:
 	if _f == null:
 		return
 	var t := (Time.get_ticks_msec() - _t0) / 1000.0
+	duration = t
 	_chunk.append([t, String(method), args])
+	if _timeline != null:
+		_timeline.apply(_chunk.back())
 	count += 1
 	if t - _chunk_at >= CHUNK_SECONDS:
 		_write_chunk()
@@ -79,7 +128,13 @@ func _write_chunk() -> void:
 	if _chunk.is_empty() or _f == null:
 		return
 	var raw := var_to_bytes(_chunk)
-	_f.store_var({"size": raw.size(), "data": raw.compress(FileAccess.COMPRESSION_ZSTD)})
+	var block := {"size": raw.size(), "data": raw.compress(FileAccess.COMPRESSION_ZSTD)}
+	if _timeline != null:
+		_starts.append(_chunk_at)
+		_offsets.append(_f.get_position())
+		block.merge({"seed": _seed, "start": _chunk_at, "end": duration})
+		_seed = _timeline.checkpoint()
+	_f.store_var(block)
 	_f.flush()
 	_chunk = []
 

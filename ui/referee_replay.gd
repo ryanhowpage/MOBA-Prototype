@@ -12,11 +12,15 @@ var _capture := SubViewport.new()
 var _camera := Camera3D.new()
 var _history: Array[Dictionary] = []
 var _clip: Array[Dictionary] = []
+var _capture_generation := 0
 var _last_request := -SAMPLE_MS
 var _index := -1
 var _cursor_ms := 0.0
 var _playing := false
+var net: DedicatedServer
+var full_button: Button
 var replay_button := Button.new()
+var _full: RefereeMatchReplay
 var _panel := PanelContainer.new()
 var _picture := TextureRect.new()
 var _seek := HSlider.new()
@@ -42,6 +46,13 @@ func _ready() -> void:
 	add_child(replay_button)
 	replay_button.position.x = 16
 	replay_button.pressed.connect(open_clip)
+	if net != null:
+		full_button = Button.new()
+		full_button.text = "Match Replay"
+		add_child(full_button)
+		full_button.pressed.connect(open_match)
+		net.replay_reset.connect(_discard)
+		net.lobby_received.connect(_role_changed)
 	add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_panel.hide()
@@ -66,6 +77,29 @@ func _ready() -> void:
 	live.pressed.connect(close_clip)
 	resized.connect(_layout)
 	_layout()
+
+
+func _role_changed(info: Dictionary) -> void:
+	if not eligible(info, net.spectating, net.replaying):
+		_discard()
+
+
+func _discard() -> void:
+	_capture_generation += 1
+	_history.clear()
+	close_clip()
+	replay_button.disabled = true
+	if is_instance_valid(_full):
+		_full.close()
+
+
+func open_match() -> void:
+	if is_instance_valid(_full) or net == null or not eligible(net.lobby, net.spectating, net.replaying):
+		return
+	close_clip()
+	_full = RefereeMatchReplay.new()
+	_full.net = net
+	add_child(_full)
 
 
 func _layout() -> void:
@@ -95,7 +129,7 @@ func _process(delta: float) -> void:
 			_camera.environment = source.environment
 			_camera.attributes = source.attributes
 			_capture.render_target_update_mode = SubViewport.UPDATE_ONCE
-			RenderingServer.frame_post_draw.connect(_capture_frame.bind(stamp, Game.match_time), CONNECT_ONE_SHOT)
+			RenderingServer.frame_post_draw.connect(_capture_frame.bind(stamp, Game.match_time, _capture_generation), CONNECT_ONE_SHOT)
 	if _playing and not _clip.is_empty():
 		_cursor_ms = minf(_cursor_ms + delta * 1000.0, float(_clip.back().stamp))
 		_show_cursor()
@@ -104,8 +138,8 @@ func _process(delta: float) -> void:
 			_toggle.text = "Replay"
 
 
-func _capture_frame(stamp: int, seconds: float) -> void:
-	if not is_inside_tree() or is_queued_for_deletion():
+func _capture_frame(stamp: int, seconds: float, generation: int) -> void:
+	if generation != _capture_generation or not is_inside_tree() or is_queued_for_deletion():
 		return
 	var frame := _capture.get_texture().get_image()
 	if frame != null and not frame.is_empty():
@@ -130,6 +164,8 @@ func open_clip() -> void:
 	_playing = true
 	_toggle.text = "Pause"
 	replay_button.hide()
+	if full_button != null:
+		full_button.hide()
 	_panel.show()
 	_layout()
 	_show_cursor()
@@ -142,6 +178,8 @@ func close_clip() -> void:
 	_picture.texture = null
 	_panel.hide()
 	replay_button.show()
+	if full_button != null:
+		full_button.show()
 
 
 func _toggle_play() -> void:
