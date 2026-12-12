@@ -10,8 +10,8 @@ sync with DEV (`beta/nebula-touched`). Requested by Ryan on 2026-12-03.
 | Release Board | `board/` | Drag board. Uses `window.claude.use("db")` when present; in the app that is missing, so it falls back to localStorage (fine). |
 | Main, DEV And Roadmap | `roadmap/` | Static status page. |
 | Item Gold Ledger | `ledger/` | `const ITEMS=[...]` is built from `data/items/*.tres`. |
-| DEV Item Codex | `item-codex/` | Data in `<script id="data" type="application/json">`. |
-| DEV Voyager Codex | `voyager-codex/` | Same pattern. |
+| Voyager And Item Review | `review/` | Weekly review sheet (Ryan, 2026-12-12; replaces the Item and Voyager Codex tabs). Two tabs: every LIVE Voyager kit and item with editable numbers, verdicts, release timing and notes, changes since last week's LIVE highlighted, bot-sim win rates, played-with and played-against tables, item buyers and buy timing. Data in `<script id="data" type="application/json">`, rebuilt weekly by Claude. Edits use `db` on claude.ai and localStorage in the app. Send To Claude (kind `review`). |
+| Item and Voyager Codex | `item-codex/`, `voyager-codex/` | No longer tabs. Still generated, because the Item Rework sheet reads item icons from `item-codex/`. |
 | Voyager Changelist | `changelist/` | Every Voyager's changes from the LIVE and DEV patch notes, with buff / nerf / adjustment / rework counts. `changes.json` is rebuilt by `gen/changelist_data.py` on each build (needs full git history for LIVE marks and the git trail; falls back to the committed copy). |
 | Build Creator | `build-creator/` | Same pattern. Saves builds in localStorage. |
 | New Item Form | `new-item/` | Needs "Send To Claude" (below). |
