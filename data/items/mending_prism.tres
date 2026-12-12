@@ -13,4 +13,4 @@ cost = 400
 recipe = []
 identity = "Heal and shield power"
 description = "A prism that focuses repair light.\n\nHeal and shield power makes heals and shields you give other Voyagers stronger."
-heal_shield_power = 0.06
+heal_shield_power = 0.08
