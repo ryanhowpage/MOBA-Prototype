@@ -32,6 +32,9 @@ const MIDNIGHT_TIME := 1.3
 
 ## The halo ring and its two hand bones. The hands turn on rotation.z:
 ## 0 points straight up at twelve, more negative turns them clockwise.
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.13
+
 var halo: Node3D
 var halo_minute: Node3D
 var halo_hour: Node3D
@@ -306,6 +309,7 @@ func _pose(delta: float) -> void:
 				arm_l.rotation = arm_l.rotation.lerp(Vector3(0.4, 0, 0.25), mid)
 				torso.rotation.x += 0.12 * mid
 				hips.position.y -= 0.04 * mid
+				_plant_feet()
 	if _midnight > 0.0:
 		# Both arms rise straight up to twelve; the halo swells and its hands
 		# swing up to meet them over the delay, then it strikes.
@@ -346,3 +350,20 @@ func _death_extra(d: float) -> void:
 	var slow := pow(1.0 - ease01(d / 0.8), 2.0)
 	var beat := sin(time * TAU * maxf(slow, 0.05)) * 0.5 + 0.5
 	_core_mesh.scale = Vector3.ONE * (1.0 + 0.18 * beat * slow)
+
+
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
+func _leg_reach(leg: Node3D) -> float:
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

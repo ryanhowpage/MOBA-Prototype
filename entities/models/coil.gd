@@ -12,6 +12,9 @@ extends ChampionModel
 ##                        open into a wide X up on its toes, arc blazing.
 ## Death: the arc sputters out and the coil rings slide off the gauntlets.
 
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.18
+
 var _arc: MeshInstance3D
 var _arc_mat: StandardMaterial3D
 var _coil_mat: StandardMaterial3D
@@ -86,6 +89,8 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, -0.18)
 		torso.rotation.x += (lerpf(-0.25 * up, 0.55, down)) * env
 		hips.position.y -= 0.16 * down * env
+		leg_l.rotation.x -= 0.3 * down * env
+		leg_r.rotation.x += 0.25 * down * env
 	elif cast_pulse > 0.0 and cast_key == "E":
 		# Charged Fist: the right fist chambered back at the hip, the body
 		# wound away from the target, while the left gauntlet sweeps over
@@ -93,7 +98,9 @@ func _pose(_delta: float) -> void:
 		var wind := ease01(t / 0.07)
 		var sweep := ease01((t - 0.03) / 0.1)
 		_arm(arm_r, Vector3(0.55, 0.0, -0.35), wind * env)
-		_arm(arm_l, Vector3(lerpf(-1.3, -0.55, sweep), 0.0, lerpf(0.2, -0.75, sweep)), wind * env)
+		# The sweep stays in front of the chest so the big gauntlet never
+		# passes through the body.
+		_arm(arm_l, Vector3(lerpf(-1.3, -0.95, sweep), 0.0, lerpf(0.2, -0.3, sweep)), wind * env)
 		hand_r.rotation.y = TAU * 2.0 * ease01(t / 0.6) * env
 		torso.rotation.y += 0.5 * wind * env
 		torso.rotation.x += 0.12 * wind * env
@@ -107,8 +114,10 @@ func _pose(_delta: float) -> void:
 		var curl := ease01(t / 0.06) * (1.0 - ease01((t - 0.08) / 0.06))
 		var burst := ease01((t - 0.08) / 0.08)
 		var k := env
-		_arm(arm_l, Vector3(lerpf(-1.5, -2.45, burst), 0.0, lerpf(-0.75, 1.15, burst)), maxf(curl, burst) * k)
-		_arm(arm_r, Vector3(lerpf(-1.5, -2.45, burst), 0.0, lerpf(0.75, -1.15, burst)), maxf(curl, burst) * k)
+		# The curl crosses the forearms out in front of the chest, not
+		# through it.
+		_arm(arm_l, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(-0.35, 1.15, burst)), maxf(curl, burst) * k)
+		_arm(arm_r, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(0.35, -1.15, burst)), maxf(curl, burst) * k)
 		torso.rotation.x += (0.4 * curl - 0.32 * burst) * k
 		head.rotation.x += (0.35 * curl - 0.45 * burst) * k
 		hips.position.y += (0.07 * burst - 0.1 * curl) * k
@@ -120,7 +129,7 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation.z += clap * 0.45
 		arm_l.rotation.x -= clap * 0.5
 		arm_r.rotation.x -= clap * 0.5
-	if cast_pulse > 0.0 and (cast_key == "E" or cast_key == "R"):
+	if cast_pulse > 0.0 and (cast_key == "W" or cast_key == "E" or cast_key == "R"):
 		_plant_feet()
 	_arc_mat.emission_energy_multiplier = 1.5 + (6.0 * cast_pulse if cast_key == "R" else 0.0) + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
@@ -157,5 +166,14 @@ func _plant_feet() -> void:
 	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
 
 
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
 func _leg_reach(leg: Node3D) -> float:
-	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

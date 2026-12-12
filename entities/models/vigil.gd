@@ -16,6 +16,9 @@ extends ChampionModel
 ##                     over her arm and every crack blazes.
 ## Death: the crystal fist cracks loose and the shield slips off her arm.
 
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.18
+
 var _crystal_mat: StandardMaterial3D
 var _crack_mat: StandardMaterial3D
 var _shield: Node3D
@@ -157,5 +160,14 @@ func _plant_feet() -> void:
 	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
 
 
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
 func _leg_reach(leg: Node3D) -> float:
-	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

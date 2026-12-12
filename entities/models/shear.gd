@@ -18,6 +18,9 @@ extends ChampionModel
 ## charge fills; on release Shear rams forward head down with the blade
 ## thrust straight ahead, held for as long as the charge runs.
 
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.13
+
 var _blade_mat: StandardMaterial3D
 var _sparks: Array[MeshInstance3D] = []
 var _mask: Node3D
@@ -106,11 +109,12 @@ func _pose(delta: float) -> void:
 				head.rotation.x -= 0.25 * go * w
 				heat = 3.0 * w
 				trail = 1.5 * w
-		_plant_feet()
 	if _rev > 0.0:
 		# Rev: crouch, twist the saw arm back and low, brace with the other.
 		var shake := sin(time * 95.0) * 0.04 * _rev_fill
 		hips.position.y -= 0.14 * _rev
+		leg_l.rotation.x -= 0.35 * _rev
+		leg_r.rotation.x += 0.3 * _rev
 		torso.rotation.x += 0.3 * _rev
 		torso.rotation.y += -0.45 * _rev
 		_arm(arm_r, Vector3(-0.2 + shake, 0.9 + shake, -0.35), _rev)
@@ -119,11 +123,16 @@ func _pose(delta: float) -> void:
 	if _ram > 0.0:
 		# Ram: head down, blade thrust straight ahead, other arm swept back.
 		hips.position.y -= 0.08 * _ram
+		leg_l.rotation.x -= 0.3 * _ram
+		leg_r.rotation.x += 0.35 * _ram
 		torso.rotation.x += 0.55 * _ram
 		torso.rotation.y += 0.15 * _ram
 		_arm(arm_r, Vector3(-1.75, 0.15, 0.0), _ram)
 		_arm(arm_l, Vector3(0.7, 0.0, 0.45), _ram)
 		heat = maxf(heat, 4.0 * _ram)
+	# Every cast, the Rev charge and the Ram keep the whole foot on the floor.
+	if cast_pulse > 0.0 or _rev > 0.0 or _ram > 0.0:
+		_plant_feet()
 	_blade_mat.emission_energy_multiplier = 1.8 + windup_blend * 2.5 + attack_kick * 3.0 + cast_pulse * 2.0 + heat
 	_blade_mat.emission = tint.lerp(Color.WHITE, clampf(heat / 4.0, 0.0, 1.0) * 0.6)
 	if not is_inside_tree():
@@ -181,5 +190,14 @@ func _plant_feet() -> void:
 	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
 
 
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
 func _leg_reach(leg: Node3D) -> float:
-	return hip_height * cos(leg.rotation.x) * cos(leg.rotation.z) - leg.position.y
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

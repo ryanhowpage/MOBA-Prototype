@@ -31,6 +31,9 @@ const BRASS := Color(0.62, 0.5, 0.26)
 const HONEY := Color("FFD27A")
 const DRONES := 4
 
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.12
+
 var _staff: Node3D
 var _lantern: Node3D
 var _lantern_mat: StandardMaterial3D
@@ -185,11 +188,13 @@ func _current_brood() -> int:
 
 
 func on_revive() -> void:
-	super.on_revive()
+	# Reset the drones before the base revive runs its first pose, so the
+	# revive frame already shows them back in their ring.
 	_scatter = 0.0
 	_drone_ring.visible = true
 	_eye_mat.emission_energy_multiplier = 2.2
 	_lantern_mat.emission_energy_multiplier = 2.4
+	super.on_revive()
 
 
 func _pose(delta: float) -> void:
@@ -235,7 +240,8 @@ func _pose(delta: float) -> void:
 		arm_l.rotation += Vector3(-0.9, 0.0, 0.9) * lift * w
 		torso.rotation.x += 0.35 * strike * w
 		torso.rotation.y += -0.3 * lift * w
-		hips.position.y -= 0.1 * strike * w
+		# Only a slight dip, so the robe hem stays above the floor.
+		hips.position.y -= 0.03 * strike * w
 		# The drones act out the brood's ultimate.
 		var go := ease01(t / 0.25) * w
 		match _brood:
@@ -255,6 +261,8 @@ func _pose(delta: float) -> void:
 		_pose_w()
 	elif cast_pulse > 0.0 and cast_key == "E":
 		_pose_e()
+	if cast_pulse > 0.0:
+		_plant_feet()
 	# Lantern sways under the crook; it flares on casts and brood changes.
 	_lantern.rotation.z = 0.25 * sin(time * 2.1) * (0.3 + run) - 0.3 * run
 	_lantern.rotation.x = 0.15 * sin(time * 1.7)
@@ -412,3 +420,20 @@ func _death_extra(d: float) -> void:
 	_eye_mat.emission_energy_multiplier = lerpf(2.2, 0.0, clampf(d / 1.0, 0.0, 1.0))
 	_lantern_mat.emission_energy_multiplier = lerpf(2.4, 0.1, clampf(d / 1.0, 0.0, 1.0))
 	_pose_drones(0.0)
+
+
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
+func _leg_reach(leg: Node3D) -> float:
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y
