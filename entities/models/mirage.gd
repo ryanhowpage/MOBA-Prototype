@@ -3,15 +3,15 @@ extends ChampionModel
 ## light legs, a lilac glass veil, a sash that streams behind her, a lantern
 ## of heat-light in her left hand, and two faint shimmer copies of her that
 ## drift at her sides. Each spell has its own hand-made pose:
-##   Q Heat Haze: lifts the lantern to her veil and pushes its heat out to
-##                the side toward the ally with an open palm; it flares.
+##   Q Heat Haze: swings the lantern in a rising arc across her body, low
+##                right to high left, her free hand at her veil; it flares.
 ##   W Double: sways off to one side as a copy peels away from where she
 ##             stood, the lantern held out after it.
 ##   E Heat Fade: ducks into a forward sprint start, one hand pulling the
 ##                hood down, lantern tucked in; she thins and the copies
 ##                fold into her.
-##   R Oasis: sinks to one knee and sets the lantern on the ground ahead,
-##            the free arm thrown up to the sky; the copies rise and circle.
+##   R Oasis: feet wide, head bowed, both arms spread low, palms smoothing
+##            the heat out like water; the copies rise and circle.
 ## Death: the lantern slips from her hand and gutters on the floor, and the
 ## copies drift apart and fade.
 
@@ -92,15 +92,17 @@ func _pose(_delta: float) -> void:
 		var w := cast_env()
 		match cast_key:
 			"Q":
-				# Heat Haze: the lantern lifted to her veil, and the right
-				# palm pushes its heat out to the side toward the ally.
-				var lift_up := ease01(t / 0.06)
-				var push := ease01((t - 0.04) / 0.08)
-				_arm(arm_l, Vector3(-1.95, 0.0, -0.35), lift_up * w)
-				_arm(arm_r, Vector3(lerpf(-1.2, -1.45, push), 0.0, lerpf(0.4, -1.2, push)), lift_up * w)
-				torso.rotation.y -= 0.35 * push * w
-				torso.rotation.z += 0.08 * push * w
-				head.rotation.y -= 0.45 * push * w
+				# Heat Haze: the lantern swung in a rising arc across her
+				# body, from low by her right hip up high to her left, the
+				# body turning with it; the right hand drawn up to her veil.
+				var arc := ease01(t / 0.14)
+				var k := ease01(t / 0.05) * w
+				_arm(arm_l, Vector3(lerpf(-0.45, -2.3, arc), 0.0, lerpf(-0.55, 0.6, arc)), k)
+				_arm(arm_r, Vector3(-2.15, 0.0, 0.55), k)
+				torso.rotation.y += lerpf(-0.3, 0.4, arc) * k
+				hips.rotation.y += lerpf(-0.1, 0.2, arc) * k
+				head.rotation.x -= 0.3 * arc * k
+				hips.position.y += 0.05 * arc * k
 				flare = 5.0 * w
 			"W":
 				# Double: she sways off to the right as a copy peels away to
@@ -131,19 +133,19 @@ func _pose(_delta: float) -> void:
 				ghost_a = 0.35 * w + 0.22 * (1.0 - w)
 				veil = 3.0 * w
 			"R":
-				# Oasis: sinks to her right knee and sets the lantern down on
-				# the ground ahead, the right arm thrown up to the sky; the
-				# copies rise and circle her.
-				var kneel := ease01(t / 0.12)
-				var throw_up := ease01((t - 0.05) / 0.12)
-				leg_r.rotation.x += 1.05 * kneel * w
-				leg_l.rotation.x -= 0.95 * kneel * w
-				hips.position.y -= 0.36 * kneel * w
-				torso.rotation.x += 0.25 * kneel * w
-				_arm(arm_l, Vector3(-0.75, 0.0, 0.05), kneel * w)
-				_arm(arm_r, Vector3(-2.75, 0.0, -0.55), throw_up * w)
-				head.rotation.x -= 0.35 * throw_up * w
-				_lantern.rotation.x = 0.6 * kneel * w
+				# Oasis: feet set wide, head bowed, both arms spread low and
+				# palms down, smoothing the heat out over the sand like water
+				# while the copies rise and circle her.
+				var spread_out := ease01(t / 0.12)
+				var smooth := sin(clampf(t / 0.6, 0.0, 1.0) * PI) * 0.15
+				leg_l.rotation.z = 0.22 * spread_out * w
+				leg_r.rotation.z = -0.22 * spread_out * w
+				hips.position.y -= 0.1 * spread_out * w
+				torso.rotation.x += 0.1 * spread_out * w
+				head.rotation.x += 0.4 * spread_out * w
+				_arm(arm_l, Vector3(-0.45 - smooth, 0.0, 0.95), spread_out * w)
+				_arm(arm_r, Vector3(-0.45 - smooth, 0.0, -0.95), spread_out * w)
+				_lantern.rotation.x = 0.3 * spread_out * w
 				flare = 6.0 * w
 				lift = 0.45 * w
 				circle = true

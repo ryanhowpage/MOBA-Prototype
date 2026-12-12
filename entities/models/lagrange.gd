@@ -12,9 +12,9 @@ extends ChampionModel
 ##   E Mooring Line: the right shoulder buoy fires out along the arm on a
 ##                   glowing line, then both gauntlets haul it back in while
 ##                   leaning back on the heels.
-##   R Transfer Orbit: drops into a launch crouch with the arms swept back,
-##                     the solar fins snapping fully open and the gyro tipped
-##                     up spinning hard, head up at the destination.
+##   R Transfer Orbit: stretches up tall like a rocket on the pad, on the
+##                     toes with both arms straight up together, the solar
+##                     fins snapping fully open and the gyro spinning hard.
 ## Death: the gyro wobbles, slows and slumps down round the waist, and the
 ## fins fold flat.
 
@@ -171,18 +171,19 @@ func _pose(delta: float) -> void:
 				_line.position = Vector3(0.0, -ARM_LEN - span * 0.5, 0.0)
 				_line.scale = Vector3(1.0, span, 1.0)
 		"R":
-			# Transfer Orbit: drops into a launch crouch with the arms swept
-			# back, the fins snap fully open and the gyro tips up, spinning
-			# hard; head up at where it's going.
+			# Transfer Orbit: stretches up tall like a rocket on the pad,
+			# up on the toes with both arms pressed straight up together
+			# over the head and the back arched; the fins snap fully open
+			# and the gyro tips up, spinning hard.
 			var crouch := ease01(t / 0.08)
 			var snap_open := ease01(t / 0.12)
-			_arm(arm_l, Vector3(0.75, 0.0, 0.55), crouch * w)
-			_arm(arm_r, Vector3(0.75, 0.0, -0.55), crouch * w)
-			leg_l.rotation.x -= 0.42 * crouch * w
-			leg_r.rotation.x += 0.38 * crouch * w
-			hips.position.y -= 0.12 * crouch * w
-			torso.rotation.x += 0.32 * crouch * w
-			head.rotation.x -= 0.55 * crouch * w
+			_arm(arm_l, Vector3(-3.0, 0.0, -0.12), crouch * w)
+			_arm(arm_r, Vector3(-3.0, 0.0, 0.12), crouch * w)
+			hips.position.y += 0.06 * crouch * w
+			torso.rotation.x -= 0.22 * crouch * w
+			head.rotation.x -= 0.4 * crouch * w
+			leg_l.rotation.x += 0.1 * crouch * w
+			leg_r.rotation.x += 0.1 * crouch * w
 			for i in _fins.size():
 				var s := -1.0 if i == 0 else 1.0
 				_fins[i].rotation_degrees = _fins[i].rotation_degrees.lerp(Vector3(-40, 0, 85 * s), snap_open * w)
