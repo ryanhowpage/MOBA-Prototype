@@ -45,15 +45,10 @@ var _nodes := PackedVector2Array()
 ## row-major.
 var _dist := PackedFloat32Array()
 
-## Waypoints and their distances from earlier builds with the same walls,
-## rocks and bounds (input hash -> [nodes, dist]). Working them out is the
-## slowest part of building a map (well over a second on Relay Prime, about
-## 8 s on the 1-vCPU DEV server, which froze the server long enough for
-## clients to time out at match start). The server builds the same map
-## every match, so after the first build (or ServerMain's warm-up at boot)
-## this is instant. Kept for the few maps there are; never invalid, since
-## the key covers every input.
+## Share the baked graph across matches. The bake/check scene bypasses
+## disk reads so it always compares against the actual pathfinding code.
 static var _graph_cache := {}
+static var _rebuild_graphs := false
 const GRAPH_CACHE_MAX := 8
 
 
@@ -82,15 +77,23 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 		_seg_boxes[k * 4 + 3] = maxf(sg.y, sg.w) + half
 	_grid = ShapeGrid.new(boxes)
 	var key := hash([segments, half, rocks, map_half, blocks, Game.map_bounds])
-	var hit: Array = _graph_cache.get(key, [])
-	if hit.is_empty():
-		_build_nodes(rocks, map_half)
+	var graph: LaneWallGraph = _graph_cache.get(key)
+	if graph == null:
+		if not _rebuild_graphs:
+			graph = LaneWallGraph.read(key)
+		if graph == null:
+			if not _rebuild_graphs:
+				push_warning("No valid wall graph for %s (%d). Building waypoints at runtime." % [Game.map_id, key])
+			_build_nodes(rocks, map_half)
+			graph = LaneWallGraph.new()
+			graph.input_hash = key
+			graph.nodes = _nodes
+			graph.dist = _dist
 		if _graph_cache.size() >= GRAPH_CACHE_MAX:
 			_graph_cache.clear()
-		_graph_cache[key] = [_nodes, _dist]
-	else:
-		_nodes = hit[0]
-		_dist = hit[1]
+		_graph_cache[key] = graph
+	_nodes = graph.nodes
+	_dist = graph.dist
 
 
 func is_empty() -> bool:
@@ -304,7 +307,7 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 				break
 		if not dup:
 			_nodes.append(p)
-	# All-pairs shortest distances (Floyd-Warshall; a few dozen waypoints).
+	# All-pairs shortest distances (Floyd-Warshall).
 	var n := _nodes.size()
 	_dist.resize(n * n)
 	for i in n:
