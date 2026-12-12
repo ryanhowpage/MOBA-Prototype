@@ -4,7 +4,46 @@ extends CanvasLayer
 ## render while its match subtree is disabled during construction.
 
 const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
-const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader")]
+const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
+	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
+	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader")]
+## Every StandardMaterial3D feature mix that effects, health bars and markers
+## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).
+## Godot compiles one shader per mix the first time it is drawn, which made
+## the first cast of an effect hitch mid-match; drawing each once here moves
+## that to the loading screen. Shaders in shipped resources are baked at
+## export instead. "tex" = has an albedo texture. Add a row when new code
+## builds a material with a new mix of these flags.
+const MAT_MIXES := [
+	{"unshaded": true},
+	{"unshaded": true, "alpha": true},
+	{"unshaded": true, "alpha": true, "tex": true},
+	{"unshaded": true, "alpha": true, "add": true},
+	{"unshaded": true, "alpha": true, "add": true, "tex": true},
+	{"unshaded": true, "alpha": true, "add": true, "tex": true, "billboard": BaseMaterial3D.BILLBOARD_ENABLED},
+	{"unshaded": true, "alpha": true, "add": true, "tex": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true},
+	{"unshaded": true, "alpha": true, "add": true, "cull": BaseMaterial3D.CULL_DISABLED},
+	{"unshaded": true, "alpha": true, "add": true, "cull": BaseMaterial3D.CULL_DISABLED, "vcol": true},
+	{"unshaded": true, "alpha": true, "add": true, "cull": BaseMaterial3D.CULL_DISABLED, "tex": true},
+	{"unshaded": true, "alpha": true, "add": true, "cull": BaseMaterial3D.CULL_DISABLED, "tex": true, "emission": true},
+	{"unshaded": true, "alpha": true, "add": true, "cull": BaseMaterial3D.CULL_FRONT},
+	{"unshaded": true, "alpha": true, "cull": BaseMaterial3D.CULL_DISABLED},
+	{"unshaded": true, "alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "vcol": true},
+	{"unshaded": true, "alpha": true, "no_depth": true},
+	{"unshaded": true, "alpha": true, "no_depth": true, "billboard": BaseMaterial3D.BILLBOARD_ENABLED},
+	{"unshaded": true, "emission": true},
+	{"cull": BaseMaterial3D.CULL_FRONT, "emission": true},
+	{"alpha_prepass": true},
+	{"unshaded": true, "alpha": true, "add": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true},
+	{"unshaded": true, "alpha": true, "tex": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true},
+	{"unshaded": true, "alpha": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "vcol": true, "emission": true},
+	{"unshaded": true, "alpha": true, "emission": true},
+	{"unshaded": true, "alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
+	{"emission": true},
+	{"alpha": true, "emission": true},
+	{"alpha": true, "cull": BaseMaterial3D.CULL_DISABLED, "emission": true},
+	{"cull": BaseMaterial3D.CULL_DISABLED},
+]
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
@@ -111,6 +150,11 @@ func warm(rows: Array) -> bool:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
 	vp.own_world_3d = true
+	# Match the game view's render settings so the warmed shaders are the
+	# same variants the match draws.
+	vp.msaa_3d = get_viewport().msaa_3d
+	vp.screen_space_aa = get_viewport().screen_space_aa
+	vp.use_hdr_2d = get_viewport().use_hdr_2d
 	add_child(vp)
 	var cam := Camera3D.new()
 	vp.add_child(cam)
@@ -129,17 +173,62 @@ func warm(rows: Array) -> bool:
 						return false
 					model.free()
 	for shader in FX:
-		var fx := MeshInstance3D.new()
-		fx.mesh = SphereMesh.new()
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		fx.material_override = mat
-		vp.add_child(fx)
+		_warm_mesh(vp, mat)
+	for mix in MAT_MIXES:
+		_warm_mesh(vp, mix_material(mix))
+	# Shaders built in code rather than loaded from visuals/shaders/.
+	for shader in [JammerModel._ring_shader(), BivouacFx.DomeFx._canvas_shader()]:
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		_warm_mesh(vp, mat)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not await step(95, "Preparing Effects"):
 		return false
 	vp.queue_free()
 	return await step(100, "Ready")
+
+## One material for a MAT_MIXES row (public so a smoke test can check it).
+static func mix_material(mix: Dictionary) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	if mix.get("unshaded", false):
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if mix.get("alpha", false):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if mix.get("alpha_prepass", false):
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	if mix.get("add", false):
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	if mix.has("cull"):
+		m.cull_mode = mix.cull
+	if mix.has("billboard"):
+		m.billboard_mode = mix.billboard
+		m.billboard_keep_scale = mix.billboard == BaseMaterial3D.BILLBOARD_PARTICLES
+	if mix.get("vcol", false):
+		m.vertex_color_use_as_albedo = true
+	if mix.get("no_depth", false):
+		m.no_depth_test = true
+	if mix.get("emission", false):
+		m.emission_enabled = true
+	if mix.get("tex", false):
+		var g := GradientTexture2D.new()
+		g.width = 4
+		g.height = 4
+		m.albedo_texture = g
+	return m
+
+
+static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
+	var fx := MeshInstance3D.new()
+	# A sphere shows front and back faces, so CULL_FRONT mixes draw too.
+	var sphere := SphereMesh.new()
+	sphere.radial_segments = 8
+	sphere.rings = 4
+	fx.mesh = sphere
+	fx.material_override = mat
+	vp.add_child(fx)
+
 
 ## A welcome may replace a lobby request before its resource is ready.
 ## One screen follows the latest destination; each requested resource is

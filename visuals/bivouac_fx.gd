@@ -848,7 +848,12 @@ class DomeFx extends Node3D:
 				st.add_vertex(v)
 		return st.commit()
 
+	## One shared Shader, so the loading screen's warm-up compiles the same one.
+	static var _canvas_cache: Shader
+
 	static func _canvas_shader() -> Shader:
+		if _canvas_cache != null:
+			return _canvas_cache
 		var s := Shader.new()
 		s.code = """
 shader_type spatial;
@@ -877,4 +882,5 @@ void fragment() {
 	ALPHA = clamp(0.16 + breathe + 0.5 * fres + 0.08 * damage, 0.0, 0.85) * fade;
 }
 """
+		_canvas_cache = s
 		return s
