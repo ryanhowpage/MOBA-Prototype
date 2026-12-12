@@ -635,10 +635,11 @@ func on_damaged(source = null, taken := 0.0) -> void:
 	if not champ.alive or champ.hp <= 0.0:
 		return
 	_on_damaged_more(source, taken)
-	if source != null and is_instance_valid(source) and source.is_champion and source.team != champ.team:
-		_stack_resists()
-	if source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != champ.team:
-		_start_shroud_heal()
+	if taken > 0.0 and is_instance_valid(source) and source.team != champ.team:
+		if source.is_champion:
+			_stack_resists()
+		if source.is_champion or source.is_pet:
+			_start_shroud_heal()
 	_check_grounding()
 	if _last_stand_cooldown > 0.0:
 		return

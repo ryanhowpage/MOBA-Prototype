@@ -201,6 +201,7 @@ func _think_common() -> bool:
 	# think. Checked first so a stasis can still save a bot that is recalling.
 	if not champ.dashing and not champ.at_fountain():
 		enemy = _pick_enemy()
+		_try_relic_active()
 		_try_item_actives(champ.hp / champ.max_hp)
 		_try_consumables()
 	# A hit can cancel the channel between two bot decisions.
@@ -2955,6 +2956,22 @@ func _lens_spot(target: Vector3) -> Vector3:
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var d1 := to.normalized().rotated(Vector3.UP, side * PI * 0.25)
 	return Game.clamp_to_map(c + d1 * to.dot(d1))
+
+
+func _try_relic_active() -> void:
+	var r: RelicData = champ.relic
+	if r == null or r.id != "gravity_anchor" or champ.relic_ready_at > Game.match_time:
+		return
+	if champ.is_recalling() or champ.is_channeling() or champ.beam_channel_left > 0.0:
+		return
+	if _needs_retreat(champ.hp / champ.max_hp):
+		return
+	for e in _visible_enemies():
+		if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable or e.cc_immune_time > 0.0:
+			continue
+		if Relics.anchor_pull_distance(champ, e) > 0.0:
+			Relics.use_active(champ)
+			return
 
 
 ## Uses item actives when their simple trigger is met. Returns true
