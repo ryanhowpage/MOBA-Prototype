@@ -4,8 +4,8 @@ extends ChampionModel
 ## pinpoint team-colored eye; a narrow visor slit and a crest of folded drone
 ## wings. Blades of drone shell on both forearms flick out while an attack
 ## winds up. Each spell has its own hand-made pose:
-##   Q Peck Swarm: a crouched "go" command, left hand on her knee, right arm
-##                 thrust straight at the target, the shells pushing off her.
+##   Q Peck Swarm: a falconer's release, the right arm flung up high and
+##                 whipped down to point at the target, the left swept back.
 ##   W Scatter: a sideways break, the body thrown over to her left, both arms
 ##              flung out flat to that side, every shell blown far off.
 ##   E Reform: curled tight into a crouch, arms wrapped in, head down, the
@@ -75,16 +75,17 @@ func _pose(_delta: float) -> void:
 	var eye := 2.0
 	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Peck Swarm: a crouched "go" command, left hand on her knee,
-			# right arm thrust straight at the target; the shells push off.
+			# Peck Swarm: a falconer's release, upright: the right arm flung
+			# up high, then whipped down to point at the target, the left arm
+			# swept back behind her; the shells push off.
 			var go := ease01(t / 0.08)
-			hips.position.y -= 0.07 * go * w
-			torso.rotation.x += 0.35 * go * w
-			head.rotation.x -= 0.25 * go * w
-			leg_l.rotation.x -= 0.4 * go * w
-			leg_r.rotation.x += 0.3 * go * w
-			_arm(arm_l, Vector3(-0.6, 0.0, -0.12), go * w)
-			_arm(arm_r, Vector3(-1.55, 0.15, 0.0), go * w)
+			var whip := ease01((t - 0.03) / 0.09)
+			torso.rotation.y += 0.3 * go * w
+			torso.rotation.x += 0.12 * whip * w
+			leg_r.rotation.x -= 0.25 * go * w
+			leg_l.rotation.x += 0.15 * go * w
+			_arm(arm_r, Vector3(lerpf(-2.7, -1.45, whip), 0.0, -0.1), go * w)
+			_arm(arm_l, Vector3(0.75, 0.0, 0.3), go * w)
 			lift = 0.1 * go * w
 			eye += 3.0 * w
 		"W":

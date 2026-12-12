@@ -14,8 +14,8 @@ extends ChampionModel
 ##                bow, the collar spinning up as the shards go.
 ##   E Glide: a skater's push-off, crouched, one leg pushed out wide to the
 ##            side, gauntlet swinging across, mitt back.
-##   R Heliopause: a deep sumo stance, both arms raised in a hoop overhead,
-##                 the tow-ring on her back swelling, collar whirling and the
+##   R Heliopause: a split stance, chest arched back, arms thrown out wide and
+##                 level, palms up, the tow-ring on her back swelling, collar whirling and the
 ##                 crest lifting.
 ## Her basic attack is a short flick of the gauntlet. Death: the collar spins
 ## down, the crest icicles snap off and drop and the chains swing loose.
@@ -139,18 +139,19 @@ func _pose(_delta: float) -> void:
 			_arm(arm_l, Vector3(0.85, 0.0, 0.4), push * w)
 			head.rotation.x = -0.35 * push * w
 		"R":
-			# Heliopause: a deep sumo stance, both arms raised in a hoop
-			# overhead, hands meeting; the tow-ring on her back swells, the
-			# collar whirls and the crest lifts.
+			# Heliopause: a split stance, chest arched back and both arms
+			# thrown out wide and level, palms up, pushing the edge of the
+			# system outward; the tow-ring on her back swells, the collar
+			# whirls and the crest lifts.
 			var sink := ease01(t / 0.12)
 			var grow := ease01(t / 0.6)
-			hips.position.y -= 0.09 * sink * w
-			leg_l.rotation.z = 0.38 * sink * w
-			leg_r.rotation.z = -0.38 * sink * w
-			torso.rotation.x -= 0.05 * sink * w
-			_arm(arm_l, Vector3(-2.85, 0.0, -0.45), sink * w)
-			_arm(arm_r, Vector3(-2.85, 0.0, 0.45), sink * w)
-			head.rotation.x = -0.3 * sink * w
+			hips.position.y -= 0.04 * sink * w
+			leg_l.rotation.x -= 0.32 * sink * w
+			leg_r.rotation.x += 0.26 * sink * w
+			torso.rotation.x -= 0.28 * sink * w
+			_arm(arm_l, Vector3(-0.35, 0.0, 1.45), sink * w)
+			_arm(arm_r, Vector3(-0.35, 0.0, -1.45), sink * w)
+			head.rotation.x = -0.4 * sink * w
 			collar_spin += 9.0 * w
 			crest_lift = 0.08 * w
 			ring_scale = 1.0 + (0.4 + 0.5 * grow) * sink * w
