@@ -4,7 +4,7 @@ extends ChampionModel
 ## along the container's edges and flash on a cast; attacks are a heavy
 ## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
 ## has its own hand-made pose, all built round the container: a head-down
-## sled-push drive (Q Heave); hunkered under it, fists on the straps (W
+## sled-push drive (Q Heave); hauling it up high behind his head, chest out (W
 ## Ballast Plating); dropping it on the deck behind him with a thud (E Dead
 ## Weight); and heaving it overhead, hurling it ahead and charging after it
 ## (R Jettison). On death the container slides off and tips over.
@@ -91,20 +91,19 @@ func _cast_pose() -> float:
 			_crate.position.z += 0.1 * go * w
 			return 1.0 + 3.0 * w
 		"W":
-			# Ballast Plating: hunkers down under the load, fists clamped on
-			# the straps at his chest, head ducked; the container sinks onto
-			# his shoulders and every load light flares.
+			# Ballast Plating: reaches both hands back over his shoulders,
+			# grips the container and hauls it up high behind his head,
+			# standing tall with his chest thrust out like armor; every load
+			# light flares.
 			var hunker := ease01(t / 0.1)
-			hips.position.y -= 0.06 * hunker * w
-			leg_l.rotation.x -= 0.3 * hunker * w
-			leg_r.rotation.x += 0.2 * hunker * w
-			leg_l.rotation.z = 0.12 * hunker * w
-			leg_r.rotation.z = -0.12 * hunker * w
-			torso.rotation.x += 0.35 * hunker * w
-			_arm(arm_l, Vector3(-1.0, 0.0, -0.7), hunker * w)
-			_arm(arm_r, Vector3(-1.0, 0.0, 0.7), hunker * w)
-			head.rotation.x += 0.3 * hunker * w
-			_crate.position = CRATE_AT.lerp(Vector3(0.0, 0.82, -0.38), hunker * w)
+			hips.position.y += 0.02 * hunker * w
+			leg_l.rotation.z = 0.1 * hunker * w
+			leg_r.rotation.z = -0.1 * hunker * w
+			torso.rotation.x -= 0.2 * hunker * w
+			_arm(arm_l, Vector3(-3.0, 0.0, 0.3), hunker * w)
+			_arm(arm_r, Vector3(-3.0, 0.0, -0.3), hunker * w)
+			head.rotation.x -= 0.15 * hunker * w
+			_crate.position = CRATE_AT.lerp(Vector3(0.0, 1.12, -0.46), hunker * w)
 			return 1.0 + 7.0 * hunker * w
 		"E":
 			# Dead Weight: squats and drops the container off his back onto
