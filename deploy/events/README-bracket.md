@@ -20,6 +20,7 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 | SPECTATOR_DELAY | 0 seconds |
 | BRACKET_ORIGINS | Comma- or whitespace-separated origins permitted to read the public JSON and JS feeds |
 | TEAMS_URL | Optional signup service teams.json URL |
+| BROADCAST_SUBTITLE | Optional line under the title on the stream standings page (the current stage is added after it) |
 
 ## Event day
 
@@ -28,7 +29,7 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 3. Use the decision list for base picks, tiebreaks, opponent choices and First Selection. Between games, apply the displayed side swap and first pick in the game lobby. Mark the match Live when it goes on stream.
 4. The service scans finished game files every five seconds. It matches team names even when sides have swapped. Remakes do not score. Check an unmatched result against the team names, then assign it to the correct match or ignore it. An unreadable file is retried for 60 seconds. Repair it before assigning, or enter the missing game manually.
 5. Use Void to undo a game before dependent matches start. Use Set Winner with a reason for a referee decision or forfeit. Recreate Lobby replaces a crashed live lobby’s credentials and preserves bracket results. If the lobby response was lost, retry the same action so the service can reconcile with the directory.
-6. The public bracket is at `/`. The broadcast feed is at `/event.js`. The referee API is the only feed that exposes lobby credentials.
+6. The public bracket is at `/`. The broadcast feed is at `/event.js`; the stream standings page (tools/broadcast/standings.html) reads it, so nobody edits standings by hand. The referee API is the only feed that exposes lobby credentials.
 
 Back up BRACKET_DATA privately. Its state.json contains lobby passwords and is replaced atomically. audit.jsonl records actions and ingested filenames. A corrupt state file prevents startup. Stop the service and restore a known-good backup before restarting.
 

@@ -822,7 +822,7 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 		else:
 			notice("Not connected: the playtest note wasn't sent.", Color(1.0, 0.6, 0.5))
 		return
-	details["Player"] = PlayerProfile.player_name()
+	details["Player"] = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if champ != null and is_instance_valid(champ):
 		details["Voyager"] = champ.data.display_name
 		details["Team"] = Game.team_name(champ.team)
@@ -843,7 +843,7 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 ## Online: this computer's copy of a note the server also saves, so it can be
 ## posted to Discord with what the client knows.
 func _save_note_copy(text: String, details: Dictionary, jpg: PackedByteArray, phase: String) -> void:
-	details["Player"] = PlayerProfile.player_name()
+	details["Player"] = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if champ != null and is_instance_valid(champ):
 		details["Voyager"] = champ.data.display_name
 		details["Team"] = Game.team_name(champ.team)
