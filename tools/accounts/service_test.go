@@ -25,29 +25,69 @@ import (
 )
 
 type fixture struct {
-	t           *testing.T
-	s           *service
-	h           http.Handler
-	time        time.Time
-	ip          int
-	discordID   atomic.Value
-	discordName string
+	t            *testing.T
+	s            *service
+	h            http.Handler
+	time         time.Time
+	ip           int
+	roleCase     atomic.Value
+	refreshCalls atomic.Int32
+	discordID    atomic.Value
+	discordName  string
 }
 
 func setup(t *testing.T, ready bool) *fixture {
 	t.Helper()
 	f := &fixture{t: t, time: time.Unix(1800000000, 0), discordName: "Sky Pilot"}
+	f.roleCase.Store("member")
 	f.discordID.Store("1234")
 	credential, access := randomToken(24), randomToken(24)
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/oauth2/token":
 			id, p, ok := r.BasicAuth()
-			if !ok || id != "fixture" || p != credential || r.Method != "POST" || r.FormValue("redirect_uri") != "https://accounts.example/auth/discord/callback" {
+			if !ok || id != "fixture" || p != credential || r.Method != "POST" {
 				http.Error(w, "invalid", 400)
 				return
 			}
-			respond(w, 200, map[string]string{"access_token": access})
+			refresh := "first"
+			if r.FormValue("grant_type") == "refresh_token" {
+				count := f.refreshCalls.Add(1)
+				if count == 1 && r.FormValue("refresh_token") != "first" || count > 1 && r.FormValue("refresh_token") != "rotated" {
+					http.Error(w, "bad refresh", 400)
+					return
+				}
+				switch f.roleCase.Load() {
+				case "invalid":
+					respond(w, 400, map[string]string{"error": "invalid_grant"})
+					return
+				case "down":
+					w.WriteHeader(503)
+					return
+				}
+				refresh = "rotated"
+			} else if r.FormValue("redirect_uri") != "https://accounts.example/auth/discord/callback" {
+				http.Error(w, "invalid redirect", 400)
+				return
+			}
+			respond(w, 200, map[string]string{"access_token": access, "refresh_token": refresh, "scope": discordScope})
+		case "/users/@me/guilds/111/member":
+			if r.Header.Get("Authorization") != "Bearer "+access {
+				w.WriteHeader(401)
+				return
+			}
+			roles := []string{"222"}
+			switch f.roleCase.Load() {
+			case "without":
+				roles = []string{}
+			case "absent":
+				w.WriteHeader(404)
+				return
+			case "member-down":
+				w.WriteHeader(503)
+				return
+			}
+			respond(w, 200, map[string][]string{"roles": roles})
 		case "/users/@me":
 			if r.Header.Get("Authorization") != "Bearer "+access {
 				w.WriteHeader(401)
@@ -59,7 +99,7 @@ func setup(t *testing.T, ready bool) *fixture {
 		}
 	}))
 	t.Cleanup(fake.Close)
-	cfg := config{dir: t.TempDir(), publicURL: "https://accounts.example", clientID: "fixture", discordAPI: fake.URL, authorize: fake.URL + "/authorize", admins: list("1234"), servers: list("127.0.0.1")}
+	cfg := config{guildID: "111", roleID: "222", dir: t.TempDir(), publicURL: "https://accounts.example", clientID: "fixture", discordAPI: fake.URL, authorize: fake.URL + "/authorize", admins: list("1234"), servers: list("127.0.0.1")}
 	var e error
 	f.s, e = openService(cfg)
 	if e != nil {
@@ -68,7 +108,7 @@ func setup(t *testing.T, ready bool) *fixture {
 	f.s.now = func() time.Time { return f.time }
 	t.Cleanup(func() { f.s.db.Close() })
 	if ready {
-		plain, _ := json.Marshal(map[string]string{"discord_client_secret": credential})
+		plain, _ := json.Marshal(map[string]string{"discord_client_secret": credential, "relay_beta_code": "fixture-code"})
 		cipher, e := box.SealAnonymous(nil, plain, &f.s.keys.boxPub, rand.Reader)
 		if e != nil {
 			t.Fatal(e)
@@ -122,7 +162,7 @@ func (f *fixture) handoff() (string, string) {
 	w := f.request("GET", "/auth/discord/start?"+q.Encode(), "", nil)
 	expect(f.t, w, 302)
 	u, e := url.Parse(w.Header().Get("Location"))
-	if e != nil || u.Query().Get("scope") != "identify" || u.Query().Get("state") == state {
+	if e != nil || u.Query().Get("scope") != discordScope || u.Query().Get("state") == state {
 		f.t.Fatal("OAuth request contract")
 	}
 	nonce := u.Query().Get("state")

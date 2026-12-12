@@ -14,14 +14,14 @@ import (
 )
 
 type adminRow struct {
-	ID, Name, Discord string
-	Until             int64
-	Reason            string
+	ID, Name, Discord, Override string
+	Until                       int64
+	Reason                      string
 }
 
 func (s *service) search(q string) ([]adminRow, error) {
 	q = "%" + q + "%"
-	rows, e := s.db.Query("SELECT id,display_name,discord_username,COALESCE(banned_until,0),ban_reason FROM accounts WHERE display_name LIKE ? OR discord_username LIKE ? OR id LIKE ? ORDER BY display_name_lower LIMIT 100", q, q, q)
+	rows, e := s.db.Query("SELECT id,display_name,discord_username,COALESCE(banned_until,0),ban_reason,dev_override FROM accounts WHERE display_name LIKE ? OR discord_username LIKE ? OR id LIKE ? ORDER BY display_name_lower LIMIT 100", q, q, q)
 	if e != nil {
 		return nil, e
 	}
@@ -29,7 +29,7 @@ func (s *service) search(q string) ([]adminRow, error) {
 	out := []adminRow{}
 	for rows.Next() {
 		var a adminRow
-		if e = rows.Scan(&a.ID, &a.Name, &a.Discord, &a.Until, &a.Reason); e != nil {
+		if e = rows.Scan(&a.ID, &a.Name, &a.Discord, &a.Until, &a.Reason, &a.Override); e != nil {
 			return nil, e
 		}
 		out = append(out, a)
@@ -48,7 +48,7 @@ func (s *service) adminIdentity(r *http.Request) (account, error) {
 	return a, e
 }
 
-var page = template.Must(template.New("admin").Parse(`<!doctype html><html lang="en"><title>Relay Accounts</title><main><h1>Relay Accounts</h1><p><a href="/admin/cup">Tournament Signups</a></p><form action="/admin"><label>Account ID, display name or Discord username <input name="q" value="{{.Query}}"></label> <button>Search</button></form>{{range .Rows}}<section><h2>{{.Name}}</h2><p>{{.ID}} · {{.Discord}}{{if .Until}} · Ban ends (Unix seconds, -1 permanent): {{.Until}} · {{.Reason}}{{end}}</p><form method="post"><input type="hidden" name="id" value="{{.ID}}"><label>Reason <input name="reason"></label><label>Duration <select name="duration"><option>1d</option><option>7d</option><option>30d</option><option>permanent</option></select></label><button formaction="/admin/api/ban">Ban</button> <button formaction="/admin/api/unban">Unban</button><label>New name <input name="name"></label><button formaction="/admin/api/rename">Force Rename</button> <button formaction="/admin/api/signout">Sign Out Everywhere</button></form></section>{{end}}</main></html>`))
+var page = template.Must(template.New("admin").Parse(`<!doctype html><html lang="en"><title>Relay Accounts</title><main><h1>Relay Accounts</h1><p><a href="/admin/cup">Tournament Signups</a></p><form action="/admin"><label>Account ID, display name or Discord username <input name="q" value="{{.Query}}"></label> <button>Search</button></form>{{range .Rows}}<section><h2>{{.Name}}</h2><p>{{.ID}} · {{.Discord}}{{if .Until}} · Ban ends (Unix seconds, -1 permanent): {{.Until}} · {{.Reason}}{{end}}</p><form method="post"><input type="hidden" name="id" value="{{.ID}}"><label>Reason <input name="reason"></label><label>Duration <select name="duration"><option>1d</option><option>7d</option><option>30d</option><option>permanent</option></select></label><button formaction="/admin/api/ban">Ban</button> <button formaction="/admin/api/unban">Unban</button><label>New name <input name="name"></label><button formaction="/admin/api/rename">Force Rename</button> <button formaction="/admin/api/signout">Sign Out Everywhere</button><label>DEV Access <select name="override"><option value="auto" {{if eq .Override "auto"}}selected{{end}}>Auto From Role</option><option value="always" {{if eq .Override "always"}}selected{{end}}>Always</option><option value="never" {{if eq .Override "never"}}selected{{end}}>Never</option></select></label> <button formaction="/admin/api/dev-access">Save DEV Access</button></form></section>{{end}}</main></html>`))
 
 func (s *service) adminPage(w http.ResponseWriter, r *http.Request) error {
 	if _, e := r.Cookie("ra_session"); e != nil {
@@ -83,7 +83,7 @@ func (s *service) adminSearch(w http.ResponseWriter, r *http.Request) error {
 	return e
 }
 
-type actionArgs struct{ ID, Reason, Duration, Name string }
+type actionArgs struct{ ID, Reason, Duration, Name, Override string }
 
 func (s *service) audit(actor, op, id string) error {
 	f, e := os.OpenFile(filepath.Join(s.cfg.dir, "admin.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
@@ -115,6 +115,11 @@ func (s *service) act(ctx context.Context, actor, op string, in actionArgs) erro
 				end = now + days*86400
 			}
 			_, e = tx.Exec("UPDATE accounts SET banned_until=?,ban_reason=? WHERE id=?", end, in.Reason, a.ID)
+		case "dev-access":
+			if in.Override != "auto" && in.Override != "always" && in.Override != "never" {
+				return bad()
+			}
+			_, e = tx.Exec("UPDATE accounts SET dev_override=? WHERE id=?", in.Override, a.ID)
 		case "unban":
 			_, e = tx.Exec("UPDATE accounts SET banned_until=NULL,ban_reason='' WHERE id=?", a.ID)
 		case "rename":
@@ -154,7 +159,7 @@ func (s *service) adminAction(w http.ResponseWriter, r *http.Request) error {
 	if r.ParseForm() != nil {
 		return bad()
 	}
-	in := actionArgs{r.PostForm.Get("id"), r.PostForm.Get("reason"), r.PostForm.Get("duration"), r.PostForm.Get("name")}
+	in := actionArgs{r.PostForm.Get("id"), r.PostForm.Get("reason"), r.PostForm.Get("duration"), r.PostForm.Get("name"), r.PostForm.Get("override")}
 	if e = s.act(r.Context(), a.ID, r.PathValue("action"), in); e != nil {
 		return e
 	}

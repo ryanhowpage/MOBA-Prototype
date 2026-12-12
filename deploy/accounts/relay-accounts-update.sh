@@ -23,7 +23,7 @@ if [[ ! -x $bin || $(sha256sum "$bin" | cut -d' ' -f1) != "$expected" ]]; then
   changed=true
 fi
 # Environment files are release data. Only documented keys are accepted.
-if grep -Evq '^(#.*|[[:space:]]*|(ACCOUNTS_PUBLIC_URL|DISCORD_CLIENT_ID|ACCOUNTS_ADMIN_DISCORD_IDS|ACCOUNTS_SERVER_IPS|ACCOUNTS_STATE_DIR)=[A-Za-z0-9.:,/_-]*)$' accounts.env; then exit 1; fi
+if grep -Evq '^(#.*|[[:space:]]*|(ACCOUNTS_PUBLIC_URL|DISCORD_CLIENT_ID|DISCORD_GUILD_ID|DEV_TESTER_ROLE_ID|ACCOUNTS_ADMIN_DISCORD_IDS|ACCOUNTS_SERVER_IPS|ACCOUNTS_STATE_DIR)=[A-Za-z0-9.:,/_-]*)$' accounts.env; then exit 1; fi
 grep -Fxq 'ACCOUNTS_STATE_DIR=/var/lib/relay-accounts' accounts.env
 url=$(sed -n 's/^ACCOUNTS_PUBLIC_URL=//p' accounts.env)
 [[ $url =~ ^https://[a-zA-Z0-9.-]+$ ]]
