@@ -153,7 +153,7 @@ func _pose(delta: float) -> void:
 				var shake := sin(time * 45.0) * (0.01 + 0.04 * build) * brace
 				_arm(arm_l, Vector3(0.75, 0.0, 0.75 + shake * 4.0), brace * w)
 				_arm(arm_r, Vector3(0.75, 0.0, -0.75 - shake * 4.0), brace * w)
-				hips.position.y -= (0.06 * brace + shake) * w
+				hips.position.y -= (0.05 * brace + shake) * w
 				leg_l.rotation.x -= 0.35 * brace * w
 				leg_r.rotation.x += 0.35 * brace * w
 				leg_l.rotation.z = 0.15 * brace * w

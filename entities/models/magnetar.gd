@@ -137,7 +137,7 @@ func _pose(delta: float) -> void:
 				var cup := ease01(t / 0.12)
 				var crush := ease01((t - 0.2) / 0.6)
 				var throb := sin(time * 30.0) * 0.05 * cup
-				hips.position.y -= 0.07 * cup * w
+				hips.position.y -= 0.05 * cup * w
 				leg_l.rotation.x -= 0.35 * cup * w
 				leg_r.rotation.x += 0.3 * cup * w
 				leg_l.rotation.z = 0.12 * cup * w
