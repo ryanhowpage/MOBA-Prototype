@@ -72,7 +72,8 @@
 			"The Patch Notes subtitle writes Protocol with a capital P, like the main menu.",
 			"Network protocol 112: update the game and the server together.",
 			"New hand-made cast animations for Glass, Solstice, Photon, Kite and Kessler: each of their Q, W, E and R now has its own pose built around their gear (Glass's knives, Solstice's sun and moon, Photon's mirrors, Kite's drones and Kessler's scrap ring) instead of moves shared with other Voyagers.",
-			"New hand-made cast animations for Sable, Wane, Redshift, Vela and Lodestar: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers."
+			"New hand-made cast animations for Sable, Wane, Redshift, Vela and Lodestar: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers.",
+			"New hand-made cast animations for Gyre, Quasar, Goobler, Magnetar and Albedo: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers, and each has a death beat of their own (Gyre's storm rings close in, Quasar's core pinches out, Goobler's grapple misfires, Magnetar's core drops into the collar, Albedo's mirror panels fold shut)."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",
