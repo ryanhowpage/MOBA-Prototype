@@ -15,6 +15,8 @@ extends Unit
 ## Emitted by Inventory (items/inventory.gd) on buy, sell, undo and quest changes.
 @warning_ignore("unused_signal")
 signal inventory_changed(champ)
+## Accepted orders, observed by the optional server/sim decision recorder.
+signal decision_order(kind: StringName, value: Variant)
 
 const RECALL_TIME := 8.0
 const FOUNTAIN_RADIUS := 6.0
@@ -101,6 +103,7 @@ var _in_passive_heal := false
 ## Wounds cut healing (regen and lifesteal) by wound_strength while they last.
 var wounded_time := 0.0
 var wound_strength := 0.0
+var _wound_times := {} # Remaining duration by strength.
 ## Healing and shield cuts from Voyager kits (Umbra's Penumbra and Full
 ## Eclipse, Kessler's Debris Field and Kessler Syndrome), keyed by source:
 ## key -> {"pct", "until" (Game.match_time), "heals", "shields", "owner"}.
@@ -192,7 +195,6 @@ var channel_left := -1.0
 ## Pair synergy stat bonuses currently on (bond name -> stats), see core/synergies.gd.
 var synergy_stats := {}
 ## Team buff stat bonus while one runs (e.g. Overcharge), see core/team_systems.gd.
-var buff_stats := {}
 ## Short stat bonuses by name -> {"stats": {}, "until": match time} (relics).
 var timed_stats := {}
 
@@ -413,6 +415,7 @@ var roche_tether_tick := 0.0
 ## Vela (VelaKit): Full Sail charge time, ready flag, Solar Sail stacks.
 var vela_move_time := 0.0
 var vela_sail_ready := false
+var vela_remote_solar := false # Public Solar Sail appearance on remote puppets.
 var vela_solar_stacks := 0
 var vela_last_pos := Vector3.ZERO
 ## Payload (PayloadKit): Paint spots left in this cast, the cast's serial,
@@ -440,7 +443,7 @@ var last_hit_at := -100.0
 ## of the last hits, and target -> match time it can be Hunted again.
 var _hunt_hits := {}
 var _hunt_ready := {}
-## New BETA Voyagers: Scaffold Wall goes up this much faster after a Rivet Gun
+## New BETA Voyagers: Scaffold Wall goes up this much faster after a Bolt Gun
 ## hit; Reform's kill refund watch; Flock Strike's takedown resets; Scatter's
 ## hide-after; Tow Back's start point; Running Repairs' last hit time.
 var wall_speedup := 0.0
@@ -454,6 +457,7 @@ var _dash_origin = null
 var _recast_point = null
 var _recast_exclude = null
 var _last_damaged_at := -100.0
+signal health_damage_taken(amount: float, source: Unit)
 var last_hit_taken_at := -100.0  ## Includes hits absorbed by shields.
 var _aura_left := 0.0
 ## escort_aura: match time each ally (by instance id) can be escorted again.
@@ -954,14 +958,21 @@ static func _stack_plates(vp: Viewport, delta: float) -> void:
 
 
 ## Lets the local player see their own and allied Voyagers through towers
-## and walls: a team-colored silhouette drawn only where something is in
-## front of them. Enemies never get one (it would show them through fog).
+## and walls: a team-colored silhouette drawn only where a structure or
+## terrain is in front of them (never a Voyager's own body or another unit).
+## Enemies never get one (it would show them through fog).
 func _apply_xray() -> void:
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or not is_inside_tree():
 		return
 	_xray_checked = true
-	if p.team != team or DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless":
+		return
+	var root: Node = model if model != null else self
+	# Every Voyager's body (allies and enemies) blocks the silhouette, so its
+	# own robe or torso never paints its legs and arms see-through.
+	mark_xray_blocker(root)
+	if p.team != team:
 		return
 	var col := Game.team_color(team).lightened(0.2)
 	if not _xray_mats.has(col):
@@ -969,7 +980,6 @@ func _apply_xray() -> void:
 		m.shader = preload("res://visuals/shaders/xray_silhouette.gdshader")
 		m.set_shader_parameter("color", col)
 		_xray_mats[col] = m
-	var root: Node = model if model != null else self
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell:
 			continue
@@ -1107,6 +1117,10 @@ func _update_model(delta: float) -> void:
 		if _model_was_winding and not winding and not StrafeKit.owns(self):
 			model.on_attack()
 		if dashing and not _model_was_dashing:
+			# A dash with no cast playing (seen mid-dash, say) is a plain dash,
+			# not a replay of the last ability's pose.
+			if model.cast_pulse <= 0.0:
+				model.cast_key = ""
 			model.on_cast("dash")
 	_model_was_winding = winding
 	_model_was_dashing = dashing
@@ -1257,6 +1271,13 @@ func _simulate(delta: float) -> void:
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
+		for strength in _wound_times.keys():
+			_wound_times[strength] -= delta
+			if _wound_times[strength] <= 0.0:
+				_wound_times.erase(strength)
+		if wounded_time <= 0.0 and not _wound_times.is_empty():
+			wound_strength = _wound_times.keys().max()
+			wounded_time = _wound_times[wound_strength]
 	if not heal_cuts.is_empty() or heal_block_time > 0.0 or shield_lock_time > 0.0:
 		_tick_heal_cuts()
 	if burn_time > 0.0:
@@ -1494,6 +1515,7 @@ func order_move(p: Vector3) -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = walk_destination(p)
+	decision_order.emit(&"move", move_target)
 
 
 func order_attack(t) -> void:
@@ -1508,6 +1530,7 @@ func order_attack(t) -> void:
 		beam_aim = t.global_position
 		return
 	cancel_recall()
+	decision_order.emit(&"attack", t)
 	if attack_target == t:
 		return
 	cancel_attack()
@@ -1516,6 +1539,12 @@ func order_attack(t) -> void:
 
 
 func stop() -> void:
+	decision_order.emit(&"hold", null)
+	stop_motion()
+
+
+## Abilities can root the caster without issuing a new player or bot order.
+func stop_motion() -> void:
 	cancel_attack()
 	attack_target = null
 	move_target = null
@@ -1589,6 +1618,7 @@ func _tick_attack_move() -> void:
 	if t != null:
 		attack_target = t
 		_attack_move_pick = t
+		decision_order.emit(&"attack", t)
 		return
 	_attack_move_pick = null
 	if move_target == null:
@@ -1719,8 +1749,9 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 func start_recall() -> void:
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null:
 		return
-	stop()
+	stop_motion()
 	recall_left = recall_time()
+	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 
 
@@ -1750,7 +1781,7 @@ func can_start_interaction() -> bool:
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
 	if not can_start_interaction():
 		return false
-	stop()
+	stop_motion()
 	channel_left = seconds
 	channel_time = seconds
 	channel_label = label
@@ -1887,6 +1918,11 @@ func refund_cooldown_share(a: AbilityData, share: float) -> void:
 		cooldowns[a.key] = maxf(0.0, cooldowns[a.key] - cooldown_after_haste(a) * share)
 
 
+## Casts this match by key ("Q".."R"; a recast adds "<key>+"). Bot sims
+## report it per Voyager to spot spells bots never or rarely use.
+var cast_counts := {}
+
+
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
@@ -1899,6 +1935,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
+		_record_cast_order(target_point, a)
+		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
 		if not PayloadKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
@@ -1998,6 +2036,7 @@ func _tick_charge(delta: float) -> void:
 ## Spends the mana and cooldown for `a` (the ability in slot `key`, or a
 ## charged copy of it) and makes it happen at `target_point`.
 func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
+	_record_cast_order(target_point, a)
 	var pet_was_up := pet_up()
 	if drogue_blackout:
 		DrogueKit.break_stealth(self)
@@ -2058,6 +2097,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 
 func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
+	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
 		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
 		if a.brood_slot > 0:
@@ -2069,6 +2109,11 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+
+
+func _record_cast_order(point: Vector3, ability: AbilityData) -> void:
+	if decision_order.has_connections():
+		decision_order.emit(&"cast", {"point": point, "ability": ability})
 
 
 # ------------------------------------------------------------ item actives
@@ -2543,7 +2588,7 @@ func on_takedown(victim) -> void:
 			cooldowns[k] = 0.0
 	if pet_up():
 		pet.on_owner_takedown()
-	Relics.on_takedown(self)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -2557,6 +2602,7 @@ func on_assist(victim) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p != null and p.include_assists:
 		_passive_event("takedown", victim)
+	Relics.on_takedown_or_assist(self)
 	refund_takedown_cooldowns()
 	if inventory != null:
 		inventory.on_takedown()
@@ -3199,7 +3245,7 @@ func _fire_second_shot(target_ref: WeakRef, p: PassiveData) -> void:
 	shot.crit = Crits.roll_attack(self, t)
 	var damage := _attack_damage_against(t) * p.second_shot_share
 	if shot.crit:
-		damage *= Crits.attack_mult(self)
+		damage *= Crits.attack_mult_on(self, t)
 	shot.setup(self, t, damage, projectile_speed, data.color_tint.lightened(0.3))
 	shot.damage_type = attack_damage_type
 	shot.follow_up = true
@@ -3280,7 +3326,8 @@ func order_pick_relic(index: int) -> bool:
 	relic = relic_loadout[clampi(index, 0, relic_loadout.size() - 1)]
 	relic_tier = 1
 	relic_choice_pending = false
-	Game.emit_fx("relic_won", self, null, {"relic": relic})
+	recalculate_stats()
+	Game.emit_fx("relic", self, null, {"relic": relic, "cue": "won"})
 	return true
 
 
@@ -3321,9 +3368,24 @@ func recalculate_stats() -> void:
 		_add_bonuses(b, opt.stats)
 	for k in synergy_stats:
 		_add_bonuses(b, synergy_stats[k])
-	_add_bonuses(b, buff_stats)
+	# The relic's adaptive stat follows the lasting build (items, talents,
+	# bonds, forge, stat points), not timed buffs, so a fight buff such as
+	# Momentum Core's KIN can't flip it mid-fight.
+	var energy := adaptive_is_energy(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else true
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
+	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
+	# stat becomes NRG or KIN, whichever the rest of the build leans toward.
+	if relic != null and relic_tier > 0:
+		var rs: Dictionary = relic.stats_at(relic_tier)
+		if rs.has(RelicData.ADAPTIVE):
+			var amt: float = rs[RelicData.ADAPTIVE]
+			rs.erase(RelicData.ADAPTIVE)
+			if energy:
+				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
+			else:
+				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
+		_add_bonuses(b, rs)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3390,6 +3452,40 @@ func recalculate_stats() -> void:
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
 
 
+## `b` (bonuses before timed buffs) plus forge and stat-point picks: the
+## lasting build that decides a relic's adaptive stat.
+func _lasting_bonuses(b: Dictionary) -> Dictionary:
+	var out := b.duplicate()
+	ForgeRules.get_rules().add_bonuses(self, out)
+	var sp_rules := StatPointRules.get_rules()
+	for id in stat_point_picks:
+		var opt := sp_rules.find(id)
+		if opt == null:
+			continue
+		for k in opt.stats:
+			out[k] = float(out.get(k, 0.0)) + float(opt.stats[k]) * float(stat_point_picks[id])
+	return out
+
+## Whether an adaptive relic stat gives NRG (true) or KIN: the bonus stat
+## `b` (items, buffs) has more of, compared by gold value (1 KIN ~ 1.6 NRG);
+## with neither, the Voyager's kit decides (its abilities' NRG ratios
+## against their KIN ratios).
+func adaptive_is_energy(b: Dictionary) -> bool:
+	var nrg := float(b.get("ability_power", 0.0)) * RelicData.ADAPTIVE_KIN
+	var kin := float(b.get("attack_damage", 0.0))
+	if not is_equal_approx(nrg, kin):
+		return nrg > kin
+	var ap := 0.0
+	var ad := 0.0
+	for k in abilities:
+		ap += float(abilities[k].get("ap_ratio"))
+		ad += float(abilities[k].get("ad_ratio"))
+	if is_equal_approx(ap, ad):
+		# Kits that scale through other ratios (the Drone Druid's broods).
+		return data != null and data.champion_class in ["Mage", "Enchanter"]
+	return ap > ad
+
+
 func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:
 	for k in extra:
 		into[k] = float(into.get(k, 0.0)) + float(extra[k])
@@ -3444,8 +3540,13 @@ func attack_reach_bonus() -> float:
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
 func apply_wounds(strength: float, duration: float) -> void:
-	wound_strength = maxf(strength, wound_strength if wounded_time > 0.0 else 0.0)
-	wounded_time = maxf(wounded_time, duration)
+	if duration <= 0.0:
+		return
+	if wounded_time <= 0.0:
+		_wound_times.clear()
+	_wound_times[strength] = maxf(_wound_times.get(strength, 0.0), duration)
+	wound_strength = _wound_times.keys().max()
+	wounded_time = _wound_times[wound_strength]
 
 
 ## Adds (or refreshes) a healing and/or shield cut of `pct` (0-1; 1 blocks
@@ -3546,6 +3647,7 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:
@@ -3718,9 +3820,13 @@ func _tick_item_burn(delta: float) -> void:
 
 
 func _on_any_unit_died(u, killer) -> void:
-	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
+	if not puppet and alive and data != null and not data.brood_variants.is_empty() and u is Minion and not (u is AlliedHauler) and u.team == team and Game.match_time >= druid_mana_ready and Game.flat_dist(global_position, u.global_position) <= DroneDruidKit.radius(self):
 		mana = minf(max_mana, mana + max_mana * data.passive.amount)
 		druid_mana_ready = Game.match_time + 1.0
+	# Hive Tending: an allied minion near the Drone Druid killing an enemy minion,
+	# monster or Voyager pays him (decoys, constructs and beacons don't).
+	if not puppet and alive and data != null and data.passive != null and data.passive.minion_kill_gold > 0.0 and killer != null and is_instance_valid(killer) and killer is Minion and not (killer is AlliedHauler) and killer.team == team and u != null and u.team != team and (u is Minion or u.is_monster or u.is_champion) and Game.flat_dist(global_position, killer.global_position) <= DroneDruidKit.radius(self):
+		Game.award_last_hit(self, u, data.passive.minion_kill_gold)
 	if clocks != null:
 		clocks.active.erase(u)
 	if zerus != null:
@@ -3867,6 +3973,11 @@ func die(killer) -> void:
 		clocks.cancel_midnights()
 	if orbit_windup > 0.0:
 		OrbitKit.cancel_windup(self, false)
+	if alive and timed_stats.erase("dug_in"):
+		passive_stacks = 0
+		passive_stack_left = 0.0
+		dug_in_check = 0.0
+		recalculate_stats()
 	if alive and (timed_stats.has(CAMP_BUFF_KEY) or not breach_surge_ends.is_empty()):
 		if not breach_surge_ends.is_empty():
 			breach_surge_ends.clear()
@@ -3929,7 +4040,9 @@ func _on_damaged(_amount: float, _source) -> void:
 	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
-	Relics.on_damaged(self, _amount)
+	if _amount > 0.0 and health_damage_taken.has_connections():
+		health_damage_taken.emit(_amount, hitter)
+	Relics.on_damaged(self, _amount, _source)
 	_polarity_repel(hitter)
 	if alive and hp > 0.0 and data.passive != null and data.passive.trigger == "low_health" and hp < max_hp * data.passive.threshold:
 		if data.passive.effect != "second_wind" or hp + _amount >= max_hp * data.passive.threshold:
@@ -4062,6 +4175,7 @@ func _on_death(killer) -> void:
 	haste_time = 0.0
 	amplify_time = 0.0
 	wounded_time = 0.0
+	_wound_times.clear()
 	heal_cuts.clear()
 	heal_block_time = 0.0
 	shield_lock_time = 0.0
@@ -4496,7 +4610,7 @@ func is_beam_channeling() -> bool:
 ## Quasar (kind "channel_beam"): roots her for the beam's wind-up and duration.
 func start_beam_channel(beam, point: Vector3, a: AbilityData) -> void:
 	cancel_recall()
-	stop()
+	stop_motion()
 	beam_node = beam
 	beam_aim = point
 	beam_channel_left = a.delay + a.duration + 0.05

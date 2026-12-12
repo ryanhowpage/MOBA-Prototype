@@ -75,6 +75,11 @@ def par(scene: str, *args: str) -> dict:
 	return {"kind": "par", "scene": scene, "args": ["--port={port}", *args]}
 
 
+def py(script: str, *args: str) -> dict:
+	"""Runs a Python script (path from the repo root) and waits for exit 0, like run."""
+	return {"kind": "run", "python": script, "scene": script, "args": list(args)}
+
+
 def bg(scene: str, *args: str) -> dict:
 	return {"kind": "bg", "scene": scene, "args": ["--port={port}", *args]}
 
@@ -82,6 +87,11 @@ def bg(scene: str, *args: str) -> dict:
 # Online tests, from the "Start a server first, then run" notes at the top of
 # each test script. Name -> steps.
 ONLINE: dict[str, list[dict]] = {
+	"account_required_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
+	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
+	"account_required_guest": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest", "--expect-reject")],
 	"server_smoke": [srv(SERVER), run(t("server_smoke"))],
 	"client_smoke": [srv(SERVER), run(t("client_smoke"), "--champion=res://data/beepis.tres")],
 	"combat_text_online_smoke": [srv(SERVER), run(t("combat_text_online_smoke"))],
@@ -89,6 +99,8 @@ ONLINE: dict[str, list[dict]] = {
 	"map_choice_smoke": [srv(SERVER, "--map=spire", "--team-size=5"),
 		run(t("map_choice_smoke"), "--expect-map=spire", "--expect-size=5")],
 	"team_buff_online_smoke": [srv(SERVER, "--map=prime"), run(t("team_buff_online_smoke"))],
+	"calldown_unlocked_online_smoke": [srv(SERVER, "--map=prime", "--unlock-calldowns"),
+		run(t("team_buff_online_smoke"), "--expect-unlocked")],
 	"leave_match_online": [srv(SERVER), run(t("leave_match_smoke"))],
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
@@ -120,14 +132,25 @@ ONLINE: dict[str, list[dict]] = {
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
 	],
 	"tournament_online_smoke": [
-		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--series=3", "--password=pw",
-			"--admin-password=ref", "--results-dir={tmp}/results"),
-		par(t("tournament_online_smoke"), "--results-dir={tmp}/results"),
+		srv(SERVER, "--map=prime", "--team-size=1", "--tournament", "--build-check", "--series=3", "--password=pw",
+			"--admin-password=ref", "--results-dir={tmp}/results", "--replay-dir={tmp}/replays"),
+		par(t("tournament_online_smoke"), "--results-dir={tmp}/results", "--check-orders={tmp}/replays"),
 		wait(r"tournament start refused for empty seats"),
 		run(t("tournament_online_smoke"), "--partner"),
 	],
+	# A Delta event game: the server's result file goes through the event
+	# service into /event.js and the stream standings page (no hand edits).
+	"event_feed_online": [
+		srv(QUICK_END, "--map=delta", "--team-size=1", "--end-after=8", "--event-match=ci:S1R1A",
+			"--team-names=Nova Nine,Iron Comets,Green Static", "--results-dir={tmp}/results"),
+		bg(t("client_smoke"), "--stay=30"),
+		wait(r"DedicatedServer: result written to"),
+		py("deploy/events/test_server_result_feed.py", "--results={tmp}/results",
+			"--names=Nova Nine,Iron Comets,Green Static"),
+	],
 	"lagrange_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"))],
 	"lagrange_mooring_online": [srv(SERVER, "--map=prime"), run(t("lagrange_online_client"), "--only=E")],
+	"jammer_pick_online": [srv(SERVER, "--map=prime", "--team-size=5"), run(t("jammer_pick_online_client"))],
 	"passive_hud_online": [srv(SERVER, "--map=prime"),
 		run(t("passive_hud_online_client"), "--champion=res://data/beepis.tres")],
 	"roadmap_online": [srv(SERVER, "--map=prime"), run(t("roadmap_online_client"))],
@@ -175,6 +198,8 @@ EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
+	"jungle_bot_smoke": 420,
+	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
 }
@@ -296,7 +321,21 @@ def run_test(name: str, steps: list[dict], godot: str, port: int, log_path: Path
 	with open(log_path, "w") as log:
 		def start(step: dict, idx: int) -> tuple[subprocess.Popen, Path]:
 			args = [a.replace("{port}", str(port)).replace("{tmp}", str(tmp)) for a in step["args"]]
-			cmd = [godot, "--headless", "--path", str(ROOT), step["scene"]]
+			if "python" in step:
+				cmd = [sys.executable, str(ROOT / step["python"]), *args]
+				out = tmp / ("step%d.log" % idx)
+				log.write("$ %s\n" % " ".join(cmd))
+				log.flush()
+				with open(out, "w") as f:
+					p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=f, stderr=subprocess.STDOUT)
+				started.append(p)
+				return p, out
+			cmd = [godot, "--headless", "--path", str(ROOT)]
+			# Jungle combat advances per rendered frame. Use a fixed simulation step
+			# so CI load changes runtime without changing attack and movement timing.
+			if name == "jungle_bot_smoke":
+				cmd += ["--fixed-fps", "15"]
+			cmd.append(step["scene"])
 			if args:
 				cmd += ["--", *args]
 			out = tmp / ("step%d.log" % idx)

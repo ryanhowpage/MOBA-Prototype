@@ -243,7 +243,7 @@ static func _beacon(parent: Node3D, result: Dictionary) -> void:
 ## round the map_half box, and Game.map_bounds at its inner face, so walks,
 ## dashes, blinks, leaps, knockbacks and pulls all end on the deck instead of
 ## out in the nebula (every clamp and each unit's per-frame push out of terrain
-## honour map_bounds). The box is convex, so the one outline covers it all.
+## honor map_bounds). The box is convex, so the one outline covers it all.
 ## Also used by the Practice Range, which plays on the Spire's deck.
 static func edge(parent: Node3D) -> void:
 	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)

@@ -11,6 +11,11 @@
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/publish-launcher.yml/dispatches \
 #     -f ref=main -f 'inputs[channel]=main' -f 'inputs[confirm]=PUBLISH MAIN'
 #
+# Voyager Test (channel "vtest"): DEV plus unreleased Voyagers, built by
+#   voyager-test.yml, which calls this workflow with channel=vtest and
+#   ref=test/voyagers after it rebuilds that branch. Private like DEV (same
+#   tester code, at channels/vtest-<code>/).
+#
 # Credentials are the repo secrets RELAY_S3_ENDPOINT, RELAY_S3_BUCKET,
 # RELAY_S3_ACCESS_KEY, RELAY_S3_SECRET_KEY and RELAY_BETA_CODE (the same lines
 # as launcher-storage.env). RELAY_FEEDBACK_CFG (optional) is the whole
@@ -25,6 +30,16 @@ on:
       - "**.md"
       - "tools/relay_bot/**"
       - "deploy/**"
+  workflow_call:
+    inputs:
+      channel:
+        description: "vtest (Voyager Test)"
+        required: true
+        type: string
+      ref:
+        description: "Branch to build (test/voyagers)"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       channel:
@@ -45,10 +60,10 @@ on:
         default: ""
 
 concurrency:
-  group: publish-launcher-${{ github.event.inputs.channel || github.ref_name }}
+  group: publish-launcher-${{ inputs.channel || github.event.inputs.channel || github.ref_name }}
   # A newer DEV push replaces a queued or running one (the manifest goes up
   # last, so a cancelled run never leaves a half build). Main never cancels.
-  cancel-in-progress: ${{ github.event.inputs.channel != 'main' && github.ref_name != 'main' }}
+  cancel-in-progress: ${{ (inputs.channel || github.event.inputs.channel) != 'main' && github.ref_name != 'main' }}
 
 env:
   GODOT_VERSION: "4.7.1"
@@ -64,6 +79,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Empty except when voyager-test.yml calls this for test/voyagers.
+          ref: ${{ inputs.ref || '' }}
 
       - name: Decide channel and mode
         id: plan
@@ -72,11 +90,16 @@ jobs:
           IN_CHANNEL: ${{ github.event.inputs.channel }}
           IN_MODE: ${{ github.event.inputs.mode }}
           IN_CONFIRM: ${{ github.event.inputs.confirm }}
+          CALL_CHANNEL: ${{ inputs.channel || '' }}
           HAS_KEYS: ${{ secrets.RELAY_S3_SECRET_KEY != '' }}
         run: |
           set -euo pipefail
           sha=$(git rev-parse --short=7 HEAD)
-          if [ "$EVENT" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [ "$CALL_CHANNEL" = "vtest" ]; then
+            # Called by voyager-test.yml: GITHUB_REF is the caller's (DEV),
+            # the checkout is test/voyagers.
+            channel=$CALL_CHANNEL; mode=publish
+          elif [ "$EVENT" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
             # Main publishes on push only while main_auto_publish=true (until
             # Sunday 2026-12-06, LIVE keeps matching DEV); otherwise by hand.
             if ! grep -qx 'main_auto_publish=true' .github/launcher-publish.cfg; then
@@ -100,6 +123,9 @@ jobs:
             fi
             preset="Windows Desktop"; out=build/windows; exe=MOBA.exe
             notes=data/patch_notes.json; version=main-$sha
+          elif [ "$channel" = "vtest" ]; then
+            preset="Windows Desktop DEV"; out=build/windows-vtest; exe=MOBA-VoyagerTest.exe
+            notes=data/patch_notes_beta.json; version=vtest-$sha
           else
             if [ "$GITHUB_REF" = "refs/heads/main" ]; then
               echo "::error::The DEV BUILD is published from beta/nebula-touched, not main."; exit 1
@@ -184,6 +210,8 @@ jobs:
           tail -5 export.log
           test -s "$OUT/$EXE"
           ls -l "$OUT"
+          # The tournament join check compares this with the server build's line.
+          timeout 120 ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe --headless --main-pack "$OUT/$EXE" --script "$GITHUB_WORKSPACE/tools/ci/print_fingerprint.gd" 2>&1 | grep "^Fingerprint" || true
 
       - name: Upload the export log
         if: failure()

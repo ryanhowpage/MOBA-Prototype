@@ -115,8 +115,7 @@ func _run() -> void:
 		_check(JungleAI.camp_kind(typed[k]) == k, "%s is known by its file" % k)
 		_check(is_equal_approx(_jungler.camp_bonus(typed[k]), float(tune.camp_bonus.get(k, 0.0))), "%s gets its bot_tuning bonus (%.1f s)" % [k, _jungler.camp_bonus(typed[k])])
 	var sentinel: JungleCamp = typed["overclock_sentinel_camp"]
-	# Compare the bonuses alone: every test camp due now (the real Sentinel
-	# first spawns at 1:30, later than plain camps).
+	# Compare the bonuses alone by making every test camp due now.
 	for c in typed.values() + [plain]:
 		c._timer = 0.0
 		c.known_spawn_at.fill(0.0)
@@ -140,6 +139,7 @@ func _run() -> void:
 	plain.queue_free()
 
 	print("\n== Clearing each kind")
+	_bench_enemies()
 	# Only the camp under test is in the jungle: the others are taken out.
 	var originals: Array = Game.map_info["camps"]
 	for c in originals:
@@ -172,6 +172,68 @@ func _run() -> void:
 		c.queue_free()
 		await _wait(1.0)
 	Game.map_info["camps"] = originals
+	await _check_koi()
+
+
+func _check_koi() -> void:
+	var koi: PrismKoiCamp = Game.map_info.koi[Game.TEAM_BLUE]
+	var champ: Champion = _jungler.champ
+	# Start the objective phase just before the first public spawn. Keep the
+	# real camp timer, AI decisions, movement and combat running from here.
+	Game.match_time = koi.data.first_spawn_seconds - 8.0
+	koi._timer = koi.data.first_spawn_seconds - Game.match_time
+	koi.known_spawn_at.fill(koi.data.first_spawn_seconds)
+	koi.set_process(true)
+	champ.global_position = koi.global_position.move_toward(Vector3.ZERO, 20.0)
+	champ.hp = champ.max_hp
+	champ.mana = champ.max_mana
+	champ.stop()
+	var active := _make_camp("major_camp", champ.global_position)
+	active._spawn()
+	Game.vision.rebuild()
+	_jungler.camp = active
+	_check(_jungler._weakest(active.monsters) != null, "the jungler sees its active camp")
+	_check(not _jungler._river_objective(1.0) and _jungler.camp == active, "the upcoming Koi does not interrupt an active clear")
+	_jungler.camp = null
+	for monster in active.monsters:
+		monster.queue_free()
+	active.queue_free()
+	var rallied := false
+	var arrived := false
+	var deadline := koi.data.first_spawn_seconds + 5.0
+	while Game.match_time <= deadline:
+		rallied = rallied or (_jungler._river_target == koi and Game.match_time < koi.data.first_spawn_seconds)
+		arrived = arrived or Game.flat_dist(champ.global_position, koi.global_position) <= 4.0
+		await get_tree().process_frame
+	_check(rallied and arrived, "the jungler rallies before spawn and reaches its Prism Koi by 3:20")
+	while Game.match_time < deadline + 40.0 and koi.owner_team == -1:
+		await get_tree().process_frame
+	_check(koi.owner_team == champ.team and not koi.is_alive(), "the jungler secures its team's Prism Koi")
+	if koi.owner_team == champ.team:
+		_check(not _jungler._koi_due(koi), "the freshly cleared Koi is not due")
+		var far: PrismKoiCamp = Game.map_info.koi[Game.TEAM_RED]
+		champ.global_position = far.global_position
+		Game.vision.rebuild()
+		far.known_spawn_at[champ.team] = Game.match_time + _jungler.tune.koi_rally_lead
+		_check(_jungler._safe_koi() != far, "the jungler skips a far-side Koi before it spawns")
+		_jungler._river_target = koi
+		_jungler._river_deadline = INF
+		_jungler._river_objective(0.0)
+		_check(_jungler._river_retry_at.get(koi, 0.0) > Game.match_time and _jungler._river_target == null, "aborting a risky Koi defers another attempt")
+		Game.match_time = koi.known_spawn_at[champ.team] - _jungler.tune.koi_rally_lead
+		_check(_jungler._koi_due(koi), "the same spot becomes due before its known respawn")
+
+
+## Parks the enemy Voyagers at their fountain and stops them, so the timed
+## clears and the Koi chase test the jungler alone. Left running, red bots
+## sometimes walk into the river mid-chase and the jungler rightly backs off
+## (its danger check), which failed this test at random.
+func _bench_enemies() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.team != _jungler.champ.team:
+			u.set_process(false)
+			u.global_position = Game.map_info[u.team]["fountain"]
+	Game.vision.rebuild()
 
 
 func _on_died(u, killer) -> void:

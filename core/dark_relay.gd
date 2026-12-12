@@ -197,7 +197,48 @@ static func ui_theme() -> Theme:
 		t.set_color("font_hover_pressed_color", type, UI_LINE)
 		t.set_color("font_focus_color", type, Color.WHITE)
 		t.set_color("font_disabled_color", type, Color(SIGNAL, 0.4))
+	# Check boxes: the engine's unchecked box is nearly invisible on the dark
+	# panels, so both states get an outlined box in the HUD line color.
+	for type in ["CheckBox"]:
+		t.set_icon("unchecked", type, _check_icon(false, false))
+		t.set_icon("checked", type, _check_icon(true, false))
+		t.set_icon("unchecked_disabled", type, _check_icon(false, true))
+		t.set_icon("checked_disabled", type, _check_icon(true, true))
 	return t
+
+
+## An 18 px check box icon: an outlined square, filled with a tick when on.
+static func _check_icon(on: bool, disabled: bool) -> Texture2D:
+	var line := UI_LINE.to_html(false)
+	var line_a := 0.45 if disabled else 1.0
+	var fill_a := 0.3 if disabled else 0.9
+	var tick := UI_BG.to_html(false)
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">'
+	if on:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#%s" fill-opacity="%.2f" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, fill_a, line, line_a]
+		svg += '<path d="M4.8 9.4 L7.8 12.2 L13.4 5.8" fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % tick
+	else:
+		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#0b0f1a" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, line_a]
+	svg += '</svg>'
+	var img := Image.new()
+	img.load_svg_from_string(svg, 1.0)
+	return ImageTexture.create_from_image(img)
+
+
+## A 14 px line glyph for small icon buttons: "up", "down" (chevrons) or
+## "close" (a cross), drawn in the button text color. Buttons dim it when disabled.
+static func glyph_icon(kind: String) -> Texture2D:
+	var paths := {
+		"up": "M3 9.5 L7 5 L11 9.5",
+		"down": "M3 4.5 L7 9 L11 4.5",
+		"close": "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
+	}
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">'
+	svg += '<path d="%s" fill="none" stroke="#%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' % [paths.get(kind, paths["close"]), SIGNAL.to_html(false)]
+	svg += '</svg>'
+	var img := Image.new()
+	img.load_svg_from_string(svg, 1.0)
+	return ImageTexture.create_from_image(img)
 
 
 static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:

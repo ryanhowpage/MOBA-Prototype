@@ -74,6 +74,12 @@ func _run() -> void:
 	var next: ChampionData = champions[wrapi(select._selected + 1, 0, champions.size())]
 	await _key(KEY_RIGHT)
 	await _key(KEY_ENTER)
+	# 5v5 Relay Prime: Enter opens the Jammer pick first; 2 picks a spot, Enter places it.
+	if select._jammer_applies():
+		_check(select._jammer_on and game.player == null, "Enter opens the Jammer pick before the match")
+		await _key(KEY_2)
+		_check(select.jammer_spots[0] == 1, "key 2 picks Jammer spot 2")
+		await _key(KEY_ENTER)
 	await _frames(5)
 	_check(game.player != null and game.player.data == next, "Right + Enter starts as %s" % next.display_name)
 	_check(_find(get_tree().current_scene, "ChampionSelect") == null, "select screen is gone once the match starts")
@@ -154,7 +160,7 @@ func _test_champion(d: ChampionData) -> void:
 
 	# Skill points: one at level 1, nothing learned, Ctrl+Q learns Q.
 	var first: String = p.ability_order[0]
-	_check(p.level == 1 and p.skill_points == 1 and p.ability_rank(first) == 0 and not p.can_cast(first), "starts at level 1 with 1 skill point and nothing learned")
+	_check(p.level == 1 and p.skill_points == 1 and p.ability_rank(first) == 0 and (not p.can_cast(first) or p.abilities[first].kind == "brood_shift"), "starts at level 1 with 1 skill point and nothing learned")
 	if p.abilities.has("R"):
 		_check(not p.can_level_ability("R"), "R can't be learned at level 1")
 	else:
@@ -750,7 +756,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.coma_frost = 0.0
 			p._coma_time = 0.0
 			# Along the lane: The Spire is only 22 m across between its walls.
-			# Step off the lane's centre line first: towers stand on it and now
+			# Step off the lane's center line first: towers stand on it and now
 			# block walking, and curving around one would restart the build.
 			p.global_position.z += 3.0
 			p.move_target = Game.clamp_to_map(p.global_position + Vector3(-30, 0, 0))
@@ -880,10 +886,16 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			minion.configure("melee", p.team)
 			Game.world.add_child(minion)
 			minion.global_position = me
-			minion.hp = minion.max_hp * 0.5
-			DroneDruidKit.tick(p, 0.25)
-			ok = minion.hp > minion.max_hp * 0.5 and minion.current_move_speed() > minion.move_speed
+			var prey := Minion.new()
+			prey.configure("melee", enemy.team)
+			Game.world.add_child(prey)
+			prey.global_position = me + Vector3.RIGHT
+			var gold0: int = p.gold
+			prey.take_damage(prey.hp + 99999.0, minion, Unit.DMG_TRUE)
+			ok = p.gold - gold0 == int(p.data.passive.minion_kill_gold)
 			minion.queue_free()
+			if is_instance_valid(prey):
+				prey.queue_free()
 		"dug_in":
 			for t in TrussBuild.of(p):
 				t._end(null)
@@ -953,7 +965,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 
 
 ## Hold-to-charge (Reel In): a tap against a full charge, an auto-release,
-## and a stun cancelling the charge for free.
+## and a stun canceling the charge for free.
 func _test_charge(p, enemy, a: AbilityData, label: String, spot: Vector3) -> void:
 	var me: Vector3 = p.global_position
 	var tap := await _charge_hit(p, enemy, a, spot, 0.0)
@@ -1196,7 +1208,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		_check(braced > plain + 1.0, label + ": grows with bonus resists (%d -> %d)" % [int(plain), int(braced)])
 	var brood_before: int = p.druid_brood
 	var brood_minion: Minion
-	if a.brood_slot > 0 and a.key != "Q":
+	if a.brood_slot > 0 and not DroneDruidKit.is_spawn(a):
 		brood_minion = Minion.new()
 		brood_minion.configure(DroneDruidKit.KINDS[brood_before], p.team)
 		game.world.add_child(brood_minion)

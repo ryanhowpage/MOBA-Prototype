@@ -5,7 +5,7 @@ extends Control
 ## Camera > Portrait Position, Display.portrait_place; ui/hud.gd places it), in ally camera key order (AllyWatch.allies), each with a
 ## health bar and its key. Hold left-click on one to look at that ally
 ## (CameraRig.portrait_look); let go to look back. A portrait pulses red while
-## that ally is in trouble and greys out while they are dead. Read-only: it
+## that ally is in trouble and grays out while they are dead. Read-only: it
 ## only moves the camera. Hidden when the option is off or you have no allies.
 
 const SLOT := 36.0
@@ -144,6 +144,13 @@ func _draw() -> void:
 			border = DarkRelay.SIGNAL
 			width = 2.0
 		draw_rect(r, border, false, width)
+		var scanned := false
+		if Game.team_systems != null:
+			scanned = Game.team_systems.scanned_until.get(u, 0.0) > Game.match_time
+		elif is_instance_valid(Game.player) and Game.player.get("team_buffs") is Dictionary:
+			scanned = Game.player.team_buffs.get("scanned", {}).has(int(u.get_meta("net_id", 0)))
+		if scanned:
+			draw_string(font, r.position + Vector2(0, 11), "Scanned", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 10, Color.ORANGE)
 		# Health bar under the portrait.
 		var bar := Rect2(r.position.x, r.end.y + 2.0, r.size.x, BAR_H)
 		draw_rect(bar, Color(0, 0, 0, 0.7))

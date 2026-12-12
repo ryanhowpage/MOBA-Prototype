@@ -1,0 +1,18 @@
+[Unit]
+Description=Delta Cup event bracket service
+After=network-online.target moba-lobby.service
+
+[Service]
+User=moba
+Group=moba
+EnvironmentFile=/etc/moba/bracket.env
+ExecStart=/usr/bin/python3 -u /opt/moba-events/relay-bracket.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

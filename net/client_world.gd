@@ -31,10 +31,21 @@ const SNAP_DISTANCE := 6.0
 ## How quickly puppets catch up with the newest snapshot (1/s), used only
 ## until a unit has snapshots to interpolate between.
 const SMOOTHING := 18.0
-## Other units are drawn this many seconds behind the newest snapshot and
-## interpolated between snapshots, so uneven packet arrival doesn't show as
-## stutter. A few ticks at 60/s; one and a half at 30/s.
+## Other units are drawn at least this many seconds behind the newest
+## snapshot and interpolated between snapshots, so uneven packet arrival
+## doesn't show as stutter. A few ticks at 60/s; one and a half at 30/s.
 const INTERP_DELAY := 0.06
+## The same floor for spectators: nothing they do waits on it, so they get a
+## deeper cushion and units keep gliding through ordinary Wi-Fi hiccups.
+const SPECTATOR_INTERP_DELAY := 0.12
+## The draw delay grows past the floor to cover snapshots that arrive late
+## (the worst lateness seen lately, plus a tick), up to this many seconds:
+## less for players, who aim at what they see.
+const MAX_INTERP_DELAY := 0.15
+const SPECTATOR_MAX_INTERP_DELAY := 0.25
+## How quickly that remembered worst lateness fades (per second), so the
+## delay shrinks back once the connection steadies.
+const LATE_DECAY := 0.1
 ## How quickly a unit eases onto its interpolated position (1/s).
 const SOFTEN := 30.0
 ## Corrections to our predicted champion smaller than this are ignored:
@@ -61,6 +72,7 @@ var _sight_caps := {}
 ## net id -> Vector3 position from the newest snapshot
 var _targets := {}
 var _hud: Hud = null
+var _calldown_warnings_seen := {}
 ## The spectator's HUD, when we watch instead of play.
 var _spec_hud: SpectatorHud = null
 ## When the server first reported no attack target while we still had one
@@ -90,6 +102,10 @@ var _rate := 60.0
 var _rate_from_tick := -1
 var _synced_tick := -1
 var _rate_from_usec := 0
+## The worst recent lateness of a new snapshot behind _clock, in ticks
+## (fading at LATE_DECAY), and the draw delay it sets, in ticks.
+var _late_peak := 0.0
+var _interp_ticks := -1.0
 ## The ping readout (_add_ping_label) and seconds until it next updates.
 var _ping_label: Label = null
 var _ping_wait := 0.0
@@ -101,6 +117,9 @@ func _ready() -> void:
 	_boot.call_deferred()
 
 
+var _build_screen: MatchLoading
+
+
 func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
@@ -109,10 +128,19 @@ func _boot() -> void:
 		return
 	Game.world = self
 	Game.spectating = watching
+	var loading := _show_loading(MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size)), str(net.lobby.get("map", ""))))
+	_build_screen = loading
+	net.welcomed.connect(_on_welcomed)
+	net.disconnected.connect(_on_disconnected)
+	net.lobby_received.connect(_on_lobby)
+	if not await loading.step(5, "Preparing Environment"):
+		return
 	LeavePrompt.preload_menu()
 	FxDirector.attach(self, true)
 	var combat_text := CombatText.attach(self, true)
 	_build_environment()
+	if not await loading.step(25, "Building Map"):
+		return
 	_build_map(int(net.lobby.get("team_size", SETUP.team_size)), false, str(net.lobby.get("map", "")))
 	# The server owns towers, cores and gates (they arrive as puppets like any
 	# unit) and spawns the jungle; our camps only draw their rings.
@@ -129,27 +157,46 @@ func _boot() -> void:
 	add_child(FogOverlay.new())
 	add_child(LastSeen.new())
 
+	var rows := []
+	if net.last_roster.is_empty():
+		for team in net.draft_state.get("teams", []):
+			var picks := []
+			for seat in team:
+				var path := str(seat.get("pick", ""))
+				if not path.is_empty():
+					picks.append(DedicatedServer.load_champion(path))
+			rows.append(picks)
+	for row in net.last_roster:
+		var team := int(row[1])
+		while rows.size() <= team:
+			rows.append([])
+		rows[team].append(DedicatedServer.load_champion(row[2]))
+	loading.lineups(rows)
+	if not await loading.step(62, "Preparing Teams"):
+		return
+	if not await loading.warm(rows):
+		return
+	if not net.is_client():
+		_finish_loading(loading)
+		_back_to_menu("Disconnected From The Server.")
+		return
 	net.units_spawned.connect(_on_spawned)
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
+	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice}
 	net.effects_received.connect(_on_effects)
 	if combat_text != null:
-		net.combat_text_received.connect(func(data: PackedInt32Array) -> void:
-			combat_text.show_packed(data, func(id: int): return _units.get(id)))
+		var show_combat_text := func(data: PackedInt32Array) -> void:
+			combat_text.show_packed(data, func(id: int): return _units.get(id))
+		net.combat_text_received.connect(show_combat_text)
+		handlers[&"combat_text"] = show_combat_text
 	net.unit_died.connect(_on_died)
 	net.props_received.connect(_on_props)
-	net.notice_received.connect(func(text: String, col: Color) -> void:
-		if _hud != null:
-			_hud.notice(text, col)
-		elif _spec_hud != null:
-			_spec_hud.notice(text, col))
+	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
 	net.match_over.connect(_on_match_over)
-	net.welcomed.connect(_on_welcomed)
-	net.disconnected.connect(_on_disconnected)
-	net.lobby_received.connect(_on_lobby)
 
 	# Catch up on what arrived before this scene started. Our own champion
 	# first, so Game.player is set before anything checks it.
@@ -164,6 +211,14 @@ func _boot() -> void:
 		if _spec_hud != null and net.display_spectator_delay > 0.0 and not bool(net.lobby.get("referee", false)) \
 				and net.winner_team < 0:
 			_spec_hud.notice("Spectator delay is on: the match appears in %d s." % ceili(net.display_spectator_delay), DarkRelay.UI_LINE)
+	if not net.last_props.is_empty():
+		_on_props(net.last_props)
+	if not net.last_watch_state.is_empty():
+		_on_watch(net.last_watch_state)
+	net.catch_up_snapshot(_on_snapshot)
+	for event in net.finish_world_load():
+		if handlers.has(event[0]):
+			handlers[event[0]].callv(event[1])
 	if net.winner_team >= 0:
 		_on_match_over(net.winner_team)
 	var banner := PauseBanner.new()
@@ -172,7 +227,10 @@ func _boot() -> void:
 	if not watching and not net.replaying:
 		var vote_box := SurrenderBanner.new()
 		vote_box.net = net
+		vote_box.scene = self
 		add_child(vote_box)
+	_finish_loading(loading)
+	_build_screen = null
 	_started = true
 	if not net.replaying:
 		net.send_loaded()
@@ -189,6 +247,23 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Online there is no Voyager select mid-match (the server runs the draft).
+func can_change_voyager() -> bool:
+	return false
+
+
+## Settings > Pause / Resume Match shows for players and referees in a live match; the
+## server decides who may (tournament rules, net/competition.gd) and says why not.
+func can_pause() -> bool:
+	return net != null and not Game.game_over and not net.replaying \
+		and (net.my_team >= 0 or bool(net.lobby.get("referee", false)))
+
+
+## Settings > Pause / Resume Match and the pause_match key.
+func toggle_pause() -> void:
+	net.send_pause(not Game.paused)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Esc opens Settings (Leave Match is a button there); open panels, the
 	# shop and targeting see Esc first and close or cancel instead.
@@ -196,9 +271,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Audio.toggle_settings()
 	elif Keybinds.pressed(event, "pause_match") and not Game.game_over and not net.replaying:
-		# Tournament pause (net/competition.gd): the server decides who may.
 		get_viewport().set_input_as_handled()
-		net.send_pause(not Game.paused)
+		toggle_pause()
 	elif Keybinds.pressed(event, "surrender") or Keybinds.pressed(event, "surrender_no"):
 		get_viewport().set_input_as_handled()
 		if Keybinds.pressed(event, "surrender"):
@@ -279,7 +353,7 @@ func _process(delta: float) -> void:
 	_update_ping_label(delta)
 	if _clock >= 0.0:
 		_clock += render_delta * _rate
-	var render_tick := _clock - INTERP_DELAY * _rate
+	var render_tick := _clock - _interp_delay_ticks(render_delta)
 	var k_soft := 1.0 - exp(-SOFTEN * render_delta)
 	for id in _targets:
 		var u = _units.get(id)
@@ -302,6 +376,8 @@ func _process(delta: float) -> void:
 				u.reset_model_motion()
 		else:
 			u.global_position = u.global_position.lerp(t, k)
+		if Game.paused:
+			continue
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
@@ -309,7 +385,7 @@ func _process(delta: float) -> void:
 		elif u is Champion and not u.alive:
 			# Puppets don't simulate: count a dead Voyager's respawn down here
 			# (the scoreboard and spectator HUD show it).
-			if not Game.is_eliminated(u.team) and not Game.paused:
+			if not Game.is_eliminated(u.team):
 				u.respawn_left = maxf(0.0, u.respawn_left - delta)
 				# An enemy respawning in our fog gets no snapshot to say so:
 				# count it alive again (fog still hides it until it's seen).
@@ -357,7 +433,7 @@ func _move_player(delta: float) -> void:
 	_history.append([now, me.global_position])
 	while _history.size() > 2 and now - _history[0][0] > HISTORY_TIME * 1000000.0:
 		_history.pop_front()
-	if me.recall_left > 0.0:
+	if me.recall_left > 0.0 and not Game.paused:
 		me.recall_left = maxf(0.0, me.recall_left - delta)
 
 
@@ -431,6 +507,17 @@ func _make_unit(d: Dictionary):
 				return null
 			u = Pet.new()
 			u.setup_puppet(team, owner_data.pet, int(d.get("owner", -1)))
+		"siege_walker":
+			u = SiegeWalker.new()
+			u.spec = preload("res://data/team_buffs/siege_walker.tres")
+			u.configure("cannon", team)
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.set_meta("siege_walker", true)
+		"supply_pod":
+			u = SupplyPod.new()
+			u.setup_pod(team, preload("res://data/team_buffs/supply_pod.tres"))
+			u.life = float(d.get("life", u.life))
 		"allied_hauler":
 			u = AlliedHauler.new()
 			u.configure_ship(team, d.max_hp)
@@ -459,6 +546,7 @@ func _make_unit(d: Dictionary):
 			u.configure(team, d.radius, d.max_hp, d.life)
 		"tower":
 			u = Tower.new()
+			u.show_range_ring = false
 			u.configure(team, int(d.get("tier", 0)))
 			u.is_recaptured = bool(d.get("recaptured", false))
 		"fountain_turret":
@@ -633,6 +721,9 @@ func _on_watch(state: Dictionary) -> void:
 		var u = _units[id]
 		if not is_instance_valid(u):
 			continue
+		# Older recordings have only the countdown started by the death event.
+		if u is Champion and state.has("respawns"):
+			u.respawn_left = float(state.respawns.get(id, 0.0))
 		if state.has("reveals"):
 			var times: Array = state.reveals.get(id, [0.0, 0.0, 0.0])
 			u.reveal_team_until = times
@@ -644,6 +735,7 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
+	_apply_jammers(state.get("jammers", []))
 	_apply_reactor(state.get("reactor", {}))
 	Game.match_time = state.get("match_time", Game.match_time)
 	_apply_breach_surges(state.get("breach_surges", {}))
@@ -661,6 +753,21 @@ func _on_watch(state: Dictionary) -> void:
 
 ## The capture objective's state from the server (CaptureReactor.state_dict):
 ## a player's private state or a spectator's / replay's watch state.
+func _apply_jammers(rows: Array) -> void:
+	for row in rows:
+		var prop: Jammer = null
+		for existing in Game.jammers:
+			if existing.team == row.team:
+				prop = existing
+				break
+		if prop == null:
+			prop = TeamSystems.JAMMER_SCENE.instantiate()
+			prop.team = row.team
+			prop.position = row.pos
+			add_child(prop)
+		prop.apply_snapshot(row)
+
+
 func _apply_reactor(rs: Dictionary) -> void:
 	if rs.is_empty():
 		return
@@ -711,6 +818,13 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			continue
 		_targets[r[0]] = Vector3(r[1], 0.0, r[2])
 		var flags: int = r[6]
+		if u is Monster and u.model_id() == "prism_koi":
+			u.koi_flee_until = INF if flags & DedicatedServer.FLAG_UNIT_MODE else -1.0
+		elif u is Monster and flags & DedicatedServer.FLAG_UNIT_MODE and u.model_id() == "relay_beast":
+			# An enraged Leviathan glows red, also for late joiners.
+			var la := MonsterAnim.of(u)
+			if la is LeviathanAnim:
+				la.enrage()
 		var flags2: int = r[10] if r.size() > 10 else 0
 		if (flags & DedicatedServer.FLAG_ALIVE) != 0:
 			var parity := (flags2 & StatusFx.TELEPORT_PARITY_BIT) != 0
@@ -772,6 +886,11 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if r.size() > 11 and VelaKit.owns(u):
+					u.vela_sail_ready = (int(r[11]) & 1) != 0
+					u.vela_remote_solar = (int(r[11]) & 2) != 0
+				elif r.size() > 11 and RocheKit.owns(u):
+					u.roche_bank = float(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())
@@ -809,7 +928,34 @@ func _sync_clock(tick: int) -> void:
 	if _clock < 0.0 or absf(tick - _clock) > _rate * 0.5:
 		_clock = float(tick)
 	else:
-		_clock += (tick - _clock) * 0.02
+		# Track the early edge of arrivals: an early snapshot pulls the clock
+		# up, a late one only a hair back (a burst of late snapshots after a
+		# stall used to drag the clock back several ticks in one frame, and
+		# every unit froze, then lurched). Lateness goes to _late_peak, which
+		# the draw delay covers.
+		_late_peak = maxf(_late_peak, _clock - tick)
+		_clock += (tick - _clock) * (0.05 if tick > _clock else 0.002)
+
+
+## How far behind _clock to draw other units, in ticks: the floor, or enough
+## to cover the late snapshots seen lately. It eases toward that target a
+## little each frame (the units play a touch slower or faster meanwhile)
+## instead of jumping, which would itself read as a hitch.
+func _interp_delay_ticks(render_delta: float) -> float:
+	var watching := Game.spectating and not (net != null and net.replaying)
+	var floor_s := SPECTATOR_INTERP_DELAY if watching else INTERP_DELAY
+	var cap_s := SPECTATOR_MAX_INTERP_DELAY if watching else MAX_INTERP_DELAY
+	_late_peak *= exp(-LATE_DECAY * render_delta)
+	var target := clampf(_late_peak + 1.0, floor_s * _rate, cap_s * _rate)
+	if _interp_ticks < 0.0:
+		_interp_ticks = target
+	elif target > _interp_ticks:
+		# Grow fairly quickly (playback at most 25% slower meanwhile)...
+		_interp_ticks = move_toward(_interp_ticks, target, 0.25 * _rate * render_delta)
+	else:
+		# ...and shrink slowly (at most 5% faster).
+		_interp_ticks = move_toward(_interp_ticks, target, 0.05 * _rate * render_delta)
+	return _interp_ticks
 
 
 ## Records where the server had unit `id` at `tick`. Unchanged units are left
@@ -876,10 +1022,15 @@ static func _set_bonds(c, rows: Array) -> void:
 ## Our champion's private state: gold, mana, cooldowns, ranks, items...
 ## Copies the server's relic state onto our champion, for the HUD's relic
 ## line and pick window (ui/relic_picker.gd).
-static func _set_relic(c, r: Dictionary) -> void:
+## Applies the server's relic state; true when the relic or its tier changed
+## (the relic's stats then need a recalculate_stats).
+static func _set_relic(c, r: Dictionary) -> bool:
 	var id: String = r.get("id", "")
-	c.relic = Relics.by_id(id) if id != "" else null
-	c.relic_tier = int(r.get("tier", 0))
+	var rd: RelicData = Relics.by_id(id) if id != "" else null
+	var tier := int(r.get("tier", 0))
+	var changed: bool = rd != c.relic or tier != c.relic_tier
+	c.relic = rd
+	c.relic_tier = tier
 	c.relic_ready_at = float(r.get("ready", 0.0))
 	c.relic_choice_pending = bool(r.get("pending", false))
 	c.relic_choice_until = float(r.get("until", 0.0))
@@ -887,10 +1038,11 @@ static func _set_relic(c, r: Dictionary) -> void:
 	if c.relic_loadout.map(func(x): return x.id) != ids:
 		var loadout := []
 		for x in ids:
-			var rd := Relics.by_id(x)
-			if rd != null:
-				loadout.append(rd)
+			var lr := Relics.by_id(x)
+			if lr != null:
+				loadout.append(lr)
 		c.relic_loadout = loadout
+	return changed
 
 
 func _apply_private(me: Dictionary) -> void:
@@ -927,8 +1079,14 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_zerus(me.zerus)
 	if c.zerus != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
+	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
+	if me.has("druid_brood") and not awaiting_shift:
+		c.pending_brood_shift = 0
+		DroneDruidKit.shift(c, int(me.druid_brood))
+		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
 	for k in me.cooldowns:
-		c.cooldowns[k] = me.cooldowns[k]
+		if not awaiting_shift or k not in ["Q", "R"]:
+			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
 		restat = true
@@ -1043,6 +1201,10 @@ func _apply_private(me: Dictionary) -> void:
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
+	# A new relic or tier brings new stats (DedicatedServer._private_state
+	# doesn't send derived stats).
+	if me.has("relic") and _set_relic(c, me["relic"]):
+		restat = true
 	if restat:
 		c.recalculate_stats()
 		c.inventory_changed.emit(c)
@@ -1055,11 +1217,16 @@ func _apply_private(me: Dictionary) -> void:
 		c.objective_timers = me["objectives"]
 	if me.has("caps"):
 		_sight_caps = me["caps"]
+	if me.has("jammers"):
+		_apply_jammers(me.jammers)
 	_apply_reactor(me.get("reactor", {}))
-	if me.has("relic"):
-		_set_relic(c, me["relic"])
 	if me.has("buffs"):
 		c.team_buffs = me["buffs"]
+		_sync_calldown_warnings(c.team_buffs)
+	if me.has("walkers"):
+		c.walker_markers = me.walkers
+	elif me.has("buffs") and c.team_buffs.has("walkers"):
+		c.walker_markers = c.team_buffs.walkers
 	if me.has("bonds"):
 		_set_bonds(c, me["bonds"])
 	var tp: Dictionary = me.get("teleport", {})
@@ -1178,6 +1345,30 @@ func _apply_roster(rows: Array) -> void:
 
 
 # ---------------------------------------------------------------- effects
+
+## Warning geometry is rebuilt from private snapshots, including on reconnect.
+func _sync_calldown_warnings(state: Dictionary) -> void:
+	for event in state.get("events", []):
+		var key := "%s/%s/%s" % [event.team, event.id, event.start]
+		if event.id == "siege_walker" or _calldown_warnings_seen.has(key) or event.landed:
+			continue
+		var recon: bool = event.id == "recon_satellite"
+		var ends: float = event.expires_at if recon else event.land_at
+		if ends <= Game.match_time:
+			continue
+		_calldown_warnings_seen[key] = true
+		for row in state.get("rows", []):
+			if row.id == event.id:
+				_show_notice("%s called %s" % [Game.team_name(event.team), row.name], row.color)
+				break
+		var point: Vector3 = event.pos
+		var kind := "calldown_pod_fall" if event.id == "supply_pod" else "calldown_rail_warn"
+		if recon:
+			kind = "calldown_recon"
+			point = point.lerp(event.end_point, clampf(inverse_lerp(event.start, ends, Game.match_time), 0.0, 1.0))
+		FxDirector.play({"e": kind, "x": point.x, "z": point.z, "end_point": event.get("end_point", point),
+			"duration": ends - Game.match_time, "radius": event.radius})
+
 
 func _visible_follow_unit(fx: Dictionary) -> Node3D:
 	var u = _units.get(fx.get("fol", 0))
@@ -1493,6 +1684,13 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
+					continue # The player draws these from authoritative private snapshots.
+				if ev.get("e") == "calldown_walker_drop":
+					_show_notice("%s called Siege Walker" % Game.team_name(ev.team), Game.team_color(ev.team))
+				if ev.get("e") == "calldowns_unlocked":
+					var team := int(ev.team)
+					_show_notice("%s unlocked Ordnance" % Game.team_name(team), Game.team_color(team))
 				if ev.get("e") == "attack" and ev.has("gun") and is_instance_valid(ev.get("unit")):
 					var shooter = ev.unit
 					shooter.strafe_gun = ev.gun
@@ -1547,7 +1745,7 @@ func _apply_broods(states: Dictionary) -> void:
 	for id in states:
 		var u = _units.get(id)
 		var row: Array = states[id]
-		if u is Champion:
+		if u is Champion and u != player:
 			DroneDruidKit.shift(u, int(row[0]))
 		elif u is Minion:
 			_brood_minions[id] = true
@@ -1568,6 +1766,14 @@ func _apply_zerus(states: Dictionary) -> void:
 
 
 func _on_props(props: Dictionary) -> void:
+	var koi: Array = Game.map_info.get("koi", [])
+	var states: Array = props.get("koi", [])
+	for i in mini(koi.size(), states.size()):
+		var c: PrismKoiCamp = koi[i]
+		c.owner_team = states[i][0]
+		c.current_until = states[i][1]
+		c.beacon_until = states[i][2]
+		c.death_spot = states[i][3]
 	if props.has("samples"):
 		_on_samples(props["samples"])
 	var ruins: Array = props.get("ruins", [])
@@ -1599,6 +1805,20 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
+
+
+## Repair Nodes: the match time each lights up, in Game.map_info order (the
+## server sends them in the same order; both build the map the same way).
+func _sync_repair_nodes(lit_at: Array, by_team: Array = []) -> void:
+	var nodes: Array = Game.map_info.get("repair_nodes", [])
+	for i in mini(nodes.size(), lit_at.size()):
+		if is_instance_valid(nodes[i]):
+			nodes[i].ready_at = float(lit_at[i])
+			var known := []
+			for times in by_team:
+				known.append(times[i] if i < times.size() else lit_at[i])
+			nodes[i].watcher_ready_at = known
 
 
 ## Relay cells (Power and Signal) on the ground or carried, from the server's
@@ -1716,21 +1936,39 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 # ------------------------------------------------------------ match flow
 
 func _on_match_over(winner_team: int) -> void:
+	Game.match_time = net.final_match_seconds
 	Game.end_match(winner_team)
 
 
 ## The server started the next match and gave us a champion again.
+func _show_notice(text: String, col: Color) -> void:
+	if _hud != null:
+		_hud.notice(text, col)
+	elif _spec_hud != null:
+		_spec_hud.notice(text, col)
+
+
+func _cancel_build() -> void:
+	if is_instance_valid(_build_screen) and _build_screen.live():
+		_build_screen.cancelled = true
+		_finish_loading(_build_screen)
+		_build_screen = null
+
+
 func _on_welcomed(_champ_id: int, _team: int) -> void:
+	_cancel_build()
 	get_tree().reload_current_scene()
 
 
 ## After the results, the server goes back to the lobby for the next draft.
 func _on_lobby(info: Dictionary) -> void:
 	if info.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+		_cancel_build()
 		get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
 
 
 func _on_disconnected() -> void:
+	_cancel_build()
 	_back_to_menu("Lost Connection To The Server.")
 
 

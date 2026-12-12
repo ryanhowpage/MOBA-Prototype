@@ -125,7 +125,7 @@ effect = "season"
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Solar Flare"
+display_name = "Bright Bolt"
 description = "Sunbolt deals 30 more damage, Day or Night."
 ability_mods = {"Q": {"damage": 30.0}}
 bot_weight = 0.9
@@ -144,7 +144,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "High Noon"
+display_name = "Wide Noon"
 description = "Noon covers 0.5 m more, Day or Night."
 ability_mods = {"W": {"radius": 0.5}}
 bot_weight = 1.0

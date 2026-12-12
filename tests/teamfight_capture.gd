@@ -44,7 +44,7 @@ var _cine := false
 var _picks := {}
 ## Damage that makes a fight with no takedown worth saving (dmg=).
 var _big_damage := 1800.0
-## Cinematic camera (cine=1): offset from the fight's centre, and field of view.
+## Cinematic camera (cine=1): offset from the fight's center, and field of view.
 const CINE_OFFSET := Vector3(0, 11.5, 14.0)
 const CINE_FOV := 40.0
 const CINE_SWING := 0.35   ## Radians the camera drifts around the fight per clip.
@@ -173,7 +173,7 @@ func _reveal_map() -> void:
 func _aim_cine(focus: Vector3, dt: float) -> void:
 	_cine_angle += CINE_SWING / MAX_SECONDS * dt
 	# Glide after the fight instead of snapping to it: small shifts of the
-	# fight's centre are ignored, and the camera eases toward bigger ones at
+	# fight's center are ignored, and the camera eases toward bigger ones at
 	# a capped speed, speeding up and slowing down gently.
 	if dt <= 0.0 or _cine_look == Vector3.INF:
 		_cine_look = focus

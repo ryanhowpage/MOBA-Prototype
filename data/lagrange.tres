@@ -125,7 +125,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Shared Orbit"
+display_name = "Clean Orbit"
 description = "Co-Orbit also removes slows from the ally."
 ability_mods = {"W": {"removes_slows": true}}
 bot_weight = 1.0

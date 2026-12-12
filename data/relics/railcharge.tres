@@ -7,7 +7,13 @@ script = ExtResource("1_relic")
 id = "railcharge"
 display_name = "Railcharge"
 champion_class = "Marksman"
-description = "Every fifth attack pierces: the nearest enemy within 4 m behind your target takes {a}% of the hit."
+description = "Every {b} attacks, one pierces: the nearest enemy within 4 m behind your target takes {a}% of the hit."
 color = Color(1, 0.8, 0.35, 1)
-amount = PackedFloat32Array(50, 65, 80)
+amount = PackedFloat32Array(60, 75, 90)
 radius = 4.0
+amount_b = PackedFloat32Array(4, 4, 3)
+stats = {
+"attack_damage": [50.0, 55.0, 65.0],
+"attack_speed_pct": [0.1, 0.15, 0.3],
+"armor_pen": [0.1, 0.15, 0.2]
+}

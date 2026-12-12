@@ -13,7 +13,7 @@ display_name = "Ram Boost"
 kind = "engage_dash"
 cooldown = 14.0
 mana_cost = 60.0
-damage = 60.0
+damage = 75.0
 ap_ratio = 0.4
 damage_type = "energy"
 cast_range = 7.0
@@ -55,7 +55,7 @@ move_speed_pct = 0.3
 buff_duration = 3.0
 cooldown = 16.0
 mana_cost = 50.0
-damage = 120.0
+damage = 140.0
 ap_ratio = 0.3
 duration = 3.0
 damage_per_rank = 45.0
@@ -101,7 +101,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Long Ram"
+display_name = "Long Boost"
 description = "Ram Boost reaches 2.5 m farther."
 ability_mods = {"Q": {"cast_range": 2.5}}
 bot_weight = 0.8
@@ -120,7 +120,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Fracture"
+display_name = "Shattered Ground"
 description = "Seismic Charge also cuts the healing of Voyagers it hits by 40% for 3 s."
 ability_mods = {"W": {"heal_cut_pct": 0.4, "heal_cut_duration": 3.0}}
 bot_weight = 0.8

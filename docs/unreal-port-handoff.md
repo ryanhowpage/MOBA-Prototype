@@ -94,6 +94,7 @@ Key invariants:
   Distances use the ground plane (`Game.flat_dist`, ignores Y). Movement is
   not physics-driven. In Unreal, keep a deterministic server tick and avoid
   relying on Chaos physics for gameplay.
+- On Relay Prime, spawn ordinary jungle camps at 30 seconds. Replicate both Prism Koi river camps, their independent respawns, dart state, and the territorial River Current and Wake Beacon timers. See `entities/prism_koi_camp.gd` and `entities/prism_koi_brain.gd`.
 - For paid tower rebuilds, apply Truss’s Dug In cost and channel multipliers from the passive asset. Round the discounted gold cost to the nearest integer and base the kill reward on what was paid. Power Cells keep their ordinary free recapture.
 - **Units on clients are puppets** (`Unit.puppet`): they never simulate.
 - **`Game.emit_fx(kind, unit, pos, info)`** is how the simulation tells
@@ -315,7 +316,7 @@ system against the Godot build.
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 | Setup | Source-built UE 5.x (current stable) with dedicated server target; C++ project with GAS, Enhanced Input, CommonUI; repo + CI that builds Win client and Linux server; `.tres` -> JSON -> DataTable importer for Voyagers, abilities, items, rules |
-| M1 | Core sim offline | The Spire (one lane) greybox; units, minion waves, towers, core, win/lose; one Voyager moving and auto-attacking; damage formula, gold, XP, leveling match Godot numbers |
+| M1 | Core sim offline | The Spire (one lane) graybox; units, minion waves, towers, core, win/lose; one Voyager moving and auto-attacking; damage formula, gold, XP, leveling match Godot numbers |
 | M2 | Abilities | GAS attribute set and status effects; ability families covering the first 5 Voyagers; talents, stat points, D/F spells; HUD v1 (abilities, health/mana, gold, shop button) |
 | M3 | Items and shop | Inventory, shop, actives, item passives, forge, suggested builds |
 | M4 | Bots | Laning bot, recall/shop, spells, odds-based fighting; bot draft for empty seats |

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="TeamBuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_buff_data.gd" id="1_buff"]
+
+[resource]
+script = ExtResource("1_buff")
+id = "supply_pod"
+display_name = "Supply Pod"
+description = "Drop supplies nearby. Each ally can collect them once."
+order = 1
+cost = 400
+color = Color(0.4, 0.85, 1, 1)
+cast_range = 12.0
+warning = 2.0
+radius = 3.0
+damage = 80.0
+damage_per_level = 10.0
+knockback = 2.0
+knockback_speed = 10.0
+duration = 12.0
+touch_range = 1.5
+shield = 150.0
+shield_per_level = 15.0
+shield_seconds = 6.0
+heal_fraction = 0.15
+heal_seconds = 4.0
+haste = 0.25
+haste_seconds = 3.0
+hits = 5

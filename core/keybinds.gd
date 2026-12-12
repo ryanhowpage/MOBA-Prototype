@@ -54,10 +54,10 @@ const ACTIONS := [
 	["base_teleport", "Base teleport", "Movement and actions", "match"],
 	["interact", "Recapture / pick up / use", "Movement and actions", "match"],
 	["ping", "Ping (hold for wheel)", "Movement and actions", "match"],
-	["team_buff_1", "Team buff 1", "Movement and actions", "match"],
-	["team_buff_2", "Team buff 2", "Movement and actions", "match"],
-	["team_buff_3", "Team buff 3", "Movement and actions", "match"],
-	["team_buff_4", "Team buff 4", "Movement and actions", "match"],
+	["team_buff_1", "Ordnance 1", "Movement and actions", "match"],
+	["team_buff_2", "Ordnance 2", "Movement and actions", "match"],
+	["team_buff_3", "Ordnance 3", "Movement and actions", "match"],
+	["team_buff_4", "Ordnance 4", "Movement and actions", "match"],
 	["toggle_range", "Show attack range", "Movement and actions", "match"],
 	["toggle_last_hit_helper", "Last-hit helper", "Movement and actions", "match"],
 	["center_camera", "Center camera (hold)", "Camera", "match"],
@@ -101,6 +101,7 @@ const ACTIONS := [
 	["spectate_gold_graph", "Gold graph", "Spectator", "spectate"],
 	["spectate_scoreboard", "Full scoreboard (hold)", "Spectator", "spectate"],
 	["spectate_hide_hud", "Hide HUD", "Spectator", "spectate"],
+	["spectate_broadcast", "Broadcast overlay (draft board, stream bar)", "Spectator", "spectate"],
 ]
 
 ## The spectate follow actions, in list order (number keys 1-9, then 0).

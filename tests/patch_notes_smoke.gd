@@ -87,16 +87,17 @@ func _run() -> void:
 	for i in 4:
 		await get_tree().process_frame
 	var beta := PatchNotesScreen.load_entries(PatchNotesScreen.BETA_FILE) if BuildChannel.is_dev() else []
-	_check(screen.shown.size() == main.size() + beta.size(), "every entry is listed (%d)" % screen.shown.size())
-	if not beta.is_empty():
-		_check(screen.shown[0]["section"] == "beta", "the DEV client lists its DEV notes first")
-	else:
-		var sections := {}
-		for row in screen.shown:
-			sections[row["section"]] = true
-		_check(sections.keys() == ["main"], "the main client shows no DEV notes (%s)" % [sections.keys()])
-		_check(screen.shown[0]["entry"] == main[0], "the newest entry is at the top (#%d)" % int(main[0].get("pr", 0)))
 	_check_day_panels(screen, beta, main)
+	_check_sections(screen)
+	# A small newest day may fit without scrolling. Open the largest day
+	# before exercising the scrollbar.
+	var longest: Dictionary = screen.shown[0]
+	for card in screen.shown:
+		if card.entries.size() > longest.entries.size():
+			longest = card
+	longest.header.button_pressed = true
+	for i in 3:
+		await get_tree().process_frame
 	var bar := screen.scroll.get_v_scroll_bar()
 	_check(bar.max_value > screen.scroll.size.y, "the list is longer than the screen and scrolls")
 	screen.scroll.scroll_vertical = 600
@@ -117,26 +118,56 @@ func _run() -> void:
 
 func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> void:
 	var expected := []
-	for entries in [beta, main]:
-		var days := {}
-		for entry in entries:
-			var date := str(entry.get("date", ""))
-			if not days.has(date):
-				days[date] = ["DEV BUILD"] if is_same(entries, beta) else []
-			var notes: Array = entry.get("notes", [])
-			for note in ([entry["title"]] if notes.is_empty() else notes):
-				days[date].append("•  " + str(note))
-		expected.append_array(days.values())
+	for section in ["beta", "main"]:
+		var dates := {}
+		for entry in (beta if section == "beta" else main):
+			dates[str(entry.date)] = true
+		for date in dates:
+			expected.append([section, date])
 	var actual := []
-	for panel in screen.scroll.find_children("*", "PanelContainer", true, false):
-		# Only the day panels in the list (the scroll also holds the _focus highlight).
-		if panel.get_parent().name != "List":
-			continue
-		var rows := []
-		for label in panel.find_children("*", "Label", true, false):
-			rows.append(label.text)
-		actual.append(rows)
-	_check(actual == expected, "one panel per day in each section, with every bullet and tag in order")
+	var lazy := true
+	var dated := true
+	for card in screen.shown:
+		actual.append([card.section, card.date])
+		dated = dated and card.header.text == PatchNotesScreen.nice_date(card.date)
+		if actual.size() > 1:
+			lazy = lazy and not card.header.button_pressed and card.body.get_child_count() == 0
+	_check(actual == expected and dated, "One dated card per day, newest first, in the correct channel")
+	_check(screen.shown[0].body.visible and lazy, "Only the newest day is expanded and built")
+	var older: Dictionary = screen.shown[1]
+	older.header.button_pressed = true
+	var count: int = older.body.get_child_count()
+	older.header.button_pressed = false
+	_check(count > 0 and not older.body.visible, "Older dates build on demand and collapse")
+	older.header.button_pressed = true
+	_check(older.body.get_child_count() == count, "Reopening a day preserves its contents")
+
+
+func _check_sections(screen: PatchNotesScreen) -> void:
+	var entries := [
+		{"title": "Build #55", "group": "Systems", "notes": ["Menu opens. (#55)"]},
+		{"title": "Build #54", "group": "Voyagers", "heading": "Umbra", "notes": ["Shield lasts longer."]},
+		{"title": "Build #53", "group": "New Items", "heading": "Arcguard Blade", "notes": ["Now available."]},
+		{"title": "Build #52", "group": "Items", "heading": "Iron Edge", "notes": ["Costs less."]},
+		{"title": "Build #51", "notes": ["Umbra: Eclipse lasts longer.", "Menu opens."]},
+		{"title": "Build #50", "notes": []},
+	]
+	var groups := screen._day_sections(entries, true)
+	_check(groups.keys() == ["New", "Voyagers", "Items", "Systems"], "New comes first and Systems last")
+	_check(groups.New.has("Arcguard Blade") and groups.Items.has("Iron Edge"), "New items and changed items retain their headings")
+	_check(groups.Voyagers.Umbra == ["Shield lasts longer.", "Umbra: Eclipse lasts longer."], "Legacy and structured Voyager notes merge")
+	_check(groups.Systems[""] == ["Menu opens."], "Identical lines deduplicate after removing PR numbers and build titles")
+	var body := VBoxContainer.new()
+	screen.add_child(body)
+	screen._toggle_day(true, {"entries": entries, "section": "beta", "body": body})
+	var headers := []
+	for child in body.get_children():
+		if child is Label and not child.text.begins_with("•"):
+			headers.append(child.text)
+	_check(headers == ["New", "Arcguard Blade", "Voyagers", "Umbra", "Items", "Iron Edge", "Systems"], "Rendered headings distinguish new content, changed Voyagers, changed items and systems")
+	var dev_entries := [{"notes": []}, {"notes": [" (#24) "]}, {"notes": ["A change."]}]
+	_check(dev_entries.filter(screen._has_dev_notes) == [dev_entries[2]], "Bulletless DEV dates are omitted before cards are built")
+	body.free()
 
 
 func _shot(file: String) -> void:

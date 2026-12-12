@@ -1,11 +1,5 @@
 extends Node
-## Headless test for the 5v5 team buffs. Run from the project folder:
-##   godot --headless --path . res://tests/team_buffs_smoke.tscn
-## Checks the four buffs load in order, cost 400 paid pool first, only one
-## runs per team at a time, each has a cooldown after it ends, and each does
-## its job: Overcharge (attack speed and haste), Shield Lattice (shields and
-## sturdier towers), Relay Sweep (map reveal, then wards only) and Reinforced
-## Wave (the next 3 waves are stronger). Exits 1 on any failure.
+## Headless Relay Prime calldown regression scenarios.
 
 var _failures := 0
 
@@ -60,126 +54,187 @@ func _run() -> void:
 	var ts: TeamSystems = Game.team_systems
 	var me: Champion = Game.player
 	var pool: TeamPool = Game.pool
-	var cost: int = Game.rules.buff_cost
-	var blue := Game.TEAM_BLUE
-	var red := Game.TEAM_RED
-	var allies: Array = Game.units.filter(func(u): return u.is_champion and u.team == blue)
-	var foes: Array = Game.units.filter(func(u): return u.is_champion and u.team == red)
-	var foe: Champion = foes[0]
-
-	print("\n== Buying")
-	var ids := ts.buffs.map(func(b): return b.id)
-	_check(ids == ["overcharge", "shield_lattice", "relay_sweep", "reinforced_wave"], "four buffs, in F5..F8 order (%s)" % [ids])
-	me.gold = 0
-	pool.gold[blue] = 0.0
-	var over := ts.buff_by_id("overcharge")
-	var why := ts.activate_buff(me, over)
-	_check(why != "" and ts.active_buff[blue] == null, "no gold: refused (%s)" % why)
-	pool.gold[blue] = 300.0
-	me.gold = 250
-	why = ts.activate_buff(me, over)
-	_check(why == "" and ts.active_buff[blue] == over, "Overcharge starts")
-	_check(pool.available(blue) == 0 and me.gold == 150, "costs %d: pool first (300), then own gold (100) -> pool %d, gold %d" % [cost, pool.available(blue), me.gold])
-
-	print("\n== Overcharge")
-	var other: Champion = allies[1]
-	var base_as: float = other.data.attack_speed
-	_check(is_equal_approx(other.attack_speed, minf(Champion.MAX_ATTACK_SPEED, base_as * 1.1)) and other.ability_haste >= 10.0, "allies get +10%% attack speed and +10 haste (%.3f -> %.3f, haste %.0f)" % [base_as, other.attack_speed, other.ability_haste])
-	_check(is_equal_approx(foe.attack_speed, foe.data.attack_speed), "enemies don't")
-	pool.gold[blue] = 2000.0
-	why = ts.activate_buff(me, ts.buff_by_id("shield_lattice"))
-	_check(why != "" and ts.active_buff[blue] == over, "a second buff is blocked while one runs (%s)" % why)
-	await _skip(61.0)
-	_check(ts.active_buff[blue] == null, "Overcharge ends after 60 s")
-	_check(is_equal_approx(other.attack_speed, base_as) and other.ability_haste < 10.0, "stats return to normal")
-	why = ts.activate_buff(me, over)
-	_check(why != "" and ts.buff_cooldown_left(blue, over) > 170.0, "Overcharge is on its own 3 min cooldown (%s)" % why)
-
-	print("\n== Shield Lattice")
-	var tower: Tower = null
-	for u in Game.units:
-		if u is Tower and u.team == blue:
-			tower = u
-			break
-	var hp0: float = tower.hp
-	tower.take_damage(100.0, null)
-	var plain: float = hp0 - tower.hp
-	for c in allies:
-		c.shield = 0.0
-	var lattice := ts.buff_by_id("shield_lattice")
-	why = ts.activate_buff(me, lattice)
-	_check(why == "", "a different buff can start once the first has ended")
-	var want: float = 150.0 + 15.0 * (other.level - 1)
-	_check(is_equal_approx(other.shield, want) and me.shield > 0.0, "every ally gets a 150 + 15/level shield (%.0f)" % other.shield)
-	_check(foe.shield < 1.0, "enemies don't")
-	hp0 = tower.hp
-	tower.take_damage(100.0, null)
-	var lat: float = hp0 - tower.hp
-	_check(is_equal_approx(lat, plain * 0.75), "allied towers take 25%% less damage (%.1f vs %.1f)" % [lat, plain])
-	await _skip(61.0)
-	hp0 = tower.hp
-	tower.take_damage(100.0, null)
-	_check(is_equal_approx(hp0 - tower.hp, plain), "tower damage back to normal after it ends")
-
-	print("\n== Relay Sweep")
-	var far := Vector3(40, 0, -40)
-	_put(foe, far)
-	for c in foes:
-		if c != foe:
-			_put(c, far + Vector3(2, 0, 0))
-	var ward_item: ItemData = load("res://data/items/scout_ward.tres")
-	var ward := Ward.new()
-	ward.configure(red, foe, ward_item)
-	Game.world.add_child(ward)
-	ward.global_position = far + Vector3(-3, 0, 3)
+	var t := me.team
+	var recon := ts.buff_by_id("recon_satellite")
+	var rail := ts.buff_by_id("rail_strike")
+	var pod := ts.buff_by_id("supply_pod")
+	var walker := ts.buff_by_id("siege_walker")
+	var foe = ts._team_champions(1 - t)[0]
+	_check(ts.buffs.size() == 4 and ts.why_cannot_buff(me, recon) == "Capture the enemy Jammer", "locked until Jammer capture")
+	ts.unlock_calldowns(t)
+	ts.unlock_calldowns(t)
+	_check(not ts.unlocked_teams[1 - t], "unlock is team-specific")
+	me.gold = 150
+	pool.gold[t] = 200
+	_check(ts.activate_buff(me, recon) == "" and pool.gold[t] == 0 and me.gold == 50, "pool pays first, then caller")
+	_check(ts.why_cannot_buff(me, recon) == "Used", "each Ordnance once per team")
+	_check(ts.why_cannot_buff(me, rail).begins_with("Ordnance ready in"), "shared lockout")
+	await _skip(recon.sweep_seconds)
+	_check(foe.is_revealed_to(t) and Game.vision.reveal_wards_until[t] > Game.match_time, "recon reveals Voyagers and wards")
+	await _skip(ts.rules.calldown_lockout)
+	_check(not foe.is_revealed_to(t) and Game.vision.reveal_wards_until[t] > Game.match_time, "Voyager scan expires before ward reveal")
+	me.gold = 2000
+	var controller := PlayerController.new()
+	controller.champ = me
+	Game.team_systems = null
+	controller.start_team_buff(1)
+	_check(controller.aimed_calldown == -1, "offline Ordnance input ignores modes without TeamSystems")
+	Game.team_systems = ts
+	controller.teleport_picking = true
+	controller.start_team_buff(1)
+	_check(not controller.teleport_picking, "ground targeting replaces Teleport pick")
+	ts.lockout_until[t] = Game.match_time + 1
+	controller._process(0.0)
+	_check(controller.aimed_calldown == -1, "shared lockout cancels ground targeting")
+	ts.lockout_until[t] = Game.match_time
+	controller.start_team_buff(1)
+	me.alive = false
+	controller._process(0.0)
+	me.alive = true
+	_check(controller.aimed_calldown == -1, "death cancels ground targeting")
+	controller.start_team_buff(1)
+	Game.game_over = true
+	controller._process(0.0)
+	Game.game_over = false
+	_check(controller.aimed_calldown == -1, "match end cancels ground targeting")
+	controller.start_team_buff(1)
+	_check(controller.aimed_calldown == 1, "pod targeting opens")
+	controller._try_ground_calldown(me.global_position + Vector3.RIGHT * 40.0)
+	_check(controller.aimed_calldown == 1 and me.gold == 2000, "rejected placement keeps the cursor and gold")
+	controller.cancel_calldown()
+	_check(controller.aimed_calldown == -1 and me.gold == 2000 and not ts.calldown_usage[t].has(pod.id), "cancel targeting preserves gold and use")
+	controller.free()
+	var center := me.global_position + Vector3.RIGHT
+	_check(ts.activate_buff(me, pod, Vector3.INF) != "" and me.gold == 2000, "missing ground target costs nothing")
+	_check(ts.activate_buff(me, pod, center) == "", "place a pod")
+	_check(not ts.calldown_state(foe).events.any(func(row): return row.id == pod.id), "hidden pod warning omitted from enemy state")
+	_check(ts.calldown_state(me).events.any(func(row): return row.id == pod.id), "own pod warning included")
+	me.hp = me.max_hp * 0.5
+	await _skip(pod.warning)
+	var e: Dictionary = ts.calldown_events.back()
+	_check(e.landed and e.seen.has(me), "allied Voyager collects landed pod")
+	var granted: float = e.stats.shields
+	var before_heal := me.hp
+	await _frames()
+	_check(me.hp > before_heal and e.stats.get("heals", 0.0) > 0, "pod restores missing health over time")
+	_check(e.stats.shields == granted, "shield granted once per ally")
+	var box = e.pod
+	Game.vision.rebuild()
+	_check(not Game.can_see(foe.team, box) and not ts.calldown_state(foe).events.any(func(row): return row.id == pod.id), "fogged landed pod is absent from enemy private state")
+	var server := DedicatedServer.new()
+	server._peers[2] = {"champ": foe}
+	box.set_meta("net_id", 10001)
+	_check(is_equal_approx(server._describe(box).get("life", -1.0), box.life), "pod spawn carries its remaining life")
+	server._build_tick_view()
+	_check(not server._team_view[foe.team].has(box), "server omits the hidden 3D pod from enemy snapshots")
+	for effect in ["calldown_pod_fall", "calldown_pod_land", "calldown_pod_open", "calldown_pod_end", "calldown_walker_step"]:
+		server._new_fx_events.append(FxDirector.describe(effect, null, center, {"team": t}))
+	var visible_fx := server._effects_for(2, foe.team, server._collect_effects())
+	_check(visible_fx.is_empty(), "enemy receives no hidden warning, impact or activity")
+	server.free()
+	box.take_damage(100, foe)
+	_check(box.hp == pod.hits, "pod ignores ability damage")
+	var ward_kills: int = foe.stats.wards_destroyed
+	Unit.pending_source = "double_shot"
+	box.take_damage(1, foe)
+	_check(box.hp == pod.hits - 1, "follow-up basic shot counts once")
+	Unit.pending_source = "attack"
+	for hit in pod.hits - 1:
+		box.take_damage(1, foe)
+	Unit.pending_source = null
+	_check(not box.alive, "five attacks destroy supply pod")
+	_check(foe.stats.wards_destroyed == ward_kills and not foe.is_revealed_to(t), "pod destruction awards no ward stat or reveal")
+	await _skip(ts.rules.calldown_lockout)
+	var target_tower = Game.lanes[1].structures[1 - t][0]
+	var strike_pos: Vector3 = target_tower.global_position
+	_put(me, strike_pos)
+	_put(foe, strike_pos)
 	await _frames(3)
-	_check(not Game.can_see(blue, foe) and not Game.can_see(blue, ward), "a distant enemy and their ward start hidden")
-	why = ts.activate_buff(me, ts.buff_by_id("relay_sweep"))
-	await _frames(2)
-	_check(why == "" and Game.can_see(blue, foe) and Game.can_see(blue, ward), "Relay Sweep reveals the whole map and wards")
-	await _skip(9.0)
-	_check(not Game.can_see(blue, foe), "the map reveal ends after 8 s")
-	_check(Game.can_see(blue, ward), "wards stay revealed")
-	await _skip(52.0)
-	_check(not Game.can_see(blue, ward), "ward reveal ends after 60 s")
-
-	print("\n== Reinforced Wave")
-	var main := get_tree().current_scene
-	main._wave_timer = 9999.0  # no natural waves mixed in
-	why = ts.activate_buff(me, ts.buff_by_id("reinforced_wave"))
-	_check(why == "" and ts.reinforced_waves[blue] == 3, "Reinforced Wave queues 3 waves")
-	ts.siege_until[blue] = Game.match_time + 10.0
-	var siege_wave := {}
-	_check(ts.take_reinforced_wave(blue, siege_wave) and ts.reinforced_waves[blue] == 3, "siege waves preserve purchased wave charges")
-	ts.siege_until[blue] = 0.0
-	var seen := {}
-	for u in Game.units:
-		seen[u.get_instance_id()] = true
-	var waves_ok := []
-	var red_reinforced := 0
+	Game.vision.rebuild()
+	foe.shield = 0.0
+	foe.hp = 1
+	var tower_hp: float = target_tower.hp
+	_check(ts.activate_buff(me, rail, strike_pos) == "", "rail accepts visible ground")
+	var state := ts.calldown_state(foe)
+	_check(not state.events.is_empty() and state.events.back().id == rail.id, "enemy sees rail warning")
+	await _skip(rail.warning)
+	_check(not foe.alive, "rail can kill")
+	_check(target_tower.hp == tower_hp, "rail leaves the tower at its impact point unharmed")
+	await _skip(ts.rules.calldown_lockout + 12.0 * 60.0)
+	var pc: PlayerController = get_tree().root.find_children("*", "PlayerController", true, false)[0]
+	var minimap: Minimap = pc.hud._minimap
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.position = minimap.to_map(Game.lanes[1].team_point(t, Game.lanes[1].length() * 0.5))
+	pc.start_team_buff(3)
+	click.button_index = MOUSE_BUTTON_RIGHT
+	minimap._gui_input(click)
+	_check(not pc.hud._buffs.choosing_lane and not ts.calldown_usage[t].has(walker.id) and not minimap.is_busy(), "minimap right click cancels without steering")
+	pc.start_team_buff(3)
+	click.button_index = MOUSE_BUTTON_LEFT
+	minimap._gui_input(click)
+	_check(ts.calldown_usage[t].has(walker.id), "minimap left click deploys walker in middle lane")
+	_check(not Game.units.any(func(u): return u is SiegeWalker), "walker waits for dropship")
+	await _skip(walker.warning)
+	var ships := Game.units.filter(func(u): return u is SiegeWalker)
+	_check(ships.size() == 1 and ships[0].lane == Game.lanes[1] and ships[0].max_hp == walker.health + maxi(0, floori(Game.match_time / 60) - walker.scaling_minute) * walker.health_per_minute, "walker lane and early health")
+	if not ships.is_empty():
+		var ship: SiegeWalker = ships[0]
+		_check(not DedicatedServer._buff_state(foe).has("walkers"), "walker motion is independent of the Ordnance strip")
+		var markers: Array = ts.walker_markers()
+		_check(markers.size() == 1 and markers[0].pos == ship.global_position, "enemy minimap receives a position without needing a walker puppet")
+		var tower = Game.lanes[1].structures[1 - t][0]
+		_check(ship._attack_damage_against(tower) == walker.damage and ship._attack_damage_against(me) == walker.damage * walker.champion_fraction, "walker damage by target")
+		var killers: Array = ts._team_champions(1 - t).filter(func(u): return u.alive)
+		if not killers.is_empty():
+			for u in killers:
+				_put(u, ship.global_position)
+			# Sample after independent minion quest rewards and before the walker's died signal.
+			var totals := {"before": 0}
+			Game.unit_died.connect(func(_victim, _killer):
+				for ally in killers:
+					totals.before += ally.gold
+			, CONNECT_ONE_SHOT)
+			ship.die(killers[0])
+			var after_gold := 0
+			for u in killers:
+				after_gold += u.gold
+			_check(after_gold - totals.before == walker.bounty, "walker bounty split among nearby Voyagers")
+	var opposing: Champion = ts._team_champions(1 - t).filter(func(u): return u.alive)[0]
+	ts.unlock_calldowns(opposing.team)
+	opposing.gold = recon.cost
+	var vision = Game.vision
+	Game.vision = null
+	var result := ts.activate_buff(opposing, recon)
+	Game.vision = vision
+	_check(result == "", "recon tolerates a missing vision service")
+	await _bot_cases(ts, me)
 	for i in 4:
-		main._spawn_wave()
-		await get_tree().create_timer(main.SPAWN_STAGGER * 8 + 0.5).timeout
-		var n := 0
-		var r := 0
-		for u in Game.units:
-			if u is Minion and not seen.has(u.get_instance_id()):
-				seen[u.get_instance_id()] = true
-				if u.team == blue:
-					n += 1
-					if u.is_reinforced:
-						r += 1
-				elif u.is_reinforced:
-					red_reinforced += 1
-		waves_ok.append(n > 0 and r == (n if i < 3 else 0))
-	_check(waves_ok == [true, true, true, true], "the next 3 blue waves come out reinforced, the 4th doesn't (%s)" % [waves_ok])
-	_check(red_reinforced == 0, "red's waves don't")
-	var m: Minion = null
-	for u in Game.units:
-		if u is Minion and u.is_reinforced and u.kind == "melee":
-			m = u
-			break
-	var plain_m := Minion.new()
-	plain_m.configure("melee", blue)
-	_check(m != null and is_equal_approx(m.max_hp, plain_m.max_hp * 1.3) and is_equal_approx(m.attack_damage, plain_m.attack_damage * 1.3), "reinforced minions have +30% health and damage")
-	plain_m.free()
+		_check(InputMap.action_get_events("team_buff_%d" % (i + 1)).is_empty(), "unbound Ordnance %d" % i)
+
+func _bot_cases(ts: TeamSystems, me: Champion) -> void:
+	var bot := BotAI.new()
+	bot.champ = me
+	var t := me.team
+	var foes: Array = ts._team_champions(1 - t).filter(func(u): return u.alive)
+	var allies: Array = ts._team_champions(t)
+	var p: Vector3 = Game.lanes[1].team_point(t, Game.lanes[1].length() * 0.5)
+	for u in allies:
+		_put(u, p)
+		u.hp = u.max_hp * 0.4
+	for u in foes:
+		_put(u, p + Vector3.RIGHT * 3.0)
+		u.apply_root(10.0)
+	await _frames(3)
+	Game.vision.rebuild()
+	bot.enemy = foes[0]
+	ts.calldown_usage[t].clear()
+	Game.pool.gold[t] = 3000
+	for id in ["supply_pod", "rail_strike", "recon_satellite", "siege_walker"]:
+		ts.lockout_until[t] = 0
+		if id == "recon_satellite":
+			ts.drone_timer = 1
+		if id == "siege_walker":
+			bot.enemy = null
+		_check(bot._try_team_buff(0.4) and ts.calldown_usage[t].has(id), "bot chooses " + id)
+	bot.free()

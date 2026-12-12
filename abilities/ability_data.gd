@@ -371,11 +371,18 @@ extends Resource
 @export var brood_sting := false
 @export var brood_trample := false
 ## The Drone Druid's brood numbers (data, not code): Q spawn health bonus
-## (brood_health_pct, +per rank), R Brood Maturity per R rank (on R), W buff
+## on R (brood_health_pct / brood_damage_pct, +per rank), Q Brood Maturity per
+## Q rank (on Q), W buff
 ## KIN / health / attack speed with NRG ratios, E focus bonus damage, Bombard
 ## shield, Crossfire splash share. Durations use `duration`, ranges `radius`.
 @export var brood_health_pct_per_rank := 0.0
 @export var brood_maturity_pct := 0.0
+@export var brood_damage_pct := 0.0
+## Q Brood Shift passive: allied minions of the toggled brood near the Druid
+## take this much less damage from Voyagers (+per rank; 0 before a Q rank).
+@export var brood_guard_pct := 0.0
+@export var brood_guard_pct_per_rank := 0.0
+@export var brood_damage_pct_per_rank := 0.0
 @export var brood_kin := 0.0
 @export var brood_kin_per_rank := 0.0
 @export var brood_kin_ratio := 0.0
@@ -1300,6 +1307,8 @@ func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	c.build_hp = build_hp + build_hp_per_rank * n
 	c.bolt_damage = bolt_damage + bolt_damage_per_rank * n
 	c.brood_health_pct = brood_health_pct + brood_health_pct_per_rank * n
+	c.brood_damage_pct = brood_damage_pct + brood_damage_pct_per_rank * n
+	c.brood_guard_pct = brood_guard_pct + brood_guard_pct_per_rank * n
 	c.brood_kin = brood_kin + brood_kin_per_rank * n
 	c.brood_hp = brood_hp + brood_hp_per_rank * n
 	c.brood_as_pct = brood_as_pct + brood_as_pct_per_rank * n

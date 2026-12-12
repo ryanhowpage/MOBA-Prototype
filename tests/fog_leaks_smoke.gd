@@ -188,7 +188,7 @@ func _run() -> void:
 	Game.emit_fx("area_land", foe, hidden, {})
 	_check(not _heard.has("area_land"), "an enemy area spell landing in fog is silent %s" % [_heard])
 	_heard.clear()
-	Game.emit_fx("area_land", foe, near + Vector3(2, 0, 0), {})
+	Game.emit_fx("area_land", foe, near + Vector3(0, 0, 2), {})  # down the open path (a loop block sits 2 m east)
 	_check(_heard.has("area_land"), "one landing in sight is heard %s" % [_heard])
 
 	print("\n== Camp icons")

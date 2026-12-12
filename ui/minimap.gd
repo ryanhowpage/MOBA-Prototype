@@ -31,6 +31,7 @@ signal world_clicked(p)
 signal move_ordered(p, fresh)
 ## Set while the player is picking a teleport destination: lights them up.
 var show_teleports := false
+var calldown_click := Callable()
 ## Ground area the minimap covers (half-extents in x and z), from the map in play.
 var world_half := Vector2(52.0, 15.0)
 var _dragging_camera := false
@@ -62,6 +63,10 @@ func _process(delta: float) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var p := from_map(_inside(event.position))
+		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
+			calldown_click.call(Game.clamp_to_map(p), event.button_index == MOUSE_BUTTON_RIGHT)
+			accept_event()
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				world_clicked.emit(p)
@@ -142,6 +147,8 @@ func _team_color(t: int) -> Color:
 
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
+	if u is SiegeWalker or u.has_meta("siege_walker"):
+		return true
 	if u is Champion and u.hidden_in_peak_drop():
 		return false
 	if champ == null or not is_instance_valid(champ):
@@ -154,6 +161,17 @@ func _visible(u) -> bool:
 	if Game.has_method("can_see"):
 		return Game.viewer_team() < 0 or Game.can_see(champ.team, u)
 	return true
+
+
+## Pit centers and their world-space radii, including shared Delta pockets only once.
+static func pit_markers(pits: Dictionary) -> Dictionary:
+	var markers := {}
+	for key in ["salvage", "relay", "reactor"]:
+		if pits.has(key):
+			markers[pits[key]] = pits.radius
+	for p in pits.get("pockets", []):
+		markers[p] = pits.radius
+	return markers
 
 
 func _draw() -> void:
@@ -202,16 +220,9 @@ func _draw() -> void:
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
 	# Objective pits.
-	var pit_spots: Array = []
-	for key in ["salvage", "relay", "reactor"]:
-		if pits.has(key):
-			pit_spots.append(pits[key])
-	# 3v3v3: every drone pocket (the "salvage" spot is one of them).
-	for p in pits.get("pockets", []):
-		if not pit_spots.has(p):
-			pit_spots.append(p)
-	for p in pit_spots:
-		draw_arc(to_map(p), pits["radius"] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
+	var markers := pit_markers(pits)
+	for spot in markers:
+		draw_arc(to_map(spot), markers[spot] * scale_x, 0.0, TAU, 7, Color(ThreeLaneMap.PIT_GLOW, 0.9), 1.5)
 	# Relay cells on the ground (offline TeamSystems' cells; online the
 	# client's copies, which only hold ground cells our team can see), and
 	# online, a carrier we can't see where the server says it is.
@@ -223,6 +234,13 @@ func _draw() -> void:
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
 		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
+	for jammer in Game.jammers:
+		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
+			continue
+		if not jammer.active and not jammer.enemy_unlocked and not jammer.captured and Game.viewer_team() not in [-1, jammer.team]:
+			continue
+		JammerModel.draw_minimap(self, to_map(jammer.position), Game.team_color(jammer.team),
+			jammer.progress, Game.team_color(1 - jammer.team), jammer.captured)
 	for cell in get_tree().get_nodes_in_group("relay_cells"):
 		if not is_instance_valid(cell):
 			continue
@@ -248,6 +266,8 @@ func _draw() -> void:
 		if u.is_champion or u is Decoy:
 			champs.append(u)
 			continue
+		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
+			continue
 		if not _visible(u) or u.is_monster:
 			continue
 		var p := to_map(u.global_position)
@@ -261,14 +281,20 @@ func _draw() -> void:
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+		elif u is SiegeWalker or u.has_meta("siege_walker"):
+			MinimapIcons.walker(self, p, col)
 		elif u is AlliedHauler:
-			_diamond(p, 6.0, col)
+			MinimapIcons.hauler(self, p, col)
 		elif u is SignalBeacon:
 			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
 			_diamond(p, 4.0, Color(1.0, 0.9, 0.4) if u.team == champ_team() else col)
 		else:
 			draw_circle(p, 2.2, col.lightened(0.15))
+
+	if champ is NetChampion:
+		for walker in champ.walker_markers:
+			MinimapIcons.walker(self, to_map(walker.pos), _team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
 	for g in LastSeen.ghosts:

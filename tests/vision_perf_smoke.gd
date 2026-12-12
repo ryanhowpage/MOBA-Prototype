@@ -191,6 +191,10 @@ func _terrain_checks() -> void:
 	if foe == null:
 		_check(false, "found a red Voyager for the terrain checks")
 		return
+	# Either Voyager may have died on the last tick of the bot match.
+	me.revive_now()
+	foe.revive_now()
+	_check(me.alive and foe.alive, "both Voyagers are alive for the terrain sight checks")
 	var others := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.reveals_fog() and u != me and u.team == Game.TEAM_BLUE:
@@ -206,22 +210,23 @@ func _terrain_checks() -> void:
 	foe.global_position = Vector3(-38.0, 0, 4.5)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "the same distance down an open corridor is seen")
-	# Clouds: the top-lane strip cloud, an octagon of radius 2.5 round
-	# (-60.5, 10). Sight lines run along -x, toward the top lane.
-	var cloud_pt := Vector3(-60.5, 0, 10.0)
+	# Clouds: the top-lane entryway cloud round (-65, -6), filling the wall gap:
+	# 3 m deep across the lane and about 11 m long along it. Sight lines run along +x,
+	# into the jungle; the same-cloud check runs along the lane (z).
+	var cloud_pt := Vector3(-65.0, 0, -6.0)
 	foe.global_position = cloud_pt
 	foe.cloud_exposed_until = 0.0
-	me.global_position = cloud_pt + Vector3(-7.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(7.0, 0, 0)
 	Game.vision.rebuild()
 	_check(not Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "an enemy in a static cloud is hidden from 7 m outside it")
-	me.global_position = cloud_pt + Vector3(-2.8, 0, 0)
+	me.global_position = cloud_pt + Vector3(2.8, 0, 0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from touching distance")
-	me.global_position = cloud_pt + Vector3(-2.0, 0, 0)
-	foe.global_position = cloud_pt + Vector3(2.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(0, 0, -2.0)
+	foe.global_position = cloud_pt + Vector3(0, 0, 2.0)
 	Game.vision.rebuild()
 	_check(Game.vision.is_visible_to(Game.TEAM_BLUE, foe), "and seen from inside the same cloud")
-	me.global_position = cloud_pt + Vector3(-8.0, 0, 0)
+	me.global_position = cloud_pt + Vector3(8.0, 0, 0)
 	foe.global_position = cloud_pt
 	foe.expose_from_cloud()
 	Game.vision.rebuild()
@@ -297,9 +302,23 @@ func _brute_seen() -> Array:
 		for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
 			if t == u.team:
 				continue
-			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _spotted(u, sources[t]):
+			if u.is_structure or u.is_revealed_to(t) or v._swept(u, t) or _beacon_spotted(u, t) or _spotted(u, sources[t]):
 				seen[t][u.get_instance_id()] = true
 	return seen
+
+
+func _beacon_spotted(u, team: int) -> bool:
+	if u.stealthed:
+		return false
+	var p := Vector2(u.position.x, u.position.z)
+	if u.cloud_exposed_until <= Game.match_time and _brute_cloud(p) >= 0:
+		return false
+	for camp in Game.map_info.get("koi", []):
+		if camp.owner_team == team and camp.beacon_until > Game.match_time:
+			var same_half: bool = (camp.position.x < 0.0) == (p.x + p.y < 0.0)
+			if same_half and absf(p.x - p.y) / sqrt(2.0) <= camp.river_width / 2.0:
+				return true
+	return false
 
 
 func _spotted(u, srcs: Array) -> bool:

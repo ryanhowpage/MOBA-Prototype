@@ -33,6 +33,11 @@ func _start() -> void:
 	_check(Minimap.draws_river(Game.map_info), "Relay Prime minimap draws its river")
 	await _load_match(MatchSetup.Mode.THREE_TEAMS, 3)
 	_check(not Minimap.draws_river(Game.map_info), "The Delta minimap draws its deck, not a river")
+	Game.eliminate_team(Game.TEAM_RED, Game.TEAM_BLUE)
+	_check(Scoreboard.respawn_label(Game.TEAM_RED, 4.2) == "Eliminated", "Tab shows an eliminated Voyager has no respawn")
+	_check(Scoreboard.respawn_label(Game.TEAM_RED, 0.0, "s") == "Eliminated", "follow panel keeps the eliminated label at zero")
+	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2) == "respawn 5", "Tab keeps the surviving team's countdown")
+	_check(Scoreboard.respawn_label(Game.TEAM_GREEN, 4.2, "s") == "respawn 5s", "follow panel keeps the surviving team's countdown")
 	_finish()
 
 

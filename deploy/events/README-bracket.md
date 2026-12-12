@@ -1,0 +1,55 @@
+# Delta Cup event service
+
+The service starts official tournament lobbies, ingests the game servers’ result files, and publishes standings for the bracket and the broadcast. It runs on the event box with the Part A format engine, Part B lobby service and Part D static pages. It requires Python 3.9 or later and uses the standard library.
+
+## Installation
+
+From the integrated checkout, run `sudo deploy/events/install-bracket.sh` after installing the event lobby service. The installer copies the service and pages to `/opt/moba-events/`, installs and enables the systemd unit, and allows TCP 7798 when ufw is active. On first installation it prints the newly generated keys once. Store them privately. Reinstalling preserves existing keys. Use the referee interface over HTTPS through the event box’s reverse proxy. Keep the lobby event key on the host.
+
+Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. The lobby service reads its copy of the shared event key from `/etc/moba/lobby.env`. The moba account must be able to read the shared results directory and write the bracket data directory.
+
+| Setting | Default or purpose |
+| --- | --- |
+| BRACKET_PORT | 7798 |
+| BRACKET_DATA | /var/lib/moba/bracket |
+| BRACKET_ADMIN_KEY | Required referee bearer key |
+| LOBBY_URL | http://127.0.0.1:7780 |
+| LOBBY_EVENT_KEY | Shared bearer key used to create official lobbies |
+| RESULTS_DIR | /var/lib/moba/results |
+| EVENT_HOST | Public game hostname displayed with the lobby port. Defaults to localhost for local testing. |
+| SPECTATOR_DELAY | 0 seconds |
+| BRACKET_ORIGINS | Comma- or whitespace-separated origins permitted to read the public JSON and JS feeds |
+| TEAMS_URL | Optional signup service teams.json URL |
+| BROADCAST_SUBTITLE | Optional line under the title on the stream standings page (the current stage is added after it) |
+
+## Event day
+
+1. Open `/admin` and enter the referee key. Import the final signup export with 12 teams and draw slots 1–12. Check the names and seating. An empty import fetches TEAMS_URL. Set `allow_draft` to true explicitly to rehearse with a draft.
+2. Start Round creates each ready Stage 1 lobby. Give teams their connect line and player password privately. Reserve the admin password for the referee. If the lobby directory is full, resolve capacity and retry the round. Successful lobbies are already saved.
+3. Use the decision list for base picks, tiebreaks, opponent choices and First Selection. Between games, apply the displayed side swap and first pick in the game lobby. Mark the match Live when it goes on stream.
+4. The service scans finished game files every five seconds. It matches team names even when sides have swapped. Remakes do not score. Check an unmatched result against the team names, then assign it to the correct match or ignore it. An unreadable file is retried for 60 seconds. Repair it before assigning, or enter the missing game manually.
+5. Use Void to undo a game before dependent matches start. Use Set Winner with a reason for a referee decision or forfeit. Recreate Lobby replaces a crashed live lobby’s credentials and preserves bracket results. If the lobby response was lost, retry the same action so the service can reconcile with the directory.
+6. The public bracket is at `/`. The broadcast feed is at `/event.js`; the stream standings page (tools/broadcast/standings.html) reads it, so nobody edits standings by hand. The referee API is the only feed that exposes lobby credentials.
+
+Back up BRACKET_DATA privately. Its state.json contains lobby passwords and is replaced atomically. audit.jsonl records actions and ingested filenames. A corrupt state file prevents startup. Stop the service and restore a known-good backup before restarting.
+
+## HTTP API
+
+JSON errors contain an `error` message. Format-engine refusals return 409. Admin requests require `Authorization: Bearer <BRACKET_ADMIN_KEY>`. Ten failed attempts from one IP within ten minutes trigger 429. POST JSON bodies are limited to 4 KiB, or 64 KiB for import.
+
+| Method and path | Request or response |
+| --- | --- |
+| GET /v1/health | Health status |
+| GET /v1/event | Public standings, rounds, bracket, pending labels and final places |
+| GET /event.js | Broadcast-compatible window.DELTA_CUP assignment |
+| GET /v1/admin/event | Public event plus teams, match connections and credentials, games, pending_steps, results needing attention and latest 100 audit entries |
+| POST /v1/admin/import | teams.json, optionally with allow_draft, or an empty request for TEAMS_URL |
+| POST /v1/admin/start | match ID in match, or round number in round |
+| POST /v1/admin/step | kind, match, team and choice from the pending step |
+| POST /v1/admin/result | match, winner team ID and reason, or match and a parsed game object per the engine API. Manual keys are assigned automatically. |
+| POST /v1/admin/void | match and recorded game key |
+| POST /v1/admin/recreate | match |
+| POST /v1/admin/live | match and boolean live |
+| POST /v1/admin/unmatched | file and action (ignore or assign), plus match for assign |
+
+Run `python3 -m unittest discover -s deploy/events -p test_relay_bracket.py` from the repo root. Tests start loopback servers on ephemeral ports and use temporary data and results directories.

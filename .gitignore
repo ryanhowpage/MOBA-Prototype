@@ -16,3 +16,7 @@ __pycache__/
 # Merge leftovers
 *.orig
 *.rej
+
+# Sim progress files (tools/sim_progress.py)
+sim-progress/
+server_admin.cfg

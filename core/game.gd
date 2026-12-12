@@ -88,6 +88,8 @@ var _visible_key: Array = [-1, -1, -1]
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+var picked_match_setup := {}
+var jammers: Array = []
 ## The map in play (a MatchSetup.MAP_* id), set when the map is built.
 var map_id := ""
 ## Bot picks from the select screen, per team ([blue, red]), indexed by team
@@ -150,6 +152,13 @@ func _refresh_walk_circles() -> void:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
 			var at: Vector3 = unit.global_position
 			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+	for jammer in jammers:
+		# A Jammer is solid only once it's online (or done): before 8:30 the
+		# enemy can't see it, so an invisible wall would give its spot away.
+		if not is_instance_valid(jammer) or not (jammer.active or jammer.captured or jammer.enemy_unlocked):
+			continue
+		var pos: Vector3 = jammer.position
+		_walk_circles.append(Vector3(pos.x, pos.z, jammer.FOOTPRINT))
 	# Truss's Blast Wall blocks walking for everyone while it stands.
 	if not Construct.barriers.is_empty():
 		_walk_circles.append_array(Construct.blast_circles())
@@ -191,9 +200,17 @@ var practice = null
 
 
 func _ready() -> void:
+	AccountSession.token()
 	_setup_input()
 	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
-	get_tree().root.theme = DarkRelay.ui_theme()
+	var theme := DarkRelay.ui_theme()
+	get_tree().root.theme = theme
+	# Screens on a CanvasLayer (Settings, Key Bindings, Feedback, the HUD and
+	# shop) don't inherit the root window's theme, so the default theme takes
+	# the same buttons and check boxes.
+	var fallback := ThemeDB.get_default_theme()
+	if fallback != null:
+		fallback.merge_with(theme)
 	unit_died.connect(_on_unit_died)
 
 
@@ -204,6 +221,7 @@ func _process(delta: float) -> void:
 
 
 func reset() -> void:
+	jammers.clear()
 	units.clear()
 	player = null
 	spectating = false
@@ -795,7 +813,7 @@ func end_match(winner_team: int) -> void:
 
 func _on_unit_died(u, killer) -> void:
 	# Online clients only replay deaths for the kill feed; the server pays rewards.
-	if u.puppet:
+	if u.puppet or u is SupplyPod:
 		return
 	var killer_champ = null
 	# A pet's kills count for its owner.
@@ -864,12 +882,15 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
-			killer_champ.stats.monsters += 1
-		# Objectives: the Relay creature, and the drone that carries the salvage.
-		if u is RelayBeast or (u is SalvageDrone and u.is_last):
-			if killer_champ != null:
-				for c in MatchStats.takedown_champions(u, killer_champ, u.team, killer_champ.team):
+		var finisher = killer_champ
+		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
+			var actor = TeamSystems._gate_actor(killer)
+			if is_instance_valid(actor) and Game.is_team(actor.team):
+				finisher = actor if actor.is_champion else null
+				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
+		if finisher != null:
+			finisher.stats.monsters += 1
 		return
 
 	if u.is_ward:
@@ -961,10 +982,10 @@ func _setup_input() -> void:
 	# Hold for the ping wheel, tap for a quick ping (core/pings.gd).
 	_add_key("ping", KEY_V)
 	_add_key("base_teleport", KEY_T)
-	_add_key("team_buff_1", KEY_F5)
-	_add_key("team_buff_2", KEY_F6)
-	_add_key("team_buff_3", KEY_F7)
-	_add_key("team_buff_4", KEY_F8)
+	for i in 4:
+		var action := "team_buff_%d" % (i + 1)
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 	_add_key("relic_active", KEY_8)
 	_add_key("main_menu", KEY_ESCAPE)
 	_add_key("audio_settings", KEY_F10)
@@ -995,6 +1016,7 @@ func _setup_input() -> void:
 	_add_key("spectate_gold_graph", KEY_I)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)
+	_add_key("spectate_broadcast", KEY_B)
 	# The player's own keys (Settings > Key bindings) replace these defaults.
 	# Headless runs (the dedicated server, smoke tests) keep the defaults.
 	Keybinds.capture_defaults()

@@ -2,25 +2,45 @@ extends ChampionModel
 ## Corona, Mage: a figure in a long coat that flares wide at the hem, holding
 ## a framed lantern at arm's length with a tiny white-gold sun inside and
 ## solar arcs licking around it. The lantern thrusts out and flares on an
-## attack and is raised high, its sun swelling, on a cast.
+## attack. Standing still, the lantern sways on its handle and she glances
+## down at it. Each spell has its own hand-made pose:
+##   Q Sunspot: swings the lantern low and tips it forward, pouring the
+##              sunspot onto the ground, the left palm smoothing over it.
+##   W Coronal Drop: the left hand stabs up to the sky, then drags down to
+##                   point where the drop will land, the head following;
+##                   the lantern is pulled back to the hip.
+##   E Flux Shield: hugs the lantern to her chest in both hands, shoulders
+##                  hunched over it, and its solar arcs swell into a cage
+##                  around her.
+##   R Supernova: gathers the lantern in low, then bursts: arms flung wide,
+##                head thrown back, the coat flaring and the sun swelling to
+##                three times its size.
+## Death: the lantern slips to her side, its sun shrinking to a spark and
+## the arcs falling still.
+
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.15
 
 var _coat: MeshInstance3D
+var _robe: Node3D
 var _lantern: Node3D
 var _sun: MeshInstance3D
 var _sun_mat: StandardMaterial3D
 var _arcs: Node3D
+var _arc_spin := 0.0
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "plant:r", "W": "throw:l", "E": "guard", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.25
 	# Long flared coat, gold lining at the hem.
-	_coat = part(cyl(0.22, 0.48, 0.95, 10), mat_hull, Vector3(0, -0.32, -0.02), Vector3.ZERO, Vector3.ONE, torso)
-	part(torus(0.43, 0.48, 20), mat_tint, Vector3(0, -0.79, -0.02), Vector3.ZERO, Vector3(1, 0.4, 1), torso)
+	# (On a hip pivot, so the coat follows the legs and keeps them inside.)
+	_robe = pivot(Vector3.ZERO, hips)
+	robe = _robe
+	_coat = part(cyl(0.22, 0.48, 0.95, 10), mat_hull, Vector3(0, -0.32, -0.02), Vector3.ZERO, Vector3.ONE, _robe)
+	part(torus(0.43, 0.48, 20), mat_tint, Vector3(0, -0.79, -0.02), Vector3.ZERO, Vector3(1, 0.4, 1), _robe)
 	part(cyl(0.1, 0.24, 0.16, 10), mat_trim, Vector3(0, 0.7, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.42, 0.04, 0.27), mat_team, Vector3(0, 0.3, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Hood shadow and narrow gold visor.
@@ -42,13 +62,113 @@ func _build() -> void:
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
-	# Lantern held out at arm's length; raised high on a cast.
-	var lift := ease01(cast_pulse * 1.6)
-	arm_r.rotation = Vector3(-1.35 - lift * 0.9 - attack_kick * 0.2, -0.25, -0.1)
-	_lantern.rotation.x = 1.35 + lift * 0.9 + attack_kick * 0.2
+	var still := idle_weight()
+	# Lantern held out at arm's length, kept hanging level under its handle;
+	# standing still it sways a little and she glances down at it.
+	arm_r.rotation = Vector3(-1.35 - attack_kick * 0.2, -0.25, -0.1)
+	_lantern.rotation = Vector3(1.35 + attack_kick * 0.2, 0, sin(time * 1.4) * 0.12 * still)
+	head.rotation = Vector3(0.12 * still * maxf(0.0, sin(time * 0.45)), -0.25 * still * maxf(0.0, sin(time * 0.45)), 0)
 	_coat.scale = Vector3(1.0 + move_blend * 0.05, 1.0, 1.0 + move_blend * 0.12)
-	_coat.rotation.x = -move_blend * 0.12
-	var flare := 1.0 + windup_blend * 0.4 + attack_kick * 0.6 + cast_pulse * 1.2
-	_sun.scale = Vector3.ONE * flare
+	_robe.rotation = Vector3(-move_blend * 0.12, 0, 0)
+	_arcs.scale = Vector3.ONE
+	var flare := 1.0 + windup_blend * 0.4 + attack_kick * 0.6 + cast_pulse * 0.6
 	_sun_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 3.0 + cast_pulse * 4.0
-	_arcs.rotation.y += delta * (1.5 + cast_pulse * 6.0)
+	if not dying:
+		_arc_spin += delta * (1.5 + cast_pulse * 6.0)
+	_arcs.rotation = Vector3(0, _arc_spin, 0)
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Sunspot: the lantern swung low and tipped to pour it on the ground.
+			var swing := ease01(t / 0.1)
+			var tip := ease01((t - 0.06) / 0.1)
+			_arm(arm_r, Vector3(-0.7, -0.1, -0.15), swing * w)
+			_lantern.rotation.x = lerpf(_lantern.rotation.x, 0.7 + 0.75 * tip, swing * w)
+			_arm(arm_l, Vector3(-0.85, 0.0, -0.15), swing * w)
+			torso.rotation.x += 0.38 * swing * w
+			head.rotation.x += 0.3 * swing * w
+			hips.position.y -= 0.06 * swing * w
+			flare += 0.6 * tip * w
+		"W":
+			# Coronal Drop: the left hand stabs to the sky, then drags down to aim.
+			var up := ease01(t / 0.06)
+			var down := ease01((t - 0.08) / 0.12)
+			_arm(arm_l, Vector3(lerpf(-3.0, -1.5, down), 0.0, lerpf(0.15, 0.05, down)), up * w)
+			head.rotation.x = lerpf(head.rotation.x, lerpf(-0.6, 0.15, down), up * w)
+			torso.rotation.x += lerpf(-0.2, 0.15, down) * up * w
+			torso.rotation.y -= 0.25 * up * w
+			_arm(arm_r, Vector3(0.35, 0.0, -0.2), up * w)
+			_lantern.rotation.x = lerpf(_lantern.rotation.x, -0.35, up * w)
+		"E":
+			# Flux Shield: the lantern hugged to her chest; its arcs swell into a cage.
+			var hug := ease01(t / 0.1)
+			_arm(arm_r, Vector3(-1.0, 0.0, 0.7), hug * w)
+			_arm(arm_l, Vector3(-1.05, 0.0, -0.75), hug * w)
+			_lantern.rotation.x = lerpf(_lantern.rotation.x, 1.0, hug * w)
+			_lantern.rotation.z = lerpf(_lantern.rotation.z, -0.7, hug * w)
+			torso.rotation.x += 0.22 * hug * w
+			head.rotation.x += 0.25 * hug * w
+			hips.position.y -= 0.05 * hug * w
+			_arcs.scale = Vector3.ONE * (1.0 + 4.0 * ease01((t - 0.04) / 0.14) * w)
+		"R":
+			# Supernova: gather low, then burst, arms flung wide, coat flaring.
+			var gather := ease01(t / 0.06) * (1.0 - ease01((t - 0.07) / 0.06))
+			var burst := ease01((t - 0.07) / 0.1)
+			_arm(arm_r, Vector3(-0.55, -0.1, 0.35), gather * w)
+			_arm(arm_l, Vector3(-0.6, 0.0, -0.35), gather * w)
+			_arm(arm_r, Vector3(-1.9, 0.0, -1.2), burst * w)
+			_arm(arm_l, Vector3(-1.9, 0.0, 1.2), burst * w)
+			_lantern.rotation.x = lerpf(_lantern.rotation.x, 1.9, burst * w)
+			torso.rotation.x += (0.3 * gather - 0.3 * burst) * w
+			head.rotation.x += (0.3 * gather - 0.55 * burst) * w
+			hips.position.y += (-0.05 * gather + 0.04 * burst) * w
+			_coat.scale = _coat.scale.lerp(Vector3(1.45, 0.96, 1.45), burst * w)
+			_arcs.scale = Vector3.ONE * (1.0 + 1.8 * burst * w)
+			flare += 2.4 * burst * w
+	_sun.scale = Vector3.ONE * flare
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	# The sole's four corners (from ChampionModel.humanoid: toe 1.25, heel
+	# 0.55 and half width 0.525 leg widths) must stay above the floor; if
+	# one would dip below, the leg swings further the way it already leans
+	# (a straight pair splits: left forward, right back) until the whole
+	# sole clears, so the legs' average pitch, which tilts robes, stays even.
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole, in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
+
+
+func _death_extra(d: float) -> void:
+	# The lantern slips to her side; its sun shrinks to a spark, arcs still.
+	var slip := ease01(d / 0.5)
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.15, 0.0, -0.35), slip)
+	_lantern.rotation = _lantern.rotation.lerp(Vector3(0.2, 0.0, 0.5), slip)
+	_sun.scale = Vector3.ONE * lerpf(1.0, 0.2, ease01(d / 0.9))
+	_arcs.rotation = Vector3(0, _arc_spin, 0)

@@ -4,21 +4,27 @@ extends ChampionModel
 ## shoulders, a small head sunk between them behind a single slit of core
 ## light, and fists like ingots. A big horseshoe magnet rides on his back,
 ## its poles team-lit, and a few iron filings orbit it, spinning faster when
-## he casts. Each spell has its own move: a heave of ore (Q), arms crossed
-## behind a magnetic guard while the plates lift off his skin (W), a lunge
-## along the rail (E) and a two-fisted slam (R). He crumples into a heap of
+## he casts. Each spell has its own hand-made pose: a two-handed overhead
+## chuck that tears a chest plate off and sends it flying (Q); a wide stance,
+## palms pressed down, the magnet swung up over his head and the plates
+## lifting off his skin (W); a side-on surfing crouch along the rail (E); and
+## ingots hugged in as one leg swings up and stamps down, arms bursting out
+## and the filings ringing out round his feet (R). He crumples into a heap of
 ## ore when he falls, and the magnet drops off his back.
 
 var _magnet: Node3D
 var _filings: Node3D
+var _filing_spin := 0.0
 var _plates: Array = []
 var _core_mat: StandardMaterial3D
 var _seam_mat: StandardMaterial3D
 var _pole_mats: Array = []
+## Where the magnet rides on his back (torso space).
+const MAGNET_AT := Vector3(0, 0.62, -0.3)
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r", "W": "guard", "E": "lunge:l", "R": "slam"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	var ore := DarkRelay.hull_mat(Color(0.48, 0.26, 0.16))
 	ore.roughness = 0.9
@@ -80,25 +86,97 @@ func _pose(delta: float) -> void:
 	var spin_rate := 1.2
 	var lift := 0.0
 	var core := 3.0
+	var swarm := 1.0
+	var ring_drop := 0.0
+	_magnet.position = MAGNET_AT
+	_magnet.rotation = Vector3(0.0, 0.0, sin(time * 1.2) * 0.05)
+	for i in _plates.size():
+		_plates[i].position = _plate_at(i)
 	if cast_pulse > 0.0:
+		var t := cast_t()
 		match cast_key:
 			"Q":
+				# Ore Throw: both ingots hoisted overhead, then a two-handed
+				# chuck; a chest plate tears off and flies out down the line.
+				var heave := ease01(t / 0.05)
+				var chuck := ease01((t - 0.05) / 0.07)
+				var x := lerpf(lerpf(-0.5, -2.8, heave), -1.25, chuck)
+				_arm(arm_l, Vector3(x, 0.0, -0.15), env)
+				_arm(arm_r, Vector3(x, 0.0, 0.15), env)
+				torso.rotation.x += (0.4 * chuck - 0.15 * heave * (1.0 - chuck)) * env
+				leg_l.rotation.x -= 0.35 * chuck * env
+				leg_r.rotation.x += 0.25 * chuck * env
+				var fly := chuck * (1.0 - ease01((t - 0.4) / 0.4)) * env
+				_plates[3].position = _plate_at(3).lerp(Vector3(-0.1, 0.6, 2.2), fly)
 				core += 2.0 * env
 			"W":
-				# Polarity Shield: the plates lift off his skin on a field.
-				lift = 0.06 * env
+				# Polarity Shield: a wide planted stance, palms pressed down at
+				# his sides; the magnet swings up over his head, the plates
+				# lift off his skin and the filings fan out round him.
+				var snap := ease01(t / 0.1)
+				hips.position.y -= (0.05 * snap * env) * (1.0 - move_blend)
+				leg_l.rotation.z = 0.18 * snap * env
+				leg_r.rotation.z = -0.18 * snap * env
+				_arm(arm_l, Vector3(-0.3, 0.0, 0.75), snap * env)
+				_arm(arm_r, Vector3(-0.3, 0.0, -0.75), snap * env)
+				head.rotation.x -= 0.15 * snap * env
+				_magnet.position = MAGNET_AT.lerp(Vector3(0.0, 1.05, -0.1), snap * env)
+				_magnet.rotation.x = -1.3 * snap * env
+				lift = 0.08 * snap * env
+				swarm = 1.0 + 1.6 * snap * env
 				spin_rate += 8.0 * env
 				core += 3.0 * env
 			"E":
+				# Rail Slide: turns side-on and drops into a low surfing crouch,
+				# arms out fore and aft for balance; the magnet tips forward
+				# and the filings stream out behind him.
+				var go := ease01(t / 0.08)
+				hips.rotation.y += 1.1 * go * env
+				hips.position.y -= (0.05 * go * env) * (1.0 - move_blend)
+				leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.45, go * env)
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.4, go * env)
+				torso.rotation.x += 0.2 * go * env
+				torso.rotation.y -= 0.5 * go * env
+				_arm(arm_l, Vector3(-1.3, 0.0, 0.9), go * env)
+				_arm(arm_r, Vector3(0.6, 0.0, -0.6), go * env)
+				_magnet.rotation.x = 0.4 * go * env
+				swarm = 1.0 + 0.8 * go * env
 				spin_rate += 5.0 * env
 			"R":
-				# Slam: the magnet swings up and every seam blazes.
+				# Slam: hugs both ingots in to the chest and swings the right
+				# leg up, then stamps it down hard; on the stamp his arms burst
+				# out wide and low, his chin snaps up, every seam blazes, the
+				# plates rattle and the filings shoot out round his feet in a
+				# flat ring.
+				var knee := ease01(t / 0.08) * (1.0 - ease01((t - 0.08) / 0.06))
+				var stamp := ease01((t - 0.08) / 0.06)
+				var burst := ease01((t - 0.11) / 0.1)
+				var rattle := sin(time * 50.0) * 0.012 * stamp
+				leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.85, knee * env)
+				leg_l.rotation.x += 0.12 * knee * env
+				hips.position.y += (0.04 * knee - 0.04 * stamp + rattle) * env
+				torso.rotation.x += (-0.18 * knee + 0.18 * stamp) * env
+				var hug := ease01(t / 0.06) * (1.0 - burst)
+				_arm(arm_l, Vector3(lerpf(-1.25, -0.35, burst), 0.0, lerpf(-0.55, 1.15, burst)), (hug + burst) * env)
+				_arm(arm_r, Vector3(lerpf(-1.25, -0.35, burst), 0.0, lerpf(0.55, -1.15, burst)), (hug + burst) * env)
+				head.rotation.x -= 0.25 * burst * env
+				_magnet.position = MAGNET_AT + Vector3(0.0, 0.12, -0.08) * stamp * env
+				ring_drop = 1.25 * burst * env
+				lift = (0.04 + rattle) * stamp * env
+				swarm = 1.0 + 2.2 * burst * env
 				spin_rate += 10.0 * env
 				core += 6.0 * env
-	_filings.rotation.y += delta * spin_rate
-	_magnet.rotation.z = sin(time * 1.2) * 0.05 + (0.5 * env if cast_key == "R" else 0.0)
+	# The filings ring spins on its own; in the R slam it drops to his feet
+	# and is held level with the floor (against the torso pitch) so the wide
+	# burst stays above ground.
+	_filing_spin = fmod(_filing_spin + delta * spin_rate, TAU)
+	var level := 0.0
+	if cast_pulse > 0.0 and cast_key == "R":
+		level = -(torso.rotation.x + _magnet.rotation.x) * env
+	_filings.position = Vector3(0.0, -ring_drop, -0.05)
+	_filings.basis = Basis(Vector3.RIGHT, level) * Basis(Vector3.UP, _filing_spin) * Basis.from_scale(Vector3(swarm, 1.0, swarm))
 	for i in _plates.size():
-		_plates[i].position.z = 0.22 + lift * (1.0 + float(i % 2))
+		_plates[i].position.z += lift * (1.0 + float(i % 2))
 	_core_mat.emission_energy_multiplier = core + sin(time * 2.0) * 0.3
 	_seam_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.0 + env * 2.0
 	for m in _pole_mats:
@@ -107,6 +185,11 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 5.0) * 0.1
 	else:
 		head.rotation.z = 0.0
+
+
+## Rest spot of chest plate `i` (torso space).
+static func _plate_at(i: int) -> Vector3:
+	return Vector3(-0.24 + float(i % 3) * 0.24, 0.18 + float(i / 3) * 0.26, 0.22)
 
 
 ## The magnet drops off his back as he crumples.

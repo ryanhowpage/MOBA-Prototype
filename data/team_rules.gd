@@ -62,7 +62,7 @@ extends Resource
 @export var drop_growth_packs := 4
 ## Taking this many packs unlocks buying items with pool gold. The other team
 ## unlocks it `unlock_delay` seconds later; both unlock at `unlock_fallback`.
-@export var packs_to_unlock := 3
+@export var packs_to_unlock := 2
 @export var unlock_delay := 150.0
 @export var unlock_fallback := 1800.0
 
@@ -89,12 +89,18 @@ extends Resource
 @export var beacon_sight := 16.0
 @export var beacon_hp := 400.0
 
-@export_group("Team buffs")
-## Every team buff (data/team_buffs/) costs this much, pool gold first.
-@export var buff_cost := 400
-## After a buff ends, that same buff can't be bought again for this long.
-## Only one buff per team runs at a time either way.
-@export var buff_cooldown := 180.0
+@export_group("Ordnance")
+@export var impact_shake_range := 15.0
+@export var rail_bot_min_targets := 2
+@export var recon_bot_min_unseen := 3
+@export var pod_bot_min_allies := 2
+@export var calldown_fight_range := 10.0
+@export var pod_bot_injured := 0.5
+@export var pod_bot_collect := 0.7
+@export var pod_bot_seek_range := 10.0
+@export var rail_bot_execute := 0.4
+@export var recon_bot_unseen := 20.0
+@export var calldown_lockout := 20.0
 
 @export_group("Objective warnings")
 ## Every team gets a feed line this many seconds before a Salvage drone pack
@@ -130,6 +136,30 @@ extends Resource
 @export var beast_slam_radius := 5.0
 ## Energy damage.
 @export var beast_slam_damage := 160.0
+## Wing Gust: a telegraphed cone in front of it, then energy damage and a
+## knockback away from it for everyone inside. Range and knockback in meters,
+## the angle is the cone's full width in degrees.
+@export var beast_gust_every := 12.0
+@export var beast_gust_windup := 1.0
+@export var beast_gust_range := 8.0
+@export var beast_gust_angle := 90.0
+@export var beast_gust_damage := 120.0
+@export var beast_gust_knockback := 3.0
+## Abyssal Dive: once per fight, when its health first drops below this
+## fraction, it sinks out of reach and resurfaces under the farthest fighter.
+## `beast_dive_hidden` is the whole time it can't be hit (sinking plus the
+## warning ring, which shows for `beast_dive_windup`).
+@export var beast_dive_at := 0.5
+@export var beast_dive_hidden := 1.5
+@export var beast_dive_windup := 1.2
+@export var beast_dive_radius := 3.0
+## Energy damage, and the knockup in seconds.
+@export var beast_dive_damage := 200.0
+@export var beast_dive_knockup := 0.75
+## Enrage: for the last this many seconds of the fight it attacks faster.
+@export var beast_enrage_last := 20.0
+## Fraction added to its attack speed while enraged (0.3 = +30%).
+@export var beast_enrage_attack_speed := 0.3
 ## After a win, a player has this long to pick a relic before the first of
 ## their loadout is chosen for them.
 @export var relic_pick_seconds := 20.0

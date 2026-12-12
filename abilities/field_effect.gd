@@ -78,7 +78,7 @@ func _tick() -> void:
 			var amount := AbilityRunner.damage_against(dps * TICK, e, ability)
 			var crit_here: bool = crit and can_proc
 			if crit_here:
-				amount *= Crits.spell_mult(src)
+				amount *= Crits.spell_mult_on(src, e)
 			Unit.pending_crit = Crits.SPELL if crit_here else Crits.NONE
 			var was_source = Unit.pending_source
 			Unit.pending_source = ability
@@ -88,7 +88,7 @@ func _tick() -> void:
 			if can_proc:
 				AbilityRunner.apply_talent_hit(src, e, ability, dps * TICK, dealt)
 				AbilityRunner.notify_hit(src, e)
-				Relics.on_ability_hit(src, e, ability)
+				Relics.on_ability_hit(src, e, ability, dealt)
 		if not can_proc:
 			continue
 		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:

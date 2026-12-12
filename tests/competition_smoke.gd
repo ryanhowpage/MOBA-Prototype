@@ -8,7 +8,10 @@ extends Node
 ## (net/competition.gd): team names are cleaned up, passwords and the admin
 ## password, pause limits (per team count, the other team's wait, referee
 ## pauses, running out of pause time), best-of-3 series scoring, and the
-## result file is written as JSON.
+## result file is written as JSON. First Selection (DedicatedServer): the
+## holder takes a side or the order, the other team the other, sides swap
+## to match, bots and timeouts choose on their own, and the series loser
+## holds it next game.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
@@ -27,8 +30,10 @@ func _ready() -> void:
 	_test_names_and_passwords()
 	_test_pauses()
 	_test_series_and_results()
+	_test_integrity()
 	_test_bug_remake()
 	_test_delta_result()
+	_test_first_selection()
 	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -237,3 +242,106 @@ func _test_delta_result() -> void:
 	_check(result.teams[0].reactor_captures == 2 and result.teams[2].reactor_captures == 1, "Delta results preserve reactor counts")
 	Game.eliminated.clear()
 	server.free()
+
+
+func _test_integrity() -> void:
+	var fingerprint = preload("res://net/tournament_fingerprint.gd")
+	var report = preload("res://net/tournament_integrity_report.gd")
+	var expected: PackedStringArray = fingerprint.identity()
+	_check(fingerprint.matches(expected, expected[0], expected[1]), "matching tournament identity is accepted")
+	_check(not fingerprint.matches(expected, "", expected[1]) and not fingerprint.matches(expected, expected[0], "bad"), "missing build and wrong data are rejected")
+	var root := "user://integrity-smoke-%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(root)
+	var data_path := root.path_join("rules.json")
+	var f := FileAccess.open(data_path, FileAccess.WRITE)
+	f.store_string("one\n")
+	f.close()
+	var before: String = fingerprint.data_digest(root)
+	f = FileAccess.open(data_path, FileAccess.WRITE)
+	f.store_string("one\r\n")
+	f.close()
+	_check(before.length() == 64 and before == fingerprint.data_digest(root), "data fingerprints normalize checkout line endings")
+	f = FileAccess.open(data_path, FileAccess.WRITE)
+	f.store_string("two\n")
+	f.close()
+	_check(before != fingerprint.data_digest(root), "changed gameplay data changes the fingerprint")
+	var log_path := root.path_join("game.orders.jsonl")
+	f = FileAccess.open(log_path, FileAccess.WRITE)
+	f.store_line(JSON.stringify({"type":"header","version":1,"replay":"game.rrep"}))
+	for i in 23:
+		var row := {"type":"order","seq":i+1,"t_ms":i*10,"match_s":1,"peer":11,"seat":0,"team":0,
+				"order":"attack","args":{"target_id":7}}
+		if i == 0:
+			row.target_visible = false
+		if i == 1:
+			row.target_visible = true
+			row.target_visible_ms = 40
+		if i == 2:
+			row.team = 1
+		f.store_line(JSON.stringify(row))
+	f.close()
+	report.write_report(log_path)
+	var report_path := root.path_join("game.integrity.json")
+	var summary = JSON.parse_string(FileAccess.get_file_as_string(report_path))
+	_check(summary is Dictionary and summary.seats.size() == 2, "private integrity report separates seats across teams")
+	if summary is Dictionary and summary.seats.size() == 2:
+		var flags: Dictionary = summary.seats[0].findings
+		_check(flags.get("apm_burst", {}).get("count") == 1 and flags.get("fast_target", {}).get("count") == 1 and flags.get("fogged_target", {}).get("count") == 1, "burst, reaction and fog evidence counted independently")
+		_check(summary.seats[1].findings.is_empty(), "unknown target visibility supplies no reaction or fog evidence")
+	for path in [report_path, log_path, data_path, root]:
+		DirAccess.remove_absolute(path)
+
+
+func _selection_server(holder: int) -> DedicatedServer:
+	var server := DedicatedServer.new()
+	server.map_id = MatchSetup.MAP_PRIME
+	server.comp.draft_format = Competition.FORMAT_TOURNAMENT
+	server.comp.team_names = ["Wolves", "Kings", ""]
+	server.comp.selection_team = holder
+	server._seats = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
+	return server
+
+
+func _test_first_selection() -> void:
+	var server := _selection_server(0)
+	_check(server._needs_selection(), "a two-team tournament with no fixed order opens with First Selection")
+	server._begin_selection(true)
+	_check(server.phase == DedicatedServer.PHASE_SELECTION and server._selection_chooser() == 0, "the holder chooses first")
+	_check(server._selection_options() == ["blue", "red", "first", "second"], "the holder may take a side or an order")
+	_check(not server._choose_selection(1, "blue"), "the other team can't choose for the holder")
+	_check(server._choose_selection(0, "red"), "the holder takes Red side")
+	_check(server._selection_chooser() == 1 and server._selection_options() == ["first", "second"], "then the other team picks the draft order")
+	_check(server._choose_selection(1, "first"), "the other team chooses to draft first")
+	_check(server.comp.team_names[1] == "Wolves" and server.comp.team_names[0] == "Kings", "sides swap so the holder plays Red")
+	_check(server._draft_first_team() == 0 and server.phase == DedicatedServer.PHASE_DRAFT, "Kings (now Blue) draft first and the draft starts")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(1)
+	server._begin_selection(true)
+	server._choose_selection(1, "second")
+	_check(server._selection_options() == ["blue", "red"], "after an order choice the other team picks a side")
+	server._choose_selection(0, "red")
+	_check(server.comp.team_names[0] == "Kings" and server._draft_first_team() == 1, "Wolves take Red: sides swap, and Wolves (holder chose second) draft first")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(0)
+	server._begin_selection(true)
+	server._selection_process(DedicatedServer.SELECTION_BOT_DELAY + 0.1)
+	_check(server._selection.get("first", "") == "first", "a team of bots chooses on its own after a moment (draft first)")
+	server._selection_process(DedicatedServer.SELECTION_BOT_DELAY + 0.1)
+	_check(server.comp.team_names[0] == "Wolves" and server._draft_first_team() == 0, "the bots' defaults keep sides and the holder drafts first")
+	server.draft = null
+	server.free()
+
+	server = _selection_server(-1)
+	server.comp.first_team = 1
+	_check(not server._needs_selection(), "a fixed draft order (referee or event service) skips First Selection")
+	server.free()
+
+	var c := Competition.new()
+	c.draft_format = Competition.FORMAT_TOURNAMENT
+	c.series_length = 3
+	c.on_match_won(0)
+	_check(c.selection_team == 1, "the series loser holds First Selection next game")

@@ -2,7 +2,8 @@ extends "res://net/server_main.gd"
 ## Test-only server (tests/relay_cell_online_server.tscn -- --quick-draft
 ## --map=prime --team-size=5 --port=N) for tests/relay_cell_online_client.tscn:
 ## the real server, plus scripted Relay cells around the first player who
-## joins, a step every 4 s from 3 s into the match:
+## joins, a step every 4 s from 12 s after they join (time for a slow client
+## to finish building the map, so it doesn't miss step 1):
 ##   1. a Power Cell drops 3 m from them;  2. they pick it up;
 ##   3. they drop it where they stand;     4. it fades (consumed);
 ##   5. a Signal Cell drops 3 m from them;
@@ -11,6 +12,8 @@ extends "res://net/server_main.gd"
 ## Bots stand still (so none walks off with a cell between steps).
 
 const STEP := 4.0
+## Seconds from the player joining to step 1.
+const LEAD := 12.0
 
 
 func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
@@ -40,7 +43,7 @@ func _script_cells() -> void:
 	for ai in _bots.values():
 		ai.process_mode = Node.PROCESS_MODE_DISABLED
 	var ts = Game.team_systems
-	await _step(3.0, "1. Power Cell drops by the player")
+	await _step(LEAD, "1. Power Cell drops by the player")
 	var a: RelayCell = ts.spawn_cell("power", Game.clamp_to_map(champ.global_position + Vector3(3.0, 0.0, 0.0)))
 	await _step(STEP, "2. the player picks it up")
 	a.carry(champ)

@@ -91,6 +91,8 @@ render_mode unshaded, shadows_disabled;
 
 uniform vec3 deep_col : source_color;
 uniform vec3 flow_col : source_color;
+uniform vec4 top_current = vec4(0.0);
+uniform vec4 bottom_current = vec4(0.0);
 uniform float river_len = 100.0;
 uniform float half_width = 5.0;
 
@@ -110,6 +112,8 @@ void fragment() {
 	vec3 col = mix(deep_col, flow_col, 0.22 + n * 0.4);
 	float edge = smoothstep(half_width - 0.5, half_width - 0.2, abs(l.y)) * bank;
 	col += flow_col * edge * 0.9;
+	vec4 current = l.x < 0.0 ? top_current : bottom_current;
+	col = mix(col, current.rgb, current.a);
 	ALBEDO = col;
 	ALPHA = bank * 0.9;
 }
@@ -211,9 +215,9 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	_pit(parent, salvage, layout.pit_radius, "SALVAGE DRONES")
 	_pit(parent, relay, layout.pit_radius, "RELAY GATE", true)
-	var hauler := layout.world(layout.hauler_pit, Game.TEAM_BLUE)
-	_pit(parent, hauler, layout.hauler_pit_radius, "SALVAGE HAULER")
-	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": hauler, "radius": layout.pit_radius}
+	# "hauler": this map has the Salvage Hauler, which docks at the drone pit
+	# in place of the drone pack once unlocked.
+	result["pits"] = {"salvage": salvage, "relay": relay, "hauler": true, "radius": layout.pit_radius}
 
 	# Jungle camps: blue's two quadrants as laid out, red's mirrored.
 	var camps: Array = []
@@ -235,14 +239,33 @@ static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
 				var c := _camp(parent, layout.world(layout.extra_camps[i], t), layout.extra_camp_data[i], false)
 				c.side = t
 				camps.append(c)
+	var koi: Array = []
+	for spot in layout.koi_spots:
+		var c := _camp(parent, Vector3(spot.x, 0, spot.y), layout.koi_camp, false)
+		(c as PrismKoiCamp).river_width = layout.river_width
+		c.side = koi.size()  # Layout order: blue's river half, then red's.
+		koi.append(c)
+		camps.append(c)
+	result["koi"] = koi
 	result["camps"] = camps
+
+	# Repair Nodes: the layout's quadrant mirrored into all four.
+	var nodes: Array = []
+	for spot in layout.repair_nodes:
+		for q in Terrain._quadrants(spot):
+			var n := RepairNode.new()
+			n.configure(layout)
+			parent.add_child(n)
+			n.global_position = Vector3(q.x, 0, q.y)
+			nodes.append(n)
+	result["repair_nodes"] = nodes
 
 	Game.map_info = result
 	return result
 
 
 static func _camp(parent: Node3D, pos: Vector3, d: CampData, major: bool) -> JungleCamp:
-	var c := JungleCamp.new()
+	var c := PrismKoiCamp.new() if d.model_id == "prism_koi" else JungleCamp.new()
 	c.setup(d, major)
 	parent.add_child(c)
 	c.global_position = pos
@@ -291,6 +314,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	rmat.set_shader_parameter("river_len", rlen)
 	rmat.set_shader_parameter("half_width", layout.river_width * 0.5)
 	river.material_override = rmat
+	river.add_to_group("prime_river")
 	river.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(river)
 

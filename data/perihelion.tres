@@ -86,7 +86,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
-display_name = "Corona"
+display_name = "Wide Flare"
 description = "Heat Flare burns 0.5 m wider."
 ability_mods = {"W": {"radius": 0.5}}
 bot_weight = 0.8
@@ -98,7 +98,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
-display_name = "Heat Shield"
+display_name = "Close Guard"
 description = "Swing In cuts the damage she takes by 10% more."
 ability_mods = {"Q": {"self_damage_cut_pct": 0.1}}
 bot_weight = 1.0

@@ -12,4 +12,4 @@ tier = "component"
 cost = 300
 identity = "Kinetic Resist"
 description = "Layered weave that turns shrapnel."
-armor = 15.0
+armor = 20.0

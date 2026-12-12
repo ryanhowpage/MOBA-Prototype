@@ -1,0 +1,318 @@
+"""Integration tests for Part C. Run with python3 -m unittest discover -s deploy/events."""
+import copy
+import importlib.util
+import json
+import sys
+import tempfile
+import threading
+import types
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+try:
+    import delta_cup
+except ModuleNotFoundError as exc:
+    if exc.name != "delta_cup":
+        raise
+    # Exercise the service boundary before Part A lands. The real engine
+    # runs the same tests, including the entire tournament, when present.
+    delta_cup = types.ModuleType("delta_cup")
+    class EventError(ValueError):
+        pass
+
+    class DeltaCup:
+        def __init__(self, teams):
+            if sorted(t["stage1_draw"] for t in teams) != list(range(1, 13)):
+                raise EventError("Invalid draw")
+            self.teams = teams
+            self.ms = []
+            for i, suffix in enumerate("ABCD"):
+                self.ms.append(self._match("S1R1"+suffix, "stage1", [t["id"] for t in teams[3*i:3*i+3]]))
+            self.ms.append(self._match("PI", "playin", ["T0", "T1"]))
+            self.ms[-1]["status"] = "waiting"
+
+        def _match(self, mid, stage, teams):
+            delta = stage == "stage1"
+            return dict(id=mid, stage=stage, map="delta" if delta else "spire", teams=teams, status="ready",
+                        team_size=3 if delta else 5, series=1 if delta else 3, first_team=0,
+                        start_wins=[0]*len(teams), games=[], wins=[0]*len(teams),
+                        winner=None, placement=None, decided_by=None)
+
+        def matches(self): return copy.deepcopy(self.ms)
+        def ready_matches(self): return [m for m in self.matches() if m["status"] == "ready"]
+        def to_state(self): return copy.deepcopy(vars(self))
+        @classmethod
+        def from_state(cls, state):
+            obj = cls(state["teams"])
+            obj.ms = copy.deepcopy(state["ms"])
+            return obj
+        def phase(self):
+            return {"ready":"playin", "live":"playin", "done":"done", "waiting":"stage1_round1"}[self.ms[-1]["status"]]
+        def _get(self, mid): return next(m for m in self.ms if m["id"] == mid)
+        def mark_started(self, mid): self._get(mid)["status"] = "live"
+        def pending_steps(self): return []
+        def standings(self):
+            return [dict(team=t["id"], name=t["name"], tricode=t["tricode"], place=i+1, points=0,
+                         cores=0, firsts=0, survived=0, rounds=[None]*4, tied=False) for i,t in enumerate(self.teams)]
+        def record_game(self, mid, game):
+            m = self._get(mid)
+            if game["key"] in m["games"]: return False
+            if m["status"] != "live": raise EventError("Match is not live")
+            m["games"].append(game["key"])
+            m["wins"][m["teams"].index(game["winner"])] += 1
+            if max(m["wins"]) > m["series"]//2:
+                self.set_series_winner(mid, game["winner"], "games")
+                m["placement"] = game.get("placement")
+            return True
+        def set_series_winner(self, mid, team_id, reason):
+            self._get(mid).update(winner=team_id, status="done")
+            if self.ms[-1]["status"] == "waiting" and all(m["status"] == "done" for m in self.ms[:-1]):
+                self.ms[-1]["status"] = "ready"
+        def void_game(self, mid, key):
+            m = self._get(mid)
+            m["games"].remove(key)
+            m["status"] = "live"
+    delta_cup.EventError = EventError
+    delta_cup.DeltaCup = DeltaCup
+    sys.modules["delta_cup"] = delta_cup
+
+spec = importlib.util.spec_from_file_location("relay_bracket", HERE / "relay-bracket.py")
+app = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(app)
+
+
+class Lobby(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        rows = [dict(port=7901+i, name="Tournament", event_match=b["event_match"], started_at=i)
+                for i, (_, _, b) in enumerate(self.server.calls)]
+        self.wfile.write(json.dumps({"matches":rows}).encode())
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.calls.append((self.path, self.headers.get("Authorization"), body))
+        status = self.server.status
+        if status == 0:  # Accepted, but the HTTP reply was lost.
+            return
+        self.send_response(status)
+        self.end_headers()
+        reply = {"port": 7900 + len(self.server.calls), "name": "Tournament"} if status == 201 else {"error": "Server Full"}
+        self.wfile.write(json.dumps(reply).encode())
+    def log_message(self, *_): pass
+
+
+class ServiceTest(unittest.TestCase):
+    def server(self, handler):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server.daemon_threads = True
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        return server
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.lobby = self.server(Lobby)
+        self.lobby.calls, self.lobby.status = [], 201
+        self.results = self.root / "results"
+        self.results.mkdir()
+        self.env = dict(BRACKET_DATA=str(self.root/"state"), BRACKET_ADMIN_KEY="test-admin",
+                        RESULTS_DIR=str(self.results), EVENT_HOST="test.invalid", SPECTATOR_DELAY="12",
+                        BRACKET_ORIGINS="https://stream.invalid", LOBBY_EVENT_KEY="test-lobby",
+                        LOBBY_URL=f"http://127.0.0.1:{self.lobby.server_port}")
+        self.http = self.server(app.Handler)
+        self.http.app = app.Bracket(self.env)
+        self.base = f"http://127.0.0.1:{self.http.server_port}"
+        self.teams = [dict(id=f"T{i}", name=f"Team {i}", tricode=f"N{i}", color="#123456",
+                           stage1_draw=i+1, signup_order=i+1) for i in range(12)]
+        self.export = dict(event="cup", name="Delta Cup", final=True, teams=self.teams)
+
+    def req(self, path, data=None, key="test-admin", status=200, raw=False):
+        headers = {"Origin": "https://stream.invalid"}
+        if key: headers["Authorization"] = "Bearer "+key
+        if data is not None: headers["Content-Type"] = "application/json"
+        request = Request(self.base+path, None if data is None else json.dumps(data).encode(), headers)
+        try:
+            response = urlopen(request, timeout=5)
+        except HTTPError as exc:
+            response = exc
+        with response:
+            body = response.read().decode()
+            self.assertEqual(response.status, status, body)
+            if path in ("/v1/event", "/event.js", "/v1/health"):
+                self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), headers["Origin"])
+            elif "/admin/" in path:
+                self.assertIsNone(response.headers.get("Access-Control-Allow-Origin"))
+            return body if raw else json.loads(body)
+
+    def post(self, path, data, status=200):
+        return self.req("/v1/admin/"+path, data, status=status)
+
+    def game(self, m, idx=0):
+        sides = m["teams"][::-1]  # The lobby's slots can change between games.
+        names = {t["id"]:t["name"] for t in self.teams}
+        rows = [dict(team=i, name=names[t], reactor_captures=0, cores_credited=0,
+                     eliminated_at=None if i==idx else 90+i) for i,t in enumerate(sides)]
+        return dict(event_match="cup:"+m["id"], duration_seconds=100, teams=rows, winner=idx,
+                    winner_name=rows[idx]["name"], placement=[idx]+[i for i in range(len(rows)) if i!=idx])
+
+    def test_event_day_and_reload(self):
+        self.post("import", self.export)
+        self.lobby.status = 429
+        self.assertEqual(self.post("start", {"round":1}, 429)["error"], "Server Full")
+        self.lobby.calls.clear()
+        self.lobby.status = 201
+        self.post("start", {"round":1})
+        self.assertEqual(len(self.lobby.calls), 4)
+        for i,(path, key, body) in enumerate(self.lobby.calls):
+            self.assertEqual((path,key), ("/v1/matches","Bearer test-lobby"))
+            self.assertEqual(body["map"], "delta")
+            self.assertTrue(body["tournament"] and body["official"])
+            self.assertFalse(body["fearless"])
+            self.assertEqual((body["team_size"],body["series"],body["spectator_delay"]), (3,1,12))
+            self.assertEqual(body["team_names"], [f"Team {j}" for j in range(i*3,i*3+3)])
+            self.assertEqual(body["event_match"],"cup:S1R1"+"ABCD"[i])
+            self.assertNotIn("first_team",body)
+            for k in ("password","admin_password"): self.assertRegex(body[k], "^["+app.ALPHABET+"]{8}$")
+        state = self.req("/v1/admin/event")
+        m = next(m for m in state["matches"] if m["id"]=="S1R1A")
+        game = self.game(m)
+        for filename, doc in [("match_a.json",game),("remake_a.json",game),
+                              ("match_bad.json",dict(game,event_match="cup:wrong"))]:
+            (self.results/filename).write_text(json.dumps(doc))
+        self.http.app.scan()
+        self.http.app.scan()
+        self.http.app = app.Bracket(self.env)
+        state = self.req("/v1/admin/event")
+        m = next(m for m in state["matches"] if m["id"]=="S1R1A")
+        self.assertEqual(m["winner"], m["teams"][-1])
+        self.assertEqual(m["games"], ["match_a.json"])
+        self.assertEqual([i["file"] for i in state["results"]], ["match_bad.json"])
+        self.post("unmatched",dict(file="match_bad.json",action="ignore"))
+        for path in ("/v1/event","/event.js","/v1/health"):
+            raw = self.req(path,key=None,raw=True)
+            for private in ("password", '"port"', "admin_password", "match_a.json", "test.invalid",
+                            self.lobby.calls[0][2]["password"], self.lobby.calls[0][2]["admin_password"]):
+                self.assertNotIn(private,raw)
+        js = self.req("/event.js",raw=True)
+        feed = json.loads(js.removeprefix("window.DELTA_CUP = ").rstrip(";\n"))
+        self.assertEqual(len(feed["stage1"]["teams"]),12)
+        self.assertIn("PI",feed["stage2"])
+        self.post("import",self.export,409)
+        self.post("recreate", {"match":"S1R1B"})
+        self.assertNotEqual(self.lobby.calls[1][2]["password"],self.lobby.calls[-1][2]["password"])
+
+    def test_recovers_lost_lobby_reply_after_restart(self):
+        self.post("import", self.export)
+        self.lobby.status = 0
+        self.post("start", {"match":"S1R1A"}, 502)
+        self.http.app = app.Bracket(self.env)
+        self.lobby.status = 201
+        self.post("start", {"match":"S1R1A"})
+        self.assertEqual(len(self.lobby.calls), 1)
+        m = next(m for m in self.req("/v1/admin/event")["matches"] if m["id"] == "S1R1A")
+        self.assertEqual(m["status"], "live")
+        self.assertEqual(m["password"], self.lobby.calls[0][2]["password"])
+
+    def test_assign_void_and_audit_recovery(self):
+        self.post("import", self.export)
+        self.post("start", {"round": 1})
+        state = self.req("/v1/admin/event")
+        match = next(m for m in state["matches"] if m["id"] == "S1R1A")
+        result = self.game(match)
+        result["event_match"] = "cup:S1R1B"
+        key = "match_misseated.json"
+        (self.results/key).write_text(json.dumps(result))
+        self.http.app.scan()
+        self.assertEqual(self.req("/v1/admin/event")["results"][0]["status"], "Unmatched result")
+        self.post("unmatched", {"file":key, "action":"assign", "match":"S1R1A"})
+        self.post("void", {"game":key, "match":"S1R1A"})
+        self.http.app.scan()
+        state = self.req("/v1/admin/event")
+        m = next(m for m in state["matches"] if m["id"]=="S1R1A")
+        self.assertEqual(m["games"], [])
+        self.assertFalse(state["results"])
+        self.assertEqual(state["audit"][-1]["action"], "void")
+        for fields in self.lobby.calls:
+            for name in ("password", "admin_password"):
+                self.assertNotIn(fields[2][name], json.dumps(state["audit"]))
+        # Simulate a process exit between the atomic state replacement and audit append.
+        audit = self.http.app.audit_path
+        audit.write_text("\n".join(audit.read_text().splitlines()[:-1])+"\n")
+        self.http.app = app.Bracket(self.env)
+        self.assertEqual(self.req("/v1/admin/event")["audit"], state["audit"])
+
+    def test_auth_and_input(self):
+        self.post("import",dict(self.export,final=False),409)
+        self.post("import",dict(self.export,final=False,allow_draft=True))
+        self.post("step",{"padding":"x"*4096},413)
+        for i in range(10):
+            self.req("/v1/admin/event",key=None if i%2 else "wrong",status=401)
+        self.req("/v1/admin/event",key="wrong",status=429)
+        self.req("/v1/health",key=None)
+        self.req("/static/../relay-bracket.py",key=None,status=404)
+
+    def test_unreadable_retry_and_corrupt_state(self):
+        self.post("import",self.export)
+        (self.results/"match_partial.json").write_text("{")
+        service = self.http.app
+        service.scan()
+        self.assertFalse(self.req("/v1/admin/event")["results"])
+        service.retry["match_partial.json"] -= 61
+        service.scan()
+        self.assertEqual(self.req("/v1/admin/event")["results"][0]["status"], "Unreadable result")
+        service.path.write_text("{")
+        with self.assertRaisesRegex(ValueError, "Corrupt bracket"):
+            app.Bracket(self.env)
+        self.assertEqual(service.path.read_text(),"{")
+
+    def test_full_event_via_api(self):
+        self.post("import", self.export)
+        recreated_between_games = False
+        for i in range(350):
+            state = self.req("/v1/admin/event")
+            if state["phase"] == "done": break
+            if state["pending_steps"]:
+                step = state["pending_steps"][0]
+                if step["kind"] == "first_selection" and not recreated_between_games:
+                    m = next(m for m in state["matches"] if m["id"] == step["match"])
+                    if m["status"] == "live" and m["games"]:
+                        self.post("recreate", {"match":m["id"]})
+                        self.assertIn(self.lobby.calls[-1][2]["first_team"], (0,1))
+                        recreated_between_games = True
+                opts = step["options"]
+                choice = list(opts) if step["kind"] in ("tiebreak","forfeit_order") else opts[0]
+                self.post("step", {k:step[k] for k in ("kind","match","team")} | {"choice":choice})
+                continue
+            m = next((m for m in state["matches"] if m["status"]=="ready"),None)
+            if m:
+                self.post("start", {"match":m["id"]})
+                if m["map"] != "delta":
+                    self.assertEqual(self.lobby.calls[-1][2]["first_team"],m["first_team"])
+                continue
+            m = next(m for m in state["matches"] if m["status"]=="live")
+            teams = m["teams"]
+            game = dict(winner=teams[0], duration=120, decided_by=None, reactor_captures=dict.fromkeys(teams,0),
+                        cores_credited=dict.fromkeys(teams,0), eliminated_at=dict.fromkeys(teams,None))
+            if m["map"]=="delta": game["placement"]=teams
+            self.post("result", {"match":m["id"],"game":game})
+        event = self.req("/v1/event")
+        self.assertEqual(event["phase"], "done")
+        if "GF" in event["bracket"]:
+            self.assertTrue(recreated_between_games)
+            self.assertEqual(event["bracket"]["GF"]["status"], "done")
+            self.assertEqual(sorted(r["final_place"] for r in event["final_places"] if r["final_place"] <= 8),
+                             list(range(1, 9)))
+
+
+if __name__ == "__main__":
+    unittest.main()

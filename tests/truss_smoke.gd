@@ -56,13 +56,29 @@ func _ready() -> void:
 	cast(t, "Q", Vector3(-2, 0, 3))
 	await wait(0.05)
 	var first: TrussBuild = TrussBuild.of(t, "turret")[0]
+	# With the enemy out of offensive cast range, only a spare charge covers the turret.
+	var bot := BotAI.new()
+	bot.champ = t
+	bot.enemy = foe
+	var capacity: int = t.abilities["E"].charges
+	t.charges["E"] = capacity - 1
+	check(not bot._try_abilities(1.0) and TripwireMine.of(t).is_empty(), "Truss saves a Tripwire charge when below capacity")
+	t.charges["E"] = capacity
+	var placed := bot._try_abilities(1.0)
+	var cover := TripwireMine.of(t)
+	check(placed and cover.size() == 1 and Game.flat_dist(cover[0].global_position, first.global_position) <= t.abilities["E"].trigger_radius,
+		"at full charges the Truss bot places a Tripwire covering its exposed Arc Turret")
+	bot.free()
+	for mine in cover:
+		mine.die(null)
+
 	cast(t, "Q", Vector3(-2, 0, -3))
 	cast(t, "Q", Vector3(0, 0, 0))
 	await wait(0.05)
 	var turrets := TrussBuild.of(t, "turret")
 	check(turrets.size() == 2 and not turrets.has(first), "a third turret replaces the oldest (%d standing)" % turrets.size())
 	var tur: TrussBuild = turrets.back()
-	check(is_equal_approx(tur.max_hp, 320.0), "turret health at rank 4 is 320 (%.0f)" % tur.max_hp)
+	check(is_equal_approx(tur.max_hp, 350.0), "turret health at rank 4 is 350 (%.0f)" % tur.max_hp)
 	var hp0 := tur.hp
 	var minion := Minion.new()
 	minion.configure("melee", Game.TEAM_RED)
@@ -297,6 +313,13 @@ func _ready() -> void:
 	await wait(3.2)
 	check(ruin.has_tower() and ruin.paid == 225 and t.gold == 0, "Truss pays 225 and the tower records the discounted payment (wallet %d, paid %d)" % [t.gold, ruin.paid])
 	Shop.rules().passive_gold = income
+
+	var base_hp := t.max_hp
+	cast(t, "Q", t.global_position)
+	await wait(0.6)
+	check(t.max_hp > base_hp, "Dug In adds health before death")
+	t.die(null)
+	check(t.passive_stacks == 0 and is_equal_approx(t.max_hp, base_hp), "Dug In releases its bonus immediately on death")
 
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)

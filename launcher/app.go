@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -23,24 +24,33 @@ import (
 var bakedConfig []byte
 
 // Version is the launcher's own version, shown in the corner.
-const Version = "1.0.7"
+const Version = "1.0.10"
 
-var channelIDs = []string{"main", "beta"}
+// vtest is the Voyager Test channel: DEV plus unreleased Voyagers, for
+// playing them against bots before they ship. The DEV tester code unlocks it.
+var channelIDs = []string{"main", "beta", "vtest"}
+
+// private reports whether a channel needs the tester code.
+func private(id string) bool { return id == "beta" || id == "vtest" }
 
 // View is everything the window shows; the UI renders it as-is.
 type View struct {
-	Channel   string         `json:"channel"`
-	Label     string         `json:"label"`
-	Installed string         `json:"installed"`
-	Latest    string         `json:"latest"`
-	Notes     []updater.Note `json:"notes"`
-	Button    string         `json:"button"`
-	CanPress  bool           `json:"canPress"`
-	Busy      bool           `json:"busy"`
-	Status    string         `json:"status"`
-	Bad       bool           `json:"bad"`
-	Percent   float64        `json:"percent"`
-	Version   string         `json:"version"`
+	Player         Player         `json:"player"`
+	Matches        []Match        `json:"matches"`
+	Waiting        bool           `json:"waiting"`
+	AccountMessage string         `json:"accountMessage"`
+	Channel        string         `json:"channel"`
+	Label          string         `json:"label"`
+	Installed      string         `json:"installed"`
+	Latest         string         `json:"latest"`
+	Notes          []updater.Note `json:"notes"`
+	Button         string         `json:"button"`
+	CanPress       bool           `json:"canPress"`
+	Busy           bool           `json:"busy"`
+	Status         string         `json:"status"`
+	Bad            bool           `json:"bad"`
+	Percent        float64        `json:"percent"`
+	Version        string         `json:"version"`
 	// BetaUnlocked is true once a tester code is saved; until then the
 	// dropdown offers only Main.
 	BetaUnlocked bool `json:"betaUnlocked"`
@@ -48,13 +58,16 @@ type View struct {
 
 // App holds the launcher's state between the UI and the updater.
 type App struct {
-	mu       sync.Mutex
-	dir      string
-	channels map[string]*updater.Channel
-	view     View
-	checkErr map[string]error
-	betaCode string
-	push     func(View) // sends the view to the window
+	accounts    *accountClient
+	flowMu      sync.Mutex
+	cancelLogin context.CancelFunc
+	mu          sync.Mutex
+	dir         string
+	channels    map[string]*updater.Channel
+	view        View
+	checkErr    map[string]error
+	betaCode    string
+	push        func(View) // sends the view to the window
 }
 
 type prefs struct {
@@ -85,9 +98,11 @@ func baseURL(dir string) string {
 	return url
 }
 
-// NewApp sets up both channels next to the launcher exe.
+// NewApp sets up every channel next to the launcher exe.
 func NewApp(dir string) *App {
 	a := &App{dir: dir, channels: map[string]*updater.Channel{}, checkErr: map[string]error{}}
+	a.accounts = newAccountClient(dir)
+	a.view.Player = a.accounts.Player
 	url := baseURL(dir)
 	for _, id := range channelIDs {
 		a.channels[id] = &updater.Channel{ID: id, BaseURL: url, InstallDir: filepath.Join(dir, "games", id)}
@@ -97,8 +112,8 @@ func NewApp(dir string) *App {
 		a.setBetaCode(p.BetaCode)
 	}
 	a.view.Channel = "main"
-	if p.Channel == "beta" && a.betaCode != "" {
-		a.view.Channel = "beta"
+	if private(p.Channel) && a.betaCode != "" {
+		a.view.Channel = p.Channel
 	}
 	a.view.Version = Version
 	return a
@@ -107,6 +122,7 @@ func NewApp(dir string) *App {
 func (a *App) setBetaCode(code string) {
 	a.betaCode = code
 	a.channels["beta"].Path = updater.BetaPath(code)
+	a.channels["vtest"].Path = updater.VoyagerTestPath(code)
 	a.view.BetaUnlocked = code != ""
 }
 
@@ -168,7 +184,11 @@ func (a *App) EnterCode(code string) {
 	}
 	probe := &updater.Channel{ID: "beta", Path: updater.BetaPath(code), BaseURL: a.channels["beta"].BaseURL}
 	var m updater.Manifest
-	if err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m); err != nil {
+	err := probe.FetchJSON("channels/"+probe.ServerPath()+"/manifest.json", &m)
+	if err == nil && m.Channel != probe.ID {
+		err = fmt.Errorf("expected DEV manifest, got %q", m.Channel)
+	}
+	if err != nil {
 		msg := "That tester code isn't recognized."
 		if !errors.Is(err, updater.ErrNotPublished) {
 			msg = sentence(err.Error())
@@ -227,7 +247,7 @@ func (a *App) Pick(id string) {
 	a.mu.Lock()
 	unlocked := a.betaCode != ""
 	a.mu.Unlock()
-	if id != "main" && !(id == "beta" && unlocked) {
+	if _, ok := a.channels[id]; !ok || (private(id) && !unlocked) {
 		return
 	}
 	// Claimed in one locked step so a code check or Play started at the
@@ -355,7 +375,9 @@ func (a *App) Press() {
 		return
 	}
 	a.update(func(v *View) { v.Status = "Starting the " + updater.Label(id) + " game..." })
-	if err := c.Launch(); err != nil {
+	env, msg := a.accounts.play()
+	a.accountView(msg)
+	if err := c.Launch(env...); err != nil {
 		a.showRetry(err)
 		return
 	}

@@ -136,8 +136,11 @@ func _run() -> void:
 		await _wheel(false, true)
 		_check(hc._ability_title.text.begins_with("R "), "scrolling up goes back")
 		var before: int = sel._grid_scroll.scroll_vertical
+		# The grid may fit the window with no scrolling at all; then the
+		# wheel just must not page the hover card.
+		var can_scroll: bool = sel._grid_scroll.get_v_scroll_bar().max_value > sel._grid_scroll.size.y + 1.0
 		await _wheel(true)
-		_check(sel._grid_scroll.scroll_vertical > before and hc._ability_title.text.begins_with("R "), "the plain wheel scrolls the Voyager window, not the hover card")
+		_check((sel._grid_scroll.scroll_vertical > before or not can_scroll) and hc._ability_title.text.begins_with("R "), "the plain wheel scrolls the Voyager window, not the hover card")
 		await _move_mouse(Vector2(5, 5))
 		_check(not hc.visible, "moving off the cards hides the hover card")
 

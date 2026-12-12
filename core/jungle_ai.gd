@@ -21,6 +21,20 @@ extends BotAI
 
 ## Level from which it takes the major camps (relay cells).
 @export var major_camp_level := 4
+
+var _river_target: PrismKoiCamp
+var _river_deadline := 0.0
+var _river_retry_at := {}
+## Where the Koi was last seen and when, so a fish that flees into brush is
+## chased to that spot instead of the bot walking back to the camp.
+var _koi_seen_at := Vector3.INF
+var _koi_seen_time := -INF
+## Where a Koi seen fleeing will stop: its last seen spot plus the rest of
+## its dash along the river (the scatter cue shows that way). A fish that
+## vanishes mid-flee is searched for there, not where it was last seen.
+var _koi_search_at := Vector3.INF
+## True once the bot has stepped into the brush by the search spot.
+var _koi_brush_checked := false
 ## Level from which it takes the Salvage drones on its own. With an allied
 ## champion at the pit it starts at `drone_level_with_help`.
 @export var drone_level := 9
@@ -62,7 +76,19 @@ var _hurt_at := -99.0
 @export var opening_wait_until := 90.0
 
 
+## Last jungle decision withdrew from combat, even when a camp or gank is still assigned.
+var withdrawing := false
+
+
+func _retreat() -> void:
+	withdrawing = true
+	_koi_seen_at = Vector3.INF
+	_koi_search_at = Vector3.INF
+	super._retreat()
+
+
 func _think() -> void:
+	withdrawing = false
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.hp < _last_hp - 0.5:
 		_hurt_at = Game.match_time
@@ -79,7 +105,7 @@ func _think() -> void:
 		return
 
 	# Caught alone in the jungle and losing: get out.
-	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position, 12.0, enemy.team) * temperament < tune.disengage_odds \
+	if _enemy_valid() and hp_ratio < 0.55 and _odds_at(enemy.global_position, 12.0, enemy.team) * _fight_factor() * temperament < tune.disengage_odds \
 			and Game.flat_dist(champ.global_position, enemy.global_position) < 9.0:
 		gank_target = null
 		_retreat()
@@ -105,6 +131,8 @@ func _think() -> void:
 		camp = null
 		gank_target = null
 		_think_lane(hp_ratio)
+		return
+	if _river_objective(hp_ratio):
 		return
 	if _try_gank(hp_ratio):
 		return
@@ -136,7 +164,7 @@ func _think() -> void:
 		return
 	# Before the first camps spawn it waits at its first one: a level 1 jungle
 	# bot sent to a lane on the big map only gets hurt and comes back late.
-	var opening: bool = Game.match_time < opening_wait_until
+	var opening: bool = Game.match_time < (30.0 if Game.map_info.has("koi") else opening_wait_until)
 	if next != null and (opening or _known_wait(next) <= maxf(wait_for_camp, _travel_time(next.global_position) + tune.route_slack)):
 		var spot: Vector3 = _waiting_spot(next)
 		if Game.flat_dist(champ.global_position, spot) > 0.8:
@@ -189,7 +217,123 @@ func _own_side(p: Vector3) -> bool:
 	return true
 
 
+func _river_objective(hp_ratio: float) -> bool:
+	if not Game.map_info.has("koi"):
+		return false
+	if is_instance_valid(_river_target):
+		if _enemy_champion_count_near(_river_target.global_position, tune.koi_danger_radius) >= 2 \
+				or (_koi_seen_at.is_finite() and _enemy_champion_count_near(_koi_seen_at, tune.koi_danger_radius) >= 2):
+			_leave_river(true)
+			_retreat()
+			return true
+		if Game.match_time >= _river_deadline:
+			_leave_river(true)
+	if hp_ratio <= tune.koi_min_hp or _needs_retreat(hp_ratio):
+		_leave_river(true)
+		return false
+	if is_instance_valid(_river_target) and not _koi_due(_river_target):
+		_leave_river()
+	if not is_instance_valid(_river_target):
+		# Finish a visible camp clear before committing to either river half.
+		if is_instance_valid(camp) and camp.is_alive() and _weakest(camp.monsters) != null:
+			return false
+		_river_target = _safe_koi()
+		_koi_seen_at = Vector3.INF
+		_koi_search_at = Vector3.INF
+		if _river_target == null:
+			return false
+		var travel := _travel_time(_river_target.global_position)
+		_river_deadline = Game.match_time + travel + tune.koi_rally_lead + gank_give_up
+	camp = _river_target
+	gank_target = null
+	var fish = _weakest(camp.monsters)
+	if fish == null:
+		# A fleeing fish can swim into brush (the river strips by mid). Check
+		# where it vanished before giving up on it.
+		var goal := _koi_search_at if _koi_search_at.is_finite() else _koi_seen_at
+		var searching := goal.is_finite() and Game.match_time - _koi_seen_time <= gank_give_up
+		if searching and Game.flat_dist(champ.global_position, goal) <= 1.0 and not _koi_brush_checked:
+			# Still hidden where it should be: it sits in brush. Step in.
+			_koi_brush_checked = true
+			var bush := _brush_near(goal)
+			if bush.is_finite():
+				_koi_search_at = bush
+				goal = bush
+		if searching and Game.flat_dist(champ.global_position, goal) > 1.0:
+			champ.order_move(goal)
+		else:
+			_koi_seen_at = Vector3.INF
+			_koi_search_at = Vector3.INF
+			champ.order_move(camp.global_position)
+	else:
+		_koi_seen_at = fish.global_position
+		_koi_seen_time = Game.match_time
+		_koi_search_at = _koi_seen_at
+		_koi_brush_checked = false
+		if fish.brain is PrismKoiBrain and Game.match_time < fish.brain.flee_until:
+			var ahead: float = PrismKoiBrain.FLEE_SPEED * (fish.brain.flee_until - Game.match_time) + 2.0
+			_koi_search_at = camp.clamp_swim_position(_koi_seen_at + PrismKoiBrain.ALONG * fish.brain.direction * ahead, fish.radius) \
+					if camp is PrismKoiCamp else Game.clamp_to_map(_koi_seen_at + PrismKoiBrain.ALONG * fish.brain.direction * ahead)
+		if fish.brain is PrismKoiBrain:
+			_river_deadline = maxf(_river_deadline, fish.brain.last_hit + gank_give_up)
+		_fight_monster(fish)
+	return true
+
+
+## A point inside the brush within `reach` m of `p` (nearest first), or INF.
+func _brush_near(p: Vector3, reach := 4.0) -> Vector3:
+	var blk = Game.vision._blk if Game.vision is Vision else null
+	if blk == null or blk.clouds.is_empty():
+		return Vector3.INF
+	if blk.cloud_at(Vector2(p.x, p.z)) >= 0:
+		return p
+	for r in [1.0, 2.0, 3.0, reach]:
+		for i in 12:
+			var q: Vector3 = p + Vector3(cos(TAU * i / 12.0), 0.0, sin(TAU * i / 12.0)) * r
+			if blk.cloud_at(Vector2(q.x, q.z)) >= 0:
+				return Game.clamp_to_map(q)
+	return Vector3.INF
+
+
+func _leave_river(defer_retry := false) -> void:
+	if defer_retry and is_instance_valid(_river_target):
+		_river_retry_at[_river_target] = Game.match_time + _river_target.respawn_s
+	if camp == _river_target:
+		camp = null
+	_river_target = null
+	_koi_seen_at = Vector3.INF
+	_koi_search_at = Vector3.INF
+
+
+func _koi_due(c: PrismKoiCamp) -> bool:
+	if c.shown_up(champ.team):
+		return true
+	var remaining: float = c.known_spawn_at[champ.team] - Game.match_time
+	return remaining > 0.0 and remaining <= _travel_time(c.global_position) + tune.koi_rally_lead
+
+
+func _safe_koi() -> PrismKoiCamp:
+	var far: PrismKoiCamp
+	for c in Game.map_info.get("koi", []):
+		if not is_instance_valid(c) or not _camps().has(c) or Game.match_time < _river_retry_at.get(c, 0.0):
+			continue
+		if not _koi_due(c) or _enemy_champion_count_near(c.global_position, tune.koi_danger_radius) >= 2:
+			continue
+		if c.side == champ.team:
+			return c
+		if c.shown_up(champ.team):
+			far = c
+	if far != null:
+		var next = _next_camp()
+		var distance := Game.flat_dist(champ.global_position, far.global_position)
+		if distance <= tune.koi_far_detour and (next == null or distance < Game.flat_dist(champ.global_position, next.global_position)):
+			return far
+	return null
+
+
 func _can_take(c) -> bool:
+	if c is PrismKoiCamp:
+		return false  # The dedicated objective check handles these.
 	if c.is_major and champ.level < major_camp_level:
 		return false
 	if _buff_held(c):
@@ -242,7 +386,10 @@ func _known_wait(c) -> float:
 
 
 func _route_cost(c) -> float:
-	var t := maxf(_travel_time(c.global_position), _known_wait(c))
+	var travel := _travel_time(c.global_position)
+	if PrismKoiCamp.current_at(champ.team, champ.global_position.lerp(c.global_position, 0.5)):
+		travel /= 1.3
+	var t := maxf(travel, _known_wait(c))
 	if not _own_side(c.global_position):
 		t += tune.far_side_seconds
 	if c.is_major:
@@ -385,15 +532,23 @@ func _jungle_target(hp_ratio: float):
 	var drones = _drone_target(hp_ratio)
 	var best = null
 	var best_score := INF
+	var home_major = null
+	var major_score := INF
 	for c in _camps():
 		if not is_instance_valid(c) or not c.shown_up(champ.team) or not _can_take(c):
 			continue
 		if _contested(c.global_position) or not _can_clear(c.monsters.filter(func(m): return is_instance_valid(m) and Game.can_see(champ.team, m)), c.data):
 			continue
 		var score: float = _route_cost(c)
+		if Game.map_info.has("koi") and c.is_major and c.side == champ.team and score < major_score:
+			home_major = c
+			major_score = score
 		if score < best_score:
 			best_score = score
 			best = c
+	if home_major != null:
+		best = home_major
+		best_score = major_score
 	if drones != null:
 		var destination: Vector3 = drones if drones is Vector3 else drones.global_position
 		if best == null or _travel_time(destination) - 5.0 < best_score:
@@ -402,7 +557,7 @@ func _jungle_target(hp_ratio: float):
 		return null
 	# A camp about to spawn on the way beats a far one that is up: go wait there.
 	var soon = _next_camp()
-	if soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
+	if home_major == null and soon != null and not soon.shown_up(champ.team) and _route_cost(soon) + 2.0 < best_score:
 		return null
 	camp = best
 	return _weakest(best.monsters)
@@ -598,7 +753,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		# has more health left than they do.
 		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
 			continue
-		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * temperament < tune.trade_odds:
+		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament < tune.trade_odds:
 			continue
 		var score := d + 20.0 * ratio
 		if score < best_score:

@@ -13,7 +13,7 @@ display_name = "Starline"
 kind = "skillshot"
 cooldown = 7.0
 mana_cost = 50.0
-damage = 70.0
+damage = 85.0
 ap_ratio = 0.5
 damage_type = "energy"
 cast_range = 9.0
@@ -49,7 +49,7 @@ display_name = "Polaris Ward"
 kind = "ally_shield"
 cooldown = 12.0
 mana_cost = 55.0
-damage = 70.0
+damage = 85.0
 ap_ratio = 0.45
 cast_range = 7.0
 duration = 3.0
@@ -126,7 +126,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Clear Skies"
+display_name = "True Heading"
 description = "Polaris Ward removes all crowd control, not only slows."
 ability_mods = {"E": {"cleanses": true}}
 bot_weight = 1.0

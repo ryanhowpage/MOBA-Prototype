@@ -18,7 +18,7 @@ signal closed
 
 const TILE_SIZE := Vector2(172, 34)
 const DETAILS_WIDTH := 262
-const BUILD_WIDTH := 352
+const BUILD_WIDTH := 400
 const DETAIL_ICON := 64
 const ROW_ICON := 28
 const TIER_TITLES := {"consumable": "Consumable", "starter": "Starter", "component": "Component", "advanced": "Advanced", "completed": "Completed"}
@@ -132,7 +132,7 @@ func _build() -> void:
 
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var title := DarkRelay.label("Items and builds", 26)
+	var title := DarkRelay.label("Items And Builds", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
 	var spacer := Control.new()
@@ -200,6 +200,7 @@ func _build_browser() -> Control:
 	col.add_child(scroll)
 	_grid = GridContainer.new()
 	_grid.columns = 3
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 6)
 	_grid.add_theme_constant_override("v_separation", 4)
 	scroll.add_child(_grid)
@@ -217,6 +218,8 @@ func _make_tile(it: ItemData) -> Button:
 	var b := _button("")
 	b.toggle_mode = true
 	b.custom_minimum_size = TILE_SIZE
+	# Tiles stretch to fill the row, so the grid has no empty strip on the right.
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var tip := it.display_name
 	if it.stat_text() != "":
 		tip += "\n" + it.stat_text()
@@ -243,7 +246,9 @@ func _make_tile(it: ItemData) -> Button:
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
-	name_label.clip_text = true
+	# A long name ends in "..." (full name in the tooltip) instead of being
+	# cut mid-letter against the price.
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(name_label)
 	var price := DarkRelay.label(str(it.cost) if it.purchasable else "-", 13)
 	price.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -683,6 +688,11 @@ func _make_row(index: int, it: ItemData) -> Control:
 	row.add_theme_constant_override("separation", 4)
 	var role := OptionButton.new()
 	role.add_theme_font_size_override("font_size", 12)
+	# A narrow group picker leaves room for the item's name.
+	role.fit_to_longest_item = false
+	role.clip_text = true
+	role.custom_minimum_size.x = 100
+	role.tooltip_text = "When to buy it"
 	for label in SavedBuilds.ROLE_LABELS.values():
 		role.add_item(label)
 	role.select(SavedBuilds.ROLE_LABELS.keys().find(_roles[it.id]))
@@ -697,19 +707,19 @@ func _make_row(index: int, it: ItemData) -> Control:
 	var name_btn := _link(it.display_name, it)
 	name_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_btn.clip_text = true
+	name_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_btn.tooltip_text = it.display_name
 	row.add_child(name_btn)
 	var price := DarkRelay.label(str(it.cost), 13)
 	price.add_theme_color_override("font_color", COL_GOLD)
 	row.add_child(price)
-	for spec in [["^", -1, "Buy earlier"], ["v", 1, "Buy later"]]:
-		var b := _button(spec[0])
-		b.custom_minimum_size = Vector2(26, 26)
+	for spec in [["up", -1, "Buy earlier"], ["down", 1, "Buy later"]]:
+		var b := _glyph_btn(spec[0])
 		b.tooltip_text = spec[2]
 		b.disabled = not _can_move(index, spec[1])
 		b.pressed.connect(_move.bind(index, spec[1]))
 		row.add_child(b)
-	var x := _button("X")
-	x.custom_minimum_size = Vector2(26, 26)
+	var x := _glyph_btn("close")
 	x.tooltip_text = "Remove"
 	x.pressed.connect(_remove.bind(index))
 	row.add_child(x)
@@ -790,6 +800,15 @@ func _button(t: String) -> Button:
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 14)
+	return b
+
+
+## A small square button that shows a drawn glyph (see DarkRelay.glyph_icon).
+func _glyph_btn(kind: String) -> Button:
+	var b := _button("")
+	b.icon = DarkRelay.glyph_icon(kind)
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(26, 26)
 	return b
 
 

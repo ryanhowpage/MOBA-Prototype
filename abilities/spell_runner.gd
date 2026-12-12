@@ -153,19 +153,21 @@ static func enemy_champion_near(caster, point: Vector3, reach: float):
 	return best
 
 
+## Both bot target selection and the cast must agree on what the Claw can hit.
+static func can_claw(caster, u, reach: float) -> bool:
+	return is_instance_valid(u) and u.alive and u.targetable and u.team != caster.team \
+		and not (u is AlliedHauler) and (u.is_monster or u is Minion) \
+		and Game.can_see(caster.team, u) \
+		and Game.flat_dist(caster.global_position, u.global_position) <= reach + caster.radius + u.radius
+
+
 ## Salvage Claw's target: the monster, Salvage drone or enemy minion nearest
 ## `point` within `reach` of the caster. Never a champion, tower or ward.
 static func claw_target(caster, point: Vector3, reach: float):
 	var best = null
 	var best_d := INF
 	for u in Game.units:
-		if not (is_instance_valid(u) and u.alive and u.targetable) or u.team == caster.team:
-			continue
-		if not (u.is_monster or u is Minion):
-			continue
-		if not Game.can_see(caster.team, u):
-			continue
-		if Game.flat_dist(caster.global_position, u.global_position) > reach + caster.radius + u.radius:
+		if not can_claw(caster, u, reach):
 			continue
 		var d: float = Game.flat_dist(point, u.global_position)
 		if d < best_d:
@@ -182,7 +184,7 @@ static func transit_destination(caster, point: Vector3):
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.team == caster.team):
 			continue
-		if not (u is Tower or u.is_ward):
+		if not (u is Tower or u.is_ward) or u is SupplyPod:
 			continue
 		var d: float = Game.flat_dist(point, u.global_position)
 		if d < best_d:

@@ -71,7 +71,7 @@ func _run() -> void:
 							wrong_size += 1
 					if lineups[0][0] != pick:
 						lost_pick += 1
-					# The first bot pick (in team order) that isn't the player's champion is honoured.
+					# The first bot pick (in team order) that isn't the player's champion is honored.
 					var claimed := {pick.resource_path: true}
 					for t in teams:
 						for i in size:

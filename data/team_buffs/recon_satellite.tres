@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TeamBuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/team_buff_data.gd" id="1_buff"]
+
+[resource]
+script = ExtResource("1_buff")
+id = "recon_satellite"
+display_name = "Recon Satellite"
+description = "Reveal enemy Voyagers as the scan crosses the map."
+order = 0
+cost = 300
+color = Color(0.55, 1, 0.6, 1)
+sweep_seconds = 3.0
+reveal_seconds = 10.0
+ward_reveal_seconds = 60.0

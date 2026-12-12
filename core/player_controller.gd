@@ -60,6 +60,9 @@ const PING_WHEEL_MOVE := 14.0
 ## Pings come before the GUI sees the event, so Alt + left-click works on
 ## the minimap too.
 func _input(event: InputEvent) -> void:
+	if Audio.settings_open():
+		_ping_hold = ""
+		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		_ping_hold = ""
 		return
@@ -73,6 +76,10 @@ func _input(event: InputEvent) -> void:
 		champ.release_charge(cam.mouse_ground_point() if cam != null else null)
 	# Typing in a text box (the shop search) is not a ping.
 	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	if (aimed_calldown >= 0 or (hud != null and hud._buffs != null and hud._buffs.choosing_lane)) and (event.is_action_pressed("main_menu") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)):
+		cancel_calldown()
+		get_viewport().set_input_as_handled()
 		return
 	if _ping_input(event):
 		get_viewport().set_input_as_handled()
@@ -150,7 +157,7 @@ func _mouse() -> Vector2:
 ## edge arrow is under the cursor, or the minimap spot under it.
 func cast_point(key: String) -> Vector3:
 	var a: AbilityData = champ.abilities.get(key) if champ != null else null
-	if a != null and a.brood_slot > 0 and key == "Q" and hud != null:
+	if DroneDruidKit.is_spawn(a) and hud != null:
 		var map_point = hud.minimap_point(_mouse())
 		if map_point is Vector3:
 			return map_point
@@ -213,6 +220,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	# even when the button it hit was rebuilt (and left the tree) mid-click.
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] \
 			and hud != null and hud.mouse_over_ui():
+		get_viewport().set_input_as_handled()
+		return
+	if aimed_calldown >= 0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_try_ground_calldown(cam.mouse_ground_point())
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -286,6 +297,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if hud != null:
 					hud.notice(why)
 			else:
+				cancel_calldown()
 				teleport_picking = not teleport_picking
 				if teleport_picking and hud != null:
 					hud.notice("Teleport: left-click a lit destination (map or minimap)")
@@ -374,6 +386,22 @@ func use_slot(slot: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	var picking_lane := hud != null and hud._buffs != null and hud._buffs.choosing_lane
+	if aimed_calldown >= 0 or picking_lane:
+		if not is_instance_valid(champ) or not champ.alive or Game.game_over:
+			cancel_calldown()
+		else:
+			var index := 3 if picking_lane else aimed_calldown
+			if champ is NetChampion:
+				var rows: Array = champ.team_buffs.get("rows", [])
+				if index >= rows.size() or rows[index].state != "Ready":
+					cancel_calldown()
+			elif Game.team_systems == null or Game.team_systems.why_cannot_buff(champ, Game.team_systems.buffs[index]) != "":
+				cancel_calldown()
+	if is_instance_valid(calldown_range) and is_instance_valid(champ):
+		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
+	if is_instance_valid(calldown_ring) and cam != null:
+		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
 		# A held ping key opens the wheel after a moment even without moving.
@@ -433,16 +461,92 @@ func _team_buff_key(event: InputEvent) -> int:
 
 ## 5v5: start the team buff in HUD slot `index` (F5 = 0). Also used by the
 ## HUD's buff buttons.
+var aimed_calldown := -1
+var calldown_ring: MeshInstance3D
+var calldown_range: MeshInstance3D
+
+
+func cancel_calldown() -> void:
+	if hud != null and hud._minimap != null:
+		hud._minimap.calldown_click = Callable()
+	aimed_calldown = -1
+	if is_instance_valid(calldown_ring):
+		calldown_ring.queue_free()
+	calldown_ring = null
+	if is_instance_valid(calldown_range):
+		calldown_range.queue_free()
+	calldown_range = null
+	if hud != null and hud._buffs != null:
+		hud._buffs.choosing_lane = false
+
+
 func start_team_buff(index: int) -> void:
+	if Game.team_systems == null and not champ is NetChampion:
+		return
+	cancel_calldown()
 	var ts = Game.team_systems
-	if ts == null and champ.has_method("order_team_buff"):
-		champ.order_team_buff(index)  # online: the server answers with a notice
+	var state: Dictionary = ts.calldown_state(champ) if ts != null else champ.team_buffs
+	var lane_index := index - 4 if index >= 4 else -1
+	if lane_index >= 0:
+		index = 3
+	if state.is_empty() or index < 0 or index >= state.rows.size():
 		return
-	if ts == null or index < 0 or index >= ts.buffs.size():
+	if Game.game_over or not champ.alive:
 		return
-	var why: String = ts.activate_buff(champ, ts.buffs[index])
-	if hud != null and why != "":
-		hud.notice(why)
+	var row: Dictionary = state.rows[index]
+	if row.why != "":
+		if hud != null:
+			hud.notice(row.why)
+		return
+	if teleport_picking:
+		teleport_picking = false
+		if hud != null:
+			hud.listen_minimap_clicks(Callable())
+	if index == 3 and lane_index < 0:
+		if hud != null and hud._buffs != null:
+			hud._buffs.choosing_lane = true
+	elif index in [1, 2]:
+		aimed_calldown = index
+		calldown_ring = MeshInstance3D.new()
+		var ring := TorusMesh.new()
+		ring.inner_radius = row.radius - 0.08
+		ring.outer_radius = row.radius
+		calldown_ring.mesh = ring
+		calldown_ring.material_override = Unit.make_ground_mat(row.color)
+		Game.world.add_child(calldown_ring)
+		if row.range > 0.0:
+			calldown_range = AbilityFx._still_ring(Game.world, champ.global_position, row.color, row.range)
+	else:
+		_place_calldown(index, Vector3.INF, lane_index)
+	if hud != null and hud._minimap != null and (aimed_calldown >= 0 or (hud._buffs != null and hud._buffs.choosing_lane)):
+		hud._minimap.calldown_click = _minimap_calldown
+
+
+func _minimap_calldown(point: Vector3, cancel: bool) -> void:
+	if cancel:
+		cancel_calldown()
+	elif aimed_calldown >= 0:
+		_try_ground_calldown(point)
+	else:
+		var lane := Game.lanes.find(Game.nearest_lane(point))
+		if lane >= 0:
+			start_team_buff(4 + lane)
+
+
+func _try_ground_calldown(point: Vector3) -> void:
+	if _place_calldown(aimed_calldown, point):
+		cancel_calldown()
+
+
+func _place_calldown(index: int, point: Vector3, lane_index := -1) -> bool:
+	if Game.team_systems == null:
+		champ.order_team_buff(index, point, lane_index)
+		return false # An authoritative Used row confirms an online placement.
+	else:
+		var why: String = Game.team_systems.activate_buff(champ, Game.team_systems.buffs[index], point, lane_index)
+		if not why.is_empty() and hud != null:
+			hud.notice(why)
+		return why.is_empty()
 
 
 func _pick_teleport(p: Vector3) -> void:

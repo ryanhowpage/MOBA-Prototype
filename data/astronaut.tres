@@ -11,7 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Safety Tether"
 kind = "hook"
-cooldown = 16.0
+cooldown = 14.0
 mana_cost = 50.0
 damage = 60.0
 ap_ratio = 0.5
@@ -53,7 +53,7 @@ kind = "pin_shot"
 cooldown = 13.0
 mana_cost = 40.0
 damage = 40.0
-ap_ratio = 0.4
+ap_ratio = 0.55
 damage_type = "energy"
 cast_range = 9.0
 speed = 24.0
@@ -85,7 +85,7 @@ cast_range_per_rank = 8.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Field Samples"
-description = "From 1:30, a sample drifts into place every 30 s within 25 m of Astronaut, seen only by his team. Only Astronaut can collect it (allies can't), by walking over it, for good: each sample grants 40 XP and a Sample Rush stack, +5% move speed per stack (up to 3) for 4 s. Collecting another before Sample Rush wears off adds a stack and 3 s more (up to 10 s). Every 8 s his next attack is a Charged Glove: 20 + 6 per sample bonus energy damage and a 20% slow for 1 s. Each sample adds 0.15 m to Safety Tether's range (up to +3 m). At 10 samples Lifeline also heals for half its shield; at 20, Slingshot Corridor's cooldown drops 20 s."
+description = "From 0:05, a sample drifts into place every 25 s within 25 m of Astronaut, seen only by his team. Only Astronaut can collect it (allies can't), by walking over it, for good: each sample grants 40 XP and a Sample Rush stack, +5% move speed per stack (up to 3) for 4 s. Collecting another before Sample Rush wears off adds a stack and 3 s more (up to 10 s). Every 8 s his next attack is a Charged Glove: 20 + 6 per sample bonus energy damage and a 20% slow for 1 s. Each sample adds 0.15 m to Safety Tether's range (up to +3 m). At 10 samples Lifeline also heals for half its shield; at 20, Slingshot Corridor's cooldown drops 20 s."
 trigger = "charged_attack"
 effect = "bonus_damage"
 cooldown = 8.0
@@ -94,8 +94,8 @@ amount_per_sample = 6.0
 damage_type = "energy"
 duration = 1.0
 slow_pct = 0.2
-sample_interval = 30.0
-sample_start = 90.0
+sample_interval = 25.0
+sample_start = 5.0
 sample_radius = 25.0
 sample_max = 3
 sample_pickup_radius = 1.2
@@ -140,7 +140,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Sample Survey"
-description = "Field samples drift in every 22 s instead of every 30 s."
+description = "Field samples drift in every 17 s instead of every 25 s."
 passive_mods = {"sample_interval": -8.0}
 bot_weight = 0.8
 
@@ -165,7 +165,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Second Wind"
+display_name = "Rescue Rush"
 description = "Lifeline gives the pulled ally 30% move speed for 2 s."
 ability_mods = {"W": {"move_speed_pct": 0.3, "buff_duration": 2.0}}
 bot_weight = 0.8

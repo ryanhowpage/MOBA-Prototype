@@ -5,15 +5,29 @@ extends ChampionModel
 ## stowed under the belly. Treads: armor plates over the wheels glow brighter
 ## and dust kicks off the wheels the faster it rolls (so the moving armor
 ## reads on screen, online too, since it only needs the movement).
-## Poses: Q drops the blade and rears for the ram; W spins the wheels in
-## place throwing up dust; E swings the winch arm forward to cast the tow
-## cable; R lowers the chassis and drives the drill into the ground. Basic
-## attack: a blade shove. No legs.
+## Poses (hand-made, the whole vehicle acts them out):
+##   Q Dozer Push: blade slammed down, nose dips and the hull surges forward
+##                 on spinning wheels, jolting on impact.
+##   W Dust Cloud: wheels spin in place, the tail fishtails side to side, the
+##                 solar deck tips up as a shield and the mast ducks.
+##   E Winch Line: rears on its back wheels as the winch arm swings over and
+##                 flings the hook out ahead on its cable, then reels it in.
+##   R Drill Anchor: bogies splay, the hull drops, blade and deck brace, and
+##                   the drill spins down into the ground, shaking the hull.
+## Basic attack: a blade shove. No legs.
+
+const HOOK_REST := Vector3(0, 0.14, -0.96)
+## The winch arm's tip, in the winch pivot's own space (the hook rides here).
+const WINCH_TIP := Vector3(0, 0.02, -0.34)
+## Half the wheelbase: how far the end wheels sit from the hull's pitch axis.
+const HALF_BASE := 0.46
 
 var _body: Node3D
 var _blade: Node3D
 var _mast: Node3D
 var _winch: Node3D
+var _hook: Node3D
+var _cable: MeshInstance3D
 var _drill: Node3D
 var _drill_bit: Node3D
 var _panel: Node3D
@@ -22,12 +36,14 @@ var _bogies: Array[Node3D] = []
 var _armor_mat: StandardMaterial3D
 var _dust: CPUParticles3D
 var _roll: float = 0.0
-var _cast_age := 9.0
 var _treads_shown := 0.0
+## How far a cast squats the hull on its suspension (the bogies rise by the
+## same amount, so the wheels stay on the ground).
+var _squat := 0.0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "lunge", "W": "spin", "E": "raise", "R": "stomp"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	_body = pivot(Vector3(0, 0.58, 0))
 	# Chassis: a dark hull with a team band and a sand-colored deck.
@@ -81,7 +97,12 @@ func _build() -> void:
 	part(cyl(0.1, 0.1, 0.3, 10), mat_trim, Vector3.ZERO, Vector3(0, 0, 90), Vector3.ONE, _winch)
 	part(cyl(0.105, 0.105, 0.2, 10), mat_tint, Vector3.ZERO, Vector3(0, 0, 90), Vector3.ONE, _winch)
 	part(box(0.06, 0.06, 0.34), mat_hull, Vector3(0, 0.08, -0.16), Vector3(20, 0, 0), Vector3.ONE, _winch)
-	part(torus(0.03, 0.055, 8), mat_core, Vector3(0, 0.02, -0.34), Vector3(90, 0, 0), Vector3.ONE, _winch)
+	# The tow hook rides at the arm tip; Winch Line flings it out over the
+	# deck on a cable and reels it back in.
+	_hook = pivot(HOOK_REST, _body)
+	part(torus(0.03, 0.055, 8), mat_core, Vector3.ZERO, Vector3(90, 0, 0), Vector3.ONE, _hook)
+	_cable = part(box(0.02, 0.02, 1.0), mat_core, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _body)
+	_cable.visible = false
 	# The drill, stowed under the belly until Drill Anchor.
 	_drill = pivot(Vector3(0, -0.15, 0.0), _body)
 	_drill_bit = pivot(Vector3.ZERO, _drill)
@@ -110,19 +131,7 @@ func _build() -> void:
 		add_child(_dust)
 
 
-func on_cast(kind: String) -> void:
-	super.on_cast(kind)
-	_cast_age = 0.0
-
-
 func _pose(delta: float) -> void:
-	_cast_age += delta
-	var p := cast_pulse
-	if not dying:
-		# Whole-body cast moves lean the root; start each frame upright.
-		rotation = Vector3.ZERO
-		position = Vector3.ZERO
-		scale = Vector3.ONE
 	head.position = Vector3(0, 0.8, 0)
 	var wheel_speed := gait_speed / 0.25
 	# Treads: plates glow brighter the longer it has been moving (the
@@ -139,46 +148,120 @@ func _pose(delta: float) -> void:
 	_blade.rotation.x = -windup_blend * 0.5 + attack_kick * 0.4
 	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * idle_weight(), 0)
 	_mast.scale.y = 1.0
+	_mast.rotation = Vector3.ZERO
 	_panel.rotation.x = sin(time * 0.3) * 0.08
 	_winch.rotation.x = 0.0
+	_hook.position = HOOK_REST
+	_cable.visible = false
 	_drill.visible = false
+	_drill.position.y = -0.15
 	for i in _bogies.size():
-		_bogies[i].rotation.x = sin(time * 6.0 + i * PI) * 0.03 * move_blend
-	if p > 0.0:
-		match cast_key:
-			"Q":
-				# Ram: blade down, nose dips, then the chassis rears on impact.
-				_blade.rotation.x = 0.35 * p
-				_body.rotation.x += -0.12 * p + 0.12 * sin(minf(_cast_age, 0.5) * TAU) * p
-				wheel_speed += 18.0 * p
-				# The sensor head ducks behind the blade and the hull leans in.
-				head.rotation.x = -0.7 * p
-				head.position.z = 0.1 * p
-				rotation.x -= 0.25 * p
-			"W":
-				# Dust Cloud: wheels spin in place, the body shudders, dust everywhere.
-				wheel_speed += 24.0 * p
-				_body.position.x = sin(time * 40.0) * 0.02 * p
-				if _dust != null and p > 0.2:
-					_dust.emitting = true
-			"E":
-				# Tow Cable: the winch arm swings up and over to cast the line.
-				_winch.rotation.x = -2.2 * sin(minf(_cast_age / 0.4, 1.0) * PI * 0.5) * p
-				head.rotation.y = 0.0
-			"R":
-				# Drill Anchor: chassis drops, drill spins down into the ground.
-				_drill.visible = p > 0.05
-				_drill.position.y = -0.15 - 0.35 * minf(_cast_age / 0.5, 1.0)
-				_drill_bit.rotation.y += delta * 30.0 * p
-				_body.position.y -= 0.12 * p
-				_mast.scale.y = 1.0 - 0.3 * p
-				_blade.rotation.x = 0.3 * p
-				# The sensor head tips down to watch the drill and the hull squats.
-				head.rotation.x = 0.6 * p
-				head.position.y -= 0.12 * p
-				position.y -= 0.1 * p
+		_bogies[i].rotation = Vector3(sin(time * 6.0 + i * PI) * 0.03 * move_blend, 0.0, 0.0)
+	_squat = 0.0
+	if cast_pulse > 0.0 and not dying:
+		wheel_speed += _cast_pose(delta)
+		# Keep the wheels on the ground: when the hull pitches, lift it so the
+		# lowest end wheel stays planted (the other end rears up), and a squat
+		# compresses the suspension instead of sinking the wheels.
+		_body.position.y += HALF_BASE * absf(sin(_body.rotation.x)) - _squat
+	for b in _bogies:
+		b.position.y = -0.16 + _squat
 	_roll += delta * wheel_speed
 	for w in _wheels:
 		w.rotation.x = _roll
 	if stunned:
 		head.rotation.z = sin(time * 9.0) * 0.2
+
+
+## The ability poses, acted out by the vehicle parts (whole-body moves go on
+## _body, never the root, so the unit's own transform is left alone). Returns
+## extra wheel spin.
+func _cast_pose(delta: float) -> float:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Dozer Push: blade slammed down, nose dips, the hull surges ahead
+			# and jolts on impact; the sensor head ducks behind the blade.
+			var drop := ease01(t / 0.06)
+			var hit := ease01((t - 0.08) / 0.06) * (1.0 - ease01((t - 0.2) / 0.25))
+			_blade.rotation.x = 0.45 * drop * w
+			_body.rotation.x += (0.12 * drop - 0.14 * hit) * w
+			_body.position.z += 0.3 * drop * w
+			_body.position.y += 0.05 * hit * w
+			head.rotation.x = -0.7 * drop * w
+			head.position.z = 0.1 * drop * w
+			return 22.0 * w
+		"W":
+			# Dust Cloud: wheels spin in place, the tail fishtails, the solar
+			# deck tips up like a shield and the mast ducks into the dust.
+			var go := ease01(t / 0.08)
+			_body.rotation.y += sin(time * 22.0) * 0.14 * go * w
+			_body.position.x = sin(time * 40.0) * 0.025 * go * w
+			_squat = 0.06 * go * w
+			_panel.rotation.x = lerpf(_panel.rotation.x, -0.9, go * w)
+			_mast.scale.y = 1.0 - 0.45 * go * w
+			if _dust != null and w > 0.2:
+				_dust.emitting = true
+			return 28.0 * w
+		"E":
+			# Winch Line: rears onto its back wheels as the winch arm swings
+			# over the deck and flings the hook out ahead on its cable, then
+			# the drum reels it back in.
+			var swing := ease01(t / 0.1)
+			var reel := ease01((t - 0.35) / 0.5)
+			# The arm swings up and over the solar deck (-Z -> +Y -> +Z).
+			_winch.rotation.x = 2.2 * swing * w
+			_body.rotation.x -= 0.16 * swing * (1.0 - reel) * w
+			_body.position.z -= 0.1 * reel * w
+			head.rotation.x = -0.35 * swing * w
+			var out := swing * (1.0 - reel) * w
+			# The cable runs from the swung arm's real tip to the hook.
+			var tip := _winch.transform * WINCH_TIP
+			_hook.position = tip.lerp(Vector3(0.0, -0.25, 2.5), out)
+			_string_cable(tip, out > 0.05)
+			return -10.0 * reel * w
+		"R":
+			# Drill Anchor: bogies splay, the hull drops, blade and solar deck
+			# brace, and the drill spins down into the ground, shaking it.
+			var plant := ease01(t / 0.12)
+			var shake := sin(time * 48.0) * 0.012 * plant
+			_drill.visible = w > 0.05
+			_drill.position.y = -0.15 - 0.4 * plant
+			_drill_bit.rotation.y += delta * 30.0 * w
+			_squat = 0.16 * plant * w
+			_body.position.y += shake * w
+			for i in _bogies.size():
+				var s := -1.0 if i == 0 else 1.0
+				_bogies[i].rotation.z = 0.18 * s * plant * w
+			_blade.rotation.x = 0.55 * plant * w
+			_panel.rotation.x = lerpf(_panel.rotation.x, -1.1, plant * w)
+			_mast.scale.y = 1.0 - 0.3 * plant * w
+			head.rotation.x = 0.6 * plant * w
+			head.position.y -= 0.12 * plant * w
+			return 0.0
+	return 0.0
+
+
+## Shows the cable from `tip` (body space) to the hook when `show` is set.
+func _string_cable(tip: Vector3, show: bool) -> void:
+	_cable.visible = show
+	if show:
+		var d := _hook.position - tip
+		_cable.position = tip + d * 0.5
+		_cable.rotation = Vector3(atan2(-d.y, d.z), 0.0, 0.0)
+		_cable.scale = Vector3(1.0, 1.0, maxf(d.length(), 0.01))
+
+
+## Death: the mast camera droops forward, the blade and solar deck sag, and
+## the tow hook slips off the winch and dangles on its cable.
+func _death_extra(d: float) -> void:
+	var sag := ease01((d - 0.1) / 0.5)
+	_mast.rotation.x = 1.1 * sag
+	head.rotation.x = 0.5 * sag
+	_blade.rotation.x = 0.5 * sag
+	_panel.rotation.x = 0.35 * sag
+	var drop := ease01((d - 0.25) / 0.4)
+	var tip := _winch.transform * WINCH_TIP
+	_hook.position = tip + Vector3(0.0, -0.3 * drop, -0.08 * drop + sin(d * 14.0) * 0.04 * drop)
+	_string_cable(tip, drop > 0.05)

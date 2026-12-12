@@ -36,6 +36,7 @@ var objective_timers: Array = []
 ## 5v5: the team buff strip from the server's private state
 ## (DedicatedServer._buff_state), drawn by ui/team_buff_bar.gd; {} elsewhere.
 var team_buffs: Dictionary = {}
+var walker_markers: Array = []
 ## Pair synergies from the server (Synergies.hud_rows), for the HUD.
 var bond_rows: Array = []
 var _pending_move = null    ## Vector3 waiting to be sent, or null.
@@ -494,6 +495,9 @@ func _drop_held_attack_move() -> void:
 	_ordered_usec = 0
 
 
+var pending_brood_shift := 0
+
+
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
@@ -510,14 +514,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 		clear_move_intent()
 	else:
 		_drop_held_attack_move()
+	var shift_request := 0
+	if a.kind == "brood_shift":
+		shift_request = maxi(1, Time.get_ticks_usec())
+		pending_brood_shift = shift_request
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
 		get_tree().create_timer(wait).timeout.connect(func() -> void:
 			if net != null:
-				net.send_cast(key, target_point))
+				net.send_cast(key, target_point, shift_request))
 	else:
-		net.send_cast(key, target_point)
+		net.send_cast(key, target_point, shift_request)
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
@@ -665,7 +673,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		model.cast_key = key
 		model.on_cast(a.kind)
 	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
-	Audio.play_cast(self, key, a.kind, global_position)
+	Audio.play_cast(self, key, a.kind, global_position, FxDirector.burst_info(self, a, key) if a.burst_window > 0.0 else {})
 	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
@@ -721,7 +729,6 @@ func order_forge_pick(index: int) -> bool:
 	if index < 0 or index >= forge_offer.size():
 		return false
 	net.send_forge_pick(index)
-	forge_offer = []
 	return true
 
 
@@ -782,9 +789,9 @@ func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
 
 ## F5..F8 (5v5): ask the server to start team buff `index`. It answers with
 ## a notice if it didn't start.
-func order_team_buff(index: int) -> void:
+func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void:
 	if alive:
-		net.send_team_buff(index)
+		net.send_team_buff(index, point, lane_index)
 
 
 ## 5: ask the server to fire our relic's active. Checked here first so the

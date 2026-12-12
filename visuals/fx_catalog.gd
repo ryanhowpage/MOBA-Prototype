@@ -1,5 +1,22 @@
 class_name FxCatalog
 extends RefCounted
+
+const GLOBAL_CALLDOWNS := ["calldowns_unlocked", "calldown_recon", "calldown_rail_warn", "calldown_walker_drop"]
+
+## Shared keys for server announcements and optional production audio.
+const CALLDOWNS := {
+	"calldowns_unlocked": ["calldowns_unlocked", "calldowns_unlocked"],
+	"calldown_recon": ["calldown_recon", "calldown_recon_ping"],
+	"calldown_pod_fall": ["calldown_pod", "calldown_pod_whistle"],
+	"calldown_pod_land": ["", "calldown_pod_land"],
+	"calldown_reveal_mark": ["", ""],
+	"calldown_pod_open": ["", ""],
+	"calldown_pod_end": ["", ""],
+	"calldown_rail_warn": ["calldown_rail", "calldown_rail_charge"],
+	"calldown_rail_hit": ["", "calldown_rail_hit"],
+	"calldown_walker_drop": ["calldown_walker", "calldown_walker_drop"],
+	"calldown_walker_step": ["", "calldown_walker_step"]
+}
 ## Which effect every champion ability, passive, item active and utility spell
 ## uses. Presentation only: nothing here touches the simulation.
 ##
@@ -18,7 +35,7 @@ extends RefCounted
 ## A champion shares one motif across its kit so it reads as one character;
 ## colors, ground, form and shape tell its abilities apart. Each champion also
 ## owns its own spot on the color wheel (Flashpoint orange, Shear welding
-## yellow, Regolith dusty grey...), so two kits never look alike in a fight;
+## yellow, Regolith dusty gray...), so two kits never look alike in a fight;
 ## pick a free hue for a new champion. Team (who cast it) and what a zone does
 ## (hazard, slow or damage rim) are drawn by AbilityFx on top, not here. Every recipe is
 ## different (tests/ability_fx_smoke.gd checks). Something missing here (a new
@@ -55,17 +72,17 @@ const RECIPES := {
 	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
-	"drone_druid:Q": ["2F6B2A", "B7E04A", "designator", "reticle", "ring", ""],
+	"drone_druid:R": ["2F6B2A", "B7E04A", "designator", "reticle", "ring", ""],
 	"drone_druid:W": ["2F6B2A", "B7E04A", "designator", "rings", "pillar", ""],
 	"drone_druid:E": ["2F6B2A", "B7E04A", "designator", "cracks", "burst", ""],
-	"drone_druid:R": ["2F6B2A", "B7E04A", "designator", "vortex", "crown", ""],
-	"drone_druid:Q1": ["2F6B2A", "B7E04A", "designator", "rings", "ring", ""],
+	"drone_druid:Q": ["2F6B2A", "B7E04A", "designator", "vortex", "crown", ""],
+	"drone_druid:R1": ["2F6B2A", "B7E04A", "designator", "rings", "ring", ""],
 	"drone_druid:W1": ["2F6B2A", "B7E04A", "designator", "waves", "wings", ""],
 	"drone_druid:E1": ["2F6B2A", "B7E04A", "designator", "cracks", "nova", ""],
-	"drone_druid:Q2": ["2F6B2A", "E1A842", "designator", "dots", "ring", ""],
+	"drone_druid:R2": ["2F6B2A", "E1A842", "designator", "dots", "ring", ""],
 	"drone_druid:W2": ["2F6B2A", "E1A842", "designator", "rings", "wings", ""],
 	"drone_druid:E2": ["2F6B2A", "E1A842", "designator", "reticle", "burst", ""],
-	"drone_druid:Q3": ["2F6B2A", "BB7444", "designator", "sigil", "pillar", ""],
+	"drone_druid:R3": ["2F6B2A", "BB7444", "designator", "sigil", "pillar", ""],
 	"drone_druid:W3": ["2F6B2A", "BB7444", "designator", "rings", "crown", ""],
 	"drone_druid:E3": ["2F6B2A", "BB7444", "designator", "dots", "nova", ""],
 	"passive:drone_druid": ["2F6B2A", "B7E04A", "designator", "", "spiral", ""],

@@ -16,6 +16,8 @@ func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
+	check_shroud_escape()
+	check_seep_decisions()
 	var c := Champion.new()
 	c.apply_data(load("res://data/zerus.tres"), Game.TEAM_BLUE)
 	var bank_text := AbilityText.effect(c.data.abilities[0])
@@ -218,6 +220,88 @@ func _ready() -> void:
 	get_tree().quit(1 if failures else 0)
 
 
+func check_shroud_escape() -> void:
+	var c := Champion.new()
+	c.apply_data(load("res://data/zerus.tres"), Game.TEAM_BLUE)
+	add_child(c)
+	var foe := Champion.new()
+	foe.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	add_child(foe)
+	var camp := Monster.new()
+	camp.team = Game.TEAM_NEUTRAL
+	add_child(camp)
+	camp.position = Vector3.RIGHT * 5
+	c.spawn_point = Vector3.LEFT * 12
+	c.ranks.W = 1
+	var escape := BotAI.new()
+	escape.champ = c
+	escape.enemy = camp
+	foe.position = Vector3.RIGHT * 2
+	c.cooldowns.R = 5
+	escape._retreat()
+	check(c.cooldowns.W > 0 and c.zerus.fields.back().pos == foe.position and c.move_target == c.spawn_point, "Shroud slows the pursuing Voyager and keeps walking")
+	c.cooldowns.R = 0
+	escape._retreat()
+	check(c.zerus.winding_up() and not c.dashing, "Shroud casts Phase Change before Seep")
+	Game.match_time += c.abilities.R.delay
+	c.zerus.tick(c, 0)
+	escape._retreat()
+	check(c.dashing and c._dash_target.x < 0, "newly Condensed Zerus Seeps away on its next decision")
+	c._tick_dash(1)
+	c.position = Vector3.ZERO
+	c.cooldowns.R = 0
+	c.cooldowns.W = 0
+	c.mana = c.max_mana
+	escape.free()
+	camp.free()
+	foe.free()
+	c.free()
+
+
+func check_seep_decisions() -> void:
+	var c := Champion.new()
+	c.apply_data(load("res://data/zerus.tres"), Game.TEAM_BLUE)
+	add_child(c)
+	var foe := Champion.new()
+	foe.apply_data(load("res://data/glass.tres"), Game.TEAM_RED)
+	add_child(foe)
+	var camp := Monster.new()
+	camp.team = Game.TEAM_NEUTRAL
+	add_child(camp)
+	camp.position = Vector3.RIGHT * 5
+	c.spawn_point = Vector3.LEFT * 12
+	c.ranks.W = 1
+	c.zerus.change_form(c, "condensed")
+	c.cooldowns.Q = 5
+	c.cooldowns.E = 5
+	var bot := BotAI.new()
+	bot.champ = c
+	bot.enemy = camp
+	check(not bot._try_abilities(0.6) and c.cooldowns.W == 0, "Zerus saves Seep when attacking a neutral camp")
+	bot.enemy = foe
+	foe.position = Vector3.RIGHT * 10
+	check(not bot._try_abilities(1) and c.cooldowns.W == 0, "Zerus holds Seep when its landing falls short")
+	foe.position = Vector3.RIGHT * 5
+	bot.temperament = 0.0
+	check(not bot._try_abilities(1) and c.cooldowns.W == 0, "Zerus holds Seep in an unfavorable fight")
+	bot.temperament = 5.0
+	check(bot._try_abilities(1) and c.dashing, "Zerus uses Seep to reach a Voyager in a favorable fight")
+	c._tick_dash(1)
+	c.position = Vector3.ZERO
+	c.cooldowns.W = 0
+	foe.position = Vector3.RIGHT * 2
+	bot._retreat()
+	check(c.dashing and c._dash_target.x < 0, "Zerus uses Seep toward home when pursued")
+	c._tick_dash(1)
+	c.position = Vector3.ZERO
+	bot._retreat()
+	check(c.cooldowns.R > 0, "Zerus casts Phase Change when pursued with Seep on cooldown")
+	bot.free()
+	camp.free()
+	foe.free()
+	c.free()
+
+
 func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	var original_hp := target.hp
 	target.hp = 1
@@ -230,6 +314,11 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	add_child(creep)
 	creep.position = target.position
 	creep.hp = 1
+	c.cooldowns.Q = 0
+	c.mana = c.max_mana * 0.49
+	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.Q == 0, "Shroud saves mana against minions with a visible Voyager nearby")
+	c.cooldowns.Q = 5
+	c.mana = c.max_mana
 	c.zerus.add_mark(c, creep, crystal.shell_min_stacks)
 	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.R == 0, "bot holds Phase Change for a lethal marked minion")
 	c.zerus.add_mark(c, target, crystal.shell_min_stacks)
@@ -267,6 +356,11 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	c.cooldowns.E = 0
 	target.hp = original_hp
 	c.zerus.add_mark(c, target, 4)
+	c.zerus.marks.erase(target)
+	c.zerus.add_mark(c, target, int(c.passive_value("count")))
+	check(c.zerus.bot_should_crystallize(c), "one full-health Voyager at the Residue cap warrants Crystallize")
+	c.zerus.marks.erase(target)
+	c.zerus.add_mark(c, target, 4)
 	creep.hp = creep.max_hp
 	c.zerus.add_mark(c, creep, 4)
 	check(not c.zerus.bot_cast(c, target), "a marked minion does not count as a second Voyager")
@@ -277,6 +371,12 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	c.zerus.add_mark(c, second, 4)
 	check(c.zerus.bot_cast(c, target) and c.cooldowns.E > 0, "bot casts on two heavily marked Voyagers")
 	c.zerus.pending.clear()
+	c.zerus.marks.clear()
+	creep.position = c.position + Vector3.LEFT
+	c.zerus.add_mark(c, creep, 4)
+	c.cooldowns.Q = 0
+	check(c.zerus.bot_cast(c, target) and c.zerus.tether.get("target") == target, "Wick prioritizes the current Voyager over a heavily marked minion")
+	c.zerus.tether.clear()
 	c.zerus.marks.clear()
 	creep.free()
 	second.free()

@@ -36,7 +36,16 @@ install -m 644 moba-match@.service moba-lobby.service /etc/systemd/system/
 install -m 644 moba-tmpfiles.conf /etc/tmpfiles.d/moba.conf
 systemd-tmpfiles --create /etc/tmpfiles.d/moba.conf
 if [ ! -f /etc/moba/lobby.env ] || [ "$INST" = beta ] || [ "${MOBA_ENV_FROM_REPO:-}" = 1 ]; then
-	sed -e "s/^INST=.*/INST=$INST/" -e "s/^DEFAULT_PORT=.*/DEFAULT_PORT=$PORT/" lobby.env >/etc/moba/lobby.env
+	# Preserve the event credential when refreshing the instance settings.
+	lobby_tmp=$(mktemp /etc/moba/lobby.env.XXXXXX)
+	sed -e "s/^INST=.*/INST=$INST/" -e "s/^DEFAULT_PORT=.*/DEFAULT_PORT=$PORT/" lobby.env >"$lobby_tmp"
+	sed -n '/^RESULTS_DIR=/p' "/etc/moba/$INST.env" >>"$lobby_tmp"
+	if [ -f /etc/moba/lobby.env ]; then
+		sed -n '/^LOBBY_EVENT_KEY=/p' /etc/moba/lobby.env >>"$lobby_tmp"
+	fi
+	chgrp moba "$lobby_tmp"
+	chmod 640 "$lobby_tmp"
+	mv "$lobby_tmp" /etc/moba/lobby.env
 	# An instance may set its own match cap (event.env does: a bigger box).
 	CAP=$(sed -n 's/^LOBBY_MAX_MATCHES=//p' "$INST.env")
 	if [ -n "$CAP" ]; then

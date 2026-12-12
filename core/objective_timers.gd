@@ -24,21 +24,28 @@ static func known(team: int) -> Array:
 	if not Game.is_team(team):
 		return out
 	for camp in Game.map_info.get("camps", []):
-		if not is_instance_valid(camp) or not camp.is_major or camp.data == null:
+		if not is_instance_valid(camp) or (not camp.is_major and not camp is PrismKoiCamp) or camp.data == null:
 			continue
 		var at: float = camp.known_spawn_at[team]
 		if at > Game.match_time and not camp.is_alive():
-			out.append({"kind": "camp", "side": camp.side, "name": camp.data.display_name,
+			var name: String = camp.data.display_name
+			if camp is PrismKoiCamp:
+				name += " (upper river)" if camp.position.x < 0 else " (lower river)"
+			out.append({"kind": "koi" if camp is PrismKoiCamp else "camp", "side": camp.side, "name": name,
 				"cell": "" if camp.alternate_cells else camp.cell_kind, "at": ceilf(at)})
 	var reactor := Game.reactor()
 	if reactor != null and reactor.state != "ready":
 		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
 	var ts = Game.team_systems
 	if ts != null:
-		if ts.hauler_at < INF and ts.hauler_at > Game.match_time:
-			out.append({"kind": "hauler", "side": -1, "name": "Salvage Hauler", "cell": "", "at": ceilf(ts.hauler_at)})
+		if ts.jammers_enabled and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds and Game.match_time < Jammer.RULES.active_at:
+			for t in 2:
+				out.append({"kind": "jammer", "side": t, "name": "Your Jammer" if t == team else "Enemy Jammer", "cell": "", "at": Jammer.RULES.active_at})
 		if ts.drone_timer > 0.0 and ts.drone_timer < INF:
-			out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
+			if ts.hauler_unlocked:
+				out.append({"kind": "hauler", "side": -1, "name": "Salvage Hauler", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
+			else:
+				out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
 		if ts.gate_state == "closed" and Game.match_time < TeamSystems.GATE_FIRST_SPAWN:
 			out.append({"kind": "gate", "side": -1, "name": "Relay Leviathan", "cell": "", "at": TeamSystems.GATE_FIRST_SPAWN})
 		if ts.gate_state == "fight" and ts.gate_fight_ends_at > Game.match_time:

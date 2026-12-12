@@ -13,7 +13,7 @@ display_name = "Sunspot"
 kind = "field"
 cooldown = 10.0
 mana_cost = 45.0
-damage = 35.0
+damage = 45.0
 ap_ratio = 0.25
 damage_type = "energy"
 cast_range = 8.0
@@ -85,7 +85,7 @@ damage_type = "energy"
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
-display_name = "Twin Suns"
+display_name = "Double Sunspot"
 description = "Sunspot holds 2 charges."
 ability_mods = {"Q": {"charges": 1}}
 bot_weight = 1.0

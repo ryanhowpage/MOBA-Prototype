@@ -46,6 +46,15 @@ var stunned := false
 ## keep the model's own cast pose. Every Voyager's four abilities use four
 ## different moves, so each one reads apart.
 var ability_anims := {}
+## How long (seconds) the current cast pose plays: set by on_cast() from the
+## key and kind. Ultimates play longer so they read bigger than Q/W/E, and
+## held abilities (laser, long jump) keep their pose while they last.
+var cast_len := CAST_LEN
+const CAST_LEN := 0.45
+const ULT_CAST_LEN := 0.75
+## (Quasar's beam is posed by its model for the whole channel, so it isn't
+## listed: its cast pose is the 0.75 s ultimate wind-up.)
+const HELD_CAST_LEN := {"laser": 1.2, "long_jump": 1.5}
 ## Keys this model poses itself in _pose() (cast_key == "Q" ...), instead of
 ## a move from ability_anims. Listed so tests know every key is covered.
 var custom_casts: Array = []
@@ -84,6 +93,12 @@ var arm_l: Node3D
 var arm_r: Node3D
 var hand_l: Node3D
 var hand_r: Node3D
+## A long robe or coat skirt: a pivot on `hips` holding the cloth, hanging
+## down -Y. When a model sets it, fit_robe() keeps the legs inside the cloth
+## in every pose (kneels, lunges, crumpling deaths) instead of letting them
+## poke out through it. The model's _pose may still set its own sway on
+## `robe.rotation`; fit_robe() adds to that each frame and owns `robe.scale`.
+var robe: Node3D
 ## Walk settings read by pose_humanoid(). `hip_height` doubles as the leg
 ## length and `stride` is how far (radians) a leg swings at full walking
 ## speed; together they set how much ground one step covers, so the steps
@@ -223,7 +238,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	winding_up = is_winding and not dying
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
 	attack_kick = move_toward(attack_kick, 0.0, delta * 4.0)
-	cast_pulse = move_toward(cast_pulse, 0.0, delta * 2.2)
+	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
 	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
@@ -240,6 +255,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_death_pose(death_t)
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
+	fit_robe()
 
 
 func reset_gait() -> void:
@@ -258,6 +274,7 @@ func on_cast(kind: String) -> void:
 	if dying:
 		return
 	cast_kind = kind
+	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
 
 
@@ -285,6 +302,7 @@ func on_revive() -> void:
 	cast_key = ""
 	cast_kind = ""
 	cast_pulse = 0.0
+	cast_len = CAST_LEN
 	attack_kick = 0.0
 	winding_up = false
 	windup_blend = 0.0
@@ -440,6 +458,20 @@ func pose_humanoid() -> void:
 	torso.rotation = Vector3(move_blend * lean - attack_kick * 0.06 + breath * 0.015, -step * 0.14, sway * 0.02)
 
 
+## Keeps the legs inside `robe` (if set): the cloth leans with the thighs
+## when both go the same way (kneeling, crumpling) and flares wider when they
+## split further than a walking stride (lunges, one-knee plants) or splay
+## sideways. A normal walk is left alone, since the robes are cut for it.
+func fit_robe() -> void:
+	if robe == null or leg_l == null or leg_r == null:
+		return
+	var fwd := (leg_l.rotation.x + leg_r.rotation.x) * 0.5
+	var spread := maxf(0.0, absf(leg_l.rotation.x - leg_r.rotation.x) - 2.0 * stride)
+	var splay := absf(leg_l.rotation.z) + absf(leg_r.rotation.z)
+	robe.rotation.x += fwd * 0.85
+	robe.scale = Vector3(1.0 + splay * 0.7, 1.0, 1.0 + spread * 1.0)
+
+
 ## Glowing, see-through material for glass domes and helmets.
 func glass_mat(c: Color, alpha := 0.3, energy := 0.6) -> StandardMaterial3D:
 	var m := DarkRelay.glow_mat(c, energy)
@@ -456,7 +488,8 @@ static func ease01(x: float) -> float:
 
 # ------------------------------------------------------- ability animations
 
-## 0 at the cast, 1 when the cast pulse has run out (about 0.45 s).
+## 0 at the cast, 1 when the cast pulse has run out (cast_len: 0.45 s, 0.75 s
+## for an ultimate, longer for held abilities).
 func cast_t() -> float:
 	return 1.0 - cast_pulse
 
@@ -482,17 +515,18 @@ func _ability_pose(spec: String) -> void:
 	var side := 1.0 if right else -1.0   # +1: the moving arm is on the right (-X).
 	match move:
 		"throw":
-			# Overhand throw: the arm winds up behind the head, whips forward.
-			var wind := ease01(t / 0.3)
-			var strike := ease01((t - 0.3) / 0.18)
+			# Overhand throw: a quick cock behind the head, then the whip
+			# forward lands as the shot leaves (casts are instant).
+			var wind := ease01(t / 0.08)
+			var strike := ease01((t - 0.08) / 0.18)
 			_arm(a, Vector3(lerpf(lerpf(-0.4, -2.7, wind), -1.25, strike), 0, -0.25 * side), w)
 			_arm(o, Vector3(-0.7, 0, 0.35 * side), w)
 			torso.rotation.y += (0.45 * wind - 0.75 * strike) * side * w
 			torso.rotation.x += (0.28 * strike - 0.1 * wind) * w
 		"thrust":
 			# Both palms drawn back, then shoved straight out.
-			var wind := ease01(t / 0.25)
-			var strike := ease01((t - 0.25) / 0.15)
+			var wind := ease01(t / 0.07)
+			var strike := ease01((t - 0.07) / 0.15)
 			var x := lerpf(lerpf(-0.3, 0.35, wind), -1.55, strike)
 			_arm(arm_l, Vector3(x, 0, lerpf(0.4, 0.1, strike)), w)
 			_arm(arm_r, Vector3(x, 0, -lerpf(0.4, 0.1, strike)), w)
@@ -501,8 +535,8 @@ func _ability_pose(spec: String) -> void:
 			leg_r.rotation.x += 0.25 * strike * w
 		"slam":
 			# Both arms hoisted overhead, then driven into the floor in a crouch.
-			var up := ease01(t * 2.4)
-			var down := ease01((t - 0.45) * 6.0)
+			var up := ease01(t / 0.12)
+			var down := ease01((t - 0.14) / 0.12)
 			var x := lerpf(lerpf(-0.5, -2.9, up), -0.7, down)
 			_arm(arm_l, Vector3(x, 0, 0.2), w)
 			_arm(arm_r, Vector3(x, 0, -0.2), w)
@@ -544,7 +578,8 @@ func _ability_pose(spec: String) -> void:
 				head.rotation.x -= 0.2 * w
 		"aim":
 			# Two-handed aim down the line, then the recoil kicks the arms up.
-			var kick := ease01((t - 0.3) / 0.1) * (1.0 - ease01((t - 0.45) / 0.3))
+			# The recoil kicks as the shot fires, at the cast.
+			var kick := ease01(t / 0.06) * (1.0 - ease01((t - 0.12) / 0.3))
 			_arm(a, Vector3(-1.55 - 0.45 * kick, 0, 0.05 * side), w)
 			_arm(o, Vector3(-1.45 - 0.4 * kick, 0, 0.4 * side), w)
 			torso.rotation.y += 0.2 * side * w
@@ -569,8 +604,8 @@ func _ability_pose(spec: String) -> void:
 			_arm(arm_r, Vector3(-2.4 * air - 0.3, 0, -0.5), w)
 		"stomp":
 			# One knee lifted high, then stamped down with the arms thrown out.
-			var lift := ease01(t / 0.28)
-			var stamp := ease01((t - 0.28) / 0.1)
+			var lift := ease01(t / 0.08)
+			var stamp := ease01((t - 0.08) / 0.08)
 			var leg: Node3D = leg_r if right else leg_l
 			leg.rotation.x -= 1.2 * lift * (1.0 - stamp) * w
 			leg.position.y += 0.2 * lift * (1.0 - stamp) * w
@@ -587,7 +622,7 @@ func _ability_pose(spec: String) -> void:
 			hips.position.y -= 0.08 * w
 		"pull":
 			# Reach out, grab, and haul back hard.
-			var reach := ease01(t / 0.3)
+			var reach := ease01(t / 0.1)
 			var haul := ease01((t - 0.3) / 0.18)
 			_arm(a, Vector3(lerpf(-1.75 * reach, 0.45, haul), 0, -0.1 * side), w)
 			_arm(o, Vector3(-0.5, 0, 0.4 * side), w)
@@ -597,8 +632,8 @@ func _ability_pose(spec: String) -> void:
 		"summon":
 			# Palms pressed down to the floor in a crouch, then drawn up as
 			# whatever it builds rises.
-			var down := ease01(t / 0.3)
-			var rise := ease01((t - 0.3) / 0.25)
+			var down := ease01(t / 0.12)
+			var rise := ease01((t - 0.15) / 0.25)
 			var x := lerpf(lerpf(-0.6, -0.8, down), -2.3, rise)
 			_arm(arm_l, Vector3(x, 0, 0.45), w)
 			_arm(arm_r, Vector3(x, 0, -0.45), w)
@@ -637,8 +672,8 @@ func _ability_pose(spec: String) -> void:
 			torso.rotation.x += 0.35 * fold * w
 		"uppercut":
 			# Drops low, then drives the fist up past the face.
-			var low := ease01(t / 0.22)
-			var up := ease01((t - 0.22) / 0.14)
+			var low := ease01(t / 0.08)
+			var up := ease01((t - 0.08) / 0.12)
 			_arm(a, Vector3(lerpf(0.3 * low, -2.6, up), 0, -0.15 * side), w)
 			_arm(o, Vector3(-0.9, 0, 0.3 * side), w)
 			hips.position.y += (0.12 * up - 0.2 * low * (1.0 - up)) * w

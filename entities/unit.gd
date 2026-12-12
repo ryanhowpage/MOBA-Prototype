@@ -342,6 +342,11 @@ func _ready() -> void:
 	if Game.presentation:
 		_build_visual()
 		_build_bar()
+		# Minions and monsters standing in front of a Voyager hide it without
+		# setting off the see-through-walls silhouette; only structures and
+		# terrain do (see mark_xray_blocker).
+		if not is_structure and not (self is Champion):
+			mark_xray_blocker(self)
 
 
 func _exit_tree() -> void:
@@ -543,6 +548,9 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	# Gravlock Bulwark: the slower's item grounds a slowed enemy.
 	if is_instance_valid(src) and src.team != team and src.get("inventory") != null:
 		src.inventory.on_cc_applied(self)
+	# Bastion Field (relic): crowd-controlling an enemy Voyager shields up nearby allies.
+	if is_instance_valid(src) and src.get("is_champion") == true:
+		Relics.on_cc(src, self)
 
 
 ## True once the structures in front of this one are down (see `prerequisite`).
@@ -699,7 +707,7 @@ func _release_attack(t) -> void:
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
 	if crit:
-		dmg *= Crits.attack_mult(self)
+		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
@@ -848,12 +856,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
 	var dealt := dmg
-	# Post-game stats: what landed, without overkill.
-	MatchStats.record_damage(src, self, minf(dealt, maxf(0.0, hp) + shield + _kind_shield(kind)), maxf(0.0, amount - dealt), kind)
-	if src != null and src.is_champion and (is_structure or is_monster) and dealt > 0.0:
-		stat_hitters[src] = Game.match_time
+	var typed_before := _kind_shield(kind)
+	var shield_before := shield
+	if (is_structure or is_monster) and dealt > 0.0:
+		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
+		if is_instance_valid(hitter) and hitter.is_champion:
+			stat_hitters[hitter] = Game.match_time
 	dmg = _absorb_kind_shield(dmg, kind)
-	var had_shield := shield > 0.0
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
 		# a shield absorbs deals double to it.
@@ -862,11 +871,15 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+	# Report the shield points actually removed and the non-overkill health damage.
+	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
+	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	hp -= dmg
-	Game.emit_fx("hit", self, null, {"source": src, "amount": dealt, "damage_type": kind, "shield_broke": had_shield and shield <= 0.0, "crit": crit_kind})
+	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
 		MatchStats.record_crit(src, crit_kind)
-		Game.emit_fx("crit", self, null, {"source": src, "amount": dealt, "crit": crit_kind})
+		Game.emit_fx("crit", self, null, {"source": src, "amount": reported, "crit": crit_kind})
 	if is_champion and source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != team:
 		source.call_for_help_time = 2.0
 		if dealt > 0.0:
@@ -1335,6 +1348,8 @@ func current_move_speed() -> float:
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
+	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
+		s *= 1.3
 	if haste_time > 0.0:
 		s *= 1.0 + current_haste_move_pct()
 	return s
@@ -1573,7 +1588,10 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 					return _route_point
 	_route_age = 0.0
 	_route_goal = target
-	var aim: Vector3 = Game.walls.aim(global_position, target, radius)
+	var toward := target
+	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
+		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
+	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
@@ -1703,3 +1721,24 @@ static func make_ground_mat(c: Color) -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = c
 	return m
+
+
+## Stencil value written by units that must not set off the see-through-walls
+## silhouette (Champion._apply_xray) when they stand in front of a Voyager.
+const XRAY_STENCIL := 1
+
+
+## Makes every opaque mesh under `root` write XRAY_STENCIL where it is drawn.
+## The silhouette shader skips those pixels, so it shows only where a tower,
+## wall or other terrain hides a Voyager, never where a Voyager's own robe or
+## body (or another unit) is in front of its legs and arms.
+static func mark_xray_blocker(root: Node) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m = mi.material_override
+		while m is BaseMaterial3D:
+			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+				m.stencil_reference = XRAY_STENCIL
+			m = m.next_pass

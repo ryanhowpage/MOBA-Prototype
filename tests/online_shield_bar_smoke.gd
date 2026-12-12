@@ -47,6 +47,27 @@ func _ready() -> void:
 	var gone := DedicatedServer._quantize_row(1, server_side)
 	client._on_snapshot(0, DedicatedServer.unpack_rows(DedicatedServer._pack_row(gone, DedicatedServer._changed_mask(gone, row)), cache), {})
 	check(puppet.shield == 0.0 and puppet.shield_time == 0.0, "a snapshot without a shield clears it")
+	for champ_id in ["vela", "roche"]:
+		var source := spawn(champ_id, 0, Vector3.ZERO)
+		var remote := spawn(champ_id, 0, Vector3.ZERO)
+		remote.puppet = true
+		client._units[2] = remote
+		source.vela_sail_ready = true
+		source.timed_stats[VelaKit.SOLAR_KEY] = {"until": Game.match_time + 1.0, "stats": {}}
+		source.roche_bank = 120.0
+		var active := DedicatedServer._quantize_row(2, source)
+		client._on_snapshot(0, DedicatedServer.unpack_rows(DedicatedServer._pack_row(active, DedicatedServer.ROW_ALL), cache), {})
+		if champ_id == "vela":
+			check(remote.vela_sail_ready and remote.vela_remote_solar, "both sail states reach a remote Vela")
+		else:
+			check(remote.roche_bank == 120.0, "banked Tidal Mass reaches a remote Roche")
+		source.vela_sail_ready = false
+		source.timed_stats.erase(VelaKit.SOLAR_KEY)
+		source.roche_bank = 0.0
+		var cleared := DedicatedServer._quantize_row(2, source)
+		var mask := DedicatedServer._changed_mask(cleared, active)
+		client._on_snapshot(0, DedicatedServer.unpack_rows(DedicatedServer._pack_row(cleared, mask), cache), {})
+		check(not remote.vela_sail_ready and not remote.vela_remote_solar and remote.roche_bank == 0.0, "appearance delta clears " + champ_id)
 	client.net.free()
 	client.free()
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])

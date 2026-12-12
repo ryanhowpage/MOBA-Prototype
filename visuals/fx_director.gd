@@ -17,7 +17,8 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"guarded", "healed", "shielded", "recall_depart", "recall_done", "teleport_start", "teleport_cancel",
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
-	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent"]
+	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
+	"npc_move", "npc_impact", "relic"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -86,8 +87,15 @@ static func dress_unit(u, is_online := false) -> void:
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+	if kind in FxCatalog.CALLDOWNS and kind not in FxCatalog.GLOBAL_CALLDOWNS:
+		var viewer := Game.viewer_team()
+		var owner := int(info.get("team", -1))
+		if is_instance_valid(unit):
+			owner = unit.team
+		if not Game.viewer_sees_landing(owner, pos) and not (is_instance_valid(unit) and Game.can_see(viewer, unit)):
+			return
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
-	if kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
+	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
 
 
@@ -107,10 +115,30 @@ static func owner_of(a) -> Object:
 	return null
 
 
+## A burst ultimate's cast (Null's Event Void): which charge it spent (bn),
+## how many the burst holds (bt), its recast window (bw), and qc on a free
+## Quick Collapse recast. Read after the cast spent its charge, so the
+## caster's charges left say where in the burst it is. Additive keys for
+## visuals/null_fx.gd and core/audio.gd; an older client ignores them.
+static func burst_info(caster, a: AbilityData, key: String) -> Dictionary:
+	var bt := maxi(a.charges, 1)
+	var bn := bt
+	if a.is_burst() and caster != null and is_instance_valid(caster) and caster.get("charges") is Dictionary:
+		var left := int(caster.charges.get(key, 0))
+		bn = clampi(bt - left, 1, bt)
+	var out := {"bn": bn, "bt": bt, "bw": a.burst_window}
+	if a.burst_free_recasts and bn > 1:
+		out["qc"] = true
+	return out
+
+
 static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dictionary:
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
+	if kind in FxCatalog.CALLDOWNS:
+		ev.merge(info)
+		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
@@ -119,6 +147,20 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# pulse or blast radius.
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
+	if kind == "relic":
+		# Relay gate relic cues (visuals/relic_fx.gd): relic id, cue, other unit, radius.
+		var rr = info.get("relic")
+		ev["rid"] = rr.id if rr is RelicData else str(info.get("rid", ""))
+		ev["rk"] = str(info.get("cue", ""))
+		ev["tgt"] = info.get("target")
+		ev["r"] = float(info.get("r", 0.0))
+		ev["d"] = float(info.get("d", 0.0))
+	if kind == "npc_move" or kind == "npc_impact":
+		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
+		# move, its wind-up, and its warning shape's size and facing.
+		for k in ["mv", "dur", "r", "len", "ang", "yaw"]:
+			if info.has(k):
+				ev[k] = info[k]
 	if info.has("form"):
 		ev["form"] = info.form
 	var caster = unit if kind == "cast" or kind == "passive" else src
@@ -185,6 +227,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["ar"] = a.radius
 			if a.width > 0.0:
 				ev["aw"] = a.width
+		if kind == "cast" and a is AbilityData and a.burst_window > 0.0:
+			ev.merge(burst_info(caster, a, str(info.get("key", ""))))
 		if kind == "axe_drop_strike":
 			ev["width"] = a.rectangle_width
 		ev["dl"] = a.delay
@@ -310,8 +354,13 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 static func play(ev: Dictionary) -> void:
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
+	if ev.get("e", "") in FxCatalog.CALLDOWNS:
+		_play_calldown(ev)
+		return
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"relic":
+			RelicFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
@@ -359,6 +408,10 @@ static func play(ev: Dictionary) -> void:
 				var sa := SentinelAnim.of_sentinel(pu)
 				if sa != null:
 					sa.pulse()
+		"npc_move":
+			NpcMoveFx.move(ev)
+		"npc_impact":
+			NpcMoveFx.impact(ev)
 		"beast_slam_windup":
 			# Online: the Relay leviathan's slam ring (offline RelayBeast drew it).
 			if _beast_slam_seen(ev):
@@ -497,8 +550,20 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	if m == null or not is_instance_valid(m) or not m.has_method("on_cast"):
 		return
 	var st: String = ev.get("st", "")
-	m.cast_key = st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+
+
+## The model's cast key ("Q", "CQ", ...) from a cast effect key: "solstice:Q/night"
+## (a stance variant) and "drone_druid:W2" (a brood ability) both name the
+## plain key the model poses, as your own and offline casts already do.
+static func puppet_cast_key(st: String) -> String:
+	if not st.contains(":") or st.begins_with("item:") or st.begins_with("spell:"):
+		return ""
+	var k := st.get_slice(":", 1).get_slice("/", 0)
+	if k.length() == 2 and k[0] in "QWER" and k[1].is_valid_int():
+		k = k[0]
+	return k
 
 
 ## Server side: `ev` with its units replaced by net ids (`id_of` maps a unit
@@ -644,3 +709,46 @@ static func _cancel_orbit_ring(u) -> void:
 	for n in tree.root.find_children("*", "AreaEffect", true, false):
 		if n.show_all and n.caster == u and n.visual_only:
 			n.cancel()
+
+static func _play_calldown(ev: Dictionary) -> void:
+	var cue: Array = FxCatalog.CALLDOWNS[ev.e]
+	if cue[0] != "":
+		Audio.play_announcer(cue[0])
+	if ev.e == "calldown_walker_step":
+		if AbilityFx.enabled() and is_instance_valid(ev.get("unit")) and ev.unit is SiegeWalker:
+			CalldownFx.walker_step(ev.unit.walker_model)
+		Audio.play_at(cue[1], Vector3(ev.x, 0.0, ev.z))
+		return
+	if cue[1] != "":
+		Audio.play_ui(cue[1])
+	if not AbilityFx.enabled() or not is_instance_valid(Game.world):
+		return
+	var pos := Vector3(ev.x, 0.08, ev.z)
+	var radius := float(ev.get("radius", 1.5))
+	var duration := float(ev.get("duration", 0.5))
+	match ev.e:
+		"calldown_recon":
+			CalldownFx.recon_sweep(pos, ev.end_point, duration, Game.map_half.length() * 2.0)
+		"calldown_reveal_mark":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.reveal_mark(ev.unit, duration)
+		"calldown_rail_warn":
+			CalldownFx.rail_warn(pos, radius, duration)
+		"calldown_pod_fall":
+			CalldownFx.pod_fall(pos, duration)
+		"calldown_pod_open":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.pod_open(ev.unit)
+		"calldown_rail_hit", "calldown_pod_land":
+			if ev.e == "calldown_rail_hit":
+				CalldownFx.rail_hit(pos, radius, duration)
+			else:
+				CalldownFx.pod_land(pos, radius)
+			if is_instance_valid(Game.player) and Game.flat_dist(Game.player.global_position, pos) <= preload("res://data/team_rules.tres").impact_shake_range:
+				EpochFx.shake(0.08, 0.15)
+		"calldown_pod_end":
+			if is_instance_valid(ev.get("unit")):
+				CalldownFx.pod_open(ev.unit)
+			AbilityFx.collapse_ring(Game.world, pos, Color.CYAN, radius)
+		"calldown_walker_drop":
+			CalldownFx.walker_drop(pos, duration, Game.team_color(ev.team))

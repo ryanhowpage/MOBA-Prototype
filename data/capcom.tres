@@ -18,8 +18,8 @@ ap_ratio = 0.3
 cast_range = 9.0
 delay = 0.75
 duration = 2.5
-crate_heal = 90.0
-crate_shield = 100.0
+crate_heal = 120.0
+crate_shield = 125.0
 crate_speed_pct = 0.3
 crate_per_rank = 25.0
 crate_life = 10.0
@@ -32,7 +32,7 @@ display_name = "Comms Burst"
 kind = "skillshot"
 cooldown = 9.0
 mana_cost = 55.0
-damage = 55.0
+damage = 70.0
 ap_ratio = 0.35
 damage_type = "energy"
 cast_range = 8.0
@@ -114,7 +114,7 @@ bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
-display_name = "Wide Band"
+display_name = "Broad Signal"
 description = "Comms Burst's line is 0.6 m wider."
 ability_mods = {"W": {"width": 0.6}}
 bot_weight = 0.8
@@ -126,7 +126,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Deep Scan"
+display_name = "Far Scan"
 description = "Ground Track shows 2 m more."
 ability_mods = {"E": {"sight_bonus": 2.0}}
 bot_weight = 0.8
@@ -145,7 +145,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
-display_name = "Heavy Payload"
+display_name = "Heavy Crates"
 description = "Resupply's crates are 2.5x as strong instead of 2x."
 ability_mods = {"R": {"crate_power": 0.5}}
 bot_weight = 1.0

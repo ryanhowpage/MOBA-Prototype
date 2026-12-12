@@ -1,0 +1,120 @@
+extends Node
+
+class TestLobby extends LobbyScreen:
+	func _boot() -> void:
+		pass
+
+
+var failed := false
+var screen := Control.new()
+
+
+func check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	failed = failed or not ok
+
+
+func settle() -> void:
+	for frame in 6:
+		await get_tree().process_frame
+
+
+func _ready() -> void:
+	run.call_deferred()
+
+
+## A control's rect in window pixels (the offline select's layer is scaled).
+func on_screen(select: CanvasLayer, c: Control) -> Rect2:
+	var r := c.get_global_rect()
+	return Rect2(r.position * select.scale, r.size * select.scale)
+
+
+func run() -> void:
+	get_window().size = Vector2i(1280, 720)
+	get_tree().root.add_child(screen)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var select := ChampionSelect.new()
+	select.setup = load("res://data/match_setup.tres")
+	screen.add_child(select)
+	select._set_team_size(5)
+	await settle()
+	var bounds := get_viewport().get_visible_rect()
+	check(bounds.encloses(on_screen(select, select._start)), "Offline start button fits at 1280x720")
+	check(bounds.encloses(on_screen(select, select._bot_controls[1][4].lane)), "Last opposing lane selector fits")
+	check(select._your_portrait.get("voyager") != null and select._detail.portrait.texture != null, "Offline seat and selected summary show portraits")
+	check(select._board.allies.get_child_count() == 1 and select._board.opponents.get_child_count() == 1, "Offline teams flank the grid")
+	select._set_three_teams()
+	await settle()
+	check(select._board.opponents.get_child_count() == 2 and select._bot_controls[2].size() == 3, "Delta stacks two opposing three-seat rosters")
+	check(not select._bot_controls[2][0].lane.visible, "Delta hides 5v5 lane choices")
+	check(bounds.encloses(on_screen(select, select._bot_controls[2][2].champ)), "Last Delta bot picker fits")
+	select._filter.search.text = "does not match any voyager"
+	select._apply_filter()
+	check(select._start.disabled, "An empty normal grid disables Start")
+	select._set_team_size(4)
+	check(not select._start.disabled, "Changing to Spire enables Start despite an empty grid")
+	select._start.pressed.emit()
+	await settle()
+	check(select._spire_panel.get_parent() == select._board.selection, "Spire uses the shared board")
+	check(select._spire_panel._choices.get_child_count() == 3, "The personal pool has three portrait cards")
+	check(bounds.encloses(on_screen(select, select._spell_picker)) and bounds.encloses(on_screen(select, select._back)), "Offline 4v4 Spire spells and Back fit")
+	var offers = select._spire_panel._choices.get_children()
+	check(offers[0].global_position.y == offers[2].global_position.y, "All three offline offers fit across one row")
+	select._close_spire()
+	select._set_team_size(5)
+	check(select._start.disabled, "Returning to an empty normal grid disables Start again")
+	await settle()
+	check(select._start.is_visible_in_tree() and select._filter.is_visible_in_tree(), "Leaving Spire restores the picker")
+	select.queue_free()
+	await settle()
+	await online_board()
+	print("VOYAGER SELECT ", "FAILED" if failed else "PASSED")
+	get_tree().quit(1 if failed else 0)
+
+func online_board() -> void:
+	var lobby := TestLobby.new()
+	screen.add_child(lobby)
+	# The lobby sizes and scales itself to the window.
+	var net := DedicatedServer.new()
+	lobby.net = net
+	var pick: ChampionData = lobby._champions[0]
+	var team_seats := []
+	var draft_seats := []
+	for team in 3:
+		var seats := []
+		var draft := []
+		for slot in 3:
+			seats.append({"name": "Player", "peer": team * 3 + slot + 1, "ready": true})
+			draft.append({"pick": pick.resource_path if slot == 0 else "", "hover": "", "spells": [], "human": true, "name": "Player"})
+		team_seats.append(seats)
+		draft_seats.append(draft)
+	net.lobby = {"first_team": 0, "referee": true, "referees": ["Tournament referee"], "comp": {"draft": "tournament", "series": 3}, "phase": DedicatedServer.PHASE_DRAFT, "map": MatchSetup.MAP_DELTA, "team_size": 3, "team_count": 3,
+			"seats": team_seats, "you": 4, "leader": 1, "team": 1, "seat": 0}
+	net.draft_state = {"phase": Draft.PHASE_PICK, "teams": draft_seats, "bans": [[], [], []], "active": [],
+			"picking_team": 0, "banning_team": -1, "reserve": [], "team_locks": [[], [], []], "turn": 0, "turns": 3}
+	lobby._selected = pick.resource_path
+	lobby._time_left = 45
+	lobby._refresh()
+	await settle()
+	check(lobby._team_boxes[1].panel.get_parent() == lobby._teams_row.allies, "Online puts the local red team on the left")
+	check(lobby._teams_row.opponents.get_child_count() == 2 and lobby._header.clock.visible, "Online Delta stacks opponents and shows the turn clock")
+	check(lobby._detail.portrait.texture == AbilityIcons.portrait(pick), "Online detail displays the selected Voyager portrait")
+	var bounds := get_viewport().get_visible_rect()
+	check((lobby.size * lobby.scale - bounds.size).length() < 2.0, "Online fixture fills the real window (%s at scale %s; window %s)" % [lobby.size, lobby.scale, bounds.size])
+	check(bounds.encloses(lobby._lock_btn.get_global_rect()) and bounds.encloses(lobby._spell_picker.get_global_rect()), "Tournament Delta draft actions and spells fit")
+	check(lobby._scroll.size.y >= 145, "Draft grid reserves room for a card row")
+	net.lobby.phase = DedicatedServer.PHASE_LOBBY
+	lobby._refresh()
+	await settle()
+	check(lobby._comp_row.get_global_rect().end.x <= bounds.end.x and bounds.encloses(lobby._ready_btn.get_global_rect()), "Tournament lobby controls wrap above the fixed actions")
+	net.lobby.phase = DedicatedServer.PHASE_DRAFT
+	net.draft_state.spire = true
+	net.draft_state.shared = true
+	net.draft_state.confirmed = false
+	net.draft_state.options = lobby._champions.slice(0, 9).map(func(d): return d.resource_path)
+	lobby._refresh()
+	await settle()
+	check(bounds.encloses(lobby._spell_picker.get_global_rect()) and bounds.encloses(lobby._lock_btn.get_parent().get_global_rect()), "Nine Spire offers leave spells and footer visible")
+	lobby.queue_free()
+	await settle()
+	net.free()

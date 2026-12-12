@@ -12,24 +12,37 @@ func _run() -> void:
 	await _start_match()
 	var ts: TeamSystems = Game.team_systems
 	var me: Champion = Game.player
-	_check(Game.map_info.pits.hauler == Vector3(-14, 0, -14) and Game.map_info.layout.hauler_pit_radius == 5, "Hauler has its own five-meter river pit")
+	_check(Game.map_info.pits.hauler == true and ts.hauler_unlocked == false, "the river map has a Salvage Hauler, locked at the start")
+	var markers := Minimap.pit_markers(Game.map_info.pits)
+	_check(markers.size() == 2 and markers.get(Game.map_info.pits.salvage) == Game.map_info.layout.pit_radius and markers.get(Game.map_info.pits.relay) == Game.map_info.layout.pit_radius, "minimap marks only the drone and Leviathan pits (no separate Hauler pit)")
 	var foe = ts._team_champions(1 - me.team)[0]
 	Game.match_time = 780.0
+	var brood := Minion.new()
+	brood.configure("melee", me.team)
+	brood.druid_spawn_owner = me
+	Game.world.add_child(brood)
+	var initial_objectives := me.stats.objectives
 	for pack in 2:
 		ts._spawn_drones()
 		for drone in ts.drones:
-			drone.take_damage(1e7, me)
+			var was_final: bool = drone.is_last
+			var monsters_before := me.stats.monsters
+			drone.take_damage(1e7, brood if was_final else me)
+			_check(me.stats.monsters == monsters_before + 1, "drone finisher receives monster credit")
+		_check(me.stats.objectives == initial_objectives + pack + 1, "only the final drone grants its finisher objective credit")
 		if pack == 0:
-			_check(ts.hauler_at == INF, "first pack cannot unlock the Hauler")
+			_check(not ts.hauler_unlocked, "first pack cannot unlock the Hauler")
 		ts.drop.queue_free()
 		ts.drop = null
-	_check(ts.hauler_at == 840, "second final blow schedules docking in 60 s")
-	Game.match_time = 839.9
-	ts._tick_hauler()
-	_check(ts.hauler == null, "Hauler waits the full minute")
+	_check(ts.hauler_unlocked and ts.hauler == null, "second final blow unlocks the Hauler without spawning it yet")
+	ts.drone_timer = 0.05
+	var packs_before := ts.drone_packs_spawned
 	Game.match_time = 840
-	ts._tick_hauler()
+	ts._process(0.1)
 	var ship := ts.hauler
+	_check(is_instance_valid(ship) and ts.drones_alive() == 0 and ts.drone_packs_spawned == packs_before, "the next drone slot spawns the Hauler instead of a drone pack")
+	_check(ship.home == Game.map_info.pits.salvage and ship.global_position == Game.map_info.pits.salvage, "the Hauler docks at the drone pack's pit")
+	_check(ts.drone_timer < 0.0 and ObjectiveTimers.known(me.team).filter(func(e): return e["kind"] in ["drones", "hauler"]).is_empty(), "no drone or Hauler timer while the Hauler is up")
 	_check(ship.max_hp == 6300 and ship.armor == 40 and ship.energy_resist == 40, "spawn scales by full minutes after 12:00")
 	_teleport(me, ship.home + Vector3(2, 0, 0))
 	_teleport(foe, ship.home + Vector3(-4, 0, 0))
@@ -39,14 +52,22 @@ func _run() -> void:
 	var foe_hp: float = foe.hp
 	Game.match_time += 4
 	ship._think(0)
-	_check(me.hp < before and foe.hp == foe_hp, "slam hits the highest contributor within the three-meter area")
-	Game.match_time += 6
+	_check(ship.slam_at != null and ship.is_winding_up() and me.hp == before, "the slam winds up on the highest contributor before it lands")
+	Game.match_time += SalvageHauler.WINDUP
+	ship._think(0)
+	_check(me.hp < before and foe.hp == foe_hp and ship.slam_at == null, "slam hits the highest contributor within the three-meter area")
+	Game.match_time += 10
 	ship._think(0)
 	_check(ship.hp == ship.max_hp and ship.hits.is_empty(), "ten seconds without damage resets the Hauler")
 	var allies := ts._team_champions(me.team)
 	var gold := allies.map(func(c): return c.gold)
 	var xp := allies.map(_total_xp)
-	ship.take_damage(1e7, me)
+	brood.druid_spawn_owner = null
+	brood.druid_claim_owner = me
+	var previous_monsters := me.stats.monsters
+	ship.take_damage(1e7, brood)
+	_check(me.stats.objectives == initial_objectives + 3 and me.stats.monsters == previous_monsters + 1, "Commandeered minion credits its owner for the Hauler")
+	brood.queue_free()
 	for i in allies.size():
 		_check(allies[i].gold == gold[i] + 150, "each allied Voyager receives 150 gold")
 		_check(_total_xp(allies[i]) == xp[i] + 300, "each allied Voyager receives 300 XP")
@@ -67,7 +88,9 @@ func _run() -> void:
 	blue_outer.take_damage(1e7, foe)
 	var ruin: TowerRuin = ts.ruins.back()
 	foe.gold += ruin.next_cost()
+	var original_towers := SpectatorScoreboard._towers_left(foe.team)
 	ruin._finish_recapture(foe)
+	_check(SpectatorScoreboard._towers_left(foe.team) == original_towers, "spectator tower total excludes recaptured ruins")
 	_check(ts.hauler_lane(me.team) == top, "a rebuilt Red tower on a Blue ruin plus one original Red tower sends the Hauler Top")
 	var plan := BotTeamPlan.new()
 	plan.team = foe.team
@@ -101,9 +124,13 @@ func _run() -> void:
 	for i in enemies.size():
 		paid += enemies[i].gold - coins[i]
 	_check(paid == 100, "enemy team splits exactly 100 gold")
-	_check(ts.hauler_at == Game.match_time + 360, "neutral respawns in six minutes")
-	Game.match_time = ts.hauler_at
-	ts._tick_hauler()
+	_check(absf(ts.drone_timer - ts.rules.drones_respawn) < 0.01, "the next Hauler takes the next drone slot on the drone respawn timer")
+	var timers := ObjectiveTimers.known(me.team)
+	_check(timers.any(func(e): return e["kind"] == "hauler") and not timers.any(func(e): return e["kind"] == "drones"), "the objective timer shows the Hauler, not drones")
+	_check(TeamSystems.soon_notice("hauler", 30, 2).begins_with("The Salvage Hauler docks"), "the warning names the Hauler")
+	ts.drone_timer = 0.05
+	ts._process(0.1)
+	_check(is_instance_valid(ts.hauler) and ts.drones_alive() == 0 and ts.hauler_spawns == 2, "the Hauler keeps replacing drone packs")
 	ts.hauler.take_damage(1e7, me)
 	Game.match_time += 120
 	ts._tick_hauler()

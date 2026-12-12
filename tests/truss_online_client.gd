@@ -30,24 +30,27 @@ func run() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var pilot := DraftAutopilot.new()
 	pilot.net = net
+	pilot.requested_map = MatchSetup.MAP_PRIME
 	pilot.champion = "res://data/truss.tres"
 	add_child(pilot)
 	var world: ClientWorld = load("res://net/client.tscn").instantiate()
 	if net.start_client("127.0.0.1", port) != OK or not await wait_for(func(): return net.my_champ_id > 0, 80.0):
 		return fail("server connection/draft")
+	if pilot.locked != pilot.champion:
+		return fail("expected Truss in the draft, locked " + pilot.locked)
 	add_child(world)
 	if not await wait_for(func(): return world.player != null and world.player.ability_rank("R") == 3, 35.0):
 		return fail("replicated level")
-	print("PASS Truss is drafted and levelled")
+	print("PASS Truss is drafted and leveled")
 	var me: Vector3 = world.player.position
 	net.send_cast("Q", me + Vector3.RIGHT * 3.0)
 	var builds := func(role: String): return world.get_children().filter(func(n): return n is TrussBuild and n.role == role)
 	if not await wait_for(func(): return not builds.call("turret").is_empty(), 5.0):
 		return fail("turret puppet never spawned")
 	var tur: TrussBuild = builds.call("turret")[0]
-	if not tur.puppet or absf(tur.max_hp - 320.0) > 1.0:
+	if not tur.puppet or absf(tur.max_hp - 350.0) > 1.0:
 		return fail("turret puppet health (%.0f)" % tur.max_hp)
-	print("PASS the Arc Turret arrives as an attackable puppet with 320 health")
+	print("PASS the Arc Turret arrives as an attackable puppet with 350 health")
 	if tur.sight_radius < 6.0:
 		return fail("turret puppet sight (%.1f), fog would hide its firing range" % tur.sight_radius)
 	print("PASS the turret puppet sees its 6 m firing range")

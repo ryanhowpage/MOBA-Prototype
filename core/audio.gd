@@ -169,7 +169,7 @@ const SPELL_SOUNDS := {
 	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",
 	# Truss (his own truss_q/w/e/r files play first).
 	"arc_turret": "cast_area", "blast_wall": "cast_field", "tripwire": "cast_area", "keystone": "cast_field",
-	# The Drone Druid (his own drone_druid_q1..e3/r files play first, by brood).
+	# The Drone Druid (his own drone_druid_r1..e3/q files play first, by brood).
 	"sprout": "cast_area", "hornet_nest": "cast_area", "carapace_hatch": "cast_area",
 	"thornhide": "cast_ally_shield", "stinger_frenzy": "cast_haste", "commandeer": "cast_field",
 	"overrun": "cast_engage_dash", "crossfire": "cast_skillshot", "bombard": "cast_ally_shield", "brood_shift": "cast_blink"}
@@ -291,6 +291,10 @@ func open_settings() -> void:
 		_settings_panel.set_open(true)
 
 
+func settings_open() -> bool:
+	return is_instance_valid(_settings_panel) and _settings_panel.is_open()
+
+
 ## Opens or closes the Settings panel (Esc in a match, F10 anywhere).
 func toggle_settings() -> void:
 	if _settings_panel != null:
@@ -394,7 +398,7 @@ func champion_sound(champ, slot: String) -> String:
 ## is switching INTO, so the form must be set before the cast fx fires.
 ## Shroud Form and every other Voyager keep the plain slot.
 func form_slot(unit, slot: String) -> String:
-	if is_instance_valid(unit) and unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty() and slot in ["q", "w", "e"]:
+	if is_instance_valid(unit) and unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty() and slot in ["r", "w", "e"]:
 		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
@@ -513,7 +517,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			_tower_aim_ms = now
 		"cast":
 			var a: AbilityData = info.get("ability")
-			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos)
+			var burst := FxDirector.burst_info(unit, a, str(info.get("key", ""))) if a != null and a.burst_window > 0.0 else {}
+			play_cast(unit, info.get("key", ""), a.kind if a != null else "", pos, burst)
 		"attack":
 			play_attack(unit, info.get("ranged", false), info.get("empowered", false), pos, int(info.get("rs", -1)), str(info.get("gun", "")))
 		"monster_spawn":
@@ -560,6 +565,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 				play_at("champions/hush_e_hit", pos)
 		"rooted", "knocked_up", "cooldown_reset":
 			play_status(kind, unit, pos)
+		"relic":
+			play_relic(str(info.get("cue", "")), unit, pos)
 		"parried", "landed":
 			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
@@ -689,10 +696,16 @@ static func cast_mix_key(kind: String) -> String:
 	return SPELL_SOUNDS.get(kind, "cast_" + kind)
 
 
-func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
+## `burst`: a burst ultimate's charge info (FxDirector.burst_info, or the
+## server's event carrying the same bn/bt/qc keys).
+func play_cast(unit, key: String, kind: String, pos: Vector3, burst := {}) -> void:
 	if not _heard(unit):
 		return
 	var own := champion_sound(unit, form_slot(unit, key.to_lower()))
+	if own == "champions/null_r" and burst.has("bn"):
+		_play_null_r(unit, burst, pos)
+		play_voice_for(unit, "ultimate")
+		return
 	if kind == "empower" and unit != null and unit.abilities.has(key) and unit.abilities[key].empower_dash_distance > 0.0:
 		play_at("cast_dash", pos)
 	if own == "champions/monolith_w":
@@ -705,8 +718,27 @@ func play_cast(unit, key: String, kind: String, pos: Vector3) -> void:
 			play_at(cast_mix_key(kind), pos)
 		if key == "R":
 			play_at("cast_ult", pos)
-	if key == "R":
+	if key == "R" or (key.length() == 2 and key[0] == "R" and key[1].is_valid_int()):
 		play_voice_for(unit, "ultimate")
+
+
+## Null's Event Void: the opener's tear, then a recast whose pitch climbs
+## with each charge (the white-hot Quick Collapse version on free recasts),
+## and the horizon slamming shut on the last charge.
+func _play_null_r(unit, burst: Dictionary, pos: Vector3) -> void:
+	var bn := int(burst.get("bn", 1))
+	var bt := int(burst.get("bt", 1))
+	if bn <= 1:
+		play_at("champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+	else:
+		var recast := champion_sound(unit, "r_quick" if burst.get("qc", false) else "r_recast")
+		var p = play_at(recast if recast != "" else "champions/null_r", pos, 0.0, cast_mix_key("engage_dash"))
+		if p != null:
+			p.pitch_scale = 1.0 + 0.08 * float(bn - 2)
+	if bn >= bt and bt > 1:
+		var fin := champion_sound(unit, "r_final")
+		if fin != "":
+			play_at(fin, pos, 0.0, "cast_ult")
 
 
 ## A passive firing on `unit`: its own sound for effect `pe`
@@ -787,6 +819,20 @@ func play_stun(unit, st: String, pos: Vector3) -> void:
 			play_at(own, pos, 0.0, "stun_hit")
 			return
 	play_at("stun_hit", pos)
+
+
+## A Relay gate relic's cue (visuals/relic_fx.gd): gains and resets chime,
+## strikes hit hard, the rest get the soft proc chime.
+func play_relic(cue: String, unit, pos: Vector3) -> void:
+	if not _heard(unit):
+		return
+	match cue:
+		"won", "upgraded", "reset":
+			play_at("cooldown_reset", pos, 0.0, "cooldown_reset")
+		"pierce", "opener", "pull":
+			play_at("hit_champion", pos)
+		_:
+			play_at("passive_proc", pos)
 
 
 func play_status(kind: String, unit, pos: Vector3) -> void:
@@ -919,6 +965,10 @@ func play_net_event(ev: Dictionary) -> void:
 	if ev.get("e") == "ruin_recapture":
 		_on_fx("ruin_recapture", null, event_pos, ev)
 		return
+	if ev.get("e") == "relic":
+		if _heard_at(ev.get("unit"), event_pos):
+			play_relic(str(ev.get("rk", "")), ev.get("unit"), event_pos)
+		return
 	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
 		play_truss(str(ev.e), ev.get("unit"), event_pos)
 		return
@@ -935,8 +985,10 @@ func play_net_event(ev: Dictionary) -> void:
 			_on_fx(ev.e, u, pos, {"team": u.team})
 		"cast":
 			var st: String = ev.get("st", "")
-			var key := st.get_slice(":", 1) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
-			play_cast(u, key, ev.get("ak", ""), pos)
+			# A stance variant ("solstice:Q/night") sounds like its key, as offline;
+			# brood keys ("drone_druid:R2") keep the digit for their own sounds.
+			var key := st.get_slice(":", 1).get_slice("/", 0) if st.contains(":") and not st.begins_with("item:") and not st.begins_with("spell:") else ""
+			play_cast(u, key, ev.get("ak", ""), pos, ev)
 		"attack":
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")

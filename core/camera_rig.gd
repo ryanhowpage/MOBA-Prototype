@@ -247,7 +247,7 @@ func end_peek() -> void:
 
 
 ## Point on the ground (y = 0) under the mouse cursor.
-## How far the mouse's ground point shifts per metre of height along the
+## How far the mouse's ground point shifts per meter of height along the
 ## cursor ray (ground plane only): the ray crosses height h at
 ## mouse_ground_point() + mouse_ray_lean() * h. A click on a tall unit's head
 ## lands on the ground behind it, so picking follows the ray up its body

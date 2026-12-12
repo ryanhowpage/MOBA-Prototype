@@ -79,9 +79,18 @@ func _phys(action: String, slot := 0) -> int:
 func _run() -> void:
 	print("\n== Defaults")
 	var all_bound := true
+	# Team Ordnance is used by clicking the strip: its four actions exist but
+	# ship with no default key (players may bind them in Settings).
+	var click_only := ["team_buff_1", "team_buff_2", "team_buff_3", "team_buff_4"]
 	for a in Keybinds.actions():
+		if a in click_only:
+			continue
 		all_bound = all_bound and InputMap.has_action(a) and not Keybinds.is_unbound(a)
 	_check(all_bound, "every listed action is registered and bound")
+	var ordnance_ok := true
+	for a in click_only:
+		ordnance_ok = ordnance_ok and InputMap.has_action(a) and Keybinds.is_unbound(a)
+	_check(ordnance_ok, "Ordnance actions are registered with no default key")
 	var clashes := []
 	for a in Keybinds.actions():
 		for b in Keybinds.bindings(a):
@@ -109,6 +118,8 @@ func _run() -> void:
 			and Keybinds.label("spectate_vision") == "V" and Keybinds.label("spectate_free_camera") == "Space"
 			and Keybinds.label("spectate_scoreboard") == "Tab" and Keybinds.labels("spectate_pan_up").contains("W"),
 			"spectate defaults are the old hotkeys (1-0, Space, V, Tab, WASD)")
+	_check(Keybinds.label("spectate_broadcast") == "B" and Keybinds.scope_of("spectate_broadcast") == "spectate",
+			"B switches the broadcast overlay, in the Spectator keys")
 	_check(Keybinds.scope_of("spectate_vision") == "spectate" and Keybinds.conflict("spectate_vision", Keybinds.binding("ping")) == "",
 			"spectate keys are their own scope: V is vision and ping without a clash")
 	Keybinds.bind("ping", 0, _ev(KEY_J), false)

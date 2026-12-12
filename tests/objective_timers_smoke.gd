@@ -104,6 +104,8 @@ func _prime() -> void:
 	var red := ObjectiveTimers.known(Game.TEAM_RED)
 	_check(_camps_in(blue).size() == 4 and _camps_in(red).size() == 4, "every team knows the first spawn of all four major camps")
 	_check(blue.any(func(e): return e["kind"] == "drones"), "the first Salvage drone pack shows")
+	var koi := blue.filter(func(e): return e["kind"] == "koi")
+	_check(koi.size() == 2 and koi.all(func(e): return e["at"] == 195.0), "both river halves show their first Koi at 3:15")
 	_check(blue.any(func(e): return e["kind"] == "gate" and e.at == 1080), "the first Leviathan timer shows 18:00")
 	_check(blue[0]["kind"] == "camp" and is_equal_approx(blue[0]["at"], majors[0].data.first_spawn_seconds), "soonest first: camps at their first spawn (%s)" % str(blue[0]))
 	var labels := blue.map(func(e): return ObjectiveTimers.label(e, Game.TEAM_BLUE))

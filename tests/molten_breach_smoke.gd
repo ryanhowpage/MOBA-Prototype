@@ -65,7 +65,7 @@ func _check_data() -> void:
 	for a in d.abilities:
 		if a.key == "R":
 			r = a
-	_check(r != null and r.display_name == "Molten Breach", "Shear's R is Molten Breach")
+	_check(r != null and r.display_name == "Molten Rush", "Shear's R is Molten Rush")
 	if r == null:
 		return
 	_check(r.kind == "ram" and r.is_charged() and r.kill_reset, "a hold-to-charge ram with a kill reset")
@@ -301,7 +301,7 @@ func _check_match() -> void:
 	if seams.size() >= 1:
 		var seam: TrailZone = seams[0]
 		coil.global_position = (seam.a + seam.b) * 0.5 + Vector3(0, 0, 0.7)
-		_check(seam.covers(coil.global_position), "enemy centre 0.7 m from path lies on the seam")
+		_check(seam.covers(coil.global_position), "enemy center 0.7 m from path lies on the seam")
 		coil._last_pos = coil.global_position
 		coil.stop()
 		coil.hp = 3.0

@@ -172,9 +172,10 @@ GLYPHS.update({
   + HALO(64, 66, 14) + DOT(64, 66, 6) + L('<path d="M54,48 L74,48"/>', 1.6, "ACC")
   + F(star(28, 34, 9, 3.5, 4), "ACC") + F(star(100, 54, 7, 2.6, 4)) + F(star(26, 84, 6, 2.2, 4)),
 "astronaut_q":
-  L('<path d="M14,98 Q40,40 84,40"/>', 3, "ACC") + RING(30, 82, 22, 1.6, "ACC", "4 5")
-  + S('<path d="M82,30 L100,40 L82,50 Z"/>', 3) + S('<circle cx="94" cy="62" r="12"/>', 3)
-  + L('<path d="M86,62 L102,62 M94,54 L94,70"/>', 2),
+  # Safety Tether: a hook flying out on a line that pulls taut.
+  DOT(18, 100, 7, "ACC") + L('<path d="M18,100 L80,44"/>', 3, "WHT")
+  + L('<path d="M30,82 L36,88 M44,70 L50,76 M58,58 L64,64"/>', 2, "ACC")
+  + L('<path d="M80,44 L90,34 Q106,30 106,46 Q106,60 92,58"/>', 4.4, "ACC") + F('<path d="M92,58 L98,50 L100,62 Z"/>', "ACC"),
 "astronaut_w":
   S(f'<path d="{SHIELD}" transform="translate(40,48) scale(0.55) translate(-64,-64)"/>', 3)
   + L('<path d="M62,30 Q92,30 100,70"/>', 3, "ACC") + arrow(104, 92, 62, 56, 3, "WHT", 9)
@@ -378,8 +379,10 @@ GLYPHS.update({
   S('<path d="M30,26 L72,26 Q98,40 98,64 Q98,88 72,102 L30,102 Q46,64 30,26 Z"/>')
   + L('<path d="M14,46 L30,64 L14,82 M30,46 L46,64 L30,82"/>', 3, "WHT") + L('<path d="M78,36 Q90,64 78,92"/>', 2, "ACC"),
 "breach_q":
-  HALO(64, 64, 40) + L('<path d="M64,18 L64,30 M64,98 L64,110 M18,64 L30,64 M98,64 L110,64 M32,32 L40,40 M96,32 L88,40 M32,96 L40,88"/>', 3, "ACC")
-  + S('<rect x="40" y="46" width="48" height="36" rx="5"/>') + L('<path d="M48,56 L60,56 M48,64 L60,64"/>', 2) + DOT(76, 62, 5),
+  # Breaching Charge: a hard dash that ends in an impact.
+  L('<path d="M10,48 L46,48 M4,64 L52,64 M10,80 L46,80"/>', 3, "ACC")
+  + S('<path d="M50,50 L72,50 L80,64 L72,78 L50,78 Z"/>', 3)
+  + HALO(94, 60, 20) + F(star(94, 60, 16, 6, 8)),
 "breach_w":
   DOT(30, 64, 7) + HALO(30, 64, 16)
   + L('<path d="M48,40 Q60,64 48,88"/>', 4, "WHT") + L('<path d="M66,30 Q82,64 66,98"/>', 3.4, "ACC") + L('<path d="M86,22 Q104,64 86,106"/>', 2.6, "ACC"),
@@ -400,16 +403,20 @@ GLYPHS.update({
   + L('<path d="M40,34 L56,50 M40,50 L56,66 M72,34 L88,50 M72,50 L88,66"/>', 2, "ACC")
   + arrow(28, 64, 10, 64, 3, "WHT", 6) + arrow(100, 64, 118, 64, 3, "WHT", 6),
 "bulkhead_w":
-  S('<circle cx="64" cy="64" r="36"/>') + RING(64, 64, 26, 2, "ACC")
-  + L('<circle cx="64" cy="64" r="12"/><path d="M64,38 L64,52 M64,76 L64,90 M38,64 L52,64 M76,64 L90,64"/>', 3),
+  # Seal Off: a sealed bulkhead door (porthole and locking bars), and the shield it gives.
+  S('<rect x="26" y="20" width="58" height="86" rx="10"/>', 3.4) + RING(55, 44, 11, 2.4, "WHT")
+  + L('<path d="M36,70 L74,70 M36,82 L74,82"/>', 3, "WHT") + DOT(30, 76, 3, "ACC") + DOT(80, 76, 3, "ACC")
+  + S(f'<path d="{SHIELD}" transform="translate(90,82) scale(0.42) translate(-64,-64)"/>', 3),
 "bulkhead_e":
-  RING(64, 64, 44, 2.2, "ACC", "6 6")
-  + S('<rect x="40" y="58" width="48" height="38" rx="5"/><path d="M48,58 L48,46 Q48,30 64,30 Q80,30 80,46 L80,58" fill="none"/>')
-  + DOT(64, 74, 5) + L('<path d="M64,78 L64,88"/>', 3),
+  # Pressure Leak: a cracked pipe venting gas onto a slowing zone.
+  S('<rect x="12" y="22" width="104" height="16" rx="5"/>', 3) + L('<path d="M60,22 L65,30 L59,38"/>', 2.4, "WHT")
+  + L('<path d="M62,42 Q50,56 62,66 Q74,76 62,82 M46,46 Q38,58 46,70 M78,46 Q86,58 78,70"/>', 2.6, "ACC")
+  + ZONE(62, 86, 36, 10) + DOT(34, 86, 2.6) + DOT(48, 90, 2.6) + DOT(76, 90, 2.6),
 "bulkhead_r":
-  S('<path d="M20,96 Q20,30 64,30 Q108,30 108,96 Z"/>')
-  + L('<path d="M30,96 L40,86 M44,96 L54,86 M58,96 L68,86 M72,96 L82,86"/>', 3, "WHT")
-  + L(hexa(64, 58, 12), 2.4, "ACC") + L(hexa(44, 70, 10), 2, "ACC") + L(hexa(84, 70, 10), 2, "ACC"),
+  # Decompression: the hatch blows and air bursts outward in a ring.
+  RING(64, 62, 46, 2.4, "ACC", "6 6") + HALO(64, 62, 26) + S('<circle cx="64" cy="62" r="16"/>', 3) + RING(64, 62, 7, 2, "WHT")
+  + arrow(64, 40, 64, 20, 3, "WHT", 7) + arrow(42, 62, 20, 62, 3, "WHT", 7) + arrow(86, 62, 108, 62, 3, "WHT", 7) + arrow(64, 84, 64, 104, 3, "WHT", 7)
+  + L('<path d="M36,34 L44,42 M92,34 L84,42 M36,90 L44,82"/>', 2.4, "ACC"),
 
 # ---------------------------------------------------------------- Chorus
 "chorus_passive":
@@ -620,11 +627,11 @@ GLYPHS.update({
   S(hexa(64, 64, 42), 6) + L(hexa(64, 64, 28), 2, "ACC") + DOT(64, 64, 7) + HALO(64, 64, 18)
   + L('<path d="M64,10 L64,18 M110,37 L103,41 M110,91 L103,87 M64,118 L64,110 M18,91 L25,87 M18,37 L25,41"/>', 2.4, "ACC"),
 "monolith_e":
-  RING(64, 66, 50, 2, "ACC", "8 6")
-  + S('<path d="M54,100 L57,34 L71,30 L74,100 Z"/>', 3)
-  + arrow(10, 66, 42, 66, 3, "WHT", 7) + arrow(118, 66, 86, 66, 3, "WHT", 7)
-  + arrow(24, 26, 44, 44, 2.4, "ACC", 6) + arrow(104, 26, 84, 44, 2.4, "ACC", 6)
-  + L('<path d="M30,104 Q46,88 52,92 M98,104 Q82,88 76,92"/>', 2.4, "ACC"),
+  # Gravity Hook: a hook and chain flung from the monolith, reeling an enemy back.
+  S('<path d="M14,104 L18,28 L36,24 L40,104 Z"/>', 3)
+  + L('<path d="M40,58 L88,58"/>', 3, "WHT").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="6 4"')
+  + L('<path d="M88,58 Q106,58 106,44 Q106,30 92,32"/>', 4.4, "ACC") + F('<path d="M92,32 L100,26 L100,38 Z"/>', "ACC")
+  + arrow(100, 80, 56, 80, 2.6, "ACC", 7),
 "monolith_r":
   L('<ellipse cx="64" cy="64" rx="52" ry="16" transform="rotate(-18 64 64)"/>', 3, "ACC") + HALO(64, 64, 34)
   + '<circle cx="64" cy="64" r="20" fill="VOID" stroke="WHT" stroke-width="3" filter="url(#g1)"/>'
@@ -646,14 +653,20 @@ GLYPHS.update({
   HALO(80, 44, 22) + '<circle cx="80" cy="44" r="14" fill="VOID" stroke="ACC" stroke-width="3" filter="url(#g1)"/>'
   + S('<path d="M26,104 Q36,60 72,36 Q52,66 40,108 Z"/>', 3) + L('<path d="M34,96 Q44,66 66,44"/>', 2),
 "null_e":
-  S('<path d="M40,30 L64,30 L64,54 L40,54 Z"/>', 3) + S('<path d="M54,62 L74,62 L74,82 L54,82 Z"/>', 2.4).replace('<g ', '<g opacity="0.75" ')
-  + S('<path d="M76,46 L90,46 L90,60 L76,60 Z"/>', 2).replace('<g ', '<g opacity="0.55" ')
-  + S('<path d="M80,80 L88,80 L88,88 L80,88 Z"/>', 2).replace('<g ', '<g opacity="0.4" ')
-  + F('<rect x="96" y="66" width="5" height="5"/><rect x="64" y="96" width="4" height="4"/>', "ACC"),
+  # Void Cut: a narrow cone slash with the bright true-damage line down its center.
+  '<path d="M16,64 L102,40 L102,84 Z" fill="ACC" opacity="0.28" filter="url(#g1)"/>'
+  + L('<path d="M16,64 L102,40 M16,64 L102,84"/>', 2.6, "ACC")
+  + L('<path d="M16,64 L110,64"/>', 4.4, "WHT") + DOT(16, 64, 6, "ACC"),
 "null_r":
-  HALO(64, 64, 40) + '<circle cx="64" cy="64" r="28" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
-  + RING(64, 64, 40, 1.6, "ACC", "2 6")
-  + S('<path d="M18,108 L100,24 L110,18 L104,28 L24,112 Z"/>', 3) + L('<path d="M30,100 L98,30"/>', 2),
+  # Event Void: a tear in space with the burst's charges orbiting it (three
+  # void shards, one lit brighter for the next recast) and the dash slicing in.
+  HALO(64, 66, 38) + '<circle cx="64" cy="66" r="24" fill="VOID" stroke="ACC" stroke-width="4" filter="url(#g1)"/>'
+  + RING(64, 66, 34, 1.6, "ACC", "3 5") + RING(64, 66, 13, 2, "WHT")
+  + S('<path d="M64,14 L72,24 L64,34 L56,24 Z"/>', 2.6)
+  + S('<path d="M22,40 L32,46 L28,58 L18,52 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + S('<path d="M106,40 L110,52 L100,58 L96,46 Z"/>', 2.2).replace('<g ', '<g opacity="0.8" ')
+  + F('<path d="M64,19 L68,24 L64,29 L60,24 Z"/>', "WHT")
+  + S('<path d="M16,112 L92,40 L102,34 L96,44 L22,116 Z"/>', 2.6) + L('<path d="M28,104 L90,46"/>', 2),
 
 # ---------------------------------------------------------------- Rime
 "rime_passive":
@@ -728,7 +741,7 @@ GLYPHS.update({
   + L(f'<path d="{FLAME}" transform="translate(48,64) rotate(-90) scale(0.55) translate(-64,-60)"/>', 3, "ACC")
   + L('<path d="M14,44 L32,48 M14,84 L32,80"/>', 2.4),
 "shear_r":
-  # Molten Breach: a toothed saw prow rams forward and leaves a burning seam.
+  # Molten Rush: a toothed saw prow rams forward and leaves a burning seam.
   L('<path d="M8,98 L24,92 L34,100 L48,90 L60,98 L74,90 L86,96"/>', 8, "ACC").replace('<g ', '<g opacity="0.5" ')
   + L('<path d="M8,98 L24,92 L34,100 L48,90 L60,98 L74,90 L86,96"/>', 2.4)
   + S('<path d="M26,90 Q28,78 33,74 Q34,82 38,86 Z M52,88 Q55,74 61,70 Q61,80 65,84 Z"/>', 2.2)
@@ -807,7 +820,11 @@ GLYPHS.update({
   S('<path d="M20,90 Q50,70 70,50 L104,24"/>', 4)
   + F('<path d="M98,18 L110,22 L104,34 Z M74,40 L84,44 L78,54 Z M50,62 L60,66 L54,76 Z"/>', "ACC"),
 "vigil_w":
-  S(f'<path d="{SHIELD}"/>', 4) + F('<path d="M64,34 L78,58 L64,92 L50,58 Z"/>', "ACC") + L('<path d="M50,58 L78,58"/>', 2.4),
+  # Breakwater: an empowered blade strike with a wave crashing off it (slow).
+  HALO(76, 44, 22)
+  + S('<path d="M30,100 L42,88 L86,34 L98,22 L94,38 L50,94 L38,106 Z"/>', 3) + L('<path d="M44,92 L90,34"/>', 2, "WHT")
+  + L('<path d="M10,72 Q22,52 40,60 Q30,64 34,76"/>', 3.4, "ACC") + L('<path d="M14,86 Q26,76 36,82"/>', 2.4, "ACC")
+  + DOT(46, 52, 2.6) + DOT(54, 62, 2.2),
 "vigil_q":
   F('<path d="M22,56 L66,56 L66,44 L92,64 L66,84 L66,72 L22,72 Z"/>', "ACC") + DASHES(40).replace("ACC", "WHT")
   + RING(100, 64, 10, 2.4, "WHT"),
@@ -883,13 +900,18 @@ GLYPHS.update({
   + F('<path d="M86,76 L98,88 L86,100 Z"/>', "ACC"),
 # Accretor: Kestrel tank, debris drawn into orbit.
 "accretor_q":
-  DOT(64, 64, 12, "ACC") + arrow(16, 30, 50, 54, 3, "ACC", 8) + arrow(112, 30, 78, 54, 3, "ACC", 8) + arrow(64, 116, 64, 80, 3, "ACC", 8)
-  + F('<path d="M10,22 L20,18 L22,28 Z M108,18 L118,24 L110,30 Z M58,110 L70,110 L64,120 Z"/>'),
+  # Gather: debris chunks flying IN to Accretor from all sides.
+  HALO(64, 64, 22) + DOT(64, 64, 12, "ACC")
+  + arrow(20, 24, 48, 50, 3, "ACC", 8) + arrow(108, 24, 80, 50, 3, "ACC", 8) + arrow(64, 116, 64, 82, 3, "ACC", 8)
+  + F('<path d="M8,14 L20,10 L22,22 Z M106,10 L118,16 L110,24 Z M58,112 L70,112 L64,122 Z"/>'),
 "accretor_w":
   S(hexa(64, 64, 40), 4) + S(hexa(64, 64, 24), 3) + L('<path d="M64,24 L64,40 M64,88 L64,104 M30,44 L44,52 M84,76 L98,84"/>', 2.6, "ACC"),
 "accretor_e":
-  S('<circle cx="58" cy="66" r="28"/>', 4) + L('<path d="M40,52 L76,80 M40,80 L76,52"/>', 2.4, "ACC")
-  + L('<path d="M96,48 L118,64 L96,80"/>', 3.4, "ACC"),
+  # Roll: a faceted boulder rolling forward, speed lines behind it.
+  L('<path d="M8,50 L28,50 M4,64 L26,64 M8,78 L28,78"/>', 3, "ACC")
+  + S('<circle cx="64" cy="62" r="28"/>', 4)
+  + L('<path d="M48,52 L62,44 L76,52 L72,70 L54,72 Z M62,44 L64,34 M76,52 L91,56 M54,72 L48,86"/>', 2.2, "ACC")
+  + L('<path d="M62,26 A36,36 0 0 1 100,58"/>', 3, "WHT") + F('<path d="M100,58 L94,50 L106,50 Z"/>'),
 "accretor_r":
   RING(64, 64, 44, 2.4, "ACC", "5 5") + DOT(64, 64, 14)
   + arrow(20, 64, 44, 64, 3, "ACC", 7) + arrow(108, 64, 84, 64, 3, "ACC", 7) + arrow(64, 20, 64, 44, 3, "ACC", 7) + arrow(64, 108, 64, 84, 3, "ACC", 7),
@@ -994,8 +1016,10 @@ GLYPHS.update({
   S('<path d="M64,26 L64,90"/>', 4) + L('<path d="M26,44 L102,36"/>', 3)
   + F('<path d="M18,52 L42,52 L36,66 L24,66 Z"/>', "WHT") + S('<path d="M86,44 L110,44 L104,58 L92,58 Z"/>', 2.6),
 "equinox_q":
-  L('<path d="M24,92 Q40,26 104,34"/>', 5, "ACC") + L('<path d="M24,92 Q40,26 104,34"/>', 2)
-  + S('<path d="M88,28 L110,34 L92,44 Z"/>', 3),
+  # Balance Cut: a wide blade arc, with the scales that heal him when he's lower.
+  L('<path d="M22,96 Q30,30 100,24"/>', 6, "ACC") + L('<path d="M22,96 Q30,30 100,24"/>', 2)
+  + L('<path d="M22,96 L100,24 M22,96 L62,34"/>', 1.6, "ACC").replace('<g ', '<g opacity="0.5" ')
+  + L('<path d="M64,70 L96,70 M80,70 L80,60"/>', 2.2) + F('<path d="M60,74 L72,74 L66,84 Z M88,74 L100,74 L94,84 Z"/>'),
 "equinox_w":
   S('<path d="M30,30 L98,98"/>', 6) + L('<path d="M98,30 L30,98"/>', 6, "ACC") + L('<path d="M98,30 L30,98"/>', 2)
   + HALO(64, 64, 16),
@@ -1011,8 +1035,10 @@ GLYPHS.update({
   RING(64, 60, 40, 2, "ACC", "4 5") + S('<path d="M64,26 L92,60 L64,94 L36,60 Z"/>', 3)
   + DOT(64, 60, 7) + L('<path d="M64,16 L64,28 M64,92 L64,104 M20,60 L32,60 M96,60 L108,60"/>', 2.4),
 "lagrange_q":
-  HALO(64, 60, 30) + RING(64, 60, 34, 2.4, "ACC") + RING(64, 60, 20, 2, "WHT", "3 4")
-  + L('<path d="M22,30 L46,46 M106,30 L82,46 M22,90 L46,74 M106,90 L82,74"/>', 3, "ACC") + DOT(64, 60, 6),
+  # Lock Point: enemies pulled from every side into one point.
+  RING(64, 62, 30, 1.8, "ACC", "4 5") + HALO(64, 62, 16) + RING(64, 62, 10, 2.6, "WHT") + DOT(64, 62, 4)
+  + DOT(18, 20, 6, "ACC") + DOT(110, 20, 6, "ACC") + DOT(16, 106, 6, "ACC")
+  + arrow(20, 22, 48, 48, 3, "WHT", 8) + arrow(108, 22, 80, 48, 3, "WHT", 8) + arrow(18, 102, 46, 76, 3, "WHT", 8),
 "lagrange_w":
   RING(64, 64, 42, 2, "ACC", "5 5") + S(f'<path d="{SHIELD}" transform="translate(64,64) scale(0.55) translate(-64,-62)"/>', 3)
   + DOT(64, 22, 6, "ACC") + L('<path d="M40,30 Q64,14 88,30"/>', 2.4),
@@ -1481,10 +1507,10 @@ GLYPHS.update({
   + F('<circle cx="88" cy="56" r="9"/><circle cx="100" cy="66" r="10"/><circle cx="86" cy="74" r="8"/><circle cx="104" cy="50" r="6"/><circle cx="112" cy="78" r="5"/>')
   + F('<circle cx="82" cy="44" r="3"/><circle cx="116" cy="60" r="3"/><circle cx="96" cy="86" r="3"/>', TAPE),
 "bivouac_w":
-  # Hexagonal patch panel with an orange tape cross.
-  HALO(64, 62, 40) + S(hexa(64, 62, 36), 4) + L(hexa(64, 62, 26), 1.8, "ACC")
-  + L('<path d="M42,40 L86,84 M86,40 L42,84"/>', 9, TAPE)
-  + L('<path d="M42,40 L86,84 M86,40 L42,84"/>', 1.6, "WHT"),
+  # Patch: a shield with a strip of orange repair tape across it.
+  HALO(64, 62, 40) + S(f'<path d="{SHIELD}"/>', 4)
+  + L('<path d="M38,76 L90,46"/>', 11, TAPE) + L('<path d="M38,76 L90,46"/>', 1.6, "WHT")
+  + L('<path d="M48,66 L52,73 M62,58 L66,65 M76,50 L80,57"/>', 1.6, "VOID"),
 "bivouac_e":
   # A boot sole bounding over an arc, a dust ring below.
   L('<path d="M18,96 Q58,8 108,80"/>', 2.4, "ACC")
@@ -1665,7 +1691,7 @@ GLYPHS.update({
   + RING(64, 64, 40, 2, "ACC", "3 5")
   + DOT(20, 40, 3.5) + DOT(108, 44, 3.5) + DOT(64, 112, 3.5)
   + L('<path d="M26,44 L40,52 M102,48 L88,54 M64,106 L64,92"/>', 2, "ACC"),
-# Corona Snap: a crescent of flame sweeping across.
+# Crescent Snap: a crescent of flame sweeping across.
 "umbra_q":
   S('<path d="M22,96 A48,48 0 0,1 100,26 A38,38 0 0,0 34,98 Z"/>', 3.5)
   + L('<path d="M30,92 A42,42 0 0,1 96,32"/>', 2.2, "WHT")
@@ -1742,10 +1768,10 @@ for _n, _t in {
 DD_GREEN, DD_AMBER, DD_COPPER, DD_HONEY = "#8CFF5A", "#FFC23A", "#FF8A4A", "#FFD27A"
 EXTRA_INFO = {}
 for _b, _acc in ((1, DD_GREEN), (2, DD_AMBER), (3, DD_COPPER)):
-    for _k in "QWE":
+    for _k in "RWE":
         EXTRA_INFO[f"drone_druid_{_k.lower()}{_b}"] = (_k, _acc, "")
 EXTRA_INFO["drone_druid_passive"] = ("P", DD_GREEN, "")
-EXTRA_INFO["drone_druid_r"] = ("R", DD_GREEN, "")
+EXTRA_INFO["drone_druid_q"] = ("Q", DD_GREEN, "")
 GLYPHS.update({
 # Hive Tending: a honeycomb hive with a leaf and orbiting drone dots.
 "drone_druid_passive":
@@ -1753,27 +1779,27 @@ GLYPHS.update({
   + F(f'<path d="{LEAF}" transform="translate(70,84) rotate(30)"/>', "WHT")
   + RING(64, 64, 46, 1.6, "ACC", "3 7") + DOT(22, 50, 3.5, DD_HONEY) + DOT(106, 72, 3.5, DD_HONEY) + DOT(60, 18, 3, DD_HONEY),
 # Brood Shift: three brood dots (green, amber, copper) chasing each other around a cycle.
-"drone_druid_r":
+"drone_druid_q":
   HALO(64, 64, 34)
   + L('<path d="M64,26 A38,38 0 0,1 97,83 M90,91 A38,38 0 0,1 33,86 M30,78 A38,38 0 0,1 56,27"/>', 3.4, "WHT")
   + DOT(64, 26, 9, DD_GREEN) + DOT(97, 83, 9, DD_AMBER) + DOT(31, 83, 9, DD_COPPER)
   + F(hexa(64, 64, 10), "ACC"),
 # Sprout: a pod splitting open on the ground with two leaves rising.
-"drone_druid_q1":
+"drone_druid_r1":
   S('<path d="M34,96 Q64,108 94,96 L88,84 Q64,92 40,84 Z"/>', 3)
   + S('<path d="M46,86 Q42,58 64,50 Q86,58 82,86 Q64,94 46,86 Z"/>', 3)
   + L('<path d="M64,86 L64,40"/>', 3.2, "WHT")
   + F(f'<path d="{LEAF}" transform="translate(64,44) rotate(-50) scale(0.9)"/>', "WHT")
   + F(f'<path d="{LEAF}" transform="translate(64,40) rotate(45) scale(0.9)"/>', "ACC"),
 # Hornet Nest: a hanging paper nest with banded layers and a wasp leaving.
-"drone_druid_q2":
+"drone_druid_r2":
   L('<path d="M58,10 L58,24"/>', 3, "WHT")
   + S('<ellipse cx="58" cy="64" rx="30" ry="40"/>', 3)
   + L('<path d="M32,46 Q58,54 84,46 M29,64 Q58,72 87,64 M32,82 Q58,90 84,82"/>', 2, "ACC")
   + F('<ellipse cx="58" cy="96" rx="8" ry="5"/>', "#0B0F1A")
   + F('<ellipse cx="100" cy="34" rx="7" ry="4.5"/>', "WHT") + L('<path d="M94,28 L90,22 M100,28 L104,22"/>', 1.6, "ACC"),
 # Carapace Hatch: a large egg with a jagged crack and a glow inside.
-"drone_druid_q3":
+"drone_druid_r3":
   HALO(64, 66, 30) + S('<path d="M64,18 Q94,24 96,70 Q94,104 64,108 Q34,104 32,70 Q34,24 64,18 Z"/>', 3.4)
   + L('<path d="M34,66 L46,58 L54,70 L64,56 L74,72 L84,58 L95,66"/>', 3.2, "WHT")
   + L('<path d="M44,40 Q48,32 56,28"/>', 2, "ACC"),
@@ -1804,8 +1830,8 @@ GLYPHS.update({
   + arrow(18, 106, 58, 70, 3.6, "WHT", 10) + arrow(110, 106, 70, 70, 3.6, "WHT", 10) + arrow(64, 12, 64, 50, 3.6, "ACC", 10),
 # Bombard: a cannonball under a shield arc, flying at a target.
 "drone_druid_e3":
-  L('<path d="M24,60 A42,42 0 0,1 72,22"/>', 4, "ACC")
-  + HALO(52, 62, 22) + S('<circle cx="52" cy="62" r="18"/>', 3.4) + L('<path d="M44,56 Q48,50 56,50"/>', 2.2, "WHT")
-  + L('<path d="M74,72 L96,84"/>', 2.6, "WHT").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 5"')
-  + RING(100, 90, 9, 2.6, "WHT"),
+  # Bombard: a shielded cannon minion firing on its target.
+  S('<path d="M28,74 L82,44 L90,58 L36,88 Z"/>', 3.4) + S('<circle cx="42" cy="90" r="12"/>', 3) + RING(42, 90, 4, 2, "WHT")
+  + S(f'<path d="{SHIELD}" transform="translate(30,36) scale(0.4) translate(-64,-64)"/>', 3)
+  + HALO(100, 42, 14) + DOT(100, 42, 4) + L('<path d="M96,30 L104,22 M106,40 L118,38 M104,52 L112,58"/>', 2.2),
 })
