@@ -1444,7 +1444,10 @@ func _dodge_beast() -> bool:
 		_avoiding_beast = false
 		return false
 	var gust: bool = warning.kind == "gust"
-	if (gust and not beast.in_gust(champ)) or (not gust and offset.length() > reach):
+	if gust and not beast.in_gust(champ):
+		_avoiding_beast = false
+		return false
+	if not gust and offset.length() > reach:
 		# Finish the escape order and keep the objective planner from walking
 		# straight back into the same live warning.
 		return _avoiding_beast
@@ -4114,6 +4117,8 @@ func _roche_tether_pick(a: AbilityData, hp_ratio: float):
 			score = 2.0
 		elif d <= a.cast_range * 0.75 and _numbers_advantage_at(e.global_position) >= 0:
 			score = 1.0
+		if score <= 0.0:
+			continue
 		score += (a.cast_range - d) * 0.05
 		if score > best_score and not _in_enemy_tower_range(champ.global_position.move_toward(e.global_position, 1.0), 0.0):
 			best_score = score
