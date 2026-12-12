@@ -4,7 +4,7 @@ extends ChampionModel
 ## along the container's edges and flash on a cast; attacks are a heavy
 ## right-hand shove. Idle: he hitches the load higher with a shrug. Each spell
 ## has its own hand-made pose, all built round the container: a head-down
-## sled-push drive (Q Heave); hauling it up high behind his head, chest out (W
+## sled-push drive (Q Heave); one hand hauling it up high, the other fist on his chest (W
 ## Ballast Plating); dropping it on the deck behind him with a thud (E Dead
 ## Weight); and heaving it overhead, hurling it ahead and charging after it
 ## (R Jettison). On death the container slides off and tips over.
@@ -91,18 +91,19 @@ func _cast_pose() -> float:
 			_crate.position.z += 0.1 * go * w
 			return 1.0 + 3.0 * w
 		"W":
-			# Ballast Plating: reaches both hands back over his shoulders,
-			# grips the container and hauls it up high behind his head,
-			# standing tall with his chest thrust out like armor; every load
-			# light flares.
+			# Ballast Plating: the left hand reaches back over the shoulder
+			# and hauls the container up high behind his head while the right
+			# fist thumps his chest; he stands tall, turned a little to the
+			# left, chest out like armor, and every load light flares.
 			var hunker := ease01(t / 0.1)
+			var thump := sin(PI * clampf((t - 0.06) / 0.12, 0.0, 1.0))
 			hips.position.y += 0.02 * hunker * w
-			leg_l.rotation.z = 0.1 * hunker * w
-			leg_r.rotation.z = -0.1 * hunker * w
-			torso.rotation.x -= 0.2 * hunker * w
-			_arm(arm_l, Vector3(-3.0, 0.0, 0.3), hunker * w)
-			_arm(arm_r, Vector3(-3.0, 0.0, -0.3), hunker * w)
-			head.rotation.x -= 0.15 * hunker * w
+			torso.rotation.x -= 0.15 * hunker * w
+			torso.rotation.y += 0.3 * hunker * w
+			_arm(arm_l, Vector3(-2.9, 0.0, 0.15), hunker * w)
+			_arm(arm_r, Vector3(-1.05 - 0.25 * thump, 0.0, 0.85), hunker * w)
+			head.rotation.y -= 0.25 * hunker * w
+			leg_r.rotation.x -= 0.15 * hunker * w
 			_crate.position = CRATE_AT.lerp(Vector3(0.0, 1.12, -0.46), hunker * w)
 			return 1.0 + 7.0 * hunker * w
 		"E":
