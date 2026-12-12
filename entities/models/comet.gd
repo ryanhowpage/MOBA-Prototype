@@ -14,6 +14,9 @@ extends ChampionModel
 ##   R Long Burn: a head-first charge, body pitched low, arms swept back,
 ##                legs driving and the tail stretched long behind.
 
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.15
+
 var _tail: Node3D
 var _tail_bits: Array = []
 var _nucleus: MeshInstance3D
@@ -154,6 +157,40 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
 
 
 ## Death: the tail breaks up, its ice chunks tumbling loose and dropping,

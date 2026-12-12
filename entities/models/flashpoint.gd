@@ -104,7 +104,7 @@ func _pose(delta: float) -> void:
 			var lift := ease01(t / 0.08)
 			_arm(arm_l, Vector3(-2.75, 0.0, -0.25), lift * w)
 			_arm(arm_r, Vector3(-2.75, 0.0, 0.25), lift * w)
-			_plasma.position = _plasma.position.lerp(Vector3(0, 1.3, 0.05), lift * w)
+			_plasma.position = _plasma.position.lerp(Vector3(0, 1.38, 0.15), lift * w)
 			# Arched out in front of the helmet on the way up and down.
 			_plasma.position.z += sin(PI * lift * w) * 0.35
 			flat = lift * w
@@ -148,14 +148,17 @@ func _pose(delta: float) -> void:
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg
 ## whose sole would dip below the floor swings further the way it leans
-## (back when straight) until the sole's four corners clear.
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
 func _feet_on_floor() -> void:
 	_foot_fit(leg_l)
 	_foot_fit(leg_r)
 
 
 func _foot_fit(leg: Node3D) -> void:
-	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
 	for i in 40:
 		if _sole_low(leg) >= 0.0:
 			return

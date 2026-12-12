@@ -13,6 +13,9 @@ extends ChampionModel
 ##   R Deep Freeze: the crystal arm rises high, then chops down to point at
 ##                  the spot as the crystals burst huge and he shivers.
 
+## Leg width passed to humanoid(), for the sole check in _foot_fit.
+const LEG_W := 0.19
+
 var _lid: Node3D
 var _crystals: Node3D
 var _crystal_mat: StandardMaterial3D
@@ -54,6 +57,7 @@ func _pose(_delta: float) -> void:
 	_lid.position = Vector3(-0.14, -0.3, 0.12)
 	_lid.rotation = Vector3.ZERO
 	_crystals.rotation = Vector3.ZERO
+	_crystals.position = Vector3(0.3, 0.74, 0)
 	var g := 1.0
 	var glow := 1.0
 	var puff := 0.0
@@ -112,7 +116,7 @@ func _pose(_delta: float) -> void:
 			head.rotation.x += (-0.35 * rise * (1.0 - chop) + 0.2 * chop) * w
 			leg_l.rotation.z = 0.15 * rise * w
 			leg_r.rotation.z = -0.15 * rise * w
-			_crystals.rotation.y = 0.4 * chop * w
+			_crystals.position.x += 0.14 * chop * w
 			# Tipped out from the head so the grown prisms clear it.
 			_crystals.rotation.z = -0.3 * chop * w
 			g += 1.4 * chop * w
@@ -127,6 +131,40 @@ func _pose(_delta: float) -> void:
 		_breath[i].scale = Vector3.ONE * lerpf(0.6 + bt * 1.2, 2.5 + i, puff)
 		_breath[i].visible = true
 	_breath_mat.albedo_color.a = 0.4 + 0.25 * puff
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg
+## whose sole would dip below the floor swings further the way it leans
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
+	for i in 40:
+		if _sole_low(leg) >= 0.0:
+			return
+		leg.rotation.x += 0.03 * side
+
+
+## The lowest point of a leg's sole (ChampionModel.humanoid: toe 1.25,
+## heel 0.55 and half width 0.525 leg widths), in the model's frame.
+func _sole_low(leg: Node3D) -> float:
+	var b := hips.basis * Basis.from_euler(leg.rotation)
+	var base := hips.position.y + (hips.basis * leg.position).y
+	var low := INF
+	for c in 4:
+		var x := LEG_W * 0.525 * (1.0 if c % 2 == 0 else -1.0)
+		var z := LEG_W * (1.25 if c < 2 else -0.55)
+		low = minf(low, base + (b * Vector3(x, -hip_height, z)).y)
+	return low
 
 
 ## Death: the ice crystals crack and shrink away to nothing, and the

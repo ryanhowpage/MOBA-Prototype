@@ -161,14 +161,17 @@ func _pose(_delta: float) -> void:
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg
 ## whose sole would dip below the floor swings further the way it leans
-## (back when straight) until the sole's four corners clear.
+## (a straight pair splits: left forward, right back) until the sole's four
+## corners clear.
 func _feet_on_floor() -> void:
 	_foot_fit(leg_l)
 	_foot_fit(leg_r)
 
 
 func _foot_fit(leg: Node3D) -> void:
-	var side := 1.0 if leg.rotation.x > 0.0 else -1.0
+	var side := signf(leg.rotation.x)
+	if side == 0.0:
+		side = 1.0 if leg == leg_l else -1.0
 	for i in 40:
 		if _sole_low(leg) >= 0.0:
 			return
