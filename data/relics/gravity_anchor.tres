@@ -7,9 +7,15 @@ script = ExtResource("1_relic")
 id = "gravity_anchor"
 display_name = "Gravity Anchor"
 champion_class = "Engage"
-description = "Active (8): pull enemies within 6 m up to {a} m toward you. Cooldown {cd} s."
+description = "Active: pull enemies within 6 m up to {a} m toward you. Cooldown {cd} s."
 color = Color(0.55, 0.45, 1, 1)
 active = true
 amount = PackedFloat32Array(3, 3.5, 4)
-cooldown = PackedFloat32Array(50, 42, 35)
+cooldown = PackedFloat32Array(50, 40, 25)
 radius = 6.0
+stats = {
+"max_hp": [300.0, 425.0, 600.0],
+"ability_haste": [8.0, 12.0, 15.0],
+"armor": [20.0, 35.0, 60.0],
+"energy_resist": [20.0, 35.0, 60.0]
+}

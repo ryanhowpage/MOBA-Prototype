@@ -90,7 +90,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
 	apply_on_hit(target, a)
 	apply_talent_hit(src, target, a, base, dealt)
-	Relics.on_ability_hit(src, target, a)
+	Relics.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
 		if a.dash_punish_stun > 0.0 and target.dashed_within(a.dash_punish_window):
 			if target.alive and not target.in_stasis() and target.cc_immune_time <= 0.0:
@@ -707,9 +707,17 @@ static func watch_windup(u) -> Array:
 	return broken
 
 
+## Ability kinds that buff allies (or the caster) without a heal or shield:
+## casting one counts as "a spell on an ally" for Bastion Field.
+const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "guard_allies", "ally_dash",
+		"ally_cleanse", "ally_link", "ally_swap", "belt_lend", "sight_boost", "fortify"]
+
+
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
+	if a.kind in ALLY_BUFF_KINDS:
+		Relics.on_ally_spell(caster)
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
 	caster.face_point(origin + dir)

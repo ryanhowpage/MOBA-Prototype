@@ -3,7 +3,7 @@ extends Node
 ## project folder:
 ##   godot --headless --path . res://tests/voyager_anims_smoke.tscn
 ## 1. Models: every Voyager listed in ANIMATED has a move for each of Q, W,
-##    E and R (ChampionModel.ability_anims), four different moves, and each
+##    E and R (ChampionModel.custom_casts), four different moves, and each
 ##    cast visibly moves the body away from its idle pose and from the other
 ##    three casts. Its death animation drops the body to the floor and fades
 ##    its glow, and on_revive() puts it back.
@@ -11,6 +11,11 @@ extends Node
 ##    hidden), hides when the fall ends, and stands up straight on respawn.
 ##    A puppet (online) falls when the death message arrives.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+## Ryan (Dec 11): every animation must be unique, so every Voyager poses
+## its own casts (ChampionModel.custom_casts); none may use the shared
+## library moves (ability_anims). tests/voyager_cast_overlap_smoke.gd checks
+## that no two Voyagers' casts move the body alike.
 
 ## Voyagers checked: every one with a model script and a data file, so a
 ## new Voyager without its animations fails here.
@@ -30,6 +35,10 @@ func _start() -> void:
 		if f.ends_with(".gd") and f != "champion_model.gd" and ResourceLoader.exists("res://data/" + f.get_basename() + ".tres"):
 			ANIMATED.append(f.get_basename())
 	_check(ANIMATED.size() >= 33, "found %d Voyager models" % ANIMATED.size())
+	# Online, other players' casts are posed from the cast effect key.
+	for pair in [["ion:Q", "Q"], ["solstice:Q/night", "Q"], ["drone_druid:W2", "W"], ["drone_druid:R3", "R"],
+			["zerus:CQ", "CQ"], ["item:hexdrive", ""], ["spell:flash", ""], ["", ""]]:
+		_check(FxDirector.puppet_cast_key(pair[0]) == pair[1], "a puppet's cast effect %s poses key %s" % [pair[0], pair[1]])
 	for n in ANIMATED:
 		_test_model(n)
 	await _test_match()
@@ -102,6 +111,7 @@ func _test_model(n: String) -> void:
 		elif m.custom_casts.has(k):
 			covered += 1
 	_check(covered == 4, "%s has an animation for each of Q, W, E and R (%s, own poses %s)" % [n, anims, m.custom_casts])
+	_check(anims.is_empty(), "%s poses its own casts (no shared library moves)" % n)
 	_check(moves.size() == anims.size(), "%s's listed abilities use different moves" % n)
 	m.get_parent().queue_free()
 	var idle := _cast_pose(n, "", 0.2)
@@ -202,6 +212,25 @@ func _test_match() -> void:
 
 	# Online: a puppet falls when the death message arrives.
 	foe.puppet = true
+	var ev := {"e": "cast", "unit": foe, "st": "corvid:R", "ak": "dash"}
+	foe.model.cast_key = "R"
+	foe.model.on_cast("dash")
+	foe.model.update_state(DT, 0.0, 0.0, false, false)
+	var pulse: float = foe.model.cast_pulse
+	FxDirector.play(ev, true)
+	_check(pulse < 1.0 and foe.model.cast_pulse == pulse, "predicted FX do not restart a cast")
+	foe.dashing = true
+	foe._update_model(DT)
+	_check(foe.model.cast_pulse < pulse, "a dash snapshot does not restart an active pose")
+	foe.dashing = false
+	foe._update_model(DT)
+	foe.model.cast_pulse = 0.0
+	foe.dashing = true
+	foe._update_model(DT)
+	_check(foe.model.cast_key == "" and foe.model.cast_pulse > 0.0, "an idle puppet gets a plain dash")
+	foe.dashing = false
+	FxDirector.play(ev)
+	_check(foe.model.cast_key == "R" and foe.model.cast_pulse == 1.0, "a remote event still poses the puppet")
 	foe.alive = false
 	Game.unit_died.emit(foe, me)
 	await _frames(3)

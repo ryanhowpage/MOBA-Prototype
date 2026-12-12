@@ -104,7 +104,7 @@ static func _lancet(tc: Color) -> Node3D:
 	return rig
 
 
-## Cannon: a low four-legged crawler with a long-barrelled turret.
+## Cannon: a low four-legged crawler with a long-barreled turret.
 static func _siege_crawler(tc: Color) -> Node3D:
 	var rig := Rig.new()
 	var body := _pivot(rig, "Body", Vector3(0, 0.75, 0))
@@ -356,22 +356,74 @@ static func _hollow_warden() -> Node3D:
 
 # ------------------------------------------------------------------ objectives
 
-## A Salvage drone: a big derelict mining drone with clamp arms. The last one
-## of the group (`is_last`) carries the gold: a lit cargo pod and a beacon.
-static func salvage_hauler(accent: Color) -> Node3D:
+## The Salvage Hauler: a big armored war drone. A dark wedge-plated hull
+## with a single hot sensor eye and a fang-like visor, four ducted rotors on
+## swept arms, two heavy clamp arms slung under its nose (they crash down in
+## its slam) and a glowing salvage pod under its tail. `accent` lights its
+## rims and rotors (LOOT gold for the neutral one, the team color for a
+## captured one); `eye` is its sensor (a menacing red unless given).
+## HaulerAnim (visuals/hauler_anim.gd) poses its wind-up and slam.
+static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 	var rig := Rig.new()
-	var body := _pivot(rig, "Body", Vector3(0, 1.1, 0))
-	var hull := _hull(DarkRelay.HULL, accent, 0.04, 2.0)
-	var cargo := _hull(Color("89683e"), accent, 0.05, 1.8)
-	_mi(body, _box(1.5, 0.45, 3.3), hull)
-	_mi(body, _box(1.1, 0.65, 0.6), hull, Vector3(0, 0.43, 1.22))
-	_mi(body, _box(0.95, 0.12, 0.07), DarkRelay.glow_mat(accent, 2.0), Vector3(0, 0.55, 1.55))
+	var body := _pivot(rig, "Body", Vector3(0, 1.45, 0))
+	var hull := _hull(DarkRelay.HULL.darkened(0.25), accent, 0.05, 2.2)
+	var plate := _hull(DarkRelay.HULL_EDGE.darkened(0.1), accent, 0.04, 1.6)
+	var dark := _hull(DarkRelay.VOID.lightened(0.04), eye, 0.03, 1.4)
+	var eye_glow := DarkRelay.glow_mat(eye, 5.0)
+	# Hull: a flattened core with a raised spine and angled armor plates.
+	_mi(body, _sph(1.0), hull, Vector3.ZERO, Vector3.ZERO, Vector3(0.95, 0.42, 1.2))
+	_mi(body, _box(0.22, 0.28, 1.7), plate, Vector3(0, 0.36, -0.1))
 	for side in [-1, 1]:
-		_mi(body, _box(0.35, 0.55, 2.9), hull, Vector3(side * 0.87, 0, 0))
-		_thruster(body, accent, Vector3(side * 0.84, -0.27, -1.12), 0.28)
-		for row in 3:
-			_mi(body, _box(0.56, 0.5, 0.58), cargo, Vector3(side * 0.34, 0.44, row * 0.69 - 1.2))
-	rig.anim(body, "bob", 0.06, 1.1)
+		_mi(body, _box(0.62, 0.1, 1.15), plate, Vector3(side * 0.42, 0.3, 0.05), Vector3(0, 0, side * -16.0))
+		_mi(body, _box(0.12, 0.3, 0.9), dark, Vector3(side * 0.88, -0.02, 0.0), Vector3(0, side * 8.0, 0))
+	# Face: an armored visor with fangs and one big sensor eye.
+	var face := _pivot(body, "Head", Vector3(0, 0.02, 1.05))
+	_mi(face, _box(0.95, 0.34, 0.32), dark, Vector3.ZERO, Vector3(-12, 0, 0))
+	for i in 5:
+		var fx := (i - 2) * 0.18
+		_mi(face, _cyl(0.0, 0.05, 0.22 - absf(i - 2) * 0.03, 4), plate, Vector3(fx, -0.24, 0.12), Vector3(180, 0, 0))
+	var eye_node := _pivot(face, "Eye", Vector3(0, 0.04, 0.17))
+	_mi(eye_node, _sph(0.17), eye_glow)
+	_mi(eye_node, _torus(0.17, 0.23), dark, Vector3(0, 0, 0.02), Vector3(90, 0, 0))
+	for side in [-1, 1]:
+		_mi(face, _box(0.22, 0.04, 0.05), DarkRelay.glow_mat(eye, 3.0), Vector3(side * 0.32, 0.1, 0.17), Vector3(0, 0, side * -18.0))
+	# Four ducted rotors on swept arms.
+	for corner in [Vector2(-1, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+		var tip := Vector3(corner.x * 1.2, 0.12, corner.y * 0.95)
+		var mid := tip * 0.55
+		_mi(body, _box(0.16, 0.12, tip.length() * 0.95), plate, mid, Vector3(0, rad_to_deg(atan2(tip.x, tip.z)), 0))
+		var duct := _pivot(body, "", tip)
+		_mi(duct, _torus(0.36, 0.46), hull)
+		_mi(duct, _torus(0.42, 0.45), DarkRelay.glow_mat(accent, 2.2), Vector3(0, -0.04, 0))
+		var rotor := _pivot(duct, "", Vector3(0, 0.02, 0))
+		for b in 3:
+			_mi(rotor, _box(0.68, 0.025, 0.09), dark, Vector3.ZERO, Vector3(0, b * 60.0, 0))
+		_mi(rotor, _cyl(0.07, 0.07, 0.08, 8), plate)
+		rig.anim(rotor, "spin", 0.0, 14.0 * (1.0 if corner.x * corner.y > 0 else -1.0))
+		_thruster(duct, accent, Vector3(0, -0.1, 0), 0.3)
+	# Clamp arms under the nose: a heavy strut and a three-pronged claw.
+	for side in [-1, 1]:
+		var arm := _pivot(body, "", Vector3(side * 0.42, -0.25, 0.55))
+		_mi(arm, _box(0.18, 0.62, 0.2), plate, Vector3(0, -0.28, 0.08), Vector3(18, 0, 0))
+		_mi(arm, _sph(0.13), hull, Vector3(0, -0.02, 0))
+		var claw := _pivot(arm, "", Vector3(0, -0.6, 0.18))
+		_mi(claw, _box(0.26, 0.12, 0.24), hull)
+		for prong in [-1, 0, 1]:
+			_mi(claw, _cyl(0.0, 0.05, 0.32, 4), dark, Vector3(prong * 0.09, -0.18, 0.06 + absf(prong) * -0.04), Vector3(170, 0, prong * 10.0))
+		rig.anim(arm, "sway_x", 0.06, 1.3, 0.0 if side > 0 else 1.2)
+		rig.pose_part("arm_l" if side < 0 else "arm_r", arm)
+	# The salvage pod slung under the tail, and a belly thruster.
+	_mi(body, _box(0.55, 0.32, 0.55), _hull(Color("6E5530"), LOOT, 0.06, 2.0), Vector3(0, -0.35, -0.55))
+	_mi(body, _box(0.4, 0.05, 0.05), DarkRelay.glow_mat(LOOT, 2.5), Vector3(0, -0.35, -0.27))
+	_thruster(body, accent, Vector3(0, -0.42, 0.15), 0.32)
+	# Sensor fins at the back.
+	for side in [-1, 1]:
+		_mi(body, _cyl(0.0, 0.07, 0.5, 4), plate, Vector3(side * 0.22, 0.42, -0.95), Vector3(-60, 0, side * 15.0))
+	rig.anim(body, "bob", 0.08, 1.4)
+	rig.anim(eye_node, "pulse", 0.08, 2.2)
+	var anim := HaulerAnim.new()
+	anim.model_id = "salvage_hauler"
+	rig.add_child(anim)
 	return rig
 
 
@@ -487,8 +539,10 @@ static func relay_beast() -> Node3D:
 		for i in 4:
 			_mi(wing, _sph(0.07), DarkRelay.glow_mat(glow, 3.0), Vector3(s * (0.5 + i * 0.45), 0.1, -0.1 - i * 0.12))
 		rig.anim(wing, "sway_z", 0.18 * s, 0.8)
+		rig.pose_part("wing_l" if s < 0 else "wing_r", wing)
 	# Head with a mouth slit, eyes and two sensory horns.
 	var head := _pivot(body, "Head", Vector3(0, 0.05, 1.35))
+	rig.pose_part("head", head)
 	_mi(head, _sph(0.55), hull, Vector3.ZERO, Vector3.ZERO, Vector3(1.3, 0.55, 0.9))
 	_mi(head, _box(0.8, 0.05, 0.1), DarkRelay.glow_mat(glow, 3.0), Vector3(0, -0.1, 0.45))
 	var eye := _pivot(head, "Eye", Vector3(0, 0.12, 0.38))
@@ -507,10 +561,15 @@ static func relay_beast() -> Node3D:
 		_mi(seg, _sph(r), hull, Vector3(0, 0, -r * 0.6), Vector3.ZERO, Vector3(1.0, 0.7, 1.3))
 		_mi(seg, _sph(r * 0.25), DarkRelay.glow_mat(glow, 3.0), Vector3(0, r * 0.55, -r * 0.6))
 		rig.anim(seg, "sway", 0.14, 1.1, i * 0.6)
+		rig.pose_part("tail%d" % i, seg)
 		parent = seg
 		off = Vector3(0, 0, -r * 1.4)
 	_mi(parent, _cyl(0.0, 0.15, 0.7, 4), dark, Vector3(0, 0, -0.5), Vector3(-90, 0, 0), Vector3(2.2, 1, 0.3))
 	NpcFx.add_idle(rig, "relay_beast", glow)
+	# Glide, Tail Lash, its moves' wind-ups and impacts, and its death.
+	var anim := LeviathanAnim.new()
+	anim.model_id = "relay_beast"
+	rig.add_child(anim)
 	return rig
 
 

@@ -6,11 +6,11 @@ In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the 
 
 Both Jammers come online at 8:30. The objective timer gives 45 seconds of warning. Stand inside the enemy Jammer's six-meter ring for 20 seconds alone, 15 with two Voyagers or 12 with three or more. A living defender freezes progress. An empty ring loses 10% per second. Camp monsters can share the ring. A capture unlocks Team Ordnance and pays every capturing teammate 50 gold. The powered-down body stays in place. Both teams gain access to Ordnance by 25:00.
 
-A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the drone respawn timer (5 minutes; the objective timer and 45-second warning name it). It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. Ten seconds without damage resets it.
+A team's second Salvage drone pack kill unlocks the Salvage Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the drone respawn timer (5 minutes; the objective timer and 45-second warning name it). It has 6,000 health plus 150 per full minute after 12:00, and 40 armor and energy resist. The Hauler is a big armored war drone. Every four seconds it slams a three-meter radius around its biggest damage dealer over the last five seconds for 90 damage. A gold ring marks the spot 0.75 seconds before the slam lands. Ten seconds without damage resets it.
 
 Each winning Voyager receives 150 gold and 300 XP. A friendly Hauler with 75% of the neutral ship's health, resists and damage leaves the fountain for the lane with the most enemy towers, favoring mid on a tie. It deals double damage to structures and lasts two minutes. Destroying it splits 100 gold among the opposing Voyagers. The next neutral Hauler docks five minutes after its death.
 
-At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Drone Druids earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes.
+At 18:00 the Relay Leviathan appears at the gate pit. The first hit starts a 90-second fight. The killing team earns the usual gold, participating Voyagers receive relics, and the third win onward triggers the Leviathan siege. A minion's killing blow wins the objective for its team. Drone Druids earn participation credit through minions they spawn or Commandeer. After a kill or timeout the creature reforms in three minutes. The Leviathan fights the nearest Voyager with Tail Lash (110 kinetic, 4.5 m). Every 7 seconds it uses Void Slam: a 5 m ring shows for 1.4 seconds, then deals 160 energy damage. Every 12 seconds it uses Wing Gust: an 8 m, 90-degree cone shows for 1 second, then deals 120 energy damage and knocks Voyagers back 3 m. Once per fight, below half health, it uses Abyssal Dive: it can't be hit for 1.5 seconds, a 3 m ring shows under the farthest fighter for the last 1.2 seconds, then it bursts up there for 200 energy damage and a 0.75-second knockup. For the fight's last 20 seconds it enrages and attacks 30% faster. All numbers live in data/team_rules.tres.
 
 ## Voyager kits and stats
 
@@ -34,11 +34,20 @@ Molten Spin on Shear, Supernova on Corona and Vent Flare on Flashpoint distribut
 
 Shear's Hull-cutter build uses Finishing Cut to stun its target. The recommended purchases are listed in [the build data](../data/items/champion_builds.tres).
 
+### Relay gate relics on DEV
+
+Each relic grants stats at each tier alongside its effect. Hover over the equipped relic to see its bonuses. Phase Drive, Momentum Core and Resonance Prism grant adaptive power. A build that favors NRG receives the listed amount as NRG. A build that favors KIN receives 60% of that amount as KIN, rounded to the nearest whole point. When the build is tied, the Voyager's kit decides.
+
+- **Phase Drive.** After five seconds out of combat with enemy Voyagers, your next attack or ability to hit one deals extra true damage equal to 5%, 7.5% or 11% of its maximum health, depending on tier. A kill or assist removes 30%, 40% or 50% of the time left on Q, W and E.
+- **Bastion Field.** Crowd-controlling an enemy Voyager or casting a heal, shield or buff on an ally grants you and allied Voyagers within 6 m both Kinetic and Energy Resist. The three tiers grant 15, 30 and 45 of each resist for 4, 4 and 6 seconds respectively. The effect can trigger once every 8 seconds.
+
+Each relic has a distinct visual and sound cue that other players can see and hear online. The [relic data](../data/relics/) lists all eight effects and their tier values.
+
 ## Modes and objectives
 
 On The Delta, capturing the Reactor gives 150 gold to each allied Voyager and 150 to the team pool, and empowers three waves. Each allied Voyager also earns 3 gold per second until the Reactor reforms after 180 s. [Reactor rules](../data/reactor_rules.tres)
 
-Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away when hit, takes 30% less damage during its two-second dart and returns home to heal after eight seconds without damage. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
+Relay Prime land camps first spawn at 0:30. Each river half has one Prism Koi at 3:15. It swims away along the river when hit (4.2 m/s), takes 30% less damage during its two-second dart, can't dart again for three seconds after one ends, and returns home to heal after eight seconds without damage. It stays in its river half: never more than 12 m from its spot and never into a lane or the brush by mid. It awards 70 gold and 120 XP, and returns after 150 seconds. The killing team gains River Current (+30% movement speed while inside that half for 30 seconds) and a Wake Beacon revealing the half for 75 seconds.
 
 Offline games show a ring around each tower marking its attack range. In online matches the ring is hidden for players and spectators.
 

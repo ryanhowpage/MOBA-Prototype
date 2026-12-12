@@ -10,7 +10,10 @@ extends ChampionModel
 ##
 ## Clips: idle checks the watch on the back of her glove and taps the core in
 ## time with its pulse; walk swings the tails; the attack is a two-finger
-## flick; Second Hand (Q) is an overhand throw of the long hand; Wind Up (W)
+## flick; Second Hand (Q) reaches back over her shoulder, plucks the long
+## hand off the halo and darts it forward from an upright stance with a
+## flick of the wrist, the other hand on her core (the hand grows back on
+## the dial); Wind Up (W)
 ## turns the key in the air while the halo ratchets one notch; Leap Second (E)
 ## snaps her fingers and freezes mid-step; Midnight (R) raises both arms to
 ## twelve as the halo grows and its hands swing up to meet them over the 1 s
@@ -29,6 +32,9 @@ const MIDNIGHT_TIME := 1.3
 
 ## The halo ring and its two hand bones. The hands turn on rotation.z:
 ## 0 points straight up at twelve, more negative turns them clockwise.
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.13
+
 var halo: Node3D
 var halo_minute: Node3D
 var halo_hour: Node3D
@@ -64,8 +70,7 @@ var _death_hour := 0.0
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r"}
-	custom_casts = ["W", "E", "R"]
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.42, "torso_h": 0.62, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.64})
 	lean = 0.08
@@ -261,8 +266,27 @@ func _pose(delta: float) -> void:
 
 	var w := cast_env()
 	var t := cast_t()
+	halo_minute.scale = Vector3.ONE
 	if cast_pulse > 0.0:
 		match cast_key:
+			"Q":
+				# Second Hand: reaches back over the right shoulder to the
+				# halo, plucks the long hand off it and darts it forward at
+				# eye level with a flick of the wrist, standing upright with
+				# the left hand over the core; the hand grows back on the dial.
+				var reach := ease01(t / 0.05)
+				var dart := ease01((t - 0.05) / 0.07)
+				_arm(arm_r, Vector3(lerpf(lerpf(-1.2, -2.95, reach), -1.62, dart), 0.0, lerpf(-0.15, 0.05, dart)), w)
+				hand_r.rotation.x = lerpf(-0.9 * reach, 0.75, dart) * w
+				_arm(arm_l, Vector3(-1.05, 0.0, -0.72), w)
+				torso.rotation.x += 0.1 * dart * w
+				leg_l.rotation.x -= 0.22 * dart * w
+				leg_r.rotation.x += 0.18 * dart * w
+				if head != null:
+					head.rotation.y = lerpf(head.rotation.y, 0.0, w)
+					head.rotation.x = lerpf(head.rotation.x, -0.1 * (1.0 - dart), w)
+				var plucked := ease01((t - 0.04) / 0.04) * (1.0 - ease01((t - 0.45) / 0.4))
+				halo_minute.scale = Vector3(1.0, maxf(1.0 - plucked, 0.02), 1.0)
 			"W":
 				# Turns the brass key in the air, one hard quarter-turn at a
 				# time, while the halo ratchets a notch.
@@ -285,6 +309,7 @@ func _pose(delta: float) -> void:
 				arm_l.rotation = arm_l.rotation.lerp(Vector3(0.4, 0, 0.25), mid)
 				torso.rotation.x += 0.12 * mid
 				hips.position.y -= 0.04 * mid
+				_plant_feet()
 	if _midnight > 0.0:
 		# Both arms rise straight up to twelve; the halo swells and its hands
 		# swing up to meet them over the delay, then it strikes.
@@ -325,3 +350,20 @@ func _death_extra(d: float) -> void:
 	var slow := pow(1.0 - ease01(d / 0.8), 2.0)
 	var beat := sin(time * TAU * maxf(slow, 0.05)) * 0.5 + 0.5
 	_core_mesh.scale = Vector3.ONE * (1.0 + 0.18 * beat * slow)
+
+
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
+func _leg_reach(leg: Node3D) -> float:
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

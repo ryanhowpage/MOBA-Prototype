@@ -200,6 +200,7 @@ var practice = null
 
 
 func _ready() -> void:
+	AccountSession.token()
 	_setup_input()
 	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
 	var theme := DarkRelay.ui_theme()

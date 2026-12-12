@@ -316,7 +316,7 @@ system against the Godot build.
 | # | Milestone | Done when |
 | --- | --- | --- |
 | M0 | Setup | Source-built UE 5.x (current stable) with dedicated server target; C++ project with GAS, Enhanced Input, CommonUI; repo + CI that builds Win client and Linux server; `.tres` -> JSON -> DataTable importer for Voyagers, abilities, items, rules |
-| M1 | Core sim offline | The Spire (one lane) greybox; units, minion waves, towers, core, win/lose; one Voyager moving and auto-attacking; damage formula, gold, XP, leveling match Godot numbers |
+| M1 | Core sim offline | The Spire (one lane) graybox; units, minion waves, towers, core, win/lose; one Voyager moving and auto-attacking; damage formula, gold, XP, leveling match Godot numbers |
 | M2 | Abilities | GAS attribute set and status effects; ability families covering the first 5 Voyagers; talents, stat points, D/F spells; HUD v1 (abilities, health/mana, gold, shop button) |
 | M3 | Items and shop | Inventory, shop, actives, item passives, forge, suggested builds |
 | M4 | Bots | Laning bot, recall/shop, spells, odds-based fighting; bot draft for empty seats |

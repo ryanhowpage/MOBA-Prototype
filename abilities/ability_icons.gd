@@ -7,12 +7,13 @@ extends RefCounted
 ## Every lookup returns null when there is no icon, so callers keep their
 ## text-only look for a champion or spell that has none yet.
 ## Champion portraits (art/portraits/<champion file>.png, drawn by
-## tools/champion_portraits) and relic badges are the exception: a champion
-## without a portrait gets a badge in its tint, so dropdowns always line up.
+## tools/champion_portraits) and relics (art/relics/<id>.png) are the exception:
+## one without a picture gets a badge in its color, so dropdowns always line up.
 
 const DIR := "res://art/abilities/"
 const PORTRAIT_DIR := "res://art/portraits/"
 const BROADCAST_DIR := "res://art/portraits_broadcast/"
+const RELIC_DIR := "res://art/relics/"
 ## Side of the generated badges, in pixels.
 const BADGE := 48
 
@@ -64,13 +65,15 @@ static func broadcast_portrait(d: ChampionData) -> Texture2D:
 	return _cache[key]
 
 
-## A diamond badge in relic `r`'s color.
+## Relic `r`'s icon (art/relics/<id>.png, drawn by tools/ability_icons/relics.py),
+## or a diamond badge in its color for a relic that has no picture yet.
 static func relic(r: RelicData) -> Texture2D:
 	if r == null:
 		return null
 	var key := "relic:" + r.id
 	if not _cache.has(key):
-		_cache[key] = _badge(r.color, true)
+		var path := RELIC_DIR + r.id + ".png"
+		_cache[key] = load(path) if r.id != "" and ResourceLoader.exists(path) else _badge(r.color, true)
 	return _cache[key]
 
 
