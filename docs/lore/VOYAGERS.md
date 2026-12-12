@@ -468,6 +468,17 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Coupler, The Freight Link
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Halcyon | Halcyon ring yards | None yet |
+
+**In-game lore:** Coupler hauled ore trains across Halcyon's ring yards for decades.
+
+Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.
+
+Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes.
 ## Geyser, The Ice Moon
 
 | Class | Faction | Base | Bonds |

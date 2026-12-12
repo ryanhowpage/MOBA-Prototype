@@ -3493,6 +3493,78 @@ OWN_DEATH["hawser"] = d_hawser
 PASSIVES.update({"hawser": {"passive": p_hawser_passive}})
 
 
+def _links(g=1.0, n=7, rate=0.045, f0=3200.0, d=0.06):
+    """A chain rattle: a run of small, slightly detuned steel link clinks."""
+    rng = np.random.default_rng(int(f0 + n))
+    parts = []
+    for k in range(n):
+        f = f0 * (0.8 + 0.4 * rng.random())
+        m = int(SR * d)
+        ring = mix(*[osc(np.full(m, f * r), shape="sine") * perc(m, decay=0.02 / r) * (0.25 / r) for r in (1.0, 1.63)])
+        tick = bandpass(noise(0.012), f * 0.5, f * 2.2) * perc(int(SR * 0.012), decay=0.003) * 0.4
+        parts.append(at(mix(ring, tick) * (0.6 + 0.4 * rng.random()), rate * k + 0.008 * rng.random()))
+    return mix(*parts) * g
+
+
+def _hiss(d=0.3, g=1.0):
+    n = int(SR * d)
+    return highpass(noise(d), 3000) * env(n, 0.005, d * 0.3, 0.4, d * 0.5) * 0.25 * g
+
+
+def m_chain(P, s):  # Coupler: a short chain rattle
+    return _links(0.55, 4, 0.04)
+
+
+def k_coupler_hitch_chain(P, d):  # Hitch Chain: the chain whips out rattling and the claw clacks shut on its target
+    whip = _swish(0.25, 350, 2200, 1.1)
+    clack = mix(_clang(0.7, 1.8, 0.25), bandpass(noise(0.02), 1800, 7000) * perc(int(SR * 0.02), decay=0.004) * 0.7)
+    return space(mix(whip, at(_links(0.8, 8, 0.03), 0.02), at(clack, 0.3), at(_links(0.5, 3, 0.05, 2600.0), 0.34)), P["tail"] + 0.1, 0.9)
+
+
+def k_coupler_buffer(P, d):  # Buffer: a heavy hydraulic thunk as the buffers slide out, then a pressure hiss
+    thunk = mix(osc(sweep(95, 38, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.16), _clang(0.5, 0.7, 0.35))
+    slide = lp2(osc(sweep(70, 140, 0.18), shape="saw") * env(int(SR * 0.18), 0.01, 0.08, 0.5, 0.06) * 0.25, 900)
+    return space(mix(slide, at(thunk, 0.12), at(_hiss(0.45, 1.0), 0.16)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_drawbar(P, d):  # Drawbar: a lunge, the chain snaps taut and the cars slam together
+    lunge = _swish(0.22, 250, 1500, 1.2)
+    snap = mix(_crack(0.7), _links(0.6, 5, 0.02, 2800.0))
+    slam = mix(_clang(0.9, 0.8, 0.45), osc(sweep(110, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.8)
+    return space(mix(lunge, at(snap, 0.2), at(slam, 0.3)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_runaway_train(P, d):  # Runaway Train: a two-tone train horn over rumbling, clacking wheels, then the impact
+    n = int(SR * 0.9)
+    horn = lp2(mix(osc(np.full(n, 277.0), shape="saw"), osc(np.full(n, 349.0), shape="saw"), osc(np.full(n, 415.0), shape="saw") * 0.7) * env(n, 0.04, 0.2, 0.8, 0.25) * 0.16, 2400)
+    rumble = lp2(noise(1.2), 180) * env(int(SR * 1.2), 0.1, 0.3, 0.9, 0.3) * 1.4
+    clack = mix(*[at(_clang(0.35, 1.3, 0.12), 0.25 + 0.14 * k) for k in range(7)])
+    hit = mix(_clang(1.0, 0.7, 0.5), osc(sweep(120, 35, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.14), _links(0.7, 6, 0.03))
+    return space(mix(horn, rumble, clack, at(hit, 1.2)), P["tail"] + 0.25, 1.3)
+
+
+def a_coupler(P):  # Coupler's claw swing: a heavy whoosh and an iron knuckle clank
+    return space(mix(_swish(0.12, 300, 1600, 0.8), at(_clang(0.6, 1.4, 0.22), 0.09), at(_links(0.3, 3, 0.03), 0.1)), P["tail"], 0.8)
+
+
+def d_coupler(P):  # Coupler's death: the chains drop in a heap and the engine sputters to a stall
+    n = int(SR * 1.1)
+    t = np.arange(n) / SR
+    rate = 14.0 * np.exp(-t * 1.6)
+    engine = lp2(osc(sweep(80, 30, 1.1), shape="saw") * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rate) / SR))) * env(n, 0.01, 0.3, 0.6, 0.4) * 0.35, 700)
+    drop = mix(_links(0.9, 10, 0.035, 2600.0), at(_clang(0.7, 0.9, 0.4), 0.4))
+    return space(mix(engine, at(drop, 0.15)), P["tail"] + 0.25, 1.3)
+
+
+def p_coupler_passive(P):  # Slack: a sharp chain rattle when crowd control jumps along a link
+    return space(mix(_links(0.9, 5, 0.025, 3600.0), at(_tink(2200.0, 0.35, 0.25), 0.1)), 0.15, 0.6)
+
+
+PROFILES.update({"coupler": dict(pitch=0.85, wave="saw", band=(120, 5000), grit=0.1, tail=0.24, motif=m_chain, mg=0.7)})
+OWN_ABILITIES["coupler"] = {"Q": (k_coupler_hitch_chain, 0.7), "W": (k_coupler_buffer, 0.8), "E": (k_coupler_drawbar, 0.9), "R": (k_coupler_runaway_train, 1.6)}
+OWN_ATTACK["coupler"] = a_coupler
+OWN_DEATH["coupler"] = d_coupler
+PASSIVES.update({"coupler": {"passive": p_coupler_passive}})
 # ---- Geyser (Drifter ice-moon crawler, knock-up Engage): ice crust creaks
 # and cracks, steam hisses and bursts, a deep moon rumble under the eruptions,
 # and a skitter of six legs. Kept in one block.

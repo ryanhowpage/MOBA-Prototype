@@ -137,6 +137,11 @@ BACK = {
 		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
 		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
+"coupler": dict(
+	base="Halcyon ring yards",
+	ties="Halcyon freight crews",
+	story=["Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.", 'Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes.'],
+),
 "geyser": dict(
 	base="Drifter ice moon",
 	ties="Drifter settlers",

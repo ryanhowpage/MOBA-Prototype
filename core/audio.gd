@@ -168,6 +168,7 @@ const SPELL_SOUNDS := {
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
 	# Hawser (her own <id>_q/w/e/r files play first).
 	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
+	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
 	# Geyser (his own <id>_q/w/e/r files play first).
 	"crackline": "cast_area", "steam_mantle": "cast_shield", "blowhole": "cast_blink", "cryovolcano": "cast_area",
 	# Stowaway (her own <id>_q/w/e/r files play first).

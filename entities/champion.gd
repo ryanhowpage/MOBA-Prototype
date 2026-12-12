@@ -307,6 +307,7 @@ var fed_full := 0.0
 ## puppets online show them too.
 var night_stance := 0.0
 var zerus_form := "shroud"
+var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
 var zerus: ZerusKit
@@ -563,6 +564,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
+	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
 	if d.passive != null and d.passive.effect == "residue":
@@ -1215,6 +1217,8 @@ func accrue_passive_gold(amount: float) -> void:
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if coupler != null:
+		coupler.tick(self, delta)
 	if geyser != null and not puppet:
 		geyser.tick(self, delta)
 	if inventory != null:
@@ -3974,6 +3978,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	if coupler != null and coupler.train != null:
+		coupler.finish_train(self)
 	if hawser != null:
 		hawser.cancel_windup()
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.

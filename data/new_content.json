@@ -7,6 +7,7 @@
 	],
 	"days": 14,
 	"entries": [
+		{"kind": "voyager", "name": "Coupler", "added": "2026-12-11"},
 		{"kind": "voyager", "name": "Geyser", "added": "2026-12-11"},
 		{"kind": "voyager", "name": "Hawser", "added": "2026-12-10"},
 		{"kind": "voyager", "name": "Stowaway", "added": "2026-12-07"},

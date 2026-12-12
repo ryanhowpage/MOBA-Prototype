@@ -265,6 +265,8 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if champ.coupler != null and _enemy_valid() and _coupler_decision():
+		return true
 	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
 		return true
 	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
@@ -360,6 +362,39 @@ func _minion_aggro_risk() -> bool:
 	return false
 
 
+func _coupler_decision() -> bool:
+	var foes := []
+	var near := 0
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and Game.can_see(champ.team, u):
+			foes.append(u)
+			if CouplerKit.eligible(u) and u.belay_time <= 0.0 and Game.flat_dist(champ.global_position, u.global_position) <= champ.abilities.R.radius:
+				near += 1
+	var crew: Vector3 = champ.spawn_point
+	var best := INF
+	for ally in Game.units:
+		if not is_instance_valid(ally) or ally == champ or not ally.alive or not ally.is_champion or ally.team != champ.team:
+			continue
+		var d := Game.flat_dist(ally.global_position, champ.global_position)
+		if d < best:
+			best = d
+			crew = ally.global_position
+	if near >= 2 and champ.cast("R", crew):
+		return true
+	var links: Array = champ.coupler.linked_near(champ, champ.abilities.E.cast_range)
+	if (not champ.coupler.links.is_empty() or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", champ.global_position):
+		return true
+	if champ.can_cast("E") and not links.is_empty():
+		links.sort_custom(func(a, b): return Game.flat_dist(a.global_position, crew) < Game.flat_dist(b.global_position, crew))
+		return champ.cast("E", links.front().global_position)
+	if champ.can_cast("Q"):
+		for u in foes:
+			var d := Game.flat_dist(champ.global_position, u.global_position)
+			if d <= champ.abilities.Q.cast_range and foes.any(func(v): return v != u and Game.flat_dist(u.global_position, v.global_position) <= 5.0):
+				return champ.cast("Q", u.global_position + u.velocity * d / champ.abilities.Q.speed)
+		if enemy.is_champion and Game.flat_dist(enemy.global_position, champ.global_position) <= champ.abilities.Q.cast_range:
+			return champ.cast("Q", enemy.global_position)
+	return false
 func _geyser_decision() -> bool:
 	var origin: Vector3 = champ.global_position
 	var foes := []

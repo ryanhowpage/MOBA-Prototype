@@ -13,7 +13,7 @@
 			"Fixed online play so large private updates arrive reliably, your own casts animate once and a dash no longer restarts an earlier ability pose.",
 			"Fixed the relic picker and shop layout on small screens. Quick Buy now skips owned items and clears pinned parts when their finished item is bought. Buy Next explains when the inventory is full."
 		]},
-		{"date":"2026-12-11","title":"Voyagers","notes":["New Voyager: Geyser, The Ice Moon (Engage, Drifter), cracks the ground and knocks up groups with delayed steam eruptions."]},
+		{"date":"2026-12-11","title":"Voyagers","notes":["New Voyager: Geyser, The Ice Moon (Engage, Drifter), cracks the ground and knocks up groups with delayed steam eruptions.","New Voyager: Coupler, The Freight Link (Engage, Halcyon), chains enemies together so crowd control on one spreads to the others, then hauls them off in a Runaway Train.", "New Voyager: Geyser, The Ice Moon (Engage, Drifter), cracks the ground and knocks up groups with delayed steam eruptions."]},
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Fixed: the DEV server was stuck on an old build since Dec 10 and dropped every player before the lobby. New server builds now open their port before preparing the maps, so the server installs each new build again.",
 			"Discord sign-in: players signed in with Discord in the launcher join DEV under their account name, so names can't be faked and bans stick to the account. Players who aren't signed in can still join as guests for now.",
