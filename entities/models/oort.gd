@@ -6,11 +6,19 @@ extends ChampionModel
 ## on the right hand that she throws shards from. Her three orbiting shards
 ## are not part of the body: OrbitBelt draws them, wherever they are lent.
 ##
-## Each spell has its own pose over the cast pulse: an overhand throw that
-## flares the gauntlet (Q Fling Shard), an open-palmed sweep toward an ally
-## (W Lend Belt), a low skating glide with both arms swept back (E Glide), and
-## both arms raised wide while the collar ring spins up (R Heliopause). Her
-## basic attack is a short flick of the gauntlet.
+## Each spell has its own hand-made pose:
+##   Q Fling Shard: a low, crouched sidearm skip, the gauntlet whipped flat
+##                  from behind her hip out at the target, mitt out for
+##                  balance.
+##   W Lend Belt: both hands cupped and offered out low in front, a small
+##                bow, the collar spinning up as the shards go.
+##   E Glide: a skater's push-off, crouched, one leg pushed out wide to the
+##            side, gauntlet swinging across, mitt back.
+##   R Heliopause: a split stance, chest arched back, arms thrown out wide and
+##                 level, palms up, the tow-ring on her back swelling, collar whirling and the
+##                 crest lifting.
+## Her basic attack is a short flick of the gauntlet. Death: the collar spins
+## down, the crest icicles snap off and drop and the chains swing loose.
 
 var _gauntlet: Node3D
 var _gauntlet_mat: StandardMaterial3D
@@ -22,7 +30,7 @@ var _chains: Array[Node3D] = []
 
 
 func _build() -> void:
-	ability_anims = {"Q": "throw:r", "W": "sweep:l", "E": "lunge", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.92, "hip_w": 0.17, "leg_w": 0.19, "torso_w": 0.58, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.5
@@ -87,53 +95,75 @@ func _pose(_delta: float) -> void:
 	var visor := 1.6 + sin(time * 1.3) * 0.25
 	var collar_spin := time * 0.4
 	var crest_lift := 0.0
-	var t := 1.0 - cast_pulse
-	var env := ease01(cast_pulse * 2.5)
-	var key := cast_key if cast_pulse > 0.0 else ""
-	match key:
+	var ring_scale := 1.0
+	head.rotation = Vector3.ZERO
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
 		"Q":
-			# Fling Shard: rear back, then an overhand throw across the body.
-			var throw := ease01((t - 0.15) * 4.0)
-			arm_r.rotation = Vector3(lerpf(-2.6, -0.6, throw) * env, 0, lerpf(-0.3, 0.4, throw) * env)
-			torso.rotation.y += lerpf(0.45, -0.35, throw) * env
-			torso.rotation.x += 0.12 * throw * env
-			glow += 4.0 * env * (1.0 - throw * 0.6)
+			# Fling Shard: a low, crouched sidearm skip; the gauntlet whips
+			# flat from behind her hip out at the target, the mitt out wide.
+			var whip := ease01(t / 0.1)
+			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
+			torso.rotation.x += 0.25 * w
+			torso.rotation.y += lerpf(0.7, -0.45, whip) * w
+			_arm(arm_r, Vector3(-1.25, lerpf(-1.4, 0.15, whip), 0.0), w)
+			_arm(arm_l, Vector3(-0.4, 0.0, 1.0), w)
+			leg_r.rotation.x -= 0.4 * w
+			leg_l.rotation.x += 0.3 * w
+			head.rotation.y = -0.3 * whip * w
+			glow += 4.0 * w * (1.0 - whip * 0.5)
 		"W":
-			# Lend Belt: turn and sweep an open palm out toward the ally.
-			var sweep := ease01(t * 3.0)
-			arm_l.rotation = Vector3(-1.4 * env, 0, lerpf(0.2, 1.1, sweep) * env)
-			arm_r.rotation = Vector3(-0.5 * env, 0, -0.3 * env)
-			torso.rotation.y += lerpf(-0.2, 0.5, sweep) * env
-			head.rotation.y = 0.4 * sweep * env
-			collar_spin += 2.5 * env
+			# Lend Belt: both hands cupped and offered out low in front, a
+			# small bow, the collar spinning up as the shards go.
+			var offer := ease01(t / 0.1)
+			_arm(arm_l, Vector3(-0.95, 0.0, -0.38), offer * w)
+			_arm(arm_r, Vector3(-0.95, 0.0, 0.38), offer * w)
+			torso.rotation.x += 0.25 * offer * w
+			head.rotation.x = 0.25 * offer * w
+			hips.position.y -= (0.04 * offer * w) * (1.0 - move_blend)
+			collar_spin += 2.5 * w
+			glow += 1.5 * w
 		"E":
-			# Glide: drop low and skate, both arms swept back.
-			hips.position.y -= 0.16 * env
-			torso.rotation.x += 0.4 * env
-			arm_l.rotation = Vector3(0.9 * env, 0, 0.35 * env)
-			arm_r.rotation = Vector3(0.9 * env, 0, -0.35 * env)
-			leg_l.rotation.x = -0.5 * env
-			leg_r.rotation.x = 0.55 * env
+			# Glide: a skater's push-off, crouched, the left leg pushed out
+			# wide to the side, the gauntlet swinging across her body and the
+			# mitt thrown back.
+			var push := ease01(t / 0.1)
+			hips.position.y -= (0.05 * push * w) * (1.0 - move_blend)
+			hips.position.x -= 0.06 * push * w
+			torso.rotation.x += 0.45 * push * w
+			torso.rotation.y += 0.3 * push * w
+			leg_l.rotation.z = 0.55 * push * w
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, -0.35, push * w)
+			_arm(arm_r, Vector3(-1.1, 0.0, 0.75), push * w)
+			_arm(arm_l, Vector3(0.85, 0.0, 0.4), push * w)
+			head.rotation.x = -0.35 * push * w
 		"R":
-			# Heliopause: both arms rise wide, head tips back, the collar ring
-			# spins up and the crest blazes.
-			var rise := ease01(t * 2.5)
-			arm_l.rotation = Vector3(-0.3 * env, 0, lerpf(0.3, 2.3, rise) * env)
-			arm_r.rotation = Vector3(-0.3 * env, 0, -lerpf(0.3, 2.3, rise) * env)
-			torso.rotation.x -= 0.15 * env
-			head.rotation.x = -0.35 * env
-			collar_spin += 9.0 * env
-			crest_lift = 0.08 * env
-			visor += 3.0 * env
-			glow += 2.0 * env
-	if key != "W":
-		head.rotation.y = 0.0
-	if key != "R":
-		head.rotation.x = 0.0
+			# Heliopause: a split stance, chest arched back and both arms
+			# thrown out wide and level, palms up, pushing the edge of the
+			# system outward; the tow-ring on her back swells, the collar
+			# whirls and the crest lifts.
+			var sink := ease01(t / 0.12)
+			var grow := ease01(t / 0.6)
+			hips.position.y -= (0.04 * sink * w) * (1.0 - move_blend)
+			leg_l.rotation.x -= 0.32 * sink * w
+			leg_r.rotation.x += 0.26 * sink * w
+			torso.rotation.x -= 0.28 * sink * w
+			_arm(arm_l, Vector3(-0.35, 0.0, 1.45), sink * w)
+			_arm(arm_r, Vector3(-0.35, 0.0, -1.45), sink * w)
+			head.rotation.x = -0.4 * sink * w
+			collar_spin += 9.0 * w
+			crest_lift = 0.08 * w
+			ring_scale = 1.0 + (0.4 + 0.5 * grow) * sink * w
+			visor += 3.0 * w
+			glow += 2.0 * w
 	_collar.rotation.y = collar_spin
+	_collar.position.y = 0.72
 	_ring.rotation.z = sin(time * 0.8) * 0.08 + cast_pulse * 0.6
+	_ring.scale = Vector3.ONE * ring_scale
 	for i in _crest.size():
 		_crest[i].position.y = 0.16 + crest_lift * (1.0 + i * 0.3)
+		_crest[i].rotation = Vector3.ZERO
 	for i in _chains.size():
 		_chains[i].rotation.z = sin(time * 2.0 + i * 1.7) * 0.15 * (0.4 + move_blend)
 	_gauntlet_mat.emission_energy_multiplier = glow
@@ -142,3 +172,16 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## The collar spins down and sags, the crest icicles snap off and drop and
+## the chains swing loose (the glow fade dims the gauntlet).
+func _death_extra(d: float) -> void:
+	_collar.rotation.y += 3.0 * (1.0 - ease01(d))
+	_collar.position.y = 0.72 - 0.06 * ease01(d / 0.6)
+	for i in _crest.size():
+		var fall := ease01((d - 0.1 * i) / 0.35)
+		_crest[i].position.y = 0.16 - 0.35 * fall
+		_crest[i].rotation.z = (0.8 + 0.3 * i) * fall * (1.0 if i % 2 == 0 else -1.0)
+	for i in _chains.size():
+		_chains[i].rotation.z = sin(d * 14.0 + i * 1.7) * 0.5 * (1.0 - d)
