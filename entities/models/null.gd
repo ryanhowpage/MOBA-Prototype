@@ -13,7 +13,7 @@ var _wisp_mat: StandardMaterial3D
 func _build() -> void:
 	# Each ability has its own move (ChampionModel._ability_pose) and
 	# the death its own fall.
-	ability_anims = {"Q": "vanish", "W": "uppercut:r", "E": "power", "R": "lunge:l"}
+	ability_anims = {"Q": "vanish", "W": "uppercut:r", "E": "sweep:r", "R": "lunge:l"}
 	death_style = "spin"
 	death_side = -1.0
 	humanoid({"hip": 0.72, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.09, "arm_len": 0.55})

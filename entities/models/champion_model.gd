@@ -46,6 +46,15 @@ var stunned := false
 ## keep the model's own cast pose. Every Voyager's four abilities use four
 ## different moves, so each one reads apart.
 var ability_anims := {}
+## How long (seconds) the current cast pose plays: set by on_cast() from the
+## key and kind. Ultimates play longer so they read bigger than Q/W/E, and
+## held abilities (laser, long jump) keep their pose while they last.
+var cast_len := CAST_LEN
+const CAST_LEN := 0.45
+const ULT_CAST_LEN := 0.75
+## (Quasar's beam is posed by its model for the whole channel, so it isn't
+## listed: its cast pose is the 0.75 s ultimate wind-up.)
+const HELD_CAST_LEN := {"laser": 1.2, "long_jump": 1.5}
 ## Keys this model poses itself in _pose() (cast_key == "Q" ...), instead of
 ## a move from ability_anims. Listed so tests know every key is covered.
 var custom_casts: Array = []
@@ -229,7 +238,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	winding_up = is_winding and not dying
 	windup_blend = move_toward(windup_blend, 1.0 if is_winding else 0.0, delta * (8.0 if is_winding else 5.0))
 	attack_kick = move_toward(attack_kick, 0.0, delta * 4.0)
-	cast_pulse = move_toward(cast_pulse, 0.0, delta * 2.2)
+	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
 	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
@@ -265,6 +274,7 @@ func on_cast(kind: String) -> void:
 	if dying:
 		return
 	cast_kind = kind
+	cast_len = float(HELD_CAST_LEN.get(kind, ULT_CAST_LEN if cast_key == "R" else CAST_LEN))
 	cast_pulse = 1.0
 
 
@@ -292,6 +302,7 @@ func on_revive() -> void:
 	cast_key = ""
 	cast_kind = ""
 	cast_pulse = 0.0
+	cast_len = CAST_LEN
 	attack_kick = 0.0
 	winding_up = false
 	windup_blend = 0.0
@@ -477,7 +488,8 @@ static func ease01(x: float) -> float:
 
 # ------------------------------------------------------- ability animations
 
-## 0 at the cast, 1 when the cast pulse has run out (about 0.45 s).
+## 0 at the cast, 1 when the cast pulse has run out (cast_len: 0.45 s, 0.75 s
+## for an ultimate, longer for held abilities).
 func cast_t() -> float:
 	return 1.0 - cast_pulse
 

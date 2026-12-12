@@ -4,6 +4,9 @@
 		{"date":"2026-12-11","title":"Systems","notes":[
 			"Fixed: online, other players now see the cast animations of the Drone Druid's brood abilities and of Solstice's Night-stance casts (they stood still before).",
 			"Fixed: ability animations now hit when the spell fires. Throws, shoves, aimed shots, stomps, slams, uppercuts and summons used to wind up first and strike about 0.2 s after the shot had already left.",
+			"Ultimates now play a longer cast animation than Q, W and E so they read bigger, and Photon's Laser and Parsec's jump hold their pose while they last (all casts used to end after 0.45 s).",
+			"Fixed: four casts now act out their ability: Null's Void Cut is a sweeping slash, Gyre's Eye of the Storm is a braced guard, Bloom's Spore Cloud rises from the ground and Flashpoint's Vent Flare stamps a burst all around.",
+			"Fixed: online, Solstice's Night-stance casts now play her own cast sounds instead of a generic one, and the Drone Druid's ultimates play his ultimate voice line.",
 			"Hullplate Armor: health 200 -> 250.",
 			"Flak Vest: Kinetic Resist 15 -> 20.",
 			"Faraday Weave: Energy Resist 15 -> 20.",
