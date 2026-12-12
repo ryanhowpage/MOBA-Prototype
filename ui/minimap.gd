@@ -281,8 +281,10 @@ func _draw() -> void:
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
 			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+		elif u is SiegeWalker or u.has_meta("siege_walker"):
+			MinimapIcons.walker(self, p, col)
 		elif u is AlliedHauler:
-			_diamond(p, 6.0, col)
+			MinimapIcons.hauler(self, p, col)
 		elif u is SignalBeacon:
 			_diamond(p, 5.0, col)
 		elif "is_ward" in u and u.is_ward:
@@ -292,7 +294,7 @@ func _draw() -> void:
 
 	if champ is NetChampion:
 		for walker in champ.walker_markers:
-			_diamond(to_map(walker.pos), 5.0, _team_color(walker.team))
+			MinimapIcons.walker(self, to_map(walker.pos), _team_color(walker.team))
 
 	# Enemies who just left sight: fading hollow marks (visuals/last_seen.gd).
 	for g in LastSeen.ghosts:

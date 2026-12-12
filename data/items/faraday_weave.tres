@@ -12,4 +12,4 @@ tier = "component"
 cost = 300
 identity = "Energy Resist"
 description = "Conductive mesh that bleeds stray charge into the hull.\n\nEnergy Resist reduces energy damage: most Energy-scaling abilities, towers and caster minions."
-energy_resist = 15.0
+energy_resist = 20.0

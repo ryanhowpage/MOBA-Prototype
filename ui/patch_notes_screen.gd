@@ -132,7 +132,7 @@ func _build() -> void:
 	var title := DarkRelay.label("Patch Notes", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
-	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label(), 14, COL_DIM)
+	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label().replace(" · protocol ", " · Protocol "), 14, COL_DIM)
 	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(sub)

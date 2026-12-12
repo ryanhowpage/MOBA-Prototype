@@ -3,7 +3,7 @@ extends ChampionModel
 ## robes over brass plating, a deep hood with two honey-amber eye glints, a
 ## trellis staff in his right hand with a hive lantern hanging from its tip,
 ## and four small drones circling his shoulders. The lantern and the drones
-## take the colour and shape of his current brood (Brood Shift): thorny green
+## take the color and shape of his current brood (Brood Shift): thorny green
 ## bees for Bramble (melee), long amber wasps for Hornet (ranged), round
 ## copper beetles for Carapace (cannon). Idle: tends the lantern, drones
 ## orbit. Walk: a slow, robed glide with the staff as a walking stick.
@@ -122,7 +122,7 @@ func _wasp(parent: Node3D, mat: StandardMaterial3D) -> Node3D:
 	return f
 
 
-## Carapace: a round armoured beetle with a copper shell.
+## Carapace: a round armored beetle with a copper shell.
 func _beetle(parent: Node3D, mat: StandardMaterial3D) -> Node3D:
 	var f := pivot(Vector3.ZERO, parent)
 	part(sphere(0.07, 10), mat_trim, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.55, 1.2), f)

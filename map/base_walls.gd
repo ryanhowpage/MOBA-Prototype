@@ -143,7 +143,7 @@ static func build(root: Node3D, segments: PackedVector4Array, team_of: Callable)
 			glow_mats[col] = DarkRelay.glow_mat(col, 1.8)
 		var seg := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		# A little longer than the chord so neighbouring pieces overlap at
+		# A little longer than the chord so neighboring pieces overlap at
 		# the joints instead of leaving a notch.
 		box.size = Vector3(d.length() + THICKNESS * 0.5, HEIGHT, THICKNESS)
 		seg.mesh = box

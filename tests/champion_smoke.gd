@@ -774,7 +774,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			p.coma_frost = 0.0
 			p._coma_time = 0.0
 			# Along the lane: The Spire is only 22 m across between its walls.
-			# Step off the lane's centre line first: towers stand on it and now
+			# Step off the lane's center line first: towers stand on it and now
 			# block walking, and curving around one would restart the build.
 			p.global_position.z += 3.0
 			p.move_target = Game.clamp_to_map(p.global_position + Vector3(-30, 0, 0))
@@ -983,7 +983,7 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 
 
 ## Hold-to-charge (Reel In): a tap against a full charge, an auto-release,
-## and a stun cancelling the charge for free.
+## and a stun canceling the charge for free.
 func _test_charge(p, enemy, a: AbilityData, label: String, spot: Vector3) -> void:
 	var me: Vector3 = p.global_position
 	var tap := await _charge_hit(p, enemy, a, spot, 0.0)

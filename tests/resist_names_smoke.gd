@@ -31,7 +31,7 @@ func _check(ok: bool, what: String) -> void:
 func _check_tooltips() -> void:
 	print("\n== Tooltips")
 	var vest := Shop.get_item("cloth_vest")
-	_check(vest.stat_text().contains("+15 Kinetic Resist"), "Flak Vest reads +15 Kinetic Resist (%s)" % vest.stat_text())
+	_check(vest.stat_text().contains("+20 Kinetic Resist"), "Flak Vest reads +20 Kinetic Resist (%s)" % vest.stat_text())
 	var weave := Shop.get_item("faraday_weave")
 	_check(weave.stat_text().contains("Energy Resist"), "Faraday Weave reads Energy Resist (%s)" % weave.stat_text())
 	_check(Shop.get_item("tungsten_slug").stat_text().contains("kinetic pen"), "Tungsten Slug reads kinetic pen")

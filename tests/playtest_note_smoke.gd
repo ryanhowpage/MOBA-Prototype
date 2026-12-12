@@ -145,7 +145,7 @@ func _run() -> void:
 		if c is LeavePrompt:
 			prompt = true
 	_check(not prompt, "Esc in the box doesn't open the leave prompt")
-	_check(PlaytestReports.load_all(_dir).is_empty(), "a cancelled note isn't saved")
+	_check(PlaytestReports.load_all(_dir).is_empty(), "a canceled note isn't saved")
 
 	await _key(KEY_F3)
 	_check(hud.playtest_note_open(), "F3 opens the box again")

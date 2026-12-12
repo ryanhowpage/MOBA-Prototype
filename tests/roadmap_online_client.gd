@@ -79,7 +79,7 @@ func _run() -> void:
 	_check(str(me.get("data", me.get("path", ""))).contains("redshift") or str(me).contains("redshift"), "we play Redshift")
 	_net.send_level_ability("Q")
 	await _wait(0.5)
-	# Slip toward the map centre a few times until an image shows up.
+	# Slip toward the map center a few times until an image shows up.
 	t = 0.0
 	while _images().is_empty() and t < 20.0:
 		var p := _pos(_net.my_champ_id)

@@ -7,6 +7,14 @@ script = ExtResource("1_relic")
 id = "phase_drive"
 display_name = "Phase Drive"
 champion_class = "Assassin"
-description = "After a takedown you're hidden for {c} s (enemies within 2.5 m still see you)."
+description = "After {b} s out of combat with enemy Voyagers, your next attack or ability on an enemy Voyager also deals {c}% of its max health as true damage. A kill or assist on an enemy Voyager takes {a}% off the time left on your Q, W and E cooldowns."
 color = Color(0.6, 0.6, 1, 1)
-duration = PackedFloat32Array(1.5, 2, 2.5)
+amount = PackedFloat32Array(30, 40, 50)
+amount_b = PackedFloat32Array(5, 5, 5)
+duration = PackedFloat32Array(5, 7.5, 11)
+stats = {
+"adaptive": [40.0, 50.0, 70.0],
+"ability_haste": [10.0, 15.0, 30.0],
+"armor_pen": [0.1, 0.12, 0.15],
+"energy_pen": [0.1, 0.12, 0.15]
+}
