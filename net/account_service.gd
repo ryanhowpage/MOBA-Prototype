@@ -20,10 +20,13 @@ func configure(port: int) -> bool:
 	var override_url := OS.get_environment("ACCOUNTS_PUBLIC_URL")
 	if not override_url.is_empty():
 		url = override_url
+	var require_dev := OS.get_environment("ACCOUNTS_REQUIRE_DEV").strip_edges().to_lower() in ["true", "1", "yes", "on"]
 	var smoke_keys := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--accounts="):
 			mode = arg.trim_prefix("--accounts=")
+		elif arg == "--accounts-require-dev":
+			require_dev = true
 		elif arg.begins_with("--accounts-url="):
 			url = arg.trim_prefix("--accounts-url=")
 		elif arg == "--accounts-test-keys" and OS.is_debug_build() and OS.has_feature("editor") and get_tree().current_scene != null and get_tree().current_scene.scene_file_path == "res://tests/account_server.tscn":
@@ -37,6 +40,7 @@ func configure(port: int) -> bool:
 	if instance_name.is_empty():
 		instance_name = "local"
 	url = url.trim_suffix("/")
+	tickets.require_dev = mode == "required" and require_dev
 	tickets.port = port
 	if smoke_keys:
 		tickets.add_keys(get_tree().current_scene.smoke_public_keys(port))

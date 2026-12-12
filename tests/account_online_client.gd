@@ -35,7 +35,11 @@ func _start() -> void:
 	var net := DedicatedServer.instance(get_tree())
 	net.want_spectate = OS.get_cmdline_user_args().has("--spectator")
 	net.lobby_received.connect(_lobby)
-	net.rejected.connect(func(message): _finish(required_reject and message == "Sign in with Discord in the launcher to play online."))
+	var rejection := "Sign in with Discord in the launcher to play online."
+	if OS.get_cmdline_user_args().has("--expect-dev-reject"):
+		required_reject = true
+		rejection = "DEV is for DEV Testers. Ask for the DEV Tester role in the Relay Discord."
+	net.rejected.connect(func(message): _finish(required_reject and message == rejection))
 	started = Time.get_ticks_msec()
 	if net.start_client("127.0.0.1", port) != OK:
 		_finish(false)

@@ -34,6 +34,10 @@ func _ready() -> void:
 	check(server._peers.is_empty() and server._held_seats.is_empty() and not server.comp.paused, "tournament account handover creates no disconnect hold or pause")
 	server.free()
 	var now := int(Time.get_unix_time_from_system())
+	v.require_dev = true
+	for value in [false, "true", 1, null]:
+		check(v.verify(signer.make_ticket(v.port, {"dev": value}), now).get("error") == "dev_required", "reject non-boolean or false DEV claim")
+	v.require_dev = false
 	var ticket := signer.make_ticket(v.port)
 	check(v.verify(ticket, now).get("name") == "Test Voyager", "valid signed ticket")
 	check(v.verify(ticket, now).has("error"), "single-use ticket")
