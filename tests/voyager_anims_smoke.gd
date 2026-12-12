@@ -12,18 +12,10 @@ extends Node
 ##    A puppet (online) falls when the death message arrives.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
-## Voyagers that still cast with the shared library moves (ChampionModel.
-## ability_anims). Ryan (Dec 11): every animation must be unique, so every
-## Voyager gets hand-made casts; remove a name once its casts are its own.
-## A Voyager not listed here (any new one) must pose all four itself.
-const LIBRARY_PENDING := [
-	"accretor", "albedo", "astronaut", "ballast", "bloom", "breach", "capcom", "cinder",
-	"coil", "comet", "cordon", "corona", "corvid", "crucible", "drone_druid", "drydock",
-	"epoch", "equinox", "ferrite", "flashpoint", "goobler", "gyre", "hush", "ion", "keel",
-	"lagrange", "lodestar", "magnetar", "meridian", "mirage", "null", "oort", "parsec",
-	"perihelion", "quasar", "redshift", "rime", "rivet", "roche", "rover", "sable",
-	"salvor", "shear", "spall", "tachyon", "umbra", "vela", "vesper", "vigil", "wane"
-]
+## Ryan (Dec 11): every animation must be unique, so every Voyager poses
+## its own casts (ChampionModel.custom_casts); none may use the shared
+## library moves (ability_anims). tests/voyager_cast_overlap_smoke.gd checks
+## that no two Voyagers' casts move the body alike.
 
 ## Voyagers checked: every one with a model script and a data file, so a
 ## new Voyager without its animations fails here.
@@ -119,7 +111,7 @@ func _test_model(n: String) -> void:
 		elif m.custom_casts.has(k):
 			covered += 1
 	_check(covered == 4, "%s has an animation for each of Q, W, E and R (%s, own poses %s)" % [n, anims, m.custom_casts])
-	_check(anims.is_empty() or LIBRARY_PENDING.has(n), "%s poses its own casts (no shared library moves)" % n)
+	_check(anims.is_empty(), "%s poses its own casts (no shared library moves)" % n)
 	_check(moves.size() == anims.size(), "%s's listed abilities use different moves" % n)
 	m.get_parent().queue_free()
 	var idle := _cast_pose(n, "", 0.2)
