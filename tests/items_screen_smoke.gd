@@ -270,7 +270,7 @@ func _run() -> void:
 	shop.apply_filters()
 	await _frames(3)
 	var catalog := shop._no_match.get_parent() as Control
-	_check(shop._no_match.visible and catalog.size.x >= ShopPanel.TILE_SIZE.x * 3, "catalog retains its width when search hides all tiles")
+	_check(shop._no_match.visible and catalog.size.x >= ShopPanel.TILE_SIZE.x * shop._columns, "catalog retains its width when search hides all tiles")
 	shop.clear_filters()
 	_check(shop._rec_paths.size() == rec.size() + 1, "shop lists the saved build plus %d recommended paths" % rec.size())
 	var got := []
@@ -288,7 +288,7 @@ func _run() -> void:
 		_check(caption.begins_with(group), "%s is shown under %s" % [id, group])
 	_check(got == want, "shop shows the saved build first: %s" % ", ".join(got))
 	_check(shop._rec_path_buttons[0].has_theme_color_override("font_color"), "its path button is marked in gold")
-	var next := shop._suggested_next()
+	var next := shop.suggested_next()
 	_check(next != null and next.id == want[0], "Suggested next follows it (%s)" % (next.id if next != null else "none"))
 
 	SavedBuilds.delete_build(SavedBuilds.champion_id(data), 0)
