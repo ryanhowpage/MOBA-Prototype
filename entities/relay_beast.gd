@@ -170,6 +170,20 @@ func _start_gust(at: Vector3) -> void:
 		"len": rules.beast_gust_range, "ang": rules.beast_gust_angle, "yaw": atan2(_move_dir.x, _move_dir.z)})
 
 
+## Active ground warning, including the elapsed reaction window for defending bots.
+func telegraph() -> Dictionary:
+	if _move == "gust":
+		return {"kind": "gust", "center": global_position, "dir": _move_dir, "angle": rules.beast_gust_angle,
+			"radius": rules.beast_gust_range, "left": _move_left, "elapsed": rules.beast_gust_windup - _move_left}
+	if _move == "dive":
+		return {"kind": "dive", "center": _move_at, "radius": rules.beast_dive_radius,
+			"left": _move_left, "elapsed": rules.beast_dive_windup - _move_left}
+	if _slam_windup_left >= 0.0:
+		return {"kind": "slam", "center": _slam_at, "radius": rules.beast_slam_radius,
+			"left": _slam_windup_left, "elapsed": rules.beast_slam_windup - _slam_windup_left}
+	return {}
+
+
 ## True when `u` stands inside the gust's cone.
 func in_gust(u) -> bool:
 	var to := Vector3(u.global_position.x - global_position.x, 0.0, u.global_position.z - global_position.z)
