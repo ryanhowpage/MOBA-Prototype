@@ -187,6 +187,9 @@ func _process(delta: float) -> void:
 	var d := to.length()
 	var step := speed * delta
 	if d <= step + 0.1:
+		if target is RelayBeast and not target.targetable:
+			queue_free()
+			return
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":

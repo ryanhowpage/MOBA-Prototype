@@ -1,20 +1,30 @@
 extends ChampionModel
 ## Coil, Fighter: a heavy brawler with oversized magnetic gauntlets wrapped in
 ## stacked cobalt coil rings, a live arc of force jumping between the fists,
-## and scrap stuck to the armor. Punches alternate fists; a cast claps the
-## gauntlets together and the arc blazes.
+## and scrap stuck to the armor. Punches alternate fists; an item or spell
+## cast claps the gauntlets together and the arc blazes. Each ability has
+## its own pose:
+##   Q Magnet Spin: arms flung wide, one full whirl.
+##   W Polar Slam: both gauntlets hoisted overhead and driven into the floor.
+##   E Charged Fist: the right fist chambered back at the hip while the left
+##                   gauntlet sweeps over it, its coil rings spinning up.
+##   R Magnetic Collapse: curls in tight with the arms crossed, then bursts
+##                        open into a wide X up on its toes, arc blazing.
+## Death: the arc sputters out and the coil rings slide off the gauntlets.
+
+## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
+const FOOT_LEG_W := 0.18
 
 var _arc: MeshInstance3D
 var _arc_mat: StandardMaterial3D
 var _coil_mat: StandardMaterial3D
 var _punch_left := false
+## The coil rings on each gauntlet, three per hand (left first).
+var _rings: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"E": "uppercut:r", "R": "raise"}
-	custom_casts = ["Q", "W"]
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	death_side = -1.0
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.6, "torso_h": 0.55, "torso_d": 0.36, "head_r": 0.14, "arm_w": 0.15, "arm_len": 0.5})
@@ -31,7 +41,7 @@ func _build() -> void:
 	for hand in [hand_l, hand_r]:
 		part(box(0.3, 0.3, 0.32), mat_hull, Vector3(0, -0.1, 0.02), Vector3.ZERO, Vector3.ONE, hand)
 		for i in 3:
-			part(torus(0.12, 0.16, 12), _coil_mat, Vector3(0, 0.12 + i * 0.11, 0), Vector3.ZERO, Vector3(1, 0.6, 1), hand)
+			_rings.append(part(torus(0.12, 0.16, 12), _coil_mat, Vector3(0, 0.12 + i * 0.11, 0), Vector3.ZERO, Vector3(1, 0.6, 1), hand))
 	_arc_mat = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	_arc = part(box(1.0, 0.03, 0.03), _arc_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self)
 
@@ -43,6 +53,11 @@ func on_attack() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	hand_r.rotation = Vector3.ZERO
+	_arc.visible = true
+	for i in _rings.size():
+		_rings[i].position = Vector3(0, 0.12 + (i % 3) * 0.11, 0)
+		_rings[i].scale = Vector3(1, 0.6, 1)
 	# Fists held low and forward, ready.
 	arm_l.rotation = Vector3(-0.7 - step * 0.2, 0, 0.25)
 	arm_r.rotation = Vector3(-0.7 + step * 0.2, 0, -0.25)
@@ -74,13 +89,49 @@ func _pose(_delta: float) -> void:
 		arm_r.rotation = Vector3(arm_x * env - (1.0 - env) * 0.7, 0, -0.18)
 		torso.rotation.x += (lerpf(-0.25 * up, 0.55, down)) * env
 		hips.position.y -= 0.16 * down * env
+		leg_l.rotation.x -= 0.3 * down * env
+		leg_r.rotation.x += 0.25 * down * env
+	elif cast_pulse > 0.0 and cast_key == "E":
+		# Charged Fist: the right fist chambered back at the hip, the body
+		# wound away from the target, while the left gauntlet sweeps over
+		# it to charge it; the right coil rings spin up.
+		var wind := ease01(t / 0.07)
+		var sweep := ease01((t - 0.03) / 0.1)
+		_arm(arm_r, Vector3(0.55, 0.0, -0.8), wind * env)
+		# The sweep stays in front of the chest so the big gauntlet never
+		# passes through the body.
+		_arm(arm_l, Vector3(lerpf(-1.3, -1.35, sweep), 0.0, lerpf(0.2, 0.0, sweep)), wind * env)
+		hand_r.rotation.y = TAU * 2.0 * ease01(t / 0.6) * env
+		torso.rotation.y += 0.5 * wind * env
+		torso.rotation.x += 0.12 * wind * env
+		leg_l.rotation.x -= 0.32 * wind * env
+		leg_r.rotation.x += 0.3 * wind * env
+		hips.position.y -= 0.06 * wind * env
+	elif cast_pulse > 0.0 and cast_key == "R":
+		# Magnetic Collapse: curls in tight with the forearms crossed over
+		# the chest, then bursts open into a wide X, up on its toes with the
+		# chest out and head back as the field throws everything out.
+		var curl := ease01(t / 0.06) * (1.0 - ease01((t - 0.08) / 0.06))
+		var burst := ease01((t - 0.08) / 0.08)
+		var k := env
+		# The curl crosses the forearms out in front of the chest, not
+		# through it.
+		_arm(arm_l, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(-0.35, 1.15, burst)), maxf(curl, burst) * k)
+		_arm(arm_r, Vector3(lerpf(-1.75, -2.45, burst), 0.0, lerpf(0.35, -1.15, burst)), maxf(curl, burst) * k)
+		torso.rotation.x += (0.4 * curl - 0.32 * burst) * k
+		head.rotation.x += (0.35 * curl - 0.45 * burst) * k
+		hips.position.y += (0.07 * burst - 0.1 * curl) * k
+		leg_l.rotation.z = 0.16 * burst * k
+		leg_r.rotation.z = -0.16 * burst * k
 	else:
 		var clap := ease01(cast_pulse * 1.5)
 		arm_l.rotation.z -= clap * 0.45
 		arm_r.rotation.z += clap * 0.45
 		arm_l.rotation.x -= clap * 0.5
 		arm_r.rotation.x -= clap * 0.5
-	_arc_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
+	if cast_pulse > 0.0:
+		_plant_feet()
+	_arc_mat.emission_energy_multiplier = 1.5 + (6.0 * cast_pulse if cast_key == "R" else 0.0) + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
 	# Stretch the arc between the fists.
 	if not is_inside_tree():
@@ -95,3 +146,34 @@ func _pose(_delta: float) -> void:
 		_arc.look_at_from_position(mid, b + Vector3(0, -0.1, 0), Vector3.UP)
 		_arc.rotate_object_local(Vector3.UP, PI * 0.5)
 	_arc.scale = Vector3(span, 1.0 + sin(time * 50.0) * 0.5, 1.0)
+
+
+## Death: the arc sputters and goes out, and the coil rings slide down off
+## the ends of the gauntlets, shrinking as they drop.
+func _death_extra(d: float) -> void:
+	_arc.visible = d < 0.2 or (d < 0.6 and fmod(d * 14.0, 1.0) < 0.4)
+	for i in _rings.size():
+		var k := i % 3
+		var slide := ease01((d - 0.15 - 0.08 * k) / 0.4)
+		_rings[i].position = Vector3(0, 0.12 + k * 0.11 - (0.45 + 0.1 * k) * slide, 0)
+		_rings[i].scale = Vector3(1, 0.6, 1) * (1.0 - 0.5 * slide)
+
+
+## Keeps both feet on or above the floor: the legs have no knees, so a
+## crouch has to come from spreading them; this lifts the hips back up by
+## however far the lowest straight leg would reach below the ground.
+func _plant_feet() -> void:
+	hips.position.y = maxf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)))
+
+
+## The hip height that keeps this leg's whole foot block on or above the
+## floor: every corner of it (toe, heel and both sides, from the humanoid()
+## foot size), not just the ankle, so a leg swung forward or out never
+## sinks its toe into the floor.
+func _leg_reach(leg: Node3D) -> float:
+	var b := leg.basis
+	var lowest := 0.0
+	for i in 4:
+		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
+		lowest = minf(lowest, (b * c).y)
+	return -lowest - leg.position.y

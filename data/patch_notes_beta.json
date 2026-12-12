@@ -1,7 +1,27 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-12","title":"Objectives and bots","notes":[
+			"Roche's Tidal Tithe heals and shields and Turn The Tide shields now trigger support relics, as do Umbra's and Kessler's self and ally shields.",
+			"Goobler's pet attacks and Intercept Course now trigger Phase Drive.",
+			"The online champion panel now shows temporary bonuses from Bastion Field and Momentum Core.",
+			"Bots now use Gravity Anchor to pull nearby enemy Voyagers.",
+			"Gravity Anchor now shows only the bound key, and Inertia Plating explains that a basic attack spends its charge.",
+			"Fully shielded hits no longer trigger Faraday Shroud or Mask of Marples. Damage from Mirage decoys now counts for both items and Phase Drive.",
+			"Fixed: Wing Gust and Leviathan enrage now land on time, shots miss during Dive, and hidden Hauler slams stay in fog. Bots resume fighting outside Wing Gust and Roche skips ineligible Tidebind targets.",
+			"Fixed online play so large private updates arrive reliably, your own casts animate once and a dash no longer restarts an earlier ability pose.",
+			"Fixed the relic picker and shop layout on small screens. Quick Buy now skips owned items and clears pinned parts when their finished item is bought. Buy Next explains when the inventory is full."
+		]},
 		{"date":"2026-12-11","title":"Systems","notes":[
+			"Fixed: the DEV server was stuck on an old build since Dec 10 and dropped every player before the lobby. New server builds now open their port before preparing the maps, so the server installs each new build again.",
+			"Discord sign-in: players signed in with Discord in the launcher join DEV under their account name, so names can't be faked and bans stick to the account. Players who aren't signed in can still join as guests for now.",
+			"Fixed: Ansible bots no longer cast Swap on themselves when no ally is in a safe spot to swap with.",
+			"Fixed: bots already standing on a Meridian route or Prime Meridian no longer step off and back on during fights.",
+			"Fixed: Drogue bots now use High Orbit's extra range for Pod Spike and Ripcord, use Ripcord to close on enemy Voyagers just out of reach, and use Ripcord and Evac to escape.",
+			"Fixed: bots in the air on a long jump (Drogue's Drop, Summit's leap) no longer give move, item or cast orders until they land.",
+			"Fixed: the Prism Koi stays in its half of the river. When hit it no longer swims into the mid lane, the side lane or the brush by mid, and it never darts more than 12 m up or down the river from its spot.",
+			"Prism Koi: easier to catch. Its dart is now 4.2 m/s (was 6), a little faster than a Voyager's base speed, and after each 2 s dart it can be hit for 3 s before it can dart again.",
+			"Bot fix: a jungle bot no longer loses its own Prism Koi when the fish darts out of sight; it heads to where the dart ends and checks nearby brush.",
 			"Fixed: online, other players now see the cast animations of the Drone Druid's brood abilities and of Solstice's Night-stance casts (they stood still before).",
 			"Fixed: ability animations now hit when the spell fires. Throws, shoves, aimed shots, stomps, slams, uppercuts and summons used to wind up first and strike about 0.2 s after the shot had already left.",
 			"Ultimates now play a longer cast animation than Q, W and E so they read bigger, and Photon's Laser and Parsec's jump hold their pose while they last (all casts used to end after 0.45 s).",
@@ -94,7 +114,8 @@
 			"Capcom, Drydock, Lagrange, Mirage and Spall now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers.",
 			"New hand-made cast animations for Gyre, Quasar, Goobler, Magnetar and Albedo: each of their Q, W, E and R now has its own pose instead of moves shared with other Voyagers, and each has a death beat of their own (Gyre's storm rings close in, Quasar's core pinches out, Goobler's grapple misfires, Magnetar's core drops into the collar, Albedo's mirror panels fold shut).",
 			"Bulkhead, Beepis, Truss, Regolith, Lumen, Cadence and Chorus have redone cast animations: each Q, W, E and R pose is bigger and easier to tell apart from the others.",
-			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping."
+			"Orrery's Set Orbit has a new cast animation, a bow and a two-handed lift, so it no longer looks like Ansible's Ping.",
+			"Vigil, Coil, Epoch, Shear and The Drone Druid now have their own hand-made cast animations for every ability, plus a death beat of their own, instead of moves shared with other Voyagers."
 		]},
 		{"date":"2026-12-10","title":"Systems","notes":[
       "Team Ordnance: Recon Satellite, Supply Pod, Rail Strike and Siege Walker replace team buffs. Unlock by capturing the enemy Jammer; each once per match; click to use.",

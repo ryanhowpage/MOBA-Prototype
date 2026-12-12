@@ -66,13 +66,26 @@ jobs:
           path: test-logs
           retention-days: 14
 
+  events:
+    name: Event service tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Delta Cup format engine, event service and the stream standings feed
+      # (the page check uses the runner's Google Chrome).
+      - name: Run event service tests
+        run: python3 -m unittest discover -s deploy/events -p 'test_*.py' -v
+
   result:
     name: Tests passed
     if: always()
-    needs: shard
+    needs: [shard, events]
     runs-on: ubuntu-24.04
     steps:
       - name: Check every shard passed
         run: |
-          echo "Shards: ${{ needs.shard.result }}"
+          echo "Shards: ${{ needs.shard.result }}, events: ${{ needs.events.result }}"
           test "${{ needs.shard.result }}" = "success"
+          test "${{ needs.events.result }}" = "success"

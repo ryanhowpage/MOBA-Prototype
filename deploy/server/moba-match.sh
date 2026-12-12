@@ -2,6 +2,26 @@
 set -eu
 case "$INST" in main|beta|event) ;; *) exit 2;; esac
 cd "/opt/moba/$INST"
+# Match units inherit the account policy for the named deployment.
+ACCOUNTS_INSTANCE=$INST
+account_setting() {
+    awk -v key="$1" '
+        $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+            value = $0
+            sub(/^[^=]*=[[:space:]]*/, "", value)
+            sub(/[[:space:]]+$/, "", value)
+            quote = substr(value, 1, 1)
+            if ((quote == "\"" || quote == "\047") && substr(value, length(value), 1) == quote)
+                value = substr(value, 2, length(value) - 2)
+        }
+        END {print value}
+    ' "/etc/moba/$INST.env"
+}
+ACCOUNTS_MODE=$(account_setting ACCOUNTS_MODE)
+ACCOUNTS_AUDIENCE=$(account_setting ACCOUNTS_AUDIENCE)
+ACCOUNTS_PUBLIC_URL=$(account_setting ACCOUNTS_PUBLIC_URL)
+ACCOUNTS_REQUIRE_DEV=$(account_setting ACCOUNTS_REQUIRE_DEV)
+export ACCOUNTS_INSTANCE ACCOUNTS_MODE ACCOUNTS_AUDIENCE ACCOUNTS_PUBLIC_URL ACCOUNTS_REQUIRE_DEV
 port=$1
 set --
 # Only the decision log follows the instance service's EXTRA_ARGS. Match
