@@ -17,6 +17,10 @@ extends ChampionModel
 ## Basic attack: a blade shove. No legs.
 
 const HOOK_REST := Vector3(0, 0.14, -0.96)
+## The winch arm's tip, in the winch pivot's own space (the hook rides here).
+const WINCH_TIP := Vector3(0, 0.02, -0.34)
+## Half the wheelbase: how far the end wheels sit from the hull's pitch axis.
+const HALF_BASE := 0.46
 
 var _body: Node3D
 var _blade: Node3D
@@ -33,6 +37,9 @@ var _armor_mat: StandardMaterial3D
 var _dust: CPUParticles3D
 var _roll: float = 0.0
 var _treads_shown := 0.0
+## How far a cast squats the hull on its suspension (the bogies rise by the
+## same amount, so the wheels stay on the ground).
+var _squat := 0.0
 
 
 func _build() -> void:
@@ -141,6 +148,7 @@ func _pose(delta: float) -> void:
 	_blade.rotation.x = -windup_blend * 0.5 + attack_kick * 0.4
 	head.rotation = Vector3(0, sin(time * 0.9) * 0.5 * idle_weight(), 0)
 	_mast.scale.y = 1.0
+	_mast.rotation = Vector3.ZERO
 	_panel.rotation.x = sin(time * 0.3) * 0.08
 	_winch.rotation.x = 0.0
 	_hook.position = HOOK_REST
@@ -149,8 +157,15 @@ func _pose(delta: float) -> void:
 	_drill.position.y = -0.15
 	for i in _bogies.size():
 		_bogies[i].rotation = Vector3(sin(time * 6.0 + i * PI) * 0.03 * move_blend, 0.0, 0.0)
+	_squat = 0.0
 	if cast_pulse > 0.0 and not dying:
 		wheel_speed += _cast_pose(delta)
+		# Keep the wheels on the ground: when the hull pitches, lift it so the
+		# lowest end wheel stays planted (the other end rears up), and a squat
+		# compresses the suspension instead of sinking the wheels.
+		_body.position.y += HALF_BASE * absf(sin(_body.rotation.x)) - _squat
+	for b in _bogies:
+		b.position.y = -0.16 + _squat
 	_roll += delta * wheel_speed
 	for w in _wheels:
 		w.rotation.x = _roll
@@ -183,7 +198,7 @@ func _cast_pose(delta: float) -> float:
 			var go := ease01(t / 0.08)
 			_body.rotation.y += sin(time * 22.0) * 0.14 * go * w
 			_body.position.x = sin(time * 40.0) * 0.025 * go * w
-			_body.position.y -= 0.06 * go * w
+			_squat = 0.06 * go * w
 			_panel.rotation.x = lerpf(_panel.rotation.x, -0.9, go * w)
 			_mast.scale.y = 1.0 - 0.45 * go * w
 			if _dust != null and w > 0.2:
@@ -195,19 +210,16 @@ func _cast_pose(delta: float) -> float:
 			# the drum reels it back in.
 			var swing := ease01(t / 0.1)
 			var reel := ease01((t - 0.35) / 0.5)
-			_winch.rotation.x = -2.4 * swing * w
+			# The arm swings up and over the solar deck (-Z -> +Y -> +Z).
+			_winch.rotation.x = 2.2 * swing * w
 			_body.rotation.x -= 0.16 * swing * (1.0 - reel) * w
 			_body.position.z -= 0.1 * reel * w
 			head.rotation.x = -0.35 * swing * w
 			var out := swing * (1.0 - reel) * w
-			_hook.position = HOOK_REST.lerp(Vector3(0.0, 0.55, 2.4), out)
-			_cable.visible = out > 0.05
-			if _cable.visible:
-				var from := Vector3(0.0, 0.5, -0.5)
-				var d := _hook.position - from
-				_cable.position = from + d * 0.5
-				_cable.rotation = Vector3(atan2(-d.y, d.z), 0.0, 0.0)
-				_cable.scale = Vector3(1.0, 1.0, d.length())
+			# The cable runs from the swung arm's real tip to the hook.
+			var tip := _winch.transform * WINCH_TIP
+			_hook.position = tip.lerp(Vector3(0.0, -0.25, 2.5), out)
+			_string_cable(tip, out > 0.05)
 			return -10.0 * reel * w
 		"R":
 			# Drill Anchor: bogies splay, the hull drops, blade and solar deck
@@ -217,7 +229,8 @@ func _cast_pose(delta: float) -> float:
 			_drill.visible = w > 0.05
 			_drill.position.y = -0.15 - 0.4 * plant
 			_drill_bit.rotation.y += delta * 30.0 * w
-			_body.position.y -= (0.16 * plant - shake) * w
+			_squat = 0.16 * plant * w
+			_body.position.y += shake * w
 			for i in _bogies.size():
 				var s := -1.0 if i == 0 else 1.0
 				_bogies[i].rotation.z = 0.18 * s * plant * w
@@ -228,3 +241,27 @@ func _cast_pose(delta: float) -> float:
 			head.position.y -= 0.12 * plant * w
 			return 0.0
 	return 0.0
+
+
+## Shows the cable from `tip` (body space) to the hook when `show` is set.
+func _string_cable(tip: Vector3, show: bool) -> void:
+	_cable.visible = show
+	if show:
+		var d := _hook.position - tip
+		_cable.position = tip + d * 0.5
+		_cable.rotation = Vector3(atan2(-d.y, d.z), 0.0, 0.0)
+		_cable.scale = Vector3(1.0, 1.0, maxf(d.length(), 0.01))
+
+
+## Death: the mast camera droops forward, the blade and solar deck sag, and
+## the tow hook slips off the winch and dangles on its cable.
+func _death_extra(d: float) -> void:
+	var sag := ease01((d - 0.1) / 0.5)
+	_mast.rotation.x = 1.1 * sag
+	head.rotation.x = 0.5 * sag
+	_blade.rotation.x = 0.5 * sag
+	_panel.rotation.x = 0.35 * sag
+	var drop := ease01((d - 0.25) / 0.4)
+	var tip := _winch.transform * WINCH_TIP
+	_hook.position = tip + Vector3(0.0, -0.3 * drop, -0.08 * drop + sin(d * 14.0) * 0.04 * drop)
+	_string_cable(tip, drop > 0.05)

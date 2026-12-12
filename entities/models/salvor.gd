@@ -53,6 +53,16 @@ func _pose(delta: float) -> void:
 	var hook := Vector3(0, -reach * 0.3, reach * 0.95)
 	var reel := 0.5
 	var glow := 1.6
+	var aim := Vector3.ZERO
+	var aim_w := 0.0
+	# Idle: the hook swings lazily on its short line and the helmet tilts
+	# from side to side, as if he's watching it.
+	var still := idle_weight()
+	hook.x += sin(time * 1.7) * 0.09 * still
+	hook.z += cos(time * 1.7) * 0.03 * still
+	head.rotation.z = sin(time * 0.8) * 0.12 * still
+	head.rotation.y = sin(time * 0.8 - 0.6) * 0.18 * still
+	arm_r.rotation.z -= sin(time * 1.7) * 0.04 * still
 	if cast_pulse > 0.0:
 		var t := cast_t()
 		var w := cast_env()
@@ -69,7 +79,11 @@ func _pose(delta: float) -> void:
 				torso.rotation.y -= 0.3 * whip * w
 				leg_r.rotation.x -= 0.3 * whip * w
 				leg_l.rotation.x += 0.2 * whip * w
-				hook = hook.lerp(Vector3(0.0, -2.3 * (1.0 - 0.4 * tug), 0.0), whip * w)
+				# The hook flies to a point ahead on the ground line (aimed in
+				# body space, so it never swings down through the floor while
+				# the arm comes round from behind the hip).
+				aim = Vector3(-0.3, 0.45, 2.5 - 0.9 * tug)
+				aim_w = whip * w
 				reel = 14.0 * w
 				glow += 3.0 * w
 			"W":
@@ -88,11 +102,11 @@ func _pose(delta: float) -> void:
 				# Magclamp: drops into a wide sumo squat, knees out, and drives
 				# both fists into the deck; the line pulses.
 				var squat := ease01(t / 0.1)
-				hips.position.y -= 0.18 * squat * w
-				leg_l.rotation.x -= 0.25 * squat * w
-				leg_r.rotation.x -= 0.25 * squat * w
-				leg_l.rotation.z = 0.4 * squat * w
-				leg_r.rotation.z = -0.4 * squat * w
+				hips.position.y -= 0.05 * squat * w
+				leg_l.rotation.x -= 0.3 * squat * w
+				leg_r.rotation.x -= 0.3 * squat * w
+				leg_l.rotation.z = 0.55 * squat * w
+				leg_r.rotation.z = -0.55 * squat * w
 				torso.rotation.x += 0.45 * squat * w
 				_arm(arm_l, Vector3(-0.55, 0.0, -0.05), squat * w)
 				_arm(arm_r, Vector3(-0.55, 0.0, 0.05), squat * w)
@@ -105,19 +119,53 @@ func _pose(delta: float) -> void:
 				var fling := ease01(t / 0.1)
 				var haul := ease01((t - 0.15) / 0.65)
 				var hand := sin(t * 30.0) * haul * (1.0 - haul) * 4.0
-				hips.position.y -= 0.1 * haul * w
+				hips.position.y += 0.02 * haul * w
 				leg_l.rotation.x -= 0.5 * haul * w
 				leg_r.rotation.x += 0.4 * haul * w
 				torso.rotation.x += (0.2 * fling * (1.0 - haul) - 0.4 * haul) * w
-				_arm(arm_r, Vector3(lerpf(-1.7, 0.4, haul) + 0.25 * hand, 0.0, -0.15), fling * w)
-				_arm(arm_l, Vector3(lerpf(-0.6, -1.5, haul) - 0.25 * hand, 0.0, -0.2), fling * w)
-				hook = hook.lerp(Vector3(0.0, -lerpf(2.6, 0.5, haul), 0.0), fling * w)
+				# Arms stay up at chest height and pull in turns (the lean
+				# back does the hauling), so the line runs out level.
+				_arm(arm_r, Vector3(lerpf(-1.7, -1.1, haul) + 0.3 * hand, 0.0, -0.15), fling * w)
+				_arm(arm_l, Vector3(lerpf(-0.6, -1.3, haul) - 0.3 * hand, 0.0, -0.35 * haul), fling * w)
+				# The hook lands far out on the floor ahead and is dragged home.
+				aim = Vector3(-0.3, lerpf(0.3, 0.75, haul), lerpf(3.1, 0.7, haul))
+				aim_w = fling * w
 				reel = (-6.0 * fling - 18.0 * haul) * w
 				glow += 4.0 * w
-	_hook.position = hook
-	_line.position = hook * 0.5
-	_line.scale = Vector3(1, 1, maxf(hook.length(), 0.01))
-	_line.rotation = Vector3(atan2(-hook.y, hook.z), 0.0, 0.0)
+	if aim_w > 0.0:
+		hook = hook.lerp(_hand_tf().affine_inverse() * aim, aim_w)
+	_set_hook(hook)
 	_drum_spin -= delta * reel
 	_drum.rotation.x = _drum_spin
 	_line_mat.emission_energy_multiplier = glow
+
+
+## The right hand's transform in body (model) space, from the joints posed
+## this frame (works outside the tree, no allocation).
+func _hand_tf() -> Transform3D:
+	return hips.transform * torso.transform * arm_r.transform * hand_r.transform
+
+
+## Puts the hook at `hook` (hand space) and stretches the line from the hand
+## to it, along any direction.
+func _set_hook(hook: Vector3) -> void:
+	_hook.position = hook
+	var reach := maxf(hook.length(), 0.01)
+	var dir := hook / reach
+	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.BACK
+	_line.transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(Vector3(1.0, 1.0, reach)), hook * 0.5)
+
+
+## Death: the hook slips from his hand and drops to the floor beside him,
+## the line going slack, while the drum spins free and pays out.
+func _death_extra(d: float) -> void:
+	var drop := ease01((d - 0.1) / 0.5)
+	# A floor point next to where he falls, carried into hand space through
+	# the fall itself so the hook lands on the ground, not in the air.
+	var floor_pt := Vector3(-0.55, 0.2, 0.5 + 0.3 * drop)
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	floor_pt = ground * floor_pt
+	var hand_world := transform * _hand_tf()
+	var rest := Vector3(0.0, -0.075, 0.24)
+	_set_hook(rest.lerp(hand_world.affine_inverse() * floor_pt, drop))
+	_drum.rotation.x = _drum_spin + 9.0 * ease01(d / 0.7)

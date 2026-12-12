@@ -91,6 +91,11 @@ func _pose(delta: float) -> void:
 	var spin_rate := -0.6 - (5.0 if looping else 0.0)
 	_dial.rotation.z = time * 3.0
 	_ticks.scale = Vector3.ONE
+	_ticks.visible = true
+	for gun in _guns:
+		gun.position = Vector3(0, -0.06, 0.04)
+		gun.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	_ghost.scale = Vector3.ONE
 	var tick_glow := 1.6 + (2.0 if looping else 0.0)
 	# Guns up: the right one aims on the attack; the left rides low.
 	arm_r.rotation = Vector3(-1.35 - windup_blend * 0.15 + attack_kick * 0.4, 0, -0.06)
@@ -178,3 +183,30 @@ func _pose(delta: float) -> void:
 	_ghost.position = Vector3(0, hips.position.y - hip_height, g_z)
 	_ghost.rotation.x = lerpf(_ghost.rotation.x, hips.rotation.x + torso.rotation.x, minf(delta * 6.0, 1.0))
 	_ghost.rotation.y = hips.rotation.y
+
+
+## Death: both pistols spin out of her hands, the clock halo flies apart
+## and winks out, and her afterimage is left standing where she was,
+## upright, slowly fading: the one moment that outlasts her.
+func _death_extra(d: float) -> void:
+	var slip := ease01((d - 0.1) / 0.4)
+	for i in _guns.size():
+		var s := 1.0 if i == 0 else -1.0
+		_guns[i].position = Vector3(0.12 * s * slip, -0.06 - 0.25 * slip, 0.04 + 0.2 * slip)
+		_guns[i].rotation = Vector3(PI * 0.5 + 2.4 * slip, 0.0, 1.2 * s * slip)
+	_ticks.scale = Vector3.ONE * (1.0 + 1.8 * ease01(d / 0.5))
+	_ticks.visible = d < 0.55
+	# Undo the fall on the afterimage so it stays standing on the floor.
+	# (The ground frame is the model's rest place: its spot and facing.)
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	_ghost.transform = transform.affine_inverse() * ground * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.3))
+	_ghost_mat.albedo_color.a = 0.32 * (1.0 - ease01((d - 0.3) / 0.6))
+
+
+func on_revive() -> void:
+	if not dying:
+		return
+	super.on_revive()
+	# The afterimage copies her lean a beat late: start it upright again.
+	_ghost.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.3))
+	_pose(0.0)

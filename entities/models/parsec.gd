@@ -54,6 +54,8 @@ func _pose(_delta: float) -> void:
 	arm_r.rotation.x -= windup_blend * 1.3 + attack_kick * 0.5
 	arm_l.rotation.x -= 0.6
 	_shield.rotation = Vector3(0.0, attack_kick * 0.3, 0.0)
+	_shield.position = Vector3(0.06, -0.05, 0.08)
+	_pack.rotation = Vector3.ZERO
 	if cast_pulse > 0.0:
 		f = maxf(f, _cast_pose())
 	f *= 0.85 + sin(time * 31.0) * 0.15
@@ -121,9 +123,24 @@ func _cast_pose() -> float:
 			hips.position.y += (3.2 * climb + 0.25 * launch - 0.3 * crouch) * w
 			torso.rotation.x += (0.45 * crouch - 0.15 * launch) * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, lerpf(-0.9, 0.15, launch), maxf(crouch, launch) * w)
-			leg_r.rotation.x = lerpf(leg_r.rotation.x, lerpf(0.5, 0.3, launch), maxf(crouch, launch) * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, lerpf(1.0, 0.3, launch), maxf(crouch, launch) * w)
 			_arm(arm_l, Vector3(lerpf(-0.4, -2.8, launch), 0.0, 0.15), maxf(crouch, launch) * w)
 			_arm(arm_r, Vector3(lerpf(0.5, 0.7, launch), 0.0, -0.25), maxf(crouch, launch) * w)
 			head.rotation.x -= 0.4 * launch * w
 			return (0.6 * crouch + 1.7 * launch) * w
 	return 0.0
+
+
+## Death: the jump pack coughs, the thrusters sputter in short bursts and
+## die, the pack slumps on its straps and the riot shield slides off his arm.
+func _death_extra(d: float) -> void:
+	var cough := 1.0 - ease01((d - 0.1) / 0.45)
+	var burst := cough > 0.02 and fmod(d * 11.0, 1.0) < 0.35
+	for j in _jets:
+		j.visible = burst
+		j.scale = Vector3(1.0, 0.25 + 0.6 * cough, 1.0)
+		j.position.y = -0.36 - 0.3 * (0.25 + 0.6 * cough)
+	_pack.rotation.x = -0.35 * ease01((d - 0.3) / 0.4)
+	var slide := ease01((d - 0.2) / 0.5)
+	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
+	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)

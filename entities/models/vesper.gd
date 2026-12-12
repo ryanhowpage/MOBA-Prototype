@@ -53,11 +53,12 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	# Kneel when still: left knee forward, right knee down.
+	# Kneel when still: left knee forward, right leg trailing back along the
+	# floor (swung far enough back that the foot stays above the ground).
 	var kneel := 1.0 - smoothstep(0.0, 1.5, gait_speed)
 	hips.position.y -= kneel * 0.38
 	leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.3, kneel)
-	leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.2, kneel)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.25, kneel)
 	torso.rotation.x = 0.1 + move_blend * 0.1 - attack_kick * 0.1
 	arm_l.rotation = Vector3(-1.4, -0.3, 0.1)
 	arm_r.rotation = Vector3(-0.9, 0.2, -0.1)
@@ -67,6 +68,8 @@ func _pose(_delta: float) -> void:
 	_bipod.rotation.x = -move_blend * 1.2
 	_charge_mat.emission_energy_multiplier = 0.8 + windup_blend * 4.0 + attack_kick * 3.0
 	_mine.position = Vector3(0.35, 0.04, 0.3)
+	_mine.rotation = Vector3.ZERO
+	_mine.scale = Vector3.ONE
 	var blink_rate := 1.2
 	if cast_pulse > 0.0:
 		blink_rate = _cast_pose(kneel)
@@ -105,7 +108,10 @@ func _cast_pose(kneel: float) -> float:
 			torso.rotation.z -= 0.2 * reach * w
 			head.rotation.x += 0.3 * reach * w
 			_arm(arm_l, Vector3(lerpf(-0.25, -0.9, flick), 0.0, lerpf(0.55, 0.15, flick)), reach * w)
-			_gun.rotation.x += 0.2 * reach * w
+			# Counter-pitch the cannon against the lean so the long barrel and
+			# its bipod stay level above the floor instead of dipping into it.
+			_gun.rotation.x -= 0.45 * reach * w
+			_gun.rotation.z += 0.2 * reach * w
 			_bipod.rotation.x = lerpf(_bipod.rotation.x, 0.0, w)
 			_mine.position = _mine.position.lerp(Vector3(0.3, 0.04, 1.6), flick * w)
 			return 8.0
@@ -113,7 +119,7 @@ func _cast_pose(kneel: float) -> float:
 			# Hair Trigger: pops up out of the kneel with the cannon snapped
 			# upright at port arms, bipod folded, the charge line strobing.
 			var pop := ease01(t / 0.1)
-			hips.position.y += 0.3 * kneel * pop * w
+			hips.position.y += 0.38 * kneel * pop * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.35, pop * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.25, pop * w)
 			torso.rotation.x -= 0.15 * pop * w
@@ -135,6 +141,7 @@ func _cast_pose(kneel: float) -> float:
 			var kick := fire * (1.0 - ease01((t - 0.18) / 0.2))
 			var tremor := sin(time * 45.0) * 0.025 * fire
 			hips.position.y -= 0.08 * up * w
+			leg_r.rotation.x += 0.2 * up * w
 			torso.rotation.x -= (0.3 * up * (1.0 - track) + 0.1 * kick) * w
 			head.rotation.x -= 0.6 * up * (1.0 - track) * w
 			_gun.rotation.x = lerpf(_gun.rotation.x, lerpf(-1.0, -0.15, track) - 0.25 * kick + tremor, up * w)
@@ -145,3 +152,18 @@ func _cast_pose(kneel: float) -> float:
 			_charge_mat.emission_energy_multiplier += (6.0 + 6.0 * kick) * up * w
 			return 5.0
 	return 1.2
+
+
+## Death: the cannon rolls off her shoulder with its bipod kicked open, and
+## the mine stays put on the floor where it lay, blinking faster and faster
+## until it goes dark.
+func _death_extra(d: float) -> void:
+	var slip := ease01((d - 0.15) / 0.45)
+	_gun.rotation.z += 0.9 * slip
+	_gun.position.x -= 0.22 * slip
+	_bipod.rotation.x = lerpf(_bipod.rotation.x, 1.0, slip)
+	# Undo the fall on the mine so it stays on the floor.
+	# (The ground frame is the model's rest place: its spot and facing.)
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	_mine.transform = transform.affine_inverse() * ground * Transform3D(Basis.IDENTITY, Vector3(0.35, 0.04, 0.3))
+	_mine.visible = d < 0.85 and fmod(d * (4.0 + 20.0 * d), 1.0) < 0.5
