@@ -101,7 +101,7 @@ func _cast_pose() -> float:
 			_blade_r.rotation.x = 1.45 * w
 			_blade_l.rotation.x = 1.35 * w
 			torso.rotation.x += 0.18 * cut * w
-			hips.position.y -= 0.05 * w
+			hips.position.y -= (0.05 * w) * (1.0 - move_blend)
 			leg_l.rotation.x -= 0.3 * w
 			leg_r.rotation.x += 0.2 * w
 			_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.3 * sin(t * 20.0), w)
@@ -117,7 +117,7 @@ func _cast_pose() -> float:
 			torso.rotation.y -= 0.2 * snap * w
 			leg_r.rotation.x += 0.3 * snap * w
 			leg_l.rotation.x -= 0.15 * snap * w
-			hips.position.y -= 0.05 * snap * w
+			hips.position.y -= (0.05 * snap * w) * (1.0 - move_blend)
 			_yoke.rotation.z = lerpf(_yoke.rotation.z, -0.35, snap * w)
 			return 3.0 * w
 		"E":
@@ -127,7 +127,7 @@ func _cast_pose() -> float:
 			var go := ease01(t / 0.1)
 			torso.rotation.x += 0.7 * go * w
 			head.rotation.x -= 0.5 * go * w
-			hips.position.y -= 0.05 * go * w
+			hips.position.y -= (0.05 * go * w) * (1.0 - move_blend)
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.3, go * w)
 			leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.1, go * w)
 			_arm(arm_r, Vector3(-1.6, 0.0, 0.0), go * w)

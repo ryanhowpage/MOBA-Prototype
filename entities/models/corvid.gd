@@ -107,7 +107,7 @@ func _pose(_delta: float) -> void:
 			# Reform: curled tight into a crouch, arms wrapped in, head down,
 			# the shells snapping back flat against her.
 			var curl := ease01(t / 0.08)
-			hips.position.y -= 0.05 * curl * w
+			hips.position.y -= (0.05 * curl * w) * (1.0 - move_blend)
 			torso.rotation.x += 0.65 * curl * w
 			head.rotation.x += 0.4 * curl * w
 			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, curl * w)
@@ -123,7 +123,7 @@ func _pose(_delta: float) -> void:
 			# back through the turned body; blades at full length, the shells
 			# lifted off in a cloud and every eye blazing.
 			var strike := ease01(t / 0.1)
-			hips.position.y -= 0.05 * strike * w
+			hips.position.y -= (0.05 * strike * w) * (1.0 - move_blend)
 			hips.rotation.y += 0.3 * strike * w
 			torso.rotation.y += 1.0 * strike * w
 			torso.rotation.x += 0.15 * strike * w
