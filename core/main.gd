@@ -387,6 +387,8 @@ func _new_bot(champ, slot: int) -> BotAI:
 	var route := _bot_route(champ.team, slot)
 	var ai: BotAI = JungleAI.new() if route == MatchSetup.LANE_JUNGLE else BotAI.new()
 	ai.champ = champ
+	var size := _map_size if _map_size > 0 else _team_size()
+	ai.stagger_decisions(slot * Game.team_count + champ.team, size * Game.team_count)
 	ai.hold_z = BOT_HOLD_Z[slot % BOT_HOLD_Z.size()]
 	ai.lane = _bot_lane(champ.team, slot)
 	return ai
