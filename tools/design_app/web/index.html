@@ -58,6 +58,7 @@ const toggle = document.querySelector('#toggle');
 const frames = new Map(), stale = new Set();
 const narrow = matchMedia('(max-width:820px)');
 let visible;
+function readSetting(k) { try { return localStorage.getItem(k); } catch { return null; } }
 
 function setCollapsed(on) {
   document.body.classList.toggle('collapsed', on);
@@ -65,12 +66,17 @@ function setCollapsed(on) {
   try { localStorage.setItem('web-shell-collapsed', on ? '1' : '0'); } catch {}
 }
 toggle.onclick = () => setCollapsed(!document.body.classList.contains('collapsed'));
-setCollapsed(narrow.matches || localStorage.getItem('web-shell-collapsed') === '1');
+setCollapsed(narrow.matches || readSetting('web-shell-collapsed') === '1');
 
 function refreshFrame(frame) {
-  const location = frame.contentWindow.location;
-  if (location.href === 'about:blank') frame.src = frame.src;
-  else location.reload();
+  try {
+    const location = frame.contentWindow.location;
+    if (location.href === 'about:blank') frame.src = frame.getAttribute('src');
+    else location.reload();
+  } catch {
+    // Error page or other origin: load the tab's own address again.
+    frame.src = frame.getAttribute('src');
+  }
 }
 function openTab(button) {
   let frame = frames.get(button);
@@ -99,17 +105,37 @@ for (const t of TABS) {
   button.onclick = () => openTab(button);
   nav.append(button);
 }
-const saved = localStorage.getItem('web-shell-tab');
+const saved = readSetting('web-shell-tab');
 openTab(Array.from(nav.children).find(b => b.dataset.path === saved) || nav.firstElementChild);
 
 function stamp(m) {
   const at = new Date(m.built_at);
   return m.commit.slice(0, 8) + ' at ' + at.toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
 }
-function ask(message) {
+let installing = null;
+function install() {
+  // (Re)registers the worker and waits until it controls this page. A failed first
+  // install (offline, mid-publish) rejects here instead of hanging, and the next
+  // Sync tries again.
+  if (!('serviceWorker' in navigator)) return Promise.reject(new Error('This browser cannot keep an offline copy.'));
+  if (navigator.serviceWorker.controller) return Promise.resolve();
+  if (installing) return installing;
+  installing = navigator.serviceWorker.register('sw.js').then(reg => new Promise((resolve, reject) => {
+    if (navigator.serviceWorker.controller) return resolve();
+    navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true});
+    const worker = reg.installing || reg.waiting;
+    if (!worker) return reg.active ? resolve() : reject(new Error('Offline copy did not install. Press Sync to try again.'));
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'redundant') reject(new Error('Could not download the tools (offline or DEV still publishing). Press Sync to try again.'));
+    });
+  })).finally(() => { installing = null; });
+  return installing;
+}
+async function ask(message) {
+  await install();
+  const worker = navigator.serviceWorker.controller;
+  if (!worker) throw new Error('Offline copy is still installing. Try again in a moment.');
   return new Promise((resolve, reject) => {
-    const worker = navigator.serviceWorker && navigator.serviceWorker.controller;
-    if (!worker) return reject(new Error('Offline cache is still installing. Try again in a moment.'));
     const channel = new MessageChannel();
     channel.port1.onmessage = e => e.data.ok ? resolve(e.data.result) : reject(new Error(e.data.error));
     worker.postMessage(message, [channel.port2]);
@@ -129,21 +155,14 @@ async function syncPages(manual) {
     }
   } catch (error) {
     let copy = null;
-    try { copy = await ask('status'); } catch {}
+    if (navigator.serviceWorker?.controller) { try { copy = await ask('status'); } catch {} }
     statusLine.textContent = (navigator.onLine === false ? 'Offline' : error.message.replace(/\.$/, '')) +
       (copy ? '. Showing copy from DEV ' + stamp(copy) + '.' : '');
   } finally { syncButton.disabled = false; }
 }
 syncButton.onclick = () => syncPages(true);
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-    if (navigator.serviceWorker.controller) syncPages(false);
-    else navigator.serviceWorker.addEventListener('controllerchange', () => syncPages(false), {once: true});
-  }, error => { statusLine.textContent = 'Offline cache unavailable: ' + error.message; });
-} else {
-  statusLine.textContent = 'This browser cannot keep an offline copy.';
-}
+syncPages(false);
 </script>
 </body>
 </html>

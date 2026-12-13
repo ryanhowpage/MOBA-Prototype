@@ -23,7 +23,14 @@ async function cachedManifest(cache) {
   try { return response ? await response.json() : null; } catch { return null; }
 }
 
-async function sync() {
+let running = null;
+// One sync at a time: install and Sync presses share the same run.
+function sync() {
+  if (!running) running = syncOnce().finally(() => { running = null; });
+  return running;
+}
+
+async function syncOnce() {
   const cache = await caches.open(CACHE);
   const response = await fetch(new URL('manifest.json', scope), {cache: 'no-store'});
   if (!response.ok) throw new Error('Manifest HTTP ' + response.status);
