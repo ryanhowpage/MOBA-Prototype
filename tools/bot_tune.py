@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import random
 import re
+import shutil
 import statistics
 import subprocess
 from tempfile import NamedTemporaryFile
@@ -52,9 +53,11 @@ def score(game, side, w):
         return counts[side] - counts[enemy]
 
     winner = game["winner"]
-    total = (0 if winner < 0 else 1 if winner == side else -1) * w["win"]
-    total += w["kills"] * diff(game["kills"])
+    total = w["kills"] * diff(game["kills"])
     total -= w["structures"] * diff(game["structures_lost"])
+    if winner < 0:
+        return total
+    total += (1 if winner == side else -1) * w["win"]
     total += w["outnumbered"] * diff(game["deaths_outnumbered_by_team"])
     for cause in ("tower", "minion", "monster", "voyager"):
         total += w[cause] * diff(game["deaths_by"][cause])
@@ -89,6 +92,7 @@ class Games:
                         f.truncate(start)
                         break
                     row = json.loads(line)
+                    row["score"] = score(row["game"], row["side"], self.weights)
                     self.cache[row["candidate"], row["seed"], row["side"]] = row
 
     def play(self, values, seeds):
@@ -295,13 +299,47 @@ def nightly(args, started, settings, current, best, games, rounds, promoted, not
             temp.unlink(missing_ok=True)
 
 
+def save_checkpoint(path, settings, completed, best, rng, stage, promoted, promoted_round):
+    state = dict(settings=settings, completed=completed, best=best, rng=rng.getstate(),
+                 stage=stage, promoted=promoted, promoted_round=promoted_round)
+    with NamedTemporaryFile(mode="w", encoding="utf8", dir=path.parent, delete=False) as f:
+        json.dump(state, f)
+    Path(f.name).replace(path)
+
+
+def load_checkpoint(args, settings):
+    source = args.resume or args.out
+    checkpoint = source / "checkpoint.json"
+    if not checkpoint.is_file():
+        if args.resume:
+            raise ValueError(f"No tuner checkpoint in {source}. Start a new run without --resume.")
+        return None
+    state = json.loads(checkpoint.read_text(encoding="utf8"))
+    for key, value in settings.items():
+        if state["settings"].get(key) != value:
+            raise ValueError(f"Cannot resume: {key} changed. Start a new output directory.")
+    if args.resume and source.resolve() != args.out.resolve():
+        files = ("experiment.json", "games.jsonl", "checkpoint.json")
+        if any((args.out / name).exists() for name in (*files, "best.tres-patch.txt", "nightly.json")):
+            raise ValueError("Resume destination already contains tuner data. Choose a fresh --out.")
+        # A brand-new checkpoint may precede the first game log.
+        for name in files:
+            if name != "games.jsonl" or (source / name).exists():
+                shutil.copyfile(source / name, args.out / name)
+    return state
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--godot", default="godot")
     p.add_argument("--jobs", type=int, default=3)
     p.add_argument("--hours", type=float, default=8)
     p.add_argument("--rounds", type=int)
-    p.add_argument("--minutes", type=float, default=35)
+    p.add_argument("--minutes", type=float, default=28)
+    p.add_argument("--candidates", type=int, default=4)
+    p.add_argument("--train-seeds", type=int, default=6)
+    p.add_argument("--validate-every", type=int, default=1)
+    p.add_argument("--resume", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--publish-dir", type=Path, help="Publish a dated copy of nightly.json here")
     args = p.parse_args()
@@ -313,11 +351,24 @@ def main():
     started = datetime.now().astimezone()
     if not all(map(math.isfinite, (args.hours, args.minutes))) or min(args.jobs, args.hours, args.minutes) <= 0 or (args.rounds is not None and args.rounds < 1):
         p.error("Budgets and job count must be positive.")
+    if args.candidates < 1 or args.train_seeds < 3 or args.validate_every < 1:
+        p.error("Use at least three training seeds, one candidate and a positive validation interval.")
     args.feature, args.timeout = "", 1800
     args.out.mkdir(parents=True, exist_ok=True)
     space = json.loads(Path(__file__).with_name("bot_tune_space.json").read_text())
     current = baseline(space["settings"])
-    games = Games(args, space, current)
+    def fingerprint(path):
+        # Git checkouts may use CRLF on one PC and LF on another.
+        return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+    settings = {"bot_tuning.tres": fingerprint(Path("data/bot_tuning.tres")),
+                "bot_tune_space.json": fingerprint(Path(__file__).with_name("bot_tune_space.json")),
+                "minutes": args.minutes, "baseline": current, "train_seeds": args.train_seeds}
+    try:
+        state = load_checkpoint(args, settings)
+        games = Games(args, space, current)
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
     games.progress = SimProgress("tuner", f"bot tuner -> {args.out.name}", jobs=args.jobs,
                                  deadline_hours=args.hours,
                                  settings={"hours": args.hours, "rounds": args.rounds, "minutes": args.minutes})
@@ -333,27 +384,38 @@ def main():
     previous_digest = args.out / "nightly.json"
     previous = json.loads(previous_digest.read_text()) if previous_digest.exists() else {}
     promoted_round = previous.get("promoted_at_round") if previous.get("promoted_values") == promoted else None
+    if state:
+        completed, best, stage = state["completed"], state["best"], state["stage"]
+        version, internal, gaussian = state["rng"]
+        rng.setstate((version, tuple(internal), gaussian))
+        promoted, promoted_round = state["promoted"], state["promoted_round"]
+        patch.write_text("".join(f"{k} = {json.dumps(v)}\n" for k, v in (promoted or {}).items()))
+    checkpoint = args.out / "checkpoint.json"
+    save_checkpoint(checkpoint, settings, completed, best, rng, stage, promoted, promoted_round)
+    train_seeds = range(1, 1 + args.train_seeds)
     notes = []
     try:
         start_played, start_errors = games.played, len(games.errors)
-        rows = games.play(best, range(1, 5))
+        rows = games.play(best, train_seeds)
         report(args.out, current, best, rows, stage, games, promoted, promoted_round)
-        n = 0
-        while args.rounds is None or n < args.rounds:
+        n = completed
+        last_round = completed + args.rounds if args.rounds is not None else None
+        while last_round is None or n < last_round:
             n += 1
-            games.progress.set(round=n, rounds=args.rounds, stage=stage)
-            if n > 1 and len(rows) < 8:
-                rows = games.play(best, range(1, 5))
-            candidates = [mutate(best, space["settings"], rng) for _ in range(6)]
+            games.progress.set(round=n, rounds=last_round, stage=stage)
+            if n > 1 and len(rows) < 2 * args.train_seeds:
+                rows = games.play(best, train_seeds)
+            candidates = [mutate(best, space["settings"], rng) for _ in range(args.candidates)]
             leader, leader_rows = best, rows
             for candidate in candidates:
-                result = games.play(candidate, range(1, 5))
+                result = games.play(candidate, train_seeds)
                 delta = paired_deltas(result, leader_rows)
                 if len(delta) >= 3 and statistics.mean(delta) > 0:
                     leader, leader_rows = candidate, result
             test = control = None
-            if n % 3 == 0:
-                seeds = range(1000 + n * 6, 1006 + n * 6)
+            if n % args.validate_every == 0:
+                first = max(1000, args.train_seeds + 1) + n * 6
+                seeds = range(first, first + 6)
                 test = games.play(leader, seeds)
                 control = games.play(current, seeds)
             if error_limit_exceeded(games, start_played, start_errors):
@@ -383,6 +445,7 @@ def main():
                 matched = [row for seed, pair in complete_pairs(test).items() if seed in valid_control for row in pair]
                 report(args.out, current, best, matched, stage, games, promoted, promoted_round)
             completed = n
+            save_checkpoint(checkpoint, settings, completed, best, rng, stage, promoted, promoted_round)
             start_played, start_errors = games.played, len(games.errors)
     except TimeoutError:
         notes.append("Time budget reached.")

@@ -288,6 +288,28 @@ func _test_integrity() -> void:
 		var flags: Dictionary = summary.seats[0].findings
 		_check(flags.get("apm_burst", {}).get("count") == 1 and flags.get("fast_target", {}).get("count") == 1 and flags.get("fogged_target", {}).get("count") == 1, "burst, reaction and fog evidence counted independently")
 		_check(summary.seats[1].findings.is_empty(), "unknown target visibility supplies no reaction or fog evidence")
+	# The event copy uses the actual scored filename, independent of the replay stem.
+	var server := _selection_server(0)
+	server.comp.results_dir = root.path_join("results")
+	server.comp.event_match = "cup:S1R1A"
+	server._seats[0][0] = 11
+	server._peers[11] = {"name": "Test Ref Seat", "ready": true}
+	server._orders = PlayerOrderLog.new()
+	var header := {"protocol": DedicatedServer.PROTOCOL_VERSION, "map": "delta", "started_at": "test"}
+	var replay_path := root.path_join("event.rrep")
+	_check(server._orders.open(replay_path, header, server.comp.event_match), "event order log opens")
+	server._orders.record(11, 0, 0, "attack", {"target_id":7}, 123.4, false)
+	var result := server.comp.write_result({"event_match":server.comp.event_match})
+	server._finish_order_log(result)
+	var copy_path := server.comp.results_dir.path_join("integrity_" + result.get_file())
+	var copied = JSON.parse_string(FileAccess.get_file_as_string(copy_path))
+	_check(copied is Dictionary and copied.event_match == server.comp.event_match and copied.seats[0].player == "Test Ref Seat" and copied.seats[0].findings.fogged_target.count == 1, "server copies a named seat report beside its exact result")
+	_check(not FileAccess.get_file_as_string(result).contains("Test Ref Seat") and not FileAccess.get_file_as_string(root.path_join("event.integrity.json")).contains("Test Ref Seat"), "private seat names stay outside result and replay sidecar")
+	if "--emit-test-integrity" in OS.get_cmdline_user_args():
+		print("TEST_INTEGRITY ", JSON.stringify({"game":result.get_file(), "file":copy_path.get_file(), "report":copied}))
+	for path in [copy_path, result, server.comp.results_dir, root.path_join("event.orders.jsonl"), root.path_join("event.integrity.json")]:
+		DirAccess.remove_absolute(path)
+	server.free()
 	for path in [report_path, log_path, data_path, root]:
 		DirAccess.remove_absolute(path)
 

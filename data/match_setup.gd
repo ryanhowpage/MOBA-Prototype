@@ -45,6 +45,16 @@ static func default_map(size: int) -> String:
 	return MAP_PRIME if size >= THREE_LANE_SIZE else MAP_SPIRE
 
 
+## Single player (two teams): the map for `size` per team when the player
+## picked map `picked` in the menu or on Voyager select. Only The Spire
+## overrides the size default, so a 5v5 can play the single lane too;
+## anything else ("" included) is default_map(size).
+static func two_team_map(size: int, picked := "") -> String:
+	if picked == MAP_SPIRE and size <= max_size_on(MAP_SPIRE):
+		return MAP_SPIRE
+	return default_map(size)
+
+
 ## `id` if it names a map, otherwise the default map for `size`.
 static func checked_map(id: String, size: int) -> String:
 	return id if id in MAPS else default_map(size)

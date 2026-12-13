@@ -1,6 +1,6 @@
 # Relay Accounts
 
-Relay Accounts exchanges Discord identity for a Relay session. The launcher opens a browser for sign-in and completes the exchange through its own loopback listener. The game receives a one-day RS256 JWT. The service keeps Discord's identifier, username, global name and avatar hash. It requests only the `identify` scope and discards the provider tokens after fetching the profile.
+Relay Accounts exchanges Discord identity for a Relay session. The launcher opens a browser for sign-in and completes the exchange through its own loopback listener. The game receives a one-day RS256 JWT. The service keeps Discord's identifier, username, global name and avatar hash. It requests `identify guilds.members.read` to check the configured Discord role. It keeps the refresh token encrypted with the state directory’s discord-token.key. Back up this key alongside the database.
 
 ## Local development
 

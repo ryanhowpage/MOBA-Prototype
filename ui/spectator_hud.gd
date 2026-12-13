@@ -146,6 +146,7 @@ func _process(delta: float) -> void:
 	var can_rewind := net != null and _post_game == null and RefereeReplay.eligible(net.lobby, net.spectating, net.replaying)
 	if can_rewind and _instant_replay == null:
 		_instant_replay = RefereeReplay.new()
+		_instant_replay.net = net
 		add_child(_instant_replay)
 	elif not can_rewind and _instant_replay != null:
 		_instant_replay.hide()
@@ -183,7 +184,8 @@ func _process(delta: float) -> void:
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	if _graph.visible:
 		_graph.queue_redraw()
-	_scores.visible = not (get_viewport().gui_get_focus_owner() is LineEdit) \
+	_scores.visible = not get_tree().has_group(&"referee_match_replay") \
+		and not (get_viewport().gui_get_focus_owner() is LineEdit) \
 		and InputMap.has_action("spectate_scoreboard") and Input.is_action_pressed("spectate_scoreboard")
 	if _post_game != null:
 		_post_game.visible = not _scores.is_visible_in_tree()
@@ -193,6 +195,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not ((event is InputEventKey or event is InputEventMouseButton) and event.pressed and not event.is_echo()):
 		return
 	if get_viewport().gui_get_focus_owner() is LineEdit:
+		return
+	# The Full Match Replay overlay covers the live view: its keys stay out of it.
+	if get_tree().has_group(&"referee_match_replay"):
 		return
 	for i in Keybinds.SPECTATE_FOLLOW.size():
 		if Keybinds.pressed(event, Keybinds.SPECTATE_FOLLOW[i]):
@@ -263,6 +268,7 @@ func _place_stream() -> void:
 	_follow_panel.offset_bottom = push + FOLLOW_SIZE.y
 	if _instant_replay != null:
 		_instant_replay.replay_button.position.y = _follow_panel.offset_bottom + 8
+		_instant_replay.full_button.position = _instant_replay.replay_button.position + Vector2(0, _instant_replay.replay_button.size.y + 4)
 	_feed.offset_top = push
 	_feed.offset_bottom = push + 170
 	_graph.offset_top = push + 180
@@ -452,6 +458,8 @@ func _voyagers() -> Array:
 
 
 func _panning() -> bool:
+	if get_tree().has_group(&"referee_match_replay"):
+		return false
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
 	for action in ["spectate_pan_up", "spectate_pan_down", "spectate_pan_left", "spectate_pan_right"]:

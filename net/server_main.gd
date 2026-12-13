@@ -28,8 +28,10 @@ func _boot() -> void:
 		# longer than that on the 1-vCPU DEV server, so every new build was
 		# rolled back to the old one. Nobody can be seated during the warm-up:
 		# connections wait in the socket until the first frame after it.
-		if net.start_server() != OK:
-			get_tree().quit(1)
+		var result := net.start_server()
+		if result != OK:
+			# A capped extra is intentionally idle. Avoid Restart=on-failure.
+			get_tree().quit(0 if result == ERR_SKIP else 1)
 			return
 		_warm_up_maps()
 		net.restart_idle_clock()

@@ -558,7 +558,7 @@ func _single_player_button() -> Button:
 	_single_map.add_theme_font_size_override("font_size", 20)
 	_single_map.add_theme_constant_override("v_separation", 14)
 	for id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
-		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 4v4"}[id]
+		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 5v5"}[id]
 		_single_map.add_radio_check_item("%s (%s)" % [MatchSetup.map_title(id), label])
 		_single_map.set_item_metadata(_single_map.item_count - 1, id)
 	_single_map.index_pressed.connect(_on_single_map_picked)
@@ -650,8 +650,9 @@ func _on_three_teams() -> void:
 
 
 ## Opens champion select for map `id` (a MatchSetup.MAP_* id). Relay Prime
-## opens at 5v5; The Spire at your last small size (3v3 the first time); the
-## size buttons on champion select still change it.
+## opens at 5v5; The Spire at your last Spire size (3v3 the first time, or
+## after a 5v5 on Relay Prime); the size buttons on champion select still
+## change it.
 func _open_offline(id: String) -> void:
 	Game.picked_spire_lineup = []
 	var setup: MatchSetup = SETUP
@@ -660,9 +661,10 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(MatchSetup.THREE_LANE_SIZE, setup.max_team_size())
 	elif id == MatchSetup.MAP_SPIRE:
 		var small := Game.picked_team_size
-		if small < 1 or small >= MatchSetup.THREE_LANE_SIZE:
+		if small < 1 or (small >= MatchSetup.THREE_LANE_SIZE and Game.picked_map != MatchSetup.MAP_SPIRE):
 			small = 3
 		Game.picked_team_size = mini(small, setup.max_team_size())
+	Game.picked_map = id if id != MatchSetup.MAP_DELTA else ""
 	Game.picked_champion = null
 	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select", show_load_error)
 
