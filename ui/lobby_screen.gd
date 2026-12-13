@@ -1482,7 +1482,7 @@ func _draw_loadout_summary(drafting: bool) -> void:
 				lineup.append(pick)
 				if i == net.lobby.get("seat", -1):
 					selected = pick
-		if _lobby_size() == 5 and selected != null:
+		if _lobby_map() == MatchSetup.MAP_PRIME and _lobby_size() == 5 and selected != null:
 			var relics := Relics.default_loadout(selected.champion_class)
 			lines.append("Relics: " + ", ".join(relics.map(func(r): return r.display_name)))
 		var bonds := Synergies.bonds_for(lineup)

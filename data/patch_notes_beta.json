@@ -2,17 +2,23 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
+			"Design Tools keeps the previous offline pages together if an iPad sync fails.",
+			"Design Tools keeps the previous tab visible until the next tab finishes loading.",
+			"On the Release Board, a second touch can no longer move or scrap a Voyager held by another finger.",
+			"Design tools: Review ignores missing fields in searches and updates filtered results when you change a verdict. Item Rework shows adaptive relic bonuses in NRG and KIN and finds them by either stat. Voyager Rework uses KIN, NRG, K.Res and E.Res labels.",
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",
 			"Balance: Orrery's Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%).",
 			"Balance: The Spire: Voyagers start with 900 gold (was 600).",
 			"Balance: Minions attack 25% slower: melee 0.94 attacks per second (was 1.25), caster 0.50 (was 0.67), cannon 0.53 (was 0.70). Super and Reinforced Wave minions are slower too.",
+			"The Spire: The online draft no longer lists unavailable relics. Completing a bot draft now frees the hidden bot controls. Play Vs Bots now shows Voyager Select while loading.",
 			"The Spire: Play Vs Bots now goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now.",
 			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",
 			"Servers: LIVE and DEV now enforce one match per box after automatic updates, even if an empty extra lobby remains.",
 			"Loading now warms up Jammer capture smoke and sparks. Bot reports keep purchases in order through the final tick. Design Tools Review uses title case for controls and finds Voyagers by either class. Updated Voyager panel wording.",
 			"Design tools: Opening a tool for the first time no longer flashes a blank page. The current tool stays on screen until the new one has loaded, in the Windows app and the iPad web app.",
+			"Bot tuning now resumes unfinished validation games when time runs out before a round can finish.",
 			"Space returns to free camera after closing referee controls. Match Replay keeps live camera controls separate and tells referees when a recording is unavailable.",
 			"Rail Strike now damages enemy Bivouac domes it overlaps, like every other strike.",
 			"Payload's Laser Designator strike no longer wastes itself on a target that leaps away (Summit's Peak Drop, Drogue's Drop, Parsec Jump): it waits and hits the target where it lands."

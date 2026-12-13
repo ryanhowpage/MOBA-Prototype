@@ -109,6 +109,10 @@ class Games:
             flags = [f"--tune-team={side}:{k}={json.dumps(v)}" for k, v in values.items()
                      if v != self.current[k]]
             game = run_one(args, seed, bool(side), ["--team-metrics", *flags])
+            # Restore the timeout type so the deadline check can distinguish
+            # budget expiry from the per-game limit, even on the final job.
+            if game.get("error") == "timeout":
+                raise TimeoutError(game["error"])
             if "error" in game:
                 raise RuntimeError(game["error"])
             return dict(candidate=ident, values=values, seed=seed, side=side,

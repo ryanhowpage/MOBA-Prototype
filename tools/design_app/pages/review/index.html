@@ -140,7 +140,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const fmt=v=>v===null||v===undefined?'none':typeof v==='number'?String(+v.toFixed(3)):String(v);
 const pct=(w,d)=>d?Math.round(1000*w/d)/10:null;
 const TOK=[['attack_damage','KIN'],['ability_power','NRG'],['ad_ratio','KIN ratio'],['ap_ratio','NRG ratio'],['ad_per_level','KIN per level'],['energy_resist','E.Res'],['flat_armor_pen','flat kinetic pen'],['armor_pen','kinetic pen'],['armor','K.Res'],['max_hp','health'],['hp_','health '],['_pct',' %'],['_',' ']];
-const STATN={max_hp:'Health',hp_per_level:'Health per level',hp_regen:'Health regen',hp_regen_per_level:'Health regen per level',max_mana:'Mana',mana_per_level:'Mana per level',mana_regen:'Mana regen',mana_regen_per_level:'Mana regen per level',attack_damage:'KIN',ad_per_level:'KIN per level',attack_speed:'Attack speed',attack_speed_per_level:'Attack speed per level',attack_range:'Attack range',armor:'K.Res',armor_per_level:'K.Res per level',energy_resist:'E.Res',energy_resist_per_level:'E.Res per level',move_speed:'Move speed',crit_chance:'Crit chance'};
+const STATN={adaptive:'Adaptive (NRG or 0.6x KIN)',max_hp:'Health',hp_per_level:'Health per level',hp_regen:'Health regen',hp_regen_per_level:'Health regen per level',max_mana:'Mana',mana_per_level:'Mana per level',mana_regen:'Mana regen',mana_regen_per_level:'Mana regen per level',attack_damage:'KIN',ad_per_level:'KIN per level',attack_speed:'Attack speed',attack_speed_per_level:'Attack speed per level',attack_range:'Attack range',armor:'K.Res',armor_per_level:'K.Res per level',energy_resist:'E.Res',energy_resist_per_level:'E.Res per level',move_speed:'Move speed',crit_chance:'Crit chance'};
 const lab=k=>{if(STATN[k])return STATN[k];let s=k;for(const[a,b]of TOK)s=s.split(a).join(b);s=s.trim();return s.charAt(0).toUpperCase()+s.slice(1)};
 const st=t=>document.getElementById('status').textContent=t;
 // ---------- two tabs share one store; doc id = "v_<id>" or "i_<id>" ----------
@@ -258,7 +258,7 @@ function refreshAll(force){for(const m of ['v','i'])T[m].rows.forEach(r=>rerende
 list.addEventListener('change',ev=>{const c=ev.target.closest('details.card');if(!c)return;const m=c.dataset.m,id=c.dataset.id,r=T[m].by[id],k0=ekey(m,r),e=getE(k0);
   const f=ev.target.closest('.f');if(f&&ev.target.tagName==='INPUT'){const p=f.dataset.p,v=ev.target.value===''?undefined:+ev.target.value;if(v===undefined||v===curVal(m,r,p))delete e.f[p];else e.f[p]=v;save(k0);c.querySelector('summary').innerHTML=summary(m,r);
     const tmp=document.createElement('div');tmp.innerHTML=field(m,r,p,curVal(m,r,p));const nf=tmp.firstChild;f.className=nf.className;f.querySelectorAll('.now,.pc').forEach(x=>x.remove());nf.querySelectorAll('.now,.pc').forEach(x=>f.appendChild(x));return}
-  const k=ev.target.dataset.k;if(k){e[k]=ev.target.value;save(k0);c.querySelector('summary').innerHTML=summary(m,r)}});
+  const k=ev.target.dataset.k;if(k){e[k]=ev.target.value;save(k0);c.querySelector('summary').innerHTML=summary(m,r);if(k==='verdict')applyF()}});
 list.addEventListener('input',ev=>{if(ev.target.dataset.k==='notes'){const c=ev.target.closest('details.card');const m=c.dataset.m,r=T[m].by[c.dataset.id];getE(ekey(m,r)).notes=ev.target.value;save(ekey(m,r))}});
 list.addEventListener('click',ev=>{const th=ev.target.closest('table.mini th');if(!th)return;const tb=th.closest('table').tBodies[0];const i=+th.dataset.i;const dir=th.dataset.d==='1'?-1:1;th.dataset.d=dir===1?'1':'0';
   [...tb.rows].sort((a,b)=>{const x=a.cells[i].textContent,y=b.cells[i].textContent;const nx=parseFloat(x),ny=parseFloat(y);return (isNaN(nx)?x.localeCompare(y):nx-ny)*dir}).forEach(r=>tb.appendChild(r))});
@@ -271,7 +271,7 @@ function applyF(){const q=document.getElementById('q').value.toLowerCase(),oc=do
   const sel=[...fbox.querySelectorAll('select[data-f]')].map(s=>[s.dataset.f,s.value]).filter(x=>x[1]);
   t.cards.forEach(c=>{const r=t.by[c.dataset.id];const e=E[ekey(m,r)]||{};const s=simOf(m,r);const p=s?pct(s.w,s.d):null;
     const band=p===null||!s.d?'none':p<45?'lo':p>55?'hi':'mid';
-    let ok=(!q||JSON.stringify([r.name,r.title,r.cls,r.cls2,r.fac,r.tier,(r.ab||[]).map(a=>a.name),r.pas&&r.pas.name,r.n&&Object.keys(r.n).map(lab)]).toLowerCase().includes(q))
+    let ok=(!q||[r.name,r.title,r.cls,r.cls2,r.fac,r.tier,(r.ab||[]).map(a=>a.name),r.pas&&r.pas.name,r.n&&Object.keys(r.n).map(lab),r.rs&&Object.keys(r.rs).map(lab)].flat().some(value=>typeof value==='string'&&value.toLowerCase().includes(q)))
     &&(!oc||r.new||Object.keys(r.chg||{}).length)&&(!oe||edCount(m,r))&&sel.every(([k,v])=>{const x=k==='cls'?[r.cls,r.cls2]:r[k];return Array.isArray(x)?x.includes(v):x===v})
     &&(!vs.value||(vs.value==='None Yet'?!e.verdict:e.verdict===vs.value))&&(!wb.value||wb.value===band);c.hidden=!ok;if(ok)n++});
   const sh=document.getElementById('shown');if(sh)sh.textContent=n;wtRender(m)}
