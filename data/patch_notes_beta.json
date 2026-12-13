@@ -21,6 +21,7 @@
 			"Servers: LIVE and DEV now enforce one match per box after automatic updates, even if an empty extra lobby remains.",
 			"Loading now warms up Jammer capture smoke and sparks. Bot reports keep purchases in order through the final tick. Design Tools Review uses title case for controls and finds Voyagers by either class. Updated Voyager panel wording.",
 			"Design tools: Opening a tool for the first time no longer flashes a blank page. The current tool stays on screen until the new one has loaded, in the Windows app and the iPad web app.",
+			"Systems: Fixed a stutter when Voyagers find a route around walls.",
 			"Bot tuning now resumes unfinished validation games when time runs out before a round can finish.",
 			"Space returns to free camera after closing referee controls. Match Replay keeps live camera controls separate and tells referees when a recording is unavailable.",
 			"Rail Strike now damages enemy Bivouac domes it overlaps, like every other strike.",
