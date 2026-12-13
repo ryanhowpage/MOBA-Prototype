@@ -32,9 +32,9 @@ func _start() -> void:
 	get_tree().root.size = old_size
 	print("\n== Title Case")
 	for pair in [["%s killed %s", "%s Killed %s"], ["%s tower destroyed by %s", "%s Tower Destroyed by %s"],
-			["Relay gate: time ran out, nobody won", "Relay Gate: Time Ran Out, Nobody Won"],
-			["%s killed the Relay Leviathan: relics for everyone who fought, +%d gold each", "%s Killed the Relay Leviathan: Relics for Everyone Who Fought, +%d Gold Each"],
-			["%s won the Leviathan siege: stronger waves and +%d%% structure damage for %d s", "%s Won the Leviathan Siege: Stronger Waves and +%d%% Structure Damage for %d s"],
+			["Nobody killed the Leviathan", "Nobody Killed the Leviathan"],
+			["%s killed the Leviathan (+%d gold)", "%s Killed the Leviathan (+%d Gold)"],
+			["%s Leviathan siege: +%d%% structure damage (%d s)", "%s Leviathan Siege: +%d%% Structure Damage (%d s)"],
 			["  (+%d bounty)", "  (+%d Bounty)"], ["a tower", "A Tower"]]:
 		_check(KillFeed.title_case(pair[0]) == pair[1], "title_case(\"%s\") = \"%s\" (got \"%s\")" % [pair[0], pair[1], KillFeed.title_case(pair[0])])
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
@@ -103,12 +103,11 @@ func _run(title: String, mode: int, size: int) -> void:
 			_check(inside, "%s: every line ends inside the feed and the window" % tag)
 	root.size = Vector2i(1920, 1080)
 	await _frames(2)
-	var lev := KillFeed.title_case("%s killed the Relay Leviathan: relics for everyone who fought, +%d gold each") % ["Blue", 150]
+	var lev := KillFeed.title_case("%s killed the Leviathan (+%d gold)") % ["Blue", 150]
 	feed.add_line(lev, Color.WHITE)
 	await _frames(2)
 	var lev_label: Label = feed._lines[-1]["label"]
-	_check(lev_label.get_line_count() <= KillFeed.MAX_ROWS and lev_label.get_visible_line_count() == lev_label.get_line_count(),
-			"%s 1920x1080: the Relay Leviathan kill line shows in full (%d rows)" % [title, lev_label.get_line_count()])
+	_check(lev_label.get_line_count() == 1, "%s 1920x1080: the Leviathan kill line fits on one row (%d rows)" % [title, lev_label.get_line_count()])
 	_check(feed.get_global_rect().encloses(lev_label.get_global_rect()), "%s: the Relay Leviathan kill line stays inside the feed" % title)
 	feed.add_line(KillFeed.title_case("%s killed %s") % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
 	await _frames(2)

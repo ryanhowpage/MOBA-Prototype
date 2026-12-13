@@ -871,7 +871,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.koi_captured.connect(func(t): _notice_all("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
+		ts.koi_captured.connect(func(t): _notice_all(KillFeed.title_case("%s captured the Prism Koi") % Game.team_name(t), Game.team_color(t)))
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
 		ts.gate_ready.connect(func(): _notice_all(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))

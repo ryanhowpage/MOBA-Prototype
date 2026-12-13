@@ -662,7 +662,7 @@ func _connect_team_systems() -> void:
 		return
 	ts.objective_soon.connect(func(kind): notice(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 	ts.siege_started.connect(func(t): notice(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
-	ts.koi_captured.connect(func(t): notice("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
+	ts.koi_captured.connect(func(t): notice(KillFeed.title_case("%s captured the Prism Koi") % Game.team_name(t), Game.team_color(t)))
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))

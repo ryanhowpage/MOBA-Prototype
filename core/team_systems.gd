@@ -154,7 +154,7 @@ func _tick_jammers(delta: float) -> void:
 			_unlock_jammer_team(team)
 			for champ in _team_champions(team):
 				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
-			hauler_notice.emit("%s captured the enemy Jammer" % Game.team_name(team))
+			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
 			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
 		j.update_visual()
 
@@ -952,7 +952,7 @@ func _hauler_taken(ship, killer) -> void:
 	for c in _team_champions(t):
 		Game.award_gold(c, 150, false)
 		c.gain_xp(300)
-	hauler_notice.emit(KillFeed.title_case("%s defeated the Salvage Hauler") % Game.team_name(t))
+	hauler_notice.emit(KillFeed.title_case("%s killed the Salvage Hauler") % Game.team_name(t))
 	allied_hauler = AlliedHauler.new()
 	allied_hauler.configure_ship(t, ship.max_hp * 0.75)
 	allied_hauler.set_lane(hauler_lane(t))
@@ -1048,8 +1048,8 @@ static func gate_won_notice(w: int, ts) -> String:
 		won += n
 	var gold: int = ts.gate_win_gold(won)
 	if gold > 0:
-		return KillFeed.title_case("%s killed the Relay Leviathan: relics for everyone who fought, +%d gold each") % [Game.team_name(w), gold]
-	return KillFeed.title_case("%s killed the Relay Leviathan: relics for everyone who fought") % Game.team_name(w)
+		return KillFeed.title_case("%s killed the Leviathan (+%d gold)") % [Game.team_name(w), gold]
+	return KillFeed.title_case("%s killed the Leviathan") % Game.team_name(w)
 
 
 ## Feed line when the Leviathan forms at the gate.
@@ -1059,17 +1059,17 @@ static func gate_ready_notice() -> String:
 
 ## Feed line when `who` starts the gate fight.
 static func gate_engaged_notice(who) -> String:
-	return KillFeed.title_case("%s engaged the Relay Leviathan") % KillFeed.short_name(who.unit_name)
+	return KillFeed.title_case("%s engaged the Leviathan") % KillFeed.short_name(who.unit_name)
 
 
 ## Feed line when the gate fight times out with no winner.
 static func gate_timeout_notice() -> String:
-	return KillFeed.title_case("Relay gate: time ran out, nobody won")
+	return KillFeed.title_case("Nobody killed the Leviathan")
 
 
 ## Feed line when `t` starts the Leviathan siege.
 static func siege_notice(t: int, r: TeamRules) -> String:
-	return KillFeed.title_case("%s won the Leviathan siege: stronger waves and +%d%% structure damage for %d s") % [
+	return KillFeed.title_case("%s Leviathan siege: +%d%% structure damage (%d s)") % [
 		Game.team_name(t), roundi((r.siege_structure_damage_mult - 1.0) * 100.0), int(r.siege_seconds)]
 
 
