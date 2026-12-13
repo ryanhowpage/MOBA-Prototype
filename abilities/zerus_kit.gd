@@ -367,7 +367,7 @@ func bot_cast(c, enemy) -> bool:
 		return false
 	var d := Game.flat_dist(c.global_position, enemy.global_position)
 	if c.zerus_form == "shroud":
-		if c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
+		if enemy.is_champion and c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
 			return true
 		for f in fields:
 			if Game.flat_dist(c.global_position, f.pos) <= c.abilities.E.radius:
