@@ -192,13 +192,29 @@ def add_web_shell(out):
     shell.write_text(source.replace("/*TABS*/[]", rows, 1), encoding="utf-8")
 
 
+def refresh_class_counts(path):
+    """New Voyager form: keep the "N Voyagers in this class" counts in step with data/*.tres."""
+    counts = {}
+    for tres in (ROOT / "data").glob("*.tres"):
+        source = tres.read_text(encoding="utf-8")
+        if 'script_class="ChampionData"' not in source.split("\n", 1)[0]:
+            continue
+        m = re.search(r'^champion_class = "([^"]+)"', source.partition("\n[resource]\n")[2], re.M)
+        if m:
+            counts[m.group(1)] = counts.get(m.group(1), 0) + 1
+    page = path.read_text(encoding="utf-8")
+    start = page.index("const CLASSES=[")
+    end = page.index("]];", start)
+    block = re.sub(r'\["(\w+)",\d+,', lambda m: f'["{m.group(1)}",{counts.get(m.group(1), 0)},', page[start:end])
+    page = page[:start] + block + page[end:]
+    page = re.sub(r"Class counts and theme examples come from the \d+ Voyagers on the DEV build as of [^.]*\.",
+                  f"Class counts come from the {sum(counts.values())} Voyagers on DEV and refresh with every DEV build; theme examples date from 30 Nov 2026.", page)
+    path.write_text(page, encoding="utf-8")
+
+
 def build(out, live_ref=None, codex_data=None, live_codex_data=None):
     shutil.copytree(APP / "pages", out)
     copy_live_codices(out, live_ref, refresh_live_items=live_codex_data is not None)
-    subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
-                    out / "rework/voyagers.json"], check=True)
-    subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
-                    out / "item-rework/items.json", out / "item-codex/index.html"], check=True)
     # Voyager Changelist: rebuilt from the patch notes; keeps the committed copy if that fails.
     changelist = out / "changelist/changes.json"
     result = subprocess.run([sys.executable, APP / "gen/changelist_data.py", ROOT, changelist,
@@ -222,6 +238,12 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
         if dev is not None:
             refresh_build_creator(out / "build-creator" / "index.html", dev)
+    # Rework sheets: after the codex refresh, so they pick up the fresh ability text and item icons.
+    subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
+                    out / "rework/voyagers.json", "--codex", out / "voyager-codex/index.html"], check=True)
+    subprocess.run([sys.executable, APP / "gen/item_rework_data.py", ROOT,
+                    out / "item-rework/items.json", out / "item-codex/index.html"], check=True)
+    refresh_class_counts(out / "new-voyager/index.html")
     add_web_shell(out)
     files = {}
     for path in sorted(out.rglob("*")):
