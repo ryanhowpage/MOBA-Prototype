@@ -5,6 +5,7 @@ From the project root after installing the trained data/bot_fight_policy.json:
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -22,6 +23,14 @@ def play(args, trial):
     if "error" not in game and (game.get("roster_seed") != seed or game.get("swapped") != bool(side)):
         game = {"error": "sim returned a different seed or side"}
     return dict(weight=weight, seed=seed, side=side, game=game)
+
+
+def draft_games(rows):
+    """Keep the compact match records that aggregate trial statistics lose."""
+    return [dict(seed=row["seed"], side=row["side"], rosters=row["game"]["rosters"],
+                 winner=row["game"]["winner"])
+            for row in rows if "error" not in row["game"] and "rosters" in row["game"]
+            and row["game"].get("winner") in (0, 1)]
 
 
 def summarize(games):
@@ -91,7 +100,8 @@ def main():
         rows = list(pool.map(lambda trial: play(args, trial), trials))
     if hashlib.sha256(model.read_bytes()).hexdigest() != fingerprint:
         parser.exit(1, "The installed model changed during the sweep; discard these trials.\n")
-    report = dict(policy_sha256=fingerprint, first_seed=args.first, seeds=args.seeds, minutes_cap=args.minutes,
+    report = dict(games=draft_games(rows), generated_at_utc=datetime.now(timezone.utc).isoformat(),
+                  policy_sha256=fingerprint, first_seed=args.first, seeds=args.seeds, minutes_cap=args.minutes,
                   trials=[dict(weight=w, **summarize([r for r in rows if r["weight"] == w])) for w in (0.5, 1.0)],
                   errors=[dict(weight=r["weight"], seed=r["seed"], side=r["side"], error=r["game"]["error"])
                           for r in rows if "error" in r["game"]])
