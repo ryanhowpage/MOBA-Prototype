@@ -88,6 +88,16 @@ straight to Claude for design work.
   - writes `manifest.json` with the DEV commit sha.
 - Also build `RelayDesignTools.exe` in the same workflow and upload it as a run artifact.
 
+## iPad / browser version (Ryan, 2026-12-13)
+
+Same pages as an installable home-screen web app (PWA), hosted by GitHub Pages from the
+`design-app-pages` branch (repo Settings > Pages > Deploy from branch `design-app-pages`, `/`).
+`build_pages.py` adds `web/` (shell, `app.webmanifest`, `sw.js`, icons) and `.nojekyll`; the
+web files are in `manifest.json` so the service worker caches them too. Tabs come from
+`app/tabs.json`, shared with the Windows app. Sync = fetch the manifest uncached, fetch changed
+files uncached, verify size + sha256, then replace the cache in one step. Send To Claude stays
+Windows-only: the web shell exposes no bridge, so the button never appears and no token is published.
+
 ## Done means
 
 PR to `beta/nebula-touched` with the app, the three button edits, `build_pages.py`, the
