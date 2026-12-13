@@ -62,7 +62,7 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
-## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
+## --spire: The Spire at _size a side (1 to 5); otherwise 5 a side.
 var _spire := false
 var _decision_path := ""
 var _simulation_seed := -1
@@ -176,7 +176,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if _spire:
-		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
+		_size = clampi(_size if _size > 0 else 3, 1, MatchSetup.max_size_on(MatchSetup.MAP_SPIRE))
 	_start.call_deferred()
 
 
@@ -193,8 +193,10 @@ func _start() -> void:
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
 	else:
-		# Below five a side the match plays The Spire (MatchSetup.default_map).
+		# --spire plays The Spire at any size (MatchSetup.two_team_map);
+		# otherwise below five a side plays it and five plays Relay Prime.
 		Game.picked_team_size = _size
+		Game.picked_map = MatchSetup.MAP_SPIRE if _spire else ""
 		if _roster_spec != "":
 			if not _pick_named_rosters():
 				print("SIM FAIL: bad --roster " + _roster_spec)

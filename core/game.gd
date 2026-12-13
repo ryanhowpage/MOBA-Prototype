@@ -88,6 +88,9 @@ var _visible_key: Array = [-1, -1, -1]
 var picked_champion: ChampionData = null
 ## Champions per team chosen on the select screen (0 = data/match_setup.tres).
 var picked_team_size := 0
+## Single player: the two-team map picked in the menu or on Voyager select
+## (a MatchSetup.MAP_* id, "" for the size default). See MatchSetup.two_team_map.
+var picked_map := ""
 var picked_match_setup := {}
 var jammers: Array = []
 ## The map in play (a MatchSetup.MAP_* id), set when the map is built.
