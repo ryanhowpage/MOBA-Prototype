@@ -204,6 +204,7 @@ func _start() -> void:
 			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
 			get_tree().quit(1)
 			return
+	get_tree().node_added.connect(_watch_inventory)
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -247,6 +248,7 @@ func _start() -> void:
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	if decisions != null:
 		decisions.close(_winner)
+	_sample_items()  # Flush any unsignalled changes since the last tick before both reports.
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
@@ -720,32 +722,43 @@ func _holdings(c) -> Dictionary:
 	return out
 
 
-## --items: compares holdings with the last sample and logs what came and went.
+## Shop.buy emits after each transaction, including multiple buys in one tick.
+## Observe before the first bot tick so slot reuse cannot reorder purchases.
+func _watch_inventory(node: Node) -> void:
+	if node is Champion and not node.inventory_changed.is_connected(_record_inventory):
+		node.inventory_changed.connect(_record_inventory)
+
+
+## Reconcile initial holdings and changes outside the shop using the same snapshot.
 func _sample_items() -> void:
 	for c in Game.units:
 		if not (is_instance_valid(c) and c.is_champion):
 			continue
-		var now := _holdings(c)
-		var last: Dictionary = _inv_last.get(c.get_instance_id(), {})
-		for id in now:
-			for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
-				var it := Shop.get_item(id)
-				if not _buys.has(c.get_instance_id()):
-					_buys[c.get_instance_id()] = []
-				_buys[c.get_instance_id()].append([snappedf(Game.match_time, 0.5), id])
-				if _items_path == "":
-					continue
-				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
-					"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
-					"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
-					"level": c.level, "earned": int(c.stats.gold_earned)})
-		for id in last:
+		_record_inventory(c)
+
+
+func _record_inventory(c) -> void:
+	var now := _holdings(c)
+	var last: Dictionary = _inv_last.get(c.get_instance_id(), {})
+	for id in now:
+		for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
+			var it := Shop.get_item(id)
+			if not _buys.has(c.get_instance_id()):
+				_buys[c.get_instance_id()] = []
+			_buys[c.get_instance_id()].append([snappedf(Game.match_time, 0.5), id])
 			if _items_path == "":
-				break
-			for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
-				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
-					"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
-		_inv_last[c.get_instance_id()] = now
+				continue
+			_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+				"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
+				"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
+				"level": c.level, "earned": int(c.stats.gold_earned)})
+	for id in last:
+		if _items_path == "":
+			break
+		for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
+			_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+				"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
+	_inv_last[c.get_instance_id()] = now
 
 
 func _write_items() -> void:
