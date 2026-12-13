@@ -120,7 +120,8 @@ function openTab(button) {
     return;
   }
   if (stale.delete(frame)) refreshFrame(frame);
-  reveal(frame);
+  // Still loading: keep the current tab up; whenLoaded reveals this one.
+  if (!frame.classList.contains('loading')) reveal(frame);
   visible = frame;
 }
 for (const t of TABS) {
