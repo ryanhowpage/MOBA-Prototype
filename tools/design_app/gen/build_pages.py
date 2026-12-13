@@ -180,6 +180,18 @@ def refresh_build_creator(path, dev):
     path.write_text(source[:start] + data + source[end:], encoding="utf-8")
 
 
+def add_web_shell(out):
+    """iPad / browser version: web shell, install manifest, icons and offline service worker.
+
+    The tab list comes from app/tabs.json, the same file the Windows app embeds."""
+    shutil.copytree(APP / "web", out, dirs_exist_ok=True)
+    tabs = json.loads((APP / "app/tabs.json").read_text(encoding="utf-8"))
+    shell = out / "index.html"
+    source = shell.read_text(encoding="utf-8")
+    rows = json.dumps(tabs, separators=(",", ":")).replace("<", "\\u003c")
+    shell.write_text(source.replace("/*TABS*/[]", rows, 1), encoding="utf-8")
+
+
 def build(out, live_ref=None, codex_data=None, live_codex_data=None):
     shutil.copytree(APP / "pages", out)
     copy_live_codices(out, live_ref, refresh_live_items=live_codex_data is not None)
@@ -210,6 +222,7 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
         if dev is not None:
             refresh_build_creator(out / "build-creator" / "index.html", dev)
+    add_web_shell(out)
     files = {}
     for path in sorted(out.rglob("*")):
         if path.is_file():
@@ -218,6 +231,8 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     manifest = dict(commit=commit, built_at=datetime.datetime.now(datetime.timezone.utc).isoformat(), files=files)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    # GitHub Pages serves the branch as-is (no Jekyll), so the iPad web app works from it.
+    (out / ".nojekyll").write_text("", encoding="utf-8")
 
 
 if __name__ == "__main__":

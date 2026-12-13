@@ -6,6 +6,25 @@ The sidebar opens the tools, including the weekly Voyager And Item Review sheet 
 
 When the app finds a local relay mailbox, **Send To Claude** delivers the current form summary or rework order to the local relay. The subject includes the release timing from that summary. The relay sync helper delivers queued requests when running.
 
+## iPad and other browsers (home-screen web app)
+
+The same pages are served over HTTPS by GitHub Pages from the `design-app-pages` branch:
+<https://ryanhowpage.github.io/MOBA-Prototype/>. On an iPad, open that link in **Safari**, tap
+**Share**, then **Add to Home Screen**. The icon opens full-screen with the same sidebar tabs.
+
+- Every generated file is cached by a service worker (`web/sw.js`), so the tools open offline.
+- **Sync** (and every launch) fetches `manifest.json`, downloads only files whose sha256 changed,
+  verifies size and sha256, then swaps them in together. A failure keeps the old copy and says so.
+- On narrow screens (iPad portrait, split view) the tab list becomes a drawer behind the ☰ button;
+  on wide screens ☰ hides the list to give the page the full width.
+- **Send To Claude is not offered on the web version.** The pages only show it inside the Windows
+  app (`bridge.js` needs the app's local bridge), so no relay-mailbox credential is ever published.
+- Drafts and board positions live in the web app's own storage on that device; they do not move
+  between the iPad and the Windows app.
+- Files: `web/index.html` (shell; its tab list is filled from `app/tabs.json`, the same file the
+  Windows app embeds), `web/app.webmanifest`, `web/sw.js`, `web/icons/` (Astronaut icon).
+  `gen/build_pages.py` copies them into the output and adds `.nojekyll`.
+
 ## Local files
 
 Under `%LOCALAPPDATA%\RelayDesignTools`, `pages\current.json` selects the active page directory, `webview\` holds browser storage, and `sent\` holds submitted messages. To point to a custom mailbox, put `{"relay_mailbox":"D:\\Projects\\relay-mailbox"}` in `config.json`. The app also looks in your profile, Documents and Desktop.
