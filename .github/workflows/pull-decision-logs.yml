@@ -100,7 +100,7 @@ jobs:
             commit -q -m "DEV decision logs pulled $(date -u +%Y%m%d-%H%M%S)"
           for i in 1 2 3 4 5; do
             if git push -q origin HEAD:main; then exit 0; fi
-            git pull -q --rebase origin main
+            git fetch -q --depth=50 origin main && git rebase -q origin/main
           done
           echo "::error::Could not push to relay-mailbox"
           exit 1
