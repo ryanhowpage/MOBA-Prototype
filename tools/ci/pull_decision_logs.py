@@ -106,6 +106,16 @@ def main():
         return 0
     new = [r for r in rows if r["name"] not in pulled]
     print(f"Server lists {len(rows)} decision log(s), {len(new)} new")
+    if not rows:
+        # Replays but no logs means the box runs without --decision-log.
+        try:
+            status, body = get(a.host, a.port, "/replays", key)
+            replays = len(json.loads(body.decode("utf-8"))) if status == 200 else -1
+        except (OSError, http.client.HTTPException, ValueError):
+            replays = -1
+        print(f"Server lists {replays} replay(s)")
+        if replays > 0:
+            print("::warning::The DEV server has replays but no decision logs: is --decision-log in its EXTRA_ARGS?")
     if not new:
         return 0
 

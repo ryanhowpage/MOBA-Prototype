@@ -96,8 +96,9 @@ jobs:
             echo "No new decision logs."
             exit 0
           fi
-          git -c user.name="relay-dlog-pull" -c user.email="actions@users.noreply.github.com" \
-            commit -q -m "DEV decision logs pulled $(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "relay-dlog-pull"
+          git config user.email "actions@users.noreply.github.com"
+          git commit -q -m "DEV decision logs pulled $(date -u +%Y%m%d-%H%M%S)"
           for i in 1 2 3 4 5; do
             if git push -q origin HEAD:main; then exit 0; fi
             git fetch -q --depth=50 origin main && git rebase -q origin/main
