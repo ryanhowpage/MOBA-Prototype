@@ -26,6 +26,8 @@ const LOOP_GROUP := "loop_strikes"
 const LINGER := 0.35
 ## unit mode: seconds after a leaping target lands before a held strike hits.
 const LAND_GRACE := 0.1
+## A held strike is only pushed back (and resent) when it moves by more than this.
+const RESYNC_SLACK := 0.02
 
 var caster = null
 var team := 0
@@ -129,12 +131,14 @@ func _process(delta: float) -> void:
 			# The target died or left: the echo fizzles.
 			queue_free()
 			return
-	if mode == "unit" and not visual_only and not _landed and _time >= delay:
+	if mode == "unit" and not visual_only and not _landed:
 		# The target is mid long jump (Summit's Peak Drop, Drogue's Drop,
-		# Parsec Jump): it can't be hit in the air, so the strike waits and
-		# lands on it where it touches down. Clients get the new time (resync).
+		# Parsec Jump) and would still be in the air when this lands: it
+		# can't be hit there, so the strike waits and lands on it where it
+		# touches down. Pushed back as soon as the jump starts, so clients
+		# get the new time (resync) well before their copy would land.
 		var air = target.get("jump_time")
-		if air != null and float(air) > 0.0:
+		if air != null and float(air) > 0.0 and _time + float(air) + LAND_GRACE > delay + RESYNC_SLACK:
 			delay = _time + float(air) + LAND_GRACE
 			resync = true
 	if not _landed and _time >= delay:
