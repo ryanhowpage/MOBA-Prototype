@@ -666,7 +666,7 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_map = id if id != MatchSetup.MAP_DELTA else ""
 	Game.picked_champion = null
-	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select", show_load_error)
+	MatchLoading.change(self, OFFLINE_SCENE, "Voyager Select", show_load_error)
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the

@@ -1,0 +1,171 @@
+// Run with node --test tools/design_app/test_sync_and_input.cjs
+const assert = require('node:assert/strict');
+const {test} = require('node:test');
+const {createHash, webcrypto} = require('node:crypto');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const read = path => fs.readFileSync(__dirname + '/' + path, 'utf8').replaceAll('\r\n', '\n');
+
+function worker() {
+  const scope = 'https://example.invalid/tools/';
+  const stores = new Map(), listeners = {}, downloads = [];
+  let files, failure;
+  const caches = {
+    async open(name) {
+      if (!stores.has(name)) {
+        const rows = new Map();
+        stores.set(name, {
+          async match(key) { return rows.get(String(key.url || key))?.clone(); },
+          async put(key, response) {
+            if (failure === new URL(key).pathname) throw Error('quota');
+            rows.set(String(key), response.clone());
+          },
+          async keys() { return [...rows.keys()].map(url => ({url})); },
+          async delete(key) { return rows.delete(key.url || key); }
+        });
+      }
+      return stores.get(name);
+    },
+    async delete(name) { return stores.delete(name); }
+  };
+  const ctx = {
+    self: {registration: {scope}, addEventListener(type, fn) { listeners[type] = fn; }},
+    caches, URL, Response, crypto: webcrypto,
+    async fetch(url) {
+      const path = String(url.url || url).slice(scope.length);
+      downloads.push(path);
+      assert.ok(path in files, path);
+      return new Response(files[path]);
+    }
+  };
+  vm.runInNewContext(read('web/sw.js'), ctx);
+  return {
+    caches, downloads, scope, sync: ctx.sync, status: ctx.status,
+    publish(commit, pages, fail) {
+      failure = fail && '/tools/' + fail;
+      const entries = {};
+      for (const [name, body] of Object.entries(pages)) {
+        entries[name] = {size: Buffer.byteLength(body), sha256: createHash('sha256').update(body).digest('hex')};
+      }
+      files = {...pages, 'manifest.json': JSON.stringify({commit, files: entries})};
+      downloads.length = 0;
+    },
+    replace(path, body) { files[path] = body; },
+    async page(path) {
+      let response;
+      listeners.fetch({request: {method: 'GET', url: scope + path}, respondWith(p) { response = p; }});
+      return (await response).text();
+    }
+  };
+}
+
+for (const fail of ['b/index.html', 'manifest.json']) {
+  test('sync remains atomic on quota failure writing ' + fail, async () => {
+    const w = worker();
+    const v1 = {'a/index.html': 'a1', 'b/index.html': 'b1', 'same': 'unchanged'};
+    const v2 = {...v1, 'a/index.html': 'a2', 'b/index.html': 'b2'};
+    w.publish('one', v1);
+    await w.sync();
+    w.publish('two', v2, fail);
+    await assert.rejects(w.sync(), /quota/);
+    assert.equal((await w.status()).commit, 'one');
+    assert.equal(await w.page('a/'), 'a1');
+    assert.equal(await w.page('b/'), 'b1');
+    w.publish('one', v1);
+    await w.sync();
+    assert.equal(await w.page('a/'), 'a1');
+    w.publish('two', v2);
+    await w.sync();
+    assert.equal(await w.page('a/'), 'a2');
+    assert.equal(await w.page('b/'), 'b2');
+    assert.ok(!w.downloads.includes('same'));
+  });
+}
+
+test('reject a partial publish and retry without changing the active copy', async () => {
+  const w = worker();
+  w.publish('one', {'a/index.html': 'a1', 'b/index.html': 'b1'});
+  await w.sync();
+  w.publish('two', {'a/index.html': 'a2', 'b/index.html': 'b2'});
+  w.replace('b/index.html', 'b1');
+  await assert.rejects(w.sync(), /still publishing/);
+  assert.equal(await w.page('a/'), 'a1');
+  assert.equal(await w.page('b/'), 'b1');
+  w.replace('b/index.html', 'b2');
+  assert.equal((await w.sync()).changed, true);
+  assert.equal(await w.page('a/'), 'a2');
+  assert.equal(await w.page('b/'), 'b2');
+  assert.equal((await w.sync()).changed, false);
+});
+
+test('repair a mixed legacy cache even on rollback to the same manifest', async () => {
+  const w = worker();
+  w.publish('one', {'a/index.html': 'a1'});
+  const old = await w.caches.open('relay-design-pages');
+  const hash = createHash('sha256').update('a1').digest('hex');
+  await old.put(w.scope+'manifest.json', Response.json({commit:'one', files:{'a/index.html':{sha256:hash,size:2}}}));
+  await old.put(w.scope+'a/index.html', new Response('a2'));
+  await w.sync();
+  assert.equal(await w.page('a/'), 'a1');
+});
+
+for (const path of ['web/index.html', 'app/shell.html']) {
+  test(path + ' waits for load even when the next tab is slow', () => {
+    const html = read(path);
+    const start = html.indexOf('function reveal(frame)');
+    const code = html.slice(start, html.indexOf('\n}\n', html.indexOf('function openTab(button)')) + 2);
+    const frames = new Map(), timers = [];
+    const tabs = ['a','b','c'].map(path => ({dataset:{path}, setAttribute(){}, removeAttribute(){}}));
+    const ctx = {frames, visible:null, stale:new Set(), narrow:{matches:false},
+      nav:{children:tabs}, allTabs:tabs, pane:{append(){}},
+      setTimeout(fn){ timers.push(fn); }, clearTimeout(){},
+      document:{createElement(){
+        const f = new EventTarget();
+        f.classList = {contains:k=>f.className===k, remove:()=>{ f.className=''; }};
+        return f;
+      }}
+    };
+    vm.runInNewContext(code, ctx);
+    const load = tab => frames.get(tab).dispatchEvent(new Event('load'));
+    const [a,b,c] = tabs;
+    ctx.openTab(a); load(a);
+    ctx.openTab(b);
+    timers.forEach(fn => fn());
+    assert.equal(frames.get(a).hidden, false);
+    ctx.openTab(c); load(b);
+    assert.equal(frames.get(a).hidden, false);
+    load(c);
+    assert.equal(frames.get(c).hidden, false);
+    assert.equal(frames.get(a).hidden, true);
+  });
+}
+
+test('only the captured finger can move or end a board drag', () => {
+  const html = read('pages/board/index.html');
+  const listeners = {}, list = [{id:'a',scrap:false},{id:'b',scrap:false}];
+  let saves = 0;
+  const ctx = {list, hist:[], snap(){}, save(){ saves++; }, render(){}, drainInbox(){}, selectPlan(){},
+    CSS:{escape:String}, clamp:(x,min,max)=>Math.max(min,Math.min(x,max)), SPAN:100, fmt:String, band:String,
+    getComputedStyle:()=>({getPropertyValue:()=> '104'}),
+    B:{addEventListener(k,f){listeners[k]=f;}, getBoundingClientRect:()=>({top:0,left:0,height:600,width:800}),
+      querySelector:()=>({style:{},focus(){}})}
+  };
+  vm.runInNewContext(html.slice(html.indexOf('let drag=null;'), html.indexOf('// iPad Safari:')), ctx);
+  function send(type,pointerId,y,id='a') {
+    const tag = {dataset:{id},classList:{add(){},remove(){},toggle(){}},style:{},setPointerCapture(){}};
+    listeners[type]({type,pointerId,clientX:20,clientY:y,target:{closest:()=>tag},preventDefault(){}});
+  }
+  send('pointerdown',1,20);
+  send('pointermove',2,590);
+  assert.equal(list[0].scrap,false);
+  send('pointerdown',2,50,'b');
+  send('pointermove',2,590);
+  send('pointerup',2,590);
+  send('pointercancel',2,590);
+  assert.equal(saves,0);
+  assert.equal(list[1].scrap,false);
+  send('pointermove',1,590);
+  send('pointerup',1,590);
+  assert.equal(list[0].scrap,true);
+  assert.equal(saves,1);
+});

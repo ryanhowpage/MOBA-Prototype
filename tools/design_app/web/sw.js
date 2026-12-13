@@ -2,7 +2,8 @@
 // Every file listed in manifest.json is cached. Sync downloads only files whose
 // sha256 changed, verifies each one, then swaps them in all at once, so a failed
 // or half-published update never replaces the working copy.
-const CACHE = 'relay-design-pages';
+const LEGACY = 'relay-design-pages';
+const CACHE = 'relay-design-pages-v2';
 const scope = new URL(self.registration.scope);
 
 function key(url) {
@@ -26,8 +27,35 @@ async function cachedManifest(cache) {
 let running = null;
 // One sync at a time: install and Sync presses share the same run.
 function sync() {
-  if (!running) running = syncOnce().finally(() => { running = null; });
+  if (!running) {
+    // An installing worker and the active one can share this cache. Keep
+    // one worker's cleanup from removing the other's staged pages.
+    const locks = self.navigator?.locks;
+    const job = locks ? locks.request(CACHE, syncOnce) : syncOnce();
+    running = job.finally(() => { running = null; });
+  }
   return running;
+}
+
+// A page's cache key is immutable. Replacing the one manifest entry commits
+// all staged pages together, even if the worker stops between writes.
+function pageKey(path, info) {
+  const url = new URL(path, scope);
+  url.searchParams.set('sha256', info.sha256);
+  return url.href;
+}
+
+async function verified(file, info) {
+  if (!file?.ok) return null;
+  const body = await file.arrayBuffer();
+  if (body.byteLength !== info.size || await sha256(body) !== info.sha256) return null;
+  return new Response(body, {headers: {'Content-Type': file.headers.get('Content-Type') || ''}});
+}
+
+async function prune(cache, files) {
+  const keep = new Set([new URL('manifest.json', scope).href]);
+  for (const [path, info] of Object.entries(files)) keep.add(pageKey(path, info));
+  for (const request of await cache.keys()) if (!keep.has(request.url)) await cache.delete(request);
 }
 
 async function syncOnce() {
@@ -36,26 +64,50 @@ async function syncOnce() {
   if (!response.ok) throw new Error('Manifest HTTP ' + response.status);
   const text = await response.text();
   const next = JSON.parse(text);
-  const old = (await cachedManifest(cache)) || {files: {}};
-  const fresh = [];
-  for (const [path, info] of Object.entries(next.files)) {
-    const url = new URL(path, scope).href;
-    if (old.files[path]?.sha256 === info.sha256 && await cache.match(url)) continue;
-    const file = await fetch(url, {cache: 'no-store'});
-    if (!file.ok) throw new Error(path + ': HTTP ' + file.status);
-    const body = await file.arrayBuffer();
-    if (body.byteLength !== info.size || await sha256(body) !== info.sha256) {
-      throw new Error('DEV update is still publishing (' + path + '). Try Sync again in a few minutes.');
+  const old = await cachedManifest(cache);
+  // The previous worker may have partially overwritten its unversioned
+  // cache. Verify the bytes themselves before reusing any of those files.
+  const legacy = old ? null : await caches.open(LEGACY);
+  let changed = !old || Object.keys(old.files).some(path => !next.files[path]);
+  let active = old;
+  try {
+    for (const [path, info] of Object.entries(next.files)) {
+      const target = pageKey(path, info);
+      if (old?.files[path]?.sha256 !== info.sha256) changed = true;
+      if (await cache.match(target)) continue;
+      const url = new URL(path, scope).href;
+      let page = legacy && await verified(await legacy.match(url), info);
+      if (!page) {
+        const file = await fetch(url, {cache: 'no-store'});
+        if (!file.ok) throw new Error(path + ': HTTP ' + file.status);
+        page = await verified(file, info);
+        if (!page) throw new Error('DEV update is still publishing (' + path + '). Try Sync again in a few minutes.');
+      }
+      await cache.put(target, page);
+      changed = true;
     }
-    fresh.push([url, new Response(body, {headers: {'Content-Type': file.headers.get('Content-Type') || ''}})]);
+    await cache.put(new URL('manifest.json', scope).href,
+      new Response(text, {headers: {'Content-Type': 'application/json'}}));
+    active = next;
+  } finally {
+    // Reclaim failed staging writes or retired pages. Cleanup failure must
+    // not turn a committed sync into a reported failure.
+    await prune(cache, active?.files || {}).catch(() => {});
   }
-  for (const [url, body] of fresh) await cache.put(url, body);
-  await cache.put(new URL('manifest.json', scope).href,
-    new Response(text, {headers: {'Content-Type': 'application/json'}}));
-  const keep = new Set(Object.keys(next.files).map(p => new URL(p, scope).href));
-  keep.add(new URL('manifest.json', scope).href);
-  for (const request of await cache.keys()) if (!keep.has(request.url)) await cache.delete(request);
-  return {commit: next.commit, built_at: next.built_at, changed: fresh.length > 0};
+  return {commit: next.commit, built_at: next.built_at, changed};
+}
+
+async function cachedPage(url) {
+  const cache = await caches.open(CACHE);
+  const manifest = await cachedManifest(cache);
+  const path = Object.keys(manifest?.files || {}).find(p => new URL(p, scope).href === url);
+  if (!path) return null;
+  // A sync may retire the previous page between reading its key and match.
+  const info = manifest.files[path];
+  const hit = await cache.match(pageKey(path, info));
+  if (hit) return hit;
+  const current = (await cachedManifest(cache))?.files[path];
+  return current && cache.match(pageKey(path, current));
 }
 
 async function status() {
@@ -66,14 +118,16 @@ async function status() {
 self.addEventListener('install', event => {
   event.waitUntil(sync().then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => event.waitUntil(Promise.all([self.clients.claim(), caches.delete(LEGACY)])));
 
 self.addEventListener('message', event => {
   const port = event.ports[0];
   if (!port) return;
   const job = event.data === 'sync' ? sync() : status();
-  job.then(result => port.postMessage({ok: true, result}),
-           error => port.postMessage({ok: false, error: String(error.message || error)}));
+  event.waitUntil(job.then(
+    result => port.postMessage({ok: true, result}),
+    error => port.postMessage({ok: false, error: String(error.message || error)})
+  ));
 });
 
 self.addEventListener('fetch', event => {
@@ -81,7 +135,7 @@ self.addEventListener('fetch', event => {
   const url = key(event.request.url);
   if (!url || url.endsWith('/manifest.json') || url.endsWith('/sw.js')) return;
   event.respondWith((async () => {
-    const hit = await (await caches.open(CACHE)).match(url);
+    const hit = await cachedPage(url);
     return hit || fetch(event.request);
   })());
 });
