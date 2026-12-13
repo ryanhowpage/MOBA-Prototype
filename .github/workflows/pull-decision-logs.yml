@@ -1,0 +1,110 @@
+# Pulls the DEV server's anonymous bot-training decision logs (.dlog files,
+# --decision-log; gameplay numbers only, no names or chat) and stores the new
+# ones in the PRIVATE relay-mailbox repo under agents/data/fight-v1-server/.
+# Nothing is kept as an Actions artifact here, because this repo is public.
+#
+# How it reaches the box: the DEV server's replay share (net/replay_share.gd,
+# TCP on the game port) lists and serves /dlogs only to a request carrying the
+# DEV referee password (secret DEV_ADMIN_PASSWORD, baked into DEV server
+# builds) in an X-Relay-Key header. No SSH, no restarts, read-only.
+# It writes to relay-mailbox with RELAY_BOT_SSH_KEY (a write deploy key there).
+#
+# Runs after every DEV merge (the box installs the new build within minutes,
+# so it waits for the share to answer), nightly at 09:30 UTC, and by hand.
+# Schedule and the Run button only work once this file is on main.
+# Each run adds one zip of the logs not pulled before (agents/data/
+# fight-v1-server/pulled.txt lists them) and drops zips older than 14 days.
+name: Pull DEV decision logs
+
+on:
+  push:
+    branches: [beta/nebula-touched]
+  schedule:
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: pull-decision-logs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  pull:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            deploy/server/beta-host.txt
+            deploy/server/beta.env
+            tools/ci/pull_decision_logs.py
+          sparse-checkout-cone-mode: false
+
+      - name: Check the secrets are in place
+        id: ready
+        env:
+          RELAY_KEY: ${{ secrets.DEV_ADMIN_PASSWORD }}
+          MAILBOX_KEY: ${{ secrets.RELAY_BOT_SSH_KEY }}
+        run: |
+          missing=""
+          [ -n "$RELAY_KEY" ] || missing="$missing DEV_ADMIN_PASSWORD"
+          [ -n "$MAILBOX_KEY" ] || missing="$missing RELAY_BOT_SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::warning::Not pulling: repository secret(s) missing:$missing"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clone relay-mailbox
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          MAILBOX_KEY: ${{ secrets.RELAY_BOT_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$MAILBOX_KEY" > ~/.ssh/mailbox
+          chmod 600 ~/.ssh/mailbox
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o BatchMode=yes -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:ryanhowpage/relay-mailbox.git mailbox
+
+      - name: Pull new decision logs
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          RELAY_KEY: ${{ secrets.DEV_ADMIN_PASSWORD }}
+          # After a DEV merge the box needs a few minutes to install the build.
+          WAIT_SECONDS: ${{ github.event_name == 'push' && '900' || '120' }}
+        run: |
+          set -euo pipefail
+          host=$(grep -v '^#' deploy/server/beta-host.txt | grep -m1 -E '[0-9A-Za-z]')
+          port=$(grep -m1 '^PORT=' deploy/server/beta.env | cut -d= -f2)
+          python3 tools/ci/pull_decision_logs.py --host "$host" --port "$port" \
+            --out mailbox/agents/data/fight-v1-server --keep-days 14 --wait "$WAIT_SECONDS"
+
+      - name: Commit to relay-mailbox
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/mailbox -o BatchMode=yes -o IdentitiesOnly=yes"
+          cd mailbox
+          git add -A agents/data/fight-v1-server
+          if git diff --cached --quiet; then
+            echo "No new decision logs."
+            exit 0
+          fi
+          git -c user.name="relay-dlog-pull" -c user.email="actions@users.noreply.github.com" \
+            commit -q -m "DEV decision logs pulled $(date -u +%Y%m%d-%H%M%S)"
+          for i in 1 2 3 4 5; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git pull -q --rebase origin main
+          done
+          echo "::error::Could not push to relay-mailbox"
+          exit 1
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/mailbox

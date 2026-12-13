@@ -718,6 +718,7 @@ func start_server() -> Error:
 		_share = ReplayShare.new()
 		_share.name = "ReplayShare"
 		add_child(_share)
+		_share.access_key = comp.admin_password
 		_share.listen(port, replay_dir)
 	print("DedicatedServer: listening on UDP %d, up to %d players and %d spectators, %d ticks/s, protocol %d, %s %dv%d"
 		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
@@ -920,6 +921,8 @@ func _start_decisions() -> void:
 	_decisions = DecisionLog.new()
 	if not _decisions.open(path, PROTOCOL_VERSION, BuildInfo.label(), current_map(), seats_per_team(), team_count()):
 		_decisions = null
+	elif _share != null:
+		_share.decisions_path = path
 
 
 ## Starts a replay file for the match that just started (--record).
@@ -982,6 +985,7 @@ func _stop_recording() -> void:
 		_prune_replays()
 	if _share != null:
 		_share.recording_path = ""
+		_share.decisions_path = ""
 	_rec = null
 	_rec_view = {}
 	_rec_effects = []

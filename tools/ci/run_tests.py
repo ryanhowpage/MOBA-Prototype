@@ -131,7 +131,8 @@ ONLINE: dict[str, list[dict]] = {
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
 	"replay_share_smoke": [
-		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share"),
+		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share",
+			"--decision-log", "--admin-password=ref"),
 		bg(t("client_smoke"), "--stay=25"),
 		wait(r"DedicatedServer: replay saved"),
 		run(t("replay_share_smoke"), "--into={tmp}/got"),

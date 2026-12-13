@@ -2,18 +2,20 @@ extends Node
 ## Smoke test for downloading a server's replays (--replay-share). Record a
 ## match on a sharing server, then run this against it:
 ##   godot --headless --path . res://tests/quick_end_server.tscn -- --port=7777 --quick-draft --end-after=20 \
-##     --record --replay-dir=/tmp/relay_share --replay-share &
+##     --record --replay-dir=/tmp/relay_share --replay-share --decision-log --admin-password=ref &
 ##   godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=25
 ##   godot --headless --path . res://tests/replay_share_smoke.tscn -- --port=7777 --into=/tmp/relay_got
 ## It checks: the list request answers with the server's replays; ReplayFetch
 ## downloads them into --into and they load as replays; a second fetch gets
 ## nothing new; requests for anything but a replay file (other paths, "..",
-## other files) are refused; only replay-looking names pass valid_name.
+## other files) are refused; only replay-looking names pass valid_name;
+## /dlogs answers only with the right X-Relay-Key (--key, default "ref").
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
 var _failures := 0
 var _port := DedicatedServer.DEFAULT_PORT
 var _into := "/tmp/relay_got"
+var _key := "ref"
 
 
 func _ready() -> void:
@@ -26,6 +28,8 @@ func _run() -> void:
 			_port = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--into="):
 			_into = a.get_slice("=", 1)
+		elif a.begins_with("--key="):
+			_key = a.get_slice("=", 1)
 	get_tree().create_timer(60.0).timeout.connect(func() -> void:
 		_check(false, "finished in time")
 		_finish())
@@ -40,6 +44,8 @@ func _run() -> void:
 	for path in ["/replays/..%2Fclient.cfg", "/replays/../../project.godot", "/project.godot", "/replays/nope.rrep"]:
 		var r := await _http_get(path)
 		_check(r[0] == 404, "%s is refused (%d)" % [path, r[0]])
+
+	await _check_dlogs()
 
 	for f in DirAccess.get_files_at(_into) if DirAccess.dir_exists_absolute(_into) else []:
 		DirAccess.remove_absolute(_into + "/" + f)
@@ -58,6 +64,31 @@ func _run() -> void:
 	_finish()
 
 
+## The key-gated decision-log listing and download (--decision-log).
+func _check_dlogs() -> void:
+	_check(ReplayShare.valid_dlog_name("replay_2026-12-13T03-09-30_prime-7778-2.dlog"), "a decision log's name is valid")
+	_check(not ReplayShare.valid_dlog_name("replay_x.rrep"), "a replay name is not a decision log")
+	_check(ReplayShare.key_matches("ref", "ref") and not ReplayShare.key_matches("ref", "reg")
+		and not ReplayShare.key_matches("", ""), "key_matches needs a set, equal key")
+	var no_key := await _http_get("/dlogs")
+	_check(no_key[0] == 404, "/dlogs without a key is refused (%d)" % no_key[0])
+	var wrong := await _http_get("/dlogs", "nope")
+	_check(wrong[0] == 404, "/dlogs with a wrong key is refused (%d)" % wrong[0])
+	var list := await _http_get("/dlogs", _key)
+	_check(list[0] == 200, "/dlogs with the key answers (%d)" % list[0])
+	var rows = JSON.parse_string(list[1].get_string_from_utf8()) if list[0] == 200 else null
+	_check(rows is Array and rows.size() >= 1, "it lists the decision logs (%s)" % [rows.size() if rows is Array else "none"])
+	if rows is Array and rows.size() >= 1:
+		var one := await _http_get("/dlogs/" + str(rows[0].name), _key)
+		_check(one[0] == 200 and (one[1] as PackedByteArray).size() == int(rows[0].bytes),
+			"a decision log downloads whole (%d, %d bytes)" % [one[0], (one[1] as PackedByteArray).size()])
+		var locked := await _http_get("/dlogs/" + str(rows[0].name))
+		_check(locked[0] == 404, "a decision log without the key is refused (%d)" % locked[0])
+	for path in ["/dlogs/..%2Fclient.cfg", "/dlogs/../../project.godot", "/dlogs/nope.dlog"]:
+		var r := await _http_get(path, _key)
+		_check(r[0] == 404, "%s is refused (%d)" % [path, r[0]])
+
+
 func _fetch() -> Array:
 	var f := ReplayFetch.new()
 	add_child(f)
@@ -73,7 +104,7 @@ func _fetch() -> Array:
 
 ## A raw GET (no URL clean-up, so ".." reaches the server as typed):
 ## [status code, body].
-func _http_get(path: String) -> Array:
+func _http_get(path: String, key := "") -> Array:
 	var tcp := StreamPeerTCP.new()
 	tcp.connect_to_host("127.0.0.1", _port)
 	var end := Time.get_ticks_msec() + 5000
@@ -82,7 +113,8 @@ func _http_get(path: String) -> Array:
 		await get_tree().process_frame
 	if tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return [0, PackedByteArray()]
-	tcp.put_data(("GET %s HTTP/1.1\r\nHost: x\r\n\r\n" % path).to_ascii_buffer())
+	var extra := ("X-Relay-Key: %s\r\n" % key) if key != "" else ""
+	tcp.put_data(("GET %s HTTP/1.1\r\nHost: x\r\n%s\r\n" % [path, extra]).to_ascii_buffer())
 	var buf := PackedByteArray()
 	while Time.get_ticks_msec() < end:
 		tcp.poll()
