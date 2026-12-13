@@ -874,11 +874,11 @@ func attach_world(w) -> void:
 		ts.koi_captured.connect(func(t): _notice_all("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
 		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
-		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
-		ts.gate_fight_started.connect(func(t, who): _notice_all("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+		ts.gate_ready.connect(func(): _notice_all(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))
+		ts.gate_fight_started.connect(func(t, who): _notice_all(TeamSystems.gate_engaged_notice(who), Game.team_color(t)))
 		ts.gate_fight_ended.connect(func(w):
 			if w < 0:
-				_notice_all("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+				_notice_all(TeamSystems.gate_timeout_notice(), ThreeLaneMap.PIT_GLOW)
 			else:
 				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))

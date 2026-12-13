@@ -30,6 +30,13 @@ func _start() -> void:
 		await _run(m[0], m[1], m[2])
 	setup.mode = old_mode
 	get_tree().root.size = old_size
+	print("\n== Title Case")
+	for pair in [["%s killed %s", "%s Killed %s"], ["%s tower destroyed by %s", "%s Tower Destroyed by %s"],
+			["Relay gate: time ran out, nobody won", "Relay Gate: Time Ran Out, Nobody Won"],
+			["%s killed the Relay Leviathan: relics for everyone who fought, +%d gold each", "%s Killed the Relay Leviathan: Relics for Everyone Who Fought, +%d Gold Each"],
+			["%s won the Leviathan siege: stronger waves and +%d%% structure damage for %d s", "%s Won the Leviathan Siege: Stronger Waves and +%d%% Structure Damage for %d s"],
+			["  (+%d bounty)", "  (+%d Bounty)"], ["a tower", "A Tower"]]:
+		_check(KillFeed.title_case(pair[0]) == pair[1], "title_case(\"%s\") = \"%s\" (got \"%s\")" % [pair[0], pair[1], KillFeed.title_case(pair[0])])
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -71,12 +78,15 @@ func _run(title: String, mode: int, size: int) -> void:
 			for i in 8:
 				feed.add_line("%s %d" % [LONG, i], Color.WHITE)
 			# A champion kill with long names on both sides.
-			feed.add_line("%s killed %s" % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
+			feed.add_line(KillFeed.title_case("%s killed %s") % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
 			await _frames(2)
 			var tag := "%s %dx%d help=%s" % [title, sz.x, sz.y, expanded]
 			var screen := Rect2(Vector2.ZERO, Vector2(sz))
 			var r := feed.get_global_rect()
-			_check(r.get_center().distance_to(hud.get_viewport().get_visible_rect().get_center()) < 1.0, "%s: announcements are centered" % tag)
+			var mid := hud.get_viewport().get_visible_rect().get_center()
+			_check(absf(r.get_center().x - mid.x) < 1.0, "%s: announcements are centered across the screen" % tag)
+			if sz.x >= 1280 and sz.y >= 720:
+				_check(r.get_center().y <= sz.y * 0.34 and r.position.y >= TopBar.bar_size().y, "%s: announcements sit in the upper third, under the top bar (%s)" % [tag, str(r)])
 			_check(feed._lines.size() >= 1 and feed._lines.size() <= KillFeed.MAX_LINES, "%s: 1 to %d lines show (%d)" % [tag, KillFeed.MAX_LINES, feed._lines.size()])
 			_check(screen.encloses(r), "%s: the feed is inside the window (%s)" % [tag, str(r)])
 			_check(not r.intersects(hud._objective_status.get_global_rect()), "%s: the feed is clear of the objective status" % tag)
@@ -91,4 +101,15 @@ func _run(title: String, mode: int, size: int) -> void:
 				inside = inside and screen.encloses(l.get_global_rect()) and r.encloses(l.get_global_rect())
 			_check(lines_h <= feed.size.y + 1.0, "%s: every line fits in the feed's height" % tag)
 			_check(inside, "%s: every line ends inside the feed and the window" % tag)
-	_check((feed._lines[-1]["label"] as Label).text == "Abcdefghijklmno… killed Zyxwvutsrqponml…", "%s: long names are cut to %d letters" % [title, KillFeed.NAME_MAX])
+	root.size = Vector2i(1920, 1080)
+	await _frames(2)
+	var lev := KillFeed.title_case("%s killed the Relay Leviathan: relics for everyone who fought, +%d gold each") % ["Blue", 150]
+	feed.add_line(lev, Color.WHITE)
+	await _frames(2)
+	var lev_label: Label = feed._lines[-1]["label"]
+	_check(lev_label.get_line_count() <= KillFeed.MAX_ROWS and lev_label.get_visible_line_count() == lev_label.get_line_count(),
+			"%s 1920x1080: the Relay Leviathan kill line shows in full (%d rows)" % [title, lev_label.get_line_count()])
+	_check(feed.get_global_rect().encloses(lev_label.get_global_rect()), "%s: the Relay Leviathan kill line stays inside the feed" % title)
+	feed.add_line(KillFeed.title_case("%s killed %s") % [KillFeed.short_name("Abcdefghijklmnopqrstuvwxyz"), KillFeed.short_name("ZyxwvutsrqponmlkjihgfedcbA")], Color.WHITE)
+	await _frames(2)
+	_check((feed._lines[-1]["label"] as Label).text == "Abcdefghijklmno… Killed Zyxwvutsrqponml…", "%s: long names are cut to %d letters" % [title, KillFeed.NAME_MAX])
