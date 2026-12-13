@@ -223,7 +223,14 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 		var hud := RefereeReplay.new()
 		hud.net = client
 		add_child(hud)
+		check(hud.full_button.focus_mode == Control.FOCUS_NONE and hud.replay_button.focus_mode == Control.FOCUS_NONE, "replay openers leave Space for free camera")
+		var recording := server._rec
+		server._rec = null
 		hud.full_button.pressed.emit()
+		await get_tree().create_timer(0.4).timeout
+		check(hud._full._failed and hud._full._toggle.text == "Retry" and hud._full._status.text == "Recording unavailable", "missing recording reaches the retry state")
+		server._rec = recording
+		hud._full._toggle.pressed.emit()
 		await get_tree().create_timer(0.4).timeout
 		check(is_instance_valid(hud._full) and hud._full.timeline.rows.has(7), "live referee opens a server recording through the HUD")
 		if is_instance_valid(hud._full):
@@ -232,6 +239,7 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 			drag.relative = Vector2(12, 4)
 			hud._full._camera_input(drag)
 			check(hud._full._center != Vector2.ZERO, "the replay camera pans independently")
+			_check_live_camera(hud._full)
 		client.replay_reset.emit()
 		await get_tree().process_frame
 		check(not is_instance_valid(hud._full), "match change clears the old recording")
@@ -249,6 +257,42 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 		branch.remove_child(branch.get_child(0))
 		get_tree().set_multiplayer(null, branch.get_path())
 		branch.queue_free()
+
+
+func _check_live_camera(replay: RefereeMatchReplay) -> void:
+	var live := SpectatorHud.new()
+	var cam := CameraRig.new()
+	cam.key_pan = true
+	cam.locked = false
+	add_child(cam)
+	add_child(live)
+	live.cam = cam
+	live.set_director(true)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	wheel.position = replay._map.size * 0.5
+	var live_zoom := cam.zoom
+	var replay_zoom := replay._zoom
+	replay._camera_input(wheel)
+	cam._unhandled_input(wheel)
+	check(replay._zoom > replay_zoom and cam.zoom == live_zoom, "wheel zooms the replay map only")
+	wheel.ctrl_pressed = true
+	wheel.shift_pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	cam._unhandled_input(wheel)
+	check(cam.zoom == live_zoom, "modified wheel cannot zoom the live camera under replay")
+	var before := cam._focus
+	Input.action_press("spectate_pan_up")
+	Input.action_press("spectate_scoreboard")
+	live._process(0.0)
+	cam._process(0.1)
+	check(live.director and not live._scores.visible, "replay blocks held spectator shortcuts without cancelling director")
+	check(cam._focus == before, "replay keeps the live free camera still during key and edge pan")
+	Input.action_release("spectate_pan_up")
+	Input.action_release("spectate_scoreboard")
+	live.free()
+	cam.free()
 
 
 func _check_prune() -> void:

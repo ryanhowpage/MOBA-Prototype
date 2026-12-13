@@ -45,6 +45,9 @@ func _ready() -> void:
 
 func _button(parent: Control, caption: String) -> Button:
 	var button := Button.new()
+	# Release the opener so Space cannot reopen a dismissed decision.
+	if parent == self:
+		button.focus_mode = Control.FOCUS_NONE
 	button.text = caption
 	parent.add_child(button)
 	return button

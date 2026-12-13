@@ -40,6 +40,7 @@ func _ready() -> void:
 	check(controls.visible, "referee can see controls")
 	var remake := controls.get_child(0) as Button
 	var award := controls.get_child(1) as Button
+	check(remake.focus_mode == Control.FOCUS_NONE and award.focus_mode == Control.FOCUS_NONE, "decision openers leave Space for free camera after Cancel")
 	remake.pressed.emit()
 	check(controls.calls.is_empty(), "remake waits for confirmation")
 	controls._confirm.pressed.emit()

@@ -184,7 +184,8 @@ func _process(delta: float) -> void:
 	_status.text = "Spectating   %s   Vision: %s   Delay: %s" % [shot, vision_label(), delay_text]
 	if _graph.visible:
 		_graph.queue_redraw()
-	_scores.visible = not (get_viewport().gui_get_focus_owner() is LineEdit) \
+	_scores.visible = not get_tree().has_group(&"referee_match_replay") \
+		and not (get_viewport().gui_get_focus_owner() is LineEdit) \
 		and InputMap.has_action("spectate_scoreboard") and Input.is_action_pressed("spectate_scoreboard")
 	if _post_game != null:
 		_post_game.visible = not _scores.is_visible_in_tree()
@@ -196,7 +197,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	# The Full Match Replay overlay covers the live view: its keys stay out of it.
-	if event is InputEventKey and get_tree().get_first_node_in_group(&"referee_match_replay") != null:
+	if get_tree().has_group(&"referee_match_replay"):
 		return
 	for i in Keybinds.SPECTATE_FOLLOW.size():
 		if Keybinds.pressed(event, Keybinds.SPECTATE_FOLLOW[i]):
@@ -457,6 +458,8 @@ func _voyagers() -> Array:
 
 
 func _panning() -> bool:
+	if get_tree().has_group(&"referee_match_replay"):
+		return false
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return false
 	for action in ["spectate_pan_up", "spectate_pan_down", "spectate_pan_left", "spectate_pan_right"]:
