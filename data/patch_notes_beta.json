@@ -1,7 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-13","title":"Design tools","notes":[
+		{"date":"2026-12-13","title":"Voyager balance and design tools","notes":[
+			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
+			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",
+			"Balance: Orrery's Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%).",
 			"Design tools: Opening a tool for the first time no longer flashes a blank page. The current tool stays on screen until the new one has loaded, in the Windows app and the iPad web app."
 		]},
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
