@@ -104,6 +104,17 @@ class LaneWorld extends "res://core/main.gd":
 			bot._set_temperament(episode_seed + team)
 		_started = true
 
+	# At terminal the destroyed tower may already be queued for deletion.
+	# Record lane progress (including minion damage), not champion damage credit.
+	func evaluation_stats() -> Array:
+		var rows := []
+		for c in champions:
+			var outer: Tower = Game.lanes[0].structures[1 - c.team][0]
+			rows.append({"cs": c.cs, "gold": c.stats.gold_earned, "xp": Agent.total_xp(c),
+				"kills": c.kills, "deaths": c.deaths,
+				"tower_damage": outer.max_hp - clampf(outer.hp, 0.0, outer.max_hp)})
+		return rows
+
 	func _physics_process(delta: float) -> void:
 		Game._process(delta)
 		Game.vision.rebuild()
@@ -266,6 +277,8 @@ func _exchange() -> void:
 	for agent in agents:
 		agent.done = not terminal.is_empty()
 	var info := {"reason": terminal, "seconds": Game.match_time, "seed": rng_seed}
+	if not terminal.is_empty():
+		info["teams"] = world.evaluation_stats()
 	bridge._send_dict_as_json_message({"type": "step", "obs": bridge._get_obs_from_agents(),
 		"reward": bridge._get_reward_from_agents(), "done": bridge._get_done_from_agents(), "info": [info, info]})
 	_wait_for_action()

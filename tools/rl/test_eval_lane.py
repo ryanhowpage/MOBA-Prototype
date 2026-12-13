@@ -1,0 +1,79 @@
+"""Run with python -m unittest discover -s tools/rl -p test_eval_lane.py."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import eval_lane as ev
+
+
+def fixture():
+    return json.dumps(dict(format=2, mean=[0], std=[1], obs_names=["x"], actions=["a", "b"],
+                           layers=[dict(w=[[0]*m]*n, b=[0]*m)
+                                   for n, m in ((1, 64), (64, 32), (32, 2))]))
+
+
+class Bridge:
+    def __init__(self, godot, port, matchup, minutes):
+        self.minutes = minutes
+
+    def begin(self, seed, rule_team):
+        self.seed, self.rule = seed, rule_team
+        return dict(obs_names=["x"], actions=["a", "b"], obs=[{"obs": [0]}]*2)
+
+    def step(self, orders, order_ij):
+        if self.rule != -1 and orders[self.rule] != [0]:
+            raise AssertionError("Rule bot received policy order")
+        teams = [dict.fromkeys(ev.METRICS, x) for x in (10, 8)]
+        early = self.seed == 1
+        info = dict(seed=self.seed, reason="tower" if early else "time",
+                    seconds=42 if early else self.minutes * 60, teams=teams)
+        return None, None, [True]*2, None, [info]*2
+
+    def close(self):
+        pass
+
+
+class EvaluationTests(unittest.TestCase):
+    def test_wilson(self):
+        lo, hi = ev.wilson(5, 10)
+        self.assertAlmostEqual(lo, 0.236593, places=6)
+        self.assertAlmostEqual(hi, 0.763407, places=6)
+        self.assertAlmostEqual(ev.wilson(0, 1)[0], 0)
+        self.assertAlmostEqual(ev.wilson(1, 1)[1], 1)
+
+    def test_invalid_export(self):
+        actor = json.loads(fixture())
+        actor["std"] = [0]
+        with self.assertRaises(ValueError):
+            ev.load_actor(json.dumps(actor))
+        actor = ev.load_actor(fixture())
+        actor["actions"].reverse()
+        with self.assertRaisesRegex(ValueError, "schema"):
+            ev.play(Bridge(None, None, None, 10), actor, 1, 0, "self", 10)
+
+    @patch("eval_lane.LaneBridge", Bridge)
+    def test_schedule_reports_and_early_stops(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "fixture.json"
+            path.write_text(fixture(), encoding="utf8")
+            args = SimpleNamespace(policy=path, seed=1, seeds=2, minutes=10, godot=None, port=None)
+            report = ev.evaluate(args)
+            args.seeds = 1
+            early = ev.evaluate(args)
+        self.assertIn("No finishers", ev.markdown(early))
+        self.assertIn("At 10 minutes", ev.markdown(report))
+        self.assertEqual(len(report["games"]), 32)
+        self.assertEqual(len({(g["blue"], g["red"], g["side"], g["opponent"], g["seed"])
+                              for g in report["games"]}), 32)
+        for group in report["groups"]:
+            self.assertEqual(group["horizon"]["cs"]["games"], 1)
+            self.assertEqual(group["terminal"]["cs"]["games"], 2)
+            blue = group["side"] == "blue"
+            self.assertEqual(group["horizon"]["gold"]["diff"], 2 if blue else -2)
+            self.assertEqual(group["terminal"]["deaths"]["leads"], 0 if blue else 2)
+        row = report["games"][0]
+        tie = ev.summarize([dict(row, policy=row["rival"])])["xp"]
+        self.assertEqual((tie["ties"], tie["leads"]), (1, 0))
