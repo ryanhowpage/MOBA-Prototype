@@ -7,6 +7,8 @@ extends Node
 ## 3. Waves grow with team size (wave_extra_minions, cannon_every_by_size).
 ## 4. Overtime: from overtime_seconds every minion comes out super and
 ##    structures take more damage, more each minute; the kill feed says so once.
+## 5. Single player can pick The Spire at 5v5 (Game.picked_map); a plain
+##    5v5 still plays Relay Prime.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -21,10 +23,17 @@ func _start() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
 	await _spire(1)
 	await _spire(4)
+	Game.picked_map = MatchSetup.MAP_SPIRE
+	await _spire(5)
+	_check(Game.player != null and Game.player.team == Game.TEAM_BLUE
+		and Game.units.filter(func(u): return is_instance_valid(u) and u is Champion).size() == 10,
+		"a 5v5 on The Spire spawns ten Voyagers")
+	Game.picked_map = ""
 	await _prime()
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	setup.mode = MatchSetup.Mode.CLASSIC
 	Game.picked_team_size = 0
+	Game.picked_map = ""
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -76,6 +85,7 @@ func _spire(size: int) -> void:
 	var me: Champion = Game.player
 	_check(me.gold == Shop.starting_gold() + rules.starting_gold_bonus and rules.starting_gold_bonus > 0,
 		"Voyagers start with the bonus gold (%d)" % me.gold)
+	_check(me.gold == 900, "Voyagers start with 900 gold on The Spire (%d)" % me.gold)
 	_check(is_equal_approx(Champion.recall_time(), rules.recall_time) and rules.recall_time < Champion.RECALL_TIME,
 		"recall takes %.1f s" % Champion.recall_time())
 	me.start_recall()

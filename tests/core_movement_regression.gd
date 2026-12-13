@@ -85,5 +85,39 @@ func _ready() -> void:
 	field.free()
 	Game.walls = null
 	unit.free()
+	_check_walk_cells()
+	_check_lane_projection()
 	print("Core movement failures: ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _check_walk_cells() -> void:
+	var corner := Vector3(-0.01, 0, -0.01)
+	var start := Vector3(-0.95, 0, -0.95)
+	check(Game.push_out_of_rocks(start, 0.4) == start, "empty floor is clear")
+	Game.obstacles = PackedVector3Array([Vector3(0.8, 0.0, 0.2)])
+	check(Game.push_out_of_rocks(start, 0.4) == start, "far corner remains clear")
+	check(Game.slide_past_rocks(start, corner, 0.8) != corner, "larger walker touches rock at opposite cell corner")
+	Game.obstacles = PackedVector3Array()
+	check(Game.slide_past_rocks(start, corner, 0.8) == corner, "removing rock invalidates occupancy")
+	Game.walls = LaneWalls.new(PackedVector4Array([Vector4(0, -3, 0, 3)]))
+	check(Game.push_out_of_rocks(corner, 0.4, start).x < -0.79, "new wall invalidates a previously open cell")
+	Game.walls = null
+	Game.push_out_of_rocks(corner, 0.4)
+	Game.map_bounds = PackedVector2Array([Vector2(-5,-5), Vector2(0,-5), Vector2(0,5), Vector2(-5,5)])
+	check(Game.push_out_of_rocks(corner, 0.4).x <= -0.399, "a changed outline still clamps walkers")
+	Game.map_bounds = PackedVector2Array()
+
+
+func _check_lane_projection() -> void:
+	var points := PackedVector3Array([Vector3(-20,0,-4), Vector3(8,0,-4), Vector3(11,0,-3),
+		Vector3(12,0,0), Vector3(11,0,3), Vector3(8,0,4), Vector3(-20,0,4)])
+	var lane := Lane.new("Hairpin", points)
+	# Same projections with the full, ordered segment list as a reference.
+	var reference := Lane.new("Reference", points)
+	for x in range(-25, 16):
+		for z in range(-8, 9):
+			var p := Vector3(x + 0.125, 0, z)
+			var cell := Vector2i(floori(p.x / Lane.PROJECTION_CELL), floori(p.z / Lane.PROJECTION_CELL))
+			reference._near_segments[cell] = reference._all_segments
+			check(lane.progress(p) == reference.progress(p), "lane projection differs at %s" % p)

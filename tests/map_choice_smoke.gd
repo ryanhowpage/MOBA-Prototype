@@ -34,6 +34,9 @@ func _start() -> void:
 		"5v5 defaults to Relay Prime, smaller matches to The Spire")
 	_check(MatchSetup.checked_map("spire", 5) == MatchSetup.MAP_SPIRE and MatchSetup.checked_map("bogus", 5) == MatchSetup.MAP_PRIME,
 		"a chosen map wins over the team size; an unknown one falls back")
+	_check(MatchSetup.two_team_map(5, MatchSetup.MAP_SPIRE) == MatchSetup.MAP_SPIRE
+		and MatchSetup.two_team_map(5) == MatchSetup.MAP_PRIME and MatchSetup.two_team_map(3, MatchSetup.MAP_PRIME) == MatchSetup.MAP_SPIRE,
+		"single player: The Spire can be picked at 5v5; otherwise the size picks the map")
 	var seen := {}
 	var m := MatchSetup.MAPS[0]
 	for i in MatchSetup.MAPS.size():

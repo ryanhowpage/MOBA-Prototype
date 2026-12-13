@@ -36,6 +36,9 @@ func run() error {
 	if hook := strings.TrimSpace(os.Getenv("SIGNUP_WEBHOOK")); hook != "" {
 		fields["signup_webhook"] = hook
 	}
+	if code := strings.TrimSpace(os.Getenv("RELAY_BETA_CODE")); code != "" {
+		fields["relay_beta_code"] = code
+	}
 	plain, e := json.Marshal(fields)
 	if e != nil {
 		return e

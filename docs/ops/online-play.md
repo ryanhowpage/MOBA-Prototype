@@ -1,0 +1,208 @@
+# Online Play
+
+_Hosting, joining, the dedicated server, lobbies and online-only rules. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+
+## Online play
+
+Matches can also run on a dedicated server that friends join. The server runs
+the whole simulation; each game only draws what the server says its team can
+see, and sends orders. Empty seats are bots, and a bot takes over from anyone
+who leaves. Each match starts with a lobby and a Voyager draft; after a match
+everyone goes back to the lobby (same seats) for the next draft.
+
+- **Join:** Multiplayer, type the server's address and port, press Join.
+  The live server is **149.28.122.181**, port **7777**; it runs main only.
+  The DEV server is hosted locally on Ryan's PC (port **7778**). For another
+  server, use its LAN IP or Tailscale address. You get a seat on the team with fewer players; click any
+  bot seat to move there.
+- **Lobby:** press Ready (Enter). When everyone is ready, or the lobby leader
+  (whoever joined first) presses Start now, the draft starts 5 seconds later.
+- **The Delta online:** pick The Delta in Host game or in the lobby (or start
+  a server with `--map=delta`) for three teams of up to three. Newcomers
+  join the team with the fewest players, so three friends land on three
+  different teams; anyone can move to a free seat on any team.
+- **Changing the map:** the lobby leader picks the next match's map and team
+  size at the top of the lobby (or presses M, or Next map, to step to the
+  next map). Everyone's Ready clears when they change, and players keep their
+  team. This works on a dedicated server too, so nobody has to restart it to
+  play a different map. A team size too small for the players in the lobby
+  can't be picked.
+- **Draft:** both teams ban at the same time (1 ban each up to 3v3, 2 in
+  4v4 and 5v5), hidden until all bans are in. Then teams pick in snake order
+  (1, 2 2, 1 1, 2 2 ... so the second team gets two in a row). Click a
+  Voyager to show your team what you want, and Lock in (Enter or
+  double-click) on your turn. Every Voyager can be in a match once. Bots draft
+  for empty seats; when your timer runs out you get the Voyager you were
+  hovering, or a random one. Timers and ban counts are in
+  `data/draft_rules.tres`.
+- **Your name:** the top of the Multiplayer screen holds your in-game name
+  (3 to 16 letters, digits, spaces, `-`, `_` or `.`), checked as you type and
+  saved to `user://profile.cfg`. It shows in the lobby and draft and floats over
+  your Voyager instead of the Voyager's name (offline too); bots show their
+  Voyager's name marked "(Bot)". The server cleans names up and numbers
+  duplicates ("Ryan 2"). Test: `godot --headless --path . res://tests/player_names_smoke.tscn`.
+- **Tournaments and scrims (DEV):** a server started with competition
+  options runs organized matches. `--tournament` turns on the tournament
+  draft (one ban at a time, seen by everyone, in two phases around the
+  picks: in 5v5 bans A B A B A B, picks A, B B, A A, B, bans B A B A, picks
+  B, A A, B; ban counts in `data/draft_rules.tres`) and team pauses.
+  `--series=3` (or 5) plays a best-of series and counts wins in the lobby;
+  `--team-names=Comets,Void Eaters` names the teams (shown everywhere instead
+  of Blue / Red / Green); `--password=X` keeps strangers out (type it in the
+  Multiplayer screen's Password field); `--admin-password=Y` makes whoever
+  joins with it a **referee**, who can change every lobby setting, start, and
+  pause or resume at any time (with no referee online the lobby leader holds
+  lobby settings rights). In the lobby the competition row sets the draft (Standard
+  or Tournament), the series length and team names, and resets the series.
+  Tournament matches require a player in every seat. All players can ready up,
+  or a referee can start a full lobby. In two-team tournaments, First Selection
+  lets one team choose side or draft order and the other choose the remaining
+  category. The previous game's loser has First Selection in the next game.
+  A preset first-pick team skips this step. On The Delta, Red picks once before the
+  visible bans. Blue, Red and Green ban in that order and then in reverse.
+  Picks continue Blue, Green twice, Red, Blue, Red, Blue, Green.
+  Every tournament pick turn lasts 65 seconds, with 60 seconds of reserve
+  per team each draft. An expired pick locks a legal hover. With no legal
+  hover, the draft pauses until the player locks or a referee selects Resume
+  Draft to restart the pick timer. Fearless teams must use different Voyagers
+  across finished games.
+  Fearless defaults on in tournament best-of-three and best-of-five series.
+  Use `--fearless` or `--no-fearless` to override it.
+  A disconnect holds the seat under the player's name and pauses an active
+  match. Rejoin with that name and the match password. A referee can resume,
+  remake with the same picks, spells and sides before three minutes and the
+  first Voyager kill, or declare a winner. At any time, a referee can remake
+  for a game-breaking bug with reason `bug`. The server writes a separate
+  result and a `remakes.jsonl` audit entry. A remake earns no series credit.
+  Delta results include placement, reactor captures and cores credited by
+  total damage to the eliminated team's towers, gates and core.
+  Referees can set Spectator Delay between matches or live (0 to 600 seconds).
+  Set it to zero to flush queued updates and use the broadcast stream's own
+  delay. Spectating referees always receive a live view.
+  **Pause:** F9 pauses a match for your team. Tournament games are official
+  by default. Each team has three pauses with unlimited time. Only that team
+  or a referee can resume. Use `--official` to enable these rules explicitly
+  or `--no-official` to use the five-minute team budget. In unofficial games,
+  `--pauses` enables pauses in standard draft and `--pause-seconds=N` sets
+  the team budget. The world and
+  the clock freeze and orders are refused; the pausing team resumes at any
+  time, the other team after 30 s in unofficial matches, and play restarts after a 3 s count. A
+  referee's pause only a referee can lift. **Results:** every finished match
+  is written as JSON (map, team names, draft picks and bans, winner, series
+  score, pauses and every player's stats) to `--results-dir` (default the
+  game's `user://results` folder), for brackets and stats sites. Tests:
+  `res://tests/competition_smoke.tscn` (offline) and
+  `res://tests/tournament_online_smoke.tscn` (see its header for the server
+  line).
+- **Spectate (DEV):** Multiplayer, type the address and port, press
+  **Spectate** instead of Join. Spectators take no seat, don't count toward
+  Ready, the lobby leader or the draft, and can't give orders. In the lobby a
+  player can press **Spectate** to hand their seat to a bot, and a spectator
+  can press **Play** (or click a free seat) to take one again. The draft
+  shows as no team sees it: no hovers, and bans stay hidden until the ban
+  turn ends. In the match a spectator gets every unit on Relay Prime, The
+  Delta and The Spire with no fog: **1-9, 0** or a click on a name in the
+  left list follows that Voyager, **Space**, the arrow keys, WASD or the
+  screen edge free the camera, **V** steps the fog through all teams and then
+  each team's own vision (worked out on the spectator's machine from unit
+  positions, so it can differ from the server's for a moment), **Tab** shows
+  the scoreboard, and the followed Voyager's health, mana, score, gold and
+  items sit at the bottom. Spectators stay on from match to match. Servers
+  take up to 4 (`--max-spectators=N`, 0 to 16). Test: start a server, a
+  `client_smoke` with `--stay=45` and `res://tests/spectator_smoke.tscn`
+  (see the network smoke tests below).
+- **Broadcast tools (DEV):** a spectator also has **O**, the auto
+  director, which follows the Voyager in the biggest fight (enemy Voyagers
+  close by count most, then allies and missing health) and only cuts to
+  another fight once the shot has run 4 s and the new fight is clearly
+  bigger; picking a Voyager or panning takes the camera back. **I** shows the
+  gold graph (the net worth lead over the match: one line in 5v5, each team
+  against the average in 3v3v3). **U** hides the whole HUD for a clean shot.
+  `--spectator-delay=SECONDS` (up to 600) makes spectators see the match that
+  many seconds late, so a stream can't be used to cheat; the lobby and draft
+  aren't delayed.
+- **Replays (DEV):** a server started with `--record` saves every match as a
+  replay file (`--replay-dir`, default the server's `user://replays`; files
+  end in `.rrep`). Copy them into your own game's replays folder and open
+  Multiplayer > **Replays**: the list shows the newest first, and a click
+  plays one in the spectator view with every spectator tool. **K** pauses,
+  **[** and **]** change the speed (0.25x to 8x), Esc leaves. There's no
+  rewind yet: speed up to skip ahead. A replay plays only on a build with
+  the same network protocol it was recorded on. **Record Replays Of Hosted Games**
+  (a checkbox under Host game, remembered) records the games you host
+  straight into your replays folder. **Get Replays From The DEV Server**
+  on the Replays screen downloads the cloud DEV server's newest 20 matches
+  (it runs with `--record --replay-share`). A server started with
+  `--replay-share` serves its replays folder, read-only, over TCP on its game
+  port number (only replay files, never the match being recorded), and
+  `--replay-keep=N` (default 200, 0 keeps all) deletes the oldest. Test:
+  `res://tests/replay_share_smoke.tscn` (see its header). Test: record one (see
+  `res://tests/replay_smoke.tscn`'s header), then run that test.
+- **Joining mid-match:** you skip the draft and take over a bot's seat as it
+  is: its Voyager, level, gold and items.
+- **Host game:** Multiplayer > Host game starts a server in the background on
+  that port with the map and team size picked above the button, and joins it. Friends join
+  your address. Leaving the match or closing the game stops the server.
+  Windows asks to allow the game through the firewall the first time.
+- **Dedicated server:** from the project folder
+  `godot --headless --path . res://net/server.tscn -- --port=7777 --map=spire --team-size=2`,
+  or from an exported game `MOBA.console.exe --headless -- --server --port=7777 --map=prime --team-size=5`.
+  Options: `--port`, `--max-spectators` (default 4), `--map` (`prime` for Relay Prime, `spire` for The
+  Spire or `delta` for The Delta; without it 5v5 plays Relay Prime and
+  smaller matches The Spire), `--team-size` (1 to 5 Voyagers per team on
+  Relay Prime and The Spire, 1 to 3 on The Delta, which defaults to 3), `--max-players`, `--tick-rate`,
+  `--quick-draft` (short countdowns and instant bot picks, for testing). UDP port
+  forwarding or Tailscale is needed for friends outside your network.
+
+**Windows executable:** `export_presets.cfg` has Windows and Linux presets.
+Install the export templates once (Editor > Manage Export Templates), then
+Project > Export > Windows Desktop, or from a terminal:
+`godot --headless --path . --export-release "Windows Desktop" build/windows/MOBA.exe`.
+That writes a single `MOBA.exe` (game) and `MOBA.console.exe` (same game with a
+console window, handy for running a server). `build/` is not committed.
+
+> **DEV branch (`beta/nebula-touched`).** This branch builds both clients. The "Windows Desktop" and "Linux" presets export the main client (Ryan's Relay, `build/windows/MOBA.exe`, Join starts on the LIVE server). The "Windows Desktop DEV" and "Linux DEV" presets add the custom feature `dev` and export the DEV BUILD (`build/windows-beta/MOBA-BETA.exe`, Join starts on the DEV server and uses a separate settings folder): `godot --headless --path . --export-release "Windows Desktop DEV" build/windows-beta/MOBA-BETA.exe`. From a checkout, add `-- --channel=dev` to run as the DEV client. See `core/build_channel.gd`.
+
+**Network smoke tests (optional):** start a server, then run as many clients
+as you like:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --team-size=2 --quick-draft &
+godot --headless --path . res://tests/server_smoke.tscn -- --port=7777
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --champion=res://data/beepis.tres
+```
+
+Spectate: with a server and a player running, run
+`res://tests/spectator_smoke.tscn -- --port=7777`. It joins as a spectator
+and checks the seat swap in the lobby, the neutral draft view, the welcome
+with no Voyager, every team's units with no fog, one team's vision hiding an
+enemy, following and freeing the camera, and the server clock. It passes on
+Relay Prime 5v5, The Delta and The Spire, and when it joins mid-match:
+
+```
+godot --headless --path . res://net/server.tscn -- --port=7777 --map=prime --team-size=5 --quick-draft &
+godot --headless --path . res://tests/client_smoke.tscn -- --port=7777 --stay=45 &
+godot --headless --path . res://tests/spectator_smoke.tscn -- --port=7777
+```
+
+Map choice: start a server with `--map=spire --team-size=5 --quick-draft`
+and run `res://tests/map_choice_smoke.tscn -- --port=7777 --expect-map=spire
+--expect-size=5`. It checks the lobby leader can switch map and team size,
+bad choices are ignored, and the match is built on the chosen map.
+The Delta: start a server with `--map=delta --quick-draft` and run
+`res://tests/delta_online_smoke.tscn -- --port=7777`: three teams of three
+in the lobby, switching to Relay Prime and back, and a match with all three
+teams. `server_smoke`, `client_smoke` and `restart_smoke` also pass against a
+Delta server.
+
+The test clients ready up and draft on their own (`tests/draft_autopilot.gd`).
+`tests/draft_smoke.tscn` tests the draft rules with no network at all.
+`tests/unique_champions_smoke.tscn` checks that each Voyager plays at most
+once per match, in single player (your pick, bot picks, Auto bots) and online.
+`server_smoke` checks the protocol and fog of war (add `--address=` to test a
+server on another computer). `client_smoke` opens the real client scene and
+buys, levels, casts and walks through the same calls the mouse and shop use.
+`tests/menu_smoke.tscn` presses Host game in the real menu and joins;
+`tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
+a match (the post-game screen gets the server's stats), the return to the
+lobby and the next draft.

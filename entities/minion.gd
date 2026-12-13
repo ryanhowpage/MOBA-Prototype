@@ -234,7 +234,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 455.0
 			attack_damage = 12.0
 			attack_range = 0.4
-			attack_speed = 1.25
+			attack_speed = 0.94
 			projectile_speed = 0.0
 			move_speed = 3.2
 			radius = 0.45
@@ -244,7 +244,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 290.0
 			attack_damage = 23.0
 			attack_range = 4.5
-			attack_speed = 0.67
+			attack_speed = 0.5
 			projectile_speed = 14.0
 			move_speed = 3.2
 			radius = 0.4
@@ -257,7 +257,7 @@ func configure(k: String, t: int) -> void:
 			energy_resist = 15.0
 			attack_damage = 40.0
 			attack_range = 5.5
-			attack_speed = 0.7
+			attack_speed = 0.53
 			projectile_speed = 12.0
 			move_speed = 3.2
 			radius = 0.6
@@ -347,8 +347,16 @@ func _collide_with_units(delta: float) -> void:
 	if in_stasis():
 		return
 	var push := crowd_push(self)
+	var p := global_position
 	for c in _voyagers:
-		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+		if not is_instance_valid(c):
+			continue
+		# Read live positions, even if a Voyager moved since the grid was
+		# built. Only overlapping pairs need visibility and channel checks.
+		var at: Vector3 = c.global_position
+		if Vector2(p.x - at.x, p.z - at.z).length() >= (radius + c.radius) * SPREAD_FILL:
+			continue
+		if collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
 			# An anchored Voyager doesn't budge: the minion steps all the way out.
 			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
 	apply_crowd_push(self, push, delta)

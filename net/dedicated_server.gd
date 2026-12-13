@@ -80,6 +80,8 @@ extends Node
 signal connected_to_server
 ## The lobby changed: seats, ready flags, phase, countdown (see _lobby_state).
 signal lobby_received(info: Dictionary)
+signal referee_chunk(request: int, duration: float, packet: PackedByteArray)
+signal replay_reset
 ## The draft changed (see Draft.state_for).
 signal draft_received(state: Dictionary)
 signal welcomed(champ_id: int, team: int)
@@ -273,11 +275,12 @@ signal disconnected
 ##      Leviathan sets FLAG_UNIT_MODE.
 ## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
 ## 115: private relic state includes timed bonuses, including fields from allies.
+## 116: referees can request a recording chunk during a tournament match.
 ## Voyager Test branches sit above DEV:
-## 116: Hawser's Belay/Snag/Hard Over state and effect events.
-## 117: Geyser's Steam Mantle/Blowhole state and effect events.
-## 118: Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 118
+## 117: Hawser's Belay/Snag/Hard Over state and effect events.
+## 118: Geyser's Steam Mantle/Blowhole state and effect events.
+## 119: Coupler's enemy links, Slack copies and Runaway Train.
+const PROTOCOL_VERSION := 119
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -654,9 +657,41 @@ func is_client() -> bool:
 
 # ===================================================================== server
 
+## Timer updates replace only the executable. Older directory services still
+## have MAX_MATCHES=2, but already skip draining ports for both allocation
+## and reuse. Scope this policy to the managed LIVE and DEV installations.
+const EXTRA_PORT_FIRST := 7781
+const EXTRA_PORT_LAST := 7796
+
+
+static func single_match_box(executable: String, status: String) -> bool:
+	return status.get_base_dir() == "/run/moba" and executable in [
+		"/opt/moba/main/MOBA.x86_64", "/opt/moba/beta/MOBA.x86_64"]
+
+
+static func extra_match_port(value: int) -> bool:
+	return value >= EXTRA_PORT_FIRST and value <= EXTRA_PORT_LAST
+
+
+static func reserve_extra_ports(directory: String) -> void:
+	for extra in range(EXTRA_PORT_FIRST, EXTRA_PORT_LAST + 1):
+		var marker := directory.path_join("%d.drain" % extra)
+		if FileAccess.file_exists(marker):
+			continue
+		var file := FileAccess.open(marker, FileAccess.WRITE)
+		if file != null:
+			file.close()
+		else:
+			push_warning("Cannot reserve extra match port: " + marker)
+
+
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	# An old lobby can race the default server or a departing unit's
+	# ExecStopPost. Decline that extra before it binds or reports ready.
+	if single_match_box(OS.get_executable_path(), status_file) and extra_match_port(port):
+		return ERR_SKIP
 	accounts = GameAccountService.new()
 	add_child(accounts)
 	if not accounts.configure(port):
@@ -910,6 +945,7 @@ func _start_recording() -> void:
 		_rec = null
 		return
 	if _tournament():
+		_rec.enable_seeking()
 		_orders = PlayerOrderLog.new()
 		if not _orders.open(_rec.path, header, comp.event_match):
 			_orders = null
@@ -923,17 +959,23 @@ func _start_recording() -> void:
 		_share.recording_path = _rec.path
 
 
+## Orders stop at match end. Use the exact result key, even in a best-of series.
+func _finish_order_log(result_path := "") -> void:
+	if _orders == null:
+		return
+	var order_path := _orders.path
+	_orders.close()
+	_orders = null
+	var report_script := "res://net/tournament_integrity_report.gd"
+	if ResourceLoader.exists(report_script):
+		var report = load(report_script)
+		if report != null:
+			var seats: Array = _lobby_state(RECORDER_ID).seats if result_path != "" else []
+			report.write_report(order_path, result_path, seats)
+
+
 func _stop_recording() -> void:
-	if _orders != null:
-		var order_path := _orders.path
-		_orders.close()
-		_orders = null
-		# The report ships independently in tournament phase 3B.
-		var report_script := "res://net/tournament_integrity_report.gd"
-		if ResourceLoader.exists(report_script):
-			var report = load(report_script)
-			if report != null:
-				report.write_report(order_path)
+	_finish_order_log()
 	if _decisions != null:
 		_decisions.close()
 		_decisions = null
@@ -1334,6 +1376,39 @@ func _send_surrender_state(team: int, voters: Array) -> void:
 
 func _match_referee() -> bool:
 	return _tournament() and phase == PHASE_MATCH and not _remaking and is_instance_valid(world) and not Game.game_over and _referees.has(_admin_sender())
+
+
+# The admin credential alone does not grant replay access to a seated player.
+# Keep this separate from pause state so review survives a live resume.
+func _can_review(peer_id: int) -> bool:
+	return is_server and _tournament() and phase == PHASE_MATCH and not _remaking \
+		and is_instance_valid(world) and not Game.game_over \
+		and _referees.has(peer_id) and not _peers.has(peer_id) \
+		and _spectators.get(peer_id, {}).get("welcomed", false)
+
+
+@rpc("any_peer", "call_remote", "reliable", 3)
+func rpc_review_chunk(request: int, seconds: float) -> void:
+	var peer_id := _admin_sender()
+	if not _can_review(peer_id):
+		return
+	var sp: Dictionary = _spectators[peer_id]
+	var now := Time.get_ticks_msec()
+	if now < sp.get("review_after", 0):
+		return
+	sp.review_after = now + 250
+	# One bounded answer to the authenticated sender, on its own channel.
+	if _rec == null:
+		# A failed open uses the same unavailable response as an unreadable chunk.
+		_review_chunk.rpc_id(peer_id, request, 0.0, PackedByteArray())
+		return
+	_review_chunk.rpc_id(peer_id, request, _rec.duration, _rec.chunk_at(seconds))
+
+
+@rpc("authority", "call_remote", "reliable", 3)
+func _review_chunk(request: int, duration: float, packet: PackedByteArray) -> void:
+	if not is_server and RefereeReplay.eligible(lobby, spectating, replaying):
+		referee_chunk.emit(request, duration, packet)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -3489,6 +3564,7 @@ func _on_match_ended(team: int) -> void:
 	comp.resume_left = -1.0
 	Game.paused = false
 	var path := comp.write_result(result)
+	_finish_order_log(path if comp.event_match != "" else "")
 	if accounts != null and accounts.mode != "off":
 		var report := result.duplicate(true)
 		for side in report.teams:
@@ -3599,6 +3675,10 @@ func _quit_clean() -> void:
 
 
 func _write_status() -> void:
+	# Publish only after reserving the ports. A draining extra removes its
+	# marker on exit, so restore missing markers with the next status.
+	if single_match_box(OS.get_executable_path(), status_file):
+		reserve_extra_ports(status_file.get_base_dir())
 	var pending := status_file + ".tmp"
 	var file := FileAccess.open(pending, FileAccess.WRITE)
 	if file == null:
@@ -3853,6 +3933,8 @@ func _admit_account(peer_id: int, ticket: String) -> Dictionary:
 		var message := "Your sign-in expired. Restart the game from the launcher." if identity.error == "expired" else "Sign in with Discord in the launcher to play online."
 		if identity.error == "banned":
 			message = "This account is banned."
+		elif identity.error == "dev_required":
+			message = "DEV is for DEV Testers. Ask for the DEV Tester role in the Relay Discord."
 		_disconnect_account(peer_id, message)
 	return identity
 
@@ -4674,6 +4756,7 @@ func leave() -> void:
 
 
 func _clear_client_state() -> void:
+	replay_reset.emit()
 	display_spectator_delay = 0.0
 	my_champ_id = 0
 	my_team = -1
@@ -4901,6 +4984,7 @@ func _draft(state: Dictionary) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(champ_id: int, team: int) -> void:
+	replay_reset.emit()
 	# A new match (first join, or the server restarted): drop the old one's units.
 	_reset_world_messages(true)
 	known_units.clear()

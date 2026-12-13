@@ -90,6 +90,9 @@ def bg(scene: str, *args: str) -> dict:
 # each test script. Name -> steps.
 ONLINE: dict[str, list[dict]] = {
 	"account_required_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_join": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--test-dev-ticket", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--expect-dev-reject")],
+	"account_dev_spectator_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator", "--expect-dev-reject")],
 	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
@@ -217,9 +220,10 @@ def all_tests() -> dict[str, list[dict]]:
 		name = path.stem
 		if name not in SERVER_ONLY:
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
-	# status_file_smoke starts its own server; give it its own port.
-	if "status_file_smoke" in tests:
-		tests["status_file_smoke"] = [{"kind": "run", "scene": t("status_file_smoke"), "args": ["--port={port}"]}]
+	# These scenes start their own server and need a unique port.
+	for name in ("status_file_smoke", "referee_replay_smoke"):
+		if name in tests:
+			tests[name] = [run(t(name))]
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]

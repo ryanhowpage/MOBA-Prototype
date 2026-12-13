@@ -7,6 +7,7 @@ var valid_after := {}
 var used := {}
 var audiences: PackedStringArray
 var port: int
+var require_dev := false
 
 
 func add_keys(document: Dictionary) -> void:
@@ -83,6 +84,8 @@ func verify(ticket: String, now: int) -> Dictionary:
 		return {"error": "banned"}
 	if issued < int(valid_after.get(claims.sub, 0)):
 		return {"error": "revoked"}
+	if require_dev and (not claims.get("dev") is bool or not claims.dev):
+		return {"error": "dev_required"}
 	for id in used.keys():
 		if used[id] <= now:
 			used.erase(id)
