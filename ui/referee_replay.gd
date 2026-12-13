@@ -41,6 +41,8 @@ func _ready() -> void:
 	add_child(_capture)
 	_capture.add_child(_camera)
 	_camera.current = true
+	# Space belongs to the spectator camera after returning to live.
+	replay_button.focus_mode = Control.FOCUS_NONE
 	replay_button.text = "Instant Replay"
 	replay_button.disabled = true
 	add_child(replay_button)
@@ -48,6 +50,7 @@ func _ready() -> void:
 	replay_button.pressed.connect(open_clip)
 	if net != null:
 		full_button = Button.new()
+		full_button.focus_mode = Control.FOCUS_NONE
 		full_button.text = "Match Replay"
 		add_child(full_button)
 		full_button.pressed.connect(open_match)

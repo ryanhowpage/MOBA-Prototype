@@ -1372,7 +1372,7 @@ func _match_referee() -> bool:
 # Keep this separate from pause state so review survives a live resume.
 func _can_review(peer_id: int) -> bool:
 	return is_server and _tournament() and phase == PHASE_MATCH and not _remaking \
-		and is_instance_valid(world) and not Game.game_over and _rec != null \
+		and is_instance_valid(world) and not Game.game_over \
 		and _referees.has(peer_id) and not _peers.has(peer_id) \
 		and _spectators.get(peer_id, {}).get("welcomed", false)
 
@@ -1388,6 +1388,10 @@ func rpc_review_chunk(request: int, seconds: float) -> void:
 		return
 	sp.review_after = now + 250
 	# One bounded answer to the authenticated sender, on its own channel.
+	if _rec == null:
+		# A failed open uses the same unavailable response as an unreadable chunk.
+		_review_chunk.rpc_id(peer_id, request, 0.0, PackedByteArray())
+		return
 	_review_chunk.rpc_id(peer_id, request, _rec.duration, _rec.chunk_at(seconds))
 
 

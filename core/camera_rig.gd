@@ -71,7 +71,13 @@ func _ready() -> void:
 	_apply()
 
 
+func _replay_controls_active() -> bool:
+	return key_pan and get_tree().has_group(&"referee_match_replay")
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _replay_controls_active():
+		return
 	if event is InputEventMouseButton and event.pressed:
 		var step := wheel_zoom_step(event)
 		if step != 0:
@@ -140,7 +146,7 @@ func _process(delta: float) -> void:
 			_focus = _glide_from.lerp(target, 1.0 - pow(1.0 - t, 3.0))
 		else:
 			_focus = target
-	elif not locked:
+	elif not locked and not _replay_controls_active():
 		_glide_left = 0.0
 		var vp := get_viewport()
 		var m := vp.get_mouse_position()
