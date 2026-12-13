@@ -366,6 +366,9 @@ func (a *App) cancelSignIn() {
 	}
 }
 func (a *App) signOut() {
+	// Cancel before clearing the account. The callback checks its context
+	// under c.mu, so any save already in progress is cleared below.
+	a.cancelSignIn()
 	c := a.accounts
 	c.mu.Lock()
 	var e error

@@ -237,6 +237,83 @@ func waitForExit(t *testing.T, c *updater.Channel) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+func TestSignOutCancelsPendingDEVLogin(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/logout":
+			w.WriteHeader(http.StatusNoContent)
+		case "/v1/auth/redeem":
+			json.NewEncoder(w).Encode(session{savedAccount: savedAccount{
+				Refresh: "new", Player: Player{ID: "returning"},
+			}, Token: "test"})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer service.Close()
+	t.Setenv("RELAY_ACCOUNTS_URL", service.URL)
+	dir := t.TempDir()
+	a := NewApp(dir)
+	if err := a.accounts.save(session{savedAccount: savedAccount{
+		Refresh: "old", Player: Player{ID: "returning", ReauthForDev: true},
+	}, Token: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	a.accountView("")
+	opened := make(chan string, 1)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		a.signIn(func(u string) { opened <- u })
+	}()
+	defer a.cancelSignIn()
+	var start string
+	select {
+	case start = <-opened:
+	case <-finished:
+		t.Fatal("sign-in ended before opening the browser")
+	}
+	u, err := url.Parse(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.signOut()
+	// A late callback can race the listener closing. Either way it must
+	// never restore the signed-out account in memory or on disk.
+	q := u.Query()
+	callback := "http://127.0.0.1:" + q.Get("port") + "/relay-auth?" + url.Values{
+		"state": {q.Get("state")}, "code": {"test"},
+	}.Encode()
+	if resp, err := accountHTTP.Get(callback); err == nil {
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusOK {
+			t.Error("accepted callback after sign-out")
+		}
+	}
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("pending login did not stop")
+	}
+	if v := a.View(); v.Waiting || v.Player.ID != "" || v.BetaUnlocked || newAccountClient(dir).Refresh != "" {
+		t.Fatal("late DEV login restored signed-out account")
+	}
+}
+
+// Pushes and manual builds share one manifest per channel. Protect the
+// workflow-level lock against accidentally adding a checkout ref suffix.
+func TestPublishConcurrencyByChannel(t *testing.T) {
+	workflow, err := os.ReadFile("../.github/workflows/publish-launcher.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const group = `  group: publish-launcher-${{ inputs.mode == 'dry-run' && 'dry-run-' || '' }}${{ inputs.channel || (github.ref == 'refs/heads/main' && 'main' || 'beta') }}`
+	yaml := strings.ReplaceAll(string(workflow), "\r\n", "\n")
+	if !strings.Contains(yaml, "\nconcurrency:\n"+group+"\n") {
+		t.Fatal("launcher publishes must share a lock per destination channel across refs")
+	}
+}
+
 func TestAccountFlow(t *testing.T) {
 	dir := t.TempDir()
 	first, next, jwt := randomText(32), randomText(32), randomText(64)
