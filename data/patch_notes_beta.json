@@ -15,6 +15,7 @@
 			"The Spire: The online draft no longer lists unavailable relics. Completing a bot draft now frees the hidden bot controls. Play Vs Bots now shows Voyager Select while loading.",
 			"Systems: Fixed a stutter while the shop was open.",
 			"The Spire: Play Vs Bots now goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now.",
+			"Systems: Fixed a stutter when jungle camps first appear and minion waves spawn.",
 			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",
 			"Servers: LIVE and DEV now enforce one match per box after automatic updates, even if an empty extra lobby remains.",

@@ -559,8 +559,7 @@ func _make_unit(d: Dictionary):
 			u = SalvageDrone.new()
 			u.configure_drone(TEAM_RULES)
 		"monster":
-			u = Monster.new()
-			u.set_model(str(d.get("model", "minor_a")), bool(d.get("lead", false)))
+			u = JungleCamp.puppet(get_tree(), str(d.get("model", "minor_a")), bool(d.get("lead", false)))
 			u.team = Game.TEAM_NEUTRAL
 			u.is_monster = true
 			u.radius = d.radius
