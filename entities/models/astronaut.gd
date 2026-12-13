@@ -5,8 +5,20 @@ extends ChampionModel
 ## antenna, a life-support pack with thruster vents, a spool of tether line
 ## on the right hip and a strap of sample vials across the chest. The right
 ## glove charges while an attack winds up and flashes on release. Each spell
-## has its own pose: a one-arm line throw (Q), a two-hand haul (W), a glove
-## punch (E) and arms flung wide as the jetpack burns (R).
+## has its own hand-made pose:
+##   Q Safety Tether: whirls the line once overhead with the right arm, then
+##                    casts it out forward like a lasso, the left hand
+##                    feeding line off the hip spool as it pays out.
+##   W Lifeline: digs in with the left boot forward and leans right back,
+##               hauling hand over hand as the spool reels in.
+##   E Momentum Shot: side-on like a pitcher, the right glove flung up and
+##                    forward with the left arm thrown back; the recoil hops
+##                    him back and the pack vents puff.
+##   R Slingshot Corridor: wide stance, both hands pressed together pointing
+##                         down the corridor, then swept apart to the sides
+##                         to open it, helmet up, the pack at full burn.
+## Death: the spool spins loose, the vents sputter out and the antenna
+## sags.
 
 var _visor_mat: StandardMaterial3D
 var _glove_mat: StandardMaterial3D
@@ -14,12 +26,11 @@ var _vent_mat: StandardMaterial3D
 var _spool: Node3D
 var _vents: Array = []
 var _glove: MeshInstance3D
+var _antenna: Node3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "pull:r", "W": "bless:l", "E": "aim:r", "R": "summon"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	# The shared dark hull and team edge (mat_hull from setup()), so the suit
 	# reads like every other Voyager; the white of the suit lives in its seams.
@@ -68,8 +79,9 @@ func _build() -> void:
 	_visor_mat.metallic = 1.0
 	_visor_mat.roughness = 0.12
 	part(sphere(0.17, 10), _visor_mat, Vector3(0, 0.01, 0.11), Vector3.ZERO, Vector3(1.1, 0.75, 0.95), head)
-	part(cyl(0.01, 0.01, 0.2, 6), mat_trim, Vector3(0.12, 0.25, -0.05), Vector3(0, 0, -12), Vector3.ONE, head)
-	part(sphere(0.025, 6), mat_team, Vector3(0.14, 0.36, -0.05), Vector3.ZERO, Vector3.ONE, head)
+	_antenna = pivot(Vector3(0.1, 0.16, -0.05), head)
+	part(cyl(0.01, 0.01, 0.2, 6), mat_trim, Vector3(0.02, 0.09, 0), Vector3(0, 0, -12), Vector3.ONE, _antenna)
+	part(sphere(0.025, 6), mat_team, Vector3(0.04, 0.2, 0), Vector3.ZERO, Vector3.ONE, _antenna)
 
 
 func _pose(delta: float) -> void:
@@ -77,51 +89,72 @@ func _pose(delta: float) -> void:
 	# The right glove comes up to aim while an attack winds up, and kicks on release.
 	arm_r.rotation = Vector3(-windup_blend * 1.35 - attack_kick * 0.25 + step * 0.3, 0, -0.08)
 	_glove_mat.emission_energy_multiplier = 1.0 + windup_blend * 4.0 + attack_kick * 5.0
+	_antenna.rotation = Vector3.ZERO
 	var cast := cast_pulse
-	# Each spell has its own pose, played over the cast pulse (t runs 0 to 1).
-	var t := 1.0 - cast
 	var glove_flash := 0.0
 	var spool_spin := 1.0
 	var flare := 0.4 + move_blend * 0.4 + cast
-	# Hold the pose near full strength, easing out only at the very end.
-	var env := ease01(cast * 2.5)
-	if cast > 0.0:
-		match cast_kind:
-			"hook":
-				# Safety Tether: winds the left arm back, then whips the line out
-				# with a twist of the shoulders while the spool pays out.
-				var throw := ease01(t * 3.0)
-				arm_l.rotation = Vector3(lerpf(0.7, -1.7, throw) * env, 0, 0.12)
-				torso.rotation.y = lerpf(-0.35, 0.3, throw) * env
-				spool_spin = 22.0 * env
-			"ally_pull":
-				# Lifeline: both hands reach out, then haul hand over hand toward
-				# the chest, leaning back on the line as the spool reels in.
-				var reach := 1.0 - ease01(t * 2.5)
-				var haul := sin(t * TAU * 2.0) * 0.35 * env
-				arm_l.rotation = Vector3(-1.5 * reach * env - 0.4 * env + haul, 0, 0.25 * (1.0 - reach))
-				arm_r.rotation = Vector3(-1.5 * reach * env - 0.4 * env - haul, 0, -0.25 * (1.0 - reach))
-				torso.rotation.x -= 0.28 * (1.0 - reach) * env
-				spool_spin = -26.0 * env
-			"pin_shot":
-				# Momentum Shot: a straight-armed glove punch that fires the shot,
-				# the left arm braced back and the body rocked by the recoil.
-				var punch := ease01(t * 4.0)
-				arm_r.rotation = Vector3(-1.57 * env, 0, -0.02)
-				arm_l.rotation = Vector3(0.6 * env, 0, 0.2 * env)
-				torso.rotation.x -= 0.22 * punch * env
-				torso.rotation.y = 0.25 * (1.0 - punch) * env
-				glove_flash = 7.0 * env
-			"corridor":
-				# Slingshot Corridor: braces low and throws both arms up and wide
-				# to open the corridor, with the jetpack firing at full burn.
-				var open := ease01(t * 2.5)
-				arm_l.rotation = Vector3(-0.9 * open * env, 0, 1.25 * open * env)
-				arm_r.rotation = Vector3(-0.9 * open * env, 0, -1.25 * open * env)
-				hips.position.y -= 0.1 * env
-				leg_l.rotation.x = -0.25 * env
-				leg_r.rotation.x = 0.25 * env
-				flare += cast * 2.5
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast > 0.0 else "":
+		"Q":
+			# Safety Tether: one whirl overhead, then the line cast out forward.
+			var whirl := ease01(t / 0.05)
+			var cast_out := ease01((t - 0.08) / 0.08)
+			var circle := clampf(t / 0.1, 0.0, 1.0) * TAU
+			var over := Vector3(-2.75, sin(circle) * 0.6, -0.25 + cos(circle) * 0.25)
+			arm_r.rotation = arm_r.rotation.lerp(over.lerp(Vector3(-1.5, 0.0, -0.05), cast_out), whirl * w)
+			_arm(arm_l, Vector3(-0.45, 0.0, -0.55), whirl * w)
+			torso.rotation.y += lerpf(-0.2, 0.3, cast_out) * w
+			torso.rotation.x += 0.12 * cast_out * w
+			leg_r.rotation.x -= 0.25 * cast_out * w
+			leg_l.rotation.x += 0.2 * cast_out * w
+			spool_spin = 26.0 * w
+		"W":
+			# Lifeline: boot dug in, leaning back, hauling hand over hand.
+			var dig := ease01(t / 0.08)
+			var haul := sin(t * TAU * 2.2)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.5, dig * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.2, dig * w)
+			hips.position.y -= 0.1 * dig * w
+			hips.position.z -= 0.06 * dig * w
+			torso.rotation.x -= 0.38 * dig * w
+			head.rotation.x += 0.2 * dig * w
+			_arm(arm_l, Vector3(-1.45 - 0.35 * haul, 0.0, -0.18), dig * w)
+			_arm(arm_r, Vector3(-1.45 + 0.35 * haul, 0.0, 0.18), dig * w)
+			spool_spin = -28.0 * w
+		"E":
+			# Momentum Shot: side-on like a pitcher, the right glove flung up and
+			# forward at the target with the left arm thrown back for balance; the
+			# recoil hops him back on the rear boot.
+			var fling := ease01(t / 0.08)
+			var kick := ease01((t - 0.08) / 0.05) * (1.0 - ease01((t - 0.2) / 0.4))
+			torso.rotation.y -= 0.65 * fling * w
+			torso.rotation.z += 0.18 * fling * w
+			_arm(arm_r, Vector3(-2.2 + 0.35 * kick, 0.0, -0.15), fling * w)
+			_arm(arm_l, Vector3(0.75, 0.0, 0.7), fling * w)
+			head.rotation.y += 0.45 * fling * w
+			head.rotation.x -= 0.2 * fling * w
+			hips.position.y += 0.07 * kick * w
+			hips.position.z -= 0.08 * kick * w
+			leg_l.rotation.x -= 0.4 * fling * w
+			leg_r.rotation.x += 0.3 * fling * w
+			glove_flash = 7.0 * w
+			flare += 1.5 * kick * w
+		"R":
+			# Slingshot Corridor: hands together down the line, swept apart.
+			var point := ease01(t / 0.06)
+			var part_ := ease01((t - 0.08) / 0.12)
+			var z := lerpf(-0.32, 1.4, part_)
+			_arm(arm_l, Vector3(lerpf(-1.55, -1.45, part_), 0.0, z), point * w)
+			_arm(arm_r, Vector3(lerpf(-1.55, -1.45, part_), 0.0, -z), point * w)
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - point * w), 0, 0.25 * point * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - point * w), 0, -0.25 * point * w)
+			hips.position.y -= 0.08 * point * w
+			head.rotation.x -= 0.3 * part_ * w
+			torso.rotation.x -= 0.1 * part_ * w
+			flare += cast * 3.0
+			spool_spin = 8.0 * w
 	_glove_mat.emission_energy_multiplier += glove_flash
 	_spool.rotation.x += delta * spool_spin
 	for v in _vents:
@@ -130,5 +163,34 @@ func _pose(delta: float) -> void:
 	_visor_mat.emission_energy_multiplier = 1.0 + sin(time * 1.7) * 0.15 + cast * 1.5
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
-	else:
-		head.rotation.z = 0.0
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The spool spins loose, the vents sputter out and the antenna sags.
+	_spool.rotation.x += 0.4 * (1.0 - d)
+	var sputter := (1.0 - ease01(d / 0.7)) * (0.6 + 0.4 * sin(d * 70.0))
+	for v in _vents:
+		v.scale = Vector3(1.0, maxf(0.05, sputter), 1.0)
+	_antenna.rotation = Vector3(0.0, 0.0, -1.1 * ease01(d / 0.6))

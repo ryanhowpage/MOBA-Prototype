@@ -11,6 +11,9 @@ extends Node
 ##    one whose shield or Kinetic Resist keeps it out of reach.
 ## 6. Ripcord dives onto or behind a target only when healthy and not
 ##    outnumbered there.
+## 7. Pod Spike's reach doubles with High Orbit ready (Drop never), and an
+##    airborne Drogue gives no orders (lane or jungle), and Ripcord's gap close
+##    judges the dive where it lands.
 ## Exits 1 on any failure.
 
 var _failures := 0
@@ -130,6 +133,70 @@ func _run() -> void:
 	_put(coil, spot + Vector3(-2.0, 0, -1.0))
 	await _frames(1)
 	_check(not bot._ripcord_dive_ok(spot, 1.0), "not into two guards with no ally near")
+
+	print("\n== High Orbit and the air")
+	var spike: AbilityData = drogue.abilities["Q"]
+	drogue.drogue_combat_at = Game.match_time
+	_check(is_equal_approx(bot._cast_reach("Q", spike), spike.cast_range), "Pod Spike reaches its normal range in combat")
+	drogue.drogue_combat_at = -1000.0
+	_check(is_equal_approx(bot._cast_reach("Q", spike), spike.cast_range * drogue.data.passive.range_mult), "and High Orbit's longer range once it is ready")
+	_check(is_equal_approx(bot._cast_reach("R", drogue.abilities["R"]), drogue.abilities["R"].cast_range), "Drop is never boosted")
+	drogue.stop()
+	drogue.jump_time = 1.0
+	var acted: bool = bot._think_common()
+	_check(acted and bot.note == "cast" and drogue.move_target == null, "an airborne Drogue gives no orders until he lands")
+	drogue.jump_time = 0.0
+	# The jungle bot's low-health walk-out runs before the shared checks, so
+	# the air check sits in the tick itself.
+	var jungle := JungleAI.new()
+	jungle.champ = drogue
+	add_child(jungle)
+	jungle.set_physics_process(false)
+	drogue.hp = drogue.max_hp * 0.1
+	jungle._last_hp = drogue.hp
+	jungle._hurt_at = Game.match_time
+	drogue.cancel_recall()
+	drogue.stop()
+	drogue.jump_time = 1.0
+	jungle._decide = 0.0
+	jungle._physics_process(0.2)
+	var air_ok: bool = drogue.move_target == null and not drogue.dashing and jungle.note == "cast"
+	drogue.jump_time = 0.0
+	drogue.cancel_recall()
+	jungle._hurt_at = Game.match_time
+	jungle._decide = 0.0
+	jungle._physics_process(0.2)
+	var walked: bool = drogue.move_target != null or drogue.dashing
+	_check(air_ok and walked, "a low, hurt jungle Drogue gets out on landing but gives no orders in the air (air %s, after %s)" % [air_ok, walked])
+	drogue.jump_time = 0.0
+	drogue.hp = drogue.max_hp
+	jungle.queue_free()
+
+	print("\n== Ripcord landing")
+	var cord: AbilityData = drogue.abilities["E"]
+	drogue.drogue_combat_at = Game.match_time
+	var tower = null
+	for u in Game.units:
+		if u is Tower and u.team != drogue.team and u.alive:
+			tower = u
+			break
+	_check(tower != null, "an enemy tower is on the map")
+	if tower != null:
+		var tr: float = tower.attack_range + tower.radius
+		var reach: float = bot._cast_reach("E", cord)
+		var dir := Vector3(1, 0, 0) if tower.global_position.x < 0.0 else Vector3(-1, 0, 0)
+		# Lands 1 m inside the tower's reach; the target stands 0.3 m outside it.
+		var landing_want: Vector3 = tower.global_position + dir * (tr - 1.0)
+		var target: Vector3 = tower.global_position + dir * (tr + 0.3)
+		_put(drogue, landing_want - dir * reach)
+		for u in Game.units:
+			if u.is_champion and u != drogue:
+				_put(u, far + Vector3(0, 0, 40) if u.team != drogue.team else far)
+		await _frames(1)
+		var landing: Vector3 = bot._ripcord_landing("E", cord, target)
+		_check(absf(Game.flat_dist(drogue.global_position, landing) - reach) < 0.05, "Ripcord at a target beyond its range lands at its range (%.1f of %.1f m)" % [Game.flat_dist(drogue.global_position, landing), reach])
+		_check(bot._ripcord_dive_ok(target, 1.0) and not bot._ripcord_dive_ok(landing, 1.0), "a target just past the tower is safe, but Ripcord's landing short of it is not")
+	drogue.drogue_combat_at = -1000.0
 
 
 func _open_spot(brain) -> Vector3:

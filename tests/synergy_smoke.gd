@@ -188,6 +188,7 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
+	_strip_items()
 
 	print("\n== Bonds in the match")
 	var syn = Game.synergies
@@ -380,3 +381,13 @@ func _stat_sum(stats: Dictionary, key: String) -> float:
 	for k in stats:
 		t += float(stats[k].get(key, 0.0))
 	return t
+
+
+## Empties every Voyager's item slots: bots buy items with The Spire's
+## starting gold in the first frames, before the test frees them.
+func _strip_items() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion:
+			for i in u.inventory.slots.size():
+				u.inventory.clear_slot(i)
+			u.recalculate_stats()

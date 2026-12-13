@@ -22,7 +22,7 @@ type config struct {
 	Mailbox string `json:"relay_mailbox"`
 }
 
-var subjects = map[string]string{"new-item": "New Item", "new-voyager": "New Voyager", "rework": "Voyager Rework", "item-rework": "Item Rework", "planned-voyager": "Planned Voyager"}
+var subjects = map[string]string{"new-item": "New Item", "new-voyager": "New Voyager", "rework": "Voyager Rework", "item-rework": "Item Rework", "review": "Voyager And Item Review", "planned-voyager": "Planned Voyager"}
 var timing = regexp.MustCompile(`(?m)^Release timing: (Within The Week|Two Weeks|More Than Two Weeks|Not set)\r?$`)
 var restricted = regexp.MustCompile(`(?i)\b\d{1,3}(\.\d{1,3}){3}\b|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|\bsk-[a-z0-9_-]{20,}|AIza[0-9a-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+|@(everyone|here)\b|<@!?\d+>`)
 

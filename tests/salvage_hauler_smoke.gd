@@ -46,6 +46,15 @@ func _run() -> void:
 	_check(ship.max_hp == 6300 and ship.armor == 40 and ship.energy_resist == 40, "spawn scales by full minutes after 12:00")
 	_teleport(me, ship.home + Vector3(2, 0, 0))
 	_teleport(foe, ship.home + Vector3(-4, 0, 0))
+	Game.vision.rebuild()
+	var hidden: Vector3 = foe.spawn_point
+	_check(Game.can_see(me.team, ship) and not Game.vision.point_seen(me.team, Vector2(hidden.x, hidden.z)), "visible Hauler with hidden slam target")
+	var server := DedicatedServer.new()
+	for kind in ["npc_move", "npc_impact"]:
+		server._new_fx_events.append(FxDirector.describe(kind, ship, hidden, {"mv": "hauler_slam", "dur": SalvageHauler.WINDUP, "r": SalvageHauler.SLAM_RADIUS}))
+		var events := server._collect_effects()
+		_check(server._effects_for(1, me.team, events).is_empty() and server._effects_for(2, -1, events).size() == 1, "hidden slam %s reaches spectators only" % kind)
+	server.free()
 	ship.take_damage(100, me)
 	ship.take_damage(10, foe)
 	var before := me.hp

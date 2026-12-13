@@ -82,6 +82,20 @@ func _fighters() -> Array:
 	return Game.units.filter(func(u): return is_instance_valid(u) and u.alive and u.is_champion and u.targetable and Game.flat_dist(u.global_position, home) <= leash_radius)
 
 
+func _simulate(delta: float) -> void:
+	if alive and Game.team_systems != null and Game.team_systems.gate_state == "fight":
+		_tick_enrage()
+	if _move != "gust":
+		super(delta)
+		return
+	# The committed cone expires on the warning clock even through a stun.
+	if not _tick_status(delta):
+		return
+	if knocked:
+		_tick_knock(delta)
+	_think(delta)
+
+
 func _think(delta: float) -> void:
 	if _move != "":
 		move_target = null
@@ -114,7 +128,6 @@ func _think(delta: float) -> void:
 			best_d = d
 			best = f
 	attack_target = best
-	_tick_enrage()
 	_slam_left -= delta
 	_gust_left -= delta
 	if not _dived and hp <= max_hp * rules.beast_dive_at:

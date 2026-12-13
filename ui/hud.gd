@@ -179,6 +179,8 @@ func _ready() -> void:
 		_river_current.visible = false
 		add_child(_river_current)
 		_anchor(_river_current, 0.5, 1.0, 0.5, 1.0, -160, -153, 160, -127)
+	var bond_bottom := _panel.offset_top - 4.0
+	var bond_top := bond_bottom - BondBar.BondChip.H
 	# Online the server runs the team systems on every map but The Spire.
 	if Game.team_systems != null or (online and Game.map_id != MatchSetup.MAP_SPIRE):
 		_buffs = TeamBuffBar.new()
@@ -190,12 +192,14 @@ func _ready() -> void:
 		_relic_picker.champ = champ
 		_relic_picker.visibility_changed.connect(_place_feed)
 		add_child(_relic_picker)
-		_anchor(_relic_picker, 0.5, 0.5, 0.5, 0.5, -RelicPicker.SIZE.x / 2.0, 40, RelicPicker.SIZE.x / 2.0, 40 + RelicPicker.SIZE.y)
+		_relic_picker.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		_relic_picker.resized.connect(_place_feed)
+		var picker_bottom := bond_top
+		_anchor(_relic_picker, 0.5, 1.0, 0.5, 1.0, -RelicPicker.SIZE.x / 2.0, picker_bottom - RelicPicker.SIZE.y, RelicPicker.SIZE.x / 2.0, picker_bottom)
 	_bonds = BondBar.new()
 	add_child(_bonds)
 	# Directly over the ability bar (the Voyager panel), with a small gap.
-	var bond_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 4.0
-	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, bond_bottom - BondBar.BondChip.H, 400, bond_bottom)
+	_anchor(_bonds, 0.5, 1.0, 0.5, 1.0, -400, bond_top, 400, bond_bottom)
 
 	_respawn = _label(Vector2.ZERO, 40)
 	_respawn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -250,17 +254,16 @@ func _ready() -> void:
 	# Down to just above the item bar; _fit_shop keeps it under the score bar.
 	_anchor(_shop, 1.0, 0.0, 1.0, 1.0, -16 - ShopPanel.width_for(3), 48, -16, -210)
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
-	get_viewport().size_changed.connect(_fit_shop)
-	_fit_shop()
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
 	# The talent and stat pickers sit in the same spot: the strip waits for them.
-	_quick_buy.blockers = [_talents, _stat_points]
+	_quick_buy.blockers = [_talents, _stat_points, _relic_picker]
 	add_child(_quick_buy)
 	# Right over the item grid, as wide as it: pins on top, Buy Next under them.
-	_anchor(_quick_buy, 0.5, 1.0, 0.5, 1.0, -pw - 8 - grid.x, -8 - grid.y - 6 - QuickBuyBar.HEIGHT, -pw - 8, -8 - grid.y - 6)
+	get_viewport().size_changed.connect(_fit_shop)
+	_fit_shop()
 
 	# Ping wheel over everything; team pings go in the feed.
 	_ping_wheel = PingWheel.new()
@@ -520,8 +523,11 @@ func _place_feed() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
+	var center_offset := 0.0
 	if _relic_picker != null and _relic_picker.visible:
-		half_height = minf(half_height, _relic_picker.offset_top - 8.0)
+		var available := _relic_picker.position.y - TopBar.bar_size().y
+		half_height = minf(half_height, available / 2.0)
+		center_offset = minf(0.0, _relic_picker.position.y - screen.y / 2.0 - half_height)
 	if _recall != null:
 		half_height = minf(half_height, screen.y / 2.0 + _recall.offset_top - 8.0)
 	# Stay above the objective status line (cell and ruin channels) at the bottom center.
@@ -537,26 +543,27 @@ func _place_feed() -> void:
 		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
 		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = half_height * 2.0
-	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, -half_height, half_width, half_height)
+	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, center_offset - half_height, half_width, center_offset + half_height)
 
 
-## Keeps the shop between the score bar and the bond chips over the ability
-## bar. Tall windows get the full 528 px; short ones (720p) shrink the shop
-## (its lists scroll) instead of letting it cover the "gold even" line or
-## the chips, down to 440 px (below that it runs past the chips).
+## Fit the shop above the bottom HUD. Scale only when the scrollable
+## layout has reached its minimum height.
 func _fit_shop() -> void:
-	var height := get_viewport().get_visible_rect().size.y
-	# Three catalog columns when they fit beside the rail and details; two on
-	# narrow windows and big UI scales (1280x720 at 130%).
-	var width := get_viewport().get_visible_rect().size.x
-	var cols := 3 if width - 32.0 >= ShopPanel.width_for(3) else 2
+	var screen := get_viewport().get_visible_rect().size
+	var cols := 3 if screen.x - 32.0 >= ShopPanel.width_for(3) else 2
 	_shop.set_columns(cols)
-	_shop.offset_left = _shop.offset_right - ShopPanel.width_for(cols)
 	var top := TopBar.bar_size().y + 4.0
-	var room := height - top + _shop.offset_bottom
-	_shop.custom_minimum_size.y = clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
-	_shop.offset_top = clampf(height + _shop.offset_bottom - _shop.custom_minimum_size.y, top, maxf(top, 48.0))
-
+	var bottom := minf(-210.0, _minimap.offset_top)
+	var room := screen.y + bottom - top
+	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
+	_shop.custom_minimum_size.y = height
+	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - ShopPanel.width_for(cols), top, -16, top + height)
+	_shop.pivot_offset = Vector2(_shop.size.x, 0)
+	_shop.scale = Vector2.ONE * (minf(1.0, room / _shop.size.y) if room > 0.0 else 1.0)
+	var grid := InventoryBar.GRID_SIZE
+	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
+	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
+	_anchor(_quick_buy, 0.0, 1.0, 0.0, 1.0, left, bar_bottom - QuickBuyBar.HEIGHT, left + grid.x, bar_bottom)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -822,7 +829,7 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 		else:
 			notice("Not connected: the playtest note wasn't sent.", Color(1.0, 0.6, 0.5))
 		return
-	details["Player"] = PlayerProfile.player_name()
+	details["Player"] = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if champ != null and is_instance_valid(champ):
 		details["Voyager"] = champ.data.display_name
 		details["Team"] = Game.team_name(champ.team)
@@ -843,7 +850,7 @@ func _on_note_submitted(text: String, jpg: PackedByteArray) -> void:
 ## Online: this computer's copy of a note the server also saves, so it can be
 ## posted to Discord with what the client knows.
 func _save_note_copy(text: String, details: Dictionary, jpg: PackedByteArray, phase: String) -> void:
-	details["Player"] = PlayerProfile.player_name()
+	details["Player"] = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	if champ != null and is_instance_valid(champ):
 		details["Voyager"] = champ.data.display_name
 		details["Team"] = Game.team_name(champ.team)

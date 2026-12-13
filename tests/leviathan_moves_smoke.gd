@@ -56,9 +56,11 @@ func _run() -> void:
 	var hp_foe := foe.hp
 	beast._start_gust(me.global_position)
 	_check(beast._move == "gust" and seen.size() > 0 and seen[-1].get("mv") == "gust" and is_equal_approx(float(seen[-1].get("len", 0.0)), rules.beast_gust_range), "Wing Gust winds up with its cone (%s)" % [seen.back() if seen.size() > 0 else {}])
-	beast._think(rules.beast_gust_windup * 0.5)
+	beast.apply_stun(rules.beast_gust_windup)
+	beast._simulate(rules.beast_gust_windup * 0.5)
 	_check(me.hp == hp_me, "nothing lands during the wind-up")
-	beast._think(rules.beast_gust_windup)
+	beast._simulate(rules.beast_gust_windup * 0.5)
+	_check(beast.telegraph().is_empty(), "stun does not delay impact beyond the cone warning")
 	_check(me.hp < hp_me and me.knocked and foe.hp == hp_foe, "the gust hits and knocks back only inside the cone")
 	_check(seen[-1].get("e") == "npc_impact" and seen[-1].get("mv") == "gust", "the gust sends its impact")
 	_teleport(foe, beast.home + Vector3(0, 0, -2.0))
@@ -69,11 +71,18 @@ func _run() -> void:
 	# Abyssal Dive below half health.
 	_teleport(foe, beast.home + Vector3(6, 0, 0))
 	beast.take_damage(1.0, foe)
+	var shot := Projectile.new()
+	shot.setup(me, beast, 100.0, 20.0, Color.WHITE)
+	Game.world.add_child(shot)
+	shot.global_position = beast.global_position + Vector3(1, 1, 0)
 	beast.hp = beast.max_hp * rules.beast_dive_at - 1.0
 	beast._slam_left = 99.0
 	beast._gust_left = 99.0
 	beast._think(0.01)
 	_check(beast._move == "dive_sink" and not beast.targetable, "below half health it dives and can't be hit")
+	var submerged_hp := beast.hp
+	shot._process(0.1)
+	_check(beast.hp == submerged_hp and shot.is_queued_for_deletion(), "a basic fired before Dive misses while submerged")
 	beast._think(rules.beast_dive_hidden - rules.beast_dive_windup + 0.01)
 	_check(beast._move == "dive" and seen[-1].get("mv") == "dive" and is_equal_approx(float(seen[-1].get("x", 0.0)), foe.global_position.x), "the warning ring shows under the farthest fighter")
 	var hp_far := foe.hp
@@ -88,7 +97,8 @@ func _run() -> void:
 	ts.gate_fight_ends_at = Game.match_time + rules.beast_enrage_last - 1.0
 	beast._slam_left = 99.0
 	beast._gust_left = 99.0
-	beast._think(0.01)
+	beast._start_gust(me.global_position)
+	beast._simulate(0.01)
 	_check(beast.enraged and is_equal_approx(beast.attack_speed, rules.beast_attack_speed * (1.0 + rules.beast_enrage_attack_speed)), "it enrages for the fight's last %d s" % int(rules.beast_enrage_last))
 	Game.fx.disconnect(grab)
 

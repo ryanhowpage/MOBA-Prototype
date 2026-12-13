@@ -95,6 +95,8 @@ jobs:
         with:
           go-version-file: tools/design_app/app/go.mod
           cache-dependency-path: tools/design_app/app/go.sum
+      - name: Pillow for relic icons (optional; PNG fallback)
+        run: python -m pip install --quiet pillow || true
       - name: Generate pages
         run: python tools/design_app/gen/build_pages.py tools/design_app/app/seed --live-ref live-src --codex-data snapshots/dev.json --live-codex-data snapshots/live.json
       - name: Test and build Windows app

@@ -91,8 +91,10 @@ static func _payout(c) -> void:
 				best_ratio = ratio
 	if c.roche_pool_heal > 0.0:
 		best.heal(AbilityRunner.ally_amount(c, best, c.roche_pool_heal), c)
+		Relics.on_support(c, best, "heal")
 	if c.roche_pool_shield > 0.0:
 		best.grant_shield(AbilityRunner.ally_amount(c, best, c.roche_pool_shield), PAYOUT_SHIELD_TIME, c)
+		Relics.on_support(c, best, "shield")
 	Game.emit_fx("passive", c, null, {"effect": "steal", "target": best, "amount": c.roche_pool_heal + c.roche_pool_shield})
 	c.roche_pool_heal = 0.0
 	c.roche_pool_shield = 0.0
@@ -107,6 +109,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 			var amount: float = AbilityRunner.scaled_damage(c, a) + c.roche_bank
 			c.roche_bank = 0.0
 			u.grant_shield(AbilityRunner.ally_amount(c, u, amount), a.duration, c)
+			Relics.on_support(c, u, "shield")
 			if a.move_speed_pct > 0.0:
 				u.apply_haste(a.move_speed_pct, 0.0, a.buff_duration)
 			Game.emit_fx("buffed", u, null, {"ability": a, "source": c})

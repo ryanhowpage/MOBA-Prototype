@@ -34,6 +34,8 @@ func _run() -> void:
 		_check(not bot._dodge_beast(), "%s waits through reaction delay" % kind)
 		for tick in range(180):
 			if tick % 12 == 0:
+				if kind == "outside":
+					bot._avoiding_beast = true
 				moved = bot._dodge_beast() or moved
 			if me.move_target != null:
 				me._move_toward(me.move_target, STEP)

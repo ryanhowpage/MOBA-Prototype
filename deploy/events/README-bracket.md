@@ -20,6 +20,7 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 | SPECTATOR_DELAY | 0 seconds |
 | BRACKET_ORIGINS | Comma- or whitespace-separated origins permitted to read the public JSON and JS feeds |
 | TEAMS_URL | Optional signup service teams.json URL |
+| BROADCAST_SUBTITLE | Optional line under the title on the stream standings page (the current stage is added after it) |
 
 ## Event day
 
@@ -28,7 +29,11 @@ Edit `/etc/moba/bracket.env` and restart `relay-bracket.service` after changes. 
 3. Use the decision list for base picks, tiebreaks, opponent choices and First Selection. Between games, apply the displayed side swap and first pick in the game lobby. Mark the match Live when it goes on stream.
 4. The service scans finished game files every five seconds. It matches team names even when sides have swapped. Remakes do not score. Check an unmatched result against the team names, then assign it to the correct match or ignore it. An unreadable file is retried for 60 seconds. Repair it before assigning, or enter the missing game manually.
 5. Use Void to undo a game before dependent matches start. Use Set Winner with a reason for a referee decision or forfeit. Recreate Lobby replaces a crashed live lobby’s credentials and preserves bracket results. If the lobby response was lost, retry the same action so the service can reconcile with the directory.
-6. The public bracket is at `/`. The broadcast feed is at `/event.js`. The referee API is the only feed that exposes lobby credentials.
+6. The public bracket is at `/`. The broadcast feed is at `/event.js`; the stream standings page (tools/broadcast/standings.html) reads it, so nobody edits standings by hand. The referee API is the only feed that exposes lobby credentials.
+
+Use **Integrity Report** beside a recorded game on the Referee Desk to inspect order counts by category and timestamped examples for each seat. These are leads for review. Network batching and chance predictions can produce them. Manual results and games without a report show an unavailable message.
+
+Keep RESULTS_DIR private. The game server writes an integrity_match_*.json file beside each tagged result. Preserve both files if transferring results between hosts. Never publish this directory or include reports in replay downloads.
 
 Back up BRACKET_DATA privately. Its state.json contains lobby passwords and is replaced atomically. audit.jsonl records actions and ingested filenames. A corrupt state file prevents startup. Stop the service and restore a known-good backup before restarting.
 
@@ -42,6 +47,7 @@ JSON errors contain an `error` message. Format-engine refusals return 409. Admin
 | GET /v1/event | Public standings, rounds, bracket, pending labels and final places |
 | GET /event.js | Broadcast-compatible window.DELTA_CUP assignment |
 | GET /v1/admin/event | Public event plus teams, match connections and credentials, games, pending_steps, results needing attention and latest 100 audit entries |
+| GET /v1/admin/integrity/{game} | Private order findings for a scored game key, or 404 when unavailable |
 | POST /v1/admin/import | teams.json, optionally with allow_draft, or an empty request for TEAMS_URL |
 | POST /v1/admin/start | match ID in match, or round number in round |
 | POST /v1/admin/step | kind, match, team and choice from the pending step |
@@ -51,4 +57,4 @@ JSON errors contain an `error` message. Format-engine refusals return 409. Admin
 | POST /v1/admin/live | match and boolean live |
 | POST /v1/admin/unmatched | file and action (ignore or assign), plus match for assign |
 
-Run `python3 -m unittest discover -s deploy/events -p test_relay_bracket.py` from the repo root. Tests start loopback servers on ephemeral ports and use temporary data and results directories.
+Run `python3 -m unittest discover -s deploy/events -p test_relay_bracket.py` from the repo root. Tests start loopback servers on ephemeral ports and use temporary data and results directories. Set GODOT to the Godot executable after importing the project to include the server copy test. It runs competition_smoke and checks the resulting report through the authenticated endpoint.

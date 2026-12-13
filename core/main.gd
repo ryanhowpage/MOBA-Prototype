@@ -33,6 +33,8 @@ const SPAWN_STAGGER := 0.6
 var map_info := {}
 var _wave_timer := FIRST_WAVE_DELAY
 var _wave_count := 0
+# The training scene steps its waves on the physics clock.
+var _physics_wave_timers := false
 ## Voyagers per team this match (set by _build_map, also on the server), for
 ## ModeRules' per-size wave tables.
 var _map_size := 0
@@ -67,6 +69,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 				team_spots[team] = spots[team]
 	Game.picked_match_setup = {"jammer_spot": team_spots}
 	Game.picked_team_size = team_size
+	var picked_map = select.get("picked_map")
+	Game.picked_map = picked_map if picked_map is String else ""
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
 	Game.picked_random_bots = select.get("random_bots") == true
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true)
@@ -84,14 +88,14 @@ func _start_match() -> void:
 	Game.world = self
 	Game.team_count = SETUP.team_count()
 	Game.show_enemy_cooldowns = Game.picked_enemy_cooldowns and Game.enemy_cooldowns_allowed(_team_size(), false)
-	var map_id := MatchSetup.MAP_DELTA if Game.team_count == 3 else MatchSetup.default_map(_team_size())
+	var map_id := MatchSetup.MAP_DELTA if Game.team_count == 3 else MatchSetup.two_team_map(_team_size(), Game.picked_map)
 	var loading := _show_loading(MatchSetup.map_name(_team_size(), map_id))
 	if not await loading.step(3, "Preparing Teams"):
 		return
 	# Each champion plays once per match, across every team.
 	var lineups: Array
 	var drafted := Game.picked_spire_lineup
-	if Game.team_count == 2 and MatchSetup.default_map(_team_size()) == MatchSetup.MAP_SPIRE \
+	if Game.team_count == 2 and map_id == MatchSetup.MAP_SPIRE \
 			and drafted.size() == Game.team_count and drafted.all(func(row): return row is Array and row.size() == _team_size()) \
 			and drafted[0][0] == Game.picked_champion:
 		lineups = drafted.duplicate(true)
@@ -106,7 +110,7 @@ func _start_match() -> void:
 	_build_environment()
 	if not await loading.step(22, "Building Map"):
 		return
-	_build_map(_team_size())
+	_build_map(_team_size(), true, map_id)
 	if not await loading.step(45, "Preparing Vision"):
 		return
 
@@ -488,7 +492,7 @@ func _spawn_wave() -> void:
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
-				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false)
+				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false, _physics_wave_timers)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 

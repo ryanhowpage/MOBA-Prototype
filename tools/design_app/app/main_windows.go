@@ -24,7 +24,22 @@ var shell string
 
 type tab struct{ path, label string }
 
-var tabs = []tab{{"board", "Release Board"}, {"roadmap", "Main, DEV And Roadmap"}, {"ledger", "Item Gold Ledger"}, {"item-codex", "Item Codex"}, {"voyager-codex", "Voyager Codex"}, {"changelist", "Voyager Changelist"}, {"build-creator", "Build Creator"}, {"new-item", "New Item Form"}, {"new-voyager", "New Voyager Form"}, {"rework", "Voyager Rework Sheet"}, {"item-rework", "Item Rework Sheet"}}
+// tabs.json is shared with the iPad web shell (gen/build_pages.py reads it too).
+//
+//go:embed tabs.json
+var tabsJSON []byte
+
+var tabs = func() []tab {
+	var rows []struct{ Path, Label string }
+	if err := json.Unmarshal(tabsJSON, &rows); err != nil {
+		panic("tabs.json: " + err.Error())
+	}
+	out := make([]tab, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, tab{r.Path, r.Label})
+	}
+	return out
+}()
 
 func message(s string, style uint32) int32 {
 	title, _ := windows.UTF16PtrFromString("Relay Design Tools")

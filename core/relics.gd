@@ -295,11 +295,19 @@ static func use_active(champ) -> String:
 				if not e.alive or e.is_structure or e.is_ward:
 					continue
 				var to := Vector3(c.x - e.global_position.x, 0.0, c.z - e.global_position.z)
-				if to.length() > r.radius + e.radius:
-					continue
-				var dist := minf(r.at(r.amount, t), to.length() - (champ.radius + e.radius + 0.3))
-				if dist > 0.05:
+				var dist := anchor_pull_distance(champ, e)
+				if dist > 0.0:
 					e.knock_to(e.global_position + to.normalized() * dist, 14.0)
 			Game.emit_fx("relic", champ, null, {"relic": r, "cue": "pull", "r": r.radius})
 	champ.relic_ready_at = Game.match_time + r.at(r.cooldown, t)
 	return ""
+
+
+## Bots use the same range and minimum displacement as the pull itself.
+static func anchor_pull_distance(champ, enemy) -> float:
+	var r: RelicData = champ.relic
+	var d := Game.flat_dist(champ.global_position, enemy.global_position)
+	if d > r.radius + enemy.radius:
+		return 0.0
+	var pull := minf(r.at(r.amount, champ.relic_tier), d - (champ.radius + enemy.radius + 0.3))
+	return pull if pull > 0.05 else 0.0

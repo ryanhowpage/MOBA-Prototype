@@ -63,6 +63,8 @@ func is_full() -> bool:
 func pin(item: ItemData) -> bool:
 	if not pinnable(item) or has(item.id) or is_full():
 		return false
+	if is_instance_valid(champ) and champ.inventory != null and champ.inventory.has_item(item.id):
+		return false
 	pins.append(item.id)
 	_wait = 0.0
 	changed.emit()
@@ -160,10 +162,22 @@ func active_target() -> ItemData:
 
 func _drop_finished() -> void:
 	var before := pins.size()
-	var keep: Array[String] = []
+	var finished := {}
 	for id in pins:
-		if Shop.get_item(id) != null and not champ.inventory.has_item(id):
-			keep.append(id)
-	if keep.size() != before:
-		pins = keep
+		if champ.inventory.has_item(id) or Shop.get_item(id) == null:
+			_mark_finished(id, finished)
+	for id in finished:
+		pins.erase(id)
+	if pins.size() != before:
 		changed.emit()
+
+
+## Buying a finished pin also satisfies any pins in its recipe tree.
+func _mark_finished(id: String, finished: Dictionary) -> void:
+	if finished.has(id):
+		return
+	finished[id] = true
+	var item := Shop.get_item(id)
+	if item != null:
+		for component in item.recipe:
+			_mark_finished(component, finished)

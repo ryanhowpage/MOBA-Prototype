@@ -351,7 +351,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 
 
 ## Draws event `ev` (from describe() or decode()).
-static func play(ev: Dictionary) -> void:
+static func play(ev: Dictionary, pose_already_played := false) -> void:
 	# Relay Prime camps: monster attacks, hits, spawns, aggro, the Sentinel's
 	# pulse and buff, scout scatter (visuals/camp_fx.gd).
 	if ev.get("e", "") in FxCatalog.CALLDOWNS:
@@ -424,7 +424,8 @@ static func play(ev: Dictionary) -> void:
 			AbilityFx.summit_axe_strike(ev)
 		"cast":
 			AbilityFx.cast(ev)
-			_puppet_cast_pose(ev)
+			if not pose_already_played:
+				_puppet_cast_pose(ev)
 		"buffed", "stasis", "amplified", "guarded", "healed", "shielded":
 			var bu = ev.get("unit")
 			# (Offline the unit already has it; applying it again changes nothing.)

@@ -110,7 +110,9 @@ while [[ -n "$old" && "$(invocation)" == "$old" ]] && systemctl is-active --quie
     fi
     sleep 1
 done
-for _ in {1..30}; do
+# A new build first logs "listening on UDP" after Godot boots; give a slow
+# box (1 vCPU) up to 3 minutes before calling the build failed.
+for _ in {1..180}; do
     current=$(invocation)
     if [[ -n "$current" && "$current" != "$old" ]] && systemctl is-active --quiet "$UNIT" &&
         journalctl -u "$UNIT" "_SYSTEMD_INVOCATION_ID=$current" -o cat | grep -F "listening on UDP $PORT," >/dev/null; then

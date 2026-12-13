@@ -145,6 +145,12 @@ func _run() -> void:
 	_check(state.pending and state.loadout.size() == 3 and state.id == "", "the private state carries the window and the loadout (%s)" % [state.loadout])
 	var puppet := Champion.new()
 	ClientWorld._set_relic(puppet, state)
+	srv_ally.add_timed_stats("bastion_field", {"armor": 1.0, "energy_resist": 1.0}, 2.0)
+	_check(ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)) and puppet.timed_stats.has("bastion_field"), "Bastion Field reaches a client without a relic")
+	for power in [1.0, 2.0]:
+		srv_ally.add_timed_stats("momentum_core", {"attack_damage": power}, 2.0)
+		_check(ClientWorld._set_relic(puppet, DedicatedServer._relic_state(srv_ally)) and puppet.timed_stats.momentum_core.stats.attack_damage == power, "Momentum Core updates client damage as it stacks")
+	_check(ClientWorld._set_relic(puppet, state) and puppet.timed_stats.is_empty(), "Cleared relic buffs leave the client panel")
 	_check(puppet.relic_choice_pending and puppet.relic_loadout == srv_ally.relic_loadout, "and the client's champion shows the same picker")
 	await _skip(3.0)
 	_check(srv_ally.relic == srv_ally.relic_loadout[0] and not srv_ally.relic_choice_pending, "when the window runs out the first relic is taken")
@@ -314,6 +320,19 @@ func _run() -> void:
 	fhp = foe.hp
 	Relics.on_attack_landed(me, foe, 10.0)
 	_check(is_equal_approx(fhp, foe.hp), "Phase Drive: taking a hit from an enemy Voyager is combat")
+	var pet := Pet.new()
+	pet.owner_champ = me
+	pet.team = me.team
+	me.set_meta("phase_combat_at", -INF)
+	pet._on_attack_landed(foe, 0.0)
+	_check(is_equal_approx(fhp, foe.hp), "A blocked pet attack leaves Phase Drive armed")
+	pet._on_attack_landed(foe, 10.0)
+	_check(fhp - foe.hp >= want_true - 0.5, "A pet attack triggers its owner's Phase Drive")
+	me.set_meta("phase_combat_at", -INF)
+	fhp = foe.hp
+	pet._after_ram(foe, 10.0, false, AbilityData.new())
+	_check(fhp - foe.hp >= want_true - 0.5, "Intercept Course triggers its owner's Phase Drive")
+	pet.free()
 	_check(Relics.default_loadout("Assassin").size() == 3 and Relics.default_loadout("Assassin")[0].champion_class == "Assassin", "Assassins default to an Assassin relic")
 	_put(foe, Vector3(3, 0, 10))
 	_put(foe2, Vector3(5, 0, 10))
@@ -359,10 +378,68 @@ func _run() -> void:
 	speed_up.kind = "haste"
 	AbilityRunner.execute(me, speed_up, me.global_position)
 	_check(is_equal_approx(ally.armor - ar0, bf.at(bf.amount, 1)), "Bastion Field: casting a buff (a speed boost) triggers it too")
-	give.call("gravity_anchor")
-	var d0 := Game.flat_dist(me.global_position, foe.global_position)
-	why = Relics.use_active(me)
+	var shield_spell := AbilityData.new()
+	shield_spell.kind = "turn_the_tide"
+	shield_spell.duration = 2.0
+	shield_spell.radius = 0.0
+	shield_spell.cast_range = 6.0
+	shield_spell.empty_share = 10.0
+	me.roche_bank = 10.0
+	me.relic_ready_at = 0.0
+	RocheKit.execute(me, shield_spell, me.global_position, Vector3.ZERO)
+	_check(me.relic_ready_at > Game.match_time, "Turn The Tide triggers Bastion on self")
+	me.relic_ready_at = 0.0
+	me.roche_pool_heal = 10.0
+	me.hp -= 10.0
+	RocheKit._payout(me)
+	_check(me.relic_ready_at > Game.match_time, "A heal-only Tidal Tithe payout triggers Bastion")
+	me.relic_ready_at = 0.0
+	me.roche_pool_shield = 10.0
+	RocheKit._payout(me)
+	_check(me.relic_ready_at > Game.match_time, "Tidal Tithe shield triggers Bastion")
+	me.relic_ready_at = 0.0
+	EclipseKits._totality(me, shield_spell)
+	_check(me.relic_ready_at > Game.match_time, "Totality triggers Bastion on self")
+	me.relic_ready_at = 0.0
+	EclipseKits._clear_orbit(me, shield_spell, me.global_position)
+	_check(me.relic_ready_at > Game.match_time, "Clear Orbit triggers Bastion on self")
+	me.relic_ready_at = 0.0
+	EclipseKits._eclipse_step(me, shield_spell, ally.global_position)
 	await _wait(0.5)
-	_check(why == "" and Game.flat_dist(me.global_position, foe.global_position) < d0 - 0.5, "Gravity Anchor (5): pulls nearby enemies in")
+	_check(me.relic_ready_at > Game.match_time, "Shield Step triggers Bastion on arrival")
+	_put(me, Vector3(0, 0, 10))
+	give.call("resonance_prism")
+	shield_spell.also_caster = true
+	me.set_meta("resonance_prism_ready", -INF)
+	ally.set_meta("resonance_prism_ready", -INF)
+	EclipseKits._clear_orbit(me, shield_spell, ally.global_position)
+	_check(me.get_meta("resonance_prism_ready") > Game.match_time and ally.get_meta("resonance_prism_ready") > Game.match_time, "Shared Orbit triggers Prism on both recipients")
+	give.call("gravity_anchor")
+	_check(not me.relic.effect_text_at(1).contains("(8)"), "Gravity Anchor leaves the binding to the HUD")
+	_check(Shop.get_item("inertia_plating").description.contains("basic attack"), "Inertia Plating names the attack that spends its charge")
+	var d0 := Game.flat_dist(me.global_position, foe.global_position)
+	var bot := BotAI.new()
+	bot.champ = me
+	me.hp = me.max_hp
+	for timer in ["recall_left", "channel_left", "beam_channel_left"]:
+		var previous = me.get(timer)
+		me.set(timer, 1.0)
+		bot._try_relic_active()
+		_check(me.relic_ready_at <= Game.match_time, "Gravity Anchor waits during " + timer)
+		me.set(timer, previous)
+	me.hp = 1.0
+	bot._try_relic_active()
+	_check(me.relic_ready_at <= Game.match_time, "A retreating bot saves Gravity Anchor")
+	me.hp = me.max_hp
+	foe.cc_immune_time = 1.0
+	foe2.cc_immune_time = 1.0
+	bot._try_relic_active()
+	_check(me.relic_ready_at <= Game.match_time, "A bot saves Gravity Anchor against immune enemies")
+	foe.cc_immune_time = 0.0
+	bot._try_relic_active()
+	bot.free()
+	_check(me.relic_ready_at > Game.match_time, "A bot uses its ready Gravity Anchor near an enemy Voyager")
+	await _wait(0.5)
+	_check(Game.flat_dist(me.global_position, foe.global_position) < d0 - 0.5, "Gravity Anchor: pulls nearby enemies in")
 	why = Relics.use_active(me)
 	_check(why != "", "Gravity Anchor: then on cooldown (%s)" % why)

@@ -218,6 +218,10 @@ func _run() -> void:
 	_put(vesper, base + Vector3(0, 0, 1.5))
 	await _frames(1)
 	_check(ves_bot._route_spot(coil) == null, "and stays put once on it")
+	line.ally_damage_cut = 0.0
+	line.cross_shield = 50.0
+	line._touched.clear()
+	_check(ves_bot._route_spot(coil) == null, "also on a Prime Meridian line it hasn't crossed yet (no order to its own spot)")
 	line.queue_free()
 
 

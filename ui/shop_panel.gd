@@ -796,7 +796,13 @@ func _refresh() -> void:
 		var step := Shop.next_step_toward(champ, next)
 		_suggest.disabled = false
 		if step == null:
-			_suggest.text = "Next: %s (Save Up)" % next.display_name if champ.can_shop() else "Next: %s" % next.display_name
+			_suggest.text = "Next: %s" % next.display_name
+			if champ.can_shop():
+				var reason := Shop.why_cannot_buy(champ, next)
+				if reason == "Not enough gold":
+					_suggest.text += " (Save Up)"
+				else:
+					_suggest.text += " (%s)" % reason.capitalize()
 		elif step == next:
 			_suggest.text = "Buy Next: %s (%d)" % [next.display_name, Shop.buy_price(champ, next)]
 		else:
@@ -807,7 +813,7 @@ func _refresh() -> void:
 		return
 	if quick_buy != null:
 		var pinned := quick_buy.has(selected.id)
-		var owned: bool = selected.unique and champ.inventory.has_item(selected.id)
+		var owned: bool = champ.inventory.has_item(selected.id)
 		_pin.visible = QuickBuy.pinnable(selected)
 		_pin.text = "Unpin From Quick Buy" if pinned else ("Quick Buy Full (%d)" % QuickBuy.MAX_PINS if quick_buy.is_full() else "Pin To Quick Buy")
 		_pin.disabled = not pinned and (quick_buy.is_full() or owned)

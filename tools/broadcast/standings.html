@@ -41,6 +41,7 @@
   .m .t + .t { border-top:1px solid var(--line); }
   .m .t.ph span:first-child { color:var(--mut); }
   .m .t.win span { color:var(--txt); font-weight:600; } .m .t.lose span { color:var(--mut); }
+  .dot { margin-left:10px; padding:1px 6px; font-size:11px; letter-spacing:.08em; color:#0b0f1a; background:var(--gold); vertical-align:2px; }
   .foot { position:absolute; left:40px; bottom:24px; font-size:13px; color:var(--mut); }
 </style>
 </head>
@@ -57,7 +58,7 @@ function standings(teams) {
     const r = (t.rounds || []).slice(0, 4);
     while (r.length < 4) r.push(null);
     const pts = r.reduce((a, v) => a + (num(v) || 0), 0);
-    return { name: t.name || "", rounds: r, pts, wins: num(t.wins) || 0, cores: num(t.cores) || 0, order: num(t.order), i };
+    return { name: t.name || "", live: !!t.live, rounds: r, pts, wins: num(t.wins) || 0, cores: num(t.cores) || 0, order: num(t.order), i };
   });
   rows.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || b.pts - a.pts || b.wins - a.wins || b.cores - a.cores || a.i - b.i);
   return rows;
@@ -73,7 +74,7 @@ function standRows(teams) {
     const cell = v => num(v) === null ? '<span class="mut">–</span>' : `<span>${num(v)}</span>`;
     out.push(`<div class="grid row" style="border-left:4px solid ${zone(i + 1)}">
       <span class="h" style="font-size:22px">${i + 1}</span>
-      <span style="font-weight:600">${t ? esc(t.name) : '<span class="mut">TBD</span>'}</span>
+      <span style="font-weight:600">${t ? esc(t.name) : '<span class="mut">TBD</span>'}${t && t.live ? '<span class="dot">LIVE</span>' : ""}</span>
       <span class="h" style="font-size:22px">${t ? t.pts : "–"}</span>
       ${t ? t.rounds.map(cell).join("") : '<span class="mut">–</span>'.repeat(4)}
       ${t ? cell(t.wins) + cell(t.cores) : '<span class="mut">–</span>'.repeat(2)}</div>`);
@@ -82,11 +83,12 @@ function standRows(teams) {
 }
 
 // Default labels for empty bracket slots.
+// Same order as the event service seats them (deploy/events/delta_cup.py).
 const SLOTS = {
   US1:["Seed 1","Seed 1's pick (2-4)"], US2:["Other seed","Other seed"], UF:["Winner US1","Winner US2"],
-  GF:["Upper winner (1–0 up)","Lower winner"], PI:["Lobby D winner","8th place"],
-  LR1a:["Seed 5","Seed 5's pick (6-8)"], LR1b:["Seed","Seed"], LR2a:["Loser US1","Lower seed LR1 winner"],
-  LR2b:["Loser US2","Other LR1 winner"], LS:["Winner LR2a","Winner LR2b"], LF:["Loser UF","Winner LS"],
+  GF:["Upper winner (1–0 up)","Lower winner"], PI:["8th place","Lobby D winner"],
+  LR1a:["Seed 5","Seed 5's pick (6-8)"], LR1b:["Other seed","Other seed"], LR2a:["Higher seed LR1 winner","Loser US2"],
+  LR2b:["Lower seed LR1 winner","Loser US1"], LS:["Winner LR2a","Winner LR2b"], LF:["Winner LS","Loser UF"],
 };
 
 function match(id, m, w) {
@@ -99,7 +101,7 @@ function match(id, m, w) {
     return `<div class="t ${cls}"><span>${esc(name || def)}</span><span class="h">${s === null ? "–" : s}</span></div>`;
   };
   return `<div class="m${m.live ? " live" : ""}" style="width:${w}px">
-    <div class="tag"><span>${id}</span>${m.live ? '<span style="color:var(--gold);font-weight:600">LIVE</span>' : ""}</div>
+    <div class="tag"><span>${id}</span>${m.live && !done ? `<span style="color:var(--gold);font-weight:600">LIVE${m.game > 1 ? " · GAME " + Number(m.game) : ""}</span>` : ""}</div>
     ${side(m.a, da, sa, sb)}${side(m.b, db, sb, sa)}</div>`;
 }
 
@@ -113,7 +115,7 @@ function render() {
   document.getElementById("root").innerHTML = `
   <div class="top">
     <div class="logo"><div class="mark"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3 L28 26 L2 26 Z" fill="none" stroke="#f5b84a" stroke-width="2.5"/><circle cx="15" cy="19" r="2.6" fill="#f5b84a"/></svg></div>
-      <div><div class="h" style="font-size:36px;line-height:1">${esc(d.title || "DELTA CUP")}</div><div class="mut" style="font-size:14px;letter-spacing:.06em">${esc(d.subtitle || "")}</div></div></div>
+      <div><div class="h" style="font-size:36px;line-height:1;text-transform:uppercase">${esc(d.title || "DELTA CUP")}</div><div class="mut" style="font-size:14px;letter-spacing:.06em">${esc(d.subtitle || "")}</div></div></div>
     <div class="chips">${next.label ? `<span style="background:var(--gold);color:#0b0f1a;font-weight:600">${esc(next.label)}</span>` : ""}${next.time ? `<span style="border:1px solid var(--line);color:var(--mut)">${esc(next.time)}</span>` : ""}</div>
   </div>
   <div class="stand">
@@ -139,7 +141,8 @@ function render() {
 }
 
 // Re-reads event.js every 10 s (a script tag, so it works from a local file).
-const feed = new URLSearchParams(location.search).get("feed");
+// The live feed: ?feed= on the browser-source URL, or a feed line in the local event.js.
+let feed = new URLSearchParams(location.search).get("feed");
 let feedFrame;
 function reloadFeed() {
   let base;
@@ -168,7 +171,12 @@ function reload() {
   if (feed) { reloadFeed(); return; }
   const s = document.createElement("script");
   s.src = "event.js?t=" + Date.now();
-  s.onload = () => { render(); s.remove(); };
+  s.onload = () => {
+    s.remove();
+    const f = (window.DELTA_CUP || {}).feed;
+    render();
+    if (typeof f === "string" && f) { feed = f; reloadFeed(); }
+  };
   s.onerror = () => s.remove();
   document.head.appendChild(s);
 }

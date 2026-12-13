@@ -297,4 +297,49 @@ func _run() -> void:
 	qb.pin(reaver)
 	qb.pin(Shop.get_item("armor_breaker"))
 	_check(qb.active_target() == null, "short on gold: saves up for the first pin")
+	qb.pins.clear()
+	_clear(me)
+	me.gold = 5000
+	var knife := Shop.get_item("iron_edge")
+	_check(me.order_buy(knife.id) and not qb.pin(knife), "owned components cannot be pinned again")
+	shop._select(knife, -1)
+	shop._refresh()
+	_check(shop._pin.disabled, "owned component pin button is disabled")
+	qb.pin(reaver)
+	qb.pin(Shop.get_item("leech_fang"))
+	_check(me.order_buy(reaver.id), "manual purchase completes the pinned item")
+	qb.tick(QuickBuy.BUY_INTERVAL)
+	_check(qb.pins.is_empty() and not me.inventory.has_item("leech_fang"), "completed recipe clears pinned parts before another purchase")
+	_clear(me)
+	for i in Inventory.ITEM_SLOTS:
+		me.inventory.slots[i] = filler
+	me.inventory.notify_changed()
+	me.gold = 5000
+	shop._refresh()
+	_check(shop._suggest.text.contains("Inventory Is Full"), "full inventory gives the actual reason")
+	_clear(me)
+	me.gold = 5000
+	qb.pause_visit()
+	qb.pin(reaver)
+	me.relic_choice_until = Game.match_time + 30.0
+	var window := get_tree().root
+	window.content_scale_size = Vector2i.ZERO
+	for percent in [100, 115, 130]:
+		me.relic_choice_pending = true
+		window.size = Vector2i(Vector2(1280, 720) * 100.0 / percent)
+		shop.show()
+		await _frames(5)
+		var screen := window.get_visible_rect().grow(0.5)
+		var panel := hud._panel.get_global_rect()
+		var picker := hud._relic_picker.get_global_rect()
+		_check(hud._relic_picker.visible and hud._relic_picker._row.get_child_count() > 0 and screen.encloses(picker) and not picker.intersects(panel), "relic picker clears ability bar at %d%%" % percent)
+		_check(not picker.intersects(hud._bonds.get_global_rect()), "relic picker clears bonds at %d%%" % percent)
+		var bounds := shop.get_global_rect()
+		_check(screen.encloses(bounds) and not bounds.intersects(panel) and not bounds.intersects(hud._minimap.get_global_rect()), "shop clears panel and minimap at %d%%" % percent)
+		shop.hide()
+		await _frames(3)
+		_check(hud._relic_picker.visible and not hud._quick_buy.visible, "Quick Buy yields to relic choices at %d%%" % percent)
+		me.relic_choice_pending = false
+		await _frames(3)
+		_check(hud._quick_buy.visible and hud._quick_buy._pins[0].visible and screen.encloses(hud._quick_buy.get_global_rect()), "Quick Buy stays on screen at %d%%" % percent)
 	_finish()

@@ -320,14 +320,14 @@ func ram(t, amount: float, a: AbilityData, first := true) -> void:
 	if a != null and a.slow_pct > 0.0 and a.slow_duration > 0.0 and t.alive:
 		t.apply_slow(a.slow_pct, a.slow_duration)
 		t.mark_cc(owner_champ, a.slow_duration, false)
-	_after_ram(t, dealt, false)
+	_after_ram(t, dealt, false, a)
 	if first and a != null and a.repeat_share > 0.0:
 		_pending_ram = [t, amount * a.repeat_share, a, 0.3]
 
 
 ## What every ram does on top of its damage: Binary Lock, relics, Solar Flare
 ## and Red Giant.
-func _after_ram(t, dealt: float, is_attack: bool) -> void:
+func _after_ram(t, dealt: float, is_attack: bool, ability: AbilityData = null) -> void:
 	var o = owner_champ
 	if not is_instance_valid(t) or not t.is_proc_target(true) or not is_instance_valid(o):
 		return
@@ -335,6 +335,9 @@ func _after_ram(t, dealt: float, is_attack: bool) -> void:
 		o.note_hunt_hit(t, true)
 	if is_attack and not t.is_structure:
 		Relics.on_attack(o, t)
+		Relics.on_attack_landed(o, t, dealt)
+	elif not is_attack:
+		Relics.on_ability_hit(o, t, ability, dealt)
 	if not t.alive or t.team == team:
 		return
 	if frenzy_time > 0.0 and frenzy_ability != null and not t.is_structure:

@@ -139,6 +139,7 @@ func _run() -> void:
 	plain.queue_free()
 
 	print("\n== Clearing each kind")
+	_bench_enemies()
 	# Only the camp under test is in the jungle: the others are taken out.
 	var originals: Array = Game.map_info["camps"]
 	for c in originals:
@@ -221,6 +222,18 @@ func _check_koi() -> void:
 		_check(_jungler._river_retry_at.get(koi, 0.0) > Game.match_time and _jungler._river_target == null, "aborting a risky Koi defers another attempt")
 		Game.match_time = koi.known_spawn_at[champ.team] - _jungler.tune.koi_rally_lead
 		_check(_jungler._koi_due(koi), "the same spot becomes due before its known respawn")
+
+
+## Parks the enemy Voyagers at their fountain and stops them, so the timed
+## clears and the Koi chase test the jungler alone. Left running, red bots
+## sometimes walk into the river mid-chase and the jungler rightly backs off
+## (its danger check), which failed this test at random.
+func _bench_enemies() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u is Champion and u.team != _jungler.champ.team:
+			u.set_process(false)
+			u.global_position = Game.map_info[u.team]["fountain"]
+	Game.vision.rebuild()
 
 
 func _on_died(u, killer) -> void:

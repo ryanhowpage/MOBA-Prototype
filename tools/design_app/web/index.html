@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#101a27">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Design Tools">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>Relay Design Tools</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-columns:var(--side,240px) 1fr;height:100dvh;font:16px -apple-system,'Segoe UI',sans-serif;color:#e5ecf6;background:#101a27;overflow:hidden;-webkit-text-size-adjust:100%}
+body.collapsed{--side:0px}
+aside{padding:calc(16px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:10px;overflow:auto;-webkit-overflow-scrolling:touch;background:#1b2633;min-width:0}
+body.collapsed aside{visibility:hidden;padding:0}
+h1{font-size:19px;margin:4px 0 8px 52px;line-height:32px}
+nav{display:grid;gap:4px}
+button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:8px;text-align:left;padding:11px 12px;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:hover,button:focus-visible{background:#28384c}
+button[aria-current=page]{background:#23404d;border-color:#568589}
+#sync{margin-top:auto;border-color:#53677c;text-align:center}
+#status{font-size:13px;margin:0;color:#bfd0dc;line-height:1.35}
+#note{font-size:12px;margin:0;color:#8ea3b6;line-height:1.35}
+#toggle{position:fixed;z-index:2;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:44px;height:44px;padding:0;text-align:center;font-size:22px;line-height:1;background:#1b2633;border-color:#53677c}
+main{position:relative;min-width:0;min-height:0;background:#1b2633}
+iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}
+iframe[hidden],iframe.loading{display:block;visibility:hidden;pointer-events:none}
+body.collapsed main{padding-top:0}
+@media (max-width:820px){
+  body{grid-template-columns:1fr}
+  aside{position:fixed;z-index:1;inset:0 auto 0 0;width:min(300px,85vw);box-shadow:0 0 30px #000a;transition:transform .2s}
+  body.collapsed aside{visibility:visible;padding:calc(16px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));transform:translateX(-105%)}
+}
+</style>
+</head>
+<body>
+<button id="toggle" aria-label="Show or hide the tool list" aria-expanded="true">☰</button>
+<aside>
+  <h1>Relay Design Tools</h1>
+  <nav aria-label="Design tools"></nav>
+  <button id="sync">Sync</button>
+  <p id="status" role="status"></p>
+  <p id="note">Send To Claude is on the Windows app only.</p>
+</aside>
+<main></main>
+<script>
+const TABS = /*TABS*/[];
+const nav = document.querySelector('nav'), pane = document.querySelector('main');
+const statusLine = document.querySelector('#status'), syncButton = document.querySelector('#sync');
+const toggle = document.querySelector('#toggle');
+const frames = new Map(), stale = new Set();
+const narrow = matchMedia('(max-width:820px)');
+let visible;
+function readSetting(k) { try { return localStorage.getItem(k); } catch { return null; } }
+
+function setCollapsed(on) {
+  document.body.classList.toggle('collapsed', on);
+  toggle.setAttribute('aria-expanded', String(!on));
+  try { localStorage.setItem('web-shell-collapsed', on ? '1' : '0'); } catch {}
+}
+toggle.onclick = () => setCollapsed(!document.body.classList.contains('collapsed'));
+setCollapsed(narrow.matches || readSetting('web-shell-collapsed') === '1');
+
+function refreshFrame(frame) {
+  try {
+    const location = frame.contentWindow.location;
+    if (location.href === 'about:blank') frame.src = frame.getAttribute('src');
+    else location.reload();
+  } catch {
+    // Error page or other origin: load the tab's own address again.
+    frame.src = frame.getAttribute('src');
+  }
+}
+// A new tab's frame stays invisible until its page has loaded, and the
+// previous tab stays on screen meanwhile, so switching never shows a blank
+// (white) frame.
+function reveal(frame) {
+  for (const f of frames.values()) if (f !== frame) f.hidden = true;
+  frame.hidden = false;
+}
+function whenLoaded(frame, done) {
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    frame.removeEventListener('load', finish);
+    done();
+  };
+  const timer = setTimeout(finish, 5000);
+  frame.addEventListener('load', finish);
+}
+function openTab(button) {
+  let frame = frames.get(button);
+  for (const tab of nav.children) tab.removeAttribute('aria-current');
+  button.setAttribute('aria-current', 'page');
+  try { localStorage.setItem('web-shell-tab', button.dataset.path); } catch {}
+  if (narrow.matches) setCollapsed(true);
+  if (visible && visible === frame) return;
+  if (!frame) {
+    frame = document.createElement('iframe');
+    frame.title = button.textContent;
+    frame.className = 'loading';
+    frame.src = button.dataset.path + '/';
+    frames.set(button, frame);
+    whenLoaded(frame, () => {
+      frame.classList.remove('loading');
+      if (visible === frame) reveal(frame);
+      else frame.hidden = true;
+    });
+    pane.append(frame);
+    visible = frame;
+    return;
+  }
+  if (stale.delete(frame)) refreshFrame(frame);
+  // Still loading: keep the current tab up; whenLoaded reveals this one.
+  if (!frame.classList.contains('loading')) reveal(frame);
+  visible = frame;
+}
+for (const t of TABS) {
+  const button = document.createElement('button');
+  button.dataset.path = t.path;
+  button.textContent = t.label;
+  button.onclick = () => openTab(button);
+  nav.append(button);
+}
+const saved = readSetting('web-shell-tab');
+openTab(Array.from(nav.children).find(b => b.dataset.path === saved) || nav.firstElementChild);
+
+function stamp(m) {
+  const at = new Date(m.built_at);
+  return m.commit.slice(0, 8) + ' at ' + at.toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+}
+let installing = null;
+function install() {
+  // (Re)registers the worker and waits until it controls this page. A failed first
+  // install (offline, mid-publish) rejects here instead of hanging, and the next
+  // Sync tries again.
+  if (!('serviceWorker' in navigator)) return Promise.reject(new Error('This browser cannot keep an offline copy.'));
+  if (navigator.serviceWorker.controller) return Promise.resolve();
+  if (installing) return installing;
+  installing = navigator.serviceWorker.register('sw.js').then(reg => new Promise((resolve, reject) => {
+    if (navigator.serviceWorker.controller) return resolve();
+    navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true});
+    const worker = reg.installing || reg.waiting;
+    if (!worker) return reg.active ? resolve() : reject(new Error('Offline copy did not install. Press Sync to try again.'));
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'redundant') reject(new Error('Could not download the tools (offline or DEV still publishing). Press Sync to try again.'));
+    });
+  })).finally(() => { installing = null; });
+  return installing;
+}
+async function ask(message) {
+  await install();
+  const worker = navigator.serviceWorker.controller;
+  if (!worker) throw new Error('Offline copy is still installing. Try again in a moment.');
+  return new Promise((resolve, reject) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = e => e.data.ok ? resolve(e.data.result) : reject(new Error(e.data.error));
+    worker.postMessage(message, [channel.port2]);
+  });
+}
+async function syncPages(manual) {
+  syncButton.disabled = true;
+  statusLine.textContent = 'Checking DEV…';
+  try {
+    const result = await ask('sync');
+    statusLine.textContent = 'Synced to DEV ' + stamp(result);
+    if (result.changed || manual) {
+      for (const frame of frames.values()) {
+        if (frame === visible) refreshFrame(frame);
+        else if (result.changed) stale.add(frame);
+      }
+    }
+  } catch (error) {
+    let copy = null;
+    if (navigator.serviceWorker?.controller) { try { copy = await ask('status'); } catch {} }
+    statusLine.textContent = (navigator.onLine === false ? 'Offline' : error.message.replace(/\.$/, '')) +
+      (copy ? '. Showing copy from DEV ' + stamp(copy) + '.' : '');
+  } finally { syncButton.disabled = false; }
+}
+syncButton.onclick = () => syncPages(true);
+
+syncPages(false);
+</script>
+</body>
+</html>

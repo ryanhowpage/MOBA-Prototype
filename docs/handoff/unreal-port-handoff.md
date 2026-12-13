@@ -46,7 +46,7 @@ matches on a dedicated authoritative server with a lobby, draft and spectators.
 | What | Where |
 | --- | --- |
 | Contributor rules (read first) | `CLAUDE.md` |
-| Player-facing feature guide, every system and its test command | `README.md` (816 lines; section per system) |
+| Player-facing feature guide, every system and its test command | `docs/` (index `docs/README.md`; one file per system, split out of `README.md` on 2026-12-12) |
 | Design document | In Claude ("MOBA Game Design Document", MOBA Project folder). Ask Ryan for a copy |
 | Lore, Voyager bios, world bible | `docs/lore/` (`VOYAGERS.md`, `WORLD_BIBLE.md`, `CONSISTENCY.md`) |
 | Voyager stats and kits | `data/<voyager>.tres` (`ChampionData`, schema in `data/champion_data.gd`; abilities are `AbilityData` from `abilities/ability_data.gd`, passives `abilities/passive_data.gd`) |
@@ -362,7 +362,7 @@ fine for UI and VFX glue.
 
 ## 10. First steps for the receiving agent
 
-1. Read `CLAUDE.md`, then `README.md` sections 1 to 4, then this file.
+1. Read `CLAUDE.md`, then `docs/README.md` and the guides it lists, then this file.
 2. Read `entities/unit.gd`, `entities/champion.gd` (orders and stats),
    `abilities/ability_data.gd`, `abilities/ability_runner.gd` and
    `data/champion_data.gd`.

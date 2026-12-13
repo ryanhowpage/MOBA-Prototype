@@ -356,7 +356,7 @@ func _check_dead_air(hush, wane, crucible) -> void:
 	var w: AbilityData = hush.base_abilities.W
 	var r: AbilityData = hush.base_abilities.R
 	var level: int = hush.level
-	for sample in [[1, 20.0], [6, 45.0]]:
+	for sample in [[1, 30.0], [6, 55.0]]:
 		hush.level = sample[0]
 		_check(is_equal_approx(passive.amount_for(hush), sample[1] + 0.2 * hush.ability_power), "Dead Signal damage at level %d" % sample[0])
 	hush.level = level

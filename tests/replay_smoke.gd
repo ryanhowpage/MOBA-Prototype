@@ -34,8 +34,19 @@ func _start() -> void:
 	if not _check(not files.is_empty(), "the replays list finds a recording (%d in %s; record one first with a --record server, see this file's header)" % [files.size(), _dir]):
 		_finish()
 		return
-	var path: String = files[0].path
-	var data := ReplayRecorder.load_file(path)
+	# The server may already be writing the next match. Its header and
+	# even complete chunks can be present before the result is recorded.
+	var path := ""
+	var data := {}
+	for file in files:
+		var candidate := ReplayRecorder.load_file(file.path)
+		if candidate.get("messages", []).any(func(m): return m[1] == "_match_over"):
+			path = file.path
+			data = candidate
+			break
+	if not _check(not path.is_empty(), "found a finished recording"):
+		_finish()
+		return
 	_check(not data.is_empty() and int(data.header.get("protocol", -1)) == DedicatedServer.PROTOCOL_VERSION,
 		"it loads with this protocol's header")
 	var msgs: Array = data.get("messages", [])
@@ -51,7 +62,9 @@ func _start() -> void:
 	# only the current scene.
 	get_tree().current_scene = null
 	var err := ReplayPlayer.play(get_tree(), path)
-	_check(err == "", "ReplayPlayer starts (%s)" % err)
+	if not _check(err == "", "ReplayPlayer starts (%s)" % err):
+		_finish()
+		return
 	var net := DedicatedServer.instance(get_tree())
 	await _until(func(): return get_tree().current_scene != null and get_tree().current_scene.scene_file_path == ReplayPlayer.CLIENT_SCENE, 5.0)
 	var peer = net.multiplayer.multiplayer_peer

@@ -114,6 +114,12 @@ func _run() -> void:
 	_put(vesper, base + Vector3(e.cast_range + 4.0, 0, 0))
 	await _frames(2)
 	_check(roche_bot._roche_tether_pick(e, 1.0) == null, "Tidebind: nobody out of range")
+	park.call()
+	_put(roche, base)
+	_put(vesper, base + Vector3(5.5, 0, 0))
+	_put(coil, base + Vector3(7, 0, 0))
+	Game.vision.rebuild()
+	_check(roche_bot._roche_tether_pick(e, 1.0) == null, "Tidebind: proximity alone cannot qualify a target when outnumbered")
 	# Roche R
 	park.call()
 	_put(roche, base)

@@ -1,20 +1,38 @@
 extends ChampionModel
 ## Bloom, Enchanter: a hooded figure in a respirator carrying a glass
 ## greenhouse dome on its back, plants glowing inside, with spore puffs
-## drifting around. The filters and spores flare on a cast.
+## drifting around. The filters and spores flare on a cast. Bloom walks with
+## a short, careful gardener's step, minding the dome. Each spell has its
+## own hand-made pose:
+##   Q Graft: leans in and reaches out with the right hand as if setting a
+##            cutting, and one spore floats off the fingertips toward the
+##            ally.
+##   W Spore Cloud: bows deep so the dome tips forward and puffs, every spore
+##                  bursting up and out, arms swept back for balance.
+##   E Bark Weave: crosses the forearms in front of the chest and weaves them
+##                 over and under, the spores pulling in close round the
+##                 body like bark.
+##   R Verdant Ring: drops to one knee and presses both palms to the ground;
+##                   the spores sweep out low in a wide ring and the plants
+##                   in the dome shoot up.
+## Death: the plants wilt in the dome and the spores sink to the ground.
 
 var _dome: Node3D
 var _spores: Array[Node3D] = []
 var _filter_mat: StandardMaterial3D
 var _plant_mat: StandardMaterial3D
+var _plants: Array[Node3D] = []
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "bless:r", "W": "summon", "E": "plant:l", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.85, "torso_w": 0.44, "torso_h": 0.55, "torso_d": 0.3, "head_r": 0.17, "arm_len": 0.58})
+	# A short, careful step that keeps the dome steady.
+	stride = 0.42
+	foot_lift = 0.05
+	arm_swing = 0.25
+	lean = 0.08
 	# Long coat skirt to the knees.
 	part(cyl(0.24, 0.34, 0.6, 8), mat_hull, Vector3(0, -0.15, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Hood and respirator with two filter lights.
@@ -34,7 +52,9 @@ func _build() -> void:
 	_plant_mat = DarkRelay.glow_mat(tint, 1.4)
 	for i in 4:
 		var a := TAU * i / 4.0 + 0.4
-		part(cyl(0.0, 0.06, 0.26 + i * 0.04, 5), _plant_mat, Vector3(cos(a) * 0.12, -0.08, sin(a) * 0.12), Vector3(0, 0, 0), Vector3.ONE, _dome)
+		var sprout := pivot(Vector3(cos(a) * 0.12, -0.21, sin(a) * 0.12), _dome)
+		part(cyl(0.0, 0.06, 0.26 + i * 0.04, 5), _plant_mat, Vector3(0, 0.13 + i * 0.02, 0), Vector3(0, 0, 0), Vector3.ONE, sprout)
+		_plants.append(sprout)
 	# Drifting spore puffs.
 	var spore_mat := glass_mat(tint, 0.7)
 	for i in 4:
@@ -48,8 +68,117 @@ func _pose(_delta: float) -> void:
 	arm_l.rotation.x += -windup_blend * 0.8 - attack_kick * 0.6
 	_filter_mat.emission_energy_multiplier = 1.8 + windup_blend * 2.0 + cast_pulse * 4.0
 	_plant_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
-	var spread := 0.75 + cast_pulse * 0.9
+	_dome.rotation = Vector3.ZERO
+	var spread := 0.75 + cast_pulse * 0.4
+	var height := 1.1
+	var bob := 0.35
+	var puff := 1.0 + cast_pulse
+	var grow := 1.0
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Graft: leaning in, the right hand reaching out to set a cutting.
+			var reach := ease01(t / 0.1)
+			_arm(arm_r, Vector3(-1.3, 0.0, 0.1), reach * w)
+			_arm(arm_l, Vector3(-0.3, 0.0, 0.35), reach * w)
+			torso.rotation.x += 0.28 * reach * w
+			torso.rotation.y += 0.2 * reach * w
+			head.rotation.x += 0.15 * reach * w
+			leg_r.rotation.x -= 0.35 * reach * w
+			leg_l.rotation.x += 0.2 * reach * w
+			_dome.rotation.x = 0.15 * reach * w
+		"W":
+			# Spore Cloud: a deep bow; the dome tips forward and puffs.
+			var bow := ease01(t / 0.1)
+			torso.rotation.x += 0.75 * bow * w
+			head.rotation.x -= 0.3 * bow * w
+			hips.position.y -= 0.05 * bow * w
+			hips.position.z -= 0.08 * bow * w
+			_arm(arm_l, Vector3(0.75, 0.0, 0.45), bow * w)
+			_arm(arm_r, Vector3(0.75, 0.0, -0.45), bow * w)
+			leg_l.rotation.x -= 0.15 * bow * w
+			leg_r.rotation.x += 0.15 * bow * w
+			_dome.rotation.x = 0.35 * bow * w
+			var burst := ease01((t - 0.06) / 0.25)
+			spread = lerpf(spread, 2.0, burst * w)
+			height = lerpf(height, 1.9, burst * w)
+			puff += 1.0 * burst * w
+		"E":
+			# Bark Weave: forearms crossed and woven; spores pull in tight.
+			var cross := ease01(t / 0.09)
+			var weave := sin(t * TAU * 3.0) * 0.18 * cross
+			_arm(arm_l, Vector3(-1.4 + weave, 0.0, -0.62), cross * w)
+			_arm(arm_r, Vector3(-1.4 - weave, 0.0, 0.62), cross * w)
+			torso.rotation.x += 0.1 * cross * w
+			leg_l.rotation.x -= 0.2 * cross * w
+			hips.position.y -= 0.04 * cross * w
+			spread = lerpf(spread, 0.4, cross * w)
+			bob = lerpf(bob, 0.5, cross * w)
+			height = lerpf(height, 0.9, cross * w)
+		"R":
+			# Verdant Ring: one knee down, both palms pressed to the ground.
+			var kneel := ease01(t / 0.12)
+			hips.position.y -= 0.3 * kneel * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -1.0, kneel * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.85, kneel * w)
+			torso.rotation.x += 0.45 * kneel * w
+			head.rotation.x -= 0.1 * kneel * w
+			_arm(arm_l, Vector3(-0.85, 0.0, 0.22), kneel * w)
+			_arm(arm_r, Vector3(-0.85, 0.0, -0.22), kneel * w)
+			var ring := ease01((t - 0.1) / 0.2)
+			spread = lerpf(spread, 2.6, ring * w)
+			height = lerpf(height, 0.18, ring * w)
+			bob = lerpf(bob, 0.04, ring * w)
+			grow = 1.0 + 0.8 * ring * w
 	for i in _spores.size():
 		var a := time * 0.7 + TAU * i / _spores.size()
-		_spores[i].position = Vector3(cos(a) * spread, 1.1 + sin(time * 1.3 + i * 1.7) * 0.35, sin(a) * spread)
-		_spores[i].scale = Vector3.ONE * (1.0 + cast_pulse)
+		_spores[i].position = Vector3(cos(a) * spread, height + sin(time * 1.3 + i * 1.7) * bob, sin(a) * spread)
+		_spores[i].scale = Vector3.ONE * puff
+	if cast_key == "Q" and cast_pulse > 0.0:
+		# One spore floats off the fingertips toward the ally.
+		var hand := (hips.transform * torso.transform * arm_r.transform * hand_r.transform).origin
+		var drift := ease01((t - 0.08) / 0.5)
+		_spores[0].position = _spores[0].position.lerp(hand + Vector3(0, 0.1 * drift, 1.6 * drift), w)
+	for i in _plants.size():
+		_plants[i].rotation = Vector3.ZERO
+		_plants[i].scale = Vector3(1.0, grow + 0.15 * sin(time * 2.0 + i) * (grow - 1.0), 1.0)
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The plants wilt and the spores sink to the ground.
+	# The body as it falls (its tip and sink, without where it stands).
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var wilt := ease01(d / 0.7)
+	for i in _plants.size():
+		_plants[i].rotation = Vector3(0.9 * wilt, 0, (0.6 if i % 2 == 0 else -0.6) * wilt)
+		_plants[i].scale = Vector3(1.0, 1.0 - 0.4 * wilt, 1.0)
+	# (Placed in the champion's frame, so the forward slump can't sink them.)
+	var inv := body.affine_inverse()
+	for sp in _spores:
+		var at := body * sp.position
+		at.y = lerpf(at.y, 0.06, wilt)
+		sp.position = inv * at
+		sp.scale = Vector3.ONE * (1.0 - 0.5 * wilt)

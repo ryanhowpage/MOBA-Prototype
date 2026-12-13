@@ -3,7 +3,20 @@ extends ChampionModel
 ## shield nearly as tall as the body wrapped in a sage hard-light outline,
 ## with a tether reel on the rim. The visor is a single horizontal line. The
 ## shield bashes forward on an attack, and the hard light flares and grows on
-## a cast.
+## a cast. Standing still, the visor slowly scans left and right over the
+## shield rim. Each spell has its own hand-made pose:
+##   Q Drag Line: the right arm whips the line out from across the chest,
+##                then yanks it back past the hip, shoulders turning away.
+##   W Hard-Light Barrier: swings the shield out wide to the left to cover
+##                         the ally, right palm raised toward them, the hard
+##                         light growing.
+##   E Stand Firm: stamps the shield down onto its bottom edge and drops into
+##                 a deep split stance behind it, the right hand braced on
+##                 its top.
+##   R Bastion Protocol: heaves the shield up overhead in both hands like a
+##                       roof, legs set wide, the hard-light outline blowing
+##                       up to twice its size.
+## Death: the shield tips over and lands flat on the floor in front of him.
 
 var _shield: Node3D
 var _light: Node3D
@@ -11,9 +24,7 @@ var _light_mat: StandardMaterial3D
 
 
 func _build() -> void:
-	# Each ability has its own move (ChampionModel._ability_pose) and
-	# the death its own fall.
-	ability_anims = {"Q": "pull:r", "W": "bless:l", "E": "guard", "R": "raise"}
+	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = -1.0
 	humanoid({"hip": 1.02, "torso_w": 0.44, "torso_h": 0.62, "torso_d": 0.28, "head_r": 0.15, "arm_len": 0.62})
@@ -41,10 +52,102 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
+	var still := idle_weight()
+	# Idle: the visor scans slowly over the shield rim.
+	head.rotation.y = sin(time * 0.55) * 0.35 * still
 	arm_l.rotation = Vector3(-1.1, 0, 0.1)
-	_shield.position = Vector3(0.22, hips.position.y + 0.05, 0.42 + windup_blend * -0.08 + attack_kick * 0.25)
-	_shield.rotation.y = -0.15 - attack_kick * 0.1
-	_shield.rotation.x = move_blend * 0.08
+	var spos := Vector3(0.22, hips.position.y + 0.05, 0.42 + windup_blend * -0.08 + attack_kick * 0.25)
+	var srot := Vector3(move_blend * 0.08, -0.15 - attack_kick * 0.1, 0.0)
 	var s := 1.0 + cast_pulse * 0.25
-	_light.scale = Vector3(s, s, 1)
 	_light_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key if cast_pulse > 0.0 else "":
+		"Q":
+			# Drag Line: whipped out from across the chest, then yanked back.
+			var whip := ease01(t / 0.1)
+			var yank := ease01((t - 0.18) / 0.14)
+			var out := Vector3(lerpf(-1.3, -1.75, whip), 0.0, lerpf(0.75, -0.45, whip))
+			_arm(arm_r, out.lerp(Vector3(-0.15, 0.0, -0.4), yank), ease01(t / 0.03) * w)
+			torso.rotation.y += (lerpf(0.45, -0.3, whip) - 0.35 * yank) * w
+			torso.rotation.x -= 0.1 * yank * w
+			leg_r.rotation.x += 0.25 * yank * w
+			leg_l.rotation.x -= 0.15 * yank * w
+			srot.y -= 0.15 * whip * w
+		"W":
+			# Hard-Light Barrier: the shield swung out wide to the left.
+			var swing := ease01(t / 0.11)
+			_arm(arm_l, Vector3(-1.2, 0.0, 1.0), swing * w)
+			spos = spos.lerp(Vector3(0.78, hips.position.y + 0.08, 0.22), swing * w)
+			srot.y = lerpf(srot.y, 0.95, swing * w)
+			_arm(arm_r, Vector3(-1.75, 0.0, 0.35), swing * w)
+			torso.rotation.y += 0.3 * swing * w
+			head.rotation.y = lerpf(head.rotation.y, 0.45, swing * w)
+			s += 0.35 * ease01((t - 0.06) / 0.12) * w
+		"E":
+			# Stand Firm: the shield stamped down, a kneel behind it.
+			var drop := ease01(t / 0.09)
+			hips.position.y -= 0.28 * drop * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.8, drop * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.8, drop * w)
+			torso.rotation.x += 0.2 * drop * w
+			_arm(arm_r, Vector3(-1.85, 0.0, 0.32), drop * w)
+			_arm(arm_l, Vector3(-1.0, 0.0, 0.05), drop * w)
+			spos = Vector3(lerpf(spos.x, 0.1, drop * w), hips.position.y + 0.05, lerpf(spos.z, 0.88, drop * w))
+			spos.y = maxf(spos.y, 0.8)
+			srot.y = lerpf(srot.y, 0.0, drop * w)
+			srot.x = lerpf(srot.x, -0.08, drop * w)
+			s += 0.2 * drop * w
+		"R":
+			# Bastion Protocol: the shield heaved up overhead like a roof.
+			var heave := ease01((t - 0.02) / 0.14)
+			_arm(arm_l, Vector3(-2.85, 0.0, 0.25), heave * w)
+			_arm(arm_r, Vector3(-2.85, 0.0, -0.25), heave * w)
+			leg_l.rotation = Vector3(leg_l.rotation.x * (1.0 - heave * w), 0, 0.22 * heave * w)
+			leg_r.rotation = Vector3(leg_r.rotation.x * (1.0 - heave * w), 0, -0.22 * heave * w)
+			hips.position.y -= 0.06 * heave * w
+			head.rotation.x -= 0.3 * heave * w
+			spos = spos.lerp(Vector3(0.0, 2.38, 0.12), heave * w)
+			srot = srot.lerp(Vector3(1.4, 0.0, 0.0), heave * w)
+			s += 1.0 * ease01((t - 0.1) / 0.14) * w
+	_shield.position = spos
+	_shield.rotation = srot
+	# The outline grows, but never down through the floor.
+	var sy := s
+	var ext := 0.83 * absf(cos(srot.x))
+	if ext * sy > spos.y - 0.06:
+		sy = maxf(1.0, (spos.y - 0.06) / ext)
+	_light.scale = Vector3(s, sy, 1)
+	if cast_pulse > 0.0:
+		_feet_on_floor()
+
+
+## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
+## would push its foot through the floor swings out until it fits.
+func _feet_on_floor() -> void:
+	_foot_fit(leg_l)
+	_foot_fit(leg_r)
+
+
+func _foot_fit(leg: Node3D) -> void:
+	var reach := hip_height * cos(leg.rotation.z)
+	if reach <= 0.0:
+		return
+	var side := -1.0 if leg.rotation.x < 0.0 else 1.0
+	# A few passes, since the tilted sole needs more room the further it swings.
+	for i in 3:
+		var room := hips.position.y + leg.position.y + 0.005 - 0.16 * absf(sin(leg.rotation.x)) - 0.1 * absf(sin(leg.rotation.z))
+		if room >= reach * cos(leg.rotation.x):
+			return
+		leg.rotation.x = acos(clampf(room / reach, 0.0, 1.0)) * side
+
+
+func _death_extra(d: float) -> void:
+	# The shield tips over and lands flat on its face in front of him (placed
+	# in the champion's frame, so the forward slump can't sink it).
+	# The body as it falls (its tip and sink, without where it stands).
+	var body := Transform3D(basis, Vector3(0.0, position.y, 0.0))
+	var fall := ease01((d - 0.1) / 0.6)
+	var start := body * _shield.transform
+	var rest := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.3, 0.09, 1.05))
+	_shield.transform = body.affine_inverse() * start.interpolate_with(rest, fall)
