@@ -21,6 +21,7 @@ extends Node
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
 ## Each inventory row also has "buys": [game seconds, item id] for every item
 ## that arrived, in order (finished combines included), for item timing stats.
+##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
@@ -161,6 +162,11 @@ func _ready() -> void:
 			_verbose = true
 			if a.contains("="):
 				_verbose_every = maxi(1, a.get_slice("=", 1).to_int())
+		elif a.begins_with("--build-weights="):
+			if not Shop.load_build_weights(a.trim_prefix("--build-weights=")):
+				push_error("Invalid sim build weights")
+				get_tree().quit(1)
+				return
 		elif a.begins_with("--tune-team="):
 			team_flags.append(a.trim_prefix("--tune-team="))
 		elif a == "--team-metrics":
@@ -885,6 +891,8 @@ func _inventories() -> Array:
 			row["cc_seconds"] = snappedf(st.cc_seconds, 0.1)
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
+		if u.has_meta(&"bot_build_id"):
+			row["build_id"] = u.get_meta(&"bot_build_id")
 		row["casts"] = u.cast_counts.duplicate()
 		row["buys"] = _buys.get(u.get_instance_id(), [])
 		out[u.team].append(row)

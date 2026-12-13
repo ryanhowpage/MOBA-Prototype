@@ -15,6 +15,9 @@ const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
 static var _by_team := {}
 
+## Use approved per-Voyager build scores when available. Off by default.
+@export var learned_builds := false
+
 ## Average time before reacting to a visible Leviathan warning, in seconds.
 @export var beast_dodge_react := 0.2
 
