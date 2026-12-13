@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"regexp"
 	"strconv"
-	"strings"
 )
 
 var urlToken = regexp.MustCompile("^[A-Za-z0-9_-]{16,128}$")
@@ -44,7 +43,7 @@ func (s *service) start(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	target := url.Values{"response_type": {"code"}, "client_id": {s.cfg.clientID}, "scope": {"identify"}, "redirect_uri": {s.redirectURI()}, "state": {nonce}}
+	target := url.Values{"response_type": {"code"}, "client_id": {s.cfg.clientID}, "scope": {discordScope}, "redirect_uri": {s.redirectURI()}, "state": {nonce}}
 	http.Redirect(w, r, s.cfg.authorize+"?"+target.Encode(), 302)
 	return nil
 }
@@ -56,37 +55,29 @@ func signInFailure(w http.ResponseWriter, status int, message string) error {
 }
 func (s *service) discord(r *http.Request, code string) (discordUser, error) {
 	var u discordUser
-	_, secret := s.credentials()
-	v := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {s.redirectURI()}}
-	req, e := http.NewRequestWithContext(r.Context(), "POST", s.cfg.discordAPI+"/oauth2/token", strings.NewReader(v.Encode()))
+	data, e := s.exchange(r.Context(), url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {s.redirectURI()}})
 	if e != nil {
 		return u, e
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(s.cfg.clientID, secret)
-	res, e := s.client.Do(req)
-	if e != nil {
-		return u, e
-	}
-	defer res.Body.Close()
-	var data struct {
-		Access string `json:"access_token"`
-	}
-	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 65536)).Decode(&data) != nil || data.Access == "" {
-		return u, errors.New("Discord exchange failed")
-	}
-	req, e = http.NewRequestWithContext(r.Context(), "GET", s.cfg.discordAPI+"/users/@me", nil)
+	u.grant = data
+	req, e := http.NewRequestWithContext(r.Context(), "GET", s.cfg.discordAPI+"/users/@me", nil)
 	if e != nil {
 		return u, e
 	}
 	req.Header.Set("Authorization", "Bearer "+data.Access)
-	res, e = s.client.Do(req)
+	res, e := s.client.Do(req)
 	if e != nil {
 		return u, e
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 65536)).Decode(&u) != nil || !digits.MatchString(u.ID) {
 		return u, errors.New("Discord profile unavailable")
+	}
+	if hasRoleScope(data.Scope) {
+		u.role, e = s.member(r.Context(), data.Access)
+		if e != nil {
+			return u, e
+		}
 	}
 	return u, nil
 }
@@ -195,6 +186,9 @@ func (s *service) refresh(w http.ResponseWriter, r *http.Request) error {
 	}
 	var out map[string]any
 	var reused bool
+	if err := s.refreshDev(r.Context(), digest(in.Token)); err != nil {
+		return err
+	}
 	e := s.transact(r.Context(), func(tx *sql.Tx) error {
 		var id string
 		var dead sql.NullInt64

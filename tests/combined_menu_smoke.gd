@@ -2,7 +2,7 @@ extends Node
 ## Smoke test for the main menu's Play Vs Bots map dropdown:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
 ## Checks the menu has one centered "Play Vs Bots" button whose map dropdown
-## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 4v4) opens only when
+## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 5v5) opens only when
 ## you click it, no separate per-map buttons, and the version, commit and
 ## protocol in the bottom-left corner. Clicks Play Vs Bots, picks
 ## each map in the dropdown and checks champion select opens with three teams of three (The Delta), two
@@ -46,7 +46,7 @@ func _run() -> void:
 			_check(r.position.x < 40.0 and r.end.y > screen.y - 40.0 and r.end.y <= screen.y + 0.5,
 				"the version sits in the bottom-left corner")
 		var label: String = {MatchSetup.MAP_DELTA: "The Delta (3v3v3)", MatchSetup.MAP_PRIME: "Relay Prime (5v5)",
-			MatchSetup.MAP_SPIRE: "The Spire (1v1 To 4v4)"}[map_id]
+			MatchSetup.MAP_SPIRE: "The Spire (1v1 To 5v5)"}[map_id]
 		menu._play_button.pressed.emit()
 		var button := _find_button(menu, "Play Vs Bots")
 		_check(button != null, "menu has a \"Play Vs Bots\" button")
@@ -92,6 +92,29 @@ func _run() -> void:
 				"The Spire: select shows two teams of three (size %d)" % select._team_size)
 			_check(MatchSetup.map_name(select._team_size) == MatchSetup.map_title(MatchSetup.MAP_SPIRE),
 				"The Spire: that size plays on The Spire")
+			# The Mode dropdown offers The Spire at 5v5 next to Relay Prime's 5v5.
+			var spire_five := -1
+			var prime_five := -1
+			for i in select._mode_pick.item_count:
+				var meta := int(select._mode_pick.get_item_metadata(i))
+				if meta == ChampionSelect.MODE_SPIRE_FIVE:
+					spire_five = i
+				elif meta == MatchSetup.THREE_LANE_SIZE:
+					prime_five = i
+			_check(spire_five >= 0 and prime_five >= 0, "Mode lists 5v5 on The Spire and on Relay Prime")
+			if spire_five >= 0 and prime_five >= 0:
+				select._mode_pick.select(spire_five)
+				select._on_mode_pick(spire_five)
+				await get_tree().process_frame
+				_check(select._team_size == 5 and select._map_id() == MatchSetup.MAP_SPIRE and select._is_spire_mode()
+					and select._mode_pick.selected == spire_five and select.picked_map == MatchSetup.MAP_SPIRE,
+					"5v5 · The Spire: two teams of five on The Spire, with the Spire draft")
+				_check(not select._relic_row.visible and not select._jammer_applies(), "5v5 · The Spire: no relics or Jammer pick")
+				select._mode_pick.select(prime_five)
+				select._on_mode_pick(prime_five)
+				await get_tree().process_frame
+				_check(select._team_size == 5 and select._map_id() == MatchSetup.MAP_PRIME and not select._is_spire_mode()
+					and select._mode_pick.selected == prime_five, "5v5 · Relay Prime switches back to Relay Prime")
 	_finish()
 
 

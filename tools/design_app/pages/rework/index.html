@@ -120,7 +120,7 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
  <p>The sheet reads the Voyager files themselves, so a new Voyager or a changed number shows up as soon as the data is refreshed. Two ways:</p>
  <ol>
   <li><b>Automatic with each launch:</b> the thread that ships a Voyager to DEV reruns the sheet's data build and republishes it. The source line above shows the DEV commit the sheet was built from.</li>
-  <li><b>Right now, from your PC:</b> pick every file in <code>C:\Users\ryanh\MOBA-prototype\data</code> (Ctrl+A in the picker; add <code>README.md</code> from the folder above for ability summaries). Only Voyager files are read. This browser remembers them until you switch back.</li>
+  <li><b>Right now, from your PC:</b> pick every file in <code>C:\Users\ryanh\MOBA-prototype\data</code> (Ctrl+A in the picker; add <code>docs\design\voyagers-and-match.md</code> for ability summaries). Only Voyager files are read. This browser remembers them until you switch back.</li>
  </ol>
  <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres,.md"><button type="button" class="sm" id="useSnap" hidden>Switch back to the DEV snapshot</button></div>
  <p class="msg" id="fmsg"></p>
@@ -180,12 +180,12 @@ function fieldRows(o,skip,word,first){const out=[],keys=Object.keys(o).filter(k=
   out.push({k,label:nice(k),val:txt})}return out}
 
 /* ---------- data ---------- */
-let SNAP=null,ROSTER={},README={},SRC='',cur=null,PEND={},PLAN={};
+let SNAP=null,ROSTER={},README={},SRC='',cur=null,PEND={},PLAN={},TIPS={};
 function ingest(files,readme){const ro={};for(const[f,t]of Object.entries(files)){try{const p=parseTres(t);if(p.cls!=='ChampionData'||!p.res)continue;const v=toVoyager(p,f);ro[v.name.toLowerCase()]=v}catch(e){console.warn('skip',f,e)}}return{ro,rm:parseReadme(readme||[])}}
 const ROSTER_NAME=f=>{for(const v of Object.values(ROSTER))if(v.file===f)return v.name;return f};
 function useData(){const up=store.get('rework:upload');let files=SNAP?{...SNAP.files}:{},readme=SNAP?SNAP.readme:[];
  if(up){Object.assign(files,up.files);if(up.readme&&up.readme.length)readme=up.readme}
- PEND=SNAP&&SNAP.pending||{};PLAN=SNAP&&SNAP.planned||{};if(up)for(const f in up.files)delete PEND[f];const {ro,rm}=ingest(files,readme);ROSTER=ro;README=rm;
+ PEND=SNAP&&SNAP.pending||{};PLAN=SNAP&&SNAP.planned||{};TIPS=SNAP&&SNAP.tips||{};if(up)for(const f in up.files)delete PEND[f];const {ro,rm}=ingest(files,readme);ROSTER=ro;README=rm;
  const n=Object.keys(ro).length;
  SRC=(SNAP?`DEV snapshot from commit ${SNAP.commit}`+(SNAP.commit_date?` (${new Date(SNAP.commit_date).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})})`:''):'No snapshot')+(Object.keys(PEND).length?` + pending DEV: ${Object.entries(PEND).map(([f,x])=>f.replace('.tres','')+' from '+x.branch).join(', ')}`:'')+(Object.keys(PLAN).length?` + ${Object.keys(PLAN).length} planned (not built): ${Object.keys(PLAN).map(f=>(ROSTER_NAME(f))).join(', ')}`:'')+(up?` + ${Object.keys(up.files).length} files loaded from your PC ${new Date(up.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`:'');
  $('src').textContent=`${n} Voyagers · ${SRC}`;$('useSnap').hidden=!up;
@@ -195,13 +195,13 @@ function useData(){const up=store.get('rework:upload');let files=SNAP?{...SNAP.f
  if(cur&&ROSTER[cur.name.toLowerCase()])open(cur.name);}
 
 /* ---------- sheet ---------- */
-function rowsFor(v){const secs=[],r=v.r,rm=README[v.name.toLowerCase()]||{};
+function rowsFor(v){const secs=[],r=v.r,rm=README[v.name.toLowerCase()]||{},tp=TIPS[v.file.replace(/\.tres$/,'')]||{};
  const PL=PLAN[v.file],st={title:'Base stats',key:'S',items:[]};
  for(const[lab,k,pk,d,dp,u,opt]of STATS){if(PL&&r[k]==null)continue;if(opt&&!r[k])continue;const b=r[k]??d,p=pk?(r[pk]??dp):0;let t=u==='%'?num(b*100)+'%':num(b)+(u||'');if(k==='projectile_speed'&&!b)t='0 (melee, instant)';if(k==='windup_fraction')t=num(b*100)+'% of the attack';if(p)t+=` (+${num(p)}${u&&u!=='%'?u.replace(' /s',' /s'):''} per level)`;st.items.push({id:'stat:'+k,k,label:lab,val:t})}
  if(st.items.length)secs.push(st);
  if(v.passive){const p=v.passive;secs.push({title:p.display_name||'Passive',key:'P',sub:'Passive',items:[{id:'P:_',head:1,label:'Whole passive',val:p.description||'',k:`trigger ${p.trigger||'always'} · effect ${p.effect||'stats'}`},...fieldRows(p,['script','display_name','description','trigger','effect'],'level',['cooldown','count','amount']).map(x=>({...x,id:'P:'+x.k}))]})}
  v.abilities.forEach((a,i)=>{const key=a.key||'QWER'[i]||String(i);const o={...a};delete o.description;if(!PL){if(o.cooldown==null)o.cooldown=6;if(o.mana_cost==null)o.mana_cost=40;if(o.damage==null&&DMG_KINDS.includes(o.kind||'skillshot'))o.damage=50}
-  const sum=a.description||rm[(a.display_name||'').toLowerCase()]||'';
+  const sum=a.description||tp[(a.display_name||'').toLowerCase()]||rm[(a.display_name||'').toLowerCase()]||'';
   secs.push({title:a.display_name||key,key,sub:(key==='R'?'Ultimate · ':'')+(a.kind||'skillshot').replace(/_/g,' '),items:[{id:key+':_',head:1,label:'Whole ability',val:sum,k:'kind '+(a.kind||'skillshot')},...fieldRows(o,['script','key','display_name','kind'],'rank',['cooldown','mana_cost','damage','damage_type','ad_ratio','ap_ratio']).map(x=>({...x,id:key+':'+x.k,label:x.k==='damage'&&!DMG_KINDS.includes(o.kind||'skillshot')?'Amount (shield, heal or effect)':x.label}))]})});
  if(v.pet){const p=v.pet;secs.push({title:p.display_name||'Pet',key:'Pet',sub:'Pet',items:[{id:'pet:_',head:1,label:'Whole pet',val:''},...fieldRows(p,['script','display_name','model_id'],'level',['max_hp','attack_damage']).map(x=>({...x,id:'pet:'+x.k}))]})}
  if(v.talents.length){const it=[];for(const t of v.talents)t.options.forEach((o,j)=>it.push({id:`T${t.level}:${j+1}`,label:`Level ${t.level} · ${o.display_name||'Talent'}`,val:o.description||'',k:Object.entries({...o.ability_mods,...o.passive_mods,...o.stats,...o.pet_mods}).map(([a,b])=>a+' '+JSON.stringify(b)).join(' · ')}));secs.push({title:'Talents',key:'T',sub:'two options per tier',items:it})}
