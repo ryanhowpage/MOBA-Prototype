@@ -37,3 +37,33 @@ Create an empty STOP file inside the run directory to save and exit on the next 
 The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
 
 core/rl_lane_controller.gd defines the 71 ordered inputs and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
+
+## Evaluate a format 2 export
+
+Reserve one Godot slot and use its local port. The evaluator uses the existing
+headless bridge only. It does not train, start a coordinator or load a policy
+in normal matches.
+
+```sh
+python tools/rl/eval_lane.py --policy data/bot_lane_policy.json --seeds 10 --seed 1 --port 11008 --out .rl-runs/eval
+python -m unittest discover -s tools/rl -p test_eval_lane.py
+```
+
+For each seed there are 16 games. All four ordered Payload (ranged) and
+Rivet (melee) pairings face both the rule bot and the same exported actor,
+with the focal policy on blue and red. Compare Payload blue vs Rivet red
+with Rivet blue vs Payload red to follow Payload across sides. Actions are
+sampled with independent seeded streams for focal and rival roles. Seeds
+repeat across strata, so the report keeps each matchup, side and opponent
+separate. Use `--seeds 1 --minutes 0.1` for a short wiring check only.
+
+The output directory receives `eval.json` (actor hash, raw games, terminal
+reasons and summaries) and `eval.md` (tables). The default ten-minute table
+excludes games stopped early by tower loss or the death limit. Check the
+games column for coverage and the terminal table for all games, including
+early finishes. CS, earned gold, cumulative XP, kills, deaths and opposing
+outer tower HP lost include both sides' means and policy-minus-rival
+differences. Tower HP lost includes minion damage. Each 95% Wilson interval
+covers the fraction of seeds with a strict advantage in that metric. Fewer
+deaths is better and ties are non-leads. These intervals do not estimate
+uncertainty in continuous means.
