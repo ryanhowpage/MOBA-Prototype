@@ -24,6 +24,8 @@ const LOOP_GROUP := "loop_strikes"
 
 ## Seconds the node stays after landing so AbilityFx can draw the hit.
 const LINGER := 0.35
+## unit mode: seconds after a leaping target lands before a held strike hits.
+const LAND_GRACE := 0.1
 
 var caster = null
 var team := 0
@@ -127,6 +129,14 @@ func _process(delta: float) -> void:
 			# The target died or left: the echo fizzles.
 			queue_free()
 			return
+	if mode == "unit" and not visual_only and not _landed and _time >= delay:
+		# The target is mid long jump (Summit's Peak Drop, Drogue's Drop,
+		# Parsec Jump): it can't be hit in the air, so the strike waits and
+		# lands on it where it touches down. Clients get the new time (resync).
+		var air = target.get("jump_time")
+		if air != null and float(air) > 0.0:
+			delay = _time + float(air) + LAND_GRACE
+			resync = true
 	if not _landed and _time >= delay:
 		_landed = true
 		if loop:

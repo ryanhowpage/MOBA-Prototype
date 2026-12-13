@@ -147,5 +147,30 @@ func _ready() -> void:
 	var lance: DelayedStrike = strikes()[0]
 	check(lance.global_position.distance_to(Vector3.RIGHT * 25.0) < 0.1 and is_equal_approx(lance.delay, 1.5), "Danger Close reaches 25 m and lands after 1.5 s")
 
+	clear_strikes()
+
+	# Laser Designator vs a leap (Peak Drop, Drop): the strike waits for the
+	# target to land and hits it where it touches down.
+	var leaper := voyager("summit", Game.TEAM_RED)
+	leaper.position = Vector3.RIGHT * 4.0
+	leaper.max_hp = 100000.0
+	leaper.hp = 100000.0
+	PayloadKit.paint_target(c, leaper)
+	var held: DelayedStrike = strikes()[0]
+	var dest := Vector3(4.0, 0.0, 8.0)
+	leaper.start_long_jump(dest, 1.5)
+	var hp_air := leaper.hp
+	held._process(1.05)
+	check(not held._landed and held.resync and held.delay > 1.5, "a strike due while its target is mid-leap waits for the landing")
+	check(leaper.hp == hp_air, "the leaping target takes nothing in the air")
+	held._process(0.5)
+	check(not held._landed and leaper.hp == hp_air, "still waiting while the target is in the air")
+	leaper._tick_long_jump(2.0)
+	held._process(1.2)
+	check(held._landed and held.global_position.distance_to(Vector3(dest.x, 0, dest.z)) < 0.6, "the held strike lands where the target touched down")
+	check(hp_air - leaper.hp > 0.0, "the held strike damages the target after it lands (%.0f)" % (hp_air - leaper.hp))
+	clear_strikes()
+	leaper.free()
+
 	print("ALL PASSED: 0 failure(s)" if failures == 0 else "FAILED: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
