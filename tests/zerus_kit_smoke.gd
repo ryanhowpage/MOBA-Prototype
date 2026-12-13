@@ -322,6 +322,7 @@ func check_bot_crystallize(c: Champion, target: Champion) -> void:
 	c.zerus.add_mark(c, creep, crystal.shell_min_stacks)
 	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.R == 0, "bot holds Phase Change for a lethal marked minion")
 	c.zerus.add_mark(c, target, crystal.shell_min_stacks)
+	check(not c.zerus.bot_cast(c, creep) and c.cooldowns.R == 0, "a nearby marked Voyager cannot trigger an ultimate aimed at a minion")
 	c.mana = crystal.mana_cost - 1
 	check(not c.zerus.bot_cast(c, target) and c.cooldowns.R == 0, "bot holds Phase Change below the Crystallize mana cost")
 	c.mana = crystal.mana_cost
