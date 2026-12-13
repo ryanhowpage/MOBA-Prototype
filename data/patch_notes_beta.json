@@ -9,6 +9,7 @@
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build."
 		]},
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
+			"Servers: LIVE and DEV now enforce one match per box after automatic updates, even if an empty extra lobby remains.",
 			"Bot training: a fast 1v1 lane simulator for training bots by self-play.",
 			"Bot training: nightly bot tuning now validates each round and can continue training across nights.",
 			"Design tools: Sort Voyager and item win rates by test in Review. The Change column shows Today minus Previous Patch in percentage points, with no duplicate change in Today.",

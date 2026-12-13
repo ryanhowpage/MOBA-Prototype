@@ -110,6 +110,33 @@ class LobbyTests(unittest.TestCase):
             with self.subTest(key=key, value=value), self.assertRaises(module["Refusal"]):
                 self.lobby.create({"map": "prime", "team_size": 1, key: value})
 
+    def test_existing_managed_install(self):
+        for instance, port in [("main", 7777), ("beta", 7778)]:
+            with self.subTest(instance=instance):
+                self.write_status(port)
+                lobby = module["Lobby"](dict(INST=instance, MAX_MATCHES="2", DEFAULT_PORT=port,
+                                             STATUS_DIR=str(self.dir), SYSTEMCTL="fake-systemctl"))
+                self.assertEqual(lobby.listing()["max_matches"], 1)
+                self.assertFalse(lobby.listing()["can_create"])
+                with self.assertRaises(module["Refusal"]) as failure:
+                    lobby.create({"map": "prime", "team_size": 5})
+                self.assertEqual(failure.exception.status, 429)
+        self.assertEqual(module["Lobby"](dict(INST="event", MAX_MATCHES="6")).cap, 6)
+
+    def test_binary_reservations_with_legacy_config(self):
+        for port in self.lobby.ports:
+            (self.dir / f"{port}.drain").touch()
+        self.assertFalse(self.query()[1]["can_create"])
+        with patch.object(self.lobby, "active", return_value=False):
+            self.assertEqual(self.query({"map": "prime", "team_size": 5})[0], 429)
+
+    def test_no_reuse_after_cap_reduction(self):
+        self.write_status(7777, players=10)
+        self.write_status(7781)
+        self.lobby.cap = 1
+        self.assertFalse(self.query()[1]["can_create"])
+        self.assertEqual(self.query({"map": "prime", "team_size": 5}), (429, {"error": "Server Full"}))
+
     def test_reuse(self):
         self.write_status(7781)
         self.assertEqual(self.query({"map": "prime", "team_size": 5})[1]["port"], 7781)

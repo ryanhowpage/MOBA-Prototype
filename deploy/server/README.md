@@ -1,7 +1,7 @@
 # Dedicated server on a VPS
 
 The live server runs on a Vultr Cloud Compute instance in Chicago (Ubuntu 24.04,
-1 vCPU / 2 GB) at the address in `live-host.txt`. It runs a default match and optional extra match processes built from `main`. DEV has its own separate box (see "DEV test server" below).
+1 vCPU / 2 GB) at the address in `live-host.txt`. It runs one match built from `main`. DEV has its own separate box (see "DEV test server" below).
 
 
 Players join with **Join** in the main menu and `IP:7777`.
@@ -175,12 +175,18 @@ row gives the match port, map, team size, phase, build, protocol and occupancy.
 Extra matches listen on UDP 7781 through 7796 and exit after five idle minutes.
 They record replays in the usual directory. The default process serves downloads.
 
-Set `MAX_MATCHES` in `/etc/moba/lobby.env` and restart `moba-lobby.service`
-to change the cap. It includes the default match. The default is one: a 60 Hz
+The match cap includes the default match. LIVE and DEV enforce one match
+even on hosts with an older directory service. The timer replaces only the
+game binary. Before publishing status, the default server reserves the extra
+ports with the directory's existing drain markers in /run/moba. It restores
+missing markers on each status refresh and refuses extra launches. Existing
+matches drain normally. An old directory can still report its prior numeric
+cap, but cannot allocate the reserved ports. Event servers retain their own
+configured cap. At 60 Hz, a
 5v5 match uses about 0.65 to 0.7 of a core, so a 1 vCPU box (LIVE, DEV) holds
 one match cleanly (performance audit, 12/12; the 12/9 figure of 0.34 core per
-match was measured at 30 Hz). Raise it only on a bigger box, after a capacity
-test there at `--tick-rate=60`.
+match was measured at 30 Hz). Changing that ceiling requires updating both
+the game and directory policies after a capacity test on a larger host.
 
 
 During an update, existing players and spectators finish on their current build.
