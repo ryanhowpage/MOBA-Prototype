@@ -38,7 +38,37 @@ func read_status() -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
+func check_single_match_box() -> bool:
+	var live := "/run/moba/7777.json"
+	if not DedicatedServer.single_match_box("/opt/moba/main/MOBA.x86_64", live) \
+			or not DedicatedServer.single_match_box("/opt/moba/beta/MOBA.x86_64", "/run/moba/7778.json") \
+			or DedicatedServer.single_match_box("/opt/moba/event/MOBA.x86_64", live) \
+			or DedicatedServer.single_match_box("/opt/moba/main/MOBA.x86_64", "user://local.json"):
+		return false
+	var folder := ProjectSettings.globalize_path("user://cap_%d" % OS.get_process_id())
+	if DirAccess.make_dir_absolute(folder) != OK:
+		return false
+	var ok := not DedicatedServer.extra_match_port(7777) and not DedicatedServer.extra_match_port(7778)
+	var existing := folder.path_join("7781.drain")
+	var file := FileAccess.open(existing, FileAccess.WRITE)
+	file.store_string("deploy")
+	file.close()
+	DedicatedServer.reserve_extra_ports(folder)
+	DirAccess.remove_absolute(folder.path_join("7796.drain"))
+	DedicatedServer.reserve_extra_ports(folder)
+	ok = ok and FileAccess.get_file_as_string(existing) == "deploy"
+	for extra in range(7781, 7797):
+		var path := folder.path_join("%d.drain" % extra)
+		ok = ok and DedicatedServer.extra_match_port(extra) and FileAccess.file_exists(path)
+		DirAccess.remove_absolute(path)
+	return DirAccess.remove_absolute(folder) == OK and ok
+
+
 func run() -> void:
+	if not check_single_match_box():
+		finish(false, "managed box reservations")
+		return
+	print("PASS managed box reservations")
 	var port := 7787
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):

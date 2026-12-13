@@ -1,10 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-13","title":"Voyager balance and design tools","notes":[
+		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",
 			"Balance: Orrery's Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%).",
+			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
+			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",
+			"Servers: LIVE and DEV now enforce one match per box after automatic updates, even if an empty extra lobby remains.",
+			"Loading now warms up Jammer capture smoke and sparks. Bot reports keep purchases in order through the final tick. Design Tools Review uses title case for controls and finds Voyagers by either class. Updated Voyager panel wording.",
 			"Design tools: Opening a tool for the first time no longer flashes a blank page. The current tool stays on screen until the new one has loaded, in the Windows app and the iPad web app."
 		]},
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
@@ -21,7 +25,7 @@
 			"DEV access now comes from the DEV Tester role in the Relay Discord. Sign in with Discord in the launcher (1.0.11 or newer) and DEV turns on by itself, with no tester code. The DEV server only seats signed-in DEV Testers, and players without the role are told how to get it. Guests can still play practice and bot games offline.",
 			"Roche's Tidal Tithe heals and shields and Turn The Tide shields now trigger support relics, as do Umbra's and Kessler's self and ally shields.",
 			"Goobler's pet attacks and Intercept Course now trigger Phase Drive.",
-			"The online champion panel now shows temporary bonuses from Bastion Field and Momentum Core.",
+			"The online Voyager panel now shows temporary bonuses from Bastion Field and Momentum Core.",
 			"Bots now use Gravity Anchor to pull nearby enemy Voyagers.",
 			"Gravity Anchor now shows only the bound key, and Inertia Plating explains that a basic attack spends its charge.",
 			"Fully shielded hits no longer trigger Faraday Shroud or Mask of Marples. Damage from Mirage decoys now counts for both items and Phase Drive.",

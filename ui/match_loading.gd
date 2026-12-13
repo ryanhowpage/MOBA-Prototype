@@ -15,6 +15,9 @@ const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://v
 ## export instead. "tex" = has an albedo texture. Add a row when new code
 ## builds a material with a new mix of these flags.
 const MAT_MIXES := [
+	# Jammer capture smoke and sparks. Sparks billboard without keeping scale.
+	{"unshaded": true, "alpha": true, "vcol": true},
+	{"unshaded": true, "alpha": true, "vcol": true, "emission": true, "billboard": BaseMaterial3D.BILLBOARD_PARTICLES, "keep_scale": false},
 	{"unshaded": true},
 	{"unshaded": true, "alpha": true},
 	{"unshaded": true, "alpha": true, "tex": true},
@@ -204,7 +207,7 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 		m.cull_mode = mix.cull
 	if mix.has("billboard"):
 		m.billboard_mode = mix.billboard
-		m.billboard_keep_scale = mix.billboard == BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = mix.get("keep_scale", mix.billboard == BaseMaterial3D.BILLBOARD_PARTICLES)
 	if mix.get("vcol", false):
 		m.vertex_color_use_as_albedo = true
 	if mix.get("no_depth", false):

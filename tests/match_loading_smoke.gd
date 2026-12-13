@@ -85,7 +85,29 @@ func _initial_props_reach_world() -> void:
 
 
 
+func _jammer_materials() -> void:
+	var jammer := JammerModel.new()
+	jammer._build_particles()
+	for burst in [jammer._smoke, jammer._sparks]:
+		var target = burst.draw_pass_1.material
+		var found := false
+		for mix in MatchLoading.MAT_MIXES:
+			var warm := MatchLoading.mix_material(mix)
+			var matches := true
+			for key in ["shading_mode", "transparency", "billboard_mode", "billboard_keep_scale",
+					"vertex_color_use_as_albedo", "emission_enabled", "blend_mode", "cull_mode", "no_depth_test", "albedo_texture"]:
+				if warm.get(key) != target.get(key):
+					matches = false
+					break
+			if matches:
+				found = true
+				break
+		_check(found, "Warm-up covers Jammer " + ("smoke" if burst == jammer._smoke else "sparks"))
+	jammer.free()
+
+
 func _run() -> void:
+	_jammer_materials()
 	await _transitions()
 	_network_catchup()
 	if DisplayServer.get_name() == "headless":
