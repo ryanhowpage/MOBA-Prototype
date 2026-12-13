@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-13","title":"Design tools","notes":[
+			"Design tools: Opening a tool for the first time no longer flashes a blank page. The current tool stays on screen until the new one has loaded, in the Windows app and the iPad web app."
+		]},
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
 			"Bot training: a fast 1v1 lane simulator for training bots by self-play.",
 			"Bot training: nightly bot tuning now validates each round and can continue training across nights.",
