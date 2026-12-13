@@ -68,6 +68,8 @@ var _decision_path := ""
 var _simulation_seed := -1
 var _seeded_seats := 0
 var _size := 5
+## True once --team-size= is given (bare --spire plays 3v3).
+var _size_set := false
 var _roster_seed := -1
 var _swap_sides := false
 ## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
@@ -150,6 +152,7 @@ func _ready() -> void:
 			_spire = true
 		elif a.begins_with("--team-size="):
 			_size = a.get_slice("=", 1).to_int()
+			_size_set = true
 		elif a.begins_with("--trace-adv="):
 			_trace_adv = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
@@ -176,7 +179,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if _spire:
-		_size = clampi(_size if _size > 0 else 3, 1, MatchSetup.max_size_on(MatchSetup.MAP_SPIRE))
+		_size = clampi(_size if _size_set else 3, 1, MatchSetup.max_size_on(MatchSetup.MAP_SPIRE))
 	_start.call_deferred()
 
 
