@@ -29,6 +29,7 @@
 			"Payload's Laser Designator strike no longer wastes itself on a target that leaps away (Summit's Peak Drop, Drogue's Drop, Parsec Jump): it waits and hits the target where it lands."
 		]},
 		{"date":"2026-12-12","title":"Objectives, bots and Voyager balance","notes":[
+			"Bot training: bots can now be trained by playing the lane against themselves (tools only, not used in matches).",
 			"Bot training: a fast 1v1 lane simulator for training bots by self-play.",
 			"Bot training: nightly bot tuning now validates each round and can continue training across nights.",
 			"Design tools: Sort Voyager and item win rates by test in Review. The Change column shows Today minus Previous Patch in percentage points, with no duplicate change in Today.",
