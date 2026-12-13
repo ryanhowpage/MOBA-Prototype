@@ -58,6 +58,7 @@ var awareness_range := 16.0
 ## 3v3v3: from this match time on the whole team plays one lane together,
 ## the one toward the weaker enemy team (see _group_lane()).
 @export var group_after_seconds := 1200.0
+const DECISION_INTERVAL := 0.2
 var _decide := 0.0
 var _ability_delay := 2.0
 ## Heals, shields and buffs on allies run on their own timer (see _try_support).
@@ -119,9 +120,20 @@ func _set_temperament(sim_seed: int) -> void:
 	_beast_reaction = tune.beast_dodge_react * (0.5 + 0.5 * temperament / maxf(tune.aggression, 0.01))
 
 
+## Center each seat in its share of the interval, without consuming any RNG.
+func stagger_decisions(seat: int, seats: int) -> void:
+	_decide = DECISION_INTERVAL * (seat + 0.5) / seats
+
+
 func _physics_process(delta: float) -> void:
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
+	# The same clock keeps running through death and respawn. Reset only on
+	# this seat's tick, preserving the original physics-step rounding.
+	_decide -= delta
+	var due := _decide <= 0.0
+	if due:
+		_decide = DECISION_INTERVAL
 	if not champ.alive:
 		_recovering = false
 		_avoiding_beast = false
@@ -133,19 +145,15 @@ func _physics_process(delta: float) -> void:
 		_recall_opponent = null
 		_try_revive()
 		# Shop while waiting to respawn, like players can.
-		_decide -= delta
-		if _decide <= 0.0:
-			_decide = 0.2
+		if due:
 			_shop()
 		return
-	_decide -= delta
 	_ability_delay -= delta
 	_support_delay -= delta
 	_ward_delay -= delta
 	_buff_delay -= delta
-	if _decide > 0.0:
+	if not due:
 		return
-	_decide = 0.2
 	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
 	# set, so give no orders (moves, items, casts) until it lands. Checked
 	# here so no bot's decisions (lane or jungle) run first.
