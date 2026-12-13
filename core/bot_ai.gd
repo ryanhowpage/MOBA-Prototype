@@ -714,7 +714,7 @@ func _pick_talent(tier: TalentTier) -> int:
 func _shop() -> void:
 	if not _build_picked:
 		_build_picked = true
-		champ.build_path = Shop.bot_build_path(champ.data, _rng)
+		champ.build_path = Shop.bot_build_path(champ.data, _rng, -1, champ if tune.learned_builds else null)
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:

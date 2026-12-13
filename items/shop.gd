@@ -473,6 +473,89 @@ static func recommended_paths(data: Resource) -> Array:
 	return _champion_builds.paths_for(data)
 
 
+# Sim batches can load provisional scores from outside res://. With the
+# switch off we never read either file or consume a random number.
+const BUILD_CANDIDATES := "res://data/bot_build_candidates.json"
+const BUILD_WEIGHTS := "res://data/bot_build_weights.json"
+static var _build_policy_loaded := false
+static var _build_options := {}
+static var _build_floor := 0.15
+
+
+static func load_build_weights(path: String, catalog := BUILD_CANDIDATES) -> bool:
+	_build_policy_loaded = true
+	_build_options.clear()
+	if not FileAccess.file_exists(path) or not FileAccess.file_exists(catalog):
+		return false
+	var weights = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var candidates = JSON.parse_string(FileAccess.get_file_as_string(catalog))
+	if not (weights is Dictionary and weights.get("scores") is Dictionary and candidates is Dictionary):
+		return false
+	var share = weights.get("floor", 0.15)
+	if not (share is float and is_finite(share)):
+		return false
+	_build_floor = clampf(share, 0.0, 1.0)
+	for voyager in weights.scores:
+		var scores = weights.scores[voyager]
+		if not (scores is Dictionary and candidates.get(voyager) is Array):
+			continue
+		var valid := []
+		for c in candidates[voyager]:
+			if not (c is Dictionary and c.get("id") is String and c.get("items") is Array):
+				continue
+			var score = scores.get(c.id)
+			if score is float and is_finite(score) and _valid_build(c.items):
+				valid.append({"id": c.id, "items": c.items, "score": score})
+		if not valid.is_empty():
+			_build_options[voyager] = valid
+	return not _build_options.is_empty()
+
+
+static func _valid_build(ids: Array) -> bool:
+	var seen := []
+	var groups := {}
+	var active := 0
+	var slots := 0
+	for id in ids:
+		if not id is String or id in seen or _twin_listed(id, seen):
+			return false
+		var it := get_item(id)
+		if it == null or not it.purchasable or it.tier not in ["starter", "completed"]:
+			return false
+		if it.unique_group != "":
+			if groups.has(it.unique_group):
+				return false
+			groups[it.unique_group] = true
+		if it.active != null:
+			active += 1
+		if it.tier == "completed":
+			slots += 1
+		elif not seen.is_empty():
+			return false
+		seen.append(id)
+	return slots > 0 and slots <= Inventory.ITEM_SLOTS and active <= rules().max_active_items
+
+
+static func _learned_build(data: Resource, rng: RandomNumberGenerator) -> Dictionary:
+	if not _build_policy_loaded:
+		load_build_weights(BUILD_WEIGHTS)
+	var options: Array = _build_options.get(data.resource_path.get_file().get_basename(), [])
+	if options.is_empty():
+		return {}
+	var peak: float = options[0].score
+	for c in options:
+		peak = maxf(peak, c.score)
+	var total := 0.0
+	for c in options:
+		total += exp(c.score - peak)
+	var roll := rng.randf()
+	for c in options:
+		roll -= _build_floor / options.size() + (1.0 - _build_floor) * exp(c.score - peak) / total
+		if roll <= 0.0:
+			return c
+	return options.back()
+
+
 ## Item ids a bot follows for this champion data: one of its recommended
 ## paths (data/items/champion_builds.tres), picked with `rng` (or path
 ## `index` when given), in buy order (starter, boots, core, flex). Ids that
@@ -481,7 +564,12 @@ static func recommended_paths(data: Resource) -> Array:
 ## (the starter is sold for the last one), random flex picks are dropped
 ## until it fits, so every flex pick gets bought by some bots. Empty if the
 ## Voyager has no paths, so the bot keeps its class build.
-static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := -1) -> Array:
+static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := -1, learned_for: Node = null) -> Array:
+	if learned_for != null and index < 0 and data != null:
+		var choice := _learned_build(data, rng)
+		if not choice.is_empty():
+			learned_for.set_meta(&"bot_build_id", choice.id)
+			return choice.items.duplicate()
 	var paths := recommended_paths(data)
 	if paths.is_empty():
 		return []
