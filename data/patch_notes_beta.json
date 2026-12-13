@@ -7,6 +7,7 @@
 			"Balance: Orrery's Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%).",
 			"Balance: The Spire: Voyagers start with 900 gold (was 600).",
 			"Balance: Minions attack 25% slower: melee 0.94 attacks per second (was 1.25), caster 0.50 (was 0.67), cannon 0.53 (was 0.70). Super and Reinforced Wave minions are slower too.",
+			"The Spire: The online draft no longer lists unavailable relics. Completing a bot draft now frees the hidden bot controls. Play Vs Bots now shows Voyager Select while loading.",
 			"The Spire: Play Vs Bots now goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now.",
 			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",
