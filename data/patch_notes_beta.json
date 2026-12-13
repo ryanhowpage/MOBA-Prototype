@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
+			"Kill and objective announcements now show in the upper third of the screen, use Title Case (\"Beepis Killed Flashpoint\", \"Red Tower Destroyed\") and wrap onto a second row instead of being cut off. Objective kill lines are shorter and fit on one centered line: \"Blue Killed the Leviathan (+150 Gold)\", \"Blue Killed the Salvage Hauler\". Prism Koi captures no longer show an announcement.",
 			"Design Tools keeps the previous offline pages together if an iPad sync fails.",
 			"Design Tools keeps the previous tab visible until the next tab finishes loading.",
 			"On the Release Board, a second touch can no longer move or scrap a Voyager held by another finger.",

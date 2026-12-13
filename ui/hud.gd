@@ -93,6 +93,11 @@ const SHOP_MIN_HEIGHT := 528.0
 ## The shortest the shop gets on a small window.
 const SHOP_FLOOR_HEIGHT := 440.0
 const FEED_WIDTH := 404.0
+## Narrowest the announcements get to stay clear of the controls reminder.
+const FEED_MIN_WIDTH := 320.0
+## Where the middle of the announcements sits, as a share of the window's
+## height from the top (the upper third).
+const FEED_CENTER_Y := 0.3
 ## Talent and stat pickers sit above the item grid (bottom left).
 const PICKER_BOTTOM := 8.0 + InventoryBar.GRID_SIZE.y + 10.0
 
@@ -516,34 +521,50 @@ func _place_portraits() -> void:
 			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
-## Keep announcements centered, with room for the corner HUD in narrow windows.
+## Announcements sit centered across the screen in its upper third (their
+## middle at FEED_CENTER_Y of the height, under the top bar), with room for the
+## corner HUD. When the controls reminder (top right) would overlap them, they
+## get narrower; on a window too narrow even for that they drop back to the
+## middle of the screen, under the controls box, as before.
 func _place_feed() -> void:
 	if _feed == null:
 		return
 	var screen := get_viewport().get_visible_rect().size
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
-	var center_offset := 0.0
-	if _relic_picker != null and _relic_picker.visible:
-		var available := _relic_picker.position.y - TopBar.bar_size().y
-		half_height = minf(half_height, available / 2.0)
-		center_offset = minf(0.0, _relic_picker.position.y - screen.y / 2.0 - half_height)
-	if _recall != null:
-		half_height = minf(half_height, screen.y / 2.0 + _recall.offset_top - 8.0)
-	# Stay above the objective status line (cell and ruin channels) at the bottom center.
-	half_height = minf(half_height, screen.y / 2.0 + _objective_status.offset_top - 8.0)
-	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
-		half_height = minf(half_height, screen.y / 2.0 + _minimap.offset_top - 8.0)
-	half_height = maxf(1.0, half_height)
+	var center_y := screen.y * FEED_CENTER_Y
 	if _help != null:
-		var bottom := screen.y / 2.0 - half_height - 8.0
+		var room := _help_scroll.get_rect().position.x - 8.0 - screen.x / 2.0
+		if room < half_width:
+			if room >= FEED_MIN_WIDTH / 2.0:
+				half_width = room
+			else:
+				center_y = screen.y / 2.0
+	var top_limit := TopBar.bar_size().y + 8.0
+	center_y = maxf(center_y, top_limit + half_height)
+	var top := center_y - half_height
+	var bottom := center_y + half_height
+	# Stay above the relic picker, recall bar, objective status line (cell and
+	# ruin channels) and the minimap when they are under it.
+	var limit := screen.y + _objective_status.offset_top - 8.0
+	if _relic_picker != null and _relic_picker.visible:
+		limit = minf(limit, _relic_picker.position.y)
+	if _recall != null:
+		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
+	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
+		limit = minf(limit, screen.y + _minimap.offset_top - 8.0)
+	if bottom > limit:
+		top = maxf(top_limit, limit - (bottom - top))
+		bottom = maxf(top + 1.0, limit)
+	if _help != null:
+		var help_bottom := top - 8.0
 		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
-			bottom = screen.y
+			help_bottom = screen.y
 		# The backing's top and bottom margins add to the text's height.
 		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
-		_help_scroll.offset_bottom = minf(bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
-	_feed.max_height = half_height * 2.0
-	_anchor(_feed, 0.5, 0.5, 0.5, 0.5, -half_width, center_offset - half_height, half_width, center_offset + half_height)
+		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
+	_feed.max_height = bottom - top
+	_anchor(_feed, 0.5, 0.0, 0.5, 0.0, -half_width, top, half_width, bottom)
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable
@@ -641,16 +662,15 @@ func _connect_team_systems() -> void:
 		return
 	ts.objective_soon.connect(func(kind): notice(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
 	ts.siege_started.connect(func(t): notice(TeamSystems.siege_notice(t, ts.rules), Game.team_color(t)))
-	ts.koi_captured.connect(func(t): notice("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
 	ts.drones_spawned.connect(func(_n): notice("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
 	ts.drones_taken.connect(func(t, n): notice("%s took the salvage (%d / %d)" % [Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 	ts.pool_items_unlocked.connect(func(t): notice("%s can now buy items with pool gold" % Game.team_name(t), Game.team_color(t)))
 	ts.hauler_notice.connect(func(message): notice(message, ThreeLaneMap.PIT_GLOW))
-	ts.gate_ready.connect(func(): notice("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
-	ts.gate_fight_started.connect(func(t, who): notice("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+	ts.gate_ready.connect(func(): notice(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))
+	ts.gate_fight_started.connect(func(t, who): notice(TeamSystems.gate_engaged_notice(who), Game.team_color(t)))
 	ts.gate_fight_ended.connect(func(w):
 		if w < 0:
-			notice("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+			notice(TeamSystems.gate_timeout_notice(), ThreeLaneMap.PIT_GLOW)
 		else:
 			notice(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 	ts.buff_started.connect(func(t, b, who, point):

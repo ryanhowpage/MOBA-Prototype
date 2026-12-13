@@ -235,15 +235,9 @@ static func open_notice(r: ReactorRules = null) -> String:
 
 
 ## Feed line when `t` captures it.
+## Kept short so it fits on one line of the kill feed.
 static func capture_notice(t: int, r: ReactorRules) -> String:
-	var text := "%s captured the %s: +%d gold each and %d empowered waves" % [Game.team_name(t), r.display_name, r.gold_each, r.waves]
-	if r.gold_per_sec > 0.0:
-		text += ", +%s gold/s each until reform" % str(r.gold_per_sec).trim_suffix(".0")
-	if r.structure_damage_bonus > 0.0:
-		text += ", +%d%% structure damage until it reopens" % roundi(r.structure_damage_bonus * 100.0)
-	if r.reveal_radius > 0.0:
-		text += ", and it reveals enemies near it"
-	return text
+	return KillFeed.title_case("%s captured the %s (+%d gold)") % [Game.team_name(t), r.display_name, r.gold_each]
 
 
 static func _clock(t: float) -> String:
