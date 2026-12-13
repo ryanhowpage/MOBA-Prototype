@@ -166,7 +166,7 @@ function curVal(m,r,p){const[a,...k]=p.split('.');const key=k.join('.');
   if(a==='n')return r.n[key];if(a==='eff')return r.eff[key];if(a==='act')return r.act&&r.act.n[key];if(a==='cost')return r.cost;if(a==='rs'){const[s,i]=k;return (r.rs[s]||[])[+i]}}
 const W=()=>document.getElementById('win').value;
 const simOf=(m,r)=>{const S=D.sim[W()];return m==='v'?S.v[r.id]:S.i[r.id]};
-function meter(w,d){const p=pct(w,d);if(p===null)return '<span class="wr note">No sim games</span>';const cl=d>=10&&p<45?'lo':d>=10&&p>55?'hi':'';
+function meter(w,d){const p=pct(w,d);if(p===null)return '<span class="wr note">No Sim Games</span>';const cl=d>=10&&p<45?'lo':d>=10&&p>55?'hi':'';
   return `<span class="wr"><span class="m"><i class="${cl}" style="width:${Math.min(100,p)}%"></i></span>${p}% <span class="note">(${d})</span></span>`}
 function field(m,r,p,v){const chg=r.chg&&Object.prototype.hasOwnProperty.call(r.chg,p);const e=E[ekey(m,r)]&&E[ekey(m,r)].f[p];const ed=e!==undefined&&e!==v;
   const pc=ed&&typeof v==='number'&&v?Math.round((e-v)/Math.abs(v)*1000)/10:null;
@@ -224,7 +224,7 @@ function wtRender(m){const W=wd(m);if(!W){wtBox.hidden=true;return}wtBox.hidden=
   const th=cols.map(c=>{const k=m+':'+c.k;return `<th aria-sort="${wsK===k?(wsD>0?'ascending':'descending'):'none'}"${c.sub?` title="${esc(c.sub)}"`:''}><button type="button" data-k="${k}">${esc(c.label)}${wsK===k?(wsD>0?' ▲':' ▼'):''}${c.short?`<small>${esc(c.short)}</small>`:''}</button></th>`}).join('');
   const rows=T[m].cards.filter(c=>!c.hidden).filter(c=>m==='v'||W.d[c.dataset.id]).map(c=>{const r=T[m].by[c.dataset.id];return `<tr><td><a data-go="${esc(r.id)}">${esc(r.name)}</a></td><td>${esc(sec2(m,r))}</td>${W.cols.map(x=>wtCell(m,r.id,x)).join('')}</tr>`}).join('');
   wtBox.innerHTML=`<summary>Win Rate By Test${m==='i'?' (Items)':''}</summary><p class="note">One column per bot-sim test${m==='v'?' (same runs as the win-rate page)':''}. Click a column header to sort; the ${m==='v'?'Voyager':'item'} cards below follow the same order. Each cell is win % of decided games, with the game count beside it. <b style="color:var(--grn)">+</b>/<b style="color:var(--red)">−</b> = change in win-rate points vs the <b>Previous Patch</b> column (${esc(WRT.prev)}); "Change" is Today minus Previous Patch. Red under 45%, amber over 55% (10+ games). ${esc(W.note||'')}</p>
-  <div class="ctl"><label>Hide win rates under <select id="wtMin">${[1,5,10,20].map(n=>`<option value="${n}"${n===wsMin?' selected':''}>${n} game${n>1?'s':''}</option>`).join('')}</select></label>${wsK&&wsK.startsWith(m+':')?'<button type="button" class="ghost" id="wtReset">Default order</button>':''}</div>
+  <div class="ctl"><label>Hide win rates under <select id="wtMin">${[1,5,10,20].map(n=>`<option value="${n}"${n===wsMin?' selected':''}>${n} Game${n>1?'s':''}</option>`).join('')}</select></label>${wsK&&wsK.startsWith(m+':')?'<button type="button" class="ghost" id="wtReset">Default Order</button>':''}</div>
   <div class="tw"><table class="wt"><thead><tr>${th}</tr></thead><tbody>${rows||`<tr><td colspan="${cols.length}" class="note">Nothing matches these filters.</td></tr>`}</tbody></table></div>`}
 wtBox.addEventListener('click',ev=>{const b=ev.target.closest('th button');if(b){const k=b.dataset.k;if(wsK===k)wsD=-wsD;else{wsK=k;wsD=k.endsWith(':chg')?-1:1}wtSort(TAB);showTab(TAB,true);return}
   if(ev.target.id==='wtReset'){wsK=null;wsD=1;wtSort(TAB);showTab(TAB,true);return}
@@ -263,17 +263,17 @@ list.addEventListener('input',ev=>{if(ev.target.dataset.k==='notes'){const c=ev.
 list.addEventListener('click',ev=>{const th=ev.target.closest('table.mini th');if(!th)return;const tb=th.closest('table').tBodies[0];const i=+th.dataset.i;const dir=th.dataset.d==='1'?-1:1;th.dataset.d=dir===1?'1':'0';
   [...tb.rows].sort((a,b)=>{const x=a.cells[i].textContent,y=b.cells[i].textContent;const nx=parseFloat(x),ny=parseFloat(y);return (isNaN(nx)?x.localeCompare(y):nx-ny)*dir}).forEach(r=>tb.appendChild(r))});
 const fbox=document.getElementById('filters');const vs=document.createElement('select');
-function buildFilters(){fbox.innerHTML='';T[TAB].filters.forEach(f=>{const s=document.createElement('select');s.dataset.f=f.key;s.setAttribute('aria-label',f.label);s.innerHTML=`<option value="">${esc(f.label)}: All</option>`+f.opts.map(o=>`<option>${esc(o)}</option>`).join('');fbox.appendChild(s);s.addEventListener('change',applyF)});
-  vs.setAttribute('aria-label','Verdict');vs.innerHTML='<option value="">Verdict: All</option>'+['Keep','Buff','Nerf','Rework','Remove','None yet'].map(o=>`<option>${o}</option>`).join('');fbox.appendChild(vs)}
+function buildFilters(){fbox.innerHTML='';T[TAB].filters.forEach(f=>{const s=document.createElement('select');s.dataset.f=f.key;s.setAttribute('aria-label',f.label);s.innerHTML=`<option value="">${esc(f.label)}: All</option>`+f.opts.map(o=>`<option value="${esc(o)}">${esc(f.key==='tier'?o.charAt(0).toUpperCase()+o.slice(1):o)}</option>`).join('');fbox.appendChild(s);s.addEventListener('change',applyF)});
+  vs.setAttribute('aria-label','Verdict');vs.innerHTML='<option value="">Verdict: All</option>'+['Keep','Buff','Nerf','Rework','Remove','None Yet'].map(o=>`<option>${o}</option>`).join('');fbox.appendChild(vs)}
 vs.addEventListener('change',applyF);
-const wb=document.createElement('select');wb.setAttribute('aria-label','Win rate band');wb.innerHTML='<option value="">Win Rate: All</option><option value="lo">Under 45%</option><option value="mid">45-55%</option><option value="hi">Over 55%</option><option value="none">No sim games</option>';wb.addEventListener('change',applyF);
+const wb=document.createElement('select');wb.setAttribute('aria-label','Win rate band');wb.innerHTML='<option value="">Win Rate: All</option><option value="lo">Under 45%</option><option value="mid">45-55%</option><option value="hi">Over 55%</option><option value="none">No Sim Games</option>';wb.addEventListener('change',applyF);
 function applyF(){const q=document.getElementById('q').value.toLowerCase(),oc=document.getElementById('onlyChg').checked,oe=document.getElementById('onlyEd').checked;let n=0;const m=TAB,t=T[m];
   const sel=[...fbox.querySelectorAll('select[data-f]')].map(s=>[s.dataset.f,s.value]).filter(x=>x[1]);
   t.cards.forEach(c=>{const r=t.by[c.dataset.id];const e=E[ekey(m,r)]||{};const s=simOf(m,r);const p=s?pct(s.w,s.d):null;
     const band=p===null||!s.d?'none':p<45?'lo':p>55?'hi':'mid';
-    let ok=(!q||JSON.stringify([r.name,r.title,r.cls,r.fac,r.tier,(r.ab||[]).map(a=>a.name),r.pas&&r.pas.name,r.n&&Object.keys(r.n).map(lab)]).toLowerCase().includes(q))
-    &&(!oc||r.new||Object.keys(r.chg||{}).length)&&(!oe||edCount(m,r))&&sel.every(([k,v])=>{const x=r[k];return Array.isArray(x)?x.includes(v):x===v})
-    &&(!vs.value||(vs.value==='None yet'?!e.verdict:e.verdict===vs.value))&&(!wb.value||wb.value===band);c.hidden=!ok;if(ok)n++});
+    let ok=(!q||JSON.stringify([r.name,r.title,r.cls,r.cls2,r.fac,r.tier,(r.ab||[]).map(a=>a.name),r.pas&&r.pas.name,r.n&&Object.keys(r.n).map(lab)]).toLowerCase().includes(q))
+    &&(!oc||r.new||Object.keys(r.chg||{}).length)&&(!oe||edCount(m,r))&&sel.every(([k,v])=>{const x=k==='cls'?[r.cls,r.cls2]:r[k];return Array.isArray(x)?x.includes(v):x===v})
+    &&(!vs.value||(vs.value==='None Yet'?!e.verdict:e.verdict===vs.value))&&(!wb.value||wb.value===band);c.hidden=!ok;if(ok)n++});
   const sh=document.getElementById('shown');if(sh)sh.textContent=n;wtRender(m)}
 ['q','onlyChg','onlyEd'].forEach(i=>document.getElementById(i).addEventListener('input',applyF));
 document.getElementById('win').addEventListener('change',()=>refreshAll(true));

@@ -647,9 +647,41 @@ func is_client() -> bool:
 
 # ===================================================================== server
 
+## Timer updates replace only the executable. Older directory services still
+## have MAX_MATCHES=2, but already skip draining ports for both allocation
+## and reuse. Scope this policy to the managed LIVE and DEV installations.
+const EXTRA_PORT_FIRST := 7781
+const EXTRA_PORT_LAST := 7796
+
+
+static func single_match_box(executable: String, status: String) -> bool:
+	return status.get_base_dir() == "/run/moba" and executable in [
+		"/opt/moba/main/MOBA.x86_64", "/opt/moba/beta/MOBA.x86_64"]
+
+
+static func extra_match_port(value: int) -> bool:
+	return value >= EXTRA_PORT_FIRST and value <= EXTRA_PORT_LAST
+
+
+static func reserve_extra_ports(directory: String) -> void:
+	for extra in range(EXTRA_PORT_FIRST, EXTRA_PORT_LAST + 1):
+		var marker := directory.path_join("%d.drain" % extra)
+		if FileAccess.file_exists(marker):
+			continue
+		var file := FileAccess.open(marker, FileAccess.WRITE)
+		if file != null:
+			file.close()
+		else:
+			push_warning("Cannot reserve extra match port: " + marker)
+
+
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
+	# An old lobby can race the default server or a departing unit's
+	# ExecStopPost. Decline that extra before it binds or reports ready.
+	if single_match_box(OS.get_executable_path(), status_file) and extra_match_port(port):
+		return ERR_SKIP
 	accounts = GameAccountService.new()
 	add_child(accounts)
 	if not accounts.configure(port):
@@ -3557,6 +3589,10 @@ func _quit_clean() -> void:
 
 
 func _write_status() -> void:
+	# Publish only after reserving the ports. A draining extra removes its
+	# marker on exit, so restore missing markers with the next status.
+	if single_match_box(OS.get_executable_path(), status_file):
+		reserve_extra_ports(status_file.get_base_dir())
 	var pending := status_file + ".tmp"
 	var file := FileAccess.open(pending, FileAccess.WRITE)
 	if file == null:
