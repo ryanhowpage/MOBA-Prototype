@@ -6,6 +6,7 @@
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",
 			"Balance: Orrery's Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%).",
 			"Balance: The Spire: Voyagers start with 900 gold (was 600).",
+			"Balance: Minions attack 20% slower: melee 1.00 attacks per second (was 1.25), caster 0.54 (was 0.67), cannon 0.56 (was 0.70). Super and Reinforced Wave minions are slower too.",
 			"The Spire: Play Vs Bots now goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now.",
 			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",

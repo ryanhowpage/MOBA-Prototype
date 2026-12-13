@@ -234,7 +234,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 455.0
 			attack_damage = 12.0
 			attack_range = 0.4
-			attack_speed = 1.25
+			attack_speed = 1.0
 			projectile_speed = 0.0
 			move_speed = 3.2
 			radius = 0.45
@@ -244,7 +244,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 290.0
 			attack_damage = 23.0
 			attack_range = 4.5
-			attack_speed = 0.67
+			attack_speed = 0.54
 			projectile_speed = 14.0
 			move_speed = 3.2
 			radius = 0.4
@@ -257,7 +257,7 @@ func configure(k: String, t: int) -> void:
 			energy_resist = 15.0
 			attack_damage = 40.0
 			attack_range = 5.5
-			attack_speed = 0.7
+			attack_speed = 0.56
 			projectile_speed = 12.0
 			move_speed = 3.2
 			radius = 0.6
