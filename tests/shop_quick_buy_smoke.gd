@@ -144,6 +144,38 @@ func _run() -> void:
 	await _frames(1)
 	_check(_shown(shop).size() == shop._tiles.size() and shop._rec_box.visible, "All shows every item again")
 
+	# Exercise the polling path without emitting inventory_changed.
+	_clear(me)
+	me.gold = 0
+	shop._process(0.0)
+	var snapshot := shop._last_shop_state
+	shop._process(0.0)
+	_check(is_same(snapshot, shop._last_shop_state), "idle frames reuse the shop snapshot")
+	var flare := Shop.get_item("sweep_flare")
+	var tile: Dictionary = shop._tiles[flare.id]
+	var price: Label = tile["price"]
+	var pool_gold: float = Game.pool.gold[me.team]
+	var unlocked: bool = Game.pool.items_unlocked[me.team]
+	Game.pool.items_unlocked[me.team] = true
+	Game.pool.gold[me.team] = flare.cost
+	shop._process(0.0)
+	_check(price.get_theme_color("font_color") == ShopPanel.COL_GOLD, "pool gold alone makes the tile affordable")
+	Game.pool.gold[me.team] = 0
+	shop._process(0.0)
+	_check(price.get_theme_color("font_color") == ShopPanel.COL_BAD, "losing pool gold updates the tile")
+	Game.pool.gold[me.team] = pool_gold
+	Game.pool.items_unlocked[me.team] = unlocked
+	me.inventory.slots[0] = flare
+	me.inventory.counts[0] = 1
+	shop._process(0.0)
+	me.inventory.counts[0] = 2
+	shop._process(0.0)
+	_check(tile["name"].text.ends_with(" x2"), "in-place stack changes update the tile")
+	shop.hide()
+	me.gold = 123
+	shop.show()
+	_check(shop._gold.text.begins_with("Gold 123"), "opening refreshes before the next frame")
+
 	print("\n== 2. Buy Next")
 	_clear(me)
 	me.gold = 5000
