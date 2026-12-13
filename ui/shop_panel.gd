@@ -69,6 +69,7 @@ const CHIP_ALIASES := {"KIN": "kinetic", "NRG": "energy"}
 const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
 
 var champ = null
+var _last_shop_state: Array = []
 var selected: ItemData = null
 ## Inventory slot the selection was opened from (0-5 or Inventory.WARD_SLOT),
 ## or -1 when it was picked from the catalog. Enables the Sell button.
@@ -471,8 +472,8 @@ func _refresh_forge() -> void:
 		b.text = ("Overcharged " if over else "") + o.display_name
 		t.text = o.stat_text(rules.overcharge_mult if over else 1.0)
 		var col := COL_GOLD if over else COL_OK
-		b.add_theme_color_override("font_color", col)
-		t.add_theme_color_override("font_color", col)
+		_font_color(b, col)
+		_font_color(t, col)
 
 
 func _on_forge_pick(i: int) -> void:
@@ -703,6 +704,8 @@ func _show_details() -> void:
 	if not has:
 		build_target = null
 		_d_tree.show_item(null)
+		if visible:
+			_refresh()
 		return
 
 	_d_icon.texture = selected.icon
@@ -743,26 +746,44 @@ func _process(delta: float) -> void:
 	if quick_buy != null:
 		quick_buy.tick(delta)
 	if visible:
-		_refresh()
+		_refresh(false)
 
 
-## Per-frame state: gold, fountain status, prices and button availability.
-func _refresh() -> void:
+## Reapplying an override triggers a theme change even for identical colors.
+func _font_color(control: Control, color: Color) -> void:
+	if not control.has_theme_color_override("font_color") or control.get_theme_color("font_color") != color:
+		control.add_theme_color_override("font_color", color)
+
+
+## Explicit events (including reopening the panel) force a redraw. Polling
+## also covers online snapshots and changes that emit no inventory signal.
+func _refresh(force := true) -> void:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return
+	var inv: Inventory = champ.inventory
+	var spendable := Shop.spendable_gold(champ)
+	var at_base: bool = champ.alive and champ.at_fountain()
+	var state := [champ.gold, spendable, champ.alive, at_base, champ.can_shop(), Game.game_over,
+			inv.slots, inv.ward, inv.counts, inv.pool_paid, Shop.can_undo(champ),
+			selected, selected_slot, _rec_index, champ.build_path, quick_buy.pins if quick_buy != null else [],
+			champ.forge_offer, champ.forge_bought, champ.forge_picks, champ.forge_over]
+	if not force and state == _last_shop_state:
+		return
+	# Keep a snapshot, since slots, stacks, pins and forge data mutate in place.
+	_last_shop_state = state.duplicate(true)
 	_refresh_forge()
 	_gold.text = "Gold %d" % champ.gold
-	if Shop.spendable_gold(champ) > champ.gold:
-		_gold.text += "  + pool %d" % Game.pool.available(champ.team)
+	if spendable > champ.gold:
+		_gold.text += "  + pool %d" % (spendable - champ.gold)
 	if not champ.alive:
 		_status.text = "Shopping while you respawn"
-		_status.add_theme_color_override("font_color", COL_OK)
-	elif champ.at_fountain():
+		_font_color(_status, COL_OK)
+	elif at_base:
 		_status.text = "At your fountain"
-		_status.add_theme_color_override("font_color", COL_OK)
+		_font_color(_status, COL_OK)
 	else:
 		_status.text = "Buy only at your fountain"
-		_status.add_theme_color_override("font_color", COL_BAD)
+		_font_color(_status, COL_BAD)
 
 	for id in _tiles:
 		var t: Dictionary = _tiles[id]
@@ -776,11 +797,12 @@ func _refresh() -> void:
 		if it.unique and champ.inventory.has_item(it.id):
 			# Owned: green name, no price (the details say "Already owned").
 			price_label.text = ""
-			name_label.add_theme_color_override("font_color", COL_OK)
+			_font_color(name_label, COL_OK)
 		else:
-			name_label.remove_theme_color_override("font_color")
+			if name_label.has_theme_color_override("font_color"):
+				name_label.remove_theme_color_override("font_color")
 			price_label.text = "Free" if price <= 0 else str(price)
-			price_label.add_theme_color_override("font_color", COL_GOLD if Shop.spendable_gold(champ) >= price else COL_BAD)
+			_font_color(price_label, COL_GOLD if spendable >= price else COL_BAD)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)
 
 	for pick in _rec_picks:

@@ -314,13 +314,28 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var b: Button = s["button"]
 	var bg: ColorRect = s["quest_bg"]
 	var icon: TextureRect = s["icon"]
-	icon.texture = it.icon if it != null else null
-	icon.visible = icon.texture != null
-	(b as SlotButton).icon_tex = icon.texture
 	var has_active := it != null and it.active != null
 	var consumable: bool = it != null and it.is_consumable()
 	var cd_left := inv.active_cooldown(it) if has_active or consumable else 0.0
 	var key_text := Keybinds.short_label(_slot_action(slot), "")
+	var ward := slot == Inventory.WARD_SLOT and it != null and it.param("charges", 0.0) > 0.0
+	# Keep continuous progress bars live. Rebuild hovered tooltips even if
+	# the item is unchanged (e.g. the team's share of a sale can change).
+	var state := [it, key_text, ceili(cd_left), b.is_hovered()]
+	if consumable:
+		state.append(inv.count_at(slot))
+		state.append(inv.restore_left(it.id))
+	elif ward:
+		state.append(inv.ward_charges)
+		state.append(inv.ward_recharge_left)
+	elif it != null and it.effect == "utility_quest":
+		state.append(inv.quest_gold)
+	if not b.is_hovered() and s.get("last_state") == state:
+		return
+	s["last_state"] = state
+	icon.texture = it.icon if it != null else null
+	icon.visible = icon.texture != null
+	(b as SlotButton).icon_tex = icon.texture
 	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
 	(s["key"] as Label).visible = true
 	(s["key"] as Label).text = key_text
@@ -337,8 +352,9 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		bg.visible = false
 		return
 
-	l.text = "" if icon.visible else it.display_name
-	_font_color(l, Color(1, 1, 1))
+	if not consumable and not ward:
+		l.text = "" if icon.visible else it.display_name
+	_font_color(l, COL_EMPTY if ward and inv.ward_charges <= 0 else Color.WHITE)
 	# The tooltip only shows on hover, so its text is only rebuilt then.
 	var tip_shown := b.is_hovered()
 	var tip := it.display_name
@@ -352,7 +368,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 			tip += "\n%d / %d   %s: %s\n%s" % [inv.count_at(slot), it.max_stack, Hud._k(_slot_action(slot)), consumable_verb(it), it.restore_text()]
 			if inv.restore_left(it.id) > 0.0:
 				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
-	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
+	elif ward:
 		_show_ward_charges(s, inv, it)
 		if tip_shown:
 			tip += "\nCharges %d / %d  (%s %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), Hud._k("place_ward"), "sweeps" if it.effect == "sweeper" else "places a ward"]
@@ -443,8 +459,6 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 		l.text = "%d/%d" % [inv.ward_charges, max_charges]
 	else:
 		l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
-	if inv.ward_charges <= 0:
-		_font_color(l, COL_EMPTY)
 	var bg: ColorRect = s["quest_bg"]
 	var fill: ColorRect = s["quest_fill"]
 	bg.visible = inv.ward_charges < max_charges

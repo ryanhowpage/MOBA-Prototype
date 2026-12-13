@@ -13,6 +13,7 @@
 			"Balance: The Spire: Voyagers start with 900 gold (was 600).",
 			"Balance: Minions attack 25% slower: melee 0.94 attacks per second (was 1.25), caster 0.50 (was 0.67), cannon 0.53 (was 0.70). Super and Reinforced Wave minions are slower too.",
 			"The Spire: The online draft no longer lists unavailable relics. Completing a bot draft now frees the hidden bot controls. Play Vs Bots now shows Voyager Select while loading.",
+			"Systems: Fixed a stutter while the shop was open.",
 			"The Spire: Play Vs Bots now goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now.",
 			"Signing out of the launcher now cancels a pending DEV access check so the browser cannot sign you back in.",
 			"Publishing DEV builds from different branches at the same time can no longer leave the launcher offering the older build.",
