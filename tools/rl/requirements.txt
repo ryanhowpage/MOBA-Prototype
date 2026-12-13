@@ -1,0 +1,6 @@
+# Install godot-rl==0.8.2 with --no-deps separately (see README).
+numpy==1.26.4
+gymnasium==1.0.0
+stable-baselines3==2.4.0
+torch==2.6.0
+tensorboard==2.18.0
