@@ -851,10 +851,13 @@ func _calldown_impact(e: Dictionary) -> void:
 		supply.global_position = e.point
 		e["pod"] = supply
 	for u in Game.units.duplicate():
-		if not _strike_target(u, e) or Game.flat_dist(e.point, u.global_position) > b.radius:
+		# Rail Strike also hits enemy Bivouac domes (full damage, as every
+		# other strike does); the Supply Pod's push never touches them.
+		var dome: bool = not pod and u is ShelterDome and is_instance_valid(u) and u.alive and u.team != e.team
+		if not (dome or _strike_target(u, e)) or Game.flat_dist(e.point, u.global_position) > b.radius + (u.radius if dome else 0.0):
 			continue
 		var damage: float = b.damage + b.damage_per_level * e.level
-		if not pod and not u.is_champion:
+		if not pod and not u.is_champion and not dome:
 			damage *= b.unit_fraction
 		var dealt: float = u.take_damage(damage, e.caller, Unit.DMG_ENERGY)
 		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
