@@ -2,9 +2,10 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
-			"Bot training: lane simulations can now compare a trained bot against the rule bot and itself on both sides. This does not affect matches.",
+			"Bot training: Payload and Rivet lane simulations now compare a trained bot against the rule bot and a copy of itself on both sides. Reports separate early finishes from timed results. Normal matches are unchanged.",
 			"Bot training: bot drafts can be refreshed from the latest sim games after each balance patch.",
-			"Bots now use damaging basic abilities (never ultimates) to secure last hits.",
+			"Bots can use damaging basic abilities to secure last hits when a basic attack would miss the opportunity. They save mana for combat and never use ultimates for last hits.",
+			"Zerus bots now require an enemy Voyager to trigger the Shroud switch for crystallization. Jungle bots share lane targeting checks when aiming damage abilities at monsters.",
 			"Kill and objective announcements now show in the upper third of the screen, use Title Case (\"Beepis Killed Flashpoint\", \"Red Tower Destroyed\") and wrap onto a second row instead of being cut off. Objective kill lines are shorter and fit on one centered line: \"Blue Killed the Leviathan (+150 Gold)\", \"Blue Killed the Salvage Hauler\". Prism Koi captures no longer show an announcement.",
 			"Bot training: bots can learn which item builds win for each Voyager from sim games (off until tested).",
 			"Design Tools keeps the previous offline pages together if an iPad sync fails.",
