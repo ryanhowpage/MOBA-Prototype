@@ -62,7 +62,7 @@ Astronaut belongs to neither station. He catalogs nebula samples for the trip ba
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Drifter | The open corridor between the stations, on foot | Deep Cold Storage (with Rime); Tow and Haul (with Salvor) |
+| Tank | Drifter | The open corridor between the stations, on foot | Cargo Hold (with Stowaway); Deep Cold Storage (with Rime); Tow and Haul (with Salvor) |
 
 **In-game lore:** Hauls freight between the stations on foot when the shuttles won't fly. Ballast has never dropped a crate, or a grudge.
 
@@ -106,7 +106,7 @@ When the war reached the farm decks, Bloom stopped arguing with the people tramp
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel's boarding crews | Demolition Crew (with Regolith); Polarity Charge (with Coil) |
+| Engage | Kestrel | Kestrel's boarding crews | Boarding Party (with Torque); Demolition Crew (with Regolith); Polarity Charge (with Coil) |
 
 **In-game lore:** Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does.
 
@@ -472,7 +472,7 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | None yet |
+| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | Fire Drill (with Stowaway); Shop Floor (with Torque) |
 
 **In-game lore:** Klaxon led every worker out of a burning Kestrel refinery.
 
@@ -852,7 +852,7 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | None yet |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | Cargo Hold (with Ballast); Fire Drill (with Klaxon) |
 
 **In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
 
@@ -909,7 +909,7 @@ Now she rigs her sails on her own back and rides the solar wind into fights, alw
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | None yet |
+| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | Boarding Party (with Breach); Shop Floor (with Klaxon) |
 
 **In-game lore:** Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core.
 

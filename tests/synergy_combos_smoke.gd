@@ -194,12 +194,19 @@ func _one(setup: MatchSetup, s: SynergyData) -> void:
 		_check(fired.is_empty(), "an item hit cannot trigger Pinned For The Kill")
 		fired.clear()
 	var hit_by := ""
-	for k in ["Q", "W", "E", "R"]:
+	# Each ability from 5 m, then again from melee reach for short-range
+	# finishers (Torque's and Stowaway's abilities reach 2 to 3 m).
+	var tries := []
+	for reach in [5.0, 1.5]:
+		for key in ["Q", "W", "E", "R"]:
+			tries.append([key, reach])
+	for attempt in tries:
+		var k: String = attempt[0]
 		if not b.abilities.has(k):
 			continue
 		_place(b, Vector3(-30, 0, -10))
 		_place(a, Vector3(-30, 0, -16))
-		_place(t, Vector3(-25, 0, -10))
+		_place(t, Vector3(-30 + float(attempt[1]), 0, -10))
 		_ready_all(b)
 		bond.ready_at = 0.0
 		t.mark_cc(a, 4.0, true)
