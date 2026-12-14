@@ -24,10 +24,10 @@ BACK = {
 	]),
 "drydock": dict(
 	base="Kestrel's old shipyard, now wherever damaged ships limp in",
-	ties="Keeps Rover rolling; works the yard beside Crucible.",
+	ties="Keeps Q.U.I.N.N. rolling; works the yard beside Crucible.",
 	story=[
 		"Drydock was the repair rig of Kestrel's shipyard: a gantry, a tow clamp and a rivet gun, bolted to the berth for thirty years. When the war emptied the yard, the shipyard fell silent, and one day Drydock pulled its feet out of the deck and walked off its berth to find the ships instead.",
-		"It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Rover, a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.",
+		"It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Q.U.I.N.N., a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.",
 	]),
 "equinox": dict(
 	base="Halcyon, by appointment of the Long Calendar",

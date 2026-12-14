@@ -474,7 +474,7 @@ var _model_was_dashing := false
 var supply_next := 0
 ## Accretor's Accrete: seconds until the next piece of debris can drop.
 var _debris_ready_at := 0.0
-## Rover's Treads: 0..1, how much of the moving armor is up right now.
+## Q.U.I.N.N.'s Treads: 0..1, how much of the moving armor is up right now.
 var treads := 0.0
 var _treads_still := 0.0
 var _model_primed := false
@@ -631,7 +631,7 @@ func bonus_resists() -> float:
 
 
 ## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
-## Field, Dense) plus Rover's Treads while moving and Ferrite's Ferrous Skin.
+## Field, Dense) plus Q.U.I.N.N.'s Treads while moving and Ferrite's Ferrous Skin.
 func bonus_resist() -> float:
 	var b := super.bonus_resist() + ferrous_resist
 	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
@@ -639,7 +639,7 @@ func bonus_resist() -> float:
 	return b
 
 
-## Rover's Treads: the moving armor builds up over `stack_duration` seconds
+## Q.U.I.N.N.'s Treads: the moving armor builds up over `stack_duration` seconds
 ## of moving and fades over `duration` seconds once stopped. A dash or a
 ## charge counts as moving; being rooted or stunned does not.
 func _tick_treads(delta: float) -> void:

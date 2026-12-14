@@ -94,7 +94,7 @@ Astronaut tells the story through his **field log**, the voice notes and written
 | Anvil | The ore asteroid Kestrel is anchored to. Mined for forty years and riddled with tunnels. Something older was buried in it. | Kestrel, Regolith, Monolith, Ferrite, Spall, Rivet |
 | The Scrap Belts | Rings of debris along the corridor: dead drones, wreck fields, lost cargo. Also called the debris rings. | Kite, Goobler, Coil, Salvor, Accretor |
 | The Icebelt | The comet belt at the cold edge of the system, older than anything the colonists built. | Oort, Comet |
-| Home | Earth and its mission control, on the far side of the Prime Gate. Mostly a memory or a promise; three Voyagers actually came from there. | Astronaut, Capcom, Rover |
+| Home | Earth and its mission control, on the far side of the Prime Gate. Mostly a memory or a promise; three Voyagers actually came from there. | Astronaut, Capcom, Q.U.I.N.N. |
 
 ## 5. The Relay
 
@@ -103,7 +103,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 | Part of the Relay | Fiction |
 | --- | --- |
 | Buoys | Old Home-built beacons that hold the corridor open: navigation light, signal relay and a little power each. Buoy crews keep them alive. Buoy Six is where the corridor narrows; Buoy Nine carries Halcyon's forward gun platform (Vesper). |
-| The Prime Gate | The relay's center node, between Buoys Six and Seven. A Home-built transit gate that can fold a passage back to Home. Dormant for decades, it relit for a moment in Year 42 (Rover) and again in Year 43 (Astronaut). |
+| The Prime Gate | The relay's center node, between Buoys Six and Seven. A Home-built transit gate that can fold a passage back to Home. Dormant for decades, it relit for a moment in Year 42 (Q.U.I.N.N.) and again in Year 43 (Astronaut). |
 | The charge | The gate needs a station reactor's full output to open for a real crossing, and after one crossing it is spent for a lifetime. One crossing fits one station's people. This is the secret Capcom carries and Astronaut has not been told. |
 | Relay leviathan | A creature of the Shroud that nests inside the dormant gate and feeds on its charge. It wakes when the gate stirs. Killing it frees fragments of gate technology (relics). |
 | Relay storms | Interference that rolls down the chain when the Hollow Star flares. Photon kept the lighthouse mirrors aligned through ten years of them. |
@@ -120,7 +120,7 @@ The Relay is a chain of twelve buoys threaded through the Shroud, numbered One t
 | Strengths | Light, navigation, medicine, communications, shields | Industry, mining, reactors, salvage, heavy frames | Speed, mobility, knowing every gap in the corridor | Old, careful technology; outside perspective |
 | Weakness | Brittle and proud; protective to the point of paranoia | Burns hot; spends people like tools | Loyal to the contract, not the cause | Far away, and short on the truth |
 | Look | Pale panels, lighthouse mirrors, hard-light, clean lines on worn hulls | Rust, ore dust, rivets, heat vents, crystal seams | Patched suits, mismatched parts, travel gear | Retro-future mission kit, white and cream |
-| Voyagers (DEV) | Albedo, Bulkhead, Cadence, Chorus, Cordon, Equinox, Hush, Keel, Lagrange, Lodestar, Lumen, Meridian, Orrery, Photon, Sable, Solstice, Vesper, Vigil, Wane (19) | Accretor, Bloom, Breach, Corona, Corvid, Crucible, Drydock, Ferrite, Flashpoint, Gyre, Magnetar, Monolith, Perihelion, Regolith, Rivet, Shear, Spall, Tachyon (18) | Ansible, Ballast, Beepis, Cinder, Coil, Comet, Glass, Goobler, Ion, Kite, Mirage, Null, Oort, Parsec, Quasar, Redshift, Rime, Salvor (18) | Astronaut, Capcom, Rover, Summit (4) |
+| Voyagers (DEV) | Albedo, Bulkhead, Cadence, Chorus, Cordon, Equinox, Hush, Keel, Lagrange, Lodestar, Lumen, Meridian, Orrery, Photon, Sable, Solstice, Vesper, Vigil, Wane (19) | Accretor, Bloom, Breach, Corona, Corvid, Crucible, Drydock, Ferrite, Flashpoint, Gyre, Magnetar, Monolith, Perihelion, Regolith, Rivet, Shear, Spall, Tachyon (18) | Ansible, Ballast, Beepis, Cinder, Coil, Comet, Glass, Goobler, Ion, Kite, Mirage, Null, Oort, Parsec, Quasar, Redshift, Rime, Salvor (18) | Astronaut, Capcom, Q.U.I.N.N., Summit (4) |
 
 **Why anyone fights for the other side.** Every Voyager is a pattern on file at the reactor, and any station can print any registered pattern. The war is fought with prints: a Halcyon reactor can print a Kestrel dockworker, and the print fights for whoever printed it. Each pattern is printed once per engagement. This is why the same face can come at you from both ends of the corridor, and why a Voyager's faction is their story, not their team.
 
@@ -142,7 +142,7 @@ Years are counted from the Wayfarer's arrival (Year 0). The present day is Year 
 | 35 | Sable begins the night watch on Halcyon's outer rings. |
 | 38 | The Flare of 38. The Hollow Star throws its largest flare in memory. Kestrel's reactor runs hot for nine days in the Long Shutdown (Flashpoint); Corona catches a filament in a magnetic bottle; Magnetar's research team is caught in the storm. |
 | 41 | The Darkening. Every buoy goes dark for twelve hours. Halcyon's lights fail; Hush starts hearing the static whisper; Wane's eyes change. Trade along the Relay all but stops. |
-| 42 | The Prime Gate flickers and something comes through: Rover, Home's uncrewed survey vehicle, sent ahead to test the passage. |
+| 42 | The Prime Gate flickers and something comes through: Q.U.I.N.N., Home's uncrewed survey vehicle, sent ahead to test the passage. |
 | 43 | The gate opens again and Astronaut steps out, the first person from Home in living memory. Capcom follows soon after. Keel's escort brings Astronaut in from the gate and is lost in the nebula on the way back. Word spreads that the gate can carry one station's people. The Corridor War begins. |
 | 44 (now) | The war is a year old. Both stations print Voyagers and fight over the stretch of corridor around the Prime Gate. The nebula is creeping in; some who were touched by it are now on the field (the Nebula-Touched). |
 
@@ -183,7 +183,7 @@ These are the ideas the roster keeps coming back to. A new Voyager should touch 
 
 | Theme | The question it asks | Voyagers who carry it |
 | --- | --- | --- |
-| The one-way door | If only one station goes home, who gets left behind? | Astronaut, Capcom, Cordon, Lagrange, Keel, Meridian, Rover |
+| The one-way door | If only one station goes home, who gets left behind? | Astronaut, Capcom, Cordon, Lagrange, Keel, Meridian, Q.U.I.N.N. |
 | Holding the line | What do you owe the people behind you? | Bulkhead, Cordon, Keel, Vigil, Albedo, Monolith, Crucible, Oort, Gyre |
 | Made from salvage | Nothing out here is new, so what you are is what you were rebuilt from | Rivet, Shear, Salvor, Drydock, Breach, Regolith, Accretor, Coil, Goobler, Ballast |
 | The nebula touches back | What does the dark take from those who stare into it, and what does it give? | Wane, Hush, Vigil, Spall, Crucible, Vesper, Null, Glass, Corvid |

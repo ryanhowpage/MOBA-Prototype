@@ -22,7 +22,7 @@ signal crossfire(bond, target)
 signal takedown(victim, killer, assisters)
 
 # The roster faction field predates the Codex. These are the members of its squad.
-const STAR_COMMAND := ["Astronaut", "Capcom", "Rover", "Summit", "Bivouac"]
+const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac"]
 
 static func faction_of(d: ChampionData) -> String:
 	if d.display_name in STAR_COMMAND:

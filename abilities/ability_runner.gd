@@ -1879,7 +1879,7 @@ static func accrete_from_hit(src, target) -> void:
 		u.drop_debris(target.global_position)
 
 
-## Rover's Drill Anchor: a warning ring, then after `delay` the caster and
+## Q.U.I.N.N.'s Drill Anchor: a warning ring, then after `delay` the caster and
 ## every enemy within `radius` are rooted; the caster takes less damage.
 static func anchor(caster, a: AbilityData) -> void:
 	var ring := AreaEffect.new()

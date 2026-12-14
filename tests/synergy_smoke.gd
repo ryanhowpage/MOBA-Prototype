@@ -32,7 +32,7 @@ func run() -> void:
 			events.append(FxDirector.describe(kind, unit, pos, info)))
 	get_tree().change_scene_to_file("res://main.tscn")
 	# Slow CI runners can take more than a few frames to spawn the teams.
-	var names := ["Astronaut", "Rover", "Roche", "Kessler"]
+	var names := ["Astronaut", "Q.U.I.N.N.", "Roche", "Kessler"]
 	for i in 600:
 		await get_tree().process_frame
 		if i >= 5 and Game.synergies != null and names.all(func(n): return _voyager(n) != null):
@@ -46,7 +46,7 @@ func run() -> void:
 		get_tree().quit(1)
 		return
 	var astro = _voyager("Astronaut")
-	var rover = _voyager("Rover")
+	var rover = _voyager("Q.U.I.N.N.")
 	var target = _voyager("Roche")
 	var kessler = _voyager("Kessler")
 	check(syn.find_bond(astro, "wayfinder_crew").members.size() == 3, "three form a squad")

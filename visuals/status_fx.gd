@@ -57,7 +57,7 @@ const FLAG_MARKED := 1 << 25
 ## else in the netcode needs to change. Bits are reserved in blocks of four
 ## for the roadmap Voyager groups so parallel branches never collide:
 ##   0-3 Comet/Magnetar/Meridian, 4-7 Sable/Ferrite/Redshift,
-##   8-11 Capcom/Accretor/Rover, 12-15 Photon/Albedo/Mirage,
+##   8-11 Capcom/Accretor/Q.U.I.N.N., 12-15 Photon/Albedo/Mirage,
 ##   16-19 Ansible/Cadence/Orrery, 20-23 Oort/Gyre/Cinder,
 ##   24-27 Tachyon/Quasar/Solstice, 28-31 Perihelion/Equinox/Parsec.
 ## Bivouac's Pressurized state uses bit 1 of the second snapshot word.
@@ -91,7 +91,7 @@ const FLAGS2 := {
 	"nightmarked": [4, "marks_time"],
 	"magnetized": [5, "magnet_time"],
 	# Relay Prime: the Overclock Sentinel's buff (+attack speed and haste
-	# for its killer). Bit 11 of the Capcom/Accretor/Rover block, which they
+	# for its killer). Bit 11 of the Capcom/Accretor/Q.U.I.N.N. block, which they
 	# shipped without using.
 	"overclocked": [11, "overclock_time"],
 	# Umbra's Full Eclipse (no healing or shielding at all) and Kessler
