@@ -73,7 +73,7 @@ static func play(info: Dictionary) -> void:
 			_glow(anchor, col)
 		_:
 			_burst(anchor, col, 0.8)
-	Audio.play_at("bonds/" + t, anchor.global_position, 0.0 if _mine(u, p) else -4.0, "bond")
+	Audio.play_at("bonds/" + t, anchor.global_position, 0.0 if _mine(u, p) else -4.0)
 
 
 static func _ok(x) -> bool:
