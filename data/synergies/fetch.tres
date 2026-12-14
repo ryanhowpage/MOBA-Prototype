@@ -8,9 +8,9 @@
 script = ExtResource("1_syn")
 bond_id = "fetch"
 display_name = "Fetch!"
-description = "Owner and companion. It once dragged the squad out of a collapsing ice cave. Astronaut drops below the health threshold within range of Rover. Rover gains move speed, and its next Winch Line in the window can hook Astronaut, dragging him to Rover with a shield."
+description = "Owner and companion. It once dragged the squad out of a collapsing ice cave. Astronaut drops below the health threshold within range of Q.U.I.N.N.. Q.U.I.N.N. gains move speed, and its next Winch Line in the window can hook Astronaut, dragging him to Q.U.I.N.N. with a shield."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "rescue"
 faction = "The Star Command"
-params = {"health_threshold_pct": 30.0, "range_m": 14.0, "rover_move_speed_pct": 40.0, "window_s": 4.0, "shield": 100.0, "shield_per_level": 10.0, "cooldown_s": 60.0}
+params = {"health_threshold_pct": 30.0, "range_m": 14.0, "q_u_i_n_n_move_speed_pct": 40.0, "window_s": 4.0, "shield": 100.0, "shield_per_level": 10.0, "cooldown_s": 60.0}

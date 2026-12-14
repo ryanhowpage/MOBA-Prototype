@@ -15,6 +15,7 @@ for f in os.listdir(data):
         m = re.search(r'^display_name = "(.*)"', t.split("\n[resource]", 1)[-1], re.M)
         if m:
             paths[m.group(1)] = "res://data/" + f
+paths.setdefault("Q.U.I.N.N.", paths.get("Rover", "res://data/rover.tres"))
 paths["The Drone Druid"] = paths.get("The Drone Druid") or paths.get("Drone Druid", "res://data/drone_druid.tres")
 
 

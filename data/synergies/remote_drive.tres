@@ -8,7 +8,7 @@
 script = ExtResource("1_syn")
 bond_id = "remote_drive"
 display_name = "Remote Drive"
-description = "Capcom drives Rover remotely in rough terrain. Capcom's Drop Crate lands on Rover. Rover's next Dozer Push in the window charges farther and can't be stopped by crowd control."
+description = "Capcom drives Q.U.I.N.N. remotely in rough terrain. Capcom's Drop Crate lands on Q.U.I.N.N.. Q.U.I.N.N.'s next Dozer Push in the window charges farther and can't be stopped by crowd control."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "callout"
