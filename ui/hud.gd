@@ -92,6 +92,10 @@ const FEED_HEIGHT := 170.0
 const SHOP_MIN_HEIGHT := 528.0
 ## The shortest the shop gets on a small window.
 const SHOP_FLOOR_HEIGHT := 440.0
+## Size the player dragged the shop to (catalog columns, height in pixels),
+## kept in HUD_CONFIG between matches. 0 = the default layout.
+var _shop_cols := 0
+var _shop_height := 0.0
 const FEED_WIDTH := 404.0
 ## Narrowest the announcements get to stay clear of the controls reminder.
 const FEED_MIN_WIDTH := 320.0
@@ -213,6 +217,7 @@ func _ready() -> void:
 	_respawn.visible = false
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
+	_items.slot_sell_pressed.connect(_on_slot_sell_pressed)
 	_items.slot_dropped.connect(_on_slot_dropped)
 
 	_scores = Scoreboard.new()
@@ -261,6 +266,8 @@ func _ready() -> void:
 	_shop.custom_minimum_size = Vector2(0, SHOP_MIN_HEIGHT)
 	# The controls reminder sits under the shop; hide it while the shop is open.
 	_shop.visibility_changed.connect(_refresh_side_panels)
+	_shop.resize_dragged.connect(_on_shop_resize_dragged)
+	_load_shop_size()
 	_quick_buy = QuickBuyBar.new()
 	_quick_buy.shop = _shop
 	# The talent and stat pickers sit in the same spot: the strip waits for them.
@@ -568,23 +575,61 @@ func _place_feed() -> void:
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable
-## layout has reached its minimum height.
+## layout has reached its minimum height. A size the player dragged the
+## shop to wins, as far as the window has room for it.
 func _fit_shop() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var cols := 3 if screen.x - 32.0 >= ShopPanel.width_for(3) else 2
+	if _shop_cols > 0:
+		cols = _shop_cols
+		while cols > ShopPanel.MIN_COLUMNS and screen.x - 32.0 < ShopPanel.width_for(cols):
+			cols -= 1
 	_shop.set_columns(cols)
 	var top := TopBar.bar_size().y + 4.0
 	var bottom := minf(-210.0, _minimap.offset_top)
 	var room := screen.y + bottom - top
 	var height := clampf(room, SHOP_FLOOR_HEIGHT, SHOP_MIN_HEIGHT)
+	if _shop_height > 0.0:
+		# The drag handle can go taller than the default, down to the item bar.
+		height = clampf(_shop_height, ShopPanel.MIN_HEIGHT, maxf(room, ShopPanel.MIN_HEIGHT))
 	_shop.custom_minimum_size.y = height
-	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - ShopPanel.width_for(cols), top, -16, top + height)
+	# Never narrower than the panel's own minimum, so its right edge stays on screen.
+	var width := maxf(ShopPanel.width_for(cols), _shop.get_combined_minimum_size().x)
+	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, top + height)
 	_shop.pivot_offset = Vector2(_shop.size.x, 0)
 	_shop.scale = Vector2.ONE * (minf(1.0, room / _shop.size.y) if room > 0.0 else 1.0)
 	var grid := InventoryBar.GRID_SIZE
 	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
 	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
 	_anchor(_quick_buy, 0.0, 1.0, 0.0, 1.0, left, bar_bottom - QuickBuyBar.HEIGHT, left + grid.x, bar_bottom)
+
+
+## The player dragged the shop's edge: lay it out at that size and keep it.
+## `finished` is true on release (or a reset), when the size is saved.
+func _on_shop_resize_dragged(columns: int, height: float, finished := true) -> void:
+	_shop_cols = 0 if columns <= 0 else clampi(columns, ShopPanel.MIN_COLUMNS, ShopPanel.MAX_COLUMNS)
+	_shop_height = maxf(0.0, height)
+	_fit_shop()
+	if not finished:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(HUD_CONFIG)
+	cfg.set_value("shop", "columns", _shop_cols)
+	cfg.set_value("shop", "height", _shop_height)
+	cfg.save(HUD_CONFIG)
+
+
+func _load_shop_size() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(HUD_CONFIG) != OK:
+		return
+	_shop_cols = clampi(int(cfg.get_value("shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
+	_shop_height = maxf(0.0, float(cfg.get_value("shop", "height", 0.0)))
+
+
+## Back to the default shop size (the shop's Reset Size button, double-click on an edge).
+func reset_shop_size() -> void:
+	_on_shop_resize_dragged(0, 0.0, true)
 
 
 func _anchor(c: Control, al: float, at: float, ar: float, ab: float, ol: float, ot: float, o_r: float, ob: float) -> void:
@@ -612,6 +657,7 @@ func _process(_delta: float) -> void:
 	if _river_current != null:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
+	_items.sell_enabled = _shop.visible and not Game.game_over
 	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
 	if _help_keys_version != Keybinds.version:
 		_refresh_help_text()
@@ -938,6 +984,12 @@ func _on_slot_right_clicked(slot: int) -> void:
 	# Only sells while the shop is open: a stray right-click in a fight (a
 	# move order that lands on the grid) never pops the shop up.
 	if _shop.visible:
+		_shop.sell_slot(slot)
+
+
+## The item slot's hover Sell button (shown only while the shop is open).
+func _on_slot_sell_pressed(slot: int) -> void:
+	if not Game.game_over and _shop.visible:
 		_shop.sell_slot(slot)
 
 

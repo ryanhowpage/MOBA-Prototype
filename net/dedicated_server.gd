@@ -270,7 +270,8 @@ signal disconnected
 ## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
 ## 115: private relic state includes timed bonuses, including fields from allies.
 ## 116: referees can request a recording chunk during a tournament match.
-const PROTOCOL_VERSION := 116
+## 117: private state carries "undo_label" (what the shop's Undo reverts).
+const PROTOCOL_VERSION := 117
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2716,6 +2717,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
+		"undo_label": inv.undo_label() if inv != null else "",
 		"match_time": Game.match_time,
 		"eliminated": Game.eliminated.duplicate(),
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
