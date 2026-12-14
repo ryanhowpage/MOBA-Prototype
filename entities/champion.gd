@@ -1872,6 +1872,13 @@ func cooldown_after_haste(a: AbilityData) -> float:
 	return cd
 
 
+## Spend one independently recharging charge, keeping any recharge already in progress.
+func _spend_charge(key: String, a: AbilityData) -> void:
+	charges[key] = charges.get(key, 1) - 1
+	if cooldowns[key] <= 0.0:
+		cooldowns[key] = cooldown_after_haste(a)
+
+
 ## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
 func charges_ready(key: String) -> int:
 	if not abilities.has(key):
@@ -2057,9 +2064,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 			a.missing_hp_ratio *= mult
 		_spend_burst(key, a)
 	elif a.charges > 1:
-		charges[key] = charges.get(key, 1) - 1
-		if cooldowns[key] <= 0.0:
-			cooldowns[key] = cooldown_after_haste(a)
+		_spend_charge(key, a)
 	else:
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.takedown_reset_window > 0.0:
