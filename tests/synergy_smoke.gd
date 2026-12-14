@@ -5,6 +5,10 @@ var events := []
 
 
 func _ready() -> void:
+	# A script error inside run() would stall the test; fail fast instead.
+	get_tree().create_timer(120.0).timeout.connect(func():
+		print("FAIL synergy_smoke did not finish (script error above?)")
+		get_tree().quit(1))
 	run.call_deferred()
 
 
@@ -27,15 +31,24 @@ func run() -> void:
 		if kind == "bond":
 			events.append(FxDirector.describe(kind, unit, pos, info)))
 	get_tree().change_scene_to_file("res://main.tscn")
-	for i in 6:
+	# Slow CI runners can take more than a few frames to spawn the teams.
+	var names := ["Astronaut", "Rover", "Roche", "Kessler"]
+	for i in 600:
 		await get_tree().process_frame
+		if i >= 5 and Game.synergies != null and names.all(func(n): return _voyager(n) != null):
+			break
 	setup.blue_team = blue
 	setup.red_team = red
 	var syn: Synergies = Game.synergies
-	var astro = Game.units.filter(func(c): return c.is_champion and c.data.display_name == "Astronaut")[0]
-	var rover = Game.units.filter(func(c): return c.is_champion and c.data.display_name == "Rover")[0]
-	var target = Game.units.filter(func(c): return c.is_champion and c.data.display_name == "Roche")[0]
-	var kessler = Game.units.filter(func(c): return c.is_champion and c.data.display_name == "Kessler")[0]
+	var missing := names.filter(func(n): return _voyager(n) == null)
+	check(syn != null and missing.is_empty(), "match spawns the test Voyagers %s" % [missing])
+	if syn == null or not missing.is_empty():
+		get_tree().quit(1)
+		return
+	var astro = _voyager("Astronaut")
+	var rover = _voyager("Rover")
+	var target = _voyager("Roche")
+	var kessler = _voyager("Kessler")
 	check(syn.find_bond(astro, "wayfinder_crew").members.size() == 3, "three form a squad")
 	check(events.any(func(e): return e.bond == "wayfinder_crew"), "squad announces formation")
 	check(Synergies.bonds_for([astro.data, rover.data]).all(func(s): return s.trigger != "squad"), "two cannot form squad")
@@ -44,7 +57,7 @@ func run() -> void:
 	syn.rebuild()
 	var before: int = kessler.gold
 	syn.on_takedown(target, kessler, [])
-	check(kessler.gold == before + 40 and events.back().bond == "same_wrecks", "cross-team rival takedown rewards winner")
+	check(kessler.gold == before + 40 and _last().bond == "same_wrecks", "cross-team rival takedown rewards winner")
 	var crossings := []
 	syn.rescue_ready.connect(func(b, hurt, rescuer): crossings.append([b.data.bond_id, hurt, rescuer]))
 	rover.global_position = astro.global_position
@@ -57,7 +70,7 @@ func run() -> void:
 	for template in ["setup", "callout", "relay", "crew", "echo"]:
 		var data = Synergies.load_all().filter(func(s): return s.trigger == template)[0]
 		var pair := syn._pair(data, astro, rover, [])
-		check(syn.fire(pair, astro, rover, target) and events.back().template == template and events.back().tgt == target,
+		check(syn.fire(pair, astro, rover, target) and _last().template == template and _last().tgt == target,
 				template + " sends both partners and target")
 	syn.arm(astro, "Q", "test", 1.0)
 	check(syn.consume_armed(astro, "Q", "test") and not syn.consume_armed(astro, "Q", "test"), "armed cast consumes once")
@@ -77,3 +90,14 @@ func run() -> void:
 	check(old.fires == 1, "legacy combo still fires")
 	print("Synergy failures: ", failures)
 	get_tree().quit(1 if failures else 0)
+
+
+func _voyager(display_name: String):
+	for c in Game.units:
+		if is_instance_valid(c) and c.is_champion and c.data.display_name == display_name:
+			return c
+	return null
+
+
+func _last() -> Dictionary:
+	return events.back() if not events.is_empty() else {"bond": "", "template": "", "tgt": null}
