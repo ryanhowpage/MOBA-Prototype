@@ -1207,6 +1207,7 @@ func _apply_private(me: Dictionary) -> void:
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
+	inv.remote_undo_label = str(me.get("undo_label", ""))
 	# A new relic or tier brings new stats (DedicatedServer._private_state
 	# doesn't send derived stats).
 	if me.has("relic") and _set_relic(c, me["relic"]):

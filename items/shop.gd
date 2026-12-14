@@ -256,7 +256,7 @@ static func buy(champ, item: ItemData) -> bool:
 	var from_pool := 0
 	if spendable_gold(champ) > champ.gold:
 		from_pool = mini(price, Game.pool.available(champ.team))
-	inv.record_undo(-(price - from_pool), -from_pool)
+	inv.record_undo(-(price - from_pool), -from_pool, "Buy %s" % item.display_name)
 	# The new item carries the pool gold spent on it and on its components.
 	var pool_share := from_pool
 	for i in used:
@@ -348,7 +348,7 @@ static func sell(champ, slot: int) -> bool:
 	var inv: Inventory = champ.inventory
 	var value := sell_price(inv.get_slot(slot))
 	var to_pool := sell_to_pool(champ, slot)
-	inv.record_undo(value - to_pool, to_pool)
+	inv.record_undo(value - to_pool, to_pool, "Sell %s" % inv.get_slot(slot).display_name)
 	inv.take_one(slot)
 	if to_pool > 0:
 		Game.pool.gold[champ.team] += to_pool
