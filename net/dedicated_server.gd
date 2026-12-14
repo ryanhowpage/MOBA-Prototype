@@ -271,7 +271,8 @@ signal disconnected
 ## 115: private relic state includes timed bonuses, including fields from allies.
 ## 116: referees can request a recording chunk during a tournament match.
 ## 117: private state carries "undo_label" (what the shop's Undo reverts).
-const PROTOCOL_VERSION := 118
+## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
+const PROTOCOL_VERSION := 119
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -873,7 +874,7 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+		ts.drones_spawned.connect(func(_n): _notice_all(TeamSystems.drone_wave_notice(Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
 		ts.gate_ready.connect(func(): _notice_all(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))
 		ts.gate_fight_started.connect(func(t, who): _notice_all(TeamSystems.gate_engaged_notice(who), Game.team_color(t)))
@@ -2312,7 +2313,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 	var seen_fx := []
 	for e in effects:
 		var tr = e.get("tracker")
-		if tr != null and tr.sent.has(peer_id):
+		var revision: int = tr.get("revision", 0) if tr != null else 0
+		if tr != null and tr.sent.get(peer_id, -1) == revision:
 			continue
 		if e.has("visible_target"):
 			var target = e.visible_target
@@ -2344,7 +2346,7 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 			if known.has(cast.src) and known.has(cast.dst):
 				seen_fx.append(cast)
 				if tr != null:
-					tr.sent[peer_id] = true
+					tr.sent[peer_id] = revision
 			continue
 		var style: String = cast.get("st", "")
 		var leap := style in ["bivouac:E", "summit:E"]
@@ -2371,9 +2373,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				if not is_instance_valid(target) or not Game.can_see(team, target):
 					payload = payload.duplicate()
 					payload.erase("fol")
-			seen_fx.append(payload)
 			if tr != null:
-				tr.sent[peer_id] = true
+				if cast.get("k") == "dstrike" and tr.sent.has(peer_id):
+					payload = payload.duplicate()
+					payload["retime"] = true
+				tr.sent[peer_id] = revision
+			seen_fx.append(payload)
 		elif cast.get("e") == "cast" and leap:
 			# A visible destination gets only the marker when the caster is hidden.
 			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
@@ -2385,6 +2390,7 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	state["charge_ack"] = p.get("charge_ack", 0)
 	if state.has("druid_brood"):
 		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
 	var sends: int = p.get("private_sends", 0)
@@ -3319,7 +3325,7 @@ func _collect_effects() -> Array:
 			continue
 		if n is DelayedStrike and n.resync:
 			n.resync = false
-			tr.sent = {}
+			tr.revision = int(tr.get("revision", 0)) + 1
 		var e: Dictionary
 		if n is AreaEffect or n is FieldEffect:
 			e = _zone_effect(n)
@@ -4373,14 +4379,17 @@ func rpc_stop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+func rpc_cast(key: String, pos: Vector2, shift_request := 0, charge_request := 0) -> void:
 	if _orders != null:
 		_log_player_order("cast", {"key": key, "pos": pos, "shift_request": shift_request})
 	# A rejected shift also needs an acknowledgement, including while paused.
-	if is_server and shift_request > 0:
+	if is_server and (shift_request > 0 or charge_request > 0):
 		var peer_id := multiplayer.get_remote_sender_id()
 		if _peers.has(peer_id):
-			_peers[peer_id]["druid_shift_ack"] = shift_request
+			if shift_request > 0:
+				_peers[peer_id]["druid_shift_ack"] = shift_request
+			if charge_request > 0:
+				_peers[peer_id]["charge_ack"] = charge_request
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
@@ -4774,7 +4783,8 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
-func send_cast(key: String, p: Vector3, shift_request := 0) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request)
+func send_cast(key: String, p: Vector3, shift_request := 0, charge_request := 0) -> void:
+	rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request, charge_request)
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))

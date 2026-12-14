@@ -1036,7 +1036,7 @@ static func soon_notice(kind: String, seconds: float, team_count := 2) -> String
 		"jammers":
 			return "Jammers come online in %d s" % s
 		"drones":
-			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
+			return KillFeed.title_case("Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s])
 		"hauler":
 			return "The Salvage Hauler docks in the river in %d s: group up" % s
 		"gate":
@@ -1053,6 +1053,10 @@ static func gate_won_notice(w: int, ts) -> String:
 	if gold > 0:
 		return KillFeed.title_case("%s killed the Leviathan (+%d gold)") % [Game.team_name(w), gold]
 	return KillFeed.title_case("%s killed the Leviathan") % Game.team_name(w)
+
+
+static func drone_wave_notice(team_count: int) -> String:
+	return "Salvage Drones Have Spawned in the River" if team_count == 2 else "Salvage Drones Have Spawned in the Next Pocket"
 
 
 ## Feed line when the Leviathan forms at the gate.

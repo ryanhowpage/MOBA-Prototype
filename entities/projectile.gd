@@ -3,6 +3,8 @@ extends Node3D
 ## Homing auto-attack projectile. Damage is dealt when it reaches the target,
 ## so travel time matters for last-hitting.
 
+const HIT_MARGIN := 0.1
+
 var source = null
 var target = null
 var damage := 0.0
@@ -42,7 +44,14 @@ func setup(s, t, dmg: float, spd: float, c: Color) -> void:
 	color = c
 
 
+func _exit_tree() -> void:
+	if is_instance_valid(target) and target is Minion and not visual_only:
+		target.incoming_attacks.erase(self)
+
+
 func _ready() -> void:
+	if not visual_only and target is Minion:
+		target.incoming_attacks.append(self)
 	# Presentation only: tells the HUD and audio an enemy tower is shooting
 	# the local player (online too, where this is a visual_only copy).
 	if source is Tower and target != null and target == Game.player:
@@ -186,7 +195,7 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
-	if d <= step + 0.1:
+	if d <= step + HIT_MARGIN:
 		if target is RelayBeast and not target.targetable:
 			queue_free()
 			return

@@ -9,6 +9,8 @@ extends Unit
 ## meters, and always walks toward a point on the lane just ahead of where it
 ## stands, so after a fight or a knockback it heads straight back to the lane.
 
+## Released basic attacks used to predict last-hit timing.
+var incoming_attacks: Array[Projectile] = []
 var kind := "melee"
 var lane_dir := 1.0
 var lane_z := 0.0
