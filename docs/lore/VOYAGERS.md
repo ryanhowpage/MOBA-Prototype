@@ -148,7 +148,7 @@ She thinks of a crew as a chord: separate notes that sound right only when they 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Base Camp (with Bivouac); Beacon (with Summit); Ground Support (with Rover); Mission Control (with Astronaut); On The Count (with Epoch); Station Link (with Lagrange) |
+| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Base Camp (with Bivouac); Beacon (with Summit); Ground Support (with Q.U.I.N.N.); Mission Control (with Astronaut); On The Count (with Epoch); Station Link (with Lagrange) |
 
 **In-game lore:** The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name.
 
@@ -156,7 +156,7 @@ Capcom ran the supply desk at Home's mission control for twelve years, talking p
 
 Capcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking.
 
-**Ties:** The voice in Astronaut's ear; talks Rover through the field; knows the gate's limit.
+**Ties:** The voice in Astronaut's ear; talks Q.U.I.N.N. through the field; knows the gate's limit.
 
 ## Chorus, Comms-array AI
 
@@ -302,15 +302,15 @@ Soldiers call him the Drone Druid. He calls the minions his garden, and he does 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Dry Dock Repairs (with Rover); Foundry Yard (with Crucible); Patch Kit (with Bivouac) |
+| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Dry Dock Repairs (with Q.U.I.N.N.); Foundry Yard (with Crucible); Patch Kit (with Bivouac) |
 
 **In-game lore:** A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them.
 
 Drydock was the repair rig of Kestrel's shipyard: a gantry, a tow clamp and a rivet gun, bolted to the berth for thirty years. When the war emptied the yard, the shipyard fell silent, and one day Drydock pulled its feet out of the deck and walked off its berth to find the ships instead.
 
-It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Rover, a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.
+It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Q.U.I.N.N., a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.
 
-**Ties:** Keeps Rover rolling; works the yard beside Crucible.
+**Ties:** Keeps Q.U.I.N.N. rolling; works the yard beside Crucible.
 
 ## Equinox, Balance-sworn duelist
 
@@ -750,17 +750,17 @@ Roche learned to catch it mid-fight, pulling the energy out of an enemy's repair
 
 **Ties:** Story owner to check against canon (draft from the Roche v3 design).
 
-## Rover, Home's first explorer
+## Q.U.I.N.N., Home's first explorer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
 | Tank | Home | Home's surface program, then the Prime Gate in Year 42 | Dry Dock Repairs (with Drydock); Ground Support (with Capcom) |
 
-**In-game lore:** Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving.
+**In-game lore:** Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator) was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving.
 
-Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Rover first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.
+Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator) was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Q.U.I.N.N. first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.
 
-When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Rover is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.
+When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Q.U.I.N.N. is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.
 
 **Ties:** Capcom talks it through the field; Drydock keeps it rolling.
 

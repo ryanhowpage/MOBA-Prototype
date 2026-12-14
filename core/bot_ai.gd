@@ -2772,7 +2772,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 					if _in_enemy_tower_range(dest, 0.0):
 						continue
 					return champ.begin_charge(k, aim, a.charge_time * frac)
-				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
+				# Charge into an enemy Voyager (Q.U.I.N.N.'s Ram, Accretor's Roll) when
 				# healthy and not outnumbered; a hurt bot uses it to peel instead
 				# when the enemy is on top of it.
 				if enemy.is_champion and dist <= a.cast_range + enemy.radius and dist > 1.2 and hp_ratio > 0.45 \
