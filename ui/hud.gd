@@ -593,7 +593,9 @@ func _fit_shop() -> void:
 		# The drag handle can go taller than the default, down to the item bar.
 		height = clampf(_shop_height, ShopPanel.MIN_HEIGHT, maxf(room, ShopPanel.MIN_HEIGHT))
 	_shop.custom_minimum_size.y = height
-	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - ShopPanel.width_for(cols), top, -16, top + height)
+	# Never narrower than the panel's own minimum, so its right edge stays on screen.
+	var width := maxf(ShopPanel.width_for(cols), _shop.get_combined_minimum_size().x)
+	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, top + height)
 	_shop.pivot_offset = Vector2(_shop.size.x, 0)
 	_shop.scale = Vector2.ONE * (minf(1.0, room / _shop.size.y) if room > 0.0 else 1.0)
 	var grid := InventoryBar.GRID_SIZE

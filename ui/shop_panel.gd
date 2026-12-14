@@ -105,7 +105,8 @@ const PREVIEW_STATS := [
 ## Drag handles: how close to the left or bottom edge a press starts a resize.
 const GRIP := 9.0
 ## Narrowest and widest catalog, in tile columns, when resizing by dragging.
-const MIN_COLUMNS := 1
+## 2, not 1: the filter row and the Offense chips need about 850 px.
+const MIN_COLUMNS := 2
 const MAX_COLUMNS := 4
 ## The shortest the player can drag the shop.
 const MIN_HEIGHT := 360.0
@@ -1151,6 +1152,7 @@ func preview_lines(it: ItemData) -> Array:
 	var out: Array = []
 	if change.is_empty():
 		return out
+	var pct := _stat_point_pct()
 	for row in PREVIEW_STATS:
 		var field: String = row[0]
 		var now = champ.get(field)
@@ -1163,17 +1165,23 @@ func preview_lines(it: ItemData) -> Array:
 				var add: float = change.get("attack_speed_pct", 0.0)
 				if add == 0.0 or champ.data == null:
 					continue
-				after = minf(Champion.MAX_ATTACK_SPEED, before + champ.data.attack_speed * add)
+				var gain: float = champ.data.attack_speed * add
+				if champ.get("zerus") != null and champ.get("zerus_form") == "condensed":
+					gain *= 1.0 + champ.data.form_attack_speed_pct
+				after = minf(Champion.MAX_ATTACK_SPEED, before + gain)
 			"max_hp":
 				var add_hp: float = change.get("max_hp", 0.0)
 				var add_pct: float = change.get("max_hp_pct", 0.0)
 				if add_hp == 0.0 and add_pct == 0.0:
 					continue
-				after = (before + add_hp) * (1.0 + add_pct)
+				# Health is (flat) * (1 + stat-point % + item max health %).
+				var mult := 1.0 + float(pct.get("max_hp", 0.0)) + float(champ.inventory.stat_totals().get("max_hp_pct", 0.0))
+				after = (before / maxf(mult, 0.01) + add_hp) * (mult + add_pct)
 			_:
 				if not change.has(field):
 					continue
-				after = before + float(change[field])
+				# Stat-point % bonuses scale these totals (Champion.recalculate_stats).
+				after = before + float(change[field]) * (1.0 + float(pct.get(field, 0.0)))
 				match field:
 					"armor_pen": after = minf(after, Champion.MAX_ARMOR_PEN)
 					"energy_pen": after = minf(after, Champion.MAX_ENERGY_PEN)
@@ -1182,6 +1190,23 @@ func preview_lines(it: ItemData) -> Array:
 			continue
 		out.append("%s %s \u2192 %s" % [row[1], _fmt(before, row[2]), _fmt(after, row[2])])
 	return out
+
+
+## The champion's stat-point percent bonuses {field: share}, as
+## Champion.recalculate_stats adds them up.
+func _stat_point_pct() -> Dictionary:
+	var pct := {}
+	var picks = champ.get("stat_point_picks")
+	if picks == null:
+		return pct
+	var rules := StatPointRules.get_rules()
+	for id in picks:
+		var opt := rules.find(id)
+		if opt == null:
+			continue
+		for k in opt.stats_pct:
+			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * float(picks[id])
+	return pct
 
 
 static func _fmt(v: float, kind: String) -> String:

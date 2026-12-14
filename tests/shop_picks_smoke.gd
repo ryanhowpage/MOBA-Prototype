@@ -221,7 +221,7 @@ func _run() -> void:
 	var gold_before: int = me.gold
 	sell.pressed.emit()
 	await _frames(2)
-	_check(me.inventory.get_slot(slot) == null and me.gold == gold_before + Shop.sell_price(comp), "the hover Sell button sold it")
+	_check(me.inventory.get_slot(slot) == null and me.gold >= gold_before + Shop.sell_price(comp), "the hover Sell button sold it (passive gold may tick too)")
 	_check(shop._undo.text == "Undo Sell %s" % comp.display_name, "Undo names the sale: %s" % shop._undo.text)
 	shop.hide()
 	await _frames(3)
@@ -271,6 +271,21 @@ func _run() -> void:
 		_check(tile.tooltip_text.contains("After buying:"), "hovering a tile adds the preview to its tooltip")
 		await _shot("5_stat_preview.png")
 		_check(shop.preview_lines(part).is_empty() == false, "an unowned part still previews")
+	# Health with an item max health % already held: preview matches the real buy.
+	var frame := Shop.get_item("colossus_frame")
+	var ruby := Shop.get_item("ruby_shard")
+	if frame != null and ruby != null:
+		_clear(me)
+		me.gold = 9000
+		me.order_buy(frame.id)
+		await _frames(2)
+		var row := ""
+		for l in shop.preview_lines(ruby):
+			if l.begins_with("Health "):
+				row = l
+		me.order_buy(ruby.id)
+		await _frames(2)
+		_check(row.ends_with("→ %d" % roundi(me.max_hp)), "health preview with max health %% held matches the buy (%s, real %d)" % [row, roundi(me.max_hp)])
 
 	print("\n== 5. Drag to resize")
 	var w3 := shop.size.x
@@ -292,7 +307,13 @@ func _run() -> void:
 	await _frames(1)
 	_mouse_button(left_mid + Vector2(ShopPanel.TILE_SIZE.x, 0), false)
 	await _frames(3)
-	_check(shop._columns == cols0 - 1 and shop.size.x < w3, "dragging the left edge right drops a column (%d -> %d, %d px)" % [cols0, shop._columns, shop.size.x])
+	var want_cols := maxi(cols0 - 1, ShopPanel.MIN_COLUMNS)
+	if want_cols < cols0:
+		_check(shop._columns == want_cols and shop.size.x < w3, "dragging the left edge right drops a column (%d -> %d, %d px)" % [cols0, shop._columns, shop.size.x])
+	else:
+		_check(shop._columns == cols0, "the shop never drops below %d columns" % ShopPanel.MIN_COLUMNS)
+	var view_w := get_viewport().get_visible_rect().size.x
+	_check(shop.get_global_rect().end.x <= view_w - 8.0, "the shop's right edge stays on screen (%d of %d)" % [shop.get_global_rect().end.x, view_w])
 	var bottom := shop.get_global_rect().position + Vector2(shop.size.x / 2.0, shop.size.y - 3) * shop.scale.x
 	_mouse_button(bottom, true)
 	await _frames(1)
@@ -303,12 +324,12 @@ func _run() -> void:
 	_check(shop.size.y < h0 - 20, "dragging the bottom edge up makes it shorter (%d -> %d)" % [h0, shop.size.y])
 	var saved := ConfigFile.new()
 	saved.load(Hud.HUD_CONFIG)
-	_check(int(saved.get_value("shop", "columns", 0)) == cols0 - 1, "the size is saved")
+	_check(int(saved.get_value("shop", "columns", 0)) == want_cols, "the size is saved")
 	await _shot("6_resized.png")
 	hud._shop_cols = 0
 	hud._shop_height = 0.0
 	hud._load_shop_size()
-	_check(hud._shop_cols == cols0 - 1, "a new match loads the saved size")
+	_check(hud._shop_cols == want_cols, "a new match loads the saved size")
 	hud.reset_shop_size()
 	await _frames(3)
 	_check(shop._columns == cols0 and is_equal_approx(shop.size.x, w3), "reset gives the default size back")
