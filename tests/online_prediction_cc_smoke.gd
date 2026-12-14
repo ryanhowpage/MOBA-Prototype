@@ -11,6 +11,7 @@ var failures := 0
 
 class RecordingServer extends DedicatedServer:
 	var aimed_at := 0
+	var last_charge_request := 0
 
 	func round_trip_ms() -> float:
 		return 50.0
@@ -24,8 +25,8 @@ class RecordingServer extends DedicatedServer:
 	func send_recall() -> void:
 		pass
 
-	func send_cast(_key: String, _point: Vector3, _shift_request := 0) -> void:
-		pass
+	func send_cast(_key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
+		last_charge_request = charge_request
 
 	func send_attack(target_id: int) -> void:
 		aimed_at = target_id
@@ -35,6 +36,32 @@ func check(ok: bool, label: String) -> void:
 	print(("PASS " if ok else "FAIL ") + label)
 	if not ok:
 		failures += 1
+
+
+func _test_charge_snapshots(client: ClientWorld, server: RecordingServer) -> void:
+	var photon := NetChampion.new()
+	photon.apply_data(load("res://data/photon.tres"), Game.TEAM_BLUE)
+	photon.puppet = true
+	add_child(photon)
+	photon.net = server
+	client.player = photon
+	photon.ranks.Q = 1
+	photon.charges.Q = 2
+	var before := server._private_state(photon)
+	check(photon.cast("Q", Vector3.RIGHT), "Photon predicts the first charge")
+	var first_ack := server.last_charge_request
+	var after_first := server._private_state(photon)
+	after_first.charge_ack = first_ack
+	check(photon.cast("Q", Vector3.RIGHT), "Photon predicts the last charge")
+	client._apply_private(before)
+	check(not photon.can_cast("Q") and photon.cooldowns.Q > 0.0, "a pre-cast snapshot cannot restore the charges or stop recharge")
+	client._apply_private(after_first)
+	check(not photon.can_cast("Q"), "acknowledging only the first cast preserves the second spend")
+	# A refusal acknowledges the request too and restores the real count.
+	after_first.charge_ack = server.last_charge_request
+	client._apply_private(after_first)
+	check(photon.charges_ready("Q") == 1 and photon.can_cast("Q"), "the server can reject a predicted spend")
+	photon.free()
 
 
 func _ready() -> void:
@@ -87,6 +114,7 @@ func _ready() -> void:
 	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
 	me.position = origin
 	creep.free()
+	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()
 

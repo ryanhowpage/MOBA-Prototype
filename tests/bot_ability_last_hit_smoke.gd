@@ -81,6 +81,17 @@ func _run() -> void:
 	ally._windup_left = 0.01
 	check(not bot._try_ability_last_hit(), "do not fire if an allied swing kills the caster before Q arrives")
 	ally.attack_target = null
+	var caster := Minion.new()
+	caster.configure("caster", c.team)
+	Game.world.add_child(caster)
+	caster.process_mode = Node.PROCESS_MODE_DISABLED
+	caster.global_position = m.global_position + Vector3.RIGHT * 0.5
+	caster._release_attack(m)
+	check(m.incoming_attacks.size() == 1, "a released basic attack is tracked by its target")
+	check(not bot._try_ability_last_hit(), "a lethal allied bolt already in flight saves the bot's spell")
+	for shot in m.incoming_attacks.duplicate():
+		shot.free()
+	check(m.incoming_attacks.is_empty(), "removed bolts no longer affect the predicted health")
 	m.global_position = Vector3.RIGHT
 	c._attack_cooldown = 0.0
 	check(not bot._try_ability_last_hit(), "a ready basic attack takes priority")

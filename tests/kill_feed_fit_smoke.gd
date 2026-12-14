@@ -31,6 +31,9 @@ func _start() -> void:
 	setup.mode = old_mode
 	get_tree().root.size = old_size
 	print("\n== Title Case")
+	_check(CaptureReactor.open_notice() == "The Reactor Is Online at the Center: Hold Its Ring Alone to Capture It", "Reactor opening uses Title Case")
+	_check(TeamSystems.drone_wave_notice(2) == "Salvage Drones Have Spawned in the River", "two-team drone notice")
+	_check(TeamSystems.drone_wave_notice(3) == "Salvage Drones Have Spawned in the Next Pocket", "three-team drone notice")
 	for pair in [["%s killed %s", "%s Killed %s"], ["%s tower destroyed by %s", "%s Tower Destroyed by %s"],
 			["Nobody killed the Leviathan", "Nobody Killed the Leviathan"],
 			["%s killed the Leviathan (+%d gold)", "%s Killed the Leviathan (+%d Gold)"],

@@ -224,14 +224,14 @@ func status_text() -> String:
 
 ## Feed line shortly before it opens.
 static func soon_notice(r: ReactorRules) -> String:
-	return "The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)]
+	return KillFeed.title_case("The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)])
 
 
 ## Feed line when it opens.
 static func open_notice(r: ReactorRules = null) -> String:
 	var name := r.display_name if r != null else "Reactor"
 	var where := r.where if r != null else "at the center"
-	return "The %s is online %s: hold its ring alone to capture it" % [name, where]
+	return KillFeed.title_case("The %s is online %s: hold its ring alone to capture it" % [name, where])
 
 
 ## Feed line when `t` captures it.

@@ -126,6 +126,25 @@ func _ready() -> void:
 		var well := client.get_child(-1) as FieldEffect
 		check(ring.follow_unit == (puppet if seen else null) and well.caster == (puppet if seen else null), "area and field bind only a seen puppet (seen=%s)" % seen)
 		check(well.ability.follow_caster == seen, "unseen field keeps the packet position")
+	var strike := {"k": "dstrike", "sid": 9, "team": 1, "unit": true, "dst": 42, "x": 0, "z": 0, "dl": 0.1}
+	var tracker := {"sent": {}}
+	var effects := [{"tracker": tracker, "team": 1, "fx": strike}]
+	client._on_effects(net._effects_for(1, -1, effects))
+	var original: DelayedStrike = client._strikes[9]
+	tracker.revision = 1
+	strike.dl = 0.5
+	var update := net._effects_for(1, -1, effects)
+	client._on_effects(update)
+	check(original.time_left() == 0.5, "pending strike gets its new impact time")
+	original._process(0.51)
+	var count := client.get_child_count()
+	client._on_effects(update)
+	check(client.get_child_count() == count, "a late retime cannot replay a landed strike")
+	original.free()
+	client._on_effects(update)
+	check(client.get_child_count() == count - 1, "a late retime cannot respawn an expired visual")
+	client._on_effects(net._effects_for(2, -1, effects))
+	check(is_instance_valid(client._strikes[9]), "a newly seeing peer still receives the strike")
 	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)

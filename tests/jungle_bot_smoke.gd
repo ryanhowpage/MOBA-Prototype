@@ -210,6 +210,29 @@ func _run() -> void:
 	for j in junglers:
 		ganks += 1 if j._next_gank_at > 0.0 else 0
 	print("INFO  jungle bots that ganked at least once: %d" % ganks)
+	_check_camp_utility(load("res://data/magnetar.tres"), "E")
+	_check_camp_utility(load("res://data/rover.tres"), "W")
+
+
+func _check_camp_utility(data: ChampionData, key: String) -> void:
+	var c := Champion.new()
+	c.apply_data(data, Game.TEAM_BLUE)
+	Game.world.add_child(c)
+	c.order_level_ability(key)
+	var monster := Monster.new()
+	monster.configure(load("res://data/map/minor_camp.tres"), false)
+	Game.world.add_child(monster)
+	monster.global_position = c.global_position + Vector3.RIGHT
+	var brain := JungleAI.new()
+	brain.champ = c
+	var ability: AbilityData = c.abilities[key]
+	var mana_before := c.mana
+	_check(c.can_cast(key) and brain._wave_in_range(ability, monster, 1.0), "%s is ready and the monster is in range" % ability.display_name)
+	var cast := brain._cast_on_monster(monster)
+	_check(not cast and c.mana == mana_before and c.cooldowns[key] == 0.0, "%s stays ready after the jungle bot considers a camp" % ability.display_name)
+	brain.free()
+	monster.free()
+	c.free()
 
 
 func _on_fx(kind: String, unit, _pos, info: Dictionary) -> void:

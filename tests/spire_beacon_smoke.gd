@@ -102,7 +102,7 @@ func _spire() -> void:
 	_run_for(b, 0.5)
 	_check(b.state == "ready", "it opens at %d:%02d" % [int(r.open_seconds) / 60, int(r.open_seconds) % 60])
 	_check(_fx.any(func(e): return e[0] == "reactor_open" and e[1].get("sound") == "beacon_open"), "with its own open sound")
-	_check(CaptureReactor.open_notice(r).contains("Spire Beacon") and CaptureReactor.open_notice(r).contains("mid-lane"), "and its own feed line")
+	_check(CaptureReactor.open_notice(r).contains("Spire Beacon") and CaptureReactor.open_notice(r).contains("Mid-lane"), "and its own feed line")
 	var plan := BotTeamPlan.for_team(Game.TEAM_RED)
 	plan._next_update = -INF
 	plan.update([])
@@ -179,4 +179,4 @@ func _other_maps() -> void:
 	await _load_match(MatchSetup.Mode.THREE_TEAMS, 3)
 	var r := Game.reactor()
 	_check(r != null and r.rules.display_name == "Reactor" and r.rules.look == "reactor", "The Delta keeps its Reactor")
-	_check(r != null and CaptureReactor.open_notice(r.rules) == "The Reactor is online at the center: hold its ring alone to capture it", "with the same feed line")
+	_check(r != null and CaptureReactor.open_notice(r.rules) == "The Reactor Is Online at the Center: Hold Its Ring Alone to Capture It", "with the same feed line")
