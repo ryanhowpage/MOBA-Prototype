@@ -79,7 +79,7 @@
    "a": "Astronaut",
    "b": "Q.U.I.N.N.",
    "template": "rescue",
-   "trigger": "Astronaut drops below the health threshold within range of Q.U.I.N.N..",
+   "trigger": "Astronaut drops below the health threshold within range of Q.U.I.N.N.",
    "effect": "Q.U.I.N.N. gains move speed, and its next Winch Line in the window can hook Astronaut, dragging him to Q.U.I.N.N. with a shield.",
    "nums": [
     [
@@ -91,7 +91,7 @@
      14
     ],
     [
-     "Q.U.I.N.N. move speed (%)",
+     "Companion move speed (%)",
      40
     ],
     [
@@ -151,7 +151,7 @@
    "a": "Capcom",
    "b": "Q.U.I.N.N.",
    "template": "callout",
-   "trigger": "Capcom's Drop Crate lands on Q.U.I.N.N..",
+   "trigger": "Capcom's Drop Crate lands on Q.U.I.N.N.",
    "effect": "Q.U.I.N.N.'s next Dozer Push in the window charges farther and can't be stopped by crowd control.",
    "nums": [
     [
