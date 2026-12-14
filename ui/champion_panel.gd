@@ -176,7 +176,7 @@ func _level_tooltip() -> String:
 		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
 	else:
 		lines.append("Level %d (max)" % champ.level)
-	lines.append(champ.data.display_name + " Â· " + champ.data.class_and_style())
+	lines.append(champ.data.display_name + " · " + champ.data.class_and_style())
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
@@ -524,7 +524,7 @@ func _draw_bars(font: Font) -> void:
 		w = SURGE_RECT.position.x - x0 - 4
 		var left := maxf(0.0, champ.breach_surge_ends[0] - Game.match_time)
 		var baseline := SURGE_RECT.get_center().y + (font.get_ascent(11) - font.get_descent(11)) * 0.5
-		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge Ã—%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge ×%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
 	var hp_r := Rect2(x0, 82, w, 18)
 	draw_rect(hp_r, COL_HP_BACK)
