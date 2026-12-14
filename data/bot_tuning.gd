@@ -130,6 +130,12 @@ static var _by_team := {}
 ## kills). It walks up to `last_hit_walk` meters beyond its reach for one.
 @export var last_hit_lookahead := true
 @export var last_hit_walk := 4.0
+## Basic damage casts for otherwise missed last hits. Mana is a fraction
+## of maximum, cooldown and minimum spacing are in seconds.
+@export var ability_last_hits := true
+@export var ability_last_hit_max_cd := 10.0
+@export var ability_last_hit_mana := 0.5
+@export var ability_last_hit_gap := 4.0
 ## Behind its wave it holds this far back from its front minion: its attack
 ## range less `hold_reach_margin`, between `hold_back_min` and 2.5 m, so
 ## melee Voyagers stand close enough to reach the enemy minions.

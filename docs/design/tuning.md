@@ -2,6 +2,12 @@
 
 _Where balance numbers live and how to change them. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Evaluating lane bots
+
+The [lane evaluator](../../tools/rl/README.md#evaluate-a-format-2-export) compares an exported policy against the rule bot and a copy of itself using Payload and Rivet on both sides. It runs separately from training and normal matches.
+
+Use `eval.md` to compare the same Voyager across sides and opponents. Check the game count before interpreting the timed results. Games that end early appear in the terminal table only. The intervals describe how often the policy had a strict advantage across seeds. Ties do not count as leads, and fewer deaths are better. Use `eval.json` to inspect individual games and the policy hash.
+
 ## Tuning
 
 Everything balance-related lives in data, not code:
@@ -18,5 +24,11 @@ Everything balance-related lives in data, not code:
 - `entities/minion.gd` (`configure`): minion stats.
 - `entities/tower.gd` (`configure`): tower stats.
 - `core/main.gd`: wave timing. `core/bot_ai.gd`: `miss_last_hit_chance` makes the bot easier or harder.
+
+### Bot last hits
+
+In `data/bot_tuning.tres`, `ability_last_hits` is on by default. Bots consider damaging skillshots, areas and fields with a cooldown of at most 10 seconds (`ability_last_hit_max_cd`). They wait at least 4 seconds between these casts (`ability_last_hit_gap`). Before casting they need at least 50% mana (`ability_last_hit_mana`), and afterwards they must still have enough for every learned basic ability, including those on cooldown.
+
+### Match setup
 
 To swap who you play, put a different Voyager first in `blue_team` in `data/match_setup.tres`. To make the fog lighter or darker, change `fog_alpha` in `core/fog_overlay.gd`.
