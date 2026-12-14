@@ -76,6 +76,8 @@ const MIX := {
 	"cannon_shot": [-10.0, 0.08, 4],
 	"tower_shot_ramp": [-5.0, 0.03, 3], "tower_shot_max": [-4.0, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
+	# Lore bond stings (visuals/bond_fx.gd), one row for all 8 templates.
+	"bond": [-4.0, 0.03, 4],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
