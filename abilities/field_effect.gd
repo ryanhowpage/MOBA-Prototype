@@ -58,6 +58,8 @@ func _tick() -> void:
 	if visual_only:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	if ability.display_name == "Spore Cloud" and is_instance_valid(src):
+		LoreBondsC.garden(self)
 	if ability.ally_heal_max_hp_pct > 0.0:
 		# Mender Pylon: allies inside regenerate a share of max health.
 		for u in Game.units:

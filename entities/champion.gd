@@ -2925,6 +2925,8 @@ func hidden_in_peak_drop() -> bool:
 
 
 func _tick_long_jump(delta: float) -> void:
+	if LoreBondsC.riding(self):
+		return
 	jump_time = maxf(0.0, jump_time - delta)
 	if jump_time > 0.0:
 		return
@@ -2932,11 +2934,10 @@ func _tick_long_jump(delta: float) -> void:
 	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	# A long jump comes down from the air: it lands past a Blast Wall at any
 	# range (only short blinks stop at one).
-	super.teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
-	reset_model_motion()
-	_last_pos = global_position
+	land_long_jump_at(jump_dest)
 	stasis_time = 0.0
 	targetable = true
+	LoreBondsC.land_ride(self)
 	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
@@ -2949,12 +2950,19 @@ func _tick_long_jump(delta: float) -> void:
 		DrogueKit.drop_landed(self)
 
 
+func land_long_jump_at(dest: Vector3) -> void:
+	super.teleport_to(Vector3(dest.x, global_position.y, dest.z))
+	reset_model_motion()
+	_last_pos = global_position
+
+
 ## Remembers that this champion just dashed or blinked, and tells enemy
 ## champions near it (passive trigger "enemy_dash").
 func note_dash() -> void:
 	last_dash_at = Game.match_time
 	if puppet:
 		return
+	LoreBondsC.note_dash(self)
 	_roadmap_dash()
 	for u in Game.enemies_of(team):
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
@@ -4092,6 +4100,10 @@ func _on_death(killer) -> void:
 	flare_time = 0.0
 	jump_time = 0.0
 	_jump_ability = null
+	if has_meta("ride_pilot"):
+		remove_meta("ride_pilot")
+	if has_meta("ride_passenger"):
+		remove_meta("ride_passenger")
 	taunt_time = 0.0
 	parry_time = 0.0
 	StackMarks.clear(self)

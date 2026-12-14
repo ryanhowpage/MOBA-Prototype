@@ -65,6 +65,7 @@ func _ready() -> void:
 	Game.synergies = self
 	add_child(LoreBondsB.new())
 	add_child(preload("res://core/lore_bonds_a.gd").new())
+	add_child(LoreBondsC.new())
 	rebuild()
 
 

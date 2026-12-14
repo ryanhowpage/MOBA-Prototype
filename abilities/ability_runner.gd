@@ -772,6 +772,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dist = a.cast_range
 				caster.face_point(origin + dir)
 				dest = Game.clamp_near(origin, origin + ddir * dist)
+			if a.display_name == "Slipstream":
+				dest = LoreBondsC.follow(caster, dest)
 			var arrive := Callable()
 			if a.trail_duration > 0.0:
 				arrive = func(): AbilityRunner.lay_trail(caster, origin, a)
@@ -857,8 +859,13 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var amount := scaled_damage(caster, a)
 			if a.heal_per_dead_ally > 0.0:
 				amount *= 1.0 + a.heal_per_dead_ally * dead_allies(caster)
-			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+			var main_target = ally_target(caster, point, a.cast_range)
+			var recipients := ally_recipients(caster, main_target, a)
+			amount = LoreBondsC.heal_cast(caster, a, main_target, recipients, amount)
+			for u in recipients:
 				var given: float = ally_amount(caster, u, amount)
+				if a.display_name == "Patch Note":
+					given = LoreBondsC.patch_note(caster, u, given)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
 					u.apply_heal_over_time(given, a.duration, caster)
 				else:
@@ -907,6 +914,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(field)
 			field.global_position = target
 		"haste":
+			if a.display_name == "Heat Fade":
+				LoreBondsC.hidden_swarm(caster, point)
 			var t = caster
 			if a.cast_range > 0.0:
 				t = ally_target(caster, point, a.cast_range)
@@ -930,6 +939,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.lifesteal_buff_pct > 0.0 and caster.has_method("apply_lifesteal_buff"):
 				caster.apply_lifesteal_buff(a.lifesteal_buff_pct, a.duration, a.end_hp_cost_pct)
 		"global_sight_cap":
+			if a.display_name == "Nightfall":
+				LoreBondsC.nightfall(caster, a.sight_cap_duration)
 			for e in Game.enemies_of(caster.team):
 				if is_instance_valid(e) and e.alive and e.is_champion:
 					e.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
@@ -1321,7 +1332,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
-			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
+			var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
 			var bdir := dir
 			if a.backward:
 				# Recoil: always the full distance, away from the cursor.
@@ -1333,6 +1344,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
 			caster._last_pos = caster.global_position
 			caster.move_target = null
+			if a.display_name == "Blink":
+				LoreBondsC.blink_landed(caster)
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
 			if a.blink_land_hit:
 				var nearest = null

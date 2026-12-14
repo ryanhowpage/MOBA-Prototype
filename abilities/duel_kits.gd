@@ -63,6 +63,7 @@ static func execute(caster, a: AbilityData, point: Vector3, dir: Vector3) -> voi
 			Game.world.add_child(zone)
 			zone.global_position = Vector3(dest.x, 0.0, dest.z)
 			caster.start_long_jump(dest, a.delay, a)
+			LoreBondsC.start_ride(caster, a.delay)
 
 
 ## Whether `a` has something to land on (orbit_lock and even_scales need an

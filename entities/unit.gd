@@ -115,7 +115,12 @@ var prerequisite = null
 var prerequisite_any := false
 
 # Shields and empowered attacks
-var shield := 0.0
+## The unspent part of a rescue shield survives the expiry of a timed shield.
+var rescue_shield := 0.0
+var shield := 0.0:
+	set(value):
+		shield = value
+		rescue_shield = minf(rescue_shield, shield)
 var shield_time := 0.0
 var bonus_next_attack := 0.0
 ## Extra damage on the empowered attack, as a share of the target's missing health.
@@ -468,8 +473,8 @@ func _tick_status(delta: float) -> bool:
 	if shield_time > 0.0:
 		shield_time -= delta
 		if shield_time <= 0.0:
-			var left := shield
-			shield = 0.0
+			var left := shield - rescue_shield
+			shield = rescue_shield
 			_on_shield_expired(left)
 	if slow_time > 0.0:
 		_tick_slows(delta)
@@ -783,6 +788,8 @@ func _tick_burn(delta: float) -> void:
 
 
 func _modified_damage(amount: float, src) -> float:
+	if has_meta("one_sky_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "one_sky"):
+		amount *= 1.0 + float(get_meta("one_sky_pct")) / 100.0
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
