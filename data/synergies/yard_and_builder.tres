@@ -8,7 +8,7 @@
 script = ExtResource("1_syn")
 bond_id = "yard_and_builder"
 display_name = "Yard and Builder"
-description = "The yard and the builder. Truss's turrets and walls stand inside Drydock's Dry Dock ring. They repair over time and take less damage."
+description = "The yard and the builder. Truss's turrets stand inside Drydock's Dry Dock ring. They repair over time and take less damage."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "relay"

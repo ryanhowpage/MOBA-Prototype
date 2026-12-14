@@ -751,7 +751,7 @@
    "a": "Drydock",
    "b": "Truss",
    "template": "relay",
-   "trigger": "Truss's turrets and walls stand inside Drydock's Dry Dock ring.",
+   "trigger": "Truss's turrets stand inside Drydock's Dry Dock ring.",
    "effect": "They repair over time and take less damage.",
    "nums": [
     [
