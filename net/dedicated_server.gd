@@ -271,7 +271,7 @@ signal disconnected
 ## 115: private relic state includes timed bonuses, including fields from allies.
 ## 116: referees can request a recording chunk during a tournament match.
 ## 117: private state carries "undo_label" (what the shop's Undo reverts).
-const PROTOCOL_VERSION := 117
+const PROTOCOL_VERSION := 118
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -3325,7 +3325,7 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "ruin_recapture" or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
+		if ev.e in ["bond", "ruin_recapture"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")

@@ -2070,6 +2070,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
+	if is_instance_valid(Game.synergies):
+		Game.synergies.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position

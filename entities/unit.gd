@@ -25,7 +25,11 @@ var unit_name := "Unit"
 
 # Stats
 var max_hp := 100.0
-var hp := 100.0
+var hp := 100.0:
+	set(value):
+		hp = value
+		if is_champion and is_instance_valid(Game.synergies):
+			Game.synergies.on_health_changed(self)
 var armor := 0.0
 var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
 var energy_resist := 0.0         ## Reduces energy damage the way armor reduces kinetic.
@@ -875,6 +879,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
+	if reported > 0.0 and is_instance_valid(Game.synergies):
+		Game.synergies.on_damage_dealt(src, self, reported)
 	hp -= dmg
 	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
