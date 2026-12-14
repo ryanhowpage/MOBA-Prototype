@@ -50,11 +50,14 @@ func run() -> void:
 	var target = _voyager("Roche")
 	var kessler = _voyager("Kessler")
 	check(syn.find_bond(astro, "wayfinder_crew").members.size() == 3, "three form a squad")
+	check(syn.find_bond(astro, "wayfinder_crew").members.all(func(c): return c.bond_badges & Champion.SQUAD_BADGE), "every squad member has its badge")
 	check(events.any(func(e): return e.bond == "wayfinder_crew"), "squad announces formation")
 	check(Synergies.bonds_for([astro.data, rover.data]).all(func(s): return s.trigger != "squad"), "two cannot form squad")
 	check(syn.find_bond(target, "same_wrecks").is_empty(), "allied rivals cannot form")
 	kessler.team = astro.team
 	syn.rebuild()
+	check((target.bond_badges & kessler.bond_badges & Champion.RIVAL_BADGE) != 0, "both rivals have their badge")
+	check(Synergies.bonds_for([target.data], [kessler.data]).any(func(s): return s.bond_id == "same_wrecks"), "draft shows a locked enemy rivalry")
 	var before: int = kessler.gold
 	syn.on_takedown(target, kessler, [])
 	check(kessler.gold == before + 40 and _last().bond == "same_wrecks", "cross-team rival takedown rewards winner")

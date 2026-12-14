@@ -1324,6 +1324,7 @@ func _apply_roster(rows: Array) -> void:
 			c.bounty = r[13]
 		if r.size() > 14:
 			c.player_name = str(r[14])
+		c.bond_badges = int(r[15]) if r.size() > 15 else 0
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.

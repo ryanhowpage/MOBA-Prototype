@@ -45,10 +45,14 @@ static func load_all() -> Array:
 
 
 ## The bonds formed by `champs` (ChampionData, one team), as SynergyData.
-static func bonds_for(champs: Array) -> Array:
+static func bonds_for(champs: Array, opponents: Array = []) -> Array:
 	var out := []
 	for s in load_all():
 		if s.trigger == "rival":
+			for ally in champs:
+				if opponents.any(func(enemy): return s.is_pair(ally, enemy)):
+					out.append(s)
+					break
 			continue
 		if s.trigger == "squad":
 			if champs.filter(func(c): return c != null and faction_of(c) == s.faction).size() >= 3:
@@ -78,6 +82,9 @@ func rebuild() -> void:
 	for bond in old:
 		if bond.on:
 			_set_on(bond, false)
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion:
+			u.bond_badges = 0
 	var all := load_all()
 	for t in Game.teams():
 		var team_champs := []
@@ -90,6 +97,8 @@ func rebuild() -> void:
 				if members.size() >= 3:
 					var squad := _pair(s, members[0], members[1], old)
 					squad.members = members
+					for member in members:
+						member.bond_badges |= Champion.SQUAD_BADGE
 					bonds.append(squad)
 					if not squad.get("formed", false):
 						squad.formed = true
@@ -101,6 +110,9 @@ func rebuild() -> void:
 				b = _find(Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team != t and not u.is_queued_for_deletion()), s.champion_b)
 			if a != null and b != null and a != b:
 				bonds.append(_pair(s, a, b, old))
+				if s.trigger == "rival":
+					a.bond_badges |= Champion.RIVAL_BADGE
+					b.bond_badges |= Champion.RIVAL_BADGE
 	for bond in bonds:
 		if bond.data.trigger == "passive" and bond.data.out_of_combat <= 0.0:
 			_set_on(bond, true)

@@ -219,6 +219,11 @@ func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	if not c.alive and c.respawn_left > 0.0:
 		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
 			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 16, Color(1, 1, 1))
+	if c.bond_badges:
+		var symbols: String = c.bond_symbols()
+		var w := font.get_string_size(symbols, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 4
+		draw_rect(Rect2(r.position, Vector2(w, 14)), Color(0, 0, 0, 0.85))
+		draw_string(font, r.position + Vector2(2, 12), symbols, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	# Level badge in the bottom corner.
 	var lv := Rect2(r.end.x - 15, r.end.y - 12, 15, 12)
 	draw_rect(lv, Color(0, 0, 0, 0.8))

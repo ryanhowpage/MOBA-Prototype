@@ -268,6 +268,8 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	var base := y + 22
 	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
+	if c.bond_badges:
+		name_text += " " + c.bond_symbols()
 	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
 	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
 	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
