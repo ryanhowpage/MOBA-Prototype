@@ -363,6 +363,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
 		"bond":
+			LoreBondsA.draw_relay(ev)
 			BondFx.play({"template": ev.template, "unit": ev.get("unit"), "partner": ev.get("src"), "target": ev.get("tgt")})
 			if ev.bond == "kill_count" or ev.template == "rival":
 				var who = ev.get("unit")

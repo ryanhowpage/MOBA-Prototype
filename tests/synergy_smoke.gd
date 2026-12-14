@@ -53,7 +53,7 @@ func run() -> void:
 	astro.hp -= 1
 	check(crossings.count(["fetch", astro, rover]) == 1, "one rescue per downward threshold crossing")
 	var b: Dictionary = syn.find_bond(astro, "fetch")
-	check(syn.fire(b, rover, astro) and not syn.fire(b, rover, astro), "rescue enforces data cooldown")
+	check(b.fires == 1 and is_equal_approx(b.ready_at, Game.match_time + float(b.data.params.cooldown_s)) and not syn.fire(b, rover, astro), "rescue enforces data cooldown")
 	for template in ["setup", "callout", "relay", "crew", "echo"]:
 		var data = Synergies.load_all().filter(func(s): return s.trigger == template)[0]
 		var pair := syn._pair(data, astro, rover, [])

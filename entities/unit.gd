@@ -884,6 +884,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
 	# Report the shield points actually removed and the non-overkill health damage.
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
@@ -950,6 +951,7 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var cut_amount := amount * mult
@@ -960,6 +962,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 		if amount <= 0.0:
 			return
 	var before := shield
+	LoreBondsA.granted_shield(self, source, Unit.pending_source, before, amount, duration, additive)
 	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
@@ -980,6 +983,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive:
 		return 0.0
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:

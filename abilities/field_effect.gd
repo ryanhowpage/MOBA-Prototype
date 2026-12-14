@@ -34,6 +34,7 @@ func setup(c, damage_per_second: float, ab: AbilityData) -> void:
 
 
 func _ready() -> void:
+	LoreBondsA.field_ready(self)
 	if fx_style == "":
 		fx_style = FxCatalog.key_for(caster, ability)
 	if AbilityFx.enabled():

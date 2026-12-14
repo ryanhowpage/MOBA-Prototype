@@ -62,7 +62,7 @@ static func execute(caster, a: AbilityData, point: Vector3, dir: Vector3) -> voi
 			zone.setup(caster, AbilityRunner.scaled_damage(caster, a), a.radius, a.delay, a)
 			Game.world.add_child(zone)
 			zone.global_position = Vector3(dest.x, 0.0, dest.z)
-			caster.start_long_jump(dest, a.delay)
+			caster.start_long_jump(dest, a.delay, a)
 
 
 ## Whether `a` has something to land on (orbit_lock and even_scales need an

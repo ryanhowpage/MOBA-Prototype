@@ -504,6 +504,7 @@ var flare_damage := 0.0
 var flare_tick := 0.0
 ## Parsec Jump: seconds left in the air, and where it lands.
 var jump_time := 0.0
+var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
 ## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
@@ -2714,6 +2715,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 			apply_haste(p.move_speed_pct, 0.0, p.haste_seconds)
 			second_wind_left = p.regen_seconds
 			second_wind_active = true
+			LoreBondsA.second_wind(self)
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
@@ -2908,7 +2910,8 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 ## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
 ## and unable to act; the model flies up instead of showing the stasis
 ## shell), then land at `dest`.
-func start_long_jump(dest: Vector3, seconds: float) -> void:
+func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
+	_jump_ability = ability
 	note_dash()
 	jump_dest = Game.clamp_near(global_position, dest)
 	jump_time = maxf(seconds, 0.05)
@@ -2938,6 +2941,8 @@ func _tick_long_jump(delta: float) -> void:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
+	LoreBondsA.landed(self, _jump_ability)
+	_jump_ability = null
 	if r != null and r.kind == "transfer_orbit":
 		OrbitKit.on_landed(self, r)
 	if drogue_drop_ability != null:
@@ -3510,6 +3515,7 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null) -> void:
 	if not alive or amount <= 0.0:
 		return
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
 		var cut_amount := amount * (1.0 - minf(cut, 1.0))
@@ -4085,6 +4091,7 @@ func _on_death(killer) -> void:
 	lock_target = null
 	flare_time = 0.0
 	jump_time = 0.0
+	_jump_ability = null
 	taunt_time = 0.0
 	parry_time = 0.0
 	StackMarks.clear(self)

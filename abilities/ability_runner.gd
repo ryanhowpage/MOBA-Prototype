@@ -61,6 +61,13 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		base = LoreBondsB.hit_bonus(src, target, a, base)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
+	if a != null and target.alive and not target.in_stasis() and not target.can_parry_hit(src) and target.is_proc_target(true):
+		var follow := LoreBondsA.follow_hit(src, target, a)
+		if not follow.is_empty():
+			base *= 1.0 + float(follow.bonus_damage_pct) / 100.0
+			if follow.has("extra_silence_s"):
+				a = a.duplicate()
+				a.silence_duration += follow.extra_silence_s
 	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
 	var amount := 0.0 if control_leap else damage_against(base, target, a)
 	var kinetic := a != null and a.attack_crit
@@ -142,6 +149,8 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	var gap: float = to.length() - (caster.radius + t.radius + 0.3)
 	var dist := minf(to.length() * clampf(a.pull_share, 0.0, 1.0), gap)
+	if a.display_name == "Lifeline":
+		dist = LoreBondsA.lifeline_pull(caster, t, dist, gap)
 	Game.emit_fx("hooked", t, null, {"ability": a, "source": caster})
 	if dist > 0.05:
 		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0), 1.0, false)
@@ -724,6 +733,7 @@ const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
+	a = LoreBondsA.cast_ability(caster, a, point)
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
 	if a.kind in ALLY_BUFF_KINDS:
@@ -820,6 +830,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
 			if a.prefer_link:
 				main_t = CrewPassives.prefer_link(caster, main_t, a)
+			LoreBondsA.buff_target(caster, main_t, a)
 			var shielded := ally_recipients(caster, main_t, a)
 			shielded.append_array(CrewPassives.broadcast_allies(caster, shielded))
 			for u in shielded:
@@ -858,6 +869,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+			if a.display_name == "Bounce":
+				var beacon = LoreBondsA.beacon_bounce(caster, point, a)
+				if beacon != null:
+					dist = Game.flat_dist(origin, beacon)
+					dir = cast_direction(caster, beacon)
 			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
 				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
@@ -899,6 +915,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				sped = haste_zone(caster, origin, dir, point, a)
 			sped.append_array(CrewPassives.broadcast_allies(caster, sped))
 			for u in sped:
+				LoreBondsA.buff_target(caster, u, a)
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 				_ally_extras(u, a)
 				CrewPassives.on_buff(caster, u, a)
@@ -1147,6 +1164,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dist = maxf(a.cast_range, 1.0)
 			if a.cast_buff_duration > 0.0:
 				caster.add_breach_surge(a)
+			if a.display_name == "Dozer Push":
+				dist = LoreBondsA.ram_distance(caster, dist, a)
 			var ram := RamEffect.new()
 			ram.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(ram)

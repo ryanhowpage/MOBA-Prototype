@@ -117,6 +117,7 @@ func is_landed() -> bool:
 
 func _land() -> void:
 	_landed = true
+	LoreBondsA.crate_landed(self)
 	_next_tick = _time
 	if _body != null:
 		_body.position.y = 0.0
