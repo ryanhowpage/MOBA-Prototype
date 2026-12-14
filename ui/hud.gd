@@ -635,7 +635,9 @@ func _fit_shop() -> void:
 	var width := maxf(ShopPanel.width_for(cols), _shop.get_combined_minimum_size().x)
 	_anchor(_shop, 1.0, 0.0, 1.0, 0.0, -16 - width, top, -16, top + height)
 	_shop.pivot_offset = Vector2(_shop.size.x, 0)
-	_shop.scale = Vector2.ONE * (minf(1.0, room / _shop.size.y) if room > 0.0 else 1.0)
+	var width_scale := maxf(1.0, screen.x - 32.0) / _shop.size.x
+	var height_scale := room / _shop.size.y if room > 0.0 else 1.0
+	_shop.scale = Vector2.ONE * minf(1.0, minf(width_scale, height_scale))
 	var grid := InventoryBar.GRID_SIZE
 	var left := maxf(0.0, screen.x / 2.0 + _items.offset_left)
 	var bar_bottom := minf(_items.offset_top, _panel.offset_top) - 6.0
