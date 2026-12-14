@@ -186,6 +186,7 @@ ONLINE: dict[str, list[dict]] = {
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -197,7 +198,7 @@ SERVER_ONLY = {
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
-EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep", "lore_bonds_online"]
+EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep"]
 
 # Tests that need longer than --timeout (seconds per attempt).
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
