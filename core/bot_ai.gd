@@ -1980,8 +1980,14 @@ func _attack_lands_in(e) -> float:
 ## The health `e` will have left after the hits its side's minions and
 ## towers land on it within `seconds` (each attacker's next swing and the
 ## ones after it, with shot flight time). Can be below zero.
-func _hp_after_allied_hits(e, seconds: float) -> float:
+func _hp_after_allied_hits(e: Minion, seconds: float) -> float:
 	var hp: float = e.hp
+	for shot in e.incoming_attacks:
+		if shot.is_queued_for_deletion() or not is_instance_valid(shot.source) or shot.source.team != champ.team:
+			continue
+		var aim: Vector3 = e.global_position + Vector3.UP
+		if shot.global_position.distance_to(aim) <= shot.speed * seconds + Projectile.HIT_MARGIN:
+			hp -= shot.source.damage_after_resist(shot.damage, e, shot.damage_type)
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u != champ and u.team == champ.team and not u.is_champion and u.attack_target == e):
 			continue

@@ -1091,8 +1091,9 @@ func _apply_private(me: Dictionary) -> void:
 		c.pending_brood_shift = 0
 		DroneDruidKit.shift(c, int(me.druid_brood))
 		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
+	var pending_charges := c.pending_charge_keys(int(me.get("charge_ack", 0)))
 	for k in me.cooldowns:
-		if not awaiting_shift or k not in ["Q", "R"]:
+		if not pending_charges.has(k) and (not awaiting_shift or k not in ["Q", "R"]):
 			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
@@ -1177,7 +1178,11 @@ func _apply_private(me: Dictionary) -> void:
 			restat = true
 		c.forge_bought = int(fg[2])
 		c.forge_offer = fg[3]
-	c.charges = me.get("charges", {}).duplicate()
+	var charges: Dictionary = me.get("charges", {}).duplicate()
+	for key in pending_charges:
+		if c.charges.has(key):
+			charges[key] = c.charges[key]
+	c.charges = charges
 	c._burst_until.clear()
 	c._burst_gap_until.clear()
 	for key in me.get("burst", {}):
@@ -1473,9 +1478,12 @@ func _on_effects(effects: Array) -> void:
 			"dstrike":
 				var sid: int = int(fx.get("sid", 0))
 				var known = _strikes.get(sid) if sid != 0 else null
-				if known != null and is_instance_valid(known) and not known._landed:
-					# Resent after Overwatch cut its delay: land at the new time.
-					known.delay = known._time + float(fx.get("dl", 0.5))
+				if is_instance_valid(known):
+					if not known._landed:
+						known.delay = known._time + float(fx.get("dl", 0.5))
+					continue
+				if fx.get("retime", false):
+					# This peer already received the original and its visual has expired.
 					continue
 				var ds := DelayedStrike.new()
 				ds.team = fx.team
