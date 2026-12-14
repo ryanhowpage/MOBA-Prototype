@@ -1,6 +1,6 @@
 class_name RamEffect
 extends Node
-## A charge that hits what it runs through (AbilityData kind "ram": Rover's
+## A charge that hits what it runs through (AbilityData kind "ram": Q.U.I.N.N.'s
 ## Ram, Accretor's Roll). It rides along with its caster while the caster
 ## dashes: every enemy within the ability's radius of the caster is hit once
 ## (damage and crowd control through AbilityRunner.hit) and knocked

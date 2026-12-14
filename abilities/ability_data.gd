@@ -151,11 +151,11 @@ extends Resource
 ## ram:        charges toward the cursor up to cast_range at `speed`. Every
 ##             enemy within `radius` of the caster's path is hit once (damage,
 ##             crowd control) and knocked `knockback` meters: straight ahead
-##             along the charge, or out to the side with knock_aside (Rover's
+##             along the charge, or out to the side with knock_aside (Q.U.I.N.N.'s
 ##             Ram, Accretor's Roll).
 ## anchor:     after `delay`, roots the caster and every enemy within `radius`
 ##             for `duration` seconds; the caster takes damage_cut_pct less
-##             damage while anchored (Rover's Drill Anchor).
+##             damage while anchored (Q.U.I.N.N.'s Drill Anchor).
 ## gather:     pulls every one of the caster's pickups within cast_range to it
 ##             at `speed`; each piece hits every enemy it passes once for the
 ##             damage (Accretor's Gather), and the caster collects it.

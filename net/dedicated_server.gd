@@ -179,7 +179,7 @@ signal disconnected
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
 ## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
 ##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
-## 49: Capcom, Accretor and Rover: "pick" effects (crates and debris on the
+## 49: Capcom, Accretor and Q.U.I.N.N.: "pick" effects (crates and debris on the
 ##     ground), "pickup" effect events (take / pull), the sight boost ("sb")
 ##     on buffed events, and "crate" in the player's own state.
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's

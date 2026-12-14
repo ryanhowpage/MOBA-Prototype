@@ -74,7 +74,7 @@ BACK = {
 	]),
 "capcom": dict(
 	base="Home's mission control, then the field; crossed through the Prime Gate after Astronaut",
-	ties="The voice in Astronaut's ear; talks Rover through the field; knows the gate's limit.",
+	ties="The voice in Astronaut's ear; talks Q.U.I.N.N. through the field; knows the gate's limit.",
 	story=[
 		"Capcom ran the supply desk at Home's mission control for twelve years, talking probes and rovers through a nebula no one at Home had ever seen. When the gate opened for Astronaut, Capcom was on the channel. When it opened again, Capcom decided the shortest route to the front was to stand on it, tablet in hand, calling drops down by name from the probes still in orbit.",
 		"Capcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking.",
