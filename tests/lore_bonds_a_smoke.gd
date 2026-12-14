@@ -73,11 +73,18 @@ func run() -> void:
 
 
 func _case_trust_your_gut() -> bool:
+	var panel := ChampionPanel.new()
+	panel.champ = b
+	panel.cue_callout("trust_your_gut", b, a)
+	var cue_ok := panel._callout_left == 0.0
+	panel.cue_callout("trust_your_gut", a, b)
+	cue_ok = cue_ok and panel._callout_slot == b.abilities.W.key and panel._callout_left > 0.0
+	panel.free()
 	syn.on_ability_hit(a, foe, a.abilities.Q)
 	var other := champ(load("res://data/cinder.tres"), 1, 9)
 	var wrong := LoreBondsA.follow_hit(b, other, b.abilities.W)
 	AbilityRunner.hit(b, foe, 90.0, b.abilities.W)
-	return wrong.is_empty() and is_equal_approx(foe.silence_time, b.abilities.W.silence_duration + 0.5) and LoreBondsA.follow_hit(b, foe, b.abilities.W).is_empty()
+	return cue_ok and wrong.is_empty() and is_equal_approx(foe.silence_time, b.abilities.W.silence_duration + 0.5) and LoreBondsA.follow_hit(b, foe, b.abilities.W).is_empty()
 
 
 func _case_fetch() -> bool:

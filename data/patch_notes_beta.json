@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
+			"Bond reveals are visible to the triggering team, bots respect Crossfire cooldowns, and Callouts highlight the affected ability. Bond tooltips and guides use the current bond names.",
 			"DEV decision log downloads now require an authenticated HTTPS connection.",
 			"New: Lore Bonds. The 90 stat bonds are replaced by 55 bonds drawn from each faction's story. Bonds now fire on what the pair does together (a setup, a callout, a rescue, a relay through each other's abilities, a crossfire on one target, an echoed ultimate) instead of giving flat stats. Every Voyager has at least one bond, and every bond is listed on its Voyager's card.",
 			"New: Rival bonds. Four pairs are rivals: on opposite teams, the one who takes the other down earns bonus gold and a short buff.",

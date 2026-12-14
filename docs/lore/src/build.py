@@ -52,16 +52,27 @@ def load_bonds(voy):
 	bonds = {k: [] for k in voy}
 	for f in sorted(glob.glob(os.path.join(ROOT, "data", "synergies", "*.tres"))):
 		t = open(f, encoding="utf-8").read()
-		a = re.search(r'path="res://data/(\w+)\.tres" id="2_a"', t)
-		b = re.search(r'path="res://data/(\w+)\.tres" id="3_b"', t)
-		if not (a and b):
-			continue
 		name = _str(t, "display_name")
-		a, b = a.group(1), b.group(1)
-		if a in bonds and b in voy:
-			bonds[a].append((name, voy[b]["name"]))
-		if b in bonds and a in voy:
-			bonds[b].append((name, voy[a]["name"]))
+		kind = _str(t, "trigger")
+		if kind == "squad":
+			faction = _str(t, "faction")
+			for k, v in voy.items():
+				# Match Synergies.faction_of for the original Star Command roster.
+				team = "The Star Command" if k in {"astronaut", "capcom", "rover", "summit", "bivouac"} else v["faction"]
+				if team == faction:
+					bonds[k].append("%s (squad: %s)" % (name, faction))
+			continue
+		resources = {rid: fid for fid, rid in re.findall(r'path="res://data/([^"/]+)\.tres" id="([^"]+)"', t)}
+		pair = []
+		for field in ("champion_a", "champion_b"):
+			ref = re.search(r'^' + field + r' = ExtResource\("([^"]+)"\)', t, re.M)
+			if ref and resources.get(ref.group(1)) in voy:
+				pair.append(resources[ref.group(1)])
+		if len(pair) == 2:
+			a, b = pair
+			relation = "against" if kind == "rival" else "with"
+			bonds[a].append("%s (%s %s)" % (name, relation, voy[b]["name"]))
+			bonds[b].append("%s (%s %s)" % (name, relation, voy[a]["name"]))
 	return bonds
 
 
@@ -134,7 +145,7 @@ def write_voyagers_md():
 		L.append("")
 		L.append("| Class | Faction | Base | Bonds |")
 		L.append("| --- | --- | --- | --- |")
-		bonds = "; ".join("%s (with %s)" % x for x in BONDS.get(v["id"], [])) or "None yet"
+		bonds = "; ".join(BONDS.get(v["id"], [])) or "None yet"
 		L.append("| %s | %s | %s | %s |" % (v["cls"], v["faction"], b["base"] if b else "", bonds))
 		L.append("")
 		L.append("**In-game lore:** " + v["lore"])
@@ -393,7 +404,7 @@ def build_pdf(path):
 		fc = FCOL.get(v["faction"], VIOLET)
 		head = Paragraph("%s <font size=10 color='#6E6A86'>· %s</font>" % (inline(v["name"]), inline(v["title"])),
 			ParagraphStyle("h2", parent=h2, textColor=fc))
-		bonds = "<br/>".join("%s (with %s)" % (inline(n), inline(o)) for n, o in BONDS.get(v["id"], [])) or "None yet"
+		bonds = "<br/>".join(inline(bond) for bond in BONDS.get(v["id"], [])) or "None yet"
 		info = Table([
 			[Paragraph("Class", smallb), Paragraph(inline(v["cls"]), small), Paragraph("Faction", smallb),
 				Paragraph("<font color='%s'><b>%s</b></font>" % (fc.hexval().replace("0x", "#"), v["faction"]), small)],
