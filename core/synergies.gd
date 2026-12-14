@@ -63,6 +63,7 @@ static func bonds_for(champs: Array) -> Array:
 
 func _ready() -> void:
 	Game.synergies = self
+	add_child(LoreBondsB.new())
 	rebuild()
 
 
@@ -107,7 +108,11 @@ func _pair(s, a, b, old: Array) -> Dictionary:
 	for entry in old:
 		if entry.data == s and entry.a == a and entry.b == b:
 			return entry
-	return {"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0}
+	var entry := {"data": s, "a": a, "b": b, "on": false, "ready_at": 0.0, "fires": 0}
+	if s.trigger == "rescue" and s.params.has("health_threshold_pct"):
+		for member in [a, b]:
+			entry["low_" + str(member.get_instance_id())] = member.hp < member.max_hp * s.params.health_threshold_pct / 100.0
+	return entry
 
 func _find(list: Array, d: ChampionData):
 	for c in list:
@@ -186,6 +191,8 @@ func hud_rows(champ) -> Array:
 		var s: SynergyData = b.data
 		var partner = b.b if b.a == champ else b.a
 		var pname: String = partner.data.display_name if is_instance_valid(partner) and partner.data != null else ""
+		if s.trigger == "squad":
+			pname = s.faction
 		var on: bool = b.on if s.trigger in ["passive", "proximity"] else Game.match_time >= float(b.ready_at)
 		if s.trigger == "passive" and s.out_of_combat > 0.0:
 			on = bool(b.get("ooc", {}).get(champ, false))
@@ -253,7 +260,7 @@ func fire(bond: Dictionary, who, partner, target = null) -> bool:
 	bond.fires += 1
 	var at: Vector3 = target.global_position if is_instance_valid(target) else who.global_position
 	Game.emit_fx("bond", who, at, {"bond": bond.data.bond_id, "template": bond.data.trigger,
-			"partner": partner, "target": target, "label": bond.data.display_name})
+			"partner": partner, "target": target, "label": bond.data.display_name, "count": bond.fires})
 	return true
 
 
@@ -287,7 +294,7 @@ func on_health_changed(champ) -> void:
 		var s: SynergyData = b.data
 		if s.trigger != "rescue" or not s.params.has("health_threshold_pct"):
 			continue
-		var below: bool = champ.hp <= champ.max_hp * float(s.params.health_threshold_pct) / 100.0
+		var below: bool = champ.hp < champ.max_hp * float(s.params.health_threshold_pct) / 100.0
 		var key := "low_" + str(champ.get_instance_id())
 		var crossed: bool = below and not b.get(key, false)
 		b[key] = below
@@ -400,6 +407,9 @@ func try_rescue(champ) -> bool:
 	var hurt = order.target.get_ref()
 	if Game.match_time >= order.until or not is_instance_valid(hurt) or not hurt.alive:
 		champ.remove_meta("bond_rescue")
+		return false
+	var ability: AbilityData = champ.abilities.get(order.ability)
+	if ability == null or (ability.cast_range > 0.0 and Game.flat_dist(champ.global_position, hurt.global_position) > ability.cast_range):
 		return false
 	if champ.can_cast(order.ability) and champ.cast(order.ability, hurt.global_position):
 		champ.remove_meta("bond_rescue")

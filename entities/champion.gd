@@ -1937,6 +1937,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if is_instance_valid(Game.synergies):
+			Game.synergies.on_ability_cast(self, a)
 		if a.kind == "paint":
 			cancel_recall()
 			cancel_attack()

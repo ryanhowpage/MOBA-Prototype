@@ -818,6 +818,8 @@ func _split_active() -> bool:
 func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if not alive or in_stasis() or can_parry_hit(src):
 		return 0.0
+	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
+		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		amount *= 1.0 - guard_share
@@ -838,6 +840,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		src.mark_cc(self, parry_stun, true)
 		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
 		return 0.0
+	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
+		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		var moved := amount * guard_share
@@ -866,6 +870,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
+	var shard_loss := 0.0
+	if has_meta("oort_shards"):
+		var after_shards := LoreBondsB.absorb_shards(self, dmg)
+		shard_loss = dmg - after_shards
+		dmg = after_shards
 	dmg = _absorb_kind_shield(dmg, kind)
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
@@ -876,7 +885,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		shield -= absorbed
 		dmg -= absorbed / mult
 	# Report the shield points actually removed and the non-overkill health damage.
-	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
 	if reported > 0.0 and is_instance_valid(Game.synergies):
@@ -1512,6 +1521,8 @@ func signal_marked_by(caster) -> bool:
 
 
 func die(killer) -> void:
+	if has_meta("oort_shards"):
+		remove_meta("oort_shards")
 	if not alive:
 		return
 	alive = false

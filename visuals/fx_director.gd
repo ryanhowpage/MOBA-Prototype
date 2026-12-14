@@ -140,7 +140,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev.merge(info)
 		return ev
 	if kind == "bond":
-		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "src": info.partner, "tgt": info.get("target")}, true)
+		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "count": int(info.get("count", 0)), "src": info.partner, "tgt": info.get("target")}, true)
 		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
@@ -364,6 +364,10 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 	match ev.get("e", ""):
 		"bond":
 			BondFx.play({"template": ev.template, "unit": ev.get("unit"), "partner": ev.get("src"), "target": ev.get("tgt")})
+			if ev.bond == "kill_count" or ev.template == "rival":
+				var who = ev.get("unit")
+				var label := "Kill Count ×%d" % ev.count if ev.bond == "kill_count" else "Rivalry"
+				Game.bond_feed.emit(label, who.team if is_instance_valid(who) else -1)
 			Game.bond_callout.emit(ev.bond, ev.template, ev.label + "!", ev.get("unit"), ev.get("src"))
 			if ev.template == "rescue" and is_instance_valid(ev.get("src")):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)

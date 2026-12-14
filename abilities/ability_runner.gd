@@ -57,6 +57,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true):
 		Game.synergies.on_ability_hit(src, target, a)
+	if a != null and a.display_name in ["Breaching Charge", "Heave"] and not target.in_stasis() and not target.can_parry_hit(src):
+		base = LoreBondsB.hit_bonus(src, target, a, base)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
@@ -89,6 +91,10 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		target.signal_marks[src.get_instance_id()] = Game.match_time + a.signal_mark_duration
 		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
 	apply_on_hit(target, a)
+	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
+		LoreBondsB.setup_target(src, target, "crack_and_go")
+	if a != null and a.display_name == "Quasar" and dealt > 0.0:
+		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
@@ -621,6 +627,7 @@ static func _pull_in(caster, a: AbilityData) -> void:
 static func _repulse(caster, a: AbilityData) -> void:
 	var base := scaled_damage(caster, a)
 	var c: Vector3 = caster.global_position
+	var pull_to = LoreBondsB.collapse_destination(caster) if a.display_name == "Magnetic Collapse" else null
 	for e in Game.enemies_of(caster.team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue
@@ -629,8 +636,9 @@ static func _repulse(caster, a: AbilityData) -> void:
 		hit(caster, e, base, a)
 		if not e.alive or a.knockback == 0.0:
 			continue
-		var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
-		var dist := a.knockback
+		var center: Vector3 = pull_to.global_position if is_instance_valid(pull_to) else c
+		var away := Vector3(e.global_position.x - center.x, 0.0, e.global_position.z - center.z)
+		var dist := -absf(a.knockback) if is_instance_valid(pull_to) else a.knockback
 		if dist < 0.0:
 			# Negative knockback pulls in, stopping at melee range.
 			dist = -minf(-dist, away.length() - (caster.radius + e.radius + 0.3))
@@ -639,6 +647,8 @@ static func _repulse(caster, a: AbilityData) -> void:
 		if away.length() < 0.05:
 			away = Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
 		e.knock_to(e.global_position + away.normalized() * dist, maxf(a.speed, 12.0))
+		if a.display_name == "Reel In" and dist < 0.0:
+			LoreBondsB.setup_target(caster, e, "hook_and_haul")
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.radius, 0.0, null)
 	ring.fx_style = FxCatalog.key_for(caster, a)
@@ -816,7 +826,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				if u == caster and u != main_t and a.also_caster:
 					share = a.self_shield_share
-				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
+				var shield_duration := LoreBondsB.allied_spell(caster, u, a) if a.display_name == "Seal Off" else a.duration
+				_give_shield(u, ally_amount(caster, u, amount) * share, shield_duration, caster)
 				if caster.has_method("note_ally_shield"):
 					caster.note_ally_shield(u)
 				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
@@ -930,6 +941,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_pull":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
+				if a.display_name == "Tow Cable":
+					LoreBondsB.allied_spell(caster, t, a)
 				reel_ally(caster, t, a)
 		"guard_allies":
 			for u in Game.units:
@@ -1075,7 +1088,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(ring)
 			ring.global_position = Vector3(origin.x, 0.0, origin.z)
 		"trail_charge":
-			start_trail_charge(caster, a, origin, dir, point)
+			start_trail_charge(caster, LoreBondsB.long_burn(caster, a) if a.display_name == "Long Burn" else a, origin, dir, point)
 		"route_line":
 			var line := make_line(caster, a, origin, Game.clamp_to_map(origin + dir * a.cast_range), "route")
 			line.ally_damage_cut = a.damage_cut_pct

@@ -42,6 +42,7 @@ var _overtime_shown := false
 
 
 func _ready() -> void:
+	Game.bond_feed.connect(func(label, team): add_line(label, _team_col(team)))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", SEPARATION)

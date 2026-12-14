@@ -3,6 +3,7 @@ extends Node
 ## Every unit registers here so others can find enemies, and rewards
 ## (gold, XP) are handed out from one place when something dies.
 
+signal bond_feed(label: String, team: int)
 signal bond_callout(bond_id: String, template: String, label: String, unit, partner)
 signal unit_died(unit, killer)
 signal match_ended(winner_team)

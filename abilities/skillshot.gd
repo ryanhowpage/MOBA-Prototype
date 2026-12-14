@@ -102,6 +102,9 @@ func _process(delta: float) -> void:
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
 		queue_free()
 		return
+	if not visual_only and ability != null and ability.display_name == "Tow Line" and LoreBondsB.tow_friend(self, before, global_position):
+		_done()
+		return
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
