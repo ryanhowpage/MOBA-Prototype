@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/cinder.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/drogue.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "always_racing"
+display_name = "Always Racing"
+description = "The courier and the jumper, always racing. Drogue lands Drop within range of Cinder. Cinder's Re-entry is ready at once."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "echo"
+faction = "The Solar Tribe"
+params = {"range_m": 12.0}

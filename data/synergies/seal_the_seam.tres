@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/bulkhead.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/regolith.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "seal_the_seam"
+display_name = "Seal the Seam"
+description = "Bulkhead seals the tunnels Regolith digs into. Regolith drops below the threshold within range of Bulkhead. Bulkhead's Seal Off on Regolith is ready at once and lasts longer."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "Kestrel"
+params = {"health_threshold_pct": 35.0, "range_m": 14.0, "extra_duration_s": 1.0, "cooldown_s": 50.0}

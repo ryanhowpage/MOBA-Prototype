@@ -30,6 +30,8 @@ var _panel: ChampionPanel
 var _range_preview: AbilityRangePreview = null
 var _minimap: Minimap
 var _feed: KillFeed
+var _bond_banner := Label.new()
+var _bond_timer := Timer.new()
 ## The utility quest item the player held last frame (to announce its reward).
 var _quest_item: ItemData = null
 var _scores: Scoreboard
@@ -171,6 +173,20 @@ func _ready() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
 	_place_portraits()
 
+	_bond_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bond_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bond_banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_bond_banner.add_theme_font_size_override("font_size", 18)
+	_bond_banner.add_theme_constant_override("outline_size", 5)
+	_bond_banner.hide()
+	add_child(_bond_banner)
+	_bond_timer.one_shot = true
+	_bond_timer.wait_time = 1.5
+	add_child(_bond_timer)
+	_bond_timer.timeout.connect(func():
+		_bond_banner.hide()
+		_place_feed())
+	Game.bond_callout.connect(_on_bond_callout)
 	_feed = KillFeed.new()
 	add_child(_feed)
 	_place_feed()
@@ -215,6 +231,7 @@ func _ready() -> void:
 	_respawn.add_theme_color_override("font_color", Color(1.0, 0.75, 0.7))
 	_anchor(_respawn, 0.5, 0.5, 0.5, 0.5, -300, -160, 300, -100)
 	_respawn.visible = false
+	_respawn.visibility_changed.connect(_place_feed)
 	_items.slot_left_clicked.connect(_on_slot_left_clicked)
 	_items.slot_right_clicked.connect(_on_slot_right_clicked)
 	_items.slot_sell_pressed.connect(_on_slot_sell_pressed)
@@ -251,6 +268,7 @@ func _ready() -> void:
 	_help.visibility_changed.connect(_sync_help_box)
 	_build_corner_buttons()
 	_help.resized.connect(_place_feed)
+	_help_scroll.visibility_changed.connect(_place_feed)
 	get_viewport().size_changed.connect(_place_feed)
 	_load_help_state()
 	# Settings > Camera: the alert key hint shows only while that option is on.
@@ -563,15 +581,35 @@ func _place_feed() -> void:
 	if bottom > limit:
 		top = maxf(top_limit, limit - (bottom - top))
 		bottom = maxf(top + 1.0, limit)
+	var center_x := screen.x / 2.0
+	if _bond_banner.visible:
+		# Keep the feed and banner in one column to the left of an expanded
+		# help panel. On a narrow screen the column can move off center.
+		if _help_scroll != null and _help_scroll.visible:
+			var right := maxf(17.0, _help_scroll.get_rect().position.x - 8.0)
+			half_width = minf(half_width, (right - 8.0) * 0.5)
+			center_x = minf(center_x, right - half_width)
+		var banner_end := minf(limit, screen.y / 3.0)
+		if _respawn != null and _respawn.visible:
+			var respawn_rect := _respawn.get_rect()
+			if center_x + half_width > respawn_rect.position.x and center_x - half_width < respawn_rect.end.x:
+				if respawn_rect.position.y - top_limit >= 64.0:
+					banner_end = minf(banner_end, respawn_rect.position.y - 6.0)
+				else:
+					top_limit = maxf(top_limit, respawn_rect.end.y + 6.0)
+		var banner_y := maxf(top_limit + 32.0, minf(bottom, banner_end - 26.0))
+		bottom = banner_y - 4.0
+		top = maxf(top_limit, bottom - FEED_HEIGHT)
+		_anchor(_bond_banner, 0, 0, 0, 0, center_x - half_width, banner_y, center_x + half_width, banner_y + 26)
 	if _help != null:
 		var help_bottom := top - 8.0
-		if _help_scroll.get_rect().position.x >= screen.x / 2.0 + half_width + 8.0:
+		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
 			help_bottom = screen.y
 		# The backing's top and bottom margins add to the text's height.
 		var pad_y := _help_scroll.get_theme_stylebox("panel").get_minimum_size().y
 		_help_scroll.offset_bottom = minf(help_bottom, _help_scroll.offset_top + _help.get_minimum_size().y + pad_y)
 	_feed.max_height = bottom - top
-	_anchor(_feed, 0.5, 0.0, 0.5, 0.0, -half_width, top, half_width, bottom)
+	_anchor(_feed, 0, 0, 0, 0, center_x - half_width, top, center_x + half_width, bottom)
 
 
 ## Fit the shop above the bottom HUD. Scale only when the scrollable
@@ -749,9 +787,15 @@ func _on_minimap_clicked(p: Vector3) -> void:
 		cb.call(p)
 
 
-## Bond chips over the ability bar (ui/bond_bar.gd): gold while active,
-## flashing with a callout when a combo fires. Offline the rows come from
-## the match's Synergies; online from the server (NetChampion.bond_rows).
+func _on_bond_callout(_id: String, kind: String, label: String, _unit, _partner) -> void:
+	_bond_banner.text = label
+	var tint: Color = BondBar.TEMPLATE_COLORS.get(kind, BondBar.GOLD)
+	_bond_banner.add_theme_color_override("font_color", tint)
+	_bond_banner.show()
+	_bond_timer.start()
+	_place_feed()
+
+
 func _update_bonds(delta: float) -> void:
 	if _bonds == null:
 		return
@@ -770,8 +814,9 @@ func _update_bonds(delta: float) -> void:
 		_bond_fires[r[0]] = fires
 		if seen >= 0 and fires > seen:
 			_combo_flashes[r[0]] = 1.2
-			notice("%s!" % r[0], BondBar.GOLD)
-			Audio.play_ui("ui_confirm", -4.0)
+			if r[1] == "combo":
+				notice("%s!" % r[0], BondBar.GOLD)
+				Audio.play_ui("ui_confirm", -4.0)
 	_bonds.show_rows(rows, _combo_flashes)
 
 

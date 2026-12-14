@@ -101,14 +101,13 @@ func _start_match() -> void:
 	controller.cam = cam
 	add_child(controller)
 
-	synergies = Synergies.new()
-	add_child(synergies)
-
 	var hud := Hud.new()
 	hud.champ = player
 	hud.enemy = dummies[0]
 	add_child(hud)
 	controller.hud = hud
+	synergies = Synergies.new()
+	add_child(synergies)
 	hud.minimap_move.connect(controller.minimap_move)
 	hud.team_buff_pressed.connect(controller.start_team_buff)
 

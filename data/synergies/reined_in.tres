@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/astronaut.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/summit.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "reined_in"
+display_name = "Reined In"
+description = "The captain reining in his reckless scout. Summit's Second Wind triggers within range of Astronaut. Lifeline is ready at once; cast on Summit in the window it pulls farther and gives Summit move speed."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "The Star Command"
+params = {"range_m": 18.0, "window_s": 4.0, "extra_pull_m": 4.0, "summit_move_speed_pct": 25.0}

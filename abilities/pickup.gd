@@ -117,6 +117,7 @@ func is_landed() -> bool:
 
 func _land() -> void:
 	_landed = true
+	LoreBondsA.crate_landed(self)
 	_next_tick = _time
 	if _body != null:
 		_body.position.y = 0.0
@@ -184,6 +185,8 @@ func _tick_pull(delta: float) -> void:
 		return
 	var to := Vector3(_pull_to.global_position.x - global_position.x, 0.0, _pull_to.global_position.z - global_position.z)
 	var step := _pull_speed * delta
+	if not visual_only and kind == "debris" and ability != null and ability.display_name == "Gather":
+		LoreBondsB.scrap_crossing(self, _pull_to, global_position, global_position + to.limit_length(step))
 	if to.length() <= step + 0.3:
 		global_position = Vector3(_pull_to.global_position.x, 0.0, _pull_to.global_position.z)
 		if visual_only:

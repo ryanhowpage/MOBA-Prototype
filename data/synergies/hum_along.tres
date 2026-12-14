@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/chorus.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/lumen.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "hum_along"
+display_name = "Hum Along"
+description = "The choir and the healer who hums along. Chorus's Broadcast and Lumen's Mass Reboot land within the window. Both heals are stronger."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "echo"
+faction = "The Lattice"
+params = {"window_s": 4.0, "heal_bonus_pct": 20.0}

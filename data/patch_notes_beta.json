@@ -1,7 +1,12 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-14","title":"Shop upgrades and effect shader fix","notes":[
+		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
+			"New: Lore Bonds. The 90 stat bonds are replaced by 55 bonds drawn from each faction's story. Bonds now fire on what the pair does together (a setup, a callout, a rescue, a relay through each other's abilities, a crossfire on one target, an echoed ultimate) instead of giving flat stats. Every Voyager has at least one bond, and every bond is listed on its Voyager's card.",
+			"New: Rival bonds. Four pairs are rivals: on opposite teams, the one who takes the other down earns bonus gold and a short buff.",
+			"New: Squad bond. Three or more of The Star Command on one team form Wayfinder Crew.",
+			"New: Bonds are visible to everyone. Each kind of bond has its own color, effect and sound, seen by both teams when it is in sight, and works the same online.",
+			"Voyager select shows bonds from locked team picks, including opposing rivals. Nameplates and scoreboards mark rivals with crossed swords and squad members with a star.",
 			"Q.U.I.N.N.: Rover is renamed Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator). Kit, stats, model and sounds are unchanged.",
 			"Shop: recommended picks show what each costs now (gold if you can pay, red if not) or Owned, and owned items show their sell price. Stat filters are grouped into Offense, Defense and Utility, with a Can Afford toggle and a sort dropdown (price or name). With the shop open, hovering an item slot shows a Sell button with its price, and Undo names what it reverts (\"Undo Buy Arc Cutter\"). Hovering or selecting an item shows your stats after buying it (\"KIN 58 → 83\"). Drag the shop's left or bottom edge to resize it; the size is remembered, and double-clicking the edge resets it.",
 			"Systems: Ability effects keep their shaders for the whole session, so effects that come back during a match no longer compile again in the background (about 40 compiles a minute before)."

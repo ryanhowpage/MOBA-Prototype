@@ -13,7 +13,10 @@ extends Resource
 @export_multiline var description := ""
 @export var champion_a: ChampionData
 @export var champion_b: ChampionData
-@export_enum("proximity", "passive", "combo") var trigger: String = "proximity"
+@export_enum("proximity", "passive", "combo", "setup", "callout", "rescue", "relay", "crew", "echo", "rival", "squad") var trigger: String = "proximity"
+@export var bond_id := ""
+@export var faction := ""
+@export var params: Dictionary = {}
 ## Proximity: how close the two must be, in meters.
 @export var range := 6.0
 ## Proximity and passive: stat bonuses for both, keyed like item stats

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/strafe.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/parsec.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "her_ride"
+display_name = "Her Ride"
+description = "Hired gun and her ride. Parsec casts Parsec Jump with Strafe in range. Strafe rides along and lands beside him with Hot Mags ready."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Corsa"
+params = {"pickup_range_m": 4.0}
