@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/ballast.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/salvor.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "hook_and_haul"
+display_name = "Hook and Haul"
+description = "Salvor hooks it, Ballast hauls it. Salvor reels an enemy in with Reel In. Ballast's next Heave on that enemy in the window carries it farther and hits harder."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "setup"
+faction = "Kestrel"
+params = {"window_s": 3.0, "extra_carry_m": 2.0, "bonus_damage_pct": 20.0}

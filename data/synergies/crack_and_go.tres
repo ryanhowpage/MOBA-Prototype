@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/regolith.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/breach.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "crack_and_go"
+display_name = "Crack and Go"
+description = "One cracks the hull, the other goes through. Regolith stuns an enemy with Core Drill. Breach's Breaching Charge is ready at once and stuns that enemy longer."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "setup"
+faction = "Kestrel"
+params = {"window_s": 3.0, "extra_stun_s": 0.25, "cooldown_s": 20.0}

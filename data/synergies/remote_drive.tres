@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/capcom.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/rover.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "remote_drive"
+display_name = "Remote Drive"
+description = "Capcom drives Rover remotely in rough terrain. Capcom's Drop Crate lands on Rover. Rover's next Dozer Push in the window charges farther and can't be stopped by crowd control."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "callout"
+faction = "The Star Command"
+params = {"window_s": 6.0, "extra_charge_m": 3.0, "cooldown_s": 10.0}

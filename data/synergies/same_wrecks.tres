@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/kessler.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/roche.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "same_wrecks"
+display_name = "Same Wrecks"
+description = "Rival salvagers of the same wrecks. On opposite teams, one takes down the other. The winner gains bonus gold and a short buff."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rival"
+faction = "Ouros"
+params = {"bonus_gold": 40.0, "ability_haste": 20.0, "duration_s": 30.0}

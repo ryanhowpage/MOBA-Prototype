@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/ion.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/chorus.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "forgiven_again"
+display_name = "Forgiven Again"
+description = "The pirate and the network that keeps forgiving him. Ion drops below the threshold within range of Chorus. Chorus's Patch Note is ready at once and heals Ion more."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "The Lattice"
+params = {"health_threshold_pct": 30.0, "range_m": 15.0, "heal_bonus_pct": 20.0, "cooldown_s": 45.0}
