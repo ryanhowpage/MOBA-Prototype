@@ -150,6 +150,9 @@ func step(value: float, caption: String) -> bool:
 func warm(rows: Array) -> bool:
 	if not live() or DisplayServer.get_name() == "headless":
 		return live()
+	# Keep every effect shader this match draws, including the ones warmed
+	# below, so recurring effects don't recompile (see ShaderKeep).
+	ShaderKeep.watch(get_tree())
 	var vp := SubViewport.new()
 	vp.size = Vector2i(64, 64)
 	vp.own_world_3d = true
@@ -231,6 +234,7 @@ static func _warm_mesh(vp: SubViewport, mat: Material) -> void:
 	fx.mesh = sphere
 	fx.material_override = mat
 	vp.add_child(fx)
+	ShaderKeep.hold(mat)
 
 
 ## A welcome may replace a lobby request before its resource is ready.

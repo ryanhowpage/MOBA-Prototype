@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-14","title":"Effect shader fix","notes":[
+			"Systems: Ability effects keep their shaders for the whole session, so effects that come back during a match no longer compile again in the background (about 40 compiles a minute before)."
+		]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Bots draft from fresher data: their pick choices now come from 446 games on the current DEV balance, including Payload, Drogue, Zerus, Lagrange and Monolith.",
 			"Bot training: Payload and Rivet lane simulations now compare a trained bot against the rule bot and a copy of itself on both sides. Reports separate early finishes from timed results. Normal matches are unchanged.",
