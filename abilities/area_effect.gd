@@ -160,6 +160,7 @@ func _pull_toward_caster(caught: Array) -> void:
 ## Attract: every enemy it hit is pulled up to center_pull meters toward the
 ## circle's center.
 func _pull_to_center(caught: Array) -> void:
+	var pulled := []
 	var c := Vector3(global_position.x, 0.0, global_position.z)
 	for e in caught:
 		if not is_instance_valid(e) or not e.alive or not e.targetable:
@@ -170,9 +171,11 @@ func _pull_to_center(caught: Array) -> void:
 			continue
 		var end: Vector3 = e.global_position + to.normalized() * dist
 		e.knock_to(end, maxf(dist / 0.2, 10.0))
-		if ability.display_name == "Attract":
-			LoreBondsB.attract(caster, e, end)
+		if ability.display_name == "Attract" and e.knocked and e.cc_immune_time <= 0.0 and not e.in_stasis():
+			pulled.append(e)
 		Game.emit_fx("hooked", e, null, {"ability": ability})
+	if not pulled.is_empty():
+		LoreBondsB.attract(caster, pulled)
 
 
 ## Singularity: while it charges, enemies inside slide toward the center at

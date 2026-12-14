@@ -152,9 +152,14 @@ static func anchor_drop(c, pos: Vector3, a: AbilityData) -> AbilityData:
 	return copy
 
 
-static func attract(c, target, end: Vector3) -> void:
+static func attract(c, pulled: Array) -> void:
 	var b := bond(c, "scholar_and_core")
-	if not b.is_empty() and zone_at(b.b, "Grav Well", end) != null and Game.synergies.fire(b, c, b.b, target):
+	if b.is_empty() or c != b.a:
+		return
+	var inside := pulled.filter(func(target): return zone_at(b.b, "Grav Well", target._knock_target) != null)
+	if inside.is_empty() or not Game.synergies.fire(b, c, b.b, inside[0]):
+		return
+	for target in inside:
 		target.apply_root(b.data.params.root_s)
 
 

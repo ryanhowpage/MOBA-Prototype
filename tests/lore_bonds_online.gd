@@ -132,6 +132,8 @@ func samples(host: DedicatedServer) -> void:
 			syn.fire(entry, units[0], units[1])
 		var effects := host._collect_effects()
 		check(effects.any(func(e): return e.fx.get("bond") == s.bond_id and e.get("all", false)), s.trigger + " bypasses fog filtering")
+		if s.trigger == "rescue":
+			check_rescue_visibility(host, effects, units, s)
 		for side in 2:
 			var dest := endpoints[side + 1].get_unique_id()
 			host._effects.rpc_id(dest, host._effects_for(dest, side, effects))
@@ -151,6 +153,37 @@ func samples(host: DedicatedServer) -> void:
 		for view in worlds:
 			view._units.clear()
 	check(tested.size() == 8, "all eight templates crossed the network")
+
+
+func check_rescue_visibility(host: DedicatedServer, effects: Array, units: Array, s: SynergyData) -> void:
+	var e: Dictionary = effects.filter(func(entry): return entry.fx.get("bond") == s.bond_id)[0]
+	var foe: Champion = units.back()
+	foe.position = Vector3(99, 0, 99)
+	var vision := Vision.new()
+	Game.world.add_child(vision)
+	Game.vision = vision
+	vision.rebuild()
+	var hidden: Dictionary = host._effects_for(97, foe.team, [e])[0]
+	check(hidden.bond == s.bond_id and not hidden.has("x") and not hidden.has("z")
+			and hidden.u == 0 and hidden.s == 0 and hidden.t == 0, "hidden rescue sends callout without coordinates or participant IDs")
+	var spectator: Dictionary = host._effects_for(98, -1, [e])[0]
+	check(spectator.has("x") and spectator.u != 0 and spectator.s != 0, "spectator retains full rescue data")
+	foe.position = units[0].position
+	units[1].position = Vector3(99, 0, 99)
+	vision.rebuild()
+	var partial: Dictionary = host._effects_for(97, foe.team, [e])[0]
+	check(partial.u == spectator.u and partial.s == 0 and partial.has("x"), "partial sight only reveals visible participants")
+	var ping_count := Pings.ensure().active.size()
+	Game.player = foe
+	var ev := FxDirector.decode(spectator, func(id): return worlds[0]._units.get(id))
+	FxDirector.play(ev)
+	check(Pings.ensure().active.size() == ping_count, "opponent receives no rescue ping even with a recognized partner")
+	Game.player = units[0]
+	FxDirector.play(ev)
+	check(Pings.ensure().active.size() == ping_count + 1, "own team receives rescue ping")
+	Game.player = null
+	Game.vision = null
+	vision.free()
 
 
 func chip_matches(label: String) -> bool:

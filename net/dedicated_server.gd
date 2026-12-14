@@ -2327,6 +2327,19 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				seen_fx.append(ground_fx)
 			continue
 		var cast: Dictionary = e.fx
+		if team >= 0 and cast.get("e") == "bond":
+			var public_bond := cast.duplicate()
+			for key in ["u", "s", "t"]:
+				var participant = e.bond_units[key]
+				if not is_instance_valid(participant) or not Game.can_see(team, participant):
+					public_bond[key] = 0
+			# A bond's position belongs to its target, or to its actor when untargeted.
+			var anchor_key: String = e.bond_anchor
+			if public_bond[anchor_key] == 0 or (e.bond_units[anchor_key].team != team and not _point_seen(team, Vector3(e.x, 0, e.z))):
+				public_bond.erase("x")
+				public_bond.erase("z")
+			seen_fx.append(public_bond)
+			continue
 		if cast.get("k") == "tangle":
 			if known.has(cast.src) and known.has(cast.dst):
 				seen_fx.append(cast)
@@ -3325,6 +3338,9 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
+		if ev.e == "bond":
+			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}
+			e.bond_anchor = "t" if typeof(ev.get("tgt")) == TYPE_OBJECT else "u"
 		if ev.e in ["bond", "ruin_recapture"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:

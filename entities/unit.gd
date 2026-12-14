@@ -1555,6 +1555,8 @@ func die(killer) -> void:
 	leash_by = null
 	overclock_time = 0.0
 	Game.unit_died.emit(self, killer)
+	if is_instance_valid(Game.synergies):
+		Game.synergies.clear_on_death(self)
 	died.emit(self, killer)
 	_on_death(killer)
 

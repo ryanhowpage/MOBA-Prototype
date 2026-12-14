@@ -370,7 +370,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				var label := "Kill Count ×%d" % ev.count if ev.bond == "kill_count" else "Rivalry"
 				Game.bond_feed.emit(label, who.team if is_instance_valid(who) else -1)
 			Game.bond_callout.emit(ev.bond, ev.template, ev.label + "!", ev.get("unit"), ev.get("src"))
-			if ev.template == "rescue" and is_instance_valid(ev.get("src")):
+			var viewer := Game.viewer_team()
+			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
 		"relic":
 			RelicFx.play(ev)

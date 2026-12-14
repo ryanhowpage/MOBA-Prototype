@@ -105,9 +105,13 @@ func rebuild() -> void:
 						fire(squad, members[0], members[1])
 				continue
 			var a = _find(team_champs, s.champion_a)
-			var b = _find(team_champs, s.champion_b)
 			if s.trigger == "rival":
-				b = _find(Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team != t and not u.is_queued_for_deletion()), s.champion_b)
+				if a != null:
+					for opponent in Game.units:
+						if is_instance_valid(opponent) and opponent.is_champion and opponent.team != t and not opponent.is_queued_for_deletion() and SynergyData._same(opponent.data, s.champion_b):
+							bonds.append(_pair(s, a, opponent, old))
+				continue
+			var b = _find(team_champs, s.champion_b)
 			if a != null and b != null and a != b:
 				bonds.append(_pair(s, a, b, old))
 				if s.trigger == "rival":
@@ -340,6 +344,29 @@ func on_takedown(victim, killer, assisters: Array) -> void:
 			stats.armor = p.kinetic_and_energy_resist
 			stats.energy_resist = p.kinetic_and_energy_resist
 		timed_stats(winner, stats, p.duration_s, b.data.bond_id)
+
+
+## Takedown handlers have already read this life's hit windows. The match tally
+## lives on the bond itself and survives, including Kill Count's feed count.
+func clear_on_death(victim) -> void:
+	if victim.has_meta("bond_marks"):
+		victim.remove_meta("bond_marks")
+	if victim.has_meta("bond_rescue"):
+		victim.remove_meta("bond_rescue")
+	if not victim.is_champion:
+		return
+	for b in bonds_of(victim):
+		if b.data.trigger != "rescue":
+			continue
+		var partner = b.b if b.a == victim else b.a
+		if not is_instance_valid(partner):
+			continue
+		var marks: Dictionary = partner.get_meta("bond_marks", {})
+		for key in marks.keys():
+			if str(key).begins_with("armed:") and str(key).ends_with(":" + b.data.bond_id):
+				marks.erase(key)
+		if partner.has_meta("bond_rescue") and partner.get_meta("bond_rescue").target.get_ref() == victim:
+			partner.remove_meta("bond_rescue")
 
 
 func grant_shield(champ, amount: float, dur: float) -> void:

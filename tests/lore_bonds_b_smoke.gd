@@ -96,6 +96,18 @@ func run_case(id: String) -> bool:
 			b.hp = b.max_hp
 			b.hp = b.max_hp * 0.1
 			check(pair.fires == 1, id + " cooldown")
+			if id == "resupply_run":
+				Game.match_time = pair.ready_at + 1
+				b.hp = b.max_hp
+				b.hp = b.max_hp * 0.1
+				Game.match_time += 600
+				check(syn.has_mark(a, "armed:Tow Cable:" + id), "unspent rescue survives elapsed time")
+				syn.arm(a, "Unrelated", "other", INF)
+				b.die(null)
+				check(not syn.has_mark(a, "armed:Tow Cable:" + id) and not a.has_meta("bond_rescue"), "partner death cancels its rescue arm and bot order")
+				check(syn.has_mark(a, "armed:Unrelated:other"), "partner death preserves unrelated arms")
+				a.die(null)
+				check(not a.has_meta("bond_marks"), "rescuer death clears its own arms")
 		"kill_count":
 			syn.on_damage_dealt(a, enemy, 1)
 			syn.on_damage_dealt(b, enemy, 1)
@@ -109,11 +121,20 @@ func run_case(id: String) -> bool:
 			Game.match_time += p.window_s
 			syn.on_takedown(enemy, a, [b])
 			check(pair.fires == 1, "expired hits do not count")
+			syn.on_damage_dealt(a, enemy, 1)
+			enemy.die(null)
+			enemy._respawn()
+			syn.on_damage_dealt(b, enemy, 1)
+			enemy.death_finisher = b
+			syn.on_takedown(enemy, b, [])
+			check(pair.fires == 1 and not syn.has_mark(enemy, "kill_count:" + str(b.get_instance_id())), "old-life damage cannot award another tally")
 		"same_shift":
 			syn.on_damage_dealt(a, enemy, 1)
 			syn.on_damage_dealt(b, enemy, 1)
 			var damage := enemy.take_damage(100, a, Unit.DMG_TRUE)
 			check(is_equal_approx(damage, 100 + p.damage_taken_pct), "Riveted damage increase")
+			enemy.die(null)
+			check(not syn.has_mark(enemy, "riveted"), "Riveted clears on death")
 		"crack_and_go":
 			b.cooldowns.Q = 12
 			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
@@ -138,8 +159,16 @@ func run_case(id: String) -> bool:
 			pull.setup(a, 0, 5, 0, a.abilities.E)
 			Game.world.add_child(pull)
 			enemy.position.x = 2
-			pull._pull_to_center([enemy])
-			check(is_equal_approx(enemy.root_until - Game.match_time, p.root_s), "Attract into Grav Well roots")
+			var second := unit(enemy.data, enemy.team)
+			second.position.x = -2
+			var outside := unit(enemy.data, enemy.team)
+			outside.position.x = 30
+			pull._pull_to_center([outside, enemy, second])
+			check(is_equal_approx(enemy.root_until - Game.match_time, p.root_s) and is_equal_approx(second.root_until, enemy.root_until), "one Attract roots every target pulled into Grav Well")
+			check(pair.fires == 1 and is_equal_approx(pair.ready_at, Game.match_time + p.cooldown_s) and outside.root_until == 0, "one cooldown per pull and no root outside the well")
+			second.root_until = 0
+			pull._pull_to_center([second])
+			check(second.root_until == 0 and pair.fires == 1, "next pull on cooldown cannot root")
 		"immovable":
 			var result = LoreBondsB.collapse_destination(a)
 			check(result == b and is_equal_approx(b.damage_cut, -p.damage_taken_pct / 100), "collapse centers on protected Ferrite")
@@ -169,6 +198,14 @@ func run_case(id: String) -> bool:
 			var haste := a.ability_haste
 			syn.on_takedown(b, a, [])
 			check(a.gold == gold0 + p.bonus_gold and is_equal_approx(a.ability_haste - haste, p.ability_haste), "rival gold and haste")
+			Game.team_count = 3
+			var mirror := unit(b.data, 2)
+			syn.rebuild()
+			var mirror_pair := syn.find_bond(mirror, id)
+			check(not mirror_pair.is_empty() and mirror_pair.a == a and mirror_pair.b == mirror, "third team mirror forms its own rivalry")
+			syn.on_takedown(mirror, a, [])
+			check(pair.fires == 1 and mirror_pair.get("fires", 0) == 1, "each opposing rival has an independent reward")
+			mirror.free()
 		"apprentices_tail":
 			a.belt.lend(b, a.abilities.W.duration)
 			var copy := LoreBondsB.long_burn(b, b.abilities.R)
