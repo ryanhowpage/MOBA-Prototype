@@ -372,9 +372,15 @@ var player_name := ""
 ## Online, other champions' mana arrives as a share of their maximum (0..1);
 ## -1 means use mana / max_mana (offline, and our own champion online).
 var net_mana_ratio := -1.0
-const RIVAL_BADGE := 1
-const SQUAD_BADGE := 2
-var bond_badges := 0
+const BOND_ICONS := preload("res://ui/bond_icons.gd")
+const RIVAL_BADGE := BOND_ICONS.RIVAL
+const SQUAD_BADGE := BOND_ICONS.SQUAD
+var _bond_plate_nodes := {}
+var bond_badges := 0:
+	set(value):
+		if value != bond_badges:
+			bond_badges = value
+			_sync_bond_plates()
 var _name_label: Label3D
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
@@ -799,18 +805,11 @@ func _build_overlays() -> void:
 ## The name over the champion's head: the player's name, or for a bot the
 ## champion's name marked as a bot.
 func overhead_name() -> String:
-	var label := player_name if player_name != "" else "%s (Bot)" % unit_name
-	return label + "  " + bond_symbols() if bond_badges else label
+	return player_name if player_name != "" else "%s (Bot)" % unit_name
 
 
-## Public composition badges shared by nameplates and scoreboards.
-func bond_symbols() -> String:
-	var symbols := ""
-	if bond_badges & RIVAL_BADGE:
-		symbols += "\u2694"
-	if bond_badges & SQUAD_BADGE:
-		symbols += "\u2726"
-	return symbols
+func _sync_bond_plates() -> void:
+	BOND_ICONS.sync_plates(self, _bond_plate_nodes, bond_badges)
 
 
 ## Share of mana left, 0..1 (0 for champions without mana).
@@ -829,6 +828,7 @@ func uses_mana() -> bool:
 
 func _build_bar() -> void:
 	super._build_bar()
+	_sync_bond_plates()
 	# A thinner mana bar just under the health bar, in the same billboard.
 	_mana_root = Node3D.new()
 	_mana_root.position = Vector3(0, -0.16, 0)

@@ -20,6 +20,7 @@ func check(ok: bool, label: String) -> void:
 
 func run() -> void:
 	reparent(get_tree().root)
+	AbilityFx.force = true
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	var blue := setup.blue_team.duplicate()
 	var red := setup.red_team.duplicate()
@@ -52,12 +53,44 @@ func run() -> void:
 	check(syn.find_bond(astro, "wayfinder_crew").members.size() == 3, "three form a squad")
 	check(syn.find_bond(astro, "wayfinder_crew").members.all(func(c): return c.bond_badges & Champion.SQUAD_BADGE), "every squad member has its badge")
 	check(events.any(func(e): return e.bond == "wayfinder_crew"), "squad announces formation")
+	var hud: Hud = get_tree().current_scene._match_hud
+	check(hud._bond_banner.text == "Wayfinder Crew!", "HUD receives initial squad formation")
+	check(astro._bond_plate_nodes.has("squad"), "squad member has a geometric plate badge")
+	var icons := BondBar.ICONS
+	for kind in icons.SHAPES:
+		var mesh: Mesh = icons.plate_mesh(kind)
+		check(mesh.get_surface_count() == 1 and mesh.get_aabb().size.x <= 2.001 and mesh.get_aabb().size.y <= 2.001,
+				kind + " icon triangulates within its slot")
+	var window := get_tree().root
+	window.content_scale_size = Vector2i.ZERO
+	window.size = Vector2i(900, 720)
+	for i in 4:
+		await get_tree().process_frame
+	hud._set_help_expanded(true)
+	check(hud.get_viewport().get_visible_rect().size == Vector2(900, 720) and hud._help_scroll.visible, "test uses a 900 by 720 HUD with controls expanded")
+	Game.bond_callout.emit("fetch", "rescue", "Fetch!", rover, astro)
+	check(hud._bond_banner.visible and hud._bond_banner.text == "Fetch!" and hud._bond_timer.wait_time == 1.5, "new callout replaces its predecessor")
+	hud._respawn.show()
+	hud._place_feed()
+	var banner := hud._bond_banner.get_rect()
+	var feed := hud._feed.get_rect()
+	check(not banner.intersects(hud._help_scroll.get_rect()) and not feed.intersects(hud._help_scroll.get_rect()),
+			"narrow HUD keeps announcements clear of expanded controls")
+	check(not banner.intersects(hud._respawn.get_rect()) and not feed.intersects(hud._respawn.get_rect()) and feed.end.y <= banner.position.y,
+			"respawn, feed and bond callout occupy separate rows")
+	hud._bond_timer.timeout.emit()
+	check(not hud._bond_banner.visible, "banner hides on timeout")
 	check(Synergies.bonds_for([astro.data, rover.data]).all(func(s): return s.trigger != "squad"), "two cannot form squad")
 	check(syn.find_bond(target, "same_wrecks").is_empty(), "allied rivals cannot form")
 	kessler.team = astro.team
 	syn.rebuild()
 	check((target.bond_badges & kessler.bond_badges & Champion.RIVAL_BADGE) != 0, "both rivals have their badge")
+	check(target._bond_plate_nodes.has("rival") and kessler._bond_plate_nodes.has("rival"), "both rivals have geometric plate icons")
 	check(Synergies.bonds_for([target.data], [kessler.data]).any(func(s): return s.bond_id == "same_wrecks"), "draft shows a locked enemy rivalry")
+	var decoy := Decoy.spawn(kessler, kessler.team, 1.0)
+	check(decoy.bond_badges == kessler.bond_badges and decoy._bar_root.get_children().any(func(n):
+		return n is MeshInstance3D and n.mesh == icons.plate_mesh("rival")), "decoy copies the visible rival plate")
+	decoy.queue_free()
 	var before: int = kessler.gold
 	syn.on_takedown(target, kessler, [])
 	check(kessler.gold == before + 40 and _last().bond == "same_wrecks", "cross-team rival takedown rewards winner")

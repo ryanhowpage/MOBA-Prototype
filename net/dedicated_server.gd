@@ -2548,6 +2548,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.lv = u._level
 		d.label = u._name
+		d.badges = u.bond_badges
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)

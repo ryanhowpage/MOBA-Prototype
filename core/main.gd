@@ -164,15 +164,14 @@ func _start_match() -> void:
 	controller.cam = cam
 	add_child(controller)
 
-	# Pair synergies: bonds between champions on the same team.
-	add_child(Synergies.new())
-
 	var hud := Hud.new()
 	hud.champ = player
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	# The HUD receives squad formation callouts during the initial rebuild.
+	add_child(Synergies.new())
 	if Game.practice == null:
 		# The clickable Surrender button (a lone player's vote passes at once).
 		var vote_box := SurrenderBanner.new()

@@ -497,6 +497,7 @@ func _make_unit(d: Dictionary):
 			return c
 		"decoy":
 			u = Decoy.new()
+			u.bond_badges = int(d.get("badges", 0))
 			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
