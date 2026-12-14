@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
+			"Bots draft from fresher data: their pick choices now come from 446 games on the current DEV balance, including Payload, Drogue, Zerus, Lagrange and Monolith.",
 			"Bot training: Payload and Rivet lane simulations now compare a trained bot against the rule bot and a copy of itself on both sides. Reports separate early finishes from timed results. Normal matches are unchanged.",
 			"Bot training: bot drafts can be refreshed from the latest sim games after each balance patch.",
 			"Bots can use damaging basic abilities to secure last hits when a basic attack would miss the opportunity. They save mana for combat and never use ultimates for last hits.",
