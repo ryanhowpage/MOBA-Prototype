@@ -85,6 +85,8 @@ func _tick() -> void:
 	if src != null and src.has_method("note_buffed"):
 		src.note_buffed(target, TICK * 3.0)
 	var c := global_position
+	if ability != null and ability.display_name == "Storm Wall":
+		LoreBondsB.storm_crossing(self)
 	if push_every <= 0.0:
 		for e in _enemies_inside(c, 0.5):
 			_shove(e, c, radius + e.radius + 0.3, src)

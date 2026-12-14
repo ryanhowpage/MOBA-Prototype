@@ -2237,6 +2237,8 @@ func _try_brood() -> bool:
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	if is_instance_valid(Game.synergies) and Game.synergies.try_rescue(champ):
+		return true
 	if not champ.data.brood_variants.is_empty():
 		return _try_brood()
 	if champ.zerus != null:

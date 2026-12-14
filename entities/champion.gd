@@ -372,6 +372,15 @@ var player_name := ""
 ## Online, other champions' mana arrives as a share of their maximum (0..1);
 ## -1 means use mana / max_mana (offline, and our own champion online).
 var net_mana_ratio := -1.0
+const BOND_ICONS := preload("res://ui/bond_icons.gd")
+const RIVAL_BADGE := BOND_ICONS.RIVAL
+const SQUAD_BADGE := BOND_ICONS.SQUAD
+var _bond_plate_nodes := {}
+var bond_badges := 0:
+	set(value):
+		if value != bond_badges:
+			bond_badges = value
+			_sync_bond_plates()
 var _name_label: Label3D
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
@@ -504,6 +513,7 @@ var flare_damage := 0.0
 var flare_tick := 0.0
 ## Parsec Jump: seconds left in the air, and where it lands.
 var jump_time := 0.0
+var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
 ## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
@@ -795,9 +805,11 @@ func _build_overlays() -> void:
 ## The name over the champion's head: the player's name, or for a bot the
 ## champion's name marked as a bot.
 func overhead_name() -> String:
-	if player_name != "":
-		return player_name
-	return "%s (Bot)" % unit_name
+	return player_name if player_name != "" else "%s (Bot)" % unit_name
+
+
+func _sync_bond_plates() -> void:
+	BOND_ICONS.sync_plates(self, _bond_plate_nodes, bond_badges)
 
 
 ## Share of mana left, 0..1 (0 for champions without mana).
@@ -816,6 +828,7 @@ func uses_mana() -> bool:
 
 func _build_bar() -> void:
 	super._build_bar()
+	_sync_bond_plates()
 	# A thinner mana bar just under the health bar, in the same billboard.
 	_mana_root = Node3D.new()
 	_mana_root.position = Vector3(0, -0.16, 0)
@@ -1937,6 +1950,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if is_instance_valid(Game.synergies):
+			Game.synergies.on_ability_cast(self, a)
 		if a.kind == "paint":
 			cancel_recall()
 			cancel_attack()
@@ -2070,6 +2085,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
+	if is_instance_valid(Game.synergies):
+		Game.synergies.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
@@ -2710,6 +2727,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 			apply_haste(p.move_speed_pct, 0.0, p.haste_seconds)
 			second_wind_left = p.regen_seconds
 			second_wind_active = true
+			LoreBondsA.second_wind(self)
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
@@ -2904,7 +2922,8 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 ## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
 ## and unable to act; the model flies up instead of showing the stasis
 ## shell), then land at `dest`.
-func start_long_jump(dest: Vector3, seconds: float) -> void:
+func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
+	_jump_ability = ability
 	note_dash()
 	jump_dest = Game.clamp_near(global_position, dest)
 	jump_time = maxf(seconds, 0.05)
@@ -2918,6 +2937,8 @@ func hidden_in_peak_drop() -> bool:
 
 
 func _tick_long_jump(delta: float) -> void:
+	if LoreBondsC.riding(self):
+		return
 	jump_time = maxf(0.0, jump_time - delta)
 	if jump_time > 0.0:
 		return
@@ -2925,19 +2946,26 @@ func _tick_long_jump(delta: float) -> void:
 	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	# A long jump comes down from the air: it lands past a Blast Wall at any
 	# range (only short blinks stop at one).
-	super.teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
-	reset_model_motion()
-	_last_pos = global_position
+	land_long_jump_at(jump_dest)
 	stasis_time = 0.0
 	targetable = true
+	LoreBondsC.land_ride(self)
 	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
+	LoreBondsA.landed(self, _jump_ability)
+	_jump_ability = null
 	if r != null and r.kind == "transfer_orbit":
 		OrbitKit.on_landed(self, r)
 	if drogue_drop_ability != null:
 		DrogueKit.drop_landed(self)
+
+
+func land_long_jump_at(dest: Vector3) -> void:
+	super.teleport_to(Vector3(dest.x, global_position.y, dest.z))
+	reset_model_motion()
+	_last_pos = global_position
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -2946,6 +2974,7 @@ func note_dash() -> void:
 	last_dash_at = Game.match_time
 	if puppet:
 		return
+	LoreBondsC.note_dash(self)
 	_roadmap_dash()
 	for u in Game.enemies_of(team):
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
@@ -3506,6 +3535,7 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null) -> void:
 	if not alive or amount <= 0.0:
 		return
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
 		var cut_amount := amount * (1.0 - minf(cut, 1.0))
@@ -4081,6 +4111,11 @@ func _on_death(killer) -> void:
 	lock_target = null
 	flare_time = 0.0
 	jump_time = 0.0
+	_jump_ability = null
+	if has_meta("ride_pilot"):
+		remove_meta("ride_pilot")
+	if has_meta("ride_passenger"):
+		remove_meta("ride_passenger")
 	taunt_time = 0.0
 	parry_time = 0.0
 	StackMarks.clear(self)

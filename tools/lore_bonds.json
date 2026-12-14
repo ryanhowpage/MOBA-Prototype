@@ -1,0 +1,1448 @@
+{
+ "templates": {
+  "setup": [
+   "Setup",
+   "A's crowd control or mark sets a target up; B's follow-up on it is empowered.",
+   "Gold spark on the target, a metal 'clack' sting, and a short 'Bond name!' callout both teams see."
+  ],
+  "callout": [
+   "Callout",
+   "When A does something, B's next ability in a short window is stronger.",
+   "A beam links A to B and B's ability icon glows; a radio chirp sting."
+  ],
+  "rescue": [
+   "Rescue",
+   "When one partner drops low near the other, the other gets a fast way to save them.",
+   "Red pulse on the hurt partner, a pull arrow to the rescuer, an alarm-beep sting, minimap ping."
+  ],
+  "relay": [
+   "Relay",
+   "One partner's ability or zone changes how the other's ability works.",
+   "The zone or object glows in the bond color while the partner uses it; a resonant hum."
+  ],
+  "crew": [
+   "Crossfire",
+   "When both hit the same enemy within a short window, something extra happens.",
+   "Twin tracer lines from both partners meet on the target; a double-hit sting."
+  ],
+  "echo": [
+   "Ult Echo",
+   "When one partner casts their ultimate near the other, the other is boosted.",
+   "A shockwave ring from the caster reaches the partner, who flashes gold; a deep boom sting."
+  ],
+  "rival": [
+   "Rival",
+   "Only when the two are on OPPOSITE teams: beating your rival pays.",
+   "Rival icons over both heads, a kill-feed 'Rivalry' banner and a sting when one takes down the other."
+  ],
+  "squad": [
+   "Squad",
+   "Three or more members of the faction on one team.",
+   "Faction badge on each member's health bar; a faction chord when the bonus applies."
+  ]
+ },
+ "bonds": [
+  {
+   "id": "trust_your_gut",
+   "faction": "The Star Command",
+   "name": "Trust Your Gut",
+   "a": "Astronaut",
+   "b": "Capcom",
+   "template": "callout",
+   "trigger": "Astronaut hits an enemy Voyager with Safety Tether or Momentum Shot.",
+   "effect": "Capcom's next Comms Burst within the window that hits the same enemy deals more damage and silences longer.",
+   "nums": [
+    [
+     "Window (s)",
+     5
+    ],
+    [
+     "Bonus damage (%)",
+     50
+    ],
+    [
+     "Extra silence (s)",
+     0.5
+    ],
+    [
+     "Cooldown (s)",
+     10
+    ]
+   ],
+   "lore": "The captain teaching his rookie to trust their gut.",
+   "note": ""
+  },
+  {
+   "id": "fetch",
+   "faction": "The Star Command",
+   "name": "Fetch!",
+   "a": "Astronaut",
+   "b": "Q.U.I.N.N.",
+   "template": "rescue",
+   "trigger": "Astronaut drops below the health threshold within range of Q.U.I.N.N.",
+   "effect": "Q.U.I.N.N. gains move speed, and its next Winch Line in the window can hook Astronaut, dragging him to Q.U.I.N.N. with a shield.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     14
+    ],
+    [
+     "Companion move speed (%)",
+     40
+    ],
+    [
+     "Window (s)",
+     4
+    ],
+    [
+     "Shield",
+     100
+    ],
+    [
+     "Shield per level",
+     10
+    ],
+    [
+     "Cooldown (s)",
+     60
+    ]
+   ],
+   "lore": "Owner and companion. It once dragged the squad out of a collapsing ice cave.",
+   "note": ""
+  },
+  {
+   "id": "beacon_and_camp",
+   "faction": "The Star Command",
+   "name": "Beacon and Camp",
+   "a": "Summit",
+   "b": "Bivouac",
+   "template": "relay",
+   "trigger": "Summit lands Peak Drop.",
+   "effect": "A beacon stays at the landing spot. Bivouac's Bounce can target the beacon from far away, and Inflate cast near it gets a stronger dome.",
+   "nums": [
+    [
+     "Beacon time (s)",
+     8
+    ],
+    [
+     "Bounce reach to beacon (m)",
+     20
+    ],
+    [
+     "Dome near beacon (m)",
+     6
+    ],
+    [
+     "Dome health bonus (%)",
+     30
+    ]
+   ],
+   "lore": "Summit plants the beacon; Bivouac builds the camp.",
+   "note": ""
+  },
+  {
+   "id": "remote_drive",
+   "faction": "The Star Command",
+   "name": "Remote Drive",
+   "a": "Capcom",
+   "b": "Q.U.I.N.N.",
+   "template": "callout",
+   "trigger": "Capcom's Drop Crate lands on Q.U.I.N.N.",
+   "effect": "Q.U.I.N.N.'s next Dozer Push in the window charges farther and can't be stopped by crowd control.",
+   "nums": [
+    [
+     "Window (s)",
+     6
+    ],
+    [
+     "Extra charge (m)",
+     3
+    ],
+    [
+     "Cooldown (s)",
+     10
+    ]
+   ],
+   "lore": "Capcom drives Q.U.I.N.N. remotely in rough terrain.",
+   "note": ""
+  },
+  {
+   "id": "reined_in",
+   "faction": "The Star Command",
+   "name": "Reined In",
+   "a": "Astronaut",
+   "b": "Summit",
+   "template": "rescue",
+   "trigger": "Summit's Second Wind triggers within range of Astronaut.",
+   "effect": "Lifeline is ready at once; cast on Summit in the window it pulls farther and gives Summit move speed.",
+   "nums": [
+    [
+     "Range (m)",
+     18
+    ],
+    [
+     "Window (s)",
+     4
+    ],
+    [
+     "Extra pull (m)",
+     4
+    ],
+    [
+     "Summit move speed (%)",
+     25
+    ]
+   ],
+   "lore": "The captain reining in his reckless scout.",
+   "note": ""
+  },
+  {
+   "id": "wayfinder_crew",
+   "faction": "The Star Command",
+   "name": "Wayfinder Crew",
+   "a": "Any 3 Star Command",
+   "b": "",
+   "template": "squad",
+   "trigger": "Three or more Star Command members on one team.",
+   "effect": "Heals and shields from one crew member on another crew member below the threshold are stronger.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     40
+    ],
+    [
+     "Heal and shield bonus (%)",
+     20
+    ]
+   ],
+   "lore": "Leave it better than you found it.",
+   "note": ""
+  },
+  {
+   "id": "clock_and_calendar",
+   "faction": "The Scions of Time",
+   "name": "Clock and Calendar",
+   "a": "Epoch",
+   "b": "Solstice",
+   "template": "echo",
+   "trigger": "Epoch casts Midnight within range of Solstice.",
+   "effect": "Solstice gains ability haste for a few seconds.",
+   "nums": [
+    [
+     "Range (m)",
+     15
+    ],
+    [
+     "Ability haste",
+     30
+    ],
+    [
+     "Duration (s)",
+     5
+    ]
+   ],
+   "lore": "The clock and the calendar.",
+   "note": ""
+  },
+  {
+   "id": "even_light",
+   "faction": "The Scions of Time",
+   "name": "Even Light",
+   "a": "Solstice",
+   "b": "Equinox",
+   "template": "crew",
+   "trigger": "Both damage the same enemy Voyager within the window.",
+   "effect": "The enemy is marked Even: Equinox's next Balance Cut on it deals bonus true damage.",
+   "nums": [
+    [
+     "Window (s)",
+     2
+    ],
+    [
+     "Bonus true damage",
+     50
+    ],
+    [
+     "Per level",
+     6
+    ],
+    [
+     "Cooldown (s)",
+     10
+    ]
+   ],
+   "lore": "Day, night and the balance between.",
+   "note": ""
+  },
+  {
+   "id": "sun_and_eclipse",
+   "faction": "The Scions of Time",
+   "name": "Sun and Eclipse",
+   "a": "Corona",
+   "b": "Umbra",
+   "template": "relay",
+   "trigger": "Corona casts Supernova or Sunspot inside Umbra's Full Eclipse.",
+   "effect": "The ability is larger and its stun or burn lasts longer.",
+   "nums": [
+    [
+     "Size bonus (%)",
+     25
+    ],
+    [
+     "Extra duration (s)",
+     0.5
+    ]
+   ],
+   "lore": "The sun and its eclipse.",
+   "note": ""
+  },
+  {
+   "id": "model_and_clock",
+   "faction": "The Scions of Time",
+   "name": "Model and Clock",
+   "a": "Orrery",
+   "b": "Epoch",
+   "template": "callout",
+   "trigger": "Orrery casts Set Orbit on Epoch.",
+   "effect": "Epoch's Leap Second cooldown is cut.",
+   "nums": [
+    [
+     "Cooldown cut (s)",
+     4
+    ],
+    [
+     "Cooldown (s)",
+     12
+    ]
+   ],
+   "lore": "The model and the clock that runs it.",
+   "note": ""
+  },
+  {
+   "id": "broken_time",
+   "faction": "The Scions of Time",
+   "name": "Broken Time",
+   "a": "Tachyon",
+   "b": "Epoch",
+   "template": "echo",
+   "trigger": "Tachyon casts Causality Loop within range of Epoch.",
+   "effect": "Epoch's Second Hand and Wind Up are ready at once.",
+   "nums": [
+    [
+     "Range (m)",
+     15
+    ]
+   ],
+   "lore": "The one who keeps breaking time, and the one who keeps fixing it.",
+   "note": ""
+  },
+  {
+   "id": "elders_favorite",
+   "faction": "The Solar Tribe",
+   "name": "Elder's Favorite",
+   "a": "Flashpoint",
+   "b": "Perihelion",
+   "template": "setup",
+   "trigger": "Perihelion hits an enemy with Swing In.",
+   "effect": "Flashpoint's next Plasma Bolt on that enemy in the window deals bonus damage.",
+   "nums": [
+    [
+     "Window (s)",
+     4
+    ],
+    [
+     "Bonus damage (%)",
+     40
+    ],
+    [
+     "Cooldown (s)",
+     10
+    ]
+   ],
+   "lore": "The elder and the reckless favorite.",
+   "note": ""
+  },
+  {
+   "id": "matched_heat",
+   "faction": "The Solar Tribe",
+   "name": "Matched Heat",
+   "a": "Perihelion",
+   "b": "Cinder",
+   "template": "crew",
+   "trigger": "Either gets a takedown while the other is in range.",
+   "effect": "Both gain move speed and attack speed (Heat Run).",
+   "nums": [
+    [
+     "Range (m)",
+     12
+    ],
+    [
+     "Move speed (%)",
+     20
+    ],
+    [
+     "Attack speed (%)",
+     15
+    ],
+    [
+     "Duration (s)",
+     4
+    ]
+   ],
+   "lore": "The only two who match each other's heat.",
+   "note": ""
+  },
+  {
+   "id": "always_racing",
+   "faction": "The Solar Tribe",
+   "name": "Always Racing",
+   "a": "Cinder",
+   "b": "Drogue",
+   "template": "echo",
+   "trigger": "Drogue lands Drop within range of Cinder.",
+   "effect": "Cinder's Re-entry is ready at once.",
+   "nums": [
+    [
+     "Range (m)",
+     12
+    ]
+   ],
+   "lore": "The courier and the jumper, always racing.",
+   "note": ""
+  },
+  {
+   "id": "forge_and_reactor",
+   "faction": "The Solar Tribe",
+   "name": "Forge and Reactor",
+   "a": "Crucible",
+   "b": "Flashpoint",
+   "template": "relay",
+   "trigger": "Flashpoint stands in Crucible's Crucible field.",
+   "effect": "Flashpoint's Core Meltdown is larger and Heat Shield is stronger.",
+   "nums": [
+    [
+     "Meltdown size (%)",
+     20
+    ],
+    [
+     "Heat Shield bonus (%)",
+     25
+    ]
+   ],
+   "lore": "The forge and the reactor.",
+   "note": ""
+  },
+  {
+   "id": "mirror_wall",
+   "faction": "Halcyon",
+   "name": "Mirror Wall",
+   "a": "Cordon",
+   "b": "Albedo",
+   "template": "relay",
+   "trigger": "Cordon's Hard-Light Barrier blocks damage while Albedo is in range.",
+   "effect": "Part of the blocked damage reflects back at the attacker as light.",
+   "nums": [
+    [
+     "Range (m)",
+     6
+    ],
+    [
+     "Reflected (%)",
+     30
+    ]
+   ],
+   "lore": "Commander and her shield wall.",
+   "note": ""
+  },
+  {
+   "id": "polished_plates",
+   "faction": "Halcyon",
+   "name": "Polished Plates",
+   "a": "Photon",
+   "b": "Albedo",
+   "template": "relay",
+   "trigger": "Photon's Laser passes through Albedo's Mirror Plate.",
+   "effect": "The beam bends to the nearest enemy and deals more damage.",
+   "nums": [
+    [
+     "Bonus damage (%)",
+     20
+    ],
+    [
+     "Bend range (m)",
+     8
+    ]
+   ],
+   "lore": "The keeper and the knight she polished.",
+   "note": ""
+  },
+  {
+   "id": "lit_route",
+   "faction": "Halcyon",
+   "name": "Lit Route",
+   "a": "Meridian",
+   "b": "Lodestar",
+   "template": "relay",
+   "trigger": "Allies walk on Meridian's Draw Route while Lodestar is in range.",
+   "effect": "The route glows and grants extra move speed.",
+   "nums": [
+    [
+     "Range (m)",
+     15
+    ],
+    [
+     "Move speed (%)",
+     15
+    ]
+   ],
+   "lore": "One draws the routes, one lights them.",
+   "note": ""
+  },
+  {
+   "id": "reading_the_light",
+   "faction": "Halcyon",
+   "name": "Reading the Light",
+   "a": "Photon",
+   "b": "Vela",
+   "template": "callout",
+   "trigger": "Vela's Sail Shot passes through one of Photon's mirrors.",
+   "effect": "The shot deals more damage and flies farther.",
+   "nums": [
+    [
+     "Bonus damage (%)",
+     30
+    ],
+    [
+     "Extra range (m)",
+     3
+    ]
+   ],
+   "lore": "Mentor and student in reading the light.",
+   "note": ""
+  },
+  {
+   "id": "marching_beat",
+   "faction": "Halcyon",
+   "name": "Marching Beat",
+   "a": "Cadence",
+   "b": "Cordon",
+   "template": "callout",
+   "trigger": "Cadence casts Uptempo on Cordon.",
+   "effect": "Cordon's next Stand Firm in the window is wider.",
+   "nums": [
+    [
+     "Window (s)",
+     5
+    ],
+    [
+     "Extra radius (m)",
+     1
+    ],
+    [
+     "Cooldown (s)",
+     12
+    ]
+   ],
+   "lore": "The beat the guard marches to.",
+   "note": ""
+  },
+  {
+   "id": "lost_light",
+   "faction": "Halcyon",
+   "name": "Lost Light",
+   "a": "Lodestar",
+   "b": "Wane",
+   "template": "rival",
+   "trigger": "On opposite teams, one takes down the other.",
+   "effect": "The winner gains bonus gold and a short buff.",
+   "nums": [
+    [
+     "Bonus gold",
+     40
+    ],
+    [
+     "Ability haste",
+     20
+    ],
+    [
+     "Duration (s)",
+     30
+    ]
+   ],
+   "lore": "Halcyon's beacon and the navigator it no longer trusts.",
+   "note": "Cross-faction (Halcyon vs Vael)."
+  },
+  {
+   "id": "resupply_run",
+   "faction": "Castellan",
+   "name": "Resupply Run",
+   "a": "Keel",
+   "b": "Vesper",
+   "template": "rescue",
+   "trigger": "Vesper drops below the threshold within range of Keel.",
+   "effect": "Keel's Tow Cable on Vesper is ready at once and gives her a shield.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     35
+    ],
+    [
+     "Range (m)",
+     16
+    ],
+    [
+     "Shield",
+     80
+    ],
+    [
+     "Shield per level",
+     8
+    ],
+    [
+     "Cooldown (s)",
+     45
+    ]
+   ],
+   "lore": "The captain who resupplies the gunner nobody else visits.",
+   "note": ""
+  },
+  {
+   "id": "still_point",
+   "faction": "Castellan",
+   "name": "Still Point",
+   "a": "Lagrange",
+   "b": "Keel",
+   "template": "relay",
+   "trigger": "Keel's Anchor Drop lands inside Lagrange's Lock Point.",
+   "effect": "Its stun lasts longer.",
+   "nums": [
+    [
+     "Extra stun (s)",
+     0.3
+    ]
+   ],
+   "lore": "The station-keeper who parks the convoys Keel escorts.",
+   "note": ""
+  },
+  {
+   "id": "kill_count",
+   "faction": "Castellan",
+   "name": "Kill Count",
+   "a": "Payload",
+   "b": "Vesper",
+   "template": "crew",
+   "trigger": "Both damage the same enemy Voyager within the window and it dies.",
+   "effect": "Whoever lands the final hit gets bonus gold and a kill-feed tally.",
+   "nums": [
+    [
+     "Window (s)",
+     3
+    ],
+    [
+     "Bonus gold",
+     25
+    ]
+   ],
+   "lore": "Two gunners who argue over every kill.",
+   "note": "Touches gold: check with the economy."
+  },
+  {
+   "id": "same_shift",
+   "faction": "Kestrel",
+   "name": "Same Shift",
+   "a": "Rivet",
+   "b": "Shear",
+   "template": "crew",
+   "trigger": "Both hit the same enemy within the window.",
+   "effect": "The enemy is Riveted and takes more damage for a few seconds.",
+   "nums": [
+    [
+     "Window (s)",
+     2
+    ],
+    [
+     "Damage taken (%)",
+     8
+    ],
+    [
+     "Duration (s)",
+     3
+    ],
+    [
+     "Cooldown (s)",
+     8
+    ]
+   ],
+   "lore": "Ten years on the same shift.",
+   "note": ""
+  },
+  {
+   "id": "crack_and_go",
+   "faction": "Kestrel",
+   "name": "Crack and Go",
+   "a": "Regolith",
+   "b": "Breach",
+   "template": "setup",
+   "trigger": "Regolith stuns an enemy with Core Drill.",
+   "effect": "Breach's Breaching Charge is ready at once and stuns that enemy longer.",
+   "nums": [
+    [
+     "Window (s)",
+     3
+    ],
+    [
+     "Extra stun (s)",
+     0.25
+    ],
+    [
+     "Cooldown (s)",
+     20
+    ]
+   ],
+   "lore": "One cracks the hull, the other goes through.",
+   "note": ""
+  },
+  {
+   "id": "hauled_out",
+   "faction": "Kestrel",
+   "name": "Hauled Out",
+   "a": "Salvor",
+   "b": "Breach",
+   "template": "rescue",
+   "trigger": "Breach drops below the threshold within range of Salvor.",
+   "effect": "Salvor's Tow Line can hook Breach back to safety with a shield.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     14
+    ],
+    [
+     "Window (s)",
+     4
+    ],
+    [
+     "Shield",
+     100
+    ],
+    [
+     "Shield per level",
+     10
+    ],
+    [
+     "Cooldown (s)",
+     60
+    ]
+   ],
+   "lore": "The tug that keeps hauling him out.",
+   "note": ""
+  },
+  {
+   "id": "yard_and_builder",
+   "faction": "Kestrel",
+   "name": "Yard and Builder",
+   "a": "Drydock",
+   "b": "Truss",
+   "template": "relay",
+   "trigger": "Truss's turrets stand inside Drydock's Dry Dock ring.",
+   "effect": "They repair over time and take less damage.",
+   "nums": [
+    [
+     "Repair (% max health/s)",
+     5
+    ],
+    [
+     "Damage taken (%)",
+     -20
+    ]
+   ],
+   "lore": "The yard and the builder.",
+   "note": ""
+  },
+  {
+   "id": "hook_and_haul",
+   "faction": "Kestrel",
+   "name": "Hook and Haul",
+   "a": "Ballast",
+   "b": "Salvor",
+   "template": "setup",
+   "trigger": "Salvor reels an enemy in with Reel In.",
+   "effect": "Ballast's next Heave on that enemy in the window carries it farther and hits harder.",
+   "nums": [
+    [
+     "Window (s)",
+     3
+    ],
+    [
+     "Extra carry (m)",
+     2
+    ],
+    [
+     "Bonus damage (%)",
+     20
+    ]
+   ],
+   "lore": "Salvor hooks it, Ballast hauls it.",
+   "note": ""
+  },
+  {
+   "id": "seal_the_seam",
+   "faction": "Kestrel",
+   "name": "Seal the Seam",
+   "a": "Bulkhead",
+   "b": "Regolith",
+   "template": "rescue",
+   "trigger": "Regolith drops below the threshold within range of Bulkhead.",
+   "effect": "Bulkhead's Seal Off on Regolith is ready at once and lasts longer.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     35
+    ],
+    [
+     "Range (m)",
+     14
+    ],
+    [
+     "Extra duration (s)",
+     1
+    ],
+    [
+     "Cooldown (s)",
+     50
+    ]
+   ],
+   "lore": "Bulkhead seals the tunnels Regolith digs into.",
+   "note": "No Codex seed for Bulkhead; drafted from the bios."
+  },
+  {
+   "id": "scholar_and_core",
+   "faction": "Ouros",
+   "name": "Scholar and Core",
+   "a": "Magnetar",
+   "b": "Monolith",
+   "template": "relay",
+   "trigger": "Magnetar's Attract pulls enemies into Monolith's Grav Well.",
+   "effect": "Those enemies are rooted briefly.",
+   "nums": [
+    [
+     "Root (s)",
+     0.75
+    ],
+    [
+     "Cooldown (s)",
+     12
+    ]
+   ],
+   "lore": "The scholar and the core she studies.",
+   "note": ""
+  },
+  {
+   "id": "immovable",
+   "faction": "Ouros",
+   "name": "Immovable",
+   "a": "Coil",
+   "b": "Ferrite",
+   "template": "relay",
+   "trigger": "Coil casts Magnetic Collapse within range of Ferrite.",
+   "effect": "Enemies are pulled toward Ferrite, and Ferrite takes less damage for a few seconds.",
+   "nums": [
+    [
+     "Range (m)",
+     6
+    ],
+    [
+     "Damage taken (%)",
+     -15
+    ],
+    [
+     "Duration (s)",
+     3
+    ]
+   ],
+   "lore": "The brawler and the golem he cannot move.",
+   "note": ""
+  },
+  {
+   "id": "debris_rights",
+   "faction": "Ouros",
+   "name": "Debris Rights",
+   "a": "Accretor",
+   "b": "Kessler",
+   "template": "relay",
+   "trigger": "Accretor's Gather passes through Kessler's Scrap Field.",
+   "effect": "Accretor gains a shield per piece and Kessler gets mana back.",
+   "nums": [
+    [
+     "Shield per piece",
+     30
+    ],
+    [
+     "Mana refund per piece",
+     5
+    ]
+   ],
+   "lore": "Two collectors arguing over the same debris.",
+   "note": ""
+  },
+  {
+   "id": "feeding_ground",
+   "faction": "Ouros",
+   "name": "Feeding Ground",
+   "a": "Roche",
+   "b": "Quasar",
+   "template": "relay",
+   "trigger": "Quasar's Quasar beam hits an enemy Roche drained with Turn the Tide.",
+   "effect": "Quasar heals for part of that damage.",
+   "nums": [
+    [
+     "Heal (% of damage)",
+     15
+    ]
+   ],
+   "lore": "Two who feed on what others lose.",
+   "note": ""
+  },
+  {
+   "id": "same_wrecks",
+   "faction": "Ouros",
+   "name": "Same Wrecks",
+   "a": "Kessler",
+   "b": "Roche",
+   "template": "rival",
+   "trigger": "On opposite teams, one takes down the other.",
+   "effect": "The winner gains bonus gold and a short buff.",
+   "nums": [
+    [
+     "Bonus gold",
+     40
+    ],
+    [
+     "Ability haste",
+     20
+    ],
+    [
+     "Duration (s)",
+     30
+    ]
+   ],
+   "lore": "Rival salvagers of the same wrecks.",
+   "note": ""
+  },
+  {
+   "id": "apprentices_tail",
+   "faction": "Nivalis",
+   "name": "Apprentice's Tail",
+   "a": "Oort",
+   "b": "Comet",
+   "template": "callout",
+   "trigger": "Oort lends her belt to Comet with Lend Belt.",
+   "effect": "Comet's Long Burn lasts longer while the belt is on.",
+   "nums": [
+    [
+     "Long Burn duration (%)",
+     30
+    ]
+   ],
+   "lore": "Mentor and apprentice.",
+   "note": ""
+  },
+  {
+   "id": "found_her",
+   "faction": "Nivalis",
+   "name": "Found Her",
+   "a": "Oort",
+   "b": "Rime",
+   "template": "rescue",
+   "trigger": "Rime drops below the threshold within range of Oort.",
+   "effect": "Oort lends Rime two shards at once that absorb damage.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     14
+    ],
+    [
+     "Shard shield",
+     100
+    ],
+    [
+     "Per level",
+     10
+    ],
+    [
+     "Cooldown (s)",
+     60
+    ]
+   ],
+   "lore": "The sleeper and the hauler who found her.",
+   "note": ""
+  },
+  {
+   "id": "through_the_storm",
+   "faction": "Nivalis",
+   "name": "Through the Storm",
+   "a": "Gyre",
+   "b": "Comet",
+   "template": "relay",
+   "trigger": "Comet passes through Gyre's Storm Wall.",
+   "effect": "Comet gains move speed and ignores the storm's slow.",
+   "nums": [
+    [
+     "Move speed (%)",
+     30
+    ],
+    [
+     "Duration (s)",
+     3
+    ]
+   ],
+   "lore": "The storm and the runner who flies through it.",
+   "note": ""
+  },
+  {
+   "id": "hum_along",
+   "faction": "The Lattice",
+   "name": "Hum Along",
+   "a": "Chorus",
+   "b": "Lumen",
+   "template": "echo",
+   "trigger": "Chorus's Broadcast and Lumen's Mass Reboot land within the window.",
+   "effect": "Both heals are stronger.",
+   "nums": [
+    [
+     "Window (s)",
+     4
+    ],
+    [
+     "Heal bonus (%)",
+     20
+    ]
+   ],
+   "lore": "The choir and the healer who hums along.",
+   "note": ""
+  },
+  {
+   "id": "paired_minds",
+   "faction": "The Lattice",
+   "name": "Paired Minds",
+   "a": "Ansible",
+   "b": "Lumen",
+   "template": "relay",
+   "trigger": "Lumen casts Nanite Mend on an ally linked by Ansible's Quantum Pair.",
+   "effect": "The paired ally is healed too.",
+   "nums": [
+    [
+     "Paired heal (%)",
+     50
+    ]
+   ],
+   "lore": "Paired minds.",
+   "note": ""
+  },
+  {
+   "id": "one_sky",
+   "faction": "The Lattice",
+   "name": "One Sky",
+   "a": "Kite",
+   "b": "Corvid",
+   "template": "crew",
+   "trigger": "Both hit the same enemy with drones within the window.",
+   "effect": "The enemy is revealed and takes more damage.",
+   "nums": [
+    [
+     "Window (s)",
+     2
+    ],
+    [
+     "Reveal (s)",
+     4
+    ],
+    [
+     "Damage taken (%)",
+     10
+    ],
+    [
+     "Cooldown (s)",
+     10
+    ]
+   ],
+   "lore": "Two drone flocks, one sky.",
+   "note": ""
+  },
+  {
+   "id": "forgiven_again",
+   "faction": "The Lattice",
+   "name": "Forgiven Again",
+   "a": "Ion",
+   "b": "Chorus",
+   "template": "rescue",
+   "trigger": "Ion drops below the threshold within range of Chorus.",
+   "effect": "Chorus's Patch Note is ready at once and heals Ion more.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     15
+    ],
+    [
+     "Heal bonus (%)",
+     20
+    ],
+    [
+     "Cooldown (s)",
+     45
+    ]
+   ],
+   "lore": "The pirate and the network that keeps forgiving him.",
+   "note": ""
+  },
+  {
+   "id": "the_record",
+   "faction": "Corsa",
+   "name": "The Record",
+   "a": "Beepis",
+   "b": "Redshift",
+   "template": "rival",
+   "trigger": "On opposite teams, one takes down the other.",
+   "effect": "The winner gains bonus gold and a short buff.",
+   "nums": [
+    [
+     "Bonus gold",
+     40
+    ],
+    [
+     "Move speed (%)",
+     10
+    ],
+    [
+     "Duration (s)",
+     30
+    ]
+   ],
+   "lore": "The veteran and the racer who wants his record.",
+   "note": ""
+  },
+  {
+   "id": "her_ride",
+   "faction": "Corsa",
+   "name": "Her Ride",
+   "a": "Strafe",
+   "b": "Parsec",
+   "template": "relay",
+   "trigger": "Parsec casts Parsec Jump with Strafe in range.",
+   "effect": "Strafe rides along and lands beside him with Hot Mags ready.",
+   "nums": [
+    [
+     "Pickup range (m)",
+     4
+    ]
+   ],
+   "lore": "Hired gun and her ride.",
+   "note": "Big mechanic: needs the most code of any bond here."
+  },
+  {
+   "id": "salvage_rights",
+   "faction": "Corsa",
+   "name": "Salvage Rights",
+   "a": "Goobler",
+   "b": "Beepis",
+   "template": "rescue",
+   "trigger": "Beepis drops below the threshold within range of Goobler.",
+   "effect": "The Pickler leaps to Beepis and shields him.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     15
+    ],
+    [
+     "Shield",
+     90
+    ],
+    [
+     "Per level",
+     9
+    ],
+    [
+     "Cooldown (s)",
+     60
+    ]
+   ],
+   "lore": "The wrangler who keeps salvaging Beepis's wrecks.",
+   "note": ""
+  },
+  {
+   "id": "never_stop",
+   "faction": "Corsa",
+   "name": "Never Stop",
+   "a": "Redshift",
+   "b": "Strafe",
+   "template": "crew",
+   "trigger": "Either dashes within range of the other.",
+   "effect": "Both gain move speed, stacking.",
+   "nums": [
+    [
+     "Range (m)",
+     12
+    ],
+    [
+     "Move speed per stack (%)",
+     10
+    ],
+    [
+     "Max stacks",
+     3
+    ],
+    [
+     "Duration (s)",
+     3
+    ]
+   ],
+   "lore": "Two who never stop moving.",
+   "note": ""
+  },
+  {
+   "id": "one_garden",
+   "faction": "Aylum",
+   "name": "One Garden",
+   "a": "Bloom",
+   "b": "The Drone Druid",
+   "template": "relay",
+   "trigger": "The Druid's drones fly through Bloom's Spore Cloud.",
+   "effect": "Each drone hit heals nearby allies.",
+   "nums": [
+    [
+     "Heal per hit",
+     15
+    ],
+    [
+     "Per level",
+     2
+    ]
+   ],
+   "lore": "Two gardeners, one garden.",
+   "note": ""
+  },
+  {
+   "id": "shade_and_green",
+   "faction": "Aylum",
+   "name": "Shade and Green",
+   "a": "Mirage",
+   "b": "Bloom",
+   "template": "relay",
+   "trigger": "Bloom casts Verdant Ring inside Mirage's Oasis.",
+   "effect": "The heal is stronger.",
+   "nums": [
+    [
+     "Heal bonus (%)",
+     25
+    ]
+   ],
+   "lore": "The only shade and the only green on the hot moon.",
+   "note": ""
+  },
+  {
+   "id": "hidden_swarm",
+   "faction": "Aylum",
+   "name": "Hidden Swarm",
+   "a": "The Drone Druid",
+   "b": "Mirage",
+   "template": "callout",
+   "trigger": "Mirage casts Heat Fade on the Druid.",
+   "effect": "The Druid's drones turn invisible for a few seconds.",
+   "nums": [
+    [
+     "Invisible (s)",
+     3
+    ],
+    [
+     "Cooldown (s)",
+     14
+    ]
+   ],
+   "lore": "The swarm that hides in the shimmer.",
+   "note": ""
+  },
+  {
+   "id": "toward_the_whisper",
+   "faction": "Vael",
+   "name": "Toward the Whisper",
+   "a": "Wane",
+   "b": "Hush",
+   "template": "echo",
+   "trigger": "Wane casts Nightfall.",
+   "effect": "Hush's Signal Jump is ready at once and reaches farther during Nightfall.",
+   "nums": [
+    [
+     "Extra range (%)",
+     50
+    ]
+   ],
+   "lore": "The guide and the follower toward the whisper.",
+   "note": ""
+  },
+  {
+   "id": "keep_up",
+   "faction": "Vael",
+   "name": "Keep Up",
+   "a": "Null",
+   "b": "Glass",
+   "template": "relay",
+   "trigger": "Null casts Blink.",
+   "effect": "Glass's Slipstream within the window can follow Null to where he landed.",
+   "nums": [
+    [
+     "Window (s)",
+     3
+    ],
+    [
+     "Max follow (m)",
+     12
+    ]
+   ],
+   "lore": "The hunter and the only one who can keep up.",
+   "note": ""
+  },
+  {
+   "id": "turning_to_glass",
+   "faction": "Vael",
+   "name": "Turning to Glass",
+   "a": "Vigil",
+   "b": "Spall",
+   "template": "crew",
+   "trigger": "Shard Lash and Crystal Shot hit the same enemy within the window.",
+   "effect": "The crystal shatters for bonus damage.",
+   "nums": [
+    [
+     "Window (s)",
+     3
+    ],
+    [
+     "Bonus damage",
+     40
+    ],
+    [
+     "Per level",
+     5
+    ],
+    [
+     "Cooldown (s)",
+     8
+    ]
+   ],
+   "lore": "Two people slowly turning to glass.",
+   "note": ""
+  },
+  {
+   "id": "two_hunters",
+   "faction": "Vael",
+   "name": "Two Hunters",
+   "a": "Sable",
+   "b": "Null",
+   "template": "crew",
+   "trigger": "Both damage the same enemy Voyager within the window.",
+   "effect": "The enemy is Hunted: revealed and slowed.",
+   "nums": [
+    [
+     "Window (s)",
+     2
+    ],
+    [
+     "Reveal (s)",
+     3
+    ],
+    [
+     "Slow (%)",
+     15
+    ],
+    [
+     "Slow time (s)",
+     2
+    ],
+    [
+     "Cooldown (s)",
+     12
+    ]
+   ],
+   "lore": "Two hunters in the dark.",
+   "note": ""
+  },
+  {
+   "id": "same_storm",
+   "faction": "Vael",
+   "name": "Same Storm",
+   "a": "Zerus",
+   "b": "Wane",
+   "template": "rescue",
+   "trigger": "Wane drops below the threshold within range of Zerus.",
+   "effect": "Zerus's dust wraps her in a shield.",
+   "nums": [
+    [
+     "Health threshold (%)",
+     30
+    ],
+    [
+     "Range (m)",
+     15
+    ],
+    [
+     "Shield",
+     100
+    ],
+    [
+     "Per level",
+     10
+    ],
+    [
+     "Cooldown (s)",
+     60
+    ]
+   ],
+   "lore": "Both survived the same storm.",
+   "note": ""
+  },
+  {
+   "id": "violet_glass",
+   "faction": "Vael",
+   "name": "Violet Glass",
+   "a": "Crucible",
+   "b": "Spall",
+   "template": "rival",
+   "trigger": "On opposite teams, one takes down the other.",
+   "effect": "The winner gains bonus gold and a short buff.",
+   "nums": [
+    [
+     "Bonus gold",
+     40
+    ],
+    [
+     "Kinetic and Energy Resist",
+     10
+    ],
+    [
+     "Duration (s)",
+     30
+    ]
+   ],
+   "lore": "Crucible wears a ring of violet glass from a Vael raider she melted down.",
+   "note": "Cross-faction (Solar Tribe vs Vael)."
+  }
+ ]
+}

@@ -3,6 +3,8 @@ extends Node
 ## Every unit registers here so others can find enemies, and rewards
 ## (gold, XP) are handed out from one place when something dies.
 
+signal bond_feed(label: String, team: int)
+signal bond_callout(bond_id: String, template: String, label: String, unit, partner)
 signal unit_died(unit, killer)
 signal match_ended(winner_team)
 ## 3v3v3 (last team standing): `team` lost its core and is out of the match.
@@ -903,6 +905,8 @@ func _on_unit_died(u, killer) -> void:
 		# who are behind also earn comeback XP.
 		if killer_champ == null or enemy_kill:
 			var helpers := _assisters(u, killer_champ)
+			if is_instance_valid(synergies):
+				synergies.on_takedown(u, killer_champ, helpers)
 			for c in helpers:
 				c.assists += 1
 				c.on_assist(u)

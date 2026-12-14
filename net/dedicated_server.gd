@@ -271,7 +271,7 @@ signal disconnected
 ## 115: private relic state includes timed bonuses, including fields from allies.
 ## 116: referees can request a recording chunk during a tournament match.
 ## 117: private state carries "undo_label" (what the shop's Undo reverts).
-const PROTOCOL_VERSION := 117
+const PROTOCOL_VERSION := 118
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2327,6 +2327,19 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				seen_fx.append(ground_fx)
 			continue
 		var cast: Dictionary = e.fx
+		if team >= 0 and cast.get("e") == "bond":
+			var public_bond := cast.duplicate()
+			for key in ["u", "s", "t"]:
+				var participant = e.bond_units[key]
+				if not is_instance_valid(participant) or not Game.can_see(team, participant):
+					public_bond[key] = 0
+			# A bond's position belongs to its target, or to its actor when untargeted.
+			var anchor_key: String = e.bond_anchor
+			if public_bond[anchor_key] == 0 or (e.bond_units[anchor_key].team != team and not _point_seen(team, Vector3(e.x, 0, e.z))):
+				public_bond.erase("x")
+				public_bond.erase("z")
+			seen_fx.append(public_bond)
+			continue
 		if cast.get("k") == "tangle":
 			if known.has(cast.src) and known.has(cast.dst):
 				seen_fx.append(cast)
@@ -2535,6 +2548,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.lv = u._level
 		d.label = u._name
+		d.badges = u.bond_badges
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -3043,7 +3057,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name])
+				u.player_name, u.bond_badges])
 	return out
 
 
@@ -3325,7 +3339,10 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "ruin_recapture" or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
+		if ev.e == "bond":
+			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}
+			e.bond_anchor = "t" if typeof(ev.get("tgt")) == TYPE_OBJECT else "u"
+		if ev.e in ["bond", "ruin_recapture"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")

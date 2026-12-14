@@ -29,6 +29,7 @@ var _model_last_pos := Vector3.INF
 var _label: Label3D
 var _level := 1
 var _name := ""
+var bond_badges := 0
 ## The Voyager whose ability made it (Mirage): credited with its kills.
 var maker = null
 ## Feedback: energy damage dealt to each enemy that hits it, at most once
@@ -89,6 +90,7 @@ func setup(src, t: int, seconds: float, copies_moves := true) -> void:
 	bar_height_offset = src.bar_height_offset
 	bar_priority = src.bar_priority
 	_level = src.level
+	bond_badges = src.bond_badges if src is Champion else 0
 	_name = src.overhead_name() if src.has_method("overhead_name") else src.unit_name
 
 
@@ -250,6 +252,11 @@ func vanish() -> void:
 			var col := data.color_tint if data != null else Color.WHITE
 			AbilityFx.nova(root, Vector3(0, 1.0, 0), col, 1.4, 0.4)
 	queue_free()
+
+
+func _build_bar() -> void:
+	super._build_bar()
+	Champion.BOND_ICONS.sync_plates(self, {}, bond_badges)
 
 
 func _build_visual() -> void:

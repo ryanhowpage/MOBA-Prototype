@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/tachyon.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/epoch.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "broken_time"
+display_name = "Broken Time"
+description = "The one who keeps breaking time, and the one who keeps fixing it. Tachyon casts Causality Loop within range of Epoch. Epoch's Second Hand and Wind Up are ready at once."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "echo"
+faction = "The Scions of Time"
+params = {"range_m": 15.0}

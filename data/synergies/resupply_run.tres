@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/keel.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/vesper.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "resupply_run"
+display_name = "Resupply Run"
+description = "The captain who resupplies the gunner nobody else visits. Vesper drops below the threshold within range of Keel. Keel's Tow Cable on Vesper is ready at once and gives her a shield."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "Castellan"
+params = {"health_threshold_pct": 35.0, "range_m": 16.0, "shield": 80.0, "shield_per_level": 8.0, "cooldown_s": 45.0}

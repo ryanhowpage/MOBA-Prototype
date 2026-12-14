@@ -497,6 +497,7 @@ func _make_unit(d: Dictionary):
 			return c
 		"decoy":
 			u = Decoy.new()
+			u.bond_badges = int(d.get("badges", 0))
 			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
@@ -1324,6 +1325,7 @@ func _apply_roster(rows: Array) -> void:
 			c.bounty = r[13]
 		if r.size() > 14:
 			c.player_name = str(r[14])
+		c.bond_badges = int(r[15]) if r.size() > 15 else 0
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.

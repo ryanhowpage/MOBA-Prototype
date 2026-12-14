@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/meridian.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/lodestar.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "lit_route"
+display_name = "Lit Route"
+description = "One draws the routes, one lights them. Allies walk on Meridian's Draw Route while Lodestar is in range. The route glows and grants extra move speed."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Halcyon"
+params = {"range_m": 15.0, "move_speed_pct": 15.0}

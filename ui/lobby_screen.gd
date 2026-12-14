@@ -1485,7 +1485,14 @@ func _draw_loadout_summary(drafting: bool) -> void:
 		if _lobby_map() == MatchSetup.MAP_PRIME and _lobby_size() == 5 and selected != null:
 			var relics := Relics.default_loadout(selected.champion_class)
 			lines.append("Relics: " + ", ".join(relics.map(func(r): return r.display_name)))
-		var bonds := Synergies.bonds_for(lineup)
+		var opponents := []
+		for t in teams.size():
+			if t != team:
+				for seat in teams[t]:
+					var enemy: ChampionData = _by_path.get(seat.get("pick", ""))
+					if enemy != null:
+						opponents.append(enemy)
+		var bonds := Synergies.bonds_for(lineup, opponents)
 		if not bonds.is_empty():
 			lines.append("Bonded: " + ", ".join(bonds.map(func(b): return b.display_name)))
 	_loadout_summary.text = "    ".join(lines)

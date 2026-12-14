@@ -629,6 +629,8 @@ func _report(wall_s: float) -> String:
 		if jammer.captured:
 			jammer_capture_seconds[1 - jammer.team] = snappedf(jammer.capture_time, 0.1)
 	var summary := {
+		"bonds": Game.synergies.fire_counts() if is_instance_valid(Game.synergies) else {},
+		"bond_uptime_s": Game.synergies.uptime_seconds() if is_instance_valid(Game.synergies) else {},
 		"jammer_capture_seconds": jammer_capture_seconds,
 		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
 		"map": Game.map_id,
