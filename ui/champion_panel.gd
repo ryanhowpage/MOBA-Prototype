@@ -46,7 +46,13 @@ const COL_STACKS_FULL := Color("E9B8FF")
 const COL_TEXT := Color(1, 1, 1)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
+# Hidden Swarm empowers the brood itself, represented by its spawn ability.
+const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_beat": "E",
+	"model_and_clock": "E", "apprentices_tail": "R", "reading_the_light": "Q", "hidden_swarm": "R"}
+
 var champ = null
+var _callout_slot := ""
+var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
 var _tip_icon: Texture2D = null
 
@@ -58,7 +64,15 @@ func _ready() -> void:
 	tooltip_text = " "
 
 
-func _process(_delta: float) -> void:
+func cue_callout(id: String, actor, partner) -> void:
+	var recipient = actor if id == "apprentices_tail" else partner
+	if is_instance_valid(champ) and champ == recipient and CALLOUT_SLOTS.has(id):
+		_callout_slot = CALLOUT_SLOTS[id]
+		_callout_left = BondFx.LIFE
+
+
+func _process(delta: float) -> void:
+	_callout_left = maxf(0.0, _callout_left - delta)
 	queue_redraw()
 
 
@@ -162,7 +176,7 @@ func _level_tooltip() -> String:
 		lines.append("Level %d   XP %d / %d" % [champ.level, int(champ.xp), int(champ.xp_to_next())])
 	else:
 		lines.append("Level %d (max)" % champ.level)
-	lines.append(champ.data.display_name + " · " + champ.data.class_and_style())
+	lines.append(champ.data.display_name + " Â· " + champ.data.class_and_style())
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
@@ -209,6 +223,11 @@ func _draw() -> void:
 	_draw_passive(font)
 	for i in champ.ability_order.size():
 		_draw_ability(font, i)
+	if _callout_left > 0.0:
+		var slot: int = champ.ability_order.find(_callout_slot)
+		if slot >= 0:
+			var rect := _ability_rect(slot)
+			draw_rect(rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), false, 3.0)
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
 	_draw_bars(font)
@@ -505,7 +524,7 @@ func _draw_bars(font: Font) -> void:
 		w = SURGE_RECT.position.x - x0 - 4
 		var left := maxf(0.0, champ.breach_surge_ends[0] - Game.match_time)
 		var baseline := SURGE_RECT.get_center().y + (font.get_ascent(11) - font.get_descent(11)) * 0.5
-		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge ×%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
+		_text(font, Vector2(SURGE_RECT.position.x, baseline), "Breach Surge Ã—%d  %.1f s" % [champ.breach_surge_ends.size(), left], 11, COL_EMPOWER, SURGE_RECT.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	# Health, with any shield drawn as a white segment after it.
 	var hp_r := Rect2(x0, 82, w, 18)
 	draw_rect(hp_r, COL_HP_BACK)

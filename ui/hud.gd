@@ -787,7 +787,9 @@ func _on_minimap_clicked(p: Vector3) -> void:
 		cb.call(p)
 
 
-func _on_bond_callout(_id: String, kind: String, label: String, _unit, _partner) -> void:
+func _on_bond_callout(id: String, kind: String, label: String, unit, partner) -> void:
+	if kind == "callout":
+		_panel.cue_callout(id, unit, partner)
 	_bond_banner.text = label
 	var tint: Color = BondBar.TEMPLATE_COLORS.get(kind, BondBar.GOLD)
 	_bond_banner.add_theme_color_override("font_color", tint)

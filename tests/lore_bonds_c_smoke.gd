@@ -47,6 +47,7 @@ func run_case(id: String) -> bool:
 	var before := failures
 	Game.reset()
 	Game.presentation = false
+	Game.team_count = 3
 	Game.world = Node3D.new()
 	add_child(Game.world)
 	Game.fx.connect(capture)
@@ -86,13 +87,17 @@ func run_case(id: String) -> bool:
 			check(pair.stacks == 1, "expired dash stacks reset")
 		"two_hunters":
 			syn.on_damage_dealt(a, enemy, 1)
+			check(syn.combo_ready_on(b, enemy), "partner can complete Crossfire")
 			syn.on_damage_dealt(b, enemy, 1)
+			check(not syn.combo_ready_on(a, enemy), "Crossfire cannot fire on cooldown")
+			check(not enemy.is_revealed_to(2), "Two Hunters keeps the target hidden from the third team")
 			check(enemy.is_revealed_to(a.team) and enemy.slow_time > 0, "both hunter hits reveal and slow")
 		"one_sky", "turning_to_glass":
 			var hp0 := enemy.hp
 			syn.on_ability_hit(a, enemy, a.abilities.E if id == "turning_to_glass" else a.abilities.Q)
 			syn.on_ability_hit(b, enemy, b.abilities.Q)
 			if id == "one_sky":
+				check(not enemy.is_revealed_to(2), "One Sky keeps the target hidden from the third team")
 				check(enemy.is_revealed_to(0) and is_equal_approx(enemy.take_damage(100, a, Unit.DMG_TRUE), 100 + p.damage_taken_pct), "drone crossfire makes target vulnerable")
 			else:
 				check(enemy.hp < hp0, "shards shatter")

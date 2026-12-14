@@ -8,6 +8,7 @@ const GOLD := Color(1.0, 0.82, 0.35)
 const DIM := Color(0.7, 0.72, 0.78, 0.8)
 const KIND_TEXT := {"proximity": "Proximity bond", "passive": "Passive bond", "combo": "Combo bond"}
 
+const TEMPLATE_NAMES := {"crew": "Crossfire", "echo": "Ult Echo"}
 const ICONS := preload("res://ui/bond_icons.gd")
 const TEMPLATE_COLORS := ICONS.COLORS
 
@@ -41,7 +42,7 @@ static func tooltip_for(row: Array) -> String:
 	var on: bool = row[2]
 	if ICONS.SHAPES.has(kind):
 		var status := "Formed" if kind == "squad" else ("Ready" if on else "On cooldown")
-		return "%s\n%s · %s\n%s\n%s" % [row[0], kind.capitalize(), row[5], row[4], status]
+		return "%s\n%s · %s\n%s\n%s" % [row[0], TEMPLATE_NAMES.get(kind, kind.capitalize()), row[5], row[4], status]
 	var state := ""
 	match kind:
 		"combo":

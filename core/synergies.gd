@@ -226,6 +226,8 @@ func combo_ready_on(caster, target) -> bool:
 		return false
 	for bond in bonds:
 		var s: SynergyData = bond.data
+		if s.trigger == "crew" and Game.match_time < bond.ready_at:
+			continue
 		if s.trigger in ["setup", "callout", "crew"] and caster in [bond.a, bond.b]:
 			if has_mark(target, s.bond_id + ":" + str(caster.get_instance_id())):
 				return true
@@ -411,12 +413,6 @@ func mark(target, key: String, dur: float) -> void:
 
 func has_mark(target, key: String) -> bool:
 	return target.get_meta("bond_marks", {}).get(key, -INF) > Game.match_time
-
-
-func reveal(target, dur: float) -> void:
-	for team in Game.teams():
-		if team != target.team:
-			target.reveal_to(team, dur)
 
 
 func gold(champ, amount: float) -> void:
