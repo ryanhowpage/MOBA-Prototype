@@ -3,24 +3,14 @@
 # ones in the PRIVATE relay-mailbox repo under agents/data/fight-v1-server/.
 # Nothing is kept as an Actions artifact here, because this repo is public.
 #
-# How it reaches the box: the DEV server's replay share (net/replay_share.gd,
-# TCP on the game port) lists and serves /dlogs only to a request carrying the
-# DEV referee password (secret DEV_ADMIN_PASSWORD, baked into DEV server
-# builds) in an X-Relay-Key header. No SSH, no restarts, read-only.
-# It writes to relay-mailbox with RELAY_BOT_SSH_KEY (a write deploy key there).
-#
-# Runs after every DEV merge (the box installs the new build within minutes,
-# so it waits for the share to answer), nightly at 09:30 UTC, and by hand.
-# Schedule and the Run button only work once this file is on main.
+# Manual pulls require DEV_DECISION_LOG_TLS_HOST to name a trusted HTTPS
+# endpoint on port 443 that fronts the DEV replay share. Leave it unset
+# until the endpoint is provisioned. The game port speaks plain HTTP.
 # Each run adds one zip of the logs not pulled before (agents/data/
 # fight-v1-server/pulled.txt lists them) and drops zips older than 14 days.
 name: Pull DEV decision logs
 
 on:
-  push:
-    branches: [beta/nebula-touched]
-  schedule:
-    - cron: "30 9 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -38,10 +28,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
-            deploy/server/beta-host.txt
-            deploy/server/beta.env
             tools/ci/pull_decision_logs.py
           sparse-checkout-cone-mode: false
+
+      - name: Require the authenticated DEV endpoint
+        env:
+          TLS_HOST: ${{ vars.DEV_DECISION_LOG_TLS_HOST }}
+        run: |
+          if [ -z "$TLS_HOST" ]; then
+            echo "::error::Configure DEV_DECISION_LOG_TLS_HOST after provisioning trusted HTTPS for the DEV replay share."
+            exit 1
+          fi
 
       - name: Check the secrets are in place
         id: ready
@@ -76,14 +73,11 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         env:
           RELAY_KEY: ${{ secrets.DEV_ADMIN_PASSWORD }}
-          # After a DEV merge the box needs a few minutes to install the build.
-          WAIT_SECONDS: ${{ github.event_name == 'push' && '900' || '120' }}
+          TLS_HOST: ${{ vars.DEV_DECISION_LOG_TLS_HOST }}
         run: |
           set -euo pipefail
-          host=$(grep -v '^#' deploy/server/beta-host.txt | grep -m1 -E '[0-9A-Za-z]')
-          port=$(grep -m1 '^PORT=' deploy/server/beta.env | cut -d= -f2)
-          python3 tools/ci/pull_decision_logs.py --host "$host" --port "$port" \
-            --out mailbox/agents/data/fight-v1-server --keep-days 14 --wait "$WAIT_SECONDS"
+          python3 tools/ci/pull_decision_logs.py --host "$TLS_HOST" --port 443 \
+            --out mailbox/agents/data/fight-v1-server --keep-days 14
 
       - name: Commit to relay-mailbox
         if: steps.ready.outputs.ok == 'true'

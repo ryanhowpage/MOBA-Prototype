@@ -21,6 +21,7 @@ import http.client
 import json
 import os
 import re
+import ssl
 import sys
 import time
 import zipfile
@@ -31,7 +32,7 @@ README = """# DEV server decision logs (fight-v1 training)
 
 Anonymous bot-training decision logs (.dlog, core/decision_log.gd) from the DEV
 server's --decision-log, pulled by MOBA-Prototype's "Pull DEV decision logs"
-workflow (after each DEV merge, nightly, or by hand). Gameplay numbers only:
+workflow over authenticated HTTPS on manual dispatch. Gameplay numbers only:
 no names or chat.
 
 - `dlogs-<UTC time>.zip`: the logs new since the previous pull. Unzip all of
@@ -42,7 +43,7 @@ no names or chat.
 
 
 def get(host, port, path, key, timeout=30):
-    conn = http.client.HTTPConnection(host, port, timeout=timeout)
+    conn = http.client.HTTPSConnection(host, port, timeout=timeout)
     try:
         conn.request("GET", path, headers={"X-Relay-Key": key})
         r = conn.getresponse()
@@ -61,6 +62,8 @@ def list_logs(host, port, key, wait):
                 rows = json.loads(body.decode("utf-8"))
                 return [r for r in rows if NAME.match(str(r.get("name", "")))]
             why = f"HTTP {status}"
+        except ssl.SSLError:
+            raise  # TLS failures require operator attention.
         except (OSError, http.client.HTTPException, ValueError) as e:
             why = type(e).__name__
         if time.time() >= deadline:
