@@ -20,7 +20,7 @@ static func bond(c, id: String) -> Dictionary:
 func _crossfire(b, target) -> void:
 	if b.data.bond_id == "two_hunters" and syn.fire(b, b.a, b.b, target):
 		var p: Dictionary = b.data.params
-		syn.reveal(target, p.reveal_s)
+		target.reveal_to(b.a.team, p.reveal_s)
 		target.apply_slow(p.slow_pct / 100.0, p.slow_time_s)
 
 
@@ -44,7 +44,7 @@ func _hit(c, target, a) -> void:
 	if not syn.has_mark(target, id + ":" + str(c.get_instance_id())) or not syn.fire(b, c, other, target):
 		return
 	if id == "one_sky":
-		syn.reveal(target, p.reveal_s)
+		target.reveal_to(b.a.team, p.reveal_s)
 		syn.mark(target, id, p.reveal_s)
 		target.set_meta("one_sky_pct", p.damage_taken_pct)
 	else:

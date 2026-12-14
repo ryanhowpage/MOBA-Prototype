@@ -47,6 +47,11 @@ func run() -> void:
 	Game.fx.connect(record)
 	var fixtures := {}
 	var failures := []
+	for kind in ["crew", "echo"]:
+		var label := "Crossfire" if kind == "crew" else "Ult Echo"
+		var tip := BondBar.tooltip_for(["Test", kind, true, 0, "Description", "Partner", {}])
+		if not tip.get_slice("\n", 1).begins_with(label + " "):
+			failures.append("Incorrect tooltip label for " + kind)
 	var seen := {}
 	for lane in LANES:
 		var path := "res://tests/lore_bonds_%s_smoke.gd" % lane
