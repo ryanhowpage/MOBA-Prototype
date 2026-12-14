@@ -110,13 +110,12 @@ func rebuild() -> void:
 					for opponent in Game.units:
 						if is_instance_valid(opponent) and opponent.is_champion and opponent.team != t and not opponent.is_queued_for_deletion() and SynergyData._same(opponent.data, s.champion_b):
 							bonds.append(_pair(s, a, opponent, old))
+							a.bond_badges |= Champion.RIVAL_BADGE
+							opponent.bond_badges |= Champion.RIVAL_BADGE
 				continue
 			var b = _find(team_champs, s.champion_b)
 			if a != null and b != null and a != b:
 				bonds.append(_pair(s, a, b, old))
-				if s.trigger == "rival":
-					a.bond_badges |= Champion.RIVAL_BADGE
-					b.bond_badges |= Champion.RIVAL_BADGE
 	for bond in bonds:
 		if bond.data.trigger == "passive" and bond.data.out_of_combat <= 0.0:
 			_set_on(bond, true)
