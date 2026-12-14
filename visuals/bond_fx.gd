@@ -28,13 +28,18 @@ static func play(info: Dictionary) -> void:
 	var p = info.get("partner")
 	var tgt = info.get("target")
 	var col := color_of(t)
+	# Fog: draw only on units the viewer can see, so a beam or pulse never
+	# points at someone hidden (an unseen bond still plays its callout through
+	# the UI, which handles fog on its own).
+	var team := Game.viewer_team()
+	if not _seen(u, team):
+		u = null
+	if not _seen(p, team):
+		p = null
+	if not _seen(tgt, team):
+		tgt = null
 	var anchor = u if _ok(u) else (p if _ok(p) else (tgt if _ok(tgt) else null))
 	if anchor == null:
-		return
-	var team := Game.viewer_team()
-	# Fog: only draw what the viewer can see (an unseen bond still plays its
-	# callout through the UI, which handles fog on its own).
-	if team >= 0 and not Game.can_see(team, anchor):
 		return
 	match t:
 		"setup":
@@ -74,6 +79,10 @@ static func play(info: Dictionary) -> void:
 		_:
 			_burst(anchor, col, 0.8)
 	Audio.play_at("bonds/" + t, anchor.global_position, 0.0 if _mine(u, p) else -4.0)
+
+
+static func _seen(x, team: int) -> bool:
+	return _ok(x) and (team < 0 or Game.can_see(team, x))
 
 
 static func _ok(x) -> bool:
