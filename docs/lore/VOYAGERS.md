@@ -120,7 +120,7 @@ The war turned the job inside out. Now the doors Breach goes through belong to p
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's door-frame corps | Seal the Seam (with Regolith) |
+| Warden | Halcyon | Halcyon's door-frame corps | Seal the Seam (with Regolith); Doors Shut (with Klaxon) |
 
 **In-game lore:** A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to.
 
@@ -472,7 +472,7 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | None yet |
+| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | Everyone Out (with Torque); Doors Shut (with Bulkhead); Nobody Saw Her (rival of Stowaway) |
 
 **In-game lore:** Klaxon led every worker out of a burning Kestrel refinery.
 
@@ -628,7 +628,7 @@ When the war came, Halcyon's engineers wound her up for it. Now her little world
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Drifter | The long-haul jump routes | Her Ride (with Strafe) |
+| Engage | Drifter | The long-haul jump routes | Her Ride (with Strafe); Stowed in the Hold (with Stowaway) |
 
 **In-game lore:** A Drifter long-haul pilot whose jump drive was never meant to stop inside an atmosphere. Parsec straps it to his back anyway. He arrives from far away, lands hard, and never once has he turned around to see what he hit.
 
@@ -712,7 +712,7 @@ She has learned to use the gap. By the time you swing at her, she is already beh
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Crack and Go (with Breach); Seal the Seam (with Bulkhead) |
+| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Crack and Go (with Breach); Seal the Seam (with Bulkhead); Deep Bore (with Torque) |
 
 **In-game lore:** A mining frame salvaged from the belt and rebuilt for the corridor, still caked in the asteroid dust it is named for. Nobody is sure whether the pilot is still inside.
 
@@ -852,7 +852,7 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | None yet |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | Stowed in the Hold (with Parsec); Nobody Saw Her (rival of Klaxon) |
 
 **In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
 
@@ -896,7 +896,7 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | None yet |
+| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | Everyone Out (with Klaxon); Deep Bore (with Regolith) |
 
 **In-game lore:** Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core.
 
