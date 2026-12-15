@@ -1833,6 +1833,7 @@ func _apply_launchpad(state: Dictionary) -> void:
 		var row: Array = state.riders.get(id, [])
 		if u == player and not row.is_empty() and not u.pad_locked():
 			player._clear_stop_intent()
+			player.clear_move_intent()
 		u.pad_countdown_remote = not row.is_empty() and row[0]
 		u.pad_flight = {"left": row[1], "total": row[2]} if not row.is_empty() and row[2] > 0.0 else {}
 	for id in _pad_zones.keys():

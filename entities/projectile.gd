@@ -209,8 +209,8 @@ func _process(delta: float) -> void:
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			src._on_attack_landed(target, dealt)
-			if pad_slow != null:
-				target.apply_slow(pad_slow.slow_pct, pad_slow.launch_slow_duration)
+			if pad_slow != null and dealt > 0.0:
+				LaunchpadKit.passive_slow(src, target, pad_slow)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():
