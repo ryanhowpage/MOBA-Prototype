@@ -9,6 +9,7 @@ id = "galvanic_shard"
 display_name = "Galvanic Shard"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Mage", "Tank")
 cost = 850
 recipe = ["amplifying_shard", "ruby_shard"]
 identity = "Power with a body behind it"

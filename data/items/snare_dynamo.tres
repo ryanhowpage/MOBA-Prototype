@@ -9,6 +9,7 @@ id = "snare_dynamo"
 display_name = "Snare Dynamo"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Engage")
 cost = 1650
 recipe = ["galvanic_shard", "focus_crystal"]
 identity = "Catch them and keep up"
