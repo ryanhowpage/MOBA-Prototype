@@ -9,7 +9,7 @@ extends Node3D
 ## being Dissonance (a pink ring as wide as it reaches), and rooted (Ballast
 ## Plating: cargo straps pinning the feet), and airborne (knocked up by
 ## Anchor Drop: thrown into the air over a dust ring). Each has its
-## own look. Presentation only: it reads the unit's state every frame and
+## own look. Presentation only: it reads the unit's state and
 ## never changes it.
 ##
 ## FxDirector adds one to every unit that can carry a status. Online, the
@@ -162,34 +162,53 @@ const COLORS := {
 var unit: Node3D
 var _fx := {}
 var _on := {}
+var _sample := {}
+const NPC_INTERVAL := 1.0 / 12.0
+static var _phase := 0
+var _interval := 0.0
+var _until_scan := 0.0
 
 
 static func for_unit(u: Node3D) -> StatusFx:
 	var s := StatusFx.new()
 	s.name = "StatusFx"
 	s.unit = u
+	if u is Minion or u is Monster:
+		s._interval = NPC_INTERVAL
+		# A stride coprime with 17 spreads even a single small wave across the interval.
+		s._until_scan = NPC_INTERVAL * _phase / 17.0
+		_phase = (_phase + 7) % 17
 	return s
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if unit == null or not is_instance_valid(unit):
 		queue_free()
 		return
-	var now := StatusFx.active(unit)
+	if _interval > 0.0 and Engine.time_scale > 0.0:
+		_until_scan -= delta / Engine.time_scale
+		if _until_scan > 0.0:
+			return
+		_until_scan = _interval - fposmod(-_until_scan, _interval)
+	StatusFx.active(unit, _sample)
+	if _sample == _on:
+		return
 	for id in IDS:
-		var want: bool = now.has(id)
+		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
-		_on[id] = want
 		if want and not _fx.has(id):
 			_fx[id] = _build(id)
 		if _fx.has(id):
 			_show(_fx[id], want)
+	var previous := _on
+	_on = _sample
+	_sample = previous
 
 
 ## The statuses `u` has right now, as {id: true}.
-static func active(u) -> Dictionary:
-	var on := {}
+static func active(u, on: Dictionary = {}) -> Dictionary:
+	on.clear()
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return on
 	if u is Champion and u.geyser != null and u.geyser.mantle_left > 0:
@@ -213,9 +232,9 @@ static func active(u) -> Dictionary:
 		on["stasis"] = true
 	if u.shield > 0.0:
 		on["shield"] = true
-	if _num(u, "burn_time") > 0.0:
+	if u.burn_time > 0.0:
 		on["burn"] = true
-	if _num(u, "wounded_time") > 0.0 or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
+	if (u is Champion and u.wounded_time > 0.0) or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
 		on["wounds"] = true
 	if u.jam_time > 0.0:
 		on["jammed"] = true
@@ -223,61 +242,61 @@ static func active(u) -> Dictionary:
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
-	if _num(u, "empower_time") > 0.0:
+	if u is Champion and u.empower_time > 0.0:
 		on["empowered"] = true
 	# Vigil's Fixation charge. Puppets learn it from the passive's effect
 	# events (FxDirector.play keeps a "spellblade_until" match time on them).
-	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
+	if (u is Champion and u.spellblade_time > 0.0) or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
 		on["spellblade"] = true
 	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
 	# from the passive's events (FxDirector.play), like Vigil's charge.
-	if _num(u, "double_shot_time") > 0.0 or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
+	if (u is Champion and u.double_shot_time > 0.0) or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
 		on["rhythm"] = true
-	if _num(u, "amplify_time") > 0.0:
+	if u is Champion and u.amplify_time > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
 	if u.cc_immune_time > 0.0:
 		on["immune"] = true
-	if _num(u, "hot_time") > 0.0:
+	if u is Champion and u.hot_time > 0.0:
 		on["regen"] = true
 	if u.blind_time > 0.0:
 		on["blinded"] = true
-	if _num(u, "leash_time") > 0.0:
+	if u.leash_time > 0.0:
 		on["leashed"] = true
-	if _num(u, "sight_cap_time") > 0.0:
+	if u.sight_cap_time > 0.0:
 		on["sight_capped"] = true
-	if _num(u, "grounded_time") > 0.0:
+	if u.grounded_time > 0.0:
 		on["grounded"] = true
-	if _num(u, "shred_time") > 0.0:
+	if u.shred_time > 0.0:
 		on["shredded"] = true
-	if _num(u, "mark_time") > 0.0:
+	if u.mark_time > 0.0:
 		on["marked"] = true
-	if _num(u, "brand_time") > 0.0:
+	if u.brand_time > 0.0:
 		on["branded"] = true
-	if _num(u, "flock_stacks") > 0.0:
+	if u.flock_stacks > 0.0:
 		on["flocked"] = true
-	if _num(u, "scatter_time") > 0.0:
+	if u.scatter_time > 0.0:
 		on["scattered"] = true
-	if _num(u, "frenzy_time") > 0.0:
+	if u is Pet and u.frenzy_time > 0.0:
 		on["frenzied"] = true
-	if _num(u, "hunted_time") > 0.0:
+	if u.hunted_time > 0.0:
 		on["hunted"] = true
-	if _num(u, "grow_time") > 0.0:
+	if u is Pet and u.grow_time > 0.0:
 		on["enlarged"] = true
 	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
 	# Online, puppets learn this from her passive's effect events.
-	if u.get("passive_alternate") == true:
+	if u is Champion and u.passive_alternate:
 		on["dissonant"] = true
 	# Rooted is a match time, so puppets show it from the "rooted" effect event.
-	if _num(u, "root_until") > Game.match_time:
+	if u.root_until > Game.match_time:
 		on["rooted"] = true
 	# Airborne too: puppets show it from the "knocked_up" effect event.
-	if _num(u, "airborne_until") > Game.match_time:
+	if u.airborne_until > Game.match_time:
 		on["airborne"] = true
 	# Coil's Polarity at full charges: every attack shocks the crowd.
 	# Puppets (online): from the shock effect events, see FxDirector.
-	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
+	if u is Champion and (u.charged_until > Game.match_time or (u.passive_stacks > 0 and u.passive_stacks >= stack_cap(u))):
 		on["charged"] = true
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:

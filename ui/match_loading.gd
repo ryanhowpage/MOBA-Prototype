@@ -55,6 +55,9 @@ var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
+# A detached match still belongs to this overlay until teardown finishes.
+var _retired: Node
+var _destination: PackedScene
 var cancelled := false
 var target := ""
 var on_failure: Callable
@@ -64,6 +67,8 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	if is_instance_valid(_retired):
+		_retired.free()
 
 
 func _ready() -> void:
@@ -431,6 +436,53 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 			if failure.is_valid():
 				failure.call("Could Not Open " + destination + ".")
 		return
+
+## Transfer ownership before changing scene so Godot doesn't destroy the
+## entire match during one frame. The overlay survives the outgoing scene.
+static func leave_match(tree: SceneTree, packed: PackedScene) -> void:
+	var screen := tree.root.get_node_or_null("MatchExit") as MatchLoading
+	if screen != null:
+		screen._destination = packed
+		return
+	screen = MatchLoading.new()
+	screen.name = "MatchExit"
+	screen._destination = packed
+	tree.root.add_child(screen)
+	screen.title.text = "Leaving Match"
+	screen.stage.text = "Closing Match"
+	screen._retire.call_deferred(tree.current_scene)
+
+
+func _retire(scene: Node) -> void:
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if scene != tree.current_scene or not is_instance_valid(scene):
+		queue_free()
+		return
+	tree.current_scene = null
+	scene.get_parent().remove_child(scene)
+	if Game.world == scene:
+		Game.world = null
+	_retired = scene
+	while is_instance_valid(_retired):
+		await tree.process_frame
+		var node := _retired
+		var deadline := Time.get_ticks_usec() + 4500
+		while Time.get_ticks_usec() < deadline:
+			if node.get_child_count() > 0:
+				node = node.get_child(-1)
+				continue
+			var parent := node.get_parent()
+			if node == scene:
+				_retired = null
+			node.free()
+			node = parent
+			if node == null:
+				break
+	tree.change_scene_to_packed(_destination)
+	queue_free()
+
 
 static func cancel(host: Node) -> void:
 	if not host.has_meta("scene_loading"):

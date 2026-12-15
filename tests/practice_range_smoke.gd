@@ -396,15 +396,19 @@ func _run() -> void:
 
 	# 8. Menu, key, patch notes.
 	_check(InputMap.has_action("practice_panel"), "practice panel key registered")
-	var menu = load("res://menu.tscn").instantiate()
-	add_child(menu)
-	await _frames(2)
+	r.leave_match()
+	var deadline := Time.get_ticks_msec() + 5000
+	while not get_tree().current_scene is MainMenu and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var menu := get_tree().current_scene as MainMenu
+	_check(menu != null and Game.units.is_empty(), "Leaving practice returns to the menu and unregisters its units")
+	if menu == null:
+		return
 	var found := false
 	for b in menu.find_children("*", "Button", true, false):
 		if b.text == "Practice Range":
 			found = true
 	_check(found, "main menu has a Practice Range button")
-	menu.queue_free()
 	var notes := FileAccess.get_file_as_string("res://data/patch_notes_beta.json")
 	_check(notes.contains("Practice Range"), "BETA patch notes mention the Practice Range")
 

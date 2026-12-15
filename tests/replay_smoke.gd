@@ -105,9 +105,11 @@ func _start() -> void:
 	player.set_paused(false)
 	player._process(player._length - player.time() + 1.0)
 	_check(player.is_done() and is_equal_approx(player.time(), player._length), "the elapsed clock stops at the end of the recording")
-	net.leave()
-	await get_tree().process_frame
-	await get_tree().process_frame
+	var world := get_tree().current_scene as ClientWorld
+	if world != null:
+		world.leave_match()
+	var back := await _until(func(): return get_tree().current_scene is MainMenu, 5.0)
+	_check(back and Game.units.is_empty(), "Leaving the replay returns to the menu and unregisters its puppets")
 	_check(not net.replaying and get_tree().root.get_node_or_null(ReplayPlayer.NODE_NAME) == null and Engine.time_scale == 1.0,
 		"leaving stops the replay and resets the speed")
 	_finish()
