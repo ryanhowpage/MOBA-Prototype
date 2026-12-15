@@ -111,6 +111,7 @@ const RECIPES := {
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
 	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
 	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
+	# Sharkbite and Jarvis use existing shapes until their art is ready.
 	# Coupler (Voyager Test): olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
@@ -743,6 +744,8 @@ static func key_for(caster, a, info := {}) -> String:
 ## slots cast the "C" recipes (zerus:CQ, CW, CE). Slots already named for a
 ## form ("CQ") and every other champion pass through unchanged.
 static func form_key(caster, champ: String, k: String) -> String:
+	if champ == "sharkbite" and caster.get("shark_form") == "jarvis" and k in ["Q", "W", "E", "R"]:
+		return champ + ":C" + k
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k

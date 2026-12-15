@@ -350,6 +350,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
 		return "No enemy in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
@@ -421,6 +423,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -734,6 +738,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
+			caster.shark.cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":

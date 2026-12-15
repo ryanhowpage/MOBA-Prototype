@@ -78,6 +78,8 @@ var _chrome: StandardMaterial3D
 
 
 func _build() -> void:
+	# A long, low prowling stride (the base gait plants the feet for it).
+	stride = 0.7
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
 	death_style = "kneel"
 	var plate := DarkRelay.hull_mat(TEAL)
@@ -421,38 +423,29 @@ func _pose(delta: float) -> void:
 ## Sharkbite's own body motion on foot, over the shared humanoid base.
 ## Idle: a low hunter's crouch, the torso and head sweeping side to side
 ## like a shark scanning the water, the free hand open and ready.
-## Walk: a low prowl with a swimming S-curve: hips roll, the torso swings
-## against them and the head stays fixed on the target; the free hand
-## reaches ahead and the javelin trails behind (no arm swing).
+## Walk: a long, hunched prowl with a swimming S-curve: the torso swings
+## and rolls with each step while the head stays fixed on the target; the
+## free hand reaches ahead and the javelin trails behind (no arm swing).
 func _pose_prowl(still: float, run: float, w: float) -> void:
 	if w <= 0.0:
 		return
 	var scan := sin(time * 0.8)
 	# Idle scan.
-	hips.position.y -= 0.07 * still * w
 	hips.position.x += 0.05 * scan * still * w
-	hips.rotation.z += 0.06 * scan * still * w
-	torso.rotation.x += 0.2 * still * w
+	torso.rotation.x += 0.28 * still * w
 	torso.rotation.y += 0.45 * scan * still * w
+	torso.rotation.z += 0.08 * scan * still * w
 	head.rotation.y += 0.5 * sin(time * 0.8 - 0.7) * still * w
-	head.rotation.x += -0.12 * still * w
-	leg_l.rotation.x += -0.25 * still * w
-	leg_r.rotation.x += 0.15 * still * w
+	head.rotation.x += -0.2 * still * w
 	arm_l.rotation = arm_l.rotation.lerp(Vector3(-0.55 + 0.12 * sin(time * 1.6), 0.0, 0.45), still * w)
 	# Walk prowl.
 	var ph := gait_phase
 	var m := run * (1.0 - still) * w
-	hips.position.y -= 0.1 * m
-	hips.rotation.z += 0.14 * sin(ph) * m
-	torso.rotation.x += 0.3 * m
-	torso.rotation.z += -0.2 * sin(ph) * m
-	torso.rotation.y += 0.35 * cos(ph) * m
-	head.rotation.y += -0.35 * cos(ph) * m
-	head.rotation.x += -0.2 * m
-	leg_l.rotation.x *= 1.0 + 0.3 * m
-	leg_r.rotation.x *= 1.0 + 0.3 * m
-	leg_l.rotation.z += 0.1 * m
-	leg_r.rotation.z += -0.1 * m
+	torso.rotation.x += 0.34 * m
+	torso.rotation.z += -0.22 * sin(ph) * m
+	torso.rotation.y += 0.4 * cos(ph) * m
+	head.rotation.y += -0.4 * cos(ph) * m
+	head.rotation.x += -0.25 * m
 	arm_l.rotation = arm_l.rotation.lerp(Vector3(-0.95 + 0.15 * sin(ph), 0.0, 0.35), m)
 	arm_r.rotation = arm_r.rotation.lerp(Vector3(0.45, 0.0, -0.3), m)
 

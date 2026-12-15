@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("sharkbite"):
+		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -896,6 +898,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if u.shark != null:
+					u.mana = u.net_mana_ratio * u.max_mana
 				if r.size() > 11 and VelaKit.owns(u):
 					u.vela_sail_ready = (int(r[11]) & 1) != 0
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
@@ -1092,6 +1096,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("sharkbite"):
+		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1100,7 +1106,7 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
-	if c.zerus != null:
+	if c.zerus != null or c.shark != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
 	if me.has("druid_brood") and not awaiting_shift:
@@ -1794,6 +1800,31 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_sharkbite(swimmers: Dictionary) -> void:
+	for id in swimmers:
+		var c = _units.get(id)
+		if not is_instance_valid(c) or not c is Champion or c.shark == null:
+			continue
+		var row: Dictionary = swimmers[id]
+		# A Sharkbite in fog sends only his stuck javelin (no form or timers).
+		if row.has("form"):
+			if c.shark_form != row.form:
+				var health: float = c.hp
+				var maximum: float = c.max_hp
+				c.shark.form(c, row.form)
+				c.max_hp = maximum
+				c.hp = health
+			c.shark.spent_left = row.spent
+			c.shark.ride_left = row.ride
+			c.shark.full_left = row.full
+		c.shark.stuck = _units.get(row.get("target", 0))
+		c.shark.stick_point = row.get("stick", Vector3.ZERO)
+		if row.has("until"):
+			c._recast_until.Q = row.until
+		else:
+			c._recast_until.erase("Q")
 
 
 func _apply_coupler(pairs: Array) -> void:

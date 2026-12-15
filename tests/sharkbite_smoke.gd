@@ -1,0 +1,255 @@
+extends Node3D
+
+var c: Champion
+var foe: Champion
+var second: Champion
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	print(("PASS " if ok else "FAIL ") + message)
+	if not ok:
+		failures += 1
+
+func voyager(id: String, team: int) -> Champion:
+	var u := Champion.new()
+	u.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(u)
+	for key in u.ability_order:
+		u.ranks[key] = 1
+		u._refresh_ability(key)
+	return u
+
+func shoot(a: AbilityData, point: Vector3) -> void:
+	c.shark.cast(c, a, point)
+	for child in get_children():
+		if child is Skillshot and not child.is_queued_for_deletion():
+			child._process(1)
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	c = voyager("sharkbite", Game.TEAM_BLUE)
+	foe = voyager("glass", Game.TEAM_RED)
+	second = voyager("glass", Game.TEAM_RED)
+	second.position = Vector3.RIGHT * 20
+	foe.position = Vector3.RIGHT * 3
+	foe.max_hp = 5000
+	foe.hp = 5000
+	foe.energy_resist = 0
+	var k := c.shark
+	c.mana = 100
+	check(c.mana == 0 and c.max_mana == 100, "mana restoration cannot fill the starting bar")
+	for key in c.abilities:
+		check(c.abilities[key].mana_cost == 0 and c.inactive_abilities[key].mana_cost == 0, key + " is free in both forms")
+	k.attack_landed(c, foe)
+	k.gain(c, "attack_other")
+	k.gain(c, "ability_other")
+	check(c.mana == 13, "Voyager attack, other attack and other ability grant 6, 3 and 4")
+	k.combat(c, foe)
+	k.tick(c, 1)
+	check(c.mana == 13, "Voyager combat postpones drain")
+	Game.match_time += 9
+	k.tick(c, 1)
+	check(c.mana == 8, "bar drains five per second after eight seconds")
+	c.talent_picks[15] = 0
+	k.gain(c, "ability_voyager")
+	check(c.mana == 23, "Hungry increases a 12-bar hit to 15")
+	c.talent_picks.clear()
+	k.bar = 0
+	shoot(c.abilities.Q, foe.position)
+	check(c.mana == 12 and StackMarks.count(c, foe) == 1 and k.stuck == foe, "Q hits and sticks to the first Voyager")
+	check(c.cast("Q", foe.position), "Q recasts during the stick window")
+	c._tick_dash(1)
+	check(StackMarks.count(c, foe) == 2, "reaching an impaled Voyager applies a second mark")
+	c.position = Vector3.ZERO
+	shoot(c.abilities.Q, Vector3.FORWARD * 12)
+	check(k.stuck == null and is_equal_approx(k.stick_point.length(), 9), "missed javelin sticks at nine meters")
+	c.cast("Q", Vector3.ZERO)
+	c._tick_dash(1)
+	check(c.position.is_equal_approx(Vector3.FORWARD * 9), "ground recast dashes to the stick point")
+	c.position = Vector3.ZERO
+	c.talent_picks[10] = 0
+	c._refresh_ability("Q")
+	StackMarks.consume(c, foe)
+	shoot(c.abilities.Q, foe.position)
+	check(StackMarks.count(c, foe) == 2, "Barbed Javelin applies two marks on the throw")
+	k.cast(c, c.abilities.W, foe.position)
+	check(c.stealthed and c.reveal_radius == 2 and k.lunge_left == 4, "Circling camouflages and primes a lunge")
+	k.attack_landed(c, foe)
+	c._tick_dash(1)
+	check(StackMarks.count(c, foe) == 3 and k.lunge_left == 0, "Circling lunges once and marks cap at three")
+	Game.match_time += 8.1
+	check(StackMarks.count(c, foe) == 0, "marks expire after eight seconds")
+	c.position = Vector3.ZERO
+	foe.position = Vector3.RIGHT * 4.5
+	second.position = Vector3.RIGHT * 7
+	k.bar = 0
+	k.cast(c, c.abilities.E, foe.position)
+	c._tick_dash(1)
+	c._tick_dash(1)
+	check(is_equal_approx(c.position.x, 7) and k.bar == 12 and StackMarks.count(c, second) == 1, "Fin Hop bounces once and grants bar only once")
+	c.position = Vector3.ZERO
+	shoot(c.abilities.R, foe.position)
+	check(k.bar == 52 and foe.is_revealed_to(c.team) and StackMarks.count(c, foe) == 3, "Blood Trail grants 40 bar, reveals, and applies three marks")
+	c.move_target = foe.position
+	check(k.move_mult(c) >= 1.3, "Blood Trail speeds movement toward its target")
+	k.bar = 99
+	k.gain(c, "attack_other")
+	foe.position = Vector3.RIGHT
+	c.hp = c.max_hp / 2
+	var hp_before := c.max_hp
+	var victim_hp := foe.hp
+	c.cooldowns.R = 80
+	c.cooldowns.Q = 5
+	check(c.cast("W", foe.position), "valid cast at full bar surfaces immediately")
+	check(c.shark_form == "jarvis" and c.shield > 0 and c.abilities.W.kind == "thrash", "the triggering cast fires the Jarvis variant")
+	check(c.max_hp == hp_before + 180 and is_equal_approx(c.hp / c.max_hp, 0.59), "surface preserves HP fraction and three marks heal 9 percent")
+	check(foe.hp < victim_hp and foe.slow_time > 0 and foe.stun_time > 0 and StackMarks.count(c, foe) == 0, "surface slows and Thrash consumes marks and stuns")
+	check(is_equal_approx(c.attack_range, 1.8) and c.armor == c.data.armor + 12 and c.energy_resist == c.data.energy_resist + 12, "Jarvis range and both resists")
+	check(c.cooldowns.Q == 5 and c.cooldowns.R == 0 and c.inactive_cooldowns.R == 80, "Q cooldown shared and R independent")
+	k.tick(c, 6)
+	k.gain(c, "ability_voyager")
+	check(k.bar == 50, "ride bar declines linearly and cannot be refilled by a hit")
+	k.cast(c, c.abilities.E, Vector3.RIGHT)
+	check(c.in_stasis(), "Deep Dive goes untargetable")
+	k.tick(c, 0.5)
+	c._tick_status(0.5)
+	check(c.position.is_equal_approx(Vector3.RIGHT) and foe.airborne_until > Game.match_time, "Deep Dive surfaces and knocks up")
+	k.mark(c, foe, 3)
+	foe.hp = foe.max_hp * 0.19
+	c.cooldowns.R = 90
+	k.cast(c, c.abilities.R, foe.position)
+	k.tick(c, 0.75)
+	check(not foe.alive and c.cooldowns.R == 45 and k.ride_left > 8, "Last Bite executes after the hold, extends the ride, and refunds half cooldown")
+	k.tick(c, 12)
+	k.gain(c, "attack_voyager")
+	check(c.shark_form == "sharkbite" and k.spent_left == 12 and k.bar == 0, "dismount applies Spent and blocks gains")
+	k.tick(c, 12)
+	k.gain_amount(c, 100)
+	k.tick(c, 4)
+	check(c.shark_form == "jarvis", "four seconds at full bar transforms automatically")
+	k.reset(c)
+	check(k.bar == 0 and k.spent_left == 0 and c.shark_form == "sharkbite", "death reset clears the ride and Spent")
+	test_talents_and_cash()
+	test_wall_and_sync()
+	test_resource_items()
+	test_chomp_and_invalid_cast()
+	print("Sharkbite smoke: %d failures" % failures)
+	get_tree().quit(int(failures > 0))
+
+func test_talents_and_cash() -> void:
+	var k := c.shark
+	c.level = 6
+	c.talent_picks = {10: 1, 15: 1, 20: 1, 25: 1}
+	c.recalculate_stats()
+	for key in c.ability_order:
+		c._refresh_ability(key)
+	check(c.abilities.Q.cast_range == 11, "Light Javelin increases throw and pull range")
+	var base := c.max_hp
+	k.surface(c)
+	check(c.max_hp == base + 280 and k.ride_left == 15, "level six adds 280 mounted HP and Big Lungs lasts 15 seconds")
+	check(c.abilities.E.cast_range == 7 and c.abilities.E.stun_duration == 0.75, "Deep Water extends the dive and knock-up")
+	k.tick(c, 9)
+	second.position = c.position + Vector3.RIGHT
+	second.energy_resist = 0
+	second.hp = second.max_hp
+	StackMarks.consume(c, second)
+	for key in ["Q", "W", "E", "R"]:
+		var a: AbilityData = c.abilities[key]
+		second.hp = second.max_hp
+		c.hp = c.max_hp * 0.3
+		var before := c.hp
+		var their_hp := second.hp
+		k.mark(c, second, 1)
+		k.cash_hit(c, second, a)
+		check(is_equal_approx(c.hp, before + 0.03 * c.max_hp) and is_equal_approx(their_hp - second.hp, AbilityRunner.scaled_damage(c, a) + c.data.passive.amount_for(c)), key + " adds scaled mark damage and heals 3 percent")
+	k.mark(c, second, 3)
+	second.hp = 1
+	k.finish_bite(c, second, c.abilities.R)
+	check(k.ride_left == 15, "Endless Hunger refills the mounted timer")
+	k.tick(c, 15)
+	check(k.spent_left == 6, "Endless Hunger shortens Spent to six seconds")
+	c.talent_picks = {20: 0, 25: 0}
+	k.surface(c)
+	var a: AbilityData = c.abilities.R
+	check(is_equal_approx(a.execute_threshold, 0.16), "Blood Frenzy raises rank-one execute threshold by four points")
+	c.ranks.R = 3
+	c._refresh_ability("R")
+	check(is_equal_approx(c.abilities.R.execute_threshold, 0.20), "rank-three Blood Frenzy starts at twenty percent")
+	check(c.abilities.W.execute_stacks == 1 and c.abilities.W.stun_duration == 1, "Thrash Harder stuns with one mark for a second")
+	k.reset(c)
+
+func test_wall_and_sync() -> void:
+	c.position = Vector3.ZERO
+	c.cooldowns.Q = 0
+	var wall := Construct.new()
+	wall.kind = "fence"
+	wall.team = Game.TEAM_RED
+	wall.a = Vector3(3, 0, -5)
+	wall.b = Vector3(3, 0, 5)
+	wall._up = true
+	Construct.barriers.append(wall)
+	c.shark.stick(c, null, Vector3.RIGHT * 8, 4)
+	c.cast("Q", Vector3.RIGHT * 8)
+	c._tick_dash(1)
+	check(c.position.x > 0.0 and c.position.x < 3, "javelin pull stops at an enemy wall")
+	Construct.barriers.erase(wall)
+	wall.free()
+	var net := DedicatedServer.new()
+	var client := ClientWorld.new()
+	c.set_meta("net_id", 71)
+	var replica := voyager("sharkbite", c.team)
+	replica.puppet = true
+	replica.set_meta("net_id", 72)
+	client._units = {71: replica}
+	var point := Vector3.RIGHT * 7
+	c.shark.stick(c, null, point, 4)
+	client._apply_sharkbite(net._sharkbite_state(-1))
+	check(replica.shark.stick_point == point and replica._recast_until.Q == Game.match_time + 4, "client receives ground stick and recast deadline")
+	c.shark.surface(c)
+	replica.max_hp = c.max_hp
+	replica.hp = c.hp
+	client._apply_sharkbite(net._sharkbite_state(-1))
+	check(replica.shark_form == "jarvis" and replica.abilities.R.kind == "last_bite" and replica.hp == c.hp and replica.max_hp == c.max_hp, "puppet receives Jarvis abilities without applying mounted HP twice")
+	check(not replica._recast_until.has("Q"), "puppet drops stale javelin on form change")
+	net.free()
+	client.free()
+
+func test_resource_items() -> void:
+	var user := voyager("sharkbite", Game.TEAM_BLUE)
+	var cell: ItemData = load("res://data/items/flux_battery.tres")
+	user.shark.bar = 42
+	user.shark.combat_at = Game.match_time
+	user.inventory.add(cell)
+	user.recalculate_stats()
+	check(user.ability_power == cell.ability_power and user.max_mana == 100 and user.mana == 42, "mana equipment retains its NRG without changing the bar")
+	var ampoule: ItemData = load("res://data/items/plasma_ampoule.tres")
+	user.inventory.add(ampoule)
+	check(not user.inventory.use_consumable(ampoule) and user.inventory.consumable_count(ampoule.id) == 1, "mana-only consumables keep their charge")
+	user._simulate(0.1)
+	check(user.mana == 42 and user.mana_regen == 0, "fountain and regeneration cannot restore Shark Bar")
+
+func test_chomp_and_invalid_cast() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var front := voyager("glass", Game.TEAM_RED)
+	var behind := voyager("glass", Game.TEAM_RED)
+	var other := voyager("sharkbite", Game.TEAM_BLUE)
+	owner.position = Vector3(-15, 0, 0)
+	front.position = owner.position + Vector3.RIGHT * 15
+	behind.position = front.position
+	owner.shark.gain_amount(owner, 100)
+	check(not owner.cast("R", front.position) and owner.shark_form == "sharkbite" and owner.mana == 100, "an out-of-range Last Bite cannot spend a full bar")
+	front.position = owner.position + Vector3.RIGHT * 4.5
+	behind.position = owner.position + Vector3.RIGHT * 1.5
+	owner.shark.mark(owner, front, 2)
+	other.shark.mark(other, front, 1)
+	owner.hp = owner.max_hp * 0.5
+	var before := front.hp
+	check(owner.cast("Q", front.position), "at full bar Q casts Chomp")
+	var rear_hp := behind.hp
+	owner._tick_dash(1)
+	check(is_equal_approx(owner.position.x, -12) and front.hp < before and behind.hp == rear_hp, "Chomp lunges three meters and bites only its forward cone")
+	check(StackMarks.count(owner, front) == 0 and StackMarks.count(other, front) == 1, "cash-in consumes only this Sharkbite's marks")
+	owner.die(front)
+	check(owner.shark_form == "sharkbite" and owner.mana == 0 and owner.shark.spent_left == 0, "an actual death clears Jarvis form and Spent")

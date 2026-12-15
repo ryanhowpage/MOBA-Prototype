@@ -445,7 +445,7 @@ func why_cannot_use(it: ItemData) -> String:
 	if it.effect == "null_ward" or it.effect == "sweep":
 		return ""
 	var wants_hp: bool = it.param("hp", 0.0) > 0.0 and champ.hp < champ.max_hp
-	var wants_mana: bool = it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
+	var wants_mana: bool = champ.shark == null and it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
 	if not wants_hp and not wants_mana:
 		return "Already full"
 	return ""

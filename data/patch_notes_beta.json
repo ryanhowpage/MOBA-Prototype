@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-15","title":"Sharkbite","notes":["New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin), a robot assassin who fills his Shark Bar with javelin hits and Bite Marks, then rides his robo-shark Jarvis to cash the marks in and finish targets with Last Bite."]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",

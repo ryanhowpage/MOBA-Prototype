@@ -4,6 +4,8 @@
 uses `champion` in file, class and data names (`entities/champion.gd`,
 `ChampionData`), so player-facing text says Voyager while code says champion.
 
+Sharkbite, The Repo Shark, is a Fighter/Assassin from Corsa. His javelin marks enemy Voyagers, and riding Jarvis lets him consume those marks.
+
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
 ## Run it

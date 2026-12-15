@@ -52,7 +52,9 @@ var bounty := 0
 ## feed. Online, the server sends it with the death.
 var last_shutdown := 0
 
-var mana := 0.0
+var mana := 0.0:
+	get:
+		return shark.bar if shark != null and not puppet else mana
 var max_mana := 0.0
 var mana_regen := 0.0
 var second_wind_active := false
@@ -306,6 +308,8 @@ var fed_full := 0.0
 ## night_stance and dual_time ride in snapshot flags2 (StatusFx.FLAGS2), so
 ## puppets online show them too.
 var night_stance := 0.0
+var shark: SharkbiteKit
+var shark_form := "sharkbite"
 var zerus_form := "shroud"
 var coupler: CouplerKit
 var geyser: GeyserKit
@@ -544,6 +548,7 @@ var magnet_shield_until := 0.0
 
 func apply_data(d: ChampionData, t: int) -> void:
 	data = d
+	shark = SharkbiteKit.new() if d.resource_kind == "shark_bar" else null
 	if not d.brood_variants.is_empty():
 		attack_damage_type = DMG_ENERGY
 	team = t
@@ -571,7 +576,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 		zerus = ZerusKit.new()
 	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
 	for a in d.abilities:
-		if a.form_variant != null:
+		if a.form_variant != null and (shark == null or a.key == "R"):
 			inactive_cooldowns[a.key] = 0.0
 		base_abilities[a.key] = a
 		ranks[a.key] = 1 if a.key == "R" and d.free_ult_rank else 0
@@ -860,7 +865,7 @@ func _build_bar() -> void:
 	var fq := QuadMesh.new()
 	fq.size = Vector2(bar_width, 0.06)
 	_mana_fill.mesh = fq
-	_mana_fill.material_override = make_overlay_mat(DarkRelay.MANA, bar_priority + 1)
+	_mana_fill.material_override = make_overlay_mat(SharkbiteKit.BAR_COLOR if shark != null else DarkRelay.MANA, bar_priority + 1)
 	_mana_root.add_child(_mana_fill)
 	_mana_root.visible = alive and uses_mana() and not hidden_in_peak_drop()
 
@@ -1230,6 +1235,8 @@ func _simulate(delta: float) -> void:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for k in inactive_cooldowns:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
+	if shark != null and not puppet and alive:
+		shark.tick(self, delta)
 	if zerus != null:
 		zerus.tick(self, delta)
 	if data != null and not data.brood_variants.is_empty():
@@ -1471,6 +1478,8 @@ func _collide_with_units(delta: float) -> void:
 ## Carrying a relay cell slows you (TeamRules.carrier_slow).
 func current_move_speed() -> float:
 	var s := super.current_move_speed()
+	if shark != null:
+		s *= shark.move_mult(self)
 	if timed_stats.has("twin_overclock"):
 		s *= 1.0 + abilities.R.move_speed_pct
 	if VelaKit.owns(self):
@@ -1893,6 +1902,10 @@ func can_cast(key: String) -> bool:
 	var a: AbilityData = abilities[key]
 	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return false
+	if shark != null and shark.ready_to_surface(self):
+		var other: AbilityData = inactive_abilities[key]
+		var cd: float = inactive_cooldowns.R if key == "R" else cooldowns[key]
+		return cd <= 0.0 and not (is_grounded() and other.is_mobility())
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
 		return not (is_grounded() and a.recast_moves_caster())
@@ -2003,7 +2016,15 @@ var cast_counts := {}
 func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
+	var surfacing := shark != null and shark.ready_to_surface(self)
+	if surfacing:
+		if AbilityRunner.why_no_target(self, inactive_abilities[key], target_point) != "":
+			return false
+		shark.surface(self)
 	var a: AbilityData = abilities[key]
+	# The surface burst killed the only target: Jarvis is out, Last Bite stays ready.
+	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
+		return true
 	if key == "W" and hawser != null and hawser.snag_left > 0.0:
 		return hawser.snag_recast(self)
 	# A recast within the window (Orbital Swap) is free.
@@ -2019,8 +2040,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 		if not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
 			_recast_until.erase(key)
 		return true
-	# Ally-only abilities (Lifeline) with no ally in range cost nothing.
-	if AbilityRunner.why_no_target(self, a, target_point) != "":
+	# Surface damage can kill a target that was valid when the cast began.
+	if not surfacing and AbilityRunner.why_no_target(self, a, target_point) != "":
 		return false
 	if a.is_charged():
 		return begin_charge(key, target_point)
@@ -2178,7 +2199,7 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 	seen_abilities[key] = true
 	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":
-		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
+		var cast_key := "C" + key if zerus_form == "condensed" or shark_form == "jarvis" else key
 		if a.brood_slot > 0:
 			cast_key += str(a.brood_slot)
 		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
@@ -2541,7 +2562,7 @@ func picked_talents() -> Array:
 
 
 func _refresh_ability(key: String) -> void:
-	if key in ["CQ", "CW", "CE"]:
+	if key in ["CQ", "CW", "CE", "CR"]:
 		key = key.substr(1)
 	if not base_abilities.has(key):
 		return
@@ -2550,7 +2571,7 @@ func _refresh_ability(key: String) -> void:
 	if base.form_variant != null:
 		var other: AbilityData = base.form_variant
 		var other_key := "C" + key
-		if zerus_form == "condensed":
+		if zerus_form == "condensed" or shark_form == "jarvis":
 			other = base
 			other_key = key
 			base = base.alternate_form()
@@ -2593,7 +2614,7 @@ func _refresh_ability(key: String) -> void:
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
 	var base: AbilityData = base_abilities.get(key)
-	if zerus_form == "condensed" and base != null and base.form_variant != null:
+	if (zerus_form == "condensed" or shark_form == "jarvis") and base != null and base.form_variant != null:
 		key = "C" + key
 	var out := []
 	for opt in picked_talents():
@@ -3522,12 +3543,17 @@ func recalculate_stats() -> void:
 	energy_resist = data.energy_resist + data.energy_resist_per_level * lv + float(b.get("energy_resist", 0.0))
 	attack_speed = minf(MAX_ATTACK_SPEED, data.attack_speed * (1.0 + float(b.get("attack_speed_pct", 0.0))))
 	move_speed = data.move_speed + data.move_speed_per_level * lv + float(b.get("move_speed", 0.0))
-	if zerus_form == "condensed":
+	if shark_form == "jarvis":
+		var rules := data.passive.shark_rules
+		max_hp += rules.form_hp + lv * rules.form_hp_per_level
+		armor += rules.form_resist
+		energy_resist += rules.form_resist
+	if zerus_form == "condensed" or shark_form == "jarvis":
 		attack_speed = minf(MAX_ATTACK_SPEED, attack_speed * (1.0 + data.form_attack_speed_pct))
 		move_speed += data.form_move_speed
 		attack_range = data.form_attack_range
 		projectile_speed = 0.0
-	elif zerus != null:
+	elif zerus != null or shark != null:
 		attack_range = data.attack_range
 		projectile_speed = data.projectile_speed
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
@@ -3551,6 +3577,9 @@ func recalculate_stats() -> void:
 	# Stat points' percent bonuses scale the totals above.
 	max_hp *= 1.0 + float(pct.get("max_hp", 0.0)) + float(b.get("max_hp_pct", 0.0))
 	max_mana *= 1.0 + float(pct.get("max_mana", 0.0))
+	if shark != null:
+		max_mana = 100.0
+		mana_regen = 0.0
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
 	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
 	armor *= 1.0 + float(pct.get("armor", 0.0))
@@ -3647,6 +3676,8 @@ func heal(amount: float, source = null) -> void:
 ## Charged Slug and similar: while an empower with empower_range_pct is
 ## ready, the empowered attack reaches that share farther.
 func attack_reach_bonus() -> float:
+	if shark != null and shark.lunge_left > 0.0:
+		return maxf(0.0, abilities.W.cast_range - attack_range)
 	if hawser != null:
 		return HawserKit.reach(self, "E" if belay_time > 0.0 else "attack") - data.attack_range
 	var r := VelaKit.reach_bonus(self)
@@ -3765,6 +3796,8 @@ func _attack_info(t, info: Dictionary) -> void:
 	super._attack_info(t, info)
 	if zerus != null:
 		info["form"] = zerus_form
+	elif shark != null:
+		info["form"] = shark_form
 	if strafe_gun != "":
 		info["gun"] = strafe_gun
 
@@ -3777,6 +3810,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
 	_last_hit_crit = false
+	if shark != null and is_instance_valid(target) and target.team != team:
+		shark.attack_landed(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null
@@ -3865,6 +3900,8 @@ func _spellblade_hit(target) -> void:
 
 
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
+	if shark != null and amount > 0.0:
+		shark.combat(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
@@ -4173,6 +4210,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 
 
 func _on_damaged(_amount: float, _source) -> void:
+	if shark != null and _amount > 0.0:
+		shark.combat(self, _source)
 	cancel_recall()
 	if TorqueKit.owns(self):
 		TorqueKit.damaged(self, _amount, _source)
@@ -4200,6 +4239,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if shark != null:
+		shark.reset(self)
 	if hawser != null:
 		hawser.cancel_windup()
 		if hawser.snag_in_flight or hawser.snag_left > 0.0:
