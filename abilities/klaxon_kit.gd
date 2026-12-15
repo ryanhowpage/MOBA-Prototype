@@ -35,6 +35,8 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			c.red_light_time = a.duration
 			c.red_light_absorbed = 0.0
 		"all_hands":
+			if rescue_charge(c, a, point):
+				return
 			c.start_dash(c.global_position + dir * a.cast_range, a.speed)
 			c.klaxon_charge = a
 		"red_alert":
@@ -50,6 +52,33 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			Game.world.add_child(ring)
 			ring.global_position = c.global_position
 			c.alert_ring = ring
+
+
+static func rescue_charge(c, a: AbilityData, point: Vector3) -> bool:
+	var b := LoreBondsB.bond(c, "everyone_out")
+	if b.is_empty() or b.a != c or not b.b.alive or Game.flat_dist(point, b.b.global_position) > b.b.radius:
+		return false
+	if Game.flat_dist(c.global_position, b.b.global_position) > b.data.params.range_m or not Game.synergies.consume_armed(c, a.display_name, "everyone_out"):
+		return false
+	if c.has_meta("bond_rescue"):
+		c.remove_meta("bond_rescue")
+	AbilityRunner.dash_to_unit(c, b.b, a.speed, rescue_arrival.bind(weakref(c), weakref(b.b), b.data.params.taunt_radius_m, a.taunt_duration))
+	return true
+
+
+static func rescue_arrival(source: WeakRef, partner: WeakRef, radius: float, duration: float) -> void:
+	var c = source.get_ref()
+	var hurt = partner.get_ref()
+	if not is_instance_valid(c) or not c.alive or not is_instance_valid(hurt) or not hurt.alive:
+		return
+	# A blocked dash or a partner who moved away is not a rescue arrival.
+	var distance := Game.flat_dist(c.global_position, hurt.global_position)
+	var arrival_distance: float = c.radius + hurt.radius + AbilityRunner.DASH_UNIT_GAP
+	if distance > arrival_distance and not is_equal_approx(distance, arrival_distance):
+		return
+	for enemy in Game.enemies_of(c.team):
+		if enemy.targetable and Game.flat_dist(hurt.global_position, enemy.global_position) <= radius + enemy.radius:
+			taunt(c, enemy, duration)
 
 
 ## Find the earliest contact on the entire step, including a dash's final frame.

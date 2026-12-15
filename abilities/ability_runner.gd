@@ -1,6 +1,9 @@
 class_name AbilityRunner
 extends RefCounted
+
 ## Turns an AbilityData into something happening in the world.
+
+const DASH_UNIT_GAP := 0.3
 
 
 ## Kinds that already shield (or give their self_shield their own way), so
@@ -100,6 +103,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_on_hit(target, a)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
+		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
+			LoreBondsA.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
@@ -477,7 +482,7 @@ static func dash_to_unit(caster, t, spd: float, on_arrive := Callable()) -> void
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	if to.length() < 0.05:
 		to = Vector3(1, 0, 0)
-	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + 0.3)
+	var dest: Vector3 = t.global_position + to.normalized() * (caster.radius + t.radius + DASH_UNIT_GAP)
 	caster.start_dash(Vector3(dest.x, caster.global_position.y, dest.z), spd, on_arrive)
 
 
