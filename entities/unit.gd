@@ -1446,8 +1446,9 @@ func current_move_speed() -> float:
 		return 0.0
 	var slow := slow_pct if slow_time > 0.0 and redline_time <= 0.0 else 0.0
 	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
-		for strength in proximity_slows.values():
-			slow = maxf(slow, strength)
+		for source in proximity_slows:
+			if not source is Object or (is_instance_valid(source) and not AirlockKit.separated(source.global_position, global_position)):
+				slow = maxf(slow, proximity_slows[source])
 	var s := move_speed * (1.0 - slow)
 	if Game.is_team(team) and PrismKoiCamp.current_at(team, global_position):
 		s *= 1.3

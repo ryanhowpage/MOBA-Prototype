@@ -106,7 +106,7 @@ static func protection(u: Unit) -> float:
 		return 0.0
 	var cut := 0.0
 	for shell in active:
-		if is_instance_valid(shell) and shell.alive and shell.team == u.team and Game.flat_dist(shell.global_position, u.global_position) <= shell.shelter_radius:
+		if is_instance_valid(shell) and shell.alive and shell.team == u.team and not AirlockKit.separated(shell.global_position, u.global_position) and Game.flat_dist(shell.global_position, u.global_position) <= shell.shelter_radius:
 			cut = maxf(cut, shell.ability.dome_dr)
 	return cut
 
