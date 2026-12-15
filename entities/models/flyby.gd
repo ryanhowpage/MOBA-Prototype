@@ -81,6 +81,20 @@ func _pose(delta: float) -> void:
 	for i in _wings.size():
 		var s := -1.0 if i == 0 else 1.0
 		_wings[i].rotation = Vector3(0.0, -0.35 * run * s, 0.08 * sin(time * 1.6) * still * s)
+	# Idle: she bobs on her toes like she's about to take off, knees flexing
+	# in turn and arms floating out for balance.
+	var bob := sin(time * 2.4)
+	hips.position.y += 0.05 * absf(bob) * still
+	head.rotation.y += 0.35 * sin(time * 0.8) * still
+	torso.rotation.z += 0.1 * bob * still
+	arm_l.rotation.z += 0.45 * (0.5 + 0.5 * sin(time * 1.2)) * still
+	arm_r.rotation.z -= 0.45 * (0.5 + 0.5 * sin(time * 1.2 + 1.0)) * still
+	torso.rotation.x -= 0.12 * absf(bob) * still
+	# Walk: she banks into each step like a turn, arms held out like wings.
+	torso.rotation.z += 0.22 * gait_wave() * run
+	head.rotation.z -= 0.15 * gait_wave() * run
+	arm_l.rotation.z += 0.45 * run
+	arm_r.rotation.z -= 0.45 * run
 	var rate := 1.2 + 3.0 * run
 	var glow := 1.8
 	# Attack: a snap kick with the right leg.
@@ -122,11 +136,19 @@ func _cast_pose() -> Vector2:
 				_wings[i].rotation.y += (0.5 if i == 0 else -0.5) * w
 			return Vector2(8.0 * w, 2.0 * w)
 		"W":
-			# Delta-V: wings flare wide, arms out, the rings blaze.
+			# Delta-V: a sprinter's burst. She drops into a crouch, leans far
+			# forward with both arms swept back past her hips, chin up, and
+			# the wings flare as the rings blaze.
 			for i in _wings.size():
 				_wings[i].rotation.z += (-0.5 if i == 0 else 0.5) * w
-			_arm(arm_l, Vector3(-0.3, 0.0, 0.8), w)
-			_arm(arm_r, Vector3(-0.3, 0.0, -0.8), w)
+			var dip := ease01(t / 0.12)
+			_arm(arm_l, Vector3(1.0, 0.3, 0.55), dip * w)
+			_arm(arm_r, Vector3(1.0, -0.3, -0.55), dip * w)
+			torso.rotation.x += 0.55 * dip * w
+			head.rotation.x -= 0.4 * dip * w
+			hips.position.y -= 0.14 * dip * w
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, dip * w)
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.45, dip * w)
 			return Vector2(10.0 * w, 3.5 * w)
 		"E":
 			# Retroburn: a full back-flip over the cast, tucked.
@@ -151,6 +173,20 @@ func _cast_pose() -> Vector2:
 
 ## Death: the rings slow and stop, the wings fold and the glow fades.
 func _death_extra(d: float) -> void:
+	# Her own fall: knocked out of the air, she spins a half turn and dives
+	# forward flat, arms flung ahead and legs trailing.
+	var a := ease01(d / 0.3)
+	var b := ease01((d - 0.15) / 0.55)
+	rotation = Vector3(1.35 * b, -PI * 0.6 * a * death_side, 0.0)
+	position.y = 0.25 * sin(PI * clampf(d / 0.55, 0.0, 1.0)) - 0.05 * b
+	hips.position = Vector3(0.0, hip_height * (1.0 - 0.15 * a), 0.0)
+	hips.rotation = Vector3.ZERO
+	leg_l.rotation = Vector3(0.55 * a, 0.0, 0.2 * a)
+	leg_r.rotation = Vector3(0.75 * a, 0.0, -0.15 * a)
+	torso.rotation = Vector3(-0.3 * b, 0.0, 0.0)
+	head.rotation = Vector3(-0.5 * b, 0.0, 0.0)
+	_arm(arm_l, Vector3(-2.9, 0.0, 0.35), a)
+	_arm(arm_r, Vector3(-2.9, 0.0, -0.35), a)
 	var fade := 1.0 - ease01(d / 0.8)
 	_orbit += 0.05 * fade
 	_rings[0].rotation.y = _orbit

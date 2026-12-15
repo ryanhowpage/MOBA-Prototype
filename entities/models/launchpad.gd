@@ -189,11 +189,21 @@ func _pose(_delta: float) -> void:
 		match cast_key:
 			"Q":
 				# Flame Trench: the deck pitches forward and the trench roars.
-				var dip := ease01(t / 0.2)
-				_deck.rotation.x += 0.16 * dip * w
-				_deck.position.y -= 0.05 * dip * w
+				# The front legs fold so the whole deck tips its nose down at
+				# the ground, the back legs push up, and it shudders as the
+				# trench roars.
+				var dip := ease01(t / 0.15)
+				var roar := sin(time * 40.0) * 0.012 * dip
+				_deck.rotation.x += 0.38 * dip * w
+				_deck.position.y -= 0.1 * dip * w
+				_deck.position.x += roar * w
 				for i in 2:
-					_rods[i].position.y += 0.06 * dip * w
+					_legs[i].position.y -= 0.16 * dip * w
+					_legs[i].rotation.x -= 0.35 * dip * w
+					_rods[i].position.y += 0.1 * dip * w
+				for i in [2, 3]:
+					_legs[i].position.y += 0.06 * dip * w
+					_rods[i].position.y -= 0.06 * dip * w
 				trench += 4.0 * dip * w
 				vent += 1.0 * w
 			"W":
@@ -203,6 +213,15 @@ func _pose(_delta: float) -> void:
 				_tower_arm.rotation.y = lerpf(_tower_arm.rotation.y, 0.9, swing * w)
 				_pad.position.y = -0.03 - 0.25 * drop * w
 				ring += 1.5 * drop * w
+				# The deck leans toward the tower side to counter the load,
+				# then the front-left leg lifts and stamps the pad down.
+				var stamp := sin(PI * clampf((t - 0.35) / 0.3, 0.0, 1.0))
+				_deck.rotation.z += 0.22 * swing * w
+				_deck.rotation.x -= 0.12 * stamp * w
+				_deck.position.y -= 0.05 * swing * w
+				_legs[0].position.y += 0.22 * stamp * w
+				_legs[0].rotation.x -= 0.5 * stamp * w
+				_legs[0].rotation.z = -0.3 * stamp * w
 			"E":
 				# Ignition: squat on all four legs, then blast off into a hop.
 				var squat := 1.0 - ease01((t - 0.15) / 0.1)
@@ -219,12 +238,20 @@ func _pose(_delta: float) -> void:
 				for k in 4:
 					_lamps[k].emission_energy_multiplier = 3.0 if t > 0.1 + k * 0.14 else 0.15
 				var lift := ease01((t - 0.68) / 0.25)
-				var shake := sin(time * 60.0) * 0.015 * ease01((t - 0.3) / 0.35) * (1.0 - lift)
+				var squat := ease01(t / 0.25) * (1.0 - lift)
+				var shake := sin(time * 60.0) * 0.03 * ease01((t - 0.3) / 0.35) * (1.0 - lift)
+				# Squats low on all four legs through the countdown, legs
+				# splayed and shaking, the tower swung in tight; then lifts off.
 				_deck.position.x = shake
-				_deck.position.y += 0.7 * lift * w
+				_deck.position.y += (-0.18 * squat + 0.7 * lift) * w
+				_tower_arm.rotation.y = lerpf(_tower_arm.rotation.y, -1.2, squat * w)
 				for i in 4:
-					_legs[i].position.y += 0.7 * lift * w
-					_legs[i].rotation.x *= 1.0 - lift
+					var sx := -1.0 if i % 2 == 0 else 1.0
+					var sz := 1.0 if i < 2 else -1.0
+					_legs[i].position.y += (-0.18 * squat + 0.7 * lift) * w
+					_legs[i].rotation.x = _legs[i].rotation.x * (1.0 - lift) + 0.3 * sz * squat * w
+					_legs[i].rotation.z = -0.3 * sx * squat * w
+					_rods[i].position.y += 0.1 * squat * w
 				flames = maxf(flames, ease01((t - 0.4) / 0.25))
 				jet = maxf(jet, lift)
 				vent += 3.0 * ease01((t - 0.4) / 0.3)
