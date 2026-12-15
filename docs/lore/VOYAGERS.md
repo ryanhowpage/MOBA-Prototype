@@ -1081,3 +1081,13 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 
 **Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).
+
+## Flyby, The Gravity Assist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage / Fighter | Halcyon | Halcyon deep-space survey fleet | None yet |
+
+**In-game lore:** Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.
+
+On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go.

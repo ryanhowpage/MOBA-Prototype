@@ -263,6 +263,8 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
+	if champ.flyby != null and _enemy_valid() and _flyby_decision(hp_ratio):
+		return true
 	if _try_disengage(hp_ratio):
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
@@ -359,6 +361,36 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _flyby_decision(hp_ratio: float) -> bool:
+	var point: Vector3 = enemy.global_position
+	var origin: Vector3 = champ.global_position
+	var dist := Game.flat_dist(origin, point)
+	if (hp_ratio < 0.4 or Game.match_time - champ.flyby.last_kick_at < 1.0) and champ.cast("E", point):
+		return true
+	if champ.flyby.second_until > Game.match_time and champ.cast("R", point):
+		return true
+	if enemy.is_champion and champ.can_cast("R") and dist <= champ.abilities.R.cast_range:
+		var home: Vector3 = champ.spawn_point
+		var ally = _ally_near(10)
+		if is_instance_valid(ally):
+			home = ally.global_position
+		var line := origin.direction_to(point)
+		var wanted: Vector3 = point + line * champ.abilities.R.flyby_kick_distance
+		var wall := Game.flat_dist(HawserKit.clear_destination(enemy, wanted), wanted) > 0.1
+		if line.dot(point.direction_to(home)) > 0.45 or wall:
+			return champ.cast("R", point)
+		if _is_carry(enemy):
+			if champ.cast("Q", point) or champ.cast("W", point):
+				return true
+			champ.order_move(Game.clamp_near(origin, point + home.direction_to(point) * 2))
+			return true
+	if enemy.is_champion and not champ.in_attack_range(enemy) and champ.cast("W", point):
+		return true
+	if dist <= champ.abilities.Q.cast_range and (enemy.is_champion or enemy is Minion or enemy.is_monster):
+		return champ.cast("Q", point)
 	return false
 
 

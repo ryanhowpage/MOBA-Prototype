@@ -307,6 +307,7 @@ var fed_full := 0.0
 ## puppets online show them too.
 var night_stance := 0.0
 var zerus_form := "shroud"
+var flyby: FlybyKit
 var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
@@ -564,6 +565,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	projectile_origin_height = 1.3
 	bar_width = 1.5
 	bar_height_offset = 2.7
+	flyby = FlybyKit.new() if d.passive != null and d.passive.effect == "gravity_assist" else null
 	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
@@ -1217,6 +1219,8 @@ func accrue_passive_gold(amount: float) -> void:
 func _simulate(delta: float) -> void:
 	if Game.game_over:
 		return
+	if flyby != null and not puppet:
+		flyby.tick(self, delta)
 	if coupler != null:
 		coupler.tick(self, delta)
 	if geyser != null and not puppet:
@@ -3770,6 +3774,8 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
+	if flyby != null and amount > 0:
+		flyby.attack(self, target)
 	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return

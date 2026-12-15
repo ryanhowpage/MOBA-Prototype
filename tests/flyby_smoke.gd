@@ -1,0 +1,232 @@
+extends Node3D
+
+var c: Champion
+var foes: Array[Champion] = []
+var ally: Champion
+var failures := 0
+
+func check(ok: bool, message: String) -> void:
+	print(("PASS " if ok else "FAIL ") + message)
+	if not ok:
+		failures += 1
+
+func voyager(id: String, team: int) -> Champion:
+	var u := Champion.new()
+	u.apply_data(load("res://data/%s.tres" % id), team)
+	add_child(u)
+	u.max_hp = 10000
+	u.hp = u.max_hp
+	u.armor = 0
+	return u
+
+func reset() -> void:
+	c.flyby = FlybyKit.new()
+	c.cancel_dash()
+	c.rotation.y = 0
+	c.position = Vector3.ZERO
+	c.talent_picks.clear()
+	c._recast_until.clear()
+	c.max_hp = c.data.max_hp + 100
+	c.hp = c.max_hp
+	c.shield = 0
+	c.mana = 1000
+	c.stasis_time = 0
+	c.targetable = true
+	c.damage_cut_time = 0
+	c._hastes.clear()
+	c._refresh_haste()
+	for k in c.ability_order:
+		c.ranks[k] = 1
+		c._refresh_ability(k)
+		c.cooldowns[k] = 0
+	for i in foes.size():
+		var u := foes[i]
+		u.position = Vector3.RIGHT * (3 + i * 2)
+		u.hp = u.max_hp
+		u.knocked = false
+		u.stun_time = 0
+		u.slow_time = 0
+		u.tenacity = 0
+		u.belay_time = 0
+		u.cc_immune_time = 0
+		u.targetable = true
+	Game.match_time += 10
+
+func pick(level: int, index: int) -> void:
+	c.talent_picks[level] = index
+	for k in c.ability_order:
+		c._refresh_ability(k)
+
+func _ready() -> void:
+	Game.reset()
+	Game.presentation = false
+	Game.world = self
+	c = voyager("flyby", Game.TEAM_BLUE)
+	for i in 2:
+		foes.append(voyager("glass", Game.TEAM_RED))
+	test_pass()
+	test_burns()
+	test_kick()
+	test_second()
+	test_early_recast()
+	test_protected()
+	test_wall()
+	test_snapshot()
+	print("Flyby smoke: %d failures" % failures)
+	get_tree().quit(int(failures > 0))
+
+func test_pass() -> void:
+	reset()
+	var target := foes[0]
+	target.position.x = 5.5
+	check(not c.cast("Q", target.position) or c.flyby.pass_target != target, "base Q cannot select target beyond five meters")
+	reset()
+	pick(10, 0)
+	target.position.x = 5.8
+	check(c.cast("Q", target.position), "Close Shave reaches six meters")
+	c._tick_dash(1.0)
+	check(is_equal_approx(c.position.x,7.3) and target.hp == target.max_hp-60, "Q hits and stops 1.5 meters past")
+	check(is_equal_approx(target.slow_pct,0.3) and target.slow_time == 1, "Q applies its slow")
+	check(c.flyby.assist_left == 4 and is_equal_approx(c.current_haste_move_pct(),0.25), "dash through enemy arms Gravity Assist")
+	c._tick_hastes(1.0)
+	check(is_equal_approx(c.current_haste_move_pct(),0.125), "move speed fades linearly")
+	var hp := target.hp
+	c.flyby.attack(c,target)
+	check(is_equal_approx(hp-target.hp,30+3*(c.level-1)+0.3*c.bonus_attack_damage()) and c.flyby.assist_left == 0, "one empowered attack")
+	c.flyby.sweep(c,target.position)
+	check(c.flyby.assist_left == 0, "same dash cannot rearm")
+	reset()
+	pick(10,1)
+	c.cast("Q",target.position)
+	c._tick_dash(1)
+	check(is_equal_approx(c.current_haste_move_pct(),0.35), "Updraft raises speed to 35 percent")
+	c.flyby.tick(c,4)
+	check(c.flyby.assist_left == 0, "empowered attack expires")
+
+func test_burns() -> void:
+	for rank in [1,2,3,4]:
+		reset()
+		c.ranks.W = rank
+		c._refresh_ability("W")
+		c.cast("W", c.position)
+		check(is_equal_approx(c.haste_attack_pct,0.2+0.1*(rank-1)) and is_equal_approx(c.haste_move_pct,0.25) and c.haste_time == 3, "Delta-V rank and duration")
+	reset()
+	pick(15,0)
+	c.cast("W",c.position)
+	check(c.haste_time == 4.5, "Extended Burn lasts 4.5 seconds")
+	reset()
+	pick(15,1)
+	c.cast("W",c.position)
+	check(is_equal_approx(c.damage_cut,0.1) and c.damage_cut_time == 3, "Burn Shield lasts for Delta-V")
+	for option in [0,1]:
+		reset()
+		pick(20,option)
+		foes[0].position = Vector3.LEFT * 2
+		c.cast("E",Vector3.RIGHT)
+		c._tick_dash(1)
+		check(is_equal_approx(c.position.x,-4) and c.flyby.assist_left == 0, "Retroburn crosses an enemy without triggering Gravity Assist")
+		check(is_equal_approx(c.shield,(140 if option == 1 else 60)+0.06*c.bonus_health()) and c.shield_time == 2, "Retroburn shield includes bonus health and Thick Shield")
+		if option == 0:
+			check(c.cast("E", Vector3.RIGHT) and c.charges.E == 0, "Double Burn grants two usable charges")
+
+func orbit(target) -> void:
+	c.cast("R", target.position)
+	c._tick_dash(1)
+	check(not c.targetable and is_equal_approx(c.flyby.loop_left,0.4), "loop makes Flyby untargetable for 0.4 s")
+	c.flyby.tick(c,0.2)
+	c._tick_status(0.2)
+	c.flyby.tick(c,0.2)
+	c._tick_status(0.2)
+
+func test_kick() -> void:
+	for option in [-1,0]:
+		reset()
+		if option == 0:
+			pick(25,0)
+		var target := foes[0]
+		var other := foes[1]
+		orbit(target)
+		check(c.targetable and c.position.x > target.position.x and c.flyby.assist_left > 0, "orbit ends behind the target and can renew assist")
+		check(target.hp == target.max_hp-150 and target.knocked, "kick damages and starts flight")
+		target._tick_knock(0.2)
+		target._tick_knock(1)
+		check(is_equal_approx(target.position.x,3+(8 if option == 0 else 6)) and target.stun_time == 0.5, "kick follows start-to-target line and stuns on landing")
+		check(other.hp == other.max_hp-75 and other.stun_time == 0.75, "crossed opponent takes splash and stun exactly once")
+	reset()
+	c.rotation.y = 0
+	foes[0].position = Vector3.RIGHT*0.2
+	orbit(foes[0])
+	foes[0]._tick_knock(1)
+	check(is_equal_approx(foes[0].position.z,6), "near-start target uses pre-cast facing")
+
+func test_second() -> void:
+	reset()
+	pick(25,1)
+	var u := foes[0]
+	orbit(u)
+	u._tick_knock(1)
+	var before := u.position
+	var hp := u.hp
+	var mana := c.mana
+	var cd: float = c.cooldowns.R
+	check(is_equal_approx(c.flyby.second_until-Game.match_time,3) and c.cast("R",Vector3.LEFT), "Second Orbit can be recast for three seconds")
+	u._tick_knock(1)
+	check(u.position.is_equal_approx(before+Vector3.RIGHT*3) and u.hp == hp and u.stun_time == 0.5, "second kick preserves target and direction and deals no damage")
+	check(c.mana == mana and c.cooldowns.R == cd and not c.can_cast("R"), "second kick costs no mana or additional cooldown")
+
+func test_early_recast() -> void:
+	reset()
+	pick(25,1)
+	var u := foes[0]
+	orbit(u)
+	var start := u.position
+	check(c.cast("R",Vector3.FORWARD), "early second kick is accepted")
+	u._tick_knock(1)
+	check(u.knocked and is_equal_approx(u.position.x,start.x+6), "first kick completes before second begins")
+	u._tick_knock(1)
+	check(is_equal_approx(u.position.x,start.x+9), "queued second kick adds its full distance")
+
+func test_protected() -> void:
+	for belay in [true,false]:
+		reset()
+		var u := foes[0]
+		if belay:
+			u.belay_time = 2
+		else:
+			u.cc_immune_time = 2
+		var damage := u.preview_damage(150, c, Unit.DMG_KINETIC)
+		orbit(u)
+		check(is_equal_approx(u.hp,u.max_hp-damage) and not u.knocked and u.stun_time == 0, "Belay and immunity allow damage and prevent kick and stun")
+
+func test_wall() -> void:
+	reset()
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.team = c.team
+	wall.a = Vector3(6,0,-4)
+	wall.b = Vector3(6,0,4)
+	wall._up = true
+	Construct.barriers.append(wall)
+	orbit(foes[0])
+	foes[0]._tick_knock(1)
+	check(foes[0].position.x < 6 and foes[0].stun_time == 1, "Blast Wall clips flight and extends stun")
+	Construct.barriers.erase(wall)
+	wall.free()
+
+func test_snapshot() -> void:
+	reset()
+	c.set_meta("net_id",41)
+	foes[0].set_meta("net_id",42)
+	c.cast("R",foes[0].position)
+	c._tick_dash(1)
+	var server := DedicatedServer.new()
+	var client := ClientWorld.new()
+	var replica := voyager("flyby",c.team)
+	replica.puppet = true
+	client._units = {41:replica,42:foes[0]}
+	client._apply_flyby(server._flyby_state(-1))
+	check(replica.flyby.orbit_target == foes[0] and replica.flyby.kick_dir.is_equal_approx(Vector3.RIGHT) and is_equal_approx(replica.flyby.loop_left,0.4), "replica receives orbit timer and target")
+	client._apply_flyby([])
+	check(replica.flyby.orbit_target == null and replica.flyby.loop_left == 0, "absent orbit clears visual state")
+	server.free()
+	client.free()

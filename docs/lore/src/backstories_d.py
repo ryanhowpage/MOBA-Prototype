@@ -147,4 +147,5 @@ BACK = {
 	ties="Drifter settlers",
 	story=["Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.", "He doesn't speak. He just walks where the ground is thin, and the ground does the talking."],
 ),
+"flyby": dict(base="Halcyon deep-space survey fleet", ties="Halcyon survey pilots", story=["Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.", "On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go."]),
 }

@@ -175,6 +175,7 @@ var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var belay_time := 0.0
 var hawser_lines := {}
+var flyby_flight := {}
 var hawser_landing := {}
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
@@ -1513,6 +1514,7 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	flyby_flight.clear()
 	hawser_landing.clear()
 	wrench_stun = 0.0
 	wrench_source = null
@@ -1525,6 +1527,7 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 
 
 func _tick_knock(delta: float) -> void:
+	var before := global_position
 	var to := Vector3(_knock_target.x - global_position.x, 0.0, _knock_target.z - global_position.z)
 	var d := to.length()
 	var step := _knock_speed * delta
@@ -1541,6 +1544,8 @@ func _tick_knock(delta: float) -> void:
 			wrench_source = null
 	else:
 		global_position += to / d * step
+	if not flyby_flight.is_empty():
+		FlybyKit.flight_step(self, before)
 
 
 ## The shield ran out on its own, with `_left` of it unspent (Mass Shell bursts).
@@ -1576,6 +1581,7 @@ func die(killer) -> void:
 	if not alive:
 		return
 	alive = false
+	flyby_flight.clear()
 	hawser_landing.clear()
 	signal_marks.clear()
 	attack_target = null

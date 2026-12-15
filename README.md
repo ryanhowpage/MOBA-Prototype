@@ -34,3 +34,5 @@ All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher 
 | `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked Voyager (`net_champion.gd`) |
+
+Voyager Test also includes Flyby, The Gravity Assist, a Halcyon Engage/Fighter who kicks enemies toward her team.

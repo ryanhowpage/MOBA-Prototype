@@ -48,6 +48,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked partners. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
+| Flyby | Engage / Fighter (melee) | Halcyon | Close Pass dashes through an enemy. | Delta-V boosts move and attack speed. | Retroburn flips her back and shields her. Escape Velocity kicks an enemy Voyager along her approach line. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
 | Klaxon | Engage (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts. Red Alert taunts nearby Voyagers and grants resists. |
 | Torque | Fighter (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him. Redline releases spin with each attack. |

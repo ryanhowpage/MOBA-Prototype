@@ -368,6 +368,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
+	if a.kind in ["close_pass", "escape_velocity"] and FlybyKit.pick(caster, a, point) == null:
+		return "No enemy in range"
 	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
 		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
@@ -421,6 +423,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "escape_velocity":
+		return caster.flyby.recast(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -731,11 +735,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		Relics.on_ally_spell(caster)
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
+	var facing := Vector3(sin(caster.rotation.y), 0, cos(caster.rotation.y)) if a.kind == "escape_velocity" else dir
 	caster.face_point(origin + dir)
 
 	match a.kind:
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
+		"close_pass", "delta_v", "retroburn", "escape_velocity":
+			caster.flyby.cast(caster, a, point, dir, facing)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":

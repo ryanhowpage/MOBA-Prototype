@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("flyby"):
+		_apply_flyby(state.flyby)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1092,6 +1094,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("flyby"):
+		_apply_flyby(me.flyby)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1119,6 +1123,9 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("flyby_recast") and c.flyby != null:
+		c.flyby.second_until = me.flyby_recast
+		c._recast_until.R = me.flyby_recast
 	if me.has("paint_n") and PayloadKit.owns(c):
 		c.attack_counter = int(me.paint_n)
 		c.payload_paint_left = int(me.get("paint_left", 0))
@@ -1794,6 +1801,21 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_flyby(rows: Array) -> void:
+	for u in _units.values():
+		if u is Champion and u.flyby != null:
+			u.flyby.loop_left = 0
+			u.flyby.assist_left = 0
+			u.flyby.orbit_target = null
+	for row in rows:
+		var c = _units.get(row[0])
+		if c is Champion and c.flyby != null:
+			c.flyby.loop_left = row[1]
+			c.flyby.assist_left = row[2]
+			c.flyby.orbit_target = _units.get(row[3])
+			c.flyby.kick_dir = row[4]
 
 
 func _apply_coupler(pairs: Array) -> void:
