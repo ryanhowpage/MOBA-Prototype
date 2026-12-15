@@ -41,6 +41,35 @@ static func is_sapper(u) -> bool:
 	return u != null and is_instance_valid(u) and FxCatalog.champion_id(u) == "sapper"
 
 
+## Sapper's events that draw on a victim or a spot on the ground. They show
+## wherever the viewer sees that victim or spot, even with Sapper in fog
+## (online he may not exist on this client yet).
+const WORLD_PASSIVES := ["hammer", "charge_stuck", "charge_blow", "demo_plant", "demo_tick", "demo_drop",
+	"demo_blow", "cone_blow", "blast_jump_land", "mat_blow"]
+
+
+static func is_world_passive(ev: Dictionary) -> bool:
+	return ev.get("st") == "passive:sapper" and ev.get("pe") in WORLD_PASSIVES
+
+
+## True if the viewer may see a world passive: Sapper is theirs or in sight,
+## the victim is theirs or in sight, or (no living victim) the spot is seen.
+static func viewer_sees(ev: Dictionary) -> bool:
+	var vt := Game.viewer_team()
+	if vt < 0:
+		return true
+	var u = ev.get("unit")
+	if AbilityFx._ok(u) and (u.team == vt or Game.can_see(vt, u)):
+		return true
+	var t = ev.get("tgt")
+	if AbilityFx._ok(t) and t.alive:
+		return t.team == vt or Game.can_see(vt, t)
+	var at := _ground(ev, null)
+	if Game.vision != null and Game.vision.has_method("point_seen"):
+		return Game.vision.point_seen(vt, Vector2(at.x, at.z))
+	return true
+
+
 static func _ground(ev: Dictionary, u) -> Vector3:
 	if ev.has("px") and ev.has("pz"):
 		return Vector3(float(ev.px), 0.0, float(ev.pz))
@@ -154,16 +183,27 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		"blast_jump_land":
 			boom(_ground(ev, u), JUMP_R, rec, 0.9)
 		"mat_blow":
+			# Blown where he stood, facing the way he looked ("sx", "sz" is a
+			# point behind him), so it draws right with Sapper unseen.
 			var at := _ground(ev, u)
-			var from := _ground({}, u) if AbilityFx._ok(u) else at
-			var d := _dir(u, at) if from.distance_to(at) > 0.3 else _facing(u)
-			cone(from + d * 0.4, d, MAT_R, rec)
+			var d := _facing(u)
+			if ev.has("sx") and ev.has("sz"):
+				var back := Vector3(float(ev.sx), 0.0, float(ev.sz))
+				if back.distance_to(at) > 0.1:
+					d = (at - back).normalized()
+			cone(at + d * 0.4, d, MAT_R, rec)
 		"demo_plant":
 			if AbilityFx._ok(t):
 				demo_plant(t, float(ev.get("dur", DEMO_FUSE)), rec)
 		"demo_tick":
 			if AbilityFx._ok(t):
 				demo_tick(t, float(ev.get("dur", 0.0)))
+		"demo_drop":
+			# The target died or slipped away: the charge falls off and keeps
+			# blinking on the ground until it blows.
+			if AbilityFx._ok(t):
+				_clear_demo(t)
+			_ground_charge(_ground(ev, null), maxf(float(ev.get("dur", 0.5)), 0.05), rec)
 		"demo_blow":
 			if AbilityFx._ok(t):
 				_clear_demo(t)

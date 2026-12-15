@@ -3935,16 +3935,17 @@ func _on_attack_landed(target, amount: float) -> void:
 	if pad_released != null and amount > 0.0 and is_instance_valid(target):
 		LaunchpadKit.passive_slow(self, target, pad_released)
 		pad_released = null
-	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
-		return
 	# Read the crit before any attack proc below deals damage of its own:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
-	_last_hit_crit = false
-	if flyby != null and amount > 0:
-		flyby.attack(self, target)
+	# Sapper has his own target rules because hammer blows also apply to Truss builds.
 	if sapper != null and amount > 0:
 		sapper.attack(self, target)
+	_last_hit_crit = false
+	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
+		return
+	if flyby != null and amount > 0:
+		flyby.attack(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null

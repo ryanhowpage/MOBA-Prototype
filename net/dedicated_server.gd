@@ -3547,7 +3547,7 @@ func _collect_effects() -> Array:
 			e["unit"] = marked
 		elif CouplerFx.is_target_passive(ev) or (ev.e == "passive" and ((ev.get("st") == "passive:flyby"
 				and ev.get("pe") in ["kick", "kick_hit", "kick_land", "assist_hit"]) or (ev.get("st") == "passive:sapper"
-				and ev.get("pe") in ["hammer", "charge_stuck", "charge_blow", "demo_plant", "demo_tick", "demo_blow"]))):
+				and ev.get("pe") in ["hammer", "charge_stuck", "charge_blow", "demo_plant", "demo_tick", "demo_drop", "demo_blow"]))):
 			# Coupler's Slack copies, Drawbar pulls and Runaway Train impacts
 			# show where the victim is seen, even with Coupler in fog. The kit
 			# emits them at the victim's position, so Coupler's spot never leaks.
