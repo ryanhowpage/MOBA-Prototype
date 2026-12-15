@@ -18,6 +18,8 @@ Everything else about running, testing and the optional checks is in [Running An
 
 ## Documentation
 
+The Voyager Test roster includes Airlock, a Kestrel Assassin who isolates enemies inside Outer Door. [Voyager roster and abilities](docs/design/voyagers-and-match.md)
+
 All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher and servers keep their READMEs next to their code; the index lists those too.
 
 ## Project layout

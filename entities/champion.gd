@@ -544,6 +544,10 @@ var magnet_shield_until := 0.0
 
 func apply_data(d: ChampionData, t: int) -> void:
 	data = d
+	if d.passive != null and d.passive.effect == "cut_off":
+		add_to_group("airlock_voyagers")
+	elif is_in_group("airlock_voyagers"):
+		remove_from_group("airlock_voyagers")
 	if not d.brood_variants.is_empty():
 		attack_damage_type = DMG_ENERGY
 	team = t
@@ -1025,7 +1029,14 @@ func set_range_ring_visible(v: bool) -> void:
 var clocks: ClockMarks
 
 
+var _airlock_view_left := 0.0
+
 func _process(delta: float) -> void:
+	if Game.presentation and not puppet:
+		_airlock_view_left -= delta
+		if _airlock_view_left <= 0.0:
+			_airlock_view_left = 0.2
+			AirlockKit.show_mark(self, AirlockKit.marked_for(Game.viewer_team(), self))
 	if clocks != null and not puppet and not Game.game_over:
 		clocks.tick(self, delta)
 	if not Game.presentation:
@@ -1303,7 +1314,10 @@ func _simulate(delta: float) -> void:
 		if not _enemy_within(2.5):
 			start_phase(_phase_secs)
 	if hot_time > 0.0:
+		var old_origin = AirlockKit.effect_origin
+		AirlockKit.effect_origin = global_position
 		heal(hot_rate * minf(delta, hot_time), hot_source)
+		AirlockKit.effect_origin = old_origin
 		hot_time = maxf(0.0, hot_time - delta)
 	if wounded_time > 0.0:
 		wounded_time = maxf(0.0, wounded_time - delta)
@@ -2263,6 +2277,8 @@ func refund_active_cooldown(a: AbilityData, share: float) -> void:
 ## Gives this champion `amount` bonus damage on each attack and ability hit
 ## for `duration` seconds. The stronger bonus wins while both last.
 func apply_amplify(amount: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or duration <= 0.0:
 		return
 	amplify_damage = maxf(amount, amplify_damage if amplify_time > 0.0 else 0.0)
@@ -2960,6 +2976,8 @@ func add_sample() -> void:
 ## Heals `total` health spread over `duration` seconds. A stronger heal over
 ## time replaces a weaker one.
 func apply_heal_over_time(total: float, duration: float, source = null) -> void:
+	if AirlockKit.blocked(source, self):
+		return
 	if not alive or duration <= 0.0:
 		return
 	var rate := total / duration
@@ -3130,6 +3148,8 @@ func sync_breach_surge_look() -> void:
 ## Starts a lifesteal surge: `pct` more lifesteal for `duration` seconds, then
 ## `hp_cost` of current health is lost when it ends.
 func apply_lifesteal_buff(pct: float, duration: float, hp_cost: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if not alive or duration <= 0.0:
 		return
 	var active := surge_time > 0.0
@@ -3158,6 +3178,7 @@ func start_leap(dest: Vector3, seconds: float, on_arrive: Callable) -> void:
 
 
 func _tick_dash(delta: float) -> void:
+	_dash_target = AirlockKit.clip(global_position, _dash_target)
 	_leap_left = maxf(0.0, _leap_left - delta)
 	var before := global_position
 	var to := Vector3(_dash_target.x - global_position.x, 0.0, _dash_target.z - global_position.z)
@@ -3615,7 +3636,7 @@ func _item_bonuses() -> Dictionary:
 ## `source`, a champion, gets credit in its post-game healing for what the
 ## health actually went up by (leave it null for regeneration).
 func heal(amount: float, source = null) -> void:
-	if not alive or amount <= 0.0:
+	if not alive or amount <= 0.0 or AirlockKit.blocked(source, self):
 		return
 	var cut := heal_cut_pct()
 	if cut > 0.0:
@@ -3657,6 +3678,8 @@ func attack_reach_bonus() -> float:
 
 ## Cuts this champion's healing by `strength` (0-1) for `duration` seconds.
 func apply_wounds(strength: float, duration: float) -> void:
+	if AirlockKit.blocked(null, self):
+		return
 	if duration <= 0.0:
 		return
 	if wounded_time <= 0.0:
@@ -3923,6 +3946,8 @@ func censer_healed_has(target) -> bool:
 ## Item burns: `dps` energy damage per second for `duration` seconds from
 ## `src`, refreshed by each new hit.
 func apply_item_burn(dps: float, duration: float, src) -> void:
+	if AirlockKit.blocked(src, self):
+		return
 	if not alive or duration <= 0.0:
 		return
 	if item_burn_time <= 0.0:
@@ -3942,7 +3967,10 @@ func _tick_item_burn(delta: float) -> void:
 		_item_burn_tick = 0.0
 		var was_source = Unit.pending_source
 		Unit.pending_source = "dot"
+		var old_origin = AirlockKit.effect_origin
+		AirlockKit.effect_origin = global_position
 		take_damage(amount, src, DMG_ENERGY)
+		AirlockKit.effect_origin = old_origin
 		Unit.pending_source = was_source
 
 
@@ -4364,10 +4392,10 @@ func _respawn() -> void:
 	signal_marks.clear()
 	if clocks != null:
 		clocks.death_damage = -1.0
+	teleport_to(spawn_point)
 	alive = true
 	hp = max_hp
 	mana = max_mana
-	teleport_to(spawn_point)
 	_last_pos = spawn_point
 	visible = true
 	Game.emit_fx("respawn", self)

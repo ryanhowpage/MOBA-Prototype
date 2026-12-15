@@ -248,8 +248,9 @@ func _test_champion(d: ChampionData) -> void:
 		if a.kind == "image_swap":
 			Afterimage.spawn(p, 3.0)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
-			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+		if a.kind in ["gut_hook", "jump_ship", "outer_door"]:
+			# Keep the enemy visible and within melee cast range.
+			enemy.knocked = false
 			_place(enemy, me + Vector3(1.6, 0, 0))
 			await get_tree().create_timer(0.3).timeout
 		if a.kind == "stow":

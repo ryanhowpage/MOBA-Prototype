@@ -301,7 +301,7 @@ func unregister(u) -> void:
 func enemies_of(team: int) -> Array:
 	var out := []
 	for u in units:
-		if is_instance_valid(u) and u.alive and u.targetable and u.team != team:
+		if is_instance_valid(u) and u.alive and u.targetable and u.team != team and not AirlockKit.blocked(null, u):
 			out.append(u)
 	return out
 
@@ -389,6 +389,7 @@ func clamp_to_map(p: Vector3) -> Vector3:
 ## Relay gate arena stays in it, a unit on the map stays on the map, however
 ## far the point is.
 func clamp_near(from: Vector3, p: Vector3) -> Vector3:
+	p = AirlockKit.clip(from, p)
 	if in_arena(from):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
 	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))

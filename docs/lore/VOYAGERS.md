@@ -2,6 +2,16 @@
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
+## Airlock, The Cold Door
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Kestrel | Kestrel Station Nine | None yet |
+
+**In-game lore:** Airlock was the outer door of Kestrel Station Nine, a security android wired into the hatch that decided which side of it each visitor ended up on.
+
+When raiders boarded the station, it held the door for nine hours and vented every one of them into space without losing a single crew member. Kestrel unbolted it from the hull and gave it legs; it has been doing the same job ever since, one boarder at a time.
+
 ## Accretor, The Gathering Orbit
 
 | Class | Faction | Base | Bonds |

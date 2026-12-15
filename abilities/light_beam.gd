@@ -117,7 +117,7 @@ func _hit_line() -> void:
 			continue
 		if hits.has(e):
 			continue
-		if LightBeam.seg_dist(start, end, e.global_position) <= width * 0.5 + e.radius:
+		if not AirlockKit.separated(start, e.global_position) and LightBeam.seg_dist(start, AirlockKit.clip(start, end), e.global_position) <= width * 0.5 + e.radius:
 			hits[e] = true
 			AbilityRunner.hit(src, e, damage, ability)
 

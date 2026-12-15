@@ -2709,7 +2709,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"airlock": _airlock_marks(c.team), "airlock_doors": _airlock_doors(), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2909,6 +2909,22 @@ func _brood_state(team: int) -> Dictionary:
 
 ## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
 ## the per-view kit snapshot, alongside its tether endpoints and expiry.
+func _airlock_marks(team: int) -> Array:
+	var ids := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and AirlockKit.marked_for(team, u):
+			ids.append(_id_of(u))
+	return ids
+
+
+func _airlock_doors() -> Array:
+	var rows := []
+	for door in AirlockKit.doors:
+		if door.active():
+			rows.append(door.describe(_id_of(door.caster)))
+	return rows
+
+
 func _coupler_state(team: int) -> Array:
 	var pairs := []
 	for c in Game.units:
@@ -3239,6 +3255,9 @@ func _send_combat_text(peer_id: int) -> void:
 
 
 func _on_world_child(node: Node) -> void:
+	if node is AirlockKit and node.ability.kind == "outer_door":
+		_new_effects.append(node)
+		return
 	if node is Projectile or node is Skillshot or node is AreaEffect or node is FieldEffect or node is CorridorEffect or node is Construct or node is ConeEffect or node is LineHazard or node is Pickup \
 			or node is AllyStorm or node is TrailZone \
 			or node is Entangle or node is SignalHop or node is PlanetOrbiter or node is Mirror or node is LightBeam or node is VisionDome:
@@ -3358,6 +3377,10 @@ func _collect_effects() -> Array:
 	var out := []
 	for n in _new_effects:
 		if not is_instance_valid(n) or not n.is_inside_tree():
+			continue
+		if n is AirlockKit:
+			if n.active():
+				out.append({"all":true, "team":n.caster.team, "x":n.global_position.x, "z":n.global_position.z, "fx":n.describe(_id_of(n.caster))})
 			continue
 		if n is Construct or n is Mirror or n is LightBeam or n is ConeEffect or n is BeamEffect:
 			out.append(_ground_effect(n))
@@ -4075,7 +4098,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "airlock": [], "airlock_doors": _airlock_doors(), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

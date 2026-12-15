@@ -137,6 +137,7 @@ BACK = {
 		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
 		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
+"airlock": dict(base="Kestrel Station Nine", ties="Kestrel station crew", story=['Airlock was the outer door of Kestrel Station Nine, a security android wired into the hatch that decided which side of it each visitor ended up on.', 'When raiders boarded the station, it held the door for nine hours and vented every one of them into space without losing a single crew member. Kestrel unbolted it from the hull and gave it legs; it has been doing the same job ever since, one boarder at a time.']),
 "coupler": dict(
 	base="Halcyon ring yards",
 	ties="Halcyon freight crews",

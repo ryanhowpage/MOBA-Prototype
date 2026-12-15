@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-15","title":"Voyager Test","group":"New","heading":"Airlock","notes":["New Voyager: Airlock, The Cold Door (Assassin, Kestrel), blasts a target's allies away with Overpressure, drags it off with Vent Drag and seals the duel inside Outer Door, a ring nothing can cross."]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",

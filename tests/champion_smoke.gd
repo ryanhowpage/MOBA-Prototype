@@ -585,6 +585,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"cut_off":
+			enemy.airlock_marks[p.get_instance_id()] = Game.match_time + 1.0
+			ok = AirlockKit.cut_off(p, enemy)
+			enemy.airlock_marks.erase(p.get_instance_id())
 		"penumbra":
 			# An enemy Voyager 3 m away: each second builds Eclipse shield and
 			# cuts its healing.
@@ -1235,7 +1239,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		stow_minion.global_position = me - fwd * 1.5
 		stow_minion.set_process(false)
 		target = stow_minion.global_position
-	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
+	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout", "overpressure", "vent_drag", "outer_door"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -2063,6 +2067,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.coupler.train != null, label + ": drive started")
 			await _wait(a.duration + 0.2)
 			_check(p.coupler.train == null, label + ": drive finished")
+		"pressure_cut", "vent_drag", "outer_door":
+			_check(enemy.hp < hp_before, label + ": deals kinetic damage")
+			if a.kind == "vent_drag":
+				await _wait((a.cast_range + a.dash_distance) / a.speed + 0.1)
+		"overpressure":
+			await _wait(a.delay + 0.1)
+			_check(AirlockKit.cut_off(p, enemy), label + ": marks the enemy as cut off")
 		"crackline", "cryovolcano":
 			_check(not p.geyser.pending.is_empty(), label + ": queued eruptions")
 		"steam_mantle":

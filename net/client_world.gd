@@ -64,6 +64,7 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+var _airlock_zones := {}
 ## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
 ## (Overwatch shortened it) moves the existing warning instead of adding one.
 var _strikes := {}
@@ -733,6 +734,12 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("airlock"):
+		for id in _units:
+			if is_instance_valid(_units[id]) and _units[id].is_champion:
+				AirlockKit.show_mark(_units[id], id in state.airlock)
+	if state.has("airlock_doors"):
+		_sync_airlock_zones(state.airlock_doors)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1092,6 +1099,12 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("airlock"):
+		for id in _units:
+			if is_instance_valid(_units[id]) and _units[id].is_champion:
+				AirlockKit.show_mark(_units[id], id in me.airlock)
+	if me.has("airlock_doors"):
+		_sync_airlock_zones(me.airlock_doors)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1601,6 +1614,8 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"airlock_door":
+				_show_airlock_zone(fx)
 			"pick":
 				var k := Pickup.new()
 				k.pid = int(fx.id)
@@ -1794,6 +1809,35 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _show_airlock_zone(row: Dictionary) -> void:
+	var zone = _airlock_zones.get(row.id)
+	if not is_instance_valid(zone) or zone.is_queued_for_deletion():
+		zone = AirlockKit.new()
+		zone.ability = AbilityData.new()
+		zone.ability.kind = "outer_door"
+		zone.ability.radius = row.r
+		zone.serial = row.id
+		zone.visual_only = true
+		zone.caster = _units.get(row.src)
+		zone.position = Vector3(row.x, 0.0, row.z)
+		zone.left = row.dur
+		add_child(zone)
+		_airlock_zones[row.id] = zone
+	zone.left = row.dur
+
+
+func _sync_airlock_zones(rows: Array) -> void:
+	var keep := {}
+	for row in rows:
+		keep[row.id] = true
+		_show_airlock_zone(row)
+	for id in _airlock_zones.keys():
+		if not keep.has(id):
+			if is_instance_valid(_airlock_zones[id]):
+				_airlock_zones[id].queue_free()
+			_airlock_zones.erase(id)
 
 
 func _apply_coupler(pairs: Array) -> void:

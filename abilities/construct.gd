@@ -140,6 +140,13 @@ func time_left() -> float:
 # ------------------------------------------------------------ logic
 
 func _tick() -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_tick_at_origin()
+	AirlockKit.effect_origin = previous
+
+
+func _tick_at_origin() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	match kind:
 		"wall":
@@ -330,7 +337,7 @@ static func of_kind(k: String, who) -> Array:
 func _allies() -> Array:
 	var out := []
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team and not AirlockKit.separated(global_position, u.global_position):
 			out.append(u)
 	return out
 

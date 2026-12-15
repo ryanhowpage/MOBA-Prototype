@@ -179,6 +179,13 @@ func _pose_minion_shot(to: Vector3, d: float) -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not target.alive or (follow_up and not target.targetable):
 		queue_free()
 		return
@@ -186,6 +193,10 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var d := to.length()
 	var step := speed * delta
+	var next := aim if d <= step + 0.1 else global_position.move_toward(aim, step)
+	if not AirlockKit.clip(global_position, next).is_equal_approx(next):
+		queue_free()
+		return
 	if d <= step + 0.1:
 		if target is RelayBeast and not target.targetable:
 			queue_free()

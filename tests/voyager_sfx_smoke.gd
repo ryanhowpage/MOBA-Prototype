@@ -114,8 +114,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
-			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+		if a.kind in ["gut_hook", "jump_ship", "outer_door"]:
+			# Keep the enemy visible and within melee cast range.
 			_put(enemy, at + Vector3(1.6, 0, 0))
 			aim = enemy.global_position
 			await _wait(0.3)
