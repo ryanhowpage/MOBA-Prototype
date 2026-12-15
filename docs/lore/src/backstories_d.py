@@ -128,6 +128,11 @@ BACK = {
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
 	]),
+"launchpad": dict(
+	base="Pad 39B",
+	ties="Star Command ground crew",
+	story=["Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.", "When the last rocket left and the complex closed, the ground crew refused to scrap it; they bolted four hydraulic legs to the platform and taught it to walk. It still counts down out loud, and anyone standing near it when it reaches zero goes up with it."],
+),
 "gemini": dict(
 	base="Home",
 	ties="Star Command test pilots",

@@ -1156,6 +1156,8 @@ func in_stasis() -> bool:
 ## and crowd control, unable to move, attack or cast. Effects already on it
 ## keep running out.
 func enter_stasis(duration: float) -> void:
+	if self is Champion and not (self as Champion).pad_flight.is_empty():
+		return
 	if not alive or is_structure or duration <= 0.0:
 		return
 	stasis_time = maxf(stasis_time, duration)
@@ -1586,7 +1588,7 @@ func cleanse(immunity: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
-	if AirlockKit.blocked(null, self):
+	if AirlockKit.blocked(null, self) or (self is Champion and not (self as Champion).pad_flight.is_empty()):
 		return
 	if hostile and (cc_immune_time > 0.0 or belay_time > 0.0):
 		return

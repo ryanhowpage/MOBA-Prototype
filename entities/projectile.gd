@@ -13,6 +13,8 @@ var damage_type := Unit.DMG_KINETIC
 ## The attack was a critical hit (rolled when it was fired; damage already
 ## includes the multiplier).
 var crit := false
+## Landing passive captured when this attack was released.
+var pad_slow: PassiveData
 ## A second round deals damage without repeating attack callbacks.
 var gemini_attack: Dictionary = {}
 var follow_up := false
@@ -230,6 +232,8 @@ func _advance_shot(delta: float) -> void:
 			src._on_attack_landed(target, dealt)
 			if not gemini_attack.is_empty():
 				GeminiKit.landed(src, target, gemini_attack)
+			if pad_slow != null:
+				target.apply_slow(pad_slow.slow_pct, pad_slow.launch_slow_duration)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():

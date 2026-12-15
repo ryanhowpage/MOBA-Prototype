@@ -85,7 +85,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		# A timed leap from the slot before (Bivouac's Bounce) must land first:
 		# nobody can cast mid-air.
 		var settle := 0
-		while p.dashing and settle < 180:
+		while (p.dashing or p.pad_locked()) and settle < 180:
 			await _frames(1)
 			settle += 1
 		_put(p, at)

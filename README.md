@@ -7,6 +7,7 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
 Gemini, The Twin Capsule, is a Home Fighter/Marksman on Voyager Test. The two pilots swap between Near and Far forms and can Undock to fight from both positions.
+Launchpad, The Pad Crew (Engage, Home), carries nearby allies into fights with Pad Down and Go for Launch.
 
 ## Run it
 

@@ -2738,7 +2738,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"airlock": _airlock_marks(c.team), "airlock_doors": _airlock_doors(), "gemini": _gemini_state(c.team), "sapper": _sapper_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"launchpad": _launchpad_state(c.team), "airlock": _airlock_marks(c.team), "airlock_doors": _airlock_doors(), "gemini": _gemini_state(c.team), "sapper": _sapper_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2979,6 +2979,36 @@ func _airlock_doors() -> Array:
 		if door.active():
 			rows.append(door.describe(_id_of(door.caster)))
 	return rows
+
+
+func _launchpad_state(team: int) -> Dictionary:
+	var riders := {}
+	for c in Game.units:
+		if not c is Champion or not c.alive or not c.pad_locked():
+			continue
+		if team >= 0 and c.team != team and not Game.can_see(team, c):
+			continue
+		riders[_id_of(c)] = [is_instance_valid(c.launchpad.countdown) if c.launchpad != null else false, c.pad_flight.get("left", 0.0), c.pad_flight.get("total", 0.0)]
+	var zones := {}
+	for zone in LaunchpadZone.active:
+		if zone.visual_only or zone.is_queued_for_deletion():
+			continue
+		if team >= 0 and team != zone.team and zone.mode != "countdown" and not _point_seen(team, zone.global_position):
+			continue
+		var info := _launchpad_zone(zone)
+		var used_ids := []
+		for id in zone.used:
+			var u = instance_from_id(id)
+			if is_instance_valid(u) and (team < 0 or team == u.team or Game.can_see(team, u)):
+				used_ids.append(_id_of(u))
+		info.used = used_ids
+		zones[info.id] = info
+	return {"riders": riders, "zones": zones}
+
+
+func _launchpad_zone(n: LaunchpadZone) -> Dictionary:
+	return {"k": "launchpad", "id": n.get_instance_id(), "mode": n.mode, "team": n.team, "st": n.fx_style,
+		"x": n.global_position.x, "z": n.global_position.z, "dir": n.dir, "r": n.radius, "total": n.delay, "left": n.time_left()}
 
 
 func _coupler_state(team: int) -> Array:
@@ -3517,6 +3547,8 @@ func _collect_effects() -> Array:
 
 ## Describe the zone at its current position and remaining lifetime.
 func _zone_effect(n) -> Dictionary:
+	if n is LaunchpadZone:
+		return {"team": n.team, "x": n.global_position.x, "z": n.global_position.z, "fx": _launchpad_zone(n), "all": n.mode == "countdown"}
 	var team: int = n.team
 	var pos: Vector3 = n.global_position
 	var fx := {}
@@ -4157,7 +4189,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "airlock": [], "airlock_doors": _airlock_doors(), "gemini": _gemini_state(-1), "sapper": _sapper_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "launchpad": _launchpad_state(-1), "airlock": [], "airlock_doors": _airlock_doors(), "gemini": _gemini_state(-1), "sapper": _sapper_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

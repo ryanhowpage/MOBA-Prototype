@@ -310,6 +310,13 @@ var zerus_form := "shroud"
 var sapper: SapperKit
 var gemini: GeminiKit
 var gemini_attack: Dictionary = {}
+var launchpad: LaunchpadKit
+var pad_flight: Dictionary = {}
+var pad_countdown_remote := false
+var pad_model_lift := 0.0
+var pad_passive: PassiveData
+var pad_attack_until := 0.0
+var pad_released: PassiveData
 var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
@@ -583,6 +590,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	bar_width = 1.5
 	bar_height_offset = 2.7
 	sapper = SapperKit.new() if d.passive != null and d.passive.effect == "breaching_hammer" else null
+	launchpad = LaunchpadKit.new() if d.passive != null and d.passive.effect == "clear_the_pad" else null
 	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
@@ -1085,7 +1093,10 @@ func _process(delta: float) -> void:
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
 	if model != null:
+		model.position.y -= pad_model_lift
 		_update_model(delta)
+		pad_model_lift = 1.8 * sin(PI * clampf(1.0 - pad_flight.left / pad_flight.total, 0.0, 1.0)) if not pad_flight.is_empty() else 0.0
+		model.position.y += pad_model_lift
 	if _death_anim_left > 0.0:
 		_death_anim_left -= delta
 		if _death_anim_left <= 0.0 or alive:
@@ -1392,6 +1403,13 @@ func _simulate(delta: float) -> void:
 		hp = minf(max_hp, hp + max_hp * 0.12 * delta)
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
 
+	if pad_locked() and not puppet:
+		if launchpad != null and is_instance_valid(launchpad.countdown) and (AbilityRunner.windup_broken(self) or is_grounded() or is_taunted() or is_slowed()):
+			launchpad.cancel_countdown()
+		_tick_status(delta)
+		if alive and not pad_flight.is_empty():
+			LaunchpadKit.tick_flight(self, delta)
+		return
 	if hawser != null and not puppet:
 		var winding := hard_over_winding()
 		hawser.tick(self, delta)
@@ -1498,6 +1516,8 @@ func can_bump_enemy_wave(enemy_team: int) -> bool:
 
 
 func _collide_with_units(delta: float) -> void:
+	if pad_locked():
+		return
 	if Minion.collides_with_minions(self) and not Minion.voyager_anchored(self):
 		Minion.apply_crowd_push(self, Minion.crowd_push(self), delta)
 
@@ -1592,6 +1612,8 @@ var _order_after_dash = null
 
 
 func order_move(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if dashing:
@@ -1612,6 +1634,8 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if pad_locked():
+		return
 	if alive and dashing and t != null:
 		_order_after_dash = {"kind": "attack", "value": t}
 		return
@@ -1632,6 +1656,8 @@ func order_attack(t) -> void:
 
 
 func stop() -> void:
+	if pad_locked():
+		return
 	decision_order.emit(&"hold", null)
 	stop_motion()
 
@@ -1651,6 +1677,8 @@ func stop_motion() -> void:
 ## walk on once it dies or leaves range. Given mid-dash, it starts when the
 ## dash ends.
 func order_attack_move(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if alive and dashing:
@@ -1746,7 +1774,7 @@ func order_swap_slots(a: int, b: int) -> bool:
 ## Uses one of consumable `item_id` from its item slot. It doesn't interrupt
 ## attacks, recall or channels.
 func order_use_consumable(item_id: String) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	var ok := inventory != null and it != null and inventory.use_consumable(it)
@@ -1767,7 +1795,7 @@ func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 
 
 func order_place_ward(p: Vector3) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	if not alive or dashing or is_stunned() or in_stasis() or knocked or inventory == null or Game.world == null:
 		return false
@@ -1801,7 +1829,7 @@ func order_place_ward(p: Vector3) -> bool:
 ## Plants a Null Buoy from consumable `item_id` at `p` (pulled in to the
 ## item's place_range). Placing more than its max_active removes the oldest.
 func order_place_null_buoy(p: Vector3, item_id: String) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := Shop.get_item(item_id)
 	if in_stasis() or knocked or Game.world == null or inventory == null or it == null or not it.effect in ["null_ward", "sweep"] \
@@ -1846,7 +1874,7 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 
 
 func start_recall() -> void:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
@@ -1876,11 +1904,11 @@ func can_start_interaction() -> bool:
 	return alive and not dashing and not knocked and not is_recalling() and not is_channeling() \
 		and not is_stunned() and not in_stasis() and not is_taunted() and not is_silenced() \
 		and not is_charging() and scatter_time <= 0.0 and beam_channel_left <= 0.0 and orbit_windup <= 0.0 \
-		and jump_time <= 0.0 and stow_left <= 0.0 and not hard_over_winding() and (zerus == null or not zerus.winding_up())
+		and jump_time <= 0.0 and stow_left <= 0.0 and not pad_locked() and not hard_over_winding() and (zerus == null or not zerus.winding_up())
 
 
 func start_channel(seconds: float, label: String, on_done: Callable, teleport := "", dest = null) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	if not can_start_interaction():
 		return false
@@ -1907,6 +1935,10 @@ func is_recalling() -> bool:
 
 # ------------------------------------------------------------- abilities
 
+func pad_locked() -> bool:
+	return not pad_flight.is_empty() or pad_countdown_remote or (launchpad != null and is_instance_valid(launchpad.countdown))
+
+
 func hard_over_winding() -> bool:
 	return hawser != null and hawser.windup > 0.0
 
@@ -1925,7 +1957,7 @@ func can_cast(key: String) -> bool:
 	if (ranks.get(key, 0) <= 0 and abilities[key].kind != "brood_shift") or is_charging():
 		return false
 	var a: AbilityData = abilities[key]
-	if scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or scatter_time > 0.0 or beam_channel_left > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
@@ -2256,7 +2288,7 @@ func active_item(index: int) -> ItemData:
 ## Item actives work while silenced (they are not abilities), but not while
 ## dead, stunned, knocked or dashing.
 func can_use_active(index: int) -> bool:
-	if alert_time > 0.0 or hard_over_winding():
+	if pad_locked() or alert_time > 0.0 or hard_over_winding():
 		return false
 	var it := active_item(index)
 	if it == null or not alive or in_stasis() or dashing or knocked or is_stunned() or stow_left > 0.0:
@@ -2356,6 +2388,8 @@ func spell_cooldown(index: int) -> float:
 ## abilities: silence doesn't stop them, and System Purge works while
 ## stunned. Revive works only while dead; every other spell only while alive.
 func why_cannot_spell(index: int) -> String:
+	if pad_locked():
+		return "Launching"
 	if hard_over_winding():
 		return "Winding up Hard Over"
 	if alert_time > 0.0:
@@ -3285,6 +3319,7 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 func _setup_projectile(shot) -> void:
 	shot.gemini_attack = gemini_attack
+	shot.pad_slow = pad_released
 	if _empower_shot_pending and not _empower_landing.is_empty():
 		_empower_shot_pending = false
 		shot.empower_ability = _empower_landing.pop_back()
@@ -3856,6 +3891,10 @@ func shield_gain_mult() -> float:
 
 
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
+	pad_released = null
+	if pad_passive != null and t.is_proc_target() and Game.match_time < pad_attack_until:
+		pad_released = pad_passive
+		pad_passive = null
 	if hawser != null:
 		dmg = hawser.attack(self, t, dmg)
 	if gemini != null and t.is_proc_target(true) and not t.is_ward:
@@ -3867,6 +3906,9 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		if projectile_speed <= 0.0 or instant:
 			GeminiKit.landed(self, t, gemini_attack)
 		gemini_attack = {}
+	if pad_released != null and (projectile_speed <= 0.0 or instant):
+		t.apply_slow(pad_released.slow_pct, pad_released.launch_slow_duration)
+	pad_released = null
 
 
 func _attack_info(t, info: Dictionary) -> void:
@@ -4093,6 +4135,8 @@ func _on_any_unit_died(u, killer) -> void:
 
 
 func _on_stunned() -> void:
+	if launchpad != null:
+		launchpad.cancel_countdown()
 	# A stun (or knock-up) cancels Red Alert's windup: it never goes off.
 	KlaxonKit.cancel_alert(self)
 	if TorqueKit.owns(self):
@@ -4107,6 +4151,8 @@ func _on_stunned() -> void:
 
 
 func _on_rooted() -> void:
+	if launchpad != null:
+		launchpad.cancel_countdown()
 	if inventory != null and not puppet:
 		inventory.on_hard_cc()
 
@@ -4174,6 +4220,8 @@ func _on_shield_expired(left: float) -> void:
 
 func _on_knocked() -> void:
 	KlaxonKit.cancel_alert(self)
+	if launchpad != null:
+		launchpad.cancel_countdown()
 	if hawser != null:
 		hawser.cancel_windup()
 	cancel_recall()
@@ -4224,6 +4272,10 @@ func outgoing_damage_mult(target) -> float:
 func die(killer) -> void:
 	if gemini != null:
 		gemini.reset(self)
+	if launchpad != null:
+		launchpad.cancel_countdown()
+	pad_flight = {}
+	pad_passive = null
 	if geyser != null:
 		geyser.landing = null
 		geyser.mantle_left = 0.0

@@ -469,6 +469,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		var hammer_hp: float = enemy.hp
 		p.sapper.attack(p, enemy)
 		_check(enemy.hp < hammer_hp and p.sapper.hammer_left == 0, label + ": empowered hit consumes the window")
+	if pd.effect == "clear_the_pad":
+		LaunchpadKit.launch(p, p, p.global_position + Vector3.RIGHT, p.base_abilities.E.at_rank(1))
+		LaunchpadKit.tick_flight(p, 0.5)
+		_check(p.damage_cut > 0 and p.pad_passive == pd, label + ": landing grants protection and next-attack slow")
 		return
 	if pd.effect == "slack":
 		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
@@ -2103,6 +2107,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.gemini.far and p.gemini.handoff_left > 0, label + ": enters Far and arms Handoff")
 		"undock":
 			_check(not p.gemini.far and is_instance_valid(p.gemini.half), label + ": the Near pilot leaves a Far half")
+		"flame_trench":
+			await _frames(2)
+			_check(enemy.hp < hp_before, label + ": exhaust damages target")
+		"pad_down":
+			_check(LaunchpadZone.active.any(func(z): return z.mode == "pad"), label + ": crew pad deployed")
+		"ignition":
+			await _wait(a.flight_time + 0.1)
+			_check(p.pad_flight.is_empty() and p.damage_cut > 0, label + ": landed with protection")
+		"go_for_launch":
+			await _wait(a.delay + a.flight_time + 0.2)
+			_check(p.pad_flight.is_empty() and p.damage_cut > 0, label + ": countdown and flight finished")
 		"hitch_chain":
 			await _wait(0.65)
 			_check(enemy.hp < hp_before, label + ": hits first Voyager")
