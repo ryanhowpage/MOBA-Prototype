@@ -15,15 +15,14 @@ extends PanelContainer
 ## An item you own opens with its slot, so it can be sold from the catalog too.
 ##
 ## The search box matches item names, identities and stat names ("NRG",
-## "kinetic", "lifesteal"). The stat chips under it filter by the stats an item gives;
-## pick several to see only items with all of them. Chips come from
-## ItemData.STAT_FIELDS, so a new stat field gets a chip with no code change
+## "kinetic", "lifesteal"); stat_chips() gives it every stat's name, read from
+## ItemData.STAT_FIELDS, so a new stat field is searchable with no code change
 ## (STAT_CHIPS only gives fields short names and groups related ones).
 ##
-## The class tabs across the top (All, then Shop.CLASSES) show only items
+## The class tabs under the search row (All, then Shop.CLASSES) show only items
 ## meant for that Voyager class (Shop.classes_of; an item can be under
 ## several). The stat tabs on the left rail (STAT_TABS) show only items that
-## give that stat. Both combine with each other, the search and the chips;
+## give that stat. Both combine with each other, the search and Can Afford;
 ## each tab keeps the tier sections (components, advanced, completed). The
 ## recommended build shows on top under All with All Stats.
 ##
@@ -35,8 +34,7 @@ extends PanelContainer
 ##
 ## Recommended picks show what each costs now (gold if you can pay, red if
 ## not) or Owned. Filters: Can Afford hides what you can't pay for, the sort
-## dropdown orders each section, and the stat chips are grouped Offense,
-## Defense and Utility. Hovering an item (or selecting it) shows your stats
+## dropdown orders each section. Hovering an item (or selecting it) shows your stats
 ## before and after buying it ("KIN 58 -> 83"); Undo names what it reverts.
 ## Drag the panel's left or bottom edge to resize it (the HUD remembers it).
 ##
@@ -61,7 +59,7 @@ const STAT_TABS := [
 	["Sustain", "sustain", ["lifesteal", "spell_drain", "hp_regen"]],
 	["Heal & Shield", "heal_shield", ["heal_shield_power"]],
 	["Move Speed", "move_speed", ["move_speed"]], ["Tenacity", "tenacity", ["tenacity"]],
-	["Active", "active", []],
+	["Active", "active", []], ["Boots", "boots", []],
 ]
 const DETAILS_WIDTH := 300
 const DETAIL_ICON := 56
@@ -92,15 +90,6 @@ const STAT_CHIPS := [
 const CHIP_ALIASES := {"KIN": "kinetic", "NRG": "energy"}
 ## Chips that are not stats: [label, key].
 const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
-## Chip groups, in the order they show. A chip not listed here is Utility.
-const CHIP_GROUP_ORDER := ["Offense", "Defense", "Utility"]
-const CHIP_GROUPS := {
-	"KIN": "Offense", "NRG": "Offense", "Attack Speed": "Offense", "Crit": "Offense",
-	"Spell Crit": "Offense", "Kinetic Pen": "Offense", "Energy Pen": "Offense",
-	"Lifesteal": "Offense", "Haste": "Offense", "Spell Drain": "Offense",
-	"Health": "Defense", "Kinetic Resist": "Defense", "Energy Resist": "Defense",
-	"Tenacity": "Defense", "Health Regen": "Defense", "Max Health %": "Defense",
-}
 ## Catalog orders: [dropdown text, key]. "tier" is the data order.
 const SORTS := [["Sort: Default", "tier"], ["Price: Low To High", "price_up"],
 		["Price: High To Low", "price_down"], ["Name: A To Z", "name"]]
@@ -162,7 +151,7 @@ var _columns := 3
 var _search: LineEdit
 var _clear: Button
 var _match_count: Label
-## [{label, fields, key, button}] for the stat chips shown.
+## [{label, fields, key}] stat names the search box matches (stat_chips()).
 var _chips: Array = []
 ## "Can Afford" toggle and the catalog order (a SORTS key).
 var _afford: Button
@@ -248,8 +237,8 @@ func _ready() -> void:
 	close.pressed.connect(hide)
 	header.add_child(close)
 
-	_build_class_tabs(root)
 	_build_filters(root)
+	_build_class_tabs(root)
 
 	# Body: catalog on the left, details on the right.
 	var body := HBoxContainer.new()
@@ -688,31 +677,9 @@ func _build_filters(parent: VBoxContainer) -> void:
 	_clear.pressed.connect(clear_filters)
 	row.add_child(_clear)
 
-	# One block per group (a caption, then its chips); blocks wrap as a whole.
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 14)
-	flow.add_theme_constant_override("v_separation", 4)
-	parent.add_child(flow)
-	var groups := {}
-	for g in CHIP_GROUP_ORDER:
-		var block := HBoxContainer.new()
-		block.add_theme_constant_override("separation", 4)
-		var cap := DarkRelay.label(g, 12)
-		cap.add_theme_color_override("font_color", COL_DIM)
-		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		cap.size_flags_vertical = Control.SIZE_FILL
-		block.add_child(cap)
-		flow.add_child(block)
-		groups[g] = block
-	for chip in stat_chips():
-		var b := _chip_button(chip["label"])
-		b.tooltip_text = "Show items that give %s. Pick several to need all of them." % chip["label"]
-		b.toggled.connect(func(_on: bool) -> void: apply_filters())
-		(groups[chip_group(chip["label"])] as HBoxContainer).add_child(b)
-		chip["button"] = b
-		_chips.append(chip)
-	for g in groups:
-		(groups[g] as Control).visible = (groups[g] as Control).get_child_count() > 1
+	# Stat names the search box also matches ("kinetic" finds KIN items).
+	# Filtering by stat is the rail's job (STAT_TABS).
+	_chips = stat_chips()
 
 
 ## A small toggle that turns gold while it is on (stat chips, Can Afford).
@@ -728,11 +695,6 @@ func _chip_button(t: String) -> Button:
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
 	return b
-
-
-## The group a chip is shown under (CHIP_GROUPS; Utility if not listed).
-static func chip_group(label: String) -> String:
-	return CHIP_GROUPS.get(label, "Utility")
 
 
 ## The chips to show: STAT_CHIPS, plus a chip for any stat field it does not
@@ -779,9 +741,6 @@ func item_matches(it: ItemData) -> bool:
 		return false
 	if _afford != null and _afford.button_pressed and not can_afford(it):
 		return false
-	for chip in _chips:
-		if (chip["button"] as Button).button_pressed and not _chip_matches(chip, it):
-			return false
 	var query := _search.text.strip_edges().to_lower() if _search != null else ""
 	if query == "":
 		return true
@@ -812,9 +771,6 @@ func filtering() -> bool:
 		return true
 	if _afford != null and _afford.button_pressed:
 		return true
-	for chip in _chips:
-		if (chip["button"] as Button).button_pressed:
-			return true
 	return false
 
 
@@ -848,8 +804,6 @@ func apply_filters() -> void:
 func clear_filters() -> void:
 	_search.text = ""
 	_afford.set_pressed_no_signal(false)
-	for chip in _chips:
-		(chip["button"] as Button).set_pressed_no_signal(false)
 	apply_filters()
 
 
@@ -1361,6 +1315,8 @@ func _build_rail(parent: Control) -> void:
 			b.tooltip_text = "Items with any stats."
 		elif entry[1] == "active":
 			b.tooltip_text = "Only items with an active. The class tab, search and filters still apply."
+		elif entry[1] == "boots":
+			b.tooltip_text = "Only boots (you can carry one pair). The class tab, search and filters still apply."
 		else:
 			b.tooltip_text = "Only items that give %s. The class tab, search and filters still apply." % entry[0]
 		b.pressed.connect(set_stat_tab.bind(entry[1]))
@@ -1375,6 +1331,8 @@ static func stat_tab_matches(key: String, it: ItemData) -> bool:
 		return true
 	if key == "active":
 		return it.active != null
+	if key == "boots":
+		return it.unique_group == "boots"
 	for entry in STAT_TABS:
 		if entry[1] == key:
 			for f in entry[2]:
