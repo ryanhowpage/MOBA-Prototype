@@ -72,6 +72,9 @@ func _ready() -> void:
 	test_protected()
 	test_wall()
 	test_snapshot()
+	test_invalid_targets()
+	test_interruption()
+	test_kick_packet()
 	print("Flyby smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -230,3 +233,66 @@ func test_snapshot() -> void:
 	check(replica.flyby.orbit_target == null and replica.flyby.loop_left == 0, "absent orbit clears visual state")
 	server.free()
 	client.free()
+
+func test_invalid_targets() -> void:
+	reset()
+	var victim := foes[0]
+	var crossed := foes[1]
+	for flag in ["is_structure", "is_ward"]:
+		crossed.set(flag, true)
+		c.flyby.assist_left = 4
+		c.flyby.attack(c, crossed)
+		check(c.flyby.assist_left == 4 and crossed.hp == crossed.max_hp, "Gravity Assist ignores " + flag)
+		orbit(victim)
+		victim._tick_knock(1)
+		check(crossed.hp == crossed.max_hp and crossed.stun_time == 0, "kick ignores " + flag)
+		crossed.set(flag, false)
+		reset()
+	c.flyby.assist_left = 4
+	c.flyby.attack(c, c)
+	crossed.alive = false
+	c.flyby.attack(c, crossed)
+	crossed.alive = true
+	check(c.flyby.assist_left == 4, "ally and dead targets preserve the empowered hit")
+
+func test_interruption() -> void:
+	reset()
+	var u := foes[0]
+	c.cast("R", u.position)
+	c.cancel_dash()
+	c.flyby.tick(c, 0.01)
+	check(c.flyby.orbit_target == null and c.flyby.approach == null, "interrupted approach clears the replicated target")
+	reset()
+	c.cast("R", u.position)
+	c._tick_dash(1)
+	u.targetable = false
+	c.flyby.tick(c, 0.01)
+	check(c.targetable and c.stasis_time == 0 and c.flyby.loop_left == 0 and c.flyby.orbit_target == null, "invalid orbit target immediately releases Flyby")
+	check(not u.knocked and u.hp == u.max_hp, "interruption cancels kick")
+
+func test_kick_packet() -> void:
+	reset()
+	var server := DedicatedServer.new()
+	server.is_server = true
+	server.world = self
+	var collect := func(kind: String, unit, pos: Vector3, info: Dictionary):
+		if kind == "passive":
+			server._on_game_fx(kind, unit, pos, info)
+	Game.fx.connect(collect)
+	var u := foes[0]
+	orbit(u)
+	var dest := u._knock_target
+	u._tick_knock(1)
+	var count := 0
+	for e in server._collect_effects():
+		var pe: String = e.fx.get("pe", "")
+		if pe in ["kick", "kick_hit", "kick_land"]:
+			count += 1
+			check(e.has("visible_target") and e.get("target_team") == u.team, pe + " follows victim visibility")
+			check(not server._effects_for(7, u.team, [e]).is_empty(), pe + " reaches victim team")
+			if pe == "kick":
+				check(is_equal_approx(e.fx.get("px", -100), dest.x) and is_equal_approx(e.fx.get("pz", -100), dest.z), "kick packet includes landing coordinates")
+				check(is_equal_approx(e.x, 3.0), "kick packet originates at victim")
+	check(count == 3, "all three kick effects reached the server")
+	Game.fx.disconnect(collect)
+	server.free()

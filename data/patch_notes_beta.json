@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-15","title":"Flyby","notes":["New Voyager: Flyby, The Gravity Assist (Engage, Halcyon), dashes past enemies for speed and bonus hits, then loops behind a carry with Escape Velocity and kicks them into her team."]},
+		{"date":"2026-12-15","title":"Flyby","notes":["New Voyager: Flyby, The Gravity Assist (Engage, Halcyon), dashes past enemies for speed and bonus hits, then loops behind a carry with Escape Velocity and kicks them into her team.","Gravity Assist and kick impacts now respect target eligibility. An interrupted orbit releases Flyby immediately, and visible victims see kick impacts even when Flyby is in fog."]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",

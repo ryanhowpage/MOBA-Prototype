@@ -263,9 +263,11 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
-	if champ.flyby != null and _enemy_valid() and _flyby_decision(hp_ratio):
+	if champ.flyby != null and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
 		return true
 	if _try_disengage(hp_ratio):
+		return true
+	if champ.flyby != null and _enemy_valid() and _flyby_decision():
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -364,11 +366,11 @@ func _minion_aggro_risk() -> bool:
 	return false
 
 
-func _flyby_decision(hp_ratio: float) -> bool:
+func _flyby_decision() -> bool:
 	var point: Vector3 = enemy.global_position
 	var origin: Vector3 = champ.global_position
 	var dist := Game.flat_dist(origin, point)
-	if (hp_ratio < 0.4 or Game.match_time - champ.flyby.last_kick_at < 1.0) and champ.cast("E", point):
+	if Game.match_time - champ.flyby.last_kick_at < 1.0 and champ.cast("E", point):
 		return true
 	if champ.flyby.second_until > Game.match_time and champ.cast("R", point):
 		return true

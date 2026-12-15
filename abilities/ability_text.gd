@@ -665,11 +665,17 @@ static func _flyby_text(a: AbilityData, rank: int) -> String:
 		"close_pass":
 			return "Dash through an enemy within %s m, stopping %s m beyond them. Deal %s and slow them by %s%% for %s s." % [_n(a.cast_range), _n(a.flyby_overshoot), dmg, _n(100*a.slow_pct), _n(a.slow_duration)]
 		"delta_v":
-			return "For %s s gain %s%% move speed and %s%% attack speed (+%s percentage points per additional rank)." % [_n(a.duration), _n(100*a.move_speed_pct), _n(100*a.attack_speed_pct), _n(100*a.attack_speed_pct_per_rank)]
+			var text := "For %s s gain %s%% move speed and %s%% attack speed (+%s percentage points per additional rank)." % [_n(a.duration), _n(100*a.move_speed_pct), _n(100*a.attack_speed_pct), _n(100*a.attack_speed_pct_per_rank)]
+			if a.damage_cut_pct > 0:
+				text += " Burn Shield reduces incoming damage by %s%%." % _n(a.damage_cut_pct * 100)
+			return text
 		"retroburn":
 			return "Flip %s m away from your aim. Shield yourself for %s (+%s%% bonus health) for %s s." % [_n(a.cast_range), _ranked(a, "self_shield", "self_shield_per_rank", rank), _n(100*a.bonus_hp_ratio), _n(a.duration)]
 		"escape_velocity":
-			return "Approach a Voyager within %s m and loop behind them, untargetable for %s s. Deal %s and kick them %s m along your approach line. Stun for %s s on landing or %s s on hitting a wall. Enemies within %s m of the flight take %s%% damage and a %s s stun." % [_n(a.cast_range), _n(a.duration), dmg, _n(a.flyby_kick_distance), _n(a.flyby_land_stun), _n(a.flyby_wall_stun), _n(a.radius), _n(a.splash_share*100), _n(a.flyby_pass_stun)]
+			var text := "Approach a Voyager within %s m and loop behind them, untargetable for %s s. Deal %s and kick them %s m along your approach line. Stun for %s s on landing or %s s on hitting a wall. Enemies within %s m of the flight take %s%% damage and a %s s stun." % [_n(a.cast_range), _n(a.duration), dmg, _n(a.flyby_kick_distance), _n(a.flyby_land_stun), _n(a.flyby_wall_stun), _n(a.radius), _n(a.splash_share*100), _n(a.flyby_pass_stun)]
+			if a.flyby_second_window > 0:
+				text += " Second Orbit lets you recast within %s s to kick the same target another %s m." % [_n(a.flyby_second_window), _n(a.flyby_second_distance)]
+			return text
 	return a.kit_text
 
 

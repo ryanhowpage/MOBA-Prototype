@@ -3774,8 +3774,6 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
-	if flyby != null and amount > 0:
-		flyby.attack(self, target)
 	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
@@ -3783,6 +3781,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
 	_last_hit_crit = false
+	if flyby != null and amount > 0:
+		flyby.attack(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null

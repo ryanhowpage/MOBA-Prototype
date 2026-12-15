@@ -46,12 +46,12 @@ func sweep(c, end: Vector3) -> void:
 	last_pos = end
 
 func attack(c, u) -> void:
-	if assist_left <= 0 or not is_instance_valid(u):
+	if assist_left <= 0 or not eligible(u) or u.team == c.team or not u.is_proc_target():
 		return
 	assist_left = 0
 	var damage: float = c.data.passive.amount_for(c) + c.data.passive.flyby_kin_ratio * c.bonus_attack_damage()
 	u.take_damage(damage, c)
-	Game.emit_fx("passive", c, null, {"effect":"assist_hit", "target":u})
+	Game.emit_fx("passive", c, u.global_position, {"effect":"assist_hit", "target":u})
 
 func cast(c, a: AbilityData, point: Vector3, dir: Vector3, facing: Vector3) -> void:
 	match a.kind:
@@ -98,7 +98,10 @@ func arrive(c, a: AbilityData) -> void:
 	sweep(c, c.global_position)
 	pass_target = null
 	c.dash_step = Callable()
-	if a.kind != "escape_velocity" or not eligible(orbit_target):
+	if a.kind != "escape_velocity":
+		return
+	if not eligible(orbit_target):
+		orbit_target = null
 		return
 	if Game.flat_dist(c.global_position, orbit_target.global_position) > loop_radius + 0.15:
 		orbit_target = null
@@ -120,11 +123,19 @@ func tick(c, dt: float) -> void:
 	if approach != null:
 		var u := pass_target if approach.kind == "close_pass" else orbit_target
 		if not c.dashing or not eligible(u):
+			if c.dashing:
+				c.cancel_dash()
+			if approach.kind == "escape_velocity":
+				orbit_target = null
+			pass_target = null
 			approach = null
 		elif not pass_hit:
 			c._dash_target = approach_destination(c, u)
 	if loop_left > 0:
 		if not eligible(orbit_target):
+			if c.stasis_time <= loop_left + 0.0001:
+				c.stasis_time = 0
+				c.targetable = true
 			orbit_target = null
 			loop_left = 0
 			return
@@ -178,7 +189,7 @@ func kick(c, a: AbilityData, second: bool) -> void:
 		return
 	var wall := Game.flat_dist(u._knock_target, wanted) > 0.05
 	u.flyby_flight = {"caster":weakref(c), "ability":a, "hit":{}, "damage":damage, "wall":wall, "second":second}
-	Game.emit_fx("passive", c, null, {"effect":"kick", "target":u, "dur":Game.flat_dist(u.global_position, u._knock_target) / a.flyby_kick_speed, "px":u._knock_target.x, "pz":u._knock_target.z, "point":u._knock_target})
+	Game.emit_fx("passive", c, u.global_position, {"effect":"kick", "target":u, "dur":Game.flat_dist(u.global_position, u._knock_target) / a.flyby_kick_speed, "px":u._knock_target.x, "pz":u._knock_target.z, "point":u._knock_target})
 
 static func flight_step(u, start: Vector3) -> void:
 	var flight: Dictionary = u.flyby_flight
@@ -189,7 +200,7 @@ static func flight_step(u, start: Vector3) -> void:
 	var a: AbilityData = flight.ability
 	if not flight.second:
 		for other in Game.enemies_of(c.team):
-			if other == u or not eligible(other) or flight.hit.has(other.get_instance_id()):
+			if other == u or not eligible(other) or not other.is_proc_target() or flight.hit.has(other.get_instance_id()):
 				continue
 			if AbilityRunner._seg_dist(start, u.global_position, other.global_position) <= a.radius:
 				flight.hit[other.get_instance_id()] = true
@@ -197,13 +208,13 @@ static func flight_step(u, start: Vector3) -> void:
 				if other.belay_time <= 0 and other.cc_immune_time <= 0:
 					other.apply_stun(a.flyby_pass_stun)
 					other.mark_cc(c, a.flyby_pass_stun, true)
-				Game.emit_fx("passive", c, null, {"effect":"kick_hit", "target":other})
+				Game.emit_fx("passive", c, other.global_position, {"effect":"kick_hit", "target":other})
 	if not u.knocked:
 		var stun := a.flyby_wall_stun if flight.wall and not flight.second else a.flyby_land_stun
 		if u.belay_time <= 0 and u.cc_immune_time <= 0:
 			u.apply_stun(stun)
 			u.mark_cc(c, stun, true)
-		Game.emit_fx("passive", c, null, {"effect":"kick_land", "target":u, "wall":flight.wall})
+		Game.emit_fx("passive", c, u.global_position, {"effect":"kick_land", "target":u, "wall":flight.wall})
 		u.flyby_flight = {}
 		if flight.get("followup", false) and c.alive and c.flyby.orbit_target == u:
 			c.flyby.kick(c, a, true)
