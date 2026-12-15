@@ -274,7 +274,7 @@ signal disconnected
 ## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 120
+const PROTOCOL_VERSION := 121
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -493,6 +493,15 @@ var _match_picks: Array = []
 var _match_spells: Array = []
 ## Seconds left to wait for clients to load the match, or -1 once started.
 var _load_left := -1.0
+var _load_round := 0
+var _next_load_update := 0
+var _sent_load_progress := PackedByteArray()
+# Client cache survives the lobby-to-world scene transfer.
+signal loading_changed
+var load_round := 0
+var load_holding := false
+var seat_load_progress := PackedByteArray()
+var _next_load_send := 0
 var _players_joined := 0
 ## peer ids that connected but haven't said hello yet -> seconds connected
 var _pending := {}
@@ -850,6 +859,9 @@ func _build_seats() -> void:
 ## Called once a match's units exist (server_main.gd built the drafted
 ## champions). Every seated player gets their seat's champion.
 func attach_world(w) -> void:
+	_load_round += 1
+	_next_load_update = 0
+	_sent_load_progress.clear()
 	world = w
 	_units_by_id.clear()
 	_new_effects.clear()
@@ -891,6 +903,9 @@ func attach_world(w) -> void:
 			Game.team_name(t), n, Game.rules.packs_to_unlock], Game.team_color(t)))
 		ts.pool_items_unlocked.connect(func(t): _notice_all("%s can now buy items with pool gold"
 			% Game.team_name(t), Game.team_color(t)))
+	for p in _peers.values():
+		p.loaded = false
+		p.load_pct = 0
 	for peer_id in _peers.keys():
 		var p: Dictionary = _peers[peer_id]
 		p.champ = null
@@ -899,7 +914,6 @@ func attach_world(w) -> void:
 		p.last2 = {}
 		p.private_last = {}
 		p.private_last2 = {}
-		p.loaded = false
 		_assign_champion(peer_id)
 	for peer_id in _spectators.keys():
 		_welcome_spectator(peer_id)
@@ -1106,11 +1120,7 @@ func _server_tick(delta: float) -> void:
 				return
 	if world == null or Game.world == null:
 		return
-	if _load_left >= 0.0:
-		_load_left -= delta
-		if _load_left < 0.0 or _all_loaded():
-			_load_left = -1.0
-			world.process_mode = Node.PROCESS_MODE_DISABLED if comp.paused else Node.PROCESS_MODE_INHERIT
+	_tick_load_gate(delta)
 	if comp.paused:
 		_pause_process(delta)
 	elif _load_left < 0.0:
@@ -2093,16 +2103,30 @@ func _begin_drafted_match() -> void:
 	var built_at := Time.get_ticks_msec()
 	Game.picked_match_setup = {"jammer_spot": _match_jammers.duplicate()}
 	_match_jammers.clear()
+	_load_left = draft_rules.load_timeout if _human_count() > 0 else -1.0
 	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map())
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
 		world.process_mode = Node.PROCESS_MODE_DISABLED
-		_load_left = draft_rules.load_timeout
 	if not _held_seats.is_empty():
 		_pause_for_disconnect(str(_held_labels.get(_held_seats.keys()[0], _held_seats.keys()[0])))
 		_broadcast_lobby()
 	print("DedicatedServer: draft done, match starts on %s" % MatchSetup.map_title(current_map()))
+
+
+func _tick_load_gate(delta: float) -> void:
+	if _load_left < 0.0:
+		return
+	_load_left -= delta
+	if _load_left < 0.0 or _all_loaded():
+		# Send the last seat values before the release on the same ordered channel.
+		_broadcast_load_progress(false)
+		_load_left = -1.0
+		_broadcast_load_progress(true)
+		world.process_mode = Node.PROCESS_MODE_DISABLED if comp.paused else Node.PROCESS_MODE_INHERIT
+	elif Time.get_ticks_msec() >= _next_load_update:
+		_broadcast_load_progress(false)
 
 
 func _all_loaded() -> bool:
@@ -2143,7 +2167,7 @@ func _assign_champion(peer_id: int) -> void:
 		_report_accounts[champ.get_meta("net_id")] = p.account
 	else:
 		_report_accounts.erase(champ.get_meta("net_id"))
-	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team)
+	_welcome.rpc_id(peer_id, champ.get_meta("net_id"), champ.team, _load_round, _load_left >= 0, _seat_loads())
 	_roster_left = 0.0  # so the newcomer gets the scoreboard on the next tick
 	print("DedicatedServer: peer %d plays %s (%s team)"
 		% [peer_id, champ.unit_name, Game.team_name(champ.team).to_lower()])
@@ -4029,11 +4053,11 @@ func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	sp.welcomed = true
 	_assign_ids()
 	if newcomer:
-		_welcome.rpc_id(peer_id, 0, -1)
+		_welcome.rpc_id(peer_id, 0, -1, _load_round, _load_left >= 0, _seat_loads())
 		if phase == PHASE_RESULTS and _last_result.size() == 3:
 			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0), _last_result[2])
 	else:
-		_send(peer_id, &"_welcome", [0, -1])
+		_send(peer_id, &"_welcome", [0, -1, _load_round, _load_left >= 0, _seat_loads()])
 	_roster_left = 0.0
 
 
@@ -4361,6 +4385,54 @@ func rpc_draft_spells(ids: Array) -> void:
 		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
 
 
+## One byte per physical seat in team order. Vacant seats play as bots.
+func _seat_loads() -> PackedByteArray:
+	var values := PackedByteArray()
+	values.resize(seats_per_team() * team_count())
+	values.fill(100)
+	for p in _peers.values():
+		if p.team >= 0 and p.seat >= 0 and p.seat < seats_per_team() and p.team < team_count():
+			values[p.team * seats_per_team() + p.seat] = 100 if p.loaded else p.get("load_pct", 0)
+	return values
+
+
+func _broadcast_load_progress(released: bool) -> void:
+	_next_load_update = Time.get_ticks_msec() + 250
+	var values := _seat_loads()
+	if not released and values == _sent_load_progress:
+		return
+	_sent_load_progress = values
+	for id in _peers:
+		_load_progress.rpc_id(id, _load_round, values, not released)
+	for id in _spectators:
+		if id != RECORDER_ID:
+			_send(id, &"_load_progress", [_load_round, values, not released])
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func rpc_load_progress(round_id: int, percent: int) -> void:
+	if not is_server or _load_left < 0 or round_id != _load_round:
+		return
+	var p: Dictionary = _peers.get(multiplayer.get_remote_sender_id(), {})
+	if not p.is_empty() and not p.loaded:
+		p.load_pct = clampi(percent, int(p.get("load_pct", 0)), 99)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _load_progress(round_id: int, values: PackedByteArray, holding: bool) -> void:
+	if round_id == load_round:
+		seat_load_progress = values
+		load_holding = holding
+		loading_changed.emit()
+
+
+func send_load_progress(percent: int) -> void:
+	var now := Time.get_ticks_msec()
+	if not replaying and not spectating and load_holding and now >= _next_load_send:
+		_next_load_send = now + 250
+		rpc_load_progress.rpc_id(1, load_round, clampi(percent, 0, 99))
+
+
 ## The client has loaded the match scene.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_loaded() -> void:
@@ -4369,6 +4441,7 @@ func rpc_loaded() -> void:
 	var peer_id := multiplayer.get_remote_sender_id()
 	if _peers.has(peer_id):
 		_peers[peer_id].loaded = true
+		_peers[peer_id].load_pct = 100
 
 
 ## Log receipt before order validation (paused, throttled and otherwise rejected
@@ -4759,6 +4832,10 @@ func leave() -> void:
 
 
 func _clear_client_state() -> void:
+	load_holding = false
+	load_round = 0
+	_next_load_send = 0
+	seat_load_progress.clear()
 	replay_reset.emit()
 	display_spectator_delay = 0.0
 	my_champ_id = 0
@@ -4987,7 +5064,11 @@ func _draft(state: Dictionary) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _welcome(champ_id: int, team: int) -> void:
+func _welcome(champ_id: int, team: int, round_id := 0, holding := false, progress := PackedByteArray()) -> void:
+	load_round = round_id
+	load_holding = holding
+	seat_load_progress = progress
+	_next_load_send = 0
 	replay_reset.emit()
 	# A new match (first join, or the server restarted): drop the old one's units.
 	_reset_world_messages(true)

@@ -1,0 +1,99 @@
+extends Node
+## Verify ordered load-state delivery over two independent ENet connections.
+var peers: Array[DedicatedServer] = []
+var endpoints: Array[ENetMultiplayerPeer] = []
+var failures := 0
+
+func _ready() -> void:
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failures += 1
+
+func until(condition: Callable) -> bool:
+	var deadline := Time.get_ticks_msec() + 3000
+	while not condition.call() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	return condition.call()
+
+func peer(socket: ENetMultiplayerPeer) -> DedicatedServer:
+	var root := Node.new()
+	root.name = "Peer%d" % peers.size()
+	add_child(root)
+	var api := SceneMultiplayer.new()
+	get_tree().set_multiplayer(api, root.get_path())
+	api.multiplayer_peer = socket
+	var net := DedicatedServer.new()
+	net.name = "Net"
+	net.process_mode = Node.PROCESS_MODE_DISABLED
+	root.add_child(net)
+	peers.append(net)
+	endpoints.append(socket)
+	return net
+
+
+func run() -> void:
+	var port := 7787
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--port="):
+			port = int(arg.get_slice("=", 1))
+	var host_socket := ENetMultiplayerPeer.new()
+	host_socket.set_bind_ip("127.0.0.1")
+	if host_socket.create_server(port, 2) != OK:
+		printerr("Could not bind loopback smoke port ", port)
+		get_tree().quit(1)
+		return
+	var host := peer(host_socket)
+	host.is_server = true
+	host.world = Node3D.new()
+	add_child(host.world)
+	host.world.process_mode = Node.PROCESS_MODE_DISABLED
+	host._load_round = 7
+	host._load_left = 30.0
+	for side in 2:
+		var socket := ENetMultiplayerPeer.new()
+		if socket.create_client("127.0.0.1", port) != OK:
+			get_tree().quit(1)
+			return
+		peer(socket)
+	if await until(func(): return host.multiplayer.get_peers().size() == 2):
+		await samples(host)
+	else:
+		check(false, "two clients connect")
+	for socket in endpoints:
+		socket.close()
+	get_tree().quit(int(failures != 0))
+
+func samples(host: DedicatedServer) -> void:
+	var first := peers[1]
+	var second := peers[2]
+	var first_id := first.multiplayer.get_unique_id()
+	var second_id := second.multiplayer.get_unique_id()
+	host._peers[first_id] = {"team":0,"seat":0,"loaded":false,"load_pct":0}
+	host._peers[second_id] = {"team":1,"seat":0,"loaded":false,"load_pct":0}
+	for i in 2:
+		host._welcome.rpc_id(peers[i+1].multiplayer.get_unique_id(), i+1, i, 7, true, host._seat_loads())
+	check(await until(func(): return first.load_holding and second.load_holding), "both clients see the load gate")
+	first.send_load_progress(39)
+	first.send_load_progress(80)
+	check(await until(func(): return host._peers[first_id].load_pct == 39), "sender throttles rapid progress")
+	host._tick_load_gate(0.01)
+	check(await until(func(): return second.seat_load_progress[0] == 39), "other player sees intermediate progress")
+	first.rpc_load_progress.rpc_id(1, 7, 100)
+	check(await until(func(): return host._peers[first_id].load_pct == 99), "unreliable progress reserves 100 for completion")
+	first.send_loaded()
+	check(await until(func(): return host._peers[first_id].loaded), "server receives reliable completion")
+	host._next_load_update = 0
+	host._tick_load_gate(0.01)
+	check(await until(func(): return second.seat_load_progress[0] == 100), "remote player receives 100 before match start")
+	check(second.load_holding and host.world.process_mode == Node.PROCESS_MODE_DISABLED, "world still waits for the second player")
+	var states := []
+	first.loading_changed.connect(func(): states.append([first.load_holding, first.seat_load_progress[host.seats_per_team()]]))
+	second.send_loaded()
+	check(await until(func(): return host._peers[second_id].loaded), "second completion received")
+	host._tick_load_gate(0.01)
+	check(await until(func(): return not first.load_holding and not second.load_holding), "both clients released")
+	check(states == [[true,100],[false,100]], "final progress arrives before release")
+	check(host.world.process_mode == Node.PROCESS_MODE_INHERIT, "server resumes world")
