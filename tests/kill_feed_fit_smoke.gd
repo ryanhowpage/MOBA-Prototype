@@ -10,7 +10,7 @@ extends Node
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SIZES := [Vector2i(1920, 1080), Vector2i(1600, 900), Vector2i(1280, 720), Vector2i(1024, 600),
-		Vector2i(800, 600), Vector2i(2560, 1080), Vector2i(720, 1280)]
+		Vector2i(900, 720), Vector2i(1024, 520), Vector2i(800, 600), Vector2i(2560, 1080), Vector2i(720, 1280)]
 const LONG := "Somebody with a really very extremely long name killed someone else entirely"
 
 var _failures := 0
@@ -94,7 +94,7 @@ func _run(title: String, mode: int, size: int) -> void:
 			_check(screen.encloses(r), "%s: the feed is inside the window (%s)" % [tag, str(r)])
 			_check(not r.intersects(hud._objective_status.get_global_rect()), "%s: the feed is clear of the objective status" % tag)
 			_check(not r.intersects(hud._minimap.get_global_rect()), "%s: the feed is clear of the minimap (%s vs %s)" % [tag, str(r), str(hud._minimap.get_global_rect())])
-			_check(not r.intersects(hud._help_scroll.get_global_rect()), "%s: controls clear the feed" % tag)
+			_check(not hud._help_scroll.visible or not r.intersects(hud._help_scroll.get_global_rect()), "%s: controls clear the feed" % tag)
 			_check(not r.intersects(hud._recall.get_global_rect()), "%s: recall clears the feed" % tag)
 			var lines_h := -float(KillFeed.SEPARATION)
 			var inside := true
@@ -104,6 +104,14 @@ func _run(title: String, mode: int, size: int) -> void:
 				inside = inside and screen.encloses(l.get_global_rect()) and r.encloses(l.get_global_rect())
 			_check(lines_h <= feed.size.y + 1.0, "%s: every line fits in the feed's height" % tag)
 			_check(inside, "%s: every line ends inside the feed and the window" % tag)
+			if not expanded and sz.y >= 720 and sz.x >= 900:
+				_check(is_equal_approx(r.size.x, Hud.FEED_WIDTH) and r.get_center().y <= sz.y * 0.34, "%s: collapsed Controls leave room for the full feed" % tag)
+			hud.set_process(false)
+			hud._respawn.show()
+			await _frames(2)
+			_check(not feed.get_global_rect().intersects(hud._respawn.get_global_rect()), "%s: feed clears the respawn countdown without a banner" % tag)
+			hud._respawn.hide()
+			hud.set_process(true)
 	root.size = Vector2i(1920, 1080)
 	await _frames(2)
 	var lev := KillFeed.title_case("%s killed the Leviathan (+%d gold)") % ["Blue", 150]
