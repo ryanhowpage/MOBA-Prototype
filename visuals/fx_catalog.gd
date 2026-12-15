@@ -137,11 +137,11 @@ const RECIPES := {
 	"passive:sapper": ["B5541E", "FF7A2F", "blast", "", "implode", ""],
 	# Gemini (Voyager Test): the Near pilot's gold and the Far pilot's blue
 	# ("stars"): bolts, slashes, a swap and a twin link (visuals/gemini_fx.gd).
-	"gemini:Q": ["FFD25A", "5C8CFF", "stars", "", "burst", "bolt"],
+	"gemini:Q": ["5C8CFF", "FFD25A", "stars", "", "burst", "bolt"],
 	"gemini:W": ["4A72D8", "FFE59A", "stars", "chevrons", "wings", ""],
 	"gemini:E": ["FFC93A", "8FB0FF", "stars", "", "spiral", ""],
 	"gemini:R": ["2B4FA8", "FFD25A", "stars", "sigil", "nova", ""],
-	"passive:gemini": ["5C8CFF", "FFD25A", "stars", "", "ring", ""],
+	"passive:gemini": ["FFD25A", "5C8CFF", "stars", "", "ring", ""],
 	# Airlock (Voyager Test): slate and frost, venting air and a sealed door
 	# ("frost") (visuals/airlock_fx.gd draws the vents and the Outer Door).
 	"airlock:Q": ["9FD8F5", "E8FAFF", "frost", "", "wings", ""],
