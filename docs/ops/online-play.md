@@ -202,6 +202,9 @@ once per match, in single player (your pick, bot picks, Auto bots) and online.
 `server_smoke` checks the protocol and fog of war (add `--address=` to test a
 server on another computer). `client_smoke` opens the real client scene and
 buys, levels, casts and walks through the same calls the mouse and shop use.
+For the mana ampoule check, the client picks a mana spender it can cast alone,
+waits for the server to clear the first cooldown, then aims away from the
+fountain so a dash stays outside fountain regeneration range.
 `tests/menu_smoke.tscn` presses Host game in the real menu and joins;
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
 a match (the post-game screen gets the server's stats), the return to the

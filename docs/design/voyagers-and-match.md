@@ -6,6 +6,8 @@ _The Voyager roster table, units, objectives and match flow. Moved out of the to
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
+When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
+
 | Voyager | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
 | Astronaut | Warden | Home | Safety Tether: hook that pulls and leashes; stuns if they stray past 6 m | Lifeline: reel an ally toward you and shield them | Momentum Shot: skillshot that stuns, longer if it pins them into a second enemy or a wall |
@@ -26,6 +28,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
+| Q.U.I.N.N. (formerly Rover) | Tank | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
@@ -120,3 +123,11 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - **Kill streak bounties:** two kills in a row without dying put a 100 gold bounty on a Voyager, +75 for each kill after that, up to 500. Whoever ends the streak collects it on top of the kill gold, and the assisters split half of it on top of their assist gold (also when a tower or minion lands the last hit). Hold Tab to see bounties as gold badges next to Voyager names; the kill feed reads "Beepis shut down Kite (+325 bounty)". Bots go a little out of their way, and take slightly riskier fights, to end a big streak.
 - **Comeback XP:** a Voyager 2 or more levels below the enemy they kill or assist on, on a team whose average level is lower, earns 15% of the victim's kill XP per level of difference as a bonus (up to 60%). The killer gets it on top of the kill XP; each assister gets the bonus. Bounty and comeback numbers are in `data/bounty_rules.tres`; the bots' bounty weights are in `data/bot_tuning.tres` (Bounties group). Test: `godot --headless --path . res://tests/bounty_smoke.tscn`.
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
+
+## Lore bonds
+
+Each Voyager's card lists their bonds. Allied pairs trigger effects through specific actions. For example, Keep Up lets Glass use Slipstream to follow Null to his Blink landing point. Each pair's description gives its trigger and effect.
+
+Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
+
+Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.

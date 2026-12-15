@@ -34,6 +34,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Display check (optional):** `godot --path . res://tests/display_fit_screenshot.tscn -- /tmp/shots` switches fullscreen with F11 / Alt+Enter and the Settings panel, checks the choice is saved, then screenshots Voyager select at 1280x720 and 1600x900. It needs a window.
 
+**Effect shader retention (optional).** Run `godot --headless --path . res://tests/shader_keep_smoke.tscn` to check that recolored effects reuse a shader feature set and that the cache picks up particle materials, additional material passes and materials assigned after a mesh enters the scene. A successful run prints `ALL PASSED`.
+
 **Antialiasing and map smoothing (optional):** Settings (F10) > Antialiasing picks Off, Low (FXAA), Medium (MSAA 2x + SMAA) or High (MSAA 4x + SMAA, the default); it is saved with the display settings. The map shaders also soften their own seams, trims and fine patterns to about one pixel (`visuals/shader_aa.gd`). `godot --headless --path . res://tests/map_smoothness_smoke.tscn` checks the setting and that every map's shaders use the smoothing; `godot --path . res://tests/map_smoothness_capture.tscn -- /tmp/shots aa=3` saves zoomed-out and default-zoom shots of each map (it needs a window).
 
 **Hover card check (optional):** `godot --path . res://tests/hover_preview_screenshot.tscn -- /tmp/shots` hovers Voyagers in single player select and in a hosted draft, scrolls through their abilities, checks the hover card (3D model, passive, Q/W/E/R) and saves screenshots to the folder given. It needs a window, so it doesn't run with `--headless`.
