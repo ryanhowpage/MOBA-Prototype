@@ -10,6 +10,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
+from eval_lane import load_actor
 from export_lane_policy import export
 from lane_env import LaneEnv, ROOT
 
@@ -20,13 +21,42 @@ def make_policy(env, seed, log_dir=None):
                policy_kwargs={"net_arch": [64, 32], "activation_fn": torch.nn.ReLU})
 
 
+def initialize_policy(model, path):
+    schema = model.lane_schema
+    if path.suffix.lower() == ".json":
+        actor = load_actor(path.read_bytes())
+        source = actor
+    else:
+        saved = PPO.load(path, device="cpu")
+        source = saved.lane_schema
+    expected = len(schema["obs_names"])
+    count = len(source["obs_names"])
+    if count != expected:
+        raise ValueError(f"Initial policy has {count} observations; this lane requires {expected}")
+    if any(source[key] != schema[key] for key in ("obs_names", "actions")):
+        raise ValueError("Initial policy uses different observation or action ordering")
+    if path.suffix.lower() != ".json":
+        model.set_parameters(saved.get_parameters())
+        return
+    layers = [*model.policy.mlp_extractor.policy_net[::2], model.policy.action_net]
+    with torch.no_grad():
+        for index, (layer, params) in enumerate(zip(layers, actor["layers"])):
+            weights, bias = params["w"], params["b"]
+            if index == 0:
+                weights = weights / actor["std"][:, None]
+                bias = bias - actor["mean"] @ weights
+            layer.weight.copy_(torch.as_tensor(weights.T))
+            layer.bias.copy_(torch.as_tensor(bias))
+
+
 class SavePool(BaseCallback):
-    def __init__(self, directory, interval, warmup):
+    def __init__(self, directory, interval, warmup, save_every=0):
         super().__init__()
         self.directory = directory
         self.interval = interval
         self.warmup = warmup
         self.last = 0
+        self.save_every = save_every
 
     def save(self):
         step = self.model.num_timesteps
@@ -46,6 +76,12 @@ class SavePool(BaseCallback):
             self.save()
 
     def _on_step(self):
+        step = self.model.num_timesteps
+        if self.save_every and step // self.save_every > (step - self.training_env.num_envs) // self.save_every:
+            path = self.directory / f"checkpoint-{step:012}.zip"
+            temp = path.with_suffix(".writing.zip")
+            self.model.save(temp)
+            temp.replace(path)
         return not (self.directory / "STOP").exists()
 
 
@@ -63,12 +99,19 @@ def main():
     parser.add_argument("--steps", type=int, default=100_000)
     parser.add_argument("--warmup", type=int, default=10_000)
     parser.add_argument("--interval", type=int, default=10_000)
-    parser.add_argument("--resume", type=Path, help="prior run directory")
+    parser.add_argument("--save-every", type=int, metavar="N",
+                        help="Save a numbered PPO checkpoint every N timesteps at the next vector step")
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument("--init", type=Path, metavar="POLICY",
+                       help="Initialize a new run from a lane actor JSON or PPO ZIP")
+    start.add_argument("--resume", type=Path, help="prior run directory")
     args = parser.parse_args()
     if not 1 <= args.envs <= args.free_slots or not 1 <= args.port <= 65536 - args.envs:
         parser.error("Reserve enough free Godot slots and consecutive TCP ports")
     if not math.isfinite(args.episode_minutes) or min(args.steps, args.interval, args.episode_minutes) <= 0 or args.warmup < 0 or args.seed < 0:
         parser.error("Invalid training lengths")
+    if args.save_every is not None and args.save_every < 1:
+        parser.error("--save-every requires a positive timestep interval")
     torch.set_num_threads(1)
     directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime("%Y-%m-%d/%H%M%S")
     directory.mkdir(parents=True, exist_ok=bool(args.resume))
@@ -86,13 +129,15 @@ def main():
         if model is None:
             model = make_policy(env, args.seed, str(directory))
             model.lane_schema = schema
+            if args.init:
+                initialize_policy(model, args.init)
         else:
             if model.lane_schema != schema or model.n_envs != args.envs:
                 raise ValueError("Resume with the same schema and worker count")
             model.set_env(env)
             model.tensorboard_log = str(directory)
         env.seed(args.seed + offset + args.envs)
-        callback = SavePool(directory, args.interval, args.warmup)
+        callback = SavePool(directory, args.interval, args.warmup, args.save_every)
         callback.last = offset
         print(f"Run directory {directory}", flush=True)
         model.learn(args.steps, callback=callback, reset_num_timesteps=False, tb_log_name="lane")

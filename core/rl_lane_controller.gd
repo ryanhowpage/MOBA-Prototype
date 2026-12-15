@@ -1,6 +1,7 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
 const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"]
+const ROSTER := {"payload": preload("res://data/payload.tres"), "rivet": preload("res://data/rivet.tres")}
 const OBS_NAMES := DecisionLog.FEATURE_NAMES + [
 	"q_cd", "w_cd", "e_cd", "r_cd", "own_range", "enemy_range",
 	"enemy_1_dx", "enemy_1_dz", "enemy_1_hp", "enemy_1_killable",
@@ -12,6 +13,7 @@ const OBS_NAMES := DecisionLog.FEATURE_NAMES + [
 	"ally_3_dx", "ally_3_dz", "ally_3_hp",
 	"ally_4_dx", "ally_4_dz", "ally_4_hp",
 	"tower_dx", "tower_dz", "tower_targeting",
+	"own_payload", "own_rivet", "rival_payload", "rival_rivet", "own_move_speed",
 ]
 const WEIGHTS := "res://tools/rl/lane_reward.json"
 var weights: Dictionary
@@ -132,6 +134,10 @@ func get_obs() -> Dictionary:
 				values.append(int(m != null and _killable(m)))
 	var offset := _seat_offset(tower) if tower != null else Vector2.ZERO
 	values.append_array(PackedFloat32Array([offset.x, offset.y, int(tower != null and tower.attack_target == actor)]))
+	for champion in [actor, rival]:
+		for voyager in ROSTER.values():
+			values.append(int(champion.data == voyager))
+	values.append(actor.current_move_speed() / 10.0)
 	assert(values.size() == OBS_NAMES.size())
 	return {"obs": Array(values)}
 
