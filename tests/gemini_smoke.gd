@@ -199,6 +199,8 @@ func _ready() -> void:
 	var base_e: AbilityData = c.data.abilities[2]
 	check(AbilityText.effect(base_w).contains("70 / 100 / 130 / 160"), "Rendezvous tooltip lists the shield at every rank")
 	check(AbilityText.effect(base_e).contains("30 / 40 / 50 / 60"), "Crossover tooltip lists the Handoff bonus at every rank")
+	check(AbilityText.describe(base_w, c, 0).replace("\n", " ").contains("70 / 100 / 130 / 160"), "in-match Rendezvous tooltip lists every shield rank")
+	check(AbilityText.describe(base_e, c, 0).replace("\n", " ").contains("30 / 40 / 50 / 60"), "in-match Crossover tooltip lists every bonus rank")
 	c.position = Vector3.ZERO
 	c.cooldowns.Q = 0.0
 	c.mana = c.max_mana
