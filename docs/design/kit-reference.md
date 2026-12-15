@@ -1750,6 +1750,12 @@ Level 1 stats: HP 560, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 23, E
 | W | Thornhide | Nearby allied melee minions gain 8/12/16/20 (+10% NRG) KIN and 80/120/160/200 (+40% NRG) health for 8 s. | 50 | 16 / 15 / 14 / 13 |
 | E | Overrun | Nearby allied melee minions focus a Voyager for 10 s, move 20% faster and deal 15/20/25/30% more damage to that target. | 60 | 22 / 20 / 18 / 16 |
 | R | Sprout | Spawn an allied melee minion anywhere on the map with 25/50/75% more health and 20/35/50% more damage. | 60 | 20 / 17 / 14 |
+| R | Hornet Nest _(Brood ability)_ | Spawn an allied caster minion anywhere on the map with 25/50/75% more health and 20/35/50% more damage. | 60 | 20 / 17 / 14 |
+| W | Stinger Frenzy _(Brood ability)_ | Nearby allied caster minions gain 30/40/50/60% attack speed and 6/9/12/15 (+10% NRG) KIN for 8 s. | 50 | 16 / 15 / 14 / 13 |
+| E | Crossfire _(Brood ability)_ | Nearby allied caster minions focus a Voyager for 10 s, deal 15/20/25/30% more damage to it and splash 50% in 1.5 m. | 60 | 22 / 20 / 18 / 16 |
+| R | Carapace Hatch _(Brood ability)_ | Spawn an allied cannon minion anywhere on the map with 25/50/75% more health and 20/35/50% more damage. | 100 | 45 / 37.5 / 30 |
+| W | Commandeer _(Brood ability)_ | Nearby allied cannons follow you and attack your target for 90 s. | 50 | 16 / 15 / 14 / 13 |
+| E | Bombard _(Brood ability)_ | Nearby allied cannons gain a 120/180/240/300 (+50% NRG) shield, focus a Voyager for 10 s and deal 20/30/40/50% more damage. | 60 | 22 / 20 / 18 / 16 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1925,6 +1931,9 @@ Level 1 stats: HP 560, Mana 400, KIN 54, Attack speed 0.68, Range 5, K.Res 21, E
 | W | Veil Ring | Places a 3.5 m ring for 3 s. Crossing its edge deals 60 / 90 / 120 / 150 (+40% NRG) energy damage, slows and adds 2 Residue once per enemy. Slows by 40% for 1.25 s. | 70 | 15 / 14 / 13 / 12 |
 | E | Inversion | Collapses your fields within 15 m. Enemies inside take 50 / 80 / 110 / 140 (+35% NRG) energy damage, gain 1 Residue and are pulled and rooted. Roots for 1 s (no walking or dashing). | 60 | 14 / 13 / 12 / 11 |
 | R | Phase Change | Switches form after 0.25 s. Entering Condensed grants fading move speed. Returning to Shroud grants a shield for 2 s. Crystallize executes at 10% health. Gives +25% move speed for 1.5 s. | 0 | 6 / 5.5 / 5 / 4.5 |
+| Q | Wick _(Alternate form of Dust Bank)_ | Tethers an enemy within 5 m for 2 s. Every half second it takes 20 / 30 / 40 / 50 (+12% NRG) energy damage and gains 1 Residue. Breaks beyond 7 m. | 35 | 8 / 7.5 / 7 / 6.5 |
+| W | Seep _(Alternate form of Veil Ring)_ | Travels untargetably up to 6 m, or between fields within 13 m. Your next attack within 3 s adds 30 / 45 / 60 / 75 (+20% NRG) energy damage and 1 Residue. | 40 | 13 / 12 / 11 / 10 |
+| E | Crystallize _(Alternate form of Inversion)_ | Shells enemies within 8 m carrying at least 2 Residue. After 0.5 s they take 50 / 75 / 100 / 125 (+25% NRG) energy damage plus 18 / 26 / 34 / 42 (+6% NRG) per stack. Damage increases by their missing health percentage, up to 60%. At 6 stacks Crystallize can execute a Voyager. A Voyager takedown within 1 s of shattering refunds 60% of Crystallize's cooldown and refreshes Phase Change. | 50 | 16 / 14.5 / 13 / 11.5 |
 
 | Talent level | Choices |
 | --- | --- |

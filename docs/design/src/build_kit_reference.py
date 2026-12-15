@@ -72,7 +72,8 @@ def main(path):
 		if p:
 			out.append("| Passive | %s | %s | | |" % (cell(p["name"]), cell(p["text"])))
 		for a in r["abilities"]:
-			out.append("| %s | %s | %s | %s | %s |" % (a["key"], cell(a["name"]), cell(a["text"]), a["mana"], a["cooldown"]))
+			name = cell(a["name"]) + ((" _(%s)_" % a["variant"]) if a.get("variant") else "")
+			out.append("| %s | %s | %s | %s | %s |" % (a["key"], name, cell(a["text"]), a["mana"], a["cooldown"]))
 		if r.get("talents"):
 			out += ["", "| Talent level | Choices |", "| --- | --- |"]
 			for t in r["talents"]:

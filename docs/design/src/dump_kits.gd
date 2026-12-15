@@ -41,6 +41,18 @@ func _ready() -> void:
 				"mana": AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0),
 				"cooldown": AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0),
 			})
+		# Alternate forms (Zerus's Condensed Form) and broods (The Drone Druid)
+		# are separate AbilityData the tooltip text does not fold in.
+		for a in c.abilities:
+			if a.form_variant != null:
+				var v: AbilityData = a.form_variant
+				row["abilities"].append({"key": v.key, "name": v.display_name, "variant": "Alternate form of " + a.display_name,
+					"text": AbilityText.effect(v, 0, false), "mana": AbilityText._ranked(v, "mana_cost", "mana_cost_per_rank", 0),
+					"cooldown": AbilityText._ranked(v, "cooldown", "cooldown_per_rank", 0)})
+		for v in c.brood_variants:
+			row["abilities"].append({"key": v.key, "name": v.display_name, "variant": "Brood ability",
+				"text": AbilityText.effect(v, 0, false), "mana": AbilityText._ranked(v, "mana_cost", "mana_cost_per_rank", 0),
+				"cooldown": AbilityText._ranked(v, "cooldown", "cooldown_per_rank", 0)})
 		var talents = c.get("talents")
 		if talents is Array:
 			for t in talents:
