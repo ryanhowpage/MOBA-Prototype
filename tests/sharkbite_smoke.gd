@@ -156,6 +156,7 @@ func _ready() -> void:
 	test_resource_items()
 	test_chomp_and_invalid_cast()
 	test_parry_fog_and_freed_pull()
+	test_nightfall_shard()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -301,3 +302,20 @@ func test_parry_fog_and_freed_pull() -> void:
 	bait.free()
 	owner._tick_dash(1)
 	check(owner.shark.stuck == null or not is_instance_valid(owner.shark.stuck), "Q pull survives its target being freed mid-dash")
+
+func test_nightfall_shard() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	owner.position = Vector3(0, 0, 12)
+	target.position = owner.position + Vector3.RIGHT * 4
+	target.max_hp = 5000
+	target.hp = 5000
+	owner.inventory.add(load("res://data/items/nightfall_shard.tres"))
+	owner.recalculate_stats()
+	c = owner
+	shoot(owner.abilities.Q, target.position)
+	var after_throw := target.hp
+	check(owner.shark.stuck == target, "Nightfall test: the javelin sticks")
+	owner.cast("Q", target.position)
+	owner._tick_dash(1)
+	check(target.hp < after_throw, "Nightfall Shard procs from the javelin throw then its recast")

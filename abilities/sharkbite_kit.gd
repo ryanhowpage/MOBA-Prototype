@@ -283,7 +283,10 @@ func pull(c, a: AbilityData) -> bool:
 	c.start_dash(end, 18.0, func():
 		var t = held.get_ref() if held != null else null
 		if t != null and t.alive and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
-			mark(c, t, 1))
+			mark(c, t, 1)
+			# The recast counts as its own ability for Nightfall Shard (Q, then Q2).
+			if c.inventory != null:
+				c.inventory.note_ability_hit(t, "Q2"))
 	return true
 
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:
