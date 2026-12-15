@@ -248,9 +248,12 @@ func pull(c, a: AbilityData) -> bool:
 	var pos: Vector3 = target.global_position if is_instance_valid(target) and target.alive else stick_point
 	var end := destination(c, pos, a.cast_range)
 	fx(c, "javelin_pull")
+	# Hold the target weakly: an impaled minion can die and be freed mid-dash.
+	var held: WeakRef = weakref(target) if is_instance_valid(target) else null
 	c.start_dash(end, 18.0, func():
-		if is_instance_valid(target) and target.alive and Game.flat_dist(c.global_position, target.global_position) <= target.radius + c.radius:
-			mark(c, target, 1))
+		var t = held.get_ref() if held != null else null
+		if t != null and t.alive and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
+			mark(c, t, 1))
 	return true
 
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:

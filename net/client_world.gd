@@ -1806,6 +1806,13 @@ func _apply_broods(states: Dictionary) -> void:
 
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:
+	# A Sharkbite left out is in fog with no javelin we can see: drop any stale one.
+	for uid in _units:
+		var c = _units[uid]
+		if not swimmers.has(uid) and is_instance_valid(c) and c is Champion and c.shark != null:
+			c.shark.stuck = null
+			c.shark.stick_point = Vector3.ZERO
+			c._recast_until.erase("Q")
 	for id in swimmers:
 		var c = _units.get(id)
 		if not is_instance_valid(c) or not c is Champion or c.shark == null:
