@@ -31,10 +31,14 @@ static func pick(c, a: AbilityData, point: Vector3) -> Unit:
 			gap = distance
 	return best
 
-func sweep(c, end: Vector3) -> void:
+func sweep(c, end: Vector3, orbiting := false) -> void:
 	if not dash_assisted:
 		for u in Game.enemies_of(c.team):
-			if u.is_champion and eligible(u) and AbilityRunner._seg_dist(last_pos, end, u.global_position) <= c.data.passive.radius:
+			if not u.is_champion or not eligible(u):
+				continue
+			# The R approach and orbit follow the surface of the target collider.
+			var reach: float = c.data.passive.radius + (u.radius if orbiting and u == orbit_target else 0.0)
+			if AbilityRunner._seg_dist(last_pos, end, u.global_position) <= reach:
 				dash_assisted = true
 				assist_left = c.data.passive.flyby_attack_window
 				c.apply_haste(c.passive_value("move_speed_pct"), 0, c.data.passive.duration, true)
@@ -91,11 +95,11 @@ func approach_destination(c, u: Unit) -> Vector3:
 	return HawserKit.clear_destination(c, dest)
 
 func dash_sample(c) -> void:
-	sweep(c, c.global_position)
+	sweep(c, c.global_position, approach != null and approach.kind == "escape_velocity")
 
 func arrive(c, a: AbilityData) -> void:
 	approach = null
-	sweep(c, c.global_position)
+	sweep(c, c.global_position, a.kind == "escape_velocity")
 	pass_target = null
 	c.dash_step = Callable()
 	if a.kind != "escape_velocity":
@@ -145,7 +149,7 @@ func tick(c, dt: float) -> void:
 		var offset := (-kick_dir).rotated(Vector3.UP, angle) * loop_radius
 		var dest := HawserKit.clear_destination(c, orbit_target.global_position + offset)
 		c.global_position = dest
-		sweep(c, dest)
+		sweep(c, dest, true)
 		if loop_left == 0:
 			kick(c, a, false)
 			if a.flyby_second_window > 0 and eligible(orbit_target):
