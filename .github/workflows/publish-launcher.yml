@@ -2,9 +2,10 @@
 # update bucket, the cloud version of builds\Launcher\publish-dev-build.bat and
 # publish-main.bat (those stay as the fallback on Ryan's PC).
 #
-# DEV BUILD (channel "beta"): every push to beta/nebula-touched. While
-#   .github/launcher-publish.cfg says dev_auto_publish=false it is a dry run
-#   (export, manifest, read-only bucket check); with true it publishes.
+# DEV BUILD (channel "beta"): once a day, dispatched by dev-daily-publish.yml
+#   (11:00 UTC, only if DEV moved; Ryan 2026-12-15: one DEV update per day),
+#   or by hand with channel=beta mode=publish for an urgent fix. DEV pushes
+#   no longer publish.
 # Main: by hand, from main, with channel=main and confirm=PUBLISH MAIN (Ryan's
 #   go-ahead, like publish-main.bat), or on every push to main while
 #   .github/launcher-publish.cfg says main_auto_publish=true:
@@ -24,7 +25,7 @@ name: Publish launcher build
 
 on:
   push:
-    branches: [beta/nebula-touched, main]
+    branches: [main]
     paths-ignore:
       - "docs/**"
       - "**.md"
