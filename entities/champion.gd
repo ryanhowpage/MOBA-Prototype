@@ -4234,14 +4234,14 @@ func _tick_slow_aura(delta: float) -> void:
 		return
 	var p: PassiveData = data.passive
 	for e in _aura_exposure.keys():
-		if not is_instance_valid(e) or not e.alive or not e.targetable or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
+		if not is_instance_valid(e) or not e.alive or not e.targetable or AirlockKit.separated(global_position, e.global_position) or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
 			if is_instance_valid(e):
 				e.proximity_slows.erase(self)
 			_aura_exposure.erase(e)
 	for e in Game.units:
 		if not is_instance_valid(e) or e.team == team or not e.alive or e.is_structure or e.is_ward or not e.targetable:
 			continue
-		if Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
+		if AirlockKit.separated(global_position, e.global_position) or Game.flat_dist(global_position, e.global_position) > p.slow_aura_radius:
 			continue
 		var elapsed := float(_aura_exposure.get(e, -1.0))
 		var now := elapsed + delta if elapsed >= 0.0 else 0.0

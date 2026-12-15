@@ -114,7 +114,7 @@ func landed(c) -> void:
 func nearby(c, pos: Vector3, radius: float) -> Array:
 	var out := []
 	for u in Game.enemies_of(c.team):
-		if u.targetable and not u.is_structure and not u.is_ward and Game.flat_dist(u.global_position, pos) <= radius:
+		if u.targetable and not u.is_structure and not u.is_ward and not AirlockKit.separated(pos, u.global_position) and Game.flat_dist(u.global_position, pos) <= radius:
 			out.append(u)
 	return out
 
@@ -145,6 +145,10 @@ func tick(c, delta: float) -> void:
 		resolve(c, event)
 
 func resolve(c, event: Dictionary) -> void:
+	var origin: Vector3 = event.get("start", event.pos)
+	AirlockKit.at_origin(origin, _erupt.bind(c, event))
+
+func _erupt(c, event: Dictionary) -> void:
 	var pos: Vector3 = event.pos
 	var a: AbilityData = event.get("ability")
 	match event.kind:

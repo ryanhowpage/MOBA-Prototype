@@ -347,7 +347,7 @@ func visible_enemies_of(team: int) -> Array:
 		_visible_cache[team] = seen
 		_visible_key[team] = key
 	for u in _visible_cache[team]:
-		if is_instance_valid(u) and u.alive and u.targetable:
+		if is_instance_valid(u) and u.alive and u.targetable and not AirlockKit.blocked(null, u):
 			out.append(u)
 	return out
 
@@ -361,7 +361,7 @@ func visible_enemies_near(team: int, p: Vector3, reach: float) -> Array:
 	if not vision is Vision or team < 0 or team >= _visible_cache.size():
 		for u in visible_enemies_of(team):
 			var r: float = reach + u.radius
-			if absf(u.global_position.x - p.x) <= r and absf(u.global_position.z - p.z) <= r:
+			if absf(u.global_position.x - p.x) <= r and absf(u.global_position.z - p.z) <= r and not AirlockKit.separated(p, u.global_position):
 				out.append(u)
 		return out
 	if _visible_key[team] != vision.serial:
@@ -371,7 +371,7 @@ func visible_enemies_near(team: int, p: Vector3, reach: float) -> Array:
 			continue
 		var r: float = reach + u.radius
 		var up: Vector3 = u.global_position
-		if absf(up.x - p.x) <= r and absf(up.z - p.z) <= r and u.alive and u.targetable:
+		if absf(up.x - p.x) <= r and absf(up.z - p.z) <= r and u.alive and u.targetable and not AirlockKit.separated(p, up):
 			out.append(u)
 	return out
 

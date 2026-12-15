@@ -74,13 +74,18 @@ func time_left() -> float:
 
 
 func contains(p: Vector3, extra := 0.0) -> bool:
-	return Game.flat_dist(p, global_position) <= radius + extra
+	return not AirlockKit.separated(global_position, p) and Game.flat_dist(p, global_position) <= radius + extra
 
 
 # ------------------------------------------------------------ logic
 
 ## White Out going up: the flash hits every enemy inside.
 func _burst() -> void:
+	if is_inside_tree():
+		AirlockKit.at_origin(global_position, _burst_from_center)
+
+
+func _burst_from_center() -> void:
 	if not is_inside_tree() or ability == null or amount <= 0.0:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
@@ -96,6 +101,10 @@ func _burst() -> void:
 
 
 func _tick() -> void:
+	AirlockKit.at_origin(global_position, _tick_from_center)
+
+
+func _tick_from_center() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if blind:
 		for e in Game.enemies_of(team):
@@ -134,7 +143,7 @@ static func hidden_discs(team: int) -> PackedVector3Array:
 		if not is_instance_valid(dome) or dome.is_queued_for_deletion() or dome.team == team:
 			continue
 		var p := Vector2(dome.global_position.x, dome.global_position.z)
-		if not sources.any(func(u): return p.distance_squared_to(Vector2(u.global_position.x, u.global_position.z)) <= dome.radius * dome.radius):
+		if not sources.any(func(u): return dome.contains(u.global_position)):
 			discs.append(Vector3(p.x, p.y, dome.radius))
 	return discs
 
@@ -158,7 +167,7 @@ static func filter_seen(seen: Array, src: Array) -> void:
 				if u.is_revealed_to(t):
 					continue
 				var p := Vector2(u.global_position.x, u.global_position.z)
-				if p.distance_squared_to(c) <= r2:
+				if p.distance_squared_to(c) <= r2 and not AirlockKit.separated(dome.global_position, u.global_position):
 					seen[t].erase(u.get_instance_id())
 
 
@@ -167,7 +176,7 @@ static func _has_source_inside(src: Array, t: int, c: Vector2, r2: float) -> boo
 		return false
 	var pos: PackedVector2Array = src[t].get("pos", PackedVector2Array())
 	for p in pos:
-		if p.distance_squared_to(c) <= r2:
+		if p.distance_squared_to(c) <= r2 and not AirlockKit.separated(Vector3(c.x, 0.0, c.y), Vector3(p.x, 0.0, p.y)):
 			return true
 	return false
 

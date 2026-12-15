@@ -51,6 +51,89 @@ func talent(level: int, option: int) -> void:
 	c.talent_picks.erase(level)
 	check(c.order_pick_talent(option), "learn level %d option %d" % [level, option])
 
+func check_rim_interactions(door: AirlockKit) -> void:
+	var inside := door.global_position + Vector3.RIGHT * 3.5
+	var outside := door.global_position + Vector3.RIGHT * 4.5
+	c.position = inside
+	t.position = inside
+	other.position = outside
+	friend.position = outside
+	var cursor := outside + Vector3.RIGHT * 10
+	var shield: ChampionData = load("res://data/ballast.tres")
+	var beam: ChampionData = load("res://data/albedo.tres")
+	check(AbilityRunner.why_no_target(c, shield.abilities[1], cursor) == "", "self buffs ignore cursor side")
+	check(AbilityRunner.why_no_target(c, beam.abilities[0], cursor) == "", "directional casts may aim across the rim")
+	check(AbilityRunner.why_no_target(c, c.abilities.W, cursor) == "", "Overpressure can select an inside enemy with the cursor outside")
+	var ground: AbilityData = c.abilities.Q.duplicate()
+	ground.kind = "area"
+	check(AbilityRunner.why_no_target(c, ground, cursor) != "", "a ground cast cannot place its center across the rim")
+	check(t not in SpellRunner.allies_near(other, 7) and c not in SpellRunner.allies_near(friend, 7), "utility heals and shields select only same-side allies")
+	var chosen = SpellRunner.enemy_champion_near(other, c.position, 8)
+	check(chosen != c, "Jammer skips enemies across the rim even under the cursor")
+	var dome := VisionDome.new()
+	dome.caster = friend
+	dome.team = friend.team
+	dome.radius = 3
+	dome.ability = ground
+	dome.amount = 10
+	dome.blind = true
+	dome.position = outside
+	add_child(dome)
+	t.hp = t.max_hp
+	t.sight_cap_time = 0
+	dome._burst()
+	dome._tick()
+	check(t.sight_cap_time == 0 and t.hp == t.max_hp, "an outside dome cannot blind or damage an inside target")
+	dome.position = inside
+	dome._burst()
+	dome._tick()
+	check(t.sight_cap_time > 0 and t.hp < t.max_hp, "an inside dome resolves from its center even with its owner outside")
+	dome.free()
+	var storm := AllyStorm.new()
+	storm.caster = friend
+	storm.target = friend
+	storm.team = friend.team
+	storm.radius = 3
+	add_child(storm)
+	t.knocked = false
+	storm._tick()
+	check(not t.knocked, "a storm outside the rim cannot shove a target inside")
+	storm.free()
+	var owner := spawn("geyser", 0, outside.x)
+	t.stun_time = 0
+	owner.geyser.resolve(owner, {"kind": "crust", "pos": outside})
+	check(t.stun_time == 0, "outside Crust cannot knock up inside targets")
+	var hp_before := t.hp
+	owner.geyser.resolve(owner, {"kind": "crust", "pos": inside})
+	check(t.hp < hp_before, "an inside eruption damages even when Geyser is outside")
+	var trail := TrailZone.lay(friend, outside - Vector3.FORWARD, outside + Vector3.FORWARD, 3, 4, 0.3, 20, "seam", "")
+	t.slow_time = 0
+	trail._tick()
+	check(t.slow_time == 0 and not trail.enemies_on().has(t), "outside trails exclude enemies across the rim")
+	trail.free()
+	var armor_before := c.armor
+	friend.inventory.add(load("res://data/items/lattice_bastion.tres"))
+	friend.inventory._tick_auras()
+	check(c.armor == armor_before, "the rim blocks allied item auras")
+	armor_before = t.armor
+	friend.inventory.add(load("res://data/items/rustbloom_plating.tres"))
+	friend.inventory._tick_enemy_auras()
+	check(t.armor == armor_before, "the rim blocks enemy item auras")
+	t.slow_time = 0
+	friend.inventory._reactive_pulse(load("res://data/items/reactive_ablative.tres"))
+	check(t.slow_time == 0, "the rim blocks reactive item slows")
+	var monolith := spawn("monolith", 0, inside.x)
+	monolith._tick_slow_aura(0.1)
+	check(t.proximity_slows.has(monolith), "same-side Event Horizon affects a nearby enemy")
+	monolith.position = outside
+	check(is_equal_approx(t.current_move_speed(), t.move_speed), "crossing the rim removes the proximity slow immediately")
+	monolith._tick_slow_aura(0.1)
+	check(not t.proximity_slows.has(monolith), "Event Horizon clears cross-rim exposure")
+	var img := Afterimage.spawn(friend, 3)
+	img.position = inside
+	Afterimage.swap(friend)
+	check(door.inside(img.position) and not door.inside(friend.position), "both halves of an afterimage swap stop at the rim")
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -217,6 +300,7 @@ func _ready() -> void:
 	var viewer := ClientWorld.new()
 	viewer._sync_airlock_zones(server._airlock_doors())
 	check(viewer._airlock_zones.size() == 1 and viewer._airlock_zones.values()[0].visual_only, "the online replica receives the visible door and countdown")
+	check_rim_interactions(door)
 	c.alive = false
 	door._process(0.01)
 	viewer._sync_airlock_zones(server._airlock_doors())

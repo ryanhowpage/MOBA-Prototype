@@ -361,15 +361,38 @@ static func is_area_hit(a: AbilityData) -> bool:
 	return a.kind in AREA_KINDS or a.zone_radius > 0.0
 
 
+static func _places_at_cursor(a: AbilityData) -> bool:
+	if a.kind == "supply_drop":
+		return not a.drop_all
+	if a.kind == "haste":
+		return a.zone_radius > 0.0
+	return TrussKit.handles(a.kind) or DroneDruidKit.is_spawn(a) or a.kind in [
+		"area", "field", "reveal", "beacon", "wall", "meridian_line", "waypoint",
+		"mirror", "dome", "delayed_shot", "lens", "cryovolcano", "dust_bank", "veil_ring"]
+
+
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.
 ## Ally-only kinds need an ally in range.
 static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
+	if AirlockKit.doors.is_empty():
+		return _why_no_target(caster, a, point)
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = caster.global_position
+	var reason := _why_no_target(caster, a, point)
+	AirlockKit.effect_origin = previous
+	return reason
+
+
+static func _why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	if a == null:
 		return "Nothing to use"
 	if a.kind in ["overpressure", "vent_drag", "outer_door"] and AirlockKit.pick(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
-	if a.cast_range > 0.0 and a.kind not in ["skillshot", "hook", "wave", "pressure_cut"] and not a.is_mobility() and AirlockKit.separated(caster.global_position, point):
-		return "Outer Door blocks the target"
+	if not AirlockKit.doors.is_empty() and a.cast_range > 0.0 and _places_at_cursor(a):
+		var origin: Vector3 = caster.global_position
+		var ground := origin + (point - origin).limit_length(a.cast_range)
+		if AirlockKit.separated(origin, ground):
+			return "Outer Door blocks the target"
 	if a.brood_slot > 0 and a.key == "E" and DroneDruidKit.focus_target(caster, point) == null:
 		return "No enemy Voyager within 15 m"
 	if caster.get("zerus") != null:
@@ -2065,7 +2088,7 @@ static func haste_zone(caster, origin: Vector3, dir: Vector3, point: Vector3, a:
 	var out := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == caster.team \
-				and Game.flat_dist(u.global_position, c) <= a.zone_radius + u.radius:
+				and not AirlockKit.separated(c, u.global_position) and Game.flat_dist(u.global_position, c) <= a.zone_radius + u.radius:
 			out.append(u)
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.zone_radius, 0.0, null)
