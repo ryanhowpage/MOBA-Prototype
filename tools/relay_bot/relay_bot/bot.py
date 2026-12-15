@@ -31,7 +31,7 @@ from .store import Store
 
 log = logging.getLogger("relay_bot")
 UA = {"User-Agent": "RelayKeeper (discord bot, 1.0)"}
-DEFAULT_DIGEST_HOURS = 4.0
+DEFAULT_DIGEST_HOURS = 24.0  # Ryan, 2026-12-15: build updates at most once a day
 
 
 def utcnow() -> dt.datetime:
@@ -199,7 +199,7 @@ class RelayKeeper(discord.Client):
             batch.items = [p for p in batch.items if not holds.has_live_line(p.read_text(encoding="utf-8"))]
         if ch is None:
             return done  # unrouted files wait for the updates channel
-        # Text updates go out as a digest at most once per interval (Ryan: every 4 hours).
+        # Text updates go out as a digest at most once per interval (Ryan, 12-15: once a day).
         # Attachments (like the daily roadmap PDF) still post as soon as they arrive.
         hours = float(self.store.get("digest_hours", DEFAULT_DIGEST_HOURS))
         last = float(self.store.get("updates:last_post", 0))
@@ -279,6 +279,12 @@ class RelayKeeper(discord.Client):
                     result = await layout.run_layout(self, g, op)
                 elif kind == "away":
                     result = holds.set_away(self.store, op, utcnow())
+                elif kind == "digest":
+                    hours = float(op.get("hours", DEFAULT_DIGEST_HOURS))
+                    if not 0 <= hours <= 48:
+                        raise ValueError("digest hours must be 0-48")
+                    self.store.set("digest_hours", hours)
+                    result = f"digest every {hours:g} h"
                 elif kind == "hold":
                     result = holds.set_hold(self.store, op)
                 elif kind == "post":
