@@ -3663,6 +3663,272 @@ PASSIVES.update({"geyser": {"passive": p_geyser_passive, "passive_crack": p_geys
 QUIET["geyser_passive_crack"] = 0.5
 
 
+# ---- Batch of five (12/15): Sapper (demolition charges and a breaching hammer),
+# Gemini (two pilots: a gold blade and a blue launcher), Airlock (pressure
+# hatches, vacuum hiss, klaxon), Launchpad (rocket exhaust and countdown
+# beeps) and Flyby (Doppler whooshes and orbital ring thrusters).
+
+def _boom(g=1.0, d=0.6, f0=120.0):
+    """A blast: low thump with a noisy crack on top."""
+    thump = osc(sweep(f0, 32, d), shape="sine") * perc(int(SR * d), decay=d * 0.3) * 1.0
+    crack = bandpass(noise(d * 0.6), 400, 6000) * env(int(SR * d * 0.6), 0.002, 0.05, 0.3, d * 0.3) * 0.7
+    return mix(thump, crack) * g
+
+
+def _beeps(n=3, f=1800.0, gap=0.16, accel=1.0, g=0.5):
+    """A run of short warning beeps; accel < 1 speeds them up."""
+    out, t = [], 0.0
+    for k in range(n):
+        m = int(SR * 0.06)
+        out.append(at(osc(np.full(m, f), shape="square") * env(m, 0.002, 0.02, 0.6, 0.02) * 0.25 * g, t))
+        t += gap * (accel ** k)
+    return mix(*out)
+
+
+def _jet(d=0.6, g=1.0, lo=300.0, hi=4000.0):
+    """Rocket exhaust: a shaped roar of noise."""
+    n = int(SR * d)
+    return bandpass(noise(d), lo, hi) * env(n, 0.03, d * 0.3, 0.7, d * 0.4) * 0.6 * g
+
+
+def _doppler(d=0.5, f0=900.0, f1=300.0, g=1.0):
+    """A whoosh whose pitch drops as it passes."""
+    n = int(SR * d)
+    tone = osc(sweep(f0, f1, d), shape="saw") * env(n, d * 0.4, d * 0.2, 0.3, d * 0.3) * 0.12
+    air = bandpass(noise(d), sweep(f0 * 1.5, f1 * 1.5, d), sweep(f0 * 6, f1 * 6, d)) * env(n, d * 0.4, d * 0.2, 0.3, d * 0.3) * 0.5
+    return mix(tone, air) * g
+
+
+def m_fuse(P, s):  # Sapper: a sputtering fuse
+    return bandpass(noise(0.14), 2500, 9000) * perc(int(SR * 0.14), decay=0.05) * 0.25 * s
+
+
+def k_sapper_shaped_charge(P, d):  # Shaped Charge: the hammer slams, two beeps, then a sharp blast
+    slam = mix(_clang(0.8, 0.9, 0.3), osc(sweep(140, 60, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.06) * 0.7)
+    return space(mix(slam, at(_beeps(2, 2000.0, 0.22), 0.25), at(_boom(1.0, 0.55, 150.0), 0.75)), P["tail"] + 0.12, 1.0)
+
+
+def k_sapper_blast_jump(P, d):  # Blast Jump: a pop under his boots, a whoosh up, a thud on landing
+    pop = _boom(0.7, 0.3, 180.0)
+    return space(mix(pop, at(_swish(0.4, 300, 2200, 1.0), 0.05), at(_thump(120, 40, 0.3, 0.1), 0.55)), P["tail"] + 0.12, 1.0)
+
+
+def k_sapper_blast_mat(P, d):  # Blast Mat: a heavy flap as the mat goes up, then a muffled boom outward
+    flap = lp2(noise(0.25), 900) * env(int(SR * 0.25), 0.01, 0.08, 0.3, 0.1) * 1.2
+    return space(mix(flap, at(_clang(0.4, 0.6, 0.25), 0.05), at(lp2(_boom(1.0, 0.5, 110.0), 1600), 0.45)), P["tail"] + 0.12, 1.0)
+
+
+def k_sapper_controlled_demolition(P, d):  # Controlled Demolition: countdown beeps speeding up, then a huge blast
+    return space(mix(_clang(0.6, 0.8, 0.2), at(_beeps(7, 1700.0, 0.2, 0.82, 0.8), 0.15), at(_boom(1.5, 1.1, 90.0), 1.25), at(_crackle(0.8, 30), 1.3)), P["tail"] + 0.3, 1.4)
+
+
+def a_sapper(P):  # Sapper's hammer swing: a heavy whoosh and an iron clank
+    return space(mix(_swish(0.14, 250, 1400, 0.9), at(_clang(0.8, 0.85, 0.25), 0.11)), P["tail"], 0.8)
+
+
+def d_sapper(P):  # Sapper's death: the charges fizzle out and the hammer drops
+    fizz = mix(*[at(bandpass(noise(0.3), 3000, 9000) * env(int(SR * 0.3), 0.01, 0.1, 0.3, 0.15) * 0.3, 0.12 * k) for k in range(4)])
+    return space(mix(fizz, at(_clang(0.9, 0.7, 0.45), 0.6), at(_thump(90, 35, 0.4, 0.15), 0.62)), P["tail"] + 0.25, 1.3)
+
+
+def p_sapper_passive(P):  # Breaching Hammer: a heavy hammer blow with a hot clang
+    return space(mix(_thump(130, 45, 0.3, 0.09), _clang(1.0, 0.95, 0.35), at(_crack(0.5), 0.02)), 0.18, 0.7)
+
+
+PROFILES.update({"sapper": dict(pitch=0.9, wave="square", band=(90, 6000), grit=0.15, tail=0.22, motif=m_fuse, mg=0.6)})
+OWN_ABILITIES["sapper"] = {"Q": (k_sapper_shaped_charge, 0.8), "W": (k_sapper_blast_jump, 0.8), "E": (k_sapper_blast_mat, 0.85), "R": (k_sapper_controlled_demolition, 1.6)}
+OWN_ATTACK["sapper"] = a_sapper
+OWN_DEATH["sapper"] = d_sapper
+PASSIVES.update({"sapper": {"passive": p_sapper_passive}})
+
+
+def m_chirp(P, s):  # Gemini: a quick two-note radio chirp
+    m = int(SR * 0.05)
+    return mix(osc(np.full(m, 1500.0), shape="sine") * perc(m, decay=0.02) * 0.15 * s, at(osc(np.full(m, 2000.0), shape="sine") * perc(m, decay=0.02) * 0.15 * s, 0.05))
+
+
+def k_gemini_splitter(P, d):  # Splitter: a blade zing and a launcher thump together
+    zing = osc(sweep(2400, 900, 0.25), shape="saw") * env(int(SR * 0.25), 0.003, 0.08, 0.3, 0.1) * 0.12
+    return space(mix(_swish(0.2, 600, 3500, 1.0), zing, at(_thump(160, 60, 0.25, 0.07), 0.05), at(m_chirp(P, 1.0), 0.18)), P["tail"] + 0.1, 0.9)
+
+
+def k_gemini_rendezvous(P, d):  # Rendezvous: a shield hum swells while a thruster puffs
+    n = int(SR * 0.7)
+    hum = osc(np.full(n, 220.0), shape="tri") * env(n, 0.08, 0.2, 0.6, 0.25) * 0.25
+    puff = bandpass(noise(0.2), 800, 5000) * perc(int(SR * 0.2), decay=0.06) * 0.6
+    return space(mix(hum, puff, at(_tink(2600.0, 0.4, 0.3), 0.1)), P["tail"] + 0.12, 0.9)
+
+
+def k_gemini_crossover(P, d):  # Crossover: the lance latches with a click and a rising chime
+    click = mix(_clang(0.5, 1.6, 0.12), bandpass(noise(0.02), 2000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.6)
+    chime = mix(at(_tink(1800.0, 0.5, 0.4), 0.06), at(_tink(2700.0, 0.5, 0.4), 0.13))
+    return space(mix(click, chime), P["tail"], 0.8)
+
+
+def k_gemini_undock(P, d):  # Undock: clamps let go one by one, a long hiss, two chimes apart
+    clamps = mix(*[at(_clang(0.55, 1.2 - 0.1 * k, 0.18), 0.12 * k) for k in range(3)])
+    hiss = highpass(noise(0.9), 2500) * env(int(SR * 0.9), 0.02, 0.3, 0.5, 0.4) * 0.3
+    return space(mix(clamps, at(hiss, 0.3), at(_tink(1600.0, 0.6, 0.5), 0.9), at(_tink(2400.0, 0.6, 0.5), 1.05)), P["tail"] + 0.25, 1.3)
+
+
+def a_gemini(P):  # Gemini's attack: a lance stab with a radio click
+    return space(mix(_swish(0.1, 700, 3500, 0.8), at(_clang(0.4, 1.5, 0.12), 0.07)), P["tail"], 0.8)
+
+
+def d_gemini(P):  # Gemini's death: the helmets' radios fade into static, the suit powers down
+    n = int(SR * 1.1)
+    static = bandpass(noise(1.1), 1200, 5000) * env(n, 0.02, 0.4, 0.4, 0.5) * 0.25
+    down = osc(sweep(440, 80, 1.0), shape="sine") * env(int(SR * 1.0), 0.01, 0.4, 0.5, 0.4) * 0.3
+    return space(mix(static, down, at(m_chirp(P, 1.0), 0.05)), P["tail"] + 0.25, 1.3)
+
+
+def p_gemini_passive(P):  # Co-Pilot: the other pilot's quick strike after a radio chirp
+    return space(mix(m_chirp(P, 1.5), at(_swish(0.1, 900, 4000, 0.7), 0.08), at(_clang(0.4, 1.4, 0.1), 0.14)), 0.15, 0.6)
+
+
+PROFILES.update({"gemini": dict(pitch=1.1, wave="tri", band=(160, 8000), grit=0, tail=0.22, motif=m_chirp, mg=0.5)})
+OWN_ABILITIES["gemini"] = {"Q": (k_gemini_splitter, 0.75), "W": (k_gemini_rendezvous, 0.75), "E": (k_gemini_crossover, 0.6), "R": (k_gemini_undock, 1.5)}
+OWN_ATTACK["gemini"] = a_gemini
+OWN_DEATH["gemini"] = d_gemini
+PASSIVES.update({"gemini": {"passive": p_gemini_passive}})
+
+
+def m_vent(P, s):  # Airlock: a short pressure hiss
+    return highpass(noise(0.12), 3500) * perc(int(SR * 0.12), decay=0.05) * 0.2 * s
+
+
+def k_airlock_pressure_cut(P, d):  # Pressure Cut: a hiss and a cold slice
+    return space(mix(m_vent(P, 2.0), at(_swish(0.16, 1200, 6000, 1.0), 0.03), at(_tink(4200.0, 0.4, 0.25), 0.1)), P["tail"] + 0.08, 0.8)
+
+
+def k_airlock_overpressure(P, d):  # Overpressure: the door ring spins up, then a decompression bang
+    spin = osc(sweep(300, 900, 0.25), shape="saw") * env(int(SR * 0.25), 0.02, 0.1, 0.6, 0.05) * 0.1
+    bang = mix(_boom(1.0, 0.45, 140.0), highpass(noise(0.5), 2000) * env(int(SR * 0.5), 0.002, 0.1, 0.4, 0.3) * 0.5)
+    return space(mix(spin, at(bang, 0.25)), P["tail"] + 0.15, 1.0)
+
+
+def k_airlock_vent_drag(P, d):  # Vent Drag: a sucking whoosh pulling through the hatch
+    n = int(SR * 0.5)
+    suck = bandpass(noise(0.5), sweep(4000, 600, 0.5), sweep(9000, 2000, 0.5)) * env(n, 0.25, 0.1, 0.4, 0.1) * 0.6
+    return space(mix(suck, at(_clang(0.5, 1.1, 0.2), 0.42)), P["tail"] + 0.1, 0.9)
+
+
+def k_airlock_outer_door(P, d):  # Outer Door: two klaxon whoops and a heavy door seal
+    n = int(SR * 0.4)
+    whoop = lambda: osc(sweep(500, 900, 0.4, "lin"), shape="square") * env(n, 0.02, 0.1, 0.8, 0.1) * 0.12
+    seal = mix(_clang(1.2, 0.6, 0.6), _thump(90, 30, 0.6, 0.2), at(highpass(noise(0.6), 2500) * env(int(SR * 0.6), 0.002, 0.2, 0.3, 0.3) * 0.4, 0.05))
+    return space(mix(lp2(whoop(), 3000), at(lp2(whoop(), 3000), 0.45), at(seal, 0.9)), P["tail"] + 0.3, 1.4)
+
+
+def a_airlock(P):  # Airlock's blade attack: a thin cold slash
+    return space(mix(_swish(0.1, 1500, 7000, 0.8), at(_tink(3800.0, 0.3, 0.18), 0.06)), P["tail"], 0.8)
+
+
+def d_airlock(P):  # Airlock's death: the door ring opens with a long vent and the servos die
+    vent = highpass(noise(1.0), 1500) * env(int(SR * 1.0), 0.05, 0.3, 0.6, 0.5) * 0.35
+    servo = osc(sweep(600, 90, 0.9), shape="saw") * env(int(SR * 0.9), 0.01, 0.3, 0.5, 0.4) * 0.08
+    return space(mix(_clang(0.7, 0.8, 0.3), at(vent, 0.1), at(servo, 0.3)), P["tail"] + 0.25, 1.3)
+
+
+def p_airlock_passive(P):  # Cut Off: a low pressure tone on the isolated target
+    n = int(SR * 0.5)
+    return space(mix(osc(np.full(n, 110.0), shape="sine") * env(n, 0.05, 0.15, 0.6, 0.2) * 0.4, m_vent(P, 1.0)), 0.18, 0.7)
+
+
+PROFILES.update({"airlock": dict(pitch=1.05, wave="fm", band=(200, 10000), grit=0, tail=0.25, motif=m_vent, mg=0.6)})
+OWN_ABILITIES["airlock"] = {"Q": (k_airlock_pressure_cut, 0.7), "W": (k_airlock_overpressure, 0.85), "E": (k_airlock_vent_drag, 0.8), "R": (k_airlock_outer_door, 1.6)}
+OWN_ATTACK["airlock"] = a_airlock
+OWN_DEATH["airlock"] = d_airlock
+PASSIVES.update({"airlock": {"passive": p_airlock_passive}})
+QUIET["airlock_passive"] = 0.55
+
+
+def m_exhaust(P, s):  # Launchpad: a short vent of exhaust
+    return _jet(0.15, 0.4 * s, 300, 3000)
+
+
+def k_launchpad_flame_trench(P, d):  # Flame Trench: a roaring burst of exhaust
+    return space(mix(_jet(0.7, 1.3, 200, 3500), at(_crackle(0.5, 20), 0.1), _thump(90, 40, 0.25, 0.08)), P["tail"] + 0.12, 1.0)
+
+
+def k_launchpad_pad_down(P, d):  # Pad Down: a clamp clank and a ready beep
+    return space(mix(_clang(0.9, 0.7, 0.3), _thump(110, 45, 0.25, 0.08), at(_beeps(1, 1400.0, 0.1, 1.0, 0.9), 0.25)), P["tail"] + 0.1, 0.9)
+
+
+def k_launchpad_ignition(P, d):  # Ignition: an ignition roar, then a landing boom
+    return space(mix(_jet(0.6, 1.4, 150, 4000), at(_boom(1.0, 0.5, 110.0), 0.55)), P["tail"] + 0.15, 1.0)
+
+
+def k_launchpad_go_for_launch(P, d):  # Go For Launch: three countdown beeps, then a liftoff roar
+    return space(mix(_beeps(3, 1000.0, 0.33, 1.0, 1.0), at(osc(np.full(int(SR * 0.25), 2000.0), shape="square") * env(int(SR * 0.25), 0.002, 0.05, 0.7, 0.05) * 0.2, 1.0), at(_jet(1.4, 1.6, 80, 3000), 1.0), at(_rumble(1.4, 0.8, 40.0), 1.0)), P["tail"] + 0.3, 1.4)
+
+
+def a_launchpad(P):  # Launchpad's stomp: a hydraulic hiss and a heavy foot
+    return space(mix(at(_thump(100, 38, 0.3, 0.1), 0.06), highpass(noise(0.1), 2500) * perc(int(SR * 0.1), decay=0.03) * 0.3), P["tail"], 0.8)
+
+
+def d_launchpad(P):  # Launchpad's death: the legs fold with hydraulic sighs and the vents go dark
+    sighs = mix(*[at(highpass(noise(0.3), 1500) * env(int(SR * 0.3), 0.01, 0.1, 0.4, 0.15) * 0.35, 0.18 * k) for k in range(4)])
+    return space(mix(sighs, at(_clang(1.0, 0.55, 0.5), 0.7), at(_thump(80, 30, 0.5, 0.2), 0.72)), P["tail"] + 0.25, 1.3)
+
+
+def p_launchpad_passive(P):  # Clear The Pad: a landing thud with a chime
+    return space(mix(_thump(110, 40, 0.25, 0.08), at(_tink(1800.0, 0.5, 0.35), 0.05)), 0.15, 0.6)
+
+
+PROFILES.update({"launchpad": dict(pitch=0.8, wave="saw", band=(70, 5000), grit=0.1, tail=0.26, motif=m_exhaust, mg=0.6)})
+OWN_ABILITIES["launchpad"] = {"Q": (k_launchpad_flame_trench, 0.8), "W": (k_launchpad_pad_down, 0.7), "E": (k_launchpad_ignition, 0.9), "R": (k_launchpad_go_for_launch, 1.6)}
+OWN_ATTACK["launchpad"] = a_launchpad
+OWN_DEATH["launchpad"] = d_launchpad
+PASSIVES.update({"launchpad": {"passive": p_launchpad_passive}})
+
+
+def m_rings(P, s):  # Flyby: a quick spin-up of her waist rings
+    m = int(SR * 0.12)
+    return osc(sweep(600, 1400, 0.12), shape="sine") * env(m, 0.01, 0.04, 0.4, 0.05) * 0.12 * s
+
+
+def k_flyby_close_pass(P, d):  # Close Pass: a sharp Doppler whoosh and a hit
+    return space(mix(_doppler(0.35, 1400.0, 400.0, 1.1), at(_thump(150, 60, 0.15, 0.04), 0.17)), P["tail"] + 0.1, 0.9)
+
+
+def k_flyby_delta_v(P, d):  # Delta-V: her thrusters spool up and hold
+    n = int(SR * 0.8)
+    spool = osc(sweep(200, 1200, 0.8), shape="saw") * env(n, 0.05, 0.3, 0.6, 0.3) * 0.12
+    return space(mix(lp2(spool, 4000), _jet(0.8, 0.5, 1000, 6000), m_rings(P, 1.5)), P["tail"] + 0.1, 0.9)
+
+
+def k_flyby_retroburn(P, d):  # Retroburn: a retro-thruster pop and a shield shimmer
+    return space(mix(_boom(0.5, 0.25, 220.0), _doppler(0.3, 600.0, 1200.0, 0.7), at(_tink(3000.0, 0.5, 0.4), 0.12)), P["tail"] + 0.1, 0.9)
+
+
+def k_flyby_escape_velocity(P, d):  # Escape Velocity: a rising orbit whoosh, a heavy kick, a far impact
+    rise = _doppler(0.6, 400.0, 1600.0, 1.0)
+    kick = mix(_thump(140, 45, 0.3, 0.09), _crack(0.9))
+    return space(mix(rise, at(kick, 0.55), at(_doppler(0.5, 1200.0, 300.0, 0.8), 0.6), at(_boom(0.9, 0.5, 100.0), 1.05)), P["tail"] + 0.25, 1.3)
+
+
+def a_flyby(P):  # Flyby's kick: a light whoosh and a snap
+    return space(mix(_swish(0.1, 500, 3000, 0.8), at(_thump(170, 70, 0.1, 0.03), 0.07)), P["tail"], 0.8)
+
+
+def d_flyby(P):  # Flyby's death: the rings wind down and she drifts away
+    n = int(SR * 1.2)
+    wind = osc(sweep(900, 120, 1.2), shape="sine") * env(n, 0.01, 0.4, 0.5, 0.5) * 0.25
+    return space(mix(wind, _doppler(1.0, 800.0, 200.0, 0.5)), P["tail"] + 0.3, 1.3)
+
+
+def p_flyby_passive(P):  # Gravity Assist: a Doppler whoosh as she steals speed
+    return space(mix(_doppler(0.4, 1600.0, 500.0, 1.0), m_rings(P, 1.0)), 0.15, 0.6)
+
+
+PROFILES.update({"flyby": dict(pitch=1.15, wave="sine", band=(180, 9000), grit=0, tail=0.22, motif=m_rings, mg=0.5)})
+OWN_ABILITIES["flyby"] = {"Q": (k_flyby_close_pass, 0.75), "W": (k_flyby_delta_v, 0.7), "E": (k_flyby_retroburn, 0.75), "R": (k_flyby_escape_velocity, 1.5)}
+OWN_ATTACK["flyby"] = a_flyby
+OWN_DEATH["flyby"] = d_flyby
+PASSIVES.update({"flyby": {"passive": p_flyby_passive}})
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
