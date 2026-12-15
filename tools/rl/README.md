@@ -30,13 +30,15 @@ Replace DATE/TIME with the UTC directory printed by the trainer. The exporter de
 
 For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with 20% probability. Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. Use --matchup payload,rivet (ranged vs melee), rivet,payload or either mirror. Default length is ten game minutes, subject to the lane scene's tower and death limits.
 
+Use `--save-every N` to keep numbered PPO checkpoints at the first vector step reaching each N-timestep boundary. Use `--init POLICY` to start a new run with matching observations and actions. A PPO ZIP restores actor, critic and optimizer parameters. An exported actor JSON initializes the actor only.
+
 Create an empty STOP file inside the run directory to save and exit on the next vector step. Unfinished rollout samples are discarded. Remove STOP and add --resume .rl-runs/DATE/TIME to the same command with the same worker count and matchup. Steps are additional. Optimizer, policy, global count and snapshot pool persist. Episodes restart with fresh seeds.
 
 ## Contract
 
 The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
 
-core/rl_lane_controller.gd defines the 71 ordered inputs and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
+core/rl_lane_controller.gd defines the 76 ordered inputs (including own and rival Voyager identity, own attack range in 20 m units and own move speed in 10 m/s units) and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
 
 ## Evaluate a format 2 export
 

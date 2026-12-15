@@ -1,7 +1,7 @@
 extends Node
 ## godot --headless --fixed-fps 30 res://tests/rl_lane.tscn -- --seed=1 --team-size=1
 ## --matchup=payload,rivet (either seat may use either Voyager), --episodes=N.
-const ROSTER := {"payload": preload("res://data/payload.tres"), "rivet": preload("res://data/rivet.tres")}
+const ROSTER := Agent.ROSTER
 var matchup := PackedStringArray(["payload", "rivet"])
 var rng_seed := 1
 var minutes := 10.0

@@ -11,6 +11,9 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var x := PackedFloat32Array(fixture.obs)
+	if x.size() != Agent.OBS_NAMES.size() or model.mean.size() != x.size() or model.std.size() != x.size():
+		get_tree().quit(1)
+		return
 	for i in x.size():
 		x[i] = (x[i] - model.mean[i]) / model.std[i]
 	for i in model.layers.size():
