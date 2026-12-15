@@ -9,6 +9,7 @@ id = "mask_of_marples"
 display_name = "Mask Of Marples"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage", "Warden")
 cost = 1800
 recipe = ["hull_mesh", "faraday_weave"]
 identity = "Harden the longer they hit"

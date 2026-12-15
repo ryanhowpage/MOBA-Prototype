@@ -9,6 +9,7 @@ id = "duelists_blade"
 display_name = "Arc Cutter"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Tank")
 cost = 450
 identity = "Win early auto-attack trades"
 description = "A courier's sidearm that crackles on every swing.\n\nStarter for Voyagers who trade with auto-attacks."

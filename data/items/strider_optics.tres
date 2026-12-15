@@ -9,6 +9,7 @@ id = "strider_optics"
 display_name = "Strider Optics"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1650
 recipe = ["sight_rail", "trim_fins"]
 identity = "Crit, attack speed, speed"

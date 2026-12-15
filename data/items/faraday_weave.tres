@@ -9,6 +9,7 @@ id = "faraday_weave"
 display_name = "Faraday Weave"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 300
 identity = "Energy Resist"
 description = "Conductive mesh that bleeds stray charge into the hull.\n\nEnergy Resist reduces energy damage: most Energy-scaling abilities, towers and caster minions."

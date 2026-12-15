@@ -21,6 +21,7 @@ id = "stasis_projector"
 display_name = "Stasis Projector"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter", "Warden")
 cost = 1650
 recipe = ["focus_matrix", "ruby_shard"]
 identity = "Freeze an ally out of danger"

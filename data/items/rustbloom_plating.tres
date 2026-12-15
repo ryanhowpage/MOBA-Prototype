@@ -9,6 +9,7 @@ id = "rustbloom_plating"
 display_name = "Rustbloom Plating"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage")
 cost = 1650
 recipe = ["hull_mesh", "cloth_vest"]
 identity = "Rusts nearby Kinetic Resist"

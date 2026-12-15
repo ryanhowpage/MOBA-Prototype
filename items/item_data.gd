@@ -251,6 +251,10 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 ## The shop's category tab ("attack", "ability", "defense" or "utility").
 ## Empty: Shop.category_of works it out from the item's stats.
 @export var shop_category := ""
+## The class tabs across the top of the shop this item shows under (any of
+## Shop.CLASSES; several is fine). Empty: only under All. Consumables show
+## under every class tab whatever this says. Shop.classes_of reads it.
+@export var shop_classes: PackedStringArray = PackedStringArray()
 
 @export_group("Stats")
 @export var attack_damage := 0.0

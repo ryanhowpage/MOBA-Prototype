@@ -9,6 +9,7 @@ id = "pulsar_focus"
 display_name = "Pulsar Focus"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage")
 cost = 1600
 recipe = ["focus_matrix", "phase_lens"]
 identity = "Spells punch through shields"

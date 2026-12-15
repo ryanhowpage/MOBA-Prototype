@@ -9,6 +9,7 @@ id = "harmonic_conduit"
 display_name = "Harmonic Conduit"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter")
 cost = 1550
 recipe = ["mending_prism", "amplifying_shard", "focus_crystal"]
 identity = "Power up attackers"

@@ -23,6 +23,7 @@ id = "mender_pylon"
 display_name = "Mender Pylon"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter")
 cost = 1600
 recipe = ["focus_matrix", "ruby_shard"]
 identity = "Healing zone"

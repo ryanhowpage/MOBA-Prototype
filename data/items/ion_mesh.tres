@@ -9,6 +9,7 @@ id = "ion_mesh"
 display_name = "Ion Mesh"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 800
 recipe = ["faraday_weave", "ruby_shard"]
 identity = "Energy Resist and health"

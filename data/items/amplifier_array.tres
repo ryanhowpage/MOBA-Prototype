@@ -23,6 +23,7 @@ id = "amplifier_array"
 display_name = "Amplifier Array"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter", "Warden")
 cost = 1500
 recipe = ["focus_matrix", "quick_gloves"]
 identity = "Power up an ally's attacks"

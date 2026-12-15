@@ -9,6 +9,7 @@ id = "fixation_brand"
 display_name = "Fixation Brand"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Fighter")
 cost = 1600
 recipe = ["autoloader", "iron_edge"]
 identity = "Brand a target from the dark"

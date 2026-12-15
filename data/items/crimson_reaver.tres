@@ -9,6 +9,7 @@ id = "crimson_reaver"
 display_name = "Nanite Reaver"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage")
 cost = 1700
 recipe = ["leech_fang", "iron_edge"]
 identity = "Heal big from attacks"

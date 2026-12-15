@@ -9,6 +9,7 @@ id = "void_siphon"
 display_name = "Void Siphon"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Mage")
 cost = 1700
 recipe = ["phase_lens", "drain_filament", "amplifying_shard"]
 identity = "Burst with sustain"

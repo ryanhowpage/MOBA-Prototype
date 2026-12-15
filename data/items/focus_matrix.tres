@@ -9,6 +9,7 @@ id = "focus_matrix"
 display_name = "Focus Matrix"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 800
 recipe = ["amplifying_shard", "focus_crystal"]
 identity = "Energy and ability haste"

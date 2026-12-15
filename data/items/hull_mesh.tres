@@ -9,6 +9,7 @@ id = "hull_mesh"
 display_name = "Hull Mesh"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 800
 recipe = ["cloth_vest", "ruby_shard"]
 identity = "Kinetic Resist and health"

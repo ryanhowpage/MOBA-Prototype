@@ -9,6 +9,7 @@ id = "faraday_shroud"
 display_name = "Faraday Shroud"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 1500
 recipe = ["ion_mesh", "faraday_weave"]
 identity = "Shrug off energy damage"

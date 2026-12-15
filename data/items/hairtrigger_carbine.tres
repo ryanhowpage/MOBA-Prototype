@@ -9,6 +9,7 @@ id = "hairtrigger_carbine"
 display_name = "Hairtrigger Carbine"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1550
 recipe = ["targeting_lens", "quick_gloves", "quick_gloves"]
 identity = "Attack faster, crit often"

@@ -9,6 +9,7 @@ id = "static_primer"
 display_name = "Static Primer"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin")
 cost = 1550
 recipe = ["focus_matrix", "ruby_shard"]
 identity = "Energy attack after each cast"

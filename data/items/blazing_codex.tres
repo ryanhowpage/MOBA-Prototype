@@ -9,6 +9,7 @@ id = "blazing_codex"
 display_name = "Singularity Core"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Warden", "Enchanter")
 cost = 1400
 recipe = ["amplifying_shard", "amplifying_shard"]
 identity = "Make spells hit harder"
