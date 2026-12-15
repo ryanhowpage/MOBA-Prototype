@@ -357,7 +357,9 @@ static func _leap_landed(cref: WeakRef, tref: WeakRef, a: AbilityData) -> void:
 	AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a)
 	if a.silence_duration > 0.0 and t.alive:
 		t.apply_silence(a.silence_duration)
-		t.mark_cc(c, a.silence_duration, false)
+		# A bond (Stowed in the Hold) can lengthen the silence inside hit();
+		# record the silence the target actually has.
+		t.mark_cc(c, maxf(a.silence_duration, t.silence_time), false)
 
 
 # ----------------------------------------------------------------- Breakout

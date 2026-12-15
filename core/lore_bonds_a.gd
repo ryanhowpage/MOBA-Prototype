@@ -212,7 +212,7 @@ func _on_hit(c, target, a: AbilityData) -> void:
 
 static func core_drill_stun(c, target) -> void:
 	var b := _bond("deep_bore", c)
-	if not b.is_empty() and c == b.a and target.alive and target.team != c.team:
+	if not b.is_empty() and c == b.a and target.is_champion and target.alive and target.team != c.team:
 		arm_followup(b, c, b.b, target, "Spanner Swing")
 
 

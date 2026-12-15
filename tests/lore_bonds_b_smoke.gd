@@ -93,6 +93,15 @@ func run_case(id: String) -> bool:
 			check(pair.fires == 1 and is_equal_approx(pair.ready_at, Game.match_time + p.cooldown_s), "rescue respects cooldown")
 		"deep_bore":
 			enemy.armor = 0.0
+			var minion := Minion.new()
+			minion.configure("melee", 1)
+			Game.world.add_child(minion)
+			minion.position = enemy.position + Vector3.BACK * 2.0
+			minion.process_mode = Node.PROCESS_MODE_DISABLED
+			AbilityRunner.hit(a, minion, 1, a.abilities.R)
+			check(pair.fires == 0, "Core Drill on a minion does not arm Deep Bore")
+			minion.position = Vector3.BACK * 500.0
+			minion.queue_free()
 			enemy.cc_immune_time = 1.0
 			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
 			check(pair.fires == 0, "Core Drill must actually stun")
