@@ -160,7 +160,7 @@ func _ready() -> void:
 	reset_episode()
 
 
-func reset_episode() -> void:
+func reset_episode(reverse_matchup := false) -> void:
 	var start := Time.get_ticks_usec()
 	if is_instance_valid(world):
 		world.free()
@@ -168,7 +168,10 @@ func reset_episode() -> void:
 	episode_deaths = 0
 	world = LaneWorld.new()
 	add_child(world)
-	world.start([ROSTER[matchup[0]], ROSTER[matchup[1]]], rng_seed)
+	var roster := [ROSTER[matchup[0]], ROSTER[matchup[1]]]
+	if reverse_matchup:
+		roster.reverse()
+	world.start(roster, rng_seed)
 	print("RL_RESET_MS %.2f" % ((Time.get_ticks_usec() - start) / 1000.0))
 
 
@@ -251,7 +254,7 @@ func _wait_for_action() -> void:
 		match message.get("type"):
 			"reset":
 				rng_seed = int(message.seed)
-				reset_episode()
+				reset_episode(message.get("reverse_matchup", false))
 				Game.vision.rebuild()
 				for i in 2:
 					agents[i].bind_episode(world.bots[i], world.champions[1-i], int(message.rule_team) == i)

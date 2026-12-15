@@ -28,7 +28,7 @@ python tools/rl/export_lane_policy.py .rl-runs/DATE/TIME/latest.zip
 
 Replace DATE/TIME with the UTC directory printed by the trainer. The exporter defaults to data/bot_lane_policy.json. Both the run tree and this output are ignored by Git. Only load trusted checkpoints. TensorBoard reads the run directory.
 
-For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with 20% probability. Active episodes finish with the same opponent. Each worker randomizes the learner seat. Use --matchup payload,rivet (ranged vs melee), rivet,payload or either mirror. Default length is ten game minutes, subject to the lane scene's tower and death limits.
+For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with 20% probability. Active episodes finish with the same opponent. Each worker independently randomizes the learner seat and which Voyager starts on blue at every reset. Both seats observe positions relative to their own side. Use --matchup payload,rivet (ranged vs melee), rivet,payload or either mirror. Default length is ten game minutes, subject to the lane scene's tower and death limits.
 
 Create an empty STOP file inside the run directory to save and exit on the next vector step. Unfinished rollout samples are discarded. Remove STOP and add --resume .rl-runs/DATE/TIME to the same command with the same worker count and matchup. Steps are additional. Optimizer, policy, global count and snapshot pool persist. Episodes restart with fresh seeds.
 
@@ -58,7 +58,7 @@ repeat across strata, so the report keeps each matchup, side and opponent
 separate. Use `--seeds 1 --minutes 0.1` for a short wiring check only.
 
 The output directory receives `eval.json` (actor hash, raw games, terminal
-reasons and summaries) and `eval.md` (tables). The default ten-minute table
+reasons and summaries) and `eval.md` (summary tables and the time and reason each game ended). The default ten-minute table
 excludes games stopped early by tower loss or the death limit. Check the
 games column for coverage and the terminal table for all games, including
 early finishes. CS, earned gold, cumulative XP, kills, deaths and opposing
