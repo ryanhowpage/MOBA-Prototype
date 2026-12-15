@@ -9,6 +9,7 @@ id = "reactive_ablative"
 display_name = "Reactive Ablative"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage", "Warden")
 cost = 1600
 recipe = ["hull_mesh", "faraday_weave"]
 identity = "Punish dives"

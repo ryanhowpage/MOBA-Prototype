@@ -9,6 +9,7 @@ id = "swift_boots"
 display_name = "Mag Boots"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 300
 identity = "Move faster"
 description = "Magnetic soles that grip the relay deck at a run.\n\nYou can carry one pair of boots."

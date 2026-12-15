@@ -9,6 +9,7 @@ id = "zenith_orb"
 display_name = "Zenith Orb"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Enchanter")
 cost = 1550
 recipe = ["overload_coil", "focus_matrix"]
 identity = "Spells crit, cast faster"

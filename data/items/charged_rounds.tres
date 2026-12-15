@@ -9,6 +9,7 @@ id = "charged_rounds"
 display_name = "Charged Rounds"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Marksman")
 cost = 450
 recipe = []
 identity = "Attack speed and on-hit"

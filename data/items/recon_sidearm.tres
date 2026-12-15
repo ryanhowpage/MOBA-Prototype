@@ -9,6 +9,7 @@ id = "recon_sidearm"
 display_name = "Recon Sidearm"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Marksman")
 cost = 450
 recipe = []
 identity = "Attack speed start"

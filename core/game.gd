@@ -488,6 +488,13 @@ func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
 	return inside_bounds(p, radius) if not map_bounds.is_empty() else p
 
 
+## True if a disk of `radius` at `p` is clear of walls, blocks, rocks and
+## towers and inside the map (or the Relay gate arena, if `p` is in it).
+func spot_clear(p: Vector3, radius := 0.0) -> bool:
+	_refresh_walk_circles()
+	return _walk_point_clear(p, radius, true, in_arena(p))
+
+
 func _walk_point_clear(p: Vector3, radius: float, include_towers: bool, arena: bool) -> bool:
 	if not _walk_bounds(p, radius, arena).is_equal_approx(p):
 		return false

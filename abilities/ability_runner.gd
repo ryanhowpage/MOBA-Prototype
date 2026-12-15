@@ -65,7 +65,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	if a != null and target.alive and not target.in_stasis() and not target.can_parry_hit(src) and target.is_proc_target(true):
-		var follow := LoreBondsA.follow_hit(src, target, a)
+		var follow := LoreBondsD.follow_params(src, target, "tied_off", "Sail Shot") if a.display_name == "Sail Shot" else LoreBondsA.follow_hit(src, target, a)
 		if not follow.is_empty():
 			base *= 1.0 + float(follow.bonus_damage_pct) / 100.0
 			if follow.has("extra_silence_s"):
@@ -102,7 +102,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if a != null and a.signal_mark_duration > 0.0 and src != null and target.alive:
 		target.signal_marks[src.get_instance_id()] = Game.match_time + a.signal_mark_duration
 		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
-	apply_on_hit(target, a)
+	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
 		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
@@ -198,13 +198,15 @@ static func pull(caster, target, a: AbilityData) -> void:
 
 
 ## Applies the ability's stun and slow to an enemy it just hit.
-static func apply_on_hit(target, a: AbilityData) -> void:
+static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
 	if a.stun_duration > 0.0:
 		if a.knockup:
 			if target.has_method("apply_knockup") and target.apply_knockup(a.stun_duration):
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
+				if a.display_name == "Anchor Drop":
+					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
 		else:
 			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})

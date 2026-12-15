@@ -9,6 +9,7 @@ id = "charged_edge"
 display_name = "Charged Edge"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Marksman")
 cost = 800
 recipe = ["iron_edge", "sapphire_shard"]
 identity = "Kinetic and mana"

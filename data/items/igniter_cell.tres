@@ -9,6 +9,7 @@ id = "igniter_cell"
 display_name = "Igniter Cell"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Mage", "Tank")
 cost = 450
 recipe = []
 identity = "Abilities burn"

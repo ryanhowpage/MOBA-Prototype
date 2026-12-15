@@ -76,6 +76,32 @@ static func category_of(item: ItemData) -> String:
 	return best
 
 
+# ------------------------------------------------------------ class tabs
+
+## The shop's class tabs across the top, in order (after All). Voyager
+## classes are a shopping aid only: any Voyager can buy any item.
+const CLASSES := ["Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter"]
+
+
+## The class tabs `item` shows under (ItemData.shop_classes, known classes
+## only). Consumables show under every class.
+static func classes_of(item: ItemData) -> Array:
+	if item == null:
+		return []
+	if item.tier == "consumable":
+		return CLASSES.duplicate()
+	var out: Array = []
+	for c in CLASSES:
+		if item.shop_classes.has(c):
+			out.append(c)
+	return out
+
+
+## True if `item` shows under class tab `cls` ("all" matches every item).
+static func in_class(item: ItemData, cls: String) -> bool:
+	return cls == "all" or classes_of(item).has(cls)
+
+
 # ---------------------------------------------------------------- catalog
 
 static func _ensure_loaded() -> void:

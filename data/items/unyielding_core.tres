@@ -9,6 +9,7 @@ id = "unyielding_core"
 display_name = "Unyielding Core"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Tank", "Engage", "Warden")
 cost = 1550
 recipe = ["ion_mesh", "ruby_shard"]
 identity = "Tenacity for the frontline"

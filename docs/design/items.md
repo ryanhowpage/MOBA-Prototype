@@ -4,6 +4,10 @@ _Items, the shop, builds and item icons. Moved out of the top-level README on 20
 
 ## Items
 
+**Full list:** [Item Reference](item-reference.md) has every item and relic on DEV (159 items, 8 relics) with price, recipe, stats and effect, generated from `data/items/` and `data/relics/`. The table below is the hand-kept summary.
+
+**NRG fighter items (DEV, Dec 15).** Three items for fighters who build NRG, pinned to the shop's Ability tab: Galvanic Shard (850; +20 NRG, +175 health), Surge Bracer (1500; +35 NRG, +150 health, +30 Kinetic Resist) and Snare Dynamo (1650; +45 NRG, +250 health, +10 ability haste). Snare Dynamo's Drag Field: your energy damage to an enemy Voyager slows them 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s. `tests/nrg_fighter_items_smoke.tscn` checks them.
+
 Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, colored by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
 Abilities and utility spells have icons too, in `art/abilities/` (`<champion file>_<q|w|e|r|passive>.png`, `spell_<id>.png`), drawn by `tools/ability_icons/` in the same style. Each Voyager's icons glow in that Voyager's color (spells in their own color); the passive has a dotted octagon frame, Q/W/E a plain rim and R a bright rim with white corners. A badge in the corner shows the damage type: an orange star for Kinetic, a violet bolt for Energy, none for shields, heals and buffs. They show on the HUD ability bar and spell boxes (and their tooltips), the Voyager select hover card, the spell picker and the Voyagers screen. `godot --headless --path . res://tests/ability_icons_smoke.tscn` checks every ability and spell has one and the UI shows it. To redraw: `python3 tools/ability_icons/gen.py . /tmp/svg`, then `node tools/ability_icons/render.js /tmp/svg art/abilities`.

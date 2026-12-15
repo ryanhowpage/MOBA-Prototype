@@ -9,6 +9,7 @@ id = "iron_buckler"
 display_name = "Deflector Disc"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Fighter", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 450
 identity = "Survive the early lane"
 description = "A wrist-mounted shield emitter that soaks the first hits of a fight.\n\nStarter for Voyagers who want to soak pressure."

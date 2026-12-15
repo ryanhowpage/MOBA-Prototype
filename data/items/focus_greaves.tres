@@ -9,6 +9,7 @@ id = "focus_greaves"
 display_name = "Vector Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Engage", "Warden", "Enchanter")
 cost = 800
 recipe = ["swift_boots", "focus_crystal"]
 identity = "Fast feet, faster spells"

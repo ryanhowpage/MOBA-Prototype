@@ -9,6 +9,7 @@ id = "drain_filament"
 display_name = "Drain Filament"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Mage")
 cost = 400
 recipe = []
 identity = "Spell drain"

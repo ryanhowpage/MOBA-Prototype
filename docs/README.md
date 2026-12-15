@@ -2,7 +2,7 @@
 
 Every doc in the repository, sorted by type. Docs that belong to one tool,
 the launcher or a server stay next to that code and are linked here.
-Last sorted 2026-12-12.
+Last sorted 2026-12-15. Project files outside the repo follow the same types; the move map is in the project's `docs-sort` folder.
 
 ## Guides (playing and running the game)
 
@@ -18,11 +18,15 @@ Last sorted 2026-12-12.
 | [Gameplay Design Reference](design/gameplay.md) | Latest kit, build and objective changes (Jammers, Hauler, Leviathan, relics) |
 | [Maps And Modes](design/maps-and-modes.md) | Relay Prime (5v5), The Delta (3v3v3), The Spire, 5v5 team systems |
 | [Voyagers And The Match](design/voyagers-and-match.md) | Voyager roster table, units, objectives, match flow |
+| [Voyager Kit Reference](design/kit-reference.md) | Every Voyager on DEV: passive, Q/W/E/R, talents, level 1 stats, in tooltip wording (generated) |
 | [Leveling, Ultimates And Passives](design/leveling.md) | Skill points, rank unlocks, ultimates, passives |
 | [Utility Spells](design/utility-spells.md) | Utility spells and their numbers |
 | [Items](design/items.md) | Items, shop, builds, item icons |
+| [Item Reference](design/item-reference.md) | Every item and relic on DEV: price, recipe, stats, effect (generated) |
 | [Post-Game Stats And MVP](design/post-game-stats.md) | Post-game screen, stats, MVP rules |
 | [Tuning](design/tuning.md) | Where balance numbers live |
+
+The two generated references are rebuilt by `design/src/dump_kits.tscn` and `design/src/build_kit_reference.py` (steps in [Running And Testing](guides/running-and-testing.md)).
 
 ## Lore (Voyagers and setting)
 
@@ -47,26 +51,29 @@ Last sorted 2026-12-12.
 | Doc | What it covers |
 | --- | --- |
 | [Online Play](ops/online-play.md) | Hosting, joining, the dedicated server, lobbies |
+| [Patch Numbers](ops/patch-numbers.md) | Numeric patch labels (0.01, 0.02...) and the promotion bump steps |
 | [Dedicated server](../deploy/server/README.md) | LIVE/DEV/event server setup, deploys, playtest notes |
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
 | [Player accounts](../tools/accounts/README.md) | Discord sign-in account server |
 | [Broadcast tools](../tools/broadcast/README.md) | Stream overlays and standings page |
 | [Design Tools app](../tools/design_app/README.md) | Ryan's Design Tools desktop app (original spec: [SPEC.md](../tools/design_app/SPEC.md)) |
-| [Relay Keeper bot](../tools/relay_bot/README.md) | Discord bot, relay mailbox, status posts |
+| [Relay Keeper bot](../tools/relay_bot/README.md) | Discord bot, relay mailbox, status posts (build updates once a day) |
+| [Bot tuner](../tools/bot_tune.md) | Nightly bot tuning rounds and how to read them |
+| [Learning bots](../tools/rl/README.md) | Learning bots: headless lane self-play training and actor export |
 
 ## Handoffs
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); check the code for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 120 (2026-12-15), so check the code or the Kit and Item References for anything newer |
 
 ## Contributor Rules
 
 | Doc | What it covers |
 | --- | --- |
 | [CLAUDE.md](../CLAUDE.md) | Design rules, layout and conventions every contributor follows |
-| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs |
+| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs (refreshed 2026-12-15) |
 
 ## Archive
 

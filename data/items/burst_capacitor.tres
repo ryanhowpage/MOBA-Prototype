@@ -23,6 +23,7 @@ id = "burst_capacitor"
 display_name = "Burst Capacitor"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Marksman", "Assassin")
 cost = 1550
 recipe = ["autoloader", "leech_fang"]
 identity = "Attack speed on demand"

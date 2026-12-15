@@ -26,6 +26,7 @@ id = "ion_lance"
 display_name = "Ion Lance"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Enchanter")
 cost = 1550
 recipe = ["flux_battery", "amplifying_shard"]
 identity = "Spell power with a ranged bolt"

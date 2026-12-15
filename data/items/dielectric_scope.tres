@@ -9,6 +9,7 @@ id = "dielectric_scope"
 display_name = "Dielectric Scope"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1650
 recipe = ["sight_rail", "faraday_weave"]
 identity = "Crit that grounds energy"

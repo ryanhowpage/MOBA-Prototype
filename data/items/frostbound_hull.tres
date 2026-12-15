@@ -9,6 +9,7 @@ id = "frostbound_hull"
 display_name = "Frostbound Hull"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage")
 cost = 1650
 recipe = ["hull_mesh", "cloth_vest"]
 identity = "Slow attackers down"

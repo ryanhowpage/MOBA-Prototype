@@ -9,6 +9,7 @@ id = "coup_blade"
 display_name = "Coup Blade"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin")
 cost = 1750
 recipe = ["iron_edge", "tungsten_slug"]
 identity = "Finish low targets"

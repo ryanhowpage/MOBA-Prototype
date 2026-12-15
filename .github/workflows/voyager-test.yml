@@ -4,9 +4,14 @@
 # Voyagers can then be played against bots in practice mode while they stay
 # out of DEV and main.
 #
-# Runs on every DEV push (so the test build keeps up with DEV) and by hand
-# (after pushing to a listed Voyager branch):
+# Runs only when a Voyager is ready (Ryan, 2026-12-15: "Voyager test should
+# update every time a voyager is ready to be added"), not on every DEV push:
+# - automatically when .github/voyager-test.cfg changes on DEV (a Voyager
+#   branch added or removed), and
+# - by hand when a listed Voyager branch has a ready update (or DEV has moved
+#   and the test build should pick it up):
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/voyager-test.yml/dispatches -f ref=beta/nebula-touched
+# Each run rebuilds on the current DEV head, so it picks up DEV changes too.
 #
 # test/voyagers is rebuilt from scratch every run (force-pushed), so never
 # commit to it directly: fix the Voyager branch instead. Branches merge in cfg
@@ -22,11 +27,8 @@ name: Voyager Test build
 on:
   push:
     branches: [beta/nebula-touched]
-    paths-ignore:
-      - "docs/**"
-      - "**.md"
-      - "tools/relay_bot/**"
-      - "deploy/**"
+    paths:
+      - ".github/voyager-test.cfg"
   workflow_dispatch:
     inputs:
       force:

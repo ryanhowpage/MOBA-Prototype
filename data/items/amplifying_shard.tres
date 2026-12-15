@@ -9,6 +9,7 @@ id = "amplifying_shard"
 display_name = "Flux Cell"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 400
 identity = "Energy"
 description = "A charged cell that feeds raw power into your abilities."

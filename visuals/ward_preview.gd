@@ -10,6 +10,7 @@ var _champ = null
 var _item: ItemData = null
 var _cam = null
 var _last := Vector2(INF, INF)
+var _last_in := Vector4(INF, INF, INF, INF)
 var _mat: StandardMaterial3D
 
 
@@ -43,7 +44,14 @@ func landing(p: Vector3) -> Vector2:
 func _update() -> void:
 	if _champ == null or not is_instance_valid(_champ) or _cam == null:
 		return
-	var o := landing(_cam.mouse_ground_point())
+	# Same cursor and same Voyager spot: same landing, so skip the search.
+	var m: Vector3 = _cam.mouse_ground_point()
+	var gp: Vector3 = _champ.global_position
+	var key := Vector4(m.x, m.z, gp.x, gp.z)
+	if key.is_equal_approx(_last_in):
+		return
+	_last_in = key
+	var o := landing(m)
 	if o.distance_to(_last) < 0.15:
 		return
 	_last = o

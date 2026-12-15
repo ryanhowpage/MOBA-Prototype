@@ -9,6 +9,7 @@ id = "couriers_halo"
 display_name = "Courier's Halo"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter")
 cost = 1450
 recipe = ["focus_matrix", "trim_fins"]
 identity = "Heals and shields speed allies"

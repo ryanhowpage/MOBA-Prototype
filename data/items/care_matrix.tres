@@ -9,6 +9,7 @@ id = "care_matrix"
 display_name = "Care Matrix"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Warden", "Enchanter")
 cost = 800
 recipe = ["mending_prism", "focus_crystal"]
 identity = "Support mid-step"
