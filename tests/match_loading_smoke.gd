@@ -107,6 +107,16 @@ func _jammer_materials() -> void:
 
 
 func _run() -> void:
+	var previews := Node3D.new()
+	add_child(previews)
+	var seen := {}
+	var geyser: ChampionData = load("res://data/geyser.tres")
+	var sound_files := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	Audio.warm_voyager_sounds("geyser", geyser.abilities, sound_files)
+	_check(Audio._streams.has("champions/geyser_q"), "Geyser cast sound is ready for playback")
+	MatchLoading._warm_voyager(previews, geyser, seen, sound_files)
+	_check(previews.get_child_count() > 0 and seen.has("airborne"), "Geyser builds effects and knock-up visuals in the preview")
+	previews.free()
 	_jammer_materials()
 	await _transitions()
 	_network_catchup()
