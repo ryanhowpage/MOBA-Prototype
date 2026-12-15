@@ -9,6 +9,7 @@ id = "deadeye_scope"
 display_name = "Deadeye Scope"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1750
 recipe = ["trigger_assembly", "tungsten_slug"]
 identity = "Crits finish targets"

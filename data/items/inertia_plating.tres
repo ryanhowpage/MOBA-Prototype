@@ -9,6 +9,7 @@ id = "inertia_plating"
 display_name = "Inertia Plating"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Engage")
 cost = 1600
 recipe = ["hull_mesh", "trim_fins"]
 identity = "Tank speed that builds"

@@ -9,6 +9,7 @@ id = "coolant_loop"
 display_name = "Coolant Loop"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Mage", "Warden", "Enchanter")
 cost = 300
 identity = "Mana regen"
 description = "A closed coolant circuit that keeps your ability systems from overheating.\n\nComponent: builds into Reactor Loop, Thermal Cutter and Coolant Halo."

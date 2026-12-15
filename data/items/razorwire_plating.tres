@@ -9,6 +9,7 @@ id = "razorwire_plating"
 display_name = "Razorwire Plating"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage", "Warden")
 cost = 1500
 recipe = ["hull_mesh", "cloth_vest"]
 identity = "Cut healing of whoever hits you"

@@ -9,6 +9,7 @@ id = "ruby_shard"
 display_name = "Vital Cell"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 400
 identity = "Health"
 description = "A life-support cell that keeps your suit running longer."

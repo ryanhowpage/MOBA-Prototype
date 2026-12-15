@@ -9,6 +9,7 @@ id = "leech_core"
 display_name = "Leech Core"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Mage")
 cost = 1550
 recipe = ["ruby_shard", "drain_filament", "amplifying_shard"]
 identity = "Bruiser energy sustain"

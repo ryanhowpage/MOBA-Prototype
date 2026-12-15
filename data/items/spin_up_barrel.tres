@@ -9,6 +9,7 @@ id = "spin_up_barrel"
 display_name = "Spin-Up Barrel"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1600
 recipe = ["autoloader", "charged_rounds"]
 identity = "Attack speed ramps up"

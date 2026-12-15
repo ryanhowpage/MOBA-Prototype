@@ -9,6 +9,7 @@ id = "plated_greaves"
 display_name = "Armored Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 800
 recipe = ["swift_boots", "cloth_vest"]
 identity = "Fast feet, hard to hurt"

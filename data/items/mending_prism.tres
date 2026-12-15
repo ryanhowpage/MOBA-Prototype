@@ -9,6 +9,7 @@ id = "mending_prism"
 display_name = "Mending Prism"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Warden", "Enchanter")
 cost = 400
 recipe = []
 identity = "Heal and shield power"

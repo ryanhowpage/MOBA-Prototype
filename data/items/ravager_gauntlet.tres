@@ -9,6 +9,7 @@ id = "ravager_gauntlet"
 display_name = "Ravager Gauntlet"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter")
 cost = 1650
 recipe = ["tempo_knife", "drain_filament"]
 identity = "Fighter ability sustain"

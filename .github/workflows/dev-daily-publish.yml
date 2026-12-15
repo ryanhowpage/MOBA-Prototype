@@ -1,0 +1,101 @@
+# Once-a-day DEV update (Ryan, 2026-12-15: "limit the dev builds updates to one
+# per day"). DEV merges no longer redeploy the DEV server or publish the DEV
+# BUILD launcher channel; this workflow does both once a day at 11:00 UTC
+# (6 AM ET), and only when beta/nebula-touched has moved since the last
+# successful run of each one.
+#
+# GitHub runs schedules only from the default branch (main), so this file has
+# to be on main for the daily run; the copy on DEV keeps the two in step. It
+# dispatches the DEV branch's own deploy-beta-server.yml and publish-launcher.yml.
+# The DEV server still installs a new build only between matches.
+#
+# Urgent fix: run this by hand (force=true skips the "already up to date"
+# check), or dispatch either workflow directly:
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/dev-daily-publish.yml/dispatches \
+#     -f ref=main -f 'inputs[force]=true'
+name: Daily DEV update
+
+on:
+  schedule:
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Publish even if DEV has not changed since the last run"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: dev-daily-publish
+  cancel-in-progress: false
+
+env:
+  DEV_BRANCH: beta/nebula-touched
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch the DEV server deploy and DEV launcher publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          head=$(gh api "repos/$repo/branches/$DEV_BRANCH" --jq .commit.sha)
+          echo "DEV head: ${head::7}"
+
+          # Skip a workflow while any run of it is queued or running: a second
+          # dispatch would cancel (launcher) or duplicate (server) it.
+          # Launcher runs on main have their own queue, so only DEV ones count.
+          active() {
+            local n=0 st branch=()
+            [ "$1" = "publish-launcher.yml" ] && branch=(-f branch="$DEV_BRANCH")
+            for st in queued in_progress waiting requested pending; do
+              n=$(( n + $(gh api -X GET "repos/$repo/actions/workflows/$1/runs" \
+                -f status="$st" -f per_page=100 "${branch[@]}" --jq '.workflow_runs | length') ))
+            done
+            echo "$n"
+          }
+
+          # What each one last put out on DEV:
+          # - server: the commit the server-beta release tag points at (set by
+          #   deploy-beta-server.yml whatever ref it was dispatched from);
+          # - launcher: the newest successful DEV run titled "(beta, publish)"
+          #   (dry runs don't count).
+          last_sha() {
+            if [ "$1" = "deploy-beta-server.yml" ]; then
+              gh api "repos/$repo/commits/server-beta" --jq .sha 2>/dev/null || true
+            else
+              gh api -X GET "repos/$repo/actions/workflows/$1/runs" \
+                -f branch="$DEV_BRANCH" -f status=success -f per_page=50 \
+                --jq '[.workflow_runs[] | select(.display_title | test("\\(beta, publish\\)"))][0].head_sha // ""'
+            fi
+          }
+
+          for wf in deploy-beta-server.yml publish-launcher.yml; do
+            running=$(active "$wf")
+            if [ "$running" != "0" ]; then
+              echo "::notice::$wf has $running run(s) queued or running; not dispatching another."
+              continue
+            fi
+            last=$(last_sha "$wf")
+            if [ "$FORCE" != "true" ] && [ "$last" = "$head" ]; then
+              echo "::notice::$wf already ran on ${head::7}; nothing new to publish."
+              continue
+            fi
+            if [ "$wf" = "deploy-beta-server.yml" ]; then
+              gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" \
+                -f ref="$DEV_BRANCH" -f "inputs[ref]=$DEV_BRANCH"
+            else
+              gh api -X POST "repos/$repo/actions/workflows/$wf/dispatches" \
+                -f ref="$DEV_BRANCH" -f "inputs[channel]=beta" -f "inputs[mode]=publish"
+            fi
+            echo "::notice::Dispatched $wf on DEV ${head::7} (last: ${last:0:7})."
+          done

@@ -9,6 +9,7 @@ id = "slipguard_blade"
 display_name = "Slipguard Blade"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Fighter")
 cost = 1650
 recipe = ["tungsten_slug", "iron_edge", "cloth_vest"]
 identity = "Dive through kinetic fire"

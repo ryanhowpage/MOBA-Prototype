@@ -9,6 +9,7 @@ id = "lattice_bastion"
 display_name = "Lattice Bastion"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Warden")
 cost = 1650
 recipe = ["ion_mesh", "cloth_vest"]
 identity = "Team resist aura"

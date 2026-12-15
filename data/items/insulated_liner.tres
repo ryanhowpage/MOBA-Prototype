@@ -9,6 +9,7 @@ id = "insulated_liner"
 display_name = "Insulated Liner"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Tank")
 cost = 450
 recipe = []
 identity = "Start against energy damage"

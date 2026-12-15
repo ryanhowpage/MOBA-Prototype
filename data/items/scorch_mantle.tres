@@ -9,6 +9,7 @@ id = "scorch_mantle"
 display_name = "Scorch Mantle"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Tank", "Mage")
 cost = 1600
 recipe = ["igniter_cell", "ruby_shard"]
 identity = "Battle mage burn aura"

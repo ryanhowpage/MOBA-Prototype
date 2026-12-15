@@ -23,6 +23,7 @@ id = "survey_drone"
 display_name = "Survey Drone"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Warden", "Enchanter")
 cost = 950
 recipe = ["ruby_shard", "focus_crystal"]
 identity = "Scout ahead, find wards"

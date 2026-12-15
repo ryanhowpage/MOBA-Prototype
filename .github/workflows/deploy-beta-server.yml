@@ -4,15 +4,16 @@
 # deploy/server/beta-host.txt, UDP 7778) checks that release every two minutes
 # and installs it. LIVE (release server-main, deploy-server.yml) is separate
 # and is never touched by this workflow.
-# Runs on every push to beta/nebula-touched. Or run by hand, naming the branch or commit to build:
+# Runs once a day from dev-daily-publish.yml (11:00 UTC, only if DEV moved;
+# Ryan 2026-12-15: one DEV update per day), not on every DEV push. Or run by
+# hand for an urgent fix, naming the branch or commit to build (or run
+# dev-daily-publish.yml with force=true, which does this and the launcher):
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/deploy-beta-server.yml/dispatches \
-#     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
+#     -f ref=beta/nebula-touched -f 'inputs[ref]=beta/nebula-touched'
 name: Deploy DEV server
 
 on:
-  # Every merge to DEV deploys automatically; the queue below keeps deploys in order.
-  push:
-    branches: [beta/nebula-touched]
+  # No push trigger: dev-daily-publish.yml dispatches this once a day.
   workflow_dispatch:
     inputs:
       ref:

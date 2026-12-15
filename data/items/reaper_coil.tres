@@ -9,6 +9,7 @@ id = "reaper_coil"
 display_name = "Reaper Coil"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin")
 cost = 1700
 recipe = ["tempo_knife", "iron_edge"]
 identity = "Resets on takedowns"

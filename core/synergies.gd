@@ -72,6 +72,7 @@ func _ready() -> void:
 	add_child(preload("res://core/lore_bonds_a.gd").new())
 	add_child(LoreBondsC.new())
 	add_child(LoreBondsV.new())
+	add_child(LoreBondsD.new())
 	rebuild()
 
 

@@ -1467,6 +1467,11 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 
 
 func _on_effects(effects: Array) -> void:
+	if FrameLog.active:
+		for fx in effects:
+			# Server events ("ev") are noted with their names after decoding.
+			if fx is Dictionary and fx.get("k", "") != "ev":
+				FrameLog.note("effect " + str(fx.get("k", "")))
 	for fx in effects:
 		match fx.k:
 			"launchpad":
@@ -1780,6 +1785,8 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if FrameLog.active:
+					FrameLog.note_event(ev)
 				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
 					continue # The player draws these from authoritative private snapshots.
 				if ev.get("e") == "calldown_walker_drop":
