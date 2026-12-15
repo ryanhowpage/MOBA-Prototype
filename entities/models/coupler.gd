@@ -146,11 +146,7 @@ func _pose(delta: float) -> void:
 	_r_t += delta
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Heavy plodding gait: the body drops and rocks on every step.
-	hips.position.y -= 0.04 * absf(gait_wave()) * run
-	torso.rotation.z += 0.05 * gait_wave() * run
-	arm_l.rotation = Vector3(-0.15 - gait_wave() * 0.22 * run, 0.0, 0.16)
-	arm_r.rotation = Vector3(-0.15 + gait_wave() * 0.22 * run, 0.0, -0.16)
+	_engine_motion(run, still)
 	var glow := 1.6
 	var jaw := 0.25
 	var buffer := 0.0
@@ -167,6 +163,12 @@ func _pose(delta: float) -> void:
 		_arm(arm_r, Vector3(-1.2, 0.0, -0.05), slam)
 		torso.rotation.x += 0.18 * slam
 		torso.rotation.y -= 0.2 * slam
+		# The whole frame drops into the blow: knees brace, head down.
+		hips.position.y -= 0.09 * slam
+		leg_l.rotation.x -= 0.4 * slam
+		leg_r.rotation.x += 0.3 * slam
+		head.rotation.x += 0.3 * slam
+		_arm(arm_l, Vector3(0.5, 0.0, 0.5), slam)
 		jaw = lerpf(jaw, 0.0, slam)
 		glow += 2.2 * slam
 	# Runaway Train: drops into a charge over the 1 s drive, then straightens.
@@ -200,6 +202,58 @@ func _pose(delta: float) -> void:
 	_glow_mat.emission_energy_multiplier = glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.08
+
+
+## His own body motion over the shared walk and idle. Walking: a freight
+## engine under load, leaning hard into the pull with a rigid frame (no
+## shoulder twist), the body chugging down twice a step and both arms
+## turning like drive rods. Idle: the engine ticks over, a fast chug through
+## the frame with the arms pumping like pistons and the head turning slowly.
+func _engine_motion(run: float, still: float) -> void:
+	if dying:
+		return
+	var ph := gait_phase
+	hips.position.y -= 0.05 * absf(sin(2.0 * ph)) * run
+	hips.rotation.z += 0.06 * sin(ph) * run
+	torso.rotation.y *= 1.0 - run
+	torso.rotation.x += 0.26 * run
+	torso.rotation.z += 0.1 * sin(2.0 * ph) * run
+	leg_l.rotation.z += 0.06 * run
+	leg_r.rotation.z -= 0.06 * run
+	head.rotation.x -= 0.2 * run
+	arm_l.rotation = Vector3(-0.35 - 0.5 * sin(ph) * run, 0.0, 0.2 + 0.3 * cos(ph) * run)
+	arm_r.rotation = Vector3(-0.35 + 0.5 * sin(ph) * run, 0.0, -0.2 + 0.3 * cos(ph) * run)
+	var chug := sin(time * 13.0)
+	var piston := sin(time * 3.2)
+	hips.position.y += 0.014 * chug * still
+	torso.rotation.x += 0.05 * sin(time * 6.5) * still
+	torso.rotation.y += 0.07 * piston * still
+	arm_l.rotation.x += 0.2 * piston * still
+	arm_r.rotation.x -= 0.2 * piston * still
+	head.rotation.y += 0.3 * sin(time * 0.5) * still
+	leg_l.rotation.z += 0.03 * chug * still
+	leg_r.rotation.z -= 0.03 * chug * still
+
+
+## Death: derailed. He lurches forward against his brakes, the frame
+## shudders, then he goes over sideways stiff as a tipped car.
+func _death_pose(d: float) -> void:
+	var a := ease01(d / 0.25)
+	var b := ease01((d - 0.25) / 0.45)
+	var land := sin(PI * clampf((d - 0.7) / 0.2, 0.0, 1.0)) * 0.08
+	var shake := sin(d * 60.0) * 0.06 * (1.0 - b) * a
+	hips.position.y -= 0.12 * a
+	torso.rotation.x = 0.55 * a - 0.25 * b
+	torso.rotation.z = shake
+	head.rotation.x = 0.35 * a
+	_arm(arm_l, Vector3(-1.3, 0.0, 0.3), a)
+	_arm(arm_r, Vector3(-1.3, 0.0, 0.15), a)
+	leg_l.rotation.x = 0.35 * a
+	leg_r.rotation.x = -0.3 * a
+	rotation.x = 0.25 * a * (1.0 - b)
+	rotation.z = 1.5 * b - land
+	# He is broad: lift by about half his width so he lands on his side, not through the deck.
+	position.y = 0.32 * b
 
 
 ## The ability poses, over the walk and idle. Returns (extra glow, jaw
