@@ -26,13 +26,13 @@ func _hit(c, target, a: AbilityData) -> void:
 	if not target.is_champion or target.team == c.team:
 		return
 	var b := LoreBondsA._bond("stowed_in_the_hold", c)
-	if not b.is_empty() and c == b.a:
+	if not b.is_empty() and c == b.a and b.b.alive:
 		LoreBondsA.arm_followup(b, c, b.b, target, "Jump Ship")
 
 
 static func core_drill_stun(c, target) -> void:
 	var b := LoreBondsA._bond("deep_bore", c)
-	if not b.is_empty() and c == b.a and target.is_champion and target.alive and target.team != c.team:
+	if not b.is_empty() and c == b.a and b.b.alive and target.is_champion and target.alive and target.team != c.team:
 		LoreBondsA.arm_followup(b, c, b.b, target, "Spanner Swing")
 
 

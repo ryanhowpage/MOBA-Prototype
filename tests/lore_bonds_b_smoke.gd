@@ -125,6 +125,11 @@ func run_case(id: String) -> bool:
 			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
 			Game.match_time += p.window_s
 			check(LoreBondsA.follow_hit(b, enemy, b.abilities.Q).is_empty(), "Deep Bore expires at its window")
+			b.die(null)
+			Game.match_time = pair.ready_at
+			var fires_before: int = pair.fires
+			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
+			check(pair.fires == fires_before and pair.ready_at == Game.match_time and not syn.has_mark(b, "armed:Spanner Swing:deep_bore"), "dead partner gets no arm, callout or cooldown")
 		"doors_shut":
 			b.cooldowns.W = 10.0
 			b.position.x = p.range_m + 1.0
