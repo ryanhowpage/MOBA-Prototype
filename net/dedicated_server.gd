@@ -3293,6 +3293,9 @@ func _ground_effect(n) -> Dictionary:
 		fx = {"k": "pick", "id": n.pid, "kind": n.kind, "team": team, "x": pos.x, "z": pos.z,
 			"delay": maxf(0.0, n.delay - n._time), "dur": n.time_left(), "r": n.pickup_radius,
 			"pw": n.power, "st": n.fx_style, "src": _id_of(n.dropper)}
+		if not n.is_landed() and is_instance_valid(n.homing_target) and is_instance_valid(n.homing_tag):
+			fx["fol"] = _id_of(n.homing_target)
+			fx["homing_left"] = n.homing_tag.time_left()
 	elif n is AllyStorm:
 		# Gyre's storms follow their target on the client.
 		team = n.team

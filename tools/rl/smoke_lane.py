@@ -26,8 +26,22 @@ def main():
         fixture = Path(tmp) / "fixture.json"
         env = LaneEnv(args.godot, args.port, "payload,rivet", 0.5, tmp, 1, 1)
         try:
-            obs, _ = env.reset(seed=17)
-            assert env.opponent is None and obs.shape == (71,) and env.action_space.n == 10
+            assignments = set()
+            for seed in range(16):
+                obs, info = env.reset(seed=seed)
+                seat = info["learner_side"]
+                swapped = info["reverse_matchup"]
+                assert info["opponent_side"] == 1 - seat
+                own_range = obs[env.schema["obs_names"].index("own_range")]
+                rival_range = env.other_obs[env.schema["obs_names"].index("own_range")]
+                # Payload is ranged and Rivet is melee. Observe the actual assignment.
+                assert bool(own_range > rival_range) == (seat == int(swapped))
+                assignments.add((seat, swapped))
+                if len(assignments) == 4:
+                    break
+            assert len(assignments) == 4
+            obs, info = env.reset(seed=17)
+            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (71,) and env.action_space.n == 10
             if args.checkpoint:
                 model = PPO.load(args.checkpoint, device="cpu")
                 assert model.lane_schema == env.schema
@@ -47,14 +61,19 @@ def main():
                 else:
                     raise AssertionError("Missing episode boundary")
                 if episode == 0:
-                    obs, _ = env.reset(seed=42)
-                    assert env.opponent is not None
+                    obs, info = env.reset(seed=42)
+                    assert info["learner_side"] == 0 and env.opponent is not None
             with torch.no_grad():
                 p = model.policy.get_distribution(torch.tensor(obs[None])).distribution.probs[0].numpy()
             np.testing.assert_allclose(p, probabilities(policy, obs), atol=1e-5)
             fixture.write_text(json.dumps({"obs": obs.tolist(), "probs": p.tolist()}), encoding="utf8")
         finally:
             env.close()
+        mirror = subprocess.run([args.godot, "--headless", "--path", str(ROOT),
+                                 "res://tests/rl_lane_mirror_smoke.tscn"],
+                                capture_output=True, timeout=45, text=True, errors="replace")
+        print(mirror.stdout, mirror.stderr)
+        assert mirror.returncode == 0 and "RL_MIRROR " in mirror.stdout and "SCRIPT ERROR" not in mirror.stderr
         result = subprocess.run([args.godot, "--headless", "--path", str(ROOT),
                                  "res://tests/rl_policy_parity.tscn", "--", str(path), str(fixture)],
                                 capture_output=True, timeout=45, text=True, errors="replace")

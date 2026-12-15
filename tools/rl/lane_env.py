@@ -50,8 +50,9 @@ class LaneBridge(GodotEnv):
             raise ValueError("Invalid lane response length")
         return receive(size).decode()
 
-    def begin(self, seed, rule_team):
-        self._send_as_json({"type": "reset", "seed": seed, "rule_team": rule_team})
+    def begin(self, seed, rule_team, reverse_matchup=False):
+        self._send_as_json({"type": "reset", "seed": seed, "rule_team": rule_team,
+                            "reverse_matchup": reverse_matchup})
         reply = self._get_json_dict()
         if reply["type"] != "reset":
             raise RuntimeError("Expected lane reset")
@@ -110,8 +111,13 @@ class LaneEnv(gym.Env):
                 except FileNotFoundError:
                     # A concurrent publication may retire the oldest snapshot.
                     self.opponent = json.loads(pool[-1].read_text(encoding="utf8"))
+        # Assign the Voyager pair independently of the learner's seat. Even a
+        # fixed two-Voyager training matchup now exercises all four assignments.
+        reverse_matchup = bool(self.np_random.integers(2))
+        opponent_side = 1 - self.side
         response = self.bridge.begin(int(self.np_random.integers(2**31)),
-                                     1 - self.side if self.opponent is None else -1)
+                                     opponent_side if self.opponent is None else -1,
+                                     reverse_matchup=reverse_matchup)
         self.schema = {k: response[k] for k in ("actions", "obs_names")}
         if self.opponent is not None:
             if any(self.opponent[k] != v for k, v in self.schema.items()):
@@ -119,7 +125,8 @@ class LaneEnv(gym.Env):
             for layer in self.opponent["layers"]:
                 for key in ("w", "b"):
                     layer[key] = np.asarray(layer[key])
-        return self._observe(response["obs"]), {}
+        info = {"learner_side": self.side, "opponent_side": opponent_side, "reverse_matchup": reverse_matchup}
+        return self._observe(response["obs"]), info
 
     def _observe(self, rows):
         self.other_obs = rows[1 - self.side]["obs"]

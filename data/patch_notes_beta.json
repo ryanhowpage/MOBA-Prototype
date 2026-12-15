@@ -2,6 +2,11 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
+			"New: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s.",
+			"New: Escort Chain (Keel and Coupler). When Keel stuns an enemy Voyager with Anchor Drop, Coupler's Hitch Chain refreshes. A link it makes on that enemy within 3 s lasts 1 s longer. Cooldown 20 s.",
+			"New: Sleeper's Spring (Rime and Geyser). A Thin Crust crack erupting inside Rime's Cryo Field deals 25% bonus damage and slows enemies by 15% for 2 s. Cooldown 8 s.",
+			"New: The Thaw (Geyser and Flashpoint). A takedown against the rival grants 40 bonus gold and 20 ability haste for 30 s.",
+			"Bot training: lane self-play now trains bots on both sides of the map.",
 			"New: The match loading screen shows every Voyager, their loadout and each player's progress.",
 			"New Voyager: Geyser, The Ice Moon (Engage, Drifter). Cracks the ground and knocks up groups with delayed steam eruptions: Crackline erupts along a line, Steam Mantle shields him and scalds nearby enemies, Blowhole leaps into a group, and Cryovolcano erupts in three rings. Thin Crust caps how long one target can be knocked up.",
 			"New Voyager: Coupler, The Freight Link (Engage, Halcyon). Chains enemies together so crowd control on one spreads to the others (Slack), then hauls them off: Hitch Chain links nearby enemies, Buffer shields him for each linked enemy in reach, Drawbar pulls linked partners, and Runaway Train drags a chain of Voyagers behind him.",
@@ -13,11 +18,15 @@
 			"All three new items sit in the shop's Ability tab.",
 			"Geyser, Coupler and Hawser each move their own way: Hawser walks with a dock rigger's rolling gait and is reeled off her feet when she dies, Coupler leans into every step like a loaded engine and derails sideways, and Geyser skitters like a crab, builds up and vents pressure while idle and sinks into the crust when he dies. Their attacks use the whole body too.",
 			"New ability icons for Hawser (Whipcrack, Snag, Belay), Coupler (Buffer, Drawbar) and Geyser (Thin Crust, Crackline, Steam Mantle, Cryovolcano), so none of them looks like another Voyager's.",
-			"Geyser, Coupler and Hawser have bot support, their own models, portraits, ability icons, sounds and effects, and work online. Their pair bonds come later.",
+			"Geyser, Coupler and Hawser have bot support, their own models, portraits, ability icons, sounds and effects, and work online.",
 			"Shop: class tabs under the search bar (All, Fighter, Assassin, Marksman, Mage, Tank, Engage, Warden, Enchanter) show the items made for that class, and an item can be under several. The left rail now filters by stat (KIN, NRG, Attack Speed, Crit, Pen, Health, K.Res, E.Res, Haste, Mana, Sustain, Heal & Shield, Move Speed, Tenacity, Active, Boots) and combines with the class tab; it replaces the rows of stat chips. Each tab still lists components, then advanced, then completed items. Any Voyager can still buy any item.",
 			"Wards over walls: a ward or sweep aimed into or past a wall or jungle block now lands on the far side when that is closer to where you clicked (up to 2 m past its normal range), instead of snapping back to your side. Works for every ward, trinket and Null Buoy, online too.",
 			"The DEV client now logs slow frames to help track down short freezes: every frame over 50 ms, with what the game was doing at that moment, plus a once-a-minute FPS summary, in the frame_logs folder of the game's settings folder. Settings > Video > Log Slow Frames turns it off. LIVE has it off.",
-			"Network protocol 120: update the game and the server together."
+			"Capcom: Manifest now drops an extra crate of the next type with every spell Capcom casts, on the nearest ally within 7 m (or at Capcom's feet).",
+			"Capcom: new E, Homing Beacon, replaces Ground Track. Tag an ally (or Capcom) within 9 m for 4 s, and every crate Capcom drops lands on them and opens at once.",
+			"Capcom: Resupply also gives every ally within 7 m 25% of each crate's heal, shield and speed the moment the crates land.",
+			"Capcom: new level 20 talents Long Beacon (Homing Beacon lasts 2 s longer) and Strong Signal (crates Homing Beacon delivers are 20% stronger) replace Far Scan and Team Uplink.",
+			"Network protocol 121: update the game and the server together."
 		]},
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
 			"Patches are now numbered with numbers only: LIVE is Patch 0.15, and DEV builds count toward the next one (0.16.1, 0.16.2, ...). The menu, Patch Notes screen and launcher show the number, and LIVE patch notes title each day with its patch.",
