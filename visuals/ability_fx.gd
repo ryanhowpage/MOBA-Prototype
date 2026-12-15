@@ -513,6 +513,10 @@ static func passive(ev: Dictionary) -> void:
 			return
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
+	if SapperFx.is_world_passive(ev):
+		if SapperFx.viewer_sees(ev):
+			SapperFx.on_passive(ev, u)
+		return
 	if not _ok(u):
 		return
 	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.

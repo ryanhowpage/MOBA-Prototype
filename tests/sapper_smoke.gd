@@ -367,3 +367,12 @@ func test_charge_effects() -> void:
 	c.sapper.attack(c, u)
 	check(c.sapper.hammer_left > 0 and c.sapper.attack_count == 0, "a killing basic attack preserves Breaching Hammer")
 	u.alive = true
+	# Renderer: target and ground events draw with Sapper unknown on this client.
+	var blind := {"e": "passive", "st": "passive:sapper", "pe": "mat_blow", "unit": null, "px": 1.0, "pz": 2.0, "sx": 1.0, "sz": 1.0, "x": 1.0, "z": 2.0}
+	check(SapperFx.is_world_passive(blind) and SapperFx.viewer_sees(blind), "ground blasts are world events shown with Sapper unseen")
+	AbilityFx.passive(blind)
+	blind.pe = "demo_drop"
+	blind.tgt = u
+	blind.dur = 1.0
+	AbilityFx.passive(blind)
+	check(not SapperFx.is_world_passive({"st": "passive:sapper", "pe": "hammer_ready"}), "Breaching Hammer's glow stays on Sapper")
