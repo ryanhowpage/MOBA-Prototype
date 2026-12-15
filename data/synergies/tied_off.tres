@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/hawser.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/vela.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "tied_off"
+display_name = "Tied Off"
+description = "The rigger who ties off the sailmaker's lines. When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "setup"
+faction = "Halcyon"
+params = {"window_s": 4.0, "bonus_damage_pct": 40.0, "cooldown_s": 10.0}

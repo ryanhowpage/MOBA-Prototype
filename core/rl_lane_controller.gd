@@ -77,7 +77,28 @@ func _nearer(a: Unit, b: Unit) -> bool:
 	var p := actor.global_position
 	var da := p.distance_squared_to(a.global_position)
 	var db := p.distance_squared_to(b.global_position)
-	return da < db if da != db else a.get_meta("net_id") < b.get_meta("net_id")
+	if da != db:
+		return da < db
+	# Resolve equidistant units in the same local order on both sides.
+	var a_pos := _seat_offset(a)
+	var b_pos := _seat_offset(b)
+	if a_pos != b_pos:
+		return a_pos < b_pos
+	if a.hp != b.hp:
+		return a.hp < b.hp
+	if a.max_hp != b.max_hp:
+		return a.max_hp < b.max_hp
+	if a is Minion and b is Minion and _killable(a) != _killable(b):
+		return _killable(a)
+	if a is Tower and b is Tower and (a.attack_target == actor) != (b.attack_target == actor):
+		return a.attack_target == actor
+	return a.get_meta("net_id") < b.get_meta("net_id")
+
+
+func _seat_offset(u: Unit) -> Vector2:
+	var d := u.global_position - actor.global_position
+	var offset := Vector2(d.x, d.z) / 20.0
+	return -offset if actor.team == Game.TEAM_RED else offset
 
 
 func get_obs() -> Dictionary:
@@ -85,6 +106,7 @@ func get_obs() -> Dictionary:
 	var fronts := {}
 	DecisionFeatures.collect(visible, fronts)
 	var units: Array = visible[actor.team]
+	# The shared features are scalars. Wave progress already uses each team's lane origin.
 	var values := DecisionFeatures.build(actor, units, fronts[actor.team], {}, false)
 	for key in ["Q", "W", "E", "R"]:
 		var ability: AbilityData = actor.abilities.get(key)
@@ -104,12 +126,12 @@ func get_obs() -> Dictionary:
 		wave.sort_custom(_nearer)
 		for i in 4:
 			var m: Minion = wave[i] if i < wave.size() else null
-			var d := (m.global_position - actor.global_position) / 20.0 if m != null else Vector3.ZERO
-			values.append_array(PackedFloat32Array([d.x, d.z, m.hp / maxf(m.max_hp, 1) if m != null else -1.0]))
+			var d := _seat_offset(m) if m != null else Vector2.ZERO
+			values.append_array(PackedFloat32Array([d.x, d.y, m.hp / maxf(m.max_hp, 1) if m != null else -1.0]))
 			if side == 0:
 				values.append(int(m != null and _killable(m)))
-	var offset := (tower.global_position - actor.global_position) / 20.0 if tower != null else Vector3.ZERO
-	values.append_array(PackedFloat32Array([offset.x, offset.z, int(tower != null and tower.attack_target == actor)]))
+	var offset := _seat_offset(tower) if tower != null else Vector2.ZERO
+	values.append_array(PackedFloat32Array([offset.x, offset.y, int(tower != null and tower.attack_target == actor)]))
 	assert(values.size() == OBS_NAMES.size())
 	return {"obs": Array(values)}
 

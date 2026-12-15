@@ -8,7 +8,7 @@ const IDS := [
 	"sun_and_eclipse", "model_and_clock", "broken_time", "elders_favorite",
 	"matched_heat", "always_racing", "forge_and_reactor", "mirror_wall",
 	"polished_plates", "lit_route", "reading_the_light", "marching_beat",
-	"lost_light",
+	"lost_light", "tied_off",
 ]
 
 var failures := 0
@@ -87,6 +87,21 @@ func _case_trust_your_gut() -> bool:
 	return cue_ok and wrong.is_empty() and is_equal_approx(foe.silence_time, b.abilities.W.silence_duration + 0.5) and LoreBondsA.follow_hit(b, foe, b.abilities.W).is_empty()
 
 
+func _case_tied_off() -> bool:
+	var other := champ(foe.data, 1, 9)
+	var hp := foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var normal := hp - foe.hp
+	AbilityRunner.hit(a, foe, 1.0, a.abilities.W)
+	AbilityRunner.hit(b, other, 40.0, b.abilities.Q)
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var boosted := hp - foe.hp
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	return is_equal_approx(boosted, normal * 1.4) and is_equal_approx(hp - foe.hp, normal)
+
+
 func _case_fetch() -> bool:
 	b.level = 4
 	b.position.x = 15
@@ -117,9 +132,13 @@ func _case_beacon_and_camp() -> bool:
 
 
 func _case_remote_drive() -> bool:
-	AbilityRunner.execute(a, a.abilities.Q, b.position)
+	AbilityRunner.execute(a, a.abilities.E, b.position)
+	AbilityRunner.execute(a, a.abilities.Q, a.position + Vector3.LEFT * 5)
 	var crate: Pickup = get_children().back()
-	crate._land()
+	b.position += Vector3.RIGHT
+	crate._process(crate.delay)
+	if not crate._taken or crate.global_position != b.position:
+		return false
 	var reach: float = b.abilities.Q.cast_range + 3.0
 	AbilityRunner.execute(b, b.abilities.Q, b.position + Vector3.RIGHT * 30)
 	b.apply_stun(1.0)

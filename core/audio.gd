@@ -147,7 +147,7 @@ const SPELL_SOUNDS := {
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
 	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
-	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",

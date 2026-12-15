@@ -484,6 +484,7 @@ var _model_was_dashing := false
 ## Capcom's Manifest: which crate type Drop Crate calls next (0 heal, 1
 ## shield, 2 speed; index into Pickup.KINDS).
 var supply_next := 0
+var supply_beacon: Construct
 ## Accretor's Accrete: seconds until the next piece of debris can drop.
 var _debris_ready_at := 0.0
 ## Q.U.I.N.N.'s Treads: 0..1, how much of the moving armor is up right now.
@@ -2168,6 +2169,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	Unit.pending_source = a
 	for c in stance_casts(fed):
 		AbilityRunner.execute(self, c, target_point)
+	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
+		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
 	Unit.pending_source = was_source
 	if a.swaps_stance:
 		swap_stance()
