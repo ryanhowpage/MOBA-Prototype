@@ -45,20 +45,20 @@ func _ready() -> void:
 	k.attack_landed(c, foe)
 	k.gain(c, "attack_other")
 	k.gain(c, "ability_other")
-	check(c.mana == 13, "Voyager attack, other attack and other ability grant 6, 3 and 4")
+	check(c.mana == 20, "Voyager attack, other attack and other ability grant 9, 5 and 6")
 	k.combat(c, foe)
 	k.tick(c, 1)
-	check(c.mana == 13, "Voyager combat postpones drain")
+	check(c.mana == 20, "Voyager combat postpones drain")
 	Game.match_time += 9
 	k.tick(c, 1)
-	check(c.mana == 8, "bar drains five per second after eight seconds")
+	check(c.mana == 15, "bar drains five per second after eight seconds")
 	c.talent_picks[15] = 0
 	k.gain(c, "ability_voyager")
-	check(c.mana == 23, "Hungry increases a 12-bar hit to 15")
+	check(is_equal_approx(c.mana, 37.5), "Hungry increases an 18-bar hit to 22.5")
 	c.talent_picks.clear()
 	k.bar = 0
 	shoot(c.abilities.Q, foe.position)
-	check(c.mana == 12 and StackMarks.count(c, foe) == 1 and k.stuck == foe, "Q hits and sticks to the first Voyager")
+	check(c.mana == 18 and StackMarks.count(c, foe) == 1 and k.stuck == foe, "Q hits and sticks to the first Voyager")
 	check(c.cast("Q", foe.position), "Q recasts during the stick window")
 	c._tick_dash(1)
 	check(StackMarks.count(c, foe) == 2, "reaching an impaled Voyager applies a second mark")
@@ -88,10 +88,10 @@ func _ready() -> void:
 	k.cast(c, c.abilities.E, foe.position)
 	c._tick_dash(1)
 	c._tick_dash(1)
-	check(is_equal_approx(c.position.x, 7) and k.bar == 12 and StackMarks.count(c, second) == 1, "Fin Hop bounces once and grants bar only once")
+	check(is_equal_approx(c.position.x, 7) and k.bar == 18 and StackMarks.count(c, second) == 1, "Fin Hop bounces once and grants bar only once")
 	c.position = Vector3.ZERO
 	shoot(c.abilities.R, foe.position)
-	check(k.bar == 52 and foe.is_revealed_to(c.team) and StackMarks.count(c, foe) == 3, "Blood Trail grants 40 bar, reveals, and applies three marks")
+	check(k.bar == 58 and foe.is_revealed_to(c.team) and StackMarks.count(c, foe) == 3, "Blood Trail grants 40 bar, reveals, and applies three marks")
 	c.move_target = foe.position
 	check(k.move_mult(c) >= 1.3, "Blood Trail speeds movement toward its target")
 	k.bar = 99
