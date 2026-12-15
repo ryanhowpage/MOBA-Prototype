@@ -1733,16 +1733,54 @@ func order_use_consumable(item_id: String) -> bool:
 	return ok
 
 
+## Wards stand this far clear of walls and rocks.
+const WARD_RADIUS := 0.3
+## How far past a ward's place_range it may carry to clear a wall it was
+## aimed over (League-style wards over walls).
+const WARD_WALL_REACH := 2.0
+
+
 ## Places a ward at `p` (pulled in to the item's place_range) using one charge
 ## of the ward-slot item. Placing more than its max_active removes the oldest.
 func ward_landing(p: Vector3, it: ItemData) -> Vector3:
-	var dest: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
+	var aim: Vector3 = Game.clamp_near(global_position, Vector3(p.x, 0.0, p.z))
 	var reach: float = it.param("place_range", 6.0)
 	var here := Vector3(global_position.x, 0.0, global_position.z)
+	var dest := aim
 	if Game.flat_dist(here, dest) > reach:
 		dest = here + (dest - here).normalized() * reach
+	if Game.spot_clear(dest, WARD_RADIUS):
+		return dest
 	# Never inside a solid block, wall or rock, where it would see nothing.
-	return Game.push_out_of_rocks(dest, 0.3, here)
+	# Like League, a ward aimed into or over a wall may land on either side:
+	# the nearest open edge, or the far side along the aim line (up to
+	# WARD_WALL_REACH past place_range), whichever is closer to the click.
+	# Candidates, all within place_range + WARD_WALL_REACH: the caster's
+	# side, the nearest open edge (if not too far: deep in a wide block it
+	# can be the far edge, well out of range), and the far side.
+	var best := Game.push_out_of_rocks(dest, WARD_RADIUS, here)
+	var cap := reach + WARD_WALL_REACH
+	for c in [Game.push_out_of_rocks(dest, WARD_RADIUS), _ward_far_side(here, dest, cap)]:
+		if c is Vector3 and Game.flat_dist(here, c) <= cap + 0.01 and Game.flat_dist(c, aim) < Game.flat_dist(best, aim):
+			best = c
+	return best
+
+
+## The first open spot past whatever wall or rock holds `dest`, walking on
+## along the line from `here`, no farther than `max_reach` from `here`; null
+## if there is none.
+func _ward_far_side(here: Vector3, dest: Vector3, max_reach: float):
+	var dir := dest - here
+	if dir.length() < 0.001:
+		return null
+	dir = dir.normalized()
+	var step := 0.1
+	var q := dest
+	while Game.flat_dist(here, q + dir * step) <= max_reach:
+		q += dir * step
+		if Game.spot_clear(q, WARD_RADIUS):
+			return q
+	return null
 
 
 func order_place_ward(p: Vector3) -> bool:

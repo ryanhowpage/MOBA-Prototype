@@ -9,6 +9,7 @@ id = "trigger_assembly"
 display_name = "Trigger Assembly"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Marksman")
 cost = 800
 recipe = ["targeting_lens", "iron_edge"]
 identity = "Crit and Kinetic"

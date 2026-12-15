@@ -9,6 +9,7 @@ id = "cycle_edge"
 display_name = "Cycle Edge"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 1350
 recipe = ["tempo_knife", "focus_crystal"]
 identity = "Hit hard, cast often"

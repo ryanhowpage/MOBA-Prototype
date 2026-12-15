@@ -9,6 +9,7 @@ id = "flux_battery"
 display_name = "Flux Battery"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Assassin", "Mage", "Tank", "Warden", "Enchanter")
 cost = 850
 recipe = ["amplifying_shard", "sapphire_shard"]
 identity = "Energy and mana"

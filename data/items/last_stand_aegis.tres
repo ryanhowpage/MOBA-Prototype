@@ -9,6 +9,7 @@ id = "last_stand_aegis"
 display_name = "Failsafe Barrier"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 1450
 recipe = ["hull_mesh", "ruby_shard"]
 identity = "Shield when nearly dead"

@@ -9,6 +9,7 @@ id = "quick_gloves"
 display_name = "Servo Gloves"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Warden", "Enchanter")
 cost = 300
 identity = "Attack speed"
 description = "Powered gloves that cycle a weapon faster than hands can."

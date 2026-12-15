@@ -9,6 +9,7 @@ id = "umbral_lens"
 display_name = "Umbral Lens"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Mage")
 cost = 1650
 recipe = ["focus_matrix", "amplifying_shard"]
 identity = "Strike from the dark with spells"

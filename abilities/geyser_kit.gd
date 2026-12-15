@@ -151,8 +151,14 @@ func resolve(c, event: Dictionary) -> void:
 		"crust":
 			var p = c.data.passive
 			fx(c, "erupt", pos, {"r": p.crust_radius})
+			var spring := LoreBondsD.eruption(c, pos)
+			var amount: float = p.crust_damage + p.crust_damage_per_level * c.level + p.crust_bonus_hp * c.bonus_health()
+			amount *= 1.0 + float(spring.get("bonus_damage_pct", 0.0)) / 100.0
 			for u in nearby(c, pos, p.crust_radius):
-				u.take_damage(p.crust_damage + p.crust_damage_per_level * c.level + p.crust_bonus_hp * c.bonus_health(), c, Unit.DMG_ENERGY)
+				var parried: bool = u.can_parry_hit(c)
+				u.take_damage(amount, c, Unit.DMG_ENERGY)
+				if not spring.is_empty() and not parried:
+					u.apply_slow(spring.slow_pct / 100.0, spring.slow_time_s)
 				try_knockup(c, u, p.crust_knockup, "crust")
 		"line":
 			fx(c, "line_erupt", pos, {"r": a.width, "sx": event.start.x, "sz": event.start.z})

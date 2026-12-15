@@ -6,6 +6,8 @@ _The Voyager roster table, units, objectives and match flow. Moved out of the to
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 74 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sharkbite, Sapper, Gemini, Airlock, Launchpad and Flyby, plus Stowaway, Torque and Klaxon (held for January 2027), are on the Voyager Test branch only. They join both lists when they merge to DEV.
+
 When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
 
 | Voyager | Class | Home | Q | W | E |

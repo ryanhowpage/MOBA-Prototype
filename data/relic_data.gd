@@ -91,4 +91,6 @@ func effect_text_at(tier: int) -> String:
 
 
 static func _num(v: float) -> String:
-	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+	if is_equal_approx(v, roundf(v)):
+		return str(int(roundf(v)))
+	return ("%.2f" % v).rstrip("0").rstrip(".")

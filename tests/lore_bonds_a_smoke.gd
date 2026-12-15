@@ -8,7 +8,7 @@ const IDS := [
 	"sun_and_eclipse", "model_and_clock", "broken_time", "elders_favorite",
 	"matched_heat", "always_racing", "forge_and_reactor", "mirror_wall",
 	"polished_plates", "lit_route", "reading_the_light", "marching_beat",
-	"lost_light",
+	"lost_light", "tied_off",
 ]
 
 var failures := 0
@@ -85,6 +85,21 @@ func _case_trust_your_gut() -> bool:
 	var wrong := LoreBondsA.follow_hit(b, other, b.abilities.W)
 	AbilityRunner.hit(b, foe, 90.0, b.abilities.W)
 	return cue_ok and wrong.is_empty() and is_equal_approx(foe.silence_time, b.abilities.W.silence_duration + 0.5) and LoreBondsA.follow_hit(b, foe, b.abilities.W).is_empty()
+
+
+func _case_tied_off() -> bool:
+	var other := champ(foe.data, 1, 9)
+	var hp := foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var normal := hp - foe.hp
+	AbilityRunner.hit(a, foe, 1.0, a.abilities.W)
+	AbilityRunner.hit(b, other, 40.0, b.abilities.Q)
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var boosted := hp - foe.hp
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	return is_equal_approx(boosted, normal * 1.4) and is_equal_approx(hp - foe.hp, normal)
 
 
 func _case_fetch() -> bool:

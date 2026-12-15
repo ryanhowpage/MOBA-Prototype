@@ -4,6 +4,8 @@ Canon reference for the setting of Ryan's Relay. It sits on top of the in-game t
 
 Last reviewed: 30 November 2026, against `beta/nebula-touched` (58 Voyagers, Lagrange included).
 
+> **Lore redo in progress (December 2026).** Ryan is reviewing a new canon in the Faction Codex page: 12 factions (The Star Command, The Scions of Time, The Solar Tribe, Halcyon, Kestrel, Castellan, Ouros, Nivalis, The Lattice, Corsa, Aylum, Vael), a Galaxy overview with seven eras, and a two-paragraph backstory for every Voyager. When he approves it, one PR replaces this bible, the backstories and the in-game lore lines. Until then, Ryan's decisions of 13-14 December already overrule this file in three places: the Relay is not a place in the world, the Prime Gate and one-crossing premise are dropped, and the lore does not explain why matches happen. Voyagers are referred to only by their in-game names. The game data still uses the four old factions (Home, Halcyon, Kestrel, Drifter) until that PR lands.
+
 ## 1. The pitch
 
 Two halves of one colony ship are stranded in a dark nebula, at either end of the only charted route home. The route is the Relay: a chain of old buoys laid down by probes from Home long before anyone was born. At its middle stands the Prime Gate, which can open a passage back to Home. It has enough charge for one crossing, and one crossing carries one station's people. Whoever holds the Relay decides who goes home. Everyone else stays in the dark.

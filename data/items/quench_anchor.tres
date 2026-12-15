@@ -9,6 +9,7 @@ id = "quench_anchor"
 display_name = "Quench Anchor"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage")
 cost = 1700
 recipe = ["hull_mesh", "ion_mesh"]
 identity = "Ground their dive from the dark"

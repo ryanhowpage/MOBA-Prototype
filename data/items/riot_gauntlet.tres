@@ -9,6 +9,7 @@ id = "riot_gauntlet"
 display_name = "Riot Gauntlet"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter")
 cost = 1500
 recipe = ["breach_knife", "cloth_vest"]
 identity = "Hit back and hold ground"

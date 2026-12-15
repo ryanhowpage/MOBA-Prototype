@@ -9,6 +9,7 @@ id = "tempo_knife"
 display_name = "Tempo Knife"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 750
 recipe = ["iron_edge", "focus_crystal"]
 identity = "Kinetic and ability haste"

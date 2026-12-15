@@ -9,6 +9,7 @@ id = "scout_fins"
 display_name = "Scout Fins"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Warden")
 cost = 400
 recipe = []
 identity = "Roaming start"

@@ -696,3 +696,21 @@ GLYPHS.update({
   + L('<circle cx="64" cy="64" r="46" stroke-dasharray="3 7"/>', 2.4, "ACC")
   + L('<path d="M68,42 L58,62 L68,62 L58,84"/>', 3.4)),
 })
+# ---- NRG fighter items (Galvanic Shard, Surge Bracer, Snare Dynamo; Dec 15)
+GLYPHS.update({
+"galvanic_shard": ("advanced", "fighter",
+  S('<path d="M64,20 L88,44 L80,96 L64,108 L48,96 L40,44 Z"/>')
+  + L('<path d="M64,20 L64,108 M40,44 L64,58 L88,44"/>', 1.6, "ACC")
+  + HALO(64, 70, 20) + L('<path d="M70,52 L58,72 L68,72 L58,92"/>', 3.6)),
+"surge_bracer": ("completed", "fighter",
+  S('<path d="M38,40 Q64,28 90,40 L90,88 Q64,100 38,88 Z"/>')
+  + L('<path d="M38,52 Q64,40 90,52 M38,76 Q64,64 90,76"/>', 1.8, "ACC")
+  + HALO(64, 64, 18) + L('<path d="M68,46 L58,64 L68,64 L58,84"/>', 3.4)
+  + L('<path d="M24,54 L30,62 L24,70 M104,54 L98,62 L104,70"/>', 2.6, "ACC")),
+"snare_dynamo": ("completed", "fighter",
+  L('<circle cx="56" cy="64" r="32" stroke-dasharray="10 6"/>', 4, "ACC")
+  + S('<circle cx="56" cy="64" r="20"/>')
+  + L('<path d="M60,50 L50,66 L60,66 L52,80"/>', 3)
+  + L('<path d="M88,64 Q100,52 108,62 Q100,76 88,64 Z M92,40 L104,30 M92,88 L104,98"/>', 2.6)
+  + HALO(56, 64, 16)),
+})

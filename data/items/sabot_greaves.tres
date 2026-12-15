@@ -9,6 +9,7 @@ id = "sabot_greaves"
 display_name = "Sabot Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Fighter", "Marksman")
 cost = 850
 recipe = ["swift_boots", "tungsten_slug"]
 identity = "Fast feet, piercing hits"

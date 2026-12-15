@@ -19,6 +19,7 @@ id = "phase_blinker"
 display_name = "Phase Blinker"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin")
 cost = 1650
 recipe = ["tempo_knife", "iron_edge"]
 identity = "Blink on demand"

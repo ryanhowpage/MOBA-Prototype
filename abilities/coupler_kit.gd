@@ -22,18 +22,18 @@ static func eligible(u) -> bool:
 static func valid_pair(a, b) -> bool:
 	return eligible(a) and eligible(b) and Game.flat_dist(a.global_position, b.global_position) <= BREAK_RANGE
 
-static func add_link(c, a, b) -> void:
+static func add_link(c, a, b, duration := LINK_TIME) -> void:
 	if c.puppet or a == b or not valid_pair(a, b) or a.team == c.team or b.team == c.team:
 		return
 	var kit: CouplerKit = c.coupler
 	kit.prune(c, 0.0)
 	for link in kit.links:
 		if (link.a == a and link.b == b) or (link.a == b and link.b == a):
-			link.left = LINK_TIME
+			link.left = maxf(link.left, duration)
 			return
 	if kit.links.size() >= LINK_LIMIT:
 		kit.remove(c, kit.links.front())
-	kit.links.append({"a": a, "b": b, "left": LINK_TIME})
+	kit.links.append({"a": a, "b": b, "left": duration})
 	for u in [a, b]:
 		if not u.coupler_owners.has(c):
 			u.coupler_owners.append(c)
@@ -103,8 +103,11 @@ static func hitch(c, target) -> void:
 		if gap <= dist:
 			dist = gap
 			partner = u
-	if partner != null:
-		add_link(c, target, partner)
+	if partner != null and not c.puppet and target.team != c.team:
+		var bonus := LoreBondsD.follow_params(c, target, "escort_chain", "Hitch Chain")
+		if bonus.is_empty():
+			bonus = LoreBondsD.follow_params(c, partner, "escort_chain", "Hitch Chain")
+		add_link(c, target, partner, LINK_TIME + float(bonus.get("extra_link_s", 0.0)))
 
 func linked_near(c, radius: float) -> Array:
 	var out := []
