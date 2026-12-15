@@ -97,6 +97,7 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+var _sapper_recast_guard := {}
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
@@ -562,6 +563,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_sapper_recast_guard[key] = Time.get_ticks_usec() + int((wait + net.round_trip_ms() / 1000.0 + 0.25) * 1000000)
 	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
 		_recast_until.erase(key)
 		return true
@@ -730,6 +733,17 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	if AbilityFx.enabled():
 		var ev := FxDirector.describe("cast", self, global_position, {"ability": a, "key": key, "point": target_point})
 		FxDirector.play(ev, true)  # The model already posed above.
+
+
+func sync_sapper_recast(key: String, until: float) -> void:
+	# A snapshot emitted before the order can otherwise undo either tap.
+	if _sapper_recast_guard.get(key, 0) > Time.get_ticks_usec():
+		return
+	_sapper_recast_guard.erase(key)
+	if until > Game.match_time:
+		_recast_until[key] = until
+	else:
+		_recast_until.erase(key)
 
 
 func use_active(index: int, target_point: Vector3) -> bool:

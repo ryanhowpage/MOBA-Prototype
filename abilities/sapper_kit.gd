@@ -20,7 +20,13 @@ static func available(u) -> bool:
 	return is_instance_valid(u) and u.alive and u.targetable and not u.in_stasis()
 
 static func structure(u) -> bool:
-	return u.is_structure or u is TrussBuild or u is TripwireMine
+	return u is Tower or u is LaneGate or u is CoreStructure or u is TrussBuild
+
+static func damageable(u, include_structures := false) -> bool:
+	return is_instance_valid(u) and ((include_structures and structure(u)) or (u.is_proc_target() and not u is ScanProbe))
+
+static func in_demo_range(c, u) -> bool:
+	return Game.flat_dist(c.global_position, u.global_position) <= c.abilities.R.cast_range + u.radius
 
 static func minion_near(c, u) -> bool:
 	for ally in Game.units:
@@ -35,7 +41,7 @@ static func pick(c, point: Vector3) -> Unit:
 		if not available(u) or not (u.is_champion or structure(u)):
 			continue
 		var dist := Game.flat_dist(point, u.global_position)
-		if dist < nearest and Game.flat_dist(c.global_position, u.global_position) <= c.abilities.R.cast_range:
+		if dist < nearest and in_demo_range(c, u):
 			best = u
 			nearest = dist
 	return best
@@ -49,6 +55,8 @@ static func emit(c, effect: String, u = null, pos = null, duration := 0.0, back 
 		info.sz = back.z
 	if is_instance_valid(u):
 		info.target = u
+		if pos == null:
+			pos = u.global_position
 	if pos is Vector3:
 		info.point = pos
 		info.px = pos.x
@@ -63,7 +71,7 @@ func arm(c) -> void:
 	emit(c, "hammer_ready")
 
 func attack(c, u) -> void:
-	if not is_instance_valid(u):
+	if not available(u) or u.team == c.team or not damageable(u, true):
 		return
 	if hammer_left > 0:
 		hammer_left = 0
@@ -105,7 +113,7 @@ func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			plant_left = a.duration
 		"blast_jump":
 			var dest: Vector3 = c.global_position.move_toward(point, a.cast_range)
-			c.start_leap(HawserKit.clear_destination(c, dest), a.leap_seconds, land.bind(c, a))
+			c.start_leap(HawserKit.clear_destination(c, dest, true), a.leap_seconds, land.bind(c, a))
 		"blast_mat":
 			mat_left = a.duration
 		"controlled_demolition":
@@ -123,7 +131,7 @@ func land(c, a: AbilityData) -> void:
 	if a.self_shield > 0:
 		c.add_shield(a.self_shield + a.bonus_hp_ratio * c.bonus_health(), a.self_shield_duration, c)
 	for u in Game.enemies_of(c.team):
-		if available(u) and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
+		if available(u) and damageable(u) and Game.flat_dist(c.global_position, u.global_position) <= a.radius:
 			AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
 
 func blow(c, a: AbilityData) -> bool:
@@ -139,14 +147,15 @@ func blow(c, a: AbilityData) -> bool:
 	c._recast_until.erase(a.key)
 	emit(c, "mat_blow" if mat else "cone_blow", null, pos, 0.0, pos - dir)
 	for u in Game.enemies_of(c.team):
-		if not available(u):
+		if not available(u) or not damageable(u):
 			continue
 		var offset: Vector3 = u.global_position - pos
 		offset.y = 0
 		if offset.length() <= a.radius and (offset.is_zero_approx() or dir.dot(offset.normalized()) >= cos(deg_to_rad(a.sapper_cone * 0.5))):
 			AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
 			if mat and available(u) and not structure(u) and u.belay_time <= 0 and u.cc_immune_time <= 0:
-				var dest: Vector3 = u.global_position + offset.normalized() * a.sapper_push
+				var push := dir if offset.is_zero_approx() else offset.normalized()
+				var dest: Vector3 = u.global_position + push * a.sapper_push
 				u.knock_to(HawserKit.clear_destination(u, dest), a.speed)
 	return true
 
@@ -176,7 +185,7 @@ func detonate(c) -> void:
 			damage = a.sapper_structure_damage
 		AbilityRunner.hit(c, target, damage, a)
 	for u in Game.enemies_of(c.team):
-		if u != target and available(u) and Game.flat_dist(demo_pos, u.global_position) <= a.radius:
+		if u != target and available(u) and damageable(u) and Game.flat_dist(demo_pos, u.global_position) <= a.radius:
 			AbilityRunner.hit(c, u, base * a.splash_share, a)
 
 func tick(c, delta: float) -> void:

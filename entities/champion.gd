@@ -2094,6 +2094,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 			return false
 		if is_instance_valid(Game.synergies):
 			Game.synergies.on_ability_cast(self, a)
+		if a.kind in ["shaped_charge", "blast_mat"]:
+			cancel_recall()
+			cancel_attack()
+			expose_from_cloud()
+			if model != null:
+				model.cast_key = key
+				model.on_cast(a.kind)
 		if a.kind == "paint":
 			cancel_recall()
 			cancel_attack()
@@ -3924,8 +3931,6 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
-	if sapper != null and amount > 0:
-		sapper.attack(self, target)
 	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
@@ -3935,6 +3940,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	_last_hit_crit = false
 	if flyby != null and amount > 0:
 		flyby.attack(self, target)
+	if sapper != null and amount > 0:
+		sapper.attack(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null

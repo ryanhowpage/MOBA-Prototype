@@ -277,13 +277,17 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
-	if champ.sapper != null and _enemy_valid() and _sapper_decision(hp_ratio):
-		return true
+	if champ.sapper != null and _enemy_valid() and hp_ratio < 0.3 and champ.can_cast("W"):
+		var escape: Vector3 = champ.global_position.move_toward(champ.spawn_point, champ.abilities.W.cast_range)
+		if champ.cast("W", escape):
+			return true
 	if champ.gemini != null and _gemini_escape(hp_ratio):
 		return true
 	if champ.flyby != null and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
 		return true
 	if _try_disengage(hp_ratio):
+		return true
+	if champ.sapper != null and _enemy_valid() and _sapper_decision():
 		return true
 	if champ.gemini != null and _gemini_decision(hp_ratio):
 		return true
@@ -402,23 +406,21 @@ func _notice_sapper_threat(kind: String, caster, _pos: Vector3, info: Dictionary
 		_sapper_threat_until = Game.match_time + 1.0
 
 
-func _sapper_decision(hp_ratio: float) -> bool:
+func _sapper_decision() -> bool:
 	var origin: Vector3 = champ.global_position
 	var point: Vector3 = enemy.global_position
 	var dist := Game.flat_dist(origin, point)
-	if hp_ratio < 0.3 and champ.cast("W", origin.move_toward(champ.spawn_point, champ.abilities.W.cast_range)):
-		return true
 	var pushing: bool = enemy.is_structure and SapperKit.minion_near(champ, enemy)
 	if champ.sapper.hammer_left > 0 and champ.in_attack_range(enemy):
 		champ.order_attack(enemy)
 		return true
-	if dist <= champ.abilities.R.cast_range and (pushing or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.5)) and champ.cast("R", point):
+	if SapperKit.in_demo_range(champ, enemy) and (pushing or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.5)) and champ.cast("R", point):
 		return true
 	var attacker = _sapper_threat if _sapper_threat_until > Game.match_time and is_instance_valid(_sapper_threat) else enemy
 	if champ.sapper.mat_left <= 0 and attacker.is_champion and (Game.match_time - champ.last_hit_taken_at < 1 or _sapper_threat_until > Game.match_time):
 		if champ.cast("E", attacker.global_position):
 			return true
-	if champ.sapper.mat_left > 0 and Game.flat_dist(origin, attacker.global_position) <= champ.abilities.E.radius:
+	if champ.sapper.mat_left > 0 and attacker.is_champion and Game.flat_dist(origin, attacker.global_position) <= champ.abilities.E.radius:
 		champ.face_point(attacker.global_position)
 		return champ.cast("E", attacker.global_position)
 	if dist <= 3 and (pushing or (enemy.is_champion and SapperKit.facing(champ).dot(origin.direction_to(point)) > 0)) and champ.cast("Q", point):

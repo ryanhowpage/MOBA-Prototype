@@ -1159,8 +1159,8 @@ func _apply_private(me: Dictionary) -> void:
 			c._refresh_ability(k)
 		restat = true
 	if me.has("sapper_recasts"):
-		c._recast_until.Q = me.sapper_recasts[0]
-		c._recast_until.E = me.sapper_recasts[1]
+		c.sync_sapper_recast("Q", me.sapper_recasts[0])
+		c.sync_sapper_recast("E", me.sapper_recasts[1])
 	if me.has("flyby_recast") and c.flyby != null:
 		c.flyby.second_until = me.flyby_recast
 		c._recast_until.R = me.flyby_recast
@@ -1861,7 +1861,8 @@ func _apply_sapper(mats: Array) -> void:
 	for row in mats:
 		var u = _units.get(row[0])
 		if u is Champion and u.sapper != null:
-			u.rotation.y = row[1]
+			if u != player or player.takes_server_facing():
+				u.rotation.y = row[1]
 			u.sapper.mat_left = row[2]
 
 
