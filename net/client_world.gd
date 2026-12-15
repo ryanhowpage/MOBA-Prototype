@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("sapper"):
+		_apply_sapper(state.sapper)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1092,6 +1094,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("sapper"):
+		_apply_sapper(me.sapper)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1119,6 +1123,9 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("sapper_recasts"):
+		c._recast_until.Q = me.sapper_recasts[0]
+		c._recast_until.E = me.sapper_recasts[1]
 	if me.has("paint_n") and PayloadKit.owns(c):
 		c.attack_counter = int(me.paint_n)
 		c.payload_paint_left = int(me.get("paint_left", 0))
@@ -1794,6 +1801,17 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_sapper(mats: Array) -> void:
+	for u in _units.values():
+		if u is Champion and u.sapper != null:
+			u.sapper.mat_left = 0
+	for row in mats:
+		var u = _units.get(row[0])
+		if u is Champion and u.sapper != null:
+			u.rotation.y = row[1]
+			u.sapper.mat_left = row[2]
 
 
 func _apply_coupler(pairs: Array) -> void:

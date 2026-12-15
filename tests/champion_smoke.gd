@@ -464,6 +464,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
 		return
+	if pd.effect == "breaching_hammer":
+		p.sapper.arm(p)
+		var hammer_hp: float = enemy.hp
+		p.sapper.attack(p, enemy)
+		_check(enemy.hp < hammer_hp and p.sapper.hammer_left == 0, label + ": empowered hit consumes the window")
+		return
 	if pd.effect == "slack":
 		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		enemy.apply_stun(0.5)
@@ -1152,6 +1158,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind in ["repulse", "dock_ring", "flare_aura", "totality", "full_eclipse"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
+	if a.kind == "shaped_charge":
+		dist = a.cast_range + 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	if a.kind == "blink" and a.backward:
@@ -1235,7 +1243,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		stow_minion.global_position = me - fwd * 1.5
 		stow_minion.set_process(false)
 		target = stow_minion.global_position
-	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
+	if a.kind in ["controlled_demolition", "lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -2051,6 +2059,19 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
 		"redline":
 			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"shaped_charge":
+			_check(p.sapper.plant_left > 0 and p.cast("Q", target), label + ": planted charge can be detonated")
+			_check(enemy.hp < hp_before, label + ": directed blast damages enemy")
+		"blast_jump":
+			await _wait(a.leap_seconds + 0.25)
+			_check(not p.dashing and enemy.hp < hp_before, label + ": landing damages nearby enemy")
+		"blast_mat":
+			_check(p.sapper.mat_left > 0 and p.cast("E", target), label + ": raised mat can be detonated")
+			_check(enemy.hp < hp_before, label + ": cone damages enemy")
+		"controlled_demolition":
+			_check(p.sapper.demo_target == enemy, label + ": arms a charge on the enemy")
+			await _wait(a.duration + 0.2)
+			_check(not p.sapper.demo_active, label + ": fuse expires")
 		"hitch_chain":
 			await _wait(0.65)
 			_check(enemy.hp < hp_before, label + ": hits first Voyager")

@@ -114,6 +114,11 @@ const RECIPES := {
 	# Coupler (Voyager Test): olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
+	"sapper:Q": ["8A3B12", "FF7A2F", "chain", "", "burst", "claw"],
+	"sapper:W": ["AC4817", "FF7A2F", "chain", "hex", "ring", ""],
+	"sapper:E": ["B85522", "FF7A2F", "chain", "", "wings", ""],
+	"sapper:R": ["FF802A", "FF7A2F", "chain", "chevrons", "nova", ""],
+	"passive:sapper": ["C65817", "FF7A2F", "chain", "", "burst", ""],
 	"coupler:Q": ["7A8F2E", "D6FF5A", "chain", "", "burst", "claw"],
 	"coupler:W": ["4D5A2A", "E8FFB0", "chain", "hex", "ring", ""],
 	"coupler:E": ["8FA83A", "F2FFD0", "chain", "", "wings", ""],

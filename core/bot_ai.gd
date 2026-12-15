@@ -102,9 +102,14 @@ var _beast_reaction := 0.2
 var _avoiding_beast := false
 
 
+var _sapper_threat: Unit
+var _sapper_threat_until := 0.0
+
 func _ready() -> void:
 	if is_instance_valid(champ):
 		champ.set_meta("route_bot", weakref(self))
+		if champ.sapper != null:
+			Game.fx.connect(_notice_sapper_threat)
 		if champ.data != null and champ.data.passive != null and champ.data.passive.effect == "afterimage":
 			champ.health_damage_taken.connect(_record_ranged_hit)
 	_set_temperament(-1)
@@ -263,6 +268,8 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
+	if champ.sapper != null and _enemy_valid() and _sapper_decision(hp_ratio):
+		return true
 	if _try_disengage(hp_ratio):
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
@@ -359,6 +366,49 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _notice_sapper_threat(kind: String, caster, _pos: Vector3, info: Dictionary) -> void:
+	if kind != "cast" or not caster is Champion or caster.team == champ.team or not Game.can_see(champ.team, caster):
+		return
+	var point = info.get("point")
+	if point is Vector3 and Game.flat_dist(point, champ.global_position) <= champ.radius:
+		_sapper_threat = caster
+		_sapper_threat_until = Game.match_time + 1.0
+
+
+func _sapper_decision(hp_ratio: float) -> bool:
+	var origin: Vector3 = champ.global_position
+	var point: Vector3 = enemy.global_position
+	var dist := Game.flat_dist(origin, point)
+	if hp_ratio < 0.3 and champ.cast("W", origin.move_toward(champ.spawn_point, champ.abilities.W.cast_range)):
+		return true
+	var pushing: bool = enemy.is_structure and SapperKit.minion_near(champ, enemy)
+	if champ.sapper.hammer_left > 0 and champ.in_attack_range(enemy):
+		champ.order_attack(enemy)
+		return true
+	if dist <= champ.abilities.R.cast_range and (pushing or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.5)) and champ.cast("R", point):
+		return true
+	var attacker = _sapper_threat if _sapper_threat_until > Game.match_time and is_instance_valid(_sapper_threat) else enemy
+	if champ.sapper.mat_left <= 0 and attacker.is_champion and (Game.match_time - champ.last_hit_taken_at < 1 or _sapper_threat_until > Game.match_time):
+		if champ.cast("E", attacker.global_position):
+			return true
+	if champ.sapper.mat_left > 0 and Game.flat_dist(origin, attacker.global_position) <= champ.abilities.E.radius:
+		champ.face_point(attacker.global_position)
+		return champ.cast("E", attacker.global_position)
+	if dist <= 3 and (pushing or (enemy.is_champion and SapperKit.facing(champ).dot(origin.direction_to(point)) > 0)) and champ.cast("Q", point):
+		return true
+	if enemy.is_champion and dist <= champ.abilities.W.cast_range and not champ.in_attack_range(enemy):
+		var best := _enemy_champion_count_near(point, champ.abilities.W.radius)
+		for u in Game.enemies_of(champ.team):
+			if not u.is_champion or not Game.can_see(champ.team, u) or Game.flat_dist(origin, u.global_position) > champ.abilities.W.cast_range:
+				continue
+			var count := _enemy_champion_count_near(u.global_position, champ.abilities.W.radius)
+			if count > best:
+				best = count
+				point = u.global_position
+		return champ.cast("W", point)
 	return false
 
 

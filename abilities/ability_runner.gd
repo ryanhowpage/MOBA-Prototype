@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle", "blast_jump"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -75,6 +75,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var parry_before: float = target.parry_time
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
+	if dealt > 0 and src is Champion and src.sapper != null:
+		src.sapper.shorten(src, target)
 	Unit.pending_crit = Crits.NONE
 	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
 		return
@@ -368,6 +370,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
+	if a.kind == "controlled_demolition" and SapperKit.pick(caster, point) == null:
+		return "No enemy Voyager or structure in range"
 	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
 		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
@@ -421,6 +425,11 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind in ["blast_mat", "shaped_charge"]:
+		if caster.sapper.blow(caster, a):
+			caster.sapper.arm(caster)
+			return true
+		return false
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -736,6 +745,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	match a.kind:
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
+		"shaped_charge", "blast_jump", "blast_mat", "controlled_demolition":
+			caster.sapper.cast(caster, a, point, dir)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":

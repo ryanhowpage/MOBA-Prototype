@@ -527,6 +527,9 @@ func cast(key: String, target_point: Vector3) -> bool:
 				net.send_cast(key, target_point, shift_request))
 	else:
 		net.send_cast(key, target_point, shift_request)
+	if recasting and a.kind in ["shaped_charge", "blast_mat"]:
+		_recast_until.erase(key)
+		return true
 	if recasting and a.kind == "snag":
 		return true # The server sends the Reel or Yank effect.
 	_show_cast(key, target_point)
@@ -663,6 +666,8 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	elif a.charges <= 1 and a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
+	if a.kind in ["shaped_charge", "blast_mat"]:
+		_recast_until[key] = Game.match_time + a.recast_window
 	if a.kind == "paint" and a.recast_window > 0.0:
 		# Paint: open the recast window now; the server's private state corrects it.
 		if _recast_until.get(key, 0.0) <= Game.match_time:
