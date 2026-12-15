@@ -157,8 +157,19 @@ func _pose(delta: float) -> void:
 			_e_t = 1.5
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	# Loping gait: a long stride with a bounce and the hammer swinging.
+	# Loping gait: a long stride with a bounce, the shoulders rolling with
+	# each step and the head bobbing; the hammer swings.
 	hips.position.y += 0.025 * absf(gait_wave()) * run
+	torso.rotation.z += 0.2 * gait_wave() * run
+	torso.rotation.x += 0.12 * sin(2.0 * gait_phase) * run
+	head.rotation.x += 0.18 * absf(gait_wave()) * run
+	# Idle: shifts his weight foot to foot and glances down at the charge
+	# he's juggling.
+	var shift := sin(time * 1.6)
+	hips.position.x += 0.05 * shift * still
+	torso.rotation.y += 0.32 * shift * still
+	head.rotation.x += 0.3 * (0.5 + 0.5 * sin(time * 2.6)) * still
+	head.rotation.y -= 0.25 * shift * still
 	_hammer.rotation = Vector3(0.9 + 0.25 * gait_wave() * run, 0.0, 0.0)
 	arm_r.rotation.x = -0.35 + gait_wave() * 0.35 * run
 	# Idle: toss the spare charge up and catch it, about every 2.4 s.
@@ -166,7 +177,7 @@ func _pose(delta: float) -> void:
 	var up := sin(PI * clampf(toss, 0.0, 1.0)) * still
 	_toss.position = Vector3(0, -0.06 + 0.42 * up, 0.04 + 0.06 * up)
 	_toss.rotation.x = TAU * clampf(toss, 0.0, 1.0) * still
-	arm_l.rotation.x = -0.55 * still - gait_wave() * 0.4 * run
+	arm_l.rotation.x = (-0.55 - 0.6 * up) * still - gait_wave() * 0.4 * run
 	arm_l.rotation.z = 0.1
 	_blink_mat.emission_energy_multiplier = 3.2 if fmod(time, 0.8) < 0.12 else 0.6
 	var glow := 1.6
@@ -180,8 +191,16 @@ func _pose(delta: float) -> void:
 	if attack_kick > 0.0:
 		var chop := sin(PI * minf(attack_kick * 1.3, 1.0))
 		_arm(arm_r, Vector3(-1.0, 0.0, -0.05), chop)
+		_arm(arm_l, Vector3(-0.9, 0.0, 0.4), chop)
 		_hammer.rotation.x = lerpf(_hammer.rotation.x, 1.4, chop)
-		torso.rotation.x += 0.25 * chop
+		# He steps into the blow: left foot forward, hips dropping, a
+		# shoulder turn behind the hammer.
+		torso.rotation.x += 0.45 * chop
+		torso.rotation.y -= 0.4 * chop
+		hips.position.y -= 0.12 * chop
+		hips.position.z += 0.12 * chop
+		leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.7, chop)
+		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.35, chop)
 		heat += 2.0 * chop
 	# Blast Jump: a crouch, a spring up and a landing squat over ~0.8 s.
 	if _w_t < 0.85 and not dying:
@@ -249,6 +268,20 @@ func _cast_pose() -> float:
 ## Death: the charge lights fizzle out one by one, the hammer slips out of
 ## his hand and falls.
 func _death_extra(d: float) -> void:
+	# His own fall: blown off his feet onto his backside, sitting slumped
+	# with his legs out and his arms dropped, half turned.
+	var a := ease01(d / 0.35)
+	var b := ease01((d - 0.2) / 0.5)
+	rotation = Vector3(-0.35 * b, 0.45 * b * death_side, 0.15 * b * death_side)
+	position.y = -0.05 * b
+	hips.position = Vector3(0.0, hip_height * (1.0 - 0.62 * a), -0.15 * a)
+	hips.rotation = Vector3.ZERO
+	leg_l.rotation = Vector3(-1.45 * a, 0.0, 0.25 * a)
+	leg_r.rotation = Vector3(-1.3 * a, 0.0, -0.35 * a)
+	torso.rotation = Vector3(0.55 * b, 0.0, 0.2 * b)
+	head.rotation = Vector3(0.6 * b, 0.0, -0.3 * b)
+	_arm(arm_l, Vector3(0.25, 0.0, 0.9), a)
+	_arm(arm_r, Vector3(0.1, 0.0, -1.1), a)
 	_big.visible = false
 	_mat.scale = Vector3(0.05, 0.05, 0.05)
 	var drop := ease01((d - 0.15) / 0.35)

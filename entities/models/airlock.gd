@@ -96,6 +96,18 @@ func _pose(delta: float) -> void:
 	torso.rotation.y *= 0.3
 	arm_l.rotation = Vector3(0.35 * run - 0.1, 0.0, 0.12)
 	arm_r.rotation = Vector3(0.35 * run - 0.1, 0.0, -0.12)
+	# The glide keeps the head dead level and dips the chest on each step.
+	torso.rotation.x += 0.1 * absf(gait_wave()) * run
+	head.rotation.x -= 0.1 * absf(gait_wave()) * run
+	hips.rotation.y = 0.0
+	# Idle: a sentry's scan. The head snaps left, holds, snaps right, the
+	# chest following a beat later, the blades lifting a little on each look.
+	var scan := clampf(sin(time * 1.4) * 2.5, -1.0, 1.0)
+	var chest := clampf(sin(time * 1.4 - 0.6) * 2.0, -1.0, 1.0)
+	head.rotation.y += 0.7 * scan * still
+	torso.rotation.y += 0.25 * chest * still
+	arm_l.rotation.x -= 0.25 * maxf(scan, 0.0) * still
+	arm_r.rotation.x -= 0.25 * maxf(-scan, 0.0) * still
 	var spin_rate := 0.4 + 1.6 * run
 	var alarm := 1.2 + 0.8 * (0.5 + 0.5 * sin(time * 2.0)) * still
 	var frost := 1.6
@@ -135,20 +147,34 @@ func _cast_pose() -> Vector3:
 			torso.rotation.y += lerpf(0.4, -0.5, cut) * w
 			return Vector3(2.0, 0.0, 3.0 * w)
 		"W":
-			# Overpressure: points the left blade at the target; the ring spins
-			# hard and its panels pop out to vent.
-			_arm(arm_l, Vector3(-1.55, -0.1, 0.0), w)
+			# Overpressure: a wide braced stance, both blades thrown out to the
+			# sides as the ring spins hard and its panels pop out to vent.
+			var brace := ease01(t / 0.12)
+			_arm(arm_l, Vector3(-0.5, 0.0, 1.45), brace * w)
+			_arm(arm_r, Vector3(-0.5, 0.0, -1.45), brace * w)
+			leg_l.rotation.z += 0.32 * brace * w
+			leg_r.rotation.z -= 0.32 * brace * w
+			hips.position.y -= 0.12 * brace * w
+			torso.rotation.x -= 0.25 * brace * w
+			torso.rotation.y += 0.35 * brace * w
+			head.rotation.x -= 0.3 * brace * w
 			var vent := sin(PI * clampf((t - 0.15) / 0.4, 0.0, 1.0))
 			for p in _panels:
 				p.scale = Vector3(1.0, 1.0 + 0.35 * vent * w, 1.0)
 			return Vector3(14.0 * w, 2.0 * w, 2.0 * w)
 		"E":
-			# Vent Drag: a low rush, both blades swept forward.
-			var rush := ease01(t / 0.08)
-			torso.rotation.x += 0.45 * rush * w
-			_arm(arm_r, Vector3(-1.2, 0.2, -0.2), rush * w)
-			_arm(arm_l, Vector3(-1.2, -0.2, 0.2), rush * w)
-			hips.position.y -= 0.08 * rush * w
+			# Vent Drag: a one-arm haul. The right blade reaches out, hooks,
+			# and drags back past the hip while the body leans back against
+			# the pull and the right foot plants behind.
+			var reach := ease01(t / 0.08)
+			var haul := ease01((t - 0.1) / 0.2)
+			_arm(arm_r, Vector3(lerpf(-1.7, 0.5, haul), 0.0, lerpf(-0.2, -0.35, haul)), reach * w)
+			_arm(arm_l, Vector3(-0.3, 0.0, 0.7), reach * w)
+			torso.rotation.x -= 0.4 * haul * w
+			torso.rotation.y -= 0.35 * haul * w
+			hips.position.z -= 0.15 * haul * w
+			leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, haul * w)
+			leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.3, haul * w)
 			return Vector3(4.0, 0.0, 2.5 * w)
 		"R":
 			# Outer Door: both forearms raised high, then slammed down; the
@@ -168,6 +194,21 @@ func _cast_pose() -> Vector3:
 
 ## Death: the ring's door panels slide open and the lights die.
 func _death_extra(d: float) -> void:
+	# Its own shutdown: no fall. The joints unlock and it sinks straight down
+	# onto folded legs, turning a slow quarter turn, chin dropping to its
+	# chest and the blades hanging.
+	var a := ease01(d / 0.6)
+	var b := ease01((d - 0.3) / 0.6)
+	rotation = Vector3(0.0, 0.8 * b * death_side, 0.0)
+	position.y = -0.08 * b
+	hips.position = Vector3(0.0, hip_height * (1.0 - 0.55 * a), 0.0)
+	hips.rotation = Vector3.ZERO
+	leg_l.rotation = Vector3(-1.5 * a, 0.0, 0.15 * a)
+	leg_r.rotation = Vector3(-1.5 * a, 0.0, -0.15 * a)
+	torso.rotation = Vector3(-0.15 * a, 0.0, 0.0)
+	head.rotation = Vector3(0.95 * b, 0.0, 0.0)
+	_arm(arm_l, Vector3(0.35, 0.0, 0.02), a)
+	_arm(arm_r, Vector3(0.35, 0.0, -0.02), a)
 	var open := ease01(d / 0.5)
 	for p in _panels:
 		p.scale = Vector3(1.0, 1.0 + 0.6 * open, 1.0)
