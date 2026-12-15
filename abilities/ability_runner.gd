@@ -106,7 +106,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
 		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
-			LoreBondsA.core_drill_stun(src, target)
+			LoreBondsW1.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)

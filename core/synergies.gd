@@ -67,6 +67,7 @@ static func bonds_for(champs: Array, opponents: Array = []) -> Array:
 
 func _ready() -> void:
 	Game.synergies = self
+	add_child(LoreBondsW1.new())
 	add_child(LoreBondsB.new())
 	add_child(preload("res://core/lore_bonds_a.gd").new())
 	add_child(LoreBondsC.new())
