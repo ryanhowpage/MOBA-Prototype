@@ -315,6 +315,18 @@ static func cast(ev: Dictionary) -> void:
 			if drop != null:
 				pillar(drop, Vector3.ZERO, rec.color, 9.0, 0.35, maxf(float(ev.get("dl", 0.75)), 0.5))
 				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
+		"homing_beacon":
+			# A lock-on: a signal line to the tagged ally and a guide light
+			# dropping onto them (FxDirector aims px/pz at the tagged unit; the
+			# tag ring itself is the Construct).
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
+			var spot := Vector3(origin.x, 0.0, origin.z) + to
+			beam(origin + Vector3(0, 1.4, 0), spot + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.04)
+			var lock := spawn_root(spot, 1.2)
+			if lock != null:
+				pillar(lock, Vector3.ZERO, rec.color, 6.0, 0.25, 0.45)
+				collapse_ring(lock, Vector3(0, 0.08, 0), rec.accent, 2.4, 0.4, 0.08)
 		"sight_boost":
 			# A radar sweep rolling out from the caller.
 			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)

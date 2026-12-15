@@ -247,7 +247,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _frames(2)
 		_events.clear()
 		var before := _fx_count()
-		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
+		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm", "homing_beacon"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
 		if a.kind == "drawbar":
 			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
