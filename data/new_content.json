@@ -9,6 +9,7 @@
 	"entries": [
 		{"kind": "voyager", "name": "Sapper", "added": "2026-12-15"},
 		{"kind": "voyager", "name": "Gemini", "added": "2026-12-15"},
+		{"kind": "voyager", "name": "Airlock", "added": "2026-12-15"},
 		{"kind": "voyager", "name": "Stowaway", "added": "2026-12-07"},
 		{"kind": "voyager", "name": "Torque", "added": "2026-12-07"},
 		{"kind": "voyager", "name": "Klaxon", "added": "2026-12-07"},

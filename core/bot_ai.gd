@@ -285,6 +285,9 @@ func _think_common() -> bool:
 		return true
 	if champ.gemini != null and _gemini_decision(hp_ratio):
 		return true
+	if AirlockKit.belongs(champ) and _enemy_valid() and AirlockKit.bot_cast(champ, enemy):
+		note = "ability"
+		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
 	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():

@@ -86,6 +86,13 @@ func _dress() -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
 	var hitch := ability != null and ability.kind == "hitch_chain"
@@ -102,6 +109,11 @@ func _process(delta: float) -> void:
 		step = minf(step, _pin_left)
 	elif splitter or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
+	var end := before + dir * step
+	var clipped := AirlockKit.clip(before, end)
+	var hit_door := not clipped.is_equal_approx(end)
+	if hit_door:
+		step = before.distance_to(clipped)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
 		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
@@ -133,6 +145,9 @@ func _process(delta: float) -> void:
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
+		if hit_door:
+			_pin(_pinned, null)
+			return
 		_pin_step(before, step)
 		return
 	for e in candidates:
@@ -212,7 +227,7 @@ func _process(delta: float) -> void:
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
 		_done()
 		return
-	if _traveled >= max_range:
+	if hit_door or _traveled >= max_range:
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)

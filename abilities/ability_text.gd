@@ -49,6 +49,15 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			return _sapper_text(a, rank)
 		if not short and a.kind in ["splitter", "rendezvous", "crossover", "undock"]:
 			return _gemini_text(a, rank, learned)
+		if not short and a.kind in ["pressure_cut", "overpressure", "vent_drag", "outer_door"]:
+			var spec: AbilityData = learned if learned != null else a
+			var detail := ""
+			match a.kind:
+				"pressure_cut": detail = " Reach %s m. Slow %d%% for %s s." % [_n(spec.cast_range), roundi(spec.slow_pct * 100), _n(spec.slow_duration)]
+				"overpressure": detail = " After %s s, push other enemies within %s m back %s m. The mark lasts %s s." % [_n(spec.delay), _n(spec.radius), _n(spec.push_distance), _n(spec.duration)]
+				"vent_drag": detail = " Dash %s m past the target and drag it %s m." % [_n(spec.dash_distance), _n(spec.pull_distance)]
+				"outer_door": detail = " Radius %s m, duration %s s." % [_n(spec.radius), _ranked(a, "duration", "duration_per_rank", rank)]
+			return a.kit_text + detail + " Deals %s kinetic damage (+%d%% bonus KIN)." % [_ranked(a, "damage", "damage_per_rank", rank), roundi(a.bonus_ad_ratio * 100)]
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 		if not short and a.kind == "buffer":
@@ -732,6 +741,8 @@ static func _and_list(parts: PackedStringArray) -> String:
 ## their own fields (Geyser's Thin Crust) a text written from those numbers.
 ## `champ` (optional) adds what it deals right now.
 static func passive_text(p, champ = null) -> String:
+	if p != null and p.effect == "cut_off":
+		return "Deal %d%% more damage to an enemy Voyager with no allied Voyager within %s m, or one marked by Overpressure." % [roundi(p.amount * 100.0), _n(p.radius)]
 	if p == null:
 		return ""
 	if p.get("effect") == "breaching_hammer":
