@@ -116,6 +116,8 @@ static func tick_flight(u, delta: float) -> void:
 	u.pad_attack_until = Game.match_time + p.duration
 	u.pad_passive = p
 	Game.emit_fx("passive", c, u.global_position, {"effect": "pad_land", "target": u})
+	if f.ability.kind == "pad_down":
+		LoreBondsV.pad_landed(c, u)
 	if f.ability.kind == "ignition":
 		impact(c, f.ability, u.global_position, "ignition_land")
 

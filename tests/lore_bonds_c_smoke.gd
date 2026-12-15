@@ -2,7 +2,7 @@ extends Node
 ## Exercise each Lane C bond on freshly formed teams and capture its feedback.
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
-	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "stowed_in_the_hold"]
+	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "stowed_in_the_hold", "unpaid_tab"]
 var failures := 0
 var events := []
 var syn: Synergies
@@ -93,7 +93,12 @@ func run_case(id: String) -> bool:
 			StowawayKit._leap_landed(weakref(b), weakref(enemy), b.abilities.E)
 			check(is_equal_approx(b.stats.cc_seconds - credit_before, own_silence), "Jump Ship credits only its own extended silence")
 			check(is_equal_approx(enemy.silence_time, own_silence + 2.0), "Jump Ship preserves a longer existing silence")
-		"the_record", "violet_glass":
+			b.die(null)
+			Game.match_time = pair.ready_at
+			var fires_before: int = pair.fires
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			check(pair.fires == fires_before and pair.ready_at == Game.match_time and not syn.has_mark(b, "armed:Jump Ship:stowed_in_the_hold"), "dead partner gets no arm, callout or cooldown")
+		"the_record", "violet_glass", "unpaid_tab":
 			var start := a.gold
 			syn.on_takedown(b, a, [])
 			check(a.gold == start + p.bonus_gold and not a.timed_stats.is_empty(), id + " grants gold and stats")

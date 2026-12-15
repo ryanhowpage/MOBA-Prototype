@@ -27,7 +27,9 @@ static func cut_off(c, t) -> bool:
 
 static func damage_mult(c, t) -> float:
 	var mult := 1.0
-	if cut_off(c, t):
+	var hit = Unit.pending_source
+	var forced: bool = hit is AbilityData and hit.get_meta("cold_open_target", 0) == t.get_instance_id()
+	if forced or cut_off(c, t):
 		mult += c.data.passive.amount
 	for door in doors:
 		if door.active() and door.caster == c and door.victim == t and door.inside(t.global_position):
@@ -109,10 +111,14 @@ static func cast(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			if along < 0.0 or along > a.cast_range or (delta - dir * along).length() > a.width * 0.5 + t.radius:
 				continue
 			var hit: AbilityData = a
-			if a.airlock_slow_all <= 0 and not cut_off(c, t):
+			var bonus := LoreBondsV.pressure_cut_bonus(c, t)
+			if bonus > 0.0:
+				hit = a.duplicate()
+				hit.set_meta("cold_open_target", t.get_instance_id())
+			elif a.airlock_slow_all <= 0 and not cut_off(c, t):
 				hit = a.duplicate()
 				hit.slow_pct = 0.0
-			AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), hit)
+			AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a) * (1.0 + bonus), hit)
 		return
 	var t = pick(c, point, a.cast_range)
 	if t == null:

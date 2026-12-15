@@ -161,10 +161,6 @@ func _on_cast(c, a: AbilityData) -> void:
 		var b := _bond("clock_and_calendar", c)
 		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
 			Game.synergies.timed_stats(b.b, {"ability_haste": b.data.params.ability_haste}, b.data.params.duration_s)
-	elif a.kind == "red_alert":
-		var b := _bond("doors_shut", c)
-		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
-			Game.synergies.refresh_ability(b.b, "Seal Off")
 	elif a.kind == "replay":
 		var b := _bond("broken_time", c)
 		if not b.is_empty() and b.a == c and _near(c, b.b, b.data.params.range_m) and _fire(b, c, b.b):
@@ -193,12 +189,6 @@ func _on_hit(c, target, a: AbilityData) -> void:
 			return
 		follower = b.b
 		follow_ability = "Comms Burst"
-	elif a.display_name == "Provoke" and target.is_champion:
-		b = _bond("stowed_in_the_hold", c)
-		if b.is_empty() or c != b.a:
-			return
-		follower = b.b
-		follow_ability = "Jump Ship"
 	elif a.display_name == "Swing In":
 		b = _bond("elders_favorite", c)
 		if b.is_empty() or c != b.b:
@@ -208,12 +198,6 @@ func _on_hit(c, target, a: AbilityData) -> void:
 	else:
 		return
 	arm_followup(b, c, follower, target, follow_ability)
-
-
-static func core_drill_stun(c, target) -> void:
-	var b := _bond("deep_bore", c)
-	if not b.is_empty() and c == b.a and target.is_champion and target.alive and target.team != c.team:
-		arm_followup(b, c, b.b, target, "Spanner Swing")
 
 
 static func arm_followup(b: Dictionary, c, follower, target, follow_ability: String) -> void:

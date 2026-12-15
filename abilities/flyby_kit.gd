@@ -31,6 +31,12 @@ static func pick(c, a: AbilityData, point: Vector3) -> Unit:
 			gap = distance
 	return best
 
+func prime_assist(c, target = null) -> void:
+	assist_left = c.data.passive.flyby_attack_window
+	c.apply_haste(c.passive_value("move_speed_pct"), 0, c.data.passive.duration, true)
+	Game.emit_fx("passive", c, null, {"effect":"assist", "target":target})
+
+
 func sweep(c, end: Vector3, orbiting := false) -> void:
 	if not dash_assisted:
 		for u in Game.enemies_of(c.team):
@@ -40,9 +46,7 @@ func sweep(c, end: Vector3, orbiting := false) -> void:
 			var reach: float = c.data.passive.radius + (u.radius if orbiting and u == orbit_target else 0.0)
 			if AbilityRunner._seg_dist(last_pos, end, u.global_position) <= reach:
 				dash_assisted = true
-				assist_left = c.data.passive.flyby_attack_window
-				c.apply_haste(c.passive_value("move_speed_pct"), 0, c.data.passive.duration, true)
-				Game.emit_fx("passive", c, null, {"effect":"assist", "target":u})
+				prime_assist(c, u)
 				break
 	if not pass_hit and eligible(pass_target) and AbilityRunner._seg_dist(last_pos, end, pass_target.global_position) <= c.radius + pass_target.radius:
 		pass_hit = true
