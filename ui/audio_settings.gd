@@ -158,6 +158,13 @@ func _ready() -> void:
 	_brightness.value_changed.connect(func(v: float) -> void:
 		Display.set_brightness(v)
 		bright_value.text = "%d%%" % roundi(v * 100.0))
+	# Slow-frame log (core/frame_log.gd): on by default in DEV, off in LIVE.
+	var frame_log := CheckBox.new()
+	frame_log.text = "Log Slow Frames"
+	frame_log.tooltip_text = "Writes every frame over %d ms, and a once-a-minute FPS summary, to a file in the game's\nfolder (frame_logs), so hitches can be traced. On by default in the DEV client." % int(FrameLog.SLOW_MS)
+	frame_log.set_pressed_no_signal(FrameLog.active)
+	frame_log.toggled.connect(FrameLog.set_enabled)
+	video.add_child(frame_log)
 
 	gameplay.add_child(_heading("Combat Text"))
 	_damage_numbers = CheckBox.new()

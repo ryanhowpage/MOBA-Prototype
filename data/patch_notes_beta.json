@@ -12,6 +12,7 @@
 			"Geyser, Coupler and Hawser each move their own way: Hawser walks with a dock rigger's rolling gait and is reeled off her feet when she dies, Coupler leans into every step like a loaded engine and derails sideways, and Geyser skitters like a crab, builds up and vents pressure while idle and sinks into the crust when he dies. Their attacks use the whole body too.",
 			"New ability icons for Hawser (Whipcrack, Snag, Belay), Coupler (Buffer, Drawbar) and Geyser (Thin Crust, Crackline, Steam Mantle, Cryovolcano), so none of them looks like another Voyager's.",
 			"Geyser, Coupler and Hawser have bot support, their own models, portraits, ability icons, sounds and effects, and work online. Their pair bonds come later.",
+			"The DEV client now logs slow frames to help track down short freezes: every frame over 50 ms, with what the game was doing at that moment, plus a once-a-minute FPS summary, in the frame_logs folder of the game's settings folder. Settings > Video > Log Slow Frames turns it off. LIVE has it off.",
 			"Network protocol 120: update the game and the server together."
 		]},
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
