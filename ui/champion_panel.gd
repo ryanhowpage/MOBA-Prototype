@@ -201,7 +201,7 @@ func _level_tooltip() -> String:
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
 	var shared := base.form_variant != null
-	if shared and champ.zerus_form == "condensed":
+	if shared and (champ.zerus_form == "condensed" or (champ.gemini != null and champ.gemini.far)):
 		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
 	if shared:
@@ -388,6 +388,8 @@ func _draw_ability(font: Font, i: int) -> void:
 		var name_h := font.get_multiline_string_size(a.display_name, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6, 11).y
 		_text(font, Vector2(r.position.x + 3, r.position.y + (r.size.y - name_h) / 2.0 + 16), a.display_name, 11, COL_TEXT, r.size.x - 6, HORIZONTAL_ALIGNMENT_CENTER, true)
 	_draw_rank_pips(r, key, rank, learnable)
+	if champ.gemini != null and key in ["Q", "W"]:
+		_text(font, Vector2(r.position.x, r.end.y + 15), "Far" if champ.gemini.far else "Near", 10, COL_PASSIVE, r.size.x, HORIZONTAL_ALIGNMENT_CENTER)
 	if shows_inactive_dot(champ, key):
 		var inactive: float = champ.inactive_cooldowns[key]
 		var shade := COL_READY if inactive <= 0.0 else COL_DIM

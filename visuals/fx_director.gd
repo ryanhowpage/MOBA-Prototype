@@ -228,6 +228,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# The caster's own reach and width, talents included (puppets of
 			# other players don't know their talent picks): Wide Nozzle's
 			# foam cone, Witching Hour's Midnight telegraph. Additive keys.
+			if a.kind == "crossover" and info.has("n"):
+				ev["n"] = info.n
 			if a.radius > 0.0:
 				ev["ar"] = a.radius
 			if a.width > 0.0:

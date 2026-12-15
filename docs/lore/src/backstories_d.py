@@ -128,15 +128,10 @@ BACK = {
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
 	]),
-"coupler": dict(
-	base="Halcyon ring yards",
-	ties="Halcyon freight crews",
-	story=["Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.", "Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered."],
-),
-"geyser": dict(
-	base="Drifter ice moon",
-	ties="Drifter settlers",
-	story=["Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.", "He doesn't speak. He just walks where the ground is thin, and the ground does the talking."],
+"gemini": dict(
+	base="Home",
+	ties="Star Command test pilots",
+	story=["Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school.", "On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win."],
 ),
 "sapper": dict(base="Drifter salvage yards", ties="Drifter salvage crews", story=['Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home.', "He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back."]),
 }

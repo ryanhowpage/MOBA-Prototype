@@ -8,7 +8,7 @@ const DASH_UNIT_GAP := 0.3
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle", "blast_jump"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle", "rendezvous", "blast_jump"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -452,6 +452,8 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 			caster.sapper.arm(caster)
 			return true
 		return false
+	if a.kind == "undock":
+		return caster.gemini.rejoin(caster)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -776,6 +778,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.hawser.cast(caster, a, dir)
 		"shaped_charge", "blast_jump", "blast_mat", "controlled_demolition":
 			caster.sapper.cast(caster, a, point, dir)
+		"splitter", "rendezvous", "crossover", "undock":
+			caster.gemini.cast(caster, a, dir)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":

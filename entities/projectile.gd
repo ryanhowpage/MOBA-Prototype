@@ -14,6 +14,7 @@ var damage_type := Unit.DMG_KINETIC
 ## includes the multiplier).
 var crit := false
 ## A second round deals damage without repeating attack callbacks.
+var gemini_attack: Dictionary = {}
 var follow_up := false
 var speed := 20.0
 var color := Color.WHITE
@@ -216,6 +217,8 @@ func _process(delta: float) -> void:
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			src._on_attack_landed(target, dealt)
+			if not gemini_attack.is_empty():
+				GeminiKit.landed(src, target, gemini_attack)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():

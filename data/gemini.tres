@@ -1,0 +1,245 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=25 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="far_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Splitter"
+kind = "splitter"
+damage_type = "kinetic"
+damage = 60
+damage_per_rank = 30
+bonus_ad_ratio = 0.8
+cast_range = 8
+speed = 20
+width = 0.6
+cooldown = 7
+cooldown_per_rank = -0.5
+mana_cost = 35
+strict_shot_range = true
+slow_pct = 0.2
+slow_duration = 1
+kit_text = "Far: Fire a bolt that slows the first enemy it hits."
+
+[sub_resource type="Resource" id="q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Splitter"
+kind = "splitter"
+damage_type = "kinetic"
+damage = 70
+damage_per_rank = 35
+bonus_ad_ratio = 0.9
+cast_range = 3
+speed = 20
+width = 0.6
+cooldown = 7
+cooldown_per_rank = -0.5
+mana_cost = 35
+form_variant = SubResource("far_q")
+kit_text = "Near: Lunge forward and hit enemies along the path."
+
+[sub_resource type="Resource" id="far_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Rendezvous"
+kind = "rendezvous"
+damage_type = "kinetic"
+damage = 0
+damage_per_rank = 0
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 45
+duration = 3
+cast_range = 3
+speed = 18
+gemini_attack_bonus = 0.4
+kit_text = "Far: Hop backward and empower your next attack."
+
+[sub_resource type="Resource" id="w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Rendezvous"
+kind = "rendezvous"
+damage_type = "kinetic"
+damage = 0
+damage_per_rank = 0
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 45
+duration = 2.5
+self_shield = 70
+self_shield_per_rank = 30
+bonus_ad_ratio = 0.6
+cast_range = 0
+form_variant = SubResource("far_w")
+kit_text = "Near: Shield yourself."
+
+[sub_resource type="Resource" id="e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Crossover"
+kind = "crossover"
+damage_type = "kinetic"
+damage = 0
+damage_per_rank = 0
+mana_cost = 0
+cooldown = 4
+cooldown_per_rank = -0.5
+duration = 3
+max_hits = 1
+gemini_attack_bonus = 0.3
+gemini_bonus_per_rank = 0.1
+gemini_heal_missing = 0.06
+slow_pct = 0.3
+slow_duration = 1.5
+radius = 2
+kit_text = "Swap forms and empower your next attack. In Near, Handoff cleaves and heals you. In Far, it slows the target."
+
+[sub_resource type="Resource" id="r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Undock"
+kind = "undock"
+damage_type = "kinetic"
+damage = 30
+damage_per_rank = 15
+ad_ratio = 0.45
+cooldown = 100
+cooldown_per_rank = -10
+mana_cost = 100
+duration = 6
+radius = 5
+max_hits = 1
+speed = 18
+gemini_twin_health = 0.3
+gemini_twin_sight = 6
+gemini_twin_interval = 1
+kit_text = "Split into two pilots. Stay in Near while your Far half fires at enemy Voyagers. Recast to rejoin it."
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+display_name = "Co-Pilot"
+description = "Every fourth attack, the other pilot strikes the same target for 30 kinetic damage, plus 3 per level after the first and 40% bonus KIN."
+effect = "copilot"
+count = 4
+amount = 30
+amount_per_level = 3
+gemini_bonus_kin = 0.4
+gemini_near_resists = 10
+
+[sub_resource type="Resource" id="t0"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Long Barrel"
+description = "Gain 0.5 m attack range in Far."
+passive_mods = {"gemini_far_range_bonus":0.5}
+
+[sub_resource type="Resource" id="t1"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Close Quarters"
+description = "Near attacks heal 1.5% of your missing health."
+passive_mods = {"gemini_near_heal":0.015}
+
+[sub_resource type="Resource" id="tier1"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("t0"), SubResource("t1")]
+
+[sub_resource type="Resource" id="t2"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Snap Swap"
+description = "Reduce Crossover’s cooldown by one second."
+ability_mods = {"E":{"cooldown":-1}}
+
+[sub_resource type="Resource" id="t3"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Full Handoff"
+description = "Handoff empowers two attacks."
+ability_mods = {"E":{"max_hits":1}}
+
+[sub_resource type="Resource" id="tier3"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("t2"), SubResource("t3")]
+
+[sub_resource type="Resource" id="t4"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Long Hop"
+description = "Rendezvous hops 4.5 m in Far."
+ability_mods = {"CW":{"cast_range":1.5}}
+
+[sub_resource type="Resource" id="t5"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Heavy Shield"
+description = "Rendezvous grants 60 additional shield in Near."
+ability_mods = {"W":{"self_shield":60}}
+
+[sub_resource type="Resource" id="tier5"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("t4"), SubResource("t5")]
+
+[sub_resource type="Resource" id="t6"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Long Undock"
+description = "Undock lasts eight seconds."
+ability_mods = {"R":{"duration":2}}
+
+[sub_resource type="Resource" id="t7"]
+script = ExtResource("t_opt")
+bot_weight = 1.0
+display_name = "Twin Fire"
+description = "The Far half fires at two different enemy Voyagers."
+ability_mods = {"R":{"max_hits":1}}
+
+[sub_resource type="Resource" id="tier7"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("t6"), SubResource("t7")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Gemini"
+title = "The Twin Capsule"
+champion_class = "Fighter"
+secondary_class = "Marksman"
+faction = "Home"
+color_tint = Color(0.168627, 0.309804, 0.658824, 1)
+color_mark = "checks"
+lore = "Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school."
+backstory = "On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win."
+description = "Swap between melee and ranged combat, then Undock to fight from two positions."
+max_hp = 620
+hp_per_level = 98
+hp_regen = 1.8
+max_mana = 320
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 62
+ad_per_level = 3.4
+attack_speed = 0.7
+attack_range = 1.5
+form_attack_range = 4.5
+projectile_speed = 18
+armor = 27
+armor_per_level = 4
+energy_resist = 30
+energy_resist_per_level = 1.4
+move_speed = 3.75
+abilities = [SubResource("q"), SubResource("w"), SubResource("e"), SubResource("r")]
+passive = SubResource("passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("tier1"), SubResource("tier3"), SubResource("tier5"), SubResource("tier7")]

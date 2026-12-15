@@ -91,6 +91,7 @@ func _process(delta: float) -> void:
 	var hitch := ability != null and ability.kind == "hitch_chain"
 	var snag := ability != null and ability.kind == "snag"
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var splitter := ability != null and ability.kind == "splitter"
 	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
@@ -99,7 +100,7 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif splitter or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
@@ -113,7 +114,7 @@ func _process(delta: float) -> void:
 		if fetching:
 			candidates = candidates.duplicate()
 			candidates.append(fetch_ally)
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching:
+		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -154,7 +155,7 @@ func _process(delta: float) -> void:
 				_done()
 				return
 			continue
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or touched:
+		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue

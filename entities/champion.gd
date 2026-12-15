@@ -308,6 +308,8 @@ var fed_full := 0.0
 var night_stance := 0.0
 var zerus_form := "shroud"
 var sapper: SapperKit
+var gemini: GeminiKit
+var gemini_attack: Dictionary = {}
 var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
@@ -568,6 +570,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	sight_radius = d.sight_radius
 	windup_fraction = d.windup_fraction
 	projectile_speed = d.projectile_speed
+	gemini = GeminiKit.new() if d.passive != null and d.passive.effect == "copilot" else null
 	recalculate_stats()
 	hp = max_hp
 	mana = max_mana
@@ -583,7 +586,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 		zerus = ZerusKit.new()
 	eclipse_kit = d.passive != null and d.passive.effect in ["penumbra", "cascade"]
 	for a in d.abilities:
-		if a.form_variant != null:
+		if a.form_variant != null and gemini == null:
 			inactive_cooldowns[a.key] = 0.0
 		base_abilities[a.key] = a
 		ranks[a.key] = 1 if a.key == "R" and d.free_ult_rank else 0
@@ -1912,7 +1915,12 @@ func can_cast(key: String) -> bool:
 		return false
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		# Grounded blocks a moving recast but keeps its window open.
-		return not (is_grounded() and a.recast_moves_caster())
+		return not (is_grounded() and (a.recast_moves_caster() or a.kind == "undock"))
+	if gemini != null:
+		if key == "E" and is_instance_valid(gemini.half):
+			return false
+		if is_grounded() and ((key == "Q" and not gemini.far) or (key == "W" and gemini.far)):
+			return false
 	if is_grounded() and a.is_mobility():
 		return false
 	if a.kind in ["pet_leap", "pet_grow"] and not pet_up():
@@ -2207,7 +2215,10 @@ func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
 		var cast_key := "C" + key if zerus != null and zerus_form == "condensed" else key
 		if a.brood_slot > 0:
 			cast_key += str(a.brood_slot)
-		Game.emit_fx("cast", self, null, {"ability": a, "key": cast_key, "point": target_point})
+		var cast_info := {"ability": a, "key": cast_key, "point": target_point}
+		if a.kind == "crossover":
+			cast_info["n"] = int(not gemini.far)
+		Game.emit_fx("cast", self, null, cast_info)
 	if inventory != null:
 		inventory.on_cast(a)
 	expose_from_cloud()
@@ -2576,7 +2587,7 @@ func _refresh_ability(key: String) -> void:
 	if base.form_variant != null:
 		var other: AbilityData = base.form_variant
 		var other_key := "C" + key
-		if zerus_form == "condensed":
+		if zerus_form == "condensed" or (gemini != null and gemini.far):
 			other = base
 			other_key = key
 			base = base.alternate_form()
@@ -2619,7 +2630,7 @@ func _refresh_ability(key: String) -> void:
 ## Talents picked so far that change ability `key`, lowest tier first.
 func talents_for(key: String) -> Array:
 	var base: AbilityData = base_abilities.get(key)
-	if zerus_form == "condensed" and base != null and base.form_variant != null:
+	if (zerus_form == "condensed" or (gemini != null and gemini.far)) and base != null and base.form_variant != null:
 		key = "C" + key
 	var out := []
 	for opt in picked_talents():
@@ -3252,6 +3263,7 @@ func _heal_on_dash_path(before: Vector3) -> void:
 
 
 func _setup_projectile(shot) -> void:
+	shot.gemini_attack = gemini_attack
 	if _empower_shot_pending and not _empower_landing.is_empty():
 		_empower_shot_pending = false
 		shot.empower_ability = _empower_landing.pop_back()
@@ -3550,6 +3562,12 @@ func recalculate_stats() -> void:
 	elif zerus != null:
 		attack_range = data.attack_range
 		projectile_speed = data.projectile_speed
+	if gemini != null:
+		attack_range = data.form_attack_range + passive_value("gemini_far_range_bonus") if gemini.far else data.attack_range
+		projectile_speed = data.projectile_speed if gemini.far else 0.0
+		if not gemini.far:
+			armor += passive_value("gemini_near_resists")
+			energy_resist += passive_value("gemini_near_resists")
 	hp_regen = data.hp_regen + float(b.get("hp_regen", 0.0))
 	mana_regen = data.mana_regen + data.mana_regen_per_level * lv + float(b.get("mana_regen", 0.0))
 	ability_power = float(b.get("ability_power", 0.0))
@@ -3817,7 +3835,15 @@ func shield_gain_mult() -> float:
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
 	if hawser != null:
 		dmg = hawser.attack(self, t, dmg)
+	if gemini != null and t.is_proc_target(true) and not t.is_ward:
+		# Towers and cores take Co-Pilot and Handoff; a ward loses 1 health per hit, so a second hit would double up.
+		gemini_attack = gemini.prepare(self, dmg)
+		dmg = gemini_attack.damage
 	super._deliver_attack(t, dmg, instant, echoes, empowered, crit)
+	if not gemini_attack.is_empty():
+		if projectile_speed <= 0.0 or instant:
+			GeminiKit.landed(self, t, gemini_attack)
+		gemini_attack = {}
 
 
 func _attack_info(t, info: Dictionary) -> void:
@@ -4168,6 +4194,8 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if gemini != null:
+		gemini.reset(self)
 	if geyser != null:
 		geyser.landing = null
 		geyser.mantle_left = 0.0

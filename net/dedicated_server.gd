@@ -2565,6 +2565,11 @@ func _describe(u) -> Dictionary:
 		d.lv = u._level
 		d.label = u._name
 		d.badges = u.bond_badges
+	elif u is GeminiTwin:
+		d.kind = "twin"
+		d.owner = _id_of(u.pilot)
+		d.max_hp = u.max_hp
+		d.sight = u.sight_radius
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -2733,7 +2738,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sapper": _sapper_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"gemini": _gemini_state(c.team), "		"sapper": _sapper_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2942,6 +2947,22 @@ func _sapper_state(team: int) -> Array:
 		if c is Champion and c.sapper != null and c.alive and c.sapper.mat_left > 0 and (team < 0 or Game.can_see(team, c)):
 			mats.append([_id_of(c), c.rotation.y, c.sapper.mat_left])
 	return mats
+
+
+func _gemini_state(team: int) -> Dictionary:
+	var states := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c is Champion or c.gemini == null:
+			continue
+		if team >= 0 and c.team != team and not Game.can_see(team, c):
+			continue
+		var twin: GeminiTwin = c.gemini.half
+		var twin_id := -1
+		if is_instance_valid(twin) and (team < 0 or team == c.team or Game.can_see(team, twin)):
+			twin_id = _id_of(twin)
+		var until: float = c._recast_until.get("R", 0.0) if twin_id >= 0 else 0.0
+		states[_id_of(c)] = [c.gemini.far, twin_id, until]
+	return states
 
 
 func _coupler_state(team: int) -> Array:
@@ -4113,7 +4134,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sapper": _sapper_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "gemini": _gemini_state(-1), "sapper": _sapper_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

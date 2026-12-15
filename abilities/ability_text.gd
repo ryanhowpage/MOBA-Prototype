@@ -47,6 +47,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 	if a != null and not a.kit_text.is_empty():
 		if not short and a.kind in ["shaped_charge", "blast_jump", "blast_mat", "controlled_demolition"]:
 			return _sapper_text(a, rank)
+		if not short and a.kind in ["splitter", "rendezvous", "crossover", "undock"]:
+			return _gemini_text(a, rank, learned)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 		if not short and a.kind == "buffer":
@@ -670,6 +672,24 @@ static func _sapper_text(a: AbilityData, rank: int) -> String:
 			return "Reduce damage from the front %s degrees by %s%% for %s s. On recast or expiry, deal %s in a %s m cone and knock enemies back %s m." % [_n(a.sapper_guard_arc), _n(a.sapper_guard_cut*100), _n(a.duration), damage, _n(a.radius), _n(a.sapper_push)]
 		"controlled_demolition":
 			return "Plant a %s s fuse. Each hit cuts %s s. Deal %s plus %s%% of a Voyager's max health, or %s kinetic damage to a structure. Splash %s%% of the base hit within %s m. Finishing a tower, gate or core requires an allied minion within %s m." % [_n(a.duration), _n(a.sapper_fuse_step), damage, _n(a.sapper_hp_share*100), _ranked(a,"sapper_structure_damage","sapper_structure_per_rank",rank), _n(a.splash_share*100), _n(a.radius), _n(a.sapper_minion_range)]
+
+
+static func _gemini_text(a: AbilityData, rank: int, learned: AbilityData) -> String:
+	var v := learned if learned != null else a
+	match a.kind:
+		"splitter":
+			var slow := " Slows by %s%% for %s s." % [_n(v.slow_pct * 100), _n(v.slow_duration)] if v.slow_pct > 0.0 else ""
+			return a.kit_text + " Range %s m. Deals %s kinetic damage (+%s%% bonus KIN)." % [_n(v.cast_range), _ranked(a, "damage", "damage_per_rank", rank), _n(v.bonus_ad_ratio * 100)] + slow
+		"rendezvous":
+			if a.self_shield > 0:
+				var shield := _n(v.self_shield) if learned != null else _ranked(a, "self_shield", "self_shield_per_rank", rank)
+				return a.kit_text + " Gain %s shield (+%s%% bonus KIN) for %s s." % [shield, _n(v.bonus_ad_ratio * 100), _n(v.duration)]
+			return a.kit_text + " Hop %s m. Attack within %s s for +%s%% damage." % [_n(v.cast_range), _n(v.duration), _n(v.gemini_attack_bonus * 100)]
+		"crossover":
+			var bonus := _n(v.gemini_attack_bonus * 100) if learned != null else _ranked_scaled(a, "gemini_attack_bonus", "gemini_bonus_per_rank", rank, 100.0)
+			return a.kit_text + " Within %s s, gain +%s%% damage on %d attack(s). Near hits enemies within %s m and restores %s%% missing health. Far slows by %s%% for %s s." % [_n(v.duration), bonus, v.max_hits, _n(v.radius), _n(v.gemini_heal_missing * 100), _n(v.slow_pct * 100), _n(v.slow_duration)]
+		"undock":
+			return a.kit_text + " The half lasts %s s, has %s%% of your health and fires every %s s within %s m for %s kinetic damage (+%s%% KIN)." % [_n(v.duration), _n(v.gemini_twin_health * 100), _n(v.gemini_twin_interval), _n(v.radius), _ranked(a, "damage", "damage_per_rank", rank), _n(v.ad_ratio * 100)]
 	return a.kit_text
 
 
@@ -716,6 +736,8 @@ static func passive_text(p, champ = null) -> String:
 		return ""
 	if p.get("effect") == "breaching_hammer":
 		return "After casting, your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage. Heal for %s%% of that damage against Voyagers. Against structures the bonus deals %s%% damage." % [_n(p.duration), _n(p.amount), _n(p.amount_per_level), _n(100*p.sapper_kin_ratio), _n(100*p.heal_share), _n(100*p.sapper_structure_mult)]
+	if p.get("effect") == "copilot":
+		return "Every %d attacks the other pilot hits the same target for %s kinetic damage, plus %s per level after the first and %s%% bonus KIN." % [p.count, _n(p.amount), _n(p.amount_per_level), _n(p.gemini_bonus_kin * 100)]
 	if p.get("effect") == "thin_crust":
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]

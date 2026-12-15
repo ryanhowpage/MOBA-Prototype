@@ -502,6 +502,15 @@ func _make_unit(d: Dictionary):
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
 			return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
+		"twin":
+			u = GeminiTwin.new()
+			u.team = team
+			u.radius = 0.4
+			u.move_speed = 0.0
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.sight_radius = d.sight
+			u.pilot = _units.get(d.owner)
 		"pet":
 			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
 			if owner_data == null or owner_data.pet == null:
@@ -735,6 +744,8 @@ func _on_watch(state: Dictionary) -> void:
 	_apply_broods(state.get("broods", {}))
 	if state.has("sapper"):
 		_apply_sapper(state.sapper)
+	if state.has("gemini"):
+		_apply_gemini(state.gemini)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1096,6 +1107,8 @@ func _apply_private(me: Dictionary) -> void:
 	_apply_broods(me.get("broods", {}))
 	if me.has("sapper"):
 		_apply_sapper(me.sapper)
+	if me.has("gemini"):
+		_apply_gemini(me.gemini)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1822,6 +1835,19 @@ func _apply_sapper(mats: Array) -> void:
 		if u is Champion and u.sapper != null:
 			u.rotation.y = row[1]
 			u.sapper.mat_left = row[2]
+
+
+func _apply_gemini(states: Dictionary) -> void:
+	for id in states:
+		var c = _units.get(id)
+		if c is Champion and c.gemini != null:
+			var row: Array = states[id]
+			c.gemini.set_form(c, row[0])
+			c.gemini.half = _units.get(row[1])
+			if row[2] > Game.match_time:
+				c._recast_until["R"] = row[2]
+			else:
+				c._recast_until.erase("R")
 
 
 func _apply_coupler(pairs: Array) -> void:
