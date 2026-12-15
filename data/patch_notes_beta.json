@@ -12,6 +12,7 @@
 			"Geyser, Coupler and Hawser each move their own way: Hawser walks with a dock rigger's rolling gait and is reeled off her feet when she dies, Coupler leans into every step like a loaded engine and derails sideways, and Geyser skitters like a crab, builds up and vents pressure while idle and sinks into the crust when he dies. Their attacks use the whole body too.",
 			"New ability icons for Hawser (Whipcrack, Snag, Belay), Coupler (Buffer, Drawbar) and Geyser (Thin Crust, Crackline, Steam Mantle, Cryovolcano), so none of them looks like another Voyager's.",
 			"Geyser, Coupler and Hawser have bot support, their own models, portraits, ability icons, sounds and effects, and work online. Their pair bonds come later.",
+			"Wards over walls: a ward or sweep aimed into or past a wall or jungle block now lands on the far side when that is closer to where you clicked (up to 2 m past its normal range), instead of snapping back to your side. Works for every ward, trinket and Null Buoy, online too.",
 			"The DEV client now logs slow frames to help track down short freezes: every frame over 50 ms, with what the game was doing at that moment, plus a once-a-minute FPS summary, in the frame_logs folder of the game's settings folder. Settings > Video > Log Slow Frames turns it off. LIVE has it off.",
 			"Network protocol 120: update the game and the server together."
 		]},
