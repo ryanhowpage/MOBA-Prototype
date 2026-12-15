@@ -51,10 +51,22 @@ func _ready() -> void:
 	check(c.mana == 20, "Voyager combat postpones drain")
 	Game.match_time += 9
 	k.tick(c, 1)
-	check(c.mana == 15, "bar drains five per second after eight seconds")
+	check(c.mana == 17.5, "bar drains 2.5 per second after eight seconds")
+	var creep := voyager("glass", Game.TEAM_RED)
+	creep.is_champion = false
+	k.combat(c, creep)
+	Game.match_time += 7
+	k.tick(c, 1)
+	check(c.mana == 17.5 and k.combat_at > 0.0, "fighting a non-Voyager also holds off the drain")
+	creep.free()
+	StackMarks.consume(c, foe)
+	var plain := c.outgoing_damage_mult(foe)
+	k.mark(c, foe, 3)
+	check(is_equal_approx(c.outgoing_damage_mult(foe), plain * 1.15), "three Bite Marks add 15 percent damage on foot")
+	StackMarks.consume(c, foe)
 	c.talent_picks[15] = 0
 	k.gain(c, "ability_voyager")
-	check(is_equal_approx(c.mana, 37.5), "Hungry increases an 18-bar hit to 22.5")
+	check(is_equal_approx(c.mana, 40.0), "Hungry increases an 18-bar hit to 22.5")
 	c.talent_picks.clear()
 	k.bar = 0
 	shoot(c.abilities.Q, foe.position)

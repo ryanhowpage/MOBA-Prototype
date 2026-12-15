@@ -4317,6 +4317,8 @@ func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
 	var mult: float = DuelKits.outgoing_mult(self, target)
+	if shark != null:
+		mult *= shark.outgoing_mult(self, target)
 	if inventory != null:
 		mult *= inventory.outgoing_mult(target)
 	return mult

@@ -34,8 +34,12 @@ func fx(c, effect: String, target = null, extra := {}) -> void:
 func ready_to_surface(c) -> bool:
 	return c.shark_form == "sharkbite" and c.mana >= 100.0
 
+## Fighting holds off the Shark Bar drain: Voyagers always, and with
+## shark_rules.any_combat set, minions and monsters too (not structures or wards).
 func combat(c, other) -> void:
-	if is_instance_valid(other) and other.is_champion and c.team != other.team:
+	if not is_instance_valid(other) or c.team == other.team:
+		return
+	if other.is_champion or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target(true)):
 		combat_at = Game.match_time
 
 ## While riding Jarvis, each hit on an enemy unit refills the ride to full.
@@ -46,6 +50,12 @@ func hit_landed(c, target) -> void:
 		return
 	ride_left = c.passive_value("duration")
 	bar = 100.0
+
+## On foot, his damage grows with his Bite Marks on the target (shark_rules.mark_amp per mark).
+func outgoing_mult(c, target) -> float:
+	if c.shark_form != "sharkbite" or not is_instance_valid(target):
+		return 1.0
+	return 1.0 + float(c.data.passive.shark_rules.get("mark_amp", 0.0)) * StackMarks.count(c, target)
 
 func gain(c, source: String) -> void:
 	gain_amount(c, float(c.data.passive.shark_rules[source]))
