@@ -76,6 +76,15 @@ const MIX := {
 	"cannon_shot": [-10.0, 0.08, 4],
 	"tower_shot_ramp": [-5.0, 0.03, 3], "tower_shot_max": [-4.0, 0.03, 3], "tower_splash": [-3.0, 0.05, 3],
 	"crit_attack": [-5.0, 0.06, 3], "crit_spell": [-6.0, 0.06, 3],
+	# Lore bond stings (visuals/bond_fx.gd), one row for all 8 templates.
+	"bonds/setup": [-4.0, 0.03, 4],
+	"bonds/callout": [-4.0, 0.03, 4],
+	"bonds/rescue": [-4.0, 0.03, 4],
+	"bonds/relay": [-4.0, 0.03, 4],
+	"bonds/crew": [-4.0, 0.03, 4],
+	"bonds/echo": [-4.0, 0.03, 4],
+	"bonds/rival": [-4.0, 0.03, 4],
+	"bonds/squad": [-4.0, 0.03, 4],
 	"minion_death": [-11.0, 0.12, 4], "champion_death": [-2.0, 0.03, 2],
 	"structure_destroyed": [0.0, 0.0, 2], "ward_place": [-8.0, 0.03, 2],
 	"ward_destroyed": [-8.0, 0.05, 2], "drone_death": [-8.0, 0.08, 3],
@@ -137,7 +146,7 @@ const SPELL_SOUNDS := {
 	"guard_allies": "cast_ally_shield",
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
-	# Capcom, Accretor and Rover (each also has its own sound per ability).
+	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
 	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
@@ -163,16 +172,12 @@ const SPELL_SOUNDS := {
 	"clear_orbit": "cast_ally_shield", "kessler_syndrome": "cast_skillshot",
 	# Payload and Drogue (their own <id>_q/w/e/r files play first).
 	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
-	"spanner_swing": "cast_area", "clutch": "cast_shield", "lug_wrench": "cast_hook", "redline": "cast_empower",
-	"siren_pulse": "cast_skillshot", "red_light": "cast_shield", "all_hands": "cast_dash", "red_alert": "cast_area",
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
 	# Hawser (her own <id>_q/w/e/r files play first).
 	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
 	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
 	# Geyser (his own <id>_q/w/e/r files play first).
 	"crackline": "cast_area", "steam_mantle": "cast_shield", "blowhole": "cast_blink", "cryovolcano": "cast_area",
-	# Stowaway (her own <id>_q/w/e/r files play first).
-	"gut_hook": "cast_skillshot", "stow": "cast_blink", "jump_ship": "cast_engage_dash", "breakout": "cast_engage_dash",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).
 	"turn_the_tide": "cast_ally_shield", "tidebind": "cast_skillshot", "roche_limit": "cast_field",
 	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",

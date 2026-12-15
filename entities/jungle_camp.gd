@@ -38,12 +38,57 @@ const CLIENT_CAMP_REACH := 8.0
 var monsters: Array = []
 var _timer := 0.0
 
+# Construct one camp per frame before the first spawn. Detached monsters
+# cannot register, see, be targeted or tick. Configure them only at the
+# original deadline (e.g. Koi health depends on the current match minute).
+static var _built_frame := -1
+var _pending_count := 0
+var _prepared: Array[Monster] = []
+
+
+func _prepare() -> void:
+	if _built_frame == Engine.get_process_frames():
+		return
+	_built_frame = Engine.get_process_frames()
+	var id := model_id if model_id != "" else kind_id
+	for i in _pending_count:
+		var m := Monster.new()
+		m.set_model(id, i == 0)
+		if Game.presentation:
+			m.prepare_model()
+		_prepared.append(m)
+	_pending_count = 0
+	if data == null:
+		add_to_group(&"prepared_camps")
+
+
+func _exit_tree() -> void:
+	for m in _prepared:
+		m.free()
+	_prepared.clear()
+
+
+# Clients don't know which camps are visible until the snapshot arrives.
+# Any unused shell with the same appearance works, regardless of location.
+static func puppet(tree: SceneTree, id: String, lead: bool) -> Monster:
+	for c in tree.get_nodes_in_group(&"prepared_camps"):
+		for m in c._prepared:
+			if m.model_id() == id and m.is_lead() == lead:
+				c._prepared.erase(m)
+				if c._prepared.is_empty():
+					c.remove_from_group(&"prepared_camps")
+				return m
+	var monster := Monster.new()
+	monster.set_model(id, lead)
+	return monster
+
 
 func setup(d: CampData, major: bool) -> void:
 	data = d
 	kind_id = d.model_id
 	is_major = major
 	_timer = d.first_spawn_seconds
+	_pending_count = d.count
 	respawn_s = d.respawn_seconds
 	known_spawn_at = [d.first_spawn_seconds, d.first_spawn_seconds, d.first_spawn_seconds]
 
@@ -63,7 +108,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Game.game_over or data == null:
+	if Game.game_over:
+		return
+	if _pending_count > 0:
+		var remaining := _timer if data != null else _timer - Game.match_time
+		if remaining <= 5.0 and remaining > 0.0:
+			_prepare()
+		elif remaining <= 0.0:
+			_pending_count = 0
+	if data == null:
 		return
 	if is_alive():
 		return
@@ -159,8 +212,9 @@ func aggro(u) -> void:
 
 func _spawn() -> void:
 	monsters.clear()
+	_pending_count = 0
 	for i in data.count:
-		var m := Monster.new()
+		var m: Monster = _prepared.pop_front() if not _prepared.is_empty() else Monster.new()
 		m.configure(data, i == 0)
 		m.camp = self
 		var offset := Vector3.ZERO

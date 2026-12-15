@@ -103,9 +103,9 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 	elif n == "rover":
 		var wheels: Array = m.get("_wheels")
 		var roll: float = m.get("_roll")
-		_check(absf((roll - roll_start) * 0.25 - speed * 2.0) < 0.02, "Rover rolls the distance traveled")
+		_check(absf((roll - roll_start) * 0.25 - speed * 2.0) < 0.02, "Q.U.I.N.N. rolls the distance traveled")
 		for wheel: Node3D in wheels:
-			_check(wheel.basis.is_equal_approx(Basis(Vector3.RIGHT, roll)), "Rover drives each wheel")
+			_check(wheel.basis.is_equal_approx(Basis(Vector3.RIGHT, roll)), "Q.U.I.N.N. drives each wheel")
 	elif n in ["chorus", "lumen", "truss"]:
 		var body: Node3D = m.get({"chorus": "_mast", "lumen": "_drone", "truss": "_hull"}[n])
 		_check(body.rotation.x > 0.03, "%s leans into hovering movement" % n)
@@ -181,7 +181,7 @@ func _stop(n: String, data: ChampionData) -> void:
 	elif n == "rover":
 		var previous_roll: float = m.get("_roll")
 		m.update_state(DT, 0.0, 3.8, false, false)
-		_check(is_equal_approx(previous_roll, m.get("_roll")), "Rover stops turning its wheels")
+		_check(is_equal_approx(previous_roll, m.get("_roll")), "Q.U.I.N.N. stops turning its wheels")
 	if not legs.is_empty():
 		var off := maxf(absf(legs[0].rotation.x), absf(legs[1].rotation.x))
 		_check(off < 0.05 or n == "vesper", "%s's legs settle under the body (%.2f rad off)" % [n, off])

@@ -26,20 +26,62 @@ const RELAY := Color("8FF3FF")
 const WILD_HULL := Color("221B36")
 
 
+# Store the finished geometry, never a live node. PackedScene shares meshes and
+# materials but instantiates fresh transforms, particles and animation scripts.
+# Rig's runtime references aren't serialized, so record paths to the parts.
+static var _models := {}
+
+
+static func _remember(key: Array, rig: Rig) -> void:
+	_batch(rig)
+	var scene := PackedScene.new()
+	var nodes := rig.find_children("*", "", true, false)
+	for child in nodes:
+		child.owner = rig
+	var result := scene.pack(rig)
+	for child in nodes:
+		child.owner = null
+	if result != OK:
+		return
+	var anims := rig._anims.duplicate(true)
+	for a in anims:
+		a[0] = rig.get_path_to(a[0])
+	var parts := {}
+	for k in rig.parts:
+		parts[k] = rig.get_path_to(rig.parts[k])
+	_models[key] = [scene, anims, parts]
+
+
+static func _instance(key: Array) -> Rig:
+	if not _models.has(key):
+		return null
+	var entry: Array = _models[key]
+	var rig: Rig = entry[0].instantiate()
+	rig._anims = entry[1].duplicate(true)
+	for a in rig._anims:
+		a[0] = rig.get_node(a[0])
+	for k in entry[2]:
+		rig.parts[k] = rig.get_node(entry[2][k])
+	return rig
+
+
 # ------------------------------------------------------------------ lane creeps
 
 ## A lane creep. `kind` matches Minion.kind: "melee", "caster" or "cannon".
 static func lane_creep(kind: String, team_color: Color) -> Node3D:
-	var m: Node3D
-	match kind:
-		"caster":
-			m = _lancet(team_color)
-		"cannon":
-			m = _siege_crawler(team_color)
-		_:
-			kind = "melee"
-			m = _bulwark(team_color)
-	_batch(m)
+	if kind not in ["caster", "cannon"]:
+		kind = "melee"
+	var key := [&"lane", kind, team_color]
+	var m := _instance(key)
+	if m == null:
+		match kind:
+			"caster":
+				m = _lancet(team_color)
+			"cannon":
+				m = _siege_crawler(team_color)
+			_:
+				m = _bulwark(team_color)
+		_remember(key, m)
 	NpcFx.add_idle(m, kind, team_color)
 	# Wind-up, strike, walk and death poses (visuals/creep_anim.gd).
 	var anim := CreepAnim.new()
@@ -152,40 +194,44 @@ static func _siege_crawler(tc: Color) -> Node3D:
 ## visuals/sentinel_model.gd). `leader` is the big first monster of
 ## a minor camp: same creature, more crystal and armor.
 static func jungle(model_id: String, leader := false) -> Node3D:
-	var m: Node3D
-	match model_id:
-		"minor_b":
-			m = _drift_jelly(leader)
-		"minor_c":
-			m = _scrap_hound(leader)
-		"prism_koi":
-			m = PrismKoiModel.build()
-		"scrap_scout":
-			m = ScrapScoutModel.build(leader)
-		"major":
-			m = _hollow_warden()
-		"raider":
-			m = RaiderModel.build(leader)
-		"sentinel":
-			m = SentinelModel.build()
-		"salvage_hauler":
-			m = salvage_hauler(LOOT)
-		"relay_beast":
-			# The Relay leviathan (online its puppet is a plain Monster).
-			m = relay_beast()
-		_:
-			model_id = "minor_a"
-			m = _shardback(leader)
-	_batch(m)
+	if model_id not in ["minor_b", "minor_c", "prism_koi", "scrap_scout", "major", "raider", "sentinel", "salvage_hauler", "relay_beast"]:
+		model_id = "minor_a"
+	var key := [&"jungle", model_id, leader]
+	var m := _instance(key)
+	if m == null:
+		match model_id:
+			"minor_b":
+				m = _drift_jelly(leader)
+			"minor_c":
+				m = _scrap_hound(leader)
+			"prism_koi":
+				m = PrismKoiModel.build()
+			"scrap_scout":
+				m = ScrapScoutModel.build(leader)
+			"major":
+				m = _hollow_warden()
+			"raider":
+				m = RaiderModel.build(leader)
+			"sentinel":
+				m = SentinelModel.build()
+			"salvage_hauler":
+				m = salvage_hauler(LOOT)
+			"relay_beast":
+				# The Relay leviathan (online its puppet is a plain Monster).
+				m = relay_beast()
+			_:
+				m = _shardback(leader)
+		_remember(key, m)
 	if model_id != "relay_beast":  # relay_beast() adds its own idle glow
 		NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
 	# Attack and death poses (visuals/monster_anim.gd). A creature with its
 	# own moves adds its MonsterAnim subclass in its builder; the rest get
 	# the generic lunge and slump.
-	if m.get_node_or_null("MonsterAnim") == null:
-		var anim := MonsterAnim.new()
-		anim.model_id = model_id
+	var anim := m.get_node_or_null("MonsterAnim") as MonsterAnim
+	if anim == null:
+		anim = MonsterAnim.new()
 		m.add_child(anim)
+	anim.model_id = model_id
 	return m
 
 
@@ -428,8 +474,18 @@ static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 
 
 static func salvage_drone(is_last := false) -> Node3D:
-	var rig := Rig.new()
+	var key := [&"drone", is_last]
+	var rig := _instance(key)
 	var accent := LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
+	if rig == null:
+		rig = _drone(is_last, accent)
+		_remember(key, rig)
+	NpcFx.add_idle(rig, "salvage_last" if is_last else "salvage", accent)
+	return rig
+
+
+static func _drone(is_last: bool, accent: Color) -> Rig:
+	var rig := Rig.new()
 	var body := _pivot(rig, "Body", Vector3(0, 1.6, 0))
 	rig.anim(body, "bob", 0.12, 1.2)
 	var hull := _hull(DarkRelay.HULL.lerp(Color("3A2E22"), 0.35), accent, 0.04, 2.0)
@@ -470,7 +526,6 @@ static func salvage_drone(is_last := false) -> Node3D:
 		_mi(body, _box(0.45, 0.3, 0.4), hull, Vector3(0.05, -0.8, 0.05), Vector3(10, 25, -8))
 		_mi(body, _box(0.25, 0.25, 0.3), dark, Vector3(-0.2, -0.85, -0.15), Vector3(-15, -10, 20))
 	_thruster(body, accent, Vector3(0, -0.62, 0), 0.4)
-	NpcFx.add_idle(rig, "salvage_last" if is_last else "salvage", accent)
 	return rig
 
 

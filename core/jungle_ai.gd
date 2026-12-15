@@ -658,16 +658,9 @@ func _cast_on_monster(m) -> bool:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate():
 			continue
+		if a.damage > 0.0 and _wave_in_range(a, m, dist):
+			return champ.cast(k, _wave_point(a, m))
 		match a.kind:
-			"skillshot":
-				if dist <= a.cast_range:
-					return champ.cast(k, m.global_position)
-			"area", "field":
-				if a.cast_range <= 0.0:
-					if dist <= a.radius + m.radius - 0.2:
-						return champ.cast(k, champ.global_position)
-				elif dist <= a.cast_range + a.radius * 0.5:
-					return champ.cast(k, m.global_position)
 			"empower":
 				if champ.in_attack_range(m):
 					return champ.cast(k, m.global_position)
@@ -675,7 +668,7 @@ func _cast_on_monster(m) -> bool:
 				if champ.hp < champ.max_hp * 0.6 and dist < 4.0:
 					return champ.cast(k, champ.global_position)
 			"ram":
-				# A charge that hits on the way (Rover's Ram, Accretor's Roll):
+				# A charge that hits on the way (Q.U.I.N.N.'s Ram, Accretor's Roll):
 				# drive through the monster from close range.
 				if dist <= a.cast_range and dist > 1.0:
 					return champ.cast(k, m.global_position)

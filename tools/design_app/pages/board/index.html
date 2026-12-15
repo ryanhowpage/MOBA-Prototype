@@ -204,14 +204,14 @@ function save(requireLocal=false){
  if(ref){clearTimeout(saveT);saveT=setTimeout(()=>{ref.set({items:list,updated:new Date().toISOString()}).then(()=>{$("sync").textContent="Saved to your board. Claude can read it too."}).catch(()=>{$("sync").textContent="Couldn't save to the board just now; kept on this device."})},400)}
 }
 let drag=null;
-B.addEventListener("pointerdown",e=>{const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t,startX:e.clientX,startY:e.clientY,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
-B.addEventListener("pointermove",e=>{if(!drag)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
+B.addEventListener("pointerdown",e=>{if(drag)return;const t=e.target.closest(".tag");if(!t)return;const o=list.find(v=>v.id===t.dataset.id);if(!o)return;snap();drag={o,t,pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,moved:false};t.classList.add("drag");t.setPointerCapture(e.pointerId);e.preventDefault()});
+B.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.pointerId)return;if(!drag.moved&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<4)return;drag.moved=true;drag.o.prop=false;drag.t.classList.remove("prop");const r=B.getBoundingClientRect(),T=parseFloat(getComputedStyle(B).getPropertyValue("--tray"))||104,ph=r.height-T,py=e.clientY-r.top;
  drag.o.scrap=py>ph;if(!drag.o.scrap){drag.o.x=Math.round(clamp((e.clientX-r.left)/r.width,0,1)*SPAN);drag.o.y=Math.round(clamp(1-py/ph,0,1)*100)}
  drag.t.classList.toggle("scrap",drag.o.scrap);drag.t.style.left=clamp(e.clientX-r.left,0,r.width)+"px";drag.t.style.top=clamp(py,0,r.height)+"px";
  let tip=B.querySelector(".tip");if(!tip){tip=document.createElement("div");tip.className="tip";B.appendChild(tip)}
  tip.textContent=drag.o.scrap?"To be scrapped":`${fmt(drag.o.x)} · ${band(drag.o.y)}`;tip.style.left=drag.t.style.left;tip.style.top=drag.t.style.top});
-function end(e){if(!drag)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id,true);drainInbox();return}render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
-B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);
+function end(e){if(!drag||e.pointerId!==drag.pointerId)return;const clicked=!drag.moved&&e.type==="pointerup";const id=drag.o.id;drag=null;if(hist.length&&hist[hist.length-1]===JSON.stringify(list))hist.pop();if(clicked){selectPlan(id,true);drainInbox();return}render();save();const t=B.querySelector(`[data-id="${CSS.escape(id)}"]`);if(t)t.focus({preventScroll:true});drainInbox()}
+B.addEventListener("pointerup",end);B.addEventListener("pointercancel",end);B.addEventListener("lostpointercapture",end);
 // iPad Safari: pointer events alone can lose a drag to page scrolling or the long-press menu inside the
 // Design Tools frame, so block the native touch gesture on tags and while a tag is being dragged.
 B.addEventListener("touchstart",e=>{if(e.target.closest(".tag"))e.preventDefault()},{passive:false});

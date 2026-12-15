@@ -50,6 +50,9 @@ var shield_duration := 2.5
 var burst_damage := 0.0
 var burst_delay := 0.5
 var _burst_done := false
+var _lit_partner: WeakRef
+var _lit_ribbon: MeshInstance3D
+var _lit_next_update := 0.0
 
 var _time := 0.0
 var _next_tick := 0.0
@@ -72,6 +75,8 @@ func _ready() -> void:
 	if not visual_only:
 		live.append(self)
 	_build_visual()
+	if look == "route" and AbilityFx.enabled():
+		add_to_group(&"bond_route_visuals")
 
 
 func _exit_tree() -> void:
@@ -84,6 +89,8 @@ func _process(delta: float) -> void:
 		while _time >= _next_tick:
 			_next_tick += TICK
 			_tick()
+	if _lit_partner != null and _time >= _lit_next_update:
+		_update_lit_route()
 	_animate(delta)
 	if _time >= duration:
 		queue_free()
@@ -138,8 +145,9 @@ func _tick() -> void:
 				continue
 			if ally_damage_cut > 0.0:
 				u.apply_damage_cut(ally_damage_cut, TICK + 0.2)
-			if haste > 0.0:
-				u.apply_haste(haste, 0.0, TICK + 0.3)
+			var speed_bonus := haste + LoreBondsA.route_bonus(self, u)
+			if speed_bonus > 0.0:
+				u.apply_haste(speed_bonus, 0.0, TICK + 0.3)
 			if cross_shield > 0.0 and not _touched.has(u):
 				_touched[u] = true
 				if cross_cleanse:
@@ -167,6 +175,27 @@ func _tick() -> void:
 
 
 # ------------------------------------------------------------ visuals
+
+func light_route(partner) -> void:
+	if _root == null or _lit_partner != null:
+		return
+	_lit_partner = weakref(partner)
+	_lit_ribbon = _quad(Vector2(width, length()), Vector3(0, 0.055, 0), BondFx.color_of("relay"), 0.4, 2.0)
+	_update_lit_route()
+
+
+func _update_lit_route() -> void:
+	_lit_next_update = _time + TICK
+	var partner = _lit_partner.get_ref()
+	_lit_ribbon.visible = false
+	if not is_instance_valid(partner) or not partner.alive:
+		return
+	var reach: float = preload("res://data/synergies/lit_route.tres").params.range_m
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team and touches(u) and Game.flat_dist(u.global_position, partner.global_position) <= reach:
+			_lit_ribbon.visible = true
+			return
+
 
 func _build_visual() -> void:
 	if not AbilityFx.enabled():

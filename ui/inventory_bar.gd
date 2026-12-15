@@ -11,6 +11,10 @@ extends GridContainer
 ## while the active recharges. A consumable shows its stack count, its
 ## cooldown, and a strip that drains while it restores.
 ##
+## While the shop is open (sell_enabled), hovering a slot whose item can be
+## sold shows a Sell button with its price along the slot's bottom edge
+## (slot_sell_pressed); right-clicking the slot still sells it too.
+##
 ## Drag an item onto another item slot to swap them (slot_dropped); the HUD
 ## turns that into Champion.order_swap_slots, so it works online too.
 ##
@@ -22,6 +26,8 @@ extends GridContainer
 
 signal slot_left_clicked(slot: int)
 signal slot_right_clicked(slot: int)
+## The hover Sell button of `slot` was pressed (only shown while sell_enabled).
+signal slot_sell_pressed(slot: int)
 ## An item was dragged from item slot `from` onto item slot `to` (both 0-5).
 signal slot_dropped(from: int, to: int)
 
@@ -37,6 +43,8 @@ const COL_RESTORE := Color(0.55, 1.0, 0.75)
 const RELIC_SLOT := -1
 
 var champ = null
+## Set by the HUD while the shop is open: hovered slots offer a Sell button.
+var sell_enabled := false
 
 ## One entry per slot (0-5, then the ward slot): {button, label, icon,
 ## quest_bg, quest_fill, key, cd_shade, cd_label}.
@@ -171,8 +179,37 @@ func _make_slot(slot: int) -> Dictionary:
 	key.position = Vector2(5, 1)
 	key.visible = false
 
+	# Sell button along the bottom, shown on hover while the shop is open.
+	var sell := Button.new()
+	sell.focus_mode = Control.FOCUS_NONE
+	sell.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
+	sell.add_theme_font_size_override("font_size", 11)
+	var sell_style := DarkRelay.panel_style(Color(1.0, 0.85, 0.35, 0.9), 1, 4)
+	sell_style.bg_color = Color(0.08, 0.06, 0.02, 0.92)
+	sell_style.set_content_margin_all(1)
+	sell.add_theme_stylebox_override("normal", sell_style)
+	var sell_hover := sell_style.duplicate()
+	sell_hover.bg_color = Color(0.3, 0.22, 0.05, 0.95)
+	sell.add_theme_stylebox_override("hover", sell_hover)
+	sell.add_theme_stylebox_override("pressed", sell_hover)
+	sell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	sell.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.7))
+	b.add_child(sell)
+	sell.anchor_left = 0.0
+	sell.anchor_right = 1.0
+	sell.anchor_top = 1.0
+	sell.anchor_bottom = 1.0
+	sell.offset_left = 2
+	sell.offset_right = -2
+	sell.offset_bottom = -2
+	sell.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	sell.offset_top = sell.offset_bottom - sell.get_combined_minimum_size().y
+	sell.visible = false
+	if slot != RELIC_SLOT:
+		sell.pressed.connect(func() -> void: slot_sell_pressed.emit(slot))
+
 	return {"button": b, "label": l, "icon": icon, "quest_bg": bg, "quest_fill": fill,
-			"key": key, "cd_shade": shade, "cd_label": cd}
+			"key": key, "cd_shade": shade, "cd_label": cd, "sell": sell}
 
 
 func _process(_delta: float) -> void:
@@ -182,8 +219,27 @@ func _process(_delta: float) -> void:
 	for idx in _slots.size():
 		var slot: int = idx if idx < Inventory.ITEM_SLOTS else Inventory.WARD_SLOT
 		_refresh_slot(_slots[idx], inv, slot)
+		_refresh_sell(_slots[idx], inv, slot)
 	if not _relic_slot.is_empty():
 		_refresh_relic(_relic_slot)
+
+
+## Shows the slot's Sell button while the shop is open, the mouse is over
+## the slot and its item can be sold now.
+func _refresh_sell(s: Dictionary, inv: Inventory, slot: int) -> void:
+	var sell: Button = s["sell"]
+	var b: Button = s["button"]
+	var it: ItemData = inv.get_slot(slot)
+	var show := sell_enabled and it != null and it.purchasable and is_visible_in_tree() \
+			and b.get_global_rect().has_point(b.get_global_mouse_position()) \
+			and Shop.can_sell(champ, slot)
+	if show:
+		var text := "Sell %d" % (Shop.sell_price(it) - Shop.sell_to_pool(champ, slot))
+		if sell.text != text:
+			sell.text = text
+			sell.offset_top = sell.offset_bottom - sell.get_combined_minimum_size().y
+	if sell.visible != show:
+		sell.visible = show
 
 
 ## The relic slot: hidden on modes without a Relay gate; a dim outline before
@@ -314,13 +370,28 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var b: Button = s["button"]
 	var bg: ColorRect = s["quest_bg"]
 	var icon: TextureRect = s["icon"]
-	icon.texture = it.icon if it != null else null
-	icon.visible = icon.texture != null
-	(b as SlotButton).icon_tex = icon.texture
 	var has_active := it != null and it.active != null
 	var consumable: bool = it != null and it.is_consumable()
 	var cd_left := inv.active_cooldown(it) if has_active or consumable else 0.0
 	var key_text := Keybinds.short_label(_slot_action(slot), "")
+	var ward := slot == Inventory.WARD_SLOT and it != null and it.param("charges", 0.0) > 0.0
+	# Keep continuous progress bars live. Rebuild hovered tooltips even if
+	# the item is unchanged (e.g. the team's share of a sale can change).
+	var state := [it, key_text, ceili(cd_left), b.is_hovered()]
+	if consumable:
+		state.append(inv.count_at(slot))
+		state.append(inv.restore_left(it.id))
+	elif ward:
+		state.append(inv.ward_charges)
+		state.append(inv.ward_recharge_left)
+	elif it != null and it.effect == "utility_quest":
+		state.append(inv.quest_gold)
+	if not b.is_hovered() and s.get("last_state") == state:
+		return
+	s["last_state"] = state
+	icon.texture = it.icon if it != null else null
+	icon.visible = icon.texture != null
+	(b as SlotButton).icon_tex = icon.texture
 	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
 	(s["key"] as Label).visible = true
 	(s["key"] as Label).text = key_text
@@ -337,8 +408,9 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 		bg.visible = false
 		return
 
-	l.text = "" if icon.visible else it.display_name
-	_font_color(l, Color(1, 1, 1))
+	if not consumable and not ward:
+		l.text = "" if icon.visible else it.display_name
+	_font_color(l, COL_EMPTY if ward and inv.ward_charges <= 0 else Color.WHITE)
 	# The tooltip only shows on hover, so its text is only rebuilt then.
 	var tip_shown := b.is_hovered()
 	var tip := it.display_name
@@ -352,7 +424,7 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 			tip += "\n%d / %d   %s: %s\n%s" % [inv.count_at(slot), it.max_stack, Hud._k(_slot_action(slot)), consumable_verb(it), it.restore_text()]
 			if inv.restore_left(it.id) > 0.0:
 				tip += "\nRestoring: %d s left" % int(ceilf(inv.restore_left(it.id)))
-	elif slot == Inventory.WARD_SLOT and it.param("charges", 0.0) > 0.0:
+	elif ward:
 		_show_ward_charges(s, inv, it)
 		if tip_shown:
 			tip += "\nCharges %d / %d  (%s %s at the cursor)" % [inv.ward_charges, int(it.param("charges", 2.0)), Hud._k("place_ward"), "sweeps" if it.effect == "sweeper" else "places a ward"]
@@ -443,8 +515,6 @@ func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 		l.text = "%d/%d" % [inv.ward_charges, max_charges]
 	else:
 		l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
-	if inv.ward_charges <= 0:
-		_font_color(l, COL_EMPTY)
 	var bg: ColorRect = s["quest_bg"]
 	var fill: ColorRect = s["quest_fill"]
 	bg.visible = inv.ward_charges < max_charges

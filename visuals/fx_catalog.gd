@@ -70,11 +70,6 @@ const RECIPES := {
 	"passive:epoch": ["4DF2FF", "D9B25A", "clockwork", "", "crown", ""],
 	"passive:epoch/clock": ["6FF4FF", "F4EBD0", "clockwork", "", "ring", ""],
 	"passive:epoch/strike": ["E8FDFF", "4DF2FF", "clockwork", "", "nova", ""],
-	"klaxon:Q": ["CE343C", "FF4B4B", "steam", "rings", "burst", "wave"],
-	"klaxon:W": ["8F1D1D", "FFC04A", "steam", "hex", "ring", ""],
-	"klaxon:E": ["BB2832", "FFE7A3", "steam", "cracks", "wings", ""],
-	"klaxon:R": ["EE3D38", "FF9A50", "steam", "rings", "pillar", ""],
-	"passive:klaxon": ["A5262D", "FF4B4B", "steam", "", "crown", ""],
 	# Payload (DEV): ordnance olive with designator red ("designator"):
 	# red reticles, ground spots and sky columns.
 	"drone_druid:R": ["2F6B2A", "B7E04A", "designator", "reticle", "ring", ""],
@@ -98,12 +93,7 @@ const RECIPES := {
 	"passive:payload": ["8A9A5B", "FF3B30", "designator", "", "crown", ""],
 	"passive:payload/paint": ["B0C078", "FF3B30", "designator", "", "ring", ""],
 	"passive:payload/strike": ["E8F0C0", "FF3B30", "designator", "", "nova", ""],
-	"torque:Q": ["7A4A12", "FFB000", "steam", "spokes", "burst", ""],
-	"torque:W": ["AA660F", "FFBA32", "steam", "hex", "ring", ""],
-	"torque:E": ["D78921", "FFDC78", "steam", "cracks", "implode", ""],
-	"torque:R": ["FF9D00", "FFE688", "steam", "spokes", "nova", ""],
-	"passive:torque": ["AB631C", "FFB000", "steam", "", "spiral", ""],
-	# Hawser (Voyager Test): dock-navy steel cable with a cyan glow ("cable"):
+	# Hawser: dock-navy steel cable with a cyan glow ("cable"):
 	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
 	# (visuals/hawser_fx.gd draws the bespoke parts).
 	"hawser:Q": ["2C8FB8", "5FD3FF", "cable", "", "wings", ""],
@@ -111,8 +101,7 @@ const RECIPES := {
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
 	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
 	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
-	# Sharkbite and Jarvis use existing shapes until their art is ready.
-	# Coupler (Voyager Test): olive freight tug, lime-lit steel chain ("chain"):
+	# Coupler: olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
 	"coupler:Q": ["7A8F2E", "D6FF5A", "chain", "", "burst", "claw"],
@@ -132,7 +121,7 @@ const RECIPES := {
 	"sharkbite:CE": ["167A90", "6FE0FF", "bite", "cracks", "pillar", ""],
 	"sharkbite:CR": ["FF2436", "F4FEFF", "bite", "sigil", "implode", ""],
 	"passive:sharkbite": ["2FD6EE", "FF3A4A", "bite", "waves", "ring", ""],
-	# Geyser (Voyager Test): ice-moon steam, pale ice-cyan cracks and white
+	# Geyser: ice-moon steam, pale ice-cyan cracks and white
 	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
 	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
 	"geyser:Q": ["3E9EC4", "8FE9FF", "vent", "cracks", "implode", ""],
@@ -146,13 +135,6 @@ const RECIPES := {
 	"drogue:E": ["6E7888", "FFFFFF", "reentry", "", "wings", ""],
 	"drogue:R": ["4A5260", "FF8A3D", "reentry", "sigil", "nova", ""],
 	"passive:drogue": ["5A6474", "FFB070", "reentry", "", "ring", ""],
-	# Stowaway (DEV): cargo-hold magenta with crate splinters ("cargo"):
-	# hook-knife crescents, hatch slams and bursting crates.
-	"stowaway:Q": ["E07BFF", "FFD6FF", "cargo", "", "burst", ""],
-	"stowaway:W": ["8A5A9C", "E07BFF", "cargo", "", "implode", ""],
-	"stowaway:E": ["C45BE6", "FFFFFF", "cargo", "", "wings", ""],
-	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "reticle", "nova", ""],
-	"passive:stowaway": ["9A4AB8", "F0A8FF", "cargo", "", "ring", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
 	"parsec:Q": ["9A7BFF", "D8CCFF", "steam", "", "burst", ""],
 	"parsec:W": ["7E5CF0", "FFD27A", "steam", "hex", "ring", ""],
@@ -288,7 +270,7 @@ const RECIPES := {
 	# Accrete: debris knocked loose, and debris locking on as plating.
 	"passive:accretor/accrete_drop": ["B87048", "FFE0C0", "accrete", "", "burst", ""],
 	"passive:accretor/accrete": ["FFB880", "FFFFFF", "accrete", "", "crown", ""],
-	# Rover: sand-gold planetary dust kicked up by treads ("dust").
+	# Q.U.I.N.N.: sand-gold planetary dust kicked up by treads ("dust").
 	"rover:Q": ["E8C070", "FFFFFF", "dust", "", "burst", ""],
 	"rover:W": ["C8A870", "FFE0A0", "dust", "dots", "ring", ""],
 	"rover:E": ["F0D090", "8AD0FF", "dust", "", "implode", "claw"],

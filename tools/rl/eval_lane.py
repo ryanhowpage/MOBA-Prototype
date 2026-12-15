@@ -1,0 +1,161 @@
+"""Paired exported-actor evaluation using the headless P3-B lane bridge."""
+import argparse
+import hashlib
+import itertools
+import json
+import math
+from pathlib import Path
+from statistics import fmean
+
+import numpy as np
+
+from lane_env import ROOT, LaneBridge, probabilities
+
+ROSTER = ("payload", "rivet")
+METRICS = {
+    "cs": "CS", "gold": "Gold", "xp": "XP", "kills": "Kills",
+    "deaths": "Deaths", "tower_damage": "Enemy outer tower HP removed",
+}
+
+
+def load_actor(raw):
+    actor = json.loads(raw)
+    if actor.get("format") != 2 or len(actor["layers"]) != 3:
+        raise ValueError("Expected a format 2 exported lane actor")
+    n = len(actor["obs_names"])
+    for key in ("mean", "std"):
+        actor[key] = np.asarray(actor[key], dtype=float)
+        if actor[key].shape != (n,) or not np.isfinite(actor[key]).all():
+            raise ValueError(f"Invalid normalization {key}")
+    if np.any(actor["std"] <= 0):
+        raise ValueError("Nonpositive normalization scale")
+    for layer, width in zip(actor["layers"], (64, 32, len(actor["actions"]))):
+        for key, shape in (("w", (n, width)), ("b", (width,))):
+            layer[key] = np.asarray(layer[key], dtype=float)
+            if layer[key].shape != shape or not np.isfinite(layer[key]).all():
+                raise ValueError(f"Invalid actor layer {key}, expected {shape}")
+        n = width
+    return actor
+
+
+def play(bridge, actor, seed, seat, opponent, minutes):
+    reply = bridge.begin(seed, 1 - seat if opponent == "rule" else -1)
+    if any(reply[k] != actor[k] for k in ("obs_names", "actions")):
+        raise ValueError("Exported policy schema does not match the lane scene")
+    obs = reply["obs"]
+    # Keep the focal random stream fixed across sides and opponents.
+    rngs = [np.random.default_rng([seed, role]) for role in range(2)]
+    for _ in range(math.ceil(minutes * 300) + 2):
+        orders = [[0], [0]]
+        for role in range(2 if opponent == "self" else 1):
+            team = seat ^ role
+            p = probabilities(actor, obs[team]["obs"])
+            orders[team][0] = int(rngs[role].choice(len(p), p=p))
+        obs, _, done, _, info = bridge.step(orders, order_ij=True)
+        if all(done):
+            result = info[seat]
+            if result["seed"] != seed or result["reason"] not in ("time", "tower", "deaths"):
+                raise RuntimeError("Unexpected terminal response")
+            return dict(seed=seed, side=("blue", "red")[seat], opponent=opponent,
+                        seconds=result["seconds"], reason=result["reason"],
+                        policy=result["teams"][seat], rival=result["teams"][1 - seat])
+    raise RuntimeError("Missing terminal response")
+
+
+def wilson(wins, n):
+    z = 1.959963984540054
+    p = wins / n
+    center = (wins + z*z/2) / (n + z*z)
+    radius = z * math.sqrt(n*p*(1-p) + z*z/4) / (n + z*z)
+    return [max(0., center - radius), min(1., center + radius)]
+
+
+def summarize(rows):
+    # One matchup, opponent and seat per stratum, one observation per seed.
+    result = {}
+    if not rows:
+        return result
+    for key in METRICS:
+        own = [g["policy"][key] for g in rows]
+        other = [g["rival"][key] for g in rows]
+        diffs = [a - b for a, b in zip(own, other)]
+        wins = sum(d < 0 if key == "deaths" else d > 0 for d in diffs)
+        result[key] = dict(games=len(rows), policy=fmean(own), rival=fmean(other),
+                           diff=fmean(diffs), leads=wins, ties=diffs.count(0),
+                           lead_rate=wins / len(rows), wilson95=wilson(wins, len(rows)))
+    return result
+
+
+def evaluate(args):
+    raw = args.policy.read_bytes()
+    actor = load_actor(raw)
+    games, groups = [], []
+    for blue, red in itertools.product(ROSTER, repeat=2):
+        matchup = f"{blue},{red}"
+        bridge = LaneBridge(args.godot, args.port, matchup, args.minutes)
+        try:
+            for opponent, seat in itertools.product(("rule", "self"), range(2)):
+                rows = []
+                for seed in range(args.seed, args.seed + args.seeds):
+                    row = play(bridge, actor, seed, seat, opponent, args.minutes)
+                    row.update(blue=blue, red=red)
+                    rows.append(row)
+                games.extend(rows)
+                reached = [g for g in rows if g["seconds"] + 1e-6 >= args.minutes * 60]
+                groups.append(dict(blue=blue, red=red, side=rows[0]["side"], opponent=opponent,
+                                   games=len(rows), reached=len(reached),
+                                   horizon=summarize(reached), terminal=summarize(rows)))
+        finally:
+            bridge.close()
+    return dict(policy_sha256=hashlib.sha256(raw).hexdigest(), minutes=args.minutes,
+                first_seed=args.seed, seeds=args.seeds, groups=groups, games=games)
+
+
+def markdown(report):
+    lines = ["# Lane policy evaluation", "", f"Actor SHA-256 `{report['policy_sha256']}`", "",
+             f"Seeds {report['first_seed']} through {report['first_seed'] + report['seeds'] - 1}. "
+             "Each row uses one game per seed on the indicated side.",
+             "Means and differences use policy minus rival. The 95% Wilson interval is for "
+             "the strict lead rate (fewer deaths, more of everything else). Ties count as non-leads.",
+             "Gold is earned, XP is cumulative. Tower damage includes minions.", ""]
+    for key, title in (("horizon", f"At {report['minutes']:g} minutes, completed games only"),
+                       ("terminal", "At episode end, including early towers and deaths")):
+        lines.extend([f"## {title}", "",
+                      "| Blue / red | Policy side | Opponent | Metric | Games / scheduled | Policy | Rival | Diff | Leads | Rate [95% CI] |",
+                      "|---|---|---|---|---:|---:|---:|---:|---:|---:|"])
+        for group in report["groups"]:
+            prefix = f"| {group['blue']} / {group['red']} | {group['side']} | {group['opponent']} |"
+            if not group[key]:
+                lines.append(f"{prefix} No finishers | 0 / {group['games']} | — | — | — | — | — |")
+            for metric, r in group[key].items():
+                lo, hi = r["wilson95"]
+                lines.append(f"{prefix} {METRICS[metric]} | {r['games']} / {group['games']} | "
+                             f"{r['policy']:.2f} | {r['rival']:.2f} | {r['diff']:+.2f} | "
+                             f"{r['leads']}/{r['games']} | {r['lead_rate']:.1%} [{lo:.1%}, {hi:.1%}] |")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--policy", type=Path, default=ROOT / "data/bot_lane_policy.json")
+    parser.add_argument("--out", type=Path, default=ROOT / ".rl-runs/eval")
+    parser.add_argument("--godot", default="godot")
+    parser.add_argument("--port", type=int, default=11008)
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--seeds", type=int, default=10)
+    parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
+    args = parser.parse_args()
+    if not 0 < args.minutes <= 10 or args.seeds < 1 or args.seed < 0 or args.seed + args.seeds > 2**31:
+        parser.error("Use 0 < minutes <= 10 and at least one nonnegative 31-bit seed")
+    report = evaluate(args)
+    data = json.dumps(report, indent=2, allow_nan=False)
+    table = markdown(report)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "eval.json").write_text(data + "\n", encoding="utf8")
+    (args.out / "eval.md").write_text(table, encoding="utf8")
+    print(f"{len(report['games'])} games written to {args.out}")
+
+
+if __name__ == "__main__":
+    main()

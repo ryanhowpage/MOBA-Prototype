@@ -9,6 +9,8 @@ extends Unit
 ## meters, and always walks toward a point on the lane just ahead of where it
 ## stands, so after a fight or a knockback it heads straight back to the lane.
 
+## Released basic attacks used to predict last-hit timing.
+var incoming_attacks: Array[Projectile] = []
 var kind := "melee"
 var lane_dir := 1.0
 var lane_z := 0.0
@@ -138,6 +140,9 @@ func druid_focus(c, target) -> void:
 	attack_target = target
 
 func _tick_status(delta: float) -> bool:
+	if has_meta("swarm_hidden") and (not is_instance_valid(Game.synergies) or not Game.synergies.has_mark(self, "hidden_swarm")):
+		stealthed = false
+		remove_meta("swarm_hidden")
 	if druid_buff_until > 0.0 and druid_buff_until <= Game.match_time:
 		max_hp -= druid_buff_hp
 		hp = minf(hp, max_hp)
@@ -215,6 +220,8 @@ func _incoming_kind_mult(damage_kind: int) -> float:
 func _on_attack_landed(t, amount: float) -> void:
 	if amount <= 0.0 or not is_instance_valid(t):
 		return
+	if has_meta("garden_radius"):
+		LoreBondsC.garden_hit(self, t)
 	if druid_hornet_sting and t.is_champion:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
@@ -364,11 +371,10 @@ func _collide_with_units(delta: float) -> void:
 
 ## Whether Voyager `c` bumps minions right now: not while dashing, leaping,
 ## knocked, in stasis, ghosted (ghost_time: shots and units pass through) or
-## stealthed (minions shuffling round an empty spot would give it away), nor
-## while riding inside one (Stowaway's Stow).
+## stealthed (minions shuffling round an empty spot would give it away).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_carrier == null
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis()
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up

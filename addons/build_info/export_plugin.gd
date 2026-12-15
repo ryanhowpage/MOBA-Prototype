@@ -24,6 +24,11 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 		push_warning("Build info: git not found, the menu will show commit \"unknown\".")
 	var cfg := ConfigFile.new()
 	cfg.set_value("build", "commit", hash)
+	# DEV launcher builds are numbered per patch (0.16.1, 0.16.2, ...): the
+	# publish workflow passes the number. Main builds and local exports have none.
+	var number := OS.get_environment("RELAY_BUILD_NUMBER").strip_edges()
+	if number.is_valid_int() and int(number) > 0:
+		cfg.set_value("build", "number", int(number))
 	var fingerprint = preload("res://net/tournament_fingerprint.gd")
 	cfg.set_value("build", "revision", fingerprint.revision())
 	cfg.set_value("build", "source_sha256", fingerprint.source_digest())
@@ -38,7 +43,7 @@ func _export_begin(features: PackedStringArray, _is_debug: bool, _path: String, 
 		adm.set_value("server", "admin_password", admin)
 		add_file("res://server_admin.cfg", adm.encode_to_text().to_utf8_buffer(), false)
 		print("Build info: referee password bundled for the server.")
-	print("Build info: commit %s" % hash)
+	print("Build info: patch %s, build %s, commit %s" % [BuildInfo.patch(), number if number != "" else "-", hash])
 	_bundle_feedback_config(features)
 
 

@@ -82,10 +82,7 @@ static func spread(u, effect: String, seconds: float, strength := 0.0) -> void:
 			"root": applied = partner.apply_root(duration)
 			"knockup": applied = partner.apply_knockup(duration)
 			"stun": partner.apply_stun(duration)
-			"slow":
-				applied = partner.redline_time <= 0.0
-				if applied:
-					partner.apply_slow(strength, duration)
+			"slow": partner.apply_slow(strength, duration)
 		partner.coupler_copying = false
 		if applied:
 			Game.emit_fx("passive", c, partner.global_position, {"effect": "slack", "target": partner})

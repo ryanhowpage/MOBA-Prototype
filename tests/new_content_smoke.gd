@@ -42,12 +42,16 @@ func _run() -> void:
 	var newest := 0.0
 	var a_voyager: ChampionData = null
 	var an_item: ItemData = null
+	# When each entry was added: checks run inside that entry's own NEW
+	# window, so an older entry can be checked after newer ones are added.
+	var added_at := {}
 	for e in raw["entries"]:
 		var kind := str(e["kind"])
 		var n := str(e["name"]).to_lower()
 		_check(kind in ["voyager", "item", "feature"], "%s: kind %s is known" % [n, kind])
 		_check(Time.get_unix_time_from_datetime_string(str(e["added"]) + "T00:00:00") > 0, "%s: date %s reads" % [n, e["added"]])
 		newest = maxf(newest, Time.get_unix_time_from_datetime_string(str(e["added"]) + "T00:00:00"))
+		added_at[kind + ":" + n] = Time.get_unix_time_from_datetime_string(str(e["added"]) + "T00:00:00")
 		if kind == "voyager":
 			_check(voyagers.has(n), "Voyager %s exists" % n)
 			if voyagers.has(n):
@@ -76,12 +80,17 @@ func _run() -> void:
 
 	# Inside the window, then after it.
 	NewContent.reload()
-	NewContent.now_override = newest + 3600.0
+	var discord_at: float = added_at.get("feature:discord", newest)
+	var voyager_at: float = added_at.get("voyager:" + a_voyager.display_name.to_lower(), newest) if a_voyager != null else newest
+	NewContent.now_override = discord_at + 3600.0
 	_check(NewContent.is_new("feature", "discord"), "the Discord button is NEW")
+	if an_item != null:
+		var item_at: float = added_at.get("item:" + an_item.display_name.to_lower(), added_at.get("item:" + an_item.id.to_lower(), newest))
+		NewContent.now_override = item_at + 3600.0
+		_check(NewContent.is_new_item(an_item), "%s is NEW" % an_item.display_name)
+	NewContent.now_override = voyager_at + 3600.0
 	if a_voyager != null:
 		_check(NewContent.is_new_voyager(a_voyager), "%s is NEW" % a_voyager.display_name)
-	if an_item != null:
-		_check(NewContent.is_new_item(an_item), "%s is NEW" % an_item.display_name)
 	_check(not NewContent.is_new("voyager", "no such voyager"), "an unlisted name is not NEW")
 	var old_voyager: ChampionData = null
 	for n in voyagers:
@@ -92,7 +101,7 @@ func _run() -> void:
 	var raw_days := int(raw.get("days", NewContent.DEFAULT_DAYS))
 	NewContent.now_override = newest + (raw_days + 1) * 86400.0
 	_check(NewContent.new_names("voyager").is_empty() and NewContent.new_names("item").is_empty(), "nothing is NEW %d days later" % (raw_days + 1))
-	NewContent.now_override = newest + 3600.0
+	NewContent.now_override = voyager_at + 3600.0
 
 	# Tagging.
 	var plain := "Phase Lens\n+20 NRG"
@@ -138,6 +147,7 @@ func _run() -> void:
 		card.queue_free()
 
 	# The main menu's Discord button.
+	NewContent.now_override = discord_at + 3600.0
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	_check(menu._art.clip_count() == 1, "only the first clip joins the rotation during menu setup")

@@ -69,12 +69,12 @@ BACK = {
 	base="Halcyon's signal room",
 	ties="Shares a channel with Chorus; keeps the beat that Equinox keeps even.",
 	story=[
-		"After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise cancelled itself out. The station has been listening to her since.",
+		"After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise canceled itself out. The station has been listening to her since.",
 		"She thinks of a crew as a chord: separate notes that sound right only when they hit together. When she broadcasts, people stop talking over each other and start moving like one ship. Chorus sings the frequencies she tunes, and the two of them run Halcyon's signal room in shifts. The rest of the station has quietly started turning its receivers up whenever she is on.",
 	]),
 "capcom": dict(
 	base="Home's mission control, then the field; crossed through the Prime Gate after Astronaut",
-	ties="The voice in Astronaut's ear; talks Rover through the field; knows the gate's limit.",
+	ties="The voice in Astronaut's ear; talks Q.U.I.N.N. through the field; knows the gate's limit.",
 	story=[
 		"Capcom ran the supply desk at Home's mission control for twelve years, talking probes and rovers through a nebula no one at Home had ever seen. When the gate opened for Astronaut, Capcom was on the channel. When it opened again, Capcom decided the shortest route to the front was to stand on it, tablet in hand, calling drops down by name from the probes still in orbit.",
 		"Capcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking.",

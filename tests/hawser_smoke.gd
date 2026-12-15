@@ -7,7 +7,7 @@ class Replica extends ClientWorld:
 class CastRecorder extends DedicatedServer:
 	var keys: Array[String] = []
 
-	func send_cast(key: String, _point: Vector3, _shift_request := 0) -> void:
+	func send_cast(key: String, _point: Vector3, _shift_request := 0, _charge_request := 0) -> void:
 		keys.append(key)
 
 	func round_trip_ms() -> float:

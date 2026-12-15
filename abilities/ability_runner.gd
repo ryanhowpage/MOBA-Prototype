@@ -57,8 +57,17 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if Game.synergies != null and target.is_proc_target(true):
 		Game.synergies.on_ability_hit(src, target, a)
+	if a != null and a.display_name in ["Breaching Charge", "Heave"] and not target.in_stasis() and not target.can_parry_hit(src):
+		base = LoreBondsB.hit_bonus(src, target, a, base)
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
+	if a != null and target.alive and not target.in_stasis() and not target.can_parry_hit(src) and target.is_proc_target(true):
+		var follow := LoreBondsA.follow_hit(src, target, a)
+		if not follow.is_empty():
+			base *= 1.0 + float(follow.bonus_damage_pct) / 100.0
+			if follow.has("extra_silence_s"):
+				a = a.duplicate()
+				a.silence_duration += follow.extra_silence_s
 	var control_leap := a != null and a.leap_seconds > 0.0 and not a.deals_damage()
 	var amount := 0.0 if control_leap else damage_against(base, target, a)
 	var kinetic := a != null and a.attack_crit
@@ -89,6 +98,10 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 		target.signal_marks[src.get_instance_id()] = Game.match_time + a.signal_mark_duration
 		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
 	apply_on_hit(target, a)
+	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
+		LoreBondsB.setup_target(src, target, "crack_and_go")
+	if a != null and a.display_name == "Quasar" and dealt > 0.0:
+		LoreBondsB.beam_heal(src, target, dealt)
 	apply_talent_hit(src, target, a, base, dealt)
 	Relics.on_ability_hit(src, target, a, dealt)
 	if a != null and target != null and is_instance_valid(target):
@@ -136,6 +149,8 @@ static func reel_ally(caster, t, a: AbilityData) -> void:
 	var to := Vector3(caster.global_position.x - t.global_position.x, 0.0, caster.global_position.z - t.global_position.z)
 	var gap: float = to.length() - (caster.radius + t.radius + 0.3)
 	var dist := minf(to.length() * clampf(a.pull_share, 0.0, 1.0), gap)
+	if a.display_name == "Lifeline":
+		dist = LoreBondsA.lifeline_pull(caster, t, dist, gap)
 	Game.emit_fx("hooked", t, null, {"ability": a, "source": caster})
 	if dist > 0.05:
 		t.knock_to(t.global_position + to.normalized() * dist, maxf(dist / maxf(a.delay, 0.05), 6.0), 1.0, false)
@@ -352,8 +367,6 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "%s offline" % caster.pet_name()
 	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
-	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
-		return "No enemy in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
@@ -394,9 +407,6 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 	why = EclipseKits.why_no_target(caster, a, point)
 	if why != "":
 		return why
-	why = StowawayKit.why_no_target(caster, a, point)
-	if why != "":
-		return why
 	return DuelKits.why_no_target(caster, a, point)
 
 
@@ -427,10 +437,6 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
-	if a.kind == "stow":
-		return StowawayKit.recast(caster, a, point)
-	if a.kind == "breakout":
-		return StowawayKit.burst(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -636,6 +642,7 @@ static func _pull_in(caster, a: AbilityData) -> void:
 static func _repulse(caster, a: AbilityData) -> void:
 	var base := scaled_damage(caster, a)
 	var c: Vector3 = caster.global_position
+	var pull_to = LoreBondsB.collapse_destination(caster) if a.display_name == "Magnetic Collapse" else null
 	for e in Game.enemies_of(caster.team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue
@@ -644,8 +651,9 @@ static func _repulse(caster, a: AbilityData) -> void:
 		hit(caster, e, base, a)
 		if not e.alive or a.knockback == 0.0:
 			continue
-		var away := Vector3(e.global_position.x - c.x, 0.0, e.global_position.z - c.z)
-		var dist := a.knockback
+		var center: Vector3 = pull_to.global_position if is_instance_valid(pull_to) else c
+		var away := Vector3(e.global_position.x - center.x, 0.0, e.global_position.z - center.z)
+		var dist := -absf(a.knockback) if is_instance_valid(pull_to) else a.knockback
 		if dist < 0.0:
 			# Negative knockback pulls in, stopping at melee range.
 			dist = -minf(-dist, away.length() - (caster.radius + e.radius + 0.3))
@@ -654,6 +662,8 @@ static func _repulse(caster, a: AbilityData) -> void:
 		if away.length() < 0.05:
 			away = Vector3(sin(caster.rotation.y), 0.0, cos(caster.rotation.y))
 		e.knock_to(e.global_position + away.normalized() * dist, maxf(a.speed, 12.0))
+		if a.display_name == "Reel In" and dist < 0.0:
+			LoreBondsB.setup_target(caster, e, "hook_and_haul")
 	var ring := AreaEffect.new()
 	ring.setup(caster, 0.0, a.radius, 0.0, null)
 	ring.fx_style = FxCatalog.key_for(caster, a)
@@ -729,6 +739,7 @@ const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
+	a = LoreBondsA.cast_ability(caster, a, point)
 	if caster.get("zerus") != null and caster.zerus.cast(caster, a, point):
 		return
 	if a.kind in ALLY_BUFF_KINDS:
@@ -746,8 +757,6 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":
 			caster.geyser.cast(caster, a, point, dir)
-		"siren_pulse", "red_light", "all_hands", "red_alert":
-			KlaxonKit.execute(caster, a, point, dir)
 		"midnight":
 			if caster.clocks == null:
 				caster.clocks = ClockMarks.new()
@@ -777,6 +786,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dist = a.cast_range
 				caster.face_point(origin + dir)
 				dest = Game.clamp_near(origin, origin + ddir * dist)
+			if a.display_name == "Slipstream":
+				dest = LoreBondsC.follow(caster, dest)
 			var arrive := Callable()
 			if a.trail_duration > 0.0:
 				arrive = func(): AbilityRunner.lay_trail(caster, origin, a)
@@ -835,13 +846,15 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var main_t = ally_target(caster, point, a.cast_range, a.dash_to_ally)
 			if a.prefer_link:
 				main_t = CrewPassives.prefer_link(caster, main_t, a)
+			LoreBondsA.buff_target(caster, main_t, a)
 			var shielded := ally_recipients(caster, main_t, a)
 			shielded.append_array(CrewPassives.broadcast_allies(caster, shielded))
 			for u in shielded:
 				var share := 1.0 if (u == main_t or (a.also_caster and u == caster)) else a.splash_share
 				if u == caster and u != main_t and a.also_caster:
 					share = a.self_shield_share
-				_give_shield(u, ally_amount(caster, u, amount) * share, a.duration, caster)
+				var shield_duration := LoreBondsB.allied_spell(caster, u, a) if a.display_name == "Seal Off" else a.duration
+				_give_shield(u, ally_amount(caster, u, amount) * share, shield_duration, caster)
 				if caster.has_method("note_ally_shield"):
 					caster.note_ally_shield(u)
 				if a.resist_buff > 0.0 and u.has_method("apply_resist_bonus"):
@@ -860,8 +873,13 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var amount := scaled_damage(caster, a)
 			if a.heal_per_dead_ally > 0.0:
 				amount *= 1.0 + a.heal_per_dead_ally * dead_allies(caster)
-			for u in ally_recipients(caster, ally_target(caster, point, a.cast_range), a):
+			var main_target = ally_target(caster, point, a.cast_range)
+			var recipients := ally_recipients(caster, main_target, a)
+			amount = LoreBondsC.heal_cast(caster, a, main_target, recipients, amount)
+			for u in recipients:
 				var given: float = ally_amount(caster, u, amount)
+				if a.display_name == "Patch Note":
+					given = LoreBondsC.patch_note(caster, u, given)
 				if a.duration > 0.0 and u.has_method("apply_heal_over_time"):
 					u.apply_heal_over_time(given, a.duration, caster)
 				else:
@@ -872,6 +890,11 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				Game.emit_fx("buffed", u, null, {"ability": a, "source": caster})
 		"engage_dash":
 			var dist := minf(Game.flat_dist(origin, point), a.cast_range)
+			if a.display_name == "Bounce":
+				var beacon = LoreBondsA.beacon_bounce(caster, point, a)
+				if beacon != null:
+					dist = Game.flat_dist(origin, beacon)
+					dir = cast_direction(caster, beacon)
 			var land := func(): AbilityRunner._engage_land(caster, a)
 			if a.leap_seconds > 0.0:
 				caster.start_leap(origin + dir * dist, a.leap_seconds, land)
@@ -905,6 +928,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(field)
 			field.global_position = target
 		"haste":
+			if a.display_name == "Heat Fade":
+				LoreBondsC.hidden_swarm(caster, point)
 			var t = caster
 			if a.cast_range > 0.0:
 				t = ally_target(caster, point, a.cast_range)
@@ -913,6 +938,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				sped = haste_zone(caster, origin, dir, point, a)
 			sped.append_array(CrewPassives.broadcast_allies(caster, sped))
 			for u in sped:
+				LoreBondsA.buff_target(caster, u, a)
 				u.apply_haste(a.move_speed_pct, a.attack_speed_pct, a.duration)
 				_ally_extras(u, a)
 				CrewPassives.on_buff(caster, u, a)
@@ -927,6 +953,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.lifesteal_buff_pct > 0.0 and caster.has_method("apply_lifesteal_buff"):
 				caster.apply_lifesteal_buff(a.lifesteal_buff_pct, a.duration, a.end_hp_cost_pct)
 		"global_sight_cap":
+			if a.display_name == "Nightfall":
+				LoreBondsC.nightfall(caster, a.sight_cap_duration)
 			for e in Game.enemies_of(caster.team):
 				if is_instance_valid(e) and e.alive and e.is_champion:
 					e.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
@@ -955,6 +983,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 		"ally_pull":
 			var t = ally_target(caster, point, a.cast_range)
 			if t != caster:
+				if a.display_name == "Tow Cable":
+					LoreBondsB.allied_spell(caster, t, a)
 				reel_ally(caster, t, a)
 		"guard_allies":
 			for u in Game.units:
@@ -1100,7 +1130,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(ring)
 			ring.global_position = Vector3(origin.x, 0.0, origin.z)
 		"trail_charge":
-			start_trail_charge(caster, a, origin, dir, point)
+			start_trail_charge(caster, LoreBondsB.long_burn(caster, a) if a.display_name == "Long Burn" else a, origin, dir, point)
 		"route_line":
 			var line := make_line(caster, a, origin, Game.clamp_to_map(origin + dir * a.cast_range), "route")
 			line.ally_damage_cut = a.damage_cut_pct
@@ -1159,6 +1189,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				dist = maxf(a.cast_range, 1.0)
 			if a.cast_buff_duration > 0.0:
 				caster.add_breach_surge(a)
+			if a.display_name == "Dozer Push":
+				dist = LoreBondsA.ram_distance(caster, dist, a)
 			var ram := RamEffect.new()
 			ram.setup(caster, dir, scaled_damage(caster, a), a)
 			Game.world.add_child(ram)
@@ -1314,7 +1346,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				mark.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 				Game.emit_fx("ability_hit", t, null, {"ability": a, "source": caster})
 		"blink":
-			var dist := minf(a.cast_range, Game.flat_dist(origin, point))
+			var dist := minf(LoreBondsC.jump_range(caster, a), Game.flat_dist(origin, point))
 			var bdir := dir
 			if a.backward:
 				# Recoil: always the full distance, away from the cursor.
@@ -1326,6 +1358,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			caster.teleport_to(Vector3(dest.x, origin.y, dest.z))
 			caster._last_pos = caster.global_position
 			caster.move_target = null
+			if a.display_name == "Blink":
+				LoreBondsC.blink_landed(caster)
 			# A blink with damage and a radius (Null's) hits one enemy where it lands.
 			if a.blink_land_hit:
 				var nearest = null
@@ -1438,14 +1472,10 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			VelaKit.execute(caster, a, point, dir)
 		_ when PayloadKit.handles(a.kind):
 			PayloadKit.execute(caster, a, point, dir)
-		"spanner_swing", "clutch", "lug_wrench", "redline":
-			TorqueKit.execute(caster, a, point, dir)
 		_ when a.brood_slot > 0 or a.kind == "brood_shift":
 			DroneDruidKit.execute(caster, a, point)
 		_ when DrogueKit.handles(a.kind):
 			DrogueKit.execute(caster, a, point, dir)
-		_ when StowawayKit.handles(a.kind):
-			StowawayKit.execute(caster, a, point, dir)
 		_ when OrbitKit.handles(a.kind):
 			OrbitKit.execute(caster, a, point, dir)
 		_ when TrussKit.handles(a.kind):
@@ -1863,7 +1893,7 @@ static func accrete_from_hit(src, target) -> void:
 		u.drop_debris(target.global_position)
 
 
-## Rover's Drill Anchor: a warning ring, then after `delay` the caster and
+## Q.U.I.N.N.'s Drill Anchor: a warning ring, then after `delay` the caster and
 ## every enemy within `radius` are rooted; the caster takes less damage.
 static func anchor(caster, a: AbilityData) -> void:
 	var ring := AreaEffect.new()

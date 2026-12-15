@@ -30,6 +30,13 @@ extends PanelContainer
 ## buys toward pinned items by itself whenever you can shop; the HUD's
 ## QuickBuyBar shows the queue and its own Buy Next button.
 ##
+## Recommended picks show what each costs now (gold if you can pay, red if
+## not) or Owned. Filters: Can Afford hides what you can't pay for, the sort
+## dropdown orders each section, and the stat chips are grouped Offense,
+## Defense and Utility. Hovering an item (or selecting it) shows your stats
+## before and after buying it ("KIN 58 -> 83"); Undo names what it reverts.
+## Drag the panel's left or bottom edge to resize it (the HUD remembers it).
+##
 ## This panel never changes game state itself: buying, selling and undo go
 ## through the champion's orders (order_buy, order_sell, order_undo), and the
 ## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
@@ -67,8 +74,51 @@ const STAT_CHIPS := [
 const CHIP_ALIASES := {"KIN": "kinetic", "NRG": "energy"}
 ## Chips that are not stats: [label, key].
 const EXTRA_CHIPS := [["Active", "active"], ["Boots", "boots"]]
+## Chip groups, in the order they show. A chip not listed here is Utility.
+const CHIP_GROUP_ORDER := ["Offense", "Defense", "Utility"]
+const CHIP_GROUPS := {
+	"KIN": "Offense", "NRG": "Offense", "Attack Speed": "Offense", "Crit": "Offense",
+	"Spell Crit": "Offense", "Kinetic Pen": "Offense", "Energy Pen": "Offense",
+	"Lifesteal": "Offense", "Haste": "Offense", "Spell Drain": "Offense",
+	"Health": "Defense", "Kinetic Resist": "Defense", "Energy Resist": "Defense",
+	"Tenacity": "Defense", "Health Regen": "Defense", "Max Health %": "Defense",
+}
+## Catalog orders: [dropdown text, key]. "tier" is the data order.
+const SORTS := [["Sort: Default", "tier"], ["Price: Low To High", "price_up"],
+		["Price: High To Low", "price_down"], ["Name: A To Z", "name"]]
+## Stat preview rows: [field on the champion, label, format]. The format is
+## "int", "dec1", "dec2" or "pct" (shown as a percentage).
+const PREVIEW_STATS := [
+	["attack_damage", "KIN", "int"], ["ability_power", "NRG", "int"],
+	["attack_speed", "Attack speed", "dec2"], ["crit_chance", "Crit chance", "pct"],
+	["crit_damage", "Crit damage", "pct"], ["spell_crit_chance", "Spell crit chance", "pct"],
+	["spell_crit_damage", "Spell crit damage", "pct"],
+	["armor_pen", "Kinetic pen", "pct"], ["flat_armor_pen", "Kinetic pen (flat)", "int"],
+	["energy_pen", "Energy pen", "pct"], ["flat_energy_pen", "Energy pen (flat)", "int"],
+	["lifesteal", "Lifesteal", "pct"], ["spell_drain", "Spell drain", "pct"],
+	["ability_haste", "Ability haste", "int"], ["max_hp", "Health", "int"],
+	["armor", "Kinetic Resist", "int"], ["energy_resist", "Energy Resist", "int"],
+	["tenacity", "Tenacity", "pct"], ["max_mana", "Mana", "int"],
+	["hp_regen", "Health/s", "dec1"], ["mana_regen", "Mana/s", "dec1"],
+	["move_speed", "Move speed", "dec2"], ["heal_shield_power", "Heal and shield power", "pct"],
+]
+## Drag handles: how close to the left or bottom edge a press starts a resize.
+const GRIP := 9.0
+## Narrowest and widest catalog, in tile columns, when resizing by dragging.
+## 2, not 1: the filter row and the Offense chips need about 850 px.
+const MIN_COLUMNS := 2
+const MAX_COLUMNS := 4
+## The shortest the player can drag the shop.
+const MIN_HEIGHT := 360.0
+
+## The player dragged the shop's left or bottom edge: the HUD lays it out at
+## `columns` catalog columns and `height` pixels tall (and remembers both).
+## `finished` is true when the mouse is let go (save it then). Columns 0
+## and height 0 (double-click an edge) go back to the default layout.
+signal resize_dragged(columns: int, height: float, finished: bool)
 
 var champ = null
+var _last_shop_state: Array = []
 var selected: ItemData = null
 ## Inventory slot the selection was opened from (0-5 or Inventory.WARD_SLOT),
 ## or -1 when it was picked from the catalog. Enables the Sell button.
@@ -93,6 +143,10 @@ var _clear: Button
 var _match_count: Label
 ## [{label, fields, key, button}] for the stat chips shown.
 var _chips: Array = []
+## "Can Afford" toggle and the catalog order (a SORTS key).
+var _afford: Button
+var _sort: OptionButton
+var sort_mode := "tier"
 ## Tier sections: [{title, grid}], hidden when filters leave them empty.
 var _sections: Array = []
 var _rec_box: VBoxContainer
@@ -107,6 +161,8 @@ var _d_icon: TextureRect
 var _d_name: Label
 var _d_info: Label
 var _d_stats: Label
+## "Your stats after buying": current -> after, for the selected item.
+var _d_preview: Label
 var _d_desc: Label
 var _d_tree_title: Label
 var _d_tree: BuildTree
@@ -127,12 +183,20 @@ var _rec_tag: Label
 var _rec_row: HFlowContainer
 var _rec_relic: Label
 var _rec_path_buttons: Array = []
-## [{item, button}] for the picks of the shown path.
+## [{item, button, price}] for the picks of the shown path.
 var _rec_picks: Array = []
+## Edge drag in progress: "" or "left", "bottom", "corner".
+var _drag := ""
+var _drag_from := Vector2.ZERO
+var _drag_size := Vector2.ZERO
+var _drag_cols := 3
+## True once a drag has changed the size (a click alone changes nothing).
+var _drag_moved := false
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	tooltip_text = "Drag the left or bottom edge to resize the shop. Double-click it for the default size."
 	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 2, 14)
 	style.bg_color.a = 0.97
 	style.set_content_margin_all(10)
@@ -206,7 +270,7 @@ func _ready() -> void:
 		catalog.add_child(grid)
 		for it in items:
 			grid.add_child(_make_tile(it))
-		_sections.append({"title": title, "grid": grid})
+		_sections.append({"title": title, "grid": grid, "items": items})
 
 	var det_scroll := ScrollContainer.new()
 	det_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -248,6 +312,86 @@ func toggle() -> void:
 	visible = not visible
 
 
+# ------------------------------------------------------------- resizing
+
+## Which edge `p` (local) is on: "left", "bottom", "corner" (bottom-left) or "".
+## The panel's own margin is the only part of it children don't cover.
+func edge_at(p: Vector2) -> String:
+	var left := p.x <= GRIP
+	var bottom := p.y >= size.y - GRIP
+	if left and bottom:
+		return "corner"
+	if left:
+		return "left"
+	if bottom:
+		return "bottom"
+	return ""
+
+
+## Columns whose width_for is nearest `w`, so dragging snaps to whole columns.
+static func columns_for_width(w: float) -> int:
+	var best := MIN_COLUMNS
+	for c in range(MIN_COLUMNS, MAX_COLUMNS + 1):
+		if absf(width_for(c) - w) < absf(width_for(best) - w):
+			best = c
+	return best
+
+
+## Drag the left edge to change the width (snaps to catalog columns), the
+## bottom edge to change the height, or the bottom-left corner for both.
+## Double-click an edge for the default size.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			var edge := edge_at(event.position)
+			if edge == "":
+				return
+			accept_event()
+			if event.double_click:
+				_drag = ""
+				resize_dragged.emit(0, 0.0, true)
+				return
+			_drag = edge
+			_drag_from = event.global_position
+			_drag_size = size
+			_drag_cols = _columns
+			_drag_moved = false
+		elif _drag != "":
+			accept_event()
+			_drag = ""
+			if _drag_moved:
+				resize_dragged.emit(_drag_cols, size.y, true)
+	elif event is InputEventMouseMotion:
+		if _drag == "":
+			var edge := edge_at(event.position)
+			mouse_default_cursor_shape = {"left": CURSOR_HSIZE, "bottom": CURSOR_VSIZE, "corner": CURSOR_BDIAGSIZE}.get(edge, CURSOR_ARROW)
+			return
+		accept_event()
+		var d: Vector2 = (event.global_position - _drag_from) / maxf(scale.x, 0.01)
+		var cols := _columns
+		var h := size.y
+		if _drag != "bottom":
+			cols = columns_for_width(_drag_size.x - d.x)
+		if _drag != "left":
+			h = maxf(MIN_HEIGHT, _drag_size.y + d.y)
+		if cols != _columns or not is_equal_approx(h, size.y):
+			_drag_cols = cols
+			_drag_moved = true
+			resize_dragged.emit(cols, h, false)
+
+
+## Grip marks on the bottom-left corner and the middle of the left edge.
+func _draw() -> void:
+	var col := Color(DarkRelay.UI_LINE, 0.55)
+	var c := Vector2(3, size.y - 3)
+	for i in 3:
+		var o := 4.0 + i * 4.0
+		draw_line(c + Vector2(0, -o), c + Vector2(o, 0), col, 1.5)
+	var mid := size.y / 2.0
+	for i in 3:
+		draw_line(Vector2(3, mid - 10 + i * 10), Vector2(3, mid - 4 + i * 10), col, 2.0)
+
+
 ## Opens the shop with the item in inventory slot `slot` selected, so it can be sold.
 func open_slot(slot: int) -> void:
 	show()
@@ -276,10 +420,11 @@ static func width_for(columns: int) -> float:
 	return 20.0 + RAIL_WIDTH + 10.0 + TILE_SIZE.x * columns + 24.0 + 10.0 + DETAILS_WIDTH + 16.0
 
 
-## Lays the catalog out in `columns` columns (3, or 2 on narrow screens and
-## big UI scales; the HUD picks with width_for).
+## Lays the catalog out in `columns` columns (3 by default, 2 on narrow
+## screens and big UI scales, or what the player dragged it to; the HUD
+## picks with width_for).
 func set_columns(columns: int) -> void:
-	_columns = clampi(columns, 1, 3)
+	_columns = clampi(columns, MIN_COLUMNS, MAX_COLUMNS)
 	for sec in _sections:
 		(sec["grid"] as GridContainer).columns = _columns
 	if _cat_scroll != null:
@@ -349,6 +494,7 @@ func _make_tile(it: ItemData) -> Button:
 
 	b.pressed.connect(_select.bind(it, -1))
 	b.gui_input.connect(_on_tile_input.bind(it))
+	b.mouse_entered.connect(_on_tile_hovered.bind(b, it, b.tooltip_text))
 	_tiles[it.id] = {"item": it, "button": b, "name": name_label, "price": price_label}
 	return b
 
@@ -380,6 +526,9 @@ func _build_details() -> void:
 	_d_stats = _wrapped(15)
 	_d_stats.add_theme_color_override("font_color", COL_OK)
 	_d_box.add_child(_d_stats)
+	_d_preview = _wrapped(13)
+	_d_preview.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+	_d_box.add_child(_d_preview)
 
 	_d_price = _wrapped(18)
 	_d_price.add_theme_color_override("font_color", COL_GOLD)
@@ -471,8 +620,8 @@ func _refresh_forge() -> void:
 		b.text = ("Overcharged " if over else "") + o.display_name
 		t.text = o.stat_text(rules.overcharge_mult if over else 1.0)
 		var col := COL_GOLD if over else COL_OK
-		b.add_theme_color_override("font_color", col)
-		t.add_theme_color_override("font_color", col)
+		_font_color(b, col)
+		_font_color(t, col)
 
 
 func _on_forge_pick(i: int) -> void:
@@ -482,7 +631,8 @@ func _on_forge_pick(i: int) -> void:
 
 # ------------------------------------------------------ search, filters
 
-## The search box and one toggle chip per stat (see STAT_CHIPS).
+## The search box, the Can Afford toggle, the sort dropdown and one toggle
+## chip per stat (see STAT_CHIPS), grouped Offense, Defense and Utility.
 func _build_filters(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -496,6 +646,18 @@ func _build_filters(parent: VBoxContainer) -> void:
 	# Enter or Esc hands the keys back to the game (Esc again closes the shop).
 	_search.text_submitted.connect(func(_t: String) -> void: _search.release_focus())
 	row.add_child(_search)
+	_afford = _chip_button("Can Afford")
+	_afford.tooltip_text = "Show only items you can pay for now (your gold, plus the team pool once it is unlocked)."
+	_afford.toggled.connect(func(_on: bool) -> void: apply_filters())
+	row.add_child(_afford)
+	_sort = OptionButton.new()
+	_sort.focus_mode = Control.FOCUS_NONE
+	_sort.add_theme_font_size_override("font_size", 13)
+	for entry in SORTS:
+		_sort.add_item(entry[0])
+	_sort.tooltip_text = "Order of the items in each section."
+	_sort.item_selected.connect(func(i: int) -> void: set_sort(SORTS[i][1]))
+	row.add_child(_sort)
 	_match_count = DarkRelay.label("", 13)
 	_match_count.add_theme_color_override("font_color", COL_DIM)
 	_match_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -504,26 +666,51 @@ func _build_filters(parent: VBoxContainer) -> void:
 	_clear.pressed.connect(clear_filters)
 	row.add_child(_clear)
 
+	# One block per group (a caption, then its chips); blocks wrap as a whole.
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("h_separation", 14)
 	flow.add_theme_constant_override("v_separation", 4)
 	parent.add_child(flow)
+	var groups := {}
+	for g in CHIP_GROUP_ORDER:
+		var block := HBoxContainer.new()
+		block.add_theme_constant_override("separation", 4)
+		var cap := DarkRelay.label(g, 12)
+		cap.add_theme_color_override("font_color", COL_DIM)
+		cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		cap.size_flags_vertical = Control.SIZE_FILL
+		block.add_child(cap)
+		flow.add_child(block)
+		groups[g] = block
 	for chip in stat_chips():
-		var b := _button(chip["label"])
-		b.toggle_mode = true
-		b.add_theme_font_size_override("font_size", 13)
-		b.add_theme_color_override("font_pressed_color", COL_GOLD)
-		b.add_theme_color_override("font_hover_pressed_color", COL_GOLD)
-		var on := DarkRelay.panel_style(COL_GOLD, 1, 4)
-		on.bg_color = Color(COL_GOLD, 0.15)
-		on.set_content_margin_all(4)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
+		var b := _chip_button(chip["label"])
 		b.tooltip_text = "Show items that give %s. Pick several to need all of them." % chip["label"]
 		b.toggled.connect(func(_on: bool) -> void: apply_filters())
-		flow.add_child(b)
+		(groups[chip_group(chip["label"])] as HBoxContainer).add_child(b)
 		chip["button"] = b
 		_chips.append(chip)
+	for g in groups:
+		(groups[g] as Control).visible = (groups[g] as Control).get_child_count() > 1
+
+
+## A small toggle that turns gold while it is on (stat chips, Can Afford).
+func _chip_button(t: String) -> Button:
+	var b := _button(t)
+	b.toggle_mode = true
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_pressed_color", COL_GOLD)
+	b.add_theme_color_override("font_hover_pressed_color", COL_GOLD)
+	var on := DarkRelay.panel_style(COL_GOLD, 1, 4)
+	on.bg_color = Color(COL_GOLD, 0.15)
+	on.set_content_margin_all(4)
+	b.add_theme_stylebox_override("pressed", on)
+	b.add_theme_stylebox_override("hover_pressed", on)
+	return b
+
+
+## The group a chip is shown under (CHIP_GROUPS; Utility if not listed).
+static func chip_group(label: String) -> String:
+	return CHIP_GROUPS.get(label, "Utility")
 
 
 ## The chips to show: STAT_CHIPS, plus a chip for any stat field it does not
@@ -568,6 +755,8 @@ static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
 func item_matches(it: ItemData) -> bool:
 	if category != "all" and Shop.category_of(it) != category:
 		return false
+	if _afford != null and _afford.button_pressed and not can_afford(it):
+		return false
 	for chip in _chips:
 		if (chip["button"] as Button).button_pressed and not _chip_matches(chip, it):
 			return false
@@ -586,8 +775,20 @@ func item_matches(it: ItemData) -> bool:
 	return true
 
 
+## True if you could pay for `it` now and still need it (a limit-one item
+## you own doesn't count). Used by the Can Afford toggle.
+func can_afford(it: ItemData) -> bool:
+	if champ == null or not is_instance_valid(champ) or champ.inventory == null or not it.purchasable:
+		return false
+	if it.unique and champ.inventory.has_item(it.id):
+		return false
+	return Shop.buy_price(champ, it) <= Shop.spendable_gold(champ)
+
+
 func filtering() -> bool:
 	if _search != null and _search.text.strip_edges() != "":
+		return true
+	if _afford != null and _afford.button_pressed:
 		return true
 	for chip in _chips:
 		if (chip["button"] as Button).button_pressed:
@@ -622,9 +823,28 @@ func apply_filters() -> void:
 
 func clear_filters() -> void:
 	_search.text = ""
+	_afford.set_pressed_no_signal(false)
 	for chip in _chips:
 		(chip["button"] as Button).set_pressed_no_signal(false)
 	apply_filters()
+
+
+## Orders the tiles in every section by `mode` (a SORTS key). The order
+## sticks until changed; prices sort by full cost, so buying doesn't reshuffle.
+func set_sort(mode: String) -> void:
+	sort_mode = mode
+	for i in SORTS.size():
+		if SORTS[i][1] == mode and _sort != null:
+			_sort.select(i)
+	for sec in _sections:
+		var grid: GridContainer = sec["grid"]
+		var tiles: Array = sec["items"].duplicate()
+		match mode:
+			"price_up": tiles.sort_custom(func(a, b) -> bool: return a.cost < b.cost if a.cost != b.cost else a.display_name < b.display_name)
+			"price_down": tiles.sort_custom(func(a, b) -> bool: return a.cost > b.cost if a.cost != b.cost else a.display_name < b.display_name)
+			"name": tiles.sort_custom(func(a, b) -> bool: return a.display_name.naturalnocasecmp_to(b.display_name) < 0)
+		for i in tiles.size():
+			grid.move_child(_tiles[tiles[i].id]["button"], i)
 
 
 ## Lets go of the search box when the player clicks anywhere else, so the
@@ -696,13 +916,15 @@ func _on_tree_clicked(it: ItemData) -> void:
 func _show_details() -> void:
 	var has := selected != null
 	_d_empty.visible = not has
-	for c in [_d_name, _d_info, _d_stats, _d_desc, _d_tree_title, _d_tree,
+	for c in [_d_name, _d_info, _d_stats, _d_preview, _d_desc, _d_tree_title, _d_tree,
 			_d_price, _d_reason, _buy, _sell, _d_back, _pin]:
 		c.visible = has
 	_d_icon.visible = has and selected.icon != null
 	if not has:
 		build_target = null
 		_d_tree.show_item(null)
+		if visible:
+			_refresh()
 		return
 
 	_d_icon.texture = selected.icon
@@ -743,26 +965,45 @@ func _process(delta: float) -> void:
 	if quick_buy != null:
 		quick_buy.tick(delta)
 	if visible:
-		_refresh()
+		_refresh(false)
 
 
-## Per-frame state: gold, fountain status, prices and button availability.
-func _refresh() -> void:
+## Reapplying an override triggers a theme change even for identical colors.
+func _font_color(control: Control, color: Color) -> void:
+	if not control.has_theme_color_override("font_color") or control.get_theme_color("font_color") != color:
+		control.add_theme_color_override("font_color", color)
+
+
+## Explicit events (including reopening the panel) force a redraw. Polling
+## also covers online snapshots and changes that emit no inventory signal.
+func _refresh(force := true) -> void:
 	if champ == null or not is_instance_valid(champ) or champ.inventory == null:
 		return
+	var inv: Inventory = champ.inventory
+	var spendable := Shop.spendable_gold(champ)
+	var at_base: bool = champ.alive and champ.at_fountain()
+	var state := [champ.gold, spendable, champ.alive, at_base, champ.can_shop(), Game.game_over,
+			inv.slots, inv.ward, inv.counts, inv.pool_paid, Shop.can_undo(champ),
+			selected, selected_slot, _rec_index, champ.build_path, champ.relic, champ.relic_tier,
+			champ.attack_damage, champ.ability_power, champ.level, champ.stat_point_picks, quick_buy.pins if quick_buy != null else [],
+			champ.forge_offer, champ.forge_bought, champ.forge_picks, champ.forge_over]
+	if not force and state == _last_shop_state:
+		return
+	# Keep a snapshot, since slots, stacks, pins and forge data mutate in place.
+	_last_shop_state = state.duplicate(true)
 	_refresh_forge()
 	_gold.text = "Gold %d" % champ.gold
-	if Shop.spendable_gold(champ) > champ.gold:
-		_gold.text += "  + pool %d" % Game.pool.available(champ.team)
+	if spendable > champ.gold:
+		_gold.text += "  + pool %d" % (spendable - champ.gold)
 	if not champ.alive:
 		_status.text = "Shopping while you respawn"
-		_status.add_theme_color_override("font_color", COL_OK)
-	elif champ.at_fountain():
+		_font_color(_status, COL_OK)
+	elif at_base:
 		_status.text = "At your fountain"
-		_status.add_theme_color_override("font_color", COL_OK)
+		_font_color(_status, COL_OK)
 	else:
 		_status.text = "Buy only at your fountain"
-		_status.add_theme_color_override("font_color", COL_BAD)
+		_font_color(_status, COL_BAD)
 
 	for id in _tiles:
 		var t: Dictionary = _tiles[id]
@@ -774,19 +1015,31 @@ func _refresh() -> void:
 			var held: int = champ.inventory.consumable_count(it.id)
 			name_label.text = it.display_name if held <= 0 else "%s x%d" % [it.display_name, held]
 		if it.unique and champ.inventory.has_item(it.id):
-			# Owned: green name, no price (the details say "Already owned").
-			price_label.text = ""
-			name_label.add_theme_color_override("font_color", COL_OK)
+			# Owned: green name and what it sells for.
+			var refund := Shop.sell_price(it)
+			price_label.text = "Sell %d" % (refund - Shop.sell_to_pool(champ, _owned_slot(it))) if it.purchasable and refund > 0 else ""
+			_font_color(name_label, COL_OK)
+			_font_color(price_label, COL_OK)
 		else:
-			name_label.remove_theme_color_override("font_color")
+			if name_label.has_theme_color_override("font_color"):
+				name_label.remove_theme_color_override("font_color")
 			price_label.text = "Free" if price <= 0 else str(price)
-			price_label.add_theme_color_override("font_color", COL_GOLD if Shop.spendable_gold(champ) >= price else COL_BAD)
+			_font_color(price_label, COL_GOLD if spendable >= price else COL_BAD)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)
 
 	for pick in _rec_picks:
-		var owned: bool = champ.inventory.has_item(pick["item"].id)
+		var pit: ItemData = pick["item"]
+		var owned: bool = champ.inventory.has_item(pit.id) and not pit.is_consumable()
 		(pick["button"] as Button).modulate = Color(0.55, 1.0, 0.55) if owned else Color.WHITE
-		(pick["button"] as Button).set_pressed_no_signal(pick["item"] == selected)
+		(pick["button"] as Button).set_pressed_no_signal(pit == selected)
+		var pl: Label = pick["price"]
+		if owned:
+			pl.text = "Owned"
+			_font_color(pl, COL_OK)
+		else:
+			var p := Shop.buy_price(champ, pit)
+			pl.text = "Free" if p <= 0 else str(p)
+			_font_color(pl, COL_GOLD if spendable >= p else COL_BAD)
 
 	var next := suggested_next()
 	if next == null:
@@ -808,7 +1061,12 @@ func _refresh() -> void:
 		else:
 			_suggest.text = "Buy Next: %s (%d) For %s" % [step.display_name, Shop.buy_price(champ, step), next.display_name]
 
-	_undo.disabled = not Shop.can_undo(champ)
+	if _afford != null and _afford.button_pressed:
+		apply_filters()
+	var can_undo := Shop.can_undo(champ)
+	_undo.disabled = not can_undo
+	var undo_what: String = champ.inventory.undo_label() if can_undo else ""
+	_undo.text = "Undo %s" % undo_what if undo_what != "" else "Undo Last Buy Or Sell"
 	if selected == null:
 		return
 	if quick_buy != null:
@@ -830,6 +1088,9 @@ func _refresh() -> void:
 	var why := Shop.why_cannot_buy(champ, selected)
 	_d_reason.text = why
 	_d_reason.visible = why != ""
+	var rows := preview_lines(selected)
+	_d_preview.text = "After buying:\n" + "\n".join(rows) if not rows.is_empty() else ""
+	_d_preview.visible = not rows.is_empty()
 	_buy.disabled = why != ""
 
 	# Sell applies only to the slot the item was opened from, and only while
@@ -851,6 +1112,112 @@ func _on_tile_input(event: InputEvent, it: ItemData) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		accept_event()
 		_buy_item(it)
+
+
+## Hovering a tile or a recommended pick adds "your stats before and after
+## buying it" to its tooltip (built now, since gold and items change).
+func _on_tile_hovered(b: Button, it: ItemData, base_tip: String) -> void:
+	var rows := preview_lines(it)
+	var tip := base_tip
+	if not rows.is_empty():
+		tip += "\n\nAfter buying:\n" + "\n".join(rows)
+	b.tooltip_text = tip
+
+
+## What buying `it` would add to your stats: the item's stats minus those of
+## the owned components it uses up. {field: amount}; empty for a consumable,
+## an item you can't buy, or a limit-one item you already own.
+func stat_change(it: ItemData) -> Dictionary:
+	var out := {}
+	if it == null or champ == null or not is_instance_valid(champ) or champ.inventory == null:
+		return out
+	if it.is_consumable() or not it.purchasable or (it.unique and champ.inventory.has_item(it.id)):
+		return out
+	var used: Array = []
+	Shop._plan(champ.inventory, it, used)
+	for f in ItemData.STAT_FIELDS:
+		var v := it.stat(f)
+		for i in used:
+			var comp: ItemData = champ.inventory.get_slot(i)
+			if comp != null:
+				v -= comp.stat(f)
+		if not is_zero_approx(v):
+			out[f] = v
+	return out
+
+
+## "KIN 58 -> 83" lines for every stat buying `it` would change. Percent
+## bonuses (attack speed, max health %) are applied the way the champion
+## applies them; caps (pen, tenacity, attack speed) are respected.
+func preview_lines(it: ItemData) -> Array:
+	var change := stat_change(it)
+	var out: Array = []
+	if change.is_empty():
+		return out
+	champ.add_relic_preview_change(change)
+	var pct := _stat_point_pct()
+	for row in PREVIEW_STATS:
+		var field: String = row[0]
+		var now = champ.get(field)
+		if now == null:
+			continue
+		var before := float(now)
+		var after := before
+		match field:
+			"attack_speed":
+				var add: float = change.get("attack_speed_pct", 0.0)
+				if add == 0.0 or champ.data == null:
+					continue
+				var gain: float = champ.data.attack_speed * add
+				if champ.get("zerus") != null and champ.get("zerus_form") == "condensed":
+					gain *= 1.0 + champ.data.form_attack_speed_pct
+				after = minf(Champion.MAX_ATTACK_SPEED, before + gain)
+			"max_hp":
+				var add_hp: float = change.get("max_hp", 0.0)
+				var add_pct: float = change.get("max_hp_pct", 0.0)
+				if add_hp == 0.0 and add_pct == 0.0:
+					continue
+				# Health is (flat) * (1 + stat-point % + item max health %).
+				var mult := 1.0 + float(pct.get("max_hp", 0.0)) + float(champ.inventory.stat_totals().get("max_hp_pct", 0.0))
+				after = (before / maxf(mult, 0.01) + add_hp) * (mult + add_pct)
+			_:
+				if not change.has(field):
+					continue
+				# Stat-point % bonuses scale these totals (Champion.recalculate_stats).
+				after = before + float(change[field]) * (1.0 + float(pct.get(field, 0.0)))
+				match field:
+					"armor_pen": after = minf(after, Champion.MAX_ARMOR_PEN)
+					"energy_pen": after = minf(after, Champion.MAX_ENERGY_PEN)
+					"tenacity": after = minf(after, Champion.MAX_TENACITY)
+		if is_equal_approx(before, after):
+			continue
+		out.append("%s %s \u2192 %s" % [row[1], _fmt(before, row[2]), _fmt(after, row[2])])
+	return out
+
+
+## The champion's stat-point percent bonuses {field: share}, as
+## Champion.recalculate_stats adds them up.
+func _stat_point_pct() -> Dictionary:
+	var pct := {}
+	var picks = champ.get("stat_point_picks")
+	if picks == null:
+		return pct
+	var rules := StatPointRules.get_rules()
+	for id in picks:
+		var opt := rules.find(id)
+		if opt == null:
+			continue
+		for k in opt.stats_pct:
+			pct[k] = float(pct.get(k, 0.0)) + float(opt.stats_pct[k]) * float(picks[id])
+	return pct
+
+
+static func _fmt(v: float, kind: String) -> String:
+	match kind:
+		"pct": return "%d%%" % roundi(v * 100.0)
+		"dec1": return "%.1f" % v
+		"dec2": return "%.2f" % v
+	return str(roundi(v))
 
 
 func _on_buy_pressed() -> void:
@@ -1048,8 +1415,13 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	b.tooltip_text = NewContent.tag_item(tip, it)
 	b.pressed.connect(_select.bind(it, -1))
 	b.gui_input.connect(_on_tile_input.bind(it))
+	b.mouse_entered.connect(_on_tile_hovered.bind(b, it, b.tooltip_text))
 	box.add_child(b)
-	_rec_picks.append({"item": it, "button": b})
+	# Under the icon: the price now (gold if you can pay, red if not) or Owned.
+	var price := DarkRelay.label("", 12)
+	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(price)
+	_rec_picks.append({"item": it, "button": b, "price": price})
 
 
 ## Next item to buy on the shown recommended path, or on the class build when

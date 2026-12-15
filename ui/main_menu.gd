@@ -457,12 +457,12 @@ func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
 
 
-## The small, static "v0.1.0 · 72f8601 · protocol 24" line in the bottom-left
+## The small, static "Patch 0.16.4 · Protocol 24" line in the bottom-left
 ## corner, so a player can tell which build they're running (BuildInfo).
 func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
-	l.text = BuildInfo.label().replace(" · protocol ", " · Protocol ")
+	l.text = BuildInfo.player_label()
 	l.add_theme_font_size_override("font_size", 14)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
@@ -666,7 +666,7 @@ func _open_offline(id: String) -> void:
 		Game.picked_team_size = mini(small, setup.max_team_size())
 	Game.picked_map = id if id != MatchSetup.MAP_DELTA else ""
 	Game.picked_champion = null
-	MatchLoading.change(self, OFFLINE_SCENE, "Voyager select", show_load_error)
+	MatchLoading.change(self, OFFLINE_SCENE, "Voyager Select", show_load_error)
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the

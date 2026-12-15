@@ -155,7 +155,8 @@ function parseTres(txt){const L=txt.split(/\r?\n/),ext={},subs={};let cur=null,r
  return{cls,ext,subs,res}}
 
 /* ---------- formatting ---------- */
-const STAT={attack_damage:['KIN',1,''],ability_power:['NRG',1,''],attack_speed_pct:['Attack speed',100,'%'],crit_chance:['Crit chance',100,'%'],crit_damage:['Crit damage',100,'%'],lifesteal:['Lifesteal',100,'%'],flat_armor_pen:['Kinetic pen',1,''],armor_pen:['Kinetic pen %',100,'%'],flat_energy_pen:['Energy pen',1,''],energy_pen:['Energy pen %',100,'%'],spell_crit_chance:['Spell crit chance',100,'%'],spell_crit_damage:['Spell crit damage',100,'%'],spell_drain:['Spell drain',100,'%'],ability_haste:['Ability haste',1,''],max_hp:['Health',1,''],max_hp_pct:['Max health %',100,'%'],armor:['Kinetic Resist',1,''],energy_resist:['Energy Resist',1,''],tenacity:['Tenacity',100,'%'],max_mana:['Mana',1,''],hp_regen:['Health regen',1,' /s'],mana_regen:['Mana regen',1,' /s'],move_speed:['Move speed',1,' m/s'],heal_shield_power:['Heal and shield power',100,'%']};
+// Adaptive tiers store NRG. Show the same alternative as RelicData.stats_text.
+const STAT={adaptive:['Adaptive',1,''],attack_damage:['KIN',1,''],ability_power:['NRG',1,''],attack_speed_pct:['Attack speed',100,'%'],crit_chance:['Crit chance',100,'%'],crit_damage:['Crit damage',100,'%'],lifesteal:['Lifesteal',100,'%'],flat_armor_pen:['Kinetic pen',1,''],armor_pen:['Kinetic pen %',100,'%'],flat_energy_pen:['Energy pen',1,''],energy_pen:['Energy pen %',100,'%'],spell_crit_chance:['Spell crit chance',100,'%'],spell_crit_damage:['Spell crit damage',100,'%'],spell_drain:['Spell drain',100,'%'],ability_haste:['Ability haste',1,''],max_hp:['Health',1,''],max_hp_pct:['Max health %',100,'%'],armor:['Kinetic Resist',1,''],energy_resist:['Energy Resist',1,''],tenacity:['Tenacity',100,'%'],max_mana:['Mana',1,''],hp_regen:['Health regen',1,' /s'],mana_regen:['Mana regen',1,' /s'],move_speed:['Move speed',1,' m/s'],heal_shield_power:['Heal and shield power',100,'%']};
 const OV=['tier','cost','recipe','identity','unique','unique_group','upgrades_to','ward_slot','max_stack','purchasable'];
 const SKIP=['script','id','display_name','icon','description','effect','effect_params','active',...OV,...Object.keys(STAT)];
 const num=n=>String(Math.round(n*1000)/1000);
@@ -189,7 +190,7 @@ function relicRows(it){const r=it.r,secs=[];
  if(r.champion_class)ov.items.push({id:'ov:class',k:'champion_class',label:'Class',val:r.champion_class});
  secs.push(ov);
  const st={title:'Stats while held',key:'S',sub:'per tier',items:[]};const ss=r.stats&&typeof r.stats==='object'?r.stats:{};
- for(const[k,v]of Object.entries(ss)){const d=STAT[k]||[nice(k),1,''];st.items.push({id:'stat:'+k,k:'stats.'+k,label:d[0],val:perTier(v,x=>(x>0?'+':'')+num(x*d[1])+d[2])})}
+ for(const[k,v]of Object.entries(ss)){const d=STAT[k]||[nice(k),1,''];st.items.push({id:'stat:'+k,k:'stats.'+k,label:d[0],val:perTier(v,x=>k==='adaptive'?'+'+num(x)+' NRG or +'+Math.round(x*0.6)+' KIN':(x>0?'+':'')+num(x*d[1])+d[2])})}
  st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this relic does not have yet.'});secs.push(st);
  const e={title:'Effect numbers',key:'P',sub:'per tier; {a} {b} {c} {cd} in the text',items:[{id:'eff:_',head:1,label:'Whole effect',val:'',k:'core/relics.gd: '+it.id}]};
  const nz=a=>Array.isArray(a)&&a.some(x=>x);
@@ -247,7 +248,10 @@ $('load').onclick=()=>open($('who').value);
 $('timing').addEventListener('change',()=>{if(cur)store.set('itemrework:timing:'+cur.name.toLowerCase(),$('timing').value);render()});
 let sugIdx=-1,sugItems=[];
 function sugShow(){const q=$('who').value.trim().toLowerCase(),L=$('sugg');
- const rk=v=>{const n=v.name.toLowerCase(),t=String(v.r.tier||'').toLowerCase();if(!q)return 0;if(n.startsWith(q))return 0;if(n.includes(q))return 1;if(q.length>=3&&(t.startsWith(q)||(q.startsWith('boot')&&v.r.unique_group==='boots')))return 2;if(q.length>=3&&Object.keys(STAT).some(k=>(v.r[k]!=null||(v.relic&&v.r.stats&&v.r.stats[k]!=null))&&STAT[k][0].toLowerCase().startsWith(q)))return 3;if(v.relic&&q.length>=3&&String(v.r.champion_class||'').toLowerCase().startsWith(q))return 3;return 9};
+ const rk=v=>{const n=v.name.toLowerCase(),t=String(v.r.tier||'').toLowerCase();if(!q)return 0;if(n.startsWith(q))return 0;if(n.includes(q))return 1;
+ // Keep adaptive aliases visible before the suggestion limit cuts off common stats.
+ if(v.relic&&v.r.stats?.adaptive&&(q==='kin'||q==='nrg'))return 2;
+ if(q.length>=3&&(t.startsWith(q)||(q.startsWith('boot')&&v.r.unique_group==='boots')))return 2;if(q.length>=3&&Object.keys(STAT).some(k=>(v.r[k]!=null||(v.relic&&v.r.stats&&v.r.stats[k]!=null))&&STAT[k][0].toLowerCase().startsWith(q)))return 3;if(v.relic&&q.length>=3&&String(v.r.champion_class||'').toLowerCase().startsWith(q))return 3;return 9};
  sugItems=ALL.filter(v=>rk(v)<9).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,40);
  sugIdx=sugItems.length&&q?0:-1;
  if(!sugItems.length||(sugItems.length===1&&sugItems[0].name.toLowerCase()===q&&cur&&cur.name===sugItems[0].name)){sugHide();return}

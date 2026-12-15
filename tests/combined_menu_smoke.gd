@@ -38,8 +38,10 @@ func _run() -> void:
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
 		var ver := menu.get_node_or_null("VersionLabel") as Label
-		_check(ver != null and ver.text.begins_with("v") and ver.text.ends_with("Protocol %d" % DedicatedServer.PROTOCOL_VERSION)
-			and BuildInfo.commit() in ver.text, "the version, commit and protocol show on the menu")
+		_check(ver != null and ver.text.begins_with("Patch %s" % BuildInfo.patch())
+			and ver.text.ends_with("Protocol %d" % DedicatedServer.PROTOCOL_VERSION)
+			and RegEx.create_from_string("^Patch \\d+\\.\\d{2}(\\.\\d+)? · Protocol \\d+$").search(ver.text) != null,
+			"the patch number (numbers only) and protocol show on the menu")
 		if ver != null:
 			var r := ver.get_global_rect()
 			var screen := menu.get_viewport_rect().size
@@ -72,6 +74,8 @@ func _run() -> void:
 				at = i
 		_check(at >= 0, "the dropdown offers %s" % label)
 		dropdown.index_pressed.emit(at)
+		var loading := menu.get_meta("scene_loading") as MatchLoading
+		_check(is_instance_valid(loading) and loading.title.text == "Voyager Select", "%s loads with a Title Case caption" % label)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
 		_check(opened, "%s opens Voyager select" % label)
 		if not opened:

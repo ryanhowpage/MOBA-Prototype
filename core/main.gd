@@ -164,15 +164,14 @@ func _start_match() -> void:
 	controller.cam = cam
 	add_child(controller)
 
-	# Pair synergies: bonds between champions on the same team.
-	add_child(Synergies.new())
-
 	var hud := Hud.new()
 	hud.champ = player
 	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
+	# The HUD receives squad formation callouts during the initial rebuild.
+	add_child(Synergies.new())
 	if Game.practice == null:
 		# The clickable Surrender button (a lone player's vote passes at once).
 		var vote_box := SurrenderBanner.new()
@@ -387,6 +386,8 @@ func _new_bot(champ, slot: int) -> BotAI:
 	var route := _bot_route(champ.team, slot)
 	var ai: BotAI = JungleAI.new() if route == MatchSetup.LANE_JUNGLE else BotAI.new()
 	ai.champ = champ
+	var size := _map_size if _map_size > 0 else _team_size()
+	ai.stagger_decisions(slot * Game.team_count + champ.team, size * Game.team_count)
 	ai.hold_z = BOT_HOLD_Z[slot % BOT_HOLD_Z.size()]
 	ai.lane = _bot_lane(champ.team, slot)
 	return ai

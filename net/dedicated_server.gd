@@ -179,7 +179,7 @@ signal disconnected
 ##     the roadmap Voyagers' statuses (StatusFx.FLAGS2).
 ## 48: line hazards ("line" effect messages: x1, z1, x2, z2, w, dur, look),
 ##     "fence" and "waypoint" constructs, and FLAGS2 "frosted" (Comet).
-## 49: Capcom, Accretor and Rover: "pick" effects (crates and debris on the
+## 49: Capcom, Accretor and Q.U.I.N.N.: "pick" effects (crates and debris on the
 ##     ground), "pickup" effect events (take / pull), the sight boost ("sb")
 ##     on buffed events, and "crate" in the player's own state.
 ## 50: Oort, Gyre and Cinder: "storm" and "trail" effect messages (Gyre's
@@ -263,12 +263,6 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
-## 109: Stowaway: Stow's and Breakout's recast windows, the Free Ride crit and
-##     the Breakout mark in private state; "stowed" and "stow_carrying"
-##     (FLAGS2 bits 6 and 7).
-## 110: Torque and Klaxon: Flywheel spin and Red Alert's windup in private
-##     state; "clutch", "redline", "red_light" and "drawn_fire" (FLAGS2 bits
-##     10, 21, 8 and 9).
 ## 111 changes Team Ordnance activation and replicated state.
 ## 113: "npc_move" / "npc_impact" events (the Leviathan's Wing Gust, Abyssal
 ##      Dive and Enrage, and the Salvage Haulers' telegraphed slam); an enraged
@@ -276,11 +270,11 @@ signal disconnected
 ## 114: rpc_hello / rpc_spectate carry a Discord account join ticket (last argument).
 ## 115: private relic state includes timed bonuses, including fields from allies.
 ## 116: referees can request a recording chunk during a tournament match.
-## Voyager Test branches sit above DEV:
-## 117: Hawser's Belay/Snag/Hard Over state and effect events.
-## 118: Geyser's Steam Mantle/Blowhole state and effect events.
-## 119: Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 119
+## 117: private state carries "undo_label" (what the shop's Undo reverts).
+## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
+## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
+##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
+const PROTOCOL_VERSION := 120
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -728,6 +722,7 @@ func start_server() -> Error:
 		_share = ReplayShare.new()
 		_share.name = "ReplayShare"
 		add_child(_share)
+		_share.access_key = comp.admin_password
 		_share.listen(port, replay_dir)
 	print("DedicatedServer: listening on UDP %d, up to %d players and %d spectators, %d ticks/s, protocol %d, %s %dv%d"
 		% [port, max_players, max_spectators, tick_rate, PROTOCOL_VERSION, MatchSetup.map_title(current_map()),
@@ -881,14 +876,13 @@ func attach_world(w) -> void:
 		reactor.opening_soon.connect(func(): _notice_all(CaptureReactor.soon_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
 	var ts = Game.team_systems
 	if ts != null:
-		ts.koi_captured.connect(func(t): _notice_all("%s captured the Prism Koi" % Game.team_name(t), Game.team_color(t)))
-		ts.drones_spawned.connect(func(_n): _notice_all("Salvage drones have spawned in the river" if Game.team_count == 2 else "Salvage drones have spawned in the next pocket", ThreeLaneMap.PIT_GLOW))
+		ts.drones_spawned.connect(func(_n): _notice_all(TeamSystems.drone_wave_notice(Game.team_count), ThreeLaneMap.PIT_GLOW))
 		ts.hauler_notice.connect(func(message): _notice_all(message, ThreeLaneMap.PIT_GLOW))
-		ts.gate_ready.connect(func(): _notice_all("The Relay Leviathan has formed at the gate", ThreeLaneMap.PIT_GLOW))
-		ts.gate_fight_started.connect(func(t, who): _notice_all("%s engaged the Relay Leviathan" % who.unit_name, Game.team_color(t)))
+		ts.gate_ready.connect(func(): _notice_all(TeamSystems.gate_ready_notice(), ThreeLaneMap.PIT_GLOW))
+		ts.gate_fight_started.connect(func(t, who): _notice_all(TeamSystems.gate_engaged_notice(who), Game.team_color(t)))
 		ts.gate_fight_ended.connect(func(w):
 			if w < 0:
-				_notice_all("Relay gate: time ran out, nobody won", ThreeLaneMap.PIT_GLOW)
+				_notice_all(TeamSystems.gate_timeout_notice(), ThreeLaneMap.PIT_GLOW)
 			else:
 				_notice_all(TeamSystems.gate_won_notice(w, ts), Game.team_color(w)))
 		ts.objective_soon.connect(func(kind): _notice_all(TeamSystems.soon_notice(kind, ts.rules.objective_warning_seconds, Game.team_count), ThreeLaneMap.PIT_GLOW))
@@ -931,6 +925,8 @@ func _start_decisions() -> void:
 	_decisions = DecisionLog.new()
 	if not _decisions.open(path, PROTOCOL_VERSION, BuildInfo.label(), current_map(), seats_per_team(), team_count()):
 		_decisions = null
+	elif _share != null:
+		_share.decisions_path = path
 
 
 ## Starts a replay file for the match that just started (--record).
@@ -993,6 +989,7 @@ func _stop_recording() -> void:
 		_prune_replays()
 	if _share != null:
 		_share.recording_path = ""
+		_share.decisions_path = ""
 	_rec = null
 	_rec_view = {}
 	_rec_effects = []
@@ -2318,7 +2315,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 	var seen_fx := []
 	for e in effects:
 		var tr = e.get("tracker")
-		if tr != null and tr.sent.has(peer_id):
+		var revision: int = tr.get("revision", 0) if tr != null else 0
+		if tr != null and tr.sent.get(peer_id, -1) == revision:
 			continue
 		if e.has("visible_target"):
 			var target = e.visible_target
@@ -2333,11 +2331,24 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				seen_fx.append(ground_fx)
 			continue
 		var cast: Dictionary = e.fx
+		if team >= 0 and cast.get("e") == "bond":
+			var public_bond := cast.duplicate()
+			for key in ["u", "s", "t"]:
+				var participant = e.bond_units[key]
+				if not is_instance_valid(participant) or not Game.can_see(team, participant):
+					public_bond[key] = 0
+			# A bond's position belongs to its target, or to its actor when untargeted.
+			var anchor_key: String = e.bond_anchor
+			if public_bond[anchor_key] == 0 or (e.bond_units[anchor_key].team != team and not _point_seen(team, Vector3(e.x, 0, e.z))):
+				public_bond.erase("x")
+				public_bond.erase("z")
+			seen_fx.append(public_bond)
+			continue
 		if cast.get("k") == "tangle":
 			if known.has(cast.src) and known.has(cast.dst):
 				seen_fx.append(cast)
 				if tr != null:
-					tr.sent[peer_id] = true
+					tr.sent[peer_id] = revision
 			continue
 		var style: String = cast.get("st", "")
 		var leap := style in ["bivouac:E", "summit:E"]
@@ -2364,9 +2375,12 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 				if not is_instance_valid(target) or not Game.can_see(team, target):
 					payload = payload.duplicate()
 					payload.erase("fol")
-			seen_fx.append(payload)
 			if tr != null:
-				tr.sent[peer_id] = true
+				if cast.get("k") == "dstrike" and tr.sent.has(peer_id):
+					payload = payload.duplicate()
+					payload["retime"] = true
+				tr.sent[peer_id] = revision
+			seen_fx.append(payload)
 		elif cast.get("e") == "cast" and leap:
 			# A visible destination gets only the marker when the caster is hidden.
 			seen_fx.append({"k": "bound_marker" if style == "summit:E" else "bounce_marker", "x": cast.px, "z": cast.pz,
@@ -2378,6 +2392,7 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
 	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	state["charge_ack"] = p.get("charge_ack", 0)
 	if state.has("druid_brood"):
 		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
 	var sends: int = p.get("private_sends", 0)
@@ -2541,6 +2556,7 @@ func _describe(u) -> Dictionary:
 		d.max_hp = u.max_hp
 		d.lv = u._level
 		d.label = u._name
+		d.badges = u.bond_badges
 	elif u is Pet:
 		d.kind = "pet"
 		d.owner = _id_of(u.owner_champ)
@@ -2723,6 +2739,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"spells": Spells.ids_of(c.spells), "spell_cooldowns": c.spell_cooldowns.duplicate(),
 		"quest_gold": inv.quest_gold if inv != null else 0.0,
 		"can_undo": inv != null and inv.can_undo(),
+		"undo_label": inv.undo_label() if inv != null else "",
 		"match_time": Game.match_time,
 		"eliminated": Game.eliminated.duplicate(),
 		"channel_left": c.channel_left, "channel_time": c.channel_time, "channel_label": c.channel_label,
@@ -2774,21 +2791,9 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["paint_rc"] = c._recast_until.get("Q", 0.0)
 		state["paint_left"] = c.payload_paint_left
 		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
-	if TorqueKit.owns(c):
-		state["spin"] = roundi(c.spin)
-	if KlaxonKit.owns(c):
-		state["alert_time"] = c.alert_time
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
-	if StowawayKit.owns(c):
-		# Stow's recast window (hop or leave), the Free Ride crit, and
-		# Breakout's mark (shown to her alone online) and its recast window.
-		state["stow_rc"] = c._recast_until.get("W", 0.0)
-		state["stow_crit"] = c.stow_crit_until
-		var mt = StowawayKit.mark_target(c)
-		state["bo_t"] = _id_of(mt) if mt != null else -1
-		state["bo_rc"] = c._recast_until.get("R", 0.0) if mt != null and c.stow_bursts_left > 0 else 0.0
 	if not c.data.brood_variants.is_empty():
 		state["druid_brood"] = c.druid_brood
 		state["druid_q_cooldowns"] = c.druid_q_cooldowns.duplicate()
@@ -2796,14 +2801,6 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.
-static func _torque_spins() -> Dictionary:
-	var spins := {}
-	for u in Game.units:
-		if u is Champion and TorqueKit.owns(u) and u.has_meta("net_id"):
-			spins[u.get_meta("net_id")] = roundi(u.spin)
-	return spins
-
-
 static func _jammer_states(viewer: int) -> Array:
 	var rows := []
 	for j in Game.jammers:
@@ -3136,7 +3133,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name])
+				u.player_name, u.bond_badges])
 	return out
 
 
@@ -3398,7 +3395,7 @@ func _collect_effects() -> Array:
 			continue
 		if n is DelayedStrike and n.resync:
 			n.resync = false
-			tr.sent = {}
+			tr.revision = int(tr.get("revision", 0)) + 1
 		var e: Dictionary
 		if n is AreaEffect or n is FieldEffect:
 			e = _zone_effect(n)
@@ -3418,7 +3415,10 @@ func _collect_effects() -> Array:
 		if u != null and is_instance_valid(u):
 			team = u.team
 		var e := {"team": team, "x": ev.x, "z": ev.z, "fx": FxDirector.encode(ev, _id_of)}
-		if ev.e == "ruin_recapture" or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
+		if ev.e == "bond":
+			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}
+			e.bond_anchor = "t" if typeof(ev.get("tgt")) == TYPE_OBJECT else "u"
+		if ev.e in ["bond", "ruin_recapture"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")
@@ -4102,7 +4102,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
@@ -4460,14 +4460,17 @@ func rpc_stop() -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_cast(key: String, pos: Vector2, shift_request := 0) -> void:
+func rpc_cast(key: String, pos: Vector2, shift_request := 0, charge_request := 0) -> void:
 	if _orders != null:
 		_log_player_order("cast", {"key": key, "pos": pos, "shift_request": shift_request})
 	# A rejected shift also needs an acknowledgement, including while paused.
-	if is_server and shift_request > 0:
+	if is_server and (shift_request > 0 or charge_request > 0):
 		var peer_id := multiplayer.get_remote_sender_id()
 		if _peers.has(peer_id):
-			_peers[peer_id]["druid_shift_ack"] = shift_request
+			if shift_request > 0:
+				_peers[peer_id]["druid_shift_ack"] = shift_request
+			if charge_request > 0:
+				_peers[peer_id]["charge_ack"] = charge_request
 	var c = _order_champ()
 	if c != null and _ok_pos(pos) and c.abilities.has(key):
 		c.cast(key, _ground(pos))
@@ -4861,7 +4864,8 @@ func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)
 func send_attack_move(p: Vector3) -> void: rpc_attack_move.rpc_id(1, Vector2(p.x, p.z))
 func send_stop() -> void: rpc_stop.rpc_id(1)
-func send_cast(key: String, p: Vector3, shift_request := 0) -> void: rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request)
+func send_cast(key: String, p: Vector3, shift_request := 0, charge_request := 0) -> void:
+	rpc_cast.rpc_id(1, key, Vector2(p.x, p.z), shift_request, charge_request)
 func send_release_charge(key: String, p: Vector3) -> void: rpc_release_charge.rpc_id(1, key, Vector2(p.x, p.z))
 func send_use_active(index: int, p: Vector3) -> void: rpc_use_active.rpc_id(1, index, Vector2(p.x, p.z))
 func send_use_spell(index: int, p: Vector3) -> void: rpc_use_spell.rpc_id(1, index, Vector2(p.x, p.z))

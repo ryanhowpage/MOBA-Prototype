@@ -112,6 +112,9 @@ var _ground_ready := {}
 var _tap_last := {}
 ## Snapshots taken before each buy or sell (at the fountain or while dead), newest last.
 var _undo: Array = []
+## Online client: what the server's newest undo would revert ("Buy Arc
+## Cutter"), from the private state. Offline the record itself carries it.
+var remote_undo_label := ""
 
 
 func _init(owner_champ) -> void:
@@ -350,8 +353,9 @@ func notify_changed() -> void:
 ## transaction adds to the champion's gold (negative for a purchase).
 ## `pool_change` is the team pool's share of a purchase (5v5), refunded to
 ## the pool on undo.
-func record_undo(gold_change: int, pool_change := 0) -> void:
+func record_undo(gold_change: int, pool_change := 0, label := "") -> void:
 	_undo.append({
+		"label": label,
 		"slots": slots.duplicate(),
 		"ward": ward,
 		"quest_gold": quest_gold,
@@ -362,6 +366,14 @@ func record_undo(gold_change: int, pool_change := 0) -> void:
 	})
 	if _undo.size() > MAX_UNDO:
 		_undo.pop_front()
+
+
+## What Undo would revert, for its button ("Buy Arc Cutter"), or "".
+func undo_label() -> String:
+	if _undo.is_empty():
+		return ""
+	var snap: Dictionary = _undo.back()
+	return str(snap.get("label", remote_undo_label))
 
 
 ## True if there is a buy or sell to revert and its gold can be paid back

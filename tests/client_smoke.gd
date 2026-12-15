@@ -284,10 +284,15 @@ func _run() -> void:
 		waited = 0.0
 		# Wait out the whole cooldown: Astronaut's Q is over 15 s.
 		var wait_cap := maxf(8.0, me.cooldowns.get(key, 0.0) + 1.0)
-		while not me.can_cast(key) and waited < wait_cap:
+		# The puppet counts cooldowns down between snapshots. Wait for the server
+		# to clear the first cast before testing the mana cost of a fresh cast.
+		while waited < wait_cap and (not me.can_cast(key) or _server_cooldown(key) > 0.0):
 			await _wait(0.2)
 			waited += 0.2
-		me.cast(key, aim)
+		# A dash toward the old aim can put us back inside the fountain.
+		aim = me.global_position + me.spawn_point.direction_to(me.global_position) * 4.0
+		_check(_server_cooldown(key) == 0.0, "the server finished the first %s cooldown" % key)
+		_check(me.cast(key, aim), "the second %s cast is sent" % key)
 		await _wait(0.5)
 		var mana_before := me.mana
 		_check(not me.at_fountain() and me.mana < me.max_mana, "out of the fountain with mana spent (%.0f / %.0f)" % [me.mana, me.max_mana])
@@ -716,8 +721,17 @@ func _test_predicted_windup(me) -> void:
 		print("SKIP  no enemy minion to test the predicted wind-up")
 
 
-## True when ability `k` can go off at `aim` with nobody around: not held to
-## charge, and nothing it needs (an ally, a pet, debris, a mark) is missing.
+func _server_cooldown(key: String) -> float:
+	return _net._private_whole.get("cooldowns", {}).get(key, INF)
+
+
+## Pick a mana spender we can use both at the fountain and alone in lane.
 func _castable_here(me, k: String, aim: Vector3) -> bool:
 	var a: AbilityData = me.abilities[k]
-	return a != null and not a.is_charged() and AbilityRunner.why_no_target(me, a, aim) == ""
+	if a == null or a.mana_cost <= 0.0 or a.is_charged():
+		return false
+	# A passing ally makes these look usable while we allocate the skill point.
+	# That ally can leave before the cast or the second cast for the ampoule.
+	if a.kind in ["bounce_signal", "ally_pull"]:
+		return false
+	return AbilityRunner.why_no_target(me, a, aim) == ""

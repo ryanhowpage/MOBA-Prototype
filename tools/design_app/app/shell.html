@@ -29,18 +29,6 @@ function reveal(frame) {
   for (const f of frames.values()) if (f !== frame) f.hidden = true;
   frame.hidden = false;
 }
-function whenLoaded(frame, done) {
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    clearTimeout(timer);
-    frame.removeEventListener('load', finish);
-    done();
-  };
-  const timer = setTimeout(finish, 5000);
-  frame.addEventListener('load', finish);
-}
 function openTab(button) {
   let frame = frames.get(button);
   if (visible && visible === frame) return;
@@ -52,17 +40,17 @@ function openTab(button) {
     frame.className = 'loading';
     frame.src = '/pages/' + button.dataset.path + '/';
     frames.set(button, frame);
-    whenLoaded(frame, () => {
+    frame.addEventListener('load', () => {
       frame.classList.remove('loading');
       if (visible === frame) reveal(frame);
       else frame.hidden = true;
-    });
-    pane.append(frame);
+    }, {once: true});
     visible = frame;
+    pane.append(frame);
     return;
   }
   if (stale.delete(frame)) refreshFrame(frame);
-  // Still loading: keep the current tab up; whenLoaded reveals this one.
+  // Still loading: keep the current tab up; the load handler reveals this one.
   if (!frame.classList.contains('loading')) reveal(frame);
   visible = frame;
 }

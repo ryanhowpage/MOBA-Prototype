@@ -68,7 +68,7 @@ const MOTIFS := {
 	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
 	# Capcom: comm-link chevrons rising like a signal.
 	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
-	# Rover: low rolling dust clouds.
+	# Q.U.I.N.N.: low rolling dust clouds.
 	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
 	# Accretor: hull fragments pulled inward.
 	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},
@@ -109,8 +109,6 @@ const MOTIFS := {
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
 	# Payload: designator crosshair glints and red dots.
 	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
-	# Stowaway: crate splinters tumbling out, magenta knife slashes.
-	"cargo": {"tex": "square", "tex2": "slash", "g": Vector3(0, -7, 0), "size": 0.13, "life": 0.7, "speed": 3.2, "spin": true, "damping": 0.8},
 	# Drogue: re-entry embers streaking down, scorched slashes.
 	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},

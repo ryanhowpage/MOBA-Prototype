@@ -28,3 +28,8 @@ func _init(boxes: Array[Rect2] = []) -> void:
 ## Indices of the shapes that may touch `q`, in ascending order.
 func candidates(q: Vector2) -> PackedInt32Array:
 	return _cells.get(Vector2i(floori(q.x / CELL), floori(q.y / CELL)), _none)
+
+
+## For queries that traverse several cells along a segment.
+func cell_candidates(cell: Vector2i) -> PackedInt32Array:
+	return _cells.get(cell, _none)

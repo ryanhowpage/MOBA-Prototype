@@ -1,0 +1,69 @@
+# Lane self-play
+
+Only the headless lane scene uses the bridge, and only with `--rl-port`. Use a dedicated training machine or cloud worker. Do not train on PC2. No policy is loaded in matches.
+
+## Setup
+
+Use Python 3.12 and the Godot 4.7.1 editor binary on PATH. From the repository root, create and activate a fresh virtual environment outside the checkout. Install CPU Torch first. Install only the Godot RL Python API with --no-deps to skip its optional ONNX and publishing stack.
+
+```sh
+python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r tools/rl/requirements.txt
+python -m pip install --no-deps godot-rl==0.8.2
+godot --headless --editor --import --path .
+python tools/rl/smoke_lane.py
+```
+
+The smoke uses an untrained policy, two short episodes and a temporary export. It compares a real lane observation against SB3 in NumPy and Godot to within 0.0001. Pass --godot with the editor executable path and --port for a specific local TCP port.
+
+## Training host only
+
+Reserve free Godot slots before launch. Set --free-slots to that allocation and --envs to at most that number (default 4). Each worker owns one Godot instance and one loopback port starting at --port (default 11008). Use separate ranges and run directories for concurrent jobs.
+
+```sh
+python tools/rl/train_lane.py --envs 1 --free-slots 1 --steps 2000 --warmup 250 --interval 500 --episode-minutes 0.5
+python tools/rl/smoke_lane.py --checkpoint .rl-runs/DATE/TIME/latest.zip
+python tools/rl/export_lane_policy.py .rl-runs/DATE/TIME/latest.zip
+```
+
+Replace DATE/TIME with the UTC directory printed by the trainer. The exporter defaults to data/bot_lane_policy.json. Both the run tree and this output are ignored by Git. Only load trusted checkpoints. TensorBoard reads the run directory.
+
+For a full run use --steps 100000 --envs 4 --free-slots 4. PPO rounds up to batches of 250 steps per worker. By default the first 10000 combined steps face the rule bot. Snapshots are published after an optimizer update at the first rollout boundary at or after warmup, then every 10000 steps. Each new episode samples the opponent from the eight latest snapshots or uses the rule bot with 20% probability. Active episodes finish with the same opponent. Each worker randomizes the learner seat. Use --matchup payload,rivet (ranged vs melee), rivet,payload or either mirror. Default length is ten game minutes, subject to the lane scene's tower and death limits.
+
+Create an empty STOP file inside the run directory to save and exit on the next vector step. Unfinished rollout samples are discarded. Remove STOP and add --resume .rl-runs/DATE/TIME to the same command with the same worker count and matchup. Steps are additional. Optimizer, policy, global count and snapshot pool persist. Episodes restart with fresh seeds.
+
+## Contract
+
+The GDScript TCP and AIController3D subset comes from [Godot RL Agents](https://github.com/edbeeching/godot_rl_agents_plugin/tree/998c357a0cd09b37f40a36d70c7867fc9f682338) (MIT, license alongside sync.gd). The training subset omits editor registration, globally named classes, inference, demo recording, sensors and C#. The scene drives Sync after six physics ticks or on termination. Reset supplies the seed and rule team and returns both schemas. Terminal observations precede reset.
+
+core/rl_lane_controller.gd defines the 71 ordered inputs and ten actions. Distances and offsets use 20 m units. Missing minions have HP fraction -1. Only visible enemy units supply target observations. Rules handle purchases and skill ranks. Reward uses earned gold and cumulative XP differences, kills, deaths, structure damage and tower health damage with lane_reward.json coefficients. Format 2 uses identity normalization, input-major weights, ReLU hidden layers of 64 and 32 and a categorical softmax head.
+
+## Evaluate a format 2 export
+
+Reserve one Godot slot and use its local port. The evaluator uses the existing
+headless bridge only. It does not train, start a coordinator or load a policy
+in normal matches.
+
+```sh
+python tools/rl/eval_lane.py --policy data/bot_lane_policy.json --seeds 10 --seed 1 --port 11008 --out .rl-runs/eval
+python -m unittest discover -s tools/rl -p test_eval_lane.py
+```
+
+For each seed there are 16 games. All four ordered Payload (ranged) and
+Rivet (melee) pairings face both the rule bot and the same exported actor,
+with the focal policy on blue and red. Compare Payload blue vs Rivet red
+with Rivet blue vs Payload red to follow Payload across sides. Actions are
+sampled with independent seeded streams for focal and rival roles. Seeds
+repeat across strata, so the report keeps each matchup, side and opponent
+separate. Use `--seeds 1 --minutes 0.1` for a short wiring check only.
+
+The output directory receives `eval.json` (actor hash, raw games, terminal
+reasons and summaries) and `eval.md` (tables). The default ten-minute table
+excludes games stopped early by tower loss or the death limit. Check the
+games column for coverage and the terminal table for all games, including
+early finishes. CS, earned gold, cumulative XP, kills, deaths and opposing
+outer tower HP lost include both sides' means and policy-minus-rival
+differences. Tower HP lost includes minion damage. Each 95% Wilson interval
+covers the fraction of seeds with a strict advantage in that metric. Fewer
+deaths is better and ties are non-leads. These intervals do not estimate
+uncertainty in continuous means.

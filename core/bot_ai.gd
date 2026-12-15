@@ -58,8 +58,10 @@ var awareness_range := 16.0
 ## 3v3v3: from this match time on the whole team plays one lane together,
 ## the one toward the weaker enemy team (see _group_lane()).
 @export var group_after_seconds := 1200.0
+const DECISION_INTERVAL := 0.2
 var _decide := 0.0
 var _ability_delay := 2.0
+var _next_ability_last_hit := -INF
 ## Heals, shields and buffs on allies run on their own timer (see _try_support).
 var _support_delay := 1.0
 var _ward_delay := 20.0
@@ -119,9 +121,20 @@ func _set_temperament(sim_seed: int) -> void:
 	_beast_reaction = tune.beast_dodge_react * (0.5 + 0.5 * temperament / maxf(tune.aggression, 0.01))
 
 
+## Center each seat in its share of the interval, without consuming any RNG.
+func stagger_decisions(seat: int, seats: int) -> void:
+	_decide = DECISION_INTERVAL * (seat + 0.5) / seats
+
+
 func _physics_process(delta: float) -> void:
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
+	# The same clock keeps running through death and respawn. Reset only on
+	# this seat's tick, preserving the original physics-step rounding.
+	_decide -= delta
+	var due := _decide <= 0.0
+	if due:
+		_decide = DECISION_INTERVAL
 	if not champ.alive:
 		_recovering = false
 		_avoiding_beast = false
@@ -133,19 +146,15 @@ func _physics_process(delta: float) -> void:
 		_recall_opponent = null
 		_try_revive()
 		# Shop while waiting to respawn, like players can.
-		_decide -= delta
-		if _decide <= 0.0:
-			_decide = 0.2
+		if due:
 			_shop()
 		return
-	_decide -= delta
 	_ability_delay -= delta
 	_support_delay -= delta
 	_ward_delay -= delta
 	_buff_delay -= delta
-	if _decide > 0.0:
+	if not due:
 		return
-	_decide = 0.2
 	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
 	# set, so give no orders (moves, items, casts) until it lands. Checked
 	# here so no bot's decisions (lane or jungle) run first.
@@ -631,6 +640,10 @@ func _think_lane(hp_ratio: float) -> void:
 		note = "wave_clear"
 		return
 
+	if _try_ability_last_hit():
+		note = "last_hit"
+		return
+
 	var lh = _last_hit_target()
 	if lh != null:
 		note = "last_hit"
@@ -832,7 +845,7 @@ func _pick_talent(tier: TalentTier) -> int:
 func _shop() -> void:
 	if not _build_picked:
 		_build_picked = true
-		champ.build_path = Shop.bot_build_path(champ.data, _rng)
+		champ.build_path = Shop.bot_build_path(champ.data, _rng, -1, champ if tune.learned_builds else null)
 	if champ.inventory.ward == null:
 		champ.order_buy("scout_ward")
 	for _i in Inventory.ITEM_SLOTS + 1:
@@ -1726,6 +1739,105 @@ func _back_off() -> void:
 	champ.order_move(Game.clamp_to_map(l.team_point(champ.team, maxf(0.0, s))))
 
 
+## A ready basic attack takes priority, including a lethal swing in progress.
+func _attack_can_secure(m: Minion) -> bool:
+	if not champ.in_attack_range(m):
+		return false
+	var landing: float
+	if champ.is_winding_up():
+		if champ.attack_target != m:
+			return false
+		landing = champ._windup_left
+		if champ.projectile_speed > 0.0:
+			landing += Game.flat_dist(champ.global_position, m.global_position) / champ.projectile_speed
+	elif champ._attack_cooldown > 0.0:
+		return false
+	else:
+		landing = _attack_lands_in(m)
+	var hp := _hp_after_allied_hits(m, landing) if tune.last_hit_lookahead else m.hp
+	return hp > 0.0 and hp <= champ.damage_after_resist(champ.attack_damage, m, champ.attack_damage_type)
+
+
+func _farm_damage_spell(a: AbilityData) -> bool:
+	return not a.is_ultimate() and a.damage > 0.0 and a.kind in ["skillshot", "area", "field"] \
+		and a.cooldown <= tune.ability_last_hit_max_cd and a.charges == 1 and not a.is_charged() and not a.is_burst() \
+		and not a.is_mobility() and not a.recast_moves_caster() and a.self_shield <= 0.0 and a.pass_heal <= 0.0 \
+		and a.stun_duration <= 0.0 and a.root_duration <= 0.0 and a.silence_duration <= 0.0 and a.taunt_duration <= 0.0 \
+		and not a.knockup and not a.knock_aside and a.knockback == 0.0 and a.pull_distance == 0.0 and a.pull_in_radius <= 0.0
+
+
+## Skip shots that would hit another unit before reaching the chosen minion.
+func _shot_blocked(m: Minion, a: AbilityData, foes: Array) -> bool:
+	if a.pierce and a.pierce_falloff <= 0.0:
+		return false
+	var origin: Vector3 = champ.global_position
+	var distance := origin.distance_squared_to(m.global_position)
+	for u in foes:
+		if u == m or u.is_structure or u.is_ward or not u.targetable or origin.distance_squared_to(u.global_position) >= distance:
+			continue
+		if AbilityRunner._seg_dist(origin, m.global_position, u.global_position) <= a.width * 0.5 + u.radius:
+			return true
+	return false
+
+
+func _try_ability_last_hit() -> bool:
+	if not tune.ability_last_hits or _ability_delay > 0.0 or Game.match_time < _next_ability_last_hit \
+			or champ.mana < champ.max_mana * tune.ability_last_hit_mana or defers_last_hits():
+		return false
+	# Keep one full rotation of learned basics in reserve, even those on cooldown.
+	var reserve := 0.0
+	var options: Array[AbilityData] = []
+	for key in champ.ability_order:
+		var a: AbilityData = champ.abilities[key]
+		if a.is_ultimate() or champ.ranks.get(key, 0) <= 0:
+			continue
+		reserve += a.mana_cost
+		if _farm_damage_spell(a) and champ.can_cast(key):
+			options.append(a)
+	if options.is_empty() or champ.mana < reserve or _in_enemy_tower_range(champ.global_position, champ.radius):
+		return false
+	var foes := _visible_enemies()
+	var pick: Minion
+	var spell: AbilityData
+	var priority := -1
+	var soonest := INF
+	for m in foes:
+		if not (m is Minion) or not m.alive or not m.targetable:
+			continue
+		if _attack_can_secure(m) and _tower_safe(m.global_position, 0.5):
+			return false
+		var dist := Game.flat_dist(champ.global_position, m.global_position)
+		for a in options:
+			if champ.mana - a.mana_cost < reserve or not _wave_in_range(a, m, dist):
+				continue
+			var landing := a.delay
+			var damage := AbilityRunner.scaled_damage(champ, a)
+			if a.kind == "skillshot":
+				if a.speed <= 0.0:
+					continue
+				landing = a.projectile_windup + maxf(0.0, dist - m.radius - a.width * 0.5) / a.speed
+			elif a.kind == "field":
+				damage *= FieldEffect.TICK
+			var left: float = _hp_after_allied_hits(m, landing) if tune.last_hit_lookahead else m.hp
+			if left <= 0.0 or left > champ.damage_after_resist(damage, m, a.damage_type_id()):
+				continue
+			if _in_enemy_tower_range(m.global_position, m.radius) or (a.kind == "skillshot" and _shot_blocked(m, a, foes)):
+				continue
+			var rank := 2 if m.kind == "cannon" else (1 if m.kind == "caster" else 0)
+			if tune.last_hit_lookahead and _hp_after_allied_hits(m, _attack_lands_in(m)) <= 0.0:
+				rank += 3
+			if rank > priority or (rank == priority and landing < soonest):
+				priority = rank
+				soonest = landing
+				pick = m
+				spell = a
+	if pick == null or not champ.cast(spell.key, _wave_point(spell, pick)):
+		return false
+	_next_ability_last_hit = Game.match_time + tune.ability_last_hit_gap
+	_ability_delay = _rng.randf_range(0.8, 1.6)
+	return true
+
+
 func _last_hit_target():
 	if defers_last_hits():
 		return null
@@ -1994,8 +2106,14 @@ func _attack_lands_in(e) -> float:
 ## The health `e` will have left after the hits its side's minions and
 ## towers land on it within `seconds` (each attacker's next swing and the
 ## ones after it, with shot flight time). Can be below zero.
-func _hp_after_allied_hits(e, seconds: float) -> float:
+func _hp_after_allied_hits(e: Minion, seconds: float) -> float:
 	var hp: float = e.hp
+	for shot in e.incoming_attacks:
+		if shot.is_queued_for_deletion() or not is_instance_valid(shot.source) or shot.source.team != champ.team:
+			continue
+		var aim: Vector3 = e.global_position + Vector3.UP
+		if shot.global_position.distance_to(aim) <= shot.speed * seconds + Projectile.HIT_MARGIN:
+			hp -= shot.source.damage_after_resist(shot.damage, e, shot.damage_type)
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u != champ and u.team == champ.team and not u.is_champion and u.attack_target == e):
 			continue
@@ -2244,18 +2362,15 @@ func _try_brood() -> bool:
 		return champ.cast("W", spot)
 	if prey != null and counts[brood] >= 3 and champ.can_cast("E"):
 		return champ.cast("E", prey.global_position)
-	if champ.can_cast("R"):
-		if prey != null:
-			spot = prey.global_position
-		elif not is_instance_valid(push):
-			var lane = _lane()
-			if lane != null:
-				spot = lane.team_point(champ.team, lane.team_progress(champ.team, spot) + 3.0)
-		return champ.cast("R", spot)
+	# Spawn on a Voyager or a siege target, never on an empty lane or camp.
+	if (prey != null or is_instance_valid(push)) and champ.can_cast("R"):
+		return champ.cast("R", prey.global_position if prey != null else push.global_position)
 	return false
 
 
 func _try_abilities(hp_ratio: float) -> bool:
+	if is_instance_valid(Game.synergies) and Game.synergies.try_rescue(champ):
+		return true
 	if champ.shark != null:
 		return _enemy_valid() and champ.shark.bot_cast(champ, enemy, hp_ratio)
 	if not champ.data.brood_variants.is_empty():
@@ -2307,11 +2422,11 @@ func _try_abilities(hp_ratio: float) -> bool:
 		if not champ.can_cast(k):
 			continue
 		var a: AbilityData = champ.abilities[k]
+		if a.is_ultimate() and not enemy.is_champion:
+			continue
 		if champ.data.passive != null and champ.data.passive.effect == "second_wind":
 			if _try_summit(k, a, hp_ratio):
 				return true
-			continue
-		if a.is_ultimate() and not enemy.is_champion:
 			continue
 		match a.kind:
 			"slide_step":
@@ -2793,7 +2908,7 @@ func _try_abilities(hp_ratio: float) -> bool:
 					if _in_enemy_tower_range(dest, 0.0):
 						continue
 					return champ.begin_charge(k, aim, a.charge_time * frac)
-				# Charge into an enemy Voyager (Rover's Ram, Accretor's Roll) when
+				# Charge into an enemy Voyager (Q.U.I.N.N.'s Ram, Accretor's Roll) when
 				# healthy and not outnumbered; a hurt bot uses it to peel instead
 				# when the enemy is on top of it.
 				if enemy.is_champion and dist <= a.cast_range + enemy.radius and dist > 1.2 and hp_ratio > 0.45 \
@@ -2857,24 +2972,6 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
-			"siren_pulse":
-				if dist <= a.cast_range:
-					return champ.cast(k, enemy.global_position)
-			"red_light":
-				if champ.last_hit_taken_at > Game.match_time - 1.0 or (enemy.is_champion and enemy.taunt_by == champ):
-					return champ.cast(k, champ.global_position)
-			"all_hands":
-				if _ally_champions_near(champ.global_position, 8.0) > 0:
-					var carry = null
-					for e in Game.visible_enemies_of(champ.team):
-						if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range:
-							if carry == null or e.attack_damage + e.ability_power > carry.attack_damage + carry.ability_power:
-								carry = e
-					if carry != null:
-						return champ.cast(k, carry.global_position)
-			"red_alert":
-				if _enemy_champion_count_near(champ.global_position, a.radius) >= 2 and _ally_champions_near(champ.global_position, 8.0) > 0:
-					return champ.cast(k, champ.global_position)
 			"paint":
 				# Paint lands 1.25 s late: lead the target (recasts fire the
 				# next spots the same way while the window is open).
@@ -2889,23 +2986,6 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
-			"spanner_swing":
-				var aim = TorqueKit.swing_aim(champ, a)
-				if aim != null:
-					return champ.cast(k, aim)
-			"clutch":
-				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
-					return champ.cast(k, champ.global_position)
-			"lug_wrench":
-				var lowest = null
-				for unit in TorqueKit.targets(champ, champ.global_position, a.cast_range, true):
-					if unit.is_champion and (lowest == null or unit.hp < lowest.hp):
-						lowest = unit
-				if lowest != null:
-					return champ.cast(k, lowest.global_position)
-			"redline":
-				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
-					return champ.cast(k, champ.global_position)
 			"pod_spike":
 				if dist <= _cast_reach(k, a) + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
@@ -2938,30 +3018,6 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
-					return champ.cast(k, enemy.global_position)
-			"gut_hook":
-				if not StowawayKit.stowed(champ) and dist <= a.cast_range + enemy.radius - 0.1:
-					return champ.cast(k, enemy.global_position)
-			"stow":
-				# Ride the wave toward an enemy Voyager; hop to the minion closest
-				# to it. Leaving is Jump Ship's job (or the ride running out).
-				if enemy.is_champion and hp_ratio > 0.3:
-					var ride = StowawayKit.bot_carrier(champ, a, enemy)
-					if ride != null:
-						return champ.cast(k, ride.global_position)
-			"jump_ship":
-				# Pounce from a minion (or on foot when healthy) on an enemy Voyager.
-				if enemy.is_champion and dist <= StowawayKit.leap_range(champ, a) + enemy.radius - 0.2 \
-						and (StowawayKit.stowed(champ) or hp_ratio > 0.45) and not _in_enemy_tower_range(enemy.global_position, 0.0):
-					return champ.cast(k, enemy.global_position)
-			"breakout":
-				# Mark a hurt enemy Voyager near a wave, then burst when a minion is close to it.
-				if StowawayKit.mark_target(champ) != null:
-					var mt = StowawayKit.mark_target(champ)
-					if champ.stow_bursts_left > 0 and StowawayKit.burst_minion(champ, a, mt) != null and hp_ratio > 0.3:
-						return champ.cast(k, mt.global_position)
-				elif enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.6 and hp_ratio > 0.35 \
-						and StowawayKit.burst_minion(champ, a, enemy) != null:
 					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
@@ -5187,6 +5243,18 @@ func _allied_minions_near(p: Vector3, r: float) -> int:
 	return n
 
 
+func _wave_in_range(a: AbilityData, m, dist: float) -> bool:
+	if a.kind == "skillshot":
+		return dist <= a.cast_range
+	if a.kind in ["area", "field"]:
+		return dist <= (a.radius + m.radius - 0.2 if a.cast_range <= 0.0 else a.cast_range + a.radius * 0.5)
+	return false
+
+
+func _wave_point(a: AbilityData, m) -> Vector3:
+	return champ.global_position if a.cast_range <= 0.0 and a.kind != "skillshot" else m.global_position
+
+
 ## A damage skillshot or area ability (never an ultimate, dash or charge)
 ## aimed at minion `m`. Returns true if it cast.
 func _cast_on_wave(m) -> bool:
@@ -5197,16 +5265,8 @@ func _cast_on_wave(m) -> bool:
 		var a: AbilityData = champ.abilities[k]
 		if a.is_ultimate() or a.damage <= 0.0:
 			continue
-		match a.kind:
-			"skillshot":
-				if dist <= a.cast_range:
-					return champ.cast(k, m.global_position)
-			"area", "field":
-				if a.cast_range <= 0.0:
-					if dist <= a.radius + m.radius - 0.2:
-						return champ.cast(k, champ.global_position)
-				elif dist <= a.cast_range + a.radius * 0.5:
-					return champ.cast(k, m.global_position)
+		if _wave_in_range(a, m, dist):
+			return champ.cast(k, _wave_point(a, m))
 	return false
 
 

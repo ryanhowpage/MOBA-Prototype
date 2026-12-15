@@ -1,0 +1,66 @@
+"""No training. Exercise the actual transport, reset and export on a temporary model."""
+import argparse
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import torch
+from stable_baselines3 import PPO
+
+from export_lane_policy import export
+from lane_env import ROOT, LaneEnv, probabilities
+from train_lane import make_policy
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--godot", default="godot")
+    parser.add_argument("--port", type=int, default=11008)
+    parser.add_argument("--checkpoint", type=Path)
+    args = parser.parse_args()
+    torch.set_num_threads(1)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "snapshot-000000000001.json"
+        fixture = Path(tmp) / "fixture.json"
+        env = LaneEnv(args.godot, args.port, "payload,rivet", 0.5, tmp, 1, 1)
+        try:
+            obs, _ = env.reset(seed=17)
+            assert env.opponent is None and obs.shape == (71,) and env.action_space.n == 10
+            if args.checkpoint:
+                model = PPO.load(args.checkpoint, device="cpu")
+                assert model.lane_schema == env.schema
+            else:
+                model = make_policy(env, 17)
+                model.lane_schema = env.schema
+                model.save(Path(tmp) / "fixture.zip")
+                model = PPO.load(Path(tmp) / "fixture.zip", device="cpu")
+            policy = export(model, path)
+            for episode in range(2):
+                for step in range(155):
+                    obs, reward, ended, truncated, info = env.step(step % 10)
+                    assert np.isfinite(obs).all() and np.isfinite(reward)
+                    if ended or truncated:
+                        assert info["reason"] == "time" and 149 <= step <= 150
+                        break
+                else:
+                    raise AssertionError("Missing episode boundary")
+                if episode == 0:
+                    obs, _ = env.reset(seed=42)
+                    assert env.opponent is not None
+            with torch.no_grad():
+                p = model.policy.get_distribution(torch.tensor(obs[None])).distribution.probs[0].numpy()
+            np.testing.assert_allclose(p, probabilities(policy, obs), atol=1e-5)
+            fixture.write_text(json.dumps({"obs": obs.tolist(), "probs": p.tolist()}), encoding="utf8")
+        finally:
+            env.close()
+        result = subprocess.run([args.godot, "--headless", "--path", str(ROOT),
+                                 "res://tests/rl_policy_parity.tscn", "--", str(path), str(fixture)],
+                                capture_output=True, timeout=45, text=True, errors="replace")
+        print(result.stdout, result.stderr)
+        assert result.returncode == 0 and "RL_PARITY " in result.stdout
+
+
+if __name__ == "__main__":
+    main()

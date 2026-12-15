@@ -25,7 +25,11 @@ var unit_name := "Unit"
 
 # Stats
 var max_hp := 100.0
-var hp := 100.0
+var hp := 100.0:
+	set(value):
+		hp = value
+		if is_champion and is_instance_valid(Game.synergies):
+			Game.synergies.on_health_changed(self)
 var armor := 0.0
 var armor_pen := 0.0             ## Share of the target's armor this unit ignores (0-1).
 var energy_resist := 0.0         ## Reduces energy damage the way armor reduces kinetic.
@@ -105,10 +109,6 @@ var stealthed := false
 ## Drogue's Drop is coming down on this unit until this match time (its
 ## warning ring follows it; synced as a status flag).
 var drop_marked_until := 0.0
-## Stowaway's Stow (StowawayKit): the Voyager riding inside this minion, and
-## seconds left on the ride (synced as a status flag: the carrier shimmers).
-var stow_rider = null
-var stow_carry_left := 0.0
 var reveal_radius := 0.0
 var xp_value := 0
 
@@ -119,7 +119,12 @@ var prerequisite = null
 var prerequisite_any := false
 
 # Shields and empowered attacks
-var shield := 0.0
+## The unspent part of a rescue shield survives the expiry of a timed shield.
+var rescue_shield := 0.0
+var shield := 0.0:
+	set(value):
+		shield = value
+		rescue_shield = minf(rescue_shield, shield)
 var shield_time := 0.0
 var bonus_next_attack := 0.0
 ## Extra damage on the empowered attack, as a share of the target's missing health.
@@ -167,11 +172,6 @@ var overclock_time := 0.0
 var jam_time := 0.0
 var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
-## Torque's Redline: seconds left of immunity to slows and roots.
-var redline_time := 0.0
-## Torque's Lug Wrench: stun to apply when this unit's drag ends, and who dragged it.
-var wrench_stun := 0.0
-var wrench_source: WeakRef
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
 var belay_time := 0.0
 var hawser_lines := {}
@@ -255,8 +255,6 @@ var flock_stacks := 0
 var flock_time := 0.0
 ## Taunted (Parsec's Bulwark): must attack taunt_by and can't cast or move
 ## on its own while taunt_time lasts.
-var drawn_fire_source = null
-var drawn_fire_time := 0.0
 var taunt_by = null
 var taunt_time := 0.0
 ## Parry (Equinox): the next enemy Voyager hit while parry_time lasts is
@@ -410,13 +408,6 @@ func _simulate(delta: float) -> void:
 func _tick_status(delta: float) -> bool:
 	if not alive:
 		return false
-	if drawn_fire_time > 0.0:
-		var grace_delta := delta
-		if is_instance_valid(drawn_fire_source) and taunt_by == drawn_fire_source and taunt_by.alive:
-			grace_delta = maxf(0.0, delta - taunt_time)
-		drawn_fire_time = maxf(0.0, drawn_fire_time - grace_delta)
-		if drawn_fire_time <= 0.0:
-			drawn_fire_source = null
 	if guard_time > 0.0:
 		guard_time = maxf(0.0, guard_time - delta)
 	if split_time > 0.0:
@@ -489,8 +480,8 @@ func _tick_status(delta: float) -> bool:
 	if shield_time > 0.0:
 		shield_time -= delta
 		if shield_time <= 0.0:
-			var left := shield
-			shield = 0.0
+			var left := shield - rescue_shield
+			shield = rescue_shield
 			_on_shield_expired(left)
 	if slow_time > 0.0:
 		_tick_slows(delta)
@@ -731,22 +722,12 @@ func _release_attack(t) -> void:
 	# The whole attack crits, empowered bonus included. Rolled now so a
 	# projectile lands exactly what was rolled.
 	var crit := Crits.roll_attack(self, t)
-	var forced := _forced_crit_mult(t)
-	if forced > 0.0:
-		crit = true
-		dmg *= maxf(forced, Crits.attack_mult_on(self, t))
-	elif crit:
+	if crit:
 		dmg *= Crits.attack_mult_on(self, t)
 	var empowered := bonus_next_attack > 0.0
 	bonus_next_attack = 0.0
 	bonus_missing_hp_ratio = 0.0
 	_deliver_attack(t, dmg, instant, echoes, empowered, crit)
-
-
-## A guaranteed crit for this attack (its multiplier, spent), or 0 for none
-## (Stowaway's Free Ride).
-func _forced_crit_mult(_t) -> float:
-	return 0.0
 
 
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
@@ -814,6 +795,8 @@ func _tick_burn(delta: float) -> void:
 
 
 func _modified_damage(amount: float, src) -> float:
+	if has_meta("one_sky_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "one_sky"):
+		amount *= 1.0 + float(get_meta("one_sky_pct")) / 100.0
 	if belay_time > 0.0:
 		amount *= 0.8
 	if src != null and not _taking_redirect:
@@ -851,6 +834,8 @@ func _split_active() -> bool:
 func preview_damage(amount: float, src: Unit, kind: int) -> float:
 	if not alive or in_stasis() or can_parry_hit(src):
 		return 0.0
+	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
+		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		amount *= 1.0 - guard_share
@@ -871,6 +856,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		src.mark_cc(self, parry_stun, true)
 		Game.emit_fx("parried", self, src.global_position, {"source": self, "ability": parry_ability})
 		return 0.0
+	if has_meta("riveted_multiplier") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "riveted"):
+		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if _guard_active():
 		var moved := amount * guard_share
@@ -892,14 +879,6 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		dmg = amount
 	else:
 		dmg = Unit.mitigate(amount, (energy_resist if kind == DMG_ENERGY else armor) + bonus_resist())
-	if drawn_fire_time > 0.0 and is_instance_valid(drawn_fire_source) and src is Champion and src != drawn_fire_source and src.team == drawn_fire_source.team:
-		# A Truss construct credits its maker, even when the maker is elsewhere.
-		if not (pending_source is AbilityData and TrussKit.handles(pending_source.kind)):
-			dmg *= 1.0 + drawn_fire_source.data.passive.amount
-	if self is Champion and self.red_light_time > 0.0:
-		var prevented: float = dmg * self.abilities.W.damage_cut_pct
-		self.red_light_absorbed += prevented
-		dmg -= prevented
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
@@ -907,6 +886,11 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
+	var shard_loss := 0.0
+	if has_meta("oort_shards"):
+		var after_shards := LoreBondsB.absorb_shards(self, dmg)
+		shard_loss = dmg - after_shards
+		dmg = after_shards
 	dmg = _absorb_kind_shield(dmg, kind)
 	if shield > 0.0:
 		# Fracture Line (Roche): after parries and resists, the part of the hit
@@ -916,10 +900,13 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
+		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
 	# Report the shield points actually removed and the non-overkill health damage.
-	var shield_loss := (typed_before - _kind_shield(kind)) + (shield_before - shield)
+	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
 	MatchStats.record_damage(src, self, reported, maxf(0.0, amount - dealt), kind)
+	if reported > 0.0 and is_instance_valid(Game.synergies):
+		Game.synergies.on_damage_dealt(src, self, reported)
 	hp -= dmg
 	Game.emit_fx("hit", self, null, {"source": src, "amount": reported, "damage_type": kind, "shield_broke": shield_before > 0.0 and shield <= 0.0, "crit": crit_kind})
 	if crit_kind != Crits.NONE and not _taking_redirect:
@@ -980,6 +967,7 @@ func _on_lethal(_killer) -> bool:
 ## seconds (shields don't stack; the bigger one wins). `source`, a champion,
 ## gets credit for the gain in its post-game shielding.
 func grant_shield(amount: float, duration: float, source = null, additive := false) -> void:
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var mult := shield_gain_mult()
 	if mult < 1.0:
 		var cut_amount := amount * mult
@@ -990,6 +978,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 		if amount <= 0.0:
 			return
 	var before := shield
+	LoreBondsA.granted_shield(self, source, Unit.pending_source, before, amount, duration, additive)
 	shield = shield + amount if additive else maxf(shield, amount)
 	shield_time = maxf(shield_time, duration)
 	MatchStats.record_shield(source, self, shield - before)
@@ -1010,6 +999,7 @@ func grant_shield(amount: float, duration: float, source = null, additive := fal
 func add_shield(amount: float, duration: float, source = null, cap := INF, show := true) -> float:
 	if amount <= 0.0 or not alive:
 		return 0.0
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var mult := shield_gain_mult()
 	var room := maxf(0.0, cap - shield)
 	if room <= 0.0:
@@ -1217,7 +1207,7 @@ func is_grounded() -> bool:
 ## blinking, but it can still attack and cast. A longer root replaces a
 ## shorter one. Returns true if it took hold.
 func apply_root(duration: float) -> bool:
-	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
 	_on_rooted()
@@ -1247,7 +1237,7 @@ func apply_knockup(duration: float) -> bool:
 
 
 func is_rooted() -> bool:
-	return redline_time <= 0.0 and root_until > Game.match_time
+	return root_until > Game.match_time
 
 
 ## Adds `stacks` stacks of armor shred, each cutting `pct_per` of armor, up to
@@ -1353,7 +1343,7 @@ func _tick_leash(delta: float) -> void:
 
 ## Slows movement by `pct` (0-1) for `duration` seconds. The strongest slow wins.
 func apply_slow(pct: float, duration: float) -> void:
-	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or redline_time > 0.0 or cc_immune_time > 0.0:
+	if not alive or in_stasis() or is_structure or pct <= 0.0 or duration <= 0.0 or cc_immune_time > 0.0:
 		return
 	var strength := clampf(pct, 0.0, 0.99)
 	var seconds := cc_duration(duration)
@@ -1392,15 +1382,15 @@ func is_stunned() -> bool:
 
 
 func is_slowed() -> bool:
-	return redline_time <= 0.0 and (slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis()))
+	return slow_time > 0.0 or (not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis())
 
 
 ## Move speed after slows and haste.
 func current_move_speed() -> float:
 	if is_rooted():
 		return 0.0
-	var slow := slow_pct if slow_time > 0.0 and redline_time <= 0.0 else 0.0
-	if not proximity_slows.is_empty() and redline_time <= 0.0 and cc_immune_time <= 0.0 and not in_stasis():
+	var slow := slow_pct if slow_time > 0.0 else 0.0
+	if not proximity_slows.is_empty() and cc_immune_time <= 0.0 and not in_stasis():
 		for strength in proximity_slows.values():
 			slow = maxf(slow, strength)
 	var s := move_speed * (1.0 - slow)
@@ -1514,8 +1504,6 @@ func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) 
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
 	hawser_landing.clear()
-	wrench_stun = 0.0
-	wrench_source = null
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
@@ -1533,12 +1521,6 @@ func _tick_knock(delta: float) -> void:
 		knocked = false
 		if not hawser_landing.is_empty():
 			HawserKit.land(self)
-		if wrench_stun > 0.0:
-			apply_stun(wrench_stun)
-			if wrench_source != null and wrench_source.get_ref() != null:
-				mark_cc(wrench_source.get_ref(), wrench_stun, true)
-			wrench_stun = 0.0
-			wrench_source = null
 	else:
 		global_position += to / d * step
 
@@ -1573,6 +1555,8 @@ func signal_marked_by(caster) -> bool:
 
 
 func die(killer) -> void:
+	if has_meta("oort_shards"):
+		remove_meta("oort_shards")
 	if not alive:
 		return
 	alive = false
@@ -1595,6 +1579,8 @@ func die(killer) -> void:
 	leash_by = null
 	overclock_time = 0.0
 	Game.unit_died.emit(self, killer)
+	if is_instance_valid(Game.synergies):
+		Game.synergies.clear_on_death(self)
 	died.emit(self, killer)
 	_on_death(killer)
 
@@ -1618,11 +1604,8 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var d := to.length()
 	if d < 0.001:
 		return
+	var step := minf(d, current_move_speed() * delta)
 	var dir := to / d
-	var speed := current_move_speed()
-	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
-		speed *= 1.0 + self.abilities.W.move_speed_pct
-	var step := minf(d, speed * delta)
 	var next: Vector3 = Game.slide_past_rocks(global_position, global_position + dir * step, radius)
 	# Wedged against a rock (the slide barely moves it): try walking off at
 	# an angle, so it rounds the rock instead of pressing into it.

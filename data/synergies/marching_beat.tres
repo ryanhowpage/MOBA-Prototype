@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/cadence.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/cordon.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "marching_beat"
+display_name = "Marching Beat"
+description = "The beat the guard marches to. Cadence casts Uptempo on Cordon. Cordon's next Stand Firm in the window is wider."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "callout"
+faction = "Halcyon"
+params = {"window_s": 5.0, "extra_radius_m": 1.0, "cooldown_s": 12.0}

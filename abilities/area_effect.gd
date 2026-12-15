@@ -88,6 +88,8 @@ func _explode() -> void:
 		return
 	Game.emit_fx("area_land", caster if is_instance_valid(caster) else null, global_position, {"ability": ability, "team": team})
 	var caught := []
+	if ability != null and ability.display_name == "Anchor Drop":
+		ability = LoreBondsB.anchor_drop(caster, global_position, ability)
 	var inner := ability
 	var outer := ability
 	if ability != null and ability.inner_radius > 0.0:
@@ -158,6 +160,7 @@ func _pull_toward_caster(caught: Array) -> void:
 ## Attract: every enemy it hit is pulled up to center_pull meters toward the
 ## circle's center.
 func _pull_to_center(caught: Array) -> void:
+	var pulled := []
 	var c := Vector3(global_position.x, 0.0, global_position.z)
 	for e in caught:
 		if not is_instance_valid(e) or not e.alive or not e.targetable:
@@ -166,8 +169,13 @@ func _pull_to_center(caught: Array) -> void:
 		var dist := minf(ability.center_pull, to.length() - 0.3)
 		if dist <= 0.05:
 			continue
-		e.knock_to(e.global_position + to.normalized() * dist, maxf(dist / 0.2, 10.0))
+		var end: Vector3 = e.global_position + to.normalized() * dist
+		e.knock_to(end, maxf(dist / 0.2, 10.0))
+		if ability.display_name == "Attract" and e.knocked and e.cc_immune_time <= 0.0 and not e.in_stasis():
+			pulled.append(e)
 		Game.emit_fx("hooked", e, null, {"ability": ability})
+	if not pulled.is_empty():
+		LoreBondsB.attract(caster, pulled)
 
 
 ## Singularity: while it charges, enemies inside slide toward the center at

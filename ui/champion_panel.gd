@@ -46,7 +46,13 @@ const COL_STACKS_FULL := Color("E9B8FF")
 const COL_TEXT := Color(1, 1, 1)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
+# Hidden Swarm empowers the brood itself, represented by its spawn ability.
+const CALLOUT_SLOTS := {"trust_your_gut": "W", "remote_drive": "Q", "marching_beat": "E",
+	"model_and_clock": "E", "apprentices_tail": "R", "reading_the_light": "Q", "hidden_swarm": "R"}
+
 var champ = null
+var _callout_slot := ""
+var _callout_left := 0.0
 ## The icon shown beside the tooltip text (set by _get_tooltip).
 var _tip_icon: Texture2D = null
 
@@ -58,7 +64,15 @@ func _ready() -> void:
 	tooltip_text = " "
 
 
-func _process(_delta: float) -> void:
+func cue_callout(id: String, actor, partner) -> void:
+	var recipient = actor if id == "apprentices_tail" else partner
+	if is_instance_valid(champ) and champ == recipient and CALLOUT_SLOTS.has(id):
+		_callout_slot = CALLOUT_SLOTS[id]
+		_callout_left = BondFx.LIFE
+
+
+func _process(delta: float) -> void:
+	_callout_left = maxf(0.0, _callout_left - delta)
 	queue_redraw()
 
 
@@ -210,6 +224,11 @@ func _draw() -> void:
 	_draw_passive(font)
 	for i in champ.ability_order.size():
 		_draw_ability(font, i)
+	if _callout_left > 0.0:
+		var slot: int = champ.ability_order.find(_callout_slot)
+		if slot >= 0:
+			var rect := _ability_rect(slot)
+			draw_rect(rect.grow(-2.0), Color(BondBar.TEMPLATE_COLORS.callout, _callout_left / BondFx.LIFE), false, 3.0)
 	for i in mini(champ.spells.size(), Spells.KEYS.size()):
 		_draw_spell(font, i)
 	_draw_bars(font)

@@ -162,6 +162,7 @@ func _pose(delta: float) -> void:
 	_body.position = Vector3(0, HIP + absf(gait_wave()) * 0.03 + breathe * 0.012 * still, 0)
 	_body.rotation = Vector3(0, 0, gait_wave() * 0.03)
 	head.rotation = Vector3(0, sin(time * 0.6) * 0.15 * still, 0)
+	_vent_motion(run, still)
 	# Tripod gait: each leg swings fore/aft about its hip and lifts on the step.
 	# Signs (side = -1 left, +1 right): rotation.y * side > 0 swings the foot
 	# back, rotation.z * side > 0 raises the thigh, shin rotation.z * side < 0
@@ -184,6 +185,11 @@ func _pose(delta: float) -> void:
 		_legs[i].rotation.y -= 0.3 * stab * side
 		_shins[i].rotation.z += (0.3 * rear - 0.45 * stab) * side
 	_body.rotation.x -= 0.18 * rear - 0.1 * stab
+	# The whole shell rocks back on the windup and lunges into the stab.
+	if not dying:
+		_body.rotation.x -= 0.3 * rear - 0.25 * stab
+		_body.position.z += -0.1 * rear + 0.3 * stab
+		_body.position.y += 0.05 * rear
 	crack += 1.2 * windup_blend
 	# Abilities.
 	_mantle.visible = false
@@ -255,14 +261,43 @@ func _pose(delta: float) -> void:
 	_eye_mat.emission_energy_multiplier = 2.4 + 0.3 * crack
 
 
+## His own whole-body motion. Walking: a crab-like skitter, the shell
+## yawing and rolling with each tripod step and dipping twice a stride.
+## Idle: pressure builds under the shell (it tilts back and rises), then
+## vents with a little drop and shudder, every 2.6 s; between vents he
+## turns slowly to watch the ground.
+func _vent_motion(run: float, still: float) -> void:
+	if dying:
+		return
+	var ph := gait_phase
+	var p := fposmod(time / 2.6, 1.0)
+	var build := ease01(p / 0.8)
+	var vent := sin(PI * clampf((p - 0.8) / 0.2, 0.0, 1.0))
+	var press := build * (1.0 - ease01((p - 0.8) / 0.05))
+	var shudder := sin(time * 40.0) * 0.03 * vent
+	# On the shell (everything hangs from it), so the model's own root stays
+	# free for the death fall.
+	_body.rotation += Vector3(
+		(-0.15 * press + 0.1 * vent) * still + 0.07 * sin(2.0 * ph) * run,
+		0.3 * sin(time * 0.35) * still + 0.14 * sin(ph) * run,
+		shudder * still + 0.08 * cos(ph) * run)
+	_body.position += Vector3(
+		0.04 * sin(ph) * run,
+		(0.08 * press - 0.05 * vent) * still + 0.035 * absf(sin(2.0 * ph)) * run,
+		0.0)
+
+
 ## Death: the legs fold under him, the cracks go dark first, then frost
 ## creeps over the shell and he freezes where he sank (no tip-over).
 func _death_extra(d: float) -> void:
 	var fold := ease01(d / 0.5)
 	var freeze := ease01((d - 0.35) / 0.5)
-	rotation = Vector3(0.05 * fold, 0, 0.04 * fold * death_side)
+	# A last burst of steam lifts the shell before it sinks, turning, into
+	# the crust.
+	var burst := sin(PI * clampf(d / 0.3, 0.0, 1.0))
+	rotation = Vector3(0.05 * fold - 0.22 * burst, 0.6 * fold * death_side, 0.04 * fold * death_side + sin(d * 50.0) * 0.05 * burst)
 	scale = Vector3.ONE
-	position.y = -0.3 * fold
+	position.y = -0.3 * fold + 0.18 * burst
 	for i in _legs.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
 		_legs[i].rotation.z = 0.35 * fold * side

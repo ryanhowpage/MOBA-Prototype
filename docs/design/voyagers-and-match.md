@@ -6,6 +6,8 @@ _The Voyager roster table, units, objectives and match flow. Moved out of the to
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
+When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
+
 | Voyager | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
 | Astronaut | Warden | Home | Safety Tether: hook that pulls and leashes; stuns if they stray past 6 m | Lifeline: reel an ally toward you and shield them | Momentum Shot: skillshot that stuns, longer if it pins them into a second enemy or a wall |
@@ -26,6 +28,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
+| Q.U.I.N.N. (formerly Rover) | Tank | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
@@ -49,9 +52,6 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked partners. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
-| Klaxon | Engage (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts. Red Alert taunts nearby Voyagers and grants resists. |
-| Torque | Fighter (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him. Redline releases spin with each attack. |
-| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion near it |
 
 
 On DEV, Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.
@@ -98,7 +98,7 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each Voyager has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the Voyager select screen. Home is story only: clone printing lets any Voyager play for either team. The story is told by Astronaut (the narrator, through his field log) and follows five main characters: Cordon, Flashpoint, Beepis, Lumen and Null. The main menu's Voyagers screen shows each Voyager's full backstory under its talents, and Narrator or Main character next to its faction (`backstory` and `story_role` in `data/<voyager>.tres`, written from `docs/lore/src/` with `python3 -I docs/lore/src/build.py . --sync-data`). The full setting (world bible, a backstory for every Voyager, a lore consistency review and a glossary) lives in `docs/lore/`; `python3 -I docs/lore/src/build.py . world-bible.pdf` rebuilds the PDF.
 
-**Bots** play on both teams. They focus the closest, most hurt enemy Voyager they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](maps-and-modes.md#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
+**Bots** play on both teams. They focus the closest, most hurt enemy Voyager they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](maps-and-modes.md#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. Bots prefer a safe basic attack for a last hit. If they would miss it, they can finish a minion with a damaging basic ability while saving enough mana for a full rotation. They never spend an ultimate on a last hit. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
 
 **Pings:** tap V (or Alt + left-click) to ping "Look here" under the cursor, on the ground or on the minimap. Hold V (or hold Alt + left-click) and a wheel opens: move toward Need help, On my way, Objective, Danger or Enemy missing and let go. Only your team sees and hears your pings: a beam with the ping's word on the ground, a pulsing mark on the minimap, a line in the feed ("Beepis  Danger: Regolith" when it lands on a unit) and a sound for each kind. You get 4 quick pings, then one more every 1.6 s (data/ping_rules.tres). Bots listen: the two nearest healthy bots answer Need help and Objective with On my way and go fight there, bots near a Danger ping back off unless they are clearly winning, and Enemy missing makes nearby bots play safe for a few seconds. Online the server checks the spam limit too and passes pings to your team only. (Test: `godot --headless --path . res://tests/ping_smoke.tscn`; online add `-- --port=N` with a 2v2 server running.)
 
@@ -126,3 +126,11 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - **Kill streak bounties:** two kills in a row without dying put a 100 gold bounty on a Voyager, +75 for each kill after that, up to 500. Whoever ends the streak collects it on top of the kill gold, and the assisters split half of it on top of their assist gold (also when a tower or minion lands the last hit). Hold Tab to see bounties as gold badges next to Voyager names; the kill feed reads "Beepis shut down Kite (+325 bounty)". Bots go a little out of their way, and take slightly riskier fights, to end a big streak.
 - **Comeback XP:** a Voyager 2 or more levels below the enemy they kill or assist on, on a team whose average level is lower, earns 15% of the victim's kill XP per level of difference as a bonus (up to 60%). The killer gets it on top of the kill XP; each assister gets the bonus. Bounty and comeback numbers are in `data/bounty_rules.tres`; the bots' bounty weights are in `data/bot_tuning.tres` (Bounties group). Test: `godot --headless --path . res://tests/bounty_smoke.tscn`.
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
+
+## Lore bonds
+
+Each Voyager's card lists their bonds. Allied pairs trigger effects through specific actions. For example, Keep Up lets Glass use Slipstream to follow Null to his Blink landing point. Each pair's description gives its trigger and effect.
+
+Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
+
+Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.

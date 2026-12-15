@@ -100,6 +100,17 @@ static func newer(a: Dictionary, b: Dictionary) -> bool:
 	return int(a.get("order", 0)) < int(b.get("order", 0))
 
 
+## A day card's title: "Patch 0.15 · December 14, 2026" when the day's notes carry a patch
+## number (LIVE notes; see docs/ops/patch-numbers.md), else just the date.
+static func day_title(date: String, entries: Array) -> String:
+	var when := nice_date(date) if date != "" else "Undated Changes"
+	for entry in entries:
+		var patch := str((entry as Dictionary).get("patch", "")).strip_edges()
+		if patch != "":
+			return "Patch %s · %s" % [patch, when]
+	return when
+
+
 ## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).
 static func nice_date(date: String) -> String:
 	var parts := date.split("-")
@@ -132,7 +143,7 @@ func _build() -> void:
 	var title := DarkRelay.label("Patch Notes", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
-	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label().replace(" · protocol ", " · Protocol "), 14, COL_DIM)
+	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.player_label(), 14, COL_DIM)
 	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(sub)
@@ -180,7 +191,7 @@ func _add_entries(entries: Array, section: String) -> void:
 		var header := Button.new()
 		header.toggle_mode = true
 		header.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		header.text = nice_date(date) if date != "" else "Undated Changes"
+		header.text = day_title(date, days[date])
 		header.custom_minimum_size.y = 36
 		box.add_child(header)
 		var body := VBoxContainer.new()

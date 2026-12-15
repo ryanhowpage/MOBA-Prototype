@@ -1,9 +1,7 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
-"torque": dict(base="Kestrel mining rig", ties="Kestrel deep-core mining crews.", story=["Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.", "He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him."]),
-"hawser": dict(base="Halcyon orbital docks", ties="Halcyon dock crews.", story=["Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty metres in zero gravity and swing a drifting shuttle back into its berth.", "When raiders boarded the dock, she reached for the line."]),
-"klaxon": dict(base="Kestrel refinery", ties="Kestrel station alarm systems.", story=["Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire, it kept every worker's eyes on it and walked them all to the exits.", "Now it walks into fights the same way and makes sure the enemy only looks at it."]),
+"hawser": dict(base="Halcyon orbital docks", ties="Halcyon dock crews.", story=["Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty meters in zero gravity and swing a drifting shuttle back into its berth.", "When raiders boarded the dock, she reached for the line. She still carries the grapnel from her last shift at Berth Nine, its line spliced from three dock cables, and in twenty years she never lost a cargo or a crewmate on the end of it."]),
 "drone_druid": dict(base="Drifter grove-barges", ties="Tends the war's minion drones.", story=["Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.", 'Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.']),
 "summit": dict(
 	base="Prime Gate",
@@ -22,8 +20,8 @@ BACK = {
 	base="Home's surface programme, then the Prime Gate in Year 42",
 	ties="Capcom talks it through the field; Drydock keeps it rolling.",
 	story=[
-		"Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Rover first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.",
-		"When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Rover is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.",
+		"Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator) was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Q.U.I.N.N. first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.",
+		"When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Q.U.I.N.N. is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.",
 	]),
 "sable": dict(
 	base="Halcyon's outer rings, on the night watch",
@@ -130,17 +128,10 @@ BACK = {
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
 	]),
-"stowaway": dict(
-	base="Wherever the freight goes; the Drifter barges carry her without knowing it",
-	ties="The Drifters hire her to get inside places; she has never once paid for passage.",
-	story=[
-		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
-		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
-	]),
 "coupler": dict(
 	base="Halcyon ring yards",
 	ties="Halcyon freight crews",
-	story=["Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.", 'Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes.'],
+	story=["Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.", "Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered."],
 ),
 "geyser": dict(
 	base="Drifter ice moon",

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "wayfinder_crew"
+display_name = "Wayfinder Crew"
+description = "Leave it better than you found it. Three or more Star Command members on one team. Heals and shields from one crew member on another crew member below the threshold are stronger."
+trigger = "squad"
+faction = "The Star Command"
+params = {"health_threshold_pct": 40.0, "heal_and_shield_bonus_pct": 20.0}
