@@ -117,9 +117,13 @@ func _case_beacon_and_camp() -> bool:
 
 
 func _case_remote_drive() -> bool:
-	AbilityRunner.execute(a, a.abilities.Q, b.position)
+	AbilityRunner.execute(a, a.abilities.E, b.position)
+	AbilityRunner.execute(a, a.abilities.Q, a.position + Vector3.LEFT * 5)
 	var crate: Pickup = get_children().back()
-	crate._land()
+	b.position += Vector3.RIGHT
+	crate._process(crate.delay)
+	if not crate._taken or crate.global_position != b.position:
+		return false
 	var reach: float = b.abilities.Q.cast_range + 3.0
 	AbilityRunner.execute(b, b.abilities.Q, b.position + Vector3.RIGHT * 30)
 	b.apply_stun(1.0)

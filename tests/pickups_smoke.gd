@@ -6,7 +6,7 @@ extends Node
 ##    healed, an enemy can't open it, Manifest cycles Heal, Shield, Speed,
 ##    the next crate reaches the player's client state, and an unopened
 ##    crate disappears when its time runs out. Resupply drops all three.
-## 2. Ground Track gives Capcom and nearby allies extra sight for a while.
+## 2. Homing Beacon tags a nearby ally.
 ## 3. Accretor's Accrete: an enemy ability hitting Accretor's team near it
 ##    knocks debris loose (an ally's hit doesn't), which only
 ##    Accretor can take; it becomes a shield and a stack. Gather drags
@@ -127,7 +127,7 @@ func _run() -> void:
 			u.queue_free()
 	await _frames()
 	await _crates()
-	await _sight()
+	await _beacon()
 	await _debris()
 	await _ram_and_anchor()
 	await _treads()
@@ -150,8 +150,8 @@ func _crates() -> void:
 	await _frames(2)
 	var crates := Pickup.near(spot, 2.0, ["crate_heal"])
 	_check(crates.size() == 1, "a Heal crate is on its way to the spot")
-	_check(capcom.supply_next == 1, "Manifest moves on to Shield")
-	_check(DedicatedServer.new()._private_state(capcom).get("crate", -1) == 1, "the next crate reaches Capcom's client state")
+	_check(capcom.supply_next == 2, "Manifest drops Shield and moves on to Speed")
+	_check(DedicatedServer.new()._private_state(capcom).get("crate", -1) == 2, "the next crate reaches Capcom's client state")
 	if crates.is_empty():
 		return
 	var k: Pickup = crates[0]
@@ -168,12 +168,12 @@ func _crates() -> void:
 	await _wait(0.3)
 	_check(accretor.hp > hp_before + 40.0, "an ally walking over it is healed (%.0f -> %.0f)" % [hp_before, accretor.hp])
 	_check(Pickup.near(spot, 2.0, ["crate_heal"]).is_empty(), "and the crate is gone")
-	# The next one is a Shield crate; let it run out.
+	# The next aimed crate grants Speed. Let it run out.
 	_ready_all(capcom)
 	capcom.cast("Q", Vector3(-6, 0, -3))
 	await _frames(2)
-	var sh := Pickup.near(Vector3(-6, 0, -3), 2.0, ["crate_shield"])
-	_check(sh.size() == 1 and capcom.supply_next == 2, "the second drop is a Shield crate, then Speed is next")
+	var sh := Pickup.near(Vector3(-6, 0, -3), 2.0, ["crate_speed"])
+	_check(sh.size() == 1 and capcom.supply_next == 1, "the second aimed crate is Speed, its bonus is Heal, then Shield is next")
 	if sh.size() == 1:
 		sh[0].duration = 0.2
 		await _wait(1.3)
@@ -187,29 +187,21 @@ func _crates() -> void:
 	var all := Pickup.near(capcom.global_position, 5.0, ["crate_heal", "crate_shield", "crate_speed"])
 	var kinds := {}
 	for c in all:
-		kinds[c.kind] = c.power
+		if not c.manifest_bonus:
+			kinds[c.kind] = c.power
 	_check(kinds.size() == 3, "Resupply drops all three kinds (%s)" % str(kinds.keys()))
 	_check(kinds.values().all(func(pw): return pw > 1.5), "at boosted strength")
 	_clear_pickups()
 
 
-# ---------------------------------------------------------------- sight
-
-func _sight() -> void:
-	print("\n== Ground Track")
+func _beacon() -> void:
 	_place(capcom, Vector3(-10, 0, 0))
 	_place(accretor, Vector3(-10, 0, 3))
 	_ready_all(capcom)
-	var base_c: float = capcom.effective_sight()
-	var base_a: float = accretor.effective_sight()
-	_check(capcom.cast("E", capcom.global_position), "Ground Track casts")
+	_check(capcom.cast("E", accretor.global_position), "Homing Beacon casts")
+	_check(capcom.supply_beacon.target == accretor, "the ally receives the tag")
+	capcom.supply_beacon.queue_free()
 	await _frames(2)
-	_check(capcom.effective_sight() > base_c + 2.0 and accretor.effective_sight() > base_a + 2.0,
-		"Capcom and a nearby ally see farther (%.1f -> %.1f)" % [base_c, capcom.effective_sight()])
-	capcom.sight_bonus_until = Game.match_time
-	accretor.sight_bonus_until = Game.match_time
-	await _frames(2)
-	_check(is_equal_approx(capcom.effective_sight(), base_c), "and it wears off")
 
 
 # ---------------------------------------------------------------- debris

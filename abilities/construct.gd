@@ -253,7 +253,10 @@ func _animate(delta: float) -> void:
 			_beam.visible = false
 		else:
 			_aim_beam(caster.global_position + Vector3(0, 1.1, 0), target.global_position + Vector3(0, 1.1, 0))
-	if kind in ["flock", "delay"] and _target_ok():
+	if kind == "homing_beacon" and not _target_ok():
+		queue_free()
+		return
+	if kind in ["flock", "delay", "homing_beacon"] and _target_ok():
 		global_position = Vector3(target.global_position.x, 0.0, target.global_position.z)
 	if kind == "delay" and _spin != null:
 		# The ring closes in as the strike gets nearer.
@@ -542,6 +545,15 @@ func _build_visual() -> void:
 			var pm: StandardMaterial3D = panel.material_override
 			pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			pm.albedo_color.a = 0.22
+		"homing_beacon":
+			var ring := MeshInstance3D.new()
+			var mesh := TorusMesh.new()
+			mesh.inner_radius = 0.85
+			mesh.outer_radius = 0.95
+			ring.mesh = mesh
+			ring.material_override = DarkRelay.glow_mat(tc, 1.6)
+			ring.position.y = 0.12
+			_root.add_child(ring)
 		"ring":
 			var t := MeshInstance3D.new()
 			var tm := TorusMesh.new()
