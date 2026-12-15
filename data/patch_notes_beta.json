@@ -1,6 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-15","title":"Sharkbite","notes":[
+			"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin), a robot assassin who fills his Shark Bar with javelin hits and Bite Marks, then rides his robo-shark Jarvis to cash the marks in and finish targets with Last Bite. Every hit on an enemy Voyager while riding resets Jarvis's ride to full. His dashes (javelin recast, Circling lunge, Fin Hop, Chomp, Deep Dive) go over walls. On foot he deals 5% more damage per Bite Mark on the target (15% at 3), and fighting minions and monsters holds off the Shark Bar drain, which is now 2.5 per second.",
+			"New: Unpaid Tab (Sharkbite and Redshift, rivals). On opposite teams, taking part in the rival's takedown grants 40 bonus gold and 10% move speed for 30 s."
+		]},
 		{"date":"2026-12-15","title":"Voyager Test: Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
 			"New Voyager: Sapper, The Demolitionist (Fighter, Drifter), sticks charges with his hammer swings, blows open a cone with Shaped Charge and brings down Voyagers and towers with a timed Controlled Demolition.",
 			"New Voyager: Gemini, The Twin Capsule (Fighter, Home), two pilots in one suit who swap between a close Near form and a ranged Far form, empower the hit after each swap and Undock to fight from both ranges at once.",
