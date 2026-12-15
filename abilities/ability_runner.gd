@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle", "rendezvous"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -421,6 +421,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "undock":
+		return caster.gemini.rejoin(caster)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -736,6 +738,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	match a.kind:
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
+		"splitter", "rendezvous", "crossover", "undock":
+			caster.gemini.cast(caster, a, dir)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":

@@ -6,6 +6,8 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
+Gemini, The Twin Capsule, is a Home Fighter/Marksman on Voyager Test. The two pilots swap between Near and Far forms and can Undock to fight from both positions.
+
 ## Run it
 
 1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download

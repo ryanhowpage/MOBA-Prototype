@@ -468,6 +468,16 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Gemini, The Twin Capsule
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter / Marksman | Home | Star Command flight school | None yet |
+
+**In-game lore:** Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school.
+
+On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win.
+
 ## Coupler, The Freight Link
 
 | Class | Faction | Base | Bonds |

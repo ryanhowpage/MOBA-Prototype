@@ -137,6 +137,11 @@ BACK = {
 		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
 		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
+"gemini": dict(
+	base="Home",
+	ties="Star Command test pilots",
+	story=["Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school.", "On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win."],
+),
 "coupler": dict(
 	base="Halcyon ring yards",
 	ties="Halcyon freight crews",

@@ -263,6 +263,8 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
+	if champ.gemini != null and _gemini_decision(hp_ratio):
+		return true
 	if _try_disengage(hp_ratio):
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
@@ -360,6 +362,37 @@ func _minion_aggro_risk() -> bool:
 			if count >= tune.minion_aggro_count:
 				return true
 	return false
+
+
+func _gemini_decision(hp_ratio: float) -> bool:
+	var kit: GeminiKit = champ.gemini
+	if is_instance_valid(kit.half) and hp_ratio < 0.25 and champ.cast("R", kit.half.global_position):
+		return true
+	var nearest = null
+	var dist := INF
+	for foe in Game.enemies_of(champ.team):
+		if foe.is_champion and Game.can_see(champ.team, foe):
+			var d := Game.flat_dist(champ.global_position, foe.global_position)
+			if d < dist:
+				nearest = foe
+				dist = d
+	var want_far := dist > 3.0 or hp_ratio < 0.4
+	if kit.far != want_far and champ.cast("E", champ.global_position):
+		if is_instance_valid(nearest):
+			champ.order_attack(nearest)
+		return true
+	if not is_instance_valid(nearest):
+		return false
+	var point: Vector3 = nearest.global_position
+	if dist <= champ.abilities.Q.cast_range and not is_instance_valid(kit.half) and champ.can_cast("R"):
+		for ally in Game.units:
+			if ally != champ and ally.team == champ.team and ally.alive and ally.is_champion and Game.flat_dist(point, ally.global_position) < dist and Game.flat_dist(ally.global_position, champ.global_position) < dist:
+				if champ.cast("R", point):
+					return true
+	var use_w: bool = (dist <= 3.0 and nearest.attack_range <= 3.0) if kit.far else Game.match_time - champ.last_hit_taken_at <= 1.0
+	if use_w and champ.cast("W", point):
+		return true
+	return dist <= champ.abilities.Q.cast_range and champ.cast("Q", point)
 
 
 func _coupler_decision() -> bool:

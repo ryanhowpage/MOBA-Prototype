@@ -1,6 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-15","title":"Voyagers","notes":["New Voyager: Gemini, The Twin Capsule (Fighter, Home), two pilots in one suit who swap between a close Near form and a ranged Far form, empower the hit after each swap and Undock to fight from both ranges at once."]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",

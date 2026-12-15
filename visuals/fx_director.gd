@@ -185,7 +185,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
 			# Residue: "decay" marks a stack fading, which plays no gain sound.
 			# Geyser's Crackline: where the line starts ("sx", "sz").
-			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz"]:
+			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz", "px", "pz"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -224,6 +224,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# The caster's own reach and width, talents included (puppets of
 			# other players don't know their talent picks): Wide Nozzle's
 			# foam cone, Witching Hour's Midnight telegraph. Additive keys.
+			if a.kind == "crossover" and info.has("n"):
+				ev["n"] = info.n
 			if a.radius > 0.0:
 				ev["ar"] = a.radius
 			if a.width > 0.0:

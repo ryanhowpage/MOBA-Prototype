@@ -469,6 +469,14 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		enemy.apply_stun(0.5)
 		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
 		return
+	if pd.effect == "copilot":
+		p.gemini.attacks = pd.count - 1
+		p.gemini.handoff_left = 0
+		p.gemini.set_form(p, false)
+		var base_hit: float = p.damage_after_resist(p.attack_damage, enemy, Unit.DMG_KINETIC)
+		p._release_attack(enemy)
+		_check(before.enemy_hp - enemy.hp > base_hit and p.gemini.attacks == 0, label + ": fourth attack adds the other pilot's hit")
+		return
 	if pd.effect == "thin_crust":
 		var health_before_crack: float = enemy.hp
 		p.geyser.crack(p, enemy.global_position)
@@ -2051,6 +2059,15 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
 		"redline":
 			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"splitter":
+			await _wait(0.45)
+			_check(enemy.hp < hp_before, label + ": the lunge hits its target")
+		"rendezvous":
+			_check(p.shield > 0, label + ": Near form gains a shield")
+		"crossover":
+			_check(p.gemini.far and p.gemini.handoff_left > 0, label + ": enters Far and arms Handoff")
+		"undock":
+			_check(not p.gemini.far and is_instance_valid(p.gemini.half), label + ": the Near pilot leaves a Far half")
 		"hitch_chain":
 			await _wait(0.65)
 			_check(enemy.hp < hp_before, label + ": hits first Voyager")
