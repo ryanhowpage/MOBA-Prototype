@@ -125,6 +125,11 @@ const MONSTER_MIX := {
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	"close_pass": "cast_dash", "delta_v": "cast_haste", "retroburn": "cast_shield", "escape_velocity": "cast_engage_dash",
+	"pressure_cut": "cast_skillshot", "overpressure": "cast_repulse", "vent_drag": "cast_engage_dash", "outer_door": "cast_field",
+	"splitter": "cast_skillshot", "rendezvous": "cast_shield", "crossover": "cast_empower", "undock": "cast_ult",
+	"shaped_charge": "cast_area", "blast_jump": "cast_dash", "blast_mat": "cast_shield", "controlled_demolition": "cast_ult",
+	"flame_trench": "cast_area", "pad_down": "cast_field", "ignition": "cast_engage_dash", "go_for_launch": "cast_engage_dash",
 	# Zerus's kinds borrow the nearest generic cast sound (his own sounds play first).
 	"dust_bank": "cast_area", "veil_ring": "cast_field", "inversion": "cast_repulse",
 	"wick": "cast_hook", "seep": "cast_blink", "crystallize": "cast_area", "phase_change": "cast_empower","medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",

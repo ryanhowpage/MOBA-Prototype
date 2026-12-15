@@ -232,8 +232,8 @@ func _advance_shot(delta: float) -> void:
 			src._on_attack_landed(target, dealt)
 			if not gemini_attack.is_empty():
 				GeminiKit.landed(src, target, gemini_attack)
-			if pad_slow != null:
-				target.apply_slow(pad_slow.slow_pct, pad_slow.launch_slow_duration)
+			if pad_slow != null and dealt > 0.0:
+				LaunchpadKit.passive_slow(src, target, pad_slow)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():

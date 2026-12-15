@@ -294,6 +294,15 @@ func test_construct() -> void:
 	c.cooldowns.R = 0
 	c.cast("R", turret.position)
 	check(c.sapper.demo_target == turret, "enemy Truss turret is a valid primary target")
+	c.sapper.attack_count = 0
+	var hp := turret.hp
+	var fuse := c.sapper.demo_left
+	c._on_attack_landed(turret, 50.0)
+	check(turret.hp < hp and c.sapper.hammer_left == 0, "landed basic consumes a hammer blow on a Truss build")
+	check(c.sapper.attack_count == 1 and c.sapper.demo_left < fuse, "Truss basic stacks sticky charges and shortens demolition")
+	pick(10, 2)
+	c._on_attack_landed(turret, 50.0)
+	check(not c.sapper.sticky.is_empty() and c.sapper.sticky.back().target == turret, "Hot Wire sticks on the second Truss hit")
 	c.sapper.tick(c, 3)
 	check(not turret.alive, "Truss turret takes structure damage without minion protection")
 
@@ -331,6 +340,26 @@ func test_charge_effects() -> void:
 			check(e.get("visible_target") == u and not server._effects_for(2, u.team, [e]).is_empty(), "charge event follows victim visibility")
 			check(is_equal_approx(e.fx.get("pz", -100), u.position.z) and is_equal_approx(e.z, u.position.z), "charge event uses victim coordinates")
 	check(count == 3, "all planted demolition effects reached the server")
+	reset()
+	c.cast("R", u.position)
+	u.targetable = false
+	c.sapper.tick(c, 0.05)
+	c.sapper.tick(c, 0.05)
+	var dropped := 0
+	for e in server._collect_effects():
+		if e.fx.get("pe") == "demo_drop":
+			dropped += 1
+			check(e.get("visible_target") == u and is_equal_approx(e.fx.pz, u.position.z), "drop identifies the old target and last position")
+	check(dropped == 1, "loss of target emits one charge drop")
+	reset()
+	pick(10, 1)
+	c.cast("Q", Vector3.BACK)
+	c.cast("Q", Vector3.BACK)
+	var cone_radius := 0.0
+	for e in server._collect_effects():
+		if e.fx.get("pe") == "cone_blow":
+			cone_radius = e.fx.get("r", 0.0)
+	check(is_equal_approx(cone_radius, 5.0), "Bigger Charges sends the actual cone radius")
 	Game.fx.disconnect(collect)
 	server.free()
 	c.sapper.arm(c)
@@ -338,3 +367,12 @@ func test_charge_effects() -> void:
 	c.sapper.attack(c, u)
 	check(c.sapper.hammer_left > 0 and c.sapper.attack_count == 0, "a killing basic attack preserves Breaching Hammer")
 	u.alive = true
+	# Renderer: target and ground events draw with Sapper unknown on this client.
+	var blind := {"e": "passive", "st": "passive:sapper", "pe": "mat_blow", "unit": null, "px": 1.0, "pz": 2.0, "sx": 1.0, "sz": 1.0, "x": 1.0, "z": 2.0}
+	check(SapperFx.is_world_passive(blind) and SapperFx.viewer_sees(blind), "ground blasts are world events shown with Sapper unseen")
+	AbilityFx.passive(blind)
+	blind.pe = "demo_drop"
+	blind.tgt = u
+	blind.dur = 1.0
+	AbilityFx.passive(blind)
+	check(not SapperFx.is_world_passive({"st": "passive:sapper", "pe": "hammer_ready"}), "Breaching Hammer's glow stays on Sapper")

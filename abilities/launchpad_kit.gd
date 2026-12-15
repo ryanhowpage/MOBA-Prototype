@@ -60,14 +60,22 @@ func lift_group(c, a: AbilityData, dest: Vector3) -> void:
 		launch(c, riders[i], dest + offset, a)
 	make_zone(c, a, "impact", dest, Vector3.ZERO, a.flight_time, a.radius)
 
+## Clear the Pad: the empowered attack after a landing slows its target.
+## Only a hit that dealt damage slows, and it counts as crowd control.
+static func passive_slow(c, target, p) -> void:
+	if target == null or not is_instance_valid(target) or not target.alive:
+		return
+	target.apply_slow(p.slow_pct, p.launch_slow_duration)
+	if target.is_slowed():
+		target.mark_cc(c, p.launch_slow_duration, false)
+
+
 static func eligible(u, team: int) -> bool:
-	return is_instance_valid(u) and u is Champion and u.team == team and u.alive and u.targetable and not u.in_stasis() and u.pad_flight.is_empty()
+	return is_instance_valid(u) and u is Champion and u.team == team and u.alive and u.targetable and not u.in_stasis() and not u.pad_locked()
 
 static func launch(c, u, dest: Vector3, a: AbilityData) -> void:
 	if not eligible(u, c.team):
 		return
-	if u.launchpad != null:
-		u.launchpad.cancel_countdown()
 	u.cancel_recall()
 	u.cancel_charge()
 	u.cancel_dash()
@@ -77,6 +85,11 @@ static func launch(c, u, dest: Vector3, a: AbilityData) -> void:
 	u.knock_to(dest, 0.0, 0.0, false)
 	if not u.knocked:
 		return
+	# A channel or wind-up ends at liftoff instead of pausing mid-air.
+	if u.beam_channel_left > 0.0:
+		u.end_beam_channel()
+	if u.orbit_windup > 0.0:
+		OrbitKit.cancel_windup(u, true)
 	var end: Vector3 = u._knock_target
 	u.pad_flight = {"caster": c, "ability": a, "start": u.global_position, "end": end, "left": a.flight_time, "total": a.flight_time}
 	u.cc_immune_time = maxf(u.cc_immune_time, a.flight_time)

@@ -50,6 +50,8 @@ static func pick(c, point: Vector3) -> Unit:
 ## clients draw a cone facing the way it was cast ("sx", "sz").
 static func emit(c, effect: String, u = null, pos = null, duration := 0.0, back = null) -> void:
 	var info := {"effect": effect}
+	if effect == "cone_blow":
+		info.r = c.abilities.Q.radius
 	if back is Vector3:
 		info.sx = back.x
 		info.sz = back.z
@@ -208,6 +210,7 @@ func tick(c, delta: float) -> void:
 		else:
 			if is_instance_valid(demo_target):
 				demo_pos = demo_target.global_position
+				emit(c, "demo_drop", demo_target, demo_pos, demo_left)
 			demo_target = null
 		demo_left -= delta
 		if demo_left <= 0:
