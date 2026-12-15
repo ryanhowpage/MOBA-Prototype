@@ -217,5 +217,6 @@
  "zerus_kit_smoke": 3.3,
  "zerus_ready_dots_smoke": 3.2,
  "zerus_shimmer_execute_smoke": 3.1,
- "zerus_windup_cc_smoke": 3.0
+ "zerus_windup_cc_smoke": 3.0,
+ "ward_over_wall_smoke": 10.0
 }
