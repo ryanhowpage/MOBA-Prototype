@@ -8,9 +8,9 @@
 script = ExtResource("1_syn")
 bond_id = "yard_and_builder"
 display_name = "Yard and Builder"
-description = "The yard and the builder. Truss's turrets stand inside Drydock's Dry Dock ring. They repair over time and take less damage."
+description = "The yard and the builder. Truss's turrets within 4 m of Drydock, or inside his Dry Dock ring, repair over time and take less damage."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "relay"
 faction = "Kestrel"
-params = {"repair_pct_max_health_per_s": 5.0, "damage_taken_pct": -20.0}
+params = {"repair_pct_max_health_per_s": 5.0, "damage_taken_pct": -20.0, "yard_range_m": 4.0, "cooldown_s": 10.0}

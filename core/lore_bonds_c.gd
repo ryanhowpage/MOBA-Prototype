@@ -210,6 +210,21 @@ static func garden_hit(m, t) -> void:
 				ally.heal(p.heal_per_hit + p.per_level * (b.b.level - 1), b.b)
 
 
+## Shade and Green: one of `units` stands in Mirage's Oasis or within
+## shade_range_m of Mirage herself.
+static func _in_shade(b: Dictionary, units: Array) -> bool:
+	var mirage = b.a
+	for u in units:
+		if not is_instance_valid(u):
+			continue
+		if mirage.alive and Game.flat_dist(u.global_position, mirage.global_position) <= float(b.data.params.get("shade_range_m", 0.0)) + u.radius:
+			return true
+		for dome in VisionDome.concealing:
+			if is_instance_valid(dome) and dome.caster == mirage and Game.flat_dist(u.global_position, dome.global_position) <= dome.radius:
+				return true
+	return false
+
+
 static func heal_cast(c, a, main_target, recipients: Array, amount: float) -> float:
 	var b: Dictionary
 	match a.display_name:
@@ -221,12 +236,10 @@ static func heal_cast(c, a, main_target, recipients: Array, amount: float) -> fl
 						var paired = link.target if main_target == link.caster else link.caster
 						paired.heal(AbilityRunner.ally_amount(c, main_target, amount) * b.data.params.paired_heal_pct / 100.0, c)
 						break
-		"Verdant Ring":
+		"Verdant Ring", "Graft":
 			b = bond(c, "shade_and_green")
-			if not b.is_empty():
-				for dome in VisionDome.concealing:
-					if is_instance_valid(dome) and dome.caster == b.a and Game.flat_dist(c.global_position, dome.global_position) <= dome.radius and Game.synergies.fire(b, c, b.a):
-						return amount * (1.0 + b.data.params.heal_bonus_pct / 100.0)
+			if not b.is_empty() and c == b.b and _in_shade(b, [c, main_target]) and Game.synergies.fire(b, c, b.a, main_target):
+				return amount * (1.0 + b.data.params.heal_bonus_pct / 100.0)
 		"Mass Reboot", "Broadcast":
 			b = bond(c, "hum_along")
 			if b.is_empty():

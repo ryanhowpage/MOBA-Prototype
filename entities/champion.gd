@@ -4609,6 +4609,7 @@ func _mirror_bounce(target, amount: float) -> void:
 		return
 	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, p.mirror_reach - 1.5))
 	if m == null:
+		LoreBondsA.plate_bounce(self, target, amount, p.mirror_reach, p.bounce_share, p.radius)
 		return
 	var bounces := 1 + (mirror_focus_bounces if mirror_focus_time > 0.0 else 0)
 	var from: Vector3 = m.ground()

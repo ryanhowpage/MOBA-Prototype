@@ -8,9 +8,9 @@
 script = ExtResource("1_syn")
 bond_id = "polished_plates"
 display_name = "Polished Plates"
-description = "The keeper and the knight she polished. Photon's Laser passes through Albedo's Mirror Plate. The beam bends to the nearest enemy and deals more damage."
+description = "The keeper and the knight she polished. Photon's Laser passes through Albedo, or Photon's attack passes him while Mirror Plate is up. The shot bends off his plate to the nearest enemy and deals more damage. Cooldown 6 s."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "relay"
 faction = "Halcyon"
-params = {"bonus_damage_pct": 20.0, "bend_range_m": 8.0}
+params = {"bonus_damage_pct": 20.0, "bend_range_m": 8.0, "cooldown_s": 6.0}

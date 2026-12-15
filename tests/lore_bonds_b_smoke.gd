@@ -275,6 +275,22 @@ func run_case(id: String) -> bool:
 			Game.world.add_child(ring)
 			LoreBondsB.dock_repair(ring, 1.0)
 			check(is_equal_approx(turret.hp - hp0, turret.max_hp * p.repair_pct_max_health_per_s / 100) and is_equal_approx(turret.damage_cut, -p.damage_taken_pct / 100), "Dry Dock repairs and protects turret")
+			# Without the ring, Drydock standing by the turret repairs it too.
+			ring.free()
+			turret.set_meta("dock_ring_at", -1.0)
+			a.position = turret.position + Vector3.RIGHT * (p.yard_range_m - 1.0)
+			var hp1: float = turret.hp
+			var yard: LoreBondsB = null
+			for child in syn.get_children():
+				if child is LoreBondsB:
+					yard = child
+			yard._process(1.0)
+			check(turret.hp > hp1, "Drydock beside a turret repairs it")
+			a.position = turret.position + Vector3.RIGHT * (p.yard_range_m + 3.0)
+			var hp2: float = turret.hp
+			turret.hp -= 1.0
+			yard._process(1.0)
+			check(is_equal_approx(turret.hp, hp2 - 1.0), "Drydock out of range does not repair")
 	check(events.has([id, s.trigger]), id + " emits its template")
 	b.team = 0 if s.trigger == "rival" else 1
 	syn.rebuild()
