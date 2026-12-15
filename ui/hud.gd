@@ -612,7 +612,8 @@ func _place_feed() -> void:
 			else:
 				top = below
 				bottom = maxf(top + 1.0, minf(limit, top + FEED_HEIGHT))
-	if _help_scroll != null and _help_scroll.visible:
+	# The kill feed is placed once before the Controls box is built.
+	if _help != null and _help_scroll.visible:
 		var help_bottom := top - 8.0
 		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
 			help_bottom = screen.y
