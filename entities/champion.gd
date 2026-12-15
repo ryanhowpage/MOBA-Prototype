@@ -2014,6 +2014,13 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if a.kind in ["shaped_charge", "blast_mat"]:
+			cancel_recall()
+			cancel_attack()
+			expose_from_cloud()
+			if model != null:
+				model.cast_key = key
+				model.on_cast(a.kind)
 		if a.kind == "paint":
 			cancel_recall()
 			cancel_attack()
@@ -3774,8 +3781,6 @@ func _attack_info(t, info: Dictionary) -> void:
 
 
 func _on_attack_landed(target, amount: float) -> void:
-	if sapper != null and amount > 0:
-		sapper.attack(self, target)
 	Relics.on_attack_landed(self, target, amount)
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
@@ -3783,6 +3788,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
 	_last_hit_crit = false
+	if sapper != null and amount > 0:
+		sapper.attack(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null

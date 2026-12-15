@@ -46,7 +46,7 @@ static func summary(a: AbilityData) -> String:
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
 		if not short and a.kind in ["shaped_charge", "blast_jump", "blast_mat", "controlled_demolition"]:
-			return _sapper_text(a, rank)
+			return _sapper_text(a, rank, learned)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 		if not short and a.kind == "buffer":
@@ -659,17 +659,20 @@ static func passive_damage_line(p) -> String:
 
 ## Geyser's abilities, written from their numbers (kit_text stays the short
 ## card line). Knock-up limits live on Thin Crust (see passive_text).
-static func _sapper_text(a: AbilityData, rank: int) -> String:
+static func _sapper_text(a: AbilityData, rank: int, learned: AbilityData = null) -> String:
+	var v := learned if learned != null else a
 	var damage := "%s (+%s%% bonus KIN) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_ad_ratio * 100)]
 	match a.kind:
 		"shaped_charge":
-			return "Every %d hits stick a charge for %s s, dealing %s (+%s%% bonus KIN) damage, %s%% against structures. Plant a charge %s m ahead. After %s s or on recast, blast a %s m cone for %s and slow enemies by %s%% for %s s." % [a.sapper_count, _n(a.sapper_sticky_time), _ranked(a,"sapper_sticky_damage","sapper_sticky_per_rank",rank), _n(100*a.sapper_sticky_ratio), _n(100*a.sapper_structure_mult), _n(a.cast_range), _n(a.duration), _n(a.radius), damage, _n(a.slow_pct*100), _n(a.slow_duration)]
+			var counter := " Against structures, every %d attacks stick a charge." % v.sapper_structure_count if v.sapper_structure_count != v.sapper_count else ""
+			return ("Every %d hits stick a charge for %s s, dealing %s (+%s%% bonus KIN) damage, %s%% against structures. Plant a charge %s m ahead. After %s s or on recast, blast a %s m cone for %s and slow enemies by %s%% for %s s." % [v.sapper_count, _n(a.sapper_sticky_time), _ranked(a,"sapper_sticky_damage","sapper_sticky_per_rank",rank), _n(100*a.sapper_sticky_ratio), _n(100*v.sapper_structure_mult), _n(v.cast_range), _n(v.duration), _n(v.radius), damage, _n(a.slow_pct*100), _n(a.slow_duration)]) + counter
 		"blast_jump":
-			return "Leap up to %s m. On landing, deal %s within %s m and slow enemies by %s%% for %s s." % [_n(a.cast_range), damage, _n(a.radius), _n(100*a.slow_pct), _n(a.slow_duration)]
+			var shield := " On landing, gain a shield for %s (+%s%% bonus health) for %s s." % [_n(v.self_shield), _n(v.bonus_hp_ratio*100), _n(v.self_shield_duration)] if v.self_shield > 0 else ""
+			return ("Leap up to %s m. On landing, deal %s within %s m and slow enemies by %s%% for %s s." % [_n(v.cast_range), damage, _n(v.radius), _n(100*a.slow_pct), _n(a.slow_duration)]) + shield
 		"blast_mat":
-			return "Reduce damage from the front %s degrees by %s%% for %s s. On recast or expiry, deal %s in a %s m cone and knock enemies back %s m." % [_n(a.sapper_guard_arc), _n(a.sapper_guard_cut*100), _n(a.duration), damage, _n(a.radius), _n(a.sapper_push)]
+			return "Reduce damage from the front %s degrees by %s%% for %s s. On recast or expiry, deal %s in a %s m cone and knock enemies back %s m." % [_n(a.sapper_guard_arc), _n(v.sapper_guard_cut*100), _n(v.duration), damage, _n(v.radius), _n(v.sapper_push)]
 		"controlled_demolition":
-			return "Plant a %s s fuse. Each hit cuts %s s. Deal %s plus %s%% of a Voyager's max health, or %s kinetic damage to a structure. Splash %s%% of the base hit within %s m. Finishing a tower, gate or core requires an allied minion within %s m." % [_n(a.duration), _n(a.sapper_fuse_step), damage, _n(a.sapper_hp_share*100), _ranked(a,"sapper_structure_damage","sapper_structure_per_rank",rank), _n(a.splash_share*100), _n(a.radius), _n(a.sapper_minion_range)]
+			return "Plant a %s s fuse. Each hit cuts %s s. Deal %s plus %s%% of a Voyager's max health, or %s kinetic damage to a structure. Splash %s%% of the base hit within %s m. Finishing a tower, gate or core requires an allied minion within %s m." % [_n(v.duration), _n(a.sapper_fuse_step), damage, _n(a.sapper_hp_share*100), _ranked(a,"sapper_structure_damage","sapper_structure_per_rank",rank), _n(v.splash_share*100), _n(v.radius), _n(a.sapper_minion_range)]
 	return a.kit_text
 
 

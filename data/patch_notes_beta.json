@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-15","title":"Sapper","notes":["New Voyager: Sapper, The Demolitionist (Fighter, Drifter), sticks charges with his hammer swings, blows open a cone with Shaped Charge and brings down Voyagers and towers with a timed Controlled Demolition."]},
+		{"date":"2026-12-15","title":"Sapper","notes":["New Voyager: Sapper, The Demolitionist (Fighter, Drifter), sticks charges with his hammer swings, blows open a cone with Shaped Charge and brings down Voyagers and towers with a timed Controlled Demolition.","Controlled Demolition reaches a core from its edge, Blast Jump stops at solid obstacles, and area hits ignore wards and structures. Charge recasts now reconcile correctly online."]},
 		{"date":"2026-12-13","title":"Voyager balance, fixes and design tools","notes":[
 			"Balance: Parsec's Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8).",
 			"Balance: Hush's Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage.",

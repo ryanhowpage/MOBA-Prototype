@@ -63,9 +63,13 @@ func _ready() -> void:
 	test_sticky()
 	test_cones()
 	test_jump()
+	test_target_rules()
+	test_recast_state()
+	test_talent_text()
 	test_demo()
 	test_construct()
 	test_snapshot()
+	test_charge_effects()
 	print("Sapper smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -152,6 +156,88 @@ func test_jump() -> void:
 		check(foes[0].hp == foes[0].max_hp-50 and foes[0].slow_time > 0, "jump hits and slows on landing")
 		check(is_equal_approx(c.shield, 60 + 0.06 * c.bonus_health() if option == 2 else 0.0), "Soft Landing shield")
 
+func test_target_rules() -> void:
+	reset()
+	var core := CoreStructure.new()
+	core.configure(Game.TEAM_RED)
+	add_child(core)
+	core.position = Vector3.LEFT * (core.radius + c.radius + 0.1)
+	check(SapperKit.pick(c, core.position) == core, "R can select an enemy core from outside its collision radius")
+	core.free()
+	var ward := Ward.new()
+	ward.team = Game.TEAM_RED
+	ward.is_ward = true
+	add_child(ward)
+	ward.position = Vector3.BACK
+	var hp := ward.hp
+	c.sapper.arm(c)
+	c.sapper.attack(c, ward)
+	check(ward.hp == hp and c.sapper.hammer_left > 0 and c.sapper.attack_count == 0, "ward receives no hammer or sticky proc")
+	c.sapper.land(c, c.abilities.W)
+	check(ward.hp == hp, "landing does not damage wards")
+	ward.free()
+	gate.position = Vector3.BACK * 3
+	c.cast("E",gate.position)
+	c.cast("E",gate.position)
+	check(gate.hp == gate.max_hp, "mat cannot hit an enemy gate")
+	c.cast("Q",gate.position)
+	c.cast("Q",gate.position)
+	check(gate.hp == gate.max_hp, "active Q cone ignores structures")
+	c.cast("R", foes[0].position)
+	c.sapper.tick(c, 3)
+	check(gate.hp == gate.max_hp and foes[0].hp < foes[0].max_hp, "demolition splash ignores structures beside its victim")
+	gate.position = Vector3.RIGHT * 20
+	var wall := Construct.new()
+	wall.kind = "blast"
+	wall.a = Vector3(2,0,-3)
+	wall.b = Vector3(2,0,3)
+	wall._up = true
+	Construct.barriers.append(wall)
+	c.cast("W",Vector3.RIGHT*5)
+	c._tick_dash(c.abilities.W.leap_seconds + 0.01)
+	check(c.position.x > 0 and c.position.x < 2, "Blast Jump lands before a Blast Wall")
+	Construct.barriers.erase(wall)
+	wall.free()
+	reset()
+	var tower := Tower.new()
+	tower.configure(Game.TEAM_RED)
+	tower.position = Vector3.RIGHT * 4
+	add_child(tower)
+	Game.invalidate_walk_obstacles()
+	c.cast("W", tower.position)
+	c._tick_dash(c.abilities.W.leap_seconds + 0.01)
+	check(c.position.x > 0 and Game.flat_dist(c.position, tower.position) >= tower.radius + c.radius - 0.001, "Blast Jump lands outside a tower footprint")
+	tower.free()
+
+func test_recast_state() -> void:
+	reset()
+	c.cast("Q",Vector3.RIGHT)
+	c.recall_left = 3
+	check(c.cast("Q",Vector3.RIGHT) and not c.is_recalling(), "recast cancels recall")
+	var local := NetChampion.new()
+	local._recast_until.Q = Game.match_time + 1
+	local._sapper_recast_guard.Q = Time.get_ticks_usec()+1000000
+	local.sync_sapper_recast("Q", 0)
+	check(local._recast_until.has("Q"), "stale closed snapshot preserves predicted first tap")
+	local._recast_until.erase("Q")
+	local.sync_sapper_recast("Q", Game.match_time+1)
+	check(not local._recast_until.has("Q"), "stale open snapshot cannot rearm a spent recast")
+	local._sapper_recast_guard.erase("Q")
+	local.sync_sapper_recast("Q", Game.match_time+1)
+	check(local._recast_until.Q > Game.match_time, "authoritative window reconciles after prediction")
+	local.free()
+
+func test_talent_text() -> void:
+	reset()
+	pick(10,2)
+	pick(15,2)
+	pick(20,2)
+	pick(25,2)
+	check(AbilityText.effect(c.base_abilities.Q,1,false,c.abilities.Q).contains("every 2 attacks"), "Hot Wire tooltip uses structure attack count")
+	check(AbilityText.effect(c.base_abilities.W,1,false,c.abilities.W).contains("shield for 60"), "Soft Landing tooltip shows shield")
+	check(AbilityText.effect(c.base_abilities.E,1,false,c.abilities.E).contains("back 2.5 m"), "Shrapnel Mat tooltip shows learned knockback")
+	check(AbilityText.effect(c.base_abilities.R,1,false,c.abilities.R).contains("75%"), "Daisy Chain tooltip shows learned splash")
+
 func test_demo() -> void:
 	for option in [0, 1, 2]:
 		reset()
@@ -226,3 +312,29 @@ func test_snapshot() -> void:
 	check(replica.sapper.mat_left == 0, "missing mat clears replica")
 	net.free()
 	client.free()
+
+func test_charge_effects() -> void:
+	reset()
+	var u := foes[0]
+	var server := DedicatedServer.new()
+	var collect := func(kind: String, unit, pos: Vector3, info: Dictionary):
+		if kind == "passive":
+			server._new_fx_events.append(FxDirector.describe(kind, unit, pos, info))
+	Game.fx.connect(collect)
+	c.cast("R", u.position)
+	c.sapper.shorten(c, u)
+	c.sapper.detonate(c)
+	var count := 0
+	for e in server._collect_effects():
+		if e.fx.get("pe") in ["demo_plant", "demo_tick", "demo_blow"]:
+			count += 1
+			check(e.get("visible_target") == u and not server._effects_for(2, u.team, [e]).is_empty(), "charge event follows victim visibility")
+			check(is_equal_approx(e.fx.get("pz", -100), u.position.z) and is_equal_approx(e.z, u.position.z), "charge event uses victim coordinates")
+	check(count == 3, "all planted demolition effects reached the server")
+	Game.fx.disconnect(collect)
+	server.free()
+	c.sapper.arm(c)
+	u.alive = false
+	c.sapper.attack(c, u)
+	check(c.sapper.hammer_left > 0 and c.sapper.attack_count == 0, "a killing basic attack preserves Breaching Hammer")
+	u.alive = true
