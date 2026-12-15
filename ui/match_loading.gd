@@ -437,11 +437,13 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 				failure.call("Could Not Open " + destination + ".")
 		return
 
-## Transfer ownership before changing scene so Godot doesn't destroy the
-## entire match during one frame. The overlay survives the outgoing scene.
+## Leaves the match without freezing: the outgoing match is detached, cut
+## off from every signal outside it, and the next scene opens at once (so it
+## binds the connection before more server messages arrive); the old match is
+## then freed leaf-first a few milliseconds per frame behind this overlay.
 static func leave_match(tree: SceneTree, packed: PackedScene) -> void:
 	var screen := tree.root.get_node_or_null("MatchExit") as MatchLoading
-	if screen != null:
+	if screen != null and not screen.is_queued_for_deletion() and screen._retired == null:
 		screen._destination = packed
 		return
 	screen = MatchLoading.new()
@@ -460,11 +462,15 @@ func _retire(scene: Node) -> void:
 	if scene != tree.current_scene or not is_instance_valid(scene):
 		queue_free()
 		return
+	_cut_outside_signals(scene)
 	tree.current_scene = null
 	scene.get_parent().remove_child(scene)
 	if Game.world == scene:
 		Game.world = null
 	_retired = scene
+	# Hand the name over so a later leave_match starts its own exit.
+	name = "MatchExitFreeing"
+	tree.change_scene_to_packed(_destination)
 	while is_instance_valid(_retired):
 		await tree.process_frame
 		var node := _retired
@@ -480,8 +486,53 @@ func _retire(scene: Node) -> void:
 			node = parent
 			if node == null:
 				break
-	tree.change_scene_to_packed(_destination)
 	queue_free()
+
+
+## Disconnects every signal from outside `scene` (the connection, autoloads,
+## timers) into nodes or lambdas inside it, so nothing calls into a node the
+## sliced teardown already freed.
+static func _cut_outside_signals(scene: Node) -> void:
+	var stack: Array[Node] = [scene]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_incoming_connections():
+			var sig: Signal = c.signal
+			var source := sig.get_object()
+			# The engine owns viewport hookups (Control size, visibility) and
+			# undoes them itself when the node leaves the tree.
+			if source == null or source is Viewport or not _script_callable(c.callable):
+				continue
+			if source is Node and (source == scene or scene.is_ancestor_of(source)):
+				continue
+			if sig.is_connected(c.callable):
+				sig.disconnect(c.callable)
+		stack.append_array(n.get_children(true))
+
+
+static var _script_methods := {}
+
+## Script methods, lambdas and binds of them; never the engine's own
+## hookups (native methods, which the engine undoes when nodes leave).
+static func _script_callable(callable: Callable) -> bool:
+	var target := callable.get_object()
+	if target == null:
+		return false
+	var method := String(callable.get_method())
+	# Engine hookups show up as "Class::method" (C++ method pointers).
+	if method.contains("::") or ClassDB.class_has_method(target.get_class(), method):
+		return false
+	if callable.is_custom():
+		return true
+	var script = target.get_script()
+	if not script is Script:
+		return false
+	var methods: Dictionary = _script_methods.get(script, {})
+	if methods.is_empty():
+		for m in (script as Script).get_script_method_list():
+			methods[m.name] = true
+		_script_methods[script] = methods
+	return methods.has(method)
 
 
 static func cancel(host: Node) -> void:

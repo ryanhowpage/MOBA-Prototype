@@ -2047,7 +2047,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(net):
 		for connection in get_incoming_connections():
 			var source: Signal = connection.signal
-			if source.get_object() == net:
+			if source.get_object() == net and source.is_connected(connection.callable):
 				source.disconnect(connection.callable)
 
 
