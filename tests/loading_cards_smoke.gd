@@ -53,7 +53,7 @@ func run() -> void:
 	for row in rows:
 		var team := []
 		for d in row:
-			team.append({"spells":Spells.default_ids(d.champion_class),"relics":Relics.default_loadout(d.champion_class).map(func(r): return r.id)})
+			team.append({"pick":d.resource_path,"spells":Spells.default_ids(d.champion_class),"relics":Relics.default_loadout(d.champion_class).map(func(r): return r.id)})
 		picks.append(team)
 	net.draft_state = {"teams":picks}
 	overlay.connection = net
@@ -65,6 +65,28 @@ func run() -> void:
 		if arg.begins_with("--capture=") and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 			check(get_viewport().get_texture().get_image().save_png(arg.trim_prefix("--capture=")) == OK, "saved rendered match loading screen")
+	# Red receives its own scoreboard first, plus just one visible blue player.
+	net.lobby.team = 1
+	net.lobby.seat = 2
+	overlay.bind_online(net)
+	var scoreboard := []
+	for t in 2:
+		for i in 5:
+			if t == 0 and i != 3:
+				continue
+			var champ: ChampionData = rows[t][i]
+			scoreboard.append([1 + t*5 + i,t,champ.resource_path,1,0,0,0,0,[],Vector2.ZERO,["jammer"],{},0,0,"Pilot%d%d" % [t,i]])
+	net._roster({"full":scoreboard})
+	var red_cards := overlay.cards
+	check(red_cards.seats.size() == 2 and red_cards.seats[0].size() == 5 and red_cards.seats[1].size() == 5, "Red retains ten draft seats after the fog-filtered scoreboard arrives")
+	check(red_cards.seats[0][3].spells == PackedStringArray(["Jammer"]) and red_cards.seats[0][3].who == "Pilot03" and red_cards.seats[0][1].who == "Bot" and red_cards.seats[1][2].mine, "partial scoreboard metadata stays on the matching physical seat")
+	net.seat_load_progress = PackedByteArray([51,52,53,54,55,61,62,63,64,65])
+	red_cards.refresh_progress(91)
+	check(red_cards.seats[0][3].percent == 54 and red_cards.seats[1][0].percent == 61 and red_cards.seats[1][2].percent == 91, "load bytes retain their physical team and seat positions")
+	net.draft_state = {}
+	net.last_roster = scoreboard.filter(func(entry): return entry[1] == 1)
+	overlay.online_lineups(net)
+	check(not red_cards._first_row().is_empty() and red_cards.map_name == "Relay Prime" and red_cards.mode_name.begins_with("5v5"), "red-only roster fallback still draws the map band and overall progress")
 	net.replaying = true
 	overlay.lineups(rows,MatchSetup.MAP_PRIME)
 	await overlay.step(49,"Building Map")

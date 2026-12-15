@@ -33,6 +33,7 @@ class Seat extends Control:
 	var who := ""
 	var mine := false
 	var team := 0
+	var slot := -1
 	var spells: PackedStringArray
 	var relics: Array[Texture2D] = []
 	var percent := -1
@@ -120,6 +121,11 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 		for card in row:
 			card.free()
 	seats.clear()
+	var roster := {}
+	if net:
+		for entry in net.last_roster:
+			var roster_team: Dictionary = roster.get_or_add(int(entry[1]), {})
+			roster_team[str(entry[2])] = entry
 	var names := PackedStringArray()
 	for team in rows.size():
 		var team_name := Game.team_name(team)
@@ -134,27 +140,37 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			card.muted_material = muted
 			card.picture.image = AbilityIcons.broadcast_portrait(d)
 			card.tooltip_text = d.display_name if d else ""
-			var human: Dictionary = _entry(net.lobby.get("seats", []), team, index) if net else {}
-			var draft: Dictionary = _entry(net.draft_state.get("teams", []), team, index) if net else {}
-			card.mine = team == 0 and index == 0 if net == null else live_net and not net.spectating and team == int(net.lobby.get("team", -1)) and index == int(net.lobby.get("seat", -1))
+			var entry: Array = roster.get(team, {}).get(d.resource_path, []) if d else []
+			card.slot = index
+			if live_net and net.draft_state.get("teams", []).is_empty() and rows[team].size() < int(net.lobby.get("team_size", 0)):
+				# A partial scoreboard has no physical slot. Human seats can be
+				# resolved by their public player name, even without a draft.
+				card.slot = -1
+				var lobby_seats: Array = net.lobby.get("seats", [])
+				if entry.size() > 14 and not str(entry[14]).is_empty() and team < lobby_seats.size():
+					for i in lobby_seats[team].size():
+						if lobby_seats[team][i].get("name", "") == entry[14] and lobby_seats[team][i].get("peer", 0) != 0:
+							card.slot = i
+							break
+			var human: Dictionary = _entry(net.lobby.get("seats", []), team, card.slot) if net else {}
+			var draft: Dictionary = _entry(net.draft_state.get("teams", []), team, card.slot) if net else {}
+			card.mine = team == 0 and index == 0 if net == null else live_net and not net.spectating and card.slot >= 0 and team == int(net.lobby.get("team", -1)) and card.slot == int(net.lobby.get("seat", -1))
 			card.who = str(human.get("name", "")) if human.get("peer", 0) != 0 else ""
+			if card.who.is_empty() and draft.get("human", false):
+				card.who = str(draft.get("name", ""))
 			var ids: Array = draft.get("spells", [])
 			var relic_ids: Array = draft.get("relics", [])
-			if net and not net.last_roster.is_empty():
-				var matches := net.last_roster.filter(func(r): return int(r[1]) == team)
-				if index < matches.size():
-					var entry: Array = matches[index]
-					if entry.size() > 14 and not str(entry[14]).is_empty():
-						card.who = str(entry[14])
-					if entry.size() > 10:
-						ids = entry[10]
+			if entry.size() > 14 and not str(entry[14]).is_empty():
+				card.who = str(entry[14])
+			if entry.size() > 10:
+				ids = entry[10]
 			if card.mine:
 				if card.who.is_empty():
 					card.who = PlayerProfile.player_name()
 				if not Game.picked_spells.is_empty():
 					ids = Game.picked_spells
 				if not Game.picked_relics.is_empty():
-						relic_ids = Game.picked_relics
+					relic_ids = Game.picked_relics
 			if card.who.is_empty():
 				card.who = "Bot"
 			if net == null and d:
@@ -172,7 +188,9 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 					card.relics.append(AbilityIcons.relic(relic))
 			group.append(card)
 		seats.append(group)
-	var count: int = rows[0].size() if not rows.is_empty() else 0
+	var count := _first_row().size()
+	if net:
+		count = int(net.lobby.get("team_size", count))
 	map_name = MatchSetup.map_title(map_id, count)
 	mode_name = MatchSetup.size_label(count, map_id) + (" · Replay" if net and net.replaying else " · Draft")
 	matchup = " vs ".join(names)
@@ -180,24 +198,31 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 	refresh_progress(local_percent)
 
 
+func _first_row() -> Array:
+	for row in seats:
+		if not row.is_empty():
+			return row
+	return []
+
+
 static func _entry(rows: Array, team: int, slot: int) -> Dictionary:
-	return rows[team][slot] if team < rows.size() and slot < rows[team].size() else {}
+	return rows[team][slot] if team >= 0 and team < rows.size() and slot >= 0 and slot < rows[team].size() else {}
 
 
 func refresh_progress(value: int) -> void:
 	local_percent = value
 	overall = 100
-	var physical_size := int(net.lobby.get("team_size", 0)) if net else 0
+	var physical_size := int(net.lobby.get("team_size", _first_row().size())) if net else 0
 	for team in seats.size():
 		for i in seats[team].size():
 			var card: Seat = seats[team][i]
 			var pct := value
 			if net and not net.replaying and not card.mine:
-				var index: int = team * physical_size + i
-				if index < net.seat_load_progress.size():
+				var index: int = team * physical_size + card.slot
+				if card.slot >= 0 and physical_size > 0 and index < net.seat_load_progress.size():
 					pct = net.seat_load_progress[index]
 				else:
-					pct = 100 if _entry(net.lobby.get("seats", []), team, i).get("peer", 0) == 0 else 0
+					pct = 100 if _entry(net.lobby.get("seats", []), team, card.slot).get("peer", 0) == 0 else 0
 			card.set_progress(pct)
 			overall = mini(overall, pct)
 	queue_redraw()
@@ -213,16 +238,19 @@ func _layout() -> void:
 	var s := _scale_factor()
 	var margin := 32*s
 	var gap := 13*s
-	var row_h := (size.y - 2*margin - 42*s - 46*s - gap*(seats.size()-1)) / seats.size()
+	var visible_rows := seats.filter(func(row): return not row.is_empty())
+	if visible_rows.is_empty():
+		return
+	var row_h := (size.y - 2*margin - 42*s - 46*s - gap*(visible_rows.size()-1)) / visible_rows.size()
 	var y := margin
-	for t in seats.size():
-		var n: int = seats[t].size()
-		if n > 0:
-			var width := minf((size.x - 2*margin - gap*(n-1))/n, 340*s)
-			var x := (size.x - n*width - (n-1)*gap) * 0.5
-			for card in seats[t]:
-				card.fit(Rect2(x,y,width,row_h),s)
-				x += width + gap
+	for t in visible_rows.size():
+		var row: Array = visible_rows[t]
+		var n := row.size()
+		var width := minf((size.x - 2*margin - gap*(n-1))/n, 340*s)
+		var x := (size.x - n*width - (n-1)*gap) * 0.5
+		for card in row:
+			card.fit(Rect2(x,y,width,row_h),s)
+			x += width + gap
 		y += row_h + gap + (46*s if t == 0 else 0)
 	queue_redraw()
 
@@ -236,9 +264,10 @@ func _draw() -> void:
 	while x < size.x:
 		draw_line(Vector2(x, size.y), Vector2(x + size.y*0.48, 0), Color(Palette.BORDER,0.28), s)
 		x += 65*s
-	if seats.is_empty() or seats[0].is_empty():
+	var first := _first_row()
+	if first.is_empty():
 		return
-	var band_y: float = seats[0][0].position.y + seats[0][0].size.y
+	var band_y: float = first[0].position.y + first[0].size.y
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(margin, band_y + 25*s), map_name, HORIZONTAL_ALIGNMENT_LEFT, w/2, roundi(23*s), Palette.TEXT)
 	draw_string(font, Vector2(margin, band_y + 44*s), mode_name, HORIZONTAL_ALIGNMENT_LEFT, w/2, roundi(13*s), Palette.DIM)

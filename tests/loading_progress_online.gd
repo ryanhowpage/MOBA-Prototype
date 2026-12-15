@@ -41,7 +41,7 @@ func run() -> void:
 			port = int(arg.get_slice("=", 1))
 	var host_socket := ENetMultiplayerPeer.new()
 	host_socket.set_bind_ip("127.0.0.1")
-	if host_socket.create_server(port, 2) != OK:
+	if host_socket.create_server(port, 3) != OK:
 		printerr("Could not bind loopback smoke port ", port)
 		get_tree().quit(1)
 		return
@@ -52,16 +52,16 @@ func run() -> void:
 	host.world.process_mode = Node.PROCESS_MODE_DISABLED
 	host._load_round = 7
 	host._load_left = 30.0
-	for side in 2:
+	for side in 3:
 		var socket := ENetMultiplayerPeer.new()
 		if socket.create_client("127.0.0.1", port) != OK:
 			get_tree().quit(1)
 			return
 		peer(socket)
-	if await until(func(): return host.multiplayer.get_peers().size() == 2):
+	if await until(func(): return host.multiplayer.get_peers().size() == 3):
 		await samples(host)
 	else:
-		check(false, "two clients connect")
+		check(false, "two players and a spectator connect")
 	for socket in endpoints:
 		socket.close()
 	get_tree().quit(int(failures != 0))
@@ -73,6 +73,14 @@ func samples(host: DedicatedServer) -> void:
 	var second_id := second.multiplayer.get_unique_id()
 	host._peers[first_id] = {"team":0,"seat":0,"loaded":false,"load_pct":0}
 	host._peers[second_id] = {"team":1,"seat":0,"loaded":false,"load_pct":0}
+	var spectator := peers[3]
+	var spectator_id := spectator.multiplayer.get_unique_id()
+	host.spectator_delay = 30.0
+	host.phase = DedicatedServer.PHASE_MATCH
+	host._spectators[spectator_id] = {"name":"Delayed"}
+	host._welcome_spectator(spectator_id, true)
+	check(await until(func(): return spectator.load_round == 7), "late spectator receives its welcome immediately")
+	check(not spectator.load_holding, "delayed spectator starts watching without waiting for the load gate")
 	for i in 2:
 		host._welcome.rpc_id(peers[i+1].multiplayer.get_unique_id(), i+1, i, 7, true, host._seat_loads())
 	check(await until(func(): return first.load_holding and second.load_holding), "both clients see the load gate")
@@ -81,6 +89,9 @@ func samples(host: DedicatedServer) -> void:
 	check(await until(func(): return host._peers[first_id].load_pct == 39), "sender throttles rapid progress")
 	host._tick_load_gate(0.01)
 	check(await until(func(): return second.seat_load_progress[0] == 39), "other player sees intermediate progress")
+	host._flush_spec_queue(true)
+	check(await until(func(): return spectator.seat_load_progress[0] == 39), "spectator receives the delayed progress snapshot")
+	check(not spectator.load_holding, "queued progress never rearms the spectator load gate")
 	first.rpc_load_progress.rpc_id(1, 7, 100)
 	check(await until(func(): return host._peers[first_id].load_pct == 99), "unreliable progress reserves 100 for completion")
 	first.send_loaded()

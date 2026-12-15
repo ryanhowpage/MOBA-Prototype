@@ -4052,12 +4052,13 @@ func _welcome_spectator(peer_id: int, newcomer := false) -> void:
 	_reset_spectator(sp)
 	sp.welcomed = true
 	_assign_ids()
+	var holding := _load_left >= 0 and (spectator_delay <= 0.0 or _referees.has(peer_id))
 	if newcomer:
-		_welcome.rpc_id(peer_id, 0, -1, _load_round, _load_left >= 0, _seat_loads())
+		_welcome.rpc_id(peer_id, 0, -1, _load_round, holding, _seat_loads())
 		if phase == PHASE_RESULTS and _last_result.size() == 3:
 			_match_over.rpc_id(peer_id, _last_result[0], _last_result[1], maxf(_restart_left, 0.0), _last_result[2])
 	else:
-		_send(peer_id, &"_welcome", [0, -1, _load_round, _load_left >= 0, _seat_loads()])
+		_send(peer_id, &"_welcome", [0, -1, _load_round, holding, _seat_loads()])
 	_roster_left = 0.0
 
 
@@ -4406,7 +4407,8 @@ func _broadcast_load_progress(released: bool) -> void:
 		_load_progress.rpc_id(id, _load_round, values, not released)
 	for id in _spectators:
 		if id != RECORDER_ID:
-			_send(id, &"_load_progress", [_load_round, values, not released])
+			var holding := not released and (spectator_delay <= 0.0 or _referees.has(id))
+			_send(id, &"_load_progress", [_load_round, values, holding])
 
 
 @rpc("any_peer", "call_remote", "unreliable")

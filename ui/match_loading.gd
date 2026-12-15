@@ -135,19 +135,20 @@ func lineups(rows: Array, map_id := "") -> void:
 ## until the first public roster arrives with names and utility spells.
 func online_lineups(net: DedicatedServer) -> Array:
 	var rows := []
-	if not net.last_roster.is_empty():
-		for entry in net.last_roster:
-			var team := int(entry[1])
-			while rows.size() <= team:
-				rows.append([])
-			rows[team].append(DedicatedServer.load_champion(entry[2]))
-	else:
-		for team in net.draft_state.get("teams", []):
+	var draft_teams: Array = net.draft_state.get("teams", [])
+	if not draft_teams.is_empty():
+		for team in draft_teams:
 			var row := []
 			for seat in team:
 				var path := str(seat.get("pick", ""))
 				row.append(DedicatedServer.load_champion(path) if not path.is_empty() else null)
 			rows.append(row)
+	else:
+		for entry in net.last_roster:
+			var team := int(entry[1])
+			while rows.size() <= team:
+				rows.append([])
+			rows[team].append(DedicatedServer.load_champion(entry[2]))
 	lineups(rows, str(net.lobby.get("map", "")))
 	return rows
 
