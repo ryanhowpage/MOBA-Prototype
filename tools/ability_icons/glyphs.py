@@ -2128,69 +2128,68 @@ def JAWS(cx, cy, gap, s=1.0):  # front view of open shark jaws, red plasma teeth
 def NOTCHES(x, y, n=3, col=RED):  # the three tally notches / Bite Marks
     return L("".join(f'<path d="M{x + 9 * i},{y} l6,-12"/>' for i in range(n)), 3.2, col)
 GLYPHS.update({
-# Each icon has its own subject so none read alike: passive = blood drop over
-# ripples and the Shark Bar; Q = javelin; W = fin circling a target; E = hop
-# arcs; R = red blood trail to a revealed eye. Jarvis icons use a steel-blue
-# accent (JV): CQ = shark head in profile lunging; CW = curled spinning
-# shark; CE = drill nose bursting up out of the ground; CR = front jaws over
-# an execute health bar.
+# Each icon has one clear subject, so none read alike: passive = blood drop
+# in the water; Q = thrown javelin; Q recast = dash to the stuck javelin;
+# W = fin circling a target; E = hop and bounce; R = blood trail to a
+# revealed eye. Jarvis icons use a steel-blue accent (JV): CQ = shark head
+# in profile, jaw open; CW = curled spinning shark; CE = drill nose bursting
+# out of the ground; CR = jaws over an execute health bar.
 "sharkbite_passive":
-  HALO(64, 52, 30)
-  + F('<path d="M64,18 C64,18 44,44 44,58 C44,70 53,78 64,78 C75,78 84,70 84,58 C84,44 64,18 64,18 Z"/>', RED)
-  + L('<path d="M56,48 Q52,58 56,66"/>', 2.4, "WHT")
-  + L('<ellipse cx="64" cy="88" rx="28" ry="6"/><ellipse cx="64" cy="88" rx="44" ry="10"/>', 2, "ACC")
-  + S('<rect x="20" y="104" width="88" height="12" rx="3"/>', 2.4)
-  + F('<rect x="23" y="107" width="56" height="6" rx="2"/>', RED)
-  + L('<path d="M90,104 L90,116"/>', 2, "WHT"),
+  HALO(64, 54, 34)
+  + F('<path d="M64,16 C64,16 40,46 40,62 C40,76 51,86 64,86 C77,86 88,76 88,62 C88,46 64,16 64,16 Z"/>', RED)
+  + L('<path d="M54,52 Q49,62 54,72"/>', 3, "WHT")
+  + L('<ellipse cx="64" cy="100" rx="30" ry="6"/>', 2.6, "ACC")
+  + L('<ellipse cx="64" cy="100" rx="50" ry="12"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="5 5"'),
 "sharkbite_q":
-  JAV(18, 110, 106, 22, 4.5) + L('<path d="M28,118 L18,108 M10,100 L20,110"/>', 2.2, "ACC")
-  + L('<path d="M40,104 Q24,90 30,70"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"') + NOTCHES(70, 110, 1),
+  HALO(84, 44, 26) + JAV(24, 104, 108, 20, 5)
+  + L('<path d="M16,84 L36,64 M34,114 L54,94 M10,104 L22,92"/>', 2.6, "ACC"),
+# Q recast: Sharkbite dashes along a dotted line to the javelin stuck upright.
+"sharkbite_q_recast":
+  L('<path d="M70,108 L118,108"/>', 2.4, "WHT")
+  + HALO(94, 50, 26) + JAV(84, 112, 102, 22, 5)
+  + L('<path d="M14,98 L66,72"/>', 3, "ACC").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="2 7"')
+  + L('<path d="M20,66 L32,78 L20,90 M36,58 L48,70 L36,82"/>', 3.4, "WHT")
+  + arrow(52, 80, 76, 68, 3.4, "ACC", 9),
 "sharkbite_w":
-  RING(64, 70, 34, 2.6, "ACC", "6 6") + DOT(64, 70, 5, RED) + RING(64, 70, 11, 2, RED)
-  + FIN(96, 52, 0.85) + arrow(40, 98, 28, 82, 2.6, "WHT", 7),
-# Fin Hop: a big hop arc and a small bounce, each landing in an impact burst.
+  HALO(64, 66, 22) + RING(64, 66, 38, 2.6, "ACC", "6 6")
+  + RING(64, 66, 12, 2.6, RED) + DOT(64, 66, 5, RED)
+  + FIN(90, 42, 0.8) + arrow(34, 38, 26, 50, 2.8, "ACC", 8),
 "sharkbite_e":
-  L('<path d="M14,104 L114,104"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 5"')
-  + L('<path d="M18,100 Q46,14 76,96"/>', 4, "ACC") + L('<path d="M80,96 Q94,62 108,96"/>', 3, "ACC")
-  + arrow(104, 84, 108, 97, 3, "ACC", 8)
-  + L('<path d="M76,98 L68,88 M76,98 L76,84 M76,98 L84,88"/>', 2.4, "WHT")
-  + S('<path d="M10,104 L18,92 L26,104 Z"/>', 2.4),
-# Blood Trail: a winding red trail of drops leading to a revealed eye with three marks.
+  L('<path d="M10,104 L118,104"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 5"')
+  + L('<path d="M18,102 Q46,12 76,98"/>', 4.4, "ACC") + L('<path d="M78,98 Q90,62 102,98"/>', 3.2, "ACC")
+  + arrow(99, 86, 102, 99, 3.2, "ACC", 8)
+  + L('<path d="M76,100 L66,90 M76,100 L76,86 M76,100 L86,90"/>', 2.6, "WHT"),
 "sharkbite_r":
-  F("".join(f'<path d="M{x},{y} c0,0 -5,7 -5,10 c0,3 2,5 5,5 c3,0 5,-2 5,-5 c0,-3 -5,-10 -5,-10 Z"/>' for x, y in ((16, 100), (34, 92), (44, 74), (60, 66), (74, 54))), RED)
-  + HALO(94, 36, 24) + S('<path d="M70,36 Q94,14 118,36 Q94,58 70,36 Z"/>', 3)
-  + DOT(94, 36, 7, RED) + DOT(94, 36, 2.5, "WHT")
-  + NOTCHES(84, 74, 3) + L('<path d="M98,92 L112,92 M102,100 L116,100 M106,108 L120,108"/>', 2.4, "WHT"),
-# Chomp: Jarvis's head in profile, jaw dropped, lunging right with speed lines.
+  F("".join(f'<path d="M{x},{y} c0,0 -6,8 -6,12 c0,3.5 2.5,6 6,6 c3.5,0 6,-2.5 6,-6 c0,-4 -6,-12 -6,-12 Z"/>' for x, y in ((20, 98), (36, 84), (48, 68), (62, 56))), RED)
+  + HALO(92, 40, 28) + S('<path d="M64,40 Q92,12 120,40 Q92,68 64,40 Z"/>', 3.2)
+  + DOT(92, 40, 9, RED) + DOT(92, 40, 3, "WHT"),
 "sharkbite_cq":
-  L('<path d="M8,48 L30,48 M4,64 L26,64 M8,80 L30,80"/>', 2.4, "WHT")
-  + S('<path d="M34,40 L84,30 L116,52 L74,56 L34,62 Z"/>', 3)
-  + S('<path d="M40,70 L74,68 L108,90 L60,90 L40,82 Z"/>', 3)
-  + F("".join(f'<path d="M{78 + 8 * i},{55 + 1.8 * i} l3,8 l3,-8 Z"/>' for i in range(4)), RED)
-  + F("".join(f'<path d="M{76 + 8 * i},{70 + 4 * i} l3,-8 l3,8 Z"/>' for i in range(3)), RED)
-  + F('<rect x="76" y="36" width="12" height="4" rx="1"/>', RED)
-  + L('<path d="M48,42 L48,60 M58,40 L58,58"/>', 1.8, "WHT"),
+  L('<path d="M8,52 L26,52 M4,66 L22,66 M8,80 L26,80"/>', 2.6, "WHT")
+  + S('<path d="M32,44 Q60,24 96,34 Q112,40 120,54 L80,58 Q56,60 32,64 Z"/>', 3.2)
+  + S('<path d="M38,74 Q62,70 82,70 L112,88 Q80,96 58,92 Q44,88 38,82 Z"/>', 3.2)
+  + F("".join(f'<path d="M{80 + 9 * i},{57.5 - 0.6 * i} l3.5,9 l3.5,-9 Z"/>' for i in range(4)), RED)
+  + F("".join(f'<path d="M{80 + 9 * i},{72 + 4 * i} l3.5,-9 l3.5,9 Z"/>' for i in range(3)), RED)
+  + F('<path d="M84,40 L98,42 L96,47 L84,46 Z"/>', RED),
 "sharkbite_cw":
-  RING(64, 64, 40, 2, "ACC", "4 6")
+  RING(64, 64, 42, 2, "ACC", "4 6")
   + S('<path d="M30,70 Q28,34 64,30 Q96,30 100,58 L112,52 L106,66 L114,76 L100,72 Q90,98 62,96 Q44,94 40,80 Z"/>', 3.2)
-  + F('<path d="M34,62 l6,4 l2,-6 Z M38,72 l6,2 l0,-6 Z"/>', RED) + DOT(46, 52, 3, RED)
-  + arrow(22, 40, 34, 24, 2.6, "WHT", 7) + arrow(106, 94, 94, 108, 2.6, "WHT", 7),
-# Deep Dive: a drill nose cone erupting from cracked ground, knock-up arrows beside it.
+  + F('<path d="M34,62 l6,4 l2,-6 Z M38,72 l6,2 l0,-6 Z"/>', RED) + DOT(46, 52, 3.4, RED)
+  + arrow(22, 40, 34, 24, 2.8, "WHT", 8) + arrow(106, 94, 94, 108, 2.8, "WHT", 8),
 "sharkbite_ce":
-  L('<path d="M10,88 L118,88"/>', 3, "WHT")
-  + L('<path d="M44,88 L36,102 L42,112 M84,88 L92,100 L86,112 M64,88 L64,116"/>', 2.2, "WHT")
-  + HALO(64, 58, 28) + S('<path d="M64,16 L84,88 L44,88 Z"/>', 3)
-  + L('<path d="M54,56 L74,56 M50,70 L78,70"/>', 2.4, "ACC")
-  + F('<rect x="57" y="42" width="14" height="4" rx="1"/>', RED)
-  + arrow(24, 80, 24, 50, 3, "WHT", 8) + arrow(104, 80, 104, 50, 3, "WHT", 8),
-# Last Bite: front jaws clamping down over an enemy health bar cut at the execute line.
+  L('<path d="M10,92 L118,92"/>', 3, "WHT")
+  + L('<path d="M46,92 L38,108 M82,92 L90,108"/>', 2.4, "WHT")
+  + HALO(64, 58, 30) + S('<path d="M64,14 L86,92 L42,92 Z"/>', 3.2)
+  + L('<path d="M53,60 L75,60 M49,76 L79,76"/>', 2.6, "ACC")
+  + F('<rect x="57" y="44" width="14" height="5" rx="1.5"/>', RED)
+  + arrow(22, 82, 22, 48, 3.2, "WHT", 9) + arrow(106, 82, 106, 48, 3.2, "WHT", 9),
 "sharkbite_cr":
-  HALO(64, 52, 32) + JAWS(64, 50, 10, 1.15)
-  + S('<rect x="20" y="98" width="88" height="14" rx="3"/>', 2.4)
-  + F('<rect x="23" y="101" width="22" height="8" rx="2"/>', RED)
-  + L('<path d="M46,92 L46,118"/>', 3, "WHT") + NOTCHES(70, 92, 3),
+  HALO(64, 50, 34) + JAWS(64, 48, 10, 1.2)
+  + S('<rect x="20" y="100" width="88" height="14" rx="4"/>', 2.6)
+  + F('<rect x="24" y="104" width="24" height="6" rx="2"/>', RED)
+  + L('<path d="M50,94 L50,120"/>', 3.4, "WHT"),
 })
 JV = "#8FB2FF"
 for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", "energy"), ("e", "E", "energy"), ("r", "R", "energy"),
-                   ("cq", "Q", "energy"), ("cw", "W", "energy"), ("ce", "E", "energy"), ("cr", "R", "energy")):
+                   ("cq", "Q", "energy"), ("cw", "W", "energy"), ("ce", "E", "energy"), ("cr", "R", "energy"),
+                   ("q_recast", "Q", "energy")):
     EXTRA_INFO[f"sharkbite_{_k}"] = (_s, JV if _k.startswith("c") else SB, _d)

@@ -361,7 +361,8 @@ func _draw_ability(font: Font, i: int) -> void:
 	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
 	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
-	var icon := AbilityIcons.champion(champ.data, a)
+	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
+	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
 	if icon != null:
 		draw_texture_rect(icon, r, false)
 	else:
