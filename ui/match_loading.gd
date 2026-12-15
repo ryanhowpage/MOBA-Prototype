@@ -66,6 +66,8 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	# FrameLog (core/frame_log.gd) tags slow frames with the loading stage.
+	add_to_group("match_loading")
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var bg := ColorRect.new()
