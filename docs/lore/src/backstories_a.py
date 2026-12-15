@@ -69,7 +69,7 @@ BACK = {
 	base="Halcyon's signal room",
 	ties="Shares a channel with Chorus; keeps the beat that Equinox keeps even.",
 	story=[
-		"After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise cancelled itself out. The station has been listening to her since.",
+		"After the Darkening, Halcyon's automatic channels came back full of noise. Cadence was a junior signal tech who refused to let the station go deaf. She retuned every hailing channel by hand, one by one, over three sleepless weeks, and found that if she set them to the right intervals the noise canceled itself out. The station has been listening to her since.",
 		"She thinks of a crew as a chord: separate notes that sound right only when they hit together. When she broadcasts, people stop talking over each other and start moving like one ship. Chorus sings the frequencies she tunes, and the two of them run Halcyon's signal room in shifts. The rest of the station has quietly started turning its receivers up whenever she is on.",
 	]),
 "capcom": dict(

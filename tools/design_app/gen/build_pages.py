@@ -94,6 +94,19 @@ def fill_voyager_art(card):
             ability["icon"] = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1")
 
 
+def refresh_item_voyagers(items, voyagers):
+    """Tag recommended items with the Voyager names from this channel's build paths."""
+    if any("bl" not in row for row in voyagers.values()):
+        return  # Older dumps omit build paths. Keep their snapshot tags.
+    names = {}
+    for row in voyagers.values():
+        for build in row["bl"]:
+            for _, ident, *_ in build["items"]:
+                names.setdefault(ident, set()).add(row["n"])
+    for item in items:
+        item["voy"] = sorted(names.get(item["id"], ()))
+
+
 def refresh_codex(path, group, dev, live):
     source = path.read_text(encoding="utf-8")
     marker = '<script id="data" type="application/json">'
@@ -129,6 +142,7 @@ def refresh_codex(path, group, dev, live):
                     card["st"].append([value, label, colors.get(label, "u")])
         page["dev"] = dev["commit"]
         if group == "items":
+            refresh_item_voyagers(cards, dev["voyagers"])
             page["dev_count"] = len(rows)
             by_id = {card["id"]: card for card in cards}
             for card in cards:
@@ -158,15 +172,19 @@ def refresh_codex(path, group, dev, live):
 
 
 def refresh_build_creator(path, dev):
-    """Add Voyagers that are on DEV but missing from the committed Build Creator snapshot."""
+    """Refresh Voyager labels and add new Voyagers from DEV."""
     source = path.read_text(encoding="utf-8")
     marker = '<script id="data" type="application/json">'
     start = source.index(marker) + len(marker)
     end = source.index("</script>", start)
     page = json.loads(source[start:end])
-    have = {card["id"] for card in page["voy"]}
+    refresh_item_voyagers(page["items"], dev["voyagers"])
+    have = {card["id"]: card for card in page["voy"]}
     for ident, row in sorted(dev["voyagers"].items()):
-        if ident in have or "b" not in row:
+        if ident in have:
+            have[ident]["n"] = row["n"]
+            continue
+        if "b" not in row:
             continue
         card = dict(id=ident, n=row["n"], cls=row["cls"], title=row["title"], prof=row["prof"],
                     por="", pas=dict(row["pas"]) if row["pas"] else None,

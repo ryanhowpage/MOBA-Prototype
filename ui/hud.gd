@@ -558,7 +558,7 @@ func _place_feed() -> void:
 	var half_width := minf(FEED_WIDTH / 2.0, maxf(1.0, screen.x / 2.0 - 16.0))
 	var half_height := FEED_HEIGHT / 2.0
 	var center_y := screen.y * FEED_CENTER_Y
-	if _help != null:
+	if _help_scroll != null and _help_scroll.visible:
 		var room := _help_scroll.get_rect().position.x - 8.0 - screen.x / 2.0
 		if room < half_width:
 			if room >= FEED_MIN_WIDTH / 2.0:
@@ -601,7 +601,18 @@ func _place_feed() -> void:
 		bottom = banner_y - 4.0
 		top = maxf(top_limit, bottom - FEED_HEIGHT)
 		_anchor(_bond_banner, 0, 0, 0, 0, center_x - half_width, banner_y, center_x + half_width, banner_y + 26)
-	if _help != null:
+	elif _respawn != null and _respawn.visible:
+		var countdown := _respawn.get_rect()
+		if Rect2(center_x - half_width, top, 2.0 * half_width, bottom - top).intersects(countdown):
+			var above := countdown.position.y - 6.0
+			var below := countdown.end.y + 6.0
+			if above - top_limit >= minf(FEED_HEIGHT, limit - below):
+				bottom = above
+				top = maxf(top_limit, bottom - FEED_HEIGHT)
+			else:
+				top = below
+				bottom = maxf(top + 1.0, minf(limit, top + FEED_HEIGHT))
+	if _help_scroll != null and _help_scroll.visible:
 		var help_bottom := top - 8.0
 		if _help_scroll.get_rect().position.x >= center_x + half_width + 8.0:
 			help_bottom = screen.y
