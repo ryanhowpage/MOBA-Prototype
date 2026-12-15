@@ -840,6 +840,7 @@ func apply_filters() -> void:
 	var tabbed := class_tab != "all" or stat_tab != "all"
 	_rec_box.visible = not on and not tabbed
 	_no_match.visible = (on or tabbed) and shown == 0
+	_no_match.text = "No items match. Clear the search or a filter." if on else "No items for this class with this stat. Pick another tab."
 	_clear.disabled = not on
 	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or tabbed else ""
 
