@@ -38,6 +38,15 @@ func combat(c, other) -> void:
 	if is_instance_valid(other) and other.is_champion and c.team != other.team:
 		combat_at = Game.match_time
 
+## While riding Jarvis, each hit on an enemy unit refills the ride to full.
+func hit_landed(c, target) -> void:
+	if c.shark_form != "jarvis" or not c.alive or float(c.data.passive.shark_rules.get("hit_refresh", 0)) <= 0.0:
+		return
+	if not is_instance_valid(target) or target.team == c.team or not target.is_proc_target(true):
+		return
+	ride_left = c.passive_value("duration")
+	bar = 100.0
+
 func gain(c, source: String) -> void:
 	gain_amount(c, float(c.data.passive.shark_rules[source]))
 

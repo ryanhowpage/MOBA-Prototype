@@ -4072,6 +4072,7 @@ func _spellblade_hit(target) -> void:
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if shark != null and amount > 0.0:
 		shark.combat(self, target)
+		shark.hit_landed(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
