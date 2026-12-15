@@ -35,6 +35,7 @@ func _ready() -> void:
 	for k in c.ability_order:
 		c.ranks[k] = 1
 		c._refresh_ability(k)
+	test_pickup_interruptions()
 	test_trench()
 	test_pad()
 	test_ignition()
@@ -43,6 +44,27 @@ func _ready() -> void:
 	test_barrier_and_expiry()
 	print("Launchpad smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
+
+func test_pickup_interruptions() -> void:
+	var other := voyager("launchpad", c.team)
+	other.launchpad.cast(other, other.abilities.R, Vector3.RIGHT * 5, Vector3.RIGHT)
+	var own_countdown := other.launchpad.countdown
+	LaunchpadKit.launch(c, other, Vector3.RIGHT * 4, c.abilities.W)
+	check(other.pad_flight.is_empty() and other.launchpad.countdown == own_countdown and not own_countdown.is_queued_for_deletion(), "an allied pad preserves another Launchpad's countdown")
+	other.launchpad.cancel_countdown()
+	other.free()
+	var quasar := voyager("quasar", c.team)
+	quasar.beam_channel_left = 1.0
+	LaunchpadKit.launch(c, quasar, Vector3.RIGHT * 4, c.abilities.W)
+	check(not quasar.pad_flight.is_empty() and quasar.beam_channel_left == 0.0, "pad pickup ends a beam channel")
+	quasar.free()
+	var lagrange := voyager("lagrange", c.team)
+	lagrange.orbit_windup = 1.0
+	lagrange.orbit_ability = lagrange.abilities.R
+	lagrange.cooldowns.R = 50.0
+	LaunchpadKit.launch(c, lagrange, Vector3.RIGHT * 4, c.abilities.R)
+	check(not lagrange.pad_flight.is_empty() and lagrange.orbit_windup == 0.0 and is_equal_approx(lagrange.cooldowns.R, 50.0 * (1.0 - lagrange.abilities.R.windup_refund)), "group launch interrupts orbit windup with its usual refund")
+	lagrange.free()
 
 func test_trench() -> void:
 	var a: AbilityData = c.abilities.Q
