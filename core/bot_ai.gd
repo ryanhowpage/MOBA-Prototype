@@ -263,9 +263,11 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
-	if champ.gemini != null and _gemini_decision(hp_ratio):
+	if champ.gemini != null and _gemini_escape(hp_ratio):
 		return true
 	if _try_disengage(hp_ratio):
+		return true
+	if champ.gemini != null and _gemini_decision(hp_ratio):
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -364,10 +366,15 @@ func _minion_aggro_risk() -> bool:
 	return false
 
 
+## Low on health with the Far half out: blink back to it (runs before disengaging).
+func _gemini_escape(hp_ratio: float) -> bool:
+	var kit: GeminiKit = champ.gemini
+	return is_instance_valid(kit.half) and hp_ratio < 0.25 and champ.cast("R", kit.half.global_position)
+
+
+## Fighting decisions; runs after _try_disengage, so it never lunges while retreating.
 func _gemini_decision(hp_ratio: float) -> bool:
 	var kit: GeminiKit = champ.gemini
-	if is_instance_valid(kit.half) and hp_ratio < 0.25 and champ.cast("R", kit.half.global_position):
-		return true
 	var nearest = null
 	var dist := INF
 	for foe in Game.enemies_of(champ.team):

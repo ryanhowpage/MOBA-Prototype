@@ -3776,7 +3776,8 @@ func shield_gain_mult() -> float:
 func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: bool, crit: bool) -> void:
 	if hawser != null:
 		dmg = hawser.attack(self, t, dmg)
-	if gemini != null and t.is_proc_target(true):
+	if gemini != null and t.is_proc_target(true) and not t.is_ward:
+		# Towers and cores take Co-Pilot and Handoff; a ward loses 1 health per hit, so a second hit would double up.
 		gemini_attack = gemini.prepare(self, dmg)
 		dmg = gemini_attack.damage
 	super._deliver_attack(t, dmg, instant, echoes, empowered, crit)

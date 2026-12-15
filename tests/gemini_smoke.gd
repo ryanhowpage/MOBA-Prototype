@@ -193,5 +193,27 @@ func _ready() -> void:
 	c.die(target)
 	c._respawn()
 	check(c.alive and not c.gemini.far and c.attack_range == 1.5 and c.gemini.attacks == 0, "respawn restores Near and clears the passive counter")
+	# Review fixes (Neon, 12/15).
+	check(c.abilities.Q.is_mobility() and c.abilities.R.recast_moves_caster(), "Near Q lunge and the rejoin recast count as movement")
+	var base_w: AbilityData = c.data.abilities[1]
+	var base_e: AbilityData = c.data.abilities[2]
+	check(AbilityText.effect(base_w).contains("70 / 100 / 130 / 160"), "Rendezvous tooltip lists the shield at every rank")
+	check(AbilityText.effect(base_e).contains("30 / 40 / 50 / 60"), "Crossover tooltip lists the Handoff bonus at every rank")
+	c.position = Vector3.ZERO
+	c.cooldowns.Q = 0.0
+	c.mana = c.max_mana
+	ready_foes()
+	target.position = Vector3.RIGHT * 2
+	var ward := Ward.new()
+	ward.configure(Game.TEAM_RED, target, Shop.get_item("scout_ward"))
+	add_child(ward)
+	ward.position = Vector3.RIGHT * 1.0
+	var ward_hp := ward.hp
+	hp = target.hp
+	check(c.cast("Q", Vector3.RIGHT * 8), "Near Q starts beside a ward")
+	c._tick_dash(1.0)
+	check(target.hp < hp and ward.hp == ward_hp, "Near Q passes a ward without hitting it")
+	swap()
+	check(c.abilities.W.is_mobility() and not c.abilities.Q.is_mobility(), "Far W hop counts as movement; Far Q does not")
 	print("%d Gemini failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)

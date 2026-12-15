@@ -53,6 +53,8 @@ func cast(c, a: AbilityData, dir: Vector3) -> void:
 func _line_hit(c, a: AbilityData, start: Vector3) -> void:
 	var end: Vector3 = c.global_position
 	for u in Game.enemies_of(c.team):
+		if not u.is_proc_target():
+			continue # Towers, cores, wards and shelter shells are not lunged through.
 		var nearest := start
 		if not start.is_equal_approx(end):
 			nearest = Geometry3D.get_closest_point_to_segment(u.global_position, start, end)
@@ -102,7 +104,7 @@ static func landed(c, t, attack: Dictionary) -> void:
 		else:
 			heal_share += e.gemini_heal_missing
 			for u in Game.enemies_of(c.team):
-				if u != t and Game.flat_dist(t.global_position, u.global_position) <= e.radius:
+				if u != t and u.is_proc_target() and Game.flat_dist(t.global_position, u.global_position) <= e.radius:
 					u.take_damage(attack.damage, c, Unit.DMG_KINETIC)
 		Game.emit_fx("passive", c, t.global_position, {"effect": "handoff", "target": t, "n": int(attack.far)})
 	if heal_share > 0.0 and c.alive:

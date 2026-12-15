@@ -1284,7 +1284,8 @@ func damaging_kind() -> bool:
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
 	return kind in ["drawbar", "runaway_train", "stow", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "jump_ship", "all_hands", "blowhole"] \
-		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
+		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0) \
+		or (kind == "splitter" and not strict_shot_range) or (kind == "rendezvous" and self_shield <= 0.0)  # Gemini Near Q lunge, Far W hop
 
 
 ## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
@@ -1292,7 +1293,7 @@ func is_mobility() -> bool:
 ## (Stow's recast is handled in StowawayKit.recast: grounded, it can only
 ## leave the minion in place, never hop.)
 func recast_moves_caster() -> bool:
-	return kind in ["engage_dash", "reform", "waypoint", "pet_heel", "breakout"]
+	return kind in ["engage_dash", "reform", "waypoint", "pet_heel", "breakout", "undock"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.

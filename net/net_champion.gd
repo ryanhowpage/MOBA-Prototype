@@ -529,6 +529,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 		net.send_cast(key, target_point, shift_request)
 	if recasting and a.kind == "snag":
 		return true # The server sends the Reel or Yank effect.
+	if recasting and a.kind == "undock":
+		return true # Rejoin: the server sends the blink; R's cooldown keeps running.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
