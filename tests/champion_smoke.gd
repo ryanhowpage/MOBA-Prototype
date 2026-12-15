@@ -469,10 +469,12 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		var hammer_hp: float = enemy.hp
 		p.sapper.attack(p, enemy)
 		_check(enemy.hp < hammer_hp and p.sapper.hammer_left == 0, label + ": empowered hit consumes the window")
+		return
 	if pd.effect == "clear_the_pad":
 		LaunchpadKit.launch(p, p, p.global_position + Vector3.RIGHT, p.base_abilities.E.at_rank(1))
 		LaunchpadKit.tick_flight(p, 0.5)
 		_check(p.damage_cut > 0 and p.pad_passive == pd, label + ": landing grants protection and next-attack slow")
+		return
 	if pd.effect == "gravity_assist":
 		p.flyby.last_pos = p.global_position
 		p.flyby.dash_assisted = false
