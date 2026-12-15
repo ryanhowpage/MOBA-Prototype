@@ -1711,11 +1711,15 @@ func ward_landing(p: Vector3, it: ItemData) -> Vector3:
 	# Like League, a ward aimed into or over a wall may land on either side:
 	# the nearest open edge, or the far side along the aim line (up to
 	# WARD_WALL_REACH past place_range), whichever is closer to the click.
-	var near := Game.push_out_of_rocks(dest, WARD_RADIUS)
-	var far = _ward_far_side(here, dest, reach + WARD_WALL_REACH)
-	if far is Vector3 and Game.flat_dist(far, aim) < Game.flat_dist(near, aim):
-		return far
-	return near
+	# Candidates, all within place_range + WARD_WALL_REACH: the caster's
+	# side, the nearest open edge (if not too far: deep in a wide block it
+	# can be the far edge, well out of range), and the far side.
+	var best := Game.push_out_of_rocks(dest, WARD_RADIUS, here)
+	var cap := reach + WARD_WALL_REACH
+	for c in [Game.push_out_of_rocks(dest, WARD_RADIUS), _ward_far_side(here, dest, cap)]:
+		if c is Vector3 and Game.flat_dist(here, c) <= cap + 0.01 and Game.flat_dist(c, aim) < Game.flat_dist(best, aim):
+			best = c
+	return best
 
 
 ## The first open spot past whatever wall or rock holds `dest`, walking on

@@ -143,6 +143,33 @@ func _run() -> void:
 			break
 	_check(tested_block, "found a jungle block edge to ward over")
 
+	# 2c. Deep in a wide block, the nearest open edge can be its far side,
+	# well out of range: a ward never lands past place_range + the wall
+	# allowance. Sweep casters around every block, aiming into it.
+	var cap := reach + Champion.WARD_WALL_REACH + 0.05
+	var worst := 0.0
+	var tries := 0
+	for poly in Game.walls.blocks:
+		var box := Rect2(poly[0], Vector2.ZERO)
+		for v in poly:
+			box = box.expand(v)
+		var c := box.get_center()
+		for k in 16:
+			var dir := Vector2.RIGHT.rotated(k * TAU / 16.0)
+			var cast_pt: Vector2 = c + dir * (box.size.length() * 0.5 + 1.0)
+			if not Game.spot_clear(_v3(cast_pt), 0.4):
+				continue
+			for aim_d in [reach - 0.5, reach, reach + 3.0]:
+				_put(me, _v3(cast_pt))
+				var land := me.ward_landing(_v3(cast_pt - dir * aim_d), ward_item)
+				worst = maxf(worst, Game.flat_dist(land, _v3(cast_pt)))
+				tries += 1
+	_check(tries > 50 and worst <= cap, "aiming into wide blocks never lands past place_range + the allowance (worst %.2f m of %.2f, %d tries)" % [worst, cap, tries])
+	_put(me, Vector3(-42.40041, 0, -34.56141))
+	if Game.spot_clear(me.global_position, 0.3):
+		var land := me.ward_landing(Vector3(-44.69651, 0, -29.01814), ward_item)
+		_check(Game.flat_dist(land, me.global_position) <= cap, "Neon's thick-block case stays in range (%.2f m)" % Game.flat_dist(land, me.global_position))
+
 	# 4. Open ground.
 	var open := me.global_position
 	for k in 40:
