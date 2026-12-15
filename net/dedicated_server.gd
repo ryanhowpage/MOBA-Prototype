@@ -281,9 +281,10 @@ signal disconnected
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
 ## 121: match loading screen progress (DEV).
+## 124: Homing Beacon crate follow fields (DEV).
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
-## 122: Stowaway/Torque/Klaxon state and effect events.
-const PROTOCOL_VERSION := 122
+## 125: Stowaway/Torque/Klaxon state and effect events.
+const PROTOCOL_VERSION := 125
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
