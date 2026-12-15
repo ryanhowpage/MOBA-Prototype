@@ -835,6 +835,8 @@ func _tick_burn(delta: float) -> void:
 
 
 func _modified_damage(amount: float, src) -> float:
+	if has_meta("cracked_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "cracked"):
+		amount *= 1.0 + float(get_meta("cracked_pct")) / 100.0
 	if has_meta("one_sky_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "one_sky"):
 		amount *= 1.0 + float(get_meta("one_sky_pct")) / 100.0
 	if AirlockKit.belongs(src) and is_champion and src.team != team:
@@ -1116,6 +1118,8 @@ func apply_taunt(src, duration: float) -> void:
 	taunt_time = maxf(taunt_time, cc_duration(duration))
 	cancel_attack()
 	mark_cc(src, taunt_time, true)
+	if KlaxonKit.owns(src):
+		LoreBondsV.taunted(src, self)
 
 
 func is_taunted() -> bool:

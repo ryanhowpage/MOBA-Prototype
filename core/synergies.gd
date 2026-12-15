@@ -22,7 +22,7 @@ signal crossfire(bond, target)
 signal takedown(victim, killer, assisters)
 
 # The roster faction field predates the Codex. These are the members of its squad.
-const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac"]
+const STAR_COMMAND := ["Astronaut", "Capcom", "Q.U.I.N.N.", "Summit", "Bivouac", "Gemini", "Launchpad"]
 
 static func faction_of(d: ChampionData) -> String:
 	if d.display_name in STAR_COMMAND:
@@ -71,6 +71,7 @@ func _ready() -> void:
 	add_child(LoreBondsB.new())
 	add_child(preload("res://core/lore_bonds_a.gd").new())
 	add_child(LoreBondsC.new())
+	add_child(LoreBondsV.new())
 	rebuild()
 
 
@@ -227,7 +228,9 @@ func combo_ready_on(caster, target) -> bool:
 		return false
 	for bond in bonds:
 		var s: SynergyData = bond.data
-		if s.trigger == "crew" and Game.match_time < bond.ready_at:
+		# These bonds start cooldown on the follow-up. Other setup bonds
+		# start it when armed and keep their marks available to the partner.
+		if (s.trigger == "crew" or s.bond_id == "cold_open") and Game.match_time < bond.ready_at:
 			continue
 		if s.trigger in ["setup", "callout", "crew"] and caster in [bond.a, bond.b]:
 			if has_mark(target, s.bond_id + ":" + str(caster.get_instance_id())):
@@ -249,7 +252,7 @@ func on_ability_hit(caster, target, ability: AbilityData = null) -> void:
 	ability_hit.emit(caster, target, ability)
 	for bond in bonds:
 		var s: SynergyData = bond.data
-		if s.trigger != "combo" or bond.b != caster:
+		if s.trigger != "combo" or bond.b != caster or Game.match_time < bond.ready_at:
 			continue
 		if s.combo_ability_kind != "" and (ability == null or ability.kind != s.combo_ability_kind):
 			continue
@@ -295,7 +298,7 @@ func on_damage_dealt(src, target, amount: float) -> void:
 	for b in bonds_of(src):
 		var s: SynergyData = b.data
 		# Ability-specific Crossfires use ability_hit in the kit lane.
-		if s.bond_id not in ["same_shift", "kill_count", "even_light", "two_hunters"]:
+		if s.bond_id not in ["same_shift", "kill_count", "even_light", "two_hunters", "blast_and_bore"]:
 			continue
 		if not target.is_champion and s.bond_id != "same_shift":
 			continue

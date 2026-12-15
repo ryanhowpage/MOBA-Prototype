@@ -3,7 +3,7 @@ extends Node
 const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
 	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
 	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
-	"found_her", "through_the_storm", "deep_bore", "doors_shut", "everyone_out", "nobody_saw_her"]
+	"found_her", "through_the_storm", "deep_bore", "doors_shut", "everyone_out", "nobody_saw_her", "blast_and_bore", "cold_open"]
 
 var failed := 0
 var events := []
@@ -67,6 +67,10 @@ func run_case(id: String) -> bool:
 	var pair := syn.find_bond(a, id)
 	check(not pair.is_empty(), id + " forms")
 	match id:
+		"blast_and_bore":
+			_blast_and_bore(pair)
+		"cold_open":
+			_cold_open(pair)
 		"everyone_out":
 			a.cooldowns.E = 10.0
 			b.position.x = p.range_m + 1
@@ -108,6 +112,7 @@ func run_case(id: String) -> bool:
 			enemy.cc_immune_time = 0.0
 			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
 			check(pair.fires == 1, "successful Core Drill arms the swing")
+			check(syn.combo_ready_on(b, enemy), "bots see the armed Deep Bore target during its setup cooldown")
 			b.spin = 24.0
 			var damage := AbilityRunner.scaled_damage(b, b.abilities.Q) + b.spin
 			var extra := unit(enemy.data, 1)
@@ -319,3 +324,82 @@ func run_case(id: String) -> bool:
 	Game.world.free()
 	Game.reset()
 	return failed == before
+
+
+func _blast_and_bore(pair: Dictionary) -> void:
+	var p: Dictionary = pair.data.params
+	var minion := Minion.new()
+	minion.configure("melee", enemy.team)
+	Game.world.add_child(minion)
+	minion.take_damage(1, b, Unit.DMG_TRUE)
+	minion.take_damage(1, a, Unit.DMG_TRUE)
+	check(pair.fires == 0, "Blast and Bore only cracks Voyagers")
+	var other := unit(load("res://data/glass.tres"), enemy.team)
+	enemy.take_damage(1, a, Unit.DMG_TRUE)
+	other.take_damage(1, b, Unit.DMG_TRUE)
+	check(pair.fires == 0, "Blast and Bore requires the same enemy")
+	Game.match_time += p.window_s + 0.01
+	enemy.take_damage(1, b, Unit.DMG_TRUE)
+	enemy.take_damage(1, b, Unit.DMG_TRUE)
+	check(pair.fires == 0, "one partner and expired hits cannot crack an enemy")
+	enemy.take_damage(1, a, Unit.DMG_TRUE)
+	var before := enemy.hp
+	var preview := enemy.preview_damage(100, b, Unit.DMG_TRUE)
+	enemy.take_damage(100, b, Unit.DMG_TRUE)
+	check(pair.fires == 1 and is_equal_approx(preview, 108) and is_equal_approx(before - enemy.hp, preview), "Cracked amplifies preview and actual damage")
+	Game.match_time += p.duration_s
+	check(is_equal_approx(enemy.preview_damage(100, b, Unit.DMG_TRUE), 100), "Cracked ends after three seconds")
+	enemy.take_damage(1, a, Unit.DMG_TRUE)
+	enemy.take_damage(1, b, Unit.DMG_TRUE)
+	check(pair.fires == 1, "Blast and Bore respects its cooldown")
+	Game.match_time += p.cooldown_s - p.duration_s
+	enemy.take_damage(1, a, Unit.DMG_TRUE)
+	enemy.take_damage(1, b, Unit.DMG_TRUE)
+	check(pair.fires == 2, "Blast and Bore works in either order")
+
+
+func _cold_open(pair: Dictionary) -> void:
+	var other := unit(load("res://data/glass.tres"), enemy.team)
+	other.position = enemy.position + Vector3.BACK * 2.5
+	enemy.hp = 3000.0
+	enemy.max_hp = 3000.0
+	var q: AbilityData = b.abilities.Q
+	var before := enemy.hp
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	var base := before - enemy.hp
+	check(base > 0 and not AirlockKit.cut_off(b, enemy) and enemy.slow_time == 0, "grouped target receives an ordinary Pressure Cut")
+	KlaxonKit.taunt(a, other, 1.0)
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 0, "Pressure Cut must hit the taunted target")
+	enemy.cc_immune_time = 1.0
+	KlaxonKit.taunt(a, enemy, 1.0)
+	enemy.cc_immune_time = 0.0
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 0, "rejected taunts do not arm Cold Open")
+	KlaxonKit.taunt(a, enemy, 1.0)
+	Game.match_time += pair.data.params.window_s
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 0, "Cold Open expires after its setup window")
+	KlaxonKit.taunt(a, other, 1.0)
+	KlaxonKit.taunt(a, enemy, 1.0)
+	before = enemy.hp
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	var taunted_damage := base * (1.0 + a.data.passive.amount) # Klaxon also grants Drawn Fire.
+	var expected := taunted_damage * (1.0 + float(pair.data.params.bonus_damage_pct) / 100.0) * (1.0 + b.data.passive.amount)
+	check(pair.fires == 1 and is_equal_approx(before - enemy.hp, expected) and enemy.slow_time > 0, "Cold Open applies bonus damage, Cut Off and its slow")
+	check(not AirlockKit.cut_off(b, enemy), "the forced isolation only applies to that Pressure Cut")
+	check(not syn.combo_ready_on(b, other), "a second marked target is unavailable while the bond cools down")
+	before = enemy.hp
+	KlaxonKit.taunt(a, enemy, 1.0)
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 1 and is_equal_approx(before - enemy.hp, taunted_damage), "Cold Open cannot fire during cooldown")
+	Game.match_time = pair.ready_at - 1.0
+	KlaxonKit.taunt(a, enemy, 1.0)
+	check(not syn.combo_ready_on(b, enemy), "a late-cooldown taunt cannot prime the next combo")
+	Game.match_time = pair.ready_at
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 1, "cooldown expiry cannot revive a rejected setup")
+	KlaxonKit.taunt(a, enemy, 1.0)
+	check(syn.combo_ready_on(b, enemy), "a fresh taunt arms the combo after cooldown")
+	AirlockKit.cast(b, q, enemy.position, Vector3.RIGHT)
+	check(pair.fires == 2, "fresh setup fires after cooldown")
