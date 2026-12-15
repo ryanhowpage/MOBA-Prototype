@@ -41,3 +41,4 @@ All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher 
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked Voyager (`net_champion.gd`) |
 
 Voyager Test also includes Sapper, The Demolitionist, a Drifter Fighter who plants timed charges.
+Voyager Test also includes Flyby, The Gravity Assist, a Halcyon Engage/Fighter who kicks enemies toward her team.

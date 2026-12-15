@@ -398,6 +398,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No enemy Voyager in range"
 	if a.kind == "controlled_demolition" and SapperKit.pick(caster, point) == null:
 		return "No enemy Voyager or structure in range"
+	if a.kind in ["close_pass", "escape_velocity"] and FlybyKit.pick(caster, a, point) == null:
+		return "No enemy in range"
 	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
 		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
@@ -458,6 +460,8 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		return false
 	if a.kind == "undock":
 		return caster.gemini.rejoin(caster)
+	if a.kind == "escape_velocity":
+		return caster.flyby.recast(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -780,6 +784,7 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 		Relics.on_ally_spell(caster)
 	var origin: Vector3 = caster.global_position
 	var dir := cast_direction(caster, point)
+	var facing := Vector3(sin(caster.rotation.y), 0, cos(caster.rotation.y)) if a.kind == "escape_velocity" else dir
 	caster.face_point(origin + dir)
 
 	match a.kind:
@@ -795,6 +800,8 @@ static func _execute(caster, a: AbilityData, point: Vector3) -> void:
 			AirlockKit.cast(caster, a, point, dir)
 		"flame_trench", "pad_down", "ignition", "go_for_launch":
 			caster.launchpad.cast(caster, a, point, dir)
+		"close_pass", "delta_v", "retroburn", "escape_velocity":
+			caster.flyby.cast(caster, a, point, dir, facing)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
 			caster.coupler.cast(caster, a, point, dir)
 		"crackline", "steam_mantle", "blowhole", "cryovolcano":

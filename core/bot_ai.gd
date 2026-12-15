@@ -281,6 +281,8 @@ func _think_common() -> bool:
 		return true
 	if champ.gemini != null and _gemini_escape(hp_ratio):
 		return true
+	if champ.flyby != null and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
+		return true
 	if _try_disengage(hp_ratio):
 		return true
 	if champ.gemini != null and _gemini_decision(hp_ratio):
@@ -291,6 +293,8 @@ func _think_common() -> bool:
 	if _enemy_valid() and not LaunchpadZone.active.is_empty() and _use_allied_pad():
 		return true
 	if champ.launchpad != null and _enemy_valid() and _launchpad_decision():
+		return true
+	if champ.flyby != null and _enemy_valid() and _flyby_decision():
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -510,6 +514,38 @@ func _launchpad_decision() -> bool:
 				if champ.cast("W", pad_pos):
 					return true
 	return Game.flat_dist(champ.global_position, target_pos) <= champ.abilities.Q.cast_range and champ.cast("Q", target_pos)
+
+
+
+
+func _flyby_decision() -> bool:
+	var point: Vector3 = enemy.global_position
+	var origin: Vector3 = champ.global_position
+	var dist := Game.flat_dist(origin, point)
+	if Game.match_time - champ.flyby.last_kick_at < 1.0 and champ.cast("E", point):
+		return true
+	if champ.flyby.second_until > Game.match_time and champ.cast("R", point):
+		return true
+	if enemy.is_champion and champ.can_cast("R") and dist <= champ.abilities.R.cast_range:
+		var home: Vector3 = champ.spawn_point
+		var ally = _ally_near(10)
+		if is_instance_valid(ally):
+			home = ally.global_position
+		var line := origin.direction_to(point)
+		var wanted: Vector3 = point + line * champ.abilities.R.flyby_kick_distance
+		var wall := Game.flat_dist(HawserKit.clear_destination(enemy, wanted), wanted) > 0.1
+		if line.dot(point.direction_to(home)) > 0.45 or wall:
+			return champ.cast("R", point)
+		if _is_carry(enemy):
+			if champ.cast("Q", point) or champ.cast("W", point):
+				return true
+			champ.order_move(Game.clamp_near(origin, point + home.direction_to(point) * 2))
+			return true
+	if enemy.is_champion and not champ.in_attack_range(enemy) and champ.cast("W", point):
+		return true
+	if dist <= champ.abilities.Q.cast_range and (enemy.is_champion or enemy is Minion or enemy.is_monster):
+		return champ.cast("Q", point)
+	return false
 
 
 func _coupler_decision() -> bool:

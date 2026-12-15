@@ -1126,3 +1126,12 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 | Fighter | Drifter | Drifter salvage yards | None yet |
 
 Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home. He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back.
+## Flyby, The Gravity Assist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage / Fighter | Halcyon | Halcyon deep-space survey fleet | None yet |
+
+**In-game lore:** Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.
+
+On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go.

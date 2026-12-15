@@ -297,7 +297,9 @@ extends Resource
 @export var second_shot_share := 0.5
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
+@export var flyby_kin_ratio := 0.0
 @export var sapper_kin_ratio := 0.0
+@export var flyby_attack_window := 0.0
 @export var sapper_structure_mult := 1.0
 @export var heal_share := 0.0
 ## Multiplier for bonus-damage healing from lane minions.

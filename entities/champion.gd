@@ -317,6 +317,7 @@ var pad_model_lift := 0.0
 var pad_passive: PassiveData
 var pad_attack_until := 0.0
 var pad_released: PassiveData
+var flyby: FlybyKit
 var coupler: CouplerKit
 var geyser: GeyserKit
 var hawser: HawserKit
@@ -591,6 +592,7 @@ func apply_data(d: ChampionData, t: int) -> void:
 	bar_height_offset = 2.7
 	sapper = SapperKit.new() if d.passive != null and d.passive.effect == "breaching_hammer" else null
 	launchpad = LaunchpadKit.new() if d.passive != null and d.passive.effect == "clear_the_pad" else null
+	flyby = FlybyKit.new() if d.passive != null and d.passive.effect == "gravity_assist" else null
 	coupler = CouplerKit.new() if d.passive != null and d.passive.effect == "slack" else null
 	geyser = GeyserKit.new() if d.passive != null and d.passive.effect == "thin_crust" else null
 	hawser = HawserKit.new() if d.passive != null and d.passive.effect == "tip_weight" else null
@@ -1259,6 +1261,8 @@ func _simulate(delta: float) -> void:
 		return
 	if sapper != null and not puppet:
 		sapper.tick(self, delta)
+	if flyby != null and not puppet:
+		flyby.tick(self, delta)
 	if coupler != null:
 		coupler.tick(self, delta)
 	if geyser != null and not puppet:
@@ -3929,6 +3933,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
 	_last_hit_crit = false
+	if flyby != null and amount > 0:
+		flyby.attack(self, target)
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null
