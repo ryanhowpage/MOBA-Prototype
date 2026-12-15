@@ -12,8 +12,9 @@ extends ChampionModel
 ## E Fin Hop is a tucked forward flip; R Blood Trail is a long wind-up and a
 ## full-body throw. Death: he falls to one knee and the visor teeth go dark.
 ##
-## Riding (Jarvis): a 3.5 m chrome robo-shark skimming half a meter off the
-## ground on a blue gravity wake, a phase-drill nose cone, red plasma teeth, a
+## Riding (Jarvis): a 3.5 m dark gunmetal war-machine shark (faceted armor
+## segments, steel collars, bolted spine plates, thruster pods, hydraulic jaw)
+## skimming half a meter off the ground on a blue gravity wake, a phase-drill nose cone, red plasma teeth, a
 ## red sensor bar for eyes and a dorsal fin with its tip snapped off. Sharkbite
 ## rides standing, surfer-style, one hand on the fin grip, the javelin slung on
 ## his back. Idle: a slow bob, the tail swaying. Move: a swimming glide, the
@@ -31,6 +32,8 @@ extends ChampionModel
 
 const TEAL := Color(0.06, 0.37, 0.45)
 const CHROME := Color(0.52, 0.6, 0.64)
+const GUNMETAL := Color(0.2, 0.22, 0.25)  ## Jarvis armor.
+const STEEL := Color(0.5, 0.54, 0.58)  ## Jarvis collars, pistons, bolts.
 const BLOOD := Color(1.0, 0.21, 0.29)
 const WAKE := Color(0.35, 0.7, 1.0)
 ## Seconds Jarvis takes to breach up or sink away.
@@ -168,59 +171,117 @@ func _make_javelin(root: Node3D) -> void:
 func _build_jarvis() -> void:
 	_shark = pivot(Vector3(0, HOVER, 0))
 	_body = pivot(Vector3(0, 0.45, 0), _shark)
-	var dark := DarkRelay.hull_mat(CHROME.darkened(0.45))
-	var belly := DarkRelay.hull_mat(Color(0.75, 0.8, 0.82))
-	# Hull: a long chrome spindle, pale belly, team band along the flank.
-	part(sphere(0.5, 18), _chrome, Vector3(0, 0, 0.1), Vector3.ZERO, Vector3(1.0, 0.95, 3.1), _body)
-	part(sphere(0.46, 14), belly, Vector3(0, -0.16, 0.2), Vector3.ZERO, Vector3(0.95, 0.6, 2.7), _body)
+	# Jarvis is a war machine, not a fish: dark gunmetal armor in faceted
+	# segments, steel collars between them, bolted spine plates, vents,
+	# thruster pods and a hydraulic jaw.
+	var hull := DarkRelay.hull_mat(GUNMETAL)
+	hull.metallic = 0.5
+	hull.roughness = 0.5
+	DarkRelay.add_rim(hull, team_color, 0.03, 1.4)
+	var steel := DarkRelay.hull_mat(STEEL)
+	steel.metallic = 0.55
+	steel.roughness = 0.35
+	var seam := DarkRelay.hull_mat(Color(0.03, 0.035, 0.04))
+	var belly := DarkRelay.hull_mat(GUNMETAL.lightened(0.12))
+	var dark := DarkRelay.hull_mat(GUNMETAL.darkened(0.35))
+	var vent := DarkRelay.glow_mat(Color(0.3, 0.85, 1.0), 1.8)
+	# Faceted 8-sided hull segments from the tail root to the snout base,
+	# slightly flattened, with a steel collar at every joint.
+	var prof := [[-1.35, 0.3], [-0.85, 0.41], [-0.25, 0.5], [0.45, 0.52], [1.0, 0.47], [1.45, 0.38]]
+	for i in prof.size() - 1:
+		var z0: float = prof[i][0]
+		var r0: float = prof[i][1]
+		var z1: float = prof[i + 1][0]
+		var r1: float = prof[i + 1][1]
+		part(cyl(r1, r0, z1 - z0, 8), hull, Vector3(0, 0, (z0 + z1) * 0.5), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _body)
+	for i in range(1, prof.size()):
+		var zc: float = prof[i][0]
+		var rc: float = prof[i][1]
+		part(cyl(rc + 0.025, rc + 0.025, 0.06, 8), steel, Vector3(0, 0, zc), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _body)
+		part(cyl(rc + 0.03, rc + 0.03, 0.012, 8), seam, Vector3(0, 0, zc + 0.035), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _body)
+	# Flat armored keel plate under the belly.
+	part(box(0.5, 0.06, 2.3), belly, Vector3(0, -0.43, 0.1), Vector3.ZERO, Vector3.ONE, _body)
+	for i in 6:
+		part(box(0.52, 0.065, 0.02), seam, Vector3(0, -0.43, -0.9 + 0.4 * i), Vector3.ZERO, Vector3.ONE, _body)
+	# Overlapping spine plates down the back, each with two bolt heads.
+	for i in 7:
+		var z := -0.95 + 0.3 * i
+		var pl := part(box(0.26, 0.05, 0.28), dark, Vector3(0, 0.47 - absf(z - 0.2) * 0.04, z), Vector3(-6, 0, 0), Vector3.ONE, _body)
+		for side in [-1.0, 1.0]:
+			part(sphere(0.018, 6), steel, Vector3(0.09 * side, 0.03, 0.08), Vector3.ZERO, Vector3.ONE, pl)
 	for side in [-1.0, 1.0]:
-		part(box(0.02, 0.07, 1.6), mat_team, Vector3(0.47 * side, 0.05, 0.0), Vector3(0, -3.0 * side, 0), Vector3.ONE, _body)
-		# Gill slits.
-		for i in 3:
-			part(box(0.02, 0.2, 0.025), _visor_mat, Vector3(0.43 * side, -0.02, 0.62 - 0.1 * i), Vector3(0, 0, 10 * side), Vector3.ONE, _body)
-		# Pectoral fins: flat swept triangles angled down and out.
-		var pec := pivot(Vector3(0.42 * side, -0.22, 0.55), _body)
+		part(box(0.02, 0.07, 1.6), mat_team, Vector3(0.49 * side, 0.08, 0.0), Vector3(0, -3.0 * side, 0), Vector3.ONE, _body)
+		# Intake louvers where gills would be.
+		for i in 4:
+			part(box(0.03, 0.18, 0.035), seam, Vector3(0.47 * side, -0.08, 0.72 - 0.09 * i), Vector3(0, 0, 8 * side), Vector3.ONE, _body)
+			part(box(0.02, 0.14, 0.015), vent, Vector3(0.485 * side, -0.08, 0.72 - 0.09 * i), Vector3(0, 0, 8 * side), Vector3.ONE, _body)
+		# Vertical panel seams on the flank.
+		for z in [-0.6, 0.1, 0.95]:
+			part(box(0.01, 0.42, 0.012), seam, Vector3(0.5 * side, -0.02, z), Vector3(0, 0, 4 * side), Vector3.ONE, _body)
+		# Thruster pods low on the rear flank, glowing nozzles aft.
+		var pod := pivot(Vector3(0.42 * side, -0.22, -0.65), _body)
+		part(cyl(0.09, 0.11, 0.45, 8), steel, Vector3.ZERO, Vector3(90, 0, 22.5), Vector3.ONE, pod)
+		part(cyl(0.12, 0.08, 0.1, 8), dark, Vector3(0, 0, -0.26), Vector3(90, 0, 22.5), Vector3.ONE, pod)
+		part(cyl(0.07, 0.07, 0.02, 10), vent, Vector3(0, 0, -0.315), Vector3(90, 0, 0), Vector3.ONE, pod)
+		# Pectoral fins: armored blades on a steel actuator hub.
+		var pec := pivot(Vector3(0.44 * side, -0.24, 0.55), _body)
 		pec.rotation_degrees = Vector3(0, 0, -28 * side)
-		var pm := prism(0.5, 0.6, 0.04)
+		part(cyl(0.07, 0.07, 0.1, 8), steel, Vector3.ZERO, Vector3(0, 0, 90), Vector3.ONE, pec)
+		var pm := prism(0.5, 0.6, 0.05)
 		pm.left_to_right = 0.0 if side > 0.0 else 1.0
-		part(pm, dark, Vector3(0.2 * side, 0, -0.15), Vector3(-90, 0, 0), Vector3.ONE, pec)
+		part(pm, dark, Vector3(0.22 * side, 0, -0.15), Vector3(-90, 0, 0), Vector3.ONE, pec)
+		part(box(0.42, 0.02, 0.03), vent, Vector3(0.24 * side, 0.03, 0.12), Vector3(0, 0, 0), Vector3.ONE, pec)
 		# Hull number plate (J-4) as a dark stencil block.
-		part(box(0.02, 0.12, 0.24), mat_trim, Vector3(0.49 * side, 0.12, -0.45), Vector3.ZERO, Vector3.ONE, _body)
-	# Pointed snout ending in the phase-drill tip, with two thin glowing
+		part(box(0.02, 0.12, 0.24), seam, Vector3(0.52 * side, 0.15, -0.3), Vector3.ZERO, Vector3.ONE, _body)
+	# Faceted snout cone ending in the phase-drill tip, with two thin glowing
 	# drill rings set into it.
-	part(cyl(0.03, 0.4, 0.75, 14), _chrome, Vector3(0, 0.02, 1.8), Vector3(90, 0, 0), Vector3(1.0, 1.0, 0.7), _body)
-	part(cyl(0.0, 0.07, 0.2, 10), dark, Vector3(0, 0.02, 2.24), Vector3(90, 0, 0), Vector3.ONE, _body)
+	part(cyl(0.03, 0.38, 0.75, 8), hull, Vector3(0, 0.02, 1.8), Vector3(90, 0, 22.5), Vector3(1.0, 1.0, 0.75), _body)
+	part(cyl(0.0, 0.07, 0.2, 8), steel, Vector3(0, 0.02, 2.24), Vector3(90, 0, 0), Vector3.ONE, _body)
 	for i in 2:
-		part(torus(0.15 + 0.09 * i, 0.175 + 0.09 * i, 18), _visor_mat, Vector3(0, 0.02, 2.0 - 0.17 * i), Vector3(90, 0, 0), Vector3(1.0, 1.0, 0.7), _body)
-	# Red sensor bar for eyes.
-	part(box(0.72, 0.05, 0.08), _eye_mat, Vector3(0, 0.17, 1.33), Vector3(-12, 0, 0), Vector3.ONE, _body)
+		part(torus(0.15 + 0.09 * i, 0.175 + 0.09 * i, 8), _visor_mat, Vector3(0, 0.02, 2.0 - 0.17 * i), Vector3(90, 22.5, 0), Vector3(1.0, 1.0, 0.75), _body)
+	# Red sensor bar for eyes in a dark visor slot, with a steel brow.
+	part(box(0.78, 0.09, 0.1), seam, Vector3(0, 0.17, 1.31), Vector3(-12, 0, 0), Vector3.ONE, _body)
+	part(box(0.72, 0.05, 0.08), _eye_mat, Vector3(0, 0.17, 1.335), Vector3(-12, 0, 0), Vector3.ONE, _body)
+	part(box(0.82, 0.04, 0.2), steel, Vector3(0, 0.24, 1.26), Vector3(-14, 0, 0), Vector3.ONE, _body)
 	# Upper teeth (fixed) and the lower jaw (opens on X).
 	for i in 7:
 		var x := -0.24 + 0.08 * i
 		part(prism(0.05, 0.1, 0.03), _blood_mat, Vector3(x, -0.12, 1.42 - absf(x) * 0.5), Vector3(0, 0, 180), Vector3.ONE, _body)
 	_jaw = pivot(Vector3(0, -0.2, 1.0), _body)
 	part(box(0.6, 0.08, 0.6), dark, Vector3(0, -0.02, 0.32), Vector3.ZERO, Vector3.ONE, _jaw)
+	part(box(0.62, 0.02, 0.04), steel, Vector3(0, -0.06, 0.6), Vector3.ZERO, Vector3.ONE, _jaw)
 	for i in 6:
 		var x := -0.2 + 0.08 * i
 		part(prism(0.05, 0.1, 0.03), _blood_mat, Vector3(x, 0.06, 0.5 - absf(x) * 0.5), Vector3.ZERO, Vector3.ONE, _jaw)
-	# Dorsal fin, swept back, with its tip snapped off: a red-lit jagged
-	# break along the top. The grip ring sits at its front edge.
+	# Hydraulic jaw hinge: steel hub and a piston on each side.
+	for side in [-1.0, 1.0]:
+		part(cyl(0.07, 0.07, 0.06, 10), steel, Vector3(0.32 * side, 0.02, 0.0), Vector3(0, 0, 90), Vector3.ONE, _jaw)
+		part(cyl(0.025, 0.025, 0.3, 6), steel, Vector3(0.33 * side, 0.12, -0.1), Vector3(-35, 0, 0), Vector3.ONE, _jaw)
+	# Dorsal fin: an armored blade with a steel leading edge and its tip
+	# snapped off, a red-lit jagged break along the top. The grip ring sits
+	# at its front edge.
 	var dm := prism(0.8, 0.62, 0.07)
 	dm.left_to_right = 0.85
-	part(dm, _chrome, Vector3(0, 0.66, 0.05), Vector3(0, 90, 0), Vector3.ONE, _body)
-	part(box(0.09, 0.05, 0.16), _blood_mat, Vector3(0, 0.96, -0.12), Vector3(-20, 0, 0), Vector3.ONE, _body)
-	part(prism(0.05, 0.07, 0.09), _blood_mat, Vector3(0, 0.99, -0.03), Vector3(0, 90, 0), Vector3.ONE, _body)
-	part(torus(0.05, 0.075, 12), mat_trim, Vector3(0, 0.55, 0.42), Vector3(0, 90, 0), Vector3.ONE, _body)
-	# Tail: a tapered stalk and a tall crescent fin.
+	part(dm, hull, Vector3(0, 0.68, 0.05), Vector3(0, 90, 0), Vector3.ONE, _body)
+	part(box(0.04, 0.5, 0.06), steel, Vector3(0, 0.7, 0.38), Vector3(-33, 0, 0), Vector3.ONE, _body)
+	part(box(0.09, 0.05, 0.16), _blood_mat, Vector3(0, 0.98, -0.12), Vector3(-20, 0, 0), Vector3.ONE, _body)
+	part(prism(0.05, 0.07, 0.09), _blood_mat, Vector3(0, 1.01, -0.03), Vector3(0, 90, 0), Vector3.ONE, _body)
+	part(torus(0.05, 0.075, 8), steel, Vector3(0, 0.57, 0.42), Vector3(0, 90, 0), Vector3.ONE, _body)
+	# Tail: two faceted stalk segments on a steel joint, and a tall crescent
+	# fin of armor plates with a glowing trailing seam.
 	_tail = pivot(Vector3(0, 0.02, -1.35), _body)
-	part(cyl(0.3, 0.12, 0.9, 12), _chrome, Vector3(0, 0, -0.4), Vector3(90, 0, 0), Vector3.ONE, _tail)
+	part(cyl(0.29, 0.2, 0.45, 8), hull, Vector3(0, 0, -0.22), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _tail)
+	part(cyl(0.22, 0.22, 0.06, 8), steel, Vector3(0, 0, -0.46), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _tail)
+	part(cyl(0.19, 0.11, 0.4, 8), hull, Vector3(0, 0, -0.68), Vector3(90, 0, 22.5), Vector3(1, 1, 0.9), _tail)
 	_tail_fin = pivot(Vector3(0, 0, -0.85), _tail)
-	var up := prism(0.5, 0.85, 0.06)
+	part(cyl(0.12, 0.12, 0.12, 8), steel, Vector3.ZERO, Vector3(90, 0, 22.5), Vector3.ONE, _tail_fin)
+	var up := prism(0.5, 0.85, 0.07)
 	up.left_to_right = 0.9
 	part(up, dark, Vector3(0, 0.38, -0.1), Vector3(0, 90, 0), Vector3.ONE, _tail_fin)
-	var lo := prism(0.4, 0.55, 0.06)
+	var lo := prism(0.4, 0.55, 0.07)
 	lo.left_to_right = 0.9
 	part(lo, dark, Vector3(0, -0.26, -0.06), Vector3(180, 90, 0), Vector3.ONE, _tail_fin)
+	part(box(0.03, 0.6, 0.02), vent, Vector3(0, 0.3, -0.3), Vector3(-30, 0, 0), Vector3.ONE, _tail_fin)
 	# Blue gravity wake on the floor under him.
 	_wake = part(torus(0.55, 0.75, 28), _wake_mat, Vector3(0, -HOVER + 0.03, 0.1), Vector3.ZERO, Vector3(1.0, 0.15, 2.3), _shark)
 
