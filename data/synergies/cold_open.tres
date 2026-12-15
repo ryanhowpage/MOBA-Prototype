@@ -8,9 +8,9 @@
 script = ExtResource("1_syn")
 bond_id = "cold_open"
 display_name = "Cold Open"
-description = "The alarm that pulls them out, and the door that is waiting. After Klaxon taunts an enemy Voyager, Airlock's next Pressure Cut on that target within 3 s deals 20% bonus damage and counts the target as cut off."
+description = "The alarm that pulls them out, and the door that is waiting. After Klaxon taunts an enemy Voyager, Airlock's next Pressure Cut on that target within 5 s deals 20% bonus damage and counts the target as cut off."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "setup"
 faction = "Kestrel"
-params = {"window_s": 3.0, "bonus_damage_pct": 20.0, "cooldown_s": 12.0}
+params = {"window_s": 5.0, "bonus_damage_pct": 20.0, "cooldown_s": 12.0}
