@@ -182,6 +182,7 @@ func _make_slot(slot: int) -> Dictionary:
 	# Sell button along the bottom, shown on hover while the shop is open.
 	var sell := Button.new()
 	sell.focus_mode = Control.FOCUS_NONE
+	sell.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
 	sell.add_theme_font_size_override("font_size", 11)
 	var sell_style := DarkRelay.panel_style(Color(1.0, 0.85, 0.35, 0.9), 1, 4)
 	sell_style.bg_color = Color(0.08, 0.06, 0.02, 0.92)
@@ -200,8 +201,9 @@ func _make_slot(slot: int) -> Dictionary:
 	sell.anchor_bottom = 1.0
 	sell.offset_left = 2
 	sell.offset_right = -2
-	sell.offset_top = -18
 	sell.offset_bottom = -2
+	sell.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	sell.offset_top = sell.offset_bottom - sell.get_combined_minimum_size().y
 	sell.visible = false
 	if slot != RELIC_SLOT:
 		sell.pressed.connect(func() -> void: slot_sell_pressed.emit(slot))
@@ -235,6 +237,7 @@ func _refresh_sell(s: Dictionary, inv: Inventory, slot: int) -> void:
 		var text := "Sell %d" % (Shop.sell_price(it) - Shop.sell_to_pool(champ, slot))
 		if sell.text != text:
 			sell.text = text
+			sell.offset_top = sell.offset_bottom - sell.get_combined_minimum_size().y
 	if sell.visible != show:
 		sell.visible = show
 

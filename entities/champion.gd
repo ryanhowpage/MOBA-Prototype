@@ -3393,32 +3393,14 @@ func _tick_relic_state() -> void:
 ## current value is only clamped to the new maximum.
 func recalculate_stats() -> void:
 	var lv := float(level - 1)
-	var b := _item_bonuses()
-	if strafe_tally > 0 and StrafeKit.owns(self):
-		_add_bonuses(b, {"attack_damage": strafe_tally * data.passive.tally_kin, "attack_speed_pct": strafe_tally * data.passive.tally_as})
-	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
-	for opt in picked_talents():
-		_add_bonuses(b, opt.stats)
-	for k in synergy_stats:
-		_add_bonuses(b, synergy_stats[k])
+	var b := _build_bonuses()
 	# The relic's adaptive stat follows the lasting build (items, talents,
 	# bonds, forge, stat points), not timed buffs, so a fight buff such as
 	# Momentum Core's KIN can't flip it mid-fight.
-	var energy := adaptive_is_energy(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else true
+	var rs := _relic_bonuses(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else {}
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
-	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
-	# stat becomes NRG or KIN, whichever the rest of the build leans toward.
-	if relic != null and relic_tier > 0:
-		var rs: Dictionary = relic.stats_at(relic_tier)
-		if rs.has(RelicData.ADAPTIVE):
-			var amt: float = rs[RelicData.ADAPTIVE]
-			rs.erase(RelicData.ADAPTIVE)
-			if energy:
-				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
-			else:
-				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
-		_add_bonuses(b, rs)
+	_add_bonuses(b, rs)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3483,6 +3465,44 @@ func recalculate_stats() -> void:
 	if alive:
 		hp = clampf(hp + maxf(0.0, max_hp - old_max_hp), 0.0, max_hp)
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
+
+
+func _build_bonuses() -> Dictionary:
+	var b := _item_bonuses()
+	if strafe_tally > 0 and StrafeKit.owns(self):
+		_add_bonuses(b, {"attack_damage": strafe_tally * data.passive.tally_kin, "attack_speed_pct": strafe_tally * data.passive.tally_as})
+	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
+	for opt in picked_talents():
+		_add_bonuses(b, opt.stats)
+	for k in synergy_stats:
+		_add_bonuses(b, synergy_stats[k])
+	return b
+
+
+func _relic_bonuses(lasting: Dictionary) -> Dictionary:
+	var rs: Dictionary = relic.stats_at(relic_tier)
+	if rs.has(RelicData.ADAPTIVE):
+		var amt: float = rs[RelicData.ADAPTIVE]
+		rs.erase(RelicData.ADAPTIVE)
+		if adaptive_is_energy(lasting):
+			rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
+		else:
+			rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
+	return rs
+
+
+## Include the relic stats gained or lost when a purchase changes the adaptive choice.
+func add_relic_preview_change(change: Dictionary) -> void:
+	if relic == null or relic_tier <= 0 or not relic.stats.has(RelicData.ADAPTIVE):
+		return
+	var lasting := _lasting_bonuses(_build_bonuses())
+	var before := _relic_bonuses(lasting)
+	_add_bonuses(lasting, change)
+	var after := _relic_bonuses(lasting)
+	for field in ["attack_damage", "ability_power"]:
+		var delta := float(after.get(field, 0.0)) - float(before.get(field, 0.0))
+		if delta != 0.0:
+			change[field] = float(change.get(field, 0.0)) + delta
 
 
 ## `b` (bonuses before timed buffs) plus forge and stat-point picks: the

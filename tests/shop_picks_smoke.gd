@@ -80,9 +80,9 @@ func _move_mouse(vp: Viewport, at: Vector2) -> void:
 	Input.parse_input_event(ev)
 
 
-func _mouse_button(at: Vector2, pressed: bool, double := false) -> void:
+func _mouse_button(at: Vector2, pressed: bool, double := false, button := MOUSE_BUTTON_LEFT) -> void:
 	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.button_index = button
 	ev.pressed = pressed
 	ev.double_click = double
 	ev.position = at
@@ -91,13 +91,14 @@ func _mouse_button(at: Vector2, pressed: bool, double := false) -> void:
 
 
 func _run() -> void:
+	# The headless display starts with a 64 px window. Give mouse events a real HUD layout.
+	get_window().size = Vector2i(1600, 900)
 	# Start from the default shop size.
 	var cfg := ConfigFile.new()
 	if cfg.load(Hud.HUD_CONFIG) == OK and cfg.has_section("shop"):
 		cfg.erase_section("shop")
 		cfg.save(Hud.HUD_CONFIG)
-	var setup: MatchSetup = load("res://data/match_setup.tres")
-	Game.picked_champion = setup.blue_team[0]
+	Game.picked_champion = load("res://data/glass.tres")
 	Game.picked_team_size = 5
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
@@ -219,7 +220,12 @@ func _run() -> void:
 	_check(sell.visible and sell.text == "Sell %d" % Shop.sell_price(comp), "hovering the slot shows %s" % sell.text)
 	await _shot("4_hover_sell.png")
 	var gold_before: int = me.gold
-	sell.pressed.emit()
+	var sell_center := sell.get_global_rect().get_center()
+	_move_mouse(get_viewport(), sell_center)
+	await _frames(1)
+	_mouse_button(sell_center, true, false, MOUSE_BUTTON_RIGHT)
+	await _frames(1)
+	_mouse_button(sell_center, false, false, MOUSE_BUTTON_RIGHT)
 	await _frames(2)
 	_check(me.inventory.get_slot(slot) == null and me.gold >= gold_before + Shop.sell_price(comp), "the hover Sell button sold it (passive gold may tick too)")
 	_check(shop._undo.text == "Undo Sell %s" % comp.display_name, "Undo names the sale: %s" % shop._undo.text)
@@ -279,6 +285,15 @@ func _run() -> void:
 		me.gold = 9000
 		me.order_buy(frame.id)
 		await _frames(2)
+		var frame_slot: int = me.inventory.find_slot_with(frame.id, [])
+		var frame_button: Button = bar._slots[frame_slot]["button"]
+		var frame_sell: Button = bar._slots[frame_slot]["sell"]
+		_move_mouse(get_viewport(), frame_button.get_global_rect().get_center())
+		await _frames(2)
+		_check(frame_sell.visible and frame_sell.text == "Sell %d" % Shop.sell_price(frame) and Shop.sell_price(frame) >= 1000
+				and -frame_sell.offset_top + frame_sell.offset_bottom >= frame_sell.get_combined_minimum_size().y
+				and frame_sell.get_rect().end.y <= frame_button.size.y - 2.0,
+				"the four-digit Sell button gets its full minimum height inside the slot")
 		var row := ""
 		for l in shop.preview_lines(ruby):
 			if l.begins_with("Health "):
@@ -286,6 +301,31 @@ func _run() -> void:
 		me.order_buy(ruby.id)
 		await _frames(2)
 		_check(row.ends_with("→ %d" % roundi(me.max_hp)), "health preview with max health %% held matches the buy (%s, real %d)" % [row, roundi(me.max_hp)])
+
+	_clear(me)
+	me.gold = 0
+	var cutter := Shop.get_item("duelists_blade")
+	Game.pool.items_unlocked[me.team] = true
+	Game.pool.add(me.team, cutter.cost)
+	_check(me.order_buy(cutter.id), "bought Arc Cutter with pool gold")
+	shop._refresh()
+	var cutter_price: Label = shop._tiles[cutter.id]["price"]
+	_check(cutter_price.text == "Sell 0", "owned tile shows the personal refund on a pool-funded purchase")
+
+	_clear(me)
+	me.gold = 9000
+	me.relic = load("res://data/relics/phase_drive.tres")
+	me.relic_tier = 1
+	me.recalculate_stats()
+	var cell := Shop.get_item("amplifying_shard")
+	var kin := roundi(me.attack_damage)
+	var nrg := roundi(me.ability_power)
+	var preview := shop.preview_lines(cell)
+	_check(me.order_buy(cell.id), "bought Flux Cell with Phase Drive equipped")
+	_check(me.attack_damage < kin and preview.has("KIN %d \u2192 %d" % [kin, roundi(me.attack_damage)]),
+			"preview includes KIN lost to the relic flip")
+	_check(preview.has("NRG %d \u2192 %d" % [nrg, roundi(me.ability_power)]),
+			"preview includes NRG gained from both the item and the relic")
 
 	print("\n== 5. Drag to resize")
 	var w3 := shop.size.x
@@ -333,4 +373,33 @@ func _run() -> void:
 	hud.reset_shop_size()
 	await _frames(3)
 	_check(shop._columns == cols0 and is_equal_approx(shop.size.x, w3), "reset gives the default size back")
+	var win := get_window()
+	var original_size := win.size
+	win.size = Vector2i(800, 900)
+	await _frames(3)
+	var rect := shop.get_global_rect()
+	_check(get_viewport().get_visible_rect().size.x == 800.0 and rect.position.x >= 0.0 and rect.end.x <= 800.0, "the shop fits an 800 px window, including its left resize grip")
+	win.size = original_size
+
+	shop._select(ruby, -1)
+	var before_level := shop._d_preview.text
+	me.gain_xp(me.xp_to_next())
+	shop._refresh(false)
+	_check(shop._d_preview.text != before_level and shop._d_preview.text.contains("\n".join(shop.preview_lines(ruby))),
+			"leveling while shopping redraws the selected item's stat preview")
+
+	while me.level < Champion.max_level():
+		me.gain_xp(me.xp_to_next())
+	for key in me.ability_order:
+		while me.order_level_ability(key):
+			pass
+	while me.order_pick_talent(0):
+		pass
+	shop._refresh(false)
+	var before_point := shop._d_preview.text
+	var health_option := StatPointRules.get_rules().options.find(StatPointRules.get_rules().find("health"))
+	_check(me.order_stat_point(health_option), "spent a leftover point on health while shopping")
+	shop._refresh(false)
+	_check(shop._d_preview.text != before_point and shop._d_preview.text.contains("\n".join(shop.preview_lines(ruby))),
+			"spending a health point redraws the selected item's stat preview")
 	_finish()

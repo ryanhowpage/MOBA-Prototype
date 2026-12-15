@@ -984,7 +984,8 @@ func _refresh(force := true) -> void:
 	var at_base: bool = champ.alive and champ.at_fountain()
 	var state := [champ.gold, spendable, champ.alive, at_base, champ.can_shop(), Game.game_over,
 			inv.slots, inv.ward, inv.counts, inv.pool_paid, Shop.can_undo(champ),
-			selected, selected_slot, _rec_index, champ.build_path, quick_buy.pins if quick_buy != null else [],
+			selected, selected_slot, _rec_index, champ.build_path, champ.relic, champ.relic_tier,
+			champ.attack_damage, champ.ability_power, champ.level, champ.stat_point_picks, quick_buy.pins if quick_buy != null else [],
 			champ.forge_offer, champ.forge_bought, champ.forge_picks, champ.forge_over]
 	if not force and state == _last_shop_state:
 		return
@@ -1015,7 +1016,8 @@ func _refresh(force := true) -> void:
 			name_label.text = it.display_name if held <= 0 else "%s x%d" % [it.display_name, held]
 		if it.unique and champ.inventory.has_item(it.id):
 			# Owned: green name and what it sells for.
-			price_label.text = "Sell %d" % Shop.sell_price(it) if it.purchasable and Shop.sell_price(it) > 0 else ""
+			var refund := Shop.sell_price(it)
+			price_label.text = "Sell %d" % (refund - Shop.sell_to_pool(champ, _owned_slot(it))) if it.purchasable and refund > 0 else ""
 			_font_color(name_label, COL_OK)
 			_font_color(price_label, COL_OK)
 		else:
@@ -1152,6 +1154,7 @@ func preview_lines(it: ItemData) -> Array:
 	var out: Array = []
 	if change.is_empty():
 		return out
+	champ.add_relic_preview_change(change)
 	var pct := _stat_point_pct()
 	for row in PREVIEW_STATS:
 		var field: String = row[0]
