@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
+			"Patches are now numbered with numbers only: LIVE is Patch 0.15, and DEV builds count toward the next one (0.16.1, 0.16.2, ...). The menu, Patch Notes screen and launcher show the number, and LIVE patch notes title each day with its patch.",
 			"Bots now account for allied attacks already in flight when choosing last hits. Online ability charges stay spent while a cast is being confirmed, and a delayed Laser Designator strike plays its impact once. Reactor and salvage drone announcements now use Title Case.",
 			"Kill announcements keep their full width when Controls are collapsed and stay clear of the respawn countdown.",
 			"The shop fits narrow windows, previews KIN and NRG changes from adaptive relics, and shows your personal sell refund on owned item tiles. Stat previews update when you level up or spend stat points. The Sell button fits four-digit prices and sells the item when you right-click it.",
