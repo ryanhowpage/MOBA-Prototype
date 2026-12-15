@@ -13,6 +13,8 @@
 			"New ability icons for Hawser (Whipcrack, Snag, Belay), Coupler (Buffer, Drawbar) and Geyser (Thin Crust, Crackline, Steam Mantle, Cryovolcano), so none of them looks like another Voyager's.",
 			"Geyser, Coupler and Hawser have bot support, their own models, portraits, ability icons, sounds and effects, and work online. Their pair bonds come later.",
 			"Shop: class tabs under the search bar (All, Fighter, Assassin, Marksman, Mage, Tank, Engage, Warden, Enchanter) show the items made for that class, and an item can be under several. The left rail now filters by stat (KIN, NRG, Attack Speed, Crit, Pen, Health, K.Res, E.Res, Haste, Mana, Sustain, Heal & Shield, Move Speed, Tenacity, Active, Boots) and combines with the class tab; it replaces the rows of stat chips. Each tab still lists components, then advanced, then completed items. Any Voyager can still buy any item.",
+			"Wards over walls: a ward or sweep aimed into or past a wall or jungle block now lands on the far side when that is closer to where you clicked (up to 2 m past its normal range), instead of snapping back to your side. Works for every ward, trinket and Null Buoy, online too.",
+			"The DEV client now logs slow frames to help track down short freezes: every frame over 50 ms, with what the game was doing at that moment, plus a once-a-minute FPS summary, in the frame_logs folder of the game's settings folder. Settings > Video > Log Slow Frames turns it off. LIVE has it off.",
 			"Network protocol 120: update the game and the server together."
 		]},
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
