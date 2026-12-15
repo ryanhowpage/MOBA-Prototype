@@ -1406,7 +1406,9 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 func _on_effects(effects: Array) -> void:
 	if FrameLog.active:
 		for fx in effects:
-			FrameLog.note("effect " + str(fx.get("k", "")))
+			# Server events ("ev") are noted with their names after decoding.
+			if fx is Dictionary and fx.get("k", "") != "ev":
+				FrameLog.note("effect " + str(fx.get("k", "")))
 	for fx in effects:
 		match fx.k:
 			"bound_marker":

@@ -70,6 +70,12 @@ func _ready() -> void:
 	_check("worst=100.0 ms" in line and "over_50ms=1" in line and "over_33ms=1" in line, "summary worst frame and counts")
 	_check("match 1s" in line, "summary time per phase")
 
+	# A restart in the same second gets a new file, not the old one wiped.
+	FrameLog.start(SCRATCH)
+	var second := FrameLog.file_path
+	FrameLog.stop()
+	_check(second != path and FileAccess.get_file_as_string(path) == text, "a quick restart keeps the earlier file")
+
 	FrameLog.set_enabled(true)
 	_check(FrameLog.active and FrameLog.wanted(), "the setting turns it on and is saved")
 	FrameLog.set_enabled(false)

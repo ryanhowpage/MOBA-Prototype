@@ -102,7 +102,14 @@ func start(dir := DIR) -> void:
 	if active:
 		return
 	DirAccess.make_dir_recursive_absolute(dir)
-	file_path = "%s/frames-%s.log" % [dir, Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")]
+	var stamp := Time.get_datetime_string_from_system(false, true).replace(":", "-").replace(" ", "_")
+	file_path = "%s/frames-%s.log" % [dir, stamp]
+	# A restart in the same second (the setting switched off and on) gets
+	# its own file instead of overwriting the one just written.
+	var n := 2
+	while FileAccess.file_exists(file_path):
+		file_path = "%s/frames-%s-%d.log" % [dir, stamp, n]
+		n += 1
 	_prune(dir)
 	_recent.resize(RECENT_SIZE)
 	_recent.fill(null)
@@ -242,7 +249,7 @@ func _slow_line(ms: float, now: int, phase: String) -> String:
 	_compiles_last = compiles
 	var where := phase if phase == _phase else "%s (was %s)" % [phase, _phase]
 	var loading := get_tree().get_first_node_in_group("match_loading")
-	if loading != null and loading.get("stage") is Label:
+	if loading != null and loading.visible and loading.get("stage") is Label:
 		where += " [%s]" % loading.stage.text
 	var recent: Array = []
 	for i in RECENT_SIZE:
