@@ -111,6 +111,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p._debris_ready_at = 0.0
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
+		if a.kind == "drawbar":
+			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -121,7 +123,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		var want := "champions/%s_%s" % [id, Audio.form_slot(p, k.to_lower())]
 		_check(ok and _heard.has(want), "%s %s (%s, %s) plays %s %s" % [d.display_name, k, a.display_name, a.kind, want, "" if ok else "(cast refused)"])
 		_check(await _online_plays("cast", [want]), "online, %s %s plays %s" % [d.display_name, k, want])
-		await _wait(0.4)
+		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.4)
 
 
 ## Sends the last Game.fx `kind` event the way the server does and checks the

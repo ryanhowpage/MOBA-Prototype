@@ -17,6 +17,11 @@ const MULTI_KILL_WINDOW := 10.0
 ## Seconds a champion's damage on a tower or objective counts toward its takedown.
 const TAKEDOWN_WINDOW := 10.0
 
+## Applied Geyser knock-ups, including their target, timestamp and duration after tenacity.
+var knockup_applied_s := 0.0
+var geyser_knockups: Array[Dictionary] = []
+var geyser_repeat_knockups := {}
+
 ## Damage dealt to enemy champions, by type: [kinetic, energy, true].
 var damage_to_champions := [0.0, 0.0, 0.0]
 ## Damage dealt to anything (champions, minions, monsters, structures).

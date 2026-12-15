@@ -30,7 +30,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
-	"eclipsed", "shield_locked", "drop_marked"]
+	"eclipsed", "shield_locked", "drop_marked", "steam_mantle"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -120,6 +120,7 @@ const FLAG_SCATTERED := 1 << 31
 ## team colors.
 const COLORS := {
 	"stun": Color("FFE04A"), "slow": Color("3FD6E8"), "silence": Color("B07CFF"), "stasis": Color("FFD873"),
+	"steam_mantle": Color("8FE9FF"),
 	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
@@ -191,6 +192,8 @@ static func active(u) -> Dictionary:
 	var on := {}
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return on
+	if u is Champion and u.geyser != null and u.geyser.mantle_left > 0:
+		on["steam_mantle"] = true
 	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
 		on["river_current"] = true
 	if u is Minion:
@@ -431,7 +434,7 @@ func _build(id: String) -> Node3D:
 			p.tangential_accel_max = 4.0
 			_emit(n, {"tex": "dot", "col": c.lightened(0.3), "sphere": 0.9 * sc, "pos": chest, "amount": 14,
 				"life": 1.0, "speed": 0.1, "size": 0.08})
-		"shield":
+		"shield", "steam_mantle":
 			# A thin hex-lined shell.
 			var mi := MeshInstance3D.new()
 			var sph := SphereMesh.new()

@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -381,6 +381,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
+	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
+		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
 		return "No debris in range"
 	if a.kind == "mirror_step" and Mirror.nearest(caster, point, a.cast_range) == null:
@@ -743,6 +745,12 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"whipcrack", "snag", "belay", "hard_over":
+			caster.hawser.cast(caster, a, dir)
+		"hitch_chain", "buffer", "drawbar", "runaway_train":
+			caster.coupler.cast(caster, a, point, dir)
+		"crackline", "steam_mantle", "blowhole", "cryovolcano":
+			caster.geyser.cast(caster, a, point, dir)
 		"midnight":
 			if caster.clocks == null:
 				caster.clocks = ClockMarks.new()

@@ -1,0 +1,252 @@
+class_name HawserKit
+extends RefCounted
+
+var snagged: Unit
+var snag_left := 0.0
+var _snag_death: Callable
+var snag_in_flight := false
+var shot_serial := 0
+var used_mode := ""
+var windup := 0.0
+var fling_dir := Vector3.ZERO
+var warning: AreaEffect
+var last_attack_at := -INF
+const BELAY_BIT := 1
+const SNAG_BIT := 2
+
+
+static func reach(c, key: String) -> float:
+	var base: float
+	match key:
+		"attack":
+			base = c.data.attack_range + c.abilities.Q.cast_range - c.base_abilities.Q.cast_range
+		"E":
+			base = c.abilities.E.radius
+		_:
+			base = c.abilities[key].cast_range
+	return base
+
+
+static func distance(c, target) -> float:
+	return maxf(0.0, Game.flat_dist(c.global_position, target.global_position) - c.radius - target.radius)
+
+
+static func tipped(d: float, length: float) -> bool:
+	return d >= length - 1.0 and d <= length + 0.0001
+
+
+static func tip_mult(c) -> float:
+	return 1.0 + c.passive_value("amount")
+
+
+static func tip_effect(c, target, healed: bool) -> bool:
+	Game.emit_fx("passive", c, null, {"effect": "tip", "target": target})
+	if not healed and (target.is_champion or target is RelayBeast or target is SalvageHauler or (target is Monster and target.is_lead())):
+		c.heal(0.03 * c.max_hp, c)
+		return true
+	return healed
+
+
+## Stop at the first blocked part of the cable's path, even if the point
+## beyond a thin wall is clear. Blast Walls use the normal dash clip.
+static func clear_destination(u, dest: Vector3) -> Vector3:
+	var origin: Vector3 = u.global_position
+	dest = Construct.clip_dash(u.team, origin, Game.clamp_near(origin, dest))
+	var steps := maxi(1, ceili(Game.flat_dist(origin, dest) / maxf(0.05, u.radius * 0.5)))
+	var clear := origin
+	for i in range(1, steps + 1):
+		var p := origin.lerp(dest, float(i) / steps)
+		if not Game.push_out_of_rocks(p, u.radius, clear, false).is_equal_approx(p):
+			break
+		clear = p
+	return clear
+
+
+static func in_arc(c, target, dir: Vector3, key: String, angle: float) -> bool:
+	var offset: Vector3 = target.global_position - c.global_position
+	offset.y = 0.0
+	return distance(c, target) <= reach(c, key) and (offset.is_zero_approx() or dir.dot(offset.normalized()) >= cos(deg_to_rad(angle * 0.5)))
+
+
+func attack(c, main, dmg: float) -> float:
+	last_attack_at = Game.match_time
+	var sweep: bool = c.belay_time > 0.0
+	var length := reach(c, "E" if sweep else "attack")
+	var main_tip := tipped(distance(c, main), length)
+	var healed := false
+	if main_tip:
+		healed = tip_effect(c, main, false)
+	if sweep:
+		var dir: Vector3 = c.global_position.direction_to(main.global_position)
+		for u in Game.enemies_of(c.team):
+			if u == main or u.is_structure or u.is_ward or not in_arc(c, u, dir, "E", 120):
+				continue
+			var tip := tipped(distance(c, u), length)
+			if tip:
+				healed = tip_effect(c, u, healed)
+			u.take_damage(dmg * (tip_mult(c) if tip else 1.0), c, Unit.DMG_KINETIC)
+			if c.abilities.E.slow_pct > 0.0:
+				u.apply_slow(c.abilities.E.slow_pct, 1.0)
+		if c.abilities.E.slow_pct > 0.0:
+			main.apply_slow(c.abilities.E.slow_pct, 1.0)
+	return dmg * (tip_mult(c) if main_tip else 1.0)
+
+
+func cast(c, a: AbilityData, dir: Vector3) -> void:
+	match a.kind:
+		"whipcrack":
+			var healed := false
+			for u in Game.enemies_of(c.team):
+				if u.is_structure or u.is_ward or not in_arc(c, u, dir, "Q", 90):
+					continue
+				var tip := tipped(distance(c, u), reach(c, "Q"))
+				if tip:
+					healed = tip_effect(c, u, healed)
+					u.apply_slow(0.35, 1.0)
+				AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * (tip_mult(c) if tip else 1.0), a)
+		"snag":
+			shot_serial += 1
+			var shot := Skillshot.new()
+			shot.setup(c, dir, AbilityRunner.scaled_damage(c, a), a.speed, reach(c, "W"), a.width, a)
+			Game.world.add_child(shot)
+			shot.global_position = c.global_position + Vector3.UP
+			snag_in_flight = true
+			c.cooldowns.W = 0.0
+		"belay":
+			c.belay_time = a.duration
+			c.leash_by = null
+			c.leash_time = 0.0
+		"hard_over":
+			fling_dir = dir
+			c.stop()
+			windup = a.delay
+			warning = AreaEffect.new()
+			warning.setup(c, 0.0, reach(c, "R"), windup, null)
+			warning.fx_style = FxCatalog.key_for(c, a)
+			warning.visual_only = true
+			warning.show_all = true
+			Game.world.add_child(warning)
+			warning.global_position = c.global_position
+
+
+func snag_hit(c, u, traveled: float, dmg: float, a: AbilityData) -> void:
+	if not c.alive or not snag_in_flight:
+		return
+	var tip := tipped(traveled, reach(c, "W"))
+	if tip:
+		tip_effect(c, u, false)
+	AbilityRunner.hit(c, u, dmg * (tip_mult(c) if tip else 1.0), a)
+	if not u.alive or not u.targetable or u.in_stasis():
+		return
+	snag_in_flight = false
+	snagged = u
+	_snag_death = func(_victim, _killer): end_snag(c)
+	u.died.connect(_snag_death)
+	snag_left = a.duration
+	Game.emit_fx("passive", c, null, {"effect": "snag", "target": u, "dur": snag_left})
+	used_mode = ""
+	u.hawser_lines[c.get_instance_id()] = true
+	if a.slow_pct > 0.0:
+		u.proximity_slows[c.get_instance_id()] = a.slow_pct
+	c._recast_until.W = Game.match_time + snag_left
+
+
+func end_snag(c) -> void:
+	if is_instance_valid(snagged):
+		if _snag_death.is_valid() and snagged.died.is_connected(_snag_death):
+			snagged.died.disconnect(_snag_death)
+		Game.emit_fx("passive", c, null, {"effect": "snag_end", "target": snagged})
+		snagged.hawser_lines.erase(c.get_instance_id())
+		snagged.proximity_slows.erase(c.get_instance_id())
+	_snag_death = Callable()
+	snagged = null
+	snag_left = 0.0
+	snag_in_flight = false
+	used_mode = ""
+	c._recast_until.erase("W")
+	c.cooldowns.W = c.cooldown_after_haste(c.abilities.W)
+
+
+func snag_recast(c, mode := "") -> bool:
+	if not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > 10.0:
+		end_snag(c)
+		return false
+	var dir: Vector3 = c.global_position.direction_to(snagged.global_position)
+	if mode == "":
+		var movement := Vector2(c.velocity.x, c.velocity.z)
+		var toward := Vector2(dir.x, dir.z).normalized()
+		mode = "reel" if movement.length() > 0.5 and movement.normalized().dot(toward) > 0.3 else "yank"
+	if mode == used_mode or mode not in ["reel", "yank"]:
+		return false
+	if mode == "yank":
+		var dest := snagged.global_position.move_toward(c.global_position, 2.5)
+		snagged.knock_to(clear_destination(snagged, dest), 15)
+	else:
+		if c.is_grounded() or c.is_rooted():
+			return false
+		var travel := maxf(0.0, Game.flat_dist(c.global_position, snagged.global_position) - 2.0)
+		c.start_dash(clear_destination(c, c.global_position + dir * travel), 18)
+	Game.emit_fx("passive", c, null, {"effect": mode, "target": snagged})
+	if used_mode != "" or c.abilities.W.max_hits < 2:
+		end_snag(c)
+	else:
+		used_mode = mode
+	return true
+
+
+func cancel_windup() -> void:
+	windup = 0.0
+	if is_instance_valid(warning):
+		warning.queue_free()
+	warning = null
+
+
+func tick(c, dt: float) -> void:
+	c.belay_time = maxf(0.0, c.belay_time - dt)
+	if snag_left > 0.0:
+		snag_left -= dt
+		if snag_left <= 0.0 or not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > 10.0:
+			end_snag(c)
+	if windup > 0.0:
+		if c.is_stunned() or c.in_stasis() or c.knocked:
+			cancel_windup()
+			return
+		windup -= dt
+		if windup <= 0.0:
+			cancel_windup()
+			fling(c)
+
+
+func fling(c) -> void:
+	var victims := []
+	for u in Game.enemies_of(c.team):
+		if u.is_champion and not u.in_stasis() and u.cc_immune_time <= 0.0 and u.belay_time <= 0.0 and distance(c, u) <= reach(c, "R"):
+			victims.append(u)
+	victims.sort_custom(func(x, y): return c.global_position.distance_squared_to(x.global_position) < c.global_position.distance_squared_to(y.global_position))
+	victims.resize(mini(victims.size(), c.abilities.R.max_hits))
+	var healed := false
+	for i in victims.size():
+		var u: Unit = victims[i]
+		var tip := tipped(distance(c, u), reach(c, "R"))
+		if tip:
+			healed = tip_effect(c, u, healed)
+		var side := Vector3(-fling_dir.z, 0, fling_dir.x)
+		var dest: Vector3 = c.global_position + fling_dir * 5 + side * (i - (victims.size() - 1) * 0.5) * 1.2
+		var clipped := clear_destination(u, dest)
+		u.knock_to(clipped, Game.flat_dist(u.global_position, dest) / 0.5, 0.001)
+		if u.knocked:
+			var bonus := victims.size() > 1 or Game.flat_dist(u._knock_target, dest) > 0.05
+			var damage := AbilityRunner.scaled_damage(c, c.abilities.R)
+			damage += (100.0 if bonus else 0.0) + c.abilities.R.target_max_hp_ratio * u.max_hp
+			u.hawser_landing = {"caster": weakref(c), "a": c.abilities.R, "damage": damage * (tip_mult(c) if tip else 1.0), "stun": 1.5 if bonus else 1.0, "wall": bonus}
+
+
+static func land(u) -> void:
+	var hit: Dictionary = u.hawser_landing
+	u.hawser_landing = {}
+	var c = hit.caster.get_ref()
+	if c != null and u.alive:
+		Game.emit_fx("passive", c, null, {"effect": "hard_over_land", "target": u, "wall": hit.wall})
+		AbilityRunner.hit(c, u, hit.damage, hit.a)
+		u.apply_stun(hit.stun)
+		u.mark_cc(c, hit.stun, true)
