@@ -667,11 +667,14 @@ static func _gemini_text(a: AbilityData, rank: int, learned: AbilityData) -> Str
 			return a.kit_text + " Range %s m. Deals %s kinetic damage (+%s%% bonus KIN)." % [_n(v.cast_range), _ranked(a, "damage", "damage_per_rank", rank), _n(v.bonus_ad_ratio * 100)] + slow
 		"rendezvous":
 			if a.self_shield > 0:
-				var shield := _n(v.self_shield) if learned != null else _ranked(a, "self_shield", "self_shield_per_rank", rank)
+				# Every rank shows unless a talent (Heavy Shield) changed the learned shield.
+				var shield := _ranked(a, "self_shield", "self_shield_per_rank", rank)
+				if rank > 0 and learned != null and not is_equal_approx(learned.self_shield, a.self_shield + (rank - 1) * a.self_shield_per_rank):
+					shield = _n(learned.self_shield)
 				return a.kit_text + " Gain %s shield (+%s%% bonus KIN) for %s s." % [shield, _n(v.bonus_ad_ratio * 100), _n(v.duration)]
 			return a.kit_text + " Hop %s m. Attack within %s s for +%s%% damage." % [_n(v.cast_range), _n(v.duration), _n(v.gemini_attack_bonus * 100)]
 		"crossover":
-			var bonus := _n(v.gemini_attack_bonus * 100) if learned != null else _ranked_scaled(a, "gemini_attack_bonus", "gemini_bonus_per_rank", rank, 100.0)
+			var bonus := _ranked_scaled(a, "gemini_attack_bonus", "gemini_bonus_per_rank", rank, 100.0)
 			return a.kit_text + " Within %s s, gain +%s%% damage on %d attack(s). Near hits enemies within %s m and restores %s%% missing health. Far slows by %s%% for %s s." % [_n(v.duration), bonus, v.max_hits, _n(v.radius), _n(v.gemini_heal_missing * 100), _n(v.slow_pct * 100), _n(v.slow_duration)]
 		"undock":
 			return a.kit_text + " The half lasts %s s, has %s%% of your health and fires every %s s within %s m for %s kinetic damage (+%s%% KIN)." % [_n(v.duration), _n(v.gemini_twin_health * 100), _n(v.gemini_twin_interval), _n(v.radius), _ranked(a, "damage", "damage_per_rank", rank), _n(v.ad_ratio * 100)]
