@@ -124,6 +124,11 @@ func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
+		# The server went back to the lobby while this scene was opening
+		# (a reload or a match exit in progress): follow it there.
+		if net.is_client() and net.lobby.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+			get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
+			return
 		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self

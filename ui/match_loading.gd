@@ -471,6 +471,11 @@ func _retire(scene: Node) -> void:
 	# Hand the name over so a later leave_match starts its own exit.
 	name = "MatchExitFreeing"
 	tree.change_scene_to_packed(_destination)
+	# The next scene is live (and may have its own loading screen): stop
+	# covering it and taking its input while the old match frees.
+	hide()
+	set_process_input(false)
+	set_process_unhandled_input(false)
 	while is_instance_valid(_retired):
 		await tree.process_frame
 		var node := _retired
