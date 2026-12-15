@@ -47,7 +47,7 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			# Retroburn: a back-flip on a retro burn, a puff of exhaust ahead.
 			var root := AbilityFx.spawn_root(u.global_position, 1.0)
 			if root != null:
-				var f: Vector3 = -u.global_basis.z
+				var f: Vector3 = u.global_basis.z
 				f.y = 0.0
 				AbilityFx.flash(root, f * 0.4 + Vector3(0, 0.8, 0), WHITE, 1.3, 0.2)
 				AbilityFx.particles(root, {"tex": "smoke", "col": Color(VIOLET, 0.6), "amount": 18, "life": 0.6,

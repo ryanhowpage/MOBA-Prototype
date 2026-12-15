@@ -59,7 +59,7 @@ static func _dir(u, at: Vector3) -> Vector3:
 		d.y = 0.0
 		if d.length() > 0.1:
 			return d.normalized()
-		var f: Vector3 = -u.global_basis.z
+		var f: Vector3 = u.global_basis.z
 		f.y = 0.0
 		if f.length() > 0.01:
 			return f.normalized()
@@ -143,8 +143,13 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			boom(at, 1.2, rec, 0.8)
 		"cone_blow":
 			var at := _ground(ev, u)
-			# The charge sits 2 m ahead of where he cast: blow away from him.
+			# The kit sends a point behind the charge ("sx", "sz") along the
+			# cast direction; else blow away from where he stands.
 			var d := _dir(u, at) if AbilityFx._ok(u) and _ground({}, u).distance_to(at) > 0.5 else _facing(u)
+			if ev.has("sx") and ev.has("sz"):
+				var back := Vector3(float(ev.sx), 0.0, float(ev.sz))
+				if back.distance_to(at) > 0.1:
+					d = (at - back).normalized()
 			cone(at, d, float(ev.get("r", CONE_R)), rec)
 		"blast_jump_land":
 			boom(_ground(ev, u), JUMP_R, rec, 0.9)
@@ -173,7 +178,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 
 static func _facing(u) -> Vector3:
 	if AbilityFx._ok(u):
-		var f: Vector3 = -u.global_basis.z
+		var f: Vector3 = u.global_basis.z
 		f.y = 0.0
 		if f.length() > 0.01:
 			return f.normalized()
