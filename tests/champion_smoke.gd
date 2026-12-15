@@ -464,10 +464,35 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
 		return
+	if pd.effect == "breaching_hammer":
+		p.sapper.arm(p)
+		var hammer_hp: float = enemy.hp
+		p.sapper.attack(p, enemy)
+		_check(enemy.hp < hammer_hp and p.sapper.hammer_left == 0, label + ": empowered hit consumes the window")
+		return
+	if pd.effect == "clear_the_pad":
+		LaunchpadKit.launch(p, p, p.global_position + Vector3.RIGHT, p.base_abilities.E.at_rank(1))
+		LaunchpadKit.tick_flight(p, 0.5)
+		_check(p.damage_cut > 0 and p.pad_passive == pd, label + ": landing grants protection and next-attack slow")
+		return
+	if pd.effect == "gravity_assist":
+		p.flyby.last_pos = p.global_position
+		p.flyby.dash_assisted = false
+		p.flyby.sweep(p, enemy.global_position)
+		_check(p.flyby.assist_left > 0 and p.haste_time > 0, label + ": close pass empowers an attack and grants haste")
+		return
 	if pd.effect == "slack":
 		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		enemy.apply_stun(0.5)
 		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
+		return
+	if pd.effect == "copilot":
+		p.gemini.attacks = pd.count - 1
+		p.gemini.handoff_left = 0
+		p.gemini.set_form(p, false)
+		var base_hit: float = p.damage_after_resist(p.attack_damage, enemy, Unit.DMG_KINETIC)
+		p._release_attack(enemy)
+		_check(before.enemy_hp - enemy.hp > base_hit and p.gemini.attacks == 0, label + ": fourth attack adds the other pilot's hit")
 		return
 	if pd.effect == "thin_crust":
 		var health_before_crack: float = enemy.hp
@@ -585,6 +610,10 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			await _frames(2)
 	var ok := false
 	match pd.effect:
+		"cut_off":
+			enemy.airlock_marks[p.get_instance_id()] = Game.match_time + 1.0
+			ok = AirlockKit.cut_off(p, enemy)
+			enemy.airlock_marks.erase(p.get_instance_id())
 		"penumbra":
 			# An enemy Voyager 3 m away: each second builds Eclipse shield and
 			# cuts its healing.
@@ -1152,6 +1181,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	if a.kind in ["repulse", "dock_ring", "flare_aura", "totality", "full_eclipse"] or (a.kind in ["area", "field"] and a.cast_range <= 0.0) \
 			or (a.kind == "shield" and a.root_duration > 0.0):
 		dist = 1.0
+	if a.kind == "shaped_charge":
+		dist = a.cast_range + 1.0
 	if a.kind == "hook":
 		dist = clampf(a.cast_range - 1.5, 3.0, 6.0)
 	if a.kind == "blink" and a.backward:
@@ -1235,7 +1266,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		stow_minion.global_position = me - fwd * 1.5
 		stow_minion.set_process(false)
 		target = stow_minion.global_position
-	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
+	if a.kind in ["close_pass", "escape_velocity", "controlled_demolition", "lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout", "overpressure", "vent_drag", "outer_door"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -2065,6 +2096,50 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"red_alert":
 			await _wait(a.delay + 0.1)
 			_check(enemy.taunt_by == p, label + ": taunts after the warning")
+		"shaped_charge":
+			_check(p.sapper.plant_left > 0 and p.cast("Q", target), label + ": planted charge can be detonated")
+			_check(enemy.hp < hp_before, label + ": directed blast damages enemy")
+		"blast_jump":
+			await _wait(a.leap_seconds + 0.25)
+			_check(not p.dashing and enemy.hp < hp_before, label + ": landing damages nearby enemy")
+		"blast_mat":
+			_check(p.sapper.mat_left > 0 and p.cast("E", target), label + ": raised mat can be detonated")
+			_check(enemy.hp < hp_before, label + ": cone damages enemy")
+		"controlled_demolition":
+			_check(p.sapper.demo_target == enemy, label + ": arms a charge on the enemy")
+			await _wait(a.duration + 0.2)
+			_check(not p.sapper.demo_active, label + ": fuse expires")
+		"splitter":
+			await _wait(0.45)
+			_check(enemy.hp < hp_before, label + ": the lunge hits its target")
+		"rendezvous":
+			_check(p.shield > 0, label + ": Near form gains a shield")
+		"crossover":
+			_check(p.gemini.far and p.gemini.handoff_left > 0, label + ": enters Far and arms Handoff")
+		"undock":
+			_check(not p.gemini.far and is_instance_valid(p.gemini.half), label + ": the Near pilot leaves a Far half")
+		"flame_trench":
+			await _frames(2)
+			_check(enemy.hp < hp_before, label + ": exhaust damages target")
+		"pad_down":
+			_check(LaunchpadZone.active.any(func(z): return z.mode == "pad"), label + ": crew pad deployed")
+		"ignition":
+			await _wait(a.flight_time + 0.1)
+			_check(p.pad_flight.is_empty() and p.damage_cut > 0, label + ": landed with protection")
+		"go_for_launch":
+			await _wait(a.delay + a.flight_time + 0.2)
+			_check(p.pad_flight.is_empty() and p.damage_cut > 0, label + ": countdown and flight finished")
+		"close_pass":
+			await _wait(0.6)
+			_check(enemy.hp < hp_before and not p.dashing, label + ": dash hits target")
+		"delta_v":
+			_check(p.haste_time > 0 and p.haste_attack_pct > 0, label + ": movement and attack haste")
+		"retroburn":
+			await _wait(0.5)
+			_check(p.shield > 0 and _flat(p.global_position, me) > 2, label + ": flips away with a shield")
+		"escape_velocity":
+			await _wait(1.5)
+			_check(enemy.hp < hp_before and p.targetable, label + ": kick deals damage and loop ends")
 		"hitch_chain":
 			await _wait(0.65)
 			_check(enemy.hp < hp_before, label + ": hits first Voyager")
@@ -2077,6 +2152,13 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.coupler.train != null, label + ": drive started")
 			await _wait(a.duration + 0.2)
 			_check(p.coupler.train == null, label + ": drive finished")
+		"pressure_cut", "vent_drag", "outer_door":
+			_check(enemy.hp < hp_before, label + ": deals kinetic damage")
+			if a.kind == "vent_drag":
+				await _wait((a.cast_range + a.dash_distance) / a.speed + 0.1)
+		"overpressure":
+			await _wait(a.delay + 0.1)
+			_check(AirlockKit.cut_off(p, enemy), label + ": marks the enemy as cut off")
 		"crackline", "cryovolcano":
 			_check(not p.geyser.pending.is_empty(), label + ": queued eruptions")
 		"steam_mantle":

@@ -178,7 +178,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 			continue
 		var center := Vector2(dome.global_position.x, dome.global_position.z)
 		var radius_squared: float = dome.radius * dome.radius
-		if p.distance_squared_to(center) <= radius_squared and not VisionDome._has_source_inside(_src, team, center, radius_squared):
+		if dome.contains(Vector3(p.x, 0.0, p.y)) and not VisionDome._has_source_inside(_src, team, center, radius_squared):
 			return false
 	if Game.match_time < reveal_all_until[team]:
 		return true

@@ -64,6 +64,7 @@ var net: DedicatedServer = null
 var player: NetChampion = null
 ## net id -> puppet unit
 var _units := {}
+var _airlock_zones := {}
 ## Server strike id ("sid") -> its DelayedStrike visual, so a resent strike
 ## (Overwatch shortened it) moves the existing warning instead of adding one.
 var _strikes := {}
@@ -505,6 +506,15 @@ func _make_unit(d: Dictionary):
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
 			return _add_puppet(u, d.id, Vector3(d.x, 0.0, d.z))
+		"twin":
+			u = GeminiTwin.new()
+			u.team = team
+			u.radius = 0.4
+			u.move_speed = 0.0
+			u.max_hp = d.max_hp
+			u.hp = u.max_hp
+			u.sight_radius = d.sight
+			u.pilot = _units.get(d.owner)
 		"pet":
 			var owner_data := DedicatedServer.load_champion(str(d.get("data", "")))
 			if owner_data == null or owner_data.pet == null:
@@ -736,6 +746,20 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("sapper"):
+		_apply_sapper(state.sapper)
+	if state.has("gemini"):
+		_apply_gemini(state.gemini)
+	if state.has("airlock"):
+		for id in _units:
+			if is_instance_valid(_units[id]) and _units[id].is_champion:
+				AirlockKit.show_mark(_units[id], id in state.airlock)
+	if state.has("airlock_doors"):
+		_sync_airlock_zones(state.airlock_doors)
+	if state.has("launchpad"):
+		_apply_launchpad(state.launchpad)
+	if state.has("flyby"):
+		_apply_flyby(state.flyby)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1095,6 +1119,20 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("sapper"):
+		_apply_sapper(me.sapper)
+	if me.has("gemini"):
+		_apply_gemini(me.gemini)
+	if me.has("airlock"):
+		for id in _units:
+			if is_instance_valid(_units[id]) and _units[id].is_champion:
+				AirlockKit.show_mark(_units[id], id in me.airlock)
+	if me.has("airlock_doors"):
+		_sync_airlock_zones(me.airlock_doors)
+	if me.has("launchpad"):
+		_apply_launchpad(me.launchpad)
+	if me.has("flyby"):
+		_apply_flyby(me.flyby)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1123,6 +1161,12 @@ func _apply_private(me: Dictionary) -> void:
 		for k in c.base_abilities:
 			c._refresh_ability(k)
 		restat = true
+	if me.has("sapper_recasts"):
+		c.sync_sapper_recast("Q", me.sapper_recasts[0])
+		c.sync_sapper_recast("E", me.sapper_recasts[1])
+	if me.has("flyby_recast") and c.flyby != null:
+		c.flyby.second_until = me.flyby_recast
+		c._recast_until.R = me.flyby_recast
 	if me.has("paint_n") and PayloadKit.owns(c):
 		c.attack_counter = int(me.paint_n)
 		c.payload_paint_left = int(me.get("paint_left", 0))
@@ -1433,6 +1477,8 @@ func _on_effects(effects: Array) -> void:
 				FrameLog.note("effect " + str(fx.get("k", "")))
 	for fx in effects:
 		match fx.k:
+			"launchpad":
+				_receive_pad_zone(fx)
 			"bound_marker":
 				if AbilityFx.enabled():
 					AbilityFx.summit_bound_marker(Vector3(fx.x, 0.0, fx.z), fx.team, FxCatalog.recipe("summit:E"), fx.air, fx.r)
@@ -1619,6 +1665,8 @@ func _on_effects(effects: Array) -> void:
 				l.caster = _units.get(fx.get("src", 0))
 				l.visual_only = true
 				add_child(l)
+			"airlock_door":
+				_show_airlock_zone(fx)
 			"pick":
 				var k := Pickup.new()
 				k.pid = int(fx.id)
@@ -1816,6 +1864,119 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_sapper(mats: Array) -> void:
+	for u in _units.values():
+		if u is Champion and u.sapper != null:
+			u.sapper.mat_left = 0
+	for row in mats:
+		var u = _units.get(row[0])
+		if u is Champion and u.sapper != null:
+			if u != player or player.takes_server_facing():
+				u.rotation.y = row[1]
+			u.sapper.mat_left = row[2]
+
+
+func _apply_gemini(states: Dictionary) -> void:
+	for id in states:
+		var c = _units.get(id)
+		if c is Champion and c.gemini != null:
+			var row: Array = states[id]
+			c.gemini.set_form(c, row[0])
+			c.gemini.half = _units.get(row[1])
+			if row[2] > Game.match_time:
+				c._recast_until["R"] = row[2]
+			else:
+				c._recast_until.erase("R")
+
+
+func _show_airlock_zone(row: Dictionary) -> void:
+	var zone = _airlock_zones.get(row.id)
+	if not is_instance_valid(zone) or zone.is_queued_for_deletion():
+		zone = AirlockKit.new()
+		zone.ability = AbilityData.new()
+		zone.ability.kind = "outer_door"
+		zone.ability.radius = row.r
+		zone.serial = row.id
+		zone.visual_only = true
+		zone.caster = _units.get(row.src)
+		zone.position = Vector3(row.x, 0.0, row.z)
+		zone.left = row.dur
+		add_child(zone)
+		_airlock_zones[row.id] = zone
+	zone.left = row.dur
+
+
+func _sync_airlock_zones(rows: Array) -> void:
+	var keep := {}
+	for row in rows:
+		keep[row.id] = true
+		_show_airlock_zone(row)
+	for id in _airlock_zones.keys():
+		if not keep.has(id):
+			if is_instance_valid(_airlock_zones[id]):
+				_airlock_zones[id].queue_free()
+			_airlock_zones.erase(id)
+
+
+var _pad_zones := {}
+
+func _receive_pad_zone(fx: Dictionary) -> void:
+	var zone = _pad_zones.get(fx.id)
+	if not is_instance_valid(zone) or zone.is_queued_for_deletion():
+		zone = LaunchpadZone.new()
+		zone.visual_only = true
+		zone.mode = fx.mode
+		zone.fx_style = fx.st
+		zone.team = fx.team
+		zone.dir = fx.dir
+		zone.radius = fx.r
+		zone.delay = fx.total
+		zone.position = Vector3(fx.x, 0, fx.z)
+		add_child(zone)
+		_pad_zones[fx.id] = zone
+	zone._time = fx.total - fx.left
+	if fx.has("used"):
+		zone.used.clear()
+		for id in fx.used:
+			zone.used[id] = true
+
+
+func _apply_launchpad(state: Dictionary) -> void:
+	for id in _units:
+		var u = _units[id]
+		if not u is Champion:
+			continue
+		var row: Array = state.riders.get(id, [])
+		if u == player and not row.is_empty() and not u.pad_locked():
+			player._clear_stop_intent()
+			player.clear_move_intent()
+		u.pad_countdown_remote = not row.is_empty() and row[0]
+		u.pad_flight = {"left": row[1], "total": row[2]} if not row.is_empty() and row[2] > 0.0 else {}
+	for id in _pad_zones.keys():
+		if not state.zones.has(id):
+			var zone = _pad_zones[id]
+			if is_instance_valid(zone):
+				zone.queue_free()
+			_pad_zones.erase(id)
+	for fx in state.zones.values():
+		_receive_pad_zone(fx)
+
+
+func _apply_flyby(rows: Array) -> void:
+	for u in _units.values():
+		if u is Champion and u.flyby != null:
+			u.flyby.loop_left = 0
+			u.flyby.assist_left = 0
+			u.flyby.orbit_target = null
+	for row in rows:
+		var c = _units.get(row[0])
+		if c is Champion and c.flyby != null:
+			c.flyby.loop_left = row[1]
+			c.flyby.assist_left = row[2]
+			c.flyby.orbit_target = _units.get(row[3])
+			c.flyby.kick_dir = row[4]
 
 
 func _apply_coupler(pairs: Array) -> void:

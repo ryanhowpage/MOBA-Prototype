@@ -86,11 +86,19 @@ func _dress() -> void:
 
 
 func _process(delta: float) -> void:
+	var previous = AirlockKit.effect_origin
+	AirlockKit.effect_origin = global_position
+	_advance_shot(delta)
+	AirlockKit.effect_origin = previous
+
+
+func _advance_shot(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
 	var hitch := ability != null and ability.kind == "hitch_chain"
 	var snag := ability != null and ability.kind == "snag"
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
+	var splitter := ability != null and ability.kind == "splitter"
 	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
@@ -99,8 +107,13 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif splitter or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
+	var end := before + dir * step
+	var clipped := AirlockKit.clip(before, end)
+	var hit_door := not clipped.is_equal_approx(end)
+	if hit_door:
+		step = before.distance_to(clipped)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
 		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
@@ -113,7 +126,7 @@ func _process(delta: float) -> void:
 		if fetching:
 			candidates = candidates.duplicate()
 			candidates.append(fetch_ally)
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching:
+		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -132,6 +145,9 @@ func _process(delta: float) -> void:
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
 	if _pinned != null:
+		if hit_door:
+			_pin(_pinned, null)
+			return
 		_pin_step(before, step)
 		return
 	for e in candidates:
@@ -154,7 +170,7 @@ func _process(delta: float) -> void:
 				_done()
 				return
 			continue
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or touched:
+		if splitter or hitch or snag or dual_hook or pin_down or pin_shot or fetching or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -211,7 +227,7 @@ func _process(delta: float) -> void:
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)
 		_done()
 		return
-	if _traveled >= max_range:
+	if hit_door or _traveled >= max_range:
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)

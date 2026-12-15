@@ -93,6 +93,11 @@ func run_case(id: String) -> bool:
 			StowawayKit._leap_landed(weakref(b), weakref(enemy), b.abilities.E)
 			check(is_equal_approx(b.stats.cc_seconds - credit_before, own_silence), "Jump Ship credits only its own extended silence")
 			check(is_equal_approx(enemy.silence_time, own_silence + 2.0), "Jump Ship preserves a longer existing silence")
+			b.die(null)
+			Game.match_time = pair.ready_at
+			var fires_before: int = pair.fires
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			check(pair.fires == fires_before and pair.ready_at == Game.match_time and not syn.has_mark(b, "armed:Jump Ship:stowed_in_the_hold"), "dead partner gets no arm, callout or cooldown")
 		"the_record", "violet_glass":
 			var start := a.gold
 			syn.on_takedown(b, a, [])

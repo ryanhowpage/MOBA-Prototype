@@ -214,7 +214,7 @@ extends Resource
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "free_ride") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "free_ride", "clear_the_pad", "cut_off", "copilot") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -231,6 +231,10 @@ extends Resource
 
 @export_group("Trigger")
 ## attack_count: fires on every Nth landed auto-attack.
+@export var gemini_bonus_kin := 0.0
+@export var gemini_near_resists := 0.0
+@export var gemini_far_range_bonus := 0.0
+@export var gemini_near_heal := 0.0
 @export var count := 3
 ## low_health: fires when health falls below this share of max health.
 @export var threshold := 0.3
@@ -267,6 +271,7 @@ extends Resource
 @export var radius := 6.0
 ## station_keeping: the most damage cut Held Fast gives (0 = no cap).
 @export var cap := 0.0
+@export var launch_slow_duration := 0.0
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
 ## route_haste Toll: energy damage per tick to enemy Voyagers on the lines.
@@ -296,6 +301,10 @@ extends Resource
 @export var second_shot_share := 0.5
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.
+@export var flyby_kin_ratio := 0.0
+@export var sapper_kin_ratio := 0.0
+@export var flyby_attack_window := 0.0
+@export var sapper_structure_mult := 1.0
 @export var heal_share := 0.0
 ## Multiplier for bonus-damage healing from lane minions.
 @export var minion_heal_mult := 1.0

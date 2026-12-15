@@ -6,6 +6,9 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
+Gemini, The Twin Capsule, is a Home Fighter/Marksman on Voyager Test. The two pilots swap between Near and Far forms and can Undock to fight from both positions.
+Launchpad, The Pad Crew (Engage, Home), carries nearby allies into fights with Pad Down and Go for Launch.
+
 ## Run it
 
 1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download
@@ -17,6 +20,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 Everything else about running, testing and the optional checks is in [Running And Testing](docs/guides/running-and-testing.md).
 
 ## Documentation
+
+The Voyager Test roster includes Airlock, a Kestrel Assassin who isolates enemies inside Outer Door. [Voyager roster and abilities](docs/design/voyagers-and-match.md)
 
 All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher and servers keep their READMEs next to their code; the index lists those too.
 
@@ -34,3 +39,6 @@ All docs live in [`docs/`](docs/README.md), sorted by type. The tools, launcher 
 | `visuals/` | Effects: ability, item and spell effects (`ability_fx.gd`, recipes in `fx_catalog.gd`), status effects (`status_fx.gd`), the director that plays them (`fx_director.gd`), shaders, NPC models and particles |
 | `audio/` | Sound effects (`sfx/`, `sfx/champions/`), music and voice hooks; the audio manager is `core/audio.gd` and the generators are in `tools/sfx_gen/` |
 | `net/` | Dedicated server and protocol (`dedicated_server.gd`, `server_main.gd`), online client scene (`client_world.gd`), the player's networked Voyager (`net_champion.gd`) |
+
+Voyager Test also includes Sapper, The Demolitionist, a Drifter Fighter who plants timed charges.
+Voyager Test also includes Flyby, The Gravity Assist, a Halcyon Engage/Fighter who kicks enemies toward her team.

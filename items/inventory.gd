@@ -1292,12 +1292,16 @@ func _on_damaged_more(source, amount: float) -> void:
 
 
 func _reactive_pulse(it: ItemData) -> void:
+	AirlockKit.at_origin(champ.global_position, _pulse_from_owner.bind(it))
+
+
+func _pulse_from_owner(it: ItemData) -> void:
 	var dmg: float = it.param("damage", 60.0) + it.param("bonus_hp_ratio", 0.08) * bonus_health()
 	var r: float = it.param("radius", 3.5)
 	for e in Game.enemies_of(champ.team):
 		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward:
 			continue
-		if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
+		if AirlockKit.separated(champ.global_position, e.global_position) or Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
 			continue
 		_item_damage(e, dmg, Unit.DMG_ENERGY)
 		if is_instance_valid(e) and e.alive:
@@ -1446,13 +1450,13 @@ func _tick_auras() -> void:
 		for u in Game.units:
 			if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion or u.team != champ.team:
 				continue
-			if Game.flat_dist(u.global_position, champ.global_position) <= it.param("radius", 6.0):
+			if not AirlockKit.separated(champ.global_position, u.global_position) and Game.flat_dist(u.global_position, champ.global_position) <= it.param("radius", 6.0):
 				u.add_timed_stats("item_aura_" + it.id, stats, 0.5)
 	var bond_it := find_effect("bond")
 	if bond_it == null:
 		bonded = null
 	elif bonded != null and is_instance_valid(bonded) and bonded.alive \
-			and Game.flat_dist(bonded.global_position, champ.global_position) <= bond_it.param("radius", 8.0):
+			and not AirlockKit.separated(champ.global_position, bonded.global_position) and Game.flat_dist(bonded.global_position, champ.global_position) <= bond_it.param("radius", 8.0):
 		bonded.add_timed_stats("item_bond", bond_it.effect_params.get("stats", {}), 0.5)
 
 
@@ -1471,7 +1475,7 @@ func _tick_enemy_auras() -> void:
 		for u in Game.units:
 			if not _enemy_champ(u) or not u.alive or not u.has_method("add_timed_stats"):
 				continue
-			if Game.flat_dist(u.global_position, champ.global_position) > it.param("radius", 4.0):
+			if AirlockKit.separated(champ.global_position, u.global_position) or Game.flat_dist(u.global_position, champ.global_position) > it.param("radius", 4.0):
 				continue
 			var held = u.timed_stats.get(key)
 			if held != null and float(held.get("until", 0.0)) > Game.match_time + 0.5:

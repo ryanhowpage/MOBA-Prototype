@@ -66,7 +66,7 @@ func _simulate(delta: float) -> void:
 	for e in Game.enemies_of(team):
 		if not (e.is_champion or (e.is_monster and e.has_method("is_lead") and e.is_lead())):
 			continue
-		if Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
+		if not AirlockKit.separated(global_position, e.global_position) and Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
 			TrussKit.mine_blast(self)
 			return
 

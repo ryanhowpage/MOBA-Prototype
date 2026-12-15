@@ -2,6 +2,16 @@
 
 Full backstories for every Voyager on `beta/nebula-touched`. They are also in the game: the main menu's Voyagers screen shows each one (`backstory` in `data/<voyager>.tres`, written by `build.py . --sync-data`). Class, faction, title, in-game lore and bonds are read from `data/`; backstories live in `docs/lore/src/backstories_*.py`. Regenerate with `python3 -I docs/lore/src/build.py . out.pdf`. See `WORLD_BIBLE.md` for places, dates and terms, and `CONSISTENCY.md` for open issues.
 
+## Airlock, The Cold Door
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Kestrel | Kestrel Station Nine | None yet |
+
+**In-game lore:** Airlock was the outer door of Kestrel Station Nine, a security android wired into the hatch that decided which side of it each visitor ended up on.
+
+When raiders boarded the station, it held the door for nine hours and vented every one of them into space without losing a single crew member. Kestrel unbolted it from the hull and gave it legs; it has been doing the same job ever since, one boarder at a time.
+
 ## Accretor, The Gathering Orbit
 
 | Class | Faction | Base | Bonds |
@@ -509,6 +519,28 @@ Kite grew up in the Scrap Belts, catching dead survey drones and teaching them t
 The drones are named, and Kite will tell you their names whether you ask or not. Kite never stands still long enough to be hit, and has never once fought from the same spot twice. Ion lets Kite's drones charge off the static, which Beepis disapproves of loudly and Kite does anyway.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
+
+## Launchpad, The Pad Crew
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Home | Pad 39B | None yet |
+
+**In-game lore:** Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+When the last rocket left and the complex closed, the ground crew refused to scrap it; they bolted four hydraulic legs to the platform and taught it to walk. It still counts down out loud, and anyone standing near it when it reaches zero goes up with it.
+
+## Gemini, The Twin Capsule
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter / Marksman | Home | Star Command flight school | None yet |
+
+**In-game lore:** Gemini was the Star Command's first two-seat test capsule, and its two pilots were trained together from the first day of flight school.
+
+On re-entry the capsule broke up. The pilots came down sealed in one suit, holding one split lance, and the medics could not part them without killing both. They take turns now: one fights up close while the other watches the sky, and when it matters they let go of each other just long enough to win.
 
 ## Klaxon, The Alarm
 
@@ -1086,3 +1118,20 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 
 **Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).
+
+## Sapper, The Demolitionist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Drifter | Drifter salvage yards | None yet |
+
+Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home. He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back.
+## Flyby, The Gravity Assist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage / Fighter | Halcyon | Halcyon deep-space survey fleet | None yet |
+
+**In-game lore:** Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed.
+
+On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go.
