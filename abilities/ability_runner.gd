@@ -119,6 +119,8 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 			target.mark_cc(src, a.slow_duration, false)
 		elif a.root_duration > 0.0 and a.kind != "shield":
 			target.mark_cc(src, a.root_duration, false)
+		elif a.kind == "jump_ship" and a.silence_duration > 0.0:
+			target.mark_cc(src, a.silence_duration, false)
 	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.is_champion or target.is_monster or target is Minion):
 		if src.data.passive != null and src.data.passive.effect == "clock":
 			if src.clocks == null:

@@ -85,6 +85,14 @@ func run_case(id: String) -> bool:
 			AbilityRunner.execute(a, a.abilities.W, enemy.position)
 			Game.match_time += p.window_s
 			check(pair.fires == 2 and LoreBondsA.follow_hit(b, enemy, b.abilities.E).is_empty(), "Stowed in the Hold expires at its window")
+			Game.match_time = pair.ready_at
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			var own_silence: float = b.abilities.E.silence_duration + p.extra_silence_s
+			enemy.apply_silence(own_silence + 2.0)
+			var credit_before: float = b.stats.cc_seconds
+			StowawayKit._leap_landed(weakref(b), weakref(enemy), b.abilities.E)
+			check(is_equal_approx(b.stats.cc_seconds - credit_before, own_silence), "Jump Ship credits only its own extended silence")
+			check(is_equal_approx(enemy.silence_time, own_silence + 2.0), "Jump Ship preserves a longer existing silence")
 		"the_record", "violet_glass":
 			var start := a.gold
 			syn.on_takedown(b, a, [])
