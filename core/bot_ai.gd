@@ -185,6 +185,8 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.hard_over_winding():
+		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
 	if champ.is_charging():
@@ -272,6 +274,13 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if champ.coupler != null and _enemy_valid() and _coupler_decision():
+		return true
+	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
+		return true
+	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
+		if _hawser_decision():
+			return true
 	if _try_attack_dome():
 		return true
 	# An allied supply crate (Capcom) lying close by that it can use: grab it.
@@ -359,6 +368,123 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _coupler_decision() -> bool:
+	var foes := []
+	var near := 0
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and Game.can_see(champ.team, u):
+			foes.append(u)
+			if CouplerKit.eligible(u) and u.belay_time <= 0.0 and Game.flat_dist(champ.global_position, u.global_position) <= champ.abilities.R.radius:
+				near += 1
+	var crew: Vector3 = champ.spawn_point
+	var best := INF
+	for ally in Game.units:
+		if not is_instance_valid(ally) or ally == champ or not ally.alive or not ally.is_champion or ally.team != champ.team:
+			continue
+		var d := Game.flat_dist(ally.global_position, champ.global_position)
+		if d < best:
+			best = d
+			crew = ally.global_position
+	if near >= 2 and champ.cast("R", crew):
+		return true
+	var links: Array = champ.coupler.linked_near(champ, champ.abilities.E.cast_range)
+	if (not champ.coupler.links.is_empty() or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", champ.global_position):
+		return true
+	if champ.can_cast("E") and not links.is_empty():
+		links.sort_custom(func(a, b): return Game.flat_dist(a.global_position, crew) < Game.flat_dist(b.global_position, crew))
+		return champ.cast("E", links.front().global_position)
+	if champ.can_cast("Q"):
+		for u in foes:
+			var d := Game.flat_dist(champ.global_position, u.global_position)
+			if d <= champ.abilities.Q.cast_range and foes.any(func(v): return v != u and Game.flat_dist(u.global_position, v.global_position) <= 5.0):
+				return champ.cast("Q", u.global_position + u.velocity * d / champ.abilities.Q.speed)
+		if enemy.is_champion and Game.flat_dist(enemy.global_position, champ.global_position) <= champ.abilities.Q.cast_range:
+			return champ.cast("Q", enemy.global_position)
+	return false
+func _geyser_decision() -> bool:
+	var origin: Vector3 = champ.global_position
+	var foes := []
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and u.targetable and Game.can_see(champ.team, u) and Game.flat_dist(origin, u.global_position) <= champ.abilities.R.cast_range:
+			foes.append(u)
+	var cluster := 0
+	var best_score := 0
+	var aim: Vector3 = enemy.global_position
+	var line_hits := 0
+	var line: Vector3 = aim
+	for u in foes:
+		var count := 0
+		var hits := 0
+		var lead: Vector3 = u.global_position + u.velocity * champ.abilities.Q.delay
+		var end := origin + origin.direction_to(lead) * float(champ.abilities.Q.cast_range)
+		for other in foes:
+			if Game.flat_dist(u.global_position, other.global_position) <= champ.abilities.R.radius:
+				count += 1
+			var predicted: Vector3 = other.global_position + other.velocity * champ.abilities.Q.delay
+			if predicted.distance_to(Geometry3D.get_closest_point_to_segment(predicted, origin, end)) <= champ.abilities.Q.width * 0.5:
+				hits += 1
+		var score := count * 2 + int(u.is_slowed() or u.is_stunned())
+		if score > best_score:
+			best_score = score
+			cluster = count
+			aim = u.global_position
+		if hits > line_hits:
+			line_hits = hits
+			line = lead
+	if cluster >= 2 and champ.cast("R", aim):
+		return true
+	if (Game.flat_dist(origin, enemy.global_position) <= 2 or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", origin):
+		return true
+	if champ.can_cast("E"):
+		if _shot_incoming(5):
+			var dir := origin.direction_to(enemy.global_position)
+			return champ.cast("E", origin + Vector3(-dir.z, 0, dir.x) * float(champ.abilities.E.cast_range))
+		if cluster >= 2 and Game.flat_dist(origin, aim) <= champ.abilities.E.cast_range and not _in_enemy_tower_range(aim, champ.radius):
+			return champ.cast("E", aim)
+	return line_hits > 0 and champ.cast("Q", line)
+
+
+func _hawser_decision() -> bool:
+	var kit: HawserKit = champ.hawser
+	var d := HawserKit.distance(champ, enemy)
+	var dir: Vector3 = champ.global_position.direction_to(enemy.global_position)
+	var crew := Vector3.ZERO
+	var allies := 0
+	var nearby := 0
+	for u in Game.units:
+		if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion:
+			continue
+		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10:
+			crew += u.global_position
+			allies += 1
+		elif u.team != champ.team and Game.can_see(champ.team, u) and HawserKit.distance(champ, u) <= HawserKit.reach(champ, "R"):
+			nearby += 1
+	if nearby >= 2 and champ.can_cast("R"):
+		if allies > 0:
+			return champ.cast("R", crew / allies)
+		for axis in [dir, -dir, Vector3(-dir.z, 0, dir.x), Vector3(dir.z, 0, -dir.x)]:
+			var end: Vector3 = champ.global_position + axis * 5.0
+			if Game.flat_dist(HawserKit.clear_destination(enemy, end), end) > 0.05:
+				return champ.cast("R", end)
+		return champ.cast("R", champ.spawn_point)
+	if is_instance_valid(kit.snagged) and champ.can_cast("W"):
+		var u := kit.snagged
+		if allies > 0 and u.max_hp <= champ.max_hp and kit.used_mode != "yank":
+			return kit.snag_recast(champ, "yank")
+		if not _in_enemy_tower_range(u.global_position, champ.radius) and champ.hp / champ.max_hp > u.hp / u.max_hp and u is Champion and u.velocity.dot(champ.global_position.direction_to(u.global_position)) > 0.3 and kit.used_mode != "reel":
+			return kit.snag_recast(champ, "reel")
+	if champ.can_cast("E") and (nearby >= 2 or (enemy.attack_target == champ and (enemy.dashing or d <= 2.0))):
+		return champ.cast("E", champ.global_position)
+	if HawserKit.tipped(d, HawserKit.reach(champ, "Q")) and champ.cast("Q", enemy.global_position):
+		return true
+	if not is_instance_valid(kit.snagged) and d <= HawserKit.reach(champ, "W") and champ.cast("W", enemy.global_position):
+		return true
+	if Game.match_time - kit.last_attack_at < 0.45 and d < HawserKit.reach(champ, "attack") - 1.0:
+		champ.order_move(enemy.global_position - dir * (HawserKit.reach(champ, "attack") - 0.5 + champ.radius + enemy.radius))
+		return true
 	return false
 
 

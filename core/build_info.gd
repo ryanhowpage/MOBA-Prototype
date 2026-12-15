@@ -1,21 +1,47 @@
 class_name BuildInfo
 extends RefCounted
-## The game's version, commit and network protocol, for the main menu's
-## corner label and feedback reports. The version is the project setting
-## application/config/version (its ".dev" override in the DEV client). The commit is the short git hash baked into
-## res://build_info.cfg by the export plugin (addons/build_info); when the game
-## runs from the editor or a checkout instead, it asks git directly.
+## The game's patch number, commit and network protocol, for the main menu's
+## corner label and feedback reports. Patches are numbers only: 0.01, 0.02 and
+## so on. The patch is the project setting application/config/version, which
+## on DEV is the NEXT patch (the one DEV will become on its LIVE promotion) and
+## on main is the patch LIVE is on. Each DEV launcher build adds its build
+## number, so DEV shows "0.16.4" for the fourth DEV build toward patch 0.16
+## (RELAY_BUILD_NUMBER, baked by the export plugin). The commit is the short
+## git hash baked into res://build_info.cfg by the export plugin
+## (addons/build_info); when the game runs from the editor or a checkout
+## instead, it asks git directly. See docs/ops/patch-numbers.md.
 
 const FILE := "res://build_info.cfg"
 
 static var _commit := ""
+static var _build := -2
 
 
-## The project's version, like "0.1.0", or "dev" if none is set.
-static func version() -> String:
+## The patch number, like "0.16", or "0.00" if none is set.
+static func patch() -> String:
 	var raw: Variant = ProjectSettings.get_setting_with_override("application/config/version")
 	var v := "" if raw == null else str(raw).strip_edges()
-	return v if v != "" else "dev"
+	return v if v != "" else "0.00"
+
+
+## The DEV build number baked in by the launcher's build, or -1 when there is
+## none (main builds, local exports, the editor).
+static func build_number() -> int:
+	if _build == -2:
+		_build = -1
+		var cfg := ConfigFile.new()
+		if cfg.load(FILE) == OK:
+			var n := int(cfg.get_value("build", "number", -1))
+			if n > 0:
+				_build = n
+	return _build
+
+
+## The full numeric version: the patch ("0.15") on main, and the patch plus
+## the DEV build number ("0.16.4") on a DEV launcher build.
+static func version() -> String:
+	var n := build_number()
+	return patch() if n <= 0 else "%s.%d" % [patch(), n]
 
 
 ## The short commit hash this build was made from, or "unknown".
@@ -25,9 +51,14 @@ static func commit() -> String:
 	return _commit
 
 
-## One line for the menu, like "v0.1.0 · 72f8601 · protocol 24".
+## One line for logs and server status, like "Patch 0.16.4 · 72f8601 · protocol 24".
 static func label() -> String:
-	return "v%s · %s · protocol %d" % [version(), commit(), DedicatedServer.PROTOCOL_VERSION]
+	return "Patch %s · %s · protocol %d" % [version(), commit(), DedicatedServer.PROTOCOL_VERSION]
+
+
+## The player-facing line, numbers only: "Patch 0.16.4 · Protocol 24".
+static func player_label() -> String:
+	return "Patch %s · Protocol %d" % [version(), DedicatedServer.PROTOCOL_VERSION]
 
 
 static func _read_commit() -> String:

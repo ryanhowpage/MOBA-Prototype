@@ -1927,6 +1927,78 @@
       "recommended": false
     }
   ],
+  "coupler": [
+    {
+      "id": "754be91bc8cf566f",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "e6658116ee923f08",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "chrono_charm",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "signal_jammer",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "21dad69bbee3e634",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "chrono_charm",
+        "bulwark_plate",
+        "last_stand_aegis",
+        "scorch_mantle",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5294bdd192b98190",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "interceptor_harness",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1784cc8d15ec8d96",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "riot_gauntlet",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "854f8fdff77a5bd7",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "bailout_harness",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "crucible": [
     {
       "id": "a289908a267b814c",
@@ -2661,6 +2733,80 @@
       "recommended": false
     }
   ],
+  "geyser": [
+    {
+      "id": "5341a4d11cbfc76c",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "33d3d9b8c4a7b301",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "signal_jammer",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "1d9d83a822fa6831",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "slipstream_mantle",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0bda7f923e001b46",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "rustbloom_plating",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "signal_jammer",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "1ab0f2779c706e8b",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "frostbound_hull",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "cf12539827ca99ec",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "chrono_charm",
+        "last_stand_aegis",
+        "bulwark_plate",
+        "sword_of_snow",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    }
+  ],
   "glass": [
     {
       "id": "9f3541a7c08a015c",
@@ -2960,6 +3106,78 @@
         "last_stand_aegis",
         "interceptor_harness",
         "charge_beacon"
+      ],
+      "recommended": false
+    }
+  ],
+  "hawser": [
+    {
+      "id": "90484f1ac9cefd4a",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "deb952ec013bbb29",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "gravlock_bulwark",
+        "unyielding_core",
+        "reactive_ablative"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "00c4172cb416ec71",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "hullbreaker_lance",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "f47fc56f4e868ea2",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "phase_blinker",
+        "lifeline_rig",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "0f27cd320a8a491b",
+      "items": [
+        "iron_buckler",
+        "plated_greaves",
+        "bulwark_plate",
+        "crimson_reaver",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "399436b583182df3",
+      "items": [
+        "pathfinders_pouch",
+        "roaming_greaves",
+        "charge_beacon",
+        "riot_gauntlet",
+        "gravlock_bulwark",
+        "unyielding_core",
+        "reactive_ablative"
       ],
       "recommended": false
     }

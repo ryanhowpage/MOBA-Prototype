@@ -3410,6 +3410,259 @@ def read_kit(root, cid):
     return kit, ranged
 
 
+# ---- Hawser (Halcyon mooring rigger, cable Fighter): braided steel cable
+# twangs and whip cracks, a weighted grapnel head that rings bright on a tip
+# hit, a dock winch and a heavy anchor. Kept in one block.
+
+def _twang(f=180.0, d=0.5, g=1.0, bend=0.97):
+    """A taut steel cable plucked: decaying harmonics with a small pitch sag."""
+    n = int(SR * d)
+    base = sweep(f, f * bend, d)
+    out = mix(*[osc(base * h, shape="sine") * perc(n, decay=d * 0.5 / h) * (0.35 / h) for h in (1, 2, 3, 4.1, 5.3)])
+    return lp2(out, 5000) * g
+
+
+def _crack(g=1.0):
+    """A whip crack: a very short, very bright noise snap."""
+    snap = bandpass(noise(0.03), 2500, 11000) * perc(int(SR * 0.03), decay=0.004) * 0.9
+    body = bandpass(noise(0.06), 800, 3000) * perc(int(SR * 0.06), decay=0.012) * 0.35
+    return mix(snap, body) * g
+
+
+def _tink(f=2600.0, g=1.0, d=0.35):
+    """The weighted head's bright ring on a tip hit."""
+    n = int(SR * d)
+    return mix(*[osc(np.full(n, f * r), shape="sine") * perc(n, decay=0.09 / r) * (0.3 / r) for r in (1.0, 1.51, 2.32)]) * g
+
+
+def _swish(d=0.22, lo=500.0, hi=3000.0, g=1.0):
+    n = int(SR * d)
+    return bandpass(noise(d), sweep(lo, hi, d), sweep(lo * 2.5, hi * 2.0, d)) * env(n, d * 0.5, d * 0.2, 0.4, d * 0.25) * 0.4 * g
+
+
+def m_cable(P, s):  # Hawser: a short taut-cable twang
+    return _twang(150.0, 0.18, 0.45)
+
+
+def k_hawser_whipcrack(P, d):  # Whipcrack: the cable lashes out and cracks at full length with a metallic ring
+    return space(mix(_swish(0.2, 400, 2600), at(_crack(1.0), 0.18), at(_tink(1900.0, 0.55, 0.4), 0.19), at(_twang(140.0, 0.4, 0.5), 0.18)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_snag(P, d):  # Snag: the grapnel whirrs out on its line and clamps shut with a clack
+    n = int(SR * 0.4)
+    t = np.arange(n) / SR
+    whirr = bandpass(noise(0.4), 600, 2200) * (0.55 + 0.45 * np.sin(2 * np.pi * (18 + 30 * t) * t)) * env(n, 0.03, 0.1, 0.7, 0.08) * 0.32
+    clamp = mix(_clang(0.45, 2.1, 0.18), bandpass(noise(0.02), 2000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.6)
+    return space(mix(whirr, at(clamp, 0.36), at(_twang(220.0, 0.3, 0.4), 0.37)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_belay(P, d):  # Belay: a heavy anchor thunk into the deck, then the rope creaks taut
+    thunk = mix(osc(sweep(110, 40, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.13), _clang(0.6, 0.6, 0.4))
+    n = int(SR * 0.6)
+    t = np.arange(n) / SR
+    creak = bandpass(noise(0.6), 250, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * t)) ** 3 * env(n, 0.08, 0.2, 0.6, 0.2) * 0.4
+    return space(mix(thunk, at(creak, 0.15), at(_twang(95.0, 0.6, 0.5, 1.02), 0.12)), P["tail"] + 0.15, 1.0)
+
+
+def k_hawser_hard_over(P, d):  # Hard Over: the dock winch screams, then a heavy whoosh as two bodies swing round
+    winch = lp2(osc(sweep(180, 900, 0.55), shape="saw") * env(int(SR * 0.55), 0.05, 0.2, 0.8, 0.1) * 0.2, 3000)
+    clicks = _ratchet(0.6, 8, 0.06, 2200.0)
+    whoosh = _swish(0.6, 200, 1400, 1.6)
+    land = mix(osc(sweep(120, 45, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.9, bandpass(noise(0.15), 200, 1500) * perc(int(SR * 0.15), decay=0.05) * 0.5)
+    return space(mix(winch, clicks, at(whoosh, 0.5), at(_twang(120.0, 0.7, 0.6, 0.9), 0.5), at(land, 1.05)), P["tail"] + 0.25, 1.3)
+
+
+def a_hawser(P):  # Hawser's cable lash: a quick swish and a light crack
+    return space(mix(_swish(0.1, 700, 3500, 0.7), at(_crack(0.55), 0.08), at(_twang(200.0, 0.15, 0.25), 0.08)), P["tail"], 0.8)
+
+
+def d_hawser(P):  # Hawser's death: the cable goes slack with a falling twang, the head clunks down and she kneels
+    slack = _twang(160.0, 0.9, 0.7, 0.55)
+    clunk = mix(_clang(0.5, 1.6, 0.25), at(osc(sweep(100, 45, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.7, 0.35))
+    return space(mix(slack, at(clunk, 0.55)), P["tail"] + 0.25, 1.3)
+
+
+def p_hawser_passive(P):  # Tip Weight: a bright tink when the weighted head lands a tip hit
+    return space(mix(_tink(2800.0, 1.0, 0.3), at(_tink(4200.0, 0.4, 0.2), 0.02)), 0.15, 0.6)
+
+
+PROFILES.update({"hawser": dict(pitch=1.0, wave="tri", band=(500, 7000), grit=0, tail=0.22, motif=m_cable, mg=0.7)})
+OWN_ABILITIES["hawser"] = {"Q": (k_hawser_whipcrack, 0.7), "W": (k_hawser_snag, 0.7), "E": (k_hawser_belay, 0.9), "R": (k_hawser_hard_over, 1.6)}
+OWN_ATTACK["hawser"] = a_hawser
+OWN_DEATH["hawser"] = d_hawser
+PASSIVES.update({"hawser": {"passive": p_hawser_passive}})
+
+
+def _links(g=1.0, n=7, rate=0.045, f0=3200.0, d=0.06):
+    """A chain rattle: a run of small, slightly detuned steel link clinks."""
+    rng = np.random.default_rng(int(f0 + n))
+    parts = []
+    for k in range(n):
+        f = f0 * (0.8 + 0.4 * rng.random())
+        m = int(SR * d)
+        ring = mix(*[osc(np.full(m, f * r), shape="sine") * perc(m, decay=0.02 / r) * (0.25 / r) for r in (1.0, 1.63)])
+        tick = bandpass(noise(0.012), f * 0.5, f * 2.2) * perc(int(SR * 0.012), decay=0.003) * 0.4
+        parts.append(at(mix(ring, tick) * (0.6 + 0.4 * rng.random()), rate * k + 0.008 * rng.random()))
+    return mix(*parts) * g
+
+
+def _hiss(d=0.3, g=1.0):
+    n = int(SR * d)
+    return highpass(noise(d), 3000) * env(n, 0.005, d * 0.3, 0.4, d * 0.5) * 0.25 * g
+
+
+def m_chain(P, s):  # Coupler: a short chain rattle
+    return _links(0.55, 4, 0.04)
+
+
+def k_coupler_hitch_chain(P, d):  # Hitch Chain: the chain whips out rattling and the claw clacks shut on its target
+    whip = _swish(0.25, 350, 2200, 1.1)
+    clack = mix(_clang(0.7, 1.8, 0.25), bandpass(noise(0.02), 1800, 7000) * perc(int(SR * 0.02), decay=0.004) * 0.7)
+    return space(mix(whip, at(_links(0.8, 8, 0.03), 0.02), at(clack, 0.3), at(_links(0.5, 3, 0.05, 2600.0), 0.34)), P["tail"] + 0.1, 0.9)
+
+
+def k_coupler_buffer(P, d):  # Buffer: a heavy hydraulic thunk as the buffers slide out, then a pressure hiss
+    thunk = mix(osc(sweep(95, 38, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.16), _clang(0.5, 0.7, 0.35))
+    slide = lp2(osc(sweep(70, 140, 0.18), shape="saw") * env(int(SR * 0.18), 0.01, 0.08, 0.5, 0.06) * 0.25, 900)
+    return space(mix(slide, at(thunk, 0.12), at(_hiss(0.45, 1.0), 0.16)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_drawbar(P, d):  # Drawbar: a lunge, the chain snaps taut and the cars slam together
+    lunge = _swish(0.22, 250, 1500, 1.2)
+    snap = mix(_crack(0.7), _links(0.6, 5, 0.02, 2800.0))
+    slam = mix(_clang(0.9, 0.8, 0.45), osc(sweep(110, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.8)
+    return space(mix(lunge, at(snap, 0.2), at(slam, 0.3)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_runaway_train(P, d):  # Runaway Train: a two-tone train horn over rumbling, clacking wheels, then the impact
+    n = int(SR * 0.9)
+    horn = lp2(mix(osc(np.full(n, 277.0), shape="saw"), osc(np.full(n, 349.0), shape="saw"), osc(np.full(n, 415.0), shape="saw") * 0.7) * env(n, 0.04, 0.2, 0.8, 0.25) * 0.16, 2400)
+    rumble = lp2(noise(1.2), 180) * env(int(SR * 1.2), 0.1, 0.3, 0.9, 0.3) * 1.4
+    clack = mix(*[at(_clang(0.35, 1.3, 0.12), 0.25 + 0.14 * k) for k in range(7)])
+    hit = mix(_clang(1.0, 0.7, 0.5), osc(sweep(120, 35, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.14), _links(0.7, 6, 0.03))
+    return space(mix(horn, rumble, clack, at(hit, 1.2)), P["tail"] + 0.25, 1.3)
+
+
+def a_coupler(P):  # Coupler's claw swing: a heavy whoosh and an iron knuckle clank
+    return space(mix(_swish(0.12, 300, 1600, 0.8), at(_clang(0.6, 1.4, 0.22), 0.09), at(_links(0.3, 3, 0.03), 0.1)), P["tail"], 0.8)
+
+
+def d_coupler(P):  # Coupler's death: the chains drop in a heap and the engine sputters to a stall
+    n = int(SR * 1.1)
+    t = np.arange(n) / SR
+    rate = 14.0 * np.exp(-t * 1.6)
+    engine = lp2(osc(sweep(80, 30, 1.1), shape="saw") * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rate) / SR))) * env(n, 0.01, 0.3, 0.6, 0.4) * 0.35, 700)
+    drop = mix(_links(0.9, 10, 0.035, 2600.0), at(_clang(0.7, 0.9, 0.4), 0.4))
+    return space(mix(engine, at(drop, 0.15)), P["tail"] + 0.25, 1.3)
+
+
+def p_coupler_passive(P):  # Slack: a sharp chain rattle when crowd control jumps along a link
+    return space(mix(_links(0.9, 5, 0.025, 3600.0), at(_tink(2200.0, 0.35, 0.25), 0.1)), 0.15, 0.6)
+
+
+PROFILES.update({"coupler": dict(pitch=0.85, wave="saw", band=(120, 5000), grit=0.1, tail=0.24, motif=m_chain, mg=0.7)})
+OWN_ABILITIES["coupler"] = {"Q": (k_coupler_hitch_chain, 0.7), "W": (k_coupler_buffer, 0.8), "E": (k_coupler_drawbar, 0.9), "R": (k_coupler_runaway_train, 1.6)}
+OWN_ATTACK["coupler"] = a_coupler
+OWN_DEATH["coupler"] = d_coupler
+PASSIVES.update({"coupler": {"passive": p_coupler_passive}})
+# ---- Geyser (Drifter ice-moon crawler, knock-up Engage): ice crust creaks
+# and cracks, steam hisses and bursts, a deep moon rumble under the eruptions,
+# and a skitter of six legs. Kept in one block.
+
+def _ice_crack(d=0.5, g=1.0, f0=3800.0):
+    """Ice splitting: a run of bright crackles that thins out, over a low creak."""
+    n = int(SR * d)
+    rng = np.random.default_rng(int(f0) + int(d * 1000))
+    out = np.zeros(n)
+    t = 0.0
+    while t < d * 0.85:
+        k = int(SR * t)
+        m = int(SR * 0.012)
+        if k + m < n:
+            out[k:k + m] += bandpass(noise(0.012), f0 * 0.5, min(f0 * 2.6, 15000)) * perc(m, decay=0.003) * rng.uniform(0.4, 1.0)
+        t += rng.uniform(0.008, 0.03) * (1 + 3 * t / d)
+    creak = bandpass(noise(d), 180, 600) * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * np.arange(n) / SR)) ** 4 * env(n, 0.02, 0.1, 0.6, d * 0.3) * 0.35
+    return mix(out * 0.8, creak) * g
+
+
+def _hiss(d=0.6, g=1.0, lo=2500.0, hi=9000.0, a=0.02):
+    """Steam escaping a vent: bright filtered noise with a soft attack."""
+    n = int(SR * d)
+    return bandpass(noise(d), lo, hi) * env(n, a, d * 0.3, 0.6, d * 0.4) * 0.45 * g
+
+
+def _steam_burst(g=1.0, d=0.45):
+    """A geyser eruption: a dull boom with a white steam blast on top."""
+    boom = osc(sweep(95, 38, d), shape="sine") * perc(int(SR * d), decay=0.14) * 0.9
+    blast = bandpass(noise(d), sweep(600, 2400, d), sweep(4000, 11000, d)) * env(int(SR * d), 0.005, 0.08, 0.5, d * 0.5) * 0.55
+    return mix(boom, blast) * g
+
+
+def _rumble(d=1.2, g=1.0, f=42.0):
+    """The ice moon's deep groan under the ground."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    tone = osc(np.full(n, f), shape="sine") * (0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * t)) * 0.6
+    grit = lp2(noise(d), 220) * 0.6
+    return mix(tone, grit) * env(n, d * 0.25, d * 0.3, 0.7, d * 0.3) * g
+
+
+def m_steam(P, s):  # Geyser: a short vent puff
+    return _hiss(0.16, 0.5 * s, 3000, 9000, 0.004)
+
+
+def k_geyser_crackline(P, d):  # Crackline: a long ice crack runs along the line, then a hiss-boom
+    return space(mix(at(osc(sweep(80, 45, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.07) * 0.8, 0.0), at(_ice_crack(0.9, 1.0, 3600.0), 0.03), at(_hiss(0.35, 0.8, 2000, 8000, 0.08), 0.75), at(_steam_burst(1.0, 0.5), 1.0)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_steam_mantle(P, d):  # Steam Mantle: vents open with a clunk and a long kettle hiss wraps him
+    n = int(SR * 1.0)
+    t = np.arange(n) / SR
+    kettle = osc(np.full(n, 2200.0) * (1 + 0.01 * np.sin(2 * np.pi * 5 * t)), shape="sine") * env(n, 0.3, 0.2, 0.7, 0.3) * 0.08
+    return space(mix(_clang(0.35, 0.8, 0.2), at(_hiss(1.0, 1.1, 1800, 9000, 0.06), 0.04), at(kettle, 0.1)), P["tail"] + 0.1, 0.9)
+
+
+def k_geyser_blowhole(P, d):  # Blowhole: a jet roar lifts him, then a crunching landing on the ice
+    roar = bandpass(noise(0.7), sweep(300, 1400, 0.7), sweep(2500, 7000, 0.7)) * env(int(SR * 0.7), 0.02, 0.2, 0.7, 0.25) * 0.6
+    crunch = mix(osc(sweep(110, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.9, _ice_crack(0.25, 0.8, 4500.0))
+    return space(mix(roar, at(crunch, 0.75)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_cryovolcano(P, d):  # Cryovolcano: a deep rumble, then three rising booms as the rings erupt
+    out = [_rumble(1.9, 0.9, 38.0), at(_ice_crack(0.5, 0.6, 3000.0), 0.05)]
+    for i, t in enumerate((0.5, 1.0, 1.5)):
+        out.append(at(_steam_burst(0.75 + 0.15 * i, 0.5) , t))
+        out.append(at(osc(sweep(70 + 25 * i, 35 + 10 * i, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.12) * (0.5 + 0.2 * i), t))
+    return space(mix(*out), P["tail"] + 0.3, 1.4)
+
+
+def a_geyser(P):  # Geyser's leg stab: a quick icy chop with a puff from a vent
+    stab = mix(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.012) * 0.8, osc(sweep(160, 70, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.6)
+    return space(mix(stab, at(_hiss(0.12, 0.35, 3500, 9000, 0.003), 0.03)), P["tail"], 0.8)
+
+
+def d_geyser(P):  # Geyser's death: the vents sigh out, the cracks go dark and he freezes solid with a creak
+    sigh = _hiss(1.1, 0.9, sweep(2500, 600, 1.1), sweep(9000, 2500, 1.1), 0.02)
+    freeze = mix(_ice_crack(0.7, 0.9, 5000.0), osc(sweep(90, 35, 0.6), shape="sine") * perc(int(SR * 0.6), decay=0.2) * 0.6)
+    return space(mix(sigh, at(freeze, 0.7)), P["tail"] + 0.3, 1.3)
+
+
+def p_geyser_passive(P):  # Thin Crust: an ice creak, then a small steam burst
+    return space(mix(_ice_crack(0.35, 0.7, 4200.0), at(_steam_burst(0.7, 0.35), 0.3)), 0.18, 0.7)
+
+
+PROFILES.update({"geyser": dict(pitch=0.8, wave="sine", band=(200, 9000), grit=0, tail=0.24, motif=m_steam, mg=0.6)})
+OWN_ABILITIES["geyser"] = {"Q": (k_geyser_crackline, 0.8), "W": (k_geyser_steam_mantle, 0.8), "E": (k_geyser_blowhole, 0.9), "R": (k_geyser_cryovolcano, 1.6)}
+OWN_ATTACK["geyser"] = a_geyser
+OWN_DEATH["geyser"] = d_geyser
+def p_geyser_crack(P):  # A Thin Crust crack opening (the warning): a soft ice creak and a hiss
+    return space(mix(_ice_crack(0.45, 0.5, 3400.0), at(_hiss(0.4, 0.35, 3000, 9000, 0.1), 0.1)), 0.12, 0.6)
+
+
+PASSIVES.update({"geyser": {"passive": p_geyser_passive, "passive_crack": p_geyser_crack}})
+QUIET["geyser_passive_crack"] = 0.5
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])

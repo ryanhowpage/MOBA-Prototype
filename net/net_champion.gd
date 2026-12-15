@@ -306,7 +306,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or beam_channel_left > 0.0
+	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -339,9 +339,9 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
-	if not alive or orbit_windup > 0.0 or alert_time > 0.0:
+	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
 	if beam_channel_left > 0.0:
 		_order_delay = 0.0
@@ -404,9 +404,9 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
-	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or beam_channel_left > 0.0:
+	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0:
 		return
 	_order_delay = 0.0
 	var ours := 0
@@ -554,11 +554,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if recasting and a.kind == "snag":
+		return true # The server sends the Reel or Yank effect.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
-	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
-		face_point(target_point)
+	var facing := target_point
+	if a.kind == "drawbar" and coupler != null:
+		var linked = coupler.draw_pick(self, target_point)
+		if is_instance_valid(linked):
+			facing = linked.global_position
+	if not is_stunned() and not dashing and Game.flat_dist(global_position, facing) > 0.1:
+		face_point(facing)
 		_faced_usec = Time.get_ticks_usec()
 	return true
 
@@ -682,7 +689,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		_spend_burst(key, a)
 	elif a.charges > 1:
 		_spend_charge(key, a)
-	elif not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
+	elif a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.kind == "paint" and a.recast_window > 0.0:

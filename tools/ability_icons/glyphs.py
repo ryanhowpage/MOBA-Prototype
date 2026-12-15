@@ -1956,3 +1956,143 @@ GLYPHS.update({
   + S(f'<path d="{SHIELD}" transform="translate(30,36) scale(0.4) translate(-64,-64)"/>', 3)
   + HALO(100, 42, 14) + DOT(100, 42, 4) + L('<path d="M96,30 L104,22 M106,40 L118,38 M104,52 L112,58"/>', 2.2),
 })
+
+# Hawser: Halcyon mooring rigger. Braided cable and a weighted grapnel head (WHT), cyan glow (ACC).
+def GRAP(cx, cy, r=9):  # the fist-sized weighted cable head, glowing
+    return HALO(cx, cy, r + 8) + S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', 3) + DOT(cx, cy, r * 0.38)
+GLYPHS.update({
+# Tip Weight: a cable ending in a glowing weight, the outer band of its reach ringed.
+"hawser_passive":
+  L('<path d="M34,30 A64,64 0 0 1 98,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M34,50 A44,44 0 0 1 78,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M30,98 Q44,72 70,60"/>', 3, "WHT")
+  + GRAP(76, 56, 10)
+  + L('<path d="M92,36 L98,28 M96,58 L106,60 M84,74 L90,82"/>', 2.4, "WHT"),
+# Whipcrack: the cable lashed out in an arc, cracking at the tip.
+"hawser_q":
+  L('<path d="M18,104 Q24,46 84,30"/>', 4, "WHT")
+  + L('<path d="M30,108 Q44,64 96,52"/>', 2.4, "ACC") + L('<path d="M40,114 Q62,84 104,78"/>', 1.8, "ACC")
+  + F(star(92, 28, 13, 4, 6), "ACC") + DOT(92, 28, 4),
+# Snag: a grapnel hook flying down a line, its cable trailing behind.
+"hawser_w":
+  L('<path d="M14,112 L66,60"/>', 3, "WHT").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="7 4"')
+  + S('<path d="M66,60 L84,42 M84,42 L76,30 M84,42 L98,46 M84,42 L94,28"/>', 5)
+  + L('<path d="M76,30 L70,36 M98,46 L94,52 M94,28 L102,26"/>', 3, "WHT")
+  + HALO(84, 42, 14),
+# Belay: an anchor spiked into the ground with a rope loop through its ring.
+"hawser_e":
+  S('<path d="M60,30 L68,30 L68,92 L60,92 Z"/>', 3)
+  + L('<path d="M34,76 Q40,102 64,104 Q88,102 94,76"/>', 4.5, "WHT")
+  + L('<path d="M28,82 L34,74 L42,80 M100,82 L94,74 L86,80"/>', 3, "WHT")
+  + RING(64, 24, 9, 3.5, "ACC") + L('<path d="M48,46 L80,46"/>', 4, "ACC")
+  + L('<path d="M16,114 L112,114"/>', 2, "ACC"),
+# Hard Over: a cable swirled round in a full turn, two bodies flung off it.
+"hawser_r":
+  HALO(64, 64, 28)
+  + L('<path d="M64,64 m-34,0 a34,34 0 1 1 22,32"/>', 4, "WHT")
+  + arrow(52, 96, 40, 92, 3.5, "WHT", 9)
+  + GRAP(64, 64, 8)
+  + DOT(104, 30, 7, "ACC") + DOT(112, 52, 7, "ACC")
+  + L('<path d="M86,40 L98,33 M92,58 L104,54"/>', 2.4, "ACC"),
+})
+
+# Coupler: Halcyon freight tug. Chain links and coupling claws (WHT), lime glow (ACC).
+def CHAIN(x1, y1, x2, y2, n, w=3, col="WHT", rx=7, ry=4):  # n oval links along a line, alternating flat/edge-on
+    import math
+    a = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    out = ""
+    for i in range(n):
+        t = (i + 0.5) / n
+        cx, cy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+        r2 = ry if i % 2 == 0 else ry * 0.35
+        out += f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx}" ry="{r2:.1f}" transform="rotate({a:.1f} {cx:.1f} {cy:.1f})"/>'
+    return L(out, w, col)
+def CLAW(cx, cy, s=1.0):  # an open coupling knuckle facing right
+    p = lambda x, y: f"{cx + x * s:.1f},{cy + y * s:.1f}"
+    return S(f'<path d="M{p(-12,-10)} L{p(4,-10)} L{p(14,-18)} L{p(18,-12)} L{p(8,-2)} L{p(8,2)} L{p(18,12)} L{p(14,18)} L{p(4,10)} L{p(-12,10)} Z"/>', 3)
+GLYPHS.update({
+# Slack: two enemy rings linked by a chain, the far one lit as an effect jumps across.
+"coupler_passive":
+  RING(36, 76, 15, 3.5, "WHT") + RING(92, 52, 15, 3.5, "ACC") + HALO(92, 52, 20)
+  + CHAIN(50, 70, 78, 58, 3, 3, "WHT")
+  + L('<path d="M86,30 L82,22 M104,36 L112,30 M110,58 L118,60"/>', 2.4, "ACC")
+  + DOT(92, 52, 4, "ACC"),
+# Hitch Chain: a coupling claw flung out on its chain, a second link line trailing to another target.
+"coupler_q":
+  CHAIN(14, 112, 64, 62, 5, 3, "WHT")
+  + CLAW(76, 50, 1.0).replace("<path", '<path transform="rotate(-45 76 50)"')
+  + L('<path d="M92,36 Q106,50 104,64"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"')
+  + RING(104, 74, 8, 3, "ACC"),
+# Buffer: a rail buffer plate on its spring rod, with a shield arc in front.
+"coupler_w":
+  S('<path d="M22,50 L44,50 L44,78 L22,78 Z"/>', 3)
+  + L('<path d="M44,58 L58,58 M44,70 L58,70 M50,58 l3,4 l-3,4 l3,4"/>', 2.6, "WHT")
+  + S('<ellipse cx="66" cy="64" rx="8" ry="22"/>', 3.5)
+  + L('<path d="M86,28 Q112,64 86,100"/>', 5, "ACC") + L('<path d="M98,34 Q120,64 98,94"/>', 2, "ACC")
+  + DOT(66, 64, 3.5),
+# Drawbar: a drawbar locking two cars together, arrows pulling both ends in.
+"coupler_e":
+  S('<path d="M10,44 L38,44 L38,84 L10,84 Z"/>', 3) + S('<path d="M90,44 L118,44 L118,84 L90,84 Z"/>', 3)
+  + L('<path d="M38,64 L90,64"/>', 6, "WHT") + RING(48, 64, 6, 3, "ACC") + RING(80, 64, 6, 3, "ACC")
+  + arrow(30, 28, 54, 28, 3, "ACC", 8) + arrow(98, 28, 74, 28, 3, "ACC", 8)
+  + L('<path d="M14,100 L114,100"/>', 2, "ACC"),
+# Runaway Train: a locomotive front charging at you, headlight blazing, track rails underneath.
+"coupler_r":
+  HALO(64, 50, 30)
+  + S('<path d="M34,96 L34,46 Q34,26 64,26 Q94,26 94,46 L94,96 Z"/>', 3.5)
+  + RING(64, 50, 11, 4, "ACC") + DOT(64, 50, 5)
+  + L('<path d="M42,76 L86,76 M46,86 L82,86"/>', 2.4, "WHT")
+  + L('<path d="M24,118 L44,98 M104,118 L84,98 M30,110 L98,110"/>', 2.6, "ACC")
+  + L('<path d="M14,42 L24,46 M114,42 L104,46 M18,60 L28,60 M110,60 L100,60"/>', 2.4, "WHT"),
+})
+# Geyser: Drifter ice-moon crawler. Cracked frost plates (WHT lines), steam
+# plumes and eruptions in pale ice-cyan (ACC). Icons are drawn before
+# data/geyser.tres exists, so EXTRA_INFO gives slot, accent and badge (data wins later).
+def PLUME(cx, base, top, w=12):  # a rising steam column that billows into three puffs at the top
+    r = w * 0.6
+    y = top + w * 0.9
+    pts = [(cx - 1.0 * w, y + 0.45 * w), (cx - 0.45 * w, y - 0.45 * w), (cx + 0.45 * w, y - 0.45 * w), (cx + 1.0 * w, y + 0.45 * w)]
+    d = f"M{cx - 0.3 * w:.1f},{base} L{pts[0][0]:.1f},{pts[0][1]:.1f} "
+    for x, yy in pts[1:]:
+        d += f"A{r:.1f},{r:.1f} 0 1 1 {x:.1f},{yy:.1f} "
+    return f'<path d="{d}L{cx + 0.3 * w:.1f},{base} Z"/>'
+GEY = "#9FF0FF"
+GLYPHS.update({
+# Thin Crust: a cracked circle of crust with a small eruption at its centre.
+"geyser_passive":
+  S('<ellipse cx="64" cy="84" rx="44" ry="18"/>', 3)
+  + L('<path d="M64,84 L40,76 L28,82 M64,84 L86,74 L100,80 M64,84 L58,98 M64,84 L80,96"/>', 2.4, "WHT")
+  + HALO(64, 56, 20) + S(PLUME(64, 82, 30, 10), 3)
+  + DOT(46, 38, 3, "ACC") + DOT(84, 34, 2.5, "ACC"),
+# Crackline: a jagged crack running away across the ground, steam rising along it.
+"geyser_q":
+  L('<path d="M14,112 L30,96 L26,88 L44,76 L42,66 L60,56 L58,46 L76,36 L74,28 L96,16"/>', 4, "ACC")
+  + L('<path d="M30,96 L20,92 M44,76 L52,82 M60,56 L50,50 M76,36 L86,42"/>', 2, "WHT")
+  + S(PLUME(40, 70, 46, 6), 2.4) + S(PLUME(70, 42, 18, 6), 2.4)
+  + DOT(96, 16, 4),
+# Steam Mantle: a domed frost shell wrapped in a ring of steam.
+"geyser_w":
+  HALO(64, 66, 40)
+  + S('<path d="M26,82 Q28,40 64,34 Q100,40 102,82 Z"/>', 3.4)
+  + L('<path d="M64,34 L60,52 L70,64 L64,82 M42,48 L52,62 M86,48 L78,62"/>', 2.4, "ACC")
+  + L('<path d="M18,90 Q30,80 42,90 Q54,100 66,90 Q78,80 90,90 Q102,100 112,90"/>', 3, "WHT")
+  + L('<path d="M20,64 Q14,54 22,46 M108,64 Q114,54 106,46"/>', 2.6, "WHT"),
+# Blowhole: a vertical steam jet with the crawler riding the top.
+"geyser_e":
+  S('<ellipse cx="64" cy="108" rx="30" ry="8"/>', 2.6)
+  + S(PLUME(64, 106, 48, 14), 3)
+  + S('<path d="M44,40 Q46,22 64,20 Q82,22 84,40 Z"/>', 3)
+  + L('<path d="M46,40 L38,48 M54,40 L50,50 M74,40 L78,50 M82,40 L90,48"/>', 2.4, "WHT")
+  + arrow(104, 92, 104, 34, 2.6, "ACC", 8),
+# Cryovolcano: an ice cone erupting, three rings spreading on the ground.
+"geyser_r":
+  RING(64, 98, 14, 2.4, "ACC") + '<ellipse cx="64" cy="98" rx="36" ry="13" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="5 4" filter="url(#g1)"/>'
+  + '<ellipse cx="64" cy="98" rx="56" ry="20" fill="none" stroke="WHT" stroke-width="1.6" stroke-dasharray="3 6" filter="url(#g1)"/>'
+  + S('<path d="M38,96 L56,52 L72,52 L90,96 Z"/>', 3.4)
+  + L('<path d="M56,52 L62,66 L58,80 M72,52 L68,70"/>', 2.2, "WHT")
+  + HALO(64, 40, 22) + S(PLUME(64, 54, 14, 10), 3)
+  + F('<path d="M28,24 L37,34 L34,46 L26,44 L22,32 Z"/>', "WHT")
+  + F('<path d="M100,20 L106,32 L100,42 L93,38 L94,26 Z"/>', "ACC"),
+})
+for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", ""), ("e", "E", "energy"), ("r", "R", "energy")):
+    EXTRA_INFO[f"geyser_{_k}"] = (_s, GEY, _d)

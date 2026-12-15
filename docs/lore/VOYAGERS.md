@@ -258,6 +258,20 @@ Now she can break apart into the flock and reform wherever she likes. Kestrel's 
 
 **Ties:** Magnetar pulls targets into her flock; Redshift shares her taste for leaving a decoy behind.
 
+## Coupler, The Freight Link
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Halcyon | Halcyon ring yards | None yet |
+
+**In-game lore:** Coupler hauled ore trains across Halcyon's ring yards for decades.
+
+Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.
+
+Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered.
+
+**Ties:** Halcyon freight crews
+
 ## Crucible, Foundry warden
 
 | Class | Faction | Base | Bonds |
@@ -354,6 +368,20 @@ The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's 
 
 **Ties:** Corona's flare and Flashpoint's plasma burn together; heats Shear's torch; erupts on targets Regolith stuns.
 
+## Geyser, The Ice Moon
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Drifter | Drifter ice moon | None yet |
+
+**In-game lore:** Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep.
+
+Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.
+
+He doesn't speak. He just walks where the ground is thin, and the ground does the talking.
+
+**Ties:** Drifter settlers
+
 ## Glass, Phase-knife thrower
 
 | Class | Faction | Base | Bonds |
@@ -395,6 +423,20 @@ Gyre flew weather recon for Kestrel, mapping storms on Brume so freighters could
 She can wrap it around whoever is in trouble now, and anyone who dives at them gets thrown back out into the weather. Kestrel uses her to anchor its front: Ferrite stands still, Gyre spins around him, and Accretor collects whatever the storm throws off. She misses being able to see the stars.
 
 **Ties:** Gyre and Ferrite anchor Kestrel's front; her storms throw debris into Accretor's orbit.
+
+## Hawser, The Mooring Rigger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Halcyon | Halcyon orbital docks | None yet |
+
+**In-game lore:** Hawser moored ships at Halcyon's busiest dock for twenty years.
+
+Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty meters in zero gravity and swing a drifting shuttle back into its berth.
+
+When raiders boarded the dock, she reached for the line. She still carries the grapnel from her last shift at Berth Nine, its line spliced from three dock cables, and in twenty years she never lost a cargo or a crewmate on the end of it.
+
+**Ties:** Halcyon dock crews.
 
 ## Hush, Static listener
 
