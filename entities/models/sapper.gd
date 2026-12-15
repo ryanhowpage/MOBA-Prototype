@@ -123,6 +123,14 @@ func on_cast(kind: String) -> void:
 		_e_t = 0.0
 
 
+## The Voyager's SapperKit (abilities/sapper_kit.gd), when it has one.
+func _kit():
+	var c := get_parent()
+	if c != null and "sapper" in c:
+		return c.get("sapper")
+	return null
+
+
 func on_revive() -> void:
 	super.on_revive()
 	_w_t = 99.0
@@ -138,6 +146,15 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	_w_t += delta
 	_e_t += delta
+	# The kit says how long the mat stays up (recast blows it early); online
+	# puppets get the same number from the server.
+	var kit = _kit()
+	if kit != null:
+		var left := float(kit.get("mat_left"))
+		if left > 0.0 and _e_t >= 1.5:
+			_e_t = 0.4
+		elif left <= 0.0 and _e_t < 1.5 and _e_t > 0.3:
+			_e_t = 1.5
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
 	# Loping gait: a long stride with a bounce and the hammer swinging.

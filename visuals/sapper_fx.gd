@@ -143,8 +143,13 @@ static func on_passive(ev: Dictionary, u) -> bool:
 			boom(at, 1.2, rec, 0.8)
 		"cone_blow":
 			var at := _ground(ev, u)
-			# The charge sits 2 m ahead of where he cast: blow away from him.
+			# The kit sends a point behind the charge ("sx", "sz") along the
+			# cast direction; else blow away from where he stands.
 			var d := _dir(u, at) if AbilityFx._ok(u) and _ground({}, u).distance_to(at) > 0.5 else _facing(u)
+			if ev.has("sx") and ev.has("sz"):
+				var back := Vector3(float(ev.sx), 0.0, float(ev.sz))
+				if back.distance_to(at) > 0.1:
+					d = (at - back).normalized()
 			cone(at, d, float(ev.get("r", CONE_R)), rec)
 		"blast_jump_land":
 			boom(_ground(ev, u), JUMP_R, rec, 0.9)
