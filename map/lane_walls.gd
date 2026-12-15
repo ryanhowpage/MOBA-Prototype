@@ -40,20 +40,22 @@ var _free_walls := 0
 ## can skip far walls cheaply.
 var _seg_boxes := PackedFloat32Array()
 
+# A wall can span several grid cells. Test it once per crossing query.
+var _seen := PackedInt64Array()
+var _query_id := 0
+var _blocker := -1
+var _all_indices := PackedInt32Array()
+var _near_nodes: ShapeGrid
+var _node_indices := PackedInt32Array()
 var _nodes := PackedVector2Array()
 ## Shortest walking distance between every pair of waypoints (INF if none),
 ## row-major.
 var _dist := PackedFloat32Array()
 
-## Waypoints and their distances from earlier builds with the same walls,
-## rocks and bounds (input hash -> [nodes, dist]). Working them out is the
-## slowest part of building a map (well over a second on Relay Prime, about
-## 8 s on the 1-vCPU DEV server, which froze the server long enough for
-## clients to time out at match start). The server builds the same map
-## every match, so after the first build (or ServerMain's warm-up at boot)
-## this is instant. Kept for the few maps there are; never invalid, since
-## the key covers every input.
+## Share the baked graph across matches. The bake/check scene bypasses
+## disk reads so it always compares against the actual pathfinding code.
 static var _graph_cache := {}
+static var _rebuild_graphs := false
 const GRAPH_CACHE_MAX := 8
 
 
@@ -72,7 +74,9 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 			segments.append(Vector4(a.x, a.y, b.x, b.y))
 	var boxes: Array[Rect2] = []
 	_seg_boxes.resize(segments.size() * 4)
+	_seen.resize(segments.size())
 	for k in segments.size():
+		_all_indices.append(k)
 		var sg := segments[k]
 		var r := half + GRID_REACH + 0.01
 		boxes.append(Rect2(minf(sg.x, sg.z) - r, minf(sg.y, sg.w) - r, absf(sg.z - sg.x) + r * 2.0, absf(sg.w - sg.y) + r * 2.0))
@@ -82,15 +86,34 @@ func _init(segs: PackedVector4Array = PackedVector4Array(), thickness := 0.8, ro
 		_seg_boxes[k * 4 + 3] = maxf(sg.y, sg.w) + half
 	_grid = ShapeGrid.new(boxes)
 	var key := hash([segments, half, rocks, map_half, blocks, Game.map_bounds])
-	var hit: Array = _graph_cache.get(key, [])
-	if hit.is_empty():
-		_build_nodes(rocks, map_half)
+	var graph: LaneWallGraph = _graph_cache.get(key)
+	if graph == null:
+		if not _rebuild_graphs:
+			graph = LaneWallGraph.read(key)
+		if graph == null:
+			if not _rebuild_graphs:
+				push_warning("No valid wall graph for %s (%d). Building waypoints at runtime." % [Game.map_id, key])
+			_build_nodes(rocks, map_half)
+			graph = LaneWallGraph.new()
+			graph.input_hash = key
+			graph.nodes = _nodes
+			graph.dist = _dist
 		if _graph_cache.size() >= GRAPH_CACHE_MAX:
 			_graph_cache.clear()
-		_graph_cache[key] = [_nodes, _dist]
-	else:
-		_nodes = hit[0]
-		_dist = hit[1]
+		_graph_cache[key] = graph
+	_nodes = graph.nodes
+	_dist = graph.dist
+	# Nearby nodes only seed a bound. Empty areas use the full node list.
+	var nearby: Array[Rect2] = []
+	for i in _nodes.size():
+		_node_indices.append(i)
+		nearby.append(Rect2(_nodes[i], Vector2.ZERO).grow(ShapeGrid.CELL * 3.0))
+	_near_nodes = ShapeGrid.new(nearby)
+
+
+# A point deep inside a solid block may be far from every wall segment.
+func disk_clear(q: Vector2, radius: float) -> bool:
+	return radius <= GRID_REACH and block_at(q) < 0 and _first_inside(q, half + radius, radius) == segments.size()
 
 
 func is_empty() -> bool:
@@ -183,27 +206,96 @@ static func _poly_box(poly: PackedVector2Array) -> Rect2:
 
 
 ## True if walking straight from `a` to `b` would cross a wall (ends included).
+## Traverse only cells along the path. ShapeGrid pads each wall box by
+## GRID_REACH + half, so a contact must be present in a traversed cell.
+## Wider or very long queries fall back to one exhaustive pass.
 func crosses(a: Vector2, b: Vector2, radius := -1.0) -> bool:
+	var x := floori(a.x / ShapeGrid.CELL)
+	var y := floori(a.y / ShapeGrid.CELL)
+	var dx := b.x - a.x
+	var dy := b.y - a.y
+	var sx := 1 if dx > 0.0 else -1
+	var sy := 1 if dy > 0.0 else -1
+	# tx and ty are the fractions of the ray at the next cell boundaries.
+	var tx := ((x + (1 if sx > 0 else 0)) * ShapeGrid.CELL - a.x) / dx if dx != 0.0 else INF
+	var ty := ((y + (1 if sy > 0 else 0)) * ShapeGrid.CELL - a.y) / dy if dy != 0.0 else INF
+	var step_x := ShapeGrid.CELL / absf(dx) if dx != 0.0 else INF
+	var step_y := ShapeGrid.CELL / absf(dy) if dy != 0.0 else INF
+	var count := 1 + absi(floori(b.x / ShapeGrid.CELL) - x) + absi(floori(b.y / ShapeGrid.CELL) - y)
+	var scan := radius > GRID_REACH or count > segments.size()
 	var lo_x := minf(a.x, b.x) - maxf(0.0, radius + half)
 	var lo_y := minf(a.y, b.y) - maxf(0.0, radius + half)
 	var hi_x := maxf(a.x, b.x) + maxf(0.0, radius + half)
 	var hi_y := maxf(a.y, b.y) + maxf(0.0, radius + half)
-	for k in segments.size():
-		var bx := k * 4
-		if _seg_boxes[bx] > hi_x or _seg_boxes[bx + 2] < lo_x or _seg_boxes[bx + 1] > hi_y or _seg_boxes[bx + 3] < lo_y:
-			continue
-		var s := segments[k]
-		var s0 := Vector2(s.x, s.y)
-		var s1 := Vector2(s.z, s.w)
-		if radius >= 0.0:
-			var nearest := Geometry2D.get_closest_points_between_segments(a, b, s0, s1)
-			if nearest[0].distance_to(nearest[1]) < half + radius - 0.001:
+	_query_id += 1
+	for cell in (1 if scan else count):
+		var ids: PackedInt32Array = _all_indices if scan else _grid.cell_candidates(Vector2i(x, y))
+		for k in ids:
+			if _seen[k] == _query_id:
+				continue
+			_seen[k] = _query_id
+			var bx := k * 4
+			if _seg_boxes[bx] > hi_x or _seg_boxes[bx + 2] < lo_x or _seg_boxes[bx + 1] > hi_y or _seg_boxes[bx + 3] < lo_y:
+				continue
+			var s := segments[k]
+			var s0 := Vector2(s.x, s.y)
+			var s1 := Vector2(s.z, s.w)
+			if radius >= 0.0:
+				var nearest := Geometry2D.get_closest_points_between_segments(a, b, s0, s1)
+				if nearest[0].distance_to(nearest[1]) < half + radius - 0.001:
+					_blocker = k
+					return true
+				continue
+			var u := (s1 - s0).normalized() * half
+			if Geometry2D.segment_intersects_segment(a, b, s0 - u, s1 + u) != null:
+				_blocker = k
 				return true
-			continue
-		var u := (s1 - s0).normalized() * half
-		if Geometry2D.segment_intersects_segment(a, b, s0 - u, s1 + u) != null:
-			return true
+		if tx < ty:
+			tx += step_x
+			x += sx
+		else:
+			ty += step_y
+			y += sy
 	return false
+
+
+## Neighboring waypoints often sit behind the same wall. A hint only
+## saves a grid walk when that exact segment still blocks this ray.
+func _blocked(a: Vector2, b: Vector2, radius: float) -> bool:
+	if _blocker >= 0 and radius >= 0.0:
+		var s := segments[_blocker]
+		var near := Geometry2D.get_closest_points_between_segments(a, b, Vector2(s.x, s.y), Vector2(s.z, s.w))
+		if near[0].distance_to(near[1]) < half + radius - 0.001:
+			return true
+	return crosses(a, b, radius)
+
+
+## Seed a distance ceiling with a real path through a nearby visible
+## node at each end. This never selects a winner: the ordered scan below
+## still includes equal costs. Every other term is nonnegative, so neither
+## end of a shorter path can by itself exceed this ceiling.
+func _route_ceiling(a: Vector2, b: Vector2, radius: float) -> float:
+	var first := -1
+	var last := -1
+	var start := INF
+	var goal := INF
+	var starts := _near_nodes.candidates(a)
+	var ends := _near_nodes.candidates(b)
+	for i in (_node_indices if starts.is_empty() else starts):
+		var node := _nodes[i]
+		var d := a.distance_to(node)
+		if d < start and d > WAYPOINT_REACHED and not _blocked(a, node, radius):
+			first = i
+			start = d
+	for i in (_node_indices if ends.is_empty() else ends):
+		var node := _nodes[i]
+		var d := node.distance_to(b)
+		if d < goal and not _blocked(node, b, radius):
+			last = i
+			goal = d
+	if first < 0 or last < 0:
+		return INF
+	return start + _dist[first * _nodes.size() + last] + goal
 
 
 ## Where a unit at `from` should head to reach `to`: `to` itself when the way
@@ -219,31 +311,41 @@ func aim(from: Vector3, to: Vector3, radius := 0.5) -> Vector3:
 	if not crosses(a, b, radius):
 		return to
 	var n := _nodes.size()
+	var ceiling := _route_ceiling(a, b, radius)
 	var to_goal := PackedFloat32Array()
 	to_goal.resize(n)
-	var any_goal := false
+	# A path through any node is at least the two straight legs via that
+	# node, less float32 roundoff from at most n graph edges. Inflate the
+	# cutoff conservatively for the distance calculations and packed sums.
+	var limit := ceiling + maxf(ceiling, 1.0) * (n + 8) * 0.000001
+	var eligible := PackedInt32Array()
+	var visible := PackedInt32Array()
 	for j in n:
-		if crosses(_nodes[j], b, radius):
-			to_goal[j] = INF
-		else:
-			to_goal[j] = _nodes[j].distance_to(b)
-			any_goal = true
-	if not any_goal:
+		var node := _nodes[j]
+		var distance := node.distance_to(b)
+		if distance + a.distance_to(node) > limit:
+			continue
+		eligible.append(j)
+		if not _blocked(node, b, radius):
+			to_goal[j] = distance
+			visible.append(j)
+	if visible.is_empty():
 		return to
 	var best := INF
 	var best_i := -1
-	for i in n:
+	for i in eligible:
 		var ni := _nodes[i]
 		var d0 := a.distance_to(ni)
 		# Already standing on this waypoint: aim past it.
-		if d0 <= WAYPOINT_REACHED or crosses(a, ni, radius):
+		if d0 <= WAYPOINT_REACHED or d0 >= best or d0 > ceiling:
 			continue
 		var row := i * n
-		for j in n:
-			if to_goal[j] == INF:
-				continue
+		# Only trace the start leg if this row can improve the answer.
+		for j in visible:
 			var total := d0 + _dist[row + j] + to_goal[j]
-			if total < best:
+			if total < best and total <= ceiling:
+				if best_i != i and _blocked(a, ni, radius):
+					break
 				best = total
 				best_i = i
 	if best_i < 0:
@@ -304,7 +406,7 @@ func _build_nodes(rocks: PackedVector3Array, map_half: float) -> void:
 				break
 		if not dup:
 			_nodes.append(p)
-	# All-pairs shortest distances (Floyd-Warshall; a few dozen waypoints).
+	# All-pairs shortest distances (Floyd-Warshall).
 	var n := _nodes.size()
 	_dist.resize(n * n)
 	for i in n:

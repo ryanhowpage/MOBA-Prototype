@@ -151,11 +151,11 @@ extends Resource
 ## ram:        charges toward the cursor up to cast_range at `speed`. Every
 ##             enemy within `radius` of the caster's path is hit once (damage,
 ##             crowd control) and knocked `knockback` meters: straight ahead
-##             along the charge, or out to the side with knock_aside (Rover's
+##             along the charge, or out to the side with knock_aside (Q.U.I.N.N.'s
 ##             Ram, Accretor's Roll).
 ## anchor:     after `delay`, roots the caster and every enemy within `radius`
 ##             for `duration` seconds; the caster takes damage_cut_pct less
-##             damage while anchored (Rover's Drill Anchor).
+##             damage while anchored (Q.U.I.N.N.'s Drill Anchor).
 ## gather:     pulls every one of the caster's pickups within cast_range to it
 ##             at `speed`; each piece hits every enemy it passes once for the
 ##             damage (Accretor's Gather), and the caster collects it.
@@ -361,6 +361,8 @@ extends Resource
 ## at_rank(), so the rest of the code just reads damage, cooldown and so on.
 
 @export var key := "Q"
+var slot: String:
+	get: return key
 @export var display_name := "Ability"
 @export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.

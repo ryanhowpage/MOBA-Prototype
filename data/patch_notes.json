@@ -2,6 +2,208 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-14",
+			"group": "New",
+			"heading": "Lore Bonds",
+			"title": "New: Lore Bonds",
+			"order": 0,
+			"notes": [
+				"The 90 stat bonds are replaced by 55 bonds drawn from each faction's story. Bonds now fire on what the pair does together (a setup, a callout, a rescue, a relay through each other's abilities, a crossfire on one target, an echoed ultimate) instead of giving flat stats. Every Voyager has at least one bond, and every bond is listed on its Voyager's card.",
+				"Rival bonds: four pairs are rivals. On opposite teams, the one who takes the other down earns bonus gold and a short buff.",
+				"Squad bond: three or more of The Star Command on one team form Wayfinder Crew.",
+				"Each kind of bond has its own color, effect and sound, seen by both teams when it is in sight. Voyager select shows bonds from locked team picks, including opposing rivals, and nameplates and scoreboards mark rivals with crossed swords and squad members with a star.",
+				"Bond reveals show the target only to the bond's team, Callout bonds light up the ability they empower, and bond tooltips use the bond's own name."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "New",
+			"heading": "Shop Upgrades",
+			"title": "New: Shop Upgrades",
+			"order": 1,
+			"notes": [
+				"Recommended picks show what each costs now (gold if you can pay, red if not) or Owned, and owned items show their sell price.",
+				"Stat filters are grouped into Offense, Defense and Utility, with a Can Afford toggle and a sort dropdown (price or name).",
+				"With the shop open, hovering an item slot shows a Sell button with its price (right-click still sells), and Undo names what it reverts (\"Undo Buy Arc Cutter\").",
+				"Hovering or selecting an item shows your stats after buying it (\"KIN 58 → 83\"), including relic stat changes, and it updates when you level up or spend stat points.",
+				"Drag the shop's left or bottom edge to resize it; the size is remembered, and double-clicking the edge resets it. The shop always fits inside the window."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "New",
+			"heading": "The Spire 5v5 Vs Bots",
+			"title": "New: The Spire 5v5 Vs Bots",
+			"order": 2,
+			"notes": [
+				"Play Vs Bots goes up to 5v5 on The Spire (pick The Spire in the menu, or 5v5 · The Spire under Mode on Voyager select). Minion waves, bots and the Beacon use the 4v4 numbers for now."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "New",
+			"heading": "Referee Tools",
+			"title": "New: Referee Tools",
+			"order": 3,
+			"notes": [
+				"Tournament referees can review flagged orders by player and match time on the Referee Desk, scrub through the full match recording, and remake a match or award a win after confirming."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Q.U.I.N.N.",
+			"title": "Voyagers: Q.U.I.N.N.",
+			"order": 4,
+			"notes": [
+				"Rover is renamed Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator). Kit, stats, model and sounds are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Parsec",
+			"title": "Voyagers: Parsec",
+			"order": 5,
+			"notes": [
+				"Distance cuts up to 30% of damage taken (was 20%) for 3 s (was 2 s), and Hop's cooldown is 6 s (was 8)."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Hush",
+			"title": "Voyagers: Hush",
+			"order": 6,
+			"notes": [
+				"Dead Signal deals 30 (was 20) + 5 per level + 20% NRG bonus energy damage."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Orrery",
+			"title": "Voyagers: Orrery",
+			"order": 7,
+			"notes": [
+				"Set Orbit shields for 50% NRG (was 30%) and Align's planets hit for 40% NRG (was 30%). Spin costs 50 mana (was 55), has a 12 s cooldown (was 14) and its planets hit for 25% NRG (was 15%)."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Meridian",
+			"title": "Voyagers: Meridian",
+			"order": 8,
+			"notes": [
+				"Prime Meridian deals 130 (was 120) + 80% NRG (was 50%)."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Chorus",
+			"title": "Voyagers: Chorus",
+			"order": 9,
+			"notes": [
+				"Harmonics reaches 7 m for both chords (Dissonance was 4 m), is worth 40 (was 30) + 25% NRG (was 15%) and has a 1 s cooldown (was 2 s). Uplink's cooldown is 8 s (was 10) and it lasts 4 s (was 3). Patch Note costs 50 mana (was 60) with a 10 s cooldown (was 11). Feedback costs 35 mana (was 40)."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Mirage",
+			"title": "Voyagers: Mirage",
+			"order": 10,
+			"notes": [
+				"Shimmer hides the saved ally for 2 s (was 1 s), and Heat Haze shields for 100 (was 95)."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Voyagers",
+			"heading": "Payload",
+			"title": "Voyagers: Payload",
+			"order": 11,
+			"notes": [
+				"Laser Designator no longer wastes its strike on a target that leaps away (Summit's Peak Drop, Drogue's Drop, Parsec Jump): it waits and hits where the target lands, and plays its strike effect only once."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Minions",
+			"title": "Systems: Minions",
+			"order": 12,
+			"notes": [
+				"Minions attack 25% slower: melee 0.94 attacks per second (was 1.25), caster 0.50 (was 0.67), cannon 0.53 (was 0.70). Super and Reinforced Wave minions are slower too."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "The Spire",
+			"title": "Systems: The Spire",
+			"order": 13,
+			"notes": [
+				"Voyagers start with 900 gold (was 600). The online draft no longer lists relics The Spire doesn't have."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Strikes",
+			"title": "Systems: Strikes",
+			"order": 14,
+			"notes": [
+				"Rail Strike now damages enemy Bivouac domes it overlaps, like every other strike."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Announcements",
+			"title": "Systems: Announcements",
+			"order": 15,
+			"notes": [
+				"Kill and objective announcements show in the upper third of the screen in Title Case (\"Beepis Killed Flashpoint\", \"Red Tower Destroyed\") and wrap onto a second row instead of being cut off. Objective lines are shorter (\"Blue Killed the Leviathan (+150 Gold)\"), Reactor and drone notices use Title Case, and Prism Koi captures no longer show one.",
+				"The kill feed stays clear of the Respawning countdown and no longer moves when the Controls card is collapsed."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Bots",
+			"title": "Systems: Bots",
+			"order": 16,
+			"notes": [
+				"Bots use damaging basic abilities to secure last hits (never ultimates), and skip it when an ally's shot is already about to land. Jungling bots no longer waste zero-damage utility spells on camps.",
+				"Bots draft from 446 fresh games on the current balance."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Performance",
+			"title": "Systems: Performance",
+			"order": 17,
+			"notes": [
+				"Fixed stutters when jungle camps first appear, when minion waves spawn, when Voyagers route around walls, when several bots decide at once, and while the shop is open.",
+				"Ability effects keep their shaders for the whole session, the loading screen prepares effects in advance, and minions use less CPU, so first casts and returning effects no longer hitch. Servers start and matches load faster with precomputed routes around lane walls."
+			]
+		},
+		{
+			"date": "2026-12-14",
+			"group": "Systems",
+			"heading": "Online Play",
+			"title": "Systems: Online Play",
+			"order": 18,
+			"notes": [
+				"Abilities with multiple charges, such as Photon's Place Mirror, show the spent charge and its recharge right away, and an older update can no longer bring a spent charge back.",
+				"Network protocol 119: update the game and the server together."
+			]
+		},
+		{
 			"date": "2026-12-12",
 			"group": "Items",
 			"heading": "Faraday Shroud",

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/goobler.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/beepis.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "salvage_rights"
+display_name = "Salvage Rights"
+description = "The wrangler who keeps salvaging Beepis's wrecks. Beepis drops below the threshold within range of Goobler. The Pickler leaps to Beepis and shields him."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "Corsa"
+params = {"health_threshold_pct": 30.0, "range_m": 15.0, "shield": 90.0, "per_level": 9.0, "cooldown_s": 60.0}

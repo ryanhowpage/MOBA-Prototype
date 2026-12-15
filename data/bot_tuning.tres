@@ -4,6 +4,10 @@
 
 [resource]
 script = ExtResource("1_tuning")
+ability_last_hits = true
+ability_last_hit_max_cd = 10.0
+ability_last_hit_mana = 0.5
+ability_last_hit_gap = 4.0
 redshift_recall_trade = true
 melee_poke_backoff = true
 learned_weight = 0.0

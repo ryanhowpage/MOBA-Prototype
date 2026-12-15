@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/flashpoint.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/perihelion.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "elders_favorite"
+display_name = "Elder's Favorite"
+description = "The elder and the reckless favorite. Perihelion hits an enemy with Swing In. Flashpoint's next Plasma Bolt on that enemy in the window deals bonus damage."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "setup"
+faction = "The Solar Tribe"
+params = {"window_s": 4.0, "bonus_damage_pct": 40.0, "cooldown_s": 10.0}

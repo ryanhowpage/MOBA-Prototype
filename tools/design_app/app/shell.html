@@ -5,7 +5,7 @@
 aside{padding:22px 14px;display:flex;flex-direction:column;gap:12px;overflow:auto}h1{font-size:19px;margin:0 0 10px}nav{display:grid;gap:4px}
 button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:5px;text-align:left;padding:9px;cursor:pointer}
 button:hover,button:focus-visible{background:#28384c}button[aria-current=page]{background:#23404d;border-color:#568589}#sync{margin-top:auto;border-color:#53677c;text-align:center}#status{font-size:13px;margin:0;color:#bfd0dc}
-aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden]{display:block;visibility:hidden;pointer-events:none}nav button{position:relative;touch-action:pan-y}nav button::before,nav button::after{position:absolute;left:0;right:0;height:3px;background:#79d7da;pointer-events:none}
+aside,main{background:#1b2633}main{position:relative;min-width:0;min-height:0}iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:0;background:transparent}iframe[hidden],iframe.loading{display:block;visibility:hidden;pointer-events:none}nav button{position:relative;touch-action:pan-y}nav button::before,nav button::after{position:absolute;left:0;right:0;height:3px;background:#79d7da;pointer-events:none}
 nav .drop-before::before{content:"";top:-4px}nav .drop-after::after{content:"";bottom:-4px}
 #reset-order{align-self:flex-start;font-size:13px;text-decoration:underline;padding:2px 9px}
 </style>
@@ -22,22 +22,36 @@ function refreshFrame(frame) {
   if (location.href === 'about:blank') frame.src = frame.src;
   else location.reload();
 }
+// A new tab's frame stays invisible until its page has loaded, and the
+// previous tab stays on screen meanwhile, so switching never shows a blank
+// (white) frame.
+function reveal(frame) {
+  for (const f of frames.values()) if (f !== frame) f.hidden = true;
+  frame.hidden = false;
+}
 function openTab(button) {
   let frame = frames.get(button);
   if (visible && visible === frame) return;
-  if (visible) visible.hidden = true;
   for (const tab of allTabs) tab.removeAttribute('aria-current');
   button.setAttribute('aria-current','page');
   if (!frame) {
     frame = document.createElement('iframe');
     frame.title = button.textContent;
+    frame.className = 'loading';
     frame.src = '/pages/' + button.dataset.path + '/';
     frames.set(button, frame);
+    frame.addEventListener('load', () => {
+      frame.classList.remove('loading');
+      if (visible === frame) reveal(frame);
+      else frame.hidden = true;
+    }, {once: true});
+    visible = frame;
     pane.append(frame);
-  } else if (stale.delete(frame)) {
-    refreshFrame(frame);
+    return;
   }
-  frame.hidden = false;
+  if (stale.delete(frame)) refreshFrame(frame);
+  // Still loading: keep the current tab up; the load handler reveals this one.
+  if (!frame.classList.contains('loading')) reveal(frame);
   visible = frame;
 }
 for (const tab of allTabs) tab.onclick = () => openTab(tab);

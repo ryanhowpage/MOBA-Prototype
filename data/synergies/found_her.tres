@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/oort.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/rime.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "found_her"
+display_name = "Found Her"
+description = "The sleeper and the hauler who found her. Rime drops below the threshold within range of Oort. Oort lends Rime two shards at once that absorb damage."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "rescue"
+faction = "Nivalis"
+params = {"health_threshold_pct": 30.0, "range_m": 14.0, "shard_shield": 100.0, "per_level": 10.0, "cooldown_s": 60.0}

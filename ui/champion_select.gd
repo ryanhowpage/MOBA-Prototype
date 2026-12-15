@@ -46,6 +46,8 @@ const ICON := 24
 const BOT_PORTRAIT := 28
 ## Mode dropdown metadata for The Delta (3v3v3); team sizes are 1 and up.
 const MODE_DELTA := -3
+## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
+const MODE_SPIRE_FIVE := -4
 const COL_BG := DarkRelay.VOID
 const COL_CARD := Color(DarkRelay.HULL, 0.95)
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
@@ -58,6 +60,9 @@ var setup: MatchSetup = null
 ## Online join (set by the main menu): no team size choice, the server decides
 ## teams. `lobby` is the server's lobby message, `server_name` its address.
 var online := false
+## Single player: the two-team map picked (MatchSetup.two_team_map; "" for
+## the size default). Main copies it to Game.picked_map on confirm.
+var picked_map := ""
 var lobby := {}
 var server_name := ""
 ## 1v1 practice option: enemy cooldowns over their heads. Off by default; the
@@ -149,6 +154,8 @@ func _ready() -> void:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
+	if not online:
+		picked_map = Game.picked_map
 	# 3v3v3 is always three per team.
 	if _three():
 		_team_size = MatchSetup.THREE_TEAM_SIZE
@@ -274,6 +281,11 @@ func _build() -> void:
 	for n in range(1, max_size + 1):
 		_mode_pick.add_item("%dv%d  ·  %s" % [n, n, MatchSetup.map_name(n)])
 		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, n)
+	# The single lane at 5v5 too.
+	if max_size >= MatchSetup.THREE_LANE_SIZE:
+		var five := MatchSetup.THREE_LANE_SIZE
+		_mode_pick.add_item("%dv%d  ·  %s" % [five, five, MatchSetup.map_title(MatchSetup.MAP_SPIRE)])
+		_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_SPIRE_FIVE)
 	# Three teams of three on the triangle map.
 	_mode_pick.add_item("3v3v3  ·  %s" % MatchSetup.map_title(MatchSetup.MAP_DELTA))
 	_mode_pick.set_item_metadata(_mode_pick.item_count - 1, MODE_DELTA)
@@ -605,10 +617,19 @@ func _set_team_size(n: int) -> void:
 
 func _on_mode_pick(i: int) -> void:
 	var n := int(_mode_pick.get_item_metadata(i))
+	picked_map = MatchSetup.MAP_SPIRE if n == MODE_SPIRE_FIVE else ""
 	if n == MODE_DELTA:
 		_set_three_teams()
+	elif n == MODE_SPIRE_FIVE:
+		_set_team_size(MatchSetup.THREE_LANE_SIZE)
 	else:
 		_set_team_size(n)
+
+
+## The map this match plays: The Delta in 3v3v3, otherwise the two-team map
+## for the team size and the picked map (MatchSetup.two_team_map).
+func _map_id() -> String:
+	return MatchSetup.MAP_DELTA if _three() else MatchSetup.two_team_map(_team_size, picked_map)
 
 
 ## Picks 3v3v3 for the match (kept for restarts, like the team size).
@@ -634,7 +655,7 @@ func _build_bots() -> void:
 			column.remove_child(child)
 			child.queue_free()
 	_bot_controls = [[], [], []]
-	var lanes := _team_size == 5 and not _three()
+	var lanes := _map_id() == MatchSetup.MAP_PRIME
 	for team in _teams():
 		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
 		_board.place_team(team_box.panel, team == Game.TEAM_BLUE)
@@ -775,7 +796,7 @@ func _lane_choices(team: int) -> Dictionary:
 
 
 func _is_spire_mode() -> bool:
-	return not online and not _three() and MatchSetup.default_map(_team_size) == MatchSetup.MAP_SPIRE
+	return not online and _map_id() == MatchSetup.MAP_SPIRE
 
 
 func _confirm() -> void:
@@ -799,7 +820,7 @@ func _confirm() -> void:
 ## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
 ## Jammer objective exists (its rules, data/jammer_rules.tres).
 func _jammer_applies() -> bool:
-	return not online and not _three() and _team_size == 5 and MatchSetup.default_map(_team_size) == MatchSetup.MAP_PRIME \
+	return not online and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
 		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
 
 
@@ -877,6 +898,9 @@ func _open_spire() -> void:
 		if not _spells_custom:
 			spell_ids = Spells.default_ids(chosen.champion_class)
 		confirmed.emit(chosen, _team_size))
+	# Keep the hidden toggle on the select screen while the draft replaces
+	# the team panels. Cancel reuses it and completing the draft frees it.
+	_random_box.reparent(self, false)
 	_spire.start()
 
 
@@ -885,9 +909,6 @@ func _display_spire() -> void:
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
-	# The random-bots toggle lives in the Blue Team panel: keep it alive.
-	if _random_box != null and _random_box.get_parent() != null:
-		_random_box.get_parent().remove_child(_random_box)
 	for t in state.teams.size():
 		var column := _board.allies if t == 0 else _board.opponents
 		for old in column.get_children():
@@ -925,10 +946,12 @@ func _close_spire() -> void:
 func _refresh() -> void:
 	for i in _cards.size():
 		_cards[i].add_theme_stylebox_override("panel", CARD.style(i == _selected or i == _hover))
-	var map_id := MatchSetup.MAP_DELTA if _three() else MatchSetup.default_map(_team_size)
+	var map_id := _map_id()
 	_header.title.text = "Voyager Select  ·  %s  ·  %s" % [MatchSetup.size_label(_team_size, map_id), MatchSetup.map_title(map_id)]
 	if _mode_pick != null:
 		var want := MODE_DELTA if _three() else _team_size
+		if not _three() and _team_size == MatchSetup.THREE_LANE_SIZE and map_id == MatchSetup.MAP_SPIRE:
+			want = MODE_SPIRE_FIVE
 		for i in _mode_pick.item_count:
 			if int(_mode_pick.get_item_metadata(i)) == want:
 				_mode_pick.select(i)
@@ -943,7 +966,7 @@ func _refresh() -> void:
 		spell_ids = Spells.default_ids(pick.champion_class)
 	_spell_picker.set_class(pick.champion_class)
 	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = _team_size >= 5 and not _three() and not online
+	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online
 	_sync_relic_picks()
 	_detail.display(pick)
 	if is_instance_valid(_your_portrait):
@@ -960,7 +983,7 @@ func _refresh() -> void:
 	_board.opponents.visible = not spire_mode
 	_random_box.visible = not spire_mode
 	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
-	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _three() or _team_size != 5 else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
+	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
 	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
@@ -990,14 +1013,16 @@ func _refresh() -> void:
 		var taken := assigned.has(_champions[i].resource_path)
 		_cards[i].modulate.a = 0.35 if taken else 1.0
 		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
-	# Who plays is in the Bots dropdowns; only the pair synergies get a line.
+	var opponents := red.duplicate()
+	if _three():
+		opponents.append_array(lineups[Game.TEAM_GREEN])
 	var bonds := PackedStringArray()
-	for syn in Synergies.bonds_for(blue):
-		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
-	_lineup.visible = not random_bots and not bonds.is_empty()
 	var names := PackedStringArray()
-	for syn in Synergies.bonds_for(blue):
+	for syn in Synergies.bonds_for(blue, opponents):
 		names.append(syn.display_name)
+		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
+		bonds.append("%s (%s)" % [syn.display_name, members])
+	_lineup.visible = not random_bots and not bonds.is_empty()
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color("FFD54F").to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 

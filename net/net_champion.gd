@@ -496,6 +496,31 @@ func _drop_held_attack_move() -> void:
 
 
 var pending_brood_shift := 0
+## A held swing can delay sending a predicted cast. Assign its sequence number
+## on transmission so the reliable channel and acknowledgements share an order.
+var _charge_sequence := 0
+var _pending_charge_casts: Array[Dictionary] = []
+
+
+func _send_predicted_cast(key: String, point: Vector3, shift_request: int, pending: Dictionary) -> void:
+	if net == null:
+		return
+	if not pending.is_empty():
+		_charge_sequence = maxi(_charge_sequence + 1, Time.get_ticks_usec())
+		pending.seq = _charge_sequence
+	net.send_cast(key, point, shift_request, pending.get("seq", 0))
+
+
+## Keys whose local count and recharge clock still include unconfirmed input.
+func pending_charge_keys(ack: int) -> Dictionary:
+	var keys := {}
+	for i in range(_pending_charge_casts.size() - 1, -1, -1):
+		var request := _pending_charge_casts[i]
+		if request.seq > 0 and request.seq <= ack:
+			_pending_charge_casts.remove_at(i)
+		else:
+			keys[request.key] = true
+	return keys
 
 
 func cast(key: String, target_point: Vector3) -> bool:
@@ -518,14 +543,16 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if a.kind == "brood_shift":
 		shift_request = maxi(1, Time.get_ticks_usec())
 		pending_brood_shift = shift_request
+	var pending := {}
+	if a.charges > 1 and not a.is_burst():
+		pending = {"key": key, "seq": 0}
+		_pending_charge_casts.append(pending)
 	var wait := hold_left()
 	if wait > 0.0:
 		# Right after a swing: let the server land it first (see hold_left).
-		get_tree().create_timer(wait).timeout.connect(func() -> void:
-			if net != null:
-				net.send_cast(key, target_point, shift_request))
+		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
-		net.send_cast(key, target_point, shift_request)
+		_send_predicted_cast(key, target_point, shift_request, pending)
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
@@ -652,7 +679,9 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		mana -= burst_mana_cost(key, a)
 	if a.is_burst():
 		_spend_burst(key, a)
-	elif a.charges <= 1 and not (a.kind == "paint" and _recast_until.get(key, 0.0) > Game.match_time):
+	elif a.charges > 1:
+		_spend_charge(key, a)
+	elif not (a.kind == "paint" and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.kind == "paint" and a.recast_window > 0.0:

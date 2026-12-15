@@ -41,6 +41,7 @@ var _shielded_ally := false
 var shared_hits = null
 ## Already turned around once by a Mirror Plate (it can't bounce forever).
 var _reflected := false
+var _fetch_partner: WeakRef
 
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
@@ -52,6 +53,10 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 	speed = spd
 	max_range = rng
 	width = w
+	if ab != null and ab.display_name == "Winch Line":
+		var ally = LoreBondsA.fetch_target(c)
+		if ally != null:
+			_fetch_partner = weakref(ally)
 
 
 func _ready() -> void:
@@ -76,9 +81,11 @@ func _process(delta: float) -> void:
 	var candidates: Array = []
 	var strict_range := ability != null and ability.strict_shot_range
 	var pin_shot := ability != null and ability.kind == "pin_shot" and _pinned == null
+	var fetch_ally = _fetch_partner.get_ref() if _fetch_partner != null else null
+	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif dual_hook or pin_down or pin_shot or strict_range:
+	elif dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
@@ -89,7 +96,10 @@ func _process(delta: float) -> void:
 			var d := dir
 			candidates = candidates.duplicate()
 			candidates.sort_custom(func(a, b): return (a.global_position - from).dot(d) < (b.global_position - from).dot(d))
-		if dual_hook or pin_down or pin_shot:
+		if fetching:
+			candidates = candidates.duplicate()
+			candidates.append(fetch_ally)
+		if dual_hook or pin_down or pin_shot or fetching:
 			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -101,6 +111,9 @@ func _process(delta: float) -> void:
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
 		queue_free()
+		return
+	if not visual_only and ability != null and ability.display_name == "Tow Line" and LoreBondsB.tow_friend(self, before, global_position):
+		_done()
 		return
 	if not visual_only and ability != null and ability.ally_pass_shield > 0.0 and not _shielded_ally:
 		_try_ally_shield()
@@ -122,7 +135,12 @@ func _process(delta: float) -> void:
 			touched = AbilityRunner._seg_dist(before, global_position, e.global_position) <= width * 0.5 + e.radius
 		else:
 			touched = _touches(e)
-		if dual_hook or pin_down or pin_shot or touched:
+		if fetching and e == fetch_ally:
+			if LoreBondsA.fetch_contact(self, e):
+				_done()
+				return
+			continue
+		if dual_hook or pin_down or pin_shot or fetching or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -130,6 +148,9 @@ func _process(delta: float) -> void:
 			if e.get("reflect_time") != null and e.reflect_time > 0.0 and not _reflected:
 				_reflect(e)
 				return
+			if ability != null and ability.display_name == "Sail Shot" and before != global_position:
+				var contact := Geometry3D.get_closest_point_to_segment(e.global_position, before, global_position)
+				LoreBondsA.pass_mirror(self, before, contact)
 			var dmg := damage
 			# Sail Shot (Vela): each enemy after the first takes less, to a floor.
 			if ability != null and ability.pierce_falloff > 0.0 and not _hit.is_empty():
@@ -164,6 +185,8 @@ func _process(delta: float) -> void:
 			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
 				return
+	if not visual_only:
+		LoreBondsA.pass_mirror(self, before, global_position)
 	if not visual_only and ability != null and ability.kind == "hook" and ability.hook_terrain \
 			and _hits_wall(global_position, width * 0.5):
 		AbilityRunner.pull_to_terrain(caster, global_position, dir, ability)

@@ -9,6 +9,8 @@ extends Unit
 ## meters, and always walks toward a point on the lane just ahead of where it
 ## stands, so after a fight or a knockback it heads straight back to the lane.
 
+## Released basic attacks used to predict last-hit timing.
+var incoming_attacks: Array[Projectile] = []
 var kind := "melee"
 var lane_dir := 1.0
 var lane_z := 0.0
@@ -138,6 +140,9 @@ func druid_focus(c, target) -> void:
 	attack_target = target
 
 func _tick_status(delta: float) -> bool:
+	if has_meta("swarm_hidden") and (not is_instance_valid(Game.synergies) or not Game.synergies.has_mark(self, "hidden_swarm")):
+		stealthed = false
+		remove_meta("swarm_hidden")
 	if druid_buff_until > 0.0 and druid_buff_until <= Game.match_time:
 		max_hp -= druid_buff_hp
 		hp = minf(hp, max_hp)
@@ -215,6 +220,8 @@ func _incoming_kind_mult(damage_kind: int) -> float:
 func _on_attack_landed(t, amount: float) -> void:
 	if amount <= 0.0 or not is_instance_valid(t):
 		return
+	if has_meta("garden_radius"):
+		LoreBondsC.garden_hit(self, t)
 	if druid_hornet_sting and t.is_champion:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
@@ -234,7 +241,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 455.0
 			attack_damage = 12.0
 			attack_range = 0.4
-			attack_speed = 1.25
+			attack_speed = 0.94
 			projectile_speed = 0.0
 			move_speed = 3.2
 			radius = 0.45
@@ -244,7 +251,7 @@ func configure(k: String, t: int) -> void:
 			max_hp = 290.0
 			attack_damage = 23.0
 			attack_range = 4.5
-			attack_speed = 0.67
+			attack_speed = 0.5
 			projectile_speed = 14.0
 			move_speed = 3.2
 			radius = 0.4
@@ -257,7 +264,7 @@ func configure(k: String, t: int) -> void:
 			energy_resist = 15.0
 			attack_damage = 40.0
 			attack_range = 5.5
-			attack_speed = 0.7
+			attack_speed = 0.53
 			projectile_speed = 12.0
 			move_speed = 3.2
 			radius = 0.6
@@ -347,8 +354,16 @@ func _collide_with_units(delta: float) -> void:
 	if in_stasis():
 		return
 	var push := crowd_push(self)
+	var p := global_position
 	for c in _voyagers:
-		if is_instance_valid(c) and collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
+		if not is_instance_valid(c):
+			continue
+		# Read live positions, even if a Voyager moved since the grid was
+		# built. Only overlapping pairs need visibility and channel checks.
+		var at: Vector3 = c.global_position
+		if Vector2(p.x - at.x, p.z - at.z).length() >= (radius + c.radius) * SPREAD_FILL:
+			continue
+		if collides_with_minions(c) and (c.team == team or Game.can_see(team, c)):
 			# An anchored Voyager doesn't budge: the minion steps all the way out.
 			push += _pair_push(self, c, 1.0 if voyager_anchored(c) else 1.0 - VOYAGER_SHARE)
 	apply_crowd_push(self, push, delta)

@@ -179,6 +179,8 @@ static func _tick_tether(c, delta: float) -> void:
 		if t.shield > 0.0:
 			var drained: float = t.shield * a.shield_drain_pct
 			t.shield -= drained
+			if drained > 0.0 and is_instance_valid(Game.synergies):
+				Game.synergies.mark(t, "feeding_ground:" + str(c.get_instance_id()), c.roche_tether_left)
 			c.grant_shield(drained, PAYOUT_SHIELD_TIME, c, true)
 	if c.roche_tether_left <= 0.0:
 		if t.cc_immune_time <= 0.0:

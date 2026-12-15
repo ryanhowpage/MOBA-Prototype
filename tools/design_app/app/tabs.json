@@ -1,0 +1,12 @@
+[
+  {"path": "board", "label": "Release Board"},
+  {"path": "roadmap", "label": "Main, DEV And Roadmap"},
+  {"path": "ledger", "label": "Item Gold Ledger"},
+  {"path": "review", "label": "Voyager And Item Review"},
+  {"path": "changelist", "label": "Voyager Changelist"},
+  {"path": "build-creator", "label": "Build Creator"},
+  {"path": "new-item", "label": "New Item Form"},
+  {"path": "new-voyager", "label": "New Voyager Form"},
+  {"path": "rework", "label": "Voyager Rework Sheet"},
+  {"path": "item-rework", "label": "Item Rework Sheet"}
+]

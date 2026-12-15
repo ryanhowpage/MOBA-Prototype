@@ -1,16 +1,16 @@
 class_name BondBar
 extends HBoxContainer
-## The player's pair synergies (bonds) over the ability bar: one chip per
-## bond, with an icon for its kind (proximity: two linked dots, passive: a
-## diamond, combo: a spark), its name, and a tooltip with the partner, what
-## it does and whether it is on right now. A chip glows gold while its bonus
-## applies (a combo's while its cooldown is ready) and flashes when a combo
-## fires. Fed rows from Synergies.hud_rows (offline) or the server's private
-## state (NetChampion.bond_rows), so it looks the same online.
+## One chip per bond above the ability bar. The icon and color identify
+## its template. Its tooltip describes the effect, partner and current state.
+## Offline and online use the same rows from Synergies.hud_rows.
 
 const GOLD := Color(1.0, 0.82, 0.35)
 const DIM := Color(0.7, 0.72, 0.78, 0.8)
 const KIND_TEXT := {"proximity": "Proximity bond", "passive": "Passive bond", "combo": "Combo bond"}
+
+const TEMPLATE_NAMES := {"crew": "Crossfire", "echo": "Ult Echo"}
+const ICONS := preload("res://ui/bond_icons.gd")
+const TEMPLATE_COLORS := ICONS.COLORS
 
 var _chips: Array = []
 
@@ -40,6 +40,9 @@ func show_rows(rows: Array, flashes: Dictionary) -> void:
 static func tooltip_for(row: Array) -> String:
 	var kind: String = row[1]
 	var on: bool = row[2]
+	if ICONS.SHAPES.has(kind):
+		var status := "Formed" if kind == "squad" else ("Ready" if on else "On cooldown")
+		return "%s\n%s · %s\n%s\n%s" % [row[0], TEMPLATE_NAMES.get(kind, kind.capitalize()), row[5], row[4], status]
 	var state := ""
 	match kind:
 		"combo":
@@ -62,9 +65,9 @@ class BondChip extends Control:
 		custom_minimum_size = Vector2(80, H)
 
 	func set_row(r: Array, f: float) -> void:
-		var changed: bool = r != row or (r.size() > 1 and r[1] == "combo" and f != flash)
+		var changed: bool = r != row or f != flash
 		row = r
-		flash = f if r[1] == "combo" else 0.0
+		flash = f
 		tooltip_text = BondBar.tooltip_for(r)
 		var font := get_theme_default_font()
 		var w := font.get_string_size(str(r[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -79,9 +82,10 @@ class BondChip extends Control:
 		if row.is_empty():
 			return
 		var on: bool = row[2]
-		var col: Color = BondBar.GOLD if on else BondBar.DIM
+		var tint: Color = BondBar.TEMPLATE_COLORS.get(row[1], BondBar.GOLD)
+		var col: Color = tint if on else tint.lerp(BondBar.DIM, 0.7)
 		if flash > 0.0:
-			col = BondBar.GOLD.lerp(Color(1, 1, 1), clampf(flash, 0.0, 1.0))
+			col = tint.lerp(Color(1, 1, 1), clampf(flash, 0.0, 1.0))
 		var box := DarkRelay.panel_style(Color(col, 0.75 if on else 0.35), 1, 5)
 		box.bg_color = Color(DarkRelay.UI_BG, 0.85)
 		draw_style_box(box, Rect2(Vector2.ZERO, size))
@@ -93,6 +97,9 @@ class BondChip extends Control:
 		draw_string(font, p, str(row[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col)
 
 	func _icon(kind: String, c: Vector2, r: float, col: Color) -> void:
+		if BondBar.ICONS.SHAPES.has(kind):
+			BondBar.ICONS.draw(self, kind, c, r, col)
+			return
 		match kind:
 			"proximity":
 				# Two Voyagers linked within range.

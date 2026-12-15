@@ -372,6 +372,15 @@ var player_name := ""
 ## Online, other champions' mana arrives as a share of their maximum (0..1);
 ## -1 means use mana / max_mana (offline, and our own champion online).
 var net_mana_ratio := -1.0
+const BOND_ICONS := preload("res://ui/bond_icons.gd")
+const RIVAL_BADGE := BOND_ICONS.RIVAL
+const SQUAD_BADGE := BOND_ICONS.SQUAD
+var _bond_plate_nodes := {}
+var bond_badges := 0:
+	set(value):
+		if value != bond_badges:
+			bond_badges = value
+			_sync_bond_plates()
 var _name_label: Label3D
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
@@ -474,7 +483,7 @@ var _model_was_dashing := false
 var supply_next := 0
 ## Accretor's Accrete: seconds until the next piece of debris can drop.
 var _debris_ready_at := 0.0
-## Rover's Treads: 0..1, how much of the moving armor is up right now.
+## Q.U.I.N.N.'s Treads: 0..1, how much of the moving armor is up right now.
 var treads := 0.0
 var _treads_still := 0.0
 var _model_primed := false
@@ -504,6 +513,7 @@ var flare_damage := 0.0
 var flare_tick := 0.0
 ## Parsec Jump: seconds left in the air, and where it lands.
 var jump_time := 0.0
+var _jump_ability: AbilityData
 var jump_dest := Vector3.ZERO
 var _dash_from := Vector3.ZERO
 ## Roadmap Voyagers (BETA): Sable's marks can be paused while Dead of Night
@@ -630,7 +640,7 @@ func bonus_resists() -> float:
 
 
 ## Bonus Kinetic Resist and Energy Resist right now: timed bonuses (Halo
-## Field, Dense) plus Rover's Treads while moving and Ferrite's Ferrous Skin.
+## Field, Dense) plus Q.U.I.N.N.'s Treads while moving and Ferrite's Ferrous Skin.
 func bonus_resist() -> float:
 	var b := super.bonus_resist() + ferrous_resist
 	if treads > 0.0 and data != null and data.passive != null and data.passive.effect == "treads":
@@ -638,7 +648,7 @@ func bonus_resist() -> float:
 	return b
 
 
-## Rover's Treads: the moving armor builds up over `stack_duration` seconds
+## Q.U.I.N.N.'s Treads: the moving armor builds up over `stack_duration` seconds
 ## of moving and fades over `duration` seconds once stopped. A dash or a
 ## charge counts as moving; being rooted or stunned does not.
 func _tick_treads(delta: float) -> void:
@@ -795,9 +805,11 @@ func _build_overlays() -> void:
 ## The name over the champion's head: the player's name, or for a bot the
 ## champion's name marked as a bot.
 func overhead_name() -> String:
-	if player_name != "":
-		return player_name
-	return "%s (Bot)" % unit_name
+	return player_name if player_name != "" else "%s (Bot)" % unit_name
+
+
+func _sync_bond_plates() -> void:
+	BOND_ICONS.sync_plates(self, _bond_plate_nodes, bond_badges)
 
 
 ## Share of mana left, 0..1 (0 for champions without mana).
@@ -816,6 +828,7 @@ func uses_mana() -> bool:
 
 func _build_bar() -> void:
 	super._build_bar()
+	_sync_bond_plates()
 	# A thinner mana bar just under the health bar, in the same billboard.
 	_mana_root = Node3D.new()
 	_mana_root.position = Vector3(0, -0.16, 0)
@@ -1872,6 +1885,13 @@ func cooldown_after_haste(a: AbilityData) -> float:
 	return cd
 
 
+## Spend one independently recharging charge, keeping any recharge already in progress.
+func _spend_charge(key: String, a: AbilityData) -> void:
+	charges[key] = charges.get(key, 1) - 1
+	if cooldowns[key] <= 0.0:
+		cooldowns[key] = cooldown_after_haste(a)
+
+
 ## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
 func charges_ready(key: String) -> int:
 	if not abilities.has(key):
@@ -1930,6 +1950,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
 			return false
+		if is_instance_valid(Game.synergies):
+			Game.synergies.on_ability_cast(self, a)
 		if a.kind == "paint":
 			cancel_recall()
 			cancel_attack()
@@ -2057,14 +2079,14 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 			a.missing_hp_ratio *= mult
 		_spend_burst(key, a)
 	elif a.charges > 1:
-		charges[key] = charges.get(key, 1) - 1
-		if cooldowns[key] <= 0.0:
-			cooldowns[key] = cooldown_after_haste(a)
+		_spend_charge(key, a)
 	else:
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
+	if is_instance_valid(Game.synergies):
+		Game.synergies.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
@@ -2705,6 +2727,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 			apply_haste(p.move_speed_pct, 0.0, p.haste_seconds)
 			second_wind_left = p.regen_seconds
 			second_wind_active = true
+			LoreBondsA.second_wind(self)
 		"shield_self":
 			grant_shield(amt, p.duration, self)
 			Relics.on_support(self, self, "shield")
@@ -2899,7 +2922,8 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 ## Parsec Jump: leave the ground for `seconds` (in stasis, so untargetable
 ## and unable to act; the model flies up instead of showing the stasis
 ## shell), then land at `dest`.
-func start_long_jump(dest: Vector3, seconds: float) -> void:
+func start_long_jump(dest: Vector3, seconds: float, ability: AbilityData = null) -> void:
+	_jump_ability = ability
 	note_dash()
 	jump_dest = Game.clamp_near(global_position, dest)
 	jump_time = maxf(seconds, 0.05)
@@ -2913,6 +2937,8 @@ func hidden_in_peak_drop() -> bool:
 
 
 func _tick_long_jump(delta: float) -> void:
+	if LoreBondsC.riding(self):
+		return
 	jump_time = maxf(0.0, jump_time - delta)
 	if jump_time > 0.0:
 		return
@@ -2920,19 +2946,26 @@ func _tick_long_jump(delta: float) -> void:
 	jump_dest = Game.push_out_of_rocks(jump_dest, radius, from)
 	# A long jump comes down from the air: it lands past a Blast Wall at any
 	# range (only short blinks stop at one).
-	super.teleport_to(Vector3(jump_dest.x, global_position.y, jump_dest.z))
-	reset_model_motion()
-	_last_pos = global_position
+	land_long_jump_at(jump_dest)
 	stasis_time = 0.0
 	targetable = true
+	LoreBondsC.land_ride(self)
 	if abilities.get("R") == null or abilities.R.warning_lead <= 0.0:
 		Game.emit_fx("landed", self, global_position, {"source": self, "ability": abilities.get("R")})
 	DuelKits.on_dash_end(self, Game.flat_dist(from, global_position))
 	var r: AbilityData = abilities.get("R")
+	LoreBondsA.landed(self, _jump_ability)
+	_jump_ability = null
 	if r != null and r.kind == "transfer_orbit":
 		OrbitKit.on_landed(self, r)
 	if drogue_drop_ability != null:
 		DrogueKit.drop_landed(self)
+
+
+func land_long_jump_at(dest: Vector3) -> void:
+	super.teleport_to(Vector3(dest.x, global_position.y, dest.z))
+	reset_model_motion()
+	_last_pos = global_position
 
 
 ## Remembers that this champion just dashed or blinked, and tells enemy
@@ -2941,6 +2974,7 @@ func note_dash() -> void:
 	last_dash_at = Game.match_time
 	if puppet:
 		return
+	LoreBondsC.note_dash(self)
 	_roadmap_dash()
 	for u in Game.enemies_of(team):
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or not u.has_method("on_enemy_dash"):
@@ -3359,32 +3393,14 @@ func _tick_relic_state() -> void:
 ## current value is only clamped to the new maximum.
 func recalculate_stats() -> void:
 	var lv := float(level - 1)
-	var b := _item_bonuses()
-	if strafe_tally > 0 and StrafeKit.owns(self):
-		_add_bonuses(b, {"attack_damage": strafe_tally * data.passive.tally_kin, "attack_speed_pct": strafe_tally * data.passive.tally_as})
-	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
-	for opt in picked_talents():
-		_add_bonuses(b, opt.stats)
-	for k in synergy_stats:
-		_add_bonuses(b, synergy_stats[k])
+	var b := _build_bonuses()
 	# The relic's adaptive stat follows the lasting build (items, talents,
 	# bonds, forge, stat points), not timed buffs, so a fight buff such as
 	# Momentum Core's KIN can't flip it mid-fight.
-	var energy := adaptive_is_energy(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else true
+	var rs := _relic_bonuses(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else {}
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
-	# Relay gate relic: flat stats per tier (RelicData.stats). Its adaptive
-	# stat becomes NRG or KIN, whichever the rest of the build leans toward.
-	if relic != null and relic_tier > 0:
-		var rs: Dictionary = relic.stats_at(relic_tier)
-		if rs.has(RelicData.ADAPTIVE):
-			var amt: float = rs[RelicData.ADAPTIVE]
-			rs.erase(RelicData.ADAPTIVE)
-			if energy:
-				rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
-			else:
-				rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
-		_add_bonuses(b, rs)
+	_add_bonuses(b, rs)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()
@@ -3451,6 +3467,44 @@ func recalculate_stats() -> void:
 		mana = clampf(mana + maxf(0.0, max_mana - old_max_mana), 0.0, max_mana)
 
 
+func _build_bonuses() -> Dictionary:
+	var b := _item_bonuses()
+	if strafe_tally > 0 and StrafeKit.owns(self):
+		_add_bonuses(b, {"attack_damage": strafe_tally * data.passive.tally_kin, "attack_speed_pct": strafe_tally * data.passive.tally_as})
+	_add_bonuses(b, data.passive.stats_at(level) if data.passive != null else {})
+	for opt in picked_talents():
+		_add_bonuses(b, opt.stats)
+	for k in synergy_stats:
+		_add_bonuses(b, synergy_stats[k])
+	return b
+
+
+func _relic_bonuses(lasting: Dictionary) -> Dictionary:
+	var rs: Dictionary = relic.stats_at(relic_tier)
+	if rs.has(RelicData.ADAPTIVE):
+		var amt: float = rs[RelicData.ADAPTIVE]
+		rs.erase(RelicData.ADAPTIVE)
+		if adaptive_is_energy(lasting):
+			rs["ability_power"] = float(rs.get("ability_power", 0.0)) + amt
+		else:
+			rs["attack_damage"] = float(rs.get("attack_damage", 0.0)) + roundf(amt * RelicData.ADAPTIVE_KIN)
+	return rs
+
+
+## Include the relic stats gained or lost when a purchase changes the adaptive choice.
+func add_relic_preview_change(change: Dictionary) -> void:
+	if relic == null or relic_tier <= 0 or not relic.stats.has(RelicData.ADAPTIVE):
+		return
+	var lasting := _lasting_bonuses(_build_bonuses())
+	var before := _relic_bonuses(lasting)
+	_add_bonuses(lasting, change)
+	var after := _relic_bonuses(lasting)
+	for field in ["attack_damage", "ability_power"]:
+		var delta := float(after.get(field, 0.0)) - float(before.get(field, 0.0))
+		if delta != 0.0:
+			change[field] = float(change.get(field, 0.0)) + delta
+
+
 ## `b` (bonuses before timed buffs) plus forge and stat-point picks: the
 ## lasting build that decides a relic's adaptive stat.
 func _lasting_bonuses(b: Dictionary) -> Dictionary:
@@ -3501,6 +3555,7 @@ func _item_bonuses() -> Dictionary:
 func heal(amount: float, source = null) -> void:
 	if not alive or amount <= 0.0:
 		return
+	amount = LoreBondsA.crew_support(source, self, amount)
 	var cut := heal_cut_pct()
 	if cut > 0.0:
 		var cut_amount := amount * (1.0 - minf(cut, 1.0))
@@ -4076,6 +4131,11 @@ func _on_death(killer) -> void:
 	lock_target = null
 	flare_time = 0.0
 	jump_time = 0.0
+	_jump_ability = null
+	if has_meta("ride_pilot"):
+		remove_meta("ride_pilot")
+	if has_meta("ride_passenger"):
+		remove_meta("ride_passenger")
 	taunt_time = 0.0
 	parry_time = 0.0
 	StackMarks.clear(self)

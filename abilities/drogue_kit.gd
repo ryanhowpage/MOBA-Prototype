@@ -94,7 +94,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			c.drogue_drop_last = Vector3(t.global_position.x, 0.0, t.global_position.z)
 			c.drogue_drop_ability = a
 			t.drop_marked_until = Game.match_time + a.flight_time
-			c.start_long_jump(c.drogue_drop_last, a.flight_time)
+			c.start_long_jump(c.drogue_drop_last, a.flight_time, a)
 
 
 ## Ripcord: removes slows only (stuns, roots and silences stay).

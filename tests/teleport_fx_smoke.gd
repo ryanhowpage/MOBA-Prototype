@@ -102,6 +102,11 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _wait(0.4)
+	# Bots decide on staggered ticks, so one may have started a base
+	# teleport before it was freed: cancel it so only our markers remain.
+	for u in Game.units:
+		if u.is_champion and u.is_channeling():
+			u.cancel_recall()
 	ts = Game.team_systems
 	me = Game.player
 	for u in Game.units:

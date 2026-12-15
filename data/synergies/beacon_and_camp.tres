@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/summit.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/bivouac.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "beacon_and_camp"
+display_name = "Beacon and Camp"
+description = "Summit plants the beacon; Bivouac builds the camp. Summit lands Peak Drop. A beacon stays at the landing spot. Bivouac's Bounce can target the beacon from far away, and Inflate cast near it gets a stronger dome."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "The Star Command"
+params = {"beacon_time_s": 8.0, "bounce_reach_to_beacon_m": 20.0, "dome_near_beacon_m": 6.0, "dome_health_bonus_pct": 30.0}

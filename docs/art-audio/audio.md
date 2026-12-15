@@ -1,0 +1,17 @@
+# Audio
+
+_Sound effects, music and voice hooks. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+
+## Audio
+
+Every sound is synthesized from scratch by scripts in `tools/sfx_gen/` (numpy only, no samples), in a neon space style: clean sine and FM tones, filtered-noise plasma, a little digital crunch and a dark echo.
+
+- **Effects** (`audio/sfx/`, made by `gen.py`): one cast sound per ability kind, an ultimate layer, hits, deaths, towers, minions, gold, level-up, items, recall, wards, Salvage drones, ruins, the Relay gate (waiting for that objective), kill alerts, win and lose, and UI clicks.
+- **Voyagers** (`audio/sfx/champions/<id>_<slot>.wav`, made by `champions.py`): every Voyager has its own Q, W, E and R casts, auto-attack and death. Each has a profile (pitch, timbre, noise color, grit) and a signature motif: Ballast's cargo chains, Rime's ice, Kite's drone rotors, Lumen's medical beeps, Salvor's tug engine and so on. Ability kinds are read from `data/<id>.tres`, so after a kit change run `python3 tools/sfx_gen/champions.py .` again. The per-kind sounds are the fallback.
+- **Display** (`core/display.gd`, autoload `Display`): windowed or borderless fullscreen, switched with F11, Alt+Enter or the Settings panel and saved in `user://display_settings.cfg`.
+- **Audio manager** (`core/audio.gd`, autoload `Audio`): buses Master, SFX, UI, Music and Voice; volumes saved in `user://audio_settings.cfg` and edited with F10 or the main menu's Settings button. World sounds play in 3D from where they happen, heard from the ground under the middle of the screen. Enemy sounds hidden in the fog of war are silent. Each sound's volume, pitch spread and how many copies can overlap is in `Audio.MIX`.
+- **Events:** the simulation reports what happened through `Game.fx` (`Game.emit_fx("cast", champ, ...)`) and never waits on sound; the audio manager listens. A dedicated server runs without sound.
+- **Music:** original 8-bit tracks made by `tools/music_gen/tracks.py`: Relay Drift on the main menu, Clone Bay on Voyager select, Corridor Run in a match, and short victory and defeat stingers. They loop seamlessly and cross-fade (see `audio/music/README.md`).
+- **Voice** is a hook: drop files in `audio/voice/` (see its README) and they play.
+
+To retune a sound, edit its recipe and run `python3 tools/sfx_gen/gen.py . <name>` (or `champions.py . <id>`). Test: `godot --headless --path . res://tests/audio_smoke.tscn`.

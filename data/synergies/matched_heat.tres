@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/perihelion.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/cinder.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "matched_heat"
+display_name = "Matched Heat"
+description = "The only two who match each other's heat. Either gets a takedown while the other is in range. Both gain move speed and attack speed (Heat Run)."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "crew"
+faction = "The Solar Tribe"
+params = {"range_m": 12.0, "move_speed_pct": 20.0, "attack_speed_pct": 15.0, "duration_s": 4.0}

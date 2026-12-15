@@ -69,7 +69,7 @@ static func summarize(file: FileAccess) -> Dictionary:
 	return report
 
 
-static func write_report(order_log_path: String) -> void:
+static func write_report(order_log_path: String, result_path := "", seats: Array = []) -> void:
 	if not order_log_path.ends_with(".orders.jsonl"):
 		return
 	var file := FileAccess.open(order_log_path, FileAccess.READ)
@@ -82,6 +82,20 @@ static func write_report(order_log_path: String) -> void:
 		push_warning("Tournament order log header is missing or unsupported.")
 		return
 	var destination := order_log_path.trim_suffix(".orders.jsonl") + ".integrity.json"
+	_save(report, destination)
+	if result_path == "":
+		return
+	# Only the private event copy needs display names. Keep it outside the
+	# replay directory and the bracket scanner's match_*.json pattern.
+	for row in report.seats:
+		var team := int(row.team)
+		var seat := int(row.seat)
+		if team >= 0 and team < seats.size() and seat >= 0 and seat < seats[team].size():
+			row.player = seats[team][seat].get("name", "")
+	_save(report, result_path.get_base_dir().path_join("integrity_" + result_path.get_file()))
+
+
+static func _save(report: Dictionary, destination: String) -> void:
 	var tmp := destination + ".tmp"
 	var output := FileAccess.open(tmp, FileAccess.WRITE)
 	if output != null:

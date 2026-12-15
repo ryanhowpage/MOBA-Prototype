@@ -101,7 +101,7 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
 <div class="card pick">
  <label class="big" for="who">Item being reworked</label>
  <div class="who-row">
-  <div class="ac"><input type="text" id="who" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Type an item name, a tier or a stat, e.g. Grapnel or boots"><ul id="sugg" role="listbox" hidden></ul></div>
+  <div class="ac"><input type="text" id="who" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugg" placeholder="Type an item or relic name, a tier or a stat, e.g. Grapnel, boots or relic"><ul id="sugg" role="listbox" hidden></ul></div>
   <button type="button" class="go" id="load">Load sheet</button>
  </div>
  <label class="big" for="timing" style="margin-top:14px">Release timing</label>
@@ -119,7 +119,7 @@ input[type=file]{font:14px "IBM Plex Sans",sans-serif;max-width:100%}
 </section>
 <section class="card upd">
  <h2>Keeping it current</h2>
- <p>The sheet reads the item files themselves (<code>data/items/*.tres</code>), so new items and changed numbers show up whenever the data is refreshed: the desktop app's Sync pulls the newest DEV data, and you can also load the files straight from your PC.</p>
+ <p>The sheet reads the item and relic files themselves (<code>data/items/*.tres</code> and <code>data/relics/*.tres</code>), so new items, relics and changed numbers show up whenever the data is refreshed: the desktop app's Sync pulls the newest DEV data, and you can also load the files straight from your PC.</p>
  <div class="row" style="margin-top:12px"><input type="file" id="files" multiple accept=".tres"><button type="button" class="sm" id="useSnap" hidden>Switch back to the DEV snapshot</button></div>
  <p class="msg" id="fmsg"></p>
 </section>
@@ -155,7 +155,8 @@ function parseTres(txt){const L=txt.split(/\r?\n/),ext={},subs={};let cur=null,r
  return{cls,ext,subs,res}}
 
 /* ---------- formatting ---------- */
-const STAT={attack_damage:['KIN',1,''],ability_power:['NRG',1,''],attack_speed_pct:['Attack speed',100,'%'],crit_chance:['Crit chance',100,'%'],crit_damage:['Crit damage',100,'%'],lifesteal:['Lifesteal',100,'%'],flat_armor_pen:['Kinetic pen',1,''],armor_pen:['Kinetic pen %',100,'%'],flat_energy_pen:['Energy pen',1,''],energy_pen:['Energy pen %',100,'%'],spell_crit_chance:['Spell crit chance',100,'%'],spell_crit_damage:['Spell crit damage',100,'%'],spell_drain:['Spell drain',100,'%'],ability_haste:['Ability haste',1,''],max_hp:['Health',1,''],max_hp_pct:['Max health %',100,'%'],armor:['Kinetic Resist',1,''],energy_resist:['Energy Resist',1,''],tenacity:['Tenacity',100,'%'],max_mana:['Mana',1,''],hp_regen:['Health regen',1,' /s'],mana_regen:['Mana regen',1,' /s'],move_speed:['Move speed',1,' m/s'],heal_shield_power:['Heal and shield power',100,'%']};
+// Adaptive tiers store NRG. Show the same alternative as RelicData.stats_text.
+const STAT={adaptive:['Adaptive',1,''],attack_damage:['KIN',1,''],ability_power:['NRG',1,''],attack_speed_pct:['Attack speed',100,'%'],crit_chance:['Crit chance',100,'%'],crit_damage:['Crit damage',100,'%'],lifesteal:['Lifesteal',100,'%'],flat_armor_pen:['Kinetic pen',1,''],armor_pen:['Kinetic pen %',100,'%'],flat_energy_pen:['Energy pen',1,''],energy_pen:['Energy pen %',100,'%'],spell_crit_chance:['Spell crit chance',100,'%'],spell_crit_damage:['Spell crit damage',100,'%'],spell_drain:['Spell drain',100,'%'],ability_haste:['Ability haste',1,''],max_hp:['Health',1,''],max_hp_pct:['Max health %',100,'%'],armor:['Kinetic Resist',1,''],energy_resist:['Energy Resist',1,''],tenacity:['Tenacity',100,'%'],max_mana:['Mana',1,''],hp_regen:['Health regen',1,' /s'],mana_regen:['Mana regen',1,' /s'],move_speed:['Move speed',1,' m/s'],heal_shield_power:['Heal and shield power',100,'%']};
 const OV=['tier','cost','recipe','identity','unique','unique_group','upgrades_to','ward_slot','max_stack','purchasable'];
 const SKIP=['script','id','display_name','icon','description','effect','effect_params','active',...OV,...Object.keys(STAT)];
 const num=n=>String(Math.round(n*1000)/1000);
@@ -166,18 +167,39 @@ function fmt(k,v){if(typeof v==='number'){const u=unit(k);return u==='%'?num(v*1
 /* ---------- data ---------- */
 let SNAP=null,ITEMS={},BYID={},ICONS={},SRC='',cur=null,ALL=[];
 const nameOf=id=>BYID[id]?BYID[id].name:id;
-function ingest(files){const ro={},by={};for(const[f,t]of Object.entries(files)){try{const p=parseTres(t);if(p.cls!=='ItemData'||!p.res)continue;const r=p.res;const it={file:f,id:r.id||f.replace('.tres',''),name:r.display_name||f.replace('.tres',''),r,active:r.active&&r.active.sub?p.subs[r.active.sub]:null};ro[it.name.toLowerCase()]=it;by[it.id]=it}catch(e){console.warn('skip',f,e)}}return{ro,by}}
+function ingest(files){const ro={},by={};for(const[f,t]of Object.entries(files)){try{const p=parseTres(t);if(!p.res)continue;const r=p.res;
+ if(p.cls==='RelicData'){const fn=f.replace(/^relics\//,'');r.tier='Relic';const it={file:fn,relic:true,id:r.id||fn.replace('.tres',''),name:r.display_name||fn.replace('.tres',''),r,active:null};it.icon='relic:'+it.id;ro[it.name.toLowerCase()]=it;continue}
+ if(p.cls!=='ItemData')continue;const it={file:f,id:r.id||f.replace('.tres',''),name:r.display_name||f.replace('.tres',''),r,active:r.active&&r.active.sub?p.subs[r.active.sub]:null};it.icon=it.id;ro[it.name.toLowerCase()]=it;by[it.id]=it}catch(e){console.warn('skip',f,e)}}return{ro,by}}
+const TIERS=['I','II','III'];
+const relicText=(r,i)=>String(r.description||'').replace(/\{(a|b|c|cd)\}/g,(_,k)=>{const a={a:r.amount,b:r.amount_b,c:r.duration,cd:r.cooldown}[k];return Array.isArray(a)&&a[i]!=null?num(a[i]):'{'+k+'}'});
+const perTier=(arr,f)=>Array.isArray(arr)?arr.map((v,i)=>`${TIERS[i]||i+1}: ${f(v)}`).join(' · '):String(arr);
 function useData(){const up=store.get('itemrework:upload');let files=SNAP?{...SNAP.files}:{};if(up)Object.assign(files,up.files);
  const{ro,by}=ingest(files);ITEMS=ro;BYID=by;ICONS=SNAP&&SNAP.icons||{};
  SRC=(SNAP?`DEV snapshot from commit ${SNAP.commit}`+(SNAP.commit_date?` (${new Date(SNAP.commit_date).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})})`:''):'No snapshot')+(up?` + ${Object.keys(up.files).length} files loaded from your PC ${new Date(up.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}`:'');
- $('src').textContent=`${Object.keys(ro).length} items · ${SRC}`;$('useSnap').hidden=!up;
+ {const nr=Object.values(ro).filter(x=>x.relic).length;$('src').textContent=`${Object.keys(ro).length-nr} items · ${nr} relics · ${SRC}`}$('useSnap').hidden=!up;
  ALL=Object.values(ro).sort((a,b)=>a.name.localeCompare(b.name));
  $('msg').className='msg';$('msg').textContent='Type a name and press Enter or Load sheet.';
  if(cur&&ITEMS[cur.name.toLowerCase()])open(cur.name)}
 const intoOf=id=>ALL.filter(x=>(x.r.recipe||[]).includes(id)).map(x=>x.name);
 
 /* ---------- sheet ---------- */
-function rowsFor(it){const r=it.r,secs=[];
+function relicRows(it){const r=it.r,secs=[];
+ const ov={title:'Relic',key:'$',items:[{id:'ov:_',head:1,label:'Whole relic',val:'Won at the Relay gate; tiers I, II and III.',k:r.champion_class?'class: '+r.champion_class:''}]};
+ for(let i=0;i<3;i++)ov.items.push({id:'ov:text'+i,label:'Tier '+TIERS[i]+' text',val:relicText(r,i)});
+ ov.items.push({id:'ov:kind',k:'active',label:'Kind',val:r.active?'Active (key 8)':'Passive'});
+ if(r.champion_class)ov.items.push({id:'ov:class',k:'champion_class',label:'Class',val:r.champion_class});
+ secs.push(ov);
+ const st={title:'Stats while held',key:'S',sub:'per tier',items:[]};const ss=r.stats&&typeof r.stats==='object'?r.stats:{};
+ for(const[k,v]of Object.entries(ss)){const d=STAT[k]||[nice(k),1,''];st.items.push({id:'stat:'+k,k:'stats.'+k,label:d[0],val:perTier(v,x=>k==='adaptive'?'+'+num(x)+' NRG or +'+Math.round(x*0.6)+' KIN':(x>0?'+':'')+num(x*d[1])+d[2])})}
+ st.items.push({id:'stat:_add',head:1,label:'Add a stat',val:'Ask for a stat this relic does not have yet.'});secs.push(st);
+ const e={title:'Effect numbers',key:'P',sub:'per tier; {a} {b} {c} {cd} in the text',items:[{id:'eff:_',head:1,label:'Whole effect',val:'',k:'core/relics.gd: '+it.id}]};
+ const nz=a=>Array.isArray(a)&&a.some(x=>x);
+ for(const[k,lab,u]of[['amount','{a} amount',''],['amount_b','{b} amount',''],['duration','{c} duration',' s'],['cooldown','{cd} cooldown',' s']])if(nz(r[k]))e.items.push({id:'eff:'+k,k,label:lab,val:perTier(r[k],x=>num(x)+u)});
+ if(r.radius!=null&&/within|nearby|\bm\b/.test(r.description||''))e.items.push({id:'eff:radius',k:'radius',label:'Radius',val:num(r.radius)+' m'});
+ secs.push(e);
+ secs.push({title:'Overall direction',key:'★',items:[{id:'general',head:1,label:'Anything else',val:'Role, who should pick it, feel, or a change that spans several lines.'}]});
+ return secs}
+function rowsFor(it){if(it.relic)return relicRows(it);const r=it.r,secs=[];
  const ov={title:'Shop entry',key:'$',items:[{id:'ov:_',head:1,label:'Whole item',val:r.description||'',k:r.identity?'identity: '+r.identity:''}]};
  for(const k of OV)if(r[k]!=null&&r[k]!=='')ov.items.push({id:'ov:'+k,k,label:k==='recipe'?'Recipe':nice(k),val:k==='cost'?r[k]+' gold':fmt(k,r[k])});
  const into=intoOf(it.id);if(into.length)ov.items.push({id:'ov:into',label:'Builds into',val:into.join(', ')});
@@ -204,8 +226,8 @@ function open(name){const it=ITEMS[name.trim().toLowerCase()];
   $('msg').className='msg bad';$('msg').textContent=name.trim()?`No item named “${name.trim()}” in this data.`+(near.length?' Did you mean one of these?':''):'Type an item name first.';
   $('sheet').innerHTML=near.length?`<div class="chips card" style="margin-top:14px">${near.map(x=>`<button type="button" data-go="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`:'';$('slip').hidden=true;return}
  cur=it;$('who').value=it.name;$('timing').value=store.get('itemrework:timing:'+it.name.toLowerCase())||'';store.set('itemrework:last',it.name);marks=store.get(mk(it.name))||{};
- const r=it.r,secs=rowsFor(it);cur.secs=secs;const ic=ICONS[it.id];
- $('sheet').innerHTML=`<div class="card vhead">${ic?`<img class="ico" src="${esc(ic)}" alt="">`:'<div class="sw"></div>'}<h2>${esc(it.name)}</h2><div class="meta">${esc([r.tier,r.cost!=null?r.cost+' gold':'',r.identity].filter(Boolean).join(' · '))} · <code>data/items/${esc(it.file)}</code></div></div><p class="counts" id="counts"></p>`+
+ const r=it.r,secs=rowsFor(it);cur.secs=secs;const ic=ICONS[it.icon];
+ $('sheet').innerHTML=`<div class="card vhead">${ic?`<img class="ico" src="${esc(ic)}" alt="">`:'<div class="sw"></div>'}<h2>${esc(it.name)}</h2><div class="meta">${esc((it.relic?['Relic',r.champion_class]:[r.tier,r.cost!=null?r.cost+' gold':'',r.identity]).filter(Boolean).join(' · '))} · <code>data/${it.relic?'relics':'items'}/${esc(it.file)}</code></div></div><p class="counts" id="counts"></p>`+
   secs.map(s=>`<section class="card sec"><h3><span class="k">${esc(s.key)}</span>${esc(s.title)}${s.sub?` <small>${esc(s.sub)}</small>`:''}</h3><div class="colh"><span>Current</span><span>Your call</span></div>${s.items.map(x=>{const m=marks[x.id]||{};return`<div class="f${x.head?' head':''}${m.c==='Change'?' chg':''}" data-id="${esc(x.id)}"><div class="l"><div class="n">${esc(x.label)}</div>${x.head?(x.val?`<div class="d">${esc(x.val)}</div>`:''):`<div class="v">${esc(x.val)}</div>`}${x.k?`<code>${esc(x.k)}</code>`:''}</div><div class="r"><select aria-label="${esc(x.label)}: change or keep"><option${m.c!=='Change'?' selected':''}>Keep</option><option${m.c==='Change'?' selected':''}>Change</option></select><textarea rows="1" aria-label="${esc(x.label)}: notes"${m.c==='Change'?' placeholder="What to change, or ask for suggestions"':' disabled placeholder="Set to Change to write here"'}>${esc(m.n||'')}</textarea><div class="tools"><button type="button" class="sm" data-ask>Ask for suggestions</button></div></div></div>`}).join('')}</section>`).join('');
  $('msg').className='msg';$('msg').textContent=`Loaded ${it.name}. Your marks save in this browser as you type.`;
  $('slip').hidden=false;document.querySelectorAll('#sheet textarea').forEach(grow);render()}
@@ -214,10 +236,10 @@ function render(){if(!cur)return;const chg=[];let general='';
  for(const s of cur.secs)for(const x of s.items){const m=marks[x.id];if(!m||m.c!=='Change')continue;const n=(m.n||'').trim();
   if(x.id==='general'){general=n||'(change requested, no note)';continue}
   chg.push(`- ${s.title} · ${x.label}${x.head?'':` = ${x.val}`}${x.k&&!x.head?` [${x.k}]`:''}: ${n||'(no note)'}`)}
- const r=cur.r,t=[`ITEM REWORK: ${cur.name} (${[r.tier,r.cost!=null?r.cost+' gold':''].filter(Boolean).join(', ')})`,`Release timing: ${$('timing').value||'Not set'}`,`Data: ${SRC}`,''];
+ const r=cur.r,t=[`${cur.relic?'RELIC':'ITEM'} REWORK: ${cur.name} (${(cur.relic?['Relic',r.champion_class]:[r.tier,r.cost!=null?r.cost+' gold':'']).filter(Boolean).join(', ')})`,`Release timing: ${$('timing').value||'Not set'}`,`Data: ${SRC}`,''];
  if(chg.length)t.push('CHANGE',...chg,'');if(general)t.push('OVERALL',general,'');
  t.push(chg.length||general?'Everything else: Keep.':'No changes marked yet. Everything: Keep.');
- t.push('','Please turn this into an item rework proposal (PDF with tables) for my approval before anything is built.');
+ t.push('',`Please turn this into ${cur.relic?'a relic':'an item'} rework proposal (PDF with tables) for my approval before anything is built.`);
  $('out').textContent=t.join('\n');$('counts').innerHTML=`<b>${chg.length+(general?1:0)}</b> marked Change`}
 function save(){if(!cur)return;const clean={};for(const[k,v]of Object.entries(marks))if(v.c==='Change'||(v.n||'').trim())clean[k]=v;marks=clean;store.set(mk(cur.name),clean);render()}
 
@@ -226,11 +248,14 @@ $('load').onclick=()=>open($('who').value);
 $('timing').addEventListener('change',()=>{if(cur)store.set('itemrework:timing:'+cur.name.toLowerCase(),$('timing').value);render()});
 let sugIdx=-1,sugItems=[];
 function sugShow(){const q=$('who').value.trim().toLowerCase(),L=$('sugg');
- const rk=v=>{const n=v.name.toLowerCase(),t=String(v.r.tier||'').toLowerCase();if(!q)return 0;if(n.startsWith(q))return 0;if(n.includes(q))return 1;if(q.length>=3&&(t.startsWith(q)||(q.startsWith('boot')&&v.r.unique_group==='boots')))return 2;if(q.length>=3&&Object.keys(STAT).some(k=>v.r[k]!=null&&STAT[k][0].toLowerCase().startsWith(q)))return 3;return 9};
+ const rk=v=>{const n=v.name.toLowerCase(),t=String(v.r.tier||'').toLowerCase();if(!q)return 0;if(n.startsWith(q))return 0;if(n.includes(q))return 1;
+ // Keep adaptive aliases visible before the suggestion limit cuts off common stats.
+ if(v.relic&&v.r.stats?.adaptive&&(q==='kin'||q==='nrg'))return 2;
+ if(q.length>=3&&(t.startsWith(q)||(q.startsWith('boot')&&v.r.unique_group==='boots')))return 2;if(q.length>=3&&Object.keys(STAT).some(k=>(v.r[k]!=null||(v.relic&&v.r.stats&&v.r.stats[k]!=null))&&STAT[k][0].toLowerCase().startsWith(q)))return 3;if(v.relic&&q.length>=3&&String(v.r.champion_class||'').toLowerCase().startsWith(q))return 3;return 9};
  sugItems=ALL.filter(v=>rk(v)<9).sort((a,b)=>rk(a)-rk(b)||a.name.localeCompare(b.name)).slice(0,40);
  sugIdx=sugItems.length&&q?0:-1;
  if(!sugItems.length||(sugItems.length===1&&sugItems[0].name.toLowerCase()===q&&cur&&cur.name===sugItems[0].name)){sugHide();return}
- L.innerHTML=sugItems.map((v,i)=>`<li role="option" id="sg${i}" data-i="${i}"${i===sugIdx?' class="on" aria-selected="true"':''}><span>${ICONS[v.id]?`<img src="${esc(ICONS[v.id])}" alt="">`:''}${esc(v.name)}</span><small>${esc([v.r.tier,v.r.cost!=null?v.r.cost+'g':''].filter(Boolean).join(' · '))}</small></li>`).join('');
+ L.innerHTML=sugItems.map((v,i)=>`<li role="option" id="sg${i}" data-i="${i}"${i===sugIdx?' class="on" aria-selected="true"':''}><span>${ICONS[v.icon]?`<img src="${esc(ICONS[v.icon])}" alt="">`:''}${esc(v.name)}</span><small>${esc((v.relic?['Relic',v.r.champion_class]:[v.r.tier,v.r.cost!=null?v.r.cost+'g':'']).filter(Boolean).join(' · '))}</small></li>`).join('');
  L.hidden=false;$('who').setAttribute('aria-expanded','true')}
 function sugHide(){$('sugg').hidden=true;$('who').setAttribute('aria-expanded','false');sugIdx=-1}
 function sugMark(){[...$('sugg').children].forEach((li,i)=>{li.classList.toggle('on',i===sugIdx);li.setAttribute('aria-selected',i===sugIdx)});const li=$('sugg').children[sugIdx];if(li)li.scrollIntoView({block:'nearest'})}
@@ -249,7 +274,7 @@ function selectOut(){const r=document.createRange();r.selectNodeContents($('out'
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('status').textContent='Copied. Paste it into the project chat.'}catch(e){selectOut();$('status').textContent='Your browser blocked copying. The text is selected: press Ctrl+C.'}};
 $('selall').onclick=selectOut;
 let armed=false;$('reset').onclick=()=>{if(!cur)return;if(!armed){armed=true;$('reset').textContent='Press again to clear';setTimeout(()=>{armed=false;$('reset').textContent="Clear this item's marks"},3000);return}armed=false;$('reset').textContent="Clear this item's marks";store.del(mk(cur.name));open(cur.name);$('status').textContent='Marks cleared.'};
-$('files').addEventListener('change',async e=>{const files={};let skipped=0;for(const f of e.target.files){const t=await f.text();if(/script_class="ItemData"/.test(t.split('\n',1)[0]))files[f.name]=t;else skipped++}
+$('files').addEventListener('change',async e=>{const files={};let skipped=0;for(const f of e.target.files){const t=await f.text();const h=t.split('\n',1)[0];if(/script_class="ItemData"/.test(h))files[f.name]=t;else if(/script_class="RelicData"/.test(h))files['relics/'+f.name]=t;else skipped++}
  const n=Object.keys(files).length;if(!n){$('fmsg').className='msg bad';$('fmsg').textContent='No item files in that selection. Pick the .tres files in data\\items.';return}
  const ok=store.set('itemrework:upload',{at:Date.now(),files});$('fmsg').className='msg';$('fmsg').textContent=`Read ${n} item files${skipped?`, skipped ${skipped} other files`:''}.`+(ok?'':' This browser could not save them, so they last until you close the page.');
  if(!ok)SNAP={...SNAP,files:{...(SNAP?SNAP.files:{}),...files}};useData();e.target.value=''});

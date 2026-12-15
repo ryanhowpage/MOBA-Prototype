@@ -154,12 +154,22 @@ func _run() -> void:
 	foe.shield = 0.0
 	foe.hp = 1
 	var tower_hp: float = target_tower.hp
+	# An enemy Bivouac dome whose edge overlaps the strike: Rail Strike hits it.
+	var shell := ShelterDome.new()
+	shell.configure(foe.team, 5.0, 5000.0, 30.0)
+	shell.ability = AbilityData.new()
+	Game.world.add_child(shell)
+	shell.global_position = strike_pos + Vector3(8.0, 0.0, 0.0)
 	_check(ts.activate_buff(me, rail, strike_pos) == "", "rail accepts visible ground")
 	var state := ts.calldown_state(foe)
 	_check(not state.events.is_empty() and state.events.back().id == rail.id, "enemy sees rail warning")
 	await _skip(rail.warning)
 	_check(not foe.alive, "rail can kill")
 	_check(target_tower.hp == tower_hp, "rail leaves the tower at its impact point unharmed")
+	var rail_dmg: float = rail.damage + rail.damage_per_level * me.level
+	_check(is_instance_valid(shell) and is_equal_approx(shell.max_hp - shell.hp, rail_dmg), "rail hits an enemy Bivouac dome it overlaps for full damage (%.0f of %.0f)" % [shell.max_hp - shell.hp if is_instance_valid(shell) else -1.0, rail_dmg])
+	if is_instance_valid(shell):
+		shell.queue_free()
 	await _skip(ts.rules.calldown_lockout + 12.0 * 60.0)
 	var pc: PlayerController = get_tree().root.find_children("*", "PlayerController", true, false)[0]
 	var minimap: Minimap = pc.hud._minimap

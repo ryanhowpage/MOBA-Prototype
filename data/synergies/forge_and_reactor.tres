@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/crucible.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/flashpoint.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "forge_and_reactor"
+display_name = "Forge and Reactor"
+description = "The forge and the reactor. Flashpoint stands in Crucible's Crucible field. Flashpoint's Core Meltdown is larger and Heat Shield is stronger."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "The Solar Tribe"
+params = {"meltdown_size_pct": 20.0, "heat_shield_bonus_pct": 25.0}

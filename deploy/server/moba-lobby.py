@@ -79,6 +79,10 @@ class Lobby:
             raise ValueError("Invalid match port range")
         self.ports = range(first, last + 1)
         self.cap = int(settings.get("MAX_MATCHES", 2))
+        # Existing installations may retain the old two-match setting.
+        # Only the managed one-vCPU instances have a single-match ceiling.
+        if settings.get("INST") in ("main", "beta"):
+            self.cap = min(self.cap, 1)
         self.directory = Path(settings.get("STATUS_DIR", "/run/moba"))
         self.systemctl = [settings["SYSTEMCTL"]] if "SYSTEMCTL" in settings else ["sudo", "-n", "/usr/bin/systemctl"]
         self.event_key = settings.get("LOBBY_EVENT_KEY", "").encode()
@@ -108,7 +112,8 @@ class Lobby:
         free = any(p not in used_ports and not self.draining(p) for p in self.ports)
         return dict(build=default.get("build", ""), protocol=default.get("protocol", 0),
                     max_matches=self.cap, matches=matches,
-                    can_create=bool(default and ((len(matches) < self.cap and free) or self.empty(reusable))))
+                    can_create=bool(default and len(matches) <= self.cap and
+                                    ((len(matches) < self.cap and free) or self.empty(reusable))))
 
     @staticmethod
     def empty(extras):
@@ -155,6 +160,10 @@ class Lobby:
             matches = self.listing()["matches"]
             if not any(m["port"] == self.default for m in matches):
                 raise Refusal(503, "Default Match Unavailable")
+            # Reuse at capacity is valid, but a surplus instance left by
+            # a cap reduction must not accept a new allocation.
+            if len(matches) > self.cap:
+                raise Refusal(429, "Server Full")
             empty = self.empty(m for m in matches
                                if m["port"] != self.default and m["map"] == map_id and m["team_size"] == size
                                and not self.draining(m["port"]) and not self.configured(m["port"]))

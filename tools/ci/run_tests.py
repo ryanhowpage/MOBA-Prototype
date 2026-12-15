@@ -90,6 +90,9 @@ def bg(scene: str, *args: str) -> dict:
 # each test script. Name -> steps.
 ONLINE: dict[str, list[dict]] = {
 	"account_required_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_join": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--test-dev-ticket", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
+	"account_dev_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--expect-dev-reject")],
+	"account_dev_spectator_reject": [srv(t("account_server"), "--accounts=required", "--accounts-require-dev", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator", "--expect-dev-reject")],
 	"account_spectator_online": [srv(t("account_server"), "--accounts=required", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--spectator")],
 	"account_optional_online": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"))],
 	"account_optional_guest": [srv(t("account_server"), "--accounts=optional", "--accounts-test-keys", "--accounts-url=http://127.0.0.1:1"), run(t("account_online_client"), "--guest")],
@@ -128,7 +131,8 @@ ONLINE: dict[str, list[dict]] = {
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
 	"replay_share_smoke": [
-		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share"),
+		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share",
+			"--decision-log", "--admin-password=ref"),
 		bg(t("client_smoke"), "--stay=25"),
 		wait(r"DedicatedServer: replay saved"),
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
@@ -163,7 +167,6 @@ ONLINE: dict[str, list[dict]] = {
 	"stat_points_online": [srv(t("stat_points_server")), run(t("stat_points_client"))],
 	"shop_dead_online": [srv(t("shop_dead_server")), run(t("shop_dead_client"))],
 	"forge_core_online": [srv(t("forge_core_server")), run(t("forge_core_client"))],
-	"bonds_online": [srv(t("bonds_online_server")), run(t("bonds_online_client"))],
 	"charge_online": [srv(t("charge_online_server"), "--map=prime"), run(t("charge_online_client"))],
 	"charge_shear_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=shear")],
@@ -183,6 +186,7 @@ ONLINE: dict[str, list[dict]] = {
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -194,13 +198,15 @@ SERVER_ONLY = {
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
-EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
+EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep"]
 
 # Tests that need longer than --timeout (seconds per attempt).
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
+	"lore_bonds_online": 420,  # hosts a server and two clients in one process
+	"lore_bonds_sweep": 420,  # all 55 bonds
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online
@@ -217,9 +223,10 @@ def all_tests() -> dict[str, list[dict]]:
 		name = path.stem
 		if name not in SERVER_ONLY:
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
-	# status_file_smoke starts its own server; give it its own port.
-	if "status_file_smoke" in tests:
-		tests["status_file_smoke"] = [{"kind": "run", "scene": t("status_file_smoke"), "args": ["--port={port}"]}]
+	# These scenes start their own server and need a unique port.
+	for name in ("status_file_smoke", "referee_replay_smoke"):
+		if name in tests:
+			tests[name] = [run(t(name))]
 	for name in EXTRA_OFFLINE:
 		if (ROOT / "tests" / (name + ".tscn")).exists():
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]

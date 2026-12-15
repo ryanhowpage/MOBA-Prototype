@@ -154,7 +154,7 @@ func _tick_jammers(delta: float) -> void:
 			_unlock_jammer_team(team)
 			for champ in _team_champions(team):
 				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
-			hauler_notice.emit("%s captured the enemy Jammer" % Game.team_name(team))
+			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
 			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
 		j.update_visual()
 
@@ -851,10 +851,13 @@ func _calldown_impact(e: Dictionary) -> void:
 		supply.global_position = e.point
 		e["pod"] = supply
 	for u in Game.units.duplicate():
-		if not _strike_target(u, e) or Game.flat_dist(e.point, u.global_position) > b.radius:
+		# Rail Strike also hits enemy Bivouac domes (full damage, as every
+		# other strike does); the Supply Pod's push never touches them.
+		var dome: bool = not pod and u is ShelterDome and is_instance_valid(u) and u.alive and u.team != e.team
+		if not (dome or _strike_target(u, e)) or Game.flat_dist(e.point, u.global_position) > b.radius + (u.radius if dome else 0.0):
 			continue
 		var damage: float = b.damage + b.damage_per_level * e.level
-		if not pod and not u.is_champion:
+		if not pod and not u.is_champion and not dome:
 			damage *= b.unit_fraction
 		var dealt: float = u.take_damage(damage, e.caller, Unit.DMG_ENERGY)
 		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
@@ -952,7 +955,7 @@ func _hauler_taken(ship, killer) -> void:
 	for c in _team_champions(t):
 		Game.award_gold(c, 150, false)
 		c.gain_xp(300)
-	hauler_notice.emit("%s defeated the Salvage Hauler" % Game.team_name(t))
+	hauler_notice.emit(KillFeed.title_case("%s killed the Salvage Hauler") % Game.team_name(t))
 	allied_hauler = AlliedHauler.new()
 	allied_hauler.configure_ship(t, ship.max_hp * 0.75)
 	allied_hauler.set_lane(hauler_lane(t))
@@ -1033,7 +1036,7 @@ static func soon_notice(kind: String, seconds: float, team_count := 2) -> String
 		"jammers":
 			return "Jammers come online in %d s" % s
 		"drones":
-			return "Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s]
+			return KillFeed.title_case("Salvage drones spawn %s in %d s: group up" % ["in the river" if team_count == 2 else "in the next pocket", s])
 		"hauler":
 			return "The Salvage Hauler docks in the river in %d s: group up" % s
 		"gate":
@@ -1048,13 +1051,32 @@ static func gate_won_notice(w: int, ts) -> String:
 		won += n
 	var gold: int = ts.gate_win_gold(won)
 	if gold > 0:
-		return "%s won the Relay gate fight: relics for everyone who fought, +%d gold each" % [Game.team_name(w), gold]
-	return "%s won the Relay gate fight: relics for everyone who fought" % Game.team_name(w)
+		return KillFeed.title_case("%s killed the Leviathan (+%d gold)") % [Game.team_name(w), gold]
+	return KillFeed.title_case("%s killed the Leviathan") % Game.team_name(w)
+
+
+static func drone_wave_notice(team_count: int) -> String:
+	return "Salvage Drones Have Spawned in the River" if team_count == 2 else "Salvage Drones Have Spawned in the Next Pocket"
+
+
+## Feed line when the Leviathan forms at the gate.
+static func gate_ready_notice() -> String:
+	return KillFeed.title_case("The Relay Leviathan has formed at the gate")
+
+
+## Feed line when `who` starts the gate fight.
+static func gate_engaged_notice(who) -> String:
+	return KillFeed.title_case("%s engaged the Leviathan") % KillFeed.short_name(who.unit_name)
+
+
+## Feed line when the gate fight times out with no winner.
+static func gate_timeout_notice() -> String:
+	return KillFeed.title_case("Nobody killed the Leviathan")
 
 
 ## Feed line when `t` starts the Leviathan siege.
 static func siege_notice(t: int, r: TeamRules) -> String:
-	return "%s won the Leviathan siege: stronger waves and +%d%% structure damage for %d s" % [
+	return KillFeed.title_case("%s Leviathan siege: +%d%% structure damage (%d s)") % [
 		Game.team_name(t), roundi((r.siege_structure_damage_mult - 1.0) * 100.0), int(r.siege_seconds)]
 
 

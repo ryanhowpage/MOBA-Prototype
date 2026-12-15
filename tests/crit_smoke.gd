@@ -150,6 +150,7 @@ func _check_match() -> void:
 	for b in get_tree().root.find_children("*", "BotAI", true, false):
 		b.queue_free()
 	await _frames()
+	_strip_items()
 	Game.fx.connect(_on_fx)
 	Crits.reset(1234)
 
@@ -407,3 +408,13 @@ func _check_match() -> void:
 		b.free()
 		return v).call()
 	_check(crit_burst > no_crit_burst, "bots expect more damage from a Voyager with crit (%.0f vs %.0f)" % [crit_burst, no_crit_burst])
+
+
+## Empties every Voyager's item slots: bots buy items with The Spire's
+## starting gold in the first frames, before the test frees them.
+func _strip_items() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion:
+			for i in u.inventory.slots.size():
+				u.inventory.clear_slot(i)
+			u.recalculate_stats()

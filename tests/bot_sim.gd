@@ -19,6 +19,9 @@ extends Node
 ## The summary lists each team's Voyagers under "rosters" (data file names)
 ## and what each one holds at the end under "inventories", which
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
+## Each inventory row also has "buys": [game seconds, item id] for every item
+## that arrived, in order (finished combines included), for item timing stats.
+##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
@@ -60,12 +63,14 @@ var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
 var _delta := false
-## --spire: The Spire at _size a side (1 to 4); otherwise 5 a side.
+## --spire: The Spire at _size a side (1 to 5); otherwise 5 a side.
 var _spire := false
 var _decision_path := ""
 var _simulation_seed := -1
 var _seeded_seats := 0
 var _size := 5
+## True once --team-size= is given (bare --spire plays 3v3).
+var _size_set := false
 var _roster_seed := -1
 var _swap_sides := false
 ## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
@@ -113,6 +118,10 @@ var _tower_deaths := 0
 var _items_path := ""
 var _inv_last := {}
 var _item_events: Array = []
+## Always on: champion instance id -> [[game seconds, item id], ...] for every
+## item that showed up in the inventory (buys and finished combines), in order.
+## Written per Voyager as "buys" under "inventories" (review sheets read it).
+var _buys := {}
 
 
 func _ready() -> void:
@@ -144,6 +153,7 @@ func _ready() -> void:
 			_spire = true
 		elif a.begins_with("--team-size="):
 			_size = a.get_slice("=", 1).to_int()
+			_size_set = true
 		elif a.begins_with("--trace-adv="):
 			_trace_adv = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
@@ -152,6 +162,11 @@ func _ready() -> void:
 			_verbose = true
 			if a.contains("="):
 				_verbose_every = maxi(1, a.get_slice("=", 1).to_int())
+		elif a.begins_with("--build-weights="):
+			if not Shop.load_build_weights(a.trim_prefix("--build-weights=")):
+				push_error("Invalid sim build weights")
+				get_tree().quit(1)
+				return
 		elif a.begins_with("--tune-team="):
 			team_flags.append(a.trim_prefix("--tune-team="))
 		elif a == "--team-metrics":
@@ -170,7 +185,7 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 	if _spire:
-		_size = clampi(_size if _size < 5 else 3, 1, MatchSetup.THREE_LANE_SIZE - 1)
+		_size = clampi(_size if _size_set else 3, 1, MatchSetup.max_size_on(MatchSetup.MAP_SPIRE))
 	_start.call_deferred()
 
 
@@ -187,8 +202,10 @@ func _start() -> void:
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
 	else:
-		# Below five a side the match plays The Spire (MatchSetup.default_map).
+		# --spire plays The Spire at any size (MatchSetup.two_team_map);
+		# otherwise below five a side plays it and five plays Relay Prime.
 		Game.picked_team_size = _size
+		Game.picked_map = MatchSetup.MAP_SPIRE if _spire else ""
 		if _roster_spec != "":
 			if not _pick_named_rosters():
 				print("SIM FAIL: bad --roster " + _roster_spec)
@@ -198,6 +215,7 @@ func _start() -> void:
 			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
 			get_tree().quit(1)
 			return
+	get_tree().node_added.connect(_watch_inventory)
 	get_tree().change_scene_to_file("res://main.tscn")
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -235,13 +253,13 @@ func _start() -> void:
 		if Game.match_time >= next_sample:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
-			if _items_path != "":
-				_sample_items()
+			_sample_items()
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
 	if decisions != null:
 		decisions.close(_winner)
+	_sample_items()  # Flush any unsignalled changes since the last tick before both reports.
 	print(_report(wall_s))
 	if _items_path != "":
 		_write_items()
@@ -611,6 +629,8 @@ func _report(wall_s: float) -> String:
 		if jammer.captured:
 			jammer_capture_seconds[1 - jammer.team] = snappedf(jammer.capture_time, 0.1)
 	var summary := {
+		"bonds": Game.synergies.fire_counts() if is_instance_valid(Game.synergies) else {},
+		"bond_uptime_s": Game.synergies.uptime_seconds() if is_instance_valid(Game.synergies) else {},
 		"jammer_capture_seconds": jammer_capture_seconds,
 		"sim": "bot_sim_delta" if _delta else ("bot_sim_spire_%dv%d" % [_size, _size] if _spire else "bot_sim_5v5"),
 		"map": Game.map_id,
@@ -715,25 +735,43 @@ func _holdings(c) -> Dictionary:
 	return out
 
 
-## --items: compares holdings with the last sample and logs what came and went.
+## Shop.buy emits after each transaction, including multiple buys in one tick.
+## Observe before the first bot tick so slot reuse cannot reorder purchases.
+func _watch_inventory(node: Node) -> void:
+	if node is Champion and not node.inventory_changed.is_connected(_record_inventory):
+		node.inventory_changed.connect(_record_inventory)
+
+
+## Reconcile initial holdings and changes outside the shop using the same snapshot.
 func _sample_items() -> void:
 	for c in Game.units:
 		if not (is_instance_valid(c) and c.is_champion):
 			continue
-		var now := _holdings(c)
-		var last: Dictionary = _inv_last.get(c.get_instance_id(), {})
-		for id in now:
-			for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
-				var it := Shop.get_item(id)
-				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
-					"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
-					"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
-					"level": c.level, "earned": int(c.stats.gold_earned)})
-		for id in last:
-			for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
-				_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
-					"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
-		_inv_last[c.get_instance_id()] = now
+		_record_inventory(c)
+
+
+func _record_inventory(c) -> void:
+	var now := _holdings(c)
+	var last: Dictionary = _inv_last.get(c.get_instance_id(), {})
+	for id in now:
+		for _n in maxi(0, int(now[id]) - int(last.get(id, 0))):
+			var it := Shop.get_item(id)
+			if not _buys.has(c.get_instance_id()):
+				_buys[c.get_instance_id()] = []
+			_buys[c.get_instance_id()].append([snappedf(Game.match_time, 0.5), id])
+			if _items_path == "":
+				continue
+			_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+				"class": c.data.champion_class if c.data != null else "", "team": c.team, "ev": "buy", "item": id,
+				"tier": it.tier if it != null else "", "cost": it.cost if it != null else 0, "gold_left": c.gold,
+				"level": c.level, "earned": int(c.stats.gold_earned)})
+	for id in last:
+		if _items_path == "":
+			break
+		for _n in maxi(0, int(last[id]) - int(now.get(id, 0))):
+			_item_events.append({"t": snappedf(Game.match_time, 0.5), "champ": c.unit_name,
+				"team": c.team, "ev": "gone", "item": id, "gold_left": c.gold})
+	_inv_last[c.get_instance_id()] = now
 
 
 func _write_items() -> void:
@@ -855,7 +893,10 @@ func _inventories() -> Array:
 			row["cc_seconds"] = snappedf(st.cc_seconds, 0.1)
 			row["monsters"] = st.monsters
 			row["wards"] = st.wards_placed
+		if u.has_meta(&"bot_build_id"):
+			row["build_id"] = u.get_meta(&"bot_build_id")
 		row["casts"] = u.cast_counts.duplicate()
+		row["buys"] = _buys.get(u.get_instance_id(), [])
 		out[u.team].append(row)
 	return out
 

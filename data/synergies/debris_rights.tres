@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/accretor.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/kessler.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "debris_rights"
+display_name = "Debris Rights"
+description = "Two collectors arguing over the same debris. Accretor's Gather passes through Kessler's Scrap Field. Accretor gains a shield per piece and Kessler gets mana back."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Ouros"
+params = {"shield_per_piece": 30.0, "mana_refund_per_piece": 5.0}

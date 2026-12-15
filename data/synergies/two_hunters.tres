@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/sable.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/null.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "two_hunters"
+display_name = "Two Hunters"
+description = "Two hunters in the dark. Both damage the same enemy Voyager within the window. The enemy is Hunted: revealed and slowed."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "crew"
+faction = "Vael"
+params = {"window_s": 2.0, "reveal_s": 3.0, "slow_pct": 15.0, "slow_time_s": 2.0, "cooldown_s": 12.0}

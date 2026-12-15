@@ -151,7 +151,7 @@ extends Resource
 ##                ground, each lasting stack_duration s). Walking over one
 ##                shields you for `amount` (+ max_hp_ratio of max health) for
 ##                `duration` s, stacking up to `count` pieces.
-## treads (with "always"): Rover's Treads. Moving builds up to `amount`
+## treads (with "always"): Q.U.I.N.N.'s Treads. Moving builds up to `amount`
 ##                Kinetic Resist and Energy Resist over stack_duration s; it
 ##                fades over `duration` s after you stop.
 ## stack_marks (effect mark_detonate): your ability hits leave a mark on the
