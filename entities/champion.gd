@@ -3971,7 +3971,8 @@ func _on_attack_landed(target, amount: float) -> void:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
 	_last_hit_crit = false
-	if shark != null and is_instance_valid(target) and target.team != team:
+	# A parried swing (amount 0) feeds no Shark Bar, lunge or Bite Marks.
+	if amount > 0.0 and shark != null and is_instance_valid(target) and target.team != team:
 		shark.attack_landed(self, target)
 	if flyby != null and amount > 0:
 		flyby.attack(self, target)

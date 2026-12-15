@@ -135,6 +135,7 @@ func _ready() -> void:
 	test_wall_and_sync()
 	test_resource_items()
 	test_chomp_and_invalid_cast()
+	test_parry_fog_and_freed_pull()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -253,3 +254,30 @@ func test_chomp_and_invalid_cast() -> void:
 	check(StackMarks.count(owner, front) == 0 and StackMarks.count(other, front) == 1, "cash-in consumes only this Sharkbite's marks")
 	owner.die(front)
 	check(owner.shark_form == "sharkbite" and owner.mana == 0 and owner.shark.spent_left == 0, "an actual death clears Jarvis form and Spent")
+
+func test_parry_fog_and_freed_pull() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	owner.position = Vector3(0, 0, 30)
+	target.position = owner.position + Vector3.RIGHT * 2
+	owner.shark.lunge_left = 4
+	var marks := StackMarks.count(owner, target)
+	owner._on_attack_landed(target, 0.0)
+	check(owner.mana == 0 and owner.shark.lunge_left == 4 and StackMarks.count(owner, target) == marks, "a parried swing feeds no bar, lunge or marks")
+	var client := ClientWorld.new()
+	var replica := voyager("sharkbite", owner.team)
+	replica.puppet = true
+	client._units = {81: replica}
+	replica.shark.stuck = target
+	replica.shark.stick_point = Vector3.RIGHT
+	replica._recast_until.Q = Game.match_time + 4
+	client._apply_sharkbite({})
+	check(replica.shark.stuck == null and not replica._recast_until.has("Q"), "client drops the javelin of a Sharkbite gone into fog")
+	client.free()
+	var bait := voyager("glass", Game.TEAM_RED)
+	bait.position = owner.position + Vector3.RIGHT * 6
+	owner.shark.stick(owner, bait, bait.position, 4)
+	owner.cast("Q", bait.position)
+	bait.free()
+	owner._tick_dash(1)
+	check(owner.shark.stuck == null or not is_instance_valid(owner.shark.stuck), "Q pull survives its target being freed mid-dash")
