@@ -27,9 +27,9 @@ class Bridge:
         if self.rule != -1 and orders[self.rule] != [0]:
             raise AssertionError("Rule bot received policy order")
         teams = [dict.fromkeys(ev.METRICS, x) for x in (10, 8)]
-        early = self.seed == 1
-        info = dict(seed=self.seed, reason="tower" if early else "time",
-                    seconds=42 if early else self.minutes * 60, teams=teams)
+        reason = {1: "tower", 2: "deaths"}.get(self.seed, "time")
+        info = dict(seed=self.seed, reason=reason,
+                    seconds=42 if reason != "time" else self.minutes * 60, teams=teams)
         return None, None, [True]*2, None, [info]*2
 
     def close(self):
@@ -59,21 +59,27 @@ class EvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.json"
             path.write_text(fixture(), encoding="utf8")
-            args = SimpleNamespace(policy=path, seed=1, seeds=2, minutes=10, godot=None, port=None)
+            args = SimpleNamespace(policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
             report = ev.evaluate(args)
             args.seeds = 1
             early = ev.evaluate(args)
         self.assertIn("No finishers", ev.markdown(early))
         self.assertIn("At 10 minutes", ev.markdown(report))
-        self.assertEqual(len(report["games"]), 32)
+        self.assertEqual(len(report["games"]), 48)
         self.assertEqual(len({(g["blue"], g["red"], g["side"], g["opponent"], g["seed"])
-                              for g in report["games"]}), 32)
+                              for g in report["games"]}), 48)
         for group in report["groups"]:
             self.assertEqual(group["horizon"]["cs"]["games"], 1)
-            self.assertEqual(group["terminal"]["cs"]["games"], 2)
+            self.assertEqual(group["terminal"]["cs"]["games"], 3)
             blue = group["side"] == "blue"
             self.assertEqual(group["horizon"]["gold"]["diff"], 2 if blue else -2)
-            self.assertEqual(group["terminal"]["deaths"]["leads"], 0 if blue else 2)
+            self.assertEqual(group["terminal"]["deaths"]["leads"], 0 if blue else 3)
+        markdown = ev.markdown(report)
+        for row in json.loads(json.dumps(report))["games"]:
+            reason = {1: "tower", 2: "deaths", 3: "time"}[row["seed"]]
+            self.assertEqual(row["reason"], reason)
+            self.assertIn(f"| {row['blue']} / {row['red']} | {row['side']} | {row['opponent']} | "
+                          f"{row['seed']} | {row['seconds']:.2f} | {reason} |", markdown)
         row = report["games"][0]
         tie = ev.summarize([dict(row, policy=row["rival"])])["xp"]
         self.assertEqual((tie["ties"], tie["leads"]), (1, 0))

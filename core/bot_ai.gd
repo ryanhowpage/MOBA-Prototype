@@ -2547,6 +2547,38 @@ func _try_brood() -> bool:
 	return false
 
 
+func _try_homing_beacon() -> bool:
+	if not CrewPassives.has_effect(champ, "supply_cycle"):
+		return false
+	if not _enemy_valid() or not enemy.is_champion or not champ.can_cast("E"):
+		return false
+	var reach: float = champ.abilities.E.cast_range
+	if Game.flat_dist(champ.global_position, enemy.global_position) > reach + enemy.radius:
+		return false
+	var best = null
+	var lowest := INF
+	for u in Game.units:
+		if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion or u.team != champ.team:
+			continue
+		if Game.flat_dist(champ.global_position, u.global_position) > reach:
+			continue
+		var score: float = u.hp / u.max_hp
+		if _is_carry(u) or u.data.champion_class == "Diver":
+			score -= tune.carry_priority
+		if score < lowest:
+			lowest = score
+			best = u
+	if best == null:
+		if enemy.attack_target != champ and not _under_fire(champ):
+			return false
+		best = champ
+	if not champ.cast("E", best.global_position):
+		return false
+	if champ.can_cast("Q"):
+		champ.cast("Q", best.global_position)
+	return true
+
+
 func _try_abilities(hp_ratio: float) -> bool:
 	if is_instance_valid(Game.synergies) and Game.synergies.try_rescue(champ):
 		return true
@@ -2567,6 +2599,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 		return Game.flat_dist(landing, enemy.global_position) <= reach and not _in_enemy_tower_range(landing, champ.radius) and _wants_fight(enemy, tune.trade_odds) and champ.cast("W", enemy.global_position)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
+	if _try_homing_beacon():
+		return true
 	var cast_order: Array = champ.ability_order
 	var dead_air: AbilityData = champ.abilities.get("W")
 	var marked = null
@@ -4021,6 +4055,8 @@ func _try_clear_ward() -> bool:
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.
 func _try_support() -> bool:
+	if _try_homing_beacon():
+		return true
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		if not champ.can_cast("W"):
 			return false

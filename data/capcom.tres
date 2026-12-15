@@ -45,15 +45,13 @@ damage_per_rank = 30.0
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
 key = "E"
-display_name = "Ground Track"
-kind = "sight_boost"
+display_name = "Homing Beacon"
+kind = "homing_beacon"
 cooldown = 16.0
 mana_cost = 40.0
 damage = 0.0
-cast_range = 0.0
-duration = 5.0
-sight_bonus = 3.0
-ally_radius = 8.0
+cast_range = 9.0
+duration = 4.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -74,15 +72,18 @@ crate_speed_pct = 0.3
 crate_per_rank = 40.0
 crate_life = 8.0
 drop_all = true
+aura_radius = 7.0
+aura_share = 0.25
 crate_power = 2.0
 cooldown_per_rank = -10.0
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Manifest"
-description = "Drop Crate's crates cycle heal, shield, speed. The next crate type shows on the HUD."
+description = "Drop Crate's crates cycle Heal, Shield, Speed. Every spell you cast also drops a crate of the next type on the nearest ally within 7 m (or at your feet)."
 trigger = "always"
 effect = "supply_cycle"
+bonus_crate_radius = 7.0
 effect_label = "Heal"
 alternate_label = "Shield"
 
@@ -126,17 +127,17 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Far Scan"
-description = "Ground Track shows 2 m more."
-ability_mods = {"E": {"sight_bonus": 2.0}}
-bot_weight = 0.8
+display_name = "Long Beacon"
+description = "Homing Beacon lasts 2 s longer."
+ability_mods = {"E": {"duration": 2.0}}
+bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
-display_name = "Team Uplink"
-description = "Ground Track reaches allies 5 m farther away."
-ability_mods = {"E": {"ally_radius": 5.0}}
-bot_weight = 1.0
+display_name = "Strong Signal"
+description = "Crates that Homing Beacon delivers are 20% stronger."
+ability_mods = {"E": {"beacon_power_bonus": 0.2}}
+bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
 script = ExtResource("t_tier")
@@ -172,7 +173,7 @@ title = "Voice of mission control"
 faction = "Home"
 lore = "The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name."
 backstory = "Capcom ran the supply desk at Home's mission control for twelve years, talking probes and rovers through a nebula no one at Home had ever seen. When the gate opened for Astronaut, Capcom was on the channel. When it opened again, Capcom decided the shortest route to the front was to stand on it, tablet in hand, calling drops down by name from the probes still in orbit.\n\nCapcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking."
-description = "Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, light up the fight with Ground Track, and Resupply the whole team at once."
+description = "Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, guide supply drops to a teammate with Homing Beacon, and Resupply the whole team at once."
 max_hp = 545.0
 hp_per_level = 84.0
 hp_regen = 1.4

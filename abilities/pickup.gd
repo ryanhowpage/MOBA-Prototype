@@ -47,6 +47,12 @@ var pickup_radius := 1.0
 var only_owner := false
 ## Callable(collector, pickup): what happens when it is taken (server only).
 var apply: Callable = Callable()
+var homing_target = null
+var homing_tag: Construct
+var homing_time := 0.0 # Remaining tag duration when a visual copy spawns.
+var beacon_bonus := 0.0
+var manifest_bonus := false
+var aura_amounts := {}
 var fx_style := ""
 var visual_only := false
 var pid := 0
@@ -90,8 +96,16 @@ func _key() -> int:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if not _landed and is_instance_valid(homing_target):
+		var active := _time <= homing_time if visual_only else is_instance_valid(homing_tag) and not homing_tag.is_queued_for_deletion() and homing_tag.time_left() > 0.0
+		if active and homing_target.alive:
+			global_position = homing_target.global_position
+		else:
+			homing_target = null
 	if not _landed and _time >= delay:
 		_land()
+		if _taken:
+			return
 	_animate(delta)
 	if _pull_to != null:
 		_tick_pull(delta)
@@ -117,7 +131,16 @@ func is_landed() -> bool:
 
 func _land() -> void:
 	_landed = true
-	LoreBondsA.crate_landed(self)
+	if not manifest_bonus:
+		LoreBondsA.crate_landed(self)
+	if not visual_only and not aura_amounts.is_empty() and is_instance_valid(dropper):
+		for u in Game.units:
+			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team and Game.flat_dist(dropper.global_position, u.global_position) <= ability.aura_radius:
+				for effect in aura_amounts:
+					AbilityRunner.apply_crate_effect(dropper, u, effect, aura_amounts[effect], ability)
+	if not visual_only and is_instance_valid(homing_target) and homing_target.alive:
+		amount *= 1.0 + beacon_bonus
+		take(homing_target)
 	_next_tick = _time
 	if _body != null:
 		_body.position.y = 0.0

@@ -133,6 +133,12 @@ def markdown(report):
                              f"{r['policy']:.2f} | {r['rival']:.2f} | {r['diff']:+.2f} | "
                              f"{r['leads']}/{r['games']} | {r['lead_rate']:.1%} [{lo:.1%}, {hi:.1%}] |")
         lines.append("")
+    lines.extend(["## Game endings", "",
+                  "| Blue / red | Policy side | Opponent | Seed | Seconds | Reason |",
+                  "|---|---|---|---:|---:|---|"])
+    for game in report["games"]:
+        lines.append(f"| {game['blue']} / {game['red']} | {game['side']} | {game['opponent']} | "
+                     f"{game['seed']} | {game['seconds']:.2f} | {game['reason']} |")
     return "\n".join(lines)
 
 
