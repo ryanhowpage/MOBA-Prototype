@@ -2096,3 +2096,167 @@ GLYPHS.update({
 })
 for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", ""), ("e", "E", "energy"), ("r", "R", "energy")):
     EXTRA_INFO[f"geyser_{_k}"] = (_s, GEY, _d)
+
+# ---------------------------------------------------------------- Batch of five (12/15)
+# Sapper (burnt orange), Gemini (gold Near / blue Far), Airlock (frost white, red
+# warning lights), Launchpad (safety yellow), Flyby (violet). Not read from data
+# until their kits land, so EXTRA_INFO gives slot, accent and badge.
+SAP, GEM, GEM_B, AIR, AIR_R, PAD, FLY = "#FF7A2F", "#FFD25A", "#5FA8FF", "#BFE9FF", "#FF4A3A", "#FFD04D", "#A9A4FF"
+def HAMMER(cx, cy, s=1.0, rot=-35):  # long-handled breaching hammer, plunger grip at the end
+    return G(S('<rect x="-4" y="-6" width="8" height="64" rx="3"/>', 3)
+             + S('<rect x="-22" y="-26" width="44" height="22" rx="4"/>', 3.4)
+             + L('<path d="M-14,-15 L14,-15"/>', 2, "WHT") + L('<path d="M-9,58 L9,58"/>', 4, "WHT"),
+             f"translate({cx},{cy}) rotate({rot}) scale({s})")
+def CHARGE(cx, cy, s=1.0):  # a strapped demolition charge with a blinking light
+    return G(S('<rect x="-14" y="-10" width="28" height="20" rx="3"/>', 2.6)
+             + L('<path d="M-6,-10 L-6,10 M6,-10 L6,10"/>', 1.8, "WHT") + DOT(0, -14, 3.2, AIR_R),
+             f"translate({cx},{cy}) scale({s})")
+def HELMET(cx, cy, col):  # round capsule helmet with a visor
+    return (S(f'<circle cx="{cx}" cy="{cy}" r="17"/>', 3)
+            + F(f'<path d="M{cx - 11},{cy - 2} Q{cx},{cy - 12} {cx + 11},{cy - 2} L{cx + 9},{cy + 7} Q{cx},{cy + 11} {cx - 9},{cy + 7} Z"/>', col))
+def HATCH(cx, cy, r):  # round pressure hatch with door panels and red lights
+    import math
+    d = "".join(f"M{cx + r * 0.35 * math.cos(math.pi / 4 * i):.1f},{cy + r * 0.35 * math.sin(math.pi / 4 * i):.1f} L{cx + r * 0.92 * math.cos(math.pi / 4 * i):.1f},{cy + r * 0.92 * math.sin(math.pi / 4 * i):.1f} " for i in range(8))
+    lights = "".join(DOT(round(cx + (r + 6) * math.cos(math.pi / 2 * i + math.pi / 4), 1), round(cy + (r + 6) * math.sin(math.pi / 2 * i + math.pi / 4), 1), 3, AIR_R) for i in range(4))
+    return S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', 3.4) + L(f'<path d="{d}"/>', 2, "WHT") + RING(cx, cy, r * 0.35, 2.4, "ACC") + lights
+GLYPHS.update({
+# Breaching Hammer: the hammer mid-swing, hot head, sparks off the blow.
+"sapper_passive":
+  HALO(80, 44, 24) + HAMMER(56, 62, 1.0, -35)
+  + L('<path d="M92,26 L102,16 M98,40 L112,38 M86,18 L88,6"/>', 2.6, "ACC") + DOT(104, 52, 3, "WHT"),
+# Shaped Charge: a blinking charge throwing a forward cone of blast.
+"sapper_q":
+  CHARGE(30, 70, 1.1)
+  + L('<path d="M46,64 L110,30 M46,76 L110,104"/>', 2.8, "ACC")
+  + L('<path d="M60,70 L76,62 M64,74 L84,76 M70,58 L88,48 M72,84 L90,92"/>', 2.2, "WHT")
+  + HALO(78, 68, 22) + F(star(78, 68, 12, 5, 8), "ACC"),
+# Blast Jump: a boot lifting off a ground blast, motion arc above.
+"sapper_w":
+  HALO(64, 96, 26) + F(star(64, 98, 20, 8, 10), "ACC")
+  + S('<path d="M50,40 L68,40 L70,64 L90,70 Q94,72 92,78 L50,78 Z"/>', 3.2)
+  + L('<path d="M54,52 L66,52"/>', 2, "WHT")
+  + L('<path d="M24,48 Q34,18 62,14 M98,44 Q102,30 96,20"/>', 2.4, "WHT").replace('stroke-width="2.4"', 'stroke-width="2.4" stroke-dasharray="4 5"'),
+# Blast Mat: a heavy woven mat braced upright, debris blowing out the front.
+"sapper_e":
+  S('<path d="M20,24 L56,30 L56,104 L20,98 Z"/>', 3.4)
+  + L('<path d="M20,42 L56,48 M20,60 L56,66 M20,78 L56,84 M32,26 L32,100 M44,28 L44,102"/>', 1.8, "WHT")
+  + arrow(64, 50, 96, 34, 3, "ACC", 8) + arrow(64, 66, 104, 66, 3, "ACC", 8) + arrow(64, 82, 96, 96, 3, "ACC", 8),
+# Controlled Demolition: a plunger box wired to a big charge with a fuse ring.
+"sapper_r":
+  S('<rect x="14" y="64" width="34" height="30" rx="3"/>', 3.2) + L('<path d="M31,64 L31,42 M20,42 L42,42"/>', 3.4, "WHT")
+  + L('<path d="M48,84 Q66,100 76,78"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 3"')
+  + HALO(88, 56, 30) + RING(88, 56, 26, 2.6, "ACC", "10 4")
+  + CHARGE(88, 58, 1.35),
+})
+GLYPHS.update({
+# Co-Pilot: two helmets side by side, gold and blue visors.
+"gemini_passive":
+  HALO(64, 60, 34) + S('<path d="M22,96 Q24,66 64,66 Q104,66 106,96 Z"/>', 3)
+  + HELMET(46, 54, GEM) + HELMET(82, 54, GEM_B)
+  + L('<path d="M64,70 L64,94"/>', 2, "WHT"),
+# Splitter: the lance split down the middle, blade half gold, launcher half blue.
+"gemini_q":
+  G(S('<path d="M-4,-44 L4,-44 L6,30 L-6,30 Z"/>', 3) + F('<path d="M-4,-44 L0,-58 L4,-44 Z"/>', "WHT"), "translate(48,64) rotate(-30)")
+  + G(S('<rect x="-7" y="-36" width="14" height="66" rx="3"/>', 3) + DOT(0, -38, 5, GEM_B), "translate(80,66) rotate(30)")
+  + L('<path d="M64,108 L64,20"/>', 1.8, "WHT").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 6"'),
+# Rendezvous: two arrows meeting at a bright point.
+"gemini_w":
+  arrow(14, 90, 58, 58, 4, "ACC", 11) + arrow(114, 90, 70, 58, 4, GEM_B, 11)
+  + HALO(64, 52, 20) + DOT(64, 52, 6) + RING(64, 52, 14, 2, "WHT", "3 4"),
+# Crossover: two curved arrows chasing each other, one gold, one blue.
+"gemini_e":
+  HALO(64, 64, 30)
+  + L('<path d="M30,58 A34,34 0 0,1 92,38"/>', 4, "ACC") + L('<path d="M98,70 A34,34 0 0,1 36,90"/>', 4, GEM_B)
+  + L('<path d="M84,30 L93,38 L82,44"/>', 4, "ACC") + L('<path d="M44,98 L35,90 L46,84"/>', 4, GEM_B)
+  + DOT(64, 64, 5),
+# Undock: the capsule pulling apart into two halves with a tether between.
+"gemini_r":
+  S('<path d="M22,40 Q22,22 44,22 L52,22 L52,98 L44,98 Q22,98 22,80 Z"/>', 3.4)
+  + S('<path d="M106,40 Q106,22 84,22 L76,22 L76,98 L84,98 Q106,98 106,80 Z"/>', 3.4).replace('stroke="ACC"', f'stroke="{GEM_B}"')
+  + L('<path d="M52,60 L76,60"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 3"')
+  + L('<path d="M30,46 L44,46 M84,46 L98,46"/>', 2.4, "WHT") + DOT(64, 60, 3.5),
+})
+GLYPHS.update({
+# Cut Off: a frosted ring around one lone figure, a door edge between it and the rest.
+"airlock_passive":
+  RING(46, 70, 26, 2.6, "ACC", "4 4")
+  + F('<circle cx="46" cy="58" r="7"/><path d="M36,86 Q36,68 46,68 Q56,68 56,86 Z"/>', "WHT")
+  + S('<rect x="78" y="22" width="10" height="86" rx="2"/>', 2.6) + DOT(83, 30, 3, AIR_R)
+  + F('<circle cx="104" cy="58" r="5"/><circle cx="114" cy="74" r="5"/>', "ACC"),
+# Pressure Cut: a forearm blade slash with frost shards along it.
+"airlock_q":
+  L('<path d="M16,104 Q60,70 112,22"/>', 5, "ACC") + L('<path d="M16,104 Q60,70 112,22"/>', 1.6, "WHT")
+  + flake(40, 48, 10, 2, "WHT") + flake(86, 86, 8, 2, "ACC") + DOT(64, 66, 3),
+# Overpressure: a target dot in a frosted circle, arrows blasting outward.
+"airlock_w":
+  HALO(64, 64, 22) + RING(64, 64, 14, 2.6, "WHT") + DOT(64, 64, 5)
+  + arrow(64, 46, 64, 14, 3.2, "ACC", 9) + arrow(46, 64, 14, 64, 3.2, "ACC", 9)
+  + arrow(78, 50, 104, 24, 3.2, "ACC", 9) + arrow(50, 78, 24, 104, 3.2, "ACC", 9),
+# Vent Drag: a streak through an open hatch, dragging a figure behind.
+"airlock_e":
+  S('<ellipse cx="70" cy="62" rx="14" ry="30"/>', 3) + F('<ellipse cx="70" cy="62" rx="7" ry="22"/>', "VOID")
+  + L('<path d="M10,62 L104,62"/>', 3, "WHT").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="10 4"')
+  + arrow(84, 62, 116, 62, 4, "ACC", 10)
+  + F('<circle cx="26" cy="52" r="6"/><path d="M18,78 Q18,62 26,62 Q34,62 34,78 Z"/>', "ACC"),
+# Outer Door: a sealed round hatch with four red warning lights.
+"airlock_r":
+  HALO(64, 62, 40) + HATCH(64, 62, 34),
+})
+GLYPHS.update({
+# Clear The Pad: a launch pad seen from above with a check mark.
+"launchpad_passive":
+  S('<ellipse cx="64" cy="78" rx="44" ry="20"/>', 3)
+  + L('<path d="M30,78 L98,78 M64,62 L64,94"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"')
+  + HALO(64, 46, 22) + L('<path d="M48,44 L60,56 L84,28"/>', 6, "WHT"),
+# Flame Trench: a vent firing a wide cone of exhaust.
+"launchpad_q":
+  S('<rect x="10" y="50" width="26" height="28" rx="3"/>', 3)
+  + F('<path d="M36,56 L112,24 Q120,64 112,104 L36,72 Z"/>', "ACC").replace('fill="ACC"', 'fill="ACC" opacity="0.55"')
+  + L('<path d="M36,56 L112,24 M36,72 L112,104"/>', 2.6, "ACC")
+  + L(f'<path d="{FLAME}" transform="translate(76,64) rotate(90) scale(0.42) translate(-64,-64)"/>', 2.6, "WHT"),
+# Pad Down: a yellow pad from above with launch arrows pointing up and out.
+"launchpad_w":
+  S('<circle cx="64" cy="72" r="34"/>', 3.4) + RING(64, 72, 22, 2, "WHT", "4 4")
+  + arrow(64, 86, 64, 30, 4, "WHT", 10) + arrow(50, 92, 30, 66, 2.8, "ACC", 7) + arrow(78, 92, 98, 66, 2.8, "ACC", 7),
+# Ignition: a column of exhaust and the platform blasting off.
+"launchpad_e":
+  S('<path d="M40,30 L88,30 L96,46 L32,46 Z"/>', 3) + L('<path d="M44,46 L38,58 M84,46 L90,58"/>', 3, "WHT")
+  + HALO(64, 80, 28) + L(f'<path d="{FLAME}" transform="translate(64,82) rotate(180) scale(0.55) translate(-64,-64)"/>', 3, "ACC")
+  + L('<path d="M30,108 L98,108"/>', 2.4, "WHT"),
+# Go For Launch: a countdown ring of three lights with a rising trail.
+"launchpad_r":
+  RING(64, 64, 44, 3, "ACC", "16 6") + HALO(64, 64, 30)
+  + F('<circle cx="40" cy="64" r="7"/>', "WHT") + F('<circle cx="64" cy="64" r="7"/>', "ACC") + F('<circle cx="88" cy="64" r="7"/>', AIR_R)
+  + arrow(64, 104, 64, 84, 3, "WHT", 7) + arrow(46, 34, 58, 14, 2.4, "ACC", 6) + arrow(82, 34, 70, 14, 2.4, "ACC", 6),
+})
+GLYPHS.update({
+# Gravity Assist: a path swinging around a planet and leaving faster.
+"flyby_passive":
+  HALO(64, 64, 22) + S('<circle cx="64" cy="64" r="16"/>', 3)
+  + L('<path d="M14,100 Q20,34 64,30 Q102,30 100,66"/>', 3.2, "ACC") + arrow(100, 66, 112, 104, 3.6, "WHT", 10),
+# Close Pass: an arrow streaking past a target dot.
+"flyby_q":
+  RING(60, 52, 12, 2.6, "WHT") + DOT(60, 52, 4)
+  + arrow(14, 82, 112, 66, 4, "ACC", 11)
+  + L('<path d="M24,96 L52,92 M30,106 L60,100"/>', 2.2, "WHT"),
+# Delta-V: a delta triangle with a plus, speed lines behind.
+"flyby_w":
+  HALO(70, 60, 28) + S('<path d="M70,22 L104,90 L36,90 Z"/>', 3.4)
+  + L('<path d="M70,48 L70,74 M57,61 L83,61"/>', 4, "WHT")
+  + L('<path d="M10,52 L28,52 M14,68 L30,68 M10,84 L26,84"/>', 2.6, "ACC"),
+# Retroburn: a back-flip arc with a thruster puff and a silver shield.
+"flyby_e":
+  L('<path d="M98,92 Q100,30 52,28 Q24,30 22,60"/>', 3.4, "ACC") + L('<path d="M14,52 L22,62 L32,52"/>', 3.4, "ACC")
+  + S(f'<path d="{SHIELD}" transform="translate(68,74) scale(0.42) translate(-64,-64)"/>', 3)
+  + F(f'<path d="{PUFF}" transform="translate(98,100) scale(0.4) translate(-64,-64)"/>', "WHT"),
+# Escape Velocity: a tight orbit loop around a target and a kick arrow out of it.
+"flyby_r":
+  HALO(56, 62, 26) + DOT(56, 62, 6) + RING(56, 62, 22, 3, "ACC")
+  + L('<path d="M14,98 Q20,78 36,74"/>', 2.6, "WHT").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 4"')
+  + arrow(74, 48, 114, 18, 4, "WHT", 11) + F(star(78, 44, 9, 4, 6), "ACC"),
+})
+for _id, _acc, _badges in (("sapper", SAP, ("kinetic",) * 5), ("gemini", GEM, ("kinetic", "kinetic", "", "kinetic", "kinetic")),
+                           ("airlock", AIR, ("kinetic",) * 5), ("launchpad", PAD, ("", "kinetic", "", "kinetic", "kinetic")),
+                           ("flyby", FLY, ("kinetic", "kinetic", "", "", "kinetic"))):
+    for (_k, _s), _d in zip((("passive", "P"), ("q", "Q"), ("w", "W"), ("e", "E"), ("r", "R")), _badges):
+        EXTRA_INFO[f"{_id}_{_k}"] = (_s, _acc, _d)
