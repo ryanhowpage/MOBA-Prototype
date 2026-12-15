@@ -137,7 +137,7 @@ func _draw_row_two(font: Font, c, side: int, y: float, col: Color) -> void:
 	if c.alive:
 		_bar(Rect2(nx, y + 20, 150, 7), c.hp / maxf(c.max_hp, 1.0), COL_HP, side == 0)
 		if c.uses_mana():
-			_bar(Rect2(nx, y + 29, 150, 4), c.mana_ratio(), COL_MANA, side == 0)
+			_bar(Rect2(nx, y + 29, 150, 4), c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else COL_MANA, side == 0)
 	else:
 		draw_string(font, Vector2(nx, y + 31), "Respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))), al, 150, 12, COL_DIM)
 	draw_string(font, Vector2(_x(side, p + 190, 74), y + 24), "%d/%d/%d" % [c.kills, c.deaths, c.assists],
@@ -187,7 +187,7 @@ func _draw_three(font: Font, teams: Array) -> void:
 			if c.alive:
 				_bar(Rect2(tx, y + 24, 96, 7), c.hp / maxf(c.max_hp, 1.0), COL_HP, false)
 				if c.uses_mana():
-					_bar(Rect2(tx, y + 33, 96, 4), c.mana_ratio(), COL_MANA, false)
+					_bar(Rect2(tx, y + 33, 96, 4), c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else COL_MANA, false)
 			else:
 				draw_string(font, Vector2(tx, y + 35), "Respawn %ds" % int(ceilf(maxf(c.respawn_left, 0.0))), HORIZONTAL_ALIGNMENT_LEFT, 96, 12, COL_DIM)
 			var ix := right - (Inventory.ITEM_SLOTS + 1) * 22.0 - 4.0

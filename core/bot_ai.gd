@@ -323,7 +323,7 @@ func _think_common() -> bool:
 	if champ.at_fountain() and is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power":
 		_use_carried_cell()
 	# Heal up fully before walking back to lane.
-	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		champ.stop()
 		note = "fountain_heal"
 		return true
@@ -1053,7 +1053,7 @@ func _try_consumables() -> bool:
 		var mana_gain := it.param("mana", 0.0)
 		var hurt: bool = hp_gain > 0.0 and champ.hp < champ.max_hp * 0.6 \
 				and champ.max_hp - champ.hp >= hp_gain * 0.8
-		var dry: bool = mana_gain > 0.0 and champ.mana < champ.max_mana * 0.35 \
+		var dry: bool = mana_gain > 0.0 and (champ.shark == null and champ.mana < champ.max_mana * 0.35) \
 				and champ.max_mana - champ.mana >= mana_gain * 0.8
 		if (hurt or dry) and champ.order_use_consumable(it.id):
 			return true
@@ -2371,6 +2371,8 @@ func _try_brood() -> bool:
 func _try_abilities(hp_ratio: float) -> bool:
 	if is_instance_valid(Game.synergies) and Game.synergies.try_rescue(champ):
 		return true
+	if champ.shark != null:
+		return _enemy_valid() and champ.shark.bot_cast(champ, enemy, hp_ratio)
 	if not champ.data.brood_variants.is_empty():
 		return _try_brood()
 	if champ.zerus != null:
@@ -4777,6 +4779,8 @@ func _fight_factor() -> float:
 
 ## Whether the bot's adjusted fight odds reach the threshold.
 func _wants_fight(e, need: float) -> bool:
+	if champ.shark != null and champ.mana >= 70.0:
+		return true
 	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
 	return _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament >= need
 
@@ -5039,7 +5043,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	if hp_ratio < tune.squad_min_hp and d > 25.0 and not champ.at_fountain():
 		_recall_when_clear()
 		return true
-	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		return false
 	if plan.objective == "push":
 		return _do_push(plan, hp_ratio)
@@ -5185,7 +5189,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 ## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
 ## cast.
 func _try_wave_clear() -> bool:
-	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
+	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or (champ.shark == null and champ.mana < champ.max_mana * tune.wave_clear_mana):
 		return false
 	if _enemy_champions_near(champ.global_position, 9.0) > 0:
 		if tune.wave_clear_escort_odds <= 0.0 or _odds_at(champ.global_position, 10.0, -1, true, true, false) < tune.wave_clear_escort_odds:
@@ -5221,7 +5225,7 @@ func _try_wave_clear() -> bool:
 			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= 8.0:
 				ours += 1
 		urgent = best_n >= ours + 3
-	if not urgent and champ.mana < champ.max_mana * tune.wave_clear_free_mana:
+	if not urgent and (champ.shark == null and champ.mana < champ.max_mana * tune.wave_clear_free_mana):
 		return false
 	if _cast_on_wave(best):
 		# Off the urgent cases it spaces casts out, keeping mana for trades.
@@ -5421,7 +5425,7 @@ func _hit_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
 		champ.order_move(m.home)
 		return
-	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * 0.3:
+	if _ability_delay <= 0.0 and (champ.shark != null or champ.mana >= champ.max_mana * 0.3):
 		var prev = enemy
 		enemy = m
 		var cast := _try_abilities(0.6)
@@ -5478,6 +5482,8 @@ func _nearest_voyager(chasing_only := false) -> Unit:
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	var waypoint := _tower_detour(home) if tune.retreat_around_towers else home
+	if champ.shark != null and champ.hp < 0.35 * champ.max_hp and champ.shark.escape_cast(champ, waypoint):
+		return
 	if champ.zerus != null and champ.zerus_form == "shroud":
 		var chaser = _nearest_voyager(true)
 		if chaser != null:
