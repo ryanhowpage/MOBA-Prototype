@@ -40,8 +40,13 @@ static func pick(c, point: Vector3) -> Unit:
 			nearest = dist
 	return best
 
-static func emit(c, effect: String, u = null, pos = null, duration := 0.0) -> void:
+## `back` (optional) is a point behind `pos` along the blast's direction, so
+## clients draw a cone facing the way it was cast ("sx", "sz").
+static func emit(c, effect: String, u = null, pos = null, duration := 0.0, back = null) -> void:
 	var info := {"effect": effect}
+	if back is Vector3:
+		info.sx = back.x
+		info.sz = back.z
 	if is_instance_valid(u):
 		info.target = u
 	if pos is Vector3:
@@ -132,7 +137,7 @@ func blow(c, a: AbilityData) -> bool:
 	else:
 		plant_left = 0
 	c._recast_until.erase(a.key)
-	emit(c, "mat_blow" if mat else "cone_blow", null, pos)
+	emit(c, "mat_blow" if mat else "cone_blow", null, pos, 0.0, pos - dir)
 	for u in Game.enemies_of(c.team):
 		if not available(u):
 			continue
