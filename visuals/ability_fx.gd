@@ -252,6 +252,18 @@ static func cast(ev: Dictionary) -> void:
 	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
 	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
 		return
+	# Sapper, Gemini, Airlock, Launchpad and Flyby (Voyager Test) draw their
+	# own (visuals/<id>_fx.gd).
+	if SapperFx.is_sapper(u) and SapperFx.cast(ev, u, rec):
+		return
+	if GeminiFx.is_gemini(u) and GeminiFx.cast(ev, u, rec):
+		return
+	if AirlockFx.is_airlock(u) and AirlockFx.cast(ev, u, rec):
+		return
+	if LaunchpadFx.is_launchpad(u) and LaunchpadFx.cast(ev, u, rec):
+		return
+	if FlybyFx.is_flyby(u) and FlybyFx.cast(ev, u, rec):
+		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
 	if root == null:
@@ -511,6 +523,11 @@ static func passive(ev: Dictionary) -> void:
 		return
 	# Geyser's cracks, Crackline, Blowhole and Cryovolcano rings.
 	if GeyserFx.on_passive(ev, u):
+		return
+	# Sapper's charges and blasts, Gemini's pilots, Airlock's vents and
+	# Outer Door, Launchpad's launches and Flyby's assists and kicks.
+	if SapperFx.on_passive(ev, u) or GeminiFx.on_passive(ev, u) or AirlockFx.on_passive(ev, u) \
+			or LaunchpadFx.on_passive(ev, u) or FlybyFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":
