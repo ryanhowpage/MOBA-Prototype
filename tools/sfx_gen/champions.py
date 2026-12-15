@@ -3663,6 +3663,103 @@ PASSIVES.update({"geyser": {"passive": p_geyser_passive, "passive_crack": p_geys
 QUIET["geyser_passive_crack"] = 0.5
 
 
+# ---- Sharkbite (Corsa repo robot) and Jarvis (his burrowing robo-shark):
+# a sonar ping that speeds up as the Shark Bar fills, a whistling javelin,
+# servo hops, and for Jarvis hydraulic jaws, red plasma-teeth crackle, a
+# drilling rumble underground and a ground-breaking breach. Bespoke (two
+# forms, like Zerus): sharkbite_<q|w|e|r|cq|cw|ce|cr|attack|attack_jarvis|
+# death|passive|surface|dive|execute>.wav.
+
+def _sb_ping(f=1350.0, d=0.35, g=1.0):
+    n = int(SR * d)
+    return echo(osc(sweep(f, f * 0.94, d), shape="sine") * perc(n, decay=0.06) * 0.6 * g, 0.09, 0.3, 0.35, 3)
+
+
+def _sb_jaw(g=1.0):  # hydraulic jaws slamming shut on plasma teeth
+    return mix(_clang(0.8 * g, 0.75, 0.3), _crunch(0.22) * 0.7 * g, at(_crackle(0.25, 10, 2500, 9000, 0.35 * g), 0.02),
+               osc(sweep(140, 45, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.09) * 0.7 * g)
+
+
+def sb_q(P):  # Javelin of Jarvis: a whistling throw and a hard thunk
+    whistle = osc(sweep(2400, 1500, 0.35), shape="sine") * env(int(SR * 0.35), 0.02, 0.1, 0.6, 0.12) * 0.12
+    thunk = mix(_thump(240, 80, 0.22, 0.06), _tink(2100.0, 0.4, 0.2))
+    return space(mix(_swish(0.3, 600, 3400, 1.0), whistle, at(thunk, 0.32)), P["tail"], 0.9)
+
+
+def sb_w(P):  # Circling: a water-like swirl closing in and a quiet click
+    return space(mix(_wave(0.65, 250, 1800, 0.5), at(_tink(3200.0, 0.25, 0.12), 0.5), _sb_ping(900.0, 0.4, 0.4)), P["tail"] + 0.1, 1.1)
+
+
+def sb_e(P):  # Fin Hop: a springy servo hop and a light landing clank
+    n = int(SR * 0.16)
+    spring = osc(sweep(260, 950, 0.16), shape="tri") * env(n, 0.005, 0.06, 0.4, 0.06) * 0.35
+    return space(mix(spring, _swish(0.18, 700, 2600, 0.6), at(_clang(0.45, 1.6, 0.2), 0.3), at(_air(0.15, 400, 2000) * 0.3, 0.3)), P["tail"], 0.8)
+
+
+def sb_r(P):  # Blood Trail: a heavy wind-up throw, barbed hiss, a hunting-horn sting
+    return space(mix(_swish(0.45, 300, 2600, 1.3), at(_hiss(0.45, 0.6), 0.22), _horn(0.6, 196.0, 0.5),
+                     at(_horn(0.5, 294.0, 0.35), 0.18), at(_thump(200, 60, 0.3, 0.08), 0.45)), P["tail"] + 0.2, 1.2)
+
+
+def sb_cq(P):  # Chomp: a lunge and a hydraulic jaw snap
+    return space(mix(_swish(0.2, 200, 1400, 1.0), at(_sb_jaw(1.0), 0.14)), P["tail"], 0.9)
+
+
+def sb_cw(P):  # Thrash: the hull whips round twice and a shield hums on
+    hum = osc(np.full(int(SR * 0.5), 196.0), shape="tri") * env(int(SR * 0.5), 0.05, 0.1, 0.6, 0.25) * 0.18
+    return space(mix(_swish(0.25, 250, 1800, 1.1), at(_swish(0.25, 300, 2200, 1.0), 0.18), at(_clang(0.6, 0.6, 0.3), 0.32), at(hum, 0.25)), P["tail"] + 0.1, 1.0)
+
+
+def sb_ce(P):  # Deep Dive: drilling rumble underground, then the breach crash
+    drill = mix(_rumble(0.65, 0.9, 48.0), _whir(0.6, 140, 420, 0.6))
+    breach = mix(_crunch(0.35, 400, 4000), _thump(170, 45, 0.45, 0.14), at(_wave(0.5, 300, 2400, 0.5), 0.03))
+    return space(mix(drill, at(breach, 0.55)), P["tail"] + 0.2, 1.2)
+
+
+def sb_cr(P):  # Last Bite: clamp, grinding plasma teeth, a heavy crunch
+    grind = mix(_whir(0.4, 90, 160, 0.7), _crackle(0.4, 22, 2000, 8000, 0.4))
+    return space(mix(_sb_jaw(0.9), at(grind, 0.12), at(_sb_jaw(1.3), 0.55), at(_thump(120, 35, 0.5, 0.16), 0.56)), P["tail"] + 0.25, 1.3)
+
+
+def sb_attack(P):  # Sharkbite's javelin jab
+    return space(mix(_swish(0.1, 900, 3800, 0.7), at(_tink(2600.0, 0.35, 0.15), 0.07)), P["tail"], 0.7)
+
+
+def sb_attack_jarvis(P):  # Jarvis's bite
+    return space(mix(_swish(0.1, 200, 1200, 0.6), at(_sb_jaw(0.6), 0.06)), P["tail"], 0.8)
+
+
+def sb_death(P):  # the visor teeth power down; the javelin clatters to the floor
+    n = int(SR * 0.9)
+    down = osc(sweep(900, 90, 0.9), shape="tri") * env(n, 0.01, 0.2, 0.5, 0.4) * 0.3
+    return space(mix(down, at(_clang(0.6, 1.3, 0.3), 0.45), at(_clang(0.4, 1.7, 0.2), 0.58), at(_thump(140, 50, 0.3, 0.1), 0.5)), P["tail"] + 0.2, 1.2)
+
+
+def sb_passive(P):  # Shark Bar at 70+: the sonar ping, twice and faster
+    return space(mix(_sb_ping(1350.0, 0.3, 0.8), at(_sb_ping(1500.0, 0.3, 0.8), 0.16)), 0.15, 0.6)
+
+
+def sb_surface(P):  # Jarvis breaches: ground breaking, a splash of gravity wake, a metal roar
+    n = int(SR * 0.7)
+    roar = lp2(osc(sweep(70, 140, 0.7), shape="saw") * env(n, 0.05, 0.2, 0.7, 0.3) * 0.35, 900)
+    return space(mix(_rumble(0.5, 0.8, 50.0), at(_crunch(0.4, 300, 4500), 0.2), at(_wave(0.6, 250, 2200, 0.6), 0.22), at(roar, 0.25)), P["tail"] + 0.25, 1.3)
+
+
+def sb_dive(P):  # Jarvis dives away underground
+    return space(mix(_whir(0.5, 380, 90, 0.7), at(_wave(0.45, 200, 1600, 0.5), 0.05), at(_rumble(0.5, 0.6, 44.0), 0.15)), P["tail"] + 0.2, 1.1)
+
+
+def sb_execute(P):  # Last Bite executes: a sharp metal snap and a bright ring
+    return space(mix(_crack(1.0), at(_tink(3800.0, 0.6, 0.4), 0.02), at(_sb_jaw(0.7), 0.0)), 0.2, 0.8)
+
+
+BESPOKE_PROFILES["sharkbite"] = dict(pitch=1.0, wave="tri", band=(300, 7000), grit=0, tail=0.22)
+BESPOKE["sharkbite"] = {"q": sb_q, "w": sb_w, "e": sb_e, "r": sb_r, "cq": sb_cq, "cw": sb_cw, "ce": sb_ce, "cr": sb_cr,
+                        "attack": sb_attack, "attack_jarvis": sb_attack_jarvis, "death": sb_death,
+                        "passive": sb_passive, "surface": sb_surface, "dive": sb_dive, "execute": sb_execute}
+QUIET["sharkbite_passive"] = 0.6
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])

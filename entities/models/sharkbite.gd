@@ -1,0 +1,501 @@
+extends ChampionModel
+## Sharkbite, Fighter / Assassin (Corsa): a lean chrome-teal repo robot with a
+## visor shaped like a row of serrated shark teeth, three red tally notches on
+## the left forearm and the Javelin of Jarvis (a 2 m harpoon whose head is the
+## broken tip of Jarvis's dorsal fin). One rig with two shapes, swapped on the
+## champion's `shark_form` ("sharkbite" or "jarvis"):
+##
+## On foot (Sharkbite): Idle: the javelin held upright, a slow twirl now and
+## then. Walk: a quick, light run with the javelin trailing. Attack: a fast
+## one-handed javelin jab. Q Javelin of Jarvis is an overhand throw (the
+## javelin leaves his hand and comes back); W Circling drops into a low crouch;
+## E Fin Hop is a tucked forward flip; R Blood Trail is a long wind-up and a
+## full-body throw. Death: he falls to one knee and the visor teeth go dark.
+##
+## Riding (Jarvis): a 3.5 m chrome robo-shark skimming half a meter off the
+## ground on a blue gravity wake, a phase-drill nose cone, red plasma teeth, a
+## red sensor bar for eyes and a dorsal fin with its tip snapped off. Sharkbite
+## rides standing, surfer-style, one hand on the fin grip, the javelin slung on
+## his back. Idle: a slow bob, the tail swaying. Move: a swimming glide, the
+## tail sweeping wider. Attack: a short lunge and jaw snap. CQ Chomp lunges and
+## bites; CW Thrash spins a full turn; CE Deep Dive noses into the ground and
+## bursts back up; CR Last Bite opens the jaws wide, clamps, shakes and
+## crunches. Death: Jarvis sinks into the ground and Sharkbite falls off.
+##
+## Transform: Jarvis breaches up out of the ground under him (surface), or
+## noses down and sinks while he hops off (dive). Before the swap, at 70+
+## Shark Bar (read from the unit's `mana` when its `resource_kind` is
+## "shark_bar"), a red dorsal fin circles his feet for everyone to see.
+## Cast keys: Q/W/E/R on foot, CQ/CW/CE/CR riding (a plain key cast while
+## riding plays the riding move too).
+
+const TEAL := Color(0.06, 0.37, 0.45)
+const CHROME := Color(0.52, 0.6, 0.64)
+const BLOOD := Color(1.0, 0.21, 0.29)
+const WAKE := Color(0.35, 0.7, 1.0)
+## Seconds Jarvis takes to breach up or sink away.
+const SWAP_TIME := 0.45
+## Height of Jarvis's back where Sharkbite stands (hips go this much higher).
+const RIDE_LIFT := 0.92
+## Jarvis's hover height over the floor.
+const HOVER := 0.5
+
+## 0 on foot, 1 riding; eases toward _target over SWAP_TIME.
+var _form := 0.0
+var _target := 0.0
+var _cast_riding := false
+var _death_riding := false
+## Seconds since the last swap (ground splash ring), and which way it went.
+var _swap_t := 9.0
+var _swap_up := true
+## Fin warning strength (0..1), eased from the Shark Bar.
+var _fin_w := 0.0
+
+var _shark: Node3D        ## Whole of Jarvis (moves up and down for breach/dive).
+var _body: Node3D         ## Hull, pitches and rolls.
+var _jaw: Node3D          ## Lower jaw, opens on X.
+var _tail: Node3D         ## Tail, sways on Y.
+var _tail_fin: Node3D
+var _wake: MeshInstance3D
+var _splash: Node3D
+var _splash_mesh: MeshInstance3D
+var _fin_ring: Node3D     ## The circling warning fin.
+var _javelin: Node3D      ## In the right hand on foot.
+var _sling: Node3D        ## The javelin slung on his back while riding.
+var _teeth: Array[MeshInstance3D] = []
+
+var _visor_mat: StandardMaterial3D
+var _tooth_mat: StandardMaterial3D
+var _blood_mat: StandardMaterial3D
+var _eye_mat: StandardMaterial3D
+var _wake_mat: StandardMaterial3D
+var _splash_mat: StandardMaterial3D
+var _fin_mat: StandardMaterial3D
+var _chrome: StandardMaterial3D
+
+
+func _build() -> void:
+	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
+	death_style = "kneel"
+	var plate := DarkRelay.hull_mat(TEAL)
+	DarkRelay.add_rim(plate, team_color, 0.04, 2.2)
+	mat_hull = plate
+	mat_trim = DarkRelay.hull_mat(Color(0.05, 0.06, 0.07))
+	_chrome = DarkRelay.hull_mat(CHROME)
+	DarkRelay.add_rim(_chrome, team_color, 0.03, 1.6)
+	_visor_mat = DarkRelay.glow_mat(Color(0.55, 0.95, 1.0), 2.6)
+	_tooth_mat = DarkRelay.glow_mat(Color(0.92, 0.97, 1.0), 1.6)
+	_blood_mat = DarkRelay.glow_mat(BLOOD, 2.6)
+	_eye_mat = DarkRelay.glow_mat(BLOOD, 3.4)
+	_wake_mat = glass_mat(WAKE, 0.45, 2.2)
+	_splash_mat = glass_mat(WAKE.lightened(0.3), 0.6, 2.6)
+	_fin_mat = DarkRelay.glow_mat(BLOOD, 2.2)
+	humanoid({"hip": 0.92, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
+	stride = 0.62
+	arm_swing = 0.3
+	lean = 0.22
+	_build_robot()
+	_build_jarvis()
+	# Ground splash for breach and dive.
+	_splash = pivot(Vector3(0, 0.04, 0))
+	_splash_mesh = part(torus(0.9, 1.05, 28), _splash_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.3, 1), _splash)
+	_splash_mesh.visible = false
+	# The warning fin that circles his feet at 70+ Shark Bar.
+	_fin_ring = pivot(Vector3.ZERO)
+	var fin := part(prism(0.04, 0.42, 0.34), _fin_mat, Vector3(0.95, 0.2, 0), Vector3(0, 0, 0), Vector3.ONE, _fin_ring)
+	fin.rotation_degrees = Vector3(0, 0, 0)
+	part(torus(0.92, 0.98, 32), glass_mat(BLOOD, 0.25, 1.2), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(1, 0.2, 1), _fin_ring)
+	_fin_ring.visible = false
+	var u = get_parent()
+	_target = _form_of(u)
+	_form = _target
+	_apply_form(0.0)
+
+
+func _build_robot() -> void:
+	# Chrome chest plate over the teal frame, a team band at the waist.
+	part(box(0.32, 0.22, 0.03), _chrome, Vector3(0, 0.52, 0.115), Vector3(-6, 0, 0), Vector3.ONE, torso)
+	part(box(0.37, 0.05, 0.23), mat_team, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Gill slits on the chest, like a shark's.
+	for i in 3:
+		part(box(0.012, 0.1, 0.02), _visor_mat, Vector3(-0.1 + 0.03 * i, 0.4, 0.118), Vector3(0, 0, -12), Vector3.ONE, torso)
+	# A small dorsal ridge down his back.
+	part(prism(0.03, 0.16, 0.2), _chrome, Vector3(0, 0.62, -0.13), Vector3(-90, 0, 0), Vector3.ONE, torso)
+	# Head: a narrow wedge with the shark-tooth visor.
+	part(box(0.2, 0.17, 0.22), mat_hull, Vector3(0, 0.02, 0), Vector3.ZERO, Vector3.ONE, head)
+	part(prism(0.2, 0.08, 0.2), _chrome, Vector3(0, 0.14, -0.01), Vector3.ZERO, Vector3.ONE, head)
+	# A small swept-back fin crest on top of the head, red-tipped.
+	var crest := prism(0.22, 0.17, 0.03)
+	crest.left_to_right = 0.9
+	part(crest, _chrome, Vector3(0, 0.26, -0.04), Vector3(0, 90, 0), Vector3.ONE, head)
+	part(box(0.035, 0.03, 0.05), _blood_mat, Vector3(0, 0.33, -0.13), Vector3(-30, 0, 0), Vector3.ONE, head)
+	# Gill slits on the cheeks.
+	for side in [-1.0, 1.0]:
+		for i in 2:
+			part(box(0.012, 0.07, 0.03), _visor_mat, Vector3(0.102 * side, 0.0, -0.02 - 0.04 * i), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.19, 0.06, 0.02), mat_trim, Vector3(0, 0.02, 0.112), Vector3.ZERO, Vector3.ONE, head)
+	for i in 6:
+		var x := -0.075 + 0.03 * i
+		_teeth.append(part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x, 0.034, 0.123), Vector3(0, 0, 180), Vector3.ONE, head))
+		_teeth.append(part(prism(0.024, 0.04, 0.012), _tooth_mat, Vector3(x + 0.015, 0.006, 0.123), Vector3.ZERO, Vector3.ONE, head))
+	part(box(0.17, 0.014, 0.012), _visor_mat, Vector3(0, 0.02, 0.124), Vector3.ZERO, Vector3.ONE, head)
+	# Three red tally notches on the left forearm.
+	for i in 3:
+		part(box(0.1, 0.014, 0.02), _blood_mat, Vector3(0, -0.36 - 0.045 * i, 0.048), Vector3(0, 0, 18), Vector3.ONE, arm_l)
+	# Chrome gauntlets.
+	for a in [arm_l, arm_r]:
+		part(box(0.11, 0.18, 0.11), _chrome, Vector3(0, -0.48, 0), Vector3.ZERO, Vector3.ONE, a)
+	# The Javelin of Jarvis in the right hand: shaft along local +Y of the
+	# hand pivot (pointing up when the arm hangs), fin-tip head at the top.
+	_javelin = pivot(Vector3(0, -0.02, 0.03), hand_r)
+	_make_javelin(_javelin)
+	# A second copy slung across his back, shown while riding.
+	_sling = pivot(Vector3(0, 0.42, -0.15), torso)
+	_sling.rotation_degrees = Vector3(0, 0, 38)
+	_make_javelin(_sling)
+	_sling.visible = false
+
+
+func _make_javelin(root: Node3D) -> void:
+	part(cyl(0.018, 0.022, 1.9, 8), mat_trim, Vector3(0, 0.35, 0), Vector3.ZERO, Vector3.ONE, root)
+	part(cyl(0.028, 0.028, 0.12, 8), _blood_mat, Vector3(0, -0.2, 0), Vector3.ZERO, Vector3.ONE, root)
+	part(cyl(0.03, 0.03, 0.05, 8), _visor_mat, Vector3(0, 1.22, 0), Vector3.ZERO, Vector3.ONE, root)
+	# The broken fin tip: a flat, swept chrome blade.
+	part(prism(0.16, 0.36, 0.025), _chrome, Vector3(0.02, 1.43, 0), Vector3(0, 90, -8), Vector3.ONE, root)
+	part(prism(0.07, 0.16, 0.03), _tooth_mat, Vector3(0.0, 1.56, 0), Vector3(0, 90, 0), Vector3.ONE, root)
+
+
+func _build_jarvis() -> void:
+	_shark = pivot(Vector3(0, HOVER, 0))
+	_body = pivot(Vector3(0, 0.45, 0), _shark)
+	var dark := DarkRelay.hull_mat(CHROME.darkened(0.45))
+	var belly := DarkRelay.hull_mat(Color(0.75, 0.8, 0.82))
+	# Hull: a long chrome spindle, pale belly, team band along the flank.
+	part(sphere(0.5, 18), _chrome, Vector3(0, 0, 0.1), Vector3.ZERO, Vector3(1.0, 0.95, 3.1), _body)
+	part(sphere(0.46, 14), belly, Vector3(0, -0.16, 0.2), Vector3.ZERO, Vector3(0.95, 0.6, 2.7), _body)
+	for side in [-1.0, 1.0]:
+		part(box(0.02, 0.07, 1.6), mat_team, Vector3(0.47 * side, 0.05, 0.0), Vector3(0, -3.0 * side, 0), Vector3.ONE, _body)
+		# Gill slits.
+		for i in 3:
+			part(box(0.02, 0.2, 0.025), _visor_mat, Vector3(0.43 * side, -0.02, 0.62 - 0.1 * i), Vector3(0, 0, 10 * side), Vector3.ONE, _body)
+		# Pectoral fins: flat swept triangles angled down and out.
+		var pec := pivot(Vector3(0.42 * side, -0.22, 0.55), _body)
+		pec.rotation_degrees = Vector3(0, 0, -28 * side)
+		var pm := prism(0.5, 0.6, 0.04)
+		pm.left_to_right = 0.0 if side > 0.0 else 1.0
+		part(pm, dark, Vector3(0.2 * side, 0, -0.15), Vector3(-90, 0, 0), Vector3.ONE, pec)
+		# Hull number plate (J-4) as a dark stencil block.
+		part(box(0.02, 0.12, 0.24), mat_trim, Vector3(0.49 * side, 0.12, -0.45), Vector3.ZERO, Vector3.ONE, _body)
+	# Pointed snout ending in the phase-drill tip, with two thin glowing
+	# drill rings set into it.
+	part(cyl(0.03, 0.4, 0.75, 14), _chrome, Vector3(0, 0.02, 1.8), Vector3(90, 0, 0), Vector3(1.0, 1.0, 0.7), _body)
+	part(cyl(0.0, 0.07, 0.2, 10), dark, Vector3(0, 0.02, 2.24), Vector3(90, 0, 0), Vector3.ONE, _body)
+	for i in 2:
+		part(torus(0.15 + 0.09 * i, 0.175 + 0.09 * i, 18), _visor_mat, Vector3(0, 0.02, 2.0 - 0.17 * i), Vector3(90, 0, 0), Vector3(1.0, 1.0, 0.7), _body)
+	# Red sensor bar for eyes.
+	part(box(0.72, 0.05, 0.08), _eye_mat, Vector3(0, 0.17, 1.33), Vector3(-12, 0, 0), Vector3.ONE, _body)
+	# Upper teeth (fixed) and the lower jaw (opens on X).
+	for i in 7:
+		var x := -0.24 + 0.08 * i
+		part(prism(0.05, 0.1, 0.03), _blood_mat, Vector3(x, -0.12, 1.42 - absf(x) * 0.5), Vector3(0, 0, 180), Vector3.ONE, _body)
+	_jaw = pivot(Vector3(0, -0.2, 1.0), _body)
+	part(box(0.6, 0.08, 0.6), dark, Vector3(0, -0.02, 0.32), Vector3.ZERO, Vector3.ONE, _jaw)
+	for i in 6:
+		var x := -0.2 + 0.08 * i
+		part(prism(0.05, 0.1, 0.03), _blood_mat, Vector3(x, 0.06, 0.5 - absf(x) * 0.5), Vector3.ZERO, Vector3.ONE, _jaw)
+	# Dorsal fin, swept back, with its tip snapped off: a red-lit jagged
+	# break along the top. The grip ring sits at its front edge.
+	var dm := prism(0.8, 0.62, 0.07)
+	dm.left_to_right = 0.85
+	part(dm, _chrome, Vector3(0, 0.66, 0.05), Vector3(0, 90, 0), Vector3.ONE, _body)
+	part(box(0.09, 0.05, 0.16), _blood_mat, Vector3(0, 0.96, -0.12), Vector3(-20, 0, 0), Vector3.ONE, _body)
+	part(prism(0.05, 0.07, 0.09), _blood_mat, Vector3(0, 0.99, -0.03), Vector3(0, 90, 0), Vector3.ONE, _body)
+	part(torus(0.05, 0.075, 12), mat_trim, Vector3(0, 0.55, 0.42), Vector3(0, 90, 0), Vector3.ONE, _body)
+	# Tail: a tapered stalk and a tall crescent fin.
+	_tail = pivot(Vector3(0, 0.02, -1.35), _body)
+	part(cyl(0.3, 0.12, 0.9, 12), _chrome, Vector3(0, 0, -0.4), Vector3(90, 0, 0), Vector3.ONE, _tail)
+	_tail_fin = pivot(Vector3(0, 0, -0.85), _tail)
+	var up := prism(0.5, 0.85, 0.06)
+	up.left_to_right = 0.9
+	part(up, dark, Vector3(0, 0.38, -0.1), Vector3(0, 90, 0), Vector3.ONE, _tail_fin)
+	var lo := prism(0.4, 0.55, 0.06)
+	lo.left_to_right = 0.9
+	part(lo, dark, Vector3(0, -0.26, -0.06), Vector3(180, 90, 0), Vector3.ONE, _tail_fin)
+	# Blue gravity wake on the floor under him.
+	_wake = part(torus(0.55, 0.75, 28), _wake_mat, Vector3(0, -HOVER + 0.03, 0.1), Vector3.ZERO, Vector3(1.0, 0.15, 2.3), _shark)
+
+
+## 1.0 when the unit rides Jarvis, 0.0 on foot (or no unit).
+static func _form_of(u) -> float:
+	if u == null:
+		return 0.0
+	var f = u.get("shark_form")
+	return 1.0 if f != null and str(f) == "jarvis" else 0.0
+
+
+## Shark Bar 0..1 from the unit, or 0 when it has no bar.
+static func _bar_of(u) -> float:
+	if u == null:
+		return 0.0
+	var rk = u.get("resource_kind")
+	if rk == null:
+		var d = u.get("data")
+		rk = d.get("resource_kind") if d != null else null
+	if rk == null or str(rk) != "shark_bar":
+		return 0.0
+	var m = u.get("mana")
+	var mx = u.get("max_mana")
+	if m == null:
+		return 0.0
+	return clampf(float(m) / maxf(float(mx) if mx != null else 100.0, 1.0), 0.0, 1.0)
+
+
+func _set_target(want: float) -> void:
+	if want == _target:
+		return
+	_target = want
+	_swap_t = 0.0
+	_swap_up = want > 0.5
+
+
+func _update_form(delta: float) -> void:
+	var u = get_parent()
+	if u != null and u.get("shark_form") != null:
+		_set_target(_form_of(u))
+	_form = move_toward(_form, _target, delta / SWAP_TIME)
+	_swap_t += delta
+	var bar := _bar_of(u)
+	var want_fin := 1.0 if bar >= 0.7 and _target < 0.5 and not dying else 0.0
+	_fin_w = move_toward(_fin_w, want_fin, delta * 3.0)
+	_apply_form(delta)
+
+
+## Shows the shark and lifts the rider by the eased form value.
+func _apply_form(_delta: float) -> void:
+	var f := ease01(_form)
+	# Breach: Jarvis rises from below the floor with a small overshoot;
+	# dive: he noses down and sinks.
+	var rise := f + 0.12 * sin(PI * f)
+	_shark.visible = f > 0.02
+	_shark.position.y = lerpf(-1.6, HOVER, rise)
+	_shark.rotation.x = (1.0 - f) * (0.5 if _swap_up else -0.6)
+	_javelin.visible = f < 0.5
+	_sling.visible = f >= 0.5
+	# Splash ring for 0.6 s after a swap.
+	var s := _swap_t / 0.6
+	_splash_mesh.visible = s < 1.0
+	if s < 1.0:
+		_splash.scale = Vector3.ONE * (0.6 + 1.4 * s)
+		_splash_mat.albedo_color.a = 0.6 * (1.0 - s)
+	_fin_ring.visible = _fin_w > 0.01
+	if _fin_ring.visible:
+		_fin_ring.rotation.y = time * 2.6
+		_fin_ring.scale = Vector3(1, _fin_w, 1)
+
+
+func on_attack() -> void:
+	super.on_attack()
+
+
+func on_cast(kind: String) -> void:
+	super.on_cast(kind)
+	if dying:
+		return
+	_cast_riding = _target > 0.5 or cast_key.begins_with("C")
+	# Riding moves that need longer than a plain cast: the dive and the ult.
+	var mk := _move_key()
+	if mk == "CR":
+		cast_len = ULT_CAST_LEN
+	elif mk == "CE":
+		cast_len = 0.85
+	elif mk == "CW":
+		cast_len = 0.6
+	elif mk == "E":
+		cast_len = 0.6
+
+
+func on_death() -> void:
+	if dying:
+		return
+	_death_riding = _form > 0.5
+	death_style = "crumple" if _death_riding else "kneel"
+	super.on_death()
+
+
+func on_revive() -> void:
+	super.on_revive()
+	_target = 0.0
+	_form = 0.0
+	_apply_form(0.0)
+
+
+## The move for the current cast: Q/W/E/R on foot, CQ/CW/CE/CR riding.
+func _move_key() -> String:
+	if cast_key in ["CQ", "CW", "CE", "CR"]:
+		return cast_key
+	if cast_key in ["Q", "W", "E", "R"] and _cast_riding:
+		return "C" + cast_key
+	return cast_key
+
+
+func _pose(delta: float) -> void:
+	_update_form(delta)
+	pose_humanoid()
+	var f := ease01(_form)
+	var run := minf(stride_scale, 1.0)
+	var still := idle_weight()
+	var key := _move_key() if cast_pulse > 0.0 else ""
+	var t := cast_t()
+	var env := cast_env()
+	_pose_robot_foot(key, t, env, still, 1.0 - f)
+	_pose_jarvis(key, t, env, run, still, f)
+	_pose_rider(f, run, still)
+	# Visor teeth dim on death.
+	if dying:
+		_tooth_mat.emission_energy_multiplier = lerpf(1.6, 0.05, ease01(death_t / 0.8))
+		_visor_mat.emission_energy_multiplier = lerpf(2.6, 0.05, ease01(death_t / 0.8))
+
+
+## On-foot moves (blended out as he mounts).
+func _pose_robot_foot(key: String, t: float, env: float, still: float, w: float) -> void:
+	if w <= 0.0:
+		return
+	# Javelin held upright at his side; a lazy twirl every few seconds.
+	var twirl := still * maxf(0.0, sin(time * 0.9)) ** 8
+	_javelin.rotation = Vector3(0.15, twirl * TAU, 0.32)
+	arm_r.rotation.x += -0.35 * w
+	arm_r.rotation.z += -0.32 * w
+	# Attack: a fast one-handed jab, the javelin levelled forward.
+	if attack_kick > 0.0 and key == "":
+		var k := attack_kick
+		arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.55, k * w)
+		_javelin.rotation.x = lerpf(_javelin.rotation.x, 1.45, k * w)
+		torso.rotation.y += 0.25 * k * w
+	if key == "" or w < 0.5:
+		return
+	match key:
+		"Q":
+			# Overhand throw: wind back, whip forward; the javelin leaves the
+			# hand for the middle of the move.
+			var back := ease01(t / 0.35)
+			var fwd := ease01((t - 0.3) / 0.25)
+			arm_r.rotation = Vector3(lerpf(-2.6, -0.9, fwd) * env, 0, -0.15)
+			torso.rotation.y += (0.45 * back - 0.7 * fwd) * env
+			_javelin.rotation.x = 1.6 * env
+			_javelin.visible = not (t > 0.4 and t < 0.85)
+		"W":
+			# Circling: drops into a low crouch, arms back.
+			hips.position.y -= 0.28 * env
+			leg_l.rotation.x = -0.9 * env
+			leg_r.rotation.x = 0.4 * env
+			torso.rotation.x += 0.45 * env
+			arm_l.rotation.x = 0.6 * env
+		"E":
+			# Fin Hop: a tucked forward flip.
+			var p := ease01(t / 0.85)
+			hips.position.y += sin(PI * p) * 0.9
+			hips.rotation.x = TAU * p
+			leg_l.rotation.x = -1.2 * sin(PI * p)
+			leg_r.rotation.x = -1.2 * sin(PI * p)
+		"R":
+			# Blood Trail: a long wind-up then a full-body throw.
+			var wind := ease01(t / 0.55)
+			var go := ease01((t - 0.5) / 0.2)
+			arm_r.rotation = Vector3(lerpf(-2.9, -0.6, go) * env, 0, -0.2)
+			torso.rotation.y += (0.8 * wind - 1.3 * go) * env
+			torso.rotation.x += (-0.2 * wind + 0.45 * go) * env
+			leg_l.rotation.x = -0.5 * go * env
+			_javelin.rotation.x = 1.6 * env
+			_javelin.visible = not (t > 0.62 and t < 0.95)
+
+
+## Surfer stance on Jarvis's back, blended in by the form value.
+func _pose_rider(f: float, run: float, still: float) -> void:
+	if f <= 0.0:
+		return
+	# The rider follows Jarvis's hull: height (breach, dive, bob), lunge and spin.
+	var sy := _shark.position.y
+	# Below the hover line (a dive or a breach) he sinks faster than the hull,
+	# so he goes under with Jarvis instead of standing on the floor.
+	if sy < HOVER:
+		sy = HOVER + (sy - HOVER) * 1.5
+	var lift := RIDE_LIFT + sy + (_body.position.y - 0.45)
+	var yaw := _shark.rotation.y
+	var off := Vector3(0, 0, -0.15 + _body.position.z).rotated(Vector3.UP, yaw)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.86 + lift, f)
+	hips.position.x = lerpf(hips.position.x, off.x, f)
+	hips.position.z = lerpf(hips.position.z, off.z, f)
+	hips.rotation.y = lerpf(hips.rotation.y, 0.5 + yaw, f)
+	hips.rotation.x = lerpf(hips.rotation.x, -_shark.rotation.x * 0.8, f)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.45, 0, 0.2), f)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.45, 0, -0.2), f)
+	leg_l.position.y = lerpf(leg_l.position.y, 0.0, f)
+	leg_r.position.y = lerpf(leg_r.position.y, 0.0, f)
+	torso.rotation = torso.rotation.lerp(Vector3(0.18 + 0.12 * run, -0.45, 0.05 * sin(time * 1.3)), f)
+	# Left hand forward on the fin grip, right arm out for balance.
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(-1.0, 0, 0.25), f)
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(-0.3, 0, -0.9 - 0.1 * sin(time * 2.0)), f)
+
+
+func _pose_jarvis(key: String, t: float, env: float, run: float, still: float, f: float) -> void:
+	_shark.rotation.y = 0.0
+	if not _shark.visible:
+		return
+	var sway := sin(time * (2.0 + 5.0 * run)) * (0.18 + 0.25 * run)
+	_tail.rotation.y = sway
+	_tail_fin.rotation.y = sway * 0.8
+	_body.rotation = Vector3(0.03 * sin(time * 1.6) * still, -sway * 0.12, -sway * 0.06)
+	_body.position = Vector3(0, 0.45 + 0.05 * sin(time * 1.6) * still, 0)
+	_jaw.rotation.x = 0.0
+	_wake.scale = Vector3(1.0 + 0.06 * sin(time * 3.0), 0.15, 2.3 + 0.5 * run)
+	_wake_mat.albedo_color.a = 0.45 * f
+	# Attack: a short lunge and a jaw snap.
+	if attack_kick > 0.0 and key == "" and f > 0.5:
+		var k := attack_kick
+		_jaw.rotation.x = 0.55 * sin(PI * clampf(1.0 - k, 0.0, 1.0)) + 0.0
+		_body.position.z = 0.35 * sin(PI * clampf(1.0 - k, 0.0, 1.0))
+	if key == "" or f < 0.5:
+		return
+	match key:
+		"CQ":
+			# Chomp: lunge forward, jaws wide, snap shut.
+			var p := ease01(t / 0.6)
+			_body.position.z = 1.2 * sin(PI * p) * env
+			_jaw.rotation.x = 0.7 * clampf(1.0 - absf(p - 0.4) * 3.0, 0.0, 1.0)
+			_body.rotation.x = -0.15 * sin(PI * p)
+		"CW":
+			# Thrash: a full spin with the tail whipping round.
+			var p := ease01(t / 0.7)
+			_shark.rotation.y = TAU * p
+			_tail.rotation.y = 0.9 * sin(PI * p)
+			_jaw.rotation.x = 0.35 * sin(PI * p)
+		"CE":
+			# Deep Dive: nose down into the floor, then burst up.
+			var p := clampf(t / 0.85, 0.0, 1.0)
+			var down := ease01(p / 0.4)
+			var up := ease01((p - 0.5) / 0.35)
+			_shark.position.y = HOVER - 1.9 * down * (1.0 - up) + 0.4 * sin(PI * up) * up
+			_shark.rotation.x = 0.7 * down * (1.0 - up) - 0.6 * sin(PI * up)
+		"CR":
+			# Last Bite: jaws wide, clamp, shake, crunch.
+			var p := clampf(t, 0.0, 1.0)
+			var open := ease01(p / 0.25)
+			var clamp := ease01((p - 0.3) / 0.1)
+			_jaw.rotation.x = 0.95 * open * (1.0 - clamp) + 0.05 * clamp
+			var shake := sin(time * 38.0) * 0.18 * clampf((p - 0.4) / 0.1, 0.0, 1.0) * (1.0 - ease01((p - 0.8) / 0.2))
+			_body.rotation.y += shake
+			_body.position.z = 0.5 * open * env
+			_body.rotation.x = -0.12 * open + 0.1 * clamp
+
+
+func _death_extra(d: float) -> void:
+	if not _death_riding:
+		return
+	# Jarvis sinks into the floor; the rider tumbles off to the side.
+	var k := ease01(d / 1.2)
+	_shark.position.y = lerpf(HOVER, -1.8, k)
+	_shark.rotation.x = 0.5 * k
+	_wake_mat.albedo_color.a = 0.45 * (1.0 - k)
+	hips.position.y = lerpf(hips.position.y, hip_height * 0.35, k)
+	hips.position.x = 0.8 * k
+	hips.rotation.z = 0.6 * k

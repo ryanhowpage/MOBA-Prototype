@@ -2096,3 +2096,79 @@ GLYPHS.update({
 })
 for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", ""), ("e", "E", "energy"), ("r", "R", "energy")):
     EXTRA_INFO[f"geyser_{_k}"] = (_s, GEY, _d)
+# Sharkbite (Corsa repo robot) and Jarvis (his robo-shark). Teal-cyan accent
+# (ACC), white detail, blood-red (#FF3A4A) for Bite Marks, teeth and the fin
+# tip. Drawn before data/sharkbite.tres exists, so EXTRA_INFO gives slot,
+# accent and badge; riding forms are sharkbite_cq/cw/ce/cr.
+SB = "#4FE6FF"
+RED = "#FF3A4A"
+def FIN(x, y, s=1.0, broken=False):  # a swept-back dorsal fin standing on (x, y)
+    p = lambda a, b: f"{x + a * s:.1f},{y + b * s:.1f}"
+    if broken:
+        return S(f'<path d="M{p(-16,0)} L{p(-2,-26)} L{p(6,-28)} L{p(8,-22)} L{p(18,0)} Z"/>', 3)
+    return S(f'<path d="M{p(-16,0)} Q{p(-4,-20)} {p(12,-34)} Q{p(8,-14)} {p(18,0)} Z"/>', 3)
+def WAVE(y, x0=10, x1=118, amp=5, n=4, w=2.6, col="WHT"):
+    step = (x1 - x0) / n
+    d = f"M{x0},{y} " + " ".join(f"Q{x0 + step * (i + 0.5):.1f},{y - amp if i % 2 == 0 else y + amp} {x0 + step * (i + 1):.1f},{y}" for i in range(n))
+    return L(f'<path d="{d}"/>', w, col)
+def JAV(x1, y1, x2, y2, w=4):  # the Javelin of Jarvis: shaft plus a fin-tip head at (x2, y2)
+    import math
+    ang = math.atan2(y2 - y1, x2 - x1)
+    hx, hy = x2 - 16 * math.cos(ang), y2 - 16 * math.sin(ang)
+    nx, ny = -math.sin(ang) * 7, math.cos(ang) * 7
+    head = f'<path d="M{x2},{y2} L{hx + nx:.1f},{hy + ny:.1f} L{hx - nx * 0.4:.1f},{hy - ny * 0.4:.1f} Z"/>'
+    return L(f'<path d="M{x1},{y1} L{hx:.1f},{hy:.1f}"/>', w, "WHT") + S(head, 2.6)
+def JAWS(cx, cy, gap, s=1.0):  # front view of open shark jaws, red plasma teeth
+    p = lambda a, b: f"{cx + a * s:.1f},{cy + b * s:.1f}"
+    top = S(f'<path d="M{p(-40,-gap)} Q{p(0,-gap-34)} {p(40,-gap)} Q{p(0,-gap-10)} {p(-40,-gap)} Z"/>', 3)
+    bot = S(f'<path d="M{p(-36,gap)} Q{p(0,gap+30)} {p(36,gap)} Q{p(0,gap+9)} {p(-36,gap)} Z"/>', 3)
+    teeth = "".join(f'<path d="M{p(-28 + 11 * i, -gap - 4)} l{4 * s:.1f},{11 * s:.1f} l{4 * s:.1f},{-11 * s:.1f} Z"/>' for i in range(6))
+    teeth += "".join(f'<path d="M{p(-24 + 11 * i, gap + 4)} l{4 * s:.1f},{-10 * s:.1f} l{4 * s:.1f},{10 * s:.1f} Z"/>' for i in range(5))
+    return top + bot + F(teeth, RED)
+def NOTCHES(x, y, n=3, col=RED):  # the three tally notches / Bite Marks
+    return L("".join(f'<path d="M{x + 9 * i},{y} l6,-12"/>' for i in range(n)), 3.2, col)
+GLYPHS.update({
+# Blood in the Water: a dorsal fin cutting through a wave line, red bite notches above.
+"sharkbite_passive":
+  HALO(64, 64, 34) + WAVE(84, 14, 114, 5, 4, 3, "ACC") + FIN(64, 82, 1.25)
+  + NOTCHES(44, 34) + L('<path d="M18,98 L110,98"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 5"'),
+# Javelin of Jarvis: the harpoon with its fin-tip head, flying up and right, a recall line behind it.
+"sharkbite_q":
+  JAV(18, 110, 106, 22, 4.5) + L('<path d="M28,118 L18,108 M10,100 L20,110"/>', 2.2, "ACC")
+  + L('<path d="M40,104 Q24,90 30,70"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"') + NOTCHES(70, 110, 1),
+# Circling: a fin circling a target dot, the circle dashed (camouflage).
+"sharkbite_w":
+  RING(64, 70, 34, 2.6, "ACC", "6 6") + DOT(64, 70, 5, RED) + RING(64, 70, 11, 2, RED)
+  + FIN(96, 52, 0.85) + arrow(40, 98, 28, 82, 2.6, "WHT", 7),
+# Fin Hop: a fin over a curved hop arrow with a second smaller bounce.
+"sharkbite_e":
+  WAVE(104, 12, 116, 4, 4, 2.4, "WHT") + FIN(28, 100, 0.7)
+  + L('<path d="M34,86 Q60,24 86,80"/>', 3.4, "ACC") + L('<path d="M88,84 Q100,60 112,86"/>', 2.6, "ACC")
+  + arrow(108, 74, 113, 88, 2.6, "ACC", 7),
+# Blood Trail: a barbed javelin with a red trail on the ground and three marks at its end.
+"sharkbite_r":
+  HALO(96, 34, 24) + L('<path d="M14,112 Q44,96 54,80 Q66,60 92,44"/>', 4, RED).replace('stroke-width="4"', 'stroke-width="4" stroke-dasharray="7 5"')
+  + JAV(30, 100, 110, 22, 5) + L('<path d="M100,30 l-6,-8 M96,36 l-9,-4"/>', 2.4, "WHT") + NOTCHES(70, 112, 3),
+# Chomp: open shark jaws, red teeth.
+"sharkbite_cq":
+  HALO(64, 64, 32) + JAWS(64, 64, 6, 1.1),
+# Thrash: a shark curled into a circle, tail whipping, spin arrows.
+"sharkbite_cw":
+  RING(64, 64, 40, 2, "ACC", "4 6")
+  + S('<path d="M30,70 Q28,34 64,30 Q96,30 100,58 L112,52 L106,66 L114,76 L100,72 Q90,98 62,96 Q44,94 40,80 Z"/>', 3.2)
+  + F('<path d="M34,62 l6,4 l2,-6 Z M38,72 l6,2 l0,-6 Z"/>', RED) + DOT(46, 52, 3, RED)
+  + arrow(22, 40, 34, 24, 2.6, "WHT", 7) + arrow(106, 94, 94, 108, 2.6, "WHT", 7),
+# Deep Dive: a fin sinking into the ground line on the left, bursting up on the right.
+"sharkbite_ce":
+  WAVE(80, 10, 118, 4, 4, 3, "WHT") + FIN(30, 80, 0.75, True)
+  + L('<path d="M30,92 Q64,120 96,90"/>', 2.6, "ACC").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="5 5"')
+  + HALO(96, 60, 22) + S('<path d="M84,80 L90,48 L98,40 L104,50 L106,80 Z"/>', 3)
+  + L('<path d="M78,72 L68,62 M112,70 L122,58 M96,34 L96,22"/>', 2.6, "ACC"),
+# Last Bite: jaws closing over a target ringed with three red notches.
+"sharkbite_cr":
+  HALO(64, 66, 36) + JAWS(64, 66, 16, 1.2) + RING(64, 66, 10, 3, RED) + DOT(64, 66, 4, RED)
+  + NOTCHES(12, 28, 3),
+})
+for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", "energy"), ("e", "E", "energy"), ("r", "R", "energy"),
+                   ("cq", "Q", "energy"), ("cw", "W", "energy"), ("ce", "E", "energy"), ("cr", "R", "energy")):
+    EXTRA_INFO[f"sharkbite_{_k}"] = (_s, SB, _d)
