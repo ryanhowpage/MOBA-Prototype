@@ -2127,6 +2127,13 @@ def JAWS(cx, cy, gap, s=1.0):  # front view of open shark jaws, red plasma teeth
     return top + bot + F(teeth, RED)
 def NOTCHES(x, y, n=3, col=RED):  # the three tally notches / Bite Marks
     return L("".join(f'<path d="M{x + 9 * i},{y} l6,-12"/>' for i in range(n)), 3.2, col)
+def JAV_BIG(x1, y1, x2, y2, w=4.5):  # javelin with an oversized shark-fin head at (x2, y2)
+    import math
+    ang = math.atan2(y2 - y1, x2 - x1)
+    c, sn = math.cos(ang), math.sin(ang)
+    P = lambda a, b: f"{x2 + a * c - b * sn:.1f},{y2 + a * sn + b * c:.1f}"
+    head = f'<path d="M{P(0,0)} Q{P(-18,-8)} {P(-44,-22)} Q{P(-34,-5)} {P(-40,9)} Z"/>'
+    return L(f'<path d="M{x1},{y1} L{x2 - 38 * c:.1f},{y2 - 38 * sn:.1f}"/>', w, "WHT") + S(head, 3.2) + L(f'<path d="M{P(-30,-3)} L{P(-14,-3)}"/>', 2.4, RED)
 GLYPHS.update({
 # Each icon has one clear subject, so none read alike: passive = blood drop
 # in the water; Q = thrown javelin; Q recast = dash to the stuck javelin;
@@ -2141,19 +2148,20 @@ GLYPHS.update({
   + L('<ellipse cx="64" cy="100" rx="30" ry="6"/>', 2.6, "ACC")
   + L('<ellipse cx="64" cy="100" rx="50" ry="12"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="5 5"'),
 "sharkbite_q":
-  HALO(84, 44, 26) + JAV(24, 104, 108, 20, 5)
-  + L('<path d="M16,84 L36,64 M34,114 L54,94 M10,104 L22,92"/>', 2.6, "ACC"),
-# Q recast: Sharkbite dashes along a dotted line to the javelin stuck upright.
+  L('<path d="M12,104 Q44,10 92,44"/>', 2.6, "ACC").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 6"')
+  + HALO(90, 70, 26) + JAV_BIG(38, 18, 102, 84, 5),
 "sharkbite_q_recast":
   L('<path d="M70,108 L118,108"/>', 2.4, "WHT")
-  + HALO(94, 50, 26) + JAV(84, 112, 102, 22, 5)
+  + HALO(94, 50, 26) + JAV_BIG(84, 112, 100, 14, 5)
   + L('<path d="M14,98 L66,72"/>', 3, "ACC").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="2 7"')
   + L('<path d="M20,66 L32,78 L20,90 M36,58 L48,70 L36,82"/>', 3.4, "WHT")
   + arrow(52, 80, 76, 68, 3.4, "ACC", 9),
 "sharkbite_w":
-  HALO(64, 66, 22) + RING(64, 66, 38, 2.6, "ACC", "6 6")
-  + RING(64, 66, 12, 2.6, RED) + DOT(64, 66, 5, RED)
-  + FIN(90, 42, 0.8) + arrow(34, 38, 26, 50, 2.8, "ACC", 8),
+  HALO(64, 74, 20) + RING(64, 74, 32, 2.6, "ACC", "6 6")
+  + RING(64, 74, 11, 2.6, RED) + DOT(64, 74, 5, RED)
+  + L('<path d="M54,42 Q40,44 28,56 M58,46 Q46,52 38,64"/>', 2.6, "WHT")
+  + L('<path d="M50,43 L84,43"/>', 2.2, "ACC")
+  + FIN(68, 42, 0.85),
 "sharkbite_e":
   L('<path d="M10,104 L118,104"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 5"')
   + L('<path d="M18,102 Q46,12 76,98"/>', 4.4, "ACC") + L('<path d="M78,98 Q90,62 102,98"/>', 3.2, "ACC")
@@ -2171,17 +2179,21 @@ GLYPHS.update({
   + F("".join(f'<path d="M{80 + 9 * i},{72 + 4 * i} l3.5,-9 l3.5,9 Z"/>' for i in range(3)), RED)
   + F('<path d="M84,40 L98,42 L96,47 L84,46 Z"/>', RED),
 "sharkbite_cw":
-  RING(64, 64, 42, 2, "ACC", "4 6")
-  + S('<path d="M30,70 Q28,34 64,30 Q96,30 100,58 L112,52 L106,66 L114,76 L100,72 Q90,98 62,96 Q44,94 40,80 Z"/>', 3.2)
-  + F('<path d="M34,62 l6,4 l2,-6 Z M38,72 l6,2 l0,-6 Z"/>', RED) + DOT(46, 52, 3.4, RED)
-  + arrow(22, 40, 34, 24, 2.8, "WHT", 8) + arrow(106, 94, 94, 108, 2.8, "WHT", 8),
+  L('<path d="M22,40 A46,30 -25 0 1 100,22"/>', 3, "WHT") + arrow(92, 18, 102, 23, 3, "WHT", 8)
+  + L('<path d="M106,90 A46,30 -25 0 1 28,106"/>', 3, "WHT") + arrow(36, 110, 26, 105, 3, "WHT", 8)
+  + G(S('<path d="M112,64 Q96,46 64,48 L58,32 L48,49 Q32,52 22,60 L8,48 L14,66 L8,82 L22,72 Q36,82 64,82 Q92,82 104,72 Z"/>', 3.2)
+      + F('<path d="M90,70 l4,-7 l4,7 Z M98,70 l4,-6 l4,6 Z"/>', RED)
+      + F('<rect x="88" y="56" width="10" height="4" rx="1"/>', RED)
+      + L('<path d="M44,56 L44,74 M56,54 L56,76 M70,54 L70,76"/>', 1.8, "ACC"), "rotate(-24 64 64)"),
 "sharkbite_ce":
-  L('<path d="M10,92 L118,92"/>', 3, "WHT")
-  + L('<path d="M46,92 L38,108 M82,92 L90,108"/>', 2.4, "WHT")
-  + HALO(64, 58, 30) + S('<path d="M64,14 L86,92 L42,92 Z"/>', 3.2)
-  + L('<path d="M53,60 L75,60 M49,76 L79,76"/>', 2.6, "ACC")
-  + F('<rect x="57" y="44" width="14" height="5" rx="1.5"/>', RED)
-  + arrow(22, 82, 22, 48, 3.2, "WHT", 9) + arrow(106, 82, 106, 48, 3.2, "WHT", 9),
+  L('<path d="M8,96 L44,96 M86,96 L120,96"/>', 3, "WHT")
+  + L('<path d="M44,96 L36,110 M48,98 L54,114 M86,96 L94,110 M82,98 L76,116"/>', 2.4, "WHT")
+  + HALO(66, 58, 30)
+  + S('<path d="M46,98 L52,60 Q58,28 82,14 Q80,44 88,98 Z"/>', 3.2)
+  + S('<path d="M76,74 L98,56 L94,84 Z"/>', 2.8)
+  + F('<path d="M62,44 L76,36 L77,41 L63,49 Z"/>', RED)
+  + F('<path d="M24,70 l8,-4 l3,7 l-7,3 Z M100,40 l7,-2 l1,7 l-7,1 Z M30,46 l5,-3 l2,5 l-5,2 Z M108,72 l6,-1 l0,6 l-6,0 Z"/>', "WHT")
+  + L('<path d="M36,84 L26,76 M96,90 L108,86"/>', 2.2, "ACC"),
 "sharkbite_cr":
   HALO(64, 50, 34) + JAWS(64, 48, 10, 1.2)
   + S('<rect x="20" y="100" width="88" height="14" rx="4"/>', 2.6)

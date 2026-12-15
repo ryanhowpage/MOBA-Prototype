@@ -379,7 +379,7 @@ func on_death() -> void:
 	if dying:
 		return
 	_death_riding = _form > 0.5
-	death_style = "crumple" if _death_riding else "kneel"
+	death_style = "crumple" if _death_riding else "short_out"
 	super.on_death()
 
 
@@ -408,6 +408,7 @@ func _pose(delta: float) -> void:
 	var key := _move_key() if cast_pulse > 0.0 else ""
 	var t := cast_t()
 	var env := cast_env()
+	_pose_prowl(still, run, 1.0 - f)
 	_pose_robot_foot(key, t, env, still, 1.0 - f)
 	_pose_jarvis(key, t, env, run, still, f)
 	_pose_rider(f, run, still)
@@ -415,6 +416,45 @@ func _pose(delta: float) -> void:
 	if dying:
 		_tooth_mat.emission_energy_multiplier = lerpf(1.6, 0.05, ease01(death_t / 0.8))
 		_visor_mat.emission_energy_multiplier = lerpf(2.6, 0.05, ease01(death_t / 0.8))
+
+
+## Sharkbite's own body motion on foot, over the shared humanoid base.
+## Idle: a low hunter's crouch, the torso and head sweeping side to side
+## like a shark scanning the water, the free hand open and ready.
+## Walk: a low prowl with a swimming S-curve: hips roll, the torso swings
+## against them and the head stays fixed on the target; the free hand
+## reaches ahead and the javelin trails behind (no arm swing).
+func _pose_prowl(still: float, run: float, w: float) -> void:
+	if w <= 0.0:
+		return
+	var scan := sin(time * 0.8)
+	# Idle scan.
+	hips.position.y -= 0.07 * still * w
+	hips.position.x += 0.05 * scan * still * w
+	hips.rotation.z += 0.06 * scan * still * w
+	torso.rotation.x += 0.2 * still * w
+	torso.rotation.y += 0.45 * scan * still * w
+	head.rotation.y += 0.5 * sin(time * 0.8 - 0.7) * still * w
+	head.rotation.x += -0.12 * still * w
+	leg_l.rotation.x += -0.25 * still * w
+	leg_r.rotation.x += 0.15 * still * w
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(-0.55 + 0.12 * sin(time * 1.6), 0.0, 0.45), still * w)
+	# Walk prowl.
+	var ph := gait_phase
+	var m := run * (1.0 - still) * w
+	hips.position.y -= 0.1 * m
+	hips.rotation.z += 0.14 * sin(ph) * m
+	torso.rotation.x += 0.3 * m
+	torso.rotation.z += -0.2 * sin(ph) * m
+	torso.rotation.y += 0.35 * cos(ph) * m
+	head.rotation.y += -0.35 * cos(ph) * m
+	head.rotation.x += -0.2 * m
+	leg_l.rotation.x *= 1.0 + 0.3 * m
+	leg_r.rotation.x *= 1.0 + 0.3 * m
+	leg_l.rotation.z += 0.1 * m
+	leg_r.rotation.z += -0.1 * m
+	arm_l.rotation = arm_l.rotation.lerp(Vector3(-0.95 + 0.15 * sin(ph), 0.0, 0.35), m)
+	arm_r.rotation = arm_r.rotation.lerp(Vector3(0.45, 0.0, -0.3), m)
 
 
 ## On-foot moves (blended out as he mounts).
@@ -426,12 +466,23 @@ func _pose_robot_foot(key: String, t: float, env: float, still: float, w: float)
 	_javelin.rotation = Vector3(0.15, twirl * TAU, 0.32)
 	arm_r.rotation.x += -0.35 * w
 	arm_r.rotation.z += -0.32 * w
-	# Attack: a fast one-handed jab, the javelin levelled forward.
+	# Attack: a lunging thrust: front foot steps in, hips drive forward and
+	# twist, the javelin levelled and punched out, the free arm sweeps back.
 	if attack_kick > 0.0 and key == "":
 		var k := attack_kick
+		var hit := sin(PI * clampf(1.0 - k, 0.0, 1.0))
 		arm_r.rotation.x = lerpf(arm_r.rotation.x, -1.55, k * w)
+		arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.1, k * w)
 		_javelin.rotation.x = lerpf(_javelin.rotation.x, 1.45, k * w)
-		torso.rotation.y += 0.25 * k * w
+		hips.position.z += 0.35 * hit * w
+		hips.position.y -= 0.12 * hit * w
+		hips.rotation.y += -0.4 * hit * w
+		torso.rotation.y += 0.7 * hit * w
+		torso.rotation.x += 0.35 * hit * w
+		leg_l.rotation.x = lerpf(leg_l.rotation.x, -0.85, hit * w)
+		leg_r.rotation.x = lerpf(leg_r.rotation.x, 0.55, hit * w)
+		arm_l.rotation = arm_l.rotation.lerp(Vector3(0.9, 0.0, 0.6), hit * w)
+		head.rotation.y += -0.5 * hit * w
 	if key == "" or w < 0.5:
 		return
 	match key:
@@ -521,9 +572,13 @@ func _pose_jarvis(key: String, t: float, env: float, run: float, still: float, f
 		"CQ":
 			# Chomp: lunge forward, jaws wide, snap shut.
 			var p := ease01(t / 0.6)
+			# The head rears up as the jaws open, then drives down into the bite.
+			var rear := sin(PI * clampf(p / 0.4, 0.0, 1.0))
+			var drive := sin(PI * clampf((p - 0.3) / 0.5, 0.0, 1.0))
 			_body.position.z = 1.2 * sin(PI * p) * env
-			_jaw.rotation.x = 0.7 * clampf(1.0 - absf(p - 0.4) * 3.0, 0.0, 1.0)
-			_body.rotation.x = -0.15 * sin(PI * p)
+			_body.position.y += (0.15 * rear - 0.05 * drive) * env
+			_jaw.rotation.x = 0.85 * clampf(1.0 - absf(p - 0.4) * 3.0, 0.0, 1.0)
+			_body.rotation.x = (-0.3 * rear + 0.14 * drive) * env
 		"CW":
 			# Thrash: a full spin with the tail whipping round.
 			var p := ease01(t / 0.7)
@@ -547,6 +602,32 @@ func _pose_jarvis(key: String, t: float, env: float, run: float, still: float, f
 			_body.rotation.y += shake
 			_body.position.z = 0.5 * open * env
 			_body.rotation.x = -0.12 * open + 0.1 * clamp
+
+
+## On foot he shorts out: a hard spasm with arms locked out and the head
+## snapped back, a lurch as the legs give, then he pitches forward with a
+## half turn and sinks into the floor like a shark going under.
+func _death_pose(d: float) -> void:
+	if death_style != "short_out" or hips == null:
+		super._death_pose(d)
+		return
+	var jolt := ease01(d / 0.12) * (1.0 - ease01((d - 0.3) / 0.15))
+	var buzz := sin(d * 90.0) * jolt
+	var give := ease01((d - 0.25) / 0.25)
+	var dive := ease01((d - 0.45) / 0.4)
+	var sink := ease01((d - 0.7) / 0.3)
+	torso.rotation = Vector3(-0.35 * jolt + 0.7 * give, 0.12 * buzz, 0.2 * buzz)
+	head.rotation = Vector3(-0.7 * jolt + 0.6 * dive, 0.0, 0.25 * buzz)
+	_arm(arm_l, Vector3(-0.3, 0, 1.5), jolt)
+	_arm(arm_r, Vector3(-0.3, 0, -1.5), jolt)
+	_arm(arm_l, Vector3(-2.4, 0, 0.2), dive)
+	_arm(arm_r, Vector3(-2.4, 0, -0.2), dive)
+	hips.position.y -= hip_height * 0.3 * give
+	leg_l.rotation = Vector3(-0.9 * give, 0, 0.25 * give)
+	leg_r.rotation = Vector3(0.35 * give, 0, -0.1 * give)
+	rotation.y = 0.9 * dive * death_side
+	rotation.x = 1.35 * dive
+	position.y = -0.55 * sink
 
 
 func _death_extra(d: float) -> void:
