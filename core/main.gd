@@ -102,7 +102,7 @@ func _start_match() -> void:
 	else:
 		lineups = SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
 			Game.picked_bot_champions, ChampionSelect.find_champions(), Game.picked_random_bots)
-	loading.lineups(lineups)
+	loading.lineups(lineups, map_id)
 	if not await loading.step(12, "Preparing Environment"):
 		return
 	FxDirector.attach(self)

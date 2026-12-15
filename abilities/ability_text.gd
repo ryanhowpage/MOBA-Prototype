@@ -524,8 +524,11 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			var spd := roundi(a.crate_speed_pct * a.crate_power * 100.0)
 			if _field(a, "drop_all", false):
 				s = "Drops one crate of each type around you at once, all %sx as strong: heal %s%s, shield %s%s for %s s, and +%d%% move speed for %s s. The first allied Voyager to touch each crate gets it." % [_n(a.crate_power), heal, nrg, shield, nrg, dur, spd, dur]
+				s += " When they land, allies within %s m receive %d%% of all three effects." % [_n(a.aura_radius), roundi(a.aura_share * 100.0)]
 			else:
 				s = "Calls the next crate to a spot up to %s m away; it lands after %s s and stays %s s. The first allied Voyager to touch it gets it: heal %s%s, shield %s%s for %s s, or +%d%% move speed for %s s. Crates cycle heal, shield, speed." % [rng, _n(a.delay), _n(a.crate_life), heal, nrg, shield, nrg, dur, spd, dur]
+		"homing_beacon":
+			s = "Tag an ally (or yourself) for %s s. Every crate you drop lands on them and opens at once." % dur
 		"sight_boost":
 			s = "You and every allied Voyager within %s m see %s m farther for %s s." % [_n(a.ally_radius), _n(a.sight_bonus), dur]
 		"fortify":

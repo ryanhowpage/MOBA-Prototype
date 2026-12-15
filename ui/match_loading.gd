@@ -50,7 +50,8 @@ const MAT_MIXES := [
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
-var teams := VBoxContainer.new()
+var cards: LoadingCards
+var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
@@ -83,7 +84,6 @@ func _ready() -> void:
 	center.add_child(col)
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
-	teams.add_theme_constant_override("separation", 8)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	tip.add_theme_font_size_override("font_size", 14)
@@ -100,7 +100,7 @@ func _ready() -> void:
 	fill.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
-	for control in [title, teams, stage, bar, tip]:
+	for control in [title, stage, bar, tip]:
 		col.add_child(control)
 	tip.text = TIPS[tip_index]
 
@@ -110,37 +110,76 @@ func _process(delta: float) -> void:
 		elapsed = 0.0
 		tip_index = (tip_index + 1) % TIPS.size()
 		tip.text = TIPS[tip_index]
+		if cards:
+			cards.tip_text = tip.text
+			cards.queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouse or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
 
-func lineups(rows: Array) -> void:
-	for i in rows.size():
-		var row := HBoxContainer.new()
-		teams.add_child(row)
-		var label := Label.new()
-		var team_name := Game.team_name(i) if i < Game.TEAM_NAMES.size() else "Team %d" % (i + 1)
-		label.text = team_name + " Team" if i < Game.TEAM_NAMES.size() and team_name == Game.TEAM_NAMES[i] else team_name
-		label.custom_minimum_size.x = 110
-		label.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(i))
-		row.add_theme_constant_override("separation", 6)
-		row.add_child(label)
-		for voyager in rows[i]:
-			if voyager is ChampionData:
-				var portrait := TextureRect.new()
-				portrait.texture = AbilityIcons.portrait(voyager)
-				portrait.tooltip_text = voyager.display_name
-				portrait.custom_minimum_size = Vector2(44, 44)
-				portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				row.add_child(portrait)
+func lineups(rows: Array, map_id := "") -> void:
+	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
+		return
+	if cards == null:
+		cards = LoadingCards.new()
+		add_child(cards)
+		cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cards.tip_text = tip.text
+		cards.caption = stage.text
+	cards.populate(rows, map_id, connection)
+	cards.refresh_progress(roundi(bar.value))
+
+
+## Early welcomes can precede the scoreboard. Keep draft picks in seat order
+## until the first public roster arrives with names and utility spells.
+func online_lineups(net: DedicatedServer) -> Array:
+	var rows := []
+	var draft_teams: Array = net.draft_state.get("teams", [])
+	if not draft_teams.is_empty():
+		for team in draft_teams:
+			var row := []
+			for seat in team:
+				var path := str(seat.get("pick", ""))
+				row.append(DedicatedServer.load_champion(path) if not path.is_empty() else null)
+			rows.append(row)
+	else:
+		for entry in net.last_roster:
+			var team := int(entry[1])
+			while rows.size() <= team:
+				rows.append([])
+			rows[team].append(DedicatedServer.load_champion(entry[2]))
+	lineups(rows, str(net.lobby.get("map", "")))
+	return rows
+
+
+func bind_online(net: DedicatedServer) -> void:
+	connection = net
+	net.loading_changed.connect(_refresh_network_progress)
+	if net.last_roster.is_empty():
+		net.roster_received.connect(_initial_roster, CONNECT_ONE_SHOT)
+	online_lineups(net)
+
+
+func _initial_roster(_rows: Array) -> void:
+	online_lineups(connection)
+
+
+func _refresh_network_progress() -> void:
+	if cards:
+		cards.refresh_progress(roundi(bar.value))
+
 
 func step(value: float, caption: String) -> bool:
 	if not live():
 		return false
 	bar.value = value
 	stage.text = caption
+	if cards:
+		cards.caption = caption
+		cards.refresh_progress(roundi(value))
+	if connection:
+		connection.send_load_progress(roundi(value))
 	if DisplayServer.get_name() != "headless":
 		var tree := get_tree()
 		await RenderingServer.frame_post_draw
@@ -169,17 +208,27 @@ func warm(rows: Array) -> bool:
 	cam.position = Vector3(0, 2, 5)
 	cam.look_at(Vector3.UP)
 	var seen := {}
+	var looks := {}
+	var sounds := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	# Present the interface before constructing the first model and its effects.
+	if not await step(75, "Preparing Voyager Models"):
+		return false
+	if Audio.enabled:
+		Audio.warm_match_intro()
 	for row in rows:
 		for data in row:
 			if data is ChampionData and not seen.has(data):
 				seen[data] = true
+				var batch := Node3D.new()
+				vp.add_child(batch)
 				var model := ChampionModel.create(data, Color.WHITE)
 				if model:
-					vp.add_child(model)
-					vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-					if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
-						return false
-					model.free()
+					batch.add_child(model)
+				_warm_voyager(batch, data, looks, sounds)
+				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
+					return false
+				batch.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
@@ -196,6 +245,99 @@ func warm(rows: Array) -> bool:
 		return false
 	vp.queue_free()
 	return await step(100, "Ready")
+
+## Build presentation geometry directly in the private viewport. Running casts on
+## real units here would also play sounds, register zones and change the match.
+static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, sounds: PackedStringArray) -> void:
+	var id := data.resource_path.get_file().get_basename()
+	if id.is_empty():
+		return
+	if Audio.enabled:
+		Audio.warm_voyager_sounds(id, data.abilities, sounds)
+	_warm_signature(root, id)
+	if data.attack_range >= 3.0 and not seen.has("attack projectile"):
+		seen["attack projectile"] = true
+		var shot := Projectile.new()
+		shot.visual_only = true
+		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		root.add_child(shot)
+	var prefix := id + ":"
+	var passive := "passive:" + id
+	for key: String in FxCatalog.RECIPES:
+		if key.begins_with(prefix) or key == passive or key.begins_with(passive + "/"):
+			_warm_recipe(root, FxCatalog.recipe(key), seen)
+	for a in data.abilities:
+		if not FxCatalog.RECIPES.has(prefix + a.key):
+			_warm_recipe(root, FxCatalog.recipe(prefix + a.key, a.kind), seen)
+		if a.kind == "field" and not seen.has("field zone"):
+			seen["field zone"] = true
+			var field := FieldEffect.new()
+			field.ability = a
+			field.fx_style = prefix + a.key
+			field.visual_only = true
+			field.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(field)
+		_warm_statuses(root, a, seen)
+
+static func _warm_signature(root: Node3D, id: String) -> void:
+	var rec := FxCatalog.recipe(id + ":Q")
+	match id:
+		"geyser":
+			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
+			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+		"coupler":
+			var chain := CouplerFx.LinkLines.new()
+			chain.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(chain)
+			chain._entry(0)
+		"hawser":
+			var swirl := HawserFx.Swirl.new()
+			swirl.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(swirl)
+		"epoch":
+			EpochFx.bell(root, Vector3.ZERO)
+		"null":
+			NullFx.land(root, rec, 2, 2, true, 1.0)
+		"truss":
+			TrussFx.dress_build(root, "turret")
+		"bivouac":
+			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
+		"zerus":
+			ZerusFx.shatter(root, Vector3.ZERO, rec, 3)
+
+static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> void:
+	# Runtime sprite textures are generated on first use and cached by AbilityFx.
+	for accent in [false, true]:
+		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
+		AbilityFx.tex(motif.tex)
+	var form_key: String = "form:" + recipe.form
+	if not seen.has(form_key):
+		seen[form_key] = true
+		AbilityFx.cast_form(root, recipe)
+	var shape_key: String = "shot:" + recipe.shape
+	if recipe.shape != "" and not seen.has(shape_key):
+		seen[shape_key] = true
+		AbilityFx._shape(root, recipe, 0.6)
+	if recipe.ground != "" and not seen.has("decal"):
+		seen["decal"] = true
+		AbilityFx.ground_decal(root, Vector3.ZERO, recipe, 1.0, Color.WHITE, recipe.ground)
+
+static func _warm_statuses(root: Node3D, a: AbilityData, seen: Dictionary) -> void:
+	var statuses := {"stun": a.stun_duration > 0, "slow": a.slow_pct > 0, "silence": a.silence_duration > 0,
+		"rooted": a.root_duration > 0, "airborne": a.knockup or a.geyser_knockup > 0 or a.geyser_landing_knockup > 0,
+		"revealed": a.reveal_duration > 0, "wounds": a.heal_cut_pct > 0, "steam_mantle": a.kind == "steam_mantle", "taunted": a.taunt_duration > 0,
+		"haste": a.move_speed_pct > 0 or a.attack_speed_pct > 0, "shield": a.self_shield > 0 or a.kind.contains("shield")}
+	for id in statuses:
+		if statuses[id] and not seen.has(id):
+			seen[id] = true
+			# Only the size of a unit is needed to build these visual nodes.
+			var sample := Unit.new()
+			var status := StatusFx.for_unit(sample)
+			root.add_child(status)
+			status.set_process(false)
+			status._build(id)
+			sample.free()
+			status.unit = null
 
 ## One material for a MAT_MIXES row (public so a smoke test can check it).
 static func mix_material(mix: Dictionary) -> StandardMaterial3D:

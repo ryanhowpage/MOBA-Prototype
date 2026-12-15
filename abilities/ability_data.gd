@@ -142,10 +142,10 @@ extends Resource
 ##             crate_per_rank per rank and ap_ratio of the caster's Energy
 ##             (heal and shield). Which type comes next cycles (Capcom's
 ##             Manifest passive). With drop_all, one crate of each type lands
-##             around the caster at once, crate_power times as strong.
-## sight_boost: the caster and every allied Voyager within ally_radius see
-##             sight_bonus meters farther for `duration` seconds (Capcom's
-##             Ground Track).
+##             around the caster at once, crate_power times as strong, and
+##             allies within aura_radius receive aura_share of all three effects.
+## homing_beacon: crates track the tagged ally while falling and open on landing.
+## sight_boost: the caster and allied Voyagers within ally_radius gain sight.
 ## fortify:    the caster gets resist_buff Kinetic Resist and Energy Resist
 ##             for `duration` seconds (Accretor's Dense).
 ## ram:        charges toward the cursor up to cast_range at `speed`. Every
@@ -380,7 +380,7 @@ extends Resource
 var slot: String:
 	get: return key
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "close_pass", "delta_v", "retroburn", "escape_velocity", "flame_trench", "pad_down", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "rendezvous", "crossover", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "close_pass", "delta_v", "retroburn", "escape_velocity", "flame_trench", "pad_down", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "rendezvous", "crossover", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "homing_beacon") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.
 @export var brood_slot := 0
 @export var brood_health_pct := 0.0
@@ -819,6 +819,11 @@ var slot: String:
 @export var drop_all := false
 ## supply_drop: crates from this cast are this many times as strong.
 @export var crate_power := 1.0
+## Resupply grants this share of each crate to allied Voyagers inside aura_radius.
+@export var aura_share := 0.0
+@export var aura_radius := 0.0
+## Homing Beacon multiplies the contents of crates delivered before expiry.
+@export var beacon_power_bonus := 0.0
 ## sight_boost: extra sight range in meters.
 @export var sight_bonus := 0.0
 ## ram: knocks enemies out to the side of the charge instead of ahead of it.

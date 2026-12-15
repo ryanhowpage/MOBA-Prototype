@@ -57,6 +57,7 @@ def main():
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
     parser.add_argument("--matchup", default="payload,rivet",
+                        help="Voyager pair. Each episode randomizes their sides and the learner seat independently.",
                         choices=["payload,rivet", "rivet,payload", "rivet,rivet", "payload,payload"])
     parser.add_argument("--episode-minutes", type=float, default=10.)
     parser.add_argument("--steps", type=int, default=100_000)

@@ -1230,7 +1230,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit", "clear_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit", "clear_orbit", "homing_beacon"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	if a.kind == "mirror_step":
 		# Lightstep needs a mirror to step to.
@@ -1764,7 +1764,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_place(ally, me + Vector3(0, 0, 9))
 			_place(p, me + Vector3(0, 0, -9) if not a.drop_all else me)
 			await _wait(a.delay + 0.2)
-			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate"))
+			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate") and not k.manifest_bonus)
 			_check(crates.size() == (3 if a.drop_all else 1), label + ": %d crate(s) land" % crates.size())
 			if not crates.is_empty():
 				# The hurt ally walks over each crate and gets what it holds.
@@ -1785,6 +1785,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(p.supply_next != before_next, label + ": the next crate is a different type")
 			for k in Pickup.owned_by(p):
 				k.queue_free()
+		"homing_beacon":
+			_check(is_instance_valid(p.supply_beacon) and p.supply_beacon.target == ally, label + ": tags the allied Voyager")
+			if is_instance_valid(p.supply_beacon):
+				p.supply_beacon.queue_free()
 		"sight_boost":
 			var base: float = p.sight_radius
 			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,

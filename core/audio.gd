@@ -152,7 +152,7 @@ const SPELL_SOUNDS := {
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
 	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
-	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
@@ -206,6 +206,7 @@ var muted := false
 var music_track := ""
 
 var _streams := {}
+var _intro_streams: Array[AudioStream] = []
 var _missing := {}
 var _playing := {}  # sound name -> count
 var _voices := 0
@@ -466,6 +467,27 @@ func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
 	if own != "":
 		play_at(own, pos, 0.0, "monster_spawn" if own.begins_with("monsters/") else "")
 
+
+## Keep the intro resources resident until the next match. play_music and
+## play_announcer use the same paths and get the cached streams from load().
+func warm_match_intro() -> void:
+	var streams: Array[AudioStream] = []
+	for base in [MUSIC_DIR + "match", VOICE_DIR + "announcer/match_start"]:
+		var path := _find_audio(base)
+		if not path.is_empty():
+			streams.append(load(path))
+	_intro_streams = streams
+
+## Include form changes, passive cues and cast variants, which share the
+## champion filename prefix. _sfx keeps these in the playback cache.
+func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
+	for file in files:
+		if file.begins_with(id + "_") and file.ends_with(".wav"):
+			_sfx("champions/" + file.get_basename())
+	for a in abilities:
+		_sfx(cast_mix_key(a.kind))
+	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
+		_sfx(key)
 
 func _sfx(sound: String) -> AudioStream:
 	if _streams.has(sound):
