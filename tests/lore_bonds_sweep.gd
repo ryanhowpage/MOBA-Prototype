@@ -83,8 +83,12 @@ func run() -> void:
 			failures.append(s.bond_id)
 		if observed.get(s.bond_id) != s.trigger:
 			failures.append(s.bond_id + " missing matching feedback")
-	if seen.size() != 64:
-		failures.append("Expected 64 unique bonds, loaded %d" % seen.size())
+	var files := 0
+	for f in DirAccess.get_files_at("res://data/synergies"):
+		if f.ends_with(".tres"):
+			files += 1
+	if seen.size() != files:
+		failures.append("Expected %d unique bonds (one per data/synergies file), loaded %d" % [files, seen.size()])
 	for failure in failures:
 		printerr("FAIL ", failure)
 	print("Lore bond sweep: %d bonds, %d failures" % [seen.size(), failures.size()])
