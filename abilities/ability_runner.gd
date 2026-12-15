@@ -344,7 +344,7 @@ static func _places_at_cursor(a: AbilityData) -> bool:
 		return a.zone_radius > 0.0
 	return TrussKit.handles(a.kind) or DroneDruidKit.is_spawn(a) or a.kind in [
 		"area", "field", "reveal", "beacon", "wall", "meridian_line", "waypoint",
-		"mirror", "dome", "delayed_shot", "lens", "cryovolcano", "dust_bank", "veil_ring"]
+		"mirror", "dome", "delayed_shot", "lens", "cryovolcano", "dust_bank", "veil_ring", "paint"]
 
 
 ## Why `a` would do nothing for `caster` aimed at `point`, or "" if it can go.

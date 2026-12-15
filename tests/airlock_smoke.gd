@@ -106,6 +106,35 @@ func check_rim_interactions(door: AirlockKit) -> void:
 	var hp_before := t.hp
 	owner.geyser.resolve(owner, {"kind": "crust", "pos": inside})
 	check(t.hp < hp_before, "an inside eruption damages even when Geyser is outside")
+	owner.geyser.pending.clear()
+	owner.geyser.cast(owner, owner.abilities.Q, inside, Vector3.LEFT)
+	for event in owner.geyser.pending:
+		check(not door.inside(event.pos), "Crackline and Thin Crust stop on the casting side")
+	var painter := spawn("payload", 0, outside.x)
+	painter.payload_paint_left = 1
+	check(AbilityRunner.why_no_target(painter, painter.abilities.Q, inside) != "", "Paint cannot start across the rim")
+	check(not AbilityRunner.recast(painter, painter.abilities.Q, inside) and painter.payload_paint_left == 1, "a blocked Paint recast keeps its spot")
+	var truss := spawn("truss", 0, outside.x)
+	var turret := TrussBuild.new()
+	turret.configure(truss.team, "turret", 200)
+	turret.maker = truss
+	turret.ability = truss.abilities.Q
+	turret.position = inside
+	add_child(turret)
+	t.hp = t.max_hp
+	TrussKit.fire_bolt(turret, t)
+	check(t.hp < t.max_hp, "an inside turret hits inside even with its maker outside")
+	truss.position = inside
+	turret.position = outside
+	hp_before = t.hp
+	TrussKit.turret_pulse(turret)
+	TrussKit.fire_bolt(turret, t)
+	check(t.hp == hp_before, "outside turret pulses and bolts stop at the rim")
+	turret.ability = truss.abilities.R
+	t.slow_time = 0
+	TrussKit.tick_field(turret)
+	check(t.slow_time == 0, "an outside Keystone field cannot slow across the rim")
+	turret.free()
 	var trail := TrailZone.lay(friend, outside - Vector3.FORWARD, outside + Vector3.FORWARD, 3, 4, 0.3, 20, "seam", "")
 	t.slow_time = 0
 	trail._tick()
@@ -228,6 +257,9 @@ func _ready() -> void:
 	for rank in [1, 2, 3]:
 		c.ranks.R = rank
 		c._refresh_ability("R")
+		var tooltip := AbilityText.describe(c.base_abilities.R, c, rank).replace("\n", " ")
+		var duration_text: String = ["[4] / 4.5 / 5", "4 / [4.5] / 5", "4 / 4.5 / [5]"][rank - 1]
+		check(tooltip.contains(duration_text), "Vacuum Seal shows the correct duration at rank %d" % rank)
 		fire("R", t.position)
 		var door: AirlockKit = AirlockKit.doors.back()
 		check(door.position.x == 1.5 and door.ability.radius == 4 and door.left == 4 + (rank-1)*0.5, "Outer Door midpoint, radius and Vacuum Seal duration at rank %d" % rank)

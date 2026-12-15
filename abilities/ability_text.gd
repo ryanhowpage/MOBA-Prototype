@@ -52,7 +52,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				"pressure_cut": detail = " Reach %s m. Slow %d%% for %s s." % [_n(spec.cast_range), roundi(spec.slow_pct * 100), _n(spec.slow_duration)]
 				"overpressure": detail = " After %s s, push other enemies within %s m back %s m. The mark lasts %s s." % [_n(spec.delay), _n(spec.radius), _n(spec.push_distance), _n(spec.duration)]
 				"vent_drag": detail = " Dash %s m past the target and drag it %s m." % [_n(spec.dash_distance), _n(spec.pull_distance)]
-				"outer_door": detail = " Radius %s m, duration %s s." % [_n(spec.radius), _ranked(a, "duration", "duration_per_rank", rank)]
+				"outer_door": detail = " Radius %s m, duration %s s." % [_n(spec.radius), _ranked(spec, "duration", "duration_per_rank", rank, learned != null)]
 			return a.kit_text + detail + " Deals %s kinetic damage (+%d%% bonus KIN)." % [_ranked(a, "damage", "damage_per_rank", rank), roundi(a.bonus_ad_ratio * 100)]
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
@@ -946,9 +946,11 @@ static func _ranked_scaled(a: AbilityData, field: String, per_field: String, ran
 	return " / ".join(vals)
 
 
-static func _ranked(a: AbilityData, field: String, per_field: String, rank: int) -> String:
+static func _ranked(a: AbilityData, field: String, per_field: String, rank: int, already_ranked := false) -> String:
 	var base: float = a.get(field)
 	var per = _field(a, per_field, 0.0)
+	if already_ranked:
+		base -= per * maxi(0, rank - 1)
 	if per == 0.0:
 		return _n(base)
 	var vals := PackedStringArray()
