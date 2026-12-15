@@ -1408,7 +1408,7 @@ func _simulate(delta: float) -> void:
 		mana = minf(max_mana, mana + max_mana * 0.12 * delta)
 
 	if pad_locked() and not puppet:
-		if launchpad != null and is_instance_valid(launchpad.countdown) and (AbilityRunner.windup_broken(self) or is_grounded() or is_taunted() or is_slowed()):
+		if launchpad != null and is_instance_valid(launchpad.countdown) and (AbilityRunner.windup_broken(self) or is_rooted() or is_grounded() or is_taunted()):
 			launchpad.cancel_countdown()
 		_tick_status(delta)
 		if alive and not pad_flight.is_empty():
@@ -3912,13 +3912,13 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		# Towers and cores take Co-Pilot and Handoff; a ward loses 1 health per hit, so a second hit would double up.
 		gemini_attack = gemini.prepare(self, dmg)
 		dmg = gemini_attack.damage
+	# A melee or instant hit lands inside this call: _on_attack_landed applies
+	# the Clear the Pad slow when it dealt damage. Projectiles carry pad_slow.
 	super._deliver_attack(t, dmg, instant, echoes, empowered, crit)
 	if not gemini_attack.is_empty():
 		if projectile_speed <= 0.0 or instant:
 			GeminiKit.landed(self, t, gemini_attack)
 		gemini_attack = {}
-	if pad_released != null and (projectile_speed <= 0.0 or instant):
-		t.apply_slow(pad_released.slow_pct, pad_released.launch_slow_duration)
 	pad_released = null
 
 
@@ -3932,6 +3932,9 @@ func _attack_info(t, info: Dictionary) -> void:
 
 func _on_attack_landed(target, amount: float) -> void:
 	Relics.on_attack_landed(self, target, amount)
+	if pad_released != null and amount > 0.0 and is_instance_valid(target):
+		LaunchpadKit.passive_slow(self, target, pad_released)
+		pad_released = null
 	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
 		return
 	# Read the crit before any attack proc below deals damage of its own:

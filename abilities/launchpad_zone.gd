@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(caster):
 		queue_free()
 		return
-	if mode == "countdown" and (AbilityRunner.windup_broken(caster) or caster.is_rooted() or caster.is_grounded() or caster.is_taunted() or caster.is_slowed()):
+	if mode == "countdown" and (AbilityRunner.windup_broken(caster) or caster.is_rooted() or caster.is_grounded() or caster.is_taunted()):
 		caster.launchpad.cancel_countdown()
 		return
 	if mode == "trench":

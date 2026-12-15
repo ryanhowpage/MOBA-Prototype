@@ -108,6 +108,15 @@ func check_passive(rider: Champion) -> void:
 	foe.slow_time = 0
 	rider._deliver_attack(foe, 1, true, [], false, false)
 	check(rider.pad_passive == null and is_equal_approx(foe.slow_pct, 0.2) and is_equal_approx(foe.slow_time, 1), "next released attack spends landing slow")
+	check(foe.cc_by == rider, "landing slow counts as crowd control")
+	# A hit that deals nothing (parried, shielded to zero) keeps the slow for later.
+	foe._slow_durations.clear()
+	foe.slow_time = 0
+	rider.pad_passive = rider.data.passive
+	rider.pad_attack_until = Game.match_time + 2
+	rider._deliver_attack(foe, 0, true, [], false, false)
+	check(foe.slow_time <= 0, "a hit that deals no damage does not slow")
+	rider.pad_passive = null
 
 func test_ignition() -> void:
 	foe.position = Vector3.RIGHT * 7
@@ -138,6 +147,13 @@ func test_countdown() -> void:
 	c.stun_time = 0
 	c.launchpad.cast(c, c.abilities.R, Vector3.RIGHT * 20, Vector3.RIGHT)
 	var timer := c.launchpad.countdown
+	c.apply_slow(0.3, 1)
+	timer._process(0.05)
+	c._simulate(0.0)
+	check(c.launchpad.countdown == timer, "a slow does not cancel the countdown")
+	c._slow_durations.clear()
+	c.slow_time = 0
+	c.slow_pct = 0
 	timer._process(0.8)
 	ally.position = Vector3.RIGHT * 5.5
 	check(c.pad_flight.is_empty() and not c.can_cast("Q"), "countdown holds caster")
