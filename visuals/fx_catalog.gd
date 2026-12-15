@@ -127,6 +127,42 @@ const RECIPES := {
 	"geyser:E": ["2E86AD", "D8F6FF", "vent", "", "pillar", ""],
 	"geyser:R": ["1F79A3", "B8F2FF", "vent", "cracks", "crown", ""],
 	"passive:geyser": ["3592B8", "8FE9FF", "vent", "cracks", "burst", ""],
+	# Sapper (Voyager Test): burnt orange and soot, blinking charges ("blast"):
+	# hammer slams, cone blasts and the big demolition charge
+	# (visuals/sapper_fx.gd draws the bespoke parts).
+	"sapper:Q": ["E2622A", "FFB070", "blast", "cracks", "burst", ""],
+	"sapper:W": ["C8501E", "FFD0A0", "blast", "", "pillar", ""],
+	"sapper:E": ["A84A1C", "FFE2B0", "blast", "hex", "wings", ""],
+	"sapper:R": ["FF7A2F", "FFF0D0", "blast", "reticle", "nova", ""],
+	"passive:sapper": ["B5541E", "FF7A2F", "blast", "", "implode", ""],
+	# Gemini (Voyager Test): the Near pilot's gold and the Far pilot's blue
+	# ("stars"): bolts, slashes, a swap and a twin link (visuals/gemini_fx.gd).
+	"gemini:Q": ["FFD25A", "5C8CFF", "stars", "", "burst", "bolt"],
+	"gemini:W": ["4A72D8", "FFE59A", "stars", "chevrons", "wings", ""],
+	"gemini:E": ["FFC93A", "8FB0FF", "stars", "", "spiral", ""],
+	"gemini:R": ["2B4FA8", "FFD25A", "stars", "sigil", "nova", ""],
+	"passive:gemini": ["5C8CFF", "FFD25A", "stars", "", "ring", ""],
+	# Airlock (Voyager Test): slate and frost, venting air and a sealed door
+	# ("frost") (visuals/airlock_fx.gd draws the vents and the Outer Door).
+	"airlock:Q": ["9FD8F5", "E8FAFF", "frost", "", "wings", ""],
+	"airlock:W": ["BFE9FF", "FFFFFF", "frost", "rings", "nova", ""],
+	"airlock:E": ["6FA8C8", "DFF6FF", "frost", "waves", "implode", ""],
+	"airlock:R": ["3A4F63", "BFE9FF", "frost", "hex", "pillar", ""],
+	"passive:airlock": ["7FB8D8", "BFE9FF", "frost", "", "ring", ""],
+	# Launchpad (Voyager Test): safety yellow and rocket fire ("jets"): flame
+	# trenches, launch columns and landing craters (visuals/launchpad_fx.gd).
+	"launchpad:Q": ["FF8A1E", "FFD04D", "jets", "waves", "burst", ""],
+	"launchpad:W": ["FFD04D", "FFF2C0", "jets", "rings", "ring", ""],
+	"launchpad:E": ["E07A10", "FFE080", "jets", "cracks", "pillar", ""],
+	"launchpad:R": ["FFB02E", "FFFFFF", "jets", "chevrons", "crown", ""],
+	"passive:launchpad": ["C88418", "FFD04D", "jets", "", "nova", ""],
+	# Flyby (Voyager Test): indigo and pale violet orbits ("orbits"): slingshot
+	# rings, a loop and a kick with a comet trail (visuals/flyby_fx.gd).
+	"flyby:Q": ["8C86FF", "E0DEFF", "orbits", "", "wings", ""],
+	"flyby:W": ["A9A4FF", "FFFFFF", "orbits", "spiral", "ring", ""],
+	"flyby:E": ["6A64E0", "CFCBFF", "orbits", "", "implode", ""],
+	"flyby:R": ["3D3A8F", "C8C4FF", "orbits", "vortex", "crown", ""],
+	"passive:flyby": ["7A74F0", "A9A4FF", "orbits", "", "spiral", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
