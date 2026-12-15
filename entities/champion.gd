@@ -3782,14 +3782,15 @@ func _attack_info(t, info: Dictionary) -> void:
 
 func _on_attack_landed(target, amount: float) -> void:
 	Relics.on_attack_landed(self, target, amount)
-	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
-		return
 	# Read the crit before any attack proc below deals damage of its own:
 	# their hits pass through _on_damage_dealt and would overwrite it.
 	var crit := _last_hit_crit
-	_last_hit_crit = false
+	# Sapper has his own target rules because hammer blows also apply to Truss builds.
 	if sapper != null and amount > 0:
 		sapper.attack(self, target)
+	if target != null and is_instance_valid(target) and not target.is_proc_target(true):
+		return
+	_last_hit_crit = false
 	if zerus != null:
 		zerus.attack_landed(self, target)
 	var p: PassiveData = data.passive if data != null else null
