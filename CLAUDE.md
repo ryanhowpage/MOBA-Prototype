@@ -1,6 +1,6 @@
 # MOBA Prototype: project guide
 
-A positionless 5v5 MOBA built in Godot 4.3+ with GDScript. The design document
+A positionless MOBA (5v5, 3v3v3 and The Spire) built in Godot 4.7 with GDScript. The design document
 lives in Claude ("MOBA Game Design Document" in the MOBA Project folder). This
 file holds the rules every contributor, human or agent, follows in the code.
 
@@ -46,8 +46,8 @@ file holds the rules every contributor, human or agent, follows in the code.
   last-hit marker by default (an optional practice helper exists, toggled with H).
 - **No persistent power.** Gold, XP and items reset every match.
 - **Server-ready.** Game state changes go through the simulation in `entities/`
-  and `core/game.gd`, never directly from UI or input code. Phase 3 moves the
-  simulation to a dedicated server, so keep presentation and input separate from it.
+  and `core/game.gd`, never directly from UI or input code. The dedicated server runs that
+  simulation headless, so keep presentation and input separate from it.
 
 ## Layout and ownership
 
@@ -59,8 +59,8 @@ file holds the rules every contributor, human or agent, follows in the code.
 | `core/bot_ai.gd` | Bot opponent | Shared |
 | `entities/` | Unit, champion, minion, tower, core, projectile | Simulation (shared). Visual-only methods belong to game-client |
 | `abilities/` | Ability data, runner, skillshot, area effect | Shared |
-| `data/` | Champion and (later) item resources | items agent owns item resources |
-| `items/` | Item data, effects, shop logic (to be created) | items agent |
+| `data/` | Voyager (champion), match rule, item and relic resources (`data/items/`, `data/relics/`) | items agent owns item resources |
+| `items/` | Item data class, effects, inventory, shop logic | items agent |
 | `ui/` | HUD, shop panel, scoreboard, menus | ui agent |
 | `map/` | Lane, towers, fountains | Shared |
 | `net/` | Dedicated server, protocol, online client (puppets of server units) | game-client agent |
