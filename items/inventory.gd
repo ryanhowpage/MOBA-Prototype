@@ -49,6 +49,8 @@ var _last_stand_cooldown := 0.0
 ## can fire again.
 var _energy_burst_cooldown := 0.0
 var _frost_cooldown := 0.0
+## Seconds until "drag_field" (Snare Dynamo) can slow again.
+var _drag_cooldown := 0.0
 ## Starless (Nebula-Touched items): seconds unseen by every enemy team, the
 ## seconds left to land a Starless hit after being seen again, and the
 ## cooldown between Starless hits.
@@ -424,6 +426,7 @@ func tick(delta: float) -> void:
 		_grounding_shield = 0.0
 	_energy_burst_cooldown = maxf(0.0, _energy_burst_cooldown - delta)
 	_frost_cooldown = maxf(0.0, _frost_cooldown - delta)
+	_drag_cooldown = maxf(0.0, _drag_cooldown - delta)
 	_tick_starless(delta)
 	if resist_stacks > 0 and not champ.timed_stats.has(STACKING_RESIST_KEY):
 		resist_stacks = 0
@@ -586,6 +589,14 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					var dur: float = it.param("duration", 1.5)
 					target.apply_slow(it.param("slow_pct", 0.25), dur)
 					target.mark_cc(champ, dur, false)
+			"drag_field":
+				if kind == Unit.DMG_ENERGY and _drag_cooldown <= 0.0:
+					_drag_cooldown = it.param("cooldown", 4.0)
+					var drag: float = it.param("duration", 1.5)
+					target.apply_slow(it.param("slow_pct", 0.25), drag)
+					target.mark_cc(champ, drag, false)
+					champ.add_timed_stats("item_drag_field", {"move_speed": it.param("move_speed", 0.4)},
+							it.param("haste_duration", 1.5))
 			"hit_haste":
 				champ.add_timed_stats("item_hit_haste", {"move_speed": it.param("move_speed", 0.5)}, it.param("duration", 2.0))
 			"opener":

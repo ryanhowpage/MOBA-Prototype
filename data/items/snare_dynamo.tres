@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://items/item_data.gd" id="1_item"]
+[ext_resource type="Texture2D" path="res://art/items/snare_dynamo.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_item")
+id = "snare_dynamo"
+display_name = "Snare Dynamo"
+icon = ExtResource("2_icon")
+tier = "completed"
+cost = 1650
+recipe = ["galvanic_shard", "focus_crystal"]
+identity = "Catch them and keep up"
+description = "A dynamo that bleeds its field into whatever you hit, dragging them down while it pushes you forward.\n\nDrag Field: your energy damage to an enemy Voyager (attacks or abilities) slows them by 25% for 1.5 s and gives you +0.4 move speed for 1.5 s. Once every 4 s."
+shop_category = "ability"
+unique = true
+ability_power = 45.0
+max_hp = 250.0
+ability_haste = 10.0
+effect = "drag_field"
+effect_params = {"slow_pct": 0.25, "duration": 1.5, "move_speed": 0.4, "haste_duration": 1.5, "cooldown": 4.0}
