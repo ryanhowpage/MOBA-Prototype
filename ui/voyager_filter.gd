@@ -111,5 +111,5 @@ func matches(d: ChampionData) -> bool:
 	if category == "All":
 		return true
 	if category in ["Melee", "Ranged"]:
-		return (category == "Melee") == (d.attack_range < 3.0)
+		return (category == "Melee") == (d.attack_style() == "Melee")
 	return category == d.champion_class or category == d.secondary_class

@@ -248,6 +248,8 @@ func _test_champion(d: ChampionData) -> void:
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
+		if a.kind == "drawbar":
+			preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 		var ok: bool = p.cast(k, aim)
 		if ok and a.is_charged():
 			# Hold-to-charge (Reel In): pressing starts the charge; let go (a tap).
@@ -261,7 +263,7 @@ func _test_champion(d: ChampionData) -> void:
 			await _wait(a.projectile_windup)
 		var what := _ability_fx(a)
 		_check(_fx_count() > before and what != "", "%s draws its effect (%d effect nodes%s)" % [k, _fx_count() - before, what])
-		await _wait(0.6)
+		await _wait(a.duration + 0.1 if a.kind == "blowhole" else 0.6)
 		if not p.alive:
 			p.revive_now()
 	if d.passive != null:
@@ -277,7 +279,10 @@ func _test_champion(d: ChampionData) -> void:
 				enemy.revive_now()
 			AbilityRunner.hit(p, enemy, 1.0, p.abilities.Q)
 		else:
-			p._fire_passive(d.passive, enemy)
+			if d.passive.effect == "tip_weight":
+				HawserKit.tip_effect(p, enemy, false)
+			else:
+				p._fire_passive(d.passive, enemy)
 		if d.passive.effect == "double_shot":
 			_place(enemy, p.global_position + Vector3.RIGHT * 4.0)
 			enemy.hp = enemy.max_hp
@@ -616,6 +621,8 @@ func _test_statuses() -> void:
 	var pet_sfx: StatusFx = pet.get_node_or_null("StatusFx")
 	_check(pet_sfx != null, "pets get their status effects")
 	_status_koi = PrismKoiCamp.new()
+	_place(u, Vector3(-4, 0, -4))
+	u.set_process(false)
 	_status_koi.position = Vector3(-45, 0, -45)
 	_status_koi.owner_team = u.team
 	var had_koi := Game.map_info.has("koi")
@@ -661,6 +668,11 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"steam_mantle":
+			if on and u.geyser == null:
+				u.geyser = GeyserKit.new()
+			if u.geyser != null:
+				u.geyser.mantle_left = t
 		"river_current":
 			if is_instance_valid(_status_koi):
 				_status_koi.current_until = Game.match_time + t

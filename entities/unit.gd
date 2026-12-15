@@ -86,6 +86,10 @@ var cc_was_stun := false
 ## stun or slow it; allies when they heal or shield it. See note_assist() and
 ## Game._assisters().
 var assist_marks := {}
+## Coupler (CouplerKit): the Couplers that have this unit in a Slack link,
+## and true while a copied effect is being applied (so it never copies again).
+var coupler_owners: Array = []
+var coupler_copying := false
 ## Post-game numbers (core/match_stats.gd). Champions create one; other units
 ## leave it null.
 var stats: MatchStats = null
@@ -169,6 +173,9 @@ var jam_time := 0.0
 var jam_dealt_cut := 0.0
 var jam_taken_pct := 0.0
 ## Seconds of immunity to new stuns, slows and silences (System Purge).
+var belay_time := 0.0
+var hawser_lines := {}
+var hawser_landing := {}
 var cc_immune_time := 0.0
 ## Match time until which this unit is revealed (Thermite Tag): the latest
 ## reveal on it from any team, for status visuals. Which teams see it is in
@@ -790,6 +797,8 @@ func _tick_burn(delta: float) -> void:
 func _modified_damage(amount: float, src) -> float:
 	if has_meta("one_sky_pct") and is_instance_valid(Game.synergies) and Game.synergies.has_mark(self, "one_sky"):
 		amount *= 1.0 + float(get_meta("one_sky_pct")) / 100.0
+	if belay_time > 0.0:
+		amount *= 0.8
 	if src != null and not _taking_redirect:
 		amount *= src.outgoing_damage_mult(self)
 	# Jammer: a jammed source deals less, a jammed target takes more.
@@ -1202,6 +1211,7 @@ func apply_root(duration: float) -> bool:
 		return false
 	root_until = maxf(root_until, Game.match_time + cc_duration(duration))
 	_on_rooted()
+	CouplerKit.spread(self, "root", duration)
 	return true
 
 
@@ -1213,9 +1223,15 @@ func _on_rooted() -> void:
 ## Knocks the unit up for `duration` seconds: a stun that shows it airborne.
 ## Returns true if it took hold.
 func apply_knockup(duration: float) -> bool:
+	if belay_time > 0.0:
+		return false
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0:
 		return false
+	var was_copying := coupler_copying
+	coupler_copying = true
 	apply_stun(duration)
+	coupler_copying = was_copying
+	CouplerKit.spread(self, "knockup", duration)
 	airborne_until = maxf(airborne_until, Game.match_time + cc_duration(duration))
 	return true
 
@@ -1284,12 +1300,15 @@ func apply_stun(duration: float) -> void:
 	stun_time = maxf(stun_time, cc_duration(duration))
 	cancel_attack()
 	_on_stunned()
+	CouplerKit.spread(self, "stun", duration)
 
 
 ## Leashes this unit to `src` for `duration` seconds: if it gets more than
 ## `max_dist` meters from `src` before then, it is stunned for `stun`
 ## seconds and the leash ends. A new leash replaces the old one.
 func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
+	if belay_time > 0.0:
+		return
 	if not alive or in_stasis() or is_structure or is_ward or duration <= 0.0 or cc_immune_time > 0.0 or src == null:
 		return
 	leash_by = src
@@ -1331,6 +1350,7 @@ func apply_slow(pct: float, duration: float) -> void:
 	_slow_durations[strength] = maxf(_slow_durations.get(strength, 0.0), seconds)
 	slow_pct = maxf(strength, slow_pct if slow_time > 0.0 else 0.0)
 	slow_time = maxf(slow_time, seconds)
+	CouplerKit.spread(self, "slow", duration, strength)
 
 
 func _tick_slows(delta: float) -> void:
@@ -1479,10 +1499,11 @@ func cleanse(immunity: float) -> void:
 ## Slides the unit to `dest` at `spd` meters per second. It can't move, attack
 ## or cast until it arrives. Structures and wards don't move.
 func knock_to(dest: Vector3, spd: float, minimum_speed := 1.0, hostile := true) -> void:
-	if hostile and cc_immune_time > 0.0:
+	if hostile and (cc_immune_time > 0.0 or belay_time > 0.0):
 		return
 	if not alive or in_stasis() or is_structure or is_ward or move_speed <= 0.0:
 		return
+	hawser_landing.clear()
 	_knock_target = Game.push_out_of_rocks(Game.clamp_near(global_position, Vector3(dest.x, global_position.y, dest.z)), radius, global_position)
 	_knock_speed = maxf(spd, minimum_speed)
 	knocked = true
@@ -1498,6 +1519,8 @@ func _tick_knock(delta: float) -> void:
 	if d <= step:
 		global_position = Vector3(_knock_target.x, global_position.y, _knock_target.z)
 		knocked = false
+		if not hawser_landing.is_empty():
+			HawserKit.land(self)
 	else:
 		global_position += to / d * step
 
@@ -1537,6 +1560,7 @@ func die(killer) -> void:
 	if not alive:
 		return
 	alive = false
+	hawser_landing.clear()
 	signal_marks.clear()
 	attack_target = null
 	move_target = null

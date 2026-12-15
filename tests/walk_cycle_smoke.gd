@@ -57,6 +57,10 @@ func _legs(m: ChampionModel, n: String) -> Array:
 ## foot drifts on the ground.
 func _walk(n: String, data: ChampionData, speed: float) -> void:
 	var m := _spawn(data)
+	if n == "geyser":
+		_walk_crawler(n, m, speed)
+		m.free()
+		return
 	var walked := 0.0
 	var slip := 0.0
 	var steps := 0
@@ -110,6 +114,49 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 	m.free()
 
 
+## Geyser's six splayed legs swing fore/aft about their hips in two
+## tripods: each leg sweeps, the two tripods move against each other, the
+## stepping cadence stays in range and the hull stays at its ride height.
+func _walk_crawler(n: String, m: ChampionModel, speed: float) -> void:
+	var legs: Array = m.get("_legs")
+	var tripod: Array = m.get("_tripod")
+	var a := -1
+	var b := -1
+	for i in legs.size():
+		if a < 0 and tripod[i] == 0:
+			a = i
+		if b < 0 and tripod[i] == 1:
+			b = i
+	var lo := INF
+	var hi := -INF
+	var against := 0.0
+	var steps := 0
+	var last_sign := 0.0
+	var rest_a: float = legs[a].rotation.y
+	var rest_b: float = legs[b].rotation.y
+	for i in int(3.0 / DT):
+		m.position.z += speed * DT
+		m.update_state(DT, speed, speed, false, false)
+		if i < int(1.0 / DT):
+			continue
+		var sa: float = legs[a].rotation.y - rest_a
+		var sb: float = legs[b].rotation.y - rest_b
+		var side_a := -1.0 if a % 2 == 0 else 1.0
+		var side_b := -1.0 if b % 2 == 0 else 1.0
+		lo = minf(lo, sa * side_a)
+		hi = maxf(hi, sa * side_a)
+		against += (sa * side_a) * (sb * side_b)
+		var s := signf(sin(m.gait_phase))
+		if s != last_sign and last_sign != 0.0:
+			steps += 1
+		last_sign = s
+	_check(hi - lo > 0.15, "%s at %.1f m/s swings its legs (%.2f rad)" % [n, speed, hi - lo])
+	_check(against < 0.0, "%s's two tripods step against each other" % n)
+	if is_equal_approx(speed, 3.8):
+		var cadence := steps / 2.0
+		_check(cadence >= MIN_CADENCE and cadence <= MAX_CADENCE, "%s at a normal walk takes %.1f steps a second" % [n, cadence])
+
+
 ## Walks, then stops: the gait freezes and the legs come back under the body.
 func _stop(n: String, data: ChampionData) -> void:
 	var m := _spawn(data)
@@ -122,6 +169,12 @@ func _stop(n: String, data: ChampionData) -> void:
 	_check(is_equal_approx(phase, m.gait_phase), "%s stops stepping when it stops moving" % n)
 	_check(m.stride_scale < 0.05, "%s's stride settles to nothing when standing (%.2f)" % [n, m.stride_scale])
 	var legs := _legs(m, n)
+	if n == "geyser":
+		var g_legs: Array = m.get("_legs")
+		var off := 0.0
+		for leg: Node3D in g_legs:
+			off = maxf(off, absf(leg.rotation.z))
+		_check(off < 0.05, "%s's legs settle back down (%.2f rad off)" % [n, off])
 	if n in ["chorus", "lumen", "truss"]:
 		var body: Node3D = m.get({"chorus": "_mast", "lumen": "_drone", "truss": "_hull"}[n])
 		_check(absf(body.rotation.x) <= 0.021, "%s settles from its hover lean" % n)

@@ -118,6 +118,16 @@ func _frame(m: ChampionModel) -> void:
 	var head_box := AABB()
 	if m.head != null:
 		head_box = _bounds(m.head, m.head.global_transform)
+	# Wide, low bodies (Geyser's crawler) set portrait_span to frame the whole
+	# shell from a little above instead of a head-and-shoulders crop.
+	var wide = m.get("portrait_span")
+	if wide != null:
+		span = float(wide)
+		focus = Vector3(box.get_center().x, top - span * 0.4, box.get_center().z)
+		var d := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) + span * 0.35
+		_cam.position = focus + Vector3(0, d * 0.45, d)
+		_cam.look_at(focus)
+		return
 	if head_box.size.y > 0.05:
 		var hs := maxf(head_box.size.y, maxf(head_box.size.x, head_box.size.z))
 		# About three head-heights: head in the upper third, shoulders below.
