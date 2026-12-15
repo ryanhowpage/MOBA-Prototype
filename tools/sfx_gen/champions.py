@@ -1962,6 +1962,21 @@ OWN_DEATH["payload"] = d_payload
 OWN_DEATH["drogue"] = d_drogue
 
 
+def k_capcom_homing_beacon(P, d):  # Capcom E: three quickening sonar pings climbing to a lock tone
+    pings = []
+    for k, (t, f) in enumerate(((0.0, 880.0), (0.14, 1100.0), (0.24, 1320.0))):
+        n = int(SR * 0.09)
+        pings.append(at(osc(np.full(n, f * P["pitch"]), shape="sine") * perc(n, decay=0.035) * (0.45 + k * 0.08), t))
+    n = int(SR * 0.32)
+    lock = mix(osc(np.full(n, 1760.0 * P["pitch"]), shape="tri") * env(n, 0.01, 0.05, 0.5, 0.2) * 0.32,
+               osc(np.full(n, 1765.0 * P["pitch"]), shape="sine") * env(n, 0.01, 0.05, 0.5, 0.2) * 0.2)
+    sweep_dn = bandpass(noise(0.3), 1500, 4500) * env(int(SR * 0.3), 0.01, 0.06, 0.2, 0.18) * 0.1
+    return mix(mix(*pings), at(lock, 0.34), at(sweep_dn, 0.34))
+
+
+OWN_ABILITIES["capcom"] = {"E": (k_capcom_homing_beacon, 0.7)}
+
+
 def ability(P, kind, ult=False, own=None):
     # "<kind>+dash": the ability also dashes the caster (Keel's Brace), so a
     # short dash whoosh leads into the kind's own sound.
