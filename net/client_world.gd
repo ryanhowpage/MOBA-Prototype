@@ -130,6 +130,7 @@ func _boot() -> void:
 	Game.spectating = watching
 	var loading := _show_loading(MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size)), str(net.lobby.get("map", ""))))
 	_build_screen = loading
+	loading.bind_online(net)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
 	net.lobby_received.connect(_on_lobby)
@@ -158,20 +159,9 @@ func _boot() -> void:
 	add_child(LastSeen.new())
 
 	var rows := []
-	if net.last_roster.is_empty():
-		for team in net.draft_state.get("teams", []):
-			var picks := []
-			for seat in team:
-				var path := str(seat.get("pick", ""))
-				if not path.is_empty():
-					picks.append(DedicatedServer.load_champion(path))
-			rows.append(picks)
-	for row in net.last_roster:
-		var team := int(row[1])
-		while rows.size() <= team:
-			rows.append([])
-		rows[team].append(DedicatedServer.load_champion(row[2]))
-	loading.lineups(rows)
+	if loading.cards:
+		for team in loading.cards.seats:
+			rows.append(team.map(func(card): return card.data))
 	if not await loading.step(62, "Preparing Teams"):
 		return
 	if not await loading.warm(rows):
@@ -229,11 +219,19 @@ func _boot() -> void:
 		vote_box.net = net
 		vote_box.scene = self
 		add_child(vote_box)
+	if not net.replaying:
+		if not watching:
+			net.send_loaded()
+		if net.load_holding:
+			if not await loading.step(100, "Waiting For Players"):
+				return
+			while net.load_holding and is_instance_valid(loading) and loading.live():
+				await get_tree().process_frame
+			if not is_instance_valid(loading) or not loading.live():
+				return
 	_finish_loading(loading)
 	_build_screen = null
 	_started = true
-	if not net.replaying:
-		net.send_loaded()
 
 
 ## No waves and no bots here: the server runs the match.
