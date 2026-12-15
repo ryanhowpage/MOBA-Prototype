@@ -337,6 +337,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
 		if locked != null:
 			p = locked.global_position
+	if kind == "cast" and a is AbilityData and a.kind == "homing_beacon" and p is Vector3 and is_instance_valid(caster):
+		# Homing Beacon tags the ally nearest the cursor (or Capcom): aim the
+		# lock-on effect at them, not at the empty ground under the cursor.
+		p = AbilityRunner.ally_target(caster, p, a.cast_range, false, false).global_position
 	if kind == "cast" and a is AbilityData and a.leap_seconds > 0.0 and p is Vector3:
 		var start: Vector3 = unit.global_position
 		var land: Vector3 = start + (p - start).limit_length(a.cast_range)

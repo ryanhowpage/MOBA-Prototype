@@ -317,7 +317,8 @@ static func cast(ev: Dictionary) -> void:
 				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
 		"homing_beacon":
 			# A lock-on: a signal line to the tagged ally and a guide light
-			# dropping onto them (the tag ring itself is the Construct).
+			# dropping onto them (FxDirector aims px/pz at the tagged unit; the
+			# tag ring itself is the Construct).
 			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
 			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
 			var spot := Vector3(origin.x, 0.0, origin.z) + to
