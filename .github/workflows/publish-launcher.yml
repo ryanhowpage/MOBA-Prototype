@@ -22,6 +22,9 @@
 # as launcher-storage.env). RELAY_FEEDBACK_CFG (optional) is the whole
 # feedback.cfg, so bug reports work in cloud builds. Nothing here prints them.
 name: Publish launcher build
+# The run title carries channel and mode so dev-daily-publish.yml can tell a
+# real DEV publish from a dry run.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Publish launcher build ({0}, {1})', inputs.channel, inputs.mode) || format('Publish launcher build ({0})', github.event_name) }}
 
 on:
   push:

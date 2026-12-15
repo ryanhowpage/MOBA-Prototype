@@ -6,9 +6,10 @@
 # and is never touched by this workflow.
 # Runs once a day from dev-daily-publish.yml (11:00 UTC, only if DEV moved;
 # Ryan 2026-12-15: one DEV update per day), not on every DEV push. Or run by
-# hand for an urgent fix, naming the branch or commit to build:
+# hand for an urgent fix, naming the branch or commit to build (or run
+# dev-daily-publish.yml with force=true, which does this and the launcher):
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/deploy-beta-server.yml/dispatches \
-#     -f ref=main -f 'inputs[ref]=beta/nebula-touched'
+#     -f ref=beta/nebula-touched -f 'inputs[ref]=beta/nebula-touched'
 name: Deploy DEV server
 
 on:
