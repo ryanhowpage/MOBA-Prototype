@@ -1,10 +1,16 @@
 class_name GeminiTwin
 extends Unit
+## Gemini's Far half (Undock, abilities/gemini_kit.gd): a small temporary
+## unit that stands where Gemini cast R and fires a launcher bolt at the
+## nearest enemy Voyager each second. Drawn with Gemini's model in its
+## half-only mode (entities/models/gemini.gd: left helmet and launcher arm).
 
 var pilot: Champion
 var ability: AbilityData
 var life := 0.0
 var shot_left := 0.0
+## Presentation only: the half-suit model, or null on the server.
+var model: ChampionModel
 
 func configure(c: Champion, a: AbilityData) -> void:
 	pilot = c
@@ -63,3 +69,31 @@ func end() -> void:
 		pilot.gemini.half = null
 		pilot._recast_until.erase("R")
 	queue_free()
+
+
+func _build_visual() -> void:
+	var data: ChampionData = load("res://data/gemini.tres") if ResourceLoader.exists("res://data/gemini.tres") else null
+	var script: Script = load("res://entities/models/gemini.gd") if ResourceLoader.exists("res://entities/models/gemini.gd") else null
+	if data == null or script == null:
+		super._build_visual()
+		return
+	model = script.new()
+	model.half_only = true
+	model.setup(data.color_tint, team_color)
+	add_child(model)
+	if is_instance_valid(pilot):
+		rotation.y = pilot.rotation.y
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if model == null or not is_instance_valid(model):
+		return
+	# Turn to the nearest enemy Voyager in range, so its shots line up.
+	if Game.presentation and alive:
+		var reach: float = ability.radius if ability != null else 5.0
+		for u in Game.visible_enemies_near(team, global_position, reach):
+			if u.is_champion and u.targetable:
+				face_point(u.global_position)
+				break
+	model.update_state(delta, 0.0, 0.0, false, is_stunned())

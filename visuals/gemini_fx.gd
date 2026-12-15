@@ -106,15 +106,21 @@ static func on_passive(ev: Dictionary, u) -> bool:
 		"rejoin":
 			rejoin(ev, u)
 		"twin_shot":
-			# From the Far half (the event's unit when it comes as
-			# passive:twin, else the half Gemini is linked to).
-			var from = u
-			if st == "passive:gemini" and AbilityFx._ok(u):
-				var link: Dictionary = _links.get(u.get_instance_id(), {})
-				if AbilityFx._ok(link.get("half")):
-					from = link.half
-			if AbilityFx._ok(from) and AbilityFx._ok(t):
-				bolt(from, t, BLUE)
+			# From the Far half: the half Gemini's kit holds, else the event's
+			# position (the kit sends it at the half).
+			if not AbilityFx._ok(t):
+				return true
+			var half = null
+			if AbilityFx._ok(u) and u.get("gemini") != null and AbilityFx._ok(u.gemini.half):
+				half = u.gemini.half
+			if half != null:
+				bolt(half, t, BLUE)
+				# The half's launcher kicks with each shot (offline and online).
+				if half.get("model") != null and is_instance_valid(half.model):
+					half.model.on_attack()
+			elif ev.has("x") and ev.has("z"):
+				var from := Vector3(float(ev.x), 0.8, float(ev.z))
+				AbilityFx.beam(from, _chest(t), BLUE, 0.3, 0.08)
 		_:
 			return false
 	return true

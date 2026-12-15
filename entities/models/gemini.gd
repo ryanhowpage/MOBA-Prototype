@@ -36,6 +36,9 @@ var _far := false
 ## 0 Near .. 1 Far, eased toward _far.
 var _form := 0.0
 var _undock_t := 99.0
+## The Far half Undock leaves behind (entities/gemini_twin.gd): only the left
+## helmet and launcher arm, a little smaller, always in Far. Set before setup().
+var half_only := false
 
 
 func _build() -> void:
@@ -93,14 +96,29 @@ func _build() -> void:
 	part(torus(0.05, 0.075, 12), _barrel_mat, Vector3(0, 0.0, 0.4), Vector3(90, 0, 0), Vector3.ONE, _launcher)
 	part(box(0.04, 0.12, 0.06), mat_trim, Vector3(0, -0.08, 0.02), Vector3.ZERO, Vector3.ONE, _launcher)
 	_left_half = [_helm_l, arm_l]
+	if half_only:
+		_helm_r.visible = false
+		arm_r.visible = false
+		scale = Vector3.ONE * 0.85
 
 
-## Far when the Voyager says so (a `gemini_far` flag, if its kit has one),
-## else tracked from the casts: E swaps, R forces Near.
+## Far when the Voyager's GeminiKit says so (abilities/gemini_kit.gd; online
+## puppets get it from the server), else tracked from the casts: E swaps, R
+## forces Near. Undocked while its Far half stands (or its R recast is open).
 func _read_form() -> void:
+	if half_only:
+		_far = true
+		return
 	var c := get_parent()
-	if c != null and "gemini_far" in c:
-		_far = bool(c.get("gemini_far"))
+	if c == null or not ("gemini" in c) or c.get("gemini") == null:
+		return
+	var kit = c.get("gemini")
+	_far = bool(kit.far)
+	var away: bool = is_instance_valid(kit.half) or float(c._recast_until.get("R", 0.0)) > Game.match_time
+	if away and _undock_t >= UNDOCK_TIME:
+		_undock_t = 0.0
+	elif not away and _undock_t < UNDOCK_TIME and _undock_t > 0.3:
+		_undock_t = 99.0
 
 
 func on_cast(kind: String) -> void:
@@ -149,7 +167,7 @@ func _pose(delta: float) -> void:
 	var blade_e := lerpf(2.0, 0.5, _form)
 	var barrel_e := lerpf(0.5, 2.2, _form)
 	# Undock: the left helmet and arm leave as the Far half; back on rejoin.
-	var docked := _undock_t >= UNDOCK_TIME or dying
+	var docked := _undock_t >= UNDOCK_TIME or dying or half_only
 	for n in _left_half:
 		n.visible = docked
 	# Attack: Near stabs with the blade; Far fires the launcher with a kick back.
