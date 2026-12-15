@@ -59,7 +59,7 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			var aim := Vector3(float(ev.get("px", o.x)), 0.0, float(ev.get("pz", o.z)))
 			var d := aim - o
 			if d.length() < 0.3:
-				d = -u.global_basis.z
+				d = u.global_basis.z
 				d.y = 0.0
 			d = d.normalized()
 			var root := AbilityFx.spawn_root(o, 1.2)

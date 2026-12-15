@@ -59,7 +59,7 @@ static func _dir(u, at: Vector3) -> Vector3:
 		d.y = 0.0
 		if d.length() > 0.1:
 			return d.normalized()
-		var f: Vector3 = -u.global_basis.z
+		var f: Vector3 = u.global_basis.z
 		f.y = 0.0
 		if f.length() > 0.01:
 			return f.normalized()
@@ -173,7 +173,7 @@ static func on_passive(ev: Dictionary, u) -> bool:
 
 static func _facing(u) -> Vector3:
 	if AbilityFx._ok(u):
-		var f: Vector3 = -u.global_basis.z
+		var f: Vector3 = u.global_basis.z
 		f.y = 0.0
 		if f.length() > 0.01:
 			return f.normalized()
