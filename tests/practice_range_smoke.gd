@@ -260,8 +260,16 @@ func _run() -> void:
 	# 6. Level.
 	r.set_level(14)
 	_check(p.level == 14, "level up applies at once (%d)" % p.level)
+	var old_range := r
 	r.set_level(5)
-	await _frames(8)
+	# Reloads retire the old range over several frames behind the exit screen.
+	var reload_deadline := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < reload_deadline:
+		await get_tree().process_frame
+		r = _range()
+		if r != null and r != old_range and r.player != null:
+			break
+	await _frames(2)
 	r = _range()
 	_check(r != null and r.player.level == 5, "level down reloads at that level")
 	_check(r.player.inventory.slots.filter(func(x): return x != null).size() == held, "items kept through the reload")
