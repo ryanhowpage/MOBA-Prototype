@@ -197,7 +197,7 @@ func test_wall_and_sync() -> void:
 	c.shark.stick(c, null, Vector3.RIGHT * 8, 4)
 	c.cast("Q", Vector3.RIGHT * 8)
 	c._tick_dash(1)
-	check(c.position.x > 0.0 and c.position.x < 3, "javelin pull stops at an enemy wall")
+	check(is_equal_approx(c.position.x, 8), "javelin pull goes over an enemy wall")
 	Construct.barriers.erase(wall)
 	wall.free()
 	var net := DedicatedServer.new()

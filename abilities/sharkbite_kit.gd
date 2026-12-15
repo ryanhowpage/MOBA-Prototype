@@ -74,7 +74,10 @@ func tick(c, delta: float) -> void:
 	if dive_left > 0.0:
 		dive_left -= delta
 		if dive_left <= 0.0:
-			c.teleport_to(dive_point)
+			if dashes_over_walls(c):
+				c.land_long_jump_at(dive_point)
+			else:
+				c.teleport_to(dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
 				cash_hit(c, u, dive_a)
 	if bite_left > 0.0:
@@ -213,9 +216,17 @@ func cast(c, a: AbilityData, point: Vector3) -> void:
 				bite_a = a
 				bite_left = a.delay
 
+## Where one of his dashes ends. With shark_rules.dash_walls set (the long-jump
+## rule, like Payload and Drogue) it goes over terrain and built walls and lands
+## on the nearest clear ground; otherwise it stops at the first wall in the way.
+static func dashes_over_walls(c) -> bool:
+	return c.data != null and c.data.passive != null and float(c.data.passive.shark_rules.get("dash_walls", 0)) > 0.0
+
 static func destination(c, point: Vector3, reach: float) -> Vector3:
 	var start: Vector3 = c.global_position
 	var end := Game.clamp_near(start, start + (point - start).limit_length(reach))
+	if dashes_over_walls(c):
+		return Game.push_out_of_rocks(end, c.radius, start)
 	var steps := maxi(1, ceili(Game.flat_dist(start, end) / maxf(c.radius * 0.5, 0.05)))
 	var clear := start
 	for i in range(1, steps + 1):

@@ -171,7 +171,7 @@ script = ExtResource("3_passive")
 display_name = "Blood in the Water"
 trigger = "always"
 effect = "feeding_time"
-description = "Fill your Shark Bar by fighting. At full bar your next ability calls Jarvis, or it surfaces automatically. Mark Voyagers on foot, then consume the marks while riding to deal energy damage and heal. Each hit while riding resets the ride to full."
+description = "Fill your Shark Bar by fighting. At full bar your next ability calls Jarvis, or it surfaces automatically. Mark Voyagers on foot, then consume the marks while riding to deal energy damage and heal. Each hit while riding resets the ride to full. His dashes go over walls."
 count = 3
 stack_duration = 8
 amount = 10
@@ -180,7 +180,7 @@ ap_ratio = 0.08
 duration = 12
 shark_gain_mult = 1
 shark_spent = 12
-shark_rules = {"attack_voyager": 9, "attack_other": 5, "ability_voyager": 18, "ability_other": 6, "blood_trail": 40, "drain_delay": 8, "drain_rate": 5, "full_delay": 4, "form_hp": 180, "form_hp_per_level": 20, "form_resist": 12, "surface_damage": 40, "surface_per_level": 4, "surface_ratio": 0.2, "surface_radius": 2.5, "surface_slow": 0.3, "surface_slow_time": 1, "mark_heal": 0.03, "extension": 4, "refund": 0.5, "hit_refresh": 1}
+shark_rules = {"attack_voyager": 9, "attack_other": 5, "ability_voyager": 18, "ability_other": 6, "blood_trail": 40, "drain_delay": 8, "drain_rate": 5, "full_delay": 4, "form_hp": 180, "form_hp_per_level": 20, "form_resist": 12, "surface_damage": 40, "surface_per_level": 4, "surface_ratio": 0.2, "surface_radius": 2.5, "surface_slow": 0.3, "surface_slow_time": 1, "mark_heal": 0.03, "extension": 4, "refund": 0.5, "hit_refresh": 1, "dash_walls": 1}
 
 [sub_resource type="Resource" id="opt10_0"]
 script = ExtResource("t_opt")

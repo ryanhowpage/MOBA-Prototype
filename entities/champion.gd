@@ -3102,7 +3102,8 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 	note_dash()
 	_dash_from = global_position
 	dashing = true
-	if not Construct.barriers.is_empty():
+	# Sharkbite's dashes go over walls (shark_rules.dash_walls).
+	if not Construct.barriers.is_empty() and not (shark != null and shark.dashes_over_walls(self)):
 		dest = Construct.clip_dash(team, global_position, dest)
 	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
