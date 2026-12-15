@@ -104,9 +104,14 @@ var _beast_reaction := 0.2
 var _avoiding_beast := false
 
 
+var _sapper_threat: Unit
+var _sapper_threat_until := 0.0
+
 func _ready() -> void:
 	if is_instance_valid(champ):
 		champ.set_meta("route_bot", weakref(self))
+		if champ.sapper != null:
+			Game.fx.connect(_notice_sapper_threat)
 		if champ.data != null and champ.data.passive != null and champ.data.passive.effect == "afterimage":
 			champ.health_damage_taken.connect(_record_ranged_hit)
 	_set_temperament(-1)
@@ -185,7 +190,7 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
-	if champ.hard_over_winding():
+	if champ.pad_locked() or champ.hard_over_winding():
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
@@ -272,7 +277,28 @@ func _think_common() -> bool:
 		_fight(enemy, hp_ratio)
 		return true
 	_recall_opponent = null
+	if champ.sapper != null and _enemy_valid() and hp_ratio < 0.3 and champ.can_cast("W"):
+		var escape: Vector3 = champ.global_position.move_toward(champ.spawn_point, champ.abilities.W.cast_range)
+		if champ.cast("W", escape):
+			return true
+	if champ.gemini != null and _gemini_escape(hp_ratio):
+		return true
+	if champ.flyby != null and hp_ratio < 0.4 and _enemy_valid() and champ.cast("E", enemy.global_position):
+		return true
 	if _try_disengage(hp_ratio):
+		return true
+	if champ.sapper != null and _enemy_valid() and _sapper_decision():
+		return true
+	if champ.gemini != null and _gemini_decision(hp_ratio):
+		return true
+	if AirlockKit.belongs(champ) and _enemy_valid() and AirlockKit.bot_cast(champ, enemy):
+		note = "ability"
+		return true
+	if _enemy_valid() and not LaunchpadZone.active.is_empty() and _use_allied_pad():
+		return true
+	if champ.launchpad != null and _enemy_valid() and _launchpad_decision():
+		return true
+	if champ.flyby != null and _enemy_valid() and _flyby_decision():
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -368,6 +394,159 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _notice_sapper_threat(kind: String, caster, _pos: Vector3, info: Dictionary) -> void:
+	if kind != "cast" or not caster is Champion or caster.team == champ.team or not Game.can_see(champ.team, caster):
+		return
+	var point = info.get("point")
+	if point is Vector3 and Game.flat_dist(point, champ.global_position) <= champ.radius:
+		_sapper_threat = caster
+		_sapper_threat_until = Game.match_time + 1.0
+
+
+func _sapper_decision() -> bool:
+	var origin: Vector3 = champ.global_position
+	var point: Vector3 = enemy.global_position
+	var dist := Game.flat_dist(origin, point)
+	var pushing: bool = enemy.is_structure and SapperKit.minion_near(champ, enemy)
+	if champ.sapper.hammer_left > 0 and champ.in_attack_range(enemy):
+		champ.order_attack(enemy)
+		return true
+	if SapperKit.in_demo_range(champ, enemy) and (pushing or (enemy.is_champion and enemy.hp < enemy.max_hp * 0.5)) and champ.cast("R", point):
+		return true
+	var attacker = _sapper_threat if _sapper_threat_until > Game.match_time and is_instance_valid(_sapper_threat) else enemy
+	if champ.sapper.mat_left <= 0 and attacker.is_champion and (Game.match_time - champ.last_hit_taken_at < 1 or _sapper_threat_until > Game.match_time):
+		if champ.cast("E", attacker.global_position):
+			return true
+	if champ.sapper.mat_left > 0 and attacker.is_champion and Game.flat_dist(origin, attacker.global_position) <= champ.abilities.E.radius:
+		champ.face_point(attacker.global_position)
+		return champ.cast("E", attacker.global_position)
+	if dist <= 3 and (pushing or (enemy.is_champion and SapperKit.facing(champ).dot(origin.direction_to(point)) > 0)) and champ.cast("Q", point):
+		return true
+	if enemy.is_champion and dist <= champ.abilities.W.cast_range and not champ.in_attack_range(enemy):
+		var best := _enemy_champion_count_near(point, champ.abilities.W.radius)
+		for u in Game.enemies_of(champ.team):
+			if not u.is_champion or not Game.can_see(champ.team, u) or Game.flat_dist(origin, u.global_position) > champ.abilities.W.cast_range:
+				continue
+			var count := _enemy_champion_count_near(u.global_position, champ.abilities.W.radius)
+			if count > best:
+				best = count
+				point = u.global_position
+		return champ.cast("W", point)
+	return false
+
+
+## Low on health with the Far half out: blink back to it (runs before disengaging).
+func _gemini_escape(hp_ratio: float) -> bool:
+	var kit: GeminiKit = champ.gemini
+	return is_instance_valid(kit.half) and hp_ratio < 0.25 and champ.cast("R", kit.half.global_position)
+
+
+## Fighting decisions; runs after _try_disengage, so it never lunges while retreating.
+func _gemini_decision(hp_ratio: float) -> bool:
+	var kit: GeminiKit = champ.gemini
+	var nearest = null
+	var dist := INF
+	for foe in Game.enemies_of(champ.team):
+		if foe.is_champion and Game.can_see(champ.team, foe):
+			var d := Game.flat_dist(champ.global_position, foe.global_position)
+			if d < dist:
+				nearest = foe
+				dist = d
+	var want_far := dist > 3.0 or hp_ratio < 0.4
+	if kit.far != want_far and champ.cast("E", champ.global_position):
+		if is_instance_valid(nearest):
+			champ.order_attack(nearest)
+		return true
+	if not is_instance_valid(nearest):
+		return false
+	var point: Vector3 = nearest.global_position
+	if dist <= champ.abilities.Q.cast_range and not is_instance_valid(kit.half) and champ.can_cast("R"):
+		for ally in Game.units:
+			if ally != champ and ally.team == champ.team and ally.alive and ally.is_champion and Game.flat_dist(point, ally.global_position) < dist and Game.flat_dist(ally.global_position, champ.global_position) < dist:
+				if champ.cast("R", point):
+					return true
+	var use_w: bool = (dist <= 3.0 and nearest.attack_range <= 3.0) if kit.far else Game.match_time - champ.last_hit_taken_at <= 1.0
+	if use_w and champ.cast("W", point):
+		return true
+	return dist <= champ.abilities.Q.cast_range and champ.cast("Q", point)
+
+
+func _use_allied_pad() -> bool:
+	for pad in LaunchpadZone.active:
+		if pad.mode != "pad" or pad.visual_only or pad.team != champ.team or pad.caster == champ or pad.is_queued_for_deletion() or pad.used.has(champ.get_instance_id()):
+			continue
+		var to_pad := Game.flat_dist(champ.global_position, pad.global_position)
+		var to_target := Game.flat_dist(champ.global_position, enemy.global_position)
+		if to_pad <= pad.ability.cast_range and to_target > champ.attack_range + pad.radius and Game.flat_dist(pad.global_position, enemy.global_position) < to_target:
+			champ.order_move(pad.global_position)
+			return true
+	return false
+
+
+func _launchpad_decision() -> bool:
+	var allies: Array = []
+	var enemies: Array = []
+	for u in Game.units:
+		if not u is Champion or u == champ or not u.alive or not u.targetable:
+			continue
+		if u.team == champ.team:
+			allies.append(u)
+		elif Game.can_see(champ.team, u):
+			enemies.append(u)
+	var r: AbilityData = champ.abilities.R
+	var e: AbilityData = champ.abilities.E
+	var w: AbilityData = champ.abilities.W
+	var close_allies := allies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= r.field_radius)
+	for foe in enemies:
+		var at: Vector3 = foe.global_position
+		var distance := Game.flat_dist(champ.global_position, at)
+		if close_allies.size() >= 2 and distance <= r.cast_range and enemies.filter(func(u): return Game.flat_dist(at, u.global_position) <= r.radius).size() >= 2 and champ.cast("R", at):
+			return true
+		if distance <= e.cast_range and enemies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= e.cast_range).size() >= 2 and allies.any(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= w.launch_distance) and champ.cast("E", at):
+			return true
+	var target_pos: Vector3 = enemy.global_position
+	if champ.can_cast("W"):
+		for ally in allies:
+			var gap := Game.flat_dist(ally.global_position, target_pos)
+			if gap > ally.attack_range and Game.flat_dist(ally.global_position, champ.global_position) <= w.cast_range:
+				var pad_pos: Vector3 = ally.global_position.move_toward(target_pos, minf(gap, w.radius))
+				if champ.cast("W", pad_pos):
+					return true
+	return Game.flat_dist(champ.global_position, target_pos) <= champ.abilities.Q.cast_range and champ.cast("Q", target_pos)
+
+
+
+
+func _flyby_decision() -> bool:
+	var point: Vector3 = enemy.global_position
+	var origin: Vector3 = champ.global_position
+	var dist := Game.flat_dist(origin, point)
+	if Game.match_time - champ.flyby.last_kick_at < 1.0 and champ.cast("E", point):
+		return true
+	if champ.flyby.second_until > Game.match_time and champ.cast("R", point):
+		return true
+	if enemy.is_champion and champ.can_cast("R") and dist <= champ.abilities.R.cast_range:
+		var home: Vector3 = champ.spawn_point
+		var ally = _ally_near(10)
+		if is_instance_valid(ally):
+			home = ally.global_position
+		var line := origin.direction_to(point)
+		var wanted: Vector3 = point + line * champ.abilities.R.flyby_kick_distance
+		var wall := Game.flat_dist(HawserKit.clear_destination(enemy, wanted), wanted) > 0.1
+		if line.dot(point.direction_to(home)) > 0.45 or wall:
+			return champ.cast("R", point)
+		if _is_carry(enemy):
+			if champ.cast("Q", point) or champ.cast("W", point):
+				return true
+			champ.order_move(Game.clamp_near(origin, point + home.direction_to(point) * 2))
+			return true
+	if enemy.is_champion and not champ.in_attack_range(enemy) and champ.cast("W", point):
+		return true
+	if dist <= champ.abilities.Q.cast_range and (enemy.is_champion or enemy is Minion or enemy.is_monster):
+		return champ.cast("Q", point)
 	return false
 
 

@@ -46,7 +46,7 @@ func _spawn(data: ChampionData) -> ChampionModel:
 
 func _legs(m: ChampionModel, n: String) -> Array:
 	match n:
-		"bulkhead", "monolith":
+		"bulkhead", "monolith", "launchpad":
 			return m.get("_legs")
 		"beepis", "regolith":
 			return [m.get("_leg_l"), m.get("_leg_r")]
@@ -92,7 +92,7 @@ func _walk(n: String, data: ChampionData, speed: float) -> void:
 		prev_foot = foot
 		prev_planted = planted
 	if not legs.is_empty():
-		if n in ["bulkhead", "monolith", "regolith", "strafe", "bivouac"]:
+		if n in ["bulkhead", "monolith", "regolith", "strafe", "bivouac", "launchpad"]:
 			_check(max_ground_error < 0.025, "%s keeps the planted sole at ground height" % n)
 		var ratio := slip / maxf(walked, 0.001)
 		var allowed_slip := MAX_SLIP if m.leg_l != null else MAX_SLIP + 1.0 - 1.0 / m.step_scale

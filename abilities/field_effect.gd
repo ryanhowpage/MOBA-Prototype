@@ -48,7 +48,10 @@ func _process(delta: float) -> void:
 	if _time < ability.delay:
 		return
 	while _time >= _next_tick and _next_tick <= ability.delay + ability.duration + 0.001:
+		var old_origin = AirlockKit.effect_origin
+		AirlockKit.effect_origin = global_position
 		_tick()
+		AirlockKit.effect_origin = old_origin
 		_next_tick += TICK
 	if _time >= ability.delay + ability.duration:
 		queue_free()
@@ -67,7 +70,7 @@ func _tick() -> void:
 					and Game.flat_dist(global_position, u.global_position) <= ability.radius + u.radius:
 				u.heal(u.max_hp * ability.ally_heal_max_hp_pct * TICK, src)
 	for e in Game.enemies_of(team):
-		if e.is_structure or e.is_ward or not e.alive:
+		if e.is_structure or e.is_ward or not e.alive or AirlockKit.separated(global_position, e.global_position):
 			continue
 		if Game.flat_dist(global_position, e.global_position) > ability.radius + e.radius:
 			continue
