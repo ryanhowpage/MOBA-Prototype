@@ -111,6 +111,11 @@ const RECIPES := {
 	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
 	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
 	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
+	"passive:launchpad": ["CA822B", "FFDA65", "chain", "hex", "burst", ""],
+	"launchpad:Q": ["9A5A10", "FFB440", "chain", "", "burst", "claw"],
+	"launchpad:W": ["9A5A10", "FFD04D", "chain", "hex", "ring", ""],
+	"launchpad:E": ["B87319", "FFE281", "chain", "", "wings", ""],
+	"launchpad:R": ["E49925", "FFF2B5", "chain", "chevrons", "nova", ""],
 	# Coupler (Voyager Test): olive freight tug, lime-lit steel chain ("chain"):
 	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
 	# train (visuals/coupler_fx.gd draws the enemy links and track marks).

@@ -176,7 +176,7 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
-	if champ.hard_over_winding():
+	if champ.pad_locked() or champ.hard_over_winding():
 		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
@@ -264,6 +264,10 @@ func _think_common() -> bool:
 		return true
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
+		return true
+	if _enemy_valid() and not LaunchpadZone.active.is_empty() and _use_allied_pad():
+		return true
+	if champ.launchpad != null and _enemy_valid() and _launchpad_decision():
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -360,6 +364,50 @@ func _minion_aggro_risk() -> bool:
 			if count >= tune.minion_aggro_count:
 				return true
 	return false
+
+
+func _use_allied_pad() -> bool:
+	for pad in LaunchpadZone.active:
+		if pad.mode != "pad" or pad.visual_only or pad.team != champ.team or pad.caster == champ or pad.is_queued_for_deletion() or pad.used.has(champ.get_instance_id()):
+			continue
+		var to_pad := Game.flat_dist(champ.global_position, pad.global_position)
+		var to_target := Game.flat_dist(champ.global_position, enemy.global_position)
+		if to_pad <= pad.ability.cast_range and to_target > champ.attack_range + pad.radius and Game.flat_dist(pad.global_position, enemy.global_position) < to_target:
+			champ.order_move(pad.global_position)
+			return true
+	return false
+
+
+func _launchpad_decision() -> bool:
+	var allies: Array = []
+	var enemies: Array = []
+	for u in Game.units:
+		if not u is Champion or u == champ or not u.alive or not u.targetable:
+			continue
+		if u.team == champ.team:
+			allies.append(u)
+		elif Game.can_see(champ.team, u):
+			enemies.append(u)
+	var r: AbilityData = champ.abilities.R
+	var e: AbilityData = champ.abilities.E
+	var w: AbilityData = champ.abilities.W
+	var close_allies := allies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= r.field_radius)
+	for foe in enemies:
+		var at: Vector3 = foe.global_position
+		var distance := Game.flat_dist(champ.global_position, at)
+		if close_allies.size() >= 2 and distance <= r.cast_range and enemies.filter(func(u): return Game.flat_dist(at, u.global_position) <= r.radius).size() >= 2 and champ.cast("R", at):
+			return true
+		if distance <= e.cast_range and enemies.filter(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= e.cast_range).size() >= 2 and allies.any(func(u): return Game.flat_dist(champ.global_position, u.global_position) <= w.launch_distance) and champ.cast("E", at):
+			return true
+	var target_pos: Vector3 = enemy.global_position
+	if champ.can_cast("W"):
+		for ally in allies:
+			var gap := Game.flat_dist(ally.global_position, target_pos)
+			if gap > ally.attack_range and Game.flat_dist(ally.global_position, champ.global_position) <= w.cast_range:
+				var pad_pos: Vector3 = ally.global_position.move_toward(target_pos, minf(gap, w.radius))
+				if champ.cast("W", pad_pos):
+					return true
+	return Game.flat_dist(champ.global_position, target_pos) <= champ.abilities.Q.cast_range and champ.cast("Q", target_pos)
 
 
 func _coupler_decision() -> bool:

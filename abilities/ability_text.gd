@@ -45,6 +45,8 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.kind in ["flame_trench", "pad_down", "ignition", "go_for_launch"]:
+			return _launchpad_text(a, rank, learned)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 		if not short and a.kind == "buffer":
@@ -655,6 +657,29 @@ static func passive_damage_line(p) -> String:
 	return "Deals %s damage." % kind
 
 
+static func _launchpad_text(a: AbilityData, rank: int, learned: AbilityData) -> String:
+	var v := learned if learned != null else a
+	var text := a.kit_text
+	match a.kind:
+		"flame_trench":
+			text += " Range %s m in a %s-degree cone. Slows by %s%% for %s s." % [_n(v.cast_range), _n(v.cone_angle), _n(v.slow_pct * 100), _n(v.slow_duration)]
+			if v.trail_dps > 0.0:
+				text += " The cone burns for %s damage per second for %s s." % [_n(v.trail_dps), _n(v.duration)]
+		"pad_down":
+			text += " Place within %s m for %s s. The %s m pad launches riders up to %s m over %s s and slows enemies by %s%%." % [_n(v.cast_range), _n(v.duration), _n(v.radius), _n(v.launch_distance), _n(v.flight_time), _n(v.slow_pct * 100)]
+			if v.charges > 1:
+				text += " Stores %d charges." % v.charges
+			if v.self_shield > 0:
+				text += " Riders gain %s shield (+%s%% bonus health) for %s s." % [_n(v.self_shield), _n(v.bonus_hp_ratio * 100), _n(v.shield_duration)]
+		"ignition", "go_for_launch":
+			if a.kind == "go_for_launch":
+				text += " Count down for %s s. Allies within %s m at liftoff join you." % [_n(v.delay), _n(v.field_radius)]
+			text += " Travel up to %s m in %s s. Knock enemies within %s m up for %s s." % [_n(v.cast_range), _n(v.flight_time), _n(v.radius), _n(v.launch_knockup)]
+	if a.kind != "pad_down":
+		text += " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(v.bonus_hp_damage * 100)]
+	return text
+
+
 ## Geyser's abilities, written from their numbers (kit_text stays the short
 ## card line). Knock-up limits live on Thin Crust (see passive_text).
 static func _geyser_text(a: AbilityData, rank: int) -> String:
@@ -698,6 +723,8 @@ static func _and_list(parts: PackedStringArray) -> String:
 static func passive_text(p, champ = null) -> String:
 	if p == null:
 		return ""
+	if p.get("effect") == "clear_the_pad":
+		return "Allied Voyagers landing from your launches take %s%% less damage for %s s. Their next attack during that time slows its target by %s%% for %s s." % [_n(p.amount * 100), _n(p.duration), _n(p.slow_pct * 100), _n(p.launch_slow_duration)]
 	if p.get("effect") == "thin_crust":
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]

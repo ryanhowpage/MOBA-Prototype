@@ -6,6 +6,8 @@ uses `champion` in file, class and data names (`entities/champion.gd`,
 
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
+Launchpad, The Pad Crew (Engage, Home), carries nearby allies into fights with Pad Down and Go for Launch.
+
 ## Run it
 
 1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download

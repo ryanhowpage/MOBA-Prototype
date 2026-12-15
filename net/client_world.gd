@@ -733,6 +733,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("launchpad"):
+		_apply_launchpad(state.launchpad)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -1092,6 +1094,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("launchpad"):
+		_apply_launchpad(me.launchpad)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1418,6 +1422,8 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 func _on_effects(effects: Array) -> void:
 	for fx in effects:
 		match fx.k:
+			"launchpad":
+				_receive_pad_zone(fx)
 			"bound_marker":
 				if AbilityFx.enabled():
 					AbilityFx.summit_bound_marker(Vector3(fx.x, 0.0, fx.z), fx.team, FxCatalog.recipe("summit:E"), fx.air, fx.r)
@@ -1794,6 +1800,49 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+var _pad_zones := {}
+
+func _receive_pad_zone(fx: Dictionary) -> void:
+	var zone = _pad_zones.get(fx.id)
+	if not is_instance_valid(zone) or zone.is_queued_for_deletion():
+		zone = LaunchpadZone.new()
+		zone.visual_only = true
+		zone.mode = fx.mode
+		zone.fx_style = fx.st
+		zone.team = fx.team
+		zone.dir = fx.dir
+		zone.radius = fx.r
+		zone.delay = fx.total
+		zone.position = Vector3(fx.x, 0, fx.z)
+		add_child(zone)
+		_pad_zones[fx.id] = zone
+	zone._time = fx.total - fx.left
+	if fx.has("used"):
+		zone.used.clear()
+		for id in fx.used:
+			zone.used[id] = true
+
+
+func _apply_launchpad(state: Dictionary) -> void:
+	for id in _units:
+		var u = _units[id]
+		if not u is Champion:
+			continue
+		var row: Array = state.riders.get(id, [])
+		if u == player and not row.is_empty() and not u.pad_locked():
+			player._clear_stop_intent()
+		u.pad_countdown_remote = not row.is_empty() and row[0]
+		u.pad_flight = {"left": row[1], "total": row[2]} if not row.is_empty() and row[2] > 0.0 else {}
+	for id in _pad_zones.keys():
+		if not state.zones.has(id):
+			var zone = _pad_zones[id]
+			if is_instance_valid(zone):
+				zone.queue_free()
+			_pad_zones.erase(id)
+	for fx in state.zones.values():
+		_receive_pad_zone(fx)
 
 
 func _apply_coupler(pairs: Array) -> void:

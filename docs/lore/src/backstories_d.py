@@ -137,6 +137,11 @@ BACK = {
 		"Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.",
 		"The Drifters don't ask how she gets in. They ask her to get in somewhere for them.",
 	]),
+"launchpad": dict(
+	base="Pad 39B",
+	ties="Star Command ground crew",
+	story=["Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.", "When the last rocket left and the complex closed, the ground crew refused to scrap it; they bolted four hydraulic legs to the platform and taught it to walk. It still counts down out loud, and anyone standing near it when it reaches zero goes up with it."],
+),
 "coupler": dict(
 	base="Halcyon ring yards",
 	ties="Halcyon freight crews",

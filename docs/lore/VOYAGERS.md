@@ -468,6 +468,18 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
 
+## Launchpad, The Pad Crew
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Home | Pad 39B | None yet |
+
+**In-game lore:** Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+Launchpad was Pad 39B at the Star Command's home launch complex, the platform that sent the first crewed ships out past the Moon.
+
+When the last rocket left and the complex closed, the ground crew refused to scrap it; they bolted four hydraulic legs to the platform and taught it to walk. It still counts down out loud, and anyone standing near it when it reaches zero goes up with it.
+
 ## Coupler, The Freight Link
 
 | Class | Faction | Base | Bonds |

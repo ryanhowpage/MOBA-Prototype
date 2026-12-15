@@ -148,7 +148,7 @@ func _attack_period() -> float:
 ## Starts or advances the predicted wind-up (see _pred_windup). Swings come
 ## no faster than our attack speed allows, as on the server.
 func _predict_windup(delta: float) -> void:
-	if knocked:
+	if knocked or pad_locked():
 		_cancel_predicted_swing()
 		return
 	if _pred_windup >= 0.0:
@@ -306,7 +306,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return pad_locked() or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -339,6 +339,8 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -376,6 +378,8 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if pad_locked():
+		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
 	_order_delay = 0.0
@@ -404,6 +408,8 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0:
@@ -473,6 +479,8 @@ func _clear_stop_intent() -> void:
 
 
 func stop() -> void:
+	if pad_locked():
+		return
 	_clear_stop_intent()
 	if net != null:
 		net.send_stop()
@@ -828,6 +836,8 @@ func order_pick_relic(index: int) -> bool:
 
 
 func start_recall() -> void:
+	if pad_locked():
+		return
 	if alive and not is_recalling():
 		_clear_stop_intent()
 		net.send_recall()
@@ -836,6 +846,8 @@ func start_recall() -> void:
 ## T then a click (5v5): base teleport to the destination nearest `p`. The
 ## server checks it and answers with a notice if it didn't start.
 func order_base_teleport(p: Vector3) -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_base_teleport(p)
@@ -844,6 +856,8 @@ func order_base_teleport(p: Vector3) -> void:
 ## G (5v5): recapture a ruin or pick up the salvage. The server checks range
 ## and gold and answers with a notice if it didn't work.
 func order_interact() -> void:
+	if pad_locked():
+		return
 	if alive:
 		_clear_stop_intent()
 		net.send_interact()

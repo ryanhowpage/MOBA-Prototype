@@ -11,6 +11,8 @@ var damage_type := Unit.DMG_KINETIC
 ## The attack was a critical hit (rolled when it was fired; damage already
 ## includes the multiplier).
 var crit := false
+## Landing passive captured when this attack was released.
+var pad_slow: PassiveData
 ## A second round deals damage without repeating attack callbacks.
 var follow_up := false
 var speed := 20.0
@@ -207,6 +209,8 @@ func _process(delta: float) -> void:
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			src._on_attack_landed(target, dealt)
+			if pad_slow != null:
+				target.apply_slow(pad_slow.slow_pct, pad_slow.launch_slow_duration)
 			if strafe_gun != "":
 				StrafeKit.landed(src, target, strafe_gun, strafe_true_shot)
 			if not echoes.is_empty():
