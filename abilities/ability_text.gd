@@ -695,8 +695,6 @@ static func _launchpad_text(a: AbilityData, rank: int, learned: AbilityData) -> 
 	return text
 
 
-## Geyser's abilities, written from their numbers (kit_text stays the short
-## card line). Knock-up limits live on Thin Crust (see passive_text).
 static func _sapper_text(a: AbilityData, rank: int) -> String:
 	var damage := "%s (+%s%% bonus KIN) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_ad_ratio * 100)]
 	match a.kind:
@@ -708,6 +706,7 @@ static func _sapper_text(a: AbilityData, rank: int) -> String:
 			return "Reduce damage from the front %s degrees by %s%% for %s s. On recast or expiry, deal %s in a %s m cone and knock enemies back %s m." % [_n(a.sapper_guard_arc), _n(a.sapper_guard_cut*100), _n(a.duration), damage, _n(a.radius), _n(a.sapper_push)]
 		"controlled_demolition":
 			return "Plant a %s s fuse. Each hit cuts %s s. Deal %s plus %s%% of a Voyager's max health, or %s kinetic damage to a structure. Splash %s%% of the base hit within %s m. Finishing a tower, gate or core requires an allied minion within %s m." % [_n(a.duration), _n(a.sapper_fuse_step), damage, _n(a.sapper_hp_share*100), _ranked(a,"sapper_structure_damage","sapper_structure_per_rank",rank), _n(a.splash_share*100), _n(a.radius), _n(a.sapper_minion_range)]
+	return a.kit_text
 
 
 static func _gemini_text(a: AbilityData, rank: int, learned: AbilityData) -> String:
@@ -726,6 +725,7 @@ static func _gemini_text(a: AbilityData, rank: int, learned: AbilityData) -> Str
 			return a.kit_text + " Within %s s, gain +%s%% damage on %d attack(s). Near hits enemies within %s m and restores %s%% missing health. Far slows by %s%% for %s s." % [_n(v.duration), bonus, v.max_hits, _n(v.radius), _n(v.gemini_heal_missing * 100), _n(v.slow_pct * 100), _n(v.slow_duration)]
 		"undock":
 			return a.kit_text + " The half lasts %s s, has %s%% of your health and fires every %s s within %s m for %s kinetic damage (+%s%% KIN)." % [_n(v.duration), _n(v.gemini_twin_health * 100), _n(v.gemini_twin_interval), _n(v.radius), _ranked(a, "damage", "damage_per_rank", rank), _n(v.ad_ratio * 100)]
+	return a.kit_text
 
 
 static func _flyby_text(a: AbilityData, rank: int) -> String:
@@ -748,6 +748,8 @@ static func _flyby_text(a: AbilityData, rank: int) -> String:
 	return a.kit_text
 
 
+## Geyser's abilities, written from their numbers (kit_text stays the short
+## card line). Knock-up limits live on Thin Crust (see passive_text).
 static func _geyser_text(a: AbilityData, rank: int) -> String:
 	var dmg := "%s (+%s%% bonus health) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 	match a.kind:

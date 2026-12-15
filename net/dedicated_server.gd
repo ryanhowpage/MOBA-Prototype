@@ -282,7 +282,8 @@ signal disconnected
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 121: Stowaway/Torque/Klaxon state and effect events.
-const PROTOCOL_VERSION := 121
+## 122: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
+const PROTOCOL_VERSION := 122
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
