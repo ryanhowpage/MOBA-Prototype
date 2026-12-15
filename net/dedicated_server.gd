@@ -283,6 +283,7 @@ signal disconnected
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 121: Stowaway/Torque/Klaxon state and effect events.
 ## 122: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
+## 123: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects (Voyager Test).
 const PROTOCOL_VERSION := 123
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
