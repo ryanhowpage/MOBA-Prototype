@@ -1,0 +1,88 @@
+extends Node
+## Smoke test: the slow-frame log (core/frame_log.gd). Feeds it frames,
+## then reads the file back: one SLOW line per frame over 50 ms with its
+## phase and recent casts, a SUMMARY line with the right FPS math, the
+## setting's default (off in main, on in DEV) and the per-frame cost.
+##   godot --headless --path . res://tests/frame_log_smoke.tscn
+
+const SCRATCH := "user://frame_log_smoke"
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_check(not FrameLog.active, "headless: the log does not start by itself")
+	FrameLog.settings_path = SCRATCH + "/frame_log.cfg"
+	DirAccess.make_dir_recursive_absolute(SCRATCH)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(FrameLog.settings_path))
+	_check(FrameLog.wanted() == BuildChannel.is_dev(), "with no saved choice it follows the channel (on in DEV, off in main)")
+
+	FrameLog.start(SCRATCH)
+	_check(FrameLog.active, "start() turns it on")
+	var t := Time.get_ticks_usec()
+	for i in 200:
+		t += 8000
+		FrameLog.record_frame(8000, t)
+	# Recent events are stamped with the real clock: line the fake one up.
+	Game.emit_fx("cast", null, Vector3.ZERO, {"key": "Q"})
+	FrameLog.note("effect shot")
+	t = Time.get_ticks_usec() + 120000
+	FrameLog.record_frame(120000, t)
+	t += 30000
+	FrameLog.record_frame(30000, t)
+	# Per-frame cost on a normal (fast) frame.
+	var t0 := Time.get_ticks_usec()
+	for i in 20000:
+		t += 8000
+		FrameLog.record_frame(8000, t)
+	var per := float(Time.get_ticks_usec() - t0) / 20000.0
+	print("record_frame: %.2f us per normal frame" % per)
+	_check(per < 50.0, "a normal frame costs microseconds (%.2f us)" % per)
+	var path := FrameLog.file_path
+	FrameLog.stop()
+	_check(not FrameLog.active, "stop() turns it off")
+
+	var text := FileAccess.get_file_as_string(path)
+	var slow := []
+	var summaries := []
+	for line in text.split("\n"):
+		if "  SLOW " in line:
+			slow.append(line)
+		elif "  SUMMARY " in line:
+			summaries.append(line)
+	_check(text.begins_with("# Ryan's Relay frame log."), "file starts with the header")
+	_check(slow.size() == 1, "exactly one SLOW line (got %d)" % slow.size())
+	if slow.size() == 1:
+		_check("SLOW 120.0 ms" in slow[0], "SLOW line has the frame length")
+		_check("phase=" in slow[0] and "pipeline_compiles=" in slow[0] and "nodes=" in slow[0], "SLOW line has phase, compiles and counts")
+		_check("cast" in slow[0] and "effect shot" in slow[0], "SLOW line lists the recent cast and effect")
+	_check(summaries.size() >= 1, "a SUMMARY line is written (minute or on stop)")
+
+	var frames := PackedFloat32Array()
+	for i in 99:
+		frames.append(10.0)
+	frames.append(100.0)
+	var line := FrameLog.summary_line({"frames": frames, "phases": {"match": 1090.0}, "seconds": 1.09})
+	print(line)
+	_check("frames=100" in line, "summary counts frames")
+	_check("avg_fps=91.7" in line, "summary average FPS (100 frames in 1.09 s)")
+	_check("1%_low_fps=10.0" in line, "summary 1% low = slowest 1% (one 100 ms frame)")
+	_check("worst=100.0 ms" in line and "over_50ms=1" in line and "over_33ms=1" in line, "summary worst frame and counts")
+	_check("match 1s" in line, "summary time per phase")
+
+	FrameLog.set_enabled(true)
+	_check(FrameLog.active and FrameLog.wanted(), "the setting turns it on and is saved")
+	FrameLog.set_enabled(false)
+	_check(not FrameLog.active and not FrameLog.wanted(), "the setting turns it off and is saved")
+
+	for f in DirAccess.get_files_at(SCRATCH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH + "/" + f))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+	print("ALL PASSED: 0 failure(s)" if _failures == 0 else "%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
