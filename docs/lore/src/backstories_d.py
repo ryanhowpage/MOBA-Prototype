@@ -138,4 +138,5 @@ BACK = {
 	ties="Drifter settlers",
 	story=["Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.", "He doesn't speak. He just walks where the ground is thin, and the ground does the talking."],
 ),
+"sapper": dict(base="Drifter salvage yards", ties="Drifter salvage crews", story=['Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home.', "He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back."]),
 }

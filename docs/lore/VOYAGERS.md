@@ -1086,3 +1086,11 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 
 **Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).
+
+## Sapper, The Demolitionist
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Drifter | Drifter salvage yards | None yet |
+
+Sapper took apart dead stations for the Drifter salvage crews: cut the hull, set the charges, pull the plunger, haul the scrap home. He was the one who walked back in to check the charges that didn't go off, and he never lost a crewmate to a late blast. He still walks in first. These days the stations shoot back.

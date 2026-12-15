@@ -45,6 +45,8 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.kind in ["shaped_charge", "blast_jump", "blast_mat", "controlled_demolition"]:
+			return _sapper_text(a, rank)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			return a.kit_text + " Deals %s kinetic damage (+%s%% bonus health)." % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 		if not short and a.kind == "buffer":
@@ -657,6 +659,20 @@ static func passive_damage_line(p) -> String:
 
 ## Geyser's abilities, written from their numbers (kit_text stays the short
 ## card line). Knock-up limits live on Thin Crust (see passive_text).
+static func _sapper_text(a: AbilityData, rank: int) -> String:
+	var damage := "%s (+%s%% bonus KIN) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_ad_ratio * 100)]
+	match a.kind:
+		"shaped_charge":
+			return "Every %d hits stick a charge for %s s, dealing %s (+%s%% bonus KIN) damage, %s%% against structures. Plant a charge %s m ahead. After %s s or on recast, blast a %s m cone for %s and slow enemies by %s%% for %s s." % [a.sapper_count, _n(a.sapper_sticky_time), _ranked(a,"sapper_sticky_damage","sapper_sticky_per_rank",rank), _n(100*a.sapper_sticky_ratio), _n(100*a.sapper_structure_mult), _n(a.cast_range), _n(a.duration), _n(a.radius), damage, _n(a.slow_pct*100), _n(a.slow_duration)]
+		"blast_jump":
+			return "Leap up to %s m. On landing, deal %s within %s m and slow enemies by %s%% for %s s." % [_n(a.cast_range), damage, _n(a.radius), _n(100*a.slow_pct), _n(a.slow_duration)]
+		"blast_mat":
+			return "Reduce damage from the front %s degrees by %s%% for %s s. On recast or expiry, deal %s in a %s m cone and knock enemies back %s m." % [_n(a.sapper_guard_arc), _n(a.sapper_guard_cut*100), _n(a.duration), damage, _n(a.radius), _n(a.sapper_push)]
+		"controlled_demolition":
+			return "Plant a %s s fuse. Each hit cuts %s s. Deal %s plus %s%% of a Voyager's max health, or %s kinetic damage to a structure. Splash %s%% of the base hit within %s m. Finishing a tower, gate or core requires an allied minion within %s m." % [_n(a.duration), _n(a.sapper_fuse_step), damage, _n(a.sapper_hp_share*100), _ranked(a,"sapper_structure_damage","sapper_structure_per_rank",rank), _n(a.splash_share*100), _n(a.radius), _n(a.sapper_minion_range)]
+	return a.kit_text
+
+
 static func _geyser_text(a: AbilityData, rank: int) -> String:
 	var dmg := "%s (+%s%% bonus health) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 	match a.kind:
@@ -698,6 +714,8 @@ static func _and_list(parts: PackedStringArray) -> String:
 static func passive_text(p, champ = null) -> String:
 	if p == null:
 		return ""
+	if p.get("effect") == "breaching_hammer":
+		return "After casting, your next attack within %s s deals %s (+%s per level, +%s%% bonus KIN) bonus kinetic damage. Heal for %s%% of that damage against Voyagers. Against structures the bonus deals %s%% damage." % [_n(p.duration), _n(p.amount), _n(p.amount_per_level), _n(100*p.sapper_kin_ratio), _n(100*p.heal_share), _n(100*p.sapper_structure_mult)]
 	if p.get("effect") == "thin_crust":
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]

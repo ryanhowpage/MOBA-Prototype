@@ -937,6 +937,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		shield -= absorbed
 		dmg -= absorbed / mult
 		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
+	if pending_source is AbilityData and pending_source.kind == "controlled_demolition" and (self is Tower or self is LaneGate or self is CoreStructure) and src is Champion and not SapperKit.minion_near(src, self):
+		dmg = minf(dmg, maxf(0, hp - 1.0))
 	# Report the shield points actually removed and the non-overkill health damage.
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))
