@@ -60,7 +60,7 @@ static func go_to_menu(tree: SceneTree) -> bool:
 	var menu := menu_scene()
 	if menu == null:
 		return false
-	tree.change_scene_to_packed.call_deferred(menu)
+	MatchLoading.leave_match(tree, menu)
 	return true
 
 
