@@ -75,6 +75,8 @@ func _ready() -> void:
 	test_invalid_targets()
 	test_interruption()
 	test_kick_packet()
+	test_orbit_tick_rates()
+	test_talent_tooltips()
 	print("Flyby smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -296,3 +298,42 @@ func test_kick_packet() -> void:
 	check(count == 3, "all three kick effects reached the server")
 	Game.fx.disconnect(collect)
 	server.free()
+
+func test_orbit_tick_rates() -> void:
+	for hz in [20, 60]:
+		reset()
+		foes[1].position = Vector3.LEFT * 20
+		var assists: Array = []
+		var on_fx := func(kind: String, unit, _pos: Vector3, info: Dictionary):
+			if unit == c and kind == "passive" and info.get("effect") == "assist":
+				assists.append(info.target)
+		Game.fx.connect(on_fx)
+		c.cast("R", foes[0].position)
+		for frame in hz:
+			c._simulate(1.0 / hz)
+		Game.fx.disconnect(on_fx)
+		check(assists == [foes[0], foes[0]] and c.flyby.assist_left > 0, "approach and orbit each arm Gravity Assist once at %d Hz" % hz)
+
+func tooltip(key: String) -> String:
+	return AbilityText.describe(c.base_abilities[key], c, c.ranks[key]).replace("\n", " ")
+
+func test_talent_tooltips() -> void:
+	reset()
+	pick(10, 0)
+	pick(15, 0)
+	pick(20, 0)
+	pick(25, 0)
+	check(tooltip("Q").contains("within 6 m"), "Close Shave range in Q tooltip")
+	check(tooltip("W").contains("4.5 s"), "Extended Burn duration in W tooltip")
+	check(tooltip("E").contains("2 charges"), "Double Burn charges in E tooltip")
+	check(tooltip("R").contains("kick them 8 m"), "Hyperbolic distance in R tooltip")
+	pick(10, 1)
+	pick(15, 1)
+	pick(20, 1)
+	pick(25, 1)
+	c.ranks.E = 3
+	c._refresh_ability("E")
+	check(AbilityText.passive_text(c.data.passive, c).contains("35%"), "Updraft speed in passive tooltip")
+	check(tooltip("W").contains("10%"), "Burn Shield mitigation in W tooltip")
+	check(tooltip("E").contains("140 / 170 / [200] / 230"), "Thick Shield applies once to each rank")
+	check(tooltip("R").contains("recast within 3 s"), "Second Orbit window in R tooltip")
