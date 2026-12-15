@@ -50,7 +50,8 @@ const MAT_MIXES := [
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
-var teams := VBoxContainer.new()
+var cards: LoadingCards
+var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
@@ -83,7 +84,6 @@ func _ready() -> void:
 	center.add_child(col)
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
-	teams.add_theme_constant_override("separation", 8)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	tip.add_theme_font_size_override("font_size", 14)
@@ -100,7 +100,7 @@ func _ready() -> void:
 	fill.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
-	for control in [title, teams, stage, bar, tip]:
+	for control in [title, stage, bar, tip]:
 		col.add_child(control)
 	tip.text = TIPS[tip_index]
 
@@ -110,37 +110,76 @@ func _process(delta: float) -> void:
 		elapsed = 0.0
 		tip_index = (tip_index + 1) % TIPS.size()
 		tip.text = TIPS[tip_index]
+		if cards:
+			cards.tip_text = tip.text
+			cards.queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouse or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
 
-func lineups(rows: Array) -> void:
-	for i in rows.size():
-		var row := HBoxContainer.new()
-		teams.add_child(row)
-		var label := Label.new()
-		var team_name := Game.team_name(i) if i < Game.TEAM_NAMES.size() else "Team %d" % (i + 1)
-		label.text = team_name + " Team" if i < Game.TEAM_NAMES.size() and team_name == Game.TEAM_NAMES[i] else team_name
-		label.custom_minimum_size.x = 110
-		label.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(i))
-		row.add_theme_constant_override("separation", 6)
-		row.add_child(label)
-		for voyager in rows[i]:
-			if voyager is ChampionData:
-				var portrait := TextureRect.new()
-				portrait.texture = AbilityIcons.portrait(voyager)
-				portrait.tooltip_text = voyager.display_name
-				portrait.custom_minimum_size = Vector2(44, 44)
-				portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				row.add_child(portrait)
+func lineups(rows: Array, map_id := "") -> void:
+	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
+		return
+	if cards == null:
+		cards = LoadingCards.new()
+		add_child(cards)
+		cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cards.tip_text = tip.text
+		cards.caption = stage.text
+	cards.populate(rows, map_id, connection)
+	cards.refresh_progress(roundi(bar.value))
+
+
+## Early welcomes can precede the scoreboard. Keep draft picks in seat order
+## until the first public roster arrives with names and utility spells.
+func online_lineups(net: DedicatedServer) -> Array:
+	var rows := []
+	var draft_teams: Array = net.draft_state.get("teams", [])
+	if not draft_teams.is_empty():
+		for team in draft_teams:
+			var row := []
+			for seat in team:
+				var path := str(seat.get("pick", ""))
+				row.append(DedicatedServer.load_champion(path) if not path.is_empty() else null)
+			rows.append(row)
+	else:
+		for entry in net.last_roster:
+			var team := int(entry[1])
+			while rows.size() <= team:
+				rows.append([])
+			rows[team].append(DedicatedServer.load_champion(entry[2]))
+	lineups(rows, str(net.lobby.get("map", "")))
+	return rows
+
+
+func bind_online(net: DedicatedServer) -> void:
+	connection = net
+	net.loading_changed.connect(_refresh_network_progress)
+	if net.last_roster.is_empty():
+		net.roster_received.connect(_initial_roster, CONNECT_ONE_SHOT)
+	online_lineups(net)
+
+
+func _initial_roster(_rows: Array) -> void:
+	online_lineups(connection)
+
+
+func _refresh_network_progress() -> void:
+	if cards:
+		cards.refresh_progress(roundi(bar.value))
+
 
 func step(value: float, caption: String) -> bool:
 	if not live():
 		return false
 	bar.value = value
 	stage.text = caption
+	if cards:
+		cards.caption = caption
+		cards.refresh_progress(roundi(value))
+	if connection:
+		connection.send_load_progress(roundi(value))
 	if DisplayServer.get_name() != "headless":
 		var tree := get_tree()
 		await RenderingServer.frame_post_draw

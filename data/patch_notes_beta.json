@@ -7,6 +7,7 @@
 			"New: Sleeper's Spring (Rime and Geyser). A Thin Crust crack erupting inside Rime's Cryo Field deals 25% bonus damage and slows enemies by 15% for 2 s. Cooldown 8 s.",
 			"New: The Thaw (Geyser and Flashpoint). A takedown against the rival grants 40 bonus gold and 20 ability haste for 30 s.",
 			"Bot training: lane self-play now trains bots on both sides of the map.",
+			"New: The match loading screen shows every Voyager, their loadout and each player's progress.",
 			"New Voyager: Geyser, The Ice Moon (Engage, Drifter). Cracks the ground and knocks up groups with delayed steam eruptions: Crackline erupts along a line, Steam Mantle shields him and scalds nearby enemies, Blowhole leaps into a group, and Cryovolcano erupts in three rings. Thin Crust caps how long one target can be knocked up.",
 			"New Voyager: Coupler, The Freight Link (Engage, Halcyon). Chains enemies together so crowd control on one spreads to the others (Slack), then hauls them off: Hitch Chain links nearby enemies, Buffer shields him for each linked enemy in reach, Drawbar pulls linked partners, and Runaway Train drags a chain of Voyagers behind him.",
 			"New Voyager: Hawser, The Mooring Rigger (Fighter, Halcyon). Lands the tip of each cable swing for bonus damage and slings enemies toward her crew: Whipcrack slows at the tip, Snag lets her Yank an enemy in or Reel herself to it, Belay anchors her so she can't be moved, and Hard Over flings nearby Voyagers.",
@@ -27,7 +28,7 @@
 			"Capcom: new level 20 talents Long Beacon (Homing Beacon lasts 2 s longer) and Strong Signal (crates Homing Beacon delivers are 20% stronger) replace Far Scan and Team Uplink.",
 			"Match loading now prepares effects and sounds for the Voyagers in the match before combat.",
 			"Fixed an error logged when Null's Event Void landing effect ended after its effect was already removed.",
-			"Network protocol 120: update the game and the server together."
+			"Network protocol 121: update the game and the server together."
 		]},
 		{"date":"2026-12-14","title":"Lore bonds, shop upgrades and effect shader fix","notes":[
 			"Patches are now numbered with numbers only: LIVE is Patch 0.15, and DEV builds count toward the next one (0.16.1, 0.16.2, ...). The menu, Patch Notes screen and launcher show the number, and LIVE patch notes title each day with its patch.",

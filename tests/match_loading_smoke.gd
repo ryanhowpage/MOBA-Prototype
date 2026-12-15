@@ -126,9 +126,9 @@ func _run() -> void:
 	var overlay := MatchLoading.new()
 	add_child(overlay)
 	overlay.lineups([[pick], [pick]])
-	_check(overlay.teams.get_child_count() == 2, "Both team lineups are shown")
-	var icon := overlay.teams.get_child(0).get_child(1) as TextureRect
-	_check(icon.texture != null and icon.tooltip_text == pick.display_name, "Portrait identifies its Voyager")
+	_check(overlay.cards.seats.size() == 2, "Both team lineups are shown")
+	var seat: LoadingCards.Seat = overlay.cards.seats[0][0]
+	_check(seat.picture.image != null and seat.tooltip_text == pick.display_name, "Portrait identifies its Voyager")
 	var old_tip := overlay.tip.text
 	overlay._process(4.1)
 	_check(overlay.tip.text != old_tip, "Tip rotates during loading")
