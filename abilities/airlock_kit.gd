@@ -46,6 +46,13 @@ static func separated(a: Vector3, b: Vector3) -> bool:
 			return true
 	return false
 
+## A delayed zone resolves from its center even if its owner moved away.
+static func at_origin(point: Vector3, effect: Callable) -> void:
+	var previous = effect_origin
+	effect_origin = point
+	effect.call()
+	effect_origin = previous
+
 static func blocked(src, target) -> bool:
 	if doors.is_empty() or not is_instance_valid(target):
 		return false
