@@ -432,9 +432,9 @@ func consume_armed(champ, ability_name: String, key: String) -> bool:
 	return true
 
 
-func rescue_order(rescuer, hurt, ability_name: String, window_s: float) -> void:
+func rescue_order(rescuer, hurt, ability_name: String, window_s: float, rescue_range := 0.0) -> void:
 	rescuer.set_meta("bond_rescue", {"target": weakref(hurt), "ability": ability_key(rescuer, ability_name),
-			"until": Game.match_time + window_s})
+			"until": Game.match_time + window_s, "range": rescue_range})
 
 
 func try_rescue(champ) -> bool:
@@ -446,10 +446,14 @@ func try_rescue(champ) -> bool:
 		champ.remove_meta("bond_rescue")
 		return false
 	var ability: AbilityData = champ.abilities.get(order.ability)
-	if ability == null or (ability.cast_range > 0.0 and Game.flat_dist(champ.global_position, hurt.global_position) > ability.cast_range):
+	if ability == null:
+		return false
+	var reach: float = order.range if order.get("range", 0.0) > 0.0 else ability.cast_range
+	if reach > 0.0 and Game.flat_dist(champ.global_position, hurt.global_position) > reach:
 		return false
 	if champ.can_cast(order.ability) and champ.cast(order.ability, hurt.global_position):
-		champ.remove_meta("bond_rescue")
+		if champ.has_meta("bond_rescue"):
+			champ.remove_meta("bond_rescue")
 		return true
 	return false
 

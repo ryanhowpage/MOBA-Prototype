@@ -1,0 +1,189 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Spanner Swing"
+kind = "spanner_swing"
+damage = 70
+damage_per_rank = 35
+bonus_ad_ratio = 0.8
+damage_type = "kinetic"
+cooldown = 8
+cooldown_per_rank = -0.5
+mana_cost = 40
+cast_range = 3
+cone_angle = 150
+slow_pct = 0.3
+slow_duration = 1.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Clutch"
+kind = "clutch"
+damage = 0
+cooldown = 18
+cooldown_per_rank = -1
+mana_cost = 50
+duration = 2
+damage_cut_pct = 0.2
+move_speed_pct = 0.2
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Lug Wrench"
+kind = "lug_wrench"
+damage = 60
+damage_per_rank = 30
+bonus_ad_ratio = 0.6
+damage_type = "kinetic"
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 45
+cast_range = 2
+duration = 0.5
+stun_duration = 0.5
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Redline"
+kind = "redline"
+damage = 40
+damage_per_rank = 20
+bonus_ad_ratio = 0.3
+damage_type = "kinetic"
+cooldown = 100
+cooldown_per_rank = -10
+mana_cost = 100
+duration = 7
+attack_speed_pct = 0.15
+radius = 2
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Flywheel"
+description = "Stores 20% of health lost to enemy Voyagers and towers as spin, up to 8% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5% per second after 4 seconds out of combat."
+trigger = "always"
+effect = "flywheel"
+amount = 0.2
+cap_hp_ratio = 0.08
+out_of_combat = 4
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Spanner"
+description = "Spanner Swing reaches 3.5 m."
+ability_mods = {"Q": {"cast_range": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Overspin"
+description = "Flywheel holds up to 10% of max health."
+passive_mods = {"cap_hp_ratio": 0.02}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Locked Clutch"
+description = "Clutch lasts 2.75 seconds."
+ability_mods = {"W": {"duration": 0.75}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Hard Shift"
+description = "Clutch has a 3-second shorter cooldown."
+ability_mods = {"W": {"cooldown": -3}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Long Wrench"
+description = "Lug Wrench reaches 2.5 m."
+ability_mods = {"E": {"cast_range": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Torque Wrench"
+description = "Lug Wrench stuns for 0.75 seconds."
+ability_mods = {"E": {"stun_duration": 0.25}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Red Zone"
+description = "Redline lasts 2 seconds longer."
+ability_mods = {"R": {"duration": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Blowout"
+description = "When Redline ends, remaining spin damages enemies within 3 m."
+ability_mods = {"R": {"blowout_radius": 3}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.47843, 0.29020, 0.07059, 1)
+display_name = "Torque"
+title = "The Drill Rig"
+champion_class = "Fighter"
+secondary_class = "Tank"
+faction = "Kestrel"
+color_mark = "stripes"
+lore = "Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core."
+backstory = "Torque ran the deepest drill on a Kestrel mining rig until the rig's core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came. He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him."
+description = "Store incoming hits in Flywheel, walk through crowd control with Clutch, and pull a target behind you with Lug Wrench. Redline releases stored spin with every basic attack."
+max_hp = 660
+hp_per_level = 105
+hp_regen = 1.8
+max_mana = 320
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 64
+ad_per_level = 3.5
+attack_speed = 0.65
+attack_range = 1.6
+projectile_speed = 0
+armor = 30
+armor_per_level = 4.4
+energy_resist = 32
+energy_resist_per_level = 1.5
+move_speed = 3.7
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

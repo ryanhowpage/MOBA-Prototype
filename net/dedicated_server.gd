@@ -263,6 +263,12 @@ signal disconnected
 ## 106: tournament first pick and side swaps in the lobby state and rules.
 ## 107 includes build and gameplay data fingerprints on player and spectator join.
 ## 108 adds the First Selection phase ("selection") and rpc_first_selection.
+## 109: Stowaway: Stow's and Breakout's recast windows, the Free Ride crit and
+##     the Breakout mark in private state; "stowed" and "stow_carrying"
+##     (FLAGS2 bits 6 and 7).
+## 110: Torque and Klaxon: Flywheel spin and Red Alert's windup in private
+##     state; "clutch", "redline", "red_light" and "drawn_fire" (FLAGS2 bits
+##     10, 21, 8 and 9).
 ## 111 changes Team Ordnance activation and replicated state.
 ## 113: "npc_move" / "npc_impact" events (the Leviathan's Wing Gust, Abyssal
 ##      Dive and Enrage, and the Salvage Haulers' telegraphed slam); an enraged
@@ -274,7 +280,11 @@ signal disconnected
 ## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 124
+## 121: match loading screen progress (DEV).
+## 124: Homing Beacon crate follow fields (DEV).
+## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
+## 125: Stowaway/Torque/Klaxon state and effect events.
+const PROTOCOL_VERSION := 125
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -2815,9 +2825,21 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		state["paint_rc"] = c._recast_until.get("Q", 0.0)
 		state["paint_left"] = c.payload_paint_left
 		state["watch_end"] = c.timed_stats.get("overwatch", {}).get("until", 0.0)
+	if TorqueKit.owns(c):
+		state["spin"] = roundi(c.spin)
+	if KlaxonKit.owns(c):
+		state["alert_time"] = c.alert_time
 	if DrogueKit.owns(c):
 		state["orbit_ready"] = DrogueKit.orbit_ready(c)
 		state["blackout"] = c.drogue_blackout and Game.match_time <= c.drogue_blackout_until
+	if StowawayKit.owns(c):
+		# Stow's recast window (hop or leave), the Free Ride crit, and
+		# Breakout's mark (shown to her alone online) and its recast window.
+		state["stow_rc"] = c._recast_until.get("W", 0.0)
+		state["stow_crit"] = c.stow_crit_until
+		var mt = StowawayKit.mark_target(c)
+		state["bo_t"] = _id_of(mt) if mt != null else -1
+		state["bo_rc"] = c._recast_until.get("R", 0.0) if mt != null and c.stow_bursts_left > 0 else 0.0
 	if not c.data.brood_variants.is_empty():
 		state["druid_brood"] = c.druid_brood
 		state["druid_q_cooldowns"] = c.druid_q_cooldowns.duplicate()
@@ -2825,6 +2847,14 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 
 
 ## Expiry times change only on a cast or expiry, so private deltas stay small.
+static func _torque_spins() -> Dictionary:
+	var spins := {}
+	for u in Game.units:
+		if u is Champion and TorqueKit.owns(u) and u.has_meta("net_id"):
+			spins[u.get_meta("net_id")] = roundi(u.spin)
+	return spins
+
+
 static func _jammer_states(viewer: int) -> Array:
 	var rows := []
 	for j in Game.jammers:
@@ -4103,7 +4133,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
