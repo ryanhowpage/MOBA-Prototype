@@ -72,6 +72,8 @@ func _run() -> void:
 				at = i
 		_check(at >= 0, "the dropdown offers %s" % label)
 		dropdown.index_pressed.emit(at)
+		var loading := menu.get_meta("scene_loading") as MatchLoading
+		_check(is_instance_valid(loading) and loading.title.text == "Voyager Select", "%s loads with a Title Case caption" % label)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)
 		_check(opened, "%s opens Voyager select" % label)
 		if not opened:

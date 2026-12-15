@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/drydock.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/truss.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "yard_and_builder"
+display_name = "Yard and Builder"
+description = "The yard and the builder. Truss's turrets stand inside Drydock's Dry Dock ring. They repair over time and take less damage."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Kestrel"
+params = {"repair_pct_max_health_per_s": 5.0, "damage_taken_pct": -20.0}

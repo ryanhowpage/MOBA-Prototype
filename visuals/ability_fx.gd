@@ -68,7 +68,7 @@ const MOTIFS := {
 	"survey": {"tex": "cross", "tex2": "dot", "g": Vector3(0, 0.2, 0), "size": 0.18, "life": 0.9, "speed": 0.8, "grow": 1.3},
 	# Capcom: comm-link chevrons rising like a signal.
 	"signal": {"tex": "chevron", "tex2": "dot", "g": Vector3(0, 1.2, 0), "size": 0.16, "life": 0.8, "speed": 1.2},
-	# Rover: low rolling dust clouds.
+	# Q.U.I.N.N.: low rolling dust clouds.
 	"dust": {"tex": "smoke", "tex2": "dot", "dark2": true, "g": Vector3(0, -1.0, 0), "size": 0.34, "life": 1.1, "speed": 1.7, "grow": 1.8, "damping": 1.2},
 	# Accretor: hull fragments pulled inward.
 	"accrete": {"tex": "shard", "tex2": "square", "g": Vector3.ZERO, "size": 0.15, "life": 0.8, "speed": 2.4, "spin": true, "radial": -4.0},

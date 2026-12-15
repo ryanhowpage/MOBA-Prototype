@@ -898,6 +898,9 @@ func _open_spire() -> void:
 		if not _spells_custom:
 			spell_ids = Spells.default_ids(chosen.champion_class)
 		confirmed.emit(chosen, _team_size))
+	# Keep the hidden toggle on the select screen while the draft replaces
+	# the team panels. Cancel reuses it and completing the draft frees it.
+	_random_box.reparent(self, false)
 	_spire.start()
 
 
@@ -906,9 +909,6 @@ func _display_spire() -> void:
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
-	# The random-bots toggle lives in the Blue Team panel: keep it alive.
-	if _random_box != null and _random_box.get_parent() != null:
-		_random_box.get_parent().remove_child(_random_box)
 	for t in state.teams.size():
 		var column := _board.allies if t == 0 else _board.opponents
 		for old in column.get_children():
@@ -1013,14 +1013,16 @@ func _refresh() -> void:
 		var taken := assigned.has(_champions[i].resource_path)
 		_cards[i].modulate.a = 0.35 if taken else 1.0
 		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
-	# Who plays is in the Bots dropdowns; only the pair synergies get a line.
+	var opponents := red.duplicate()
+	if _three():
+		opponents.append_array(lineups[Game.TEAM_GREEN])
 	var bonds := PackedStringArray()
-	for syn in Synergies.bonds_for(blue):
-		bonds.append("%s (%s + %s)" % [syn.display_name, syn.champion_a.display_name, syn.champion_b.display_name])
-	_lineup.visible = not random_bots and not bonds.is_empty()
 	var names := PackedStringArray()
-	for syn in Synergies.bonds_for(blue):
+	for syn in Synergies.bonds_for(blue, opponents):
 		names.append(syn.display_name)
+		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
+		bonds.append("%s (%s)" % [syn.display_name, members])
+	_lineup.visible = not random_bots and not bonds.is_empty()
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color("FFD54F").to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 

@@ -24,6 +24,7 @@ var running := false
 # world, so timers left over from one episode cannot spawn into the next.
 class LaneWorld extends "res://core/main.gd":
 	var champions: Array[Champion] = []
+	var bots: Array[BotAI] = []
 	const STEP_GROUP := &"rl_lane_simulation_nodes"
 	var next_unit_id := 1
 
@@ -99,8 +100,20 @@ class LaneWorld extends "res://core/main.gd":
 			champions.append(champ)
 			var bot := _new_bot(champ, 0)
 			add_child(bot)
+			bots.append(bot)
 			bot._set_temperament(episode_seed + team)
 		_started = true
+
+	# At terminal the destroyed tower may already be queued for deletion.
+	# Record lane progress (including minion damage), not champion damage credit.
+	func evaluation_stats() -> Array:
+		var rows := []
+		for c in champions:
+			var outer: Tower = Game.lanes[0].structures[1 - c.team][0]
+			rows.append({"cs": c.cs, "gold": c.stats.gold_earned, "xp": Agent.total_xp(c),
+				"kills": c.kills, "deaths": c.deaths,
+				"tower_damage": outer.max_hp - clampf(outer.hp, 0.0, outer.max_hp)})
+		return rows
 
 	func _physics_process(delta: float) -> void:
 		Game._process(delta)
@@ -140,6 +153,10 @@ func _ready() -> void:
 	Game.unit_died.connect(_on_death)
 	process_physics_priority = 100
 	wall_start = Time.get_ticks_usec()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rl-port="):
+			_start_bridge(arg.get_slice("=", 1).to_int())
+			return
 	reset_episode()
 
 
@@ -170,6 +187,9 @@ func _physics_process(delta: float) -> void:
 	world.step_units(delta)
 	if terminal.is_empty() and Game.match_time + 0.000001 >= minutes * 60.0:
 		terminal = "time"
+	if bridge != null:
+		_exchange()
+		return
 	if terminal.is_empty():
 		return
 	var stats := []
@@ -192,3 +212,73 @@ func _exit_tree() -> void:
 		Audio.enabled = previous_audio
 		Engine.max_fps = previous_max_fps
 		Engine.physics_ticks_per_second = previous_physics_rate
+
+
+const Agent := preload("res://core/rl_lane_controller.gd")
+const Bridge := preload("res://addons/godot_rl_agents/sync.gd")
+var bridge: Bridge
+var agents: Array = []
+var ticks := 0
+
+
+func _start_bridge(port: int) -> void:
+	var weights = JSON.parse_string(FileAccess.get_file_as_string(Agent.WEIGHTS))
+	if not weights is Dictionary or port < 1 or port > 65535:
+		get_tree().quit(1)
+		return
+	for team in 2:
+		var agent := Agent.new()
+		agent.weights = weights
+		agents.append(agent)
+		add_child(agent)
+		agent.set_physics_process(false)
+	bridge = Bridge.new()
+	add_child(bridge)
+	if not bridge.start(port, agents):
+		get_tree().quit(1)
+		return
+	_wait_for_action()
+
+
+# Unlike an auto-reset environment, the terminal observation belongs to the
+# finished episode. Python picks the new opponent before the next simulation tick.
+func _wait_for_action() -> void:
+	while true:
+		var message = bridge._get_dict_json_message()
+		if not message is Dictionary or message.get("type") == "close":
+			get_tree().quit()
+			return
+		match message.get("type"):
+			"reset":
+				rng_seed = int(message.seed)
+				reset_episode()
+				Game.vision.rebuild()
+				for i in 2:
+					agents[i].bind_episode(world.bots[i], world.champions[1-i], int(message.rule_team) == i)
+				ticks = 0
+				bridge._send_dict_as_json_message({"type": "reset", "obs": bridge._get_obs_from_agents(),
+					"obs_names": Agent.OBS_NAMES, "actions": Agent.ACTIONS})
+			"action":
+				if world != null and terminal.is_empty() and message.action.size() == 2:
+					bridge._set_agent_actions(message.action)
+					return
+				get_tree().quit(1)
+				return
+			_:
+				get_tree().quit(1)
+				return
+
+
+func _exchange() -> void:
+	ticks += 1
+	if ticks < 6 and terminal.is_empty():
+		return
+	ticks = 0
+	for agent in agents:
+		agent.done = not terminal.is_empty()
+	var info := {"reason": terminal, "seconds": Game.match_time, "seed": rng_seed}
+	if not terminal.is_empty():
+		info["teams"] = world.evaluation_stats()
+	bridge._send_dict_as_json_message({"type": "step", "obs": bridge._get_obs_from_agents(),
+		"reward": bridge._get_reward_from_agents(), "done": bridge._get_done_from_agents(), "info": [info, info]})
+	_wait_for_action()

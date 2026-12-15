@@ -52,12 +52,19 @@ func configure(d: CampData, lead: bool) -> void:
 	brain = MonsterBrains.make(d.model_id)
 
 
-func _build_visual() -> void:
-	# Model per camp (see visuals/npc_models.gd); a camp can override its data's.
+var _camp_model: Node3D
+
+
+func prepare_model() -> void:
 	var id := model_id()
-	var model := NpcModels.jungle(id, _lead and id != "major")
-	model.scale = Vector3.ONE * radius
-	add_child(model)
+	_camp_model = NpcModels.jungle(id, _lead and id != "major")
+	add_child(_camp_model)
+
+
+func _build_visual() -> void:
+	if _camp_model == null:
+		prepare_model()
+	_camp_model.scale = Vector3.ONE * radius
 
 
 ## The model id it uses: its camp's override first, else its data's. Fx and

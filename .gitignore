@@ -20,3 +20,7 @@ __pycache__/
 # Sim progress files (tools/sim_progress.py)
 sim-progress/
 server_admin.cfg
+
+# Local self-play outputs
+.rl-runs/
+/data/bot_lane_policy.json

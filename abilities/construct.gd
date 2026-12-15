@@ -101,6 +101,8 @@ func _process(delta: float) -> void:
 	if not _up and _time >= delay:
 		_go_up()
 	_animate(delta)
+	if kind == "ring" and _up and not visual_only:
+		LoreBondsB.dock_repair(self, delta)
 	if kind == "lock" and _up and not visual_only:
 		_hold_lock(delta)
 		if is_queued_for_deletion():

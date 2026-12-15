@@ -131,7 +131,8 @@ ONLINE: dict[str, list[dict]] = {
 		{"kind": "run", "scene": t("replay_smoke"), "args": ["--replay-dir={tmp}/replays"]},
 	],
 	"replay_share_smoke": [
-		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share"),
+		srv(QUICK_END, "--end-after=20", "--record", "--replay-dir={tmp}/share", "--replay-share",
+			"--decision-log", "--admin-password=ref"),
 		bg(t("client_smoke"), "--stay=25"),
 		wait(r"DedicatedServer: replay saved"),
 		run(t("replay_share_smoke"), "--into={tmp}/got"),
@@ -166,7 +167,6 @@ ONLINE: dict[str, list[dict]] = {
 	"stat_points_online": [srv(t("stat_points_server")), run(t("stat_points_client"))],
 	"shop_dead_online": [srv(t("shop_dead_server")), run(t("shop_dead_client"))],
 	"forge_core_online": [srv(t("forge_core_server")), run(t("forge_core_client"))],
-	"bonds_online": [srv(t("bonds_online_server")), run(t("bonds_online_client"))],
 	"charge_online": [srv(t("charge_online_server"), "--map=prime"), run(t("charge_online_client"))],
 	"charge_shear_online": [srv(t("charge_online_server"), "--map=prime"),
 		run(t("charge_online_client"), "--voyager=shear")],
@@ -186,6 +186,7 @@ ONLINE: dict[str, list[dict]] = {
 	"strafe_online": [srv(t("strafe_online_server"), "--map=prime"), run(t("strafe_online_client"))],
 	"truss_online": [srv(t("truss_online_server"), "--map=prime"), run(t("truss_online_client"))],
 	"vela_online": [srv(t("vela_online_server"), "--map=prime"), run(t("vela_online_client"))],
+	"lore_bonds_online": [run(t("lore_bonds_online"))],
 	"surrender_online": [srv(t("surrender_online_server"), "--team-size=2", "--surrender-after=15"), run(t("surrender_online_client"))],
 }
 
@@ -197,13 +198,15 @@ SERVER_ONLY = {
 }
 
 # Headless checks without the _smoke suffix that exit 1 on failure.
-EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression"]
+EXTRA_OFFLINE = ["snapshot_sight_caps", "core_movement_regression", "lore_bonds_sweep"]
 
 # Tests that need longer than --timeout (seconds per attempt).
 # Any test also gets at least 2.5x its time in test_times.json, so a slow
 # runner doesn't time out the long ones (champion_smoke, bot_roster_smoke...).
 TIMEOUTS: dict[str, float] = {
 	"jungle_bot_smoke": 420,
+	"lore_bonds_online": 420,  # hosts a server and two clients in one process
+	"lore_bonds_sweep": 420,  # all 55 bonds
 	"terrain_smoke": 900,
 	"tournament_online_smoke": 420,
 	"voyager_sfx_smoke": 900,  # casts every ability of every Voyager, offline and online

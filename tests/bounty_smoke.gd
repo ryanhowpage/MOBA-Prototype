@@ -160,7 +160,7 @@ func _run(size: int) -> void:
 	else:
 		var labels: Array = feed[0].get_children().filter(func(n): return n is Label and not n.is_queued_for_deletion())
 		var last: String = labels[-1].text if not labels.is_empty() else ""
-		_check(last.contains("shut down") and last.contains("+%d bounty" % bounty), "kill feed: \"%s\"" % last)
+		_check(last.contains("Shut Down") and last.contains("+%d Bounty" % bounty), "kill feed: \"%s\"" % last)
 
 	print("\n== Scoreboard shows bounties")
 	await _revive(all)

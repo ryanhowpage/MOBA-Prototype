@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/null.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/glass.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "keep_up"
+display_name = "Keep Up"
+description = "The hunter and the only one who can keep up. Null casts Blink. Glass's Slipstream within the window can follow Null to where he landed."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Vael"
+params = {"window_s": 3.0, "max_follow_m": 12.0}

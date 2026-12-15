@@ -6,7 +6,7 @@ Full backstories for every Voyager on `beta/nebula-touched`. They are also in th
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel shipping lanes, now the Relay Prime wreck fields | Debris Field (with Regolith); Scrap Haul (with Salvor); Storm Debris (with Gyre) |
+| Tank | Kestrel | Kestrel shipping lanes, now the Relay Prime wreck fields | Debris Rights (with Kessler) |
 
 **In-game lore:** Kestrel built Accretor to sweep the shipping lanes clean of wreckage. It never learned to stop: every bolt and hull plate that falls near it is pulled into its orbit, and the longer a fight runs, the more of the fight it is wearing.
 
@@ -20,7 +20,7 @@ When the war reached the lanes, nobody came to collect its load, and Accretor ne
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Halcyon | Halcyon's relay works, on the station's outer face | Blast Shield (with Bulkhead); Mirror Pair (with Photon) |
+| Tank | Halcyon | Halcyon's relay works, on the station's outer face | Mirror Wall (with Cordon); Polished Plates (with Photon) |
 
 **In-game lore:** Albedo was plated in salvage from Halcyon's old solar sails and polished until it threw back anything aimed at it. He walks the front of the relay works now, and every bolt fired at the station comes back as light.
 
@@ -34,7 +34,7 @@ Something in the frame woke up during the polishing, and he has called himself A
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Drifter | A Drifter comms rig that roams the corridor | Entangled Image (with Mirage); Link Relay (with Lodestar) |
+| Enchanter | Drifter | A Drifter comms rig that roams the corridor | Paired Minds (with Lumen) |
 
 **In-game lore:** A Drifter comms rig that learned to talk back. Ansible keeps two particles paired across any distance, and whoever she pairs with hears what she hears, sees what she sees, and is never quite alone out in the dark.
 
@@ -48,7 +48,7 @@ She still keeps the two particles paired, but now she chooses who carries the ot
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Home | Arrived through the Prime Gate in Year 43; now walks the corridor between both stations | First Contact (with Beepis); First Footprints (with Summit); First Night (with Bivouac); Home Team (with Goobler); Homeward Escort (with Keel); Mission Control (with Capcom); Rescue and Recovery (with Salvor); Sample Jar (with Zerus) |
+| Warden | Home | Arrived through the Prime Gate in Year 43; now walks the corridor between both stations | Fetch! (with Q.U.I.N.N.); Reined In (with Summit); Trust Your Gut (with Capcom); Wayfinder Crew (squad: The Star Command) |
 
 **In-game lore:** The first person to come through the relay from the Home side, and the one telling this story. His field log says one thing on every page: home is waiting. He catalogs nebula samples for the trip back and fights only to keep people alive long enough to make it. Nobody has told him the relay can carry only one station's people.
 
@@ -62,7 +62,7 @@ Astronaut belongs to neither station. He catalogs nebula samples for the trip ba
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Drifter | The open corridor between the stations, on foot | Cargo Hold (with Stowaway); Deep Cold Storage (with Rime); Tow and Haul (with Salvor) |
+| Tank | Drifter | The open corridor between the stations, on foot | Hook and Haul (with Salvor) |
 
 **In-game lore:** Hauls freight between the stations on foot when the shuttles won't fly. Ballast has never dropped a crate, or a grudge.
 
@@ -76,7 +76,7 @@ Ballast has also never forgotten anyone who shot at their cargo. Both stations p
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Drifter | The relay corridor, solo, out of a courier ship with a three-note beacon | Drone Mail (with Kite); First Contact (with Astronaut); Junk Mail (with Goobler); Skimmer Run (with Zerus); Tailwind (with Lumen) |
+| Marksman | Drifter | The relay corridor, solo, out of a courier ship with a three-note beacon | Salvage Rights (with Goobler); The Record (against Redshift) |
 
 **In-game lore:** Runs the relay corridor solo, carrying parts and messages for whichever station pays. Every station dockhand knows Beepis by the three-note beep the courier's ship sends on approach, and by the railgun that follows it if anyone shoots first. Beepis never opens a package, not even the one Capcom paid for in Year 43.
 
@@ -92,7 +92,7 @@ The railgun is a buoy capacitor pulled out of a dead relay and bolted to a couri
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Kestrel | The hydroponic ring on Kestrel | Field Repairs (with Rivet); Oasis Garden (with Mirage); Photosynthesis (with Corona); Root and Rock (with Monolith) |
+| Enchanter | Kestrel | The hydroponic ring on Kestrel | One Garden (with The Drone Druid); Shade and Green (with Mirage) |
 
 **In-game lore:** Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else.
 
@@ -106,7 +106,7 @@ When the war reached the farm decks, Bloom stopped arguing with the people tramp
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel's boarding crews | Boarding Party (with Torque); Demolition Crew (with Regolith); Polarity Charge (with Coil) |
+| Engage | Kestrel | Kestrel's boarding crews | Crack and Go (with Regolith); Hauled Out (with Salvor) |
 
 **In-game lore:** Kestrel's boarding crews used to cut into derelicts for parts. Breach was the one who went through the hole first, and still does.
 
@@ -120,7 +120,7 @@ The war turned the job inside out. Now the doors Breach goes through belong to p
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's door-frame corps | Blast Shield (with Albedo); Convoy (with Keel); Double Door (with Cordon) |
+| Warden | Halcyon | Halcyon's door-frame corps | Seal the Seam (with Regolith) |
 
 **In-game lore:** A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to.
 
@@ -134,7 +134,7 @@ Oda refused to evacuate then, and refuses to step back now. The frame stands at 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | Halcyon's signal room | Duet (with Chorus); Measured Tempo (with Equinox) |
+| Enchanter | Halcyon | Halcyon's signal room | Marching Beat (with Cordon) |
 
 **In-game lore:** Halcyon's signal-keeper tunes every hailing channel on the station by hand. When she broadcasts, a crew stops talking over each other and starts moving like one ship, and the rest of the station quietly turns its own receivers up.
 
@@ -148,7 +148,7 @@ She thinks of a crew as a chord: separate notes that sound right only when they 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Base Camp (with Bivouac); Beacon (with Summit); Ground Support (with Rover); Mission Control (with Astronaut); On The Count (with Epoch); Station Link (with Lagrange) |
+| Enchanter | Home | Home's mission control, then the field; crossed through the Prime Gate after Astronaut | Remote Drive (with Q.U.I.N.N.); Trust Your Gut (with Astronaut); Wayfinder Crew (squad: The Star Command) |
 
 **In-game lore:** The voice in every Voyager's ear. Capcom ran the supply desk at Home's mission control for twelve years, then followed Astronaut through the gate, deciding the shortest route to the front was to stand on it, tablet in hand, calling drops down from orbit by name.
 
@@ -156,13 +156,13 @@ Capcom ran the supply desk at Home's mission control for twelve years, talking p
 
 Capcom is the only person on the field who has read Home's full report on the Prime Gate. It says one crossing, one station's people. Capcom has not told Astronaut, has not told either station's council, and has not decided what to do. In the meantime Capcom does what mission control does: keeps everyone supplied, and keeps talking.
 
-**Ties:** The voice in Astronaut's ear; talks Rover through the field; knows the gate's limit.
+**Ties:** The voice in Astronaut's ear; talks Q.U.I.N.N. through the field; knows the gate's limit.
 
 ## Chorus, Comms-array AI
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | Halcyon's comms array, now walking | Duet (with Cadence); Harmonic Repair (with Lumen); Signal Boost (with Vesper) |
+| Enchanter | Halcyon | Halcyon's comms array, now walking | Forgiven Again (with Ion); Hum Along (with Lumen) |
 
 **In-game lore:** Halcyon's communications intelligence, now running on a walking antenna. Chorus speaks on every frequency at once and hums when it heals.
 
@@ -176,7 +176,7 @@ Chorus holds the comms officer's post on Halcyon's roster, the first AI to do so
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The courier routes along the corridor, at speed | Courier Run (with Redshift); Sun-Grazer (with Perihelion) |
+| Assassin | Drifter | The courier routes along the corridor, at speed | Always Racing (with Drogue); Matched Heat (with Perihelion) |
 
 **In-game lore:** A Drifter courier who took her last descent too steep and never cooled down. She moves in short, white-hot streaks now, and everywhere she has been stays on fire for a while. Fast, bright and fragile, she would rather burn out than slow down.
 
@@ -192,7 +192,7 @@ Charged Fist (E) dashes up to 4 m toward the cursor, then empowers his next atta
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Drifter | Relay buoy docking clamps, then the Scrap Belts | Junkyard Crew (with Salvor); Polarity Charge (with Breach) |
+| Fighter | Drifter | Relay buoy docking clamps, then the Scrap Belts | Immovable (with Ferrite) |
 
 **In-game lore:** Wears a salvaged containment coil wrapped around both arms. Every punch winds the coil tighter, until the charge has nowhere to go but into whoever is standing close.
 
@@ -206,7 +206,7 @@ Every punch winds the coil tighter, until the charge has nowhere to go but into 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Drifter | The long Drifter haul routes between the Icebelt and the outposts | Frozen Wake (with Oort); Tail Chasers (with Goobler) |
+| Engage | Drifter | The long Drifter haul routes between the Icebelt and the outposts | Apprentice's Tail (with Oort); Through the Storm (with Gyre) |
 
 **In-game lore:** A Drifter ice-hauler who rode a comet's tail through the nebula on a bet and came out the other side made of it. Comet still runs the long routes between outposts, and leaves a frozen wake wherever he goes.
 
@@ -220,7 +220,7 @@ He still runs the long routes between outposts, faster than anyone with a tow li
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon station security | Double Door (with Bulkhead); Safe Corridor (with Meridian); Sanctuary (with Lumen) |
+| Warden | Halcyon | Halcyon station security | Marching Beat (with Cadence); Mirror Wall (with Albedo) |
 
 **In-game lore:** Swore to protect Halcyon's colonists before the station was stranded. When Cordon seals off a corridor, nothing gets through, and lately Cordon has started asking why Kestrel's children don't count as colonists too.
 
@@ -234,7 +234,7 @@ The war has made the oath complicated. When the gate opens and can carry only on
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Kestrel | Kestrel's star-watch | Photosynthesis (with Bloom); Stellar Core (with Quasar); Twin Suns (with Flashpoint) |
+| Mage | Kestrel | Kestrel's star-watch | Sun and Eclipse (with Umbra) |
 
 **In-game lore:** Was studying the dead star at the nebula's heart when the station went dark. Corona caught one of its last flares in a magnetic bottle and has been letting it out a little at a time.
 
@@ -248,7 +248,7 @@ She lets it out a little at a time: a sunspot on the deck, a hammer of light fro
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Kestrel | Kestrel's recon squadron | Pull and Peck (with Magnetar); Scatter and Blur (with Redshift) |
+| Assassin | Kestrel | Kestrel's recon squadron | One Sky (with Kite) |
 
 **In-game lore:** A Kestrel recon pilot who wired herself into a swarm of scout drones, and can now break apart into them. Her squadron never found the body. She prefers it that way.
 
@@ -262,7 +262,7 @@ Now she can break apart into the flock and reform wherever she likes. Kestrel's 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Kestrel | Kestrel's foundry | Foundry Yard (with Drydock); Shard Forge (with Vigil) |
+| Warden | Kestrel | Kestrel's foundry | Forge and Reactor (with Flashpoint); Violet Glass (against Spall) |
 
 **In-game lore:** Walked into a nebula pocket to drag out a lost crew and came back an hour later, alone and unharmed, with a ring of violet glass orbiting her. Things that move fast near her stall, like metal cooling.
 
@@ -276,7 +276,7 @@ Things that move fast near her stall, like metal cooling. The foundry crews say 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | Wind Catchers (with Vela); Supply Drop (with Truss) |
+| Assassin | Drifter | A salvaged drop pod, docked wherever the Drifters pay in parts | Always Racing (with Cinder) |
 
 **In-game lore:** Drogue rides a salvaged drop pod that should have burned up years ago. He goes up, comes down on one target, and walks away before the ring fades.
 
@@ -290,7 +290,7 @@ He keeps one launch code he never uses: the pod knows a way home he hasn't found
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter / Mage | Drifter | Drifter grove-barges | None yet |
+| Enchanter / Mage | Drifter | Drifter grove-barges | Hidden Swarm (with Mirage); One Garden (with Bloom) |
 
 **In-game lore:** A gardener-monk from the Drifter grove-barges tends the war's minion drones.
 
@@ -302,21 +302,21 @@ Soldiers call him the Drone Druid. He calls the minions his garden, and he does 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Dry Dock Repairs (with Rover); Foundry Yard (with Crucible); Patch Kit (with Bivouac) |
+| Tank | Kestrel | Kestrel's old shipyard, now wherever damaged ships limp in | Yard and Builder (with Truss) |
 
 **In-game lore:** A Kestrel repair rig that walked off its berth when the shipyard fell silent. It still patches anything that limps in, and it has never once asked who sent them.
 
 Drydock was the repair rig of Kestrel's shipyard: a gantry, a tow clamp and a rivet gun, bolted to the berth for thirty years. When the war emptied the yard, the shipyard fell silent, and one day Drydock pulled its feet out of the deck and walked off its berth to find the ships instead.
 
-It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Rover, a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.
+It still patches anything that limps in, and it has never once asked who sent them. Halcyon crews have woken up in Drydock's scaffold with their hulls fixed and no bill. Q.U.I.N.N., a long way from Home and short on spare parts, has been patched by it more times than anyone, and Crucible keeps the foundry running so Drydock always has rivets.
 
-**Ties:** Keeps Rover rolling; works the yard beside Crucible.
+**Ties:** Keeps Q.U.I.N.N. rolling; works the yard beside Crucible.
 
 ## Equinox, Balance-sworn duelist
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Halcyon | Halcyon, by appointment of the Long Calendar | Even Duel (with Vigil); Measured Tempo (with Cadence) |
+| Fighter | Halcyon | Halcyon, by appointment of the Long Calendar | Even Light (with Solstice) |
 
 **In-game lore:** Halcyon keeps one duelist for the days when night and day are the same length, sworn to settle every quarrel evenly. Equinox carries one blade lit and one dark, and has never once fought an opponent who was losing.
 
@@ -330,7 +330,7 @@ Equinox carries one blade lit and one dark, and has never once fought an opponen
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | An iron seam deep in Anvil, now Kestrel's fleet | Iron Weather (with Gyre); Ore Seam (with Spall) |
+| Engage | Kestrel | An iron seam deep in Anvil, now Kestrel's fleet | Immovable (with Coil) |
 
 **In-game lore:** Kestrel miners woke Ferrite by accident, drilling into a seam that answered back. The ore golem has a slow, patient mind and a body that thickens under pressure: every enemy that crowds him pulls more iron to his skin. He signed on with the Kestrel fleet because they were the first to ask instead of dig.
 
@@ -344,7 +344,7 @@ He signed on with the Kestrel fleet because they were the first to ask instead o
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Kestrel | Kestrel's reactor vent chamber | Aftershock (with Regolith); Cutting Heat (with Shear); Twin Suns (with Corona) |
+| Mage | Kestrel | Kestrel's reactor vent chamber | Elder's Favorite (with Perihelion); Forge and Reactor (with Crucible) |
 
 **In-game lore:** Kept Kestrel's reactor from melting down for six years by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire. Since the Darkening the reactor runs hotter every month, and Flashpoint thinks something in the nebula is pulling on it.
 
@@ -358,7 +358,7 @@ The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The corridor itself; born on a buoy, never set foot on either station | Cold Edges (with Rime); Twin Edges (with Null) |
+| Assassin | Drifter | The corridor itself; born on a buoy, never set foot on either station | Keep Up (with Null) |
 
 **In-game lore:** Throws knives tuned to slip half out of phase, so Kinetic Resist barely slows them. Glass grew up in the corridor and has never set foot on either station.
 
@@ -372,7 +372,7 @@ The knives slip half out of phase, so Kinetic Resist barely slows them, and they
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Drifter | The Scrap Belts, out of a patched salvage skiff | Dust Wranglers (with Zerus); Home Team (with Astronaut); Junk Mail (with Beepis); Landing Party (with Parsec); Tail Chasers (with Comet) |
+| Fighter | Drifter | The Scrap Belts, out of a patched salvage skiff | Salvage Rights (with Beepis) |
 
 **In-game lore:** A lone salvage pilot in the relay's debris rings. The Pickler was a survey probe sent out from Home generations ago; its mission clock ran out in the rings. Goobler rebooted it with a salvaged reactor core, and now it follows him like it has found its way back.
 
@@ -386,7 +386,7 @@ The Pickler follows him everywhere now, like it has found its way back. It guard
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Kestrel | Kestrel's weather flight, out of Brume's storm | Iron Weather (with Ferrite); Storm Debris (with Accretor) |
+| Warden | Kestrel | Kestrel's weather flight, out of Brume's storm | Through the Storm (with Comet) |
 
 **In-game lore:** A Kestrel weather pilot who flew into the great storm of a gas giant on a dare and came out as its eye. The storm never left her. Now she wraps it around whoever is in trouble, and anyone who dives at them gets thrown back out into the weather.
 
@@ -400,7 +400,7 @@ She can wrap it around whoever is in trouble now, and anyone who dives at them g
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Halcyon | Halcyon's relay listening post | Lights Out (with Wane); Night Shift (with Sable) |
+| Assassin | Halcyon | Halcyon's relay listening post | Toward the Whisper (with Wane) |
 
 **In-game lore:** Monitored the relay chatter until the static started whispering back. Hush hides it from the station and slips away during shifts to follow the voice toward the reactors, and it is getting louder.
 
@@ -416,7 +416,7 @@ Hush hides it from the station and slips away during shifts to follow the voice 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Drifter | The relay buoys' signal crews, then the Drifters | Phase Lock (with Null); Static Swarm (with Kite) |
+| Mage | Drifter | The relay buoys' signal crews, then the Drifters | Forgiven Again (with Chorus) |
 
 **In-game lore:** Hijacks relay buoys to sell passage to whoever pays most. Ion's suit is wired to discharge, and the static never quite leaves the air around it.
 
@@ -430,7 +430,7 @@ Its suit is wired to discharge, and the static never quite leaves the air around
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's escort service | Convoy (with Bulkhead); Escort Duty (with Vesper); Homeward Escort (with Astronaut); Paid Escort (with Strafe) |
+| Warden | Halcyon | Halcyon's escort service | Resupply Run (with Vesper); Still Point (with Lagrange) |
 
 **In-game lore:** Captained the escort ship that brought Halcyon's colonists out, until the ship was lost in the nebula. Keel still fights like there's a convoy behind them.
 
@@ -444,7 +444,7 @@ Keel still fights like there's a convoy behind them, on foot now, with the Stead
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | Low Orbit (with Payload); Dark Shrapnel (with Umbra) |
+| Mage | Kestrel | Kestrel salvage crews in the debris belts above both stations | Debris Rights (with Accretor); Same Wrecks (against Roche) |
 
 **In-game lore:** Kessler was a salvage pilot when the first collision happened. She watched one dead satellite take out a hundred more, and learned to ride the debris instead of running from it.
 
@@ -458,7 +458,7 @@ Now she carries a little orbit of her own, a ring of scrap held by her magnetic 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Drifter | The Scrap Belts and the corridor, at Beepis's wing | Drone Mail (with Beepis); Static Swarm (with Ion) |
+| Marksman | Drifter | The Scrap Belts and the corridor, at Beepis's wing | One Sky (with Corvid) |
 
 **In-game lore:** Flies a swarm of scavenged survey drones and never stands still long enough to be hit. Kite was Beepis's wingmate before the relay went dark.
 
@@ -472,7 +472,7 @@ The drones are named, and Kite will tell you their names whether you ask or not.
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | Fire Drill (with Stowaway); Shop Floor (with Torque) |
+| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | None yet |
 
 **In-game lore:** Klaxon led every worker out of a burning Kestrel refinery.
 
@@ -486,7 +486,7 @@ Now it walks into fights the same way and makes sure the enemy only looks at it.
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Halcyon | Halcyon's buoy keepers, at the corridor's still points | Station Link (with Capcom); Still Point (with Monolith) |
+| Engage | Halcyon | Halcyon's buoy keepers, at the corridor's still points | Still Point (with Keel) |
 
 **In-game lore:** Lagrange kept Halcyon's relay buoys parked at the still points of the corridor, out where the two stations' pulls cancel and nothing ever drifts. When the corridor war began she learned to ride the same balance lines from buoy to buoy, faster than any shuttle. Now, when a crew calls for help anywhere along the relay, the dark above them lights up and a hull the size of a cargo pod comes down to hold the line.
 
@@ -500,7 +500,7 @@ Now, when a Halcyon crew calls for help anywhere along the Relay, the dark above
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | Halcyon's navigation beacon | Charted Course (with Meridian); Link Relay (with Ansible) |
+| Enchanter | Halcyon | Halcyon's navigation beacon | Lit Route (with Meridian); Lost Light (against Wane) |
 
 **In-game lore:** Halcyon's navigation beacon, given a body so the station could never lose its way again. She still turns slowly toward wherever the station needs to go.
 
@@ -514,7 +514,7 @@ She still turns slowly toward wherever the station needs to go, even in her slee
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | Both stations' medical bays | Halo and Planets (with Orrery); Harmonic Repair (with Chorus); Sanctuary (with Cordon); Tailwind (with Beepis) |
+| Enchanter | Halcyon | Both stations' medical bays | Hum Along (with Chorus); Paired Minds (with Ansible) |
 
 **In-game lore:** A medical intelligence with thousands of running copies. Both stations print Lumen units, and every one of them believes it is the original. Lately the copies have started to disagree about the night the crew voted to split.
 
@@ -528,7 +528,7 @@ On the field, a Halcyon Lumen and a Kestrel Lumen will sometimes stall for half 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Kestrel | Kestrel's field research lab | Collapsing Field (with Monolith); Pull and Peck (with Corvid) |
+| Mage | Kestrel | Kestrel's field research lab | Scholar and Core (with Monolith) |
 
 **In-game lore:** A Kestrel field researcher who survived a magnetar flare by becoming part of it. Her containment suit holds a collapsed star where her head should be, and everything on the battlefield leans a little toward her.
 
@@ -542,7 +542,7 @@ Everything on the battlefield leans a little toward her. Compasses spin, loose b
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's cartography office | Charted Course (with Lodestar); Safe Corridor (with Cordon) |
+| Warden | Halcyon | Halcyon's cartography office | Lit Route (with Lodestar) |
 
 **In-game lore:** Halcyon's chief cartographer, who mapped the safe corridors through the nebula and swore no colonist would get lost on their watch. Meridian walks the lines they draw, and everyone who follows them gets home faster.
 
@@ -556,7 +556,7 @@ Meridian walks the lines they draw, and everyone who follows them gets home fast
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Drifter | A lonely relay station on the Glare | Entangled Image (with Ansible); Oasis Garden (with Bloom) |
+| Enchanter | Drifter | A lonely relay station on the Glare | Hidden Swarm (with The Drone Druid); Shade and Green (with Bloom) |
 
 **In-game lore:** Kept a relay station on the desert rim of the corridor, where the heat bends light into lakes that are not there. Mirage learned to bend it on purpose: a shimmer to hide a friend, a double to draw the fire, a pool of cool shade to wait the fight out.
 
@@ -572,7 +572,7 @@ Grav Well (Q) forms around Monolith and moves with him through the blast and lin
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Collapsing Field (with Magnetar); Gravity Drill (with Regolith); Pinned For The Kill (with Strafe); Root and Rock (with Bloom); Still Point (with Lagrange) |
+| Tank | Kestrel | Kestrel's gate, out of the rock of Anvil | Scholar and Core (with Magnetar) |
 
 **In-game lore:** A derelict station's gravity core that woke up and walked to Kestrel. Monolith bends space around itself and doesn't say why it came.
 
@@ -586,7 +586,7 @@ Monolith bends space around itself and does not say why it came. The miners say 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | Unknown. Their pattern is on file at both reactors. | Phase Lock (with Ion); Twin Edges (with Glass) |
+| Assassin | Drifter | Unknown. Their pattern is on file at both reactors. | Keep Up (with Glass); Two Hunters (with Sable) |
 
 **In-game lore:** Nobody has seen Null without the helmet, and no station registered their pattern, yet it is on file at both. They step through the dark as if it were a door, and whenever the Prime Gate stirs, Null is already there.
 
@@ -600,7 +600,7 @@ Null steps through the dark as if it were a door. Glass claims to have known Nul
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Drifter | The Icebelt and the long tow routes | Frozen Wake (with Comet); Twin Orbits (with Orrery) |
+| Warden | Drifter | The Icebelt and the long tow routes | Apprentice's Tail (with Comet); Found Her (with Rime) |
 
 **In-game lore:** A Drifter ice-hauler who spent forty years towing comets in from the cold edge of the system, until the ice started following her home. Three shards circle her now, older than any station, and they move to answer anything aimed at the people she keeps. She lends them out the way other haulers lend a tow line: without asking, and expecting them back.
 
@@ -614,7 +614,7 @@ She lends them out the way other haulers lend a tow line: without asking, and ex
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | Halcyon's old schoolroom | Halo and Planets (with Lumen); Twin Orbits (with Oort) |
+| Enchanter | Halcyon | Halcyon's old schoolroom | Model and Clock (with Epoch) |
 
 **In-game lore:** Built as a teaching model of the Home system, Orrery kept every planet turning long after the classroom emptied. Halcyon's engineers wound her up for war, and now her little worlds circle whoever she protects and strike on command.
 
@@ -628,7 +628,7 @@ When the war came, Halcyon's engineers wound her up for it. Now her little world
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Drifter | The long-haul jump routes | Crater Beam (with Quasar); Landing Party (with Goobler) |
+| Engage | Drifter | The long-haul jump routes | Her Ride (with Strafe) |
 
 **In-game lore:** A Drifter long-haul pilot whose jump drive was never meant to stop inside an atmosphere. Parsec straps it to his back anyway. He arrives from far away, lands hard, and never once has he turned around to see what he hit.
 
@@ -642,7 +642,7 @@ He arrives from far away, lands hard, and never once has he turned around to see
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | Forward Base (with Truss); Low Orbit (with Kessler) |
+| Marksman | Kestrel | A Kestrel spotter post under the old satellite's footprint | Kill Count (with Vesper) |
 
 **In-game lore:** Payload spots for the fire-support satellite that still answers Kestrel's old codes. She never sees what she calls down, only the red dot and the countdown.
 
@@ -656,7 +656,7 @@ Kestrel wants the codes. Payload wants to know who is still on the other end, be
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel's sun-grazer courier run | High Noon (with Solstice); Sun-Grazer (with Cinder) |
+| Fighter | Kestrel | Kestrel's sun-grazer courier run | Elder's Favorite (with Flashpoint); Matched Heat (with Cinder) |
 
 **In-game lore:** A Kestrel heat-shield pilot who flew a sun-grazing courier run forty times and came back scorched white every time. She learned that the closer you pass, the harder you hit, and that the only way to survive the pass is to swing straight back out.
 
@@ -670,7 +670,7 @@ She fights the same way: in, out, and back again, never staying close long enoug
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Halcyon | Halcyon's lighthouse arrays | Light Speed (with Tachyon); Mirror Pair (with Albedo) |
+| Marksman | Halcyon | Halcyon's lighthouse arrays | Polished Plates (with Albedo); Reading the Light (with Vela) |
 
 **In-game lore:** Kept the Halcyon lighthouse arrays aligned through ten years of relay storms. When the beacons went dark she took the mirrors off their masts and taught them to aim. Every pane she sets now is a second barrel.
 
@@ -684,7 +684,7 @@ Every pane she sets now is a second barrel. She also polished every plate on Alb
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Drifter | Hired beam work up and down the corridor | Crater Beam (with Parsec); Stellar Core (with Corona) |
+| Mage | Drifter | Hired beam work up and down the corridor | Feeding Ground (with Roche) |
 
 **In-game lore:** A Drifter artillerist wired to a salvaged galactic core that feeds on the fight. Quasar sells beam work up and down the corridor, and the core gets hungrier with every job.
 
@@ -698,7 +698,7 @@ Quasar sells beam work up and down the corridor, and the core gets hungrier with
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The courier routes, slightly ahead of herself | Courier Run (with Cinder); Scatter and Blur (with Corvid) |
+| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis) |
 
 **In-game lore:** A Drifter courier who once outran light on a dare and never quite came back in one piece. Her image still arrives a moment after she does, and she has learned to use the gap: by the time you swing at her, she is already behind you.
 
@@ -712,7 +712,7 @@ She has learned to use the gap. By the time you swing at her, she is already beh
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Aftershock (with Flashpoint); Debris Field (with Accretor); Demolition Crew (with Breach); Gravity Drill (with Monolith) |
+| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Crack and Go (with Breach); Seal the Seam (with Bulkhead) |
 
 **In-game lore:** A mining frame salvaged from the belt and rebuilt for the corridor, still caked in the asteroid dust it is named for. Nobody is sure whether the pilot is still inside.
 
@@ -726,7 +726,7 @@ Nobody is sure now whether the pilot is still inside. The pilot answers to the n
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Drifter | Found in a cryo pod near Buoy Eleven; now rides with the Drifters | Cold Edges (with Glass); Deep Cold Storage (with Ballast) |
+| Tank | Drifter | Found in a cryo pod near Buoy Eleven; now rides with the Drifters | Found Her (with Oort) |
 
 **In-game lore:** Thawed out of a cryo pod found drifting in the corridor, with no record of which ship it came from. Rime is still cold to the touch.
 
@@ -740,7 +740,7 @@ Rime does not remember the ship, and is not sure the name is real. Ion found the
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel's docking bay | Field Repairs (with Bloom); Shipwright's Shift (with Shear) |
+| Fighter | Kestrel | Kestrel's docking bay | Same Shift (with Shear) |
 
 **In-game lore:** Fifteen years in Kestrel's docking bay, fixing everything with one hammer. Rivet doesn't see why fighting should need a different tool.
 
@@ -754,7 +754,7 @@ Rivet doesn't see why fighting should need a different tool, and still clocks in
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Enchanter | Halcyon | The shattered moon fields, on salvage runs | Black Tide (with Umbra); Fair Winds (with Vela) |
+| Enchanter | Halcyon | The shattered moon fields, on salvage runs | Feeding Ground (with Quasar); Same Wrecks (against Kessler) |
 
 **In-game lore:** A salvage-ring pilot from the shattered moon fields who learned to pull power out of enemy systems mid-fight and pass it to the crew.
 
@@ -764,17 +764,17 @@ Roche learned to catch it mid-fight, pulling the energy out of an enemy's repair
 
 **Ties:** Story owner to check against canon (draft from the Roche v3 design).
 
-## Rover, Home's first explorer
+## Q.U.I.N.N., Home's first explorer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Home | Home's surface program, then the Prime Gate in Year 42 | Dry Dock Repairs (with Drydock); Ground Support (with Capcom) |
+| Tank | Home | Home's surface program, then the Prime Gate in Year 42 | Fetch! (with Astronaut); Remote Drive (with Capcom); Wayfinder Crew (squad: The Star Command) |
 
-**In-game lore:** Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving.
+**In-game lore:** Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator) was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams. When the corridor war came it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving.
 
-Rover was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Rover first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.
+Q.U.I.N.N. (Quantum Utility Intelligence Network Navigator) was Home's first surface explorer, a six-wheeled survey vehicle that outlived three mission teams on worlds closer to Home. When mission control needed to know whether the Prime Gate could carry anything at all, they sent Q.U.I.N.N. first. In Year 42 it rolled out onto Buoy Six, the first thing from Home to cross in two generations, and sent back one word: clear.
 
-When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Rover is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.
+When the Corridor War came, it was re-plated, given a dozer blade, and told the survey had a new objective: keep moving. Q.U.I.N.N. is a long way from spare parts, and Drydock has patched it more often than anyone. Capcom still talks it through every field, the way mission control always has.
 
 **Ties:** Capcom talks it through the field; Drydock keeps it rolling.
 
@@ -782,7 +782,7 @@ When the Corridor War came, it was re-plated, given a dozer blade, and told the 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Halcyon | Halcyon's outer rings, on the night watch | Dock Lights (with Vesper); Night Shift (with Hush) |
+| Assassin | Halcyon | Halcyon's outer rings, on the night watch | Two Hunters (with Null) |
 
 **In-game lore:** Halcyon keeps a light on every dock, and Sable keeps the dark between them. She walked the night watch on the outer rings for nine years, long enough to learn that the gaps between stars are never empty. She marks what she hunts with three cuts, and the third one is a promise.
 
@@ -796,7 +796,7 @@ She marks what she hunts with three cuts, and the third one is a promise. Vesper
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Drifter | Out of the tug Patience, now parked at a buoy | Junkyard Crew (with Coil); Rescue and Recovery (with Astronaut); Scrap Haul (with Accretor); Tow and Haul (with Ballast) |
+| Engage | Drifter | Out of the tug Patience, now parked at a buoy | Hauled Out (with Breach); Hook and Haul (with Ballast) |
 
 **In-game lore:** Tows wrecks out of the nebula for scrap rights. Salvor's tow line has hauled in cargo pods, hull plates and, lately, people.
 
@@ -810,7 +810,7 @@ Salvor's tow line has hauled in cargo pods, hull plates and, lately, people, and
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel's wreck-cutting crews | Cutting Heat (with Flashpoint); Shipwright's Shift (with Rivet) |
+| Fighter | Kestrel | Kestrel's wreck-cutting crews | Same Shift (with Rivet) |
 
 **In-game lore:** Cuts salvage out of wrecks with a plasma saw. Shear works fast because air runs out, and finishes what's already broken.
 
@@ -824,7 +824,7 @@ Shear finishes what's already broken. Rivet and Shear have worked the same dock 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Halcyon | Halcyon's Long Calendar | Calendar And Clock (with Epoch); High Noon (with Perihelion); Polar Night (with Wane) |
+| Mage | Halcyon | Halcyon's Long Calendar | Clock and Calendar (with Epoch); Even Light (with Equinox) |
 
 **In-game lore:** Halcyon's keeper of the long calendar carries the longest day on one shoulder and the longest night on the other. Solstice decides which of them the battlefield gets.
 
@@ -838,7 +838,7 @@ Solstice decides which of them the battlefield gets. Wane, who sees in the dark,
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Kestrel | A mined asteroid in the belt off Anvil | Firing Line (with Tachyon); Ore Seam (with Ferrite) |
+| Marksman | Kestrel | A mined asteroid in the belt off Anvil | Turning to Glass (with Vigil); Violet Glass (against Crucible) |
 
 **In-game lore:** Cuts nebula crystal from a mined asteroid into rifle rounds and is proud to be the first. Spall is coughing violet now and won't stop shooting, because every shard he fires is one more contract paid.
 
@@ -852,7 +852,7 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | Cargo Hold (with Ballast); Fire Drill (with Klaxon) |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | None yet |
 
 **In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
 
@@ -868,7 +868,7 @@ The Drifters don't ask how she gets in. They ask her to get in somewhere for the
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Drifter | Drifter tugs on the station runs, now any dock that pays on time | Paid Escort (with Keel); Pinned For The Kill (with Monolith) |
+| Marksman | Drifter | Drifter tugs on the station runs, now any dock that pays on time | Her Ride (with Parsec); Never Stop (with Redshift) |
 
 **In-game lore:** A Drifter bounty hunter with two burst-fire SMGs who learned on the tugs that the one who stops moving gets shot. She keeps a tally scratched into her left grip for every job she has finished, and has never fought from the same spot twice.
 
@@ -882,7 +882,7 @@ Kite says she taught Strafe to shoot on the run. Strafe says Kite is welcome to 
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Kestrel | Kestrel's gunnery range | Firing Line (with Spall); Light Speed (with Photon) |
+| Marksman | Kestrel | Kestrel's gunnery range | Broken Time (with Epoch) |
 
 **In-game lore:** A Kestrel gunner whose rounds land a beat before she pulls the trigger. Tachyon trained on a range where every target was already hit, and she has been trying to catch up with her own shots ever since.
 
@@ -892,24 +892,11 @@ Her rounds land a beat before she pulls the trigger, and she has been trying to 
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
 
-## Vela, Solar-wind Gunner
-
-| Class | Faction | Base | Bonds |
-| --- | --- | --- | --- |
-| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | Fair Winds (with Roche); Wind Catchers (with Drogue) |
-
-**In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
-
-Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
-
-Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
-
-**Ties:** Story owner to check against canon (draft from the Vela v1 design).
 ## Torque, The Drill Rig
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | Boarding Party (with Breach); Shop Floor (with Klaxon) |
+| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | None yet |
 
 **In-game lore:** Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core.
 
@@ -919,11 +906,24 @@ He never let it stop again. Every blow he takes winds it tighter, and when he sw
 
 **Kit:** Flywheel stores part of the damage he takes from enemy Voyagers and towers and adds it to his next Spanner Swing or Lug Wrench. Spanner Swing sweeps a wide arc and slows, Clutch makes him unstoppable for 2 s while he walks in, Lug Wrench drags one enemy behind him and stuns it, and Redline overspins the flywheel so every attack releases a shockwave. Kiting him before he connects is the counterplay.
 
+## Vela, Solar-wind Gunner
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Marksman | Halcyon | Halcyon's buoy lanes, aboard the last sail-skiff | Reading the Light (with Photon) |
+
+**In-game lore:** Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Vela crewed Halcyon's last sail-skiff, a little solar craft that tacked between the buoys on light alone. When the Darkening killed the engines, the skiff was the only thing still moving, and Vela flew it to every stranded crew she could reach.
+
+Now she rigs her sails on her own back and rides the solar wind into fights, always moving and never quite catchable. She still keeps the skiff's logbook and counts every crossing.
+
+**Ties:** Story owner to check against canon (draft from the Vela v1 design).
 ## Truss, Field engineer
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | Forward Base (with Payload); Supply Drop (with Drogue) |
+| Mage | Halcyon | Halcyon's outer ring construction decks, now wherever the fighting is | Yard and Builder (with Drydock) |
 
 **In-game lore:** The last Halcyon construction drone still on shift. When the outer ring went dark, Truss bolted a firing position together in four minutes flat, and he has been building where the fighting is ever since.
 
@@ -937,7 +937,7 @@ Now Truss builds where the fighting is: a turret, a wall, a hidden charge, and a
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | Dark Shrapnel (with Kessler); Black Tide (with Roche) |
+| Warden | Drifter | Drifter colony in a dead star's shadow, now wherever a fight needs a dark side | Sun and Eclipse (with Corona) |
 
 **In-game lore:** Umbra was the shadow a dying star cast over a Drifter colony for a hundred years. When the star finally failed, the shadow stood up.
 
@@ -951,7 +951,7 @@ He follows the fight the way an eclipse follows an orbit: closer and closer unti
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Marksman | Halcyon | Halcyon's gun platform on Buoy Nine | Dock Lights (with Sable); Escort Duty (with Keel); Signal Boost (with Chorus) |
+| Marksman | Halcyon | Halcyon's gun platform on Buoy Nine | Kill Count (with Payload); Resupply Run (with Keel) |
 
 **In-game lore:** Spent eleven years alone on Halcyon's outer gun platform watching the nebula. Vesper has seen things in there move, and shoots before asking what they are.
 
@@ -965,7 +965,7 @@ Vesper has seen things in the nebula move, and shoots before asking what they ar
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter | Halcyon | Halcyon's breach guard | Even Duel (with Equinox); Shard Forge (with Crucible) |
+| Fighter | Halcyon | Halcyon's breach guard | Turning to Glass (with Spall) |
 
 **In-game lore:** Sealed a hull breach with her own arm while the nebula poured through. The arm is violet glass now and creeps an inch a month, faster when she fights, and she keeps fighting because someone has to stand at the breach.
 
@@ -979,7 +979,7 @@ She keeps fighting because someone has to stand at the breach. Vigil is one of t
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Halcyon | Halcyon's navigation deck, never the reactor deck | Lights Out (with Hush); Polar Night (with Solstice) |
+| Mage | Halcyon | Halcyon's navigation deck, never the reactor deck | Lost Light (against Lodestar); Same Storm (with Zerus); Toward the Whisper (with Hush) |
 
 **In-game lore:** Stared into the nebula through a twelve-hour blackout until it stared back. Wane now sees the dark as light and charts routes no instrument can find, and Halcyon quietly keeps her off the reactor deck.
 
@@ -993,7 +993,7 @@ Wane now sees the dark as light and charts routes no instrument can find. Halcyo
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Home | The beacon site at the Prime Gate | Beacon (with Capcom); First Footprints (with Astronaut) |
+| Engage | Home | The beacon site at the Prime Gate | Beacon and Camp (with Bivouac); Reined In (with Astronaut); Wayfinder Crew (squad: The Star Command) |
 
 Home sends Summit up the tallest peak of every new world to plant the beacon the ships land on. At the Prime Gate there was no peak, so Summit made the high ground the only way left: by coming down on it.
 
@@ -1009,7 +1009,7 @@ Rockfall: A delayed rockfall stuns in its core and slows around it. Axe Drop: Sl
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage | Home | Home's master clock, carried out into the corridor | Calendar And Clock (with Solstice); On The Count (with Capcom) |
+| Mage | Home | Home's master clock, carried out into the corridor | Broken Time (with Tachyon); Clock and Calendar (with Solstice); Model and Clock (with Orrery) |
 
 Before Home launched anything, someone had to say what time it was. Epoch kept the master clock: the caesium core that every Home launch, every burn and every Home ship set itself by. In the corridor, time slips. Ships drift out of step, signals arrive late, and every station keeps its own hour. Epoch came out to keep Home on one clock, carrying the core in her chest. She found she could set a clock on anything, and anything running on her time strikes when she says it does.
 
@@ -1019,7 +1019,7 @@ Burst mage who lets damage build. Second Hand sets a clock on the first enemy hi
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Tank | Home | The camp at the Prime Gate | Base Camp (with Capcom); First Night (with Astronaut); Patch Kit (with Drydock) |
+| Tank | Home | The camp at the Prime Gate | Beacon and Camp (with Summit); Wayfinder Crew (squad: The Star Command) |
 
 Home sends Bivouac first wherever people will need somewhere to sleep. Bivouac came through the Prime Gate with one order: build a camp at the gate big enough for the crossing. Bivouac built it big enough for both stations.
 
@@ -1033,7 +1033,7 @@ Burst Seal: A piercing line of foam slows enemies. Patch: Shield a nearby ally o
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Mage / Assassin | Drifter | A patched dust skimmer on the nebula's edge | Dust Wranglers (with Goobler); Sample Jar (with Astronaut); Skimmer Run (with Beepis) |
+| Mage / Assassin | Drifter | A patched dust skimmer on the nebula's edge | Same Storm (with Wane) |
 
 **In-game lore:** Zerus skimmed the edge of the Shroud for fuel dust until the Darkening, when the scoop cracked open inside a thick bank and the dust came in. Twelve hours later the skimmer drifted back to the Relay with Zerus alive at the controls, breathing violet. Now the dust goes where he tells it, and comes back when called.
 

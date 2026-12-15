@@ -9,6 +9,8 @@ extends Unit
 ## meters, and always walks toward a point on the lane just ahead of where it
 ## stands, so after a fight or a knockback it heads straight back to the lane.
 
+## Released basic attacks used to predict last-hit timing.
+var incoming_attacks: Array[Projectile] = []
 var kind := "melee"
 var lane_dir := 1.0
 var lane_z := 0.0
@@ -138,6 +140,9 @@ func druid_focus(c, target) -> void:
 	attack_target = target
 
 func _tick_status(delta: float) -> bool:
+	if has_meta("swarm_hidden") and (not is_instance_valid(Game.synergies) or not Game.synergies.has_mark(self, "hidden_swarm")):
+		stealthed = false
+		remove_meta("swarm_hidden")
 	if druid_buff_until > 0.0 and druid_buff_until <= Game.match_time:
 		max_hp -= druid_buff_hp
 		hp = minf(hp, max_hp)
@@ -215,6 +220,8 @@ func _incoming_kind_mult(damage_kind: int) -> float:
 func _on_attack_landed(t, amount: float) -> void:
 	if amount <= 0.0 or not is_instance_valid(t):
 		return
+	if has_meta("garden_radius"):
+		LoreBondsC.garden_hit(self, t)
 	if druid_hornet_sting and t.is_champion:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:

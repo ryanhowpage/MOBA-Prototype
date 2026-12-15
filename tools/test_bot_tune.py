@@ -17,9 +17,9 @@ def game(args, seed, side, flags):
 
 
 class TunerTests(unittest.TestCase):
-    def run_night(self, out, rounds, *flags):
+    def run_night(self, out, rounds, *flags, simulate=game):
         argv = ["bot_tune", "--out", str(out), "--rounds", str(rounds), "--jobs", "1", *map(str, flags)]
-        with patch.object(sys, "argv", argv), patch.object(tuner, "run_one", side_effect=game) as runner, \
+        with patch.object(sys, "argv", argv), patch.object(tuner, "run_one", side_effect=simulate) as runner, \
                 patch.object(tuner, "SimProgress"):
             tuner.main()
         return runner
@@ -59,6 +59,31 @@ class TunerTests(unittest.TestCase):
             self.run_night(root / "full", 1, *flags)
             self.assertEqual((root / "second/checkpoint.json").read_bytes(),
                              (root / "full/checkpoint.json").read_bytes())
+
+    def test_budget_expires_on_last_validation_game(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            full, first, resumed = (root / name for name in ("full", "first", "resumed"))
+            total = self.run_night(full, 1).call_count
+            remaining = total
+
+            def expire(args, seed, side, flags):
+                nonlocal remaining
+                remaining -= 1
+                if not remaining:
+                    clock.monotonic.return_value += args.timeout
+                    return {"error": "timeout"}
+                return game(args, seed, side, flags)
+
+            with patch.object(tuner, "time") as clock:
+                clock.monotonic.return_value = 0
+                self.run_night(first, 1, "--hours", "0.1", simulate=expire)
+            self.assertEqual(json.loads((first / "checkpoint.json").read_text())["completed"], 0)
+            self.assertEqual((first / "best.tres-patch.txt").read_text(), "")
+            runner = self.run_night(resumed, 1, "--resume", first)
+            self.assertEqual(runner.call_count, 1)
+            for name in ("checkpoint.json", "best.tres-patch.txt"):
+                self.assertEqual((resumed / name).read_bytes(), (full / name).read_bytes())
 
     def test_refuses_changed_inputs(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -88,6 +88,8 @@ func _fire() -> void:
 		_tele.queue_free()
 		_tele = null
 	if not visual_only and not flash_only:
+		if branches and ability != null and ability.kind == "laser":
+			LoreBondsA.bend_laser(self)
 		_hit_line()
 		if branches:
 			_spawn_branches()

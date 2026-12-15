@@ -1,0 +1,241 @@
+extends Node
+## Each case creates a fresh roster and invokes its kit on authoritative game units.
+const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
+	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
+	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
+	"found_her", "through_the_storm"]
+
+var failed := 0
+var events := []
+var a: Champion
+var b: Champion
+var enemy: Champion
+var syn: Synergies
+
+
+func _ready() -> void:
+	if get_tree().current_scene == self or get_parent() == get_tree().root:
+		run.call_deferred()
+
+
+func run() -> void:
+	for id in IDS:
+		if not run_case(id):
+			failed += 1
+	print("Lane B failures: ", failed)
+	get_tree().quit(1 if failed else 0)
+
+
+func check(ok: bool, label: String) -> void:
+	print(("PASS " if ok else "FAIL ") + label)
+	if not ok:
+		failed += 1
+
+
+func unit(d: ChampionData, team: int) -> Champion:
+	var u := Champion.new()
+	u.apply_data(d, team)
+	Game.world.add_child(u)
+	return u
+
+
+func capture(kind, _unit, _pos, info) -> void:
+	if kind == "bond":
+		events.append([info.bond, info.template])
+
+
+func run_case(id: String) -> bool:
+	if id not in IDS:
+		return false
+	var before := failed
+	Game.reset()
+	Game.presentation = false
+	Game.world = Node3D.new()
+	add_child(Game.world)
+	events.clear()
+	Game.fx.connect(capture)
+	var s: SynergyData = load("res://data/synergies/" + id + ".tres")
+	a = unit(s.champion_a, 0)
+	b = unit(s.champion_b, 1 if s.trigger == "rival" else 0)
+	enemy = unit(load("res://data/rivet.tres") if a.data.display_name != "Rivet" else load("res://data/vesper.tres"), 1)
+	a.position = Vector3.ZERO
+	b.position = Vector3.RIGHT * 2
+	enemy.position = Vector3.RIGHT * 4
+	syn = Synergies.new()
+	Game.world.add_child(syn)
+	var p := s.params
+	var pair := syn.find_bond(a, id)
+	check(not pair.is_empty(), id + " forms")
+	match id:
+		"resupply_run", "seal_the_seam", "hauled_out", "found_her":
+			var key := "W" if id == "seal_the_seam" else "Q"
+			a.cooldowns[key] = 12.0
+			b.position.x = p.range_m + 1
+			b.hp = b.max_hp * 0.1
+			check(pair.fires == 0, id + " requires range")
+			b.hp = b.max_hp
+			b.position.x = 2
+			b.hp = b.max_hp * float(p.health_threshold_pct) / 100.0
+			check(pair.fires == 0, id + " requires strictly below threshold")
+			b.hp = b.max_hp * 0.1
+			match id:
+				"resupply_run":
+					AbilityRunner.execute(a, a.abilities.Q, b.position)
+					check(is_equal_approx(b.shield, p.shield) and a.cooldowns.Q == 0, "Tow Cable refreshed and shielded")
+				"seal_the_seam":
+					AbilityRunner.execute(a, a.abilities.W, b.position)
+					check(is_equal_approx(b.shield_time, a.abilities.W.duration + p.extra_duration_s) and a.cooldowns.W == 0, "Seal Off duration and refresh")
+				"hauled_out":
+					var shot := Skillshot.new()
+					shot.setup(a, Vector3.RIGHT, 0, 20, 9, 0.6, a.abilities.Q)
+					Game.world.add_child(shot)
+					shot._process(0.12)
+					check(is_equal_approx(b.shield, p.shield) and b.knocked, "Tow Line catches its partner")
+				"found_her":
+					check(LoreBondsB.absorb_shards(b, p.shard_shield) == 0 and LoreBondsB.absorb_shards(b, p.shard_shield + 1) == 1, "two shards absorb specified damage")
+			b.hp = b.max_hp
+			b.hp = b.max_hp * 0.1
+			check(pair.fires == 1, id + " cooldown")
+			if id == "resupply_run":
+				Game.match_time = pair.ready_at + 1
+				b.hp = b.max_hp
+				b.hp = b.max_hp * 0.1
+				Game.match_time += 600
+				check(syn.has_mark(a, "armed:Tow Cable:" + id), "unspent rescue survives elapsed time")
+				syn.arm(a, "Unrelated", "other", INF)
+				b.die(null)
+				check(not syn.has_mark(a, "armed:Tow Cable:" + id) and not a.has_meta("bond_rescue"), "partner death cancels its rescue arm and bot order")
+				check(syn.has_mark(a, "armed:Unrelated:other"), "partner death preserves unrelated arms")
+				a.die(null)
+				check(not a.has_meta("bond_marks"), "rescuer death clears its own arms")
+		"kill_count":
+			syn.on_damage_dealt(a, enemy, 1)
+			syn.on_damage_dealt(b, enemy, 1)
+			var gold0 := b.gold
+			enemy.death_finisher = a
+			syn.on_takedown(enemy, b, [a])
+			check(b.gold == gold0, "credited kill without final hit earns no tally")
+			enemy.death_finisher = b
+			syn.on_takedown(enemy, b, [a])
+			check(b.gold == gold0 + p.bonus_gold, "final hitter receives bounty")
+			Game.match_time += p.window_s
+			syn.on_takedown(enemy, a, [b])
+			check(pair.fires == 1, "expired hits do not count")
+			syn.on_damage_dealt(a, enemy, 1)
+			enemy.die(null)
+			enemy._respawn()
+			syn.on_damage_dealt(b, enemy, 1)
+			enemy.death_finisher = b
+			syn.on_takedown(enemy, b, [])
+			check(pair.fires == 1 and not syn.has_mark(enemy, "kill_count:" + str(b.get_instance_id())), "old-life damage cannot award another tally")
+		"same_shift":
+			syn.on_damage_dealt(a, enemy, 1)
+			syn.on_damage_dealt(b, enemy, 1)
+			var damage := enemy.take_damage(100, a, Unit.DMG_TRUE)
+			check(is_equal_approx(damage, 100 + p.damage_taken_pct), "Riveted damage increase")
+			enemy.die(null)
+			check(not syn.has_mark(enemy, "riveted"), "Riveted clears on death")
+		"crack_and_go":
+			b.cooldowns.Q = 12
+			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
+			check(b.cooldowns.Q == 0, "Core Drill refreshes Breaching Charge")
+			enemy.stun_time = 0
+			AbilityRunner.hit(b, enemy, 1, b.abilities.Q)
+			check(is_equal_approx(enemy.stun_time, b.abilities.Q.stun_duration + p.extra_stun_s), "follow-up adds stun")
+		"hook_and_haul":
+			AbilityRunner._repulse(b, b.abilities.R)
+			check(is_equal_approx(LoreBondsB.hit_bonus(a, enemy, a.abilities.Q, 100), 100 + p.bonus_damage_pct), "marked target empowers Heave")
+		"still_point":
+			OrbitKit._lock_point(a, a.abilities.Q, b.position, Vector3.RIGHT)
+			var zone = Game.world.get_children().filter(func(n): return n is AreaEffect)[0]
+			var copy := LoreBondsB.anchor_drop(b, zone.position, b.abilities.E)
+			check(is_equal_approx(copy.stun_duration, b.abilities.E.stun_duration + p.extra_stun_s), "Anchor Drop inside Lock Point")
+		"scholar_and_core":
+			var field := FieldEffect.new()
+			field.setup(b, 0, b.abilities.Q.duplicate())
+			field.ability.delay = 0
+			Game.world.add_child(field)
+			var pull := AreaEffect.new()
+			pull.setup(a, 0, 5, 0, a.abilities.E)
+			Game.world.add_child(pull)
+			enemy.position.x = 2
+			var second := unit(enemy.data, enemy.team)
+			second.position.x = -2
+			var outside := unit(enemy.data, enemy.team)
+			outside.position.x = 30
+			pull._pull_to_center([outside, enemy, second])
+			check(is_equal_approx(enemy.root_until - Game.match_time, p.root_s) and is_equal_approx(second.root_until, enemy.root_until), "one Attract roots every target pulled into Grav Well")
+			check(pair.fires == 1 and is_equal_approx(pair.ready_at, Game.match_time + p.cooldown_s) and outside.root_until == 0, "one cooldown per pull and no root outside the well")
+			second.root_until = 0
+			pull._pull_to_center([second])
+			check(second.root_until == 0 and pair.fires == 1, "next pull on cooldown cannot root")
+		"immovable":
+			var result = LoreBondsB.collapse_destination(a)
+			check(result == b and is_equal_approx(b.damage_cut, -p.damage_taken_pct / 100), "collapse centers on protected Ferrite")
+		"debris_rights":
+			var field := FieldEffect.new()
+			field.setup(b, 0, b.abilities.W)
+			Game.world.add_child(field)
+			var piece := Pickup.new()
+			b.mana -= 20
+			var mana0 := b.mana
+			LoreBondsB.scrap_crossing(piece, a, Vector3.LEFT * 4, Vector3.RIGHT * 4)
+			LoreBondsB.scrap_crossing(piece, a, Vector3.ZERO, Vector3.RIGHT)
+			check(is_equal_approx(a.shield, p.shield_per_piece) and is_equal_approx(b.mana - mana0, p.mana_refund_per_piece) and pair.fires == 1, "one reward per crossing piece")
+			piece.free()
+		"feeding_ground":
+			a.roche_tether = enemy
+			a.roche_tether_left = a.abilities.E.duration
+			a.roche_tether_tick = 0
+			enemy.shield = 100
+			RocheKit._tick_tether(a, 0.01)
+			b.hp -= 100
+			var hp0 := b.hp
+			LoreBondsB.beam_heal(b, enemy, 100)
+			check(is_equal_approx(b.hp - hp0, p.heal_pct_of_damage), "beam heals on drained enemy")
+		"same_wrecks":
+			var gold0 := a.gold
+			var haste := a.ability_haste
+			syn.on_takedown(b, a, [])
+			check(a.gold == gold0 + p.bonus_gold and is_equal_approx(a.ability_haste - haste, p.ability_haste), "rival gold and haste")
+			Game.team_count = 3
+			var mirror := unit(b.data, 2)
+			syn.rebuild()
+			var mirror_pair := syn.find_bond(mirror, id)
+			check(not mirror_pair.is_empty() and mirror_pair.a == a and mirror_pair.b == mirror, "third team mirror forms its own rivalry")
+			syn.on_takedown(mirror, a, [])
+			check(pair.fires == 1 and mirror_pair.get("fires", 0) == 1, "each opposing rival has an independent reward")
+			mirror.free()
+		"apprentices_tail":
+			a.belt.lend(b, a.abilities.W.duration)
+			var copy := LoreBondsB.long_burn(b, b.abilities.R)
+			check(is_equal_approx(copy.trail_duration, b.abilities.R.trail_duration * (1.0 + p.long_burn_duration_pct / 100)), "belt extends Long Burn trail")
+		"through_the_storm":
+			var storm := AllyStorm.new()
+			storm.caster = a
+			storm.target = a
+			storm.ability = a.abilities.W
+			Game.world.add_child(storm)
+			storm._tick()
+			storm._tick()
+			check(pair.fires == 1 and is_equal_approx(b.haste_time, p.duration_s), "one haste per entry")
+		"yard_and_builder":
+			TrussKit._build_turret(b, b.abilities.Q, a.position)
+			var turret = TrussBuild.of(b, "turret")[0]
+			turret.hp -= turret.max_hp * 0.5
+			var hp0: float = turret.hp
+			var ring := Construct.new()
+			ring.kind = "ring"
+			ring.caster = a
+			ring.ability = a.abilities.R
+			Game.world.add_child(ring)
+			LoreBondsB.dock_repair(ring, 1.0)
+			check(is_equal_approx(turret.hp - hp0, turret.max_hp * p.repair_pct_max_health_per_s / 100) and is_equal_approx(turret.damage_cut, -p.damage_taken_pct / 100), "Dry Dock repairs and protects turret")
+	check(events.has([id, s.trigger]), id + " emits its template")
+	b.team = 0 if s.trigger == "rival" else 1
+	syn.rebuild()
+	check(syn.find_bond(a, id).is_empty(), id + " rejects wrong team")
+	Game.fx.disconnect(capture)
+	Game.world.free()
+	Game.reset()
+	return failed == before

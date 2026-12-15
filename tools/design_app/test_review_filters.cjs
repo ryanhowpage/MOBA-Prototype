@@ -31,7 +31,35 @@ assert.equal(card.hidden, false);
 ctx.vs.value = 'None Yet';
 ctx.applyF();
 assert.equal(card.hidden, false);
+// Missing fields must not turn into literal search hits.
+field.value = 'null';
+ctx.applyF();
+assert.equal(card.hidden, true);
+field.value = '';
+ctx.applyF();
+assert.equal(field.textContent, 1);
+const entry = {};
+card.dataset.m = 'v';
+card.querySelector = () => ({});
+Object.assign(ctx, {
+  list: {addEventListener(type, fn){ctx.change = fn}},
+  getE: () => entry, save: key => {ctx.E[key] = entry}, summary: () => ''
+});
+vm.runInNewContext(html.slice(html.indexOf("list.addEventListener('change'"), html.indexOf("list.addEventListener('input'")), ctx);
+ctx.change({target:{dataset:{k:'verdict'}, value:'Keep', closest: s => s === 'details.card' ? card : null}});
+assert.equal(card.hidden, true);
+assert.equal(field.textContent, 0);
 ctx.TAB = 'i';
+ctx.vs.value = '';
+const relic = data.items.find(r => r.name === 'Momentum Core');
+const relicCard = {dataset: {id: relic.id}};
+Object.assign(ctx.T.i, {cards: [relicCard], by: {[relic.id]: relic}});
+ctx.lab = vm.runInNewContext(html.split('\n').filter(line => /^const (TOK|STATN|lab)=/.test(line)).join('\n') + '\nlab');
+assert.equal(ctx.lab('adaptive'), 'Adaptive (NRG or 0.6x KIN)');
+for (field.value of ['adaptive','kin','nrg','null']) {
+  ctx.applyF();
+  assert.equal(relicCard.hidden, field.value === 'null');
+}
 ctx.buildFilters();
 const tier = controls.find(s => s.dataset?.f === 'tier');
 assert.match(tier.innerHTML, /value="advanced">Advanced</);

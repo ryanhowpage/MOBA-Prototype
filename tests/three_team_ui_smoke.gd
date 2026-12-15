@@ -81,7 +81,7 @@ func _run() -> void:
 	await _frames(1)
 	var feed: KillFeed = hud._feed
 	var last: Label = feed._lines[feed._lines.size() - 1]["label"]
-	_check(last.text == "Green tower destroyed by Red", "the feed says who took the tower (\"%s\")" % last.text)
+	_check(last.text == "Green Tower Destroyed by Red", "the feed says who took the tower (\"%s\")" % last.text)
 	_check(last.get_theme_color("font_color").is_equal_approx(Game.team_color(Game.TEAM_RED).lightened(0.2)), "in the destroying team's color")
 	var me: Champion = Game.player
 	me.die(green)
@@ -118,7 +118,7 @@ func _run() -> void:
 	red_core.die(green)
 	await _frames(2)
 	last = feed._lines[feed._lines.size() - 1]["label"]
-	_check(last.text == "Red team is out, core destroyed by Green", "the feed says red is out (\"%s\")" % last.text)
+	_check(last.text == "Red Team Is Out, Core Destroyed by Green", "the feed says red is out (\"%s\")" % last.text)
 	_check(hud._post_game == null, "no post-game screen while two teams are left")
 
 	print("\n== Match end")

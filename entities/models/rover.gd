@@ -1,5 +1,5 @@
 extends ChampionModel
-## Rover, Tank: a six-wheeled planetary rover that's toughest on the move.
+## Q.U.I.N.N., Tank: a six-wheeled planetary rover that's toughest on the move.
 ## A low, wide chassis on rocker bogies, a mast camera for a head, a solar
 ## panel deck, a dozer blade up front, a tow winch at the back and a drill
 ## stowed under the belly. Treads: armor plates over the wheels glow brighter

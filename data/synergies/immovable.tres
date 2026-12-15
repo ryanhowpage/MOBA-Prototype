@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/coil.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/ferrite.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "immovable"
+display_name = "Immovable"
+description = "The brawler and the golem he cannot move. Coil casts Magnetic Collapse within range of Ferrite. Enemies are pulled toward Ferrite, and Ferrite takes less damage for a few seconds."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Ouros"
+params = {"range_m": 6.0, "damage_taken_pct": -15.0, "duration_s": 3.0}

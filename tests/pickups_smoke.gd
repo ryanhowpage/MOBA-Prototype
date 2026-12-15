@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for the pickup, ram, anchor and sight systems behind
-## Capcom, Accretor and Rover. Run from the project folder:
+## Capcom, Accretor and . Run from the project folder:
 ##   godot --headless --path . res://tests/pickups_smoke.tscn
 ## 1. Capcom's Drop Crate falls, then lands: an ally who walks over it is
 ##    healed, an enemy can't open it, Manifest cycles Heal, Shield, Speed,
@@ -11,8 +11,8 @@ extends Node
 ##    knocks debris loose (an ally's hit doesn't), which only
 ##    Accretor can take; it becomes a shield and a stack. Gather drags
 ##    debris in, hurting an enemy on the way.
-## 4. Rover's Ram damages and knocks an enemy off the path; Drill Anchor
-##    roots enemies around it and Rover, with a damage cut; Treads builds
+## 4. Q.U.I.N.N.'s Ram damages and knocks an enemy off the path; Drill Anchor
+##    roots enemies around it and Q.U.I.N.N., with a damage cut; Treads builds
 ##    resists while moving and fades when stopped.
 ## 5. Online: a pickup is sent to clients ("pick"), the client builds a
 ##    visual copy under the same id, and the "pickup" take event (encoded
@@ -239,7 +239,7 @@ func _debris() -> void:
 	accretor._last_pos = d.global_position
 	await _wait(0.3)
 	_check(accretor.shield > 0.0 and accretor.passive_stacks == 1, "collecting it gives a shield and a stack (%.0f)" % accretor.shield)
-	# Gather: drag a fresh piece through Rover.
+	# Gather: drag a fresh piece through .
 	_place(accretor, Vector3(-10, 0, 0))
 	accretor.shield = 0.0
 	accretor.passive_stacks = 0
@@ -266,10 +266,10 @@ func _debris() -> void:
 	_check(not accretor.cast("Q", Vector3(-4, 0, 0)), "Gather refuses with no debris around")
 
 
-# ---------------------------------------------------------------- Rover
+# ---------------------------------------------------------------- Q.U.I.N.N.
 
 func _ram_and_anchor() -> void:
-	print("\n== Rover's Ram and Drill Anchor")
+	print("\n== Q.U.I.N.N.'s Ram and Drill Anchor")
 	_place(rover, Vector3(-4, 0, 0))
 	_place(capcom, Vector3(-1.5, 0, 0.4))
 	_place(accretor, Vector3(-12, 0, 8))
@@ -285,12 +285,12 @@ func _ram_and_anchor() -> void:
 	_ready_all(rover)
 	_check(rover.cast("R", rover.global_position), "Drill Anchor casts")
 	await _wait(0.7)
-	_check(capcom.is_rooted() and accretor.is_rooted(), "enemies around Rover are rooted after the drill lands")
-	_check(rover.is_rooted() and rover.damage_cut > 0.2 and rover.damage_cut_time > 0.0, "Rover anchors itself and takes less damage")
+	_check(capcom.is_rooted() and accretor.is_rooted(), "enemies around Q.U.I.N.N. are rooted after the drill lands")
+	_check(rover.is_rooted() and rover.damage_cut > 0.2 and rover.damage_cut_time > 0.0, "Q.U.I.N.N. anchors itself and takes less damage")
 
 
 func _treads() -> void:
-	print("\n== Rover's Treads")
+	print("\n== Q.U.I.N.N.'s Treads")
 	_place(rover, Vector3(-10, 0, -6))
 	rover.treads = 0.0
 	var base: float = rover.bonus_resist()

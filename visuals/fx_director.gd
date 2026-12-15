@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic"]
+	"npc_move", "npc_impact", "relic", "bond"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -138,6 +138,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
 	if kind in FxCatalog.CALLDOWNS:
 		ev.merge(info)
+		return ev
+	if kind == "bond":
+		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "count": int(info.get("count", 0)), "src": info.partner, "tgt": info.get("target")}, true)
 		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
@@ -359,6 +362,17 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		return
 	CampFx.on_event(ev)
 	match ev.get("e", ""):
+		"bond":
+			LoreBondsA.draw_relay(ev)
+			BondFx.play({"template": ev.template, "unit": ev.get("unit"), "partner": ev.get("src"), "target": ev.get("tgt")})
+			if ev.bond == "kill_count" or ev.template == "rival":
+				var who = ev.get("unit")
+				var label := "Kill Count ×%d" % ev.count if ev.bond == "kill_count" else "Rivalry"
+				Game.bond_feed.emit(label, who.team if is_instance_valid(who) else -1)
+			Game.bond_callout.emit(ev.bond, ev.template, ev.label + "!", ev.get("unit"), ev.get("src"))
+			var viewer := Game.viewer_team()
+			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
+				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
 		"relic":
 			RelicFx.play(ev)
 		"truss_bolt":

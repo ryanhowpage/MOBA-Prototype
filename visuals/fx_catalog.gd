@@ -251,7 +251,7 @@ const RECIPES := {
 	# Accrete: debris knocked loose, and debris locking on as plating.
 	"passive:accretor/accrete_drop": ["B87048", "FFE0C0", "accrete", "", "burst", ""],
 	"passive:accretor/accrete": ["FFB880", "FFFFFF", "accrete", "", "crown", ""],
-	# Rover: sand-gold planetary dust kicked up by treads ("dust").
+	# Q.U.I.N.N.: sand-gold planetary dust kicked up by treads ("dust").
 	"rover:Q": ["E8C070", "FFFFFF", "dust", "", "burst", ""],
 	"rover:W": ["C8A870", "FFE0A0", "dust", "dots", "ring", ""],
 	"rover:E": ["F0D090", "8AD0FF", "dust", "", "implode", "claw"],

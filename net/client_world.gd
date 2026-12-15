@@ -497,6 +497,7 @@ func _make_unit(d: Dictionary):
 			return c
 		"decoy":
 			u = Decoy.new()
+			u.bond_badges = int(d.get("badges", 0))
 			u.setup_puppet(team, DedicatedServer.load_champion(str(d.get("data", ""))), d.get("max_hp", 600.0),
 				int(d.get("lv", 1)), str(d.get("label", "")))
 			u.unit_name = d.name
@@ -559,8 +560,7 @@ func _make_unit(d: Dictionary):
 			u = SalvageDrone.new()
 			u.configure_drone(TEAM_RULES)
 		"monster":
-			u = Monster.new()
-			u.set_model(str(d.get("model", "minor_a")), bool(d.get("lead", false)))
+			u = JungleCamp.puppet(get_tree(), str(d.get("model", "minor_a")), bool(d.get("lead", false)))
 			u.team = Game.TEAM_NEUTRAL
 			u.is_monster = true
 			u.radius = d.radius
@@ -1095,8 +1095,9 @@ func _apply_private(me: Dictionary) -> void:
 		c.pending_brood_shift = 0
 		DroneDruidKit.shift(c, int(me.druid_brood))
 		c.druid_q_cooldowns = me.druid_q_cooldowns.duplicate()
+	var pending_charges := c.pending_charge_keys(int(me.get("charge_ack", 0)))
 	for k in me.cooldowns:
-		if not awaiting_shift or k not in ["Q", "R"]:
+		if not pending_charges.has(k) and (not awaiting_shift or k not in ["Q", "R"]):
 			c.cooldowns[k] = me.cooldowns[k]
 	if c.level != me.level:
 		c.level = me.level
@@ -1196,7 +1197,11 @@ func _apply_private(me: Dictionary) -> void:
 			restat = true
 		c.forge_bought = int(fg[2])
 		c.forge_offer = fg[3]
-	c.charges = me.get("charges", {}).duplicate()
+	var charges: Dictionary = me.get("charges", {}).duplicate()
+	for key in pending_charges:
+		if c.charges.has(key):
+			charges[key] = c.charges[key]
+	c.charges = charges
 	c._burst_until.clear()
 	c._burst_gap_until.clear()
 	for key in me.get("burst", {}):
@@ -1227,6 +1232,7 @@ func _apply_private(me: Dictionary) -> void:
 	inv.quest_gold = me.quest_gold
 	# Shop.can_undo only asks whether there is history; the server keeps the real one.
 	inv._undo = [{}] if me.can_undo else []
+	inv.remote_undo_label = str(me.get("undo_label", ""))
 	# A new relic or tier brings new stats (DedicatedServer._private_state
 	# doesn't send derived stats).
 	if me.has("relic") and _set_relic(c, me["relic"]):
@@ -1343,6 +1349,7 @@ func _apply_roster(rows: Array) -> void:
 			c.bounty = r[13]
 		if r.size() > 14:
 			c.player_name = str(r[14])
+		c.bond_badges = int(r[15]) if r.size() > 15 else 0
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.
@@ -1490,9 +1497,12 @@ func _on_effects(effects: Array) -> void:
 			"dstrike":
 				var sid: int = int(fx.get("sid", 0))
 				var known = _strikes.get(sid) if sid != 0 else null
-				if known != null and is_instance_valid(known) and not known._landed:
-					# Resent after Overwatch cut its delay: land at the new time.
-					known.delay = known._time + float(fx.get("dl", 0.5))
+				if is_instance_valid(known):
+					if not known._landed:
+						known.delay = known._time + float(fx.get("dl", 0.5))
+					continue
+				if fx.get("retime", false):
+					# This peer already received the original and its visual has expired.
 					continue
 				var ds := DelayedStrike.new()
 				ds.team = fx.team

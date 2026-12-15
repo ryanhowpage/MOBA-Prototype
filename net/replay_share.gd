@@ -5,6 +5,13 @@ extends Node
 ## port, answering two requests:
 ##   GET /replays          -> JSON list [{name, bytes}], newest first
 ##   GET /replays/<name>   -> that .rrep file
+## and, only for a request carrying the server's referee password
+## (bundled server_admin.cfg or --admin-password) in an X-Relay-Key header,
+## the anonymous bot-training decision logs (--decision-log):
+##   GET /dlogs            -> JSON list [{name, bytes}], newest first
+##   GET /dlogs/<name>     -> that .dlog file
+## The nightly Pull DEV decision logs workflow uses that; players never see
+## the logs. With no password set the /dlogs paths answer 404.
 ## Nothing else is served: names must look like replay files the recorder
 ## writes (no paths), so no other file on the server can be read. The
 ## Replays screen's "Get Replays From The DEV Server" button
@@ -18,11 +25,16 @@ const MAX_CONNECTIONS := 4
 const REQUEST_TIMEOUT := 5.0
 const SEND_SLICE := 64 * 1024
 const NAME_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.rrep$"
+const DLOG_PATTERN := "^replay_[A-Za-z0-9_\\-]+\\.dlog$"
 
 var dir := "user://replays"
 ## The file the server is recording right now: left out of the list until
 ## it's finished, so nobody downloads half a match.
 var recording_path := ""
+## The decision log being written right now (left out like recording_path).
+var decisions_path := ""
+## Required in the X-Relay-Key header for /dlogs; empty = /dlogs is off.
+var access_key := ""
 var _server := TCPServer.new()
 ## {peer: StreamPeerTCP, request: String, age: float, file: FileAccess, left: int}
 var _conns: Array = []
@@ -108,8 +120,80 @@ func _answer(c: Dictionary) -> bool:
 		c.file = f
 		c.left = f.get_length()
 		return _send_slice(c)
+	if path == "/dlogs" or path == "/dlogs/" or path.begins_with("/dlogs/"):
+		return _answer_dlogs(c, path)
 	_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
 	return false
+
+
+func _answer_dlogs(c: Dictionary, path: String) -> bool:
+	if not key_matches(access_key, header_value(c.request, "x-relay-key")):
+		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
+		return false
+	if path == "/dlogs" or path == "/dlogs/":
+		var rows := []
+		for f in list_dlogs(dir):
+			if f.path == decisions_path:
+				continue
+			rows.append({"name": f.name, "bytes": f.bytes})
+		_reply(c.peer, 200, "application/json", JSON.stringify(rows).to_utf8_buffer())
+		return false
+	var file_name := path.trim_prefix("/dlogs/")
+	if not valid_dlog_name(file_name) or dir + "/" + file_name == decisions_path:
+		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
+		return false
+	var f := FileAccess.open(dir + "/" + file_name, FileAccess.READ)
+	if f == null:
+		_reply(c.peer, 404, "text/plain", "not found".to_utf8_buffer())
+		return false
+	_head(c.peer, 200, "application/octet-stream", f.get_length(), file_name)
+	c.file = f
+	c.left = f.get_length()
+	return _send_slice(c)
+
+
+## The finished .dlog files in dir: [{path, name, bytes}], newest first.
+static func list_dlogs(from_dir: String) -> Array:
+	var out: Array = []
+	if not DirAccess.dir_exists_absolute(from_dir):
+		return out
+	for n in DirAccess.get_files_at(from_dir):
+		if valid_dlog_name(n):
+			var p := from_dir + "/" + n
+			var f := FileAccess.open(p, FileAccess.READ)
+			var bytes := f.get_length() if f != null else 0
+			if bytes > 0:
+				out.append({"path": p, "name": n, "bytes": bytes})
+	out.sort_custom(func(a, b) -> bool: return a.name > b.name)
+	return out
+
+
+## A header's value from a raw request ("" when it isn't there).
+static func header_value(request: String, header: String) -> String:
+	for line in request.split("\n"):
+		var i := line.find(":")
+		if i > 0 and line.substr(0, i).strip_edges().to_lower() == header:
+			return line.substr(i + 1).strip_edges()
+	return ""
+
+
+## True when a key is set and given matches it (same time for any mismatch).
+static func key_matches(key: String, given: String) -> bool:
+	if key == "" or given.length() != key.length():
+		return false
+	var a := key.to_utf8_buffer()
+	var b := given.to_utf8_buffer()
+	if a.size() != b.size():
+		return false
+	var diff := 0
+	for i in a.size():
+		diff |= a[i] ^ b[i]
+	return diff == 0
+
+
+## True for a bare decision-log file name (no folders, no ..).
+static func valid_dlog_name(file_name: String) -> bool:
+	return RegEx.create_from_string(DLOG_PATTERN).search(file_name) != null
 
 
 func _send_slice(c: Dictionary) -> bool:

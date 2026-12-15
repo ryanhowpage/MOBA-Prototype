@@ -65,8 +65,18 @@ func run() -> void:
 	check(select._start.disabled, "Returning to an empty normal grid disables Start again")
 	await settle()
 	check(select._start.is_visible_in_tree() and select._filter.is_visible_in_tree(), "Leaving Spire restores the picker")
-	select.queue_free()
+	# A confirmed draft frees the select screen without returning to the bot picker.
+	select.picked_map = MatchSetup.MAP_SPIRE
+	select._set_team_size(5)
+	select._confirm()
+	select._close_spire()
+	select._confirm()
+	var toggle := weakref(select._random_box) as WeakRef
+	select.confirmed.connect(func(_pick, _size): select.queue_free())
+	select._spire.tick(select._spire.time_left)
+	select._spire.tick(select._spire.time_left)
 	await settle()
+	check(not is_instance_valid(select) and toggle.get_ref() == null, "Completing Spire frees Random Bot Voyagers after cancel and reopen")
 	await online_board()
 	print("VOYAGER SELECT ", "FAILED" if failed else "PASSED")
 	get_tree().quit(1 if failed else 0)
@@ -115,6 +125,14 @@ func online_board() -> void:
 	lobby._refresh()
 	await settle()
 	check(bounds.encloses(lobby._spell_picker.get_global_rect()) and bounds.encloses(lobby._lock_btn.get_parent().get_global_rect()), "Nine Spire offers leave spells and footer visible")
+	net.lobby.team_size = 5
+	net.lobby.map = MatchSetup.MAP_SPIRE
+	lobby._draw_loadout_summary(true)
+	check(not lobby._loadout_summary.text.contains("Relics:"), "Spire 5v5 omits relics from the draft summary")
+	net.lobby.map = MatchSetup.MAP_PRIME
+	net.draft_state.spire = false
+	lobby._draw_loadout_summary(true)
+	check(lobby._loadout_summary.text.contains("Relics:"), "Relay Prime 5v5 still shows relics")
 	lobby.queue_free()
 	await settle()
 	net.free()
