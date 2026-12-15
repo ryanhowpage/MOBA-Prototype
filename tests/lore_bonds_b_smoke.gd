@@ -3,7 +3,7 @@ extends Node
 const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
 	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
 	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
-	"found_her", "through_the_storm"]
+	"found_her", "through_the_storm", "escort_chain", "sleepers_spring", "the_thaw"]
 
 var failed := 0
 var events := []
@@ -193,6 +193,50 @@ func run_case(id: String) -> bool:
 			var hp0 := b.hp
 			LoreBondsB.beam_heal(b, enemy, 100)
 			check(is_equal_approx(b.hp - hp0, p.heal_pct_of_damage), "beam heals on drained enemy")
+		"escort_chain":
+			var other := unit(enemy.data, enemy.team)
+			other.position = enemy.position + Vector3.RIGHT
+			b.cooldowns.Q = 12.0
+			enemy.cc_immune_time = 1.0
+			AbilityRunner.hit(a, enemy, 1.0, a.abilities.E)
+			check(b.cooldowns.Q == 12.0 and pair.fires == 0, "immune target cannot set up Escort Chain")
+			enemy.cc_immune_time = 0.0
+			AbilityRunner.hit(a, enemy, 1.0, a.abilities.E)
+			check(b.cooldowns.Q == 0.0 and enemy.is_stunned(), "Anchor Drop refreshes Hitch Chain on stun")
+			CouplerKit.hitch(b, other)
+			check(b.coupler.links.size() == 1 and is_equal_approx(b.coupler.links[0].left, CouplerKit.LINK_TIME + p.extra_link_s), "Hitch Chain extends the marked link")
+			CouplerKit.hitch(b, enemy)
+			check(is_equal_approx(b.coupler.links[0].left, CouplerKit.LINK_TIME + p.extra_link_s), "ordinary refresh preserves longer link")
+			b.coupler.remove(b, b.coupler.links[0])
+			CouplerKit.hitch(b, enemy)
+			check(is_equal_approx(b.coupler.links[0].left, CouplerKit.LINK_TIME), "extension is consumed once")
+		"sleepers_spring":
+			var field := FieldEffect.new()
+			field.setup(a, 0.0, a.abilities.W)
+			Game.world.add_child(field)
+			field.position = enemy.position
+			var event := {"kind": "crust", "pos": enemy.position}
+			var before_hp := enemy.hp
+			b.geyser.resolve(b, event)
+			var normal := before_hp - enemy.hp
+			check(pair.fires == 0, "unformed Cryo Field does not empower Thin Crust")
+			field._time = field.ability.delay
+			before_hp = enemy.hp
+			var knockups := b.stats.geyser_knockups.size()
+			b.geyser.resolve(b, event)
+			check(is_equal_approx(before_hp - enemy.hp, normal * (1 + p.bonus_damage_pct / 100.0)), "eruption gains damage inside Cryo Field")
+			check(is_equal_approx(enemy.slow_pct, p.slow_pct / 100.0) and is_equal_approx(enemy.slow_time, enemy.cc_duration(p.slow_time_s)), "eruption applies the specified slow")
+			check(b.stats.geyser_knockups.size() == knockups, "empowered eruption respects the normal knock-up cap")
+			before_hp = enemy.hp
+			b.geyser.resolve(b, event)
+			check(pair.fires == 1 and is_equal_approx(before_hp - enemy.hp, normal), "successive eruptions respect the cooldown")
+		"the_thaw":
+			var gold0 := b.gold
+			var haste := b.ability_haste
+			syn.on_takedown(a, enemy, [])
+			check(pair.fires == 0, "unrelated takedown gives no rivalry reward")
+			syn.on_takedown(a, enemy, [b])
+			check(b.gold == gold0 + p.bonus_gold and is_equal_approx(b.ability_haste - haste, p.ability_haste), "rival assist grants gold and haste")
 		"same_wrecks":
 			var gold0 := a.gold
 			var haste := a.ability_haste

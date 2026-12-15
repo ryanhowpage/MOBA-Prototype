@@ -83,8 +83,8 @@ func run() -> void:
 			failures.append(s.bond_id)
 		if observed.get(s.bond_id) != s.trigger:
 			failures.append(s.bond_id + " missing matching feedback")
-	if seen.size() != 55:
-		failures.append("Expected 55 unique bonds, loaded %d" % seen.size())
+	if seen.size() != 59:
+		failures.append("Expected 59 unique bonds, loaded %d" % seen.size())
 	for failure in failures:
 		printerr("FAIL ", failure)
 	print("Lore bond sweep: %d bonds, %d failures" % [seen.size(), failures.size()])
