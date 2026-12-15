@@ -136,6 +136,7 @@ func _pose(delta: float) -> void:
 	var still := idle_weight()
 	# She carries the line low in her right hand; the left arm swings free.
 	arm_r.rotation = Vector3(-0.25 + gait_wave() * 0.12 * run, 0.0, -0.12)
+	_rigger_motion(run, still)
 	var line_len := 0.42
 	var glow := 1.6
 	# Idle: the head spins lazily on its line. Walking: it swings with the stride.
@@ -197,6 +198,54 @@ func _pose(delta: float) -> void:
 	_visor_mat.emission_energy_multiplier = 1.8 + 0.3 * glow
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.08
+
+
+## Her own body motion over the shared walk and idle. Walking: a dock
+## rigger's rolling gait, wide-footed, the shoulders rolling side to side
+## with each step and the head held level against the roll. Idle: weight on
+## one hip, left hand on it, scanning the deck while the line hand coils.
+func _rigger_motion(run: float, still: float) -> void:
+	if dying:
+		return
+	var roll := sin(gait_phase)
+	torso.rotation.z += 0.17 * roll * run
+	hips.rotation.z -= 0.1 * roll * run
+	head.rotation.z -= 0.13 * roll * run
+	torso.rotation.y += 0.12 * cos(gait_phase) * run
+	leg_l.rotation.z += 0.08 * run
+	leg_r.rotation.z -= 0.08 * run
+	arm_l.rotation.z += (0.22 + 0.18 * maxf(roll, 0.0)) * run
+	var look := sin(time * 0.9)
+	hips.rotation.z += (0.07 + 0.03 * sin(time * 0.45)) * still
+	hips.position.x += 0.04 * still
+	leg_l.rotation.z += 0.08 * still
+	torso.rotation.y += 0.28 * look * still
+	head.rotation.y += 0.38 * sin(time * 0.9 + 1.2) * still
+	head.rotation.x += 0.1 * sin(time * 0.6) * still
+	arm_l.rotation += Vector3(-0.35, 0.0, 0.4 + 0.08 * sin(time * 1.3)) * still
+	arm_r.rotation.x += 0.22 * sin(time * 1.6) * still
+	arm_r.rotation.z -= 0.12 * cos(time * 1.6) * still
+
+
+## Death: reeled off her feet. She staggers back a step with the line hand
+## flung forward, twists down onto one knee, then falls on her side.
+func _death_pose(d: float) -> void:
+	var a := ease01(d / 0.3)
+	var b := ease01((d - 0.25) / 0.35)
+	var c := ease01((d - 0.55) / 0.35)
+	var land := sin(PI * clampf((d - 0.85) / 0.15, 0.0, 1.0)) * 0.05
+	hips.position.z -= 0.22 * a
+	hips.position.y -= 0.12 * a + 0.3 * b
+	torso.rotation.x = -0.35 * a + 0.3 * b
+	torso.rotation.y = 0.5 * b
+	head.rotation.x = -0.3 * a + 0.35 * c
+	_arm(arm_r, Vector3(-1.7, 0.0, -0.2), a)
+	_arm(arm_l, Vector3(-1.4, 0.0, 0.3), c)
+	leg_l.rotation.x = 0.35 * a - 0.2 * b
+	leg_r.rotation.x = -1.25 * b
+	rotation.y = -1.1 * b
+	rotation.z = 1.4 * c - land
+	position.y = -0.05 * c
 
 
 ## The ability poses, over the walk and idle. Returns (extra glow, line
