@@ -21,6 +21,7 @@ id = "hardlight_cocoon"
 display_name = "Hardlight Cocoon"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Assassin")
 cost = 1550
 recipe = ["amplifying_shard", "cloth_vest", "faraday_weave"]
 identity = "Freeze yourself to survive"

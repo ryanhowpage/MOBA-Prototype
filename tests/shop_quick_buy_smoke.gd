@@ -1,11 +1,12 @@
 extends Node
-## Checks the shop's category rail, Buy Next and the quick-buy queue
+## Checks the shop's class tabs and stat rail, Buy Next and the quick-buy queue
 ## (ui/shop_panel.gd, ui/quick_buy_bar.gd, items/quick_buy.gd). Headless:
 ##   godot --headless --path . res://tests/shop_quick_buy_smoke.tscn
 ## With a window, pass a folder to also save screenshots there:
 ##   godot --path . --resolution 1920x1080 res://tests/shop_quick_buy_smoke.tscn -- /tmp/shots
-## 1. Every shop item has one of the four categories, each has items, and the
-##    rail shows only that category (the recommended build only under All).
+## 1. Every completed item has a class tab, each class has items, each class
+##    tab shows only its items, stat tabs combine with it (the recommended
+##    build only under All with All Stats).
 ## 2. Buy Next buys the next step toward the suggested item.
 ## 3. Quick buy: pins (max 3, no consumables), buys parts as gold allows only
 ##    while you can shop, finishes the item and drops the pin.
@@ -108,39 +109,52 @@ func _run() -> void:
 	await _frames(1)
 	_check(me.can_shop(), "the player can shop at the fountain")
 
-	print("\n== 1. Category rail")
+	print("\n== 1. Class tabs and stat rail")
 	var counts := {}
 	var bad: Array = []
 	for it in Shop.all_items():
 		if not it.purchasable:
 			continue
-		var c := Shop.category_of(it)
-		if not Shop.CATEGORIES.has(c):
-			bad.append(it.id)
-		counts[c] = counts.get(c, 0) + 1
-	_check(bad.is_empty(), "every item has a shop category %s" % [bad])
-	for c in Shop.CATEGORIES:
-		_check(counts.get(c, 0) >= 5, "%s has items (%d)" % [c, counts.get(c, 0)])
+		for c in it.shop_classes:
+			if not Shop.CLASSES.has(c):
+				bad.append("%s:%s" % [it.id, c])
+		if it.tier == "completed" and Shop.classes_of(it).is_empty():
+			bad.append(it.id + ": no class")
+		for c in Shop.classes_of(it):
+			counts[c] = counts.get(c, 0) + 1
+	_check(bad.is_empty(), "every completed item has a known class tab %s" % [bad])
+	for c in Shop.CLASSES:
+		_check(counts.get(c, 0) >= 15, "%s has items (%d)" % [c, counts.get(c, 0)])
 	shop.show()
 	await _frames(2)
 	_check(shop._rec_box.visible, "All shows the recommended build")
-	await _shot("rail_all.png")
-	for c in Shop.CATEGORIES:
-		shop.set_category(c)
+	await _shot("tabs_all.png")
+	for c in Shop.CLASSES:
+		shop.set_class_tab(c)
 		await _frames(1)
 		var shown := _shown(shop)
-		var wrong := shown.filter(func(it) -> bool: return Shop.category_of(it) != c)
-		_check(shown.size() == counts.get(c, 0) and wrong.is_empty(), "%s rail shows only its %d items" % [c, shown.size()])
+		var wrong := shown.filter(func(it) -> bool: return not Shop.classes_of(it).has(c))
+		_check(shown.size() == counts.get(c, 0) and wrong.is_empty(), "%s tab shows only its %d items" % [c, shown.size()])
 		_check(not shop._rec_box.visible, "%s hides the recommended build" % c)
-		_check((shop._rail_buttons[c] as Button).button_pressed and not (shop._rail_buttons["all"] as Button).button_pressed, "%s button is the pressed one" % c)
-	shop.set_category("attack")
-	await _shot("rail_attack.png")
+		_check((shop._class_buttons[c] as Button).button_pressed and not (shop._class_buttons["all"] as Button).button_pressed, "%s tab is the pressed one" % c)
+	shop.set_class_tab("Fighter")
+	shop.set_stat_tab("nrg")
+	await _frames(1)
+	var fn := _shown(shop)
+	_check(not fn.is_empty() and fn.all(func(it) -> bool: return Shop.classes_of(it).has("Fighter") and it.ability_power > 0.0), "class tab and stat tab combine (%d Fighter NRG items)" % fn.size())
+	_check((shop._rail_buttons["nrg"] as Button).button_pressed and not (shop._rail_buttons["all"] as Button).button_pressed, "NRG stat tab is the pressed one")
+	await _shot("tabs_fighter_nrg.png")
+	shop.set_stat_tab("active")
+	await _frames(1)
+	_check(_shown(shop).all(func(it) -> bool: return it.active != null), "Active tab shows only items with an active")
+	shop.set_stat_tab("all")
+	shop.set_class_tab("Marksman")
 	shop._search.text = "lifesteal"
 	shop.apply_filters()
 	var ls := _shown(shop)
-	_check(not ls.is_empty() and ls.all(func(it) -> bool: return Shop.category_of(it) == "attack"), "search works inside a category (%d)" % ls.size())
+	_check(not ls.is_empty() and ls.all(func(it) -> bool: return Shop.classes_of(it).has("Marksman")), "search works inside a class tab (%d)" % ls.size())
 	shop.clear_filters()
-	shop.set_category("all")
+	shop.set_class_tab("all")
 	await _frames(1)
 	_check(_shown(shop).size() == shop._tiles.size() and shop._rec_box.visible, "All shows every item again")
 

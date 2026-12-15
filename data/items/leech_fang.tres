@@ -9,6 +9,7 @@ id = "leech_fang"
 display_name = "Siphon Needle"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 400
 identity = "Heal from attacks"
 description = "Nanites on the tip carry a little of every hit back to you."

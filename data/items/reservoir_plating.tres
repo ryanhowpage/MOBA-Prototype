@@ -9,6 +9,7 @@ id = "reservoir_plating"
 display_name = "Reservoir Plating"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank")
 cost = 1350
 recipe = ["ruby_shard", "sapphire_shard", "cloth_vest"]
 identity = "Tanky with mana to spare"

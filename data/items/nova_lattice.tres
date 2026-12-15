@@ -9,6 +9,7 @@ id = "nova_lattice"
 display_name = "Nova Lattice"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage")
 cost = 1750
 recipe = ["overload_coil", "amplifying_shard", "amplifying_shard"]
 identity = "Spells crit harder"

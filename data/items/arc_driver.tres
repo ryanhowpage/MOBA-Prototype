@@ -9,6 +9,7 @@ id = "arc_driver"
 display_name = "Arc Driver"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman", "Fighter")
 cost = 1450
 recipe = ["charged_edge", "focus_crystal"]
 identity = "Kinetic casters with deep tanks"

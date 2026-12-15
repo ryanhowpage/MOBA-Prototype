@@ -9,6 +9,7 @@ id = "sight_rail"
 display_name = "Sight Rail"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Marksman")
 cost = 800
 recipe = ["targeting_lens", "quick_gloves"]
 identity = "Crit and attack speed"

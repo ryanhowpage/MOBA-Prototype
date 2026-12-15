@@ -9,6 +9,7 @@ id = "lifeline_rig"
 display_name = "Lifeline Rig"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank", "Engage", "Warden")
 cost = 1250
 recipe = ["focus_crystal", "ruby_shard"]
 identity = "Cast often, stay sturdy"

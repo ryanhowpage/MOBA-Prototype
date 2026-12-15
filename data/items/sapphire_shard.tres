@@ -9,6 +9,7 @@ id = "sapphire_shard"
 display_name = "Charge Cell"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Warden", "Enchanter")
 cost = 350
 identity = "Mana"
 description = "A spare energy cell for your ability systems."

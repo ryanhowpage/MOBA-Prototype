@@ -24,6 +24,7 @@ id = "grapnel_launcher"
 display_name = "Grapnel Launcher"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Assassin")
 cost = 1500
 recipe = ["breach_knife", "focus_crystal"]
 identity = "Grapple onto a target"

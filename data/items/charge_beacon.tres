@@ -21,6 +21,7 @@ id = "charge_beacon"
 display_name = "Charge Beacon"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Engage", "Warden")
 cost = 1550
 recipe = ["ruby_shard", "focus_crystal", "trim_fins"]
 identity = "Team charge"

@@ -9,6 +9,7 @@ id = "medic_satchel"
 display_name = "Medic Satchel"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Enchanter")
 cost = 400
 recipe = []
 identity = "Support start, no quest"

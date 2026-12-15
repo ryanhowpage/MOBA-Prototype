@@ -9,6 +9,7 @@ id = "overclock_rail"
 display_name = "Overclock Rail"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1700
 recipe = ["targeting_lens", "iron_edge", "iron_edge"]
 identity = "Attacks crit harder"

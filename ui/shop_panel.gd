@@ -20,9 +20,12 @@ extends PanelContainer
 ## ItemData.STAT_FIELDS, so a new stat field gets a chip with no code change
 ## (STAT_CHIPS only gives fields short names and groups related ones).
 ##
-## The category rail on the left shows every item (All, with the recommended
-## build on top) or only one shop category (Shop.category_of: Attack,
-## Ability, Defense, Utility); it combines with the search and the chips.
+## The class tabs across the top (All, then Shop.CLASSES) show only items
+## meant for that Voyager class (Shop.classes_of; an item can be under
+## several). The stat tabs on the left rail (STAT_TABS) show only items that
+## give that stat. Both combine with each other, the search and the chips;
+## each tab keeps the tier sections (components, advanced, completed). The
+## recommended build shows on top under All with All Stats.
 ##
 ## "Buy Next" in the footer buys the next step toward the shown recommended
 ## path's next item (the item, or a component of it you can afford). The
@@ -42,9 +45,24 @@ extends PanelContainer
 ## Shop rules decide what is allowed (own fountain or dead, gold, free slots).
 
 const TILE_SIZE := Vector2(196, 30)
-const RAIL_WIDTH := 96
-## Rail entries: [label, Shop category or "all"].
-const RAIL := [["All", "all"], ["Attack", "attack"], ["Ability", "ability"], ["Defense", "defense"], ["Utility", "utility"]]
+const RAIL_WIDTH := 108
+## Stat tabs on the left rail: [label, key, ItemData fields]. A tab matches
+## an item that gives any of its fields; "active" matches items with an
+## active. "all" shows every item.
+const STAT_TABS := [
+	["All Stats", "all", []], ["KIN", "kin", ["attack_damage"]], ["NRG", "nrg", ["ability_power"]],
+	["Attack Speed", "attack_speed", ["attack_speed_pct"]],
+	["Crit", "crit", ["crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage"]],
+	["Kinetic Pen", "kinetic_pen", ["armor_pen", "flat_armor_pen"]],
+	["Energy Pen", "energy_pen", ["energy_pen", "flat_energy_pen"]],
+	["Health", "health", ["max_hp", "max_hp_pct"]], ["K.Res", "kinetic_resist", ["armor"]],
+	["E.Res", "energy_resist", ["energy_resist"]], ["Haste", "haste", ["ability_haste"]],
+	["Mana", "mana", ["max_mana", "mana_regen"]],
+	["Sustain", "sustain", ["lifesteal", "spell_drain", "hp_regen"]],
+	["Heal & Shield", "heal_shield", ["heal_shield_power"]],
+	["Move Speed", "move_speed", ["move_speed"]], ["Tenacity", "tenacity", ["tenacity"]],
+	["Active", "active", []],
+]
 const DETAILS_WIDTH := 300
 const DETAIL_ICON := 56
 const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "advanced": "Advanced", "completed": "Completed"}
@@ -129,8 +147,11 @@ var build_target: ItemData = null
 
 ## item id -> {item, button, name, price}
 var _tiles := {}
-## The rail's category ("all" or a Shop.CATEGORIES entry).
-var category := "all"
+## The class tab ("all" or a Shop.CLASSES entry) and the rail's stat tab
+## ("all" or a STAT_TABS key).
+var class_tab := "all"
+var stat_tab := "all"
+var _class_buttons := {}
 var _rail_buttons := {}
 ## The quick-buy queue. Ticked here every frame, even while the shop is shut.
 var quick_buy: QuickBuy = null
@@ -227,6 +248,7 @@ func _ready() -> void:
 	close.pressed.connect(hide)
 	header.add_child(close)
 
+	_build_class_tabs(root)
 	_build_filters(root)
 
 	# Body: catalog on the left, details on the right.
@@ -753,7 +775,7 @@ static func _chip_matches(chip: Dictionary, it: ItemData) -> bool:
 
 ## True if `it` passes the search text and every selected chip.
 func item_matches(it: ItemData) -> bool:
-	if category != "all" and Shop.category_of(it) != category:
+	if not Shop.in_class(it, class_tab) or not stat_tab_matches(stat_tab, it):
 		return false
 	if _afford != null and _afford.button_pressed and not can_afford(it):
 		return false
@@ -815,10 +837,11 @@ func apply_filters() -> void:
 		(sec["title"] as Control).visible = any
 		(sec["grid"] as Control).visible = any
 	var on := filtering()
-	_rec_box.visible = not on and category == "all"
-	_no_match.visible = (on or category != "all") and shown == 0
+	var tabbed := class_tab != "all" or stat_tab != "all"
+	_rec_box.visible = not on and not tabbed
+	_no_match.visible = (on or tabbed) and shown == 0
 	_clear.disabled = not on
-	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or category != "all" else ""
+	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or tabbed else ""
 
 
 func clear_filters() -> void:
@@ -1278,46 +1301,108 @@ func _on_visibility_changed() -> void:
 		_search.release_focus()
 
 
-# ------------------------------------------------------------- rail
+# ------------------------------------------------------- class tabs and rail
 
-## The category rail: one button per RAIL entry, exactly one pressed.
-func _build_rail(parent: Control) -> void:
-	var rail := VBoxContainer.new()
-	rail.custom_minimum_size = Vector2(RAIL_WIDTH, 0)
-	rail.add_theme_constant_override("separation", 4)
-	parent.add_child(rail)
-	for entry in RAIL:
-		var b := _button(entry[0])
-		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(RAIL_WIDTH, 34)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_font_size_override("font_size", 15)
-		b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
-		b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
-		var on := DarkRelay.panel_style(DarkRelay.UI_LINE, 1, 4)
-		on.bg_color = Color(DarkRelay.UI_LINE, 0.15)
-		on.set_content_margin_all(6)
-		b.add_theme_stylebox_override("pressed", on)
-		b.add_theme_stylebox_override("hover_pressed", on)
-		if entry[1] == "all":
+## A tab button: toggle look shared by the class tabs and the stat rail.
+func _tab_button(t: String, font_size: int) -> Button:
+	var b := _button(t)
+	b.toggle_mode = true
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
+	b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
+	var on := DarkRelay.panel_style(DarkRelay.UI_LINE, 1, 4)
+	on.bg_color = Color(DarkRelay.UI_LINE, 0.15)
+	on.set_content_margin_all(4)
+	b.add_theme_stylebox_override("pressed", on)
+	b.add_theme_stylebox_override("hover_pressed", on)
+	return b
+
+
+## The class tabs across the top: All, then one per Shop.CLASSES entry.
+func _build_class_tabs(parent: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	parent.add_child(row)
+	for cls in ["all"] + Shop.CLASSES:
+		var label: String = cls
+		if cls == "all":
+			label = "All"
+		var b := _tab_button(label, 15)
+		b.custom_minimum_size = Vector2(0, 32)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if cls == "all":
 			b.tooltip_text = "Every item, with your recommended build on top."
 		else:
-			b.tooltip_text = "Only %s items. Search and stat filters still apply." % entry[0].to_lower()
-		b.pressed.connect(set_category.bind(entry[1]))
+			b.tooltip_text = "Items made for %s Voyagers (an item can be under several classes). Any Voyager can buy any item." % cls
+		b.pressed.connect(set_class_tab.bind(cls))
+		row.add_child(b)
+		_class_buttons[cls] = b
+	_class_buttons["all"].set_pressed_no_signal(true)
+
+
+## The stat rail on the left: one tab per STAT_TABS entry, exactly one
+## pressed. It scrolls when the shop is short.
+func _build_rail(parent: Control) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(RAIL_WIDTH, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(scroll)
+	var rail := VBoxContainer.new()
+	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rail.add_theme_constant_override("separation", 3)
+	scroll.add_child(rail)
+	for entry in STAT_TABS:
+		var b := _tab_button(entry[0], 14)
+		b.custom_minimum_size = Vector2(0, 28)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if entry[1] == "all":
+			b.tooltip_text = "Items with any stats."
+		elif entry[1] == "active":
+			b.tooltip_text = "Only items with an active. The class tab, search and filters still apply."
+		else:
+			b.tooltip_text = "Only items that give %s. The class tab, search and filters still apply." % entry[0]
+		b.pressed.connect(set_stat_tab.bind(entry[1]))
 		rail.add_child(b)
 		_rail_buttons[entry[1]] = b
 	_rail_buttons["all"].set_pressed_no_signal(true)
 
 
-## Shows only `cat` items ("all" for every item) and scrolls back to the top.
-func set_category(cat: String) -> void:
-	category = cat if _rail_buttons.has(cat) else "all"
-	for key in _rail_buttons:
-		(_rail_buttons[key] as Button).set_pressed_no_signal(key == category)
+## True if `it` passes stat tab `key` (a STAT_TABS key; "all" passes all).
+static func stat_tab_matches(key: String, it: ItemData) -> bool:
+	if key == "all":
+		return true
+	if key == "active":
+		return it.active != null
+	for entry in STAT_TABS:
+		if entry[1] == key:
+			for f in entry[2]:
+				if it.stat(f) != 0.0:
+					return true
+			return false
+	return true
+
+
+## Shows only items for class `cls` ("all" for every item).
+func set_class_tab(cls: String) -> void:
+	class_tab = cls if _class_buttons.has(cls) else "all"
+	for key in _class_buttons:
+		(_class_buttons[key] as Button).set_pressed_no_signal(key == class_tab)
+	_after_tab_change()
+
+
+## Shows only items that give stat tab `key` ("all" for every item).
+func set_stat_tab(key: String) -> void:
+	stat_tab = key if _rail_buttons.has(key) else "all"
+	for k in _rail_buttons:
+		(_rail_buttons[k] as Button).set_pressed_no_signal(k == stat_tab)
+	_after_tab_change()
+
+
+func _after_tab_change() -> void:
 	apply_filters()
-	var scroll := _rec_box.get_parent().get_parent() as ScrollContainer
-	if scroll != null:
-		scroll.scroll_vertical = 0
+	if _cat_scroll != null:
+		_cat_scroll.scroll_vertical = 0
 
 
 # --------------------------------------------------- recommended build

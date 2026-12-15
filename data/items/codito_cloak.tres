@@ -9,6 +9,7 @@ id = "codito_cloak"
 display_name = "Codito's Cloak"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Assassin")
 cost = 1700
 recipe = ["phase_lens", "amplifying_shard", "faraday_weave"]
 identity = "Spells unravel enemy resist"

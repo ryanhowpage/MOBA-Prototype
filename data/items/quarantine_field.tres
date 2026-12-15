@@ -25,6 +25,7 @@ id = "quarantine_field"
 display_name = "Quarantine Field"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Warden", "Enchanter")
 cost = 1500
 recipe = ["focus_matrix", "ruby_shard"]
 identity = "Zone that cuts enemy healing"

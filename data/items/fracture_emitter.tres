@@ -9,6 +9,7 @@ id = "fracture_emitter"
 display_name = "Fracture Emitter"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage")
 cost = 1500
 recipe = ["amplifying_shard", "phase_lens"]
 identity = "Spells pierce Energy Resist"

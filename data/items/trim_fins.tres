@@ -9,6 +9,7 @@ id = "trim_fins"
 display_name = "Trim Fins"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Engage", "Warden", "Enchanter")
 cost = 300
 recipe = []
 identity = "Move speed, not boots"
