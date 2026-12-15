@@ -281,10 +281,11 @@ signal disconnected
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
 ## 121: match loading screen progress (DEV).
+## 124: Homing Beacon crate follow fields (DEV).
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
-## 122: Stowaway/Torque/Klaxon state and effect events.
-## 123: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
-const PROTOCOL_VERSION := 123
+## 125: Stowaway/Torque/Klaxon state and effect events.
+## 126: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
+const PROTOCOL_VERSION := 126
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
