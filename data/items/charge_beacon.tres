@@ -9,6 +9,7 @@ script = ExtResource("3_abil")
 key = "item"
 display_name = "Charge Beacon"
 kind = "haste"
+cast_range = 0.0
 cooldown = 70.0
 duration = 4.0
 move_speed_pct = 0.4

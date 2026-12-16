@@ -325,6 +325,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "Creates a %s m zone %s that lasts %s s." % [rad, where, dur]
 			if a.damage > 0.0:
 				s += " Enemies inside take %s damage per second." % dmg
+			if a.ally_heal_max_hp_pct > 0.0:
+				s += " Allied Voyagers inside recover %s%% of their max health per second." % _n(a.ally_heal_max_hp_pct * 100.0)
 			if _field(a, "kit_zone", "") == "debris_field":
 				s += " Enemies inside receive %d%% less healing and shielding; what it stops goes to your allied Voyagers inside." % roundi(a.zone_cut_pct * 100.0)
 		"cone":
@@ -453,6 +455,8 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				if a.attack_speed_pct > 0.0:
 					parts.append("%d%% attack speed" % roundi(a.attack_speed_pct * 100.0))
 			var who := "you" if a.cast_range <= 0.0 else _ally_target(a)
+			if a.cast_range <= 0.0 and a.ally_radius > 0.0:
+				who = "you and allied Voyagers within %s m" % _n(a.ally_radius)
 			if _field(a, "attack_speed_pct_per_rank", 0.0) != 0.0:
 				var vals := PackedStringArray()
 				for r in _rank_count(a):
@@ -468,6 +472,20 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Your attacks also heal you for %s%% of their damage." % _n(a.lifesteal_buff_pct * 100.0)
 			if _field(a, "end_hp_cost_pct", 0.0) > 0.0:
 				s += " When it ends you lose %s%% of your current health." % _n(a.end_hp_cost_pct * 100.0)
+		"ally_amplify":
+			s = "Gives %s +%s%% attack speed for %s s. Their attacks and ability hits deal %s extra damage while it lasts." % [_ally_target(a), _n(a.attack_speed_pct * 100.0), dur, dmg]
+		"ally_cleanse":
+			s = "Removes stuns, roots, slows, silences, and effects that stop dashes or blinks from you and allied Voyagers within %s m. Grants +%s%% tenacity for %s s." % [rad, _n(a.cleanse_tenacity * 100.0), dur]
+		"grapple":
+			s = "Fires a hook up to %s m that only hits enemy Voyagers. A hit pulls you to the target. A miss refunds half the cooldown." % rng
+		"stasis":
+			s = "For %s s you are untargetable and immune to damage and crowd control. You cannot move, attack, or cast during this time." % dur
+		"ally_stasis":
+			s = "For %s s the allied Voyager nearest the cursor within %s m is untargetable and immune to damage and crowd control. They cannot move, attack, or cast during this time. You cannot use this on yourself." % [dur, rng]
+		"ally_dash":
+			s = "Dashes to the allied Voyager nearest the cursor within %s m. For %s s you take %s%% of their damage. On landing, you gain +%s Kinetic Resist and Energy Resist for each enemy Voyager within %s m (up to %d) for %s s." % [rng, dur, _n(a.guard_share * 100.0), _n(a.guard_resist_per_enemy), rad, a.guard_resist_max_enemies, dur]
+		"reveal":
+			s = "Sends a probe to a spot within %s m. After %s s it reveals a %s m radius for %s s, including hidden enemies and wards. Enemy wards in sight give no vision during the scan. Walls block the scan." % [rng, _n(a.delay), rad, dur]
 		"guard_allies":
 			s = "For %s s, every allied Voyager within %s m of you when you cast it sends %d%% of the damage it takes to you instead, and you get +%s Kinetic Resist and Energy Resist." % [dur, _n(a.ally_radius), roundi(a.guard_share * 100.0), _ranked(a, "resist_buff", "resist_buff_per_rank", rank)]
 		"repulse":
@@ -786,6 +804,8 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.slow_pct > 0.0 and a.kind not in ["dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point", "meridian_line", "veil_ring", "evac"]:
 		if a.kind in ["field", "dome"]:
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
+		elif a.kind == "ally_dash":
+			parts.append("On landing, slows enemies within %s m by %s%% for %s s." % [_n(a.radius), _ranked_pct(a, rank), _n(a.slow_duration)])
 		elif _field(a, "slow_after_stun", false) and a.stun_duration > 0.0:
 			parts.append("Then slows by %s%% for %s s after the stun ends." % [_ranked_pct(a, rank), _n(a.slow_duration)])
 		else:
@@ -844,7 +864,10 @@ static func _talent_effect_text(a: AbilityData) -> PackedStringArray:
 	elif _field(a, "burn_flat", 0.0) > 0.0:
 		parts.append("Burns for %s %s damage over %s s." % [_ranked(a, "burn_flat", "burn_flat_per_rank", 0), a.damage_type_name(), _n(a.burn_duration)])
 	if _field(a, "heal_cut_pct", 0.0) > 0.0:
-		parts.append("Cuts enemy Voyagers' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
+		if a.kind == "field":
+			parts.append("Enemy Voyagers inside receive %s%% less healing. Each tick refreshes the effect for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
+		else:
+			parts.append("Cuts enemy Voyagers' healing by %s%% for %s s." % [_n(a.heal_cut_pct * 100.0), _n(a.heal_cut_duration)])
 	if _field(a, "drain_pct", 0.0) > 0.0:
 		parts.append("Heals you for %s%% of its damage to Voyagers." % _n(a.drain_pct * 100.0))
 	if a.cleanses and a.kind != "meridian_line":
