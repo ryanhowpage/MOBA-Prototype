@@ -188,7 +188,7 @@ func _check_live() -> void:
 	settings.set_open(true)
 	await _frames(2)
 	_scan("settings")
-	_check(_find_text(settings, "Key Bindings...") != null, "settings has a Key Bindings... button")
+	_check(_find_text(settings, "Edit Key Bindings") != null, "settings has an Edit Key Bindings button")
 	settings.queue_free()
 	var keys := KeybindMenu.new()
 	get_tree().root.add_child(keys)

@@ -160,7 +160,7 @@ func _run() -> void:
 	print("\n== Conflicts")
 	note = Keybinds.bind("spell_1", 0, _ev(KEY_F), false)
 	_check(_phys("spell_1") == KEY_F and _phys("spell_2") == KEY_D, "F on spell 1 swaps spell 2 to D")
-	_check(note.contains("Utility spell 2") and note.contains("D"), "the swap is explained (%s)" % note)
+	_check(note.contains("Utility Spell 2") and note.contains("D"), "the swap is explained (%s)" % note)
 	note = Keybinds.bind("ability_q", 1, _ev(KEY_K), false)
 	_check(_phys("ability_q", 1) == KEY_K and note == "", "a free key goes to the secondary slot quietly")
 	note = Keybinds.bind("item_slot_1", 1, _ev(KEY_K), false)
@@ -196,7 +196,7 @@ func _run() -> void:
 	Keybinds.bind("spell_2", 0, _ev(KEY_C), false)  # C now free... take it
 	note = Keybinds.reset_action("toggle_range", false)
 	_check(_phys("toggle_range") == KEY_C and Keybinds.is_unbound("spell_2"), "a reset takes its key back from another action")
-	_check(note.contains("Utility spell 2"), "and names who lost it (%s)" % note)
+	_check(note.contains("Utility Spell 2"), "and names who lost it (%s)" % note)
 	Keybinds.reset_all(false)
 	var any_custom := false
 	for a in Keybinds.actions():
@@ -248,7 +248,7 @@ func _menu_checks() -> void:
 	for row in Keybinds.rows():
 		if not groups.has(row[2]):
 			groups.append(row[2])
-	_check(groups.has("Abilities") and groups.has("Camera") and groups.has("Leveling, talents and stats") and groups.has("Interface") and groups.has("Spectator"),
+	_check(groups.has("Abilities") and groups.has("Camera") and groups.has("Leveling, Talents And Stats") and groups.has("Interface") and groups.has("Spectator"),
 			"grouped: abilities, leveling and talents, spells and items, camera, interface, spectator")
 	var q_btn: Button = menu._rows["ability_q"]["buttons"][0]
 	_check(q_btn.text == "Q", "the Q row shows Q (%s)" % q_btn.text)
@@ -344,7 +344,7 @@ func _match_checks() -> void:
 	await _frames(2)
 	# Spaces inside a hint are no-break spaces, so the box wraps between hints.
 	var help_text := hud._help.text.replace("\u00a0", " ")
-	_check(help_text.contains("O: shop"), "the controls reminder shows O for the shop")
+	_check(help_text.contains("O: Shop"), "the controls reminder shows O for the shop")
 	_check(help_text.contains("J Ctrl+W") or help_text.contains("J/"), "and the moved learn key")
 
 	Keybinds.bind("item_slot_1", 0, _ev(KEY_1, false, true), false)

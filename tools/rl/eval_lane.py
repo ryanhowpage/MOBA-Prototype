@@ -11,7 +11,8 @@ import numpy as np
 
 from lane_env import ROOT, LaneBridge, probabilities
 
-ROSTER = ("payload", "rivet")
+ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
+PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
 METRICS = {
     "cs": "CS", "gold": "Gold", "xp": "XP", "kills": "Kills",
     "deaths": "Deaths", "tower_damage": "Enemy outer tower HP removed",
@@ -90,11 +91,12 @@ def evaluate(args):
     raw = args.policy.read_bytes()
     actor = load_actor(raw)
     games, groups = [], []
-    for blue, red in itertools.product(ROSTER, repeat=2):
-        matchup = f"{blue},{red}"
+    for matchup in args.pairs:
+        blue, red = matchup.split(",")
         bridge = LaneBridge(args.godot, args.port, matchup, args.minutes)
         try:
-            for opponent, seat in itertools.product(("rule", "self"), range(2)):
+            opponents = ("rule", "self") if blue == red else ("rule",)
+            for opponent, seat in itertools.product(opponents, range(2)):
                 rows = []
                 for seed in range(args.seed, args.seed + args.seeds):
                     row = play(bridge, actor, seed, seat, opponent, args.minutes)
@@ -151,7 +153,10 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
+    parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
+                        help="Evaluate only these ordered roster pairs")
     args = parser.parse_args()
+    args.pairs = list(dict.fromkeys(args.pairs))
     if not 0 < args.minutes <= 10 or args.seeds < 1 or args.seed < 0 or args.seed + args.seeds > 2**31:
         parser.error("Use 0 < minutes <= 10 and at least one nonnegative 31-bit seed")
     report = evaluate(args)
