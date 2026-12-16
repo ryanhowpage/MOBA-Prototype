@@ -58,6 +58,14 @@ func _ready() -> void:
 	Game.match_time += 7
 	k.tick(c, 1)
 	check(c.mana == 17.5 and k.combat_at > 0.0, "fighting a non-Voyager also holds off the drain")
+	var tower_at := k.combat_at
+	Game.match_time += 1
+	var post := voyager("glass", Game.TEAM_RED)
+	post.is_champion = false
+	post.is_structure = true
+	k.combat(c, post)
+	check(k.combat_at == tower_at, "hitting a structure does not hold off the drain")
+	post.free()
 	creep.free()
 	StackMarks.consume(c, foe)
 	var plain := c.outgoing_damage_mult(foe)
@@ -319,3 +327,15 @@ func test_nightfall_shard() -> void:
 	owner.cast("Q", target.position)
 	owner._tick_dash(1)
 	check(target.hp < after_throw, "Nightfall Shard procs from the javelin throw then its recast")
+	# A recast that reaches a target in stasis does not spend the shard.
+	var other := voyager("glass", Game.TEAM_RED)
+	other.position = owner.position + Vector3(4, 0, 4)
+	owner.inventory._double_tap_cooldown = 0.0
+	owner.inventory._tap_last.clear()
+	owner.inventory._tap_last[other.get_instance_id()] = ["Q", Game.match_time]
+	other.enter_stasis(2.0)
+	owner.inventory.note_ability_hit(other, "Q2")
+	check(owner.inventory._double_tap_cooldown == 0.0, "a recast onto a target in stasis keeps Nightfall Shard ready")
+	Unit.pending_source = "attack"
+	owner.inventory.note_ability_hit(target, "Q2")
+	Unit.pending_source = null

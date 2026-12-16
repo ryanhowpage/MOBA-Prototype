@@ -39,14 +39,14 @@ func ready_to_surface(c) -> bool:
 func combat(c, other) -> void:
 	if not is_instance_valid(other) or c.team == other.team:
 		return
-	if other.is_champion or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target(true)):
+	if other.is_champion or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target()):
 		combat_at = Game.match_time
 
 ## While riding Jarvis, each hit on an enemy Voyager refills the ride to full.
 func hit_landed(c, target) -> void:
 	if c.shark_form != "jarvis" or not c.alive or float(c.data.passive.shark_rules.get("hit_refresh", 0)) <= 0.0:
 		return
-	if not is_instance_valid(target) or target.team == c.team or not target.is_champion or not target.is_proc_target(true):
+	if not is_instance_valid(target) or target.team == c.team or not target.is_champion or not target.is_proc_target():
 		return
 	ride_left = c.passive_value("duration")
 	bar = 100.0

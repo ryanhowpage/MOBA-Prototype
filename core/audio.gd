@@ -125,6 +125,9 @@ const MONSTER_MIX := {
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
+	"javelin_of_jarvis": "cast_skillshot", "circling": "cast_haste", "fin_hop": "cast_dash", "blood_trail": "cast_skillshot",
+	"chomp": "cast_engage_dash", "thrash": "cast_area", "deep_dive": "cast_engage_dash", "last_bite": "cast_ult",
 	# Zerus's kinds borrow the nearest generic cast sound (his own sounds play first).
 	"dust_bank": "cast_area", "veil_ring": "cast_field", "inversion": "cast_repulse",
 	"wick": "cast_hook", "seep": "cast_blink", "crystallize": "cast_area", "phase_change": "cast_empower","medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",

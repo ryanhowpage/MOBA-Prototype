@@ -1166,13 +1166,20 @@ func _opener(it: ItemData, target) -> void:
 ## Nightfall Shard (Sharkbite's javelin recast reaching an impaled Voyager).
 func note_ability_hit(target, key: String) -> void:
 	var it := find_effect("double_tap")
-	if it != null and is_instance_valid(target) and target.is_champion and target.team != champ.team:
-		_double_tap(it, target, key)
+	if it == null or not is_instance_valid(target) or not target.is_champion or target.team == champ.team:
+		return
+	# Only a hit that could land counts: not on the dead, the untargetable or
+	# a target in stasis.
+	if not target.alive or not target.targetable or target.in_stasis():
+		return
+	_double_tap(it, target, key)
 
 
 func _double_tap(it: ItemData, target, key := "") -> void:
-	var a: AbilityData = Unit.pending_source
 	if key == "":
+		var a = Unit.pending_source
+		if not (a is AbilityData):
+			return
 		key = a.key
 	var id: int = target.get_instance_id()
 	var prev: Array = _tap_last.get(id, [])

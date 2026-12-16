@@ -5921,6 +5921,83 @@
       "recommended": false
     }
   ],
+  "sharkbite": [
+    {
+      "id": "2f3097018c0849f2",
+      "items": [
+        "focus_greaves",
+        "scorch_mantle",
+        "thermite_codex",
+        "bulwark_plate"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "8c6a5482b8fe050e",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "chrono_charm",
+        "thermite_codex",
+        "fracture_emitter",
+        "last_stand_aegis"
+      ],
+      "recommended": true
+    },
+    {
+      "id": "bf41613a1c319c81",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "chrono_charm",
+        "arc_cartridge",
+        "fracture_emitter",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "4d052998cbc07a2b",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "chrono_charm",
+        "thermite_codex",
+        "fracture_emitter",
+        "anchor_bond"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "c0bf982ea1582d5a",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "chrono_charm",
+        "colossus_frame",
+        "fracture_emitter",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "adaec066c67a5a42",
+      "items": [
+        "apprentice_tome",
+        "overcharge_greaves",
+        "blazing_codex",
+        "nightfall_shard",
+        "thermite_codex",
+        "fracture_emitter",
+        "last_stand_aegis"
+      ],
+      "recommended": false
+    }
+  ],
   "shear": [
     {
       "id": "feff89907a8e13c9",
