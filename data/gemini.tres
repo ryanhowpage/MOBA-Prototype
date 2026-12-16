@@ -99,7 +99,7 @@ gemini_heal_missing = 0.06
 slow_pct = 0.3
 slow_duration = 1.5
 radius = 2
-kit_text = "Swap forms and empower your next attack. In Near, Handoff cleaves and heals you. In Far, it slows the target."
+kit_text = "Swap forms and empower your next attack. In Near, it also hits enemies around the target and heals you. In Far, it slows the target."
 
 [sub_resource type="Resource" id="r"]
 script = ExtResource("2_abil")
@@ -125,7 +125,7 @@ kit_text = "Split into two pilots. Stay in Near while your Far half fires at ene
 [sub_resource type="Resource" id="passive"]
 script = ExtResource("3_passive")
 display_name = "Co-Pilot"
-description = "Every fourth attack, the other pilot strikes the same target for 30 kinetic damage, plus 3 per level after the first and 40% bonus KIN."
+description = "Every fourth attack, the other pilot strikes the same target for 30 kinetic damage, plus 3 per level after the first and 40% bonus KIN. Near form grants 10 Kinetic Resist and 10 Energy Resist."
 effect = "copilot"
 count = 4
 amount = 30
@@ -163,7 +163,7 @@ ability_mods = {"E":{"cooldown":-1}}
 script = ExtResource("t_opt")
 bot_weight = 1.0
 display_name = "Full Handoff"
-description = "Handoff empowers two attacks."
+description = "Crossover empowers your next 2 attacks after swapping forms instead of 1."
 ability_mods = {"E":{"max_hits":1}}
 
 [sub_resource type="Resource" id="tier3"]

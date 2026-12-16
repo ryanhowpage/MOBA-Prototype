@@ -43,7 +43,7 @@ shield_duration = 2
 bonus_hp_ratio = 0.04
 slow_pct = 0.2
 mana_cost = 60
-kit_text = "Place a pad that launches each allied Voyager other than you once toward their move order. Enemies on the pad are slowed."
+kit_text = "Launch each allied Voyager other than you once toward their move order."
 
 [sub_resource type="Resource" id="e"]
 script = ExtResource("2_abil")

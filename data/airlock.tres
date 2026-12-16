@@ -22,7 +22,7 @@ mana_cost = 35
 width = 1
 slow_pct = 0.35
 slow_duration = 1.25
-kit_text = "Slash a line. Cut-off Voyagers hit are slowed."
+kit_text = "Slash a line. Slow enemy Voyagers hit if they have no allied Voyager within 5 m or were the primary target of an Overpressure blast in the last 2 s (3 s with Long Isolation)."
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
@@ -41,7 +41,7 @@ delay = 0.25
 radius = 4
 push_distance = 3
 duration = 2
-kit_text = "Vent around an enemy Voyager, pushing other enemies away and marking the primary target as cut off."
+kit_text = "Target an enemy Voyager within 5 m. The blast damages and pushes only the other enemies around them. For Cut Off and Pressure Cut, treat the primary target as having no nearby allies for 2 s (3 s with Long Isolation)."
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -59,7 +59,7 @@ mana_cost = 40
 speed = 18
 pull_distance = 2
 dash_distance = 1.5
-kit_text = "Dash through an enemy Voyager and drag them behind you."
+kit_text = "Dash through an enemy Voyager within 5 m and pull them past their starting position with you."
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
@@ -77,12 +77,12 @@ mana_cost = 100
 radius = 4
 duration = 3
 duration_per_rank = 0.5
-kit_text = "Seal both sides of the door. Units, shots and abilities cannot cross its edge."
+kit_text = "Damage an enemy Voyager within 3 m and seal a zone around the two of you. Units, shots and abilities cannot cross its edge."
 
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Cut Off"
-description = "Deal 15% more damage to enemy Voyagers with no allied Voyager within 5 m or marked by Overpressure."
+description = "Deal 15% more damage to enemy Voyagers with no allied Voyager within 5 m or who were the primary target of an Overpressure blast in the last 2 s (3 s with Long Isolation)."
 trigger = "always"
 effect = "cut_off"
 amount = 0.15
@@ -117,7 +117,7 @@ bot_weight = 1
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Long Isolation"
-description = "Overpressure marks its target for 3 s."
+description = "Overpressure treats its target as having no nearby allies for 3 s instead of 2 s."
 ability_mods = {"W":{"duration":1}}
 bot_weight = 0.8
 
