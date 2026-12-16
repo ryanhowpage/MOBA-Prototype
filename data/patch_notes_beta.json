@@ -1,10 +1,12 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-16","title":"New title screen and Voyager select music","notes":[
+		{"date":"2026-12-16","title":"New title screen and Voyager select music; shop guide NRG fighter items","notes":[
 			"New: New title screen music. After its intro it loops without a break.",
 			"New: New Voyager select music for players in every mode. It loops without a break.",
 			"New: Spectators get their own track during Voyager select, and it loops without a break.",
+			"Surge Bracer: the shop guide now suggests it for Breach (Momentum Caster), Ferrite (Magnet Bruiser) and Summit (Summit Frontline).",
+			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker).",
 			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
