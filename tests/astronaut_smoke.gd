@@ -459,7 +459,7 @@ func _talents() -> void:
 	_check(absf(q.leash_stun - 1.3) < 0.01, "Taut Line: snap stun 1.3 s")
 	var r: AbilityData = astro.abilities["R"]
 	_check(r.allies_only and r.exit_pulse_radius > 0.0, "Crew Only and Zero-G change Slingshot Corridor")
-	_check(AbilityText.effect(r).contains("allies only") and AbilityText.effect(r).contains("freezes"), "the tooltip says so")
+	_check(AbilityText.effect(r).contains("allies only") and AbilityText.effect(r).contains("stuns enemies"), "the tooltip says so")
 	# Allies only, and a Zero-G pulse at the exit.
 	var me := Vector3(-34, 0, -4)
 	_place(astro, me)

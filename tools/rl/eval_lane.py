@@ -46,12 +46,16 @@ def play(bridge, actor, seed, seat, opponent, minutes):
     obs = reply["obs"]
     # Keep the focal random stream fixed across sides and opponents.
     rngs = [np.random.default_rng([seed, role]) for role in range(2)]
+    counts = [0] * len(actor["actions"])
     for _ in range(math.ceil(minutes * 300) + 2):
         orders = [[0], [0]]
         for role in range(2 if opponent == "self" else 1):
             team = seat ^ role
             p = probabilities(actor, obs[team]["obs"])
-            orders[team][0] = int(rngs[role].choice(len(p), p=p))
+            choice = int(rngs[role].choice(len(p), p=p))
+            orders[team][0] = choice
+            if role == 0:
+                counts[choice] += 1
         obs, _, done, _, info = bridge.step(orders, order_ij=True)
         if all(done):
             result = info[seat]
@@ -59,7 +63,8 @@ def play(bridge, actor, seed, seat, opponent, minutes):
                 raise RuntimeError("Unexpected terminal response")
             return dict(seed=seed, side=("blue", "red")[seat], opponent=opponent,
                         seconds=result["seconds"], reason=result["reason"],
-                        policy=result["teams"][seat], rival=result["teams"][1 - seat])
+                        policy=result["teams"][seat], rival=result["teams"][1 - seat],
+                        action_counts=dict(zip(actor["actions"], counts)))
     raise RuntimeError("Missing terminal response")
 
 
@@ -106,11 +111,14 @@ def evaluate(args):
                 reached = [g for g in rows if g["seconds"] + 1e-6 >= args.minutes * 60]
                 groups.append(dict(blue=blue, red=red, side=rows[0]["side"], opponent=opponent,
                                    games=len(rows), reached=len(reached),
-                                   horizon=summarize(reached), terminal=summarize(rows)))
+                                   horizon=summarize(reached), terminal=summarize(rows),
+                                   action_counts={a: sum(g["action_counts"][a] for g in rows)
+                                                  for a in actor["actions"]}))
         finally:
             bridge.close()
     return dict(policy_sha256=hashlib.sha256(raw).hexdigest(), minutes=args.minutes,
-                first_seed=args.seed, seeds=args.seeds, groups=groups, games=games)
+                first_seed=args.seed, seeds=args.seeds, actions=list(actor["actions"]),
+                groups=groups, games=games)
 
 
 def markdown(report):
@@ -134,6 +142,19 @@ def markdown(report):
                 lines.append(f"{prefix} {METRICS[metric]} | {r['games']} / {group['games']} | "
                              f"{r['policy']:.2f} | {r['rival']:.2f} | {r['diff']:+.2f} | "
                              f"{r['leads']}/{r['games']} | {r['lead_rate']:.1%} [{lo:.1%}, {hi:.1%}] |")
+        lines.append("")
+    actions = report.get("actions") or []
+    if actions and any("action_counts" in group for group in report["groups"]):
+        lines.extend(["## Policy action counts", "",
+                      "| Blue / red | Policy side | Opponent | Steps | " + " | ".join(actions) + " |",
+                      "|---|---|---|---:|" + "---:|" * len(actions)])
+        for group in report["groups"]:
+            counts = group.get("action_counts", {})
+            total = sum(counts.get(a, 0) for a in actions)
+            cells = [f"{counts.get(a, 0)} ({counts.get(a, 0) / total:.1%})" if total else "0 (0.0%)"
+                     for a in actions]
+            lines.append(f"| {group['blue']} / {group['red']} | {group['side']} | {group['opponent']} | "
+                         f"{total} | " + " | ".join(cells) + " |")
         lines.append("")
     lines.extend(["## Game endings", "",
                   "| Blue / red | Policy side | Opponent | Seed | Seconds | Reason |",

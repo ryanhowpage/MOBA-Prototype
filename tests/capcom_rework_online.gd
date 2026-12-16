@@ -51,14 +51,14 @@ func run() -> void:
 			port = int(arg.get_slice("=", 1))
 	var server_socket := ENetMultiplayerPeer.new()
 	server_socket.set_bind_ip("127.0.0.1")
-	if server_socket.create_server(port, 1) != OK:
+	if DedicatedServer.open_server(server_socket, port, 1) != OK:
 		get_tree().quit(1)
 		return
 	var host := endpoint(server_socket)
 	host.is_server = true
 	host.world = self
 	var socket := ENetMultiplayerPeer.new()
-	if socket.create_client("127.0.0.1", port) != OK:
+	if DedicatedServer.open_client(socket, "127.0.0.1", port) != OK:
 		get_tree().quit(1)
 		return
 	var client := endpoint(socket)

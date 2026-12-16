@@ -1975,6 +1975,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.shield > 0.0, label + ": a nearby ally shares it with you (%d)" % int(p.shield))
 			_check(p.haste_time > 0.0, label + ": you speed up")
 			_check(OrbitKit.is_co_orbiting(ally, p), label + ": the ally is Co-Orbiting")
+			for rk in p.abilities:
+				var r: AbilityData = p.abilities[rk]
+				if r.kind == "transfer_orbit":
+					_check(OrbitKit.windup_for(p, r, ally) < r.delay, label + ": Transfer Orbit to that ally winds up faster (%.2f s, normally %.2f s)" % [OrbitKit.windup_for(p, r, ally), r.delay])
 		"mooring_line":
 			var was_airborne := false
 			var until := Time.get_ticks_msec() + 900

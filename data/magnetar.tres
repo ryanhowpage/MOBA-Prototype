@@ -76,7 +76,7 @@ cooldown_per_rank = -20.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Flux"
-description = "The first enemy Voyager each of your abilities hits adds a Flux stack (max 4, lasting 12 s). At 4, your next ability hit on an enemy Voyager pulls them 1.5 m toward you and deals 40 to 160 (+20% NRG) bonus energy damage."
+description = "The first enemy Voyager each of your abilities hits adds a Flux stack (max 4, lasting 12 s). At 4, your next ability hit on an enemy Voyager pulls them 1.5 m toward you and deals 40 to 209 (by level) (+20% NRG) bonus energy damage."
 trigger = "flux"
 effect = "flux_pull"
 count = 4

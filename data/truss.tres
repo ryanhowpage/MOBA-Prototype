@@ -122,7 +122,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Hot Coils"
-description = "Arc Turret deals 50% more damage with its pulse and bolts (75% to towers)."
+description = "Arc Turret deals 50% more damage with its pulse and bolts (75% to structures)."
 ability_mods = {"Q": {"build_damage_mult": 0.5}}
 bot_weight = 1.0
 

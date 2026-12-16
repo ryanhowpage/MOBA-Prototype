@@ -41,7 +41,7 @@ func run() -> void:
 			port = int(arg.get_slice("=", 1))
 	var host_socket := ENetMultiplayerPeer.new()
 	host_socket.set_bind_ip("127.0.0.1")
-	if host_socket.create_server(port, 3) != OK:
+	if DedicatedServer.open_server(host_socket, port, 3) != OK:
 		printerr("Could not bind loopback smoke port ", port)
 		get_tree().quit(1)
 		return
@@ -54,7 +54,7 @@ func run() -> void:
 	host._load_left = 30.0
 	for side in 3:
 		var socket := ENetMultiplayerPeer.new()
-		if socket.create_client("127.0.0.1", port) != OK:
+		if DedicatedServer.open_client(socket, "127.0.0.1", port) != OK:
 			get_tree().quit(1)
 			return
 		peer(socket)
