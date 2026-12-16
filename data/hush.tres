@@ -79,7 +79,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Dead Signal"
-description = "Your ability hits on an enemy Voyager with no allied Voyager within 5 m of them deal bonus energy damage. Minions don't count as allies."
+description = "Your ability hits on an enemy Voyager with no allied Voyager within 5 m of them deal 30 (+5 per level after 1) (+20% NRG) bonus energy damage. Minions don't count as allies."
 trigger = "ability_hit"
 effect = "bonus_damage"
 condition = "isolated"
@@ -129,7 +129,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Cut The Line"
+display_name = "Cut the Line"
 description = "Dropout also silences for 1 s."
 ability_mods = {"R": {"silence_duration": 1.0}}
 bot_weight = 1.0

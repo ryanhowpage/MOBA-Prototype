@@ -70,7 +70,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Ferrous Skin"
-description = "Ferrite gets +2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m, up to +10. His ability hits magnetize enemies for 6 s."
+description = "Ferrite gets +2 Kinetic Resist and Energy Resist for each enemy Voyager within 6 m, up to +10. Enemies hit by his abilities stay magnetized for 6 s. Polarity Shield can slow those enemies, Rail Slide can dash to them and Slam hits only them."
 trigger = "magnetize"
 effect = "ferrous_skin"
 duration = 6.0
@@ -100,7 +100,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Repulsor Field"
-description = "Polarity Shield slows magnetized attackers by 45%."
+description = "Polarity Shield slows attackers you hit with an ability in the last 6 s by 45% instead of 25%."
 ability_mods = {"W": {"magnet_slow_pct": 0.2}}
 bot_weight = 1.0
 
@@ -126,7 +126,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Rail Plating"
-description = "Rail Slide shields Ferrite for 8% of his max health."
+description = "Rail Slide shields Ferrite for 8% of his max health for 2.5 s."
 ability_mods = {"E": {"self_shield_hp_ratio": 0.08}}
 bot_weight = 1.0
 

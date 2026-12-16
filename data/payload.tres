@@ -73,7 +73,7 @@ delay = 1.5
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Laser Designator"
-description = "Every 3rd attack paints the target. 1 s later a strike from orbit hits it wherever it is for 40 (+30% KIN) kinetic damage. The strike counts as ability damage."
+description = "Every third attack calls down an orbital strike. After 1 s it hits the target wherever it is for 40 (+30% KIN) kinetic damage. The strike counts as ability damage."
 trigger = "attack_count"
 count = 3
 effect = "designator"

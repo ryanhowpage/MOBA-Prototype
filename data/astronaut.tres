@@ -147,7 +147,7 @@ bot_weight = 0.8
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Backstop"
-description = "Momentum Shot also pins its target against towers."
+description = "Momentum Shot also applies its longer stun when the target is knocked into a tower."
 ability_mods = {"E": {"pin_on_towers": true}}
 bot_weight = 1.0
 
@@ -178,7 +178,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Zero-G"
-description = "Each ally leaving Slingshot Corridor releases a 3 m Zero-G pulse that freezes enemies for 1 s."
+description = "Each ally leaving Slingshot Corridor releases a 3 m Zero-G pulse that stuns enemies for 1 s."
 ability_mods = {"R": {"exit_pulse_radius": 3.0, "exit_pulse_stun": 1.0}}
 bot_weight = 1.0
 
@@ -205,7 +205,7 @@ faction = "Home"
 lore = "The first person to come through the relay from the Home side, and the one telling this story. His field log says one thing on every page: home is waiting. He catalogs nebula samples for the trip back and fights only to keep people alive long enough to make it. Nobody has told him the relay can carry only one station's people."
 backstory = "In Year 43 the Prime Gate opened for eleven seconds and a man in a cream EVA suit stepped out onto a buoy that had not seen a person from Home in two generations. The first line of his field log says one thing: home is waiting. Keel's escort brought him in to Halcyon, and was lost in the nebula on the way back for the rest of the convoy.\n\nAstronaut belongs to neither station. He catalogs nebula samples for the trip back, logs every Voyager he meets, and fights only to keep people alive long enough to make the crossing. He believes the gate can take everyone. Capcom knows it can carry only one station's people, and so far has not found the words to tell him. Everything the corridor knows about this war, it learns from his log: he is the one telling the story."
 story_role = "Narrator"
-description = "A rescuer who catches enemies and moves his team. Leash a target with Safety Tether, pin it with Momentum Shot, reel a stranded ally home with Lifeline, and open Slingshot Corridor to fling your team across the map. Collect field samples to power everything up."
+description = "A rescuer who catches enemies and moves his team. Leash a target with Safety Tether, stun it against a wall or a second enemy with Momentum Shot, reel a stranded ally home with Lifeline, and open Slingshot Corridor to fling your team across the map. Collect field samples to power everything up."
 max_hp = 610.0
 hp_per_level = 96.0
 hp_regen = 1.6

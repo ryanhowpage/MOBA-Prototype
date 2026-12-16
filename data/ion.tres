@@ -135,7 +135,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Static Shield"
-description = "Static Fan shields you for 4% of your max health for each enemy Voyager it hits."
+description = "Static Fan shields you for 4% of your max health for each enemy Voyager it hits for 2.5 s."
 ability_mods = {"E": {"shield_hp_per_champion_hit": 0.04}}
 bot_weight = 0.8
 

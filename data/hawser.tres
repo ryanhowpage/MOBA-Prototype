@@ -103,7 +103,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 script = ExtResource("t_opt")
 display_name = "Double Snag"
 ability_mods = {"W":{"max_hits":1}}
-description = "Use both Yank and Reel, once each."
+description = "While Snag's tether holds, you can recast once while moving toward the target to dash to 2 m from it and once otherwise to pull it 2.5 m toward you."
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
