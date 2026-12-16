@@ -291,6 +291,8 @@ func run_case(id: String) -> bool:
 			turret.hp = turret.max_hp * 0.5
 			yard._process(1.0)
 			check(is_equal_approx(turret.hp, turret.max_hp * 0.5), "the burst ends and waits out its cooldown")
+			turret._simulate(1.5)
+			check(turret.damage_cut == 0.0, "the burst's damage cut runs out")
 			Game.match_time += p.cooldown_s
 			a.position = turret.position + Vector3.RIGHT * (p.yard_range_m + 3.0)
 			yard._process(1.0)

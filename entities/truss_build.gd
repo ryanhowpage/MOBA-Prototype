@@ -66,6 +66,12 @@ func _exit_tree() -> void:
 func _simulate(delta: float) -> void:
 	if not alive:
 		return
+	# Structures skip Unit._tick_status, so timed damage cuts (Yard and
+	# Builder) run out here.
+	if damage_cut_time > 0.0:
+		damage_cut_time = maxf(0.0, damage_cut_time - delta)
+		if damage_cut_time <= 0.0:
+			damage_cut = 0.0
 	life -= delta
 	if life <= 0.0:
 		_end(null)

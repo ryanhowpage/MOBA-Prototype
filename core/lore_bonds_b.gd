@@ -252,7 +252,7 @@ func _process(delta: float) -> void:
 
 static func _repair(b: Dictionary, turret, delta: float) -> void:
 	turret.hp = minf(turret.max_hp, turret.hp + turret.max_hp * b.data.params.repair_pct_max_health_per_s / 100.0 * delta)
-	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta)
+	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta + 0.1)
 
 
 ## One frame of Dry Dock repair and protection for `turret`; the bond fires
@@ -262,4 +262,4 @@ static func _yard_tick(b: Dictionary, turret, source_id: int, drydock, delta: fl
 	if not turret.has_meta("dock_ring") or turret.get_meta("dock_ring") != source_id:
 		Game.synergies.fire(b, drydock, b.b, turret)
 		turret.set_meta("dock_ring", source_id)
-	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta)
+	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta + 0.1)
