@@ -27,6 +27,24 @@
 			"Stow, Jump Ship and Lug Wrench now describe their stun or silence once. All Hands and Red Alert show the taunt duration for each rank.",
 			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads."
 		]},
+		{"date":"2026-12-15","title":"Voyager Test: Sapper, Gemini, Airlock, Launchpad and Flyby","notes":[
+			"New Voyager: Sapper, The Demolitionist (Fighter, Drifter), sticks charges with his hammer swings, blows open a cone with Shaped Charge and brings down Voyagers and towers with a timed Controlled Demolition.",
+			"New Voyager: Gemini, The Twin Capsule (Fighter, Home), two pilots in one suit who swap between a close Near form and a ranged Far form, empower the hit after each swap and Undock to fight from both ranges at once.",
+			"New Voyager: Airlock, The Cold Door (Assassin, Kestrel), blasts a target's allies away with Overpressure, drags it off with Vent Drag and seals the duel inside Outer Door, a ring nothing can cross.",
+			"New Voyager: Launchpad, The Pad Crew (Engage, Home), drops launch pads that throw allies into the fight, blasts in with Ignition and takes his whole team with him on Go for Launch.",
+			"New Voyager: Flyby, The Gravity Assist (Engage, Halcyon), dashes past enemies for speed and bonus hits, then loops behind a carry with Escape Velocity and kicks them into her team.",
+			"Gravity Assist and kick impacts now respect target eligibility. An interrupted orbit releases Flyby immediately, and visible victims see kick impacts even when Flyby is in fog.",
+			"New: Deep Bore. Regolith's Core Drill stun sets up Torque's next Spanner Swing against that Voyager. Within 3 s it releases stored spin and deals 25% bonus damage. Cooldown 20 s.",
+			"New: Doors Shut. Klaxon's Red Alert refreshes Bulkhead's Seal Off when they are within 12 m.",
+			"New: Everyone Out. When Torque falls below 35% health within 14 m, Klaxon's All Hands refreshes. Aim it at Torque to charge to his side and taunt enemies within 3 m of him. Cooldown 60 s.",
+			"New: Stowed in the Hold. After Parsec Provokes an enemy Voyager, Stowaway's next Jump Ship on that target within 3 s deals 20% bonus damage and adds 0.5 s of silence. Cooldown 12 s.",
+			"New: Nobody Saw Her. When Klaxon and Stowaway face each other, taking part in the rival's takedown grants 40 bonus gold and 10% move speed for 30 s.",
+			"New: Twin Launch lets Launchpad ready Gemini's Undock by casting Go for Launch nearby.",
+			"New: Slingshot primes Flyby's Gravity Assist when she lands from Launchpad's pad.",
+			"New: Blast and Bore lets Sapper and Torque crack an enemy Voyager by hitting them within two seconds of each other.",
+			"New: Cold Open lets Airlock follow Klaxon's taunt within 5 s with a stronger Pressure Cut that treats the target as cut off.",
+			"New: Gemini and Launchpad count toward Wayfinder Crew, the Star Command squad bond."
+		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now trains six Voyagers.",
 			"Bot training: lane self-play now mixes every Voyager pairing and some games against the regular bots.",

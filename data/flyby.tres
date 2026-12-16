@@ -1,0 +1,215 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Close Pass"
+kind = "close_pass"
+damage = 60
+damage_per_rank = 35
+bonus_ad_ratio = 0.7
+damage_type = "kinetic"
+cooldown = 9
+cooldown_per_rank = -0.5
+cast_range = 5
+mana_cost = 40
+kit_text = "Dash through an enemy and slow it."
+speed = 18
+slow_pct = 0.3
+slow_duration = 1
+flyby_overshoot = 1.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Delta-V"
+kind = "delta_v"
+damage = 0
+damage_per_rank = 0
+bonus_ad_ratio = 0
+damage_type = "kinetic"
+cooldown = 15
+cooldown_per_rank = -1
+cast_range = 0
+mana_cost = 40
+kit_text = "Gain move speed and attack speed."
+duration = 3
+move_speed_pct = 0.25
+attack_speed_pct = 0.2
+attack_speed_pct_per_rank = 0.1
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Retroburn"
+kind = "retroburn"
+damage = 0
+damage_per_rank = 0
+bonus_ad_ratio = 0
+damage_type = "kinetic"
+cooldown = 14
+cooldown_per_rank = -1
+cast_range = 4
+mana_cost = 45
+kit_text = "Flip away from your aim and gain a shield."
+speed = 16
+self_shield = 60
+self_shield_per_rank = 30
+bonus_hp_ratio = 0.06
+duration = 2
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Escape Velocity"
+kind = "escape_velocity"
+damage = 150
+damage_per_rank = 75
+bonus_ad_ratio = 0.9
+damage_type = "kinetic"
+cooldown = 110
+cooldown_per_rank = -10
+cast_range = 6
+mana_cost = 100
+kit_text = "Dash to an enemy Voyager, loop behind them and kick them away from your starting position."
+duration = 0.4
+flyby_second_distance = 3
+flyby_kick_distance = 6
+flyby_facing_distance = 0.5
+flyby_kick_speed = 14
+speed = 20
+radius = 1
+splash_share = 0.5
+flyby_pass_stun = 0.75
+flyby_wall_stun = 1
+flyby_land_stun = 0.5
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Gravity Assist"
+description = "Passing close to an enemy Voyager on Close Pass or Escape Velocity grants fading move speed and empowers your next attack."
+trigger = "always"
+effect = "gravity_assist"
+amount = 30
+amount_per_level = 3
+duration = 2
+radius = 1
+move_speed_pct = 0.25
+flyby_kin_ratio = 0.3
+flyby_attack_window = 4
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Close Shave"
+description = "Close Pass reaches 6 m."
+bot_weight = 1.0
+ability_mods = {"Q": {"cast_range": 1}}
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Updraft"
+description = "Gravity Assist grants 35% fading move speed."
+bot_weight = 1.0
+passive_mods = {"move_speed_pct": 0.1}
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Extended Burn"
+description = "Delta-V lasts 4.5 s."
+bot_weight = 1.0
+ability_mods = {"W": {"duration": 1.5}}
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Burn Shield"
+description = "Take 10% less damage during Delta-V."
+bot_weight = 1.0
+ability_mods = {"W": {"damage_cut_pct": 0.1}}
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Double Burn"
+description = "Retroburn stores two charges."
+bot_weight = 1.0
+ability_mods = {"E": {"charges": 1}}
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Thick Shield"
+description = "Retroburn shields for 80 more."
+bot_weight = 1.0
+ability_mods = {"E": {"self_shield": 80}}
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Hyperbolic"
+description = "Escape Velocity kicks 8 m."
+bot_weight = 1.0
+ability_mods = {"R": {"flyby_kick_distance": 2}}
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Second Orbit"
+description = "Recast within 3 s for a second 3 m kick and landing stun."
+bot_weight = 1.0
+ability_mods = {"R": {"flyby_second_window": 3}}
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.239216, 0.227451, 0.560784, 1)
+display_name = "Flyby"
+title = "The Gravity Assist"
+champion_class = "Engage"
+secondary_class = "Fighter"
+faction = "Halcyon"
+color_mark = "peaks"
+lore = "Flyby flew Halcyon's deep-space probes the hard way, with no fuel to spare and every course bent around a planet to steal its speed."
+backstory = "On her last survey run she slingshot around three gas giants in eleven days and brought the probe home on fumes, a record no Halcyon pilot has matched. In a fight she does the same thing to people: she swings past, takes what she needs, and sends them where they don't want to go."
+description = "Dash through enemies for speed and use your approach angle to kick an enemy Voyager into your team."
+max_hp = 640
+hp_per_level = 102
+hp_regen = 1.8
+max_mana = 340
+mana_per_level = 25
+mana_regen = 3.7
+mana_regen_per_level = 0.18
+attack_damage = 62
+ad_per_level = 3.4
+attack_speed = 0.68
+attack_range = 1.5
+projectile_speed = 0
+armor = 30
+armor_per_level = 4.3
+energy_resist = 32
+energy_resist_per_level = 1.6
+move_speed = 3.8
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "W", "E")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

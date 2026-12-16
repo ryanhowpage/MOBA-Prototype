@@ -380,7 +380,7 @@ extends Resource
 var slot: String:
 	get: return key
 @export var display_name := "Ability"
-@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "homing_beacon", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert") var kind: String = "skillshot"
+@export_enum("skillshot", "dash", "area", "empower", "shield", "ally_shield", "ally_heal", "engage_dash", "hook", "field", "haste", "repulse", "blink", "ally_amplify", "stasis", "ally_stasis", "ally_dash", "grapple", "reveal", "medkit", "team_shield", "burn", "jammer", "cleanse", "salvage_claw", "transit", "revive", "ally_pull", "pin_shot", "corridor", "global_sight_cap", "pet_leap", "pet_frenzy", "pet_heel", "pet_grow", "ally_link", "beacon", "scatter", "reform", "flock_strike", "wall", "dock_ring", "guard_allies", "cone", "wave", "trail_charge", "route_line", "waypoint", "meridian_line", "supply_drop", "sight_boost", "fortify", "ram", "anchor", "gather", "belt_lend", "belt_grow", "storm", "flashover", "burnout", "orbit_lock", "parry", "even_scales", "long_jump", "flare_aura", "ally_swap", "quantum_pair", "bounce_signal", "broadcast", "planet_align", "planet_spin", "grand_orrery", "delayed_shot", "beam", "lens", "channel_beam", "replay", "dual_stance", "mirror", "mirror_step", "laser", "mirror_plate", "dome", "decoy", "mark_step", "nightfall", "rail_slide", "slip", "image_swap", "light_delay", "target_shot", "lock_point", "co_orbit", "mooring_line", "transfer_orbit", "ally_cleanse", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "phase_change", "midnight", "slide_step", "hot_mags", "pin_down", "twin_overclock", "totality", "eclipse_step", "full_eclipse", "clear_orbit", "kessler_syndrome", "turn_the_tide", "tidebind", "roche_limit", "skillshot", "unfurl", "tack", "solar_sail", "arc_turret", "blast_wall", "tripwire", "keystone", "paint", "overwatch", "evac", "pod_spike", "radar_blackout", "ripcord", "drop", "sprout", "thornhide", "overrun", "hornet_nest", "stinger_frenzy", "crossfire", "carapace_hatch", "commandeer", "bombard", "brood_shift", "whipcrack", "snag", "belay", "hard_over", "hitch_chain", "buffer", "drawbar", "runaway_train", "crackline", "steam_mantle", "blowhole", "cryovolcano", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "gut_hook", "stow", "jump_ship", "breakout", "spanner_swing", "clutch", "lug_wrench", "redline", "siren_pulse", "all_hands", "red_light", "red_alert", "close_pass", "delta_v", "retroburn", "escape_velocity", "flame_trench", "pad_down", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "rendezvous", "crossover", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "homing_beacon") var kind: String = "skillshot"
 ## Drone Druid form number used by cast visuals, icons and sounds.
 @export var brood_slot := 0
 @export var brood_health_pct := 0.0
@@ -403,6 +403,32 @@ var slot: String:
 @export var brood_damage_pct_per_rank := 0.0
 @export var brood_kin := 0.0
 @export var brood_kin_per_rank := 0.0
+@export var sapper_count := 0
+@export var sapper_structure_count := 0
+@export var sapper_sticky_time := 0.0
+@export var sapper_sticky_damage := 0.0
+@export var sapper_sticky_per_rank := 0.0
+@export var sapper_sticky_ratio := 0.0
+@export var sapper_structure_mult := 0.0
+@export var sapper_cone := 0.0
+@export var sapper_push := 0.0
+@export var sapper_guard_arc := 0.0
+@export var sapper_guard_cut := 0.0
+@export var sapper_minion_range := 0.0
+@export var sapper_hp_share := 0.0
+@export var sapper_structure_damage := 0.0
+@export var sapper_structure_per_rank := 0.0
+@export var sapper_fuse_step := 0.0
+@export var flyby_overshoot := 0.0
+@export var flyby_facing_distance := 0.0
+@export var flyby_second_window := 0.0
+@export var flyby_second_distance := 0.0
+@export var flyby_kick_distance := 0.0
+@export var flyby_kick_speed := 0.0
+@export var flyby_wall_stun := 0.0
+@export var flyby_land_stun := 0.0
+@export var flyby_pass_stun := 0.0
+
 @export var brood_kin_ratio := 0.0
 @export var brood_hp := 0.0
 @export var brood_hp_per_rank := 0.0
@@ -416,11 +442,22 @@ var slot: String:
 @export var brood_shield_ratio := 0.0
 @export var brood_splash_pct := 0.0
 @export_multiline var kit_text := ""
+## Airlock: displacement distances, Chill Cut and Pressure Drop talent bonuses.
+@export var push_distance := 0.0
+@export var dash_distance := 0.0
+@export var airlock_slow_all := 0.0
+@export var airlock_door_bonus := 0.0
 @export var cooldown := 6.0
 @export var mana_cost := 40.0
 ## Base damage (or shield or heal amount) at rank 1. Grows with damage_per_rank.
 @export var damage := 50.0
 ## Extra damage as a share of the caster's Kinetic.
+@export var gemini_attack_bonus := 0.0
+@export var gemini_bonus_per_rank := 0.0
+@export var gemini_heal_missing := 0.0
+@export var gemini_twin_health := 0.0
+@export var gemini_twin_sight := 0.0
+@export var gemini_twin_interval := 1.0
 @export var ad_ratio := 0.0
 ## Extra damage (or shield) as a share of the caster's Energy (from items).
 @export var ap_ratio := 0.0
@@ -1106,6 +1143,8 @@ var slot: String:
 @export var mooring_max := 2
 @export var mooring_hits := 3.0
 ## transfer_orbit: seconds out of sight after the wind-up.
+@export var launch_distance := 0.0
+@export var launch_knockup := 0.0
 @export var flight_time := 1.25
 ## transfer_orbit: share of the cooldown given back when the wind-up is cut.
 @export var windup_refund := 0.5
@@ -1282,13 +1321,14 @@ func deals_damage() -> bool:
 ## True when this kind hits enemies at all, whatever its numbers. Kit stats
 ## and tooltips (AbilityText) both read this list, so they always agree.
 func damaging_kind() -> bool:
-	return kind in ["javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
+	return kind in ["close_pass", "escape_velocity", "flame_trench", "ignition", "go_for_launch", "pressure_cut", "overpressure", "vent_drag", "outer_door", "splitter", "undock", "shaped_charge", "blast_jump", "blast_mat", "controlled_demolition", "gut_hook", "jump_ship", "breakout", "spanner_swing", "lug_wrench", "redline", "siren_pulse", "all_hands", "javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite", "pin_down", "dust_bank", "veil_ring", "inversion", "wick", "seep", "crystallize", "skillshot", "hook", "area", "field", "engage_dash", "empower", "repulse", "pin_shot", "pet_leap", "reform", "flock_strike", "cone", "wave", "trail_charge", "ram", "gather", "storm", "flashover", "burnout", "long_jump", "flare_aura", "bounce_signal", "planet_align", "planet_spin", "delayed_shot", "beam", "channel_beam", "laser", "nightfall", "slip", "light_delay", "target_shot", "lock_point", "mooring_line", "transfer_orbit", "waypoint", "paint", "pod_spike", "drop", "hitch_chain", "drawbar", "runaway_train", "whipcrack", "snag", "hard_over", "crackline", "steam_mantle", "blowhole", "cryovolcano", "arc_turret", "blast_wall", "tripwire", "keystone", "roche_limit", "eclipse_step", "full_eclipse", "kessler_syndrome"] or (kind == "blink" and (blink_burst or arrival_burst or blink_land_hit or (damage > 0.0 and radius > 0.0))) or (kind == "dome" and dome_blind)
 
 
 ## Kinds that move the caster on their own: a grounded caster can't use them.
 func is_mobility() -> bool:
-	return kind in ["fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole", "stow", "jump_ship", "all_hands"] \
-		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0)
+	return kind in ["close_pass", "retroburn", "escape_velocity", "ignition", "go_for_launch", "blast_jump", "vent_drag", "stow", "jump_ship", "all_hands", "fin_hop", "chomp", "deep_dive", "slide_step", "seep", "dash", "blink", "engage_dash", "ally_dash", "grapple", "reform", "flock_strike", "trail_charge", "ram", "burnout", "long_jump", "ally_swap", "mirror_step", "mark_step", "rail_slide", "slip", "image_swap", "mooring_line", "transfer_orbit", "tack", "evac", "ripcord", "drop", "drawbar", "runaway_train", "blowhole"] \
+		or (kind == "ally_shield" and dash_to_ally) or (kind == "empower" and empower_dash_distance > 0.0) \
+		or (kind == "splitter" and not strict_shot_range) or (kind == "rendezvous" and self_shield <= 0.0)  # Gemini Near Q lunge, Far W hop
 
 
 ## Kinds whose recast moves the caster (Tow Back, Second Pass, Waypoint,
@@ -1296,7 +1336,7 @@ func is_mobility() -> bool:
 ## (Stow's recast is handled in StowawayKit.recast: grounded, it can only
 ## leave the minion in place, never hop.)
 func recast_moves_caster() -> bool:
-	return kind in ["javelin_of_jarvis", "engage_dash", "reform", "waypoint", "pet_heel", "breakout"]
+	return kind in ["undock", "breakout", "javelin_of_jarvis", "engage_dash", "reform", "waypoint", "pet_heel"]
 
 
 ## "kinetic", "energy" or "true" ("auto" resolved), for tooltips.
@@ -1320,9 +1360,12 @@ func is_burst() -> bool:
 func at_rank(r: int, mods: Dictionary = {}) -> AbilityData:
 	var c: AbilityData = duplicate()
 	var n := float(maxi(r, 1) - 1)
+	c.gemini_attack_bonus += gemini_bonus_per_rank * n
 	c.strike_mult = strike_mult + strike_mult_per_rank * n
 	c.charges = charges + charges_per_rank * int(n)
 	c.band_true_damage = band_true_damage + band_true_per_rank * n
+	c.sapper_sticky_damage += sapper_sticky_per_rank * n
+	c.sapper_structure_damage += sapper_structure_per_rank * n
 	c.damage = damage + damage_per_rank * n
 	c.shield_drain_pct = shield_drain_pct + shield_drain_pct_per_rank * n
 	c.execute_threshold += execute_threshold_per_rank * n

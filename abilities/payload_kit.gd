@@ -81,7 +81,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 
 ## A Paint recast: one more spot while any are left. True if it placed one.
 static func recast(c, a: AbilityData, point: Vector3) -> bool:
-	if c.payload_paint_left <= 0:
+	if c.payload_paint_left <= 0 or AbilityRunner.why_no_target(c, a, point) != "":
 		return false
 	c.payload_paint_left -= 1
 	place_spot(c, a, point)

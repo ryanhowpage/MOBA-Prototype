@@ -85,7 +85,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		# A timed leap from the slot before (Bivouac's Bounce) must land first:
 		# nobody can cast mid-air.
 		var settle := 0
-		while p.dashing and settle < 180:
+		while (p.dashing or p.pad_locked()) and settle < 180:
 			await _frames(1)
 			settle += 1
 		_put(p, at)
@@ -96,7 +96,7 @@ func _voyager(d: ChampionData, id: String) -> void:
 		p.cooldowns[k] = 0.0
 		p.mana = p.max_mana
 		var a: AbilityData = p.abilities[k]
-		if a.kind == "lug_wrench":
+		if a.kind in ["lug_wrench", "controlled_demolition"]:
 			_put(enemy, at + Vector3.RIGHT * 1.5)
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm"] else enemy.global_position
 		_heard.clear()
@@ -114,8 +114,8 @@ func _voyager(d: ChampionData, id: String) -> void:
 			p.drop_debris(enemy.global_position)
 			await _frames(2)
 		var stow_minion: Minion = null
-		if a.kind in ["gut_hook", "jump_ship"]:
-			# Stowaway's melee reach: stand next to the enemy (fresh vision).
+		if a.kind in ["gut_hook", "jump_ship", "outer_door"]:
+			# Keep the enemy visible and within melee cast range.
 			_put(enemy, at + Vector3(1.6, 0, 0))
 			aim = enemy.global_position
 			await _wait(0.3)

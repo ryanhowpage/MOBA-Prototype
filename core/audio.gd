@@ -125,6 +125,11 @@ const MONSTER_MIX := {
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	"close_pass": "cast_dash", "delta_v": "cast_haste", "retroburn": "cast_shield", "escape_velocity": "cast_engage_dash",
+	"pressure_cut": "cast_skillshot", "overpressure": "cast_repulse", "vent_drag": "cast_engage_dash", "outer_door": "cast_field",
+	"splitter": "cast_skillshot", "rendezvous": "cast_shield", "crossover": "cast_empower", "undock": "cast_ult",
+	"shaped_charge": "cast_area", "blast_jump": "cast_dash", "blast_mat": "cast_shield", "controlled_demolition": "cast_ult",
+	"flame_trench": "cast_area", "pad_down": "cast_field", "ignition": "cast_engage_dash", "go_for_launch": "cast_engage_dash",
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
 	"javelin_of_jarvis": "cast_skillshot", "circling": "cast_haste", "fin_hop": "cast_dash", "blood_trail": "cast_skillshot",
 	"chomp": "cast_engage_dash", "thrash": "cast_area", "deep_dive": "cast_engage_dash", "last_bite": "cast_ult",
