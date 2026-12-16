@@ -120,7 +120,7 @@ var _host_size: SpinBox
 var _host_map: OptionButton
 ## The map dropdown that opens under the Play Vs Bots button (item
 ## metadata: a MatchSetup.MAP_* id). Picking a map starts.
-var _single_map: PopupMenu
+var _single_map := VBoxContainer.new()
 var _single_button: Button
 ## The map picked last (a MatchSetup.MAP_* id), checked in the dropdown.
 var _single_choice := MatchSetup.MAP_PRIME
@@ -130,6 +130,8 @@ var _connect_target := ""
 ## Seconds Host Game still waits for its own server to answer (-1: not hosting).
 var _host_wait_left := -1.0
 var _menu_center: ScrollContainer
+## The Online panel's scroll area (name, match directory, Direct Connect).
+var _join_scroll: ScrollContainer
 var _browser: ChampionBrowser = null
 var _art: MenuKeyArt
 var _space: MenuSpaceFX
@@ -189,6 +191,7 @@ func _build() -> void:
 	var first_menu := not MenuSpaceFX.intro_played
 	_space = MenuSpaceFX.new()
 	add_child(_space)
+	add_child(_menu_backing())
 	_menu_center = ScrollContainer.new()
 	_menu_center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu_center.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -252,6 +255,7 @@ func _build() -> void:
 		box.add_theme_constant_override("separation", 12)
 		box.hide()
 		col.add_child(box)
+	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
 	_collection_button = _button("Collection", func(): _show_list(_collection_box))
 	_main_box.add_child(_play_button)
@@ -291,7 +295,7 @@ func _build() -> void:
 	_join_box.add_theme_constant_override("separation", 12)
 	_join_box.visible = false
 	col.add_child(_join_box)
-	_join_box.add_child(_caption("Your Name (Shown Over Your Voyager)"))
+	var name_caption := _caption("Your Name (Shown Over Your Voyager)")
 	_name = LineEdit.new()
 	_name.text = AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
 	_name.editable = not AccountSession.signed_in()
@@ -299,13 +303,11 @@ func _build() -> void:
 	_name.placeholder_text = "%d To %d Letters, Digits, Spaces, - _ ." % [PlayerProfile.MIN_LENGTH, PlayerProfile.MAX_LENGTH]
 	_name.custom_minimum_size = Vector2(360, 40)
 	_name.text_changed.connect(_on_name_changed)
-	_join_box.add_child(_name)
 	_name_hint = _caption("")
 	_name_hint.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
 	_name_hint.visible = AccountSession.signed_in()
 	if _name_hint.visible:
 		_name_hint.text = "Signed In With Discord. Change Your Name In The Launcher."
-	_join_box.add_child(_name_hint)
 	# The directory and hosting options sit on a dark panel so they read
 	# over the background video (the Voyager select's colors).
 	var matches_panel := PanelContainer.new()
@@ -318,13 +320,22 @@ func _build() -> void:
 	matches_panel.add_theme_stylebox_override("panel", panel_style)
 	_join_box.add_child(matches_panel)
 	var scroll_matches := ScrollContainer.new()
-	scroll_matches.custom_minimum_size = Vector2(460, 280)
+	_join_scroll = scroll_matches
+	scroll_matches.custom_minimum_size = Vector2(520, _join_list_height())
+	get_viewport().size_changed.connect(func() -> void:
+		scroll_matches.custom_minimum_size.y = _join_list_height())
 	scroll_matches.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	matches_panel.add_child(scroll_matches)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 8)
 	scroll_matches.add_child(body)
+	# Name first, inside the panel, then the match directory.
+	for n: Control in [name_caption, _name, _name_hint]:
+		body.add_child(n)
+	var name_rule := HSeparator.new()
+	name_rule.add_theme_constant_override("separation", 10)
+	body.add_child(name_rule)
 	body.add_child(_directory)
 	_directory.notice.connect(func(message: String): _status.text = message)
 	_directory.create_pressed.connect(func():
@@ -452,6 +463,33 @@ func _build() -> void:
 	col.add_child(_status)
 
 
+## The Online panel's list height: as tall as the window allows (logo,
+## footer and status take the rest), between 300 and 620 pixels.
+func _join_list_height() -> float:
+	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
+
+
+## A soft dark band down the middle of the screen, behind the logo and the
+## menu, so the background video's Voyagers and lights never run through
+## the logo or the button text. Fades out to the sides.
+func _menu_backing() -> ColorRect:
+	var r := ColorRect.new()
+	r.name = "MenuBacking"
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = """shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.02, 0.03, 0.07, 1.0);
+void fragment() {
+	float x = abs(UV.x - 0.5) * 2.0;
+	float band = 1.0 - smoothstep(0.22, 0.62, x);
+	COLOR = vec4(tint.rgb, 0.72 * band);
+}"""
+	r.material = mat
+	return r
+
+
 ## Keeps the logo's glint sweeping across its whole width.
 func _on_title_resized() -> void:
 	(_title.material as ShaderMaterial).set_shader_parameter("width", maxf(_title.size.x, 1.0))
@@ -476,8 +514,8 @@ func _version_label() -> Label:
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(360, 48)
-	b.add_theme_font_size_override("font_size", 20)
+	b.custom_minimum_size = Vector2(360, 52)
+	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(cb)
 	return b
 
@@ -549,39 +587,54 @@ func open_discord() -> void:
 
 ## The "Play Vs Bots" button, centered like the others. Clicking it opens
 ## the map dropdown under it; picking a map opens champion select.
+const SINGLE_MAPS := [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]
+const SINGLE_MAP_MODES := {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 5v5"}
+
+
 func _single_player_button() -> Button:
 	var b := _button("Play Vs Bots", _show_single_maps)
 	b.tooltip_text = "Play Offline Against Bots: Click, Then Pick A Map"
 	_single_button = b
-	_single_map = PopupMenu.new()
+	# The map pick: one menu button per map, with its mode under the name.
 	_single_map.name = "SinglePlayerMaps"
-	_single_map.add_theme_font_size_override("font_size", 20)
-	_single_map.add_theme_constant_override("v_separation", 14)
-	for id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
-		var label: String = {MatchSetup.MAP_PRIME: "5v5", MatchSetup.MAP_DELTA: "3v3v3", MatchSetup.MAP_SPIRE: "1v1 To 5v5"}[id]
-		_single_map.add_radio_check_item("%s (%s)" % [MatchSetup.map_title(id), label])
-		_single_map.set_item_metadata(_single_map.item_count - 1, id)
-	_single_map.index_pressed.connect(_on_single_map_picked)
-	b.add_child(_single_map)
+	_single_map.add_theme_constant_override("separation", 12)
+	_single_map.hide()
+	for id: String in SINGLE_MAPS:
+		var m := _button("", _on_single_map_picked.bind(id))
+		m.name = "Map_" + id
+		m.custom_minimum_size.y = 64
+		m.tooltip_text = "Play %s (%s) Against Bots" % [MatchSetup.map_title(id), SINGLE_MAP_MODES[id]]
+		var lines := VBoxContainer.new()
+		lines.set_anchors_preset(Control.PRESET_FULL_RECT)
+		lines.alignment = BoxContainer.ALIGNMENT_CENTER
+		lines.add_theme_constant_override("separation", 0)
+		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		m.add_child(lines)
+		for part in [[MatchSetup.map_title(id), 22, Color(0.93, 0.95, 1.0)], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
+			var l := Label.new()
+			l.text = part[0]
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.add_theme_font_size_override("font_size", part[1])
+			l.add_theme_color_override("font_color", part[2])
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lines.add_child(l)
+		_single_map.add_child(m)
+	_single_map.add_child(_button("Back", func() -> void: _show_list(_play_box)))
 	return b
 
 
-## Opens the map dropdown just under the Play Vs Bots button, as wide as it,
-## with the last map picked checked.
+## Swaps the Play list for the three map buttons, the last map picked focused.
 func _show_single_maps() -> void:
-	for i in _single_map.item_count:
-		_single_map.set_item_checked(i, str(_single_map.get_item_metadata(i)) == _single_choice)
-	var r := _single_button.get_global_rect()
-	var at := Vector2i(int(r.position.x), int(r.end.y) + 4)
-	if not get_window().gui_embed_subwindows:
-		at += get_window().position
-	_single_map.popup(Rect2i(at, Vector2i(int(r.size.x), 0)))
-	# A PopupMenu sizes itself to its items; stretch it to the button's width.
-	_single_map.size = Vector2i(int(r.size.x), _single_map.size.y)
+	_main_box.hide()
+	_play_box.hide()
+	_collection_box.hide()
+	_single_map.show()
+	var focus := _single_map.get_node_or_null("Map_" + _single_choice) as Button
+	(focus if focus != null else _single_map.get_child(0) as Button).grab_focus()
 
 
-func _on_single_map_picked(index: int) -> void:
-	_single_choice = str(_single_map.get_item_metadata(index))
+func _on_single_map_picked(id: String) -> void:
+	_single_choice = id
 	_on_single_player()
 
 
@@ -632,6 +685,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_show_join()
 		elif _join_box.visible:
 			_leave_join()
+		elif _single_map.visible:
+			_show_list(_play_box)
 		elif _play_box.visible or _collection_box.visible:
 			_show_main()
 
@@ -731,6 +786,7 @@ func _open_feedback() -> void:
 
 func _show_list(box: VBoxContainer) -> void:
 	_main_box.hide()
+	_single_map.hide()
 	_play_box.visible = box == _play_box
 	_collection_box.visible = box == _collection_box
 	box.get_child(0).grab_focus()
@@ -750,6 +806,7 @@ func _show_main() -> void:
 	var opener := _collection_button if _collection_box.visible else _play_button
 	_play_box.hide()
 	_collection_box.hide()
+	_single_map.hide()
 	_main_box.show()
 	opener.grab_focus()
 
@@ -819,6 +876,12 @@ func _show_join() -> void:
 
 func _on_direct_toggled(open: bool) -> void:
 	_direct.visible = open
+	if open:
+		# Scroll the panel so the address, password and buttons are in view.
+		(func() -> void:
+			await get_tree().process_frame
+			if is_instance_valid(_join_scroll):
+				_join_scroll.scroll_vertical = int(_direct_toggle.position.y)).call_deferred()
 	_refresh_directory_host()
 	_save_config(_address.text, int(_port.value))
 

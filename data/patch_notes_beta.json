@@ -1,9 +1,17 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-16","title":"Shop guide: new NRG fighter items","notes":[
+		{"date":"2026-12-16","title":"Shop guide for NRG fighter items; menu and UI streamlining","notes":[
 			"Surge Bracer: the shop guide now suggests it for Breach (Momentum Caster), Ferrite (Magnet Bruiser) and Summit (Summit Frontline).",
-			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker)."
+			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker).",
+			"UI Scale has a new Auto setting, now the default: menus and the HUD scale with your window (133% at 1440p, 200% at 4K). A UI Scale you picked before is kept.",
+			"Main menu: a soft dark band behind the logo and buttons keeps the background from running through them, and the buttons are larger.",
+			"Play Vs Bots shows three map buttons (Relay Prime, The Delta, The Spire) with each map's mode under its name, instead of a dropdown.",
+			"Online screen: your name sits inside the match panel, the panel uses the window's height, and opening Direct Connect scrolls its fields into view.",
+			"Settings sizes itself to the open tab, Quit To Desktop only shows in a match, and the Controls tab lists every key binding with an Edit Key Bindings button.",
+			"Key Bindings, the in-match controls list and the Feedback form use Title Case.",
+			"Items And Builds: item names fit their tiles, and the details column opens on the first item instead of an empty box.",
+			"Patch Notes: a list of days on the left jumps to any day, and the notes column is wider."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now trains six Voyagers.",
