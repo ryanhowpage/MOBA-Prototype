@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-16","title":"Shop guide for NRG fighter items; menu and UI streamlining","notes":[
+			"Fixed: Lagrange's Transfer Orbit now winds up faster on an ally she Co-Orbited in the last 5 s, as Co-Orbit's tooltip says (it always took its full wind-up).",
 			"Surge Bracer: the shop guide now suggests it for Breach (Momentum Caster), Ferrite (Magnet Bruiser) and Summit (Summit Frontline).",
 			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker).",
 			"UI Scale has a new Auto setting, now the default: menus and the HUD scale with your window (133% at 1440p, 200% at 4K). A UI Scale you picked before is kept.",
