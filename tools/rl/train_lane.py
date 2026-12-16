@@ -10,7 +10,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
-from eval_lane import ROSTER, load_actor
+from eval_lane import PAIRS, ROSTER, load_actor
 from export_lane_policy import export
 from lane_env import LaneEnv, ROOT
 
@@ -29,14 +29,28 @@ def initialize_policy(model, path):
     else:
         saved = PPO.load(path, device="cpu")
         source = saved.lane_schema
-    expected = len(schema["obs_names"])
-    count = len(source["obs_names"])
-    if count != expected:
-        raise ValueError(f"Initial policy has {count} observations; this lane requires {expected}")
-    if any(source[key] != schema[key] for key in ("obs_names", "actions")):
-        raise ValueError("Initial policy uses different observation or action ordering")
+    names = schema["obs_names"]
+    previous = source["obs_names"]
+    identity = {f"{side}_{voyager}" for side in ("own", "rival") for voyager in ROSTER}
+    added = set(names) - set(previous)
+    if (source["actions"] != schema["actions"] or
+            [name for name in names if name not in added] != previous or
+            not added <= identity):
+        raise ValueError("Initial policy has incompatible observation or action ordering")
+    columns = [i for i, name in enumerate(names) if name not in added]
     if path.suffix.lower() != ".json":
-        model.set_parameters(saved.get_parameters())
+        if not added:
+            model.set_parameters(saved.get_parameters())
+            return
+        # The wider actor and critic keep all learned inputs. A new run uses
+        # a fresh optimizer because checkpoint moments also have the old width.
+        params = saved.policy.state_dict()
+        for key in ("mlp_extractor.policy_net.0.weight", "mlp_extractor.value_net.0.weight"):
+            old = params[key]
+            expanded = old.new_zeros((old.shape[0], len(names)))
+            expanded[:, columns] = old
+            params[key] = expanded
+        model.policy.load_state_dict(params)
         return
     layers = [*model.policy.mlp_extractor.policy_net[::2], model.policy.action_net]
     with torch.no_grad():
@@ -45,7 +59,10 @@ def initialize_policy(model, path):
             if index == 0:
                 weights = weights / actor["std"][:, None]
                 bias = bias - actor["mean"] @ weights
-            layer.weight.copy_(torch.as_tensor(weights.T))
+                layer.weight.zero_()
+                layer.weight[:, columns] = torch.as_tensor(weights.T, dtype=layer.weight.dtype)
+            else:
+                layer.weight.copy_(torch.as_tensor(weights.T))
             layer.bias.copy_(torch.as_tensor(bias))
 
 
@@ -92,11 +109,10 @@ def main():
     parser.add_argument("--free-slots", type=int, required=True)
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
-    pairs = [f"{blue},{red}" for blue in ROSTER for red in ROSTER]
     pool = parser.add_mutually_exclusive_group()
-    pool.add_argument("--matchups", nargs="+", choices=pairs, default=pairs,
+    pool.add_argument("--matchups", nargs="+", choices=PAIRS, default=PAIRS,
                       help="Ordered blue,red pairs to sample per episode (default: all pairs)")
-    pool.add_argument("--matchup", choices=pairs,
+    pool.add_argument("--matchup", choices=PAIRS,
                       help="Use one pair and randomize its sides as in earlier runs")
     parser.add_argument("--rule-share", type=float, default=0.3,
                         help="Probability of a rule opponent when snapshots are available")

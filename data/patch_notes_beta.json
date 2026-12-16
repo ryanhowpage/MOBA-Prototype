@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
+			"Bot training: lane self-play now trains six Voyagers.",
 			"Bot training: lane self-play now mixes every Voyager pairing and some games against the regular bots.",
 			"New: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s.",
 			"New: Escort Chain (Keel and Coupler). When Keel stuns an enemy Voyager with Anchor Drop, Coupler's Hitch Chain refreshes. A link it makes on that enemy within 3 s lasts 1 s longer. Cooldown 20 s.",

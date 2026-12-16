@@ -7,11 +7,11 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var model = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var fixture = JSON.parse_string(FileAccess.get_file_as_string(args[1]))
-	if model.format != 2 or model.actions != Agent.ACTIONS or model.obs_names != Agent.OBS_NAMES:
+	if model.format != 2 or model.actions != Agent.ACTIONS or model.obs_names != Agent.obs_names:
 		get_tree().quit(1)
 		return
 	var x := PackedFloat32Array(fixture.obs)
-	if x.size() != Agent.OBS_NAMES.size() or model.mean.size() != x.size() or model.std.size() != x.size():
+	if x.size() != Agent.obs_names.size() or model.mean.size() != x.size() or model.std.size() != x.size():
 		get_tree().quit(1)
 		return
 	for i in x.size():
