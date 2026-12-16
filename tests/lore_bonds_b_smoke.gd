@@ -361,6 +361,28 @@ func run_case(id: String) -> bool:
 			Game.world.add_child(ring)
 			LoreBondsB.dock_repair(ring, 1.0)
 			check(is_equal_approx(turret.hp - hp0, turret.max_hp * p.repair_pct_max_health_per_s / 100) and is_equal_approx(turret.damage_cut, -p.damage_taken_pct / 100), "Dry Dock repairs and protects turret")
+			# Without the ring, Drydock coming by the turret gives it a timed repair burst.
+			ring.free()
+			turret.set_meta("dock_ring_at", -1.0)
+			syn.find_bond(a, id).ready_at = 0.0
+			a.position = turret.position + Vector3.RIGHT * (p.yard_range_m - 1.0)
+			var yard: LoreBondsB = null
+			for child in syn.get_children():
+				if child is LoreBondsB:
+					yard = child
+			var hp1: float = turret.hp
+			yard._process(1.0)
+			check(turret.hp > hp1, "Drydock beside a turret starts a repair burst")
+			Game.match_time += p.burst_s + 1.0
+			turret.hp = turret.max_hp * 0.5
+			yard._process(1.0)
+			check(is_equal_approx(turret.hp, turret.max_hp * 0.5), "the burst ends and waits out its cooldown")
+			turret._simulate(1.5)
+			check(turret.damage_cut == 0.0, "the burst's damage cut runs out")
+			Game.match_time += p.cooldown_s
+			a.position = turret.position + Vector3.RIGHT * (p.yard_range_m + 3.0)
+			yard._process(1.0)
+			check(is_equal_approx(turret.hp, turret.max_hp * 0.5), "Drydock out of range does not repair")
 	check(events.has([id, s.trigger]), id + " emits its template")
 	b.team = 0 if s.trigger == "rival" else 1
 	syn.rebuild()

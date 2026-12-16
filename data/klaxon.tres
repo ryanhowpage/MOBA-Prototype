@@ -75,7 +75,7 @@ resist_buff = 15
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Drawn Fire"
-description = "Enemy Voyagers taunted by Klaxon take 12% more damage from its allied Voyagers until one second after the taunt ends."
+description = "Enemy Voyagers taunted by Klaxon take 12% more damage from its allied Voyagers until 1 s after the taunt ends."
 trigger = "always"
 effect = "drawn_fire"
 amount = 0.12
@@ -102,7 +102,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Hard Brace"
-description = "Red Light lasts 2.5 seconds."
+description = "Red Light lasts 2.5 s."
 ability_mods = {"W": {"duration": 0.5}}
 bot_weight = 1.0
 
@@ -147,7 +147,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_25_2"]
 script = ExtResource("t_opt")
 display_name = "Battle Stations"
-description = "Red Alert grants allies within 6 m 15% movement speed for 3 seconds."
+description = "Red Alert grants allies within 6 m 15% move speed for 3 s."
 ability_mods = {"R": {"move_speed_pct": 0.15}}
 bot_weight = 1.0
 

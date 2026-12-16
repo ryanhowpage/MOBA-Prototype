@@ -9,6 +9,7 @@ script = ExtResource("3_abil")
 key = "item"
 display_name = "Mender Pylon"
 kind = "field"
+damage = 0.0
 cooldown = 70.0
 cast_range = 8.0
 radius = 4.0

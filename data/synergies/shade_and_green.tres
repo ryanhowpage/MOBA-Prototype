@@ -8,9 +8,9 @@
 script = ExtResource("1_syn")
 bond_id = "shade_and_green"
 display_name = "Shade and Green"
-description = "The only shade and the only green on the hot moon. Bloom casts Verdant Ring inside Mirage's Oasis. The heal is stronger."
+description = "The only shade and the only green on the hot moon. Bloom heals with Graft or Verdant Ring while it or its target stands in Mirage's Oasis or within 4 m of Mirage. The heal is stronger. Cooldown 8 s."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "relay"
 faction = "Aylum"
-params = {"heal_bonus_pct": 25.0}
+params = {"heal_bonus_pct": 25.0, "shade_range_m": 4.0, "cooldown_s": 8.0}

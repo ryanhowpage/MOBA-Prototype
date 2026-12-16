@@ -146,7 +146,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Shield Step"
-description = "Eclipse Step on an ally also shields them for 80 (+5% bonus health)."
+description = "Eclipse Step on an ally also shields them for 80 (+5% bonus health) for 2.5 s."
 ability_mods = {"E": {"empty_share": 80.0, "empty_share_hp_ratio": 0.05}}
 bot_weight = 0.8
 

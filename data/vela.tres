@@ -71,7 +71,7 @@ max_stacks = 5
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Trade Wind"
-description = "Gains 1% move speed for each 10% bonus attack speed, up to 10%. Full Sail: after 3 s of moving since her last attack, Vela's next attack reaches 1 m farther and deals 30 (+20% KIN) bonus damage. Casting abilities doesn't reset the timer; only attacks do."
+description = "Gains 1% move speed for each 10% bonus attack speed, up to 10%. Full Sail: after 3 s of moving since her last attack, Vela's next attack reaches 1 m farther and deals 30 (+20% KIN) bonus kinetic damage. Casting abilities doesn't reset the timer; only attacks do."
 trigger = "always"
 effect = "trade_wind"
 tw_ms_per_as = 0.1

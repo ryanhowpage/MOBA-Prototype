@@ -16,7 +16,7 @@ def export(model, path):
     width = len(model.lane_schema["obs_names"])
     if [layer.out_features for layer in layers[::2]] != [64, 32, len(model.lane_schema["actions"])]:
         raise ValueError("Unexpected actor dimensions")
-    if layers[0].in_features != width:
+    if layers[0].in_features != width or model.observation_space.shape != (width,):
         raise ValueError("Unexpected observation count")
     data = {"format": 2, **model.lane_schema, "mean": [0.] * width, "std": [1.] * width,
             "layers": [{"w": layer.weight.detach().cpu().T.tolist(),

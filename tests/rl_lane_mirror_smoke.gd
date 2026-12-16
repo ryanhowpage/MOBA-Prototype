@@ -47,12 +47,13 @@ func _ready() -> void:
 		agent.rival = champions[1 - seat]
 		observations.append(agent.get_obs().obs)
 		agent.free()
-	for i in Agent.OBS_NAMES.size():
-		check(is_equal_approx(observations[0][i], observations[1][i]), "mirrored " + Agent.OBS_NAMES[i])
+	for i in Agent.obs_names.size():
+		check(is_equal_approx(observations[0][i], observations[1][i]), "mirrored " + Agent.obs_names[i])
 	var row: Array = observations[0]
-	var expected := {"tower_dx": 0.6, "tower_dz": 0.15, "tower_targeting": 1.0, "lane_distance_to_front_minion": 0.05,
+	var expected := {"own_payload": 1.0, "own_rivet": 0.0, "rival_payload": 1.0, "rival_rivet": 0.0,
+			"own_move_speed": champions[0].current_move_speed() / 10.0, "own_range": champions[0].attack_range / 20.0,"tower_dx": 0.6, "tower_dz": 0.15, "tower_targeting": 1.0, "lane_distance_to_front_minion": 0.05,
 			"ally_1_dx": 0.05, "ally_1_dz": -0.05, "enemy_1_dx": 0.25, "enemy_1_dz": 0.05, "enemy_3_hp": -1.0}
 	for key in expected:
-		check(is_equal_approx(row[Agent.OBS_NAMES.find(key)], expected[key]), key)
-	print("RL_MIRROR ", Agent.OBS_NAMES.size(), " observations, ", failures, " failures")
+		check(is_equal_approx(row[Agent.obs_names.find(key)], expected[key]), key)
+	print("RL_MIRROR ", Agent.obs_names.size(), " observations, ", failures, " failures")
 	get_tree().quit(1 if failures else 0)

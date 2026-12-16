@@ -282,11 +282,12 @@ signal disconnected
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
 ## 121: match loading screen progress (DEV).
 ## 124: Homing Beacon crate follow fields (DEV).
-## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
-## 125: Stowaway/Torque/Klaxon state and effect events.
-## 126: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
-## 127: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects (Voyager Test).
-const PROTOCOL_VERSION := 127
+## 125: ENet compresses multiplayer traffic.
+## 126: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects.
+## Voyager Test: Torque, Klaxon, Stowaway and the batch of five sit above DEV.
+## 127: Stowaway/Torque/Klaxon state and effect events.
+## 128: Sapper, Gemini (the twin unit), Airlock, Launchpad and Flyby state and effects (Voyager Test).
+const PROTOCOL_VERSION := 128
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -700,6 +701,24 @@ static func reserve_extra_ports(directory: String) -> void:
 			push_warning("Cannot reserve extra match port: " + marker)
 
 
+static func open_server(peer: ENetMultiplayerPeer, bind_port: int, clients: int) -> Error:
+	var err := peer.create_server(bind_port, clients)
+	if err == OK:
+		_configure_transport(peer)
+	return err
+
+
+static func open_client(peer: ENetMultiplayerPeer, address: String, server_port: int) -> Error:
+	var err := peer.create_client(address, server_port)
+	if err == OK:
+		_configure_transport(peer)
+	return err
+
+
+static func _configure_transport(peer: ENetMultiplayerPeer) -> void:
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+
+
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
@@ -715,7 +734,7 @@ func start_server() -> Error:
 	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, max_players + max_spectators)
+	var err := open_server(peer, port, max_players + max_spectators)
 	if err != OK:
 		push_error("DedicatedServer: could not open UDP port %d (error %d)" % [port, err])
 		return err
@@ -1590,6 +1609,14 @@ func _refuse_during_drain(peer_id: int) -> bool:
 	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	transport.get_peer(peer_id).peer_disconnect_later()
 	return true
+
+
+## A peer that can exchange RPCs must receive the reason before disconnection.
+func _reject_version(peer_id: int, version: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
+	enet.host.flush()
+	enet.get_peer(peer_id).peer_disconnect_later()
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -4012,8 +4039,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if _refuse_during_drain(peer_id):
 		return
 	if version != PROTOCOL_VERSION:
-		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_version(peer_id, version)
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
@@ -4083,8 +4109,7 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	if _refuse_during_drain(peer_id):
 		return
 	if version != PROTOCOL_VERSION:
-		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_version(peer_id, version)
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
@@ -4990,7 +5015,7 @@ func _connect_with_ticket(address: String, server_port: int, generation: int) ->
 
 func _dial(address: String, server_port: int) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, server_port)
+	var err := open_client(peer, address, server_port)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer

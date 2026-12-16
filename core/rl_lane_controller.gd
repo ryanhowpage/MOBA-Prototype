@@ -1,7 +1,10 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
 const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"]
-const OBS_NAMES := DecisionLog.FEATURE_NAMES + [
+static var roster := _load_roster()
+static var obs_names := _observation_names()
+
+const BASE_OBS_NAMES := DecisionLog.FEATURE_NAMES + [
 	"q_cd", "w_cd", "e_cd", "r_cd", "own_range", "enemy_range",
 	"enemy_1_dx", "enemy_1_dz", "enemy_1_hp", "enemy_1_killable",
 	"enemy_2_dx", "enemy_2_dz", "enemy_2_hp", "enemy_2_killable",
@@ -65,8 +68,24 @@ func get_action_space() -> Dictionary:
 	return {"order": {"size": ACTIONS.size(), "action_type": "discrete"}}
 
 
+static func _load_roster() -> Dictionary:
+	var result := {}
+	for id in preload("res://tools/rl/lane_roster.json").data:
+		result[id] = load("res://data/%s.tres" % id)
+	return result
+
+
+static func _observation_names() -> Array:
+	var names := BASE_OBS_NAMES.duplicate()
+	for prefix in ["own_", "rival_"]:
+		for id in roster:
+			names.append(prefix + str(id))
+	names.append("own_move_speed")
+	return names
+
+
 func get_obs_space() -> Dictionary:
-	return {"obs": {"size": [OBS_NAMES.size()], "space": "box"}}
+	return {"obs": {"size": [obs_names.size()], "space": "box"}}
 
 
 func _killable(m: Minion) -> bool:
@@ -132,7 +151,11 @@ func get_obs() -> Dictionary:
 				values.append(int(m != null and _killable(m)))
 	var offset := _seat_offset(tower) if tower != null else Vector2.ZERO
 	values.append_array(PackedFloat32Array([offset.x, offset.y, int(tower != null and tower.attack_target == actor)]))
-	assert(values.size() == OBS_NAMES.size())
+	for champion in [actor, rival]:
+		for voyager in roster.values():
+			values.append(int(champion.data == voyager))
+	values.append(actor.current_move_speed() / 10.0)
+	assert(values.size() == obs_names.size())
 	return {"obs": Array(values)}
 
 

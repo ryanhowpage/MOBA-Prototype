@@ -71,7 +71,7 @@ radius = 2
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Flywheel"
-description = "Stores 20% of health lost to enemy Voyagers and towers as spin, up to 8% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5% per second after 4 seconds out of combat."
+description = "Stores 20% of health lost to enemy Voyagers and towers as spin, up to 8% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5% per second after 4 s out of combat."
 trigger = "always"
 effect = "flywheel"
 amount = 0.2
@@ -100,14 +100,14 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Locked Clutch"
-description = "Clutch lasts 2.75 seconds."
+description = "Clutch lasts 2.75 s."
 ability_mods = {"W": {"duration": 0.75}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Hard Shift"
-description = "Clutch has a 3-second shorter cooldown."
+description = "Clutch's cooldown is 3 s shorter."
 ability_mods = {"W": {"cooldown": -3}}
 bot_weight = 1.0
 
@@ -126,7 +126,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Torque Wrench"
-description = "Lug Wrench stuns for 0.75 seconds."
+description = "Lug Wrench stuns for 0.75 s."
 ability_mods = {"E": {"stun_duration": 0.25}}
 bot_weight = 1.0
 
@@ -138,7 +138,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Red Zone"
-description = "Redline lasts 2 seconds longer."
+description = "Redline lasts 2 s longer."
 ability_mods = {"R": {"duration": 2}}
 bot_weight = 1.0
 

@@ -37,6 +37,10 @@ func _transitions() -> void:
 	var menu: MainMenu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	menu._show_join()
+	menu._on_connected()
+	menu._process(MainMenu.CONNECT_TIMEOUT + 0.1)
+	_check(menu._status.text.contains("Update Your Client With The Launcher") and not menu._connect.disabled,
+		"A silent lobby handshake times out with update guidance and permits retry")
 	menu._on_lobby({"phase": DedicatedServer.PHASE_LOBBY})
 	menu._on_disconnected()
 	await get_tree().process_frame

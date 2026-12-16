@@ -4117,6 +4117,9 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		shark.hit_landed(self, target)
 	if amount > 0.0 and TorqueKit.owns(self):
 		spin_combat_at = Game.match_time
+	if shark != null and amount > 0.0:
+		shark.combat(self, target)
+		shark.hit_landed(self, target)
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
@@ -4890,6 +4893,7 @@ func _mirror_bounce(target, amount: float) -> void:
 		return
 	var m = Mirror.passed(self, global_position, target.global_position, maxf(0.0, p.mirror_reach - 1.5))
 	if m == null:
+		LoreBondsA.plate_bounce(self, target, amount, p.mirror_reach, p.bounce_share, p.radius)
 		return
 	var bounces := 1 + (mirror_focus_bounces if mirror_focus_time > 0.0 else 0)
 	var from: Vector3 = m.ground()

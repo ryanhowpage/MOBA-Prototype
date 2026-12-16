@@ -221,8 +221,45 @@ static func dock_repair(ring, delta: float) -> void:
 		return
 	for turret in TrussBuild.of(b.b, "turret"):
 		if turret.alive and Game.flat_dist(ring.global_position, turret.global_position) <= ring.radius:
-			turret.hp = minf(turret.max_hp, turret.hp + turret.max_hp * b.data.params.repair_pct_max_health_per_s / 100.0 * delta)
-			if not turret.has_meta("dock_ring") or turret.get_meta("dock_ring") != ring.get_instance_id():
-				Game.synergies.fire(b, ring.caster, b.b, turret)
-				turret.set_meta("dock_ring", ring.get_instance_id())
-			turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta)
+			turret.set_meta("dock_ring_at", Game.match_time)
+			_yard_tick(b, turret, ring.get_instance_id(), ring.caster, delta)
+
+
+## Yard and Builder without the ultimate: when Drydock comes within
+## yard_range_m of Truss's turrets (bond off cooldown), each turret in range
+## gets burst_s of the same repair; the Dry Dock ring still covers its own.
+func _process(delta: float) -> void:
+	for b in syn.bonds:
+		if b.data.bond_id != "yard_and_builder" or not is_instance_valid(b.a) or not is_instance_valid(b.b):
+			continue
+		var p: Dictionary = b.data.params
+		var near := []
+		for turret in TrussBuild.of(b.b, "turret"):
+			if not turret.alive:
+				continue
+			if b.a.alive and Game.flat_dist(b.a.global_position, turret.global_position) <= float(p.get("yard_range_m", 0.0)) + turret.radius:
+				near.append(turret)
+		if not near.is_empty() and Game.synergies.fire(b, b.a, b.b, near[0]):
+			for turret in near:
+				turret.set_meta("yard_until", Game.match_time + float(p.get("burst_s", 0.0)))
+		for turret in TrussBuild.of(b.b, "turret"):
+			# A Dry Dock ring is repairing it (it ticks on its own clock).
+			if float(turret.get_meta("dock_ring_at", -1.0)) >= Game.match_time - 0.1:
+				continue
+			if turret.alive and Game.match_time < float(turret.get_meta("yard_until", -1.0)):
+				_repair(b, turret, delta)
+
+
+static func _repair(b: Dictionary, turret, delta: float) -> void:
+	turret.hp = minf(turret.max_hp, turret.hp + turret.max_hp * b.data.params.repair_pct_max_health_per_s / 100.0 * delta)
+	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta + 0.1)
+
+
+## One frame of Dry Dock repair and protection for `turret`; the bond fires
+## the first frame a given ring (by `source_id`) covers it.
+static func _yard_tick(b: Dictionary, turret, source_id: int, drydock, delta: float) -> void:
+	turret.hp = minf(turret.max_hp, turret.hp + turret.max_hp * b.data.params.repair_pct_max_health_per_s / 100.0 * delta)
+	if not turret.has_meta("dock_ring") or turret.get_meta("dock_ring") != source_id:
+		Game.synergies.fire(b, drydock, b.b, turret)
+		turret.set_meta("dock_ring", source_id)
+	turret.apply_damage_cut(-b.data.params.damage_taken_pct / 100.0, delta + 0.1)

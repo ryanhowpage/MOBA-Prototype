@@ -1,7 +1,6 @@
 extends Node
 ## godot --headless --fixed-fps 30 res://tests/rl_lane.tscn -- --seed=1 --team-size=1
 ## --matchup=payload,rivet (either seat may use either Voyager), --episodes=N.
-const ROSTER := {"payload": preload("res://data/payload.tres"), "rivet": preload("res://data/rivet.tres")}
 var matchup := PackedStringArray(["payload", "rivet"])
 var rng_seed := 1
 var minutes := 10.0
@@ -135,7 +134,7 @@ func _ready() -> void:
 					push_error("rl_lane requires --team-size=1")
 					get_tree().quit(1)
 					return
-	if matchup.size() != 2 or not ROSTER.has(matchup[0]) or not ROSTER.has(matchup[1]) or rng_seed < 0 or not is_finite(minutes) or minutes <= 0 or max_deaths < 1 or episodes < 1:
+	if not valid_matchup(matchup) or rng_seed < 0 or not is_finite(minutes) or minutes <= 0 or max_deaths < 1 or episodes < 1:
 		push_error("Invalid rl_lane episode settings")
 		get_tree().quit(1)
 		return
@@ -160,6 +159,10 @@ func _ready() -> void:
 	reset_episode()
 
 
+func valid_matchup(pair: PackedStringArray) -> bool:
+	return pair.size() == 2 and Agent.roster.has(pair[0]) and Agent.roster.has(pair[1])
+
+
 func reset_episode(reverse_matchup := false) -> void:
 	var start := Time.get_ticks_usec()
 	if is_instance_valid(world):
@@ -168,7 +171,7 @@ func reset_episode(reverse_matchup := false) -> void:
 	episode_deaths = 0
 	world = LaneWorld.new()
 	add_child(world)
-	var roster := [ROSTER[matchup[0]], ROSTER[matchup[1]]]
+	var roster := [Agent.roster[matchup[0]], Agent.roster[matchup[1]]]
 	if reverse_matchup:
 		roster.reverse()
 	world.start(roster, rng_seed)
@@ -253,6 +256,12 @@ func _wait_for_action() -> void:
 			return
 		match message.get("type"):
 			"reset":
+				if message.has("matchup"):
+					matchup = str(message.matchup).split(",")
+					if not valid_matchup(matchup):
+						push_error("Invalid lane reset matchup")
+						get_tree().quit(1)
+						return
 				rng_seed = int(message.seed)
 				reset_episode(message.get("reverse_matchup", false))
 				Game.vision.rebuild()
@@ -260,7 +269,7 @@ func _wait_for_action() -> void:
 					agents[i].bind_episode(world.bots[i], world.champions[1-i], int(message.rule_team) == i)
 				ticks = 0
 				bridge._send_dict_as_json_message({"type": "reset", "obs": bridge._get_obs_from_agents(),
-					"obs_names": Agent.OBS_NAMES, "actions": Agent.ACTIONS})
+					"obs_names": Agent.obs_names, "actions": Agent.ACTIONS})
 			"action":
 				if world != null and terminal.is_empty() and message.action.size() == 2:
 					bridge._set_agent_actions(message.action)

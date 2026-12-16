@@ -176,6 +176,15 @@ func run_case(id: String) -> bool:
 			var enhanced := LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100)
 			check(is_equal_approx(enhanced, 100 + p.heal_bonus_pct) and a.hp > start, "both ult heals gain their bonus")
 		"shade_and_green":
+			var bond: Dictionary = Game.synergies.find_bond(b, id)
+			b.position = a.position + Vector3.RIGHT * (p.shade_range_m + 3.0)
+			var friend := unit(load("res://data/kite.tres"), 0)
+			friend.position = b.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Graft away from Mirage gets no bonus")
+			friend.position = a.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100 + p.heal_bonus_pct), "Graft on an ally near Mirage gains bonus")
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Shade waits out its cooldown")
+			bond.ready_at = 0.0
 			AbilityRunner.execute(a, a.abilities.R, b.position)
 			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100), 100 + p.heal_bonus_pct), "Ring gains bonus in allied Oasis")
 		"hidden_swarm", "one_garden":
