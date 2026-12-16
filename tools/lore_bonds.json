@@ -755,8 +755,8 @@
    "a": "Drydock",
    "b": "Truss",
    "template": "relay",
-   "trigger": "Truss's turrets stand within 4 m of Drydock or inside his Dry Dock ring.",
-   "effect": "They repair over time and take less damage.",
+   "trigger": "Drydock comes within 4 m of Truss's turrets, or they stand inside his Dry Dock ring.",
+   "effect": "They repair over time and take less damage for 5 s (all the time inside Dry Dock).",
    "nums": [
     [
      "Repair (% max health/s)",
@@ -771,8 +771,12 @@
      4
     ],
     [
+     "Burst (s)",
+     5
+    ],
+    [
      "Cooldown (s)",
-     10
+     20
     ]
    ],
    "lore": "The yard and the builder.",
