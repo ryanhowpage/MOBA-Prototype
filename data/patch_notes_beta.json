@@ -26,7 +26,8 @@
 			"Fixed: Goobler's Solar Flare now gives him move speed when his pet is down, as the tooltip says (it gave attack speed).",
 			"Online matches use about 39% less bandwidth: network traffic is now compressed. An older client can no longer join an updated server, so update with the launcher if a match won't connect.",
 			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads.",
-			"Leaving a match no longer stutters: the old match is cleaned up over several frames instead of one."
+			"Leaving a match no longer stutters: the old match is cleaned up over several frames instead of one.",
+			"Music resumes when you leave a finished match, and the menu track no longer cuts in briefly between scenes."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now trains six Voyagers.",

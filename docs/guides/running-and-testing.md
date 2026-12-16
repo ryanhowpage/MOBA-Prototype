@@ -2,6 +2,10 @@
 
 _How to open, run and test the project, and every optional check. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Scheduled bot matches
+
+The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit.
+
 ## Run it
 
 1. Install **Godot 4.7 or newer** (the standard build, not .NET): https://godotengine.org/download
@@ -49,6 +53,8 @@ The first import takes a few seconds while Godot indexes the scripts.
 **Voyager colors test (optional):** `godot --headless --path . res://tests/voyager_colors_smoke.tscn` checks every Voyager can be told apart on cards: each has a color and a pattern mark (solid, stripes, chevrons, dots, checks, waves or peaks), two Voyagers with the same mark need clearly different colors, and the card color matches the Voyager's spell colors. About twelve hue families times seven marks leaves room for more than 66 Voyagers.
 
 **Model showcase (optional):** `godot --path . res://tests/model_showcase.tscn -- out=/tmp/models names=beepis,regolith,lumen` renders Voyager models (leave out `names=` for all of them) on both teams and in every animation state, writes `lineup.png` and `poses.png` to `out`, and quits. It needs a window, so it doesn't run with `--headless`.
+
+**Leave Match smoke test.** Run `godot --headless --path . res://tests/leave_match_smoke.tscn` to check the return to the main menu. The game frees the old match over several frames. On the first menu frame, the test checks that old units have left the match registries, the old environment has released its lighting, and match UI can no longer draw or process input.
 
 **Slow-frame log (DEV and Voyager Test builds):** every frame over 50 ms writes a line to `user://frame_logs/` with the phase (menu, loading stage, match), process and physics time, shader compiles, node, unit and draw-call counts, and the casts and effects of the last second. Once a minute a summary line gives average FPS, 1% low and the worst frame. Each session gets its own file. It is on by default in DEV, off in main/LIVE; Settings > Video > Log Slow Frames switches it.
 
