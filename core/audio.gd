@@ -214,6 +214,8 @@ var _music_found := false
 var _music_tweens: Array = []
 ## The champion select screen while it's open (weak, so it can be freed).
 var _select_ref: WeakRef = null
+## The online lobby screen while it's open (weak), for spectator draft music.
+var _lobby_ref: WeakRef = null
 
 
 func _ready() -> void:
@@ -1288,6 +1290,8 @@ func _announce_for_team(team: int, ours: String, theirs: String) -> void:
 func _on_node_added(n: Node) -> void:
 	if n is ChampionSelect:
 		_select_ref = weakref(n)
+	if n is LobbyScreen:
+		_lobby_ref = weakref(n)
 	if n is ShopPanel:
 		n.visibility_changed.connect(func(): play_ui("ui_open" if n.visible else "ui_close"))
 	if n is BaseButton and not n.has_meta("no_click_sound"):
@@ -1344,7 +1348,8 @@ func play_music(track: String, fade := 1.5, loop := true) -> bool:
 	return true
 
 
-## Menu, champion select or match music, whichever fits the screen.
+## Menu, Voyager select (playing or spectating) or match music, whichever
+## fits the screen.
 func _update_music() -> void:
 	var in_match: bool = Game.player != null and is_instance_valid(Game.player)
 	if in_match and not _was_in_match:
@@ -1356,15 +1361,37 @@ func _update_music() -> void:
 	play_music(current_music_track())
 
 
-## Which looping track fits the screen: "match" in a match, "champ_select"
-## while the pick screen is up, otherwise "menu".
+## Which looping track fits the screen: "match" in a match (players and
+## spectators alike, from the online match's loading screen on),
+## "spectate_select" while a spectator watches an online Voyager select,
+## "champ_select" while the pick screen is up, otherwise "menu".
 func current_music_track() -> String:
 	if Game.player != null and is_instance_valid(Game.player):
 		return "match"
+	# Spectators (and replays) have no Voyager of their own, so the online
+	# match scene itself is the sign that the game has started.
+	var w = Game.world
+	if w != null and is_instance_valid(w) and w is ClientWorld and w.is_inside_tree():
+		return "match"
+	if _spectating_draft():
+		return "spectate_select"
 	var sel = _select_ref.get_ref() if _select_ref != null else null
 	if sel != null and is_instance_valid(sel) and sel.is_inside_tree() and sel.visible:
 		return "champ_select"
 	return "menu"
+
+
+## True while this client spectates an online lobby's Voyager select (on the
+## broadcast board or the lobby view).
+func _spectating_draft() -> bool:
+	var lobby = _lobby_ref.get_ref() if _lobby_ref != null else null
+	if lobby == null or not is_instance_valid(lobby) or not lobby.is_inside_tree() or not lobby.visible:
+		return false
+	var net = lobby.net
+	# First Selection counts as part of it, and so does the short gap after
+	# the last pick before the match scene opens (no menu music in between).
+	return net != null and is_instance_valid(net) and net.spectating \
+			and net.lobby.get("phase", "") in [DedicatedServer.PHASE_SELECTION, DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_MATCH]
 
 
 # ---------------------------------------------------------- voice (hooks)

@@ -1,6 +1,11 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-16","title":"New title screen and spectator music","notes":[
+			"New: New title screen music. After its intro it loops without a break.",
+			"New: Spectators get their own track during Voyager select, and it loops without a break.",
+			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads."
+		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now mixes every Voyager pairing and some games against the regular bots.",
 			"New: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s.",
