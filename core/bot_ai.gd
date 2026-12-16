@@ -391,7 +391,10 @@ func _coupler_decision() -> bool:
 	if near >= 2 and champ.cast("R", crew):
 		return true
 	var links: Array = champ.coupler.linked_near(champ, champ.abilities.E.cast_range)
-	if (not champ.coupler.links.is_empty() or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", champ.global_position):
+	# Buffer (W): when chained, or when hit with an enemy Voyager close (minion
+	# and tower pokes alone used to set it off, ~36 casts a game).
+	var pressed := Game.match_time - champ.last_hit_taken_at <= 1.0 and _enemy_champions_near(champ.global_position, 6.0) > 0
+	if (not champ.coupler.links.is_empty() or pressed) and champ.cast("W", champ.global_position):
 		return true
 	if champ.can_cast("E") and not links.is_empty():
 		links.sort_custom(func(a, b): return Game.flat_dist(a.global_position, crew) < Game.flat_dist(b.global_position, crew))
@@ -401,7 +404,11 @@ func _coupler_decision() -> bool:
 			var d := Game.flat_dist(champ.global_position, u.global_position)
 			if d <= champ.abilities.Q.cast_range and foes.any(func(v): return v != u and Game.flat_dist(u.global_position, v.global_position) <= 5.0):
 				return champ.cast("Q", u.global_position + u.velocity * d / champ.abilities.Q.speed)
-		if enemy.is_champion and Game.flat_dist(enemy.global_position, champ.global_position) <= champ.abilities.Q.cast_range:
+		# A lone target makes no chain, so Hitch Chain (Q) is only a poke: throw it
+		# when the fight is ours or the target is low, keeping mana for Buffer (W).
+		if enemy.is_champion and Game.flat_dist(enemy.global_position, champ.global_position) <= champ.abilities.Q.cast_range \
+				and champ.mana >= champ.abilities.Q.mana_cost + champ.abilities.W.mana_cost \
+				and (enemy.hp < enemy.max_hp * 0.5 or _odds_at(enemy.global_position, 10.0, enemy.team) >= 1.15):
 			return champ.cast("Q", enemy.global_position)
 	return false
 func _geyser_decision() -> bool:
