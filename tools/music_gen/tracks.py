@@ -2,8 +2,9 @@
 
 Run from anywhere:  python3 tools/music_gen/tracks.py <repo root> [name ...]
 Needs numpy and ffmpeg (for the .ogg encode). Every track is an original
-composition written out below; menu_chip (the old menu track; menu.ogg is
-now Ryan's own title track), champ_select and match loop
+composition written out below; menu_chip and champ_select_chip (the old menu and
+Voyager select tracks; menu.ogg and champ_select.ogg are
+now Ryan's own tracks) and match loop
 seamlessly, victory and defeat are short stingers.
 
 Channels: lead and harmony are pulse waves, bass is the stepped triangle,
@@ -246,7 +247,7 @@ def defeat():
     return render(84, parts), False
 
 
-TRACKS = {"menu_chip": menu, "champ_select": champ_select, "match": match, "victory": victory, "defeat": defeat}
+TRACKS = {"menu_chip": menu, "champ_select_chip": champ_select, "match": match, "victory": victory, "defeat": defeat}
 
 
 def main():

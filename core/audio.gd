@@ -1364,7 +1364,8 @@ func _update_music() -> void:
 ## Which looping track fits the screen: "match" in a match (players and
 ## spectators alike, from the online match's loading screen on),
 ## "spectate_select" while a spectator watches an online Voyager select,
-## "champ_select" while the pick screen is up, otherwise "menu".
+## "champ_select" for players in Voyager select (online or offline),
+## otherwise "menu".
 func current_music_track() -> String:
 	if Game.player != null and is_instance_valid(Game.player):
 		return "match"
@@ -1373,25 +1374,30 @@ func current_music_track() -> String:
 	var w = Game.world
 	if w != null and is_instance_valid(w) and w is ClientWorld and w.is_inside_tree():
 		return "match"
-	if _spectating_draft():
-		return "spectate_select"
+	var draft := _online_draft_track()
+	if draft != "":
+		return draft
 	var sel = _select_ref.get_ref() if _select_ref != null else null
 	if sel != null and is_instance_valid(sel) and sel.is_inside_tree() and sel.visible:
 		return "champ_select"
 	return "menu"
 
 
-## True while this client spectates an online lobby's Voyager select (on the
-## broadcast board or the lobby view).
-func _spectating_draft() -> bool:
+## The track for an online lobby's Voyager select (every mode): players hear
+## "champ_select" like the offline pick screen, spectators "spectate_select".
+## Empty when no online Voyager select is on screen.
+func _online_draft_track() -> String:
 	var lobby = _lobby_ref.get_ref() if _lobby_ref != null else null
 	if lobby == null or not is_instance_valid(lobby) or not lobby.is_inside_tree() or not lobby.visible:
-		return false
+		return ""
 	var net = lobby.net
+	if net == null or not is_instance_valid(net):
+		return ""
 	# First Selection counts as part of it, and so does the short gap after
 	# the last pick before the match scene opens (no menu music in between).
-	return net != null and is_instance_valid(net) and net.spectating \
-			and net.lobby.get("phase", "") in [DedicatedServer.PHASE_SELECTION, DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_MATCH]
+	if net.lobby.get("phase", "") not in [DedicatedServer.PHASE_SELECTION, DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_MATCH]:
+		return ""
+	return "spectate_select" if net.spectating else "champ_select"
 
 
 # ---------------------------------------------------------- voice (hooks)
