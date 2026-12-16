@@ -102,7 +102,7 @@ stun_per_rank = 0.25
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Binary Lock"
-description = "When Goobler and the Pickler both hit the same enemy within 2 s, it is locked for 4 s. Goobler's next attack on a locked target deals 30 + 6 per level bonus kinetic damage and ends the lock (8 s cooldown per target). The Pickler's rams count as Goobler's hits for on-hit effects. Destroyed, the Pickler reboots at his side after 24 s (less with Docking Burn ranks); it shuts down when he dies and comes back with him."
+description = "When Goobler and the Pickler both hit the same enemy within 2 s, Goobler's next attack against it within 4 s deals 30 (+6 per level) bonus kinetic damage (8 s cooldown per target). The Pickler's rams count as Goobler's hits for on-hit effects. Destroyed, the Pickler reboots at his side after 24 s (less with Docking Burn ranks); it shuts down when he dies and comes back with him."
 trigger = "pack_hunt"
 effect = "bonus_damage"
 cooldown = 8.0

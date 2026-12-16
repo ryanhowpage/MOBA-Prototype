@@ -100,7 +100,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 [sub_resource type="Resource" id="talent_15_1"]
 script = ExtResource("t_opt")
 display_name = "Repulsor Field"
-description = "Polarity Shield slows magnetized attackers by 45%."
+description = "Polarity Shield slows attackers you hit with an ability in the last 6 s by 45% instead of 25%."
 ability_mods = {"W": {"magnet_slow_pct": 0.2}}
 bot_weight = 1.0
 
