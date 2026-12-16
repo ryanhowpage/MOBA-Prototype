@@ -471,6 +471,8 @@ func _retire(scene: Node) -> void:
 	if Game.world == scene:
 		Game.world = null
 		Game.units.clear()
+		Game.jammers.clear()
+	_drop_from_registries(scene)
 	_retired = scene
 	# Hand the name over so a later leave_match starts its own exit.
 	name = "MatchExitFreeing"
@@ -478,13 +480,21 @@ func _retire(scene: Node) -> void:
 	# The next scene is live (and may have its own loading screen): stop
 	# covering it and taking its input while the old match frees.
 	hide()
+	remove_from_group("match_loading")
+	set_process(false)
 	set_process_input(false)
 	set_process_unhandled_input(false)
 	while is_instance_valid(_retired):
 		await tree.process_frame
+		# This overlay may have left the tree (its _exit_tree queues the
+		# match for freeing) while this frame was awaited.
+		if cancelled or not is_instance_valid(_retired):
+			break
 		var node := _retired
 		var deadline := Time.get_ticks_usec() + 4500
 		while Time.get_ticks_usec() < deadline:
+			if not is_instance_valid(node):
+				break
 			if node.get_child_count() > 0:
 				node = node.get_child(-1)
 				continue
@@ -537,6 +547,9 @@ static func _quiet_match_node(n: Node) -> void:
 		n.hide()
 	elif n is CanvasItem and (n.top_level or not n.get_parent() is CanvasItem):
 		n.hide()
+	if n is WorldEnvironment:
+		# Hand the World3D's environment to the next scene right away.
+		(n as WorldEnvironment).environment = null
 	if n is Camera3D and n.current:
 		n.clear_current(false)
 	elif n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D:
@@ -544,6 +557,25 @@ static func _quiet_match_node(n: Node) -> void:
 	for group in n.get_groups():
 		if not String(group).begins_with("_"):
 			n.remove_from_group(group)
+
+
+## Match-scoped static registries normally empty themselves in each node's
+## _exit_tree. The retired match stays in the tree while it frees, so drop
+## its nodes now, before the next scene can read them.
+static func _drop_from_registries(scene: Node) -> void:
+	var inside := func(v: Variant) -> bool:
+		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
+	var had_barriers := Construct.barriers.size()
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
+		for i in range(list.size() - 1, -1, -1):
+			if inside.call(list[i]) or not is_instance_valid(list[i]):
+				list.remove_at(i)
+	if Construct.barriers.size() != had_barriers and Game != null:
+		Game.invalidate_walk_obstacles()
+	for key in Pickup.live.keys():
+		if inside.call(Pickup.live[key]):
+			Pickup.live.erase(key)
 
 
 static var _script_methods := {}

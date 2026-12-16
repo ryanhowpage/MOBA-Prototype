@@ -212,7 +212,18 @@ func _exercise(world: Node, label: String) -> void:
 	world.add_child(old_ui)
 	old_ui.add_to_group(&"leave_smoke_old_ui")
 	var ui_ref: WeakRef = weakref(old_ui)
+	# A registry entry and a lit environment inside the old match.
+	var old_mirror := Node3D.new()
+	world.add_child(old_mirror)
+	Mirror.all.append(old_mirror)
+	var old_env := WorldEnvironment.new()
+	old_env.environment = Environment.new()
+	world.add_child(old_env)
+	var env_ref: WeakRef = weakref(old_env)
 	get_tree().scene_changed.connect(func() -> void:
+		_check(not Mirror.all.has(old_mirror), "%s: the old match's nodes leave match registries at handoff" % label)
+		var retiring_env := env_ref.get_ref() as WorldEnvironment
+		_check(retiring_env == null or retiring_env.environment == null, "%s: the old match lets go of the world environment at handoff" % label)
 		var retiring_ui := ui_ref.get_ref() as CanvasLayer
 		_check(get_tree().get_nodes_in_group(&"leave_smoke_old_ui").is_empty(), "%s: old groups are gone at handoff" % label)
 		_check(retiring_ui == null or (not retiring_ui.visible and not retiring_ui.can_process()), "%s: old UI is hidden and inert at handoff" % label)
