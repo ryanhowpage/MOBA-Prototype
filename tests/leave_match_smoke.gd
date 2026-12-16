@@ -205,6 +205,19 @@ func _exercise(world: Node, label: String) -> void:
 		_check(_prompt(world) == null, "%s: Esc closes that box" % label)
 	LeavePrompt.menu_path = "res://menu.tscn"
 
+	# Observe the first live menu frame, while the old match may still exist.
+	# A check after the usual half-second wait can miss stale groups and UI.
+	var old_ui := CanvasLayer.new()
+	old_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	world.add_child(old_ui)
+	old_ui.add_to_group(&"leave_smoke_old_ui")
+	var ui_ref: WeakRef = weakref(old_ui)
+	get_tree().scene_changed.connect(func() -> void:
+		var retiring_ui := ui_ref.get_ref() as CanvasLayer
+		_check(get_tree().get_nodes_in_group(&"leave_smoke_old_ui").is_empty(), "%s: old groups are gone at handoff" % label)
+		_check(retiring_ui == null or (not retiring_ui.visible and not retiring_ui.can_process()), "%s: old UI is hidden and inert at handoff" % label)
+		_check(Game.world == null and Game.units.is_empty(), "%s: old units are gone at handoff" % label)
+	, CONNECT_ONE_SHOT)
 	await _click(await _settings_button("SettingsLeaveMatch"))
 	await _wait(0.5)
 	_check(_scene() == "res://menu.tscn", "%s: Leave Match goes back to the main menu (%s)" % [label, _scene()])
