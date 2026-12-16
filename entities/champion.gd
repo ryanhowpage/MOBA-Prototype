@@ -3010,7 +3010,8 @@ func start_dash(dest: Vector3, spd: float, on_arrive := Callable(), heal_ability
 	note_dash()
 	_dash_from = global_position
 	dashing = true
-	if not Construct.barriers.is_empty():
+	# Sharkbite's dashes go over walls (shark_rules.dash_walls).
+	if not Construct.barriers.is_empty() and not (shark != null and shark.dashes_over_walls(self)):
 		dest = Construct.clip_dash(team, global_position, dest)
 	_dash_target = Game.clamp_near(global_position, dest)
 	_dash_speed = spd
@@ -3922,6 +3923,7 @@ func _spellblade_hit(target) -> void:
 func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 	if shark != null and amount > 0.0:
 		shark.combat(self, target)
+		shark.hit_landed(self, target)
 	if amount > 0.0 and data.passive != null and data.passive.effect == "high_orbit":
 		DrogueKit.note_combat(self, target)
 	if not is_instance_valid(target) or not target.is_proc_target(true):
@@ -4144,6 +4146,8 @@ func outgoing_damage_mult(target) -> float:
 	if data == null:
 		return 1.0
 	var mult: float = DuelKits.outgoing_mult(self, target)
+	if shark != null:
+		mult *= shark.outgoing_mult(self, target)
 	if inventory != null:
 		mult *= inventory.outgoing_mult(target)
 	return mult

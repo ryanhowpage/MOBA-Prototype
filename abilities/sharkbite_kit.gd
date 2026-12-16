@@ -34,9 +34,28 @@ func fx(c, effect: String, target = null, extra := {}) -> void:
 func ready_to_surface(c) -> bool:
 	return c.shark_form == "sharkbite" and c.mana >= 100.0
 
+## Fighting holds off the Shark Bar drain: Voyagers always, and with
+## shark_rules.any_combat set, minions and monsters too (not structures or wards).
 func combat(c, other) -> void:
-	if is_instance_valid(other) and other.is_champion and c.team != other.team:
+	if not is_instance_valid(other) or c.team == other.team:
+		return
+	if other.is_champion or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target(true)):
 		combat_at = Game.match_time
+
+## While riding Jarvis, each hit on an enemy Voyager refills the ride to full.
+func hit_landed(c, target) -> void:
+	if c.shark_form != "jarvis" or not c.alive or float(c.data.passive.shark_rules.get("hit_refresh", 0)) <= 0.0:
+		return
+	if not is_instance_valid(target) or target.team == c.team or not target.is_champion or not target.is_proc_target(true):
+		return
+	ride_left = c.passive_value("duration")
+	bar = 100.0
+
+## On foot, his damage grows with his Bite Marks on the target (shark_rules.mark_amp per mark).
+func outgoing_mult(c, target) -> float:
+	if c.shark_form != "sharkbite" or not is_instance_valid(target):
+		return 1.0
+	return 1.0 + float(c.data.passive.shark_rules.get("mark_amp", 0.0)) * StackMarks.count(c, target)
 
 func gain(c, source: String) -> void:
 	gain_amount(c, float(c.data.passive.shark_rules[source]))
@@ -65,7 +84,10 @@ func tick(c, delta: float) -> void:
 	if dive_left > 0.0:
 		dive_left -= delta
 		if dive_left <= 0.0:
-			c.teleport_to(dive_point)
+			if dashes_over_walls(c):
+				c.land_long_jump_at(dive_point)
+			else:
+				c.teleport_to(dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
 				cash_hit(c, u, dive_a)
 	if bite_left > 0.0:
@@ -204,9 +226,17 @@ func cast(c, a: AbilityData, point: Vector3) -> void:
 				bite_a = a
 				bite_left = a.delay
 
+## Where one of his dashes ends. With shark_rules.dash_walls set (the long-jump
+## rule, like Payload and Drogue) it goes over terrain and built walls and lands
+## on the nearest clear ground; otherwise it stops at the first wall in the way.
+static func dashes_over_walls(c) -> bool:
+	return c.data != null and c.data.passive != null and float(c.data.passive.shark_rules.get("dash_walls", 0)) > 0.0
+
 static func destination(c, point: Vector3, reach: float) -> Vector3:
 	var start: Vector3 = c.global_position
 	var end := Game.clamp_near(start, start + (point - start).limit_length(reach))
+	if dashes_over_walls(c):
+		return Game.push_out_of_rocks(end, c.radius, start)
 	var steps := maxi(1, ceili(Game.flat_dist(start, end) / maxf(c.radius * 0.5, 0.05)))
 	var clear := start
 	for i in range(1, steps + 1):
@@ -253,7 +283,10 @@ func pull(c, a: AbilityData) -> bool:
 	c.start_dash(end, 18.0, func():
 		var t = held.get_ref() if held != null else null
 		if t != null and t.alive and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
-			mark(c, t, 1))
+			mark(c, t, 1)
+			# The recast counts as its own ability for Nightfall Shard (Q, then Q2).
+			if c.inventory != null:
+				c.inventory.note_ability_hit(t, "Q2"))
 	return true
 
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:

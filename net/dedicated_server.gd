@@ -274,7 +274,8 @@ signal disconnected
 ## 119: cast acknowledgements for predicted charges and per-client strike timing updates.
 ## 120: Geyser, Coupler and Hawser join DEV: Hawser's Belay/Snag/Hard Over, Geyser's
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
-const PROTOCOL_VERSION := 124
+## 125: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects.
+const PROTOCOL_VERSION := 125
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).

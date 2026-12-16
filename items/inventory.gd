@@ -1162,14 +1162,24 @@ func _opener(it: ItemData, target) -> void:
 	_fx(target, it)
 
 
-func _double_tap(it: ItemData, target) -> void:
+## A hit that deals no damage but still counts as its own ability for
+## Nightfall Shard (Sharkbite's javelin recast reaching an impaled Voyager).
+func note_ability_hit(target, key: String) -> void:
+	var it := find_effect("double_tap")
+	if it != null and is_instance_valid(target) and target.is_champion and target.team != champ.team:
+		_double_tap(it, target, key)
+
+
+func _double_tap(it: ItemData, target, key := "") -> void:
 	var a: AbilityData = Unit.pending_source
+	if key == "":
+		key = a.key
 	var id: int = target.get_instance_id()
 	var prev: Array = _tap_last.get(id, [])
-	_tap_last[id] = [a.key, _now()]
+	_tap_last[id] = [key, _now()]
 	if _double_tap_cooldown > 0.0 or prev.is_empty():
 		return
-	if str(prev[0]) == a.key or _now() - float(prev[1]) > it.param("window", 2.0):
+	if str(prev[0]) == key or _now() - float(prev[1]) > it.param("window", 2.0):
 		return
 	_double_tap_cooldown = it.param("cooldown", 8.0)
 	_item_damage(target, it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power, Unit.DMG_ENERGY)

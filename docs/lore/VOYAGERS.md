@@ -726,7 +726,7 @@ Quasar sells beam work up and down the corridor, and the core gets hungrier with
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis) |
+| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis); Unpaid Tab (against Sharkbite) |
 
 **In-game lore:** A Drifter courier who once outran light on a dare and never quite came back in one piece. Her image still arrives a moment after she does, and she has learned to use the gap: by the time you swing at her, she is already behind you.
 
@@ -1047,7 +1047,7 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Fighter / Assassin | Drifter | Corsa, the Free Port | None yet |
+| Fighter / Assassin | Drifter | Corsa, the Free Port | Unpaid Tab (against Redshift) |
 
 **In-game lore:** A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together.
 

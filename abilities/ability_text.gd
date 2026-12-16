@@ -704,7 +704,19 @@ static func passive_text(p, champ = null) -> String:
 		var r: Dictionary = p.shark_rules
 		var duration: float = champ.passive_value("duration") if champ is Champion else p.duration
 		var spent: float = champ.passive_value("shark_spent") if champ is Champion else p.shark_spent
-		return "Attacks grant %s Shark Bar against Voyagers or %s against other enemies. Each ability hit grants %s or %s once per cast. Blood Trail grants %s. After %s s outside Voyager combat, lose %s bar per second. At full bar your next ability calls Jarvis, or he surfaces after %s s. Ride for %s s, then become Spent for %s s. Apply up to %s Bite Marks for %s s. Jarvis consumes each mark for %s (+%s per level) (+%s%% NRG) energy damage and heals for %s%% maximum health." % [_n(r.attack_voyager), _n(r.attack_other), _n(r.ability_voyager), _n(r.ability_other), _n(r.blood_trail), _n(r.drain_delay), _n(r.drain_rate), _n(r.full_delay), _n(duration), _n(spent), _n(p.count), _n(p.stack_duration), _n(p.amount), _n(p.amount_per_level), _n(p.ap_ratio * 100), _n(r.mark_heal * 100)]
+		var lines := PackedStringArray(["Fight to fill your Shark Bar."])
+		lines.append("• Attacks: +%s on Voyagers, +%s on others" % [_n(r.attack_voyager), _n(r.attack_other)])
+		lines.append("• Ability hits: +%s on Voyagers, +%s on others. Blood Trail: +%s" % [_n(r.ability_voyager), _n(r.ability_other), _n(r.blood_trail)])
+		lines.append("• Drains %s per second after %s s out of %s" % [_n(r.drain_rate), _n(r.drain_delay), "combat" if float(r.get("any_combat", 0)) > 0.0 else "Voyager combat"])
+		lines.append("Full bar: your next ability calls Jarvis (or he comes after %s s)." % _n(r.full_delay))
+		lines.append("• Ride %s s%s, then Spent for %s s" % [_n(duration), " (hits on Voyagers reset it)" if float(r.get("hit_refresh", 0)) > 0.0 else "", _n(spent)])
+		lines.append("Bite Marks (up to %s, %s s):" % [_n(p.count), _n(p.stack_duration)])
+		if float(r.get("mark_amp", 0)) > 0.0:
+			lines.append("• On foot: +%s%% damage per mark" % _n(float(r.mark_amp) * 100))
+		lines.append("• Jarvis consumes them: %s (+%s per level) (+%s%% NRG) energy damage and %s%% max health healed per mark" % [_n(p.amount), _n(p.amount_per_level), _n(p.ap_ratio * 100), _n(r.mark_heal * 100)])
+		if float(r.get("dash_walls", 0)) > 0.0:
+			lines.append("Your dashes go over walls.")
+		return "\n".join(lines)
 	if p.get("effect") == "thin_crust":
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]

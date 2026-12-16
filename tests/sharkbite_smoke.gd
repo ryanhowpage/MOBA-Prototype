@@ -51,10 +51,22 @@ func _ready() -> void:
 	check(c.mana == 20, "Voyager combat postpones drain")
 	Game.match_time += 9
 	k.tick(c, 1)
-	check(c.mana == 15, "bar drains five per second after eight seconds")
+	check(c.mana == 17.5, "bar drains 2.5 per second after eight seconds")
+	var creep := voyager("glass", Game.TEAM_RED)
+	creep.is_champion = false
+	k.combat(c, creep)
+	Game.match_time += 7
+	k.tick(c, 1)
+	check(c.mana == 17.5 and k.combat_at > 0.0, "fighting a non-Voyager also holds off the drain")
+	creep.free()
+	StackMarks.consume(c, foe)
+	var plain := c.outgoing_damage_mult(foe)
+	k.mark(c, foe, 3)
+	check(is_equal_approx(c.outgoing_damage_mult(foe), plain * 1.15), "three Bite Marks add 15 percent damage on foot")
+	StackMarks.consume(c, foe)
 	c.talent_picks[15] = 0
 	k.gain(c, "ability_voyager")
-	check(is_equal_approx(c.mana, 37.5), "Hungry increases an 18-bar hit to 22.5")
+	check(is_equal_approx(c.mana, 40.0), "Hungry increases an 18-bar hit to 22.5")
 	c.talent_picks.clear()
 	k.bar = 0
 	shoot(c.abilities.Q, foe.position)
@@ -111,6 +123,14 @@ func _ready() -> void:
 	k.tick(c, 6)
 	k.gain(c, "ability_voyager")
 	check(k.bar == 50, "ride bar declines linearly and cannot be refilled by a hit")
+	var minion := voyager("glass", Game.TEAM_RED)
+	minion.is_champion = false
+	c._on_damage_dealt(minion, 10.0)
+	check(k.bar == 50, "a hit on a non-Voyager does not reset the ride")
+	minion.free()
+	c._on_damage_dealt(foe, 10.0)
+	check(is_equal_approx(k.ride_left, c.passive_value("duration")) and k.bar == 100, "a hit on a Voyager while riding resets the ride to full")
+	k.tick(c, 6)
 	k.cast(c, c.abilities.E, Vector3.RIGHT)
 	check(c.in_stasis(), "Deep Dive goes untargetable")
 	k.tick(c, 0.5)
@@ -136,6 +156,7 @@ func _ready() -> void:
 	test_resource_items()
 	test_chomp_and_invalid_cast()
 	test_parry_fog_and_freed_pull()
+	test_nightfall_shard()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -194,7 +215,7 @@ func test_wall_and_sync() -> void:
 	c.shark.stick(c, null, Vector3.RIGHT * 8, 4)
 	c.cast("Q", Vector3.RIGHT * 8)
 	c._tick_dash(1)
-	check(c.position.x > 0.0 and c.position.x < 3, "javelin pull stops at an enemy wall")
+	check(is_equal_approx(c.position.x, 8), "javelin pull goes over an enemy wall")
 	Construct.barriers.erase(wall)
 	wall.free()
 	var net := DedicatedServer.new()
@@ -281,3 +302,20 @@ func test_parry_fog_and_freed_pull() -> void:
 	bait.free()
 	owner._tick_dash(1)
 	check(owner.shark.stuck == null or not is_instance_valid(owner.shark.stuck), "Q pull survives its target being freed mid-dash")
+
+func test_nightfall_shard() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	owner.position = Vector3(0, 0, 12)
+	target.position = owner.position + Vector3.RIGHT * 4
+	target.max_hp = 5000
+	target.hp = 5000
+	owner.inventory.add(load("res://data/items/nightfall_shard.tres"))
+	owner.recalculate_stats()
+	c = owner
+	shoot(owner.abilities.Q, target.position)
+	var after_throw := target.hp
+	check(owner.shark.stuck == target, "Nightfall test: the javelin sticks")
+	owner.cast("Q", target.position)
+	owner._tick_dash(1)
+	check(target.hp < after_throw, "Nightfall Shard procs from the javelin throw then its recast")
