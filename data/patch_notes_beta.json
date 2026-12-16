@@ -11,7 +11,10 @@
 			"Settings sizes itself to the open tab, Quit To Desktop only shows in a match, and the Controls tab lists every key binding with an Edit Key Bindings button.",
 			"Key Bindings, the in-match controls list and the Feedback form use Title Case.",
 			"Items And Builds: item names fit their tiles, and the details column opens on the first item instead of an empty box.",
-			"Patch Notes: a list of days on the left jumps to any day, and the notes column is wider."
+			"Patch Notes: a list of days on the left jumps to any day, and the notes column is wider.",
+			"Tooltips: every Voyager and item tooltip was checked against what the game actually does, and about 180 were corrected (wrong or missing numbers, effects that weren't mentioned, \"for 0 s\" and \"within 0 m\" values, repeated lines, made-up terms, spelling and Title Case). Astronaut's Momentum Shot now says which stun applies when.",
+			"Fixed: Mender Pylon and Phase Blinker no longer deal damage their tooltips never mentioned, and Charge Beacon now centers on you instead of picking an ally.",
+			"Fixed: Goobler's Solar Flare now gives him move speed when his pet is down, as the tooltip says (it gave attack speed)."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now trains six Voyagers.",
