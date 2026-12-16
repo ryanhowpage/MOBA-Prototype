@@ -79,7 +79,7 @@ duration_per_rank = 0.5
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Reinforced"
-description = "Casting an ability shields you and allies within 4 m (6 s cooldown)."
+description = "Casting an ability shields you and allies within 4 m for 25 (+6 per level after 1) (+10% NRG) for 2 s (6 s cooldown)."
 trigger = "ability_cast"
 effect = "shield_allies"
 cooldown = 6.0

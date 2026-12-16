@@ -1007,8 +1007,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				caster.pet.start_frenzy(a)
 				Game.emit_fx("buffed", caster.pet, null, {"ability": a, "source": caster})
 			else:
-				# No pet: the caster gets the attack speed instead.
-				caster.apply_haste(0.0, a.attack_speed_pct, a.duration)
+				# When the pet is down, Solar Flare gives its move speed to the caster.
+				caster.apply_haste(a.move_speed_pct, 0.0, a.duration)
 				Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"pet_heel":
 			var amount := scaled_damage(caster, a)

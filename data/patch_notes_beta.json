@@ -5,6 +5,7 @@
 			"New: New title screen music. After its intro it loops without a break.",
 			"New: New Voyager select music for players in every mode. It loops without a break.",
 			"New: Spectators get their own track during Voyager select, and it loops without a break.",
+			"Fixed: Lagrange's Transfer Orbit now winds up faster on an ally she Co-Orbited in the last 5 s, as Co-Orbit's tooltip says (it always took its full wind-up).",
 			"Surge Bracer: the shop guide now suggests it for Breach (Momentum Caster), Ferrite (Magnet Bruiser) and Summit (Summit Frontline).",
 			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker).",
 			"UI Scale has a new Auto setting, now the default: menus and the HUD scale with your window (133% at 1440p, 200% at 4K). A UI Scale you picked before is kept.",
@@ -15,6 +16,10 @@
 			"Key Bindings, the in-match controls list and the Feedback form use Title Case.",
 			"Items And Builds: item names fit their tiles, and the details column opens on the first item instead of an empty box.",
 			"Patch Notes: a list of days on the left jumps to any day, and the notes column is wider.",
+			"Tooltips: every Voyager and item tooltip was checked against what the game actually does, and about 180 were corrected (wrong or missing numbers, effects that weren't mentioned, \"for 0 s\" and \"within 0 m\" values, repeated lines, made-up terms, spelling and Title Case). Astronaut's Momentum Shot now says which stun applies when.",
+			"Fixed: Mender Pylon and Phase Blinker no longer deal damage their tooltips never mentioned, and Charge Beacon now centers on you instead of picking an ally.",
+			"Fixed: Goobler's Solar Flare now gives him move speed when his pet is down, as the tooltip says (it gave attack speed).",
+			"Online matches use about 39% less bandwidth: network traffic is now compressed. An older client can no longer join an updated server, so update with the launcher if a match won't connect.",
 			"Fixed: spectators kept hearing menu music after the match started. The in-game music now starts when the match loads."
 		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[

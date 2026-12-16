@@ -123,7 +123,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Purifying Halo"
-description = "Halo Field also removes stuns, slows and silences from its target."
+description = "Halo Field also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from its target."
 ability_mods = {"E": {"cleanses": true}}
 bot_weight = 1.0
 
@@ -142,7 +142,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Hard Reboot"
-description = "Mass Reboot also removes stuns, slows and silences from everyone it heals."
+description = "Mass Reboot also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from everyone it heals."
 ability_mods = {"R": {"cleanses": true}}
 bot_weight = 1.0
 

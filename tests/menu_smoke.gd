@@ -125,7 +125,7 @@ func _run() -> void:
 		_check(back, "leaving returns to the main menu")
 		await _wait(0.5)
 		var probe := ENetMultiplayerPeer.new()
-		var port_free := probe.create_server(_port, 1) == OK
+		var port_free := DedicatedServer.open_server(probe, _port, 1) == OK
 		probe.close()
 		_check(net.hosted_pid == 0 and port_free, "the hosted server is stopped (port %d is free again, was pid %d)" % [_port, pid])
 		_check(not net.is_client(), "we are disconnected")

@@ -144,11 +144,15 @@ class EvaluationTests(unittest.TestCase):
         for group in report["groups"]:
             self.assertEqual(group["horizon"]["cs"]["games"], 1)
             self.assertEqual(group["terminal"]["cs"]["games"], 3)
+            self.assertEqual(sum(group["action_counts"].values()), 3)
             blue = group["side"] == "blue"
             self.assertEqual(group["horizon"]["gold"]["diff"], 2 if blue else -2)
             self.assertEqual(group["terminal"]["deaths"]["leads"], 0 if blue else 3)
+        self.assertEqual(report["actions"], ["a", "b"])
         markdown = ev.markdown(report)
+        self.assertIn("## Policy action counts", markdown)
         for row in json.loads(json.dumps(report))["games"]:
+            self.assertEqual(sum(row["action_counts"].values()), 1)
             reason = {1: "tower", 2: "deaths", 3: "time"}[row["seed"]]
             self.assertEqual(row["reason"], reason)
             self.assertIn(f"| {row['blue']} / {row['red']} | {row['side']} | {row['opponent']} | "
