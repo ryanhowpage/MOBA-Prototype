@@ -396,7 +396,19 @@ func _live_objectives() -> Array:
 	return out
 
 
+## Sims branch only: seconds each Sharkbite spends as Jarvis, and surfaces.
+var _jarvis := {}
+
 func _sample() -> void:
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and u.get("shark") != null:
+			var j: Dictionary = _jarvis.get_or_add(u.get_instance_id(), {"s": 0.0, "n": 0, "was": false})
+			var riding: bool = u.shark_form == "jarvis"
+			if riding:
+				j.s += SAMPLE
+				if not j.was:
+					j.n += 1
+			j.was = riding
 	var now: float = Game.match_time
 	var champs := _champs()
 	if _trace_adv > 0.0 and now >= _trace_next:
@@ -895,6 +907,9 @@ func _inventories() -> Array:
 			row["wards"] = st.wards_placed
 		if u.has_meta(&"bot_build_id"):
 			row["build_id"] = u.get_meta(&"bot_build_id")
+		if _jarvis.has(u.get_instance_id()):
+			row["jarvis_seconds"] = _jarvis[u.get_instance_id()].s
+			row["surfaces"] = _jarvis[u.get_instance_id()].n
 		row["casts"] = u.cast_counts.duplicate()
 		row["buys"] = _buys.get(u.get_instance_id(), [])
 		out[u.team].append(row)
