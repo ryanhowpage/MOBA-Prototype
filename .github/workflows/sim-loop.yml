@@ -1,0 +1,127 @@
+# Always-on bot-sim loop on GitHub runners (replaces the second PC's loop).
+# Every 3 hours it plays ~100 random-roster 5v5 bot matches on the latest
+# DEV build (each roster seed on both sides) and commits one JSON file per
+# loop to the sim-results branch (results/<UTC time>-dev-<commit>.json, same
+# format as tools/bot_sim_batch.py --out). Runs at most 8 runners at a time so
+# pull request tests still get runners. Schedules only run from main.
+name: Sim loop
+
+on:
+  # A push to a sims/run/... branch starts one loop right away (on DEV).
+  push:
+    branches: ["sims/run/**"]
+  schedule:
+    - cron: "20 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to simulate
+        required: false
+        default: beta/nebula-touched
+      feature:
+        description: Optional comma list of Voyagers to feature (one a seed, vs random)
+        required: false
+        default: ""
+
+concurrency:
+  group: sim-loop
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.1"
+  SIM_PROGRESS_REPO: "none/none"
+  CHUNKS: 13
+
+jobs:
+  sims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'beta/nebula-touched' }}
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Import assets
+        run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
+
+      - name: Run sims
+        env:
+          FEATURE: ${{ inputs.feature || '' }}
+        run: |
+          # New seeds every loop: 26 seeds a loop from 10000 + 26 x run number.
+          first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 2 + ${{ matrix.chunk }} * 2 ))
+          extra=()
+          if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
+          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 2 --first $first \
+            --jobs 4 --minutes 55 --timeout 4200 "${extra[@]}" \
+            --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
+          echo "$(git rev-parse --short=8 HEAD)" > commit.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-${{ matrix.chunk }}
+          path: |
+            sim-${{ matrix.chunk }}.json
+            commit.txt
+          if-no-files-found: warn
+
+  collect:
+    needs: sims
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Combine and commit to the sim-results branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(cat dl/*/commit.txt 2>/dev/null | head -1)
+          stamp=$(date -u +%Y%m%d-%H%M)
+          python3 - "$commit" > combined.json <<'PY'
+          import glob, json, sys
+          sims = []
+          for f in sorted(glob.glob("dl/*/sim-*.json")):
+              sims += json.load(open(f)).get("sims", [])
+          json.dump({"commit": sys.argv[1], "sims": sims}, sys.stdout)
+          PY
+          git clone --quiet --depth 1 --branch sim-results "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" out \
+            || (git init --quiet out && git -C out checkout --quiet --orphan sim-results \
+                && git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git")
+          mkdir -p out/results
+          cp combined.json "out/results/${stamp}-dev-${commit}.json"
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit --quiet -m "Sim loop ${{ github.run_number }}: $(python3 -c "import json;print(len(json.load(open('../combined.json'))['sims']))") sims on ${commit}"
+          git push --quiet origin sim-results
