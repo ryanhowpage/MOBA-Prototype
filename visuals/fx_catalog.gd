@@ -109,6 +109,18 @@ const RECIPES := {
 	"coupler:E": ["8FA83A", "F2FFD0", "chain", "", "wings", ""],
 	"coupler:R": ["B8D84A", "FFFFFF", "chain", "chevrons", "nova", ""],
 	"passive:coupler": ["5E7030", "D6FF5A", "chain", "", "burst", ""],
+	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
+	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
+	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
+	"sharkbite:Q": ["2FD6EE", "FF3A4A", "bite", "", "burst", "spear"],
+	"sharkbite:W": ["1E8FA8", "BFF6FF", "bite", "waves", "ring", ""],
+	"sharkbite:E": ["5FE8FF", "E8FBFF", "bite", "", "wings", ""],
+	"sharkbite:R": ["FF3A4A", "2FD6EE", "bite", "chevrons", "crown", "lance"],
+	"sharkbite:CQ": ["9FE4F0", "FF3A4A", "bite", "", "implode", ""],
+	"sharkbite:CW": ["3FB8D0", "FFFFFF", "bite", "spiral", "nova", ""],
+	"sharkbite:CE": ["167A90", "6FE0FF", "bite", "cracks", "pillar", ""],
+	"sharkbite:CR": ["FF2436", "F4FEFF", "bite", "sigil", "implode", ""],
+	"passive:sharkbite": ["2FD6EE", "FF3A4A", "bite", "waves", "ring", ""],
 	# Geyser: ice-moon steam, pale ice-cyan cracks and white
 	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
 	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
@@ -714,6 +726,8 @@ static func key_for(caster, a, info := {}) -> String:
 ## slots cast the "C" recipes (zerus:CQ, CW, CE). Slots already named for a
 ## form ("CQ") and every other champion pass through unchanged.
 static func form_key(caster, champ: String, k: String) -> String:
+	if champ == "sharkbite" and caster.get("shark_form") == "jarvis" and k in ["Q", "W", "E", "R"]:
+		return champ + ":C" + k
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k

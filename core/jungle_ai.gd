@@ -644,7 +644,7 @@ func _fight_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
 		champ.order_move(m.home)
 		return
-	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * clear_mana_floor and _cast_on_monster(m):
+	if _ability_delay <= 0.0 and (champ.shark != null or champ.mana >= champ.max_mana * clear_mana_floor) and _cast_on_monster(m):
 		_ability_delay = _rng.randf_range(0.6, 1.2)
 		return
 	champ.order_attack(m)
