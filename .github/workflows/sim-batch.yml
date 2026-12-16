@@ -6,7 +6,7 @@ name: Sim batch
 
 on:
   push:
-    branches: ["sims/**"]
+    branches: ["sims/run/**"]
 
 env:
   GODOT_VERSION: "4.7.1"
