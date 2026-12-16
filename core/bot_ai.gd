@@ -539,15 +539,27 @@ func _flyby_decision() -> bool:
 		if line.dot(point.direction_to(home)) > 0.45 or wall:
 			return champ.cast("R", point)
 		if _is_carry(enemy):
-			if champ.cast("Q", point) or champ.cast("W", point):
+			if champ.cast("Q", point) or (_flyby_w_worth(dist) and champ.cast("W", point)):
 				return true
 			champ.order_move(Game.clamp_near(origin, point + home.direction_to(point) * 2))
 			return true
-	if enemy.is_champion and not champ.in_attack_range(enemy) and champ.cast("W", point):
+	if enemy.is_champion and not champ.in_attack_range(enemy) and _flyby_w_worth(dist) and champ.cast("W", point):
 		return true
 	if dist <= champ.abilities.Q.cast_range and (enemy.is_champion or enemy is Minion or enemy.is_monster):
 		return champ.cast("Q", point)
 	return false
+
+
+## Delta-V (W) only when it closes a fight Flyby means to take: the target
+## is near, low or outnumbered, and mana for a Close Pass (Q) stays after.
+## It used to fire whenever an enemy Voyager stood out of attack range
+## (~75 casts a game), which left no mana for Q, E and R.
+func _flyby_w_worth(dist: float) -> bool:
+	if not enemy.is_champion or dist > champ.abilities.Q.cast_range + 2.0:
+		return false
+	if champ.mana < champ.abilities.W.mana_cost + champ.abilities.Q.mana_cost:
+		return false
+	return enemy.hp < enemy.max_hp * 0.5 or _odds_at(enemy.global_position, 10.0, enemy.team) >= 1.15
 
 
 func _coupler_decision() -> bool:
