@@ -64,7 +64,7 @@ delay = 0.5
 radius = 2
 knockup = true
 stun_duration = 0.5
-kit_text = "Dive out of reach, then surface at the target point, knocking enemies up and consuming Bite Marks."
+kit_text = "Become untargetable and invulnerable for 0.5 s, then surface up to 5 m away, knocking enemies up and consuming Bite Marks."
 
 [sub_resource type="Resource" id="CR"]
 script = ExtResource("2_abil")
@@ -83,7 +83,7 @@ delay = 0.75
 execute_threshold = 0.12
 execute_threshold_per_rank = 0.02
 per_stack_execute = 0.03
-kit_text = "Hold an enemy Voyager, bite, and consume Bite Marks. Execute targets below the health threshold. A takedown extends Jarvis form and refunds half the cooldown."
+kit_text = "Hold an enemy Voyager, bite, and consume Bite Marks. Execute targets below the health threshold. A takedown extends Jarvis form by 4 s, up to its full duration, and refunds half the cooldown."
 
 [sub_resource type="Resource" id="Q"]
 script = ExtResource("2_abil")
@@ -192,7 +192,7 @@ bot_weight = 1
 [sub_resource type="Resource" id="opt10_1"]
 script = ExtResource("t_opt")
 display_name = "Light Javelin"
-description = "Increase javelin throw and pickup range by 2 m."
+description = "Increase the throw and recast dash range of Javelin of Jarvis by 2 m."
 ability_mods = {"Q": {"cast_range": 2}}
 bot_weight = 1
 
@@ -249,7 +249,7 @@ bot_weight = 1
 [sub_resource type="Resource" id="opt25_1"]
 script = ExtResource("t_opt")
 display_name = "Endless Hunger"
-description = "Last Bite takedowns refill Jarvis time. Spent lasts only 6 s."
+description = "Last Bite takedowns refill Jarvis time. After the ride ends, you cannot gain Shark Bar for 6 s instead of 12 s."
 passive_mods = {"shark_spent": -6, "shark_refill": 1}
 bot_weight = 1
 
