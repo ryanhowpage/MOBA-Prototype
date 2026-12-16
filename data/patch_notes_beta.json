@@ -1,6 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-16","title":"Shop guide: new NRG fighter items","notes":[
+			"Surge Bracer: the shop guide now suggests it for Breach (Momentum Caster), Ferrite (Magnet Bruiser) and Summit (Summit Frontline).",
+			"Snare Dynamo: the shop guide now suggests it for Comet (Frost Poke), Geyser (Eruption Caster), Lagrange (Still Point Engage), Regolith (Seismic Spammer) and Salvor (Pick-off Hooker)."
+		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"Bot training: lane self-play now mixes every Voyager pairing and some games against the regular bots.",
 			"New: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s.",
