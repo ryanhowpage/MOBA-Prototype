@@ -1,6 +1,6 @@
 # Always-on bot-sim loop on GitHub runners (replaces the second PC's loop).
 # Every 3 hours it plays ~100 random-roster 5v5 bot matches on the latest
-# DEV build (each roster seed on both sides) and commits one JSON file per
+# DEV build (52 roster seeds, each on both sides) and commits one JSON file per
 # loop to the sim-results branch (results/<UTC time>-dev-<commit>.json, same
 # format as tools/bot_sim_batch.py --out). Runs at most 8 runners at a time so
 # pull request tests still get runners. Schedules only run from main.
@@ -74,11 +74,11 @@ jobs:
         env:
           FEATURE: ${{ inputs.feature || '' }}
         run: |
-          # New seeds every loop: 26 seeds a loop from 10000 + 26 x run number.
-          first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 2 + ${{ matrix.chunk }} * 2 ))
+          # New seeds every loop: 52 seeds a loop from 10000 + 52 x run number.
+          first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 4 + ${{ matrix.chunk }} * 4 ))
           extra=()
           if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
-          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 2 --first $first \
+          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
             --jobs 4 --minutes 55 --timeout 4200 "${extra[@]}" \
             --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
           echo "$(git rev-parse --short=8 HEAD)" > commit.txt
