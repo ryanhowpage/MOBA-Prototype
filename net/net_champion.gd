@@ -536,10 +536,11 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	_cancel_predicted_swing()
-	var a: AbilityData = abilities.get(key)
+	var surfacing := shark != null and shark.ready_to_surface(self)
+	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
-	var recasting: bool = _recast_until.get(key, 0.0) > Game.match_time
+	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
 	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
@@ -568,8 +569,8 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if recasting and a.kind in ["shaped_charge", "blast_mat", "escape_velocity"]:
 		_recast_until.erase(key)
 		return true
-	if recasting and a.kind == "snag":
-		return true # The server sends the Reel or Yank effect.
+	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis"]):
+		return true # The server sends the form change or recast effect.
 	if recasting and a.kind == "undock":
 		return true # Rejoin: the server sends the blink; R's cooldown keeps running.
 	_show_cast(key, target_point)

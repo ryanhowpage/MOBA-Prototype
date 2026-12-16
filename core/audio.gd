@@ -426,6 +426,11 @@ func form_slot(unit, slot: String) -> String:
 		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
+	if unit is Champion and unit.shark_form == "jarvis":
+		if slot in ["q", "w", "e", "r"]:
+			return "c" + slot
+		if slot == "attack":
+			return "attack_jarvis"
 	if unit.get("zerus") == null and unit is Champion:
 		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
@@ -815,7 +820,9 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 	if voice_id(unit) == "geyser" and not pe in ["crack", "erupt"]:
 		return
 	var own := ""
-	if pe.begins_with("horizon_tick_"):
+	if voice_id(unit) == "sharkbite" and pe in ["surface", "dive", "execute"]:
+		own = champion_sound(unit, pe)
+	elif pe.begins_with("horizon_tick_"):
 		own = champion_sound(unit, pe)
 	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
@@ -901,7 +908,7 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 ## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
 ## cap each have a heavier shot sound (data/tower_rules.gd).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "") -> void:
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "", form := "") -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
@@ -919,7 +926,10 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
-		var own := champion_sound(unit, form_slot(unit, "attack"))
+		var slot := form_slot(unit, "attack")
+		if form in ["jarvis", "sharkbite"]:
+			slot = "attack_jarvis" if form == "jarvis" else "attack"
+		var own := champion_sound(unit, slot)
 		if own == "":
 			own = champion_sound(unit, "attack")
 		# Dual-wielders (Strafe): the Left gun and both-guns bursts have their
@@ -1043,7 +1053,7 @@ func play_net_event(ev: Dictionary) -> void:
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
-			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos, ev)
 		"monolith_cue":
