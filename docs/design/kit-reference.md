@@ -364,23 +364,23 @@ Level 1 stats: HP 545, Mana 440, KIN 44, Attack speed 0.64, Range 6, K.Res 25, E
 
 _Voice of mission control._ **Enchanter**. Faction: Home. Data: `data/capcom.tres`.
 
-Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, light up the fight with Ground Track, and Resupply the whole team at once.
+Ranged enchanter. Call crates to your allies with Drop Crate (heal, shield, speed, in turn), silence a line of enemies with Comms Burst, guide supply drops to a teammate with Homing Beacon, and Resupply the whole team at once.
 
 Level 1 stats: HP 545, Mana 420, KIN 47, Attack speed 0.65, Range 5, K.Res 22, E.Res 30, Move 3.95.
 
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
-| Passive | Manifest | Drop Crate's crates cycle heal, shield, speed. The next crate type shows on the HUD. | | |
+| Passive | Manifest | Drop Crate's crates cycle Heal, Shield, Speed. Every spell you cast also drops a crate of the next type on the nearest ally within 7 m (or at your feet). | | |
 | Q | Drop Crate | Calls the next crate to a spot up to 9 m away; it lands after 0.75 s and stays 10 s. The first allied Voyager to touch it gets it: heal 120 / 145 / 170 / 195 (+30% NRG), shield 125 / 150 / 175 / 200 (+30% NRG) for 2.5 s, or +30% move speed for 2.5 s. Crates cycle heal, shield, speed. | 50 | 8 / 7.5 / 7 / 6.5 |
 | W | Comms Burst | Fires a shot up to 8 m that hits every enemy in its line for 70 / 100 / 130 / 160 (+35% NRG) energy damage. Silences for 0.75 s (no casting). | 55 | 9 |
-| E | Ground Track | You and every allied Voyager within 8 m see 3 m farther for 5 s. | 40 | 16 / 15 / 14 / 13 |
-| R | Resupply | Drops one crate of each type around you at once, all 2x as strong: heal 180 / 260 / 340 (+30% NRG), shield 200 / 280 / 360 (+30% NRG) for 3 s, and +60% move speed for 3 s. The first allied Voyager to touch each crate gets it. | 100 | 80 / 70 / 60 |
+| E | Homing Beacon | Tag an ally (or yourself) for 4 s. Every crate you drop lands on them and opens at once. | 40 | 16 / 15 / 14 / 13 |
+| R | Resupply | Drops one crate of each type around you at once, all 2x as strong: heal 180 / 260 / 340 (+30% NRG), shield 200 / 280 / 360 (+30% NRG) for 3 s, and +60% move speed for 3 s. The first allied Voyager to touch each crate gets it. When they land, allies within 7 m receive 25% of all three effects. | 100 | 80 / 70 / 60 |
 
 | Talent level | Choices |
 | --- | --- |
 | 10 | **Express Lane**: Drop Crate holds 2 charges, but its cooldown is 2 s longer.<br>**Long Range Drop**: Drop Crate reaches 3 m farther. |
 | 15 | **Jam Signal**: Comms Burst silences 0.5 s longer.<br>**Broad Signal**: Comms Burst's line is 0.6 m wider. |
-| 20 | **Far Scan**: Ground Track shows 2 m more.<br>**Team Uplink**: Ground Track reaches allies 5 m farther away. |
+| 20 | **Long Beacon**: Homing Beacon lasts 2 s longer.<br>**Strong Signal**: Crates that Homing Beacon delivers are 20% stronger. |
 | 25 | **Heavy Crates**: Resupply's crates are 2.5x as strong instead of 2x.<br>**Quick Turnaround**: Resupply's cooldown is 25 s shorter. |
 
 <a id="chorus"></a>

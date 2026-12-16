@@ -38,7 +38,7 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
 | 8 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to Voyager select (restarts the match) |
-| F10 | Settings: windowed or fullscreen, volume per bus, mute, Key bindings (remap every key above) |
+| F10 | Settings: Video (windowed or fullscreen, UI Scale with Auto by default), Audio (volume per bus, mute), Gameplay, and Controls (every binding listed; Edit Key Bindings remaps every key above) |
 | F11 or Alt+Enter | Switch between windowed and fullscreen (saved for next time) |
 | F2 | Show or hide the controls reminder (top right). It's open in your first match, then remembers your choice (`user://hud.cfg`) |
 | (mouse) | During a match the cursor stays inside the game window, windowed or fullscreen, so edge panning and clicks near the edge never land on another window. Alt+Tab (or the game losing focus) frees it; coming back confines it again; leaving the match frees it |

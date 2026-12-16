@@ -4,12 +4,12 @@ _Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. M
 
 ## Maps and modes
 
-> **Maps and modes.** One client plays every mode. The main menu's **Single
-> Player** button, centered with the others, opens a map dropdown when you
-> click it: **Relay Prime (5v5)**, **The Delta (3v3v3)**, three teams of three
-> on a triangle map, and **The Spire (1v1 to 5v5)**, the single-lane
-> modes. Picking one opens Voyager select. Voyager select can still switch
-> team size and The Delta. Host game and the lobby pick any of the three maps
+> **Maps and modes.** One client plays every mode. The main menu's **Play** >
+> **Play Vs Bots** shows three map buttons, each with its mode under the name:
+> **Relay Prime** (5v5), **The Delta** (3v3v3), three teams of three on a
+> triangle map, and **The Spire** (1v1 To 5v5), the single-lane modes.
+> Picking one opens Voyager select. Voyager select can still switch team size
+> and The Delta. Host game and the lobby pick any of the three maps
 > online (`--map=prime|delta|spire` on the dedicated server). The Delta's
 > build steps all passed their tests:
 >
