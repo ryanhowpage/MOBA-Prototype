@@ -178,7 +178,7 @@ options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
 [sub_resource type="Resource" id="talent_25_1"]
 script = ExtResource("t_opt")
 display_name = "Zero-G"
-description = "Each ally leaving Slingshot Corridor releases a 3 m Zero-G pulse that freezes enemies for 1 s."
+description = "Each ally leaving Slingshot Corridor releases a 3 m Zero-G pulse that stuns enemies for 1 s."
 ability_mods = {"R": {"exit_pulse_radius": 3.0, "exit_pulse_stun": 1.0}}
 bot_weight = 1.0
 

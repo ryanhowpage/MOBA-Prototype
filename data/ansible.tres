@@ -121,7 +121,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Swap Shield"
-description = "Swap also shields you for 10% of your max health."
+description = "Swap also shields you for 10% of your max health for 2.5 s."
 ability_mods = {"E": {"self_shield_hp_ratio": 0.1}}
 bot_weight = 0.8
 

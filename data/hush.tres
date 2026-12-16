@@ -79,7 +79,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Dead Signal"
-description = "Your ability hits on an enemy Voyager with no allied Voyager within 5 m of them deal bonus energy damage. Minions don't count as allies."
+description = "Your ability hits on an enemy Voyager with no allied Voyager within 5 m of them deal 30 (+5 per level after 1) (+20% NRG) bonus energy damage. Minions don't count as allies."
 trigger = "ability_hit"
 effect = "bonus_damage"
 condition = "isolated"
