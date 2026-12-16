@@ -675,7 +675,7 @@ func _process(delta: float) -> void:
 		if _connect_left < 0.0 and _hosted_server_starting():
 			_retry_hosted()
 		elif _connect_left < 0.0:
-			_fail("Couldn't Reach %s. Check The Address And Port, And That The Server Is Running." % _connect_target)
+			_fail("Couldn't Reach %s. Check The Address And Port. The Server May Be On A Newer Version. Update Your Client With The Launcher." % _connect_target)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -986,7 +986,8 @@ func _retry_hosted() -> void:
 
 
 func _on_connected() -> void:
-	_connect_left = -1.0
+	# ENet can connect even when the peers cannot decode the lobby handshake.
+	_connect_left = CONNECT_TIMEOUT
 	_host_wait_left = -1.0
 	_status.text = "Connected. Waiting For The Server..."
 
@@ -1009,6 +1010,7 @@ func _on_lobby(info: Dictionary) -> void:
 func _on_welcomed(_champ_id: int, _team: int) -> void:
 	if _net != null and _net.replaying:
 		return
+	_connect_left = -1.0
 	MatchLoading.change(self, ONLINE_SCENE, "Joining Match", _fail)
 
 
@@ -1020,6 +1022,8 @@ func _on_disconnected() -> void:
 	MatchLoading.cancel(self)
 	if _join_box.visible and _connect_left >= 0.0 and _hosted_server_starting():
 		_retry_hosted()
+	elif _join_box.visible and _connect_left >= 0.0:
+		_fail("Connection Closed Before Joining. The Server May Be On A Newer Version. Update Your Client With The Launcher.")
 	elif _join_box.visible:
 		_fail("Disconnected From The Server.")
 
