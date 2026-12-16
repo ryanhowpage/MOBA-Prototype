@@ -221,6 +221,11 @@ func set_ui_scale(percent: int) -> void:
 func ui_scale_factor() -> float:
 	if ui_scale != UI_SCALE_AUTO:
 		return ui_scale / 100.0
+	return auto_ui_scale_factor()
+
+
+## What Auto would pick for the current window, whatever is picked now.
+func auto_ui_scale_factor() -> float:
 	var h := 1080
 	if enabled:
 		h = get_window().size.y

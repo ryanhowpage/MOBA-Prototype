@@ -81,6 +81,7 @@ func _ready() -> void:
 	add_child(_panel)
 	get_viewport().size_changed.connect(func() -> void:
 		if _panel.visible:
+			_refresh_auto_scale_label()
 			_fit())
 
 	var box := VBoxContainer.new()
@@ -127,9 +128,11 @@ func _ready() -> void:
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
 	var scale_names := []
 	for value in Display.UI_SCALES:
-		scale_names.append("Auto (%d%%)" % roundi(Display.ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
+		scale_names.append("Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
 	_ui_scale = _picker(video, "UI Scale", scale_names, Display.UI_SCALES.find(Display.ui_scale),
-		func(i: int): Display.set_ui_scale(Display.UI_SCALES[i]))
+		func(i: int) -> void:
+			Display.set_ui_scale(Display.UI_SCALES[i])
+			_refresh_auto_scale_label())
 	var scale_row := _labeled_row(video, "3D Render Scale")
 	_render_scale = HSlider.new()
 	_render_scale.min_value = 50
@@ -486,7 +489,7 @@ func set_open(open: bool) -> void:
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
-		_ui_scale.set_item_text(0, "Auto (%d%%)" % roundi(Display.ui_scale_factor() * 100.0))
+		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
@@ -514,6 +517,12 @@ func _fit() -> void:
 		want = clampf(content + chrome + 8.0, 300.0, 600.0)
 	_panel.size = Vector2(620, want).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
 	_panel.position = (view - _panel.size) * 0.5
+
+
+## Shows what Auto would pick for this window on the UI Scale dropdown.
+func _refresh_auto_scale_label() -> void:
+	if _ui_scale != null:
+		_ui_scale.set_item_text(0, "Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0))
 
 
 ## Fills the Controls tab's binding list (only when a binding changed).
