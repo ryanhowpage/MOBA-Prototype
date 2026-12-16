@@ -38,6 +38,12 @@ var _vsync: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
 var _ui_scale: OptionButton
+## Controls tab: every key binding by group, read-only (Edit Key Bindings
+## opens ui/keybind_menu.gd to change them).
+var _key_summary: GridContainer
+var _key_summary_version := -1
+## Quit To Desktop: in a match only (the main menu has its own Quit).
+var _quit: Button
 var _resume: Button
 var _match_row: HBoxContainer
 var _leave_match: Button
@@ -121,7 +127,7 @@ func _ready() -> void:
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
 	var scale_names := []
 	for value in Display.UI_SCALES:
-		scale_names.append("%d%%" % value)
+		scale_names.append("Auto (%d%%)" % roundi(Display.ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
 	_ui_scale = _picker(video, "UI Scale", scale_names, Display.UI_SCALES.find(Display.ui_scale),
 		func(i: int): Display.set_ui_scale(Display.UI_SCALES[i]))
 	var scale_row := _labeled_row(video, "3D Render Scale")
@@ -241,13 +247,17 @@ func _ready() -> void:
 	audio.add_child(_mute)
 
 	var keys := Button.new()
-	keys.text = "Key Bindings..."
+	keys.text = "Edit Key Bindings"
 	keys.tooltip_text = "Change the keys for abilities, spells, items, talents, camera, shop and more."
 	keys.pressed.connect(open_keybinds)
 	controls.add_child(keys)
-	_tabs.tab_changed.connect(func(i: int):
-		if i == 3:
-			open_keybinds())
+	# Every binding at a glance, right in the tab (refreshed on open).
+	_key_summary = GridContainer.new()
+	_key_summary.columns = 2
+	_key_summary.add_theme_constant_override("h_separation", 18)
+	_key_summary.add_theme_constant_override("v_separation", 2)
+	controls.add_child(_key_summary)
+	_tabs.tab_changed.connect(func(_i: int) -> void: _fit())
 
 	_tools_row = HBoxContainer.new()
 	_tools_row.add_theme_constant_override("separation", 8)
@@ -269,6 +279,7 @@ func _ready() -> void:
 	_surrender = _row_button("Surrender", "SettingsSurrender")
 	_surrender.pressed.connect(_on_surrender)
 	var quit := _row_button("Quit To Desktop", "SettingsQuitToDesktop")
+	_quit = quit
 	quit.tooltip_text = "Close The Game"
 	quit.pressed.connect(_on_quit_to_desktop)
 	_resume = _row_button("Resume", "SettingsResume")
@@ -327,7 +338,10 @@ func _heading(text: String) -> Label:
 
 ## Opens the Key bindings window (ui/keybind_menu.gd) over this panel.
 func open_keybinds() -> KeybindMenu:
-	return KeybindMenu.open(get_tree())
+	var menu := KeybindMenu.open(get_tree())
+	if not menu.closed.is_connected(_fill_key_summary):
+		menu.closed.connect(_fill_key_summary)
+	return menu
 
 
 ## The match scene that can open a leave box, or null outside a match.
@@ -465,11 +479,14 @@ func set_open(open: bool) -> void:
 		_gold_popups.set_pressed_no_signal(Display.gold_popups)
 		var scene := _match_scene()
 		_leave_match.visible = scene != null
+		_quit.visible = scene != null
+		_fill_key_summary()
 		_resume.text = "Resume" if scene != null else "Close"
 		_fps.select(Display.FPS_CAPS.find(Display.fps_cap))
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
+		_ui_scale.set_item_text(0, "Auto (%d%%)" % roundi(Display.ui_scale_factor() * 100.0))
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
 			_leave_match.tooltip_text = scene.leave_note()
@@ -478,16 +495,51 @@ func set_open(open: bool) -> void:
 		_surrender.tooltip_text = "Start a surrender vote for your team, or vote yes on the one running (%s). Available from %s on the match clock." \
 			% [Keybinds.label("surrender"), SurrenderVote.clock((load(SurrenderRules.PATH) as SurrenderRules).earliest_seconds)]
 		_fit()
+		_fit.call_deferred()
 	else:
 		_remove_modal()
 		Audio.save_settings()
 	Audio.play_ui("ui_open" if open else "ui_close")
 
 
+## Sizes the panel to the open tab (up to 620 x 600) so short tabs don't
+## leave a big empty box, then centers it.
 func _fit() -> void:
 	var view := _panel.get_viewport_rect().size
-	_panel.size = Vector2(620, 532).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
+	var want := 532.0
+	var page := _tabs.get_current_tab_control() as ScrollContainer
+	if page != null and page.get_child_count() > 0:
+		var content := (page.get_child(0) as Control).get_combined_minimum_size().y
+		var chrome := _panel.get_combined_minimum_size().y - page.get_combined_minimum_size().y
+		want = clampf(content + chrome + 8.0, 300.0, 600.0)
+	_panel.size = Vector2(620, want).min(view - Vector2.ONE * SCREEN_MARGIN * 2.0)
 	_panel.position = (view - _panel.size) * 0.5
+
+
+## Fills the Controls tab's binding list (only when a binding changed).
+func _fill_key_summary() -> void:
+	if _key_summary == null or _key_summary_version == Keybinds.version:
+		return
+	_key_summary_version = Keybinds.version
+	for c in _key_summary.get_children():
+		_key_summary.remove_child(c)
+		c.queue_free()
+	var group := ""
+	for row in Keybinds.rows():
+		if row[3] == "spectate":
+			continue
+		if row[2] != group:
+			group = row[2]
+			var h := _heading(group)
+			_key_summary.add_child(h)
+			_key_summary.add_child(Control.new())
+		var name_label := Label.new()
+		name_label.text = row[1]
+		name_label.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8))
+		_key_summary.add_child(name_label)
+		var key_label := Label.new()
+		key_label.text = Keybinds.labels(row[0]).capitalize() if Keybinds.is_unbound(row[0]) else Keybinds.labels(row[0])
+		_key_summary.add_child(key_label)
 
 
 func _unhandled_input(event: InputEvent) -> void:

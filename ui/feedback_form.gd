@@ -105,7 +105,7 @@ func _build() -> void:
 	name_row.add_theme_constant_override("separation", 10)
 	box.add_child(name_row)
 	var name_label := Label.new()
-	name_label.text = "Your name (optional)"
+	name_label.text = "Your Name (Optional)"
 	name_label.add_theme_color_override("font_color", DarkRelay.SIGNAL)
 	name_row.add_child(name_label)
 	_name = LineEdit.new()
