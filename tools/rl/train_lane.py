@@ -10,7 +10,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
-from eval_lane import load_actor
+from eval_lane import ROSTER, load_actor
 from export_lane_policy import export
 from lane_env import LaneEnv, ROOT
 
@@ -92,9 +92,14 @@ def main():
     parser.add_argument("--free-slots", type=int, required=True)
     parser.add_argument("--port", type=int, default=11008)
     parser.add_argument("--seed", type=int, default=17)
-    parser.add_argument("--matchup", default="payload,rivet",
-                        help="Voyager pair. Each episode randomizes their sides and the learner seat independently.",
-                        choices=["payload,rivet", "rivet,payload", "rivet,rivet", "payload,payload"])
+    pairs = [f"{blue},{red}" for blue in ROSTER for red in ROSTER]
+    pool = parser.add_mutually_exclusive_group()
+    pool.add_argument("--matchups", nargs="+", choices=pairs, default=pairs,
+                      help="Ordered blue,red pairs to sample per episode (default: all pairs)")
+    pool.add_argument("--matchup", choices=pairs,
+                      help="Use one pair and randomize its sides as in earlier runs")
+    parser.add_argument("--rule-share", type=float, default=0.3,
+                        help="Probability of a rule opponent when snapshots are available")
     parser.add_argument("--episode-minutes", type=float, default=10.)
     parser.add_argument("--steps", type=int, default=100_000)
     parser.add_argument("--warmup", type=int, default=10_000)
@@ -112,6 +117,8 @@ def main():
         parser.error("Invalid training lengths")
     if args.save_every is not None and args.save_every < 1:
         parser.error("--save-every requires a positive timestep interval")
+    if not 0 <= args.rule_share <= 1:
+        parser.error("--rule-share must be between 0 and 1")
     torch.set_num_threads(1)
     directory = args.resume or ROOT / ".rl-runs" / datetime.now(timezone.utc).strftime("%Y-%m-%d/%H%M%S")
     directory.mkdir(parents=True, exist_ok=bool(args.resume))
@@ -119,8 +126,8 @@ def main():
         parser.error("Remove STOP before resuming")
     model = PPO.load(directory / "latest.zip", device="cpu") if args.resume else None
     offset = model.num_timesteps if model else 0
-    workers = [partial(LaneEnv, args.godot, args.port + i, args.matchup, args.episode_minutes,
-                       directory, args.warmup, args.envs, offset) for i in range(args.envs)]
+    workers = [partial(LaneEnv, args.godot, args.port + i, args.matchup or args.matchups, args.episode_minutes,
+                       directory, args.warmup, args.envs, offset, rule_share=args.rule_share) for i in range(args.envs)]
     env = SubprocVecEnv(workers, start_method="spawn")
     try:
         env.seed(args.seed + offset)

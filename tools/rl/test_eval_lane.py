@@ -37,6 +37,37 @@ class Bridge:
 
 
 class EvaluationTests(unittest.TestCase):
+
+    @patch("lane_env.LaneBridge")
+    def test_training_episode_pool(self, mock_bridge):
+        from lane_env import LaneEnv
+
+        bridge = mock_bridge.return_value
+        bridge.observation_space = {"obs": SimpleNamespace(shape=(1,))}
+        bridge.action_spaces = [{"order": object()}]
+        bridge.begin.return_value = dict(obs_names=["x"], actions=["a", "b"], obs=[{"obs": [0]}]*2)
+        pairs = [f"{blue},{red}" for blue in ev.ROSTER for red in ev.ROSTER]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "snapshot-1.json").write_text(fixture(), encoding="utf8")
+            for share in (0., 0.3, 1.):
+                env = LaneEnv(None, None, pairs, 10, directory, 0, 1, rule_share=share)
+                seen = set()
+                rule_games = 0
+                for seed in range(160):
+                    _, info = env.reset(seed=seed)
+                    args, kwargs = bridge.begin.call_args
+                    self.assertFalse(kwargs["reverse_matchup"])
+                    seen.add(kwargs["matchup"])
+                    if args[1] != -1:
+                        self.assertEqual(args[1], 1 - info["learner_side"])
+                        rule_games += 1
+                self.assertEqual(seen, set(pairs))
+                if share in (0., 1.):
+                    self.assertEqual(rule_games, int(share * 160))
+                else:
+                    self.assertLess(abs(rule_games / 160 - share), 0.1)
+                env.close()
+
     def test_wilson(self):
         lo, hi = ev.wilson(5, 10)
         self.assertAlmostEqual(lo, 0.236593, places=6)
