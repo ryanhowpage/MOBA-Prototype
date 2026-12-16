@@ -21,6 +21,7 @@
 			"Patch Notes: a list of days on the left jumps to any day, and the notes column is wider.",
 			"Tooltips: every Voyager and item tooltip was checked against what the game actually does, and about 180 were corrected (wrong or missing numbers, effects that weren't mentioned, \"for 0 s\" and \"within 0 m\" values, repeated lines, made-up terms, spelling and Title Case). Astronaut's Momentum Shot now says which stun applies when.",
 			"Sharkbite: every tooltip now lists his full numbers (damage, Bite Marks, ranges and durations), and the Shark Bar passive spells out Jarvis form's stats, surfacing damage and the ride reset on Voyager hits.",
+			"Coupler bots save Buffer for real fights (not every minion or tower hit) and throw a lone Hitch Chain only when the fight is in their favor or the target is low, so they keep mana for the chain combo.",
 			"Fixed: Mender Pylon and Phase Blinker no longer deal damage their tooltips never mentioned, and Charge Beacon now centers on you instead of picking an ally.",
 			"Fixed: Goobler's Solar Flare now gives him move speed when his pet is down, as the tooltip says (it gave attack speed).",
 			"Online matches use about 39% less bandwidth: network traffic is now compressed. An older client can no longer join an updated server, so update with the launcher if a match won't connect.",
