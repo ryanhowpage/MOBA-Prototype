@@ -126,6 +126,7 @@ const MOTIFS := {
 	"cable": {"tex": "link", "tex2": "slash", "g": Vector3(0, -3, 0), "size": 0.12, "life": 0.55, "speed": 3.6, "spin": true, "damping": 2.0},
 	# Coupler: heavy chain links shaken loose, lime sparks and rust grit.
 	"chain": {"tex": "link", "tex2": "spark", "g": Vector3(0, -6, 0), "size": 0.16, "life": 0.7, "speed": 3.0, "spin": true, "damping": 1.6},
+	"bite": {"tex": "tri", "tex2": "dot", "g": Vector3(0, -4.5, 0), "size": 0.15, "life": 0.7, "speed": 2.9, "spin": true, "damping": 1.2},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
 	# Geyser: white vent steam billows with ice-cyan frost shards thrown through them.
 	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
