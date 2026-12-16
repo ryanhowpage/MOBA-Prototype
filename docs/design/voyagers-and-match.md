@@ -130,6 +130,8 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - **Comeback XP:** a Voyager 2 or more levels below the enemy they kill or assist on, on a team whose average level is lower, earns 15% of the victim's kill XP per level of difference as a bonus (up to 60%). The killer gets it on top of the kill XP; each assister gets the bonus. Bounty and comeback numbers are in `data/bounty_rules.tres`; the bots' bounty weights are in `data/bot_tuning.tres` (Bounties group). Test: `godot --headless --path . res://tests/bounty_smoke.tscn`.
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
+Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
+
 ## Lore bonds
 
 Each Voyager's card lists their bonds. Allied pairs trigger effects through specific actions. For example, Keep Up lets Glass use Slipstream to follow Null to his Blink landing point. Each pair's description gives its trigger and effect.
