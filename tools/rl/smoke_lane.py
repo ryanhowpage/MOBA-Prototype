@@ -47,7 +47,7 @@ def main():
                     break
             assert len(assignments) == 4
             obs, info = env.reset(seed=17)
-            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (76,) and env.action_space.n == 10
+            assert info["learner_side"] == 1 and env.opponent is None and obs.shape == (len(env.schema["obs_names"]),) and env.action_space.n == 10
             if args.checkpoint:
                 model = PPO.load(args.checkpoint, device="cpu")
                 assert model.lane_schema == env.schema

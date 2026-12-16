@@ -136,7 +136,7 @@ Each Voyager's card lists their bonds. Allied pairs trigger effects through spec
 
 - **Polished Plates (Photon and Albedo).** When Photon's Laser passes through Albedo, it bends toward the nearest enemy. Her basic attacks can also bounce this way while Albedo has Mirror Plate up. The bond has a 6 s cooldown.
 - **Shade and Green (Bloom and Mirage).** Graft or Verdant Ring heals for 25% more when Bloom or the recipient is in Mirage's Oasis or within 4 m of Mirage. The bond has an 8 s cooldown.
-- **Yard and Builder (Drydock and Truss).** Truss's turrets repair over time and take less damage while inside Dry Dock or within 4 m of Drydock.
+- **Yard and Builder (Drydock and Truss).** When Drydock comes within 4 m of Truss's turrets, they repair 5% of their max health per second and take 20% less damage for 5 s (cooldown 20 s). Turrets inside his Dry Dock ring get the same for as long as it stands.
 
 Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
 
