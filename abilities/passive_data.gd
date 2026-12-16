@@ -214,7 +214,7 @@ extends Resource
 ## Manifest drops one extra cycling crate near the caster after each spell.
 @export var bonus_crate_radius := 0.0
 
-@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time") var effect: String = "stats"
+@export_enum("stats", "bonus_damage", "slow_target", "stun_target", "shield_self", "heal_self", "shield_allies", "heal_allies", "haste_self", "mana_restore", "cooldown_refund", "mark_target", "shred_target", "damage_enemies", "toward_haste", "repairs", "cleave_heal", "escort_aura", "double_shot", "spellblade", "heal_near_target", "chain_shock", "momentum_frost", "route_haste", "flux_pull", "supply_cycle", "accrete", "treads", "orbit_belt", "afterburn", "proximity_damage", "equal_measure", "dash_guard", "paired", "planet_model", "harmony", "prefire", "feed_core", "season", "mirror_bounce", "reflect_damage", "lethal_decoy", "mark_detonate", "ferrous_skin", "afterimage", "station_keeping", "pressurized", "clock", "twin_rhythm", "second_wind", "penumbra", "cascade", "tidal_tithe", "stats", "trade_wind", "dug_in", "designator", "high_orbit", "hive_tending", "feeding_time", "free_ride") var effect: String = "stats"
 ## When set, every other time the passive fires it does this effect instead of
 ## `effect` (Chorus: Resonance shields allies, then Dissonance damages enemies).
 ## Shares amount and duration with `effect`.
@@ -291,6 +291,12 @@ extends Resource
 ## range_mult times its range (R is never boosted).
 @export var out_of_combat := 6.0
 @export var range_mult := 2.0
+## free_ride (Stowaway, trigger always): heals ride_regen_pct of max health
+## per second while inside a minion; her first attack or Gut Hook within
+## exit_crit_window s of leaving one crits for exit_crit_mult.
+@export var ride_regen_pct := 0.02
+@export var exit_crit_window := 3.0
+@export var exit_crit_mult := 1.6
 @export var second_shot_share := 0.5
 @export var second_shot_delay := 0.15
 ## mark_target / spellblade: share of that bonus damage healed back.

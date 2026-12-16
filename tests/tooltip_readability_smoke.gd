@@ -16,6 +16,7 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	_formatting()
+	_wave_one_cc()
 	_every_ability_and_item()
 	_item_text()
 	_turn_banner()
@@ -83,6 +84,28 @@ func _every_ability_and_item() -> void:
 		if not _clean(parsed) or not parsed.begins_with(it.display_name):
 			bad.append(it.id)
 	_check(n > 50 and bad.is_empty(), "%d item tooltips format cleanly %s" % [n, bad])
+
+
+func _wave_one_cc() -> void:
+	var expected := {
+		"stow": "are stunned for 0.5 s",
+		"jump_ship": "silencing it for 0.75 s",
+		"lug_wrench": "stun it for 0.5 s on arrival",
+		"all_hands": "taunting it for 1 / 1.1 / 1.2 / 1.3 s",
+		"red_alert": "taunt enemy Voyagers within",
+	}
+	var seen := {}
+	for kit: ChampionData in [preload("res://data/stowaway.tres"), preload("res://data/torque.tres"), preload("res://data/klaxon.tres")]:
+		for a in kit.abilities:
+			if not expected.has(a.kind):
+				continue
+			var effect := AbilityText.effect(a, 0, false)
+			var has_generic := effect.contains("Stuns for ") or effect.contains("Silences for ") or effect.contains("Taunts enemies hit for ")
+			_check(effect.contains(expected[a.kind]) and not has_generic, "%s explains its crowd control once" % a.display_name)
+			if a.kind == "red_alert":
+				_check(effect.contains("1.5 / 1.75 / 2 s"), "Red Alert shows its taunt duration at every rank")
+			seen[a.kind] = true
+	_check(seen.size() == expected.size(), "checked all five Wave 1 tooltips")
 
 
 func _item_text() -> void:
