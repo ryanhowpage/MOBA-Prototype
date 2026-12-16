@@ -2,7 +2,7 @@ extends Node
 ## Exercise each Lane C bond on freshly formed teams and capture its feedback.
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
-	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass"]
+	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "unpaid_tab"]
 var failures := 0
 var events := []
 var syn: Synergies
@@ -64,7 +64,7 @@ func run_case(id: String) -> bool:
 	check(not pair.is_empty(), id + " forms")
 	var p := data.params
 	match id:
-		"the_record", "violet_glass":
+		"the_record", "violet_glass", "unpaid_tab":
 			var start := a.gold
 			syn.on_takedown(b, a, [])
 			check(a.gold == start + p.bonus_gold and not a.timed_stats.is_empty(), id + " grants gold and stats")

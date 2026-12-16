@@ -1,0 +1,295 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="CQ"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Chomp"
+kind = "chomp"
+damage = 70
+damage_per_rank = 30
+ap_ratio = 0.6
+damage_type = "energy"
+cast_range = 3
+cooldown = 9
+cooldown_per_rank = -0.5
+mana_cost = 0
+radius = 2
+cone_angle = 90
+kit_text = "Lunge forward and bite enemies in a cone, consuming Bite Marks."
+
+[sub_resource type="Resource" id="CW"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Thrash"
+kind = "thrash"
+damage = 50
+damage_per_rank = 30
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 0
+cooldown = 13
+cooldown_per_rank = -1
+mana_cost = 0
+radius = 2.5
+stun_duration = 0.75
+execute_stacks = 2
+slow_pct = 0.35
+slow_duration = 1
+self_shield = 60
+self_shield_per_rank = 30
+bonus_hp_ratio = 0.05
+duration = 2
+kit_text = "Thrash nearby enemies and gain a shield. Stun marked Voyagers or slow other targets, then consume Bite Marks."
+
+[sub_resource type="Resource" id="CE"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Deep Dive"
+kind = "deep_dive"
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 5
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 0
+delay = 0.5
+radius = 2
+knockup = true
+stun_duration = 0.5
+kit_text = "Become untargetable and invulnerable for 0.5 s, then surface up to 5 m away, knocking enemies up and consuming Bite Marks."
+
+[sub_resource type="Resource" id="CR"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Last Bite"
+kind = "last_bite"
+damage = 100
+damage_per_rank = 75
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 3
+cooldown = 100
+cooldown_per_rank = -15
+mana_cost = 0
+delay = 0.75
+execute_threshold = 0.12
+execute_threshold_per_rank = 0.02
+per_stack_execute = 0.03
+kit_text = "Hold an enemy Voyager, bite, and consume Bite Marks. Execute targets below the health threshold. A takedown extends Jarvis form by 4 s, up to its full duration, and refunds half the cooldown."
+
+[sub_resource type="Resource" id="Q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Javelin of Jarvis"
+kind = "javelin_of_jarvis"
+damage = 60
+damage_per_rank = 30
+ap_ratio = 0.5
+damage_type = "energy"
+cast_range = 9
+cooldown = 9
+cooldown_per_rank = -0.5
+mana_cost = 0
+duration = 4
+residue_gain = 1
+strict_shot_range = true
+kit_text = "Throw a javelin that sticks to the first enemy or the ground. Recast to dash to it and mark an impaled Voyager again."
+form_variant = SubResource("CQ")
+
+[sub_resource type="Resource" id="W"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Circling"
+kind = "circling"
+damage = 40
+damage_per_rank = 25
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 3
+cooldown = 13
+cooldown_per_rank = -1
+mana_cost = 0
+duration = 1.5
+radius = 2
+move_speed_pct = 0.3
+buff_duration = 2.5
+recast_window = 0
+empower_window = 4
+residue_gain = 2
+kit_text = "Camouflage and gain move speed. Your next attack lunges, deals bonus energy damage and applies two Bite Marks."
+form_variant = SubResource("CW")
+
+[sub_resource type="Resource" id="E"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Fin Hop"
+kind = "fin_hop"
+damage = 40
+damage_per_rank = 20
+ap_ratio = 0.3
+damage_type = "energy"
+cast_range = 4.5
+cooldown = 14
+cooldown_per_rank = -1
+mana_cost = 0
+radius = 0.8
+jump_range = 2.5
+residue_gain = 1
+kit_text = "Hop to a point. Land on any unit to bounce once more in the same direction. Enemies struck take damage and Voyagers gain a Bite Mark."
+form_variant = SubResource("CE")
+
+[sub_resource type="Resource" id="R"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Blood Trail"
+kind = "blood_trail"
+damage = 100
+damage_per_rank = 50
+ap_ratio = 0.4
+damage_type = "energy"
+cast_range = 12
+cooldown = 100
+cooldown_per_rank = -15
+mana_cost = 0
+duration = 5
+residue_gain = 3
+move_speed_pct = 0.3
+strict_shot_range = true
+kit_text = "Throw a javelin through the first enemy Voyager, reveal and mark them, and gain Shark Bar. Move faster toward your quarry."
+form_variant = SubResource("CR")
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("3_passive")
+display_name = "Blood in the Water"
+trigger = "always"
+effect = "feeding_time"
+description = "Fill your Shark Bar by fighting. At full bar your next ability calls Jarvis, or it surfaces automatically. Mark Voyagers on foot to deal more damage to them, then consume the marks while riding to deal energy damage and heal. Each hit on an enemy Voyager while riding resets the ride to full. His dashes go over walls."
+count = 3
+stack_duration = 8
+amount = 10
+amount_per_level = 2
+ap_ratio = 0.08
+duration = 12
+shark_gain_mult = 1
+shark_spent = 12
+shark_rules = {"attack_voyager": 9, "attack_other": 5, "ability_voyager": 18, "ability_other": 6, "blood_trail": 40, "drain_delay": 8, "drain_rate": 2.5, "full_delay": 4, "form_hp": 180, "form_hp_per_level": 20, "form_resist": 12, "surface_damage": 40, "surface_per_level": 4, "surface_ratio": 0.2, "surface_radius": 2.5, "surface_slow": 0.3, "surface_slow_time": 1, "mark_heal": 0.03, "extension": 4, "refund": 0.5, "hit_refresh": 1, "dash_walls": 1, "any_combat": 1, "mark_amp": 0.05}
+
+[sub_resource type="Resource" id="opt10_0"]
+script = ExtResource("t_opt")
+display_name = "Barbed Javelin"
+description = "Javelin of Jarvis applies two Bite Marks."
+ability_mods = {"Q": {"residue_gain": 1}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="opt10_1"]
+script = ExtResource("t_opt")
+display_name = "Light Javelin"
+description = "Increase the throw and recast dash range of Javelin of Jarvis by 2 m."
+ability_mods = {"Q": {"cast_range": 2}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="tier10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("opt10_0"), SubResource("opt10_1")]
+
+[sub_resource type="Resource" id="opt15_0"]
+script = ExtResource("t_opt")
+display_name = "Hungry"
+description = "Gain 25% more Shark Bar."
+passive_mods = {"shark_gain_mult": 0.25}
+bot_weight = 1
+
+[sub_resource type="Resource" id="opt15_1"]
+script = ExtResource("t_opt")
+display_name = "Big Lungs"
+description = "Ride Jarvis for 3 s longer."
+passive_mods = {"duration": 3}
+bot_weight = 1
+
+[sub_resource type="Resource" id="tier15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("opt15_0"), SubResource("opt15_1")]
+
+[sub_resource type="Resource" id="opt20_0"]
+script = ExtResource("t_opt")
+display_name = "Thrash Harder"
+description = "Thrash stuns for 1 s and needs only one Bite Mark."
+ability_mods = {"CW": {"stun_duration": 0.25, "execute_stacks": -1}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="opt20_1"]
+script = ExtResource("t_opt")
+display_name = "Deep Water"
+description = "Deep Dive reaches 7 m and knocks up for 0.75 s."
+ability_mods = {"CE": {"cast_range": 2, "stun_duration": 0.25}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="tier20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("opt20_0"), SubResource("opt20_1")]
+
+[sub_resource type="Resource" id="opt25_0"]
+script = ExtResource("t_opt")
+display_name = "Blood Frenzy"
+description = "Increase the Last Bite execute threshold by four percentage points."
+ability_mods = {"CR": {"execute_threshold": 0.04}}
+bot_weight = 1
+
+[sub_resource type="Resource" id="opt25_1"]
+script = ExtResource("t_opt")
+display_name = "Endless Hunger"
+description = "Last Bite takedowns refill Jarvis time. After the ride ends, you cannot gain Shark Bar for 6 s instead of 12 s."
+passive_mods = {"shark_spent": -6, "shark_refill": 1}
+bot_weight = 1
+
+[sub_resource type="Resource" id="tier25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("opt25_0"), SubResource("opt25_1")]
+
+[resource]
+script = ExtResource("1_champ")
+display_name = "Sharkbite"
+champion_class = "Fighter"
+secondary_class = "Assassin"
+title = "The Repo Shark"
+faction = "Drifter"
+color_tint = Color(0.058824, 0.368627, 0.450980, 1)
+color_mark = "teeth"
+lore = "A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together."
+backstory = "Sharkbite was built in 3799 in the repossession yard of Oda Krell, the biggest racing bookmaker in Corsa, to collect from pilots who bet on the comet races and couldn't pay. Krell wanted something small and quick enough to chase a debtor through Corsa's maintenance shafts, so the yard welded him together from a wrecked pit droid and a racing sled's power cell. He kept count the way Corsa keeps count: one notch cut into a debtor's hull for each missed payment. Three notches, and he took the ship. The three red notches on his own forearm are the ones Krell painted there the day he was finished, so he'd never forget what he was for.\n\nJarvis was hull J-4 of the Castellan Admiralty's Shark-class, forty burrowing pursuit drones built to dig smugglers out of the asteroid crusts of the Scrap Belts. In 3806 the Admiralty scrapped the class after the drones started ignoring recall orders mid-chase. Thirty-nine went into the furnace. J-4 had been sold as scrap to a Corsa racer named Tamsin Vey to settle a gambling debt, and when Vey skipped on that debt too, the drone became Krell's property. Krell sent Sharkbite to collect it.\n\nJarvis woke up in the auction hangar and ran. Sharkbite chased it for nine hours through Corsa's racing tunnels and straight into the final of the 3807 Comet Cup. On the last lap he drove a harpoon through Jarvis's dorsal fin, snapped the tip off, climbed onto its back and crossed the line ahead of the whole field, Redshift included. The stewards disqualified them. Krell paid out on every bet anyway, because the crowd had never seen anything like it. Sharkbite ground the broken fin tip into a javelin head and called it the Javelin of Jarvis. Jarvis's pursuit logic, built to follow one target until the end, locked onto the robot riding it and has never let go.\n\nNow the two of them take bounties instead of debts. Sharkbite finds the target and marks it, the old notch habit turned into bite marks; when the Shark Bar fills, Jarvis surfaces and finishes the job. Strafe treats them as the only competition in Corsa worth watching. Redshift has asked for a Comet Cup rematch every year since 3807 and has been told no every year. Krell still lists Jarvis in the yard's ledger as 'on loan.'"
+description = "A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together."
+max_hp = 600
+hp_per_level = 96
+hp_regen = 1.6
+resource_kind = "shark_bar"
+max_mana = 100
+mana_per_level = 0
+mana_regen = 0
+attack_damage = 62
+ad_per_level = 3.4
+attack_speed = 0.7
+attack_range = 2.4
+projectile_speed = 0
+armor = 26
+armor_per_level = 4
+energy_resist = 30
+energy_resist_per_level = 1.25
+move_speed = 3.95
+form_attack_range = 1.8
+form_attack_speed_pct = -0.1
+form_move_speed = -0.15
+abilities = [SubResource("Q"), SubResource("W"), SubResource("E"), SubResource("R")]
+passive = SubResource("passive")
+talents = [SubResource("tier10"), SubResource("tier15"), SubResource("tier20"), SubResource("tier25")]
