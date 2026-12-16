@@ -54,12 +54,16 @@ jobs:
           # Skip a workflow while any run of it is queued or running: a second
           # dispatch would cancel (launcher) or duplicate (server) it.
           # Launcher runs on main have their own queue, so only DEV ones count.
+          # Runs created more than a day ago don't count: a Deploy DEV server
+          # run from Dec 7 never started and GitHub can't cancel or delete it,
+          # and it made every run skip the server.
           active() {
             local n=0 st branch=()
             [ "$1" = "publish-launcher.yml" ] && branch=(-f branch="$DEV_BRANCH")
             for st in queued in_progress waiting requested pending; do
               n=$(( n + $(gh api -X GET "repos/$repo/actions/workflows/$1/runs" \
-                -f status="$st" -f per_page=100 "${branch[@]}" --jq '.workflow_runs | length') ))
+                -f status="$st" -f per_page=100 "${branch[@]}" \
+                --jq '[.workflow_runs[] | select((.created_at | fromdateiso8601) > (now - 86400))] | length') ))
             done
             echo "$n"
           }

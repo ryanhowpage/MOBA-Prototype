@@ -23,6 +23,8 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		learned = champ.abilities.get(a.key)
 	lines.append(wrap_text(effect(a, rank, false, learned)))
 	var cost := "Mana %s    Cooldown %s s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), _ranked(a, "cooldown", "cooldown_per_rank", rank)]
+	if a.kind in SharkbiteKit.KINDS:
+		cost = "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
 	if champ != null and champ.get("ability_haste") != null and champ.ability_haste > 0.0:
 		cost += " (before %d haste)" % int(champ.ability_haste)
 	lines.append(cost)
@@ -45,6 +47,8 @@ static func summary(a: AbilityData) -> String:
 ## The sentence(s) saying what the ability does, with its numbers.
 static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityData = null) -> String:
 	if a != null and not a.kit_text.is_empty():
+		if not short and a.kind in SharkbiteKit.KINDS:
+			return _sharkbite_text(a, rank, learned)
 		if not short and a.kind in ["hitch_chain", "drawbar", "runaway_train"]:
 			var hit := "%s (+%s%% bonus health) kinetic damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.bonus_hp_damage * 100)]
 			match a.kind:
@@ -657,6 +661,30 @@ static func passive_damage_line(p) -> String:
 	return "Deals %s damage." % kind
 
 
+static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData) -> String:
+	var spec := learned if learned != null else a
+	var effect := ""
+	var damage := "%s (+%s%% NRG) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.ap_ratio * 100)]
+	match a.kind:
+		"javelin_of_jarvis":
+			effect = "Throw up to %s m, apply %s Bite Mark%s, and stick for %s s. Recast to dash to the javelin and apply one more mark if you reach an impaled Voyager." % [_n(spec.cast_range), _n(spec.residue_gain), "" if spec.residue_gain == 1 else "s", _n(spec.duration)]
+		"circling":
+			return "Camouflage for %s s, revealed within %s m, and gain %s%% move speed for %s s. Your next attack within %s s lunges up to %s m, deals %s and applies %s Bite Marks." % [_n(spec.duration), _n(spec.radius), _n(spec.move_speed_pct * 100), _n(spec.buff_duration), _n(spec.empower_window), _n(spec.cast_range), damage, _n(spec.residue_gain)]
+		"fin_hop":
+			return "Hop up to %s m. Landing within %s m of a unit bounces you %s m farther. Each landing deals %s to nearby enemies and applies %s Bite Mark%s to enemy Voyagers." % [_n(spec.cast_range), _n(spec.radius), _n(spec.jump_range), damage, _n(spec.residue_gain), "" if spec.residue_gain == 1 else "s"]
+		"blood_trail":
+			effect = "Throw up to %s m. Reveal the first enemy Voyager for %s s, apply %s Bite Marks, and gain %s%% move speed toward them." % [_n(spec.cast_range), _n(spec.duration), _n(spec.residue_gain), _n(spec.move_speed_pct * 100)]
+		"chomp":
+			effect = "Lunge %s m, then bite a %s m cone spanning %s degrees and consume Bite Marks." % [_n(spec.cast_range), _n(spec.radius), _n(spec.cone_angle)]
+		"thrash":
+			effect = "Thrash within %s m. Stun Voyagers carrying at least %s marks for %s s, or slow other targets by %s%% for %s s. Consume marks. Gain a %s (+%s%% bonus health) shield for %s s." % [_n(spec.radius), _n(spec.execute_stacks), _n(spec.stun_duration), _n(spec.slow_pct * 100), _n(spec.slow_duration), _ranked(a, "self_shield", "self_shield_per_rank", rank), _n(spec.bonus_hp_ratio * 100), _n(spec.duration)]
+		"deep_dive":
+			effect = "Become untargetable and invulnerable for %s s, then surface up to %s m away. Knock up enemies within %s m for %s s and consume marks." % [_n(spec.delay), _n(spec.cast_range), _n(spec.radius), _n(spec.stun_duration)]
+		"last_bite":
+			effect = "Hold a Voyager within %s m for %s s. Consume marks, then execute below %s%% health plus %s%% per mark after damage. A takedown extends Jarvis form by 4 s, up to its full duration, and refunds half the cooldown." % [_n(spec.cast_range), _n(spec.delay), _ranked_scaled(a, "execute_threshold", "execute_threshold_per_rank", rank, 100.0), _n(spec.per_stack_execute * 100)]
+	return effect + " Deals " + damage + "."
+
+
 ## Geyser's abilities, written from their numbers (kit_text stays the short
 ## card line). Knock-up limits live on Thin Crust (see passive_text).
 static func _geyser_text(a: AbilityData, rank: int) -> String:
@@ -700,6 +728,26 @@ static func _and_list(parts: PackedStringArray) -> String:
 static func passive_text(p, champ = null) -> String:
 	if p == null:
 		return ""
+	if p.get("effect") == "feeding_time":
+		var r: Dictionary = p.shark_rules
+		var duration: float = champ.passive_value("duration") if champ is Champion else p.duration
+		var spent: float = champ.passive_value("shark_spent") if champ is Champion else p.shark_spent
+		var lines := PackedStringArray(["Fight to fill your Shark Bar."])
+		lines.append("• Attacks: +%s on Voyagers, +%s on others" % [_n(r.attack_voyager), _n(r.attack_other)])
+		lines.append("• Ability hits: +%s on Voyagers, +%s on others. Blood Trail: +%s" % [_n(r.ability_voyager), _n(r.ability_other), _n(r.blood_trail)])
+		lines.append("• Drains %s per second after %s s out of %s" % [_n(r.drain_rate), _n(r.drain_delay), "combat" if float(r.get("any_combat", 0)) > 0.0 else "Voyager combat"])
+		lines.append("Full bar: your next ability calls Jarvis (or he comes after %s s)." % _n(r.full_delay))
+		lines.append("• Ride %s s%s, then you cannot gain Shark Bar for %s s" % [_n(duration), " (hits on Voyagers reset it)" if float(r.get("hit_refresh", 0)) > 0.0 else "", _n(spent)])
+		lines.append("Jarvis surfaces for %s (+%s per level after the first, +%s%% NRG) energy damage within %s m and slows enemies hit by %s%% for %s s." % [_n(r.surface_damage), _n(r.surface_per_level), _n(r.surface_ratio * 100), _n(r.surface_radius), _n(r.surface_slow * 100), _n(r.surface_slow_time)])
+		var rider: ChampionData = load("res://data/sharkbite.tres")
+		lines.append("While riding, gain %s max health (+%s per level after the first), %s Kinetic Resist and %s Energy Resist. Attack range becomes %s m. Attack speed drops by %s%% and move speed drops by %s m/s." % [_n(r.form_hp), _n(r.form_hp_per_level), _n(r.form_resist), _n(r.form_resist), _n(rider.form_attack_range), _n(-rider.form_attack_speed_pct * 100), _n(-rider.form_move_speed)])
+		lines.append("Bite Marks (up to %s, %s s):" % [_n(p.count), _n(p.stack_duration)])
+		if float(r.get("mark_amp", 0)) > 0.0:
+			lines.append("• On foot: +%s%% damage per mark" % _n(float(r.mark_amp) * 100))
+		lines.append("• Jarvis consumes them: %s (+%s per level) (+%s%% NRG) energy damage and %s%% max health healed per mark" % [_n(p.amount), _n(p.amount_per_level), _n(p.ap_ratio * 100), _n(r.mark_heal * 100)])
+		if float(r.get("dash_walls", 0)) > 0.0:
+			lines.append("Your dashes go over walls.")
+		return "\n".join(lines)
 	if p.get("effect") == "thin_crust":
 		var s := "Each ability leaves a crack where it ends. After %s s the crack erupts in a %s m spot, dealing %s (+%s per level) (+%s%% bonus health) energy damage and knocking enemies up for %s s." % [_n(p.crack_delay), _n(p.crust_radius), _n(p.crust_damage), _n(p.crust_damage_per_level), _n(p.crust_bonus_hp * 100.0), _n(p.crust_knockup)]
 		s += " Knock-up limits: Thin Crust knocks up the same enemy at most once every %s s, Cryovolcano at most %s per cast, and all of Geyser's knock-ups on one enemy stop at %s s in any %s s. Hits past a limit still deal damage." % [_n(p.crust_cap_s), "once" if p.ring_cap == 1 else ("twice" if p.ring_cap == 2 else "%d times" % p.ring_cap), _n(p.window_max_s), _n(p.window_s)]
