@@ -1351,14 +1351,28 @@ func play_music(track: String, fade := 1.5, loop := true) -> bool:
 ## Menu, Voyager select (playing or spectating) or match music, whichever
 ## fits the screen.
 func _update_music() -> void:
-	var in_match: bool = Game.player != null and is_instance_valid(Game.player)
+	var in_match := _player_in_match()
 	if in_match and not _was_in_match:
 		play_voice_for(Game.player, "pick")
 		play_announcer("match_start")
 	_was_in_match = in_match
-	if Game.game_over:
+	# Victory/defeat plays out while the finished match is still open; once
+	# it's gone (back to the lobby or menu), game_over must not keep the
+	# music silent. Game.reset() only clears it when the next match loads.
+	var w = Game.world
+	if Game.game_over and w != null and is_instance_valid(w) and w.is_inside_tree():
+		return
+	# Mid scene change (no current scene yet): keep the track that's playing
+	# instead of dipping to menu music for a few frames.
+	if get_tree().current_scene == null:
 		return
 	play_music(current_music_track())
+
+
+## True while the player's own Voyager is in a running match scene (a
+## detached Voyager being freed after the match doesn't count).
+func _player_in_match() -> bool:
+	return Game.player != null and is_instance_valid(Game.player) and Game.player.is_inside_tree()
 
 
 ## Which looping track fits the screen: "match" in a match (players and
@@ -1367,7 +1381,7 @@ func _update_music() -> void:
 ## "champ_select" for players in Voyager select (online or offline),
 ## otherwise "menu".
 func current_music_track() -> String:
-	if Game.player != null and is_instance_valid(Game.player):
+	if _player_in_match():
 		return "match"
 	# Spectators (and replays) have no Voyager of their own, so the online
 	# match scene itself is the sign that the game has started.
