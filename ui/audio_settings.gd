@@ -377,7 +377,12 @@ func _tool_button(text: String, node_name: String) -> Button:
 func _hud() -> Node:
 	if not is_inside_tree():
 		return null
-	var found := get_tree().root.find_children("*", "Hud", true, false)
+	# The current scene only: a match that is still freeing after Leave
+	# Match or Play Again keeps its old HUD under the root for a few frames.
+	var scene := get_tree().current_scene
+	if scene == null:
+		return null
+	var found := scene.find_children("*", "Hud", true, false)
 	return found[0] if not found.is_empty() else null
 
 
