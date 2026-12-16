@@ -584,7 +584,7 @@ func _coupler_decision() -> bool:
 	var links: Array = champ.coupler.linked_near(champ, champ.abilities.E.cast_range)
 	# Buffer (W): when chained, or when hit with an enemy Voyager close (minion
 	# and tower pokes alone used to set it off, ~36 casts a game).
-	var pressed := Game.match_time - champ.last_hit_taken_at <= 1.0 and _enemy_champions_near(champ.global_position, 6.0) > 0
+	var pressed: bool = Game.match_time - champ.last_hit_taken_at <= 1.0 and _enemy_champions_near(champ.global_position, 6.0) > 0
 	if (not champ.coupler.links.is_empty() or pressed) and champ.cast("W", champ.global_position):
 		return true
 	if champ.can_cast("E") and not links.is_empty():
