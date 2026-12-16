@@ -123,6 +123,8 @@ static func _co_orbit(caster, a: AbilityData, point: Vector3) -> void:
 		if a.coorbit_time > 0.0:
 			t.set_meta("co_orbit_until", Game.match_time + a.coorbit_time)
 			t.set_meta("co_orbit_by", caster.get_instance_id())
+			# Co-Orbit's own data holds how much faster Transfer Orbit winds up.
+			t.set_meta("co_orbit_cut", a.coorbit_cut)
 		if a.ally_self_share > 0.0 and Game.flat_dist(caster.global_position, t.global_position) <= a.ally_share_range + t.radius:
 			caster.grant_shield(amount * a.ally_self_share, a.duration, caster)
 		if caster.has_method("note_buffed"):
@@ -267,10 +269,18 @@ static func landing_spot(caster, t, point = null) -> Vector3:
 	return Game.push_out_of_rocks(Game.clamp_to_map(p), 0.5, t.global_position)
 
 
-static func start_windup(caster, a: AbilityData, t, point = null) -> void:
+## Transfer Orbit's wind-up on `t`: shorter on an ally this caster's
+## Co-Orbit marked. The cut comes from Co-Orbit (W), which sets it; the R
+## resource's own coorbit_cut is only a fallback.
+static func windup_for(caster, a: AbilityData, t) -> float:
 	var windup := a.delay
 	if is_co_orbiting(t, caster):
-		windup = maxf(windup - a.coorbit_cut, 0.25)
+		windup = maxf(windup - float(t.get_meta("co_orbit_cut", a.coorbit_cut)), 0.25)
+	return windup
+
+
+static func start_windup(caster, a: AbilityData, t, point = null) -> void:
+	var windup := windup_for(caster, a, t)
 	caster.cancel_recall()
 	caster.stop_motion()
 	caster.orbit_windup = windup
