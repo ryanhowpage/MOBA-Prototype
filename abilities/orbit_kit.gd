@@ -378,14 +378,14 @@ static func held_fast(c) -> float:
 
 # ------------------------------------------------------------ tooltips
 
-static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, dur: String) -> String:
+static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, dur: String, rank := 0) -> String:
 	match a.kind:
 		"lock_point":
 			return "Throws a gravity buoy up to %s m that stops at the first enemy Voyager. After %s s it collapses: enemies within %s m take %s damage, are pulled %s m inward and slowed by %s%% for %s s." % [rng, AbilityText._n(a.delay), rad, dmg, AbilityText._n(a.center_pull), AbilityText._n(a.slow_pct * 100), AbilityText._n(a.slow_duration)]
 		"co_orbit":
 			return "Shields the allied Voyager nearest the cursor anywhere on the map (aim on the minimap or an ally portrait), or yourself, for %s for %s s. Within %s m you get %d%% of it too. You gain %d%% move speed for %s s." % [dmg, dur, AbilityText._n(a.ally_share_range), roundi(a.ally_self_share * 100.0), roundi(a.move_speed_pct * 100.0), AbilityText._n(a.haste_duration)]
 		"mooring_line":
-			return "Reels you up to %s m toward the cursor. The first enemy Voyager on the way stops you, takes %s damage and is knocked up. You leave a Mooring buoy (%s m sight for %s s, %d at a time) that Transfer Orbit can land on." % [rng, dmg, AbilityText._n(a.mooring_sight), AbilityText._n(a.mooring_life), a.mooring_max]
+			return "Reels you up to %s m toward the cursor. The first enemy Voyager on the way stops you, takes %s damage and is knocked up for %s s (it cannot move, attack or cast). You leave a Mooring buoy (%s m sight for %s s, %d at a time) that Transfer Orbit can land on." % [rng, dmg, AbilityText._ranked(a, "stun_duration", "stun_per_rank", rank), AbilityText._n(a.mooring_sight), AbilityText._n(a.mooring_life), a.mooring_max]
 		"transfer_orbit":
-			return "Pick an allied Voyager, allied tower or your Mooring anywhere on the map; on a Mooring you land wherever you aim within its sight. Wind up for %s s (a stun, silence or knock-up cancels it and gives back %d%% of the cooldown), then fly %s s out of sight (you still land if the target is destroyed or dies first). Every team sees the %s m landing ring. Enemies there take %s damage and are knocked up; allies there take %d%% less damage for %s s." % [AbilityText._n(a.delay), roundi(a.windup_refund * 100.0), AbilityText._n(a.flight_time), rad, dmg, roundi(a.landing_cut_pct * 100.0), AbilityText._n(a.landing_cut_duration)]
+			return "Pick an allied Voyager, allied tower or your Mooring anywhere on the map; on a Mooring you land wherever you aim within its sight. Wind up for %s s (a stun, silence or knock-up cancels it and gives back %d%% of the cooldown), then fly %s s out of sight (you still land if the target is destroyed or dies first). Every team sees the %s m landing ring. Enemies there take %s damage and are knocked up for %s s. Allies there take %d%% less damage for %s s." % [AbilityText._n(a.delay), roundi(a.windup_refund * 100.0), AbilityText._n(a.flight_time), rad, dmg, AbilityText._ranked(a, "stun_duration", "stun_per_rank", rank), roundi(a.landing_cut_pct * 100.0), AbilityText._n(a.landing_cut_duration)]
 	return a.kind

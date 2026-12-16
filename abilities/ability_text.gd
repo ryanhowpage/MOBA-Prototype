@@ -69,9 +69,9 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"dust_bank":
 			s = "Places a dust bank within %s m. After %s s it deals %s damage and lingers for %s s. Enemies inside are slowed by %s%% and take %s (+%s%% NRG) energy damage each second. Each second inside adds %d Residue. Up to %d banks persist." % [rng, _n(a.delay), dmg, dur, _ranked_pct(a, rank), _ranked(a, "trail_dps", "trail_dps_per_rank", rank), _n(a.field_tick_ap_ratio * 100), a.residue_gain, a.field_limit]
 		"veil_ring":
-			s = "Places a %s m ring for %s s. Crossing its edge deals %s damage, slows and adds %d Residue once per enemy." % [rad, dur, dmg, a.residue_gain]
+			s = "Places a %s m ring within %s m for %s s. Crossing its edge deals %s damage, slows by %s%% for %s s and adds %d Residue once per enemy." % [rad, rng, dur, dmg, _ranked_pct(a, rank), _n(a.slow_duration), a.residue_gain]
 		"inversion":
-			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue, are pulled %s m toward the field's center and are rooted for %s s." % [rad, dmg, a.residue_gain, _n(a.pull_distance), _n(a.root_duration)]
+			s = "Collapses your fields within %s m. Enemies inside take %s damage, gain %d Residue, are pulled %s m toward the field's center and are rooted for %s s (they cannot walk or dash)." % [rad, dmg, a.residue_gain, _n(a.pull_distance), _n(a.root_duration)]
 		"wick":
 			s = "Tethers an enemy within %s m for %s s. Every half second it takes %s damage and gains %d Residue. Breaks beyond %s m." % [rng, _n(a.leash_duration), dmg, a.residue_gain, _n(a.leash_range)]
 		"seep":
@@ -201,7 +201,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if a.damage > 0.0:
 				s += " Reeling shields them for %s for 2.5 s." % dmg
 		"beacon":
-			s = "Plants a star at the cursor (up to %s m away) for %s s. Allies within %s m who move toward it get %d%% move speed, and each gets a %s shield for 3 s when it reaches the star. When it ends, enemies within %s m of it are stunned." % [rng, dur, _n(a.beacon_range), roundi(a.move_speed_pct * 100.0), dmg, rad]
+			s = "Plants a star at the cursor (up to %s m away) for %s s. Allies within %s m who move toward it get %d%% move speed, and each gets a %s shield for 3 s when it reaches the star. When it ends, enemies within %s m of it are stunned for %s s." % [rng, dur, _n(a.beacon_range), roundi(a.move_speed_pct * 100.0), dmg, rad, _ranked(a, "stun_duration", "stun_per_rank", rank)]
 			if a.replant_window > 0.0:
 				s += " Can be planted again within %s s." % _n(a.replant_window)
 		"scatter":
@@ -257,7 +257,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " The path you covered freezes for %s s, slowing enemies on it by %d%%." % [_n(a.trail_duration), roundi(a.trail_slow_pct * 100.0)]
 		"route_line":
-			s = "Draws a %s m route from you toward the cursor for %s s. Allied Voyagers standing on it take %s%% less damage." % [rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
+			s = "Draws a route %s m long from you toward the cursor for %s s. Allied Voyagers standing on it take %s%% less damage." % [rng, dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0)]
 		"waypoint":
 			s = "Places a waypoint at the cursor (up to %s m away) for %s s. Cast again while it stands to blink to it, once." % [rng, dur]
 			if _deals_damage(a):
@@ -265,7 +265,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "trail_duration", 0.0) > 0.0:
 				s += " A route joins the two points for %s s." % _n(a.trail_duration)
 		"meridian_line":
-			s = "Draws a %s m line across the cursor (up to %s m away) for %s s. Allied Voyagers who cross it gain a shield of %s for %s s, once each. Enemies on the line are slowed." % [_n(a.line_length), rng, dur, dmg, _n(a.shield_duration)]
+			s = "Draws a %s m line across the cursor (up to %s m away) for %s s. Allied Voyagers who cross it gain a shield of %s for %s s, once each. Enemies on the line are slowed by %s%% for %s s." % [_n(a.line_length), rng, dur, dmg, _n(a.shield_duration), _ranked_pct(a, rank), _n(a.slow_duration)]
 			if a.cleanses:
 				s += " Crossing also removes stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps from the ally."
 			if _field(a, "line_burst", 0.0) > 0.0:
@@ -328,7 +328,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			if _field(a, "kit_zone", "") == "debris_field":
 				s += " Enemies inside receive %d%% less healing and shielding; what it stops goes to your allied Voyagers inside." % roundi(a.zone_cut_pct * 100.0)
 		"cone":
-			s = "Blasts a %s-degree cone %s m long in front of you for %s damage to every enemy in it." % [_n(a.cone_angle), rng, dmg]
+			s = "Hits every enemy in a cone spanning %s degrees and reaching %s m in front of you for %s damage." % [_n(a.cone_angle), rng, dmg]
 			if a.band_width > 0.0:
 				s += " Enemies in the center %s m of the cone also take %s (+%d%% KIN) true damage." % [_n(a.band_width), _ranked(a, "band_true_damage", "band_true_per_rank", rank), roundi(a.band_true_ad_ratio * 100.0)]
 			if a.rectangle_width > 0.0:
@@ -562,7 +562,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		_ when DuelKits.handles(a.kind):
 			s = DuelKits.effect_text(a, dmg, rng, rad, dur)
 		_ when OrbitKit.handles(a.kind):
-			s = OrbitKit.effect_text(a, dmg, rng, rad, dur)
+			s = OrbitKit.effect_text(a, dmg, rng, rad, dur, rank)
 		_:
 			s = a.kind
 	if a.kind == "cone" and _field(a, "knockback", 0.0) > 0.0:
@@ -769,7 +769,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
 	if a.inner_radius > 0.0:
 		return "The inner %s m stuns for %s s. Other enemies hit are slowed by %s%% for %s s." % [_n(a.inner_radius), _n(a.stun_duration), _n(a.slow_pct * 100.0), _n(a.slow_duration)]
-	if a.stun_duration > 0.0 and a.kind not in ["pin_shot", "eclipse_step", "blast_wall"]:
+	if a.stun_duration > 0.0 and a.kind not in ["pin_shot", "eclipse_step", "blast_wall", "beacon", "mooring_line", "transfer_orbit"]:
 		if _field(a, "knockup", false):
 			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
 		elif _field(a, "charge_time", 0.0) > 0.0 and a.charge_min_stun < a.stun_duration:
@@ -783,7 +783,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	var silence = _field(a, "silence_duration", 0.0)
 	if silence > 0.0:
 		parts.append("Silences for %s s (no casting)." % _n(silence))
-	if a.slow_pct > 0.0 and a.kind not in ["dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point"]:
+	if a.slow_pct > 0.0 and a.kind not in ["dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point", "meridian_line", "veil_ring", "evac"]:
 		if a.kind in ["field", "dome"]:
 			parts.append("Slows enemies inside by %s%%." % _ranked_pct(a, rank))
 		elif _field(a, "slow_after_stun", false) and a.stun_duration > 0.0:
