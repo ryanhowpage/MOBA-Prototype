@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-16","title":"Wave 1 ability tooltips","notes":[
+			"Stow, Jump Ship and Lug Wrench now describe their stun or silence once. All Hands and Red Alert show the taunt duration for each rank."
+		]},
 		{"date":"2026-12-15","title":"New Voyagers: Geyser, Coupler and Hawser; NRG fighter items","notes":[
 			"New: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage. Cooldown 10 s.",
 			"New: Escort Chain (Keel and Coupler). When Keel stuns an enemy Voyager with Anchor Drop, Coupler's Hitch Chain refreshes. A link it makes on that enemy within 3 s lasts 1 s longer. Cooldown 20 s.",

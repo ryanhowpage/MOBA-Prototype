@@ -159,7 +159,7 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"clutch":
 			s = "For %s s, block new crowd control, take 20%% less damage and walk 20%% faster toward nearby enemy Voyagers." % dur
 		"lug_wrench":
-			s = "Grab an enemy within %s m for %s kinetic damage plus stored spin. Pull it 2.5 m behind you over 0.5 s, then stun it on arrival." % [rng, dmg]
+			s = "Grab an enemy within %s m for %s kinetic damage plus stored spin. Pull it 2.5 m behind you over 0.5 s, then stun it for %s s on arrival." % [rng, dmg, _ranked(a, "stun_duration", "stun_per_rank", rank)]
 		"redline":
 			s = "For %s s, ignore slows and roots, gain 15%% attack speed and double Flywheel capacity. Each attack deals %s kinetic damage plus one quarter of your spin in a %s m shockwave." % [dur, dmg, rad]
 		"pod_spike":
@@ -786,7 +786,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
 	if a.inner_radius > 0.0:
 		return "The inner %s m stuns for %s s. Other enemies hit are slowed by %s%% for %s s." % [_n(a.inner_radius), _n(a.stun_duration), _n(a.slow_pct * 100.0), _n(a.slow_duration)]
-	if a.stun_duration > 0.0:
+	if a.stun_duration > 0.0 and a.kind not in ["stow", "lug_wrench"]:
 		if _field(a, "knockup", false):
 			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
 		elif _field(a, "charge_time", 0.0) > 0.0 and a.charge_min_stun < a.stun_duration:
@@ -798,7 +798,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.kind != "shield" and _field(a, "root_duration", 0.0) > 0.0:
 		parts.append("Roots for %s s (no walking or dashing)." % _n(a.root_duration))
 	var silence = _field(a, "silence_duration", 0.0)
-	if silence > 0.0:
+	if silence > 0.0 and a.kind != "jump_ship":
 		parts.append("Silences for %s s (no casting)." % _n(silence))
 	if a.slow_pct > 0.0:
 		if a.kind == "field":
