@@ -459,6 +459,11 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		p.hp = p.max_hp * 0.5
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
+	if pd.effect == "feeding_time":
+		p.shark.reset(p)
+		p._release_attack(enemy)
+		_check(p.mana == pd.shark_rules.attack_voyager, label + ": a Voyager attack builds Shark Bar")
+		return
 	if pd.effect == "residue":
 		p.zerus.make_field(p, p.base_abilities.Q.at_rank(1), enemy.global_position)
 		await _wait(1.2)
@@ -1283,6 +1288,14 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
 	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
 	match a.kind:
+		"javelin_of_jarvis", "blood_trail":
+			await _wait(0.5)
+			_check(enemy.hp < hp_before and StackMarks.count(p, enemy) >= a.residue_gain, label + ": projectile damages and marks")
+		"circling":
+			_check(p.stealthed and p.shark.lunge_left > 0.0, label + ": camouflage primes the lunge")
+		"fin_hop":
+			await _wait(0.6)
+			_check(enemy.hp < hp_before and _flat(p.global_position, me) > dist, label + ": landing damages the target and bounces past it")
 		"midnight":
 			await _wait(a.delay + 0.2)
 			_check(enemy.hp < hp_before and not p.clocks.active.has(enemy), label + ": a clock strikes on delay")
@@ -1983,6 +1996,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.shield > 0.0, label + ": a nearby ally shares it with you (%d)" % int(p.shield))
 			_check(p.haste_time > 0.0, label + ": you speed up")
 			_check(OrbitKit.is_co_orbiting(ally, p), label + ": the ally is Co-Orbiting")
+			for rk in p.abilities:
+				var r: AbilityData = p.abilities[rk]
+				if r.kind == "transfer_orbit":
+					_check(OrbitKit.windup_for(p, r, ally) < r.delay, label + ": Transfer Orbit to that ally winds up faster (%.2f s, normally %.2f s)" % [OrbitKit.windup_for(p, r, ally), r.delay])
 		"mooring_line":
 			var was_airborne := false
 			var until := Time.get_ticks_msec() + 900

@@ -124,6 +124,11 @@ func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
+		# The server went back to the lobby while this scene was opening
+		# (a reload or a match exit in progress): follow it there.
+		if net.is_client() and net.lobby.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+			get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
+			return
 		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self
@@ -731,6 +736,8 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("sharkbite"):
+		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
 		_apply_coupler(state.coupler)
 	if state.has("geyser"):
@@ -894,6 +901,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if u.shark != null:
+					u.mana = u.net_mana_ratio * u.max_mana
 				if r.size() > 11 and VelaKit.owns(u):
 					u.vela_sail_ready = (int(r[11]) & 1) != 0
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
@@ -1090,6 +1099,8 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("sharkbite"):
+		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
 		_apply_coupler(me.coupler)
 	if me.has("geyser"):
@@ -1098,7 +1109,7 @@ func _apply_private(me: Dictionary) -> void:
 		_apply_hawser(me.hawser)
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
-	if c.zerus != null:
+	if c.zerus != null or c.shark != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
 	if me.has("druid_brood") and not awaiting_shift:
@@ -1813,6 +1824,38 @@ func _apply_broods(states: Dictionary) -> void:
 			u.druid_claim_owner = _units.get(row[4])
 
 
+func _apply_sharkbite(swimmers: Dictionary) -> void:
+	# A Sharkbite left out is in fog with no javelin we can see: drop any stale one.
+	for uid in _units:
+		var c = _units[uid]
+		if not swimmers.has(uid) and is_instance_valid(c) and c is Champion and c.shark != null:
+			c.shark.stuck = null
+			c.shark.stick_point = Vector3.ZERO
+			c._recast_until.erase("Q")
+	for id in swimmers:
+		var c = _units.get(id)
+		if not is_instance_valid(c) or not c is Champion or c.shark == null:
+			continue
+		var row: Dictionary = swimmers[id]
+		# A Sharkbite in fog sends only his stuck javelin (no form or timers).
+		if row.has("form"):
+			if c.shark_form != row.form:
+				var health: float = c.hp
+				var maximum: float = c.max_hp
+				c.shark.form(c, row.form)
+				c.max_hp = maximum
+				c.hp = health
+			c.shark.spent_left = row.spent
+			c.shark.ride_left = row.ride
+			c.shark.full_left = row.full
+		c.shark.stuck = _units.get(row.get("target", 0))
+		c.shark.stick_point = row.get("stick", Vector3.ZERO)
+		if row.has("until"):
+			c._recast_until.Q = row.until
+		else:
+			c._recast_until.erase("Q")
+
+
 func _apply_coupler(pairs: Array) -> void:
 	for u in _units.values():
 		if is_instance_valid(u) and u is Champion and u.coupler != null:
@@ -2058,14 +2101,23 @@ func _cancel_build() -> void:
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
 	_cancel_build()
-	get_tree().reload_current_scene()
+	_reload_match()
+
+
+func _exit_tree() -> void:
+	# The detached world can outlive its connection for several frames.
+	if is_instance_valid(net):
+		for connection in get_incoming_connections():
+			var source: Signal = connection.signal
+			if source.get_object() == net and source.is_connected(connection.callable):
+				source.disconnect(connection.callable)
 
 
 ## After the results, the server goes back to the lobby for the next draft.
 func _on_lobby(info: Dictionary) -> void:
 	if info.get("phase", "") == DedicatedServer.PHASE_LOBBY:
 		_cancel_build()
-		get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
+		MatchLoading.leave_match(get_tree(), load(LOBBY_SCENE))
 
 
 func _on_disconnected() -> void:
@@ -2092,5 +2144,5 @@ func _back_to_menu(notice: String) -> bool:
 	if net != null:
 		net.leave()
 	MainMenu.notice = notice
-	get_tree().change_scene_to_packed.call_deferred(menu)
+	MatchLoading.leave_match(get_tree(), menu)
 	return true

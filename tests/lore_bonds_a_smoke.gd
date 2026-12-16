@@ -263,13 +263,28 @@ func _case_mirror_wall() -> bool:
 
 
 func _case_polished_plates() -> bool:
-	b.reflect_time = 2
+	# The Laser bends off Albedo with or without Mirror Plate.
 	foe.position.z = 2
 	AbilityRunner.execute(a, a.abilities.R, Vector3.RIGHT * 10)
 	var beam: LightBeam = get_children().back()
 	beam._fire()
 	var bent: LightBeam = get_children().back()
-	return bent != beam and Game.flat_dist(bent.start, b.position) < 0.1 and is_equal_approx(bent.damage, beam.damage * 1.2) and bent.direction().z > 0
+	var laser_ok := bent != beam and Game.flat_dist(bent.start, b.position) < 0.1 and is_equal_approx(bent.damage, beam.damage * 1.2) and bent.direction().z > 0
+	# Photon's attacks bounce off Albedo only while Mirror Plate is up.
+	syn.find_bond(a, "polished_plates").ready_at = 0.0
+	foe.position.z = 0
+	var other := champ(load("res://data/glass.tres"), 1, 3)
+	other.position.z = 2
+	var hp := other.hp
+	a._mirror_bounce(foe, 100)
+	var no_plate := is_equal_approx(other.hp, hp)
+	b.reflect_time = 2
+	a._mirror_bounce(foe, 100)
+	var bounced := other.hp < hp
+	# Then the bond waits out its cooldown.
+	var after := other.hp
+	a._mirror_bounce(foe, 100)
+	return laser_ok and no_plate and bounced and is_equal_approx(other.hp, after)
 
 
 func _case_lit_route() -> bool:

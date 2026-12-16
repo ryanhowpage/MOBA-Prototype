@@ -76,7 +76,7 @@ strike_mult_per_rank = 0.25
 [sub_resource type="Resource" id="pass"]
 script = ExtResource("passive")
 display_name = "Strike the Hour"
-description = "Ability hits set a 3 s clock with one chime. A clock strikes for 25 (+4 per level) + 10% NRG energy damage per chime when its time runs out. Clocks hold up to 4 chimes and 6 s."
+description = "Ability hits start a 3 s countdown on the enemy. Further hits can extend it up to 6 s. When it expires, it deals 25 (+4 per level after 1) (+10% NRG) energy damage per stack, up to 4 stacks."
 trigger = "ability_hit"
 effect = "clock"
 count = 4

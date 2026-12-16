@@ -282,9 +282,11 @@ signal disconnected
 ##      Steam Mantle/Blowhole, Coupler's enemy links, Slack copies and Runaway Train.
 ## 121: match loading screen progress (DEV).
 ## 124: Homing Beacon crate follow fields (DEV).
+## 125: ENet compresses multiplayer traffic.
+## 126: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects.
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
-## 125: Stowaway/Torque/Klaxon state and effect events.
-const PROTOCOL_VERSION := 125
+## 127: Stowaway/Torque/Klaxon state and effect events.
+const PROTOCOL_VERSION := 127
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -698,6 +700,24 @@ static func reserve_extra_ports(directory: String) -> void:
 			push_warning("Cannot reserve extra match port: " + marker)
 
 
+static func open_server(peer: ENetMultiplayerPeer, bind_port: int, clients: int) -> Error:
+	var err := peer.create_server(bind_port, clients)
+	if err == OK:
+		_configure_transport(peer)
+	return err
+
+
+static func open_client(peer: ENetMultiplayerPeer, address: String, server_port: int) -> Error:
+	var err := peer.create_client(address, server_port)
+	if err == OK:
+		_configure_transport(peer)
+	return err
+
+
+static func _configure_transport(peer: ENetMultiplayerPeer) -> void:
+	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
+
+
 ## Reads the command line and opens the ENet port. Returns OK or an error code.
 func start_server() -> Error:
 	_read_args()
@@ -713,7 +733,7 @@ func start_server() -> Error:
 	comp.load_bundled_admin_password()
 	Game.team_labels = comp.team_names.duplicate()
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_server(port, max_players + max_spectators)
+	var err := open_server(peer, port, max_players + max_spectators)
 	if err != OK:
 		push_error("DedicatedServer: could not open UDP port %d (error %d)" % [port, err])
 		return err
@@ -1588,6 +1608,14 @@ func _refuse_during_drain(peer_id: int) -> bool:
 	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	transport.get_peer(peer_id).peer_disconnect_later()
 	return true
+
+
+## A peer that can exchange RPCs must receive the reason before disconnection.
+func _reject_version(peer_id: int, version: int) -> void:
+	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
+	enet.host.flush()
+	enet.get_peer(peer_id).peer_disconnect_later()
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -2759,7 +2787,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": _sharkbite_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2960,6 +2988,29 @@ func _brood_state(team: int) -> Dictionary:
 
 ## All 32 FLAGS2 bits are allocated. Hawser uses a separate status mask in
 ## the per-view kit snapshot, alongside its tether endpoints and expiry.
+func _sharkbite_state(team: int) -> Dictionary:
+	var swimmers := {}
+	for c in Game.units:
+		if not is_instance_valid(c) or not c.is_champion or c.shark == null:
+			continue
+		var hidden := team >= 0 and not Game.can_see(team, c)
+		var row := {} if hidden else {"form": c.shark_form, "spent": c.shark.spent_left, "ride": c.shark.ride_left, "full": c.shark.full_left}
+		var until: float = c._recast_until.get("Q", 0.0)
+		if until > Game.match_time:
+			var stuck = c.shark.stuck
+			var point: Vector3 = stuck.global_position if is_instance_valid(stuck) and stuck.alive else c.shark.stick_point
+			if team < 0 or (Game.can_see(team, stuck) if is_instance_valid(stuck) and stuck.alive else _point_seen(team, point)):
+				row["stick"] = point
+				row["target"] = _id_of(stuck) if is_instance_valid(stuck) and stuck.alive else 0
+			if team < 0 or team == c.team or row.has("stick"):
+				row["until"] = until
+		# A Sharkbite in fog only sends a javelin the team can see.
+		if hidden and not row.has("stick"):
+			continue
+		swimmers[_id_of(c)] = row
+	return swimmers
+
+
 func _coupler_state(team: int) -> Array:
 	var pairs := []
 	for c in Game.units:
@@ -3465,6 +3516,10 @@ func _collect_effects() -> Array:
 			var victim = ev.get("tgt")
 			e["visible_target"] = victim
 			e["target_team"] = victim.team if victim != null and is_instance_valid(victim) else -1
+		elif ev.get("st") == "passive:sharkbite" and ev.get("pe") in ["javelin_stick", "mark", "cash", "execute"]:
+			var target = ev.get("tgt")
+			e["visible_target"] = target
+			e["target_team"] = target.team if is_instance_valid(target) else -1
 		elif ZerusFx.is_target_passive(ev):
 			e["visible_target"] = ev.get("tgt")
 			var vt = ev.get("tgt")
@@ -3864,8 +3919,7 @@ func rpc_hello(version: int, player_name := "", pw := "", build := "", data_hash
 	if _refuse_during_drain(peer_id):
 		return
 	if version != PROTOCOL_VERSION:
-		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_version(peer_id, version)
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
@@ -3935,8 +3989,7 @@ func rpc_spectate(version: int, player_name := "", pw := "", build := "", data_h
 	if _refuse_during_drain(peer_id):
 		return
 	if version != PROTOCOL_VERSION:
-		_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update the game." % [PROTOCOL_VERSION, version])
-		multiplayer.multiplayer_peer.disconnect_peer(peer_id)
+		_reject_version(peer_id, version)
 		return
 	if not _check_join_build(peer_id, build, data_hash) or not _password_ok(peer_id, pw):
 		return
@@ -4133,7 +4186,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}
@@ -4842,7 +4895,7 @@ func _connect_with_ticket(address: String, server_port: int, generation: int) ->
 
 func _dial(address: String, server_port: int) -> Error:
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(address, server_port)
+	var err := open_client(peer, address, server_port)
 	if err != OK:
 		return err
 	multiplayer.multiplayer_peer = peer

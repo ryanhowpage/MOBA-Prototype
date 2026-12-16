@@ -90,7 +90,7 @@ cooldown_per_rank = -15.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Mapped"
-description = "Allied Voyagers on a route Meridian drew (Draw Route, a Waypoint route or Prime Meridian) gain 15% move speed. Toll: enemy Voyagers on any of his lines (routes, Fence, Prime Meridian) take 10 (+2 per level) + 15% Pace energy damage each second, the first the moment they step on."
+description = "Allied Voyagers on a route Meridian drew (Draw Route, a Waypoint route or Prime Meridian) gain 15% move speed. Toll: enemy Voyagers on any of his lines (routes, Fence, Prime Meridian) take 10 (+2 per level) + 15% Pace energy damage each second, starting when they step on. Each 0.01 m/s of move speed above base grants 1 Pace."
 trigger = "always"
 effect = "route_haste"
 move_speed_pct = 0.15

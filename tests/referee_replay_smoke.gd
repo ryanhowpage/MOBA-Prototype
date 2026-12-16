@@ -177,11 +177,11 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--port="):
 			port = arg.get_slice("=", 1).to_int()
-	if host.create_server(port, 1) != OK:
+	if DedicatedServer.open_server(host, port, 1) != OK:
 		check(false, "open replay test server")
 		return
 	var guest := ENetMultiplayerPeer.new()
-	if guest.create_client("127.0.0.1", host.host.get_local_port()) != OK:
+	if DedicatedServer.open_client(guest, "127.0.0.1", host.host.get_local_port()) != OK:
 		check(false, "open replay test client")
 		host.close()
 		return

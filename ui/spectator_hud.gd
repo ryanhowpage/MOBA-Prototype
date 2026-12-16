@@ -492,7 +492,7 @@ func _draw_follow() -> void:
 	_bar(Vector2(14, 34), w - 28, c.hp / maxf(c.max_hp, 1.0), Color(0.35, 0.85, 0.4),
 		"%d / %d" % [int(c.hp), int(c.max_hp)] if c.alive else Scoreboard.respawn_label(c.team, c.respawn_left, "s"))
 	if c.uses_mana():
-		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), Color(0.35, 0.6, 1.0), "")
+		_bar(Vector2(14, 52), w - 28, c.mana_ratio(), SharkbiteKit.BAR_COLOR if c.shark != null else Color(0.35, 0.6, 1.0), "Shark Bar" if c.shark != null else "")
 	var items: Array = []
 	for slot in Inventory.ITEM_SLOTS:
 		var it = c.inventory.get_slot(slot) if c.inventory != null else null

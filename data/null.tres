@@ -98,7 +98,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Void Step"
-description = "Blink's shield is 12% of your max health."
+description = "Blink shields you for 12% of your max health for 2.5 s."
 ability_mods = {"Q": {"self_shield_hp_ratio": 0.06}}
 bot_weight = 0.8
 

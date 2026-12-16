@@ -343,7 +343,7 @@ static func blocked(target, attacker, lost: float, blocked_damage: float) -> voi
 
 static func bend_laser(beam) -> void:
 	var b := _bond("polished_plates", beam.caster)
-	if b.is_empty() or beam.caster != b.a or not b.b.alive or b.b.reflect_time <= 0.0:
+	if b.is_empty() or beam.caster != b.a or not b.b.alive:
 		return
 	var plate: Vector3 = b.b.global_position
 	if LightBeam.seg_dist(beam.start, beam.end, plate) > beam.width * 0.5 + b.b.radius:
@@ -372,6 +372,26 @@ static func bend_laser(beam) -> void:
 	bent.fx_style = beam.fx_style
 	beam.end = bent.start
 	Game.world.add_child(bent)
+
+
+## Photon's attack on `target` passed Albedo while Mirror Plate was up: it
+## bounces from his plate to the nearest other enemy for bounce_share of
+## `amount` plus the bond's bonus. Returns true when it bounced.
+static func plate_bounce(photon, target, amount: float, reach: float, share: float, radius: float) -> bool:
+	var b := _bond("polished_plates", photon)
+	if b.is_empty() or photon != b.a or not b.b.alive or b.b.reflect_time <= 0.0:
+		return false
+	var plate: Vector3 = b.b.global_position
+	if LightBeam.seg_dist(photon.global_position, target.global_position, plate) > reach + b.b.radius:
+		return false
+	var next = photon._bounce_target(plate, radius, [target])
+	if next == null or not _fire(b, photon, b.b, next):
+		return false
+	var style := "passive:" + FxCatalog.champion_id(photon)
+	LightBeam.flash_between(photon, photon.global_position, plate, style)
+	LightBeam.flash_between(photon, plate, next.global_position, style)
+	next.take_damage(amount * share * (1.0 + b.data.params.bonus_damage_pct / 100.0), photon, photon.attack_damage_type)
+	return true
 
 
 ## The existing bond event is delivered to this presentation hook offline and online.

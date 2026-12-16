@@ -283,7 +283,7 @@ func swap_to(d: ChampionData) -> void:
 ## Reloads the range as it is now (Voyager, level, items, bots).
 func restart() -> void:
 	_carry_over()
-	get_tree().reload_current_scene()
+	_reload_match()
 
 
 ## Raises the player to `lv`; a lower level reloads the range at it.

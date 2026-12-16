@@ -11,6 +11,6 @@ icon = ExtResource("2_icon")
 tier = "consumable"
 cost = 500
 identity = "Late-game permanent stat"
-description = "Needs 6 completed items. Offers two random stats; pick one to keep for the match. Takes no slot. +50 g per Core bought, each stat up to 5 times."
+description = "Needs 6 completed items. Offers two random stats; pick one to keep for the match. Takes no slot. +50 g per Core bought, each stat up to 5 times. Each offered stat has a 15% chance to grant 1.5 times its normal bonus."
 max_stack = 1
 effect = "forge_core"

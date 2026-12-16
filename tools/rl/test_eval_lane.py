@@ -37,6 +37,73 @@ class Bridge:
 
 
 class EvaluationTests(unittest.TestCase):
+
+    @patch("lane_env.LaneBridge")
+    def test_training_episode_pool(self, mock_bridge):
+        from lane_env import LaneEnv
+
+        bridge = mock_bridge.return_value
+        bridge.observation_space = {"obs": SimpleNamespace(shape=(1,))}
+        bridge.action_spaces = [{"order": object()}]
+        bridge.begin.return_value = dict(obs_names=["x"], actions=["a", "b"], obs=[{"obs": [0]}]*2)
+        pairs = [f"{blue},{red}" for blue in ev.ROSTER for red in ev.ROSTER]
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "snapshot-1.json").write_text(fixture(), encoding="utf8")
+            for share in (0., 0.3, 1.):
+                env = LaneEnv(None, None, pairs, 10, directory, 0, 1, rule_share=share)
+                seen = set()
+                rule_games = 0
+                for seed in range(360):
+                    _, info = env.reset(seed=seed)
+                    args, kwargs = bridge.begin.call_args
+                    self.assertFalse(kwargs["reverse_matchup"])
+                    seen.add(kwargs["matchup"])
+                    if args[1] != -1:
+                        self.assertEqual(args[1], 1 - info["learner_side"])
+                        rule_games += 1
+                self.assertEqual(seen, set(pairs))
+                if share in (0., 1.):
+                    self.assertEqual(rule_games, int(share * 360))
+                else:
+                    self.assertLess(abs(rule_games / 360 - share), 0.1)
+                env.close()
+
+    def test_initialize_smaller_roster(self):
+        import gymnasium as gym
+        import numpy as np
+        import torch
+        from export_lane_policy import export
+        from train_lane import initialize_policy, make_policy
+
+        def model_for(names, seed):
+            env = gym.Env()
+            env.observation_space = gym.spaces.Box(-1., 1., (len(names),), np.float32)
+            env.action_space = gym.spaces.Discrete(2)
+            model = make_policy(env, seed)
+            model.lane_schema = dict(obs_names=names, actions=["a", "b"])
+            return model
+
+        small = ["x", "x", "own_payload", "rival_payload", "own_move_speed"]
+        wide = ["x", "x", "own_payload", "own_comet", "rival_payload", "rival_comet", "own_move_speed"]
+        source = model_for(small, 11)
+        old_obs = torch.tensor([[0.4, 0.2, 1., 1., 0.7]])
+        new_obs = torch.tensor([[0.4, 0.2, 1., 5., 1., 9., 0.7]])
+        with tempfile.TemporaryDirectory() as directory:
+            checkpoint = Path(directory) / "small.zip"
+            actor = checkpoint.with_suffix(".json")
+            source.save(checkpoint)
+            export(source, actor)
+            for path in (actor, checkpoint):
+                target = model_for(wide, 12)
+                initialize_policy(target, path)
+                first = target.policy.mlp_extractor.policy_net[0].weight
+                self.assertEqual(first[:, [3, 5]].count_nonzero().item(), 0)
+                torch.testing.assert_close(target.policy.get_distribution(new_obs).distribution.probs,
+                                           source.policy.get_distribution(old_obs).distribution.probs)
+                if path == checkpoint:
+                    torch.testing.assert_close(target.policy.predict_values(new_obs),
+                                               source.policy.predict_values(old_obs))
+
     def test_wilson(self):
         lo, hi = ev.wilson(5, 10)
         self.assertAlmostEqual(lo, 0.236593, places=6)
@@ -59,23 +126,33 @@ class EvaluationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "fixture.json"
             path.write_text(fixture(), encoding="utf8")
-            args = SimpleNamespace(policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
+            args = SimpleNamespace(pairs=ev.PAIRS, policy=path, seed=1, seeds=3, minutes=10, godot=None, port=None)
             report = ev.evaluate(args)
             args.seeds = 1
+            args.pairs = ["rivet,rivet", "payload,rivet"]
             early = ev.evaluate(args)
+            self.assertEqual(len(early["games"]), 6)
+            self.assertEqual({(g["blue"], g["red"]) for g in early["games"]},
+                             {("rivet", "rivet"), ("payload", "rivet")})
         self.assertIn("No finishers", ev.markdown(early))
         self.assertIn("At 10 minutes", ev.markdown(report))
-        self.assertEqual(len(report["games"]), 48)
+        expected = 3 * 2 * (len(ev.PAIRS) + len(ev.ROSTER))
+        self.assertTrue(all(g["blue"] == g["red"] for g in report["games"] if g["opponent"] == "self"))
+        self.assertEqual(len(report["games"]), expected)
         self.assertEqual(len({(g["blue"], g["red"], g["side"], g["opponent"], g["seed"])
-                              for g in report["games"]}), 48)
+                              for g in report["games"]}), expected)
         for group in report["groups"]:
             self.assertEqual(group["horizon"]["cs"]["games"], 1)
             self.assertEqual(group["terminal"]["cs"]["games"], 3)
+            self.assertEqual(sum(group["action_counts"].values()), 3)
             blue = group["side"] == "blue"
             self.assertEqual(group["horizon"]["gold"]["diff"], 2 if blue else -2)
             self.assertEqual(group["terminal"]["deaths"]["leads"], 0 if blue else 3)
+        self.assertEqual(report["actions"], ["a", "b"])
         markdown = ev.markdown(report)
+        self.assertIn("## Policy action counts", markdown)
         for row in json.loads(json.dumps(report))["games"]:
+            self.assertEqual(sum(row["action_counts"].values()), 1)
             reason = {1: "tower", 2: "deaths", 3: "time"}[row["seed"]]
             self.assertEqual(row["reason"], reason)
             self.assertIn(f"| {row['blue']} / {row['red']} | {row['side']} | {row['opponent']} | "

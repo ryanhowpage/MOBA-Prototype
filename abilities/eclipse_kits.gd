@@ -474,23 +474,23 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 static func effect_text(a: AbilityData, dmg: String, rng: String, rad: String, dur: String, _rank := 0) -> String:
 	match a.kind:
 		"totality":
-			return "Spends your Eclipse shield: allied Voyagers within %s m, you included, are cleansed of stuns, roots, slows and silences and share the shield evenly for %s s. With no shield, %s (+%s%% bonus health) is shared instead." \
+			return "Spends your Eclipse shield: allied Voyagers within %s m, you included, are cleansed of stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps and share the shield evenly for %s s. With no shield, %s (+%s%% bonus health) is shared instead." \
 					% [rad, dur, AbilityText._n(a.empty_share), AbilityText._n(a.empty_share_hp_ratio * 100.0)] \
 					+ (" Allies are also healed for %d%% of what they get." % roundi(a.ally_heal_share * 100.0) if a.ally_heal_share > 0.0 else "")
 		"eclipse_step":
 			var s := "Dashes to a unit within %s m. An enemy takes %s damage and is knocked up for %s s, and you gain %s (+%s%% bonus health) Eclipse shield. An allied Voyager has its slows removed and you land between it and the nearest enemy." \
 					% [rng, dmg, AbilityText._n(a.stun_duration), AbilityText._n(a.eclipse_gain), AbilityText._n(a.eclipse_gain_hp_ratio * 100.0)]
 			if a.empty_share > 0.0:
-				s += " The ally is also shielded for %s (+%s%% bonus health)." % [AbilityText._n(a.empty_share), AbilityText._n(a.empty_share_hp_ratio * 100.0)]
+				s += " The ally is also shielded for %s (+%s%% bonus health) for 2.5 s." % [AbilityText._n(a.empty_share), AbilityText._n(a.empty_share_hp_ratio * 100.0)]
 			return s
 		"full_eclipse":
-			var s2 := "Slams down a %s m dome around you for %s s. Enemies inside take %s damage on cast, are slowed by %d%% and receive no healing or shielding (fountains still heal). Each second, you gain %s (+%s%% bonus health) Eclipse shield per enemy Voyager inside, up to %s (+%s%% bonus health). Allied Voyagers are cleansed the first time they enter." \
+			var s2 := "Slams down a %s m dome around you for %s s. Enemies inside take %s damage on cast, are slowed by %d%% while inside and receive no healing or shielding (fountains still heal). Each second, you gain %s (+%s%% bonus health) Eclipse shield per enemy Voyager inside, up to %s (+%s%% bonus health). Allied Voyagers are cleansed the first time they enter." \
 					% [rad, dur, dmg, roundi(a.slow_pct * 100.0), AbilityText._n(a.eclipse_gain), AbilityText._n(a.eclipse_gain_hp_ratio * 100.0), AbilityText._n(a.eclipse_cap), AbilityText._n(a.eclipse_cap_hp_ratio * 100.0)]
 			if a.end_burst:
 				s2 += " When it ends, enemies inside take the cast damage again."
 			return s2
 		"clear_orbit":
-			return "Sends your Cascade shards to an allied Voyager within %s m (or you): cleanses stuns, roots, slows and silences, then shields for %s plus %s per shard for %s s. Spends the shards." \
+			return "Sends your Cascade shards to an allied Voyager within %s m (or you): cleanses stuns, roots, slows, silences, knock-ups, grounding, tethers and sight caps, then shields for %s plus %s per shard for %s s. Spends the shards." \
 					% [rng, dmg, AbilityText._n(a.per_shard_shield), dur] \
 					+ (" Shielding an ally also shields you for half." if a.also_caster else "")
 		"kessler_syndrome":

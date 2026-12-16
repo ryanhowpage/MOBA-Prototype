@@ -72,7 +72,7 @@ slide_camo = 1
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Twin Rhythm + Tally"
-description = "Attacks alternate guns, Right then Left. Right shots deal 15% KIN bonus kinetic damage. Left shots crack 6% Kinetic Resist for 4 s, stacking up to 5 times (30%). Tally, kept all match: hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), pinning an enemy into a wall with Pin Down gives 1 (once every 8 s) and a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage."
+description = "Attacks alternate guns, Right then Left. Right shots deal 15% KIN bonus kinetic damage. Left shots reduce the target's Kinetic Resist by 6% for 4 s, stacking up to 5 times (30%). Tally, kept all match: hitting an enemy Voyager within 1 s after Slide Step gives 1 (once every 4 s), knocking an enemy into a wall with E and stunning them gives 1 (once every 8 s) and a Voyager takedown gives 3, up to 120. Each Tally gives +0.6 KIN and +0.4% attack speed. At 60 Tally, Right shots also deal 4% of the target's max health as true damage."
 trigger = "always"
 effect = "twin_rhythm"
 right_kin = 0.15
@@ -118,7 +118,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_15_2"]
 script = ExtResource("t_opt")
 display_name = "Wide Shred"
-description = "Left shots stack Kinetic Resist shred up to seven times."
+description = "Left shots can reduce Kinetic Resist up to 7 times (42%)."
 passive_mods = {"shred_max_stacks": 2}
 bot_weight = 1.0
 

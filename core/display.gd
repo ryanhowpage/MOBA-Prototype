@@ -38,7 +38,10 @@ const AA_HIGH := 3
 const AA_NAMES := ["Off", "Low (FXAA)", "Medium (MSAA 2x + SMAA)", "High (MSAA 4x + SMAA)"]
 const AA_DEFAULT := AA_HIGH
 const FPS_CAPS := [30, 60, 120, 144, 240, 0]
-const UI_SCALES := [90, 100, 115, 130]
+## UI Scale choices in percent; 0 is "Auto" (the default): scales the UI with
+## the window height from a 1080p layout (1440p = 133%, 4K = 200%).
+const UI_SCALE_AUTO := 0
+const UI_SCALES := [UI_SCALE_AUTO, 90, 100, 115, 130, 150, 175, 200]
 const SHADOW_NAMES := ["Off", "Low", "High"]
 const SHADOW_HIGH := 2
 
@@ -46,7 +49,7 @@ var fps_cap := 0
 var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
-var ui_scale := 100
+var ui_scale := UI_SCALE_AUTO
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
@@ -92,6 +95,7 @@ func _ready() -> void:
 	load_settings()
 	if enabled:
 		_apply.call_deferred()
+		get_window().size_changed.connect(_apply_ui_scale)
 		# NEW badges on engine tooltips (core/new_content.gd).
 		NewContent.install(get_tree())
 		DarkRelay.style_tooltips()
@@ -208,8 +212,30 @@ func set_ui_scale(percent: int) -> void:
 		return
 	ui_scale = percent
 	if enabled:
-		get_window().content_scale_factor = ui_scale / 100.0
+		_apply_ui_scale()
 	save_settings()
+
+
+## The UI scale factor in use: the picked percent, or for Auto the window
+## height over 1080 in 5% steps, between 100% and 200%.
+func ui_scale_factor() -> float:
+	if ui_scale != UI_SCALE_AUTO:
+		return ui_scale / 100.0
+	return auto_ui_scale_factor()
+
+
+## What Auto would pick for the current window, whatever is picked now.
+func auto_ui_scale_factor() -> float:
+	var h := 1080
+	if enabled:
+		h = get_window().size.y
+	return clampf(snappedf(h / 1080.0, 0.05), 1.0, 2.0)
+
+
+func _apply_ui_scale() -> void:
+	var f := ui_scale_factor()
+	if not is_equal_approx(get_window().content_scale_factor, f):
+		get_window().content_scale_factor = f
 
 
 func set_fullscreen(on: bool) -> void:
@@ -226,7 +252,7 @@ func _apply() -> void:
 	Engine.max_fps = fps_cap
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	get_window().scaling_3d_scale = render_scale / 100.0
-	get_window().content_scale_factor = ui_scale / 100.0
+	_apply_ui_scale()
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if mode == MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want:
 		DisplayServer.window_set_mode(want)
@@ -277,9 +303,12 @@ func load_settings() -> void:
 	vsync = bool(cfg.get_value("display", "vsync", true))
 	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
 	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
-	ui_scale = int(cfg.get_value("display", "ui_scale", 100))
+	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
+	# 100% (the old default) becomes Auto, any other old pick is kept.
+	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
+	ui_scale = int(cfg.get_value("display", "ui_scale_pick", UI_SCALE_AUTO if old_scale == 100 else old_scale))
 	if ui_scale not in UI_SCALES:
-		ui_scale = 100
+		ui_scale = UI_SCALE_AUTO
 	if loaded:
 		for row in CAMERA_OPTIONS:
 			camera_options[row[0]] = bool(cfg.get_value("camera", row[0], row[3]))
@@ -298,7 +327,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
-	cfg.set_value("display", "ui_scale", ui_scale)
+	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
 	cfg.set_value("display", "antialiasing", antialiasing)

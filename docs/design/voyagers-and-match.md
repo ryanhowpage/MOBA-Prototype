@@ -137,6 +137,10 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 
 Each Voyager's card lists their bonds. Allied pairs trigger effects through specific actions. For example, Keep Up lets Glass use Slipstream to follow Null to his Blink landing point. Each pair's description gives its trigger and effect.
 
+- **Polished Plates (Photon and Albedo).** When Photon's Laser passes through Albedo, it bends toward the nearest enemy. Her basic attacks can also bounce this way while Albedo has Mirror Plate up. The bond has a 6 s cooldown.
+- **Shade and Green (Bloom and Mirage).** Graft or Verdant Ring heals for 25% more when Bloom or the recipient is in Mirage's Oasis or within 4 m of Mirage. The bond has an 8 s cooldown.
+- **Yard and Builder (Drydock and Truss).** When Drydock comes within 4 m of Truss's turrets, they repair 5% of their max health per second and take 20% less damage for 5 s (cooldown 20 s). Turrets inside his Dry Dock ring get the same for as long as it stands.
+
 Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
 
 Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.

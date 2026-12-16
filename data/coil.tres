@@ -83,7 +83,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Polarity"
-description = "Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it."
+description = "Each auto-attack adds a charge, up to 5. Charges last 4 s and every attack refreshes them. At 5 charges, every further attack shocks the target and every enemy within 2.5 m of it for 15 (+3 per level after 1) (+20% KIN) energy damage."
 trigger = "attack_stacks"
 effect = "chain_shock"
 count = 5

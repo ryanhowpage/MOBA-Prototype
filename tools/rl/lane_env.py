@@ -50,9 +50,12 @@ class LaneBridge(GodotEnv):
             raise ValueError("Invalid lane response length")
         return receive(size).decode()
 
-    def begin(self, seed, rule_team, reverse_matchup=False):
-        self._send_as_json({"type": "reset", "seed": seed, "rule_team": rule_team,
-                            "reverse_matchup": reverse_matchup})
+    def begin(self, seed, rule_team, reverse_matchup=False, matchup=None):
+        message = {"type": "reset", "seed": seed, "rule_team": rule_team,
+                   "reverse_matchup": reverse_matchup}
+        if matchup is not None:
+            message["matchup"] = matchup
+        self._send_as_json(message)
         reply = self._get_json_dict()
         if reply["type"] != "reset":
             raise RuntimeError("Expected lane reset")
@@ -87,8 +90,13 @@ def probabilities(policy, obs):
 
 
 class LaneEnv(gym.Env):
-    def __init__(self, godot, port, matchup, minutes, directory, warmup, workers, offset=0):
-        self.bridge = LaneBridge(godot, port, matchup, minutes)
+    def __init__(self, godot, port, matchup, minutes, directory, warmup, workers, offset=0, rule_share=0.3):
+        self.randomize_sides = isinstance(matchup, str)
+        self.matchups = (matchup,) if self.randomize_sides else tuple(matchup)
+        if not self.matchups or not 0 <= rule_share <= 1:
+            raise ValueError("Expected at least one matchup and a rule share between 0 and 1")
+        self.rule_share = rule_share
+        self.bridge = LaneBridge(godot, port, self.matchups[0], minutes)
         self.directory = Path(directory)
         self.warmup = warmup
         self.workers = workers
@@ -102,7 +110,7 @@ class LaneEnv(gym.Env):
         super().reset(seed=seed)
         self.side = int(self.np_random.integers(2))
         self.opponent = None
-        if self.steps >= self.warmup and self.np_random.random() >= 0.2:
+        if self.steps >= self.warmup and self.np_random.random() >= self.rule_share:
             pool = sorted(self.directory.glob("snapshot-*.json"))[-8:]
             if pool:
                 path = pool[int(self.np_random.integers(len(pool)))]
@@ -113,11 +121,12 @@ class LaneEnv(gym.Env):
                     self.opponent = json.loads(pool[-1].read_text(encoding="utf8"))
         # Assign the Voyager pair independently of the learner's seat. Even a
         # fixed two-Voyager training matchup now exercises all four assignments.
-        reverse_matchup = bool(self.np_random.integers(2))
+        reverse_matchup = self.randomize_sides and bool(self.np_random.integers(2))
+        matchup = self.matchups[int(self.np_random.integers(len(self.matchups)))]
         opponent_side = 1 - self.side
         response = self.bridge.begin(int(self.np_random.integers(2**31)),
                                      opponent_side if self.opponent is None else -1,
-                                     reverse_matchup=reverse_matchup)
+                                     reverse_matchup=reverse_matchup, matchup=matchup)
         self.schema = {k: response[k] for k in ("actions", "obs_names")}
         if self.opponent is not None:
             if any(self.opponent[k] != v for k, v in self.schema.items()):
@@ -125,7 +134,8 @@ class LaneEnv(gym.Env):
             for layer in self.opponent["layers"]:
                 for key in ("w", "b"):
                     layer[key] = np.asarray(layer[key])
-        info = {"learner_side": self.side, "opponent_side": opponent_side, "reverse_matchup": reverse_matchup}
+        info = {"learner_side": self.side, "opponent_side": opponent_side, "reverse_matchup": reverse_matchup,
+                "matchup": matchup}
         return self._observe(response["obs"]), info
 
     def _observe(self, rows):

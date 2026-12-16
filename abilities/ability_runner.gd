@@ -376,6 +376,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "%s offline" % caster.pet_name()
 	if a.kind == "lug_wrench" and TorqueKit.grab_target(caster, point, a.cast_range) == null:
 		return "No enemy in range"
+	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
@@ -445,6 +447,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
@@ -765,6 +769,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	match a.kind:
 		"siren_pulse", "red_light", "all_hands", "red_alert":
 			KlaxonKit.execute(caster, a, point, dir)
+		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
+			caster.shark.cast(caster, a, point)
 		"whipcrack", "snag", "belay", "hard_over":
 			caster.hawser.cast(caster, a, dir)
 		"hitch_chain", "buffer", "drawbar", "runaway_train":
@@ -1025,8 +1031,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				caster.pet.start_frenzy(a)
 				Game.emit_fx("buffed", caster.pet, null, {"ability": a, "source": caster})
 			else:
-				# No pet: the caster gets the attack speed instead.
-				caster.apply_haste(0.0, a.attack_speed_pct, a.duration)
+				# When the pet is down, Solar Flare gives its move speed to the caster.
+				caster.apply_haste(a.move_speed_pct, 0.0, a.duration)
 				Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"pet_heel":
 			var amount := scaled_damage(caster, a)

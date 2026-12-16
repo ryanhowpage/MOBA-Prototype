@@ -55,6 +55,9 @@ var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
+# A detached match still belongs to this overlay until teardown finishes.
+var _retired: Node
+var _destination: PackedScene
 var cancelled := false
 var target := ""
 var on_failure: Callable
@@ -64,6 +67,8 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	if is_instance_valid(_retired):
+		_retired.free()
 
 
 func _ready() -> void:
@@ -431,6 +436,109 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 			if failure.is_valid():
 				failure.call("Could Not Open " + destination + ".")
 		return
+
+## Leaves the match without freezing: the outgoing match is detached, cut
+## off from every signal outside it, and the next scene opens at once (so it
+## binds the connection before more server messages arrive); the old match is
+## then freed leaf-first a few milliseconds per frame behind this overlay.
+static func leave_match(tree: SceneTree, packed: PackedScene) -> void:
+	var screen := tree.root.get_node_or_null("MatchExit") as MatchLoading
+	if screen != null and not screen.is_queued_for_deletion() and screen._retired == null:
+		screen._destination = packed
+		return
+	screen = MatchLoading.new()
+	screen.name = "MatchExit"
+	screen._destination = packed
+	tree.root.add_child(screen)
+	screen.title.text = "Leaving Match"
+	screen.stage.text = "Closing Match"
+	screen._retire.call_deferred(tree.current_scene)
+
+
+func _retire(scene: Node) -> void:
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if scene != tree.current_scene or not is_instance_valid(scene):
+		queue_free()
+		return
+	_cut_outside_signals(scene)
+	tree.current_scene = null
+	scene.get_parent().remove_child(scene)
+	if Game.world == scene:
+		Game.world = null
+	_retired = scene
+	# Hand the name over so a later leave_match starts its own exit.
+	name = "MatchExitFreeing"
+	tree.change_scene_to_packed(_destination)
+	# The next scene is live (and may have its own loading screen): stop
+	# covering it and taking its input while the old match frees.
+	hide()
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	while is_instance_valid(_retired):
+		await tree.process_frame
+		var node := _retired
+		var deadline := Time.get_ticks_usec() + 4500
+		while Time.get_ticks_usec() < deadline:
+			if node.get_child_count() > 0:
+				node = node.get_child(-1)
+				continue
+			var parent := node.get_parent()
+			if node == scene:
+				_retired = null
+			node.free()
+			node = parent
+			if node == null:
+				break
+	queue_free()
+
+
+## Disconnects every signal from outside `scene` (the connection, autoloads,
+## timers) into nodes or lambdas inside it, so nothing calls into a node the
+## sliced teardown already freed.
+static func _cut_outside_signals(scene: Node) -> void:
+	var stack: Array[Node] = [scene]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_incoming_connections():
+			var sig: Signal = c.signal
+			var source := sig.get_object()
+			# The engine owns viewport hookups (Control size, visibility) and
+			# undoes them itself when the node leaves the tree.
+			if source == null or source is Viewport or not _script_callable(c.callable):
+				continue
+			if source is Node and (source == scene or scene.is_ancestor_of(source)):
+				continue
+			if sig.is_connected(c.callable):
+				sig.disconnect(c.callable)
+		stack.append_array(n.get_children(true))
+
+
+static var _script_methods := {}
+
+## Script methods, lambdas and binds of them; never the engine's own
+## hookups (native methods, which the engine undoes when nodes leave).
+static func _script_callable(callable: Callable) -> bool:
+	var target := callable.get_object()
+	if target == null:
+		return false
+	var method := String(callable.get_method())
+	# Engine hookups show up as "Class::method" (C++ method pointers).
+	if method.contains("::") or ClassDB.class_has_method(target.get_class(), method):
+		return false
+	if callable.is_custom():
+		return true
+	var script = target.get_script()
+	if not script is Script:
+		return false
+	var methods: Dictionary = _script_methods.get(script, {})
+	if methods.is_empty():
+		for m in (script as Script).get_script_method_list():
+			methods[m.name] = true
+		_script_methods[script] = methods
+	return methods.has(method)
+
 
 static func cancel(host: Node) -> void:
 	if not host.has_meta("scene_loading"):
