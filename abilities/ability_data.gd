@@ -1087,6 +1087,8 @@ var slot: String:
 @export var mooring_sight := 6.0
 @export var mooring_max := 2
 @export var mooring_hits := 3.0
+## Hawser cable geometry and effects specific to each cast.
+@export var cable_rules: Dictionary = {}
 ## transfer_orbit: seconds out of sight after the wind-up.
 @export var flight_time := 1.25
 ## transfer_orbit: share of the cooldown given back when the wind-up is cut.

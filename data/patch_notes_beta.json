@@ -20,6 +20,7 @@
 			"Servers now handle clients disconnecting during a version check.",
 			"Homing Beacon crates respect the viewer's fog of war when following a target.",
 			"Leaving the menu immediately after expanding Direct Connection no longer triggers a scroll error.",
+			"Hawser's cable tooltips and Sharkbite's Last Bite tooltip now read their values from the abilities.",
 			"Hawser keeps the online Snag recast prompt when the tethered target goes out of sight.",
 			"Pressing Snag again while the cable is in flight no longer replays the throw online.",
 			"Parrying Hawser's cable blocks its tip heal, slow, tether, and displacement effects.",

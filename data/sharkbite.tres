@@ -71,6 +71,8 @@ script = ExtResource("2_abil")
 key = "R"
 display_name = "Last Bite"
 kind = "last_bite"
+takedown_extension = 4.0
+refund_on_kill = 0.5
 damage = 100
 damage_per_rank = 75
 ap_ratio = 0.5
@@ -83,7 +85,7 @@ delay = 0.75
 execute_threshold = 0.12
 execute_threshold_per_rank = 0.02
 per_stack_execute = 0.03
-kit_text = "Hold an enemy Voyager, bite, and consume Bite Marks. Execute targets below the health threshold. A takedown extends Jarvis form by 4 s, up to its full duration, and refunds half the cooldown."
+kit_text = "Hold an enemy Voyager, bite, and consume Bite Marks. Execute targets below the health threshold. A takedown extends Jarvis form and refunds part of the cooldown."
 
 [sub_resource type="Resource" id="Q"]
 script = ExtResource("2_abil")
@@ -180,7 +182,7 @@ ap_ratio = 0.08
 duration = 12
 shark_gain_mult = 1
 shark_spent = 12
-shark_rules = {"attack_voyager": 9, "attack_other": 5, "ability_voyager": 18, "ability_other": 6, "blood_trail": 40, "drain_delay": 8, "drain_rate": 2.5, "full_delay": 4, "form_hp": 180, "form_hp_per_level": 20, "form_resist": 12, "surface_damage": 40, "surface_per_level": 4, "surface_ratio": 0.2, "surface_radius": 2.5, "surface_slow": 0.3, "surface_slow_time": 1, "mark_heal": 0.03, "extension": 4, "refund": 0.5, "hit_refresh": 1, "dash_walls": 1, "any_combat": 1, "mark_amp": 0.05}
+shark_rules = {"attack_voyager": 9, "attack_other": 5, "ability_voyager": 18, "ability_other": 6, "blood_trail": 40, "drain_delay": 8, "drain_rate": 2.5, "full_delay": 4, "form_hp": 180, "form_hp_per_level": 20, "form_resist": 12, "surface_damage": 40, "surface_per_level": 4, "surface_ratio": 0.2, "surface_radius": 2.5, "surface_slow": 0.3, "surface_slow_time": 1, "mark_heal": 0.03, "hit_refresh": 1, "dash_walls": 1, "any_combat": 1, "mark_amp": 0.05}
 
 [sub_resource type="Resource" id="opt10_0"]
 script = ExtResource("t_opt")

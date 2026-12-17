@@ -312,6 +312,9 @@ func test_prediction() -> void:
 
 
 func test_tooltips() -> void:
+	var q := c.abilities.Q.duplicate() as AbilityData
+	q.cable_rules = {"tip_slow": 0.42, "slow_seconds": 2}
+	check("42% for 2 s" in AbilityText.effect(c.base_abilities.Q, 1, false, q), "tip slow text reads the active ability data")
 	pick(20, 0)
 	var tooltip := AbilityText.effect(c.base_abilities.E, 1, false, c.abilities.E)
 	check("4 s" in tooltip, "Long Belay tooltip reflects learned duration")
