@@ -797,14 +797,16 @@ func apply_filters() -> void:
 	_rec_box.visible = not on and not tabbed
 	_no_match.visible = (on or tabbed) and shown == 0
 	_no_match.text = "No items match. Clear the search or a filter." if on else "No items for this class with this stat. Pick another tab."
-	_clear.disabled = not on
+	_clear.disabled = not (on or tabbed)
 	_match_count.text = "%d of %d items" % [shown, _tiles.size()] if on or tabbed else ""
 
 
 func clear_filters() -> void:
 	_search.text = ""
 	_afford.set_pressed_no_signal(false)
-	apply_filters()
+	if class_tab != "all":
+		set_class_tab("all")
+	set_stat_tab("all")
 
 
 ## Orders the tiles in every section by `mode` (a SORTS key). The order

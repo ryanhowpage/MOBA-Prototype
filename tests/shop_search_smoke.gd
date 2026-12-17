@@ -189,7 +189,11 @@ func _run() -> void:
 	shop.clear_filters()
 	shop.set_stat_tab("boots")
 	_check(not _shown(shop).is_empty() and _shown(shop).all(func(it) -> bool: return it.unique_group == "boots"), "Boots tab shows only boots")
-	shop.set_stat_tab("all")
+	shop.set_class_tab(Shop.CLASSES[0])
+	_check(not shop._clear.disabled, "Clear Filters is available for tabs alone")
+	shop._clear.pressed.emit()
+	_check(shop.class_tab == "all" and shop.stat_tab == "all" and _shown(shop).size() == all, "Clear Filters restores every item from class and stat tabs")
+	_check(shop._class_buttons["all"].button_pressed and shop._rail_buttons["all"].button_pressed and shop._clear.disabled, "Both All tabs reflect the cleared state")
 
 	# 4. Build tree on the deepest completed item.
 	var deep: ItemData = null
