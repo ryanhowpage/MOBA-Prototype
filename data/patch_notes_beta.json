@@ -2,6 +2,8 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-17","title":"Bug fixes","notes":[
+			"Slow-frame logs count shader compilations from the affected frame only.",
+			"Frame logs now identify replay playback separately from online matches.",
 			"Clear Filters in the shop now resets the class and stat tabs as well as search and Can Afford."
 		]},
 		{"date":"2026-12-16","title":"New Voyager: Sharkbite, plus new title screen and Voyager select music, shop guide for NRG fighter items and menu and UI streamlining","notes":[
