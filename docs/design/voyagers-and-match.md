@@ -55,7 +55,7 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Klaxon | Engage (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts. Red Alert taunts nearby Voyagers and grants resists. |
 | Torque | Fighter (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him. Redline releases spin with each attack. |
 | Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion near it |
-| Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked partners. Runaway Train drags a chain of Voyagers behind him. |
+| Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
 
@@ -134,6 +134,12 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
+
+## Parrying Voyager abilities
+
+A parry against Hawser’s cable blocks the tip heal, slow, tether and displacement. Online, Hawser can still see the Snag recast prompt if the tethered target enters fog. Parrying a Geyser eruption blocks its knock-up and any Cryovolcano slow.
+
+Parrying Sharkbite’s Chomp, Thrash or Deep Dive leaves Bite Marks on the target and prevents Sharkbite from healing off them. A Voyager in stasis also avoids the mark from his javelin recast.
 
 ## Lore bonds
 

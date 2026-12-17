@@ -26,6 +26,7 @@
 			"New bond: Everyone Out (Klaxon and Torque). When Torque drops below 35% health within 14 m of Klaxon, All Hands is ready at once and can charge to Torque's side, taunting enemies within 3 m of him.",
 			"New bond: Doors Shut (Klaxon and Bulkhead). When Klaxon casts Red Alert within 12 m of Bulkhead, Bulkhead's Seal Off is ready at once.",
 			"New rivals: Nobody Saw Her (Klaxon and Stowaway). On opposite teams, whichever takes the other down gains 40 bonus gold and 10% move speed for 30 s.",
+			"The shop now offers two recommended builds each for Stowaway, Torque and Klaxon, and bots have item builds for all three Voyagers.",
 			"Slow-frame logs count shader compilations from the affected frame only.",
 			"Frame logs now identify replay playback separately from online matches.",
 			"Clear Filters in the shop now resets the class and stat tabs as well as search and Can Afford.",
@@ -50,7 +51,8 @@
 			"Parrying Hawser's cable blocks its tip heal, slow, tether, and displacement effects.",
 			"Parrying Geyser's eruptions blocks their knock-ups and Cryovolcano's slow.",
 			"Coupler's Drawbar no longer pulls or damages an ally linked by an opposing Coupler.",
-			"Leaving a match now releases the minion crowd lookup's references to that match's units right away, instead of holding them until the next match starts."
+			"Leaving a match now releases the minion crowd lookup's references to that match's units right away, instead of holding them until the next match starts.",
+			"Scheduled bot matches now report results from a single game commit per batch and keep featured Voyager or alternate-branch runs separate from standard DEV results."
 		]},
 		{"date":"2026-12-16","title":"New Voyager: Sharkbite, plus new title screen and Voyager select music, shop guide for NRG fighter items and menu and UI streamlining","notes":[
 			"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin, Drifter). A robot bounty hunter with no mana: he fills his Shark Bar by fighting, marks Voyagers with Bite Marks (5% more damage per mark on foot), then rides his robo-shark Jarvis, whose ride resets on every hit against an enemy Voyager, to cash the marks in and finish targets with Last Bite. All his dashes go over walls.",

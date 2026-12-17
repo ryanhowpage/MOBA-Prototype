@@ -10,6 +10,8 @@ see, and sends orders. Empty seats are bots, and a bot takes over from anyone
 who leaves. Each match starts with a lobby and a Voyager draft; after a match
 everyone goes back to the lobby (same seats) for the next draft.
 
+The online loading card shows the spells and relics chosen in the current draft. When spectating, the overall progress bar also waits for the spectator client to finish building the map. During play, a Homing Beacon crate following a Voyager obeys the viewer’s fog of war.
+
 - **Join:** Multiplayer, type the server's address and port, press Join.
   The live server is **149.28.122.181**, port **7777**; it runs main only.
   The DEV server is hosted locally on Ryan's PC (port **7778**). For another
