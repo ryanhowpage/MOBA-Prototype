@@ -97,6 +97,14 @@ func test_whip() -> void:
 	check(is_equal_approx(a.max_hp - a.hp, 65 * 1.25) and b.hp < b.max_hp and third.hp == third.max_hp, "Whipcrack hits only the forward arc and adds tip damage")
 	check(seen("tip", a) == 1 and seen("tip", b) == 1 and seen("tip", third) == 0, "one tip event per qualifying target")
 	check(c.hp == 530 and a.is_slowed(), "two tip Voyagers heal once and are slowed")
+	a.parry_time = 1.0
+	b.position = Vector3.LEFT * 10
+	a.slow_time = 0.0
+	a._slow_durations.clear()
+	c.hp = 500
+	c.hawser.cast(c, c.abilities.Q, Vector3.RIGHT)
+	check(a.parry_time == 0.0 and c.hp == 500 and not a.is_slowed(), "parried tip grants no heal or slow")
+	c.stun_time = 0.0
 	a.position = Vector3.RIGHT
 	a.slow_time = 0
 	c.hawser.cast(c, c.abilities.Q, Vector3.RIGHT)

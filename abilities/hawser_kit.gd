@@ -74,7 +74,8 @@ func attack(c, main, dmg: float) -> float:
 	var length := reach(c, "E" if sweep else "attack")
 	var main_tip := tipped(distance(c, main), length)
 	var healed := false
-	if main_tip:
+	var main_parried: bool = main.can_parry_hit(c)
+	if main_tip and not main_parried:
 		healed = tip_effect(c, main, false)
 	if sweep:
 		var dir: Vector3 = c.global_position.direction_to(main.global_position)
@@ -82,12 +83,13 @@ func attack(c, main, dmg: float) -> float:
 			if u == main or u.is_structure or u.is_ward or not in_arc(c, u, dir, "E", 120):
 				continue
 			var tip := tipped(distance(c, u), length)
-			if tip:
+			var parried: bool = u.can_parry_hit(c)
+			if tip and not parried:
 				healed = tip_effect(c, u, healed)
 			u.take_damage(dmg * (tip_mult(c) if tip else 1.0), c, Unit.DMG_KINETIC)
-			if c.abilities.E.slow_pct > 0.0:
+			if not parried and c.abilities.E.slow_pct > 0.0:
 				u.apply_slow(c.abilities.E.slow_pct, 1.0)
-		if c.abilities.E.slow_pct > 0.0:
+		if not main_parried and c.abilities.E.slow_pct > 0.0:
 			main.apply_slow(c.abilities.E.slow_pct, 1.0)
 	return dmg * (tip_mult(c) if main_tip else 1.0)
 
@@ -100,7 +102,7 @@ func cast(c, a: AbilityData, dir: Vector3) -> void:
 				if u.is_structure or u.is_ward or not in_arc(c, u, dir, "Q", 90):
 					continue
 				var tip := tipped(distance(c, u), reach(c, "Q"))
-				if tip:
+				if tip and not u.can_parry_hit(c):
 					healed = tip_effect(c, u, healed)
 					u.apply_slow(0.35, 1.0)
 				AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * (tip_mult(c) if tip else 1.0), a)
@@ -133,10 +135,11 @@ func snag_hit(c, u, traveled: float, dmg: float, a: AbilityData) -> void:
 	if not c.alive or not snag_in_flight:
 		return
 	var tip := tipped(traveled, reach(c, "W"))
-	if tip:
+	var parried: bool = u.can_parry_hit(c)
+	if tip and not parried:
 		tip_effect(c, u, false)
 	AbilityRunner.hit(c, u, dmg * (tip_mult(c) if tip else 1.0), a)
-	if not u.alive or not u.targetable or u.in_stasis():
+	if parried or not u.alive or not u.targetable or u.in_stasis():
 		return
 	snag_in_flight = false
 	snagged = u
@@ -227,6 +230,9 @@ func fling(c) -> void:
 	var healed := false
 	for i in victims.size():
 		var u: Unit = victims[i]
+		if u.can_parry_hit(c):
+			AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, c.abilities.R), c.abilities.R)
+			continue
 		var tip := tipped(distance(c, u), reach(c, "R"))
 		if tip:
 			healed = tip_effect(c, u, healed)
@@ -247,6 +253,9 @@ static func land(u) -> void:
 	var c = hit.caster.get_ref()
 	if c != null and u.alive:
 		Game.emit_fx("passive", c, null, {"effect": "hard_over_land", "target": u, "wall": hit.wall})
+		var parried: bool = u.can_parry_hit(c)
 		AbilityRunner.hit(c, u, hit.damage, hit.a)
+		if parried:
+			return
 		u.apply_stun(hit.stun)
 		u.mark_cc(c, hit.stun, true)
