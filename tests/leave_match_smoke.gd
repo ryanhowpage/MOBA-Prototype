@@ -229,6 +229,7 @@ func _exercise(world: Node, label: String) -> void:
 		_check(hud_node == null or not get_viewport().size_changed.is_connected(hud_node._place_feed), "%s: old HUD resize callback is disconnected" % label)
 		_check(Game.player == null and Game.camera == null and Game.vision == null and Game.team_systems == null and Game.map_info.is_empty(), "%s: scene references are released at handoff" % label)
 		_check(not is_instance_valid(CouplerFx._drawer) and CouplerFx.orphan_links.is_empty(), "%s: the next match can create its own chain drawer" % label)
+		_check(Audio.current_music_track() == "menu", "%s: the first menu frame selects title music" % label)
 		var retiring_env := env_ref.get_ref() as WorldEnvironment
 		_check(retiring_env == null or retiring_env.environment == null, "%s: the old match lets go of the world environment at handoff" % label)
 		var retiring_ui := ui_ref.get_ref() as CanvasLayer

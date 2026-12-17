@@ -6,7 +6,9 @@
 			"Frame logs now identify replay playback separately from online matches.",
 			"Clear Filters in the shop now resets the class and stat tabs as well as search and Can Afford.",
 			"Resizing the window, toggling fullscreen or changing UI scale while leaving a match no longer calls into the old HUD.",
-			"Play Again releases the old match objects immediately so Coupler can draw links in the new match."
+			"Play Again releases the old match objects immediately so Coupler can draw links in the new match.",
+			"Title music resumes when you return to the menu or lobby after a match.",
+			"Starting Play Vs Bots now goes straight from Voyager select music to match music."
 		]},
 		{"date":"2026-12-16","title":"New Voyager: Sharkbite, plus new title screen and Voyager select music, shop guide for NRG fighter items and menu and UI streamlining","notes":[
 			"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin, Drifter). A robot bounty hunter with no mana: he fills his Shark Bar by fighting, marks Voyagers with Bite Marks (5% more damage per mark on foot), then rides his robo-shark Jarvis, whose ride resets on every hit against an enemy Voyager, to cash the marks in and finish targets with Last Bite. All his dashes go over walls.",

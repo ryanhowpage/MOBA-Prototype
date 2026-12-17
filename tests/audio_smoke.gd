@@ -162,6 +162,9 @@ func _run() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var me: Champion = Game.player
+	Game.player = null
+	_check(Audio.current_music_track() == "match", "offline loading selects match music before the Voyager exists")
+	Game.player = me
 	_check(me != null, "match started")
 	if me == null:
 		return
