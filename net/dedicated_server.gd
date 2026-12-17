@@ -1602,10 +1602,17 @@ func _refuse_during_drain(peer_id: int) -> bool:
 
 ## A peer that can exchange RPCs must receive the reason before disconnection.
 func _reject_version(peer_id: int, version: int) -> void:
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+		return
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or enet.host == null or peer_id not in multiplayer.get_peers():
+		return
+	var peer := enet.get_peer(peer_id)
+	if peer == null:
+		return
 	_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
 	enet.host.flush()
-	enet.get_peer(peer_id).peer_disconnect_later()
+	peer.peer_disconnect_later()
 
 
 func _on_peer_connected(peer_id: int) -> void:
