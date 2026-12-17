@@ -20,12 +20,15 @@ cooldown_per_rank = -0.5
 mana_cost = 35
 cast_range = 4.5
 cone_angle = 90
+cable_rules = {"tip_slow": 0.35, "slow_seconds": 1.0}
 
 [sub_resource type="Resource" id="Resource_w"]
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Snag"
 kind = "snag"
+pull_distance = 2.5
+cable_rules = {"break_range": 10.0, "reel_gap": 2.0, "yank_speed": 15.0, "reel_speed": 18.0}
 max_hits = 1
 damage = 50
 damage_per_rank = 30
@@ -44,6 +47,8 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Belay"
 kind = "belay"
+cone_angle = 120
+slow_duration = 1
 damage = 0
 damage_per_rank = 0
 bonus_ad_ratio = 0
@@ -61,6 +66,7 @@ script = ExtResource("2_abil")
 key = "R"
 display_name = "Hard Over"
 kind = "hard_over"
+cable_rules = {"throw_distance": 5.0, "spacing": 1.2, "flight_seconds": 0.5, "landing_stun": 1.0, "collision_stun": 0.5, "collision_damage": 100.0}
 max_hits = 2
 damage = 150
 damage_per_rank = 75
@@ -78,6 +84,8 @@ display_name = "Tip Weight"
 description = "Hits in the outer meter of cable reach deal 25% bonus damage. Tip hits against Voyagers and large monsters heal 3% max health once per attack or cast."
 trigger = "always"
 effect = "tip_weight"
+tip_width = 1.0
+tip_heal_ratio = 0.03
 amount = 0.25
 
 [sub_resource type="Resource" id="talent_10_1"]

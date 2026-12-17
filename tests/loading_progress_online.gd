@@ -108,3 +108,10 @@ func samples(host: DedicatedServer) -> void:
 	check(await until(func(): return not first.load_holding and not second.load_holding), "both clients released")
 	check(states == [[true,100],[false,100]], "final progress arrives before release")
 	check(host.world.process_mode == Node.PROCESS_MODE_INHERIT, "server resumes world")
+	var rejected: Array[String] = []
+	first.rejected.connect(func(reason: String): rejected.append(reason))
+	host._pending[first_id] = 0.0
+	first.rpc_hello.rpc_id(1, DedicatedServer.PROTOCOL_VERSION - 1)
+	check(await until(func(): return not rejected.is_empty()), "connected client receives version mismatch")
+	check(await until(func(): return first_id not in host.multiplayer.get_peers()), "rejection disconnects the client")
+	host._reject_version(first_id, 0)

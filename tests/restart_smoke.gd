@@ -18,7 +18,27 @@ func _ready() -> void:
 	_begin.call_deferred()
 
 
+func _check_spire_confirmation() -> void:
+	var pilot := DraftAutopilot.new()
+	var session := DedicatedServer.new()
+	pilot.net = session
+	session.lobby = {"team": 1, "seat": 0}
+	var assigned := "res://data/regolith.tres"
+	var state := {"spire": true, "teams": [[{"pick": pilot.champion}], [{"pick": assigned}]],
+		"options": [], "confirmed": true, "phase": Draft.PHASE_PICK}
+	pilot._on_draft(state)
+	_check(pilot.locked == assigned, "a confirmed personal seat is recorded with no offers left")
+	pilot.locked = ""
+	state.confirmed = false
+	state.phase = Draft.PHASE_FINAL
+	pilot._on_draft(state)
+	_check(pilot.locked == assigned, "a final snapshot records the timed-out seat pick")
+	pilot.free()
+	session.free()
+
+
 func _begin() -> void:
+	_check_spire_confirmation()
 	var tree := get_tree()
 	get_parent().remove_child(self)
 	tree.root.add_child(self)

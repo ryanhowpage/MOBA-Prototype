@@ -97,6 +97,7 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
@@ -532,6 +533,10 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
 	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
+	if a != null and a.kind == "snag" and not recasting:
+		if Game.match_time < _snag_prediction_until:
+			return false
+		_snag_prediction_until = Game.match_time + hold_left() + net.round_trip_ms() / 1000.0 + a.cast_range / a.speed
 	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.

@@ -167,9 +167,9 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			if card.mine:
 				if card.who.is_empty():
 					card.who = PlayerProfile.player_name()
-				if not Game.picked_spells.is_empty():
+				if net == null and not Game.picked_spells.is_empty():
 					ids = Game.picked_spells
-				if not Game.picked_relics.is_empty():
+				if net == null and not Game.picked_relics.is_empty():
 					relic_ids = Game.picked_relics
 			if card.who.is_empty():
 				card.who = "Bot"
@@ -211,7 +211,7 @@ static func _entry(rows: Array, team: int, slot: int) -> Dictionary:
 
 func refresh_progress(value: int) -> void:
 	local_percent = value
-	overall = 100
+	overall = value
 	var physical_size := int(net.lobby.get("team_size", _first_row().size())) if net else 0
 	for team in seats.size():
 		for i in seats[team].size():

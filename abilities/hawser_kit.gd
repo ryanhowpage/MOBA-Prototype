@@ -13,6 +13,7 @@ var warning: AreaEffect
 var last_attack_at := -INF
 const BELAY_BIT := 1
 const SNAG_BIT := 2
+const FLIGHT_BIT := 4
 
 
 static func reach(c, key: String) -> float:
@@ -31,8 +32,8 @@ static func distance(c, target) -> float:
 	return maxf(0.0, Game.flat_dist(c.global_position, target.global_position) - c.radius - target.radius)
 
 
-static func tipped(d: float, length: float) -> bool:
-	return d >= length - 1.0 and d <= length + 0.0001
+static func tipped(c, d: float, length: float) -> bool:
+	return d >= length - c.data.passive.tip_width and d <= length + 0.0001
 
 
 static func tip_mult(c) -> float:
@@ -42,7 +43,7 @@ static func tip_mult(c) -> float:
 static func tip_effect(c, target, healed: bool) -> bool:
 	Game.emit_fx("passive", c, null, {"effect": "tip", "target": target})
 	if not healed and (target.is_champion or target is RelayBeast or target is SalvageHauler or (target is Monster and target.is_lead())):
-		c.heal(0.03 * c.max_hp, c)
+		c.heal(c.data.passive.tip_heal_ratio * c.max_hp, c)
 		return true
 	return healed
 
@@ -72,23 +73,25 @@ func attack(c, main, dmg: float) -> float:
 	last_attack_at = Game.match_time
 	var sweep: bool = c.belay_time > 0.0
 	var length := reach(c, "E" if sweep else "attack")
-	var main_tip := tipped(distance(c, main), length)
+	var main_tip := tipped(c, distance(c, main), length)
 	var healed := false
-	if main_tip:
+	var main_parried: bool = main.can_parry_hit(c)
+	if main_tip and not main_parried:
 		healed = tip_effect(c, main, false)
 	if sweep:
 		var dir: Vector3 = c.global_position.direction_to(main.global_position)
 		for u in Game.enemies_of(c.team):
-			if u == main or u.is_structure or u.is_ward or not in_arc(c, u, dir, "E", 120):
+			if u == main or u.is_structure or u.is_ward or not in_arc(c, u, dir, "E", c.abilities.E.cone_angle):
 				continue
-			var tip := tipped(distance(c, u), length)
-			if tip:
+			var tip := tipped(c, distance(c, u), length)
+			var parried: bool = u.can_parry_hit(c)
+			if tip and not parried:
 				healed = tip_effect(c, u, healed)
 			u.take_damage(dmg * (tip_mult(c) if tip else 1.0), c, Unit.DMG_KINETIC)
-			if c.abilities.E.slow_pct > 0.0:
-				u.apply_slow(c.abilities.E.slow_pct, 1.0)
-		if c.abilities.E.slow_pct > 0.0:
-			main.apply_slow(c.abilities.E.slow_pct, 1.0)
+			if not parried and c.abilities.E.slow_pct > 0.0:
+				u.apply_slow(c.abilities.E.slow_pct, c.abilities.E.slow_duration)
+		if not main_parried and c.abilities.E.slow_pct > 0.0:
+			main.apply_slow(c.abilities.E.slow_pct, c.abilities.E.slow_duration)
 	return dmg * (tip_mult(c) if main_tip else 1.0)
 
 
@@ -97,12 +100,12 @@ func cast(c, a: AbilityData, dir: Vector3) -> void:
 		"whipcrack":
 			var healed := false
 			for u in Game.enemies_of(c.team):
-				if u.is_structure or u.is_ward or not in_arc(c, u, dir, "Q", 90):
+				if u.is_structure or u.is_ward or not in_arc(c, u, dir, "Q", a.cone_angle):
 					continue
-				var tip := tipped(distance(c, u), reach(c, "Q"))
-				if tip:
+				var tip := tipped(c, distance(c, u), reach(c, "Q"))
+				if tip and not u.can_parry_hit(c):
 					healed = tip_effect(c, u, healed)
-					u.apply_slow(0.35, 1.0)
+					u.apply_slow(a.cable_rules.tip_slow, a.cable_rules.slow_seconds)
 				AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * (tip_mult(c) if tip else 1.0), a)
 		"snag":
 			shot_serial += 1
@@ -132,11 +135,12 @@ func cast(c, a: AbilityData, dir: Vector3) -> void:
 func snag_hit(c, u, traveled: float, dmg: float, a: AbilityData) -> void:
 	if not c.alive or not snag_in_flight:
 		return
-	var tip := tipped(traveled, reach(c, "W"))
-	if tip:
+	var tip := tipped(c, traveled, reach(c, "W"))
+	var parried: bool = u.can_parry_hit(c)
+	if tip and not parried:
 		tip_effect(c, u, false)
 	AbilityRunner.hit(c, u, dmg * (tip_mult(c) if tip else 1.0), a)
-	if not u.alive or not u.targetable or u.in_stasis():
+	if parried or not u.alive or not u.targetable or u.in_stasis():
 		return
 	snag_in_flight = false
 	snagged = u
@@ -168,7 +172,7 @@ func end_snag(c) -> void:
 
 
 func snag_recast(c, mode := "") -> bool:
-	if not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > 10.0:
+	if not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > c.abilities.W.cable_rules.break_range:
 		end_snag(c)
 		return false
 	var dir: Vector3 = c.global_position.direction_to(snagged.global_position)
@@ -179,13 +183,13 @@ func snag_recast(c, mode := "") -> bool:
 	if mode == used_mode or mode not in ["reel", "yank"]:
 		return false
 	if mode == "yank":
-		var dest := snagged.global_position.move_toward(c.global_position, 2.5)
-		snagged.knock_to(clear_destination(snagged, dest), 15)
+		var dest := snagged.global_position.move_toward(c.global_position, c.abilities.W.pull_distance)
+		snagged.knock_to(clear_destination(snagged, dest), c.abilities.W.cable_rules.yank_speed)
 	else:
 		if c.is_grounded() or c.is_rooted():
 			return false
-		var travel := maxf(0.0, Game.flat_dist(c.global_position, snagged.global_position) - 2.0)
-		c.start_dash(clear_destination(c, c.global_position + dir * travel), 18)
+		var travel := maxf(0.0, Game.flat_dist(c.global_position, snagged.global_position) - float(c.abilities.W.cable_rules.reel_gap))
+		c.start_dash(clear_destination(c, c.global_position + dir * travel), c.abilities.W.cable_rules.reel_speed)
 	Game.emit_fx("passive", c, null, {"effect": mode, "target": snagged})
 	if used_mode != "" or c.abilities.W.max_hits < 2:
 		end_snag(c)
@@ -205,7 +209,7 @@ func tick(c, dt: float) -> void:
 	c.belay_time = maxf(0.0, c.belay_time - dt)
 	if snag_left > 0.0:
 		snag_left -= dt
-		if snag_left <= 0.0 or not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > 10.0:
+		if snag_left <= 0.0 or not is_instance_valid(snagged) or not snagged.alive or not snagged.targetable or snagged.in_stasis() or Game.flat_dist(c.global_position, snagged.global_position) > c.abilities.W.cable_rules.break_range:
 			end_snag(c)
 	if windup > 0.0:
 		if c.is_stunned() or c.in_stasis() or c.knocked:
@@ -218,27 +222,32 @@ func tick(c, dt: float) -> void:
 
 
 func fling(c) -> void:
+	var rules: Dictionary = c.abilities.R.cable_rules
 	var victims := []
 	for u in Game.enemies_of(c.team):
 		if u.is_champion and not u.in_stasis() and u.cc_immune_time <= 0.0 and u.belay_time <= 0.0 and distance(c, u) <= reach(c, "R"):
 			victims.append(u)
 	victims.sort_custom(func(x, y): return c.global_position.distance_squared_to(x.global_position) < c.global_position.distance_squared_to(y.global_position))
 	victims.resize(mini(victims.size(), c.abilities.R.max_hits))
+	for u in victims.duplicate():
+		if u.can_parry_hit(c):
+			u.take_damage(AbilityRunner.scaled_damage(c, c.abilities.R), c, AbilityRunner.damage_type_of(c.abilities.R))
+			victims.erase(u)
 	var healed := false
 	for i in victims.size():
 		var u: Unit = victims[i]
-		var tip := tipped(distance(c, u), reach(c, "R"))
+		var tip := tipped(c, distance(c, u), reach(c, "R"))
 		if tip:
 			healed = tip_effect(c, u, healed)
 		var side := Vector3(-fling_dir.z, 0, fling_dir.x)
-		var dest: Vector3 = c.global_position + fling_dir * 5 + side * (i - (victims.size() - 1) * 0.5) * 1.2
+		var dest: Vector3 = c.global_position + fling_dir * float(rules.throw_distance) + side * (i - (victims.size() - 1) * 0.5) * float(rules.spacing)
 		var clipped := clear_destination(u, dest)
-		u.knock_to(clipped, Game.flat_dist(u.global_position, dest) / 0.5, 0.001)
+		u.knock_to(clipped, Game.flat_dist(u.global_position, dest) / float(rules.flight_seconds), 0.001)
 		if u.knocked:
 			var bonus := victims.size() > 1 or Game.flat_dist(u._knock_target, dest) > 0.05
 			var damage := AbilityRunner.scaled_damage(c, c.abilities.R)
-			damage += (100.0 if bonus else 0.0) + c.abilities.R.target_max_hp_ratio * u.max_hp
-			u.hawser_landing = {"caster": weakref(c), "a": c.abilities.R, "damage": damage * (tip_mult(c) if tip else 1.0), "stun": 1.5 if bonus else 1.0, "wall": bonus}
+			damage += (float(rules.collision_damage) if bonus else 0.0) + c.abilities.R.target_max_hp_ratio * u.max_hp
+			u.hawser_landing = {"caster": weakref(c), "a": c.abilities.R, "damage": damage * (tip_mult(c) if tip else 1.0), "stun": float(rules.landing_stun) + (float(rules.collision_stun) if bonus else 0.0), "wall": bonus}
 
 
 static func land(u) -> void:
@@ -247,6 +256,9 @@ static func land(u) -> void:
 	var c = hit.caster.get_ref()
 	if c != null and u.alive:
 		Game.emit_fx("passive", c, null, {"effect": "hard_over_land", "target": u, "wall": hit.wall})
+		var parried: bool = u.can_parry_hit(c)
 		AbilityRunner.hit(c, u, hit.damage, hit.a)
+		if parried:
+			return
 		u.apply_stun(hit.stun)
 		u.mark_cc(c, hit.stun, true)

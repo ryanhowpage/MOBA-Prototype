@@ -47,6 +47,8 @@ func _start() -> void:
 	for u in [ally, enemy]:
 		u.set_process(false)
 	r = _ability(p, "R")
+	_check(AbilityText.effect(_ability(p, "W")).contains("For 5 s, Transfer Orbit winds up 1 s faster"), "Co-Orbit tooltip gives the window and reduction")
+	_check(AbilityText.effect(r).contains("2 s, or 1 s on your Co-Orbited ally"), "Transfer Orbit tooltip gives both wind-ups")
 	e = _ability(p, "E")
 	await _test_land_at_aim()
 	await _test_clamp()

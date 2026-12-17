@@ -55,7 +55,7 @@ var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
-# A detached match still belongs to this overlay until teardown finishes.
+# This overlay owns the inert match until sliced teardown finishes.
 var _retired: Node
 var _destination: PackedScene
 var cancelled := false
@@ -68,7 +68,7 @@ func live() -> bool:
 func _exit_tree() -> void:
 	cancelled = true
 	if is_instance_valid(_retired):
-		_retired.free()
+		_retired.queue_free()
 
 
 func _ready() -> void:
@@ -437,7 +437,7 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 				failure.call("Could Not Open " + destination + ".")
 		return
 
-## Leaves the match without freezing: the outgoing match is detached, cut
+## Leaves the match without freezing: the outgoing match is disabled, cut
 ## off from every signal outside it, and the next scene opens at once (so it
 ## binds the connection before more server messages arrive); the old match is
 ## then freed leaf-first a few milliseconds per frame behind this overlay.
@@ -462,11 +462,15 @@ func _retire(scene: Node) -> void:
 	if scene != tree.current_scene or not is_instance_valid(scene):
 		queue_free()
 		return
+	# Keep the match attached. Removing its root here would synchronously
+	# deliver EXIT_TREE to every descendant in the handoff frame.
+	scene.process_mode = Node.PROCESS_MODE_DISABLED
 	_cut_outside_signals(scene)
+	scene.name = "RetiredMatch"
 	tree.current_scene = null
-	scene.get_parent().remove_child(scene)
 	if Game.world == scene:
-		Game.world = null
+		Game.clear_world_references()
+	_drop_from_registries(scene)
 	_retired = scene
 	# Hand the name over so a later leave_match starts its own exit.
 	name = "MatchExitFreeing"
@@ -474,23 +478,31 @@ func _retire(scene: Node) -> void:
 	# The next scene is live (and may have its own loading screen): stop
 	# covering it and taking its input while the old match frees.
 	hide()
+	remove_from_group("match_loading")
+	set_process(false)
 	set_process_input(false)
 	set_process_unhandled_input(false)
 	while is_instance_valid(_retired):
 		await tree.process_frame
+		# This overlay may have left the tree (its _exit_tree queues the
+		# match for freeing) while this frame was awaited.
+		if cancelled or not is_instance_valid(_retired):
+			break
 		var node := _retired
 		var deadline := Time.get_ticks_usec() + 4500
 		while Time.get_ticks_usec() < deadline:
+			if not is_instance_valid(node):
+				break
 			if node.get_child_count() > 0:
 				node = node.get_child(-1)
 				continue
 			var parent := node.get_parent()
-			if node == scene:
-				_retired = null
+			var finished := node == _retired
 			node.free()
-			node = parent
-			if node == null:
+			if finished:
+				_retired = null
 				break
+			node = parent
 	queue_free()
 
 
@@ -501,18 +513,66 @@ static func _cut_outside_signals(scene: Node) -> void:
 	var stack: Array[Node] = [scene]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
+		if n.get_child_count(true) > 0:
+			stack.append_array(n.get_children(true))
+		_quiet_match_node(n)
+		# Native-only render nodes have no script methods or lambdas to cut.
+		if n.get_script() == null:
+			continue
 		for c in n.get_incoming_connections():
 			var sig: Signal = c.signal
 			var source := sig.get_object()
-			# The engine owns viewport hookups (Control size, visibility) and
-			# undoes them itself when the node leaves the tree.
-			if source == null or source is Viewport or not _script_callable(c.callable):
+			# Keep native engine hookups, including Control layout notifications.
+			if source == null or not _script_callable(c.callable):
 				continue
 			if source is Node and (source == scene or scene.is_ancestor_of(source)):
 				continue
 			if sig.is_connected(c.callable):
 				sig.disconnect(c.callable)
-		stack.append_array(n.get_children(true))
+
+
+## Disabled collision objects leave the physics space. Explicit process modes
+## (pause menus, loading overlays) must also inherit the disabled match.
+static func _quiet_match_node(n: Node) -> void:
+	if n.process_mode != Node.PROCESS_MODE_INHERIT and n.process_mode != Node.PROCESS_MODE_DISABLED:
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if n is MatchLoading:
+		n.cancelled = true
+	if n is CanvasLayer:
+		n.hide()
+	elif n is Node3D and (n.top_level or not n.get_parent() is Node3D):
+		n.hide()
+	elif n is CanvasItem and (n.top_level or not n.get_parent() is CanvasItem):
+		n.hide()
+	if n is WorldEnvironment:
+		# Hand the World3D's environment to the next scene right away.
+		(n as WorldEnvironment).environment = null
+	if n is Camera3D and n.current:
+		n.clear_current(false)
+	elif n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D:
+		n.stop()
+	for group in n.get_groups():
+		if not String(group).begins_with("_"):
+			n.remove_from_group(group)
+
+
+## Match-scoped static registries normally empty themselves in each node's
+## _exit_tree. The retired match stays in the tree while it frees, so drop
+## its nodes now, before the next scene can read them.
+static func _drop_from_registries(scene: Node) -> void:
+	var inside := func(v: Variant) -> bool:
+		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
+	var had_barriers := Construct.barriers.size()
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
+		for i in range(list.size() - 1, -1, -1):
+			if inside.call(list[i]) or not is_instance_valid(list[i]):
+				list.remove_at(i)
+	if Construct.barriers.size() != had_barriers and Game != null:
+		Game.invalidate_walk_obstacles()
+	for key in Pickup.live.keys():
+		if inside.call(Pickup.live[key]):
+			Pickup.live.erase(key)
 
 
 static var _script_methods := {}

@@ -32,7 +32,7 @@ permissions:
 
 env:
   GODOT_VERSION: "4.7.1"
-  SIM_PROGRESS_REPO: "none/none"
+  SIM_PROGRESS_PUBLISH: "0"
   CHUNKS: 13
 
 jobs:
@@ -76,15 +76,15 @@ jobs:
         run: |
           # New seeds every loop: 52 seeds a loop from 10000 + 52 x run number.
           first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 4 + ${{ matrix.chunk }} * 4 ))
+          git rev-parse --short=8 HEAD > commit.txt
           extra=()
           if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
           python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
             --jobs 4 --minutes 55 --timeout 4200 "${extra[@]}" \
             --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
-          echo "$(git rev-parse --short=8 HEAD)" > commit.txt
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: sim-${{ matrix.chunk }}
           path: |
@@ -94,7 +94,7 @@ jobs:
 
   collect:
     needs: sims
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -103,25 +103,41 @@ jobs:
       - name: Combine and commit to the sim-results branch
         env:
           GH_TOKEN: ${{ github.token }}
+          SIM_REF: ${{ inputs.ref || 'beta/nebula-touched' }}
+          FEATURE: ${{ inputs.feature || '' }}
         run: |
           set -euo pipefail
-          commit=$(cat dl/*/commit.txt 2>/dev/null | head -1)
+          chunks=(dl/*/sim-*.json)
+          if [[ ! -f "${chunks[0]}" ]]; then
+            echo "No finished sim chunks to collect"
+            exit 0
+          fi
+          read -r commit < "${chunks[0]%/*}/commit.txt"
+          for chunk in "${chunks[@]}"; do
+            read -r chunk_commit < "${chunk%/*}/commit.txt"
+            [[ "$chunk_commit" == "$commit" ]] || { echo "Mixed simulation commits"; exit 1; }
+          done
           stamp=$(date -u +%Y%m%d-%H%M)
           python3 - "$commit" > combined.json <<'PY'
-          import glob, json, sys
+          import glob, json, os, sys
           sims = []
           for f in sorted(glob.glob("dl/*/sim-*.json")):
               sims += json.load(open(f)).get("sims", [])
-          json.dump({"commit": sys.argv[1], "sims": sims}, sys.stdout)
+          json.dump({"commit": sys.argv[1], "ref": os.environ["SIM_REF"], "feature": os.environ["FEATURE"], "sims": sims}, sys.stdout)
           PY
           git clone --quiet --depth 1 --branch sim-results "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" out \
             || (git init --quiet out && git -C out checkout --quiet --orphan sim-results \
                 && git -C out remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git")
-          mkdir -p out/results
-          cp combined.json "out/results/${stamp}-dev-${commit}.json"
+          if [[ "$SIM_REF" == "beta/nebula-touched" && -z "$FEATURE" ]]; then
+            result="results/${stamp}-dev-${commit}.json"
+          else
+            result="custom-results/${stamp}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${commit}.json"
+          fi
+          mkdir -p "out/${result%/*}"
+          cp combined.json "out/$result"
           cd out
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results
+          git add -- "$result"
           git commit --quiet -m "Sim loop ${{ github.run_number }}: $(python3 -c "import json;print(len(json.load(open('../combined.json'))['sims']))") sims on ${commit}"
           git push --quiet origin sim-results

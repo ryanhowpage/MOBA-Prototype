@@ -130,12 +130,17 @@ func test_jump() -> void:
 	reset()
 	pick(20, 1)
 	a.position = Vector3.RIGHT * 4
+	b.position = a.position
+	b.parry_time = 1.0
+	b.slow_time = 0.0
+	b._slow_durations.clear()
 	cast("E")
 	check(c.in_stasis() and not c.targetable and c.jump_dest == a.position and cracks.is_empty(), "Blowhole takes off and clamps destination")
 	c._tick_long_jump(0.74)
 	check(c.in_stasis() and c.position == Vector3.ZERO, "still airborne before 0.75 s")
 	c._tick_long_jump(0.011)
 	check(c.targetable and c.position == a.position and a.hp == a.max_hp - 54 and a.is_slowed(), "landing deals damage and slows")
+	check(b.parry_time == 0.0 and not b.is_slowed() and b.hp == b.max_hp, "parried Blowhole skips the landing slow and damage")
 	check(cracks.size() == 1 and cracks[0].pos == c.position and is_equal_approx(c.stats.knockup_applied_s, 0.4), "Hot Landing and one landing crack")
 	pick(20, 0)
 	cast("E")
@@ -160,6 +165,14 @@ func test_volcano() -> void:
 	check(a.hp == a.max_hp - 192 and b.hp == b.max_hp - 64, "moving enemy takes three hits, stationary enemy takes one")
 	check(c.stats.geyser_knockups.size() == 3 and c.stats.geyser_repeat_knockups.get(a.get_instance_id()) == 1, "only two ring knock-ups per enemy and cast")
 	check(a.is_slowed() and b.is_slowed(), "Frost Haze slows the zone")
+	a.position = center
+	for u in [a, b]:
+		u.slow_time = 0.0
+		u._slow_durations.clear()
+		u.parry_time = 1.0
+	c.geyser.resolve(c, {"kind": "ring", "i": 3, "hits": {}, "pos": center, "ability": c.abilities.R})
+	check(a.is_slowed() and a.parry_time > 0.0 and not b.is_slowed() and b.parry_time == 0.0, "only an actual parried outer-ring hit blocks Frost Haze")
+	a.parry_time = 0.0
 	pick(25, 0)
 	check(c.abilities.R.radius == 7, "Big Eruption scales rings to seven meters")
 
@@ -197,6 +210,15 @@ func test_caps() -> void:
 	step(1)
 	check(kit.try_knockup(c, a, 0.5, "crust"), "crust interval reads the data")
 	caps.crust_cap_s = old_crust
+	Game.match_time += caps.window_s
+	a.cc_immune_time = 1.0
+	check(not kit.try_knockup(c, a, 0.5, "line"), "a resisted retry can empty an expired target history")
+	a.cc_immune_time = 0.0
+	step(30)
+	check(kit.recent.is_empty() and kit.crust_at.is_empty(), "expired knock-up records clear without another hit")
+	a.parry_time = 1.0
+	kit.resolve(c, {"kind": "crust", "pos": a.position})
+	check(a.parry_time == 0.0 and not kit.recent.has(a.get_instance_id()), "parrying Thin Crust prevents its knock-up")
 
 func test_replication() -> void:
 	reset()
@@ -229,3 +251,12 @@ func test_tooltips() -> void:
 		check(text.contains("Right now:") and text.contains("bonus health"), "%s tooltip shows its numbers and Right now" % key)
 	check(AbilityText.describe(c.base_abilities.W, c, 1).replace("\n", " ").contains("per second"), "Steam Mantle's scald reads per second")
 	check(AbilityText.describe(c.base_abilities.R, c, 1).replace("\n", " ").contains("0.5, 1 and 1.5 s, reaching 2, 4 and 6 m"), "Cryovolcano tooltip lists ring times and reach")
+	c.talent_picks = {10: 1, 15: 0, 20: 1, 25: 1}
+	for key in c.ability_order:
+		c._refresh_ability(key)
+	check(AbilityText.passive_text(p, c).contains("After 1 s"), "Thin Crust displays the talented delay")
+	var mantle := AbilityText.describe(c.base_abilities.W, c, 1).replace("\n", " ")
+	check(mantle.contains("Scalds deal 50% more"), "Steam Mantle displays the talented scald")
+	var scald := int(AbilityRunner.scaled_damage(c, c.abilities.W) * 1.5)
+	check(mantle.contains("Right now: %d energy damage per second" % scald), "the live scald damage includes the talent")
+	check(AbilityText.describe(c.base_abilities.E, c, 1).replace("\n", " ").contains("knocks them up for 0.4 s"), "Blowhole displays the talented knock-up")

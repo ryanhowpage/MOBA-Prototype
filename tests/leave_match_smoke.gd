@@ -205,6 +205,38 @@ func _exercise(world: Node, label: String) -> void:
 		_check(_prompt(world) == null, "%s: Esc closes that box" % label)
 	LeavePrompt.menu_path = "res://menu.tscn"
 
+	# Observe the first live menu frame, while the old match may still exist.
+	# A check after the usual half-second wait can miss stale groups and UI.
+	var old_hud: WeakRef = weakref(_find_hud(world))
+	CouplerFx.ensure_drawer()
+	CouplerFx.orphan_links.append({"a": Game.player, "b": Game.player, "left": 1.0})
+	var old_ui := CanvasLayer.new()
+	old_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	world.add_child(old_ui)
+	old_ui.add_to_group(&"leave_smoke_old_ui")
+	var ui_ref: WeakRef = weakref(old_ui)
+	# A registry entry and a lit environment inside the old match.
+	var old_mirror := Node3D.new()
+	world.add_child(old_mirror)
+	Mirror.all.append(old_mirror)
+	var old_env := WorldEnvironment.new()
+	old_env.environment = Environment.new()
+	world.add_child(old_env)
+	var env_ref: WeakRef = weakref(old_env)
+	get_tree().scene_changed.connect(func() -> void:
+		_check(not Mirror.all.has(old_mirror), "%s: the old match's nodes leave match registries at handoff" % label)
+		var hud_node = old_hud.get_ref()
+		_check(hud_node == null or not get_viewport().size_changed.is_connected(hud_node._place_feed), "%s: old HUD resize callback is disconnected" % label)
+		_check(Game.player == null and Game.camera == null and Game.vision == null and Game.team_systems == null and Game.map_info.is_empty(), "%s: scene references are released at handoff" % label)
+		_check(not is_instance_valid(CouplerFx._drawer) and CouplerFx.orphan_links.is_empty(), "%s: the next match can create its own chain drawer" % label)
+		_check(Audio.current_music_track() == "menu", "%s: the first menu frame selects title music" % label)
+		var retiring_env := env_ref.get_ref() as WorldEnvironment
+		_check(retiring_env == null or retiring_env.environment == null, "%s: the old match lets go of the world environment at handoff" % label)
+		var retiring_ui := ui_ref.get_ref() as CanvasLayer
+		_check(get_tree().get_nodes_in_group(&"leave_smoke_old_ui").is_empty(), "%s: old groups are gone at handoff" % label)
+		_check(retiring_ui == null or (not retiring_ui.visible and not retiring_ui.can_process()), "%s: old UI is hidden and inert at handoff" % label)
+		_check(Game.world == null and Game.units.is_empty(), "%s: old units are gone at handoff" % label)
+	, CONNECT_ONE_SHOT)
 	await _click(await _settings_button("SettingsLeaveMatch"))
 	await _wait(0.5)
 	_check(_scene() == "res://menu.tscn", "%s: Leave Match goes back to the main menu (%s)" % [label, _scene()])

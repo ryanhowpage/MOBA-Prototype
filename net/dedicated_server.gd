@@ -1612,10 +1612,17 @@ func _refuse_during_drain(peer_id: int) -> bool:
 
 ## A peer that can exchange RPCs must receive the reason before disconnection.
 func _reject_version(peer_id: int, version: int) -> void:
+	if not is_inside_tree() or not multiplayer.has_multiplayer_peer():
+		return
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if enet == null or enet.host == null or peer_id not in multiplayer.get_peers():
+		return
+	var peer := enet.get_peer(peer_id)
+	if peer == null:
+		return
 	_reject.rpc_id(peer_id, "Version mismatch: server %d, client %d. Update your client with the launcher." % [PROTOCOL_VERSION, version])
 	enet.host.flush()
-	enet.get_peer(peer_id).peer_disconnect_later()
+	peer.peer_disconnect_later()
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -3047,10 +3054,12 @@ func _hawser_state(team: int) -> Dictionary:
 		var u: Unit = c.hawser.snagged
 		var mask := HawserKit.BELAY_BIT if c.belay_time > 0.0 else 0
 		var target := -1
+		if c.hawser.snag_in_flight and (team < 0 or c.team == team):
+			mask |= HawserKit.FLIGHT_BIT
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			mask |= HawserKit.SNAG_BIT
 			target = _id_of(u)
-		out[_id_of(c)] = [mask, target, c._recast_until.get("W", 0.0) if target >= 0 else 0.0, c.hawser.windup, c.hawser.fling_dir]
+		out[_id_of(c)] = [mask, target, c._recast_until.get("W", 0.0) if target >= 0 or team == c.team else 0.0, c.hawser.windup, c.hawser.fling_dir]
 	return out
 
 

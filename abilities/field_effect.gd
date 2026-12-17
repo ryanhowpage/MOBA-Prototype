@@ -60,12 +60,13 @@ func _tick() -> void:
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
 	if ability.display_name == "Spore Cloud" and is_instance_valid(src):
 		LoreBondsC.garden(self)
-	if ability.ally_heal_max_hp_pct > 0.0:
+	if ability.ally_heal_max_hp_pct > 0.0 and _next_tick < ability.delay + ability.duration:
 		# Mender Pylon: allies inside regenerate a share of max health.
 		for u in Game.units:
 			if is_instance_valid(u) and u.alive and u.is_champion and u.team == team \
 					and Game.flat_dist(global_position, u.global_position) <= ability.radius + u.radius:
-				u.heal(u.max_hp * ability.ally_heal_max_hp_pct * TICK, src)
+				var amount: float = u.max_hp * ability.ally_heal_max_hp_pct * TICK
+				u.heal(AbilityRunner.ally_amount(src, u, amount), src)
 	for e in Game.enemies_of(team):
 		if e.is_structure or e.is_ward or not e.alive:
 			continue

@@ -1389,7 +1389,8 @@ func _update_music() -> void:
 ## True while the player's own Voyager is in a running match scene (a
 ## detached Voyager being freed after the match doesn't count).
 func _player_in_match() -> bool:
-	return Game.player != null and is_instance_valid(Game.player) and Game.player.is_inside_tree()
+	return is_instance_valid(Game.world) and Game.world.is_inside_tree() \
+		and is_instance_valid(Game.player) and Game.world.is_ancestor_of(Game.player)
 
 
 ## Which looping track fits the screen: "match" in a match (players and
@@ -1400,10 +1401,10 @@ func _player_in_match() -> bool:
 func current_music_track() -> String:
 	if _player_in_match():
 		return "match"
-	# Spectators (and replays) have no Voyager of their own, so the online
-	# match scene itself is the sign that the game has started.
+	# The active world is assigned before Voyager models load. Spectators
+	# and replays can stay in that world without ever owning a Voyager.
 	var w = Game.world
-	if w != null and is_instance_valid(w) and w is ClientWorld and w.is_inside_tree():
+	if is_instance_valid(w) and w.is_inside_tree() and w == get_tree().current_scene:
 		return "match"
 	var draft := _online_draft_track()
 	if draft != "":

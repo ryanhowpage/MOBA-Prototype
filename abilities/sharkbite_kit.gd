@@ -172,8 +172,11 @@ func mark(c, u, n: int) -> void:
 		fx(c, "mark", u, {"n": total, "dur": c.data.passive.stack_duration})
 
 func cash_hit(c, u, a: AbilityData) -> int:
-	var n := StackMarks.consume(c, u) if u.is_champion else 0
 	var damage := AbilityRunner.scaled_damage(c, a)
+	if u.can_parry_hit(c):
+		u.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+		return 0
+	var n := StackMarks.consume(c, u) if u.is_champion else 0
 	if n > 0:
 		var p: PassiveData = c.data.passive
 		damage += n * p.amount_for(c)
@@ -282,7 +285,7 @@ func pull(c, a: AbilityData) -> bool:
 	var held: WeakRef = weakref(target) if is_instance_valid(target) else null
 	c.start_dash(end, 18.0, func():
 		var t = held.get_ref() if held != null else null
-		if t != null and t.alive and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
+		if t != null and t.alive and t.targetable and Game.flat_dist(c.global_position, t.global_position) <= t.radius + c.radius:
 			mark(c, t, 1)
 			# The recast counts as its own ability for Nightfall Shard (Q, then Q2).
 			if c.inventory != null:
@@ -340,13 +343,12 @@ func finish_bite(c, u, a: AbilityData) -> void:
 		fx(c, "execute", u)
 		u.die(c)
 	if not u.alive:
-		var rules: Dictionary = c.data.passive.shark_rules
 		var maximum: float = c.passive_value("duration")
 		if c.shark_form == "jarvis":
-			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + float(rules.extension))
-			c.cooldowns.R *= 1.0 - float(rules.refund)
+			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + a.takedown_extension)
+			c.cooldowns.R *= 1.0 - a.refund_on_kill
 		else:
-			c.inactive_cooldowns.R *= 1.0 - float(rules.refund)
+			c.inactive_cooldowns.R *= 1.0 - a.refund_on_kill
 
 func bot_cast(c, enemy, hp_ratio: float) -> bool:
 	if not is_instance_valid(enemy) or not Game.can_see(c.team, enemy):

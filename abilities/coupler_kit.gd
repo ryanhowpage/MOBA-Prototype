@@ -170,6 +170,8 @@ func draw_arrive(c, a: AbilityData) -> void:
 	var splash := a.duplicate() as AbilityData
 	splash.stun_duration = 0.0
 	for u in partners_of(target):
+		if u.team == c.team:
+			continue
 		if u.belay_time <= 0.0:
 			var dest: Vector3 = u.global_position.move_toward(target.global_position, a.pull_distance)
 			u.knock_to(HawserKit.clear_destination(u, dest), a.speed)

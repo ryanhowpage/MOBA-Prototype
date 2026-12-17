@@ -271,6 +271,8 @@ extends Resource
 @export var radius := 6.0
 ## station_keeping: the most damage cut Held Fast gives (0 = no cap).
 @export var cap := 0.0
+@export var tip_width := 0.0
+@export var tip_heal_ratio := 0.0
 @export var slow_pct := 0.0
 @export var move_speed_pct := 0.0
 ## route_haste Toll: energy damage per tick to enemy Voyagers on the lines.
