@@ -469,9 +469,7 @@ func _retire(scene: Node) -> void:
 	scene.name = "RetiredMatch"
 	tree.current_scene = null
 	if Game.world == scene:
-		Game.world = null
-		Game.units.clear()
-		Game.jammers.clear()
+		Game.clear_world_references()
 	_drop_from_registries(scene)
 	_retired = scene
 	# Hand the name over so a later leave_match starts its own exit.
@@ -524,9 +522,8 @@ static func _cut_outside_signals(scene: Node) -> void:
 		for c in n.get_incoming_connections():
 			var sig: Signal = c.signal
 			var source := sig.get_object()
-			# The engine owns viewport hookups (Control size, visibility) and
-			# undoes them itself when the node leaves the tree.
-			if source == null or source is Viewport or not _script_callable(c.callable):
+			# Keep native engine hookups, including Control layout notifications.
+			if source == null or not _script_callable(c.callable):
 				continue
 			if source is Node and (source == scene or scene.is_ancestor_of(source)):
 				continue
