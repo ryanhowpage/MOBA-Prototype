@@ -11,6 +11,7 @@
 			"Mender Pylon now heals for the listed four seconds without an extra tick at expiry.",
 			"Parrying Chomp, Thrash or Deep Dive preserves your Bite Marks and prevents Sharkbite from healing off them.",
 			"Sharkbite's javelin recast can no longer add a Bite Mark to a Voyager in stasis.",
+			"Resizing the window, toggling fullscreen or changing UI scale while leaving a match no longer calls into the old HUD.",
 			"Play Again releases the old match objects immediately so Coupler can draw links in the new match.",
 			"Title music resumes when you return to the menu or lobby after a match.",
 			"Starting Play Vs Bots now goes straight from Voyager select music to match music.",
