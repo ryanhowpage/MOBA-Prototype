@@ -229,6 +229,7 @@ func test_talents_and_cash() -> void:
 	k.surface(c)
 	var a: AbilityData = c.abilities.R
 	check(is_equal_approx(a.execute_threshold, 0.16), "Blood Frenzy raises rank-one execute threshold by four points")
+	check(AbilityText.describe(c.base_abilities.R.form_variant, c, 1).contains("[16]"), "Last Bite displays the talented execute threshold")
 	c.ranks.R = 3
 	c._refresh_ability("R")
 	check(is_equal_approx(c.abilities.R.execute_threshold, 0.20), "rank-three Blood Frenzy starts at twenty percent")

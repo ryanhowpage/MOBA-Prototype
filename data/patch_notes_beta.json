@@ -5,6 +5,7 @@
 			"Slow-frame logs count shader compilations from the affected frame only.",
 			"Frame logs now identify replay playback separately from online matches.",
 			"Clear Filters in the shop now resets the class and stat tabs as well as search and Can Afford.",
+			"Live tooltips for Geyser, Coupler and Sharkbite now include the effects of their selected talents.",
 			"Mender Pylon now benefits from allied heal power, including the bonus on the item itself.",
 			"Mender Pylon now heals for the listed four seconds without an extra tick at expiry.",
 			"Parrying Chomp, Thrash or Deep Dive preserves your Bite Marks and prevents Sharkbite from healing off them.",

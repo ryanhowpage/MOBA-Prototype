@@ -229,3 +229,12 @@ func test_tooltips() -> void:
 		check(text.contains("Right now:") and text.contains("bonus health"), "%s tooltip shows its numbers and Right now" % key)
 	check(AbilityText.describe(c.base_abilities.W, c, 1).replace("\n", " ").contains("per second"), "Steam Mantle's scald reads per second")
 	check(AbilityText.describe(c.base_abilities.R, c, 1).replace("\n", " ").contains("0.5, 1 and 1.5 s, reaching 2, 4 and 6 m"), "Cryovolcano tooltip lists ring times and reach")
+	c.talent_picks = {10: 1, 15: 0, 20: 1, 25: 1}
+	for key in c.ability_order:
+		c._refresh_ability(key)
+	check(AbilityText.passive_text(p, c).contains("After 1 s"), "Thin Crust displays the talented delay")
+	var mantle := AbilityText.describe(c.base_abilities.W, c, 1).replace("\n", " ")
+	check(mantle.contains("Scalds deal 50% more"), "Steam Mantle displays the talented scald")
+	var scald := int(AbilityRunner.scaled_damage(c, c.abilities.W) * 1.5)
+	check(mantle.contains("Right now: %d energy damage per second" % scald), "the live scald damage includes the talent")
+	check(AbilityText.describe(c.base_abilities.E, c, 1).replace("\n", " ").contains("knocks them up for 0.4 s"), "Blowhole displays the talented knock-up")
