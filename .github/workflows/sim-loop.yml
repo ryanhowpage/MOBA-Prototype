@@ -32,7 +32,7 @@ permissions:
 
 env:
   GODOT_VERSION: "4.7.1"
-  SIM_PROGRESS_REPO: "none/none"
+  SIM_PROGRESS_PUBLISH: "0"
   CHUNKS: 13
 
 jobs:
