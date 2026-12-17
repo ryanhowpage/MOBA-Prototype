@@ -151,6 +151,14 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 				s += " Pierces enemies."
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
+		"siren_pulse":
+			s = "Send a sound wave through every enemy in an %s m line for %s kinetic damage." % [rng, dmg]
+		"red_light":
+			s = "Brace for %s s, reducing incoming damage by %s%%. At the end, deal %d%% of the damage prevented to enemies within %s m." % [dur, _ranked_scaled(a, "damage_cut_pct", "damage_cut_pct_per_rank", rank, 100.0), roundi(a.pulse_share * 100.0), rad]
+		"all_hands":
+			s = "Charge up to %s m. Stop on the first enemy Voyager, dealing %s kinetic damage and taunting it for %s s." % [rng, dmg, _ranked(a, "taunt_duration", "taunt_per_rank", rank)]
+		"red_alert":
+			s = "Sound the alarm for 0.75 s, then taunt enemy Voyagers within %s m for %s s. Gain 15 Kinetic and Energy Resist for %s s per Voyager taunted." % [rad, _ranked(a, "taunt_duration", "taunt_per_rank", rank), dur]
 		"whipcrack":
 			var active := learned if learned != null else a
 			s = "Lash a %s-degree arc for %s kinetic damage. Tip hits slow by %s%% for %s s." % [_n(active.cone_angle), dmg, _n(active.cable_rules.tip_slow * 100), _n(active.cable_rules.slow_seconds)]
@@ -174,12 +182,32 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 			s = "+%s%% attack speed for %s s. Meanwhile every strike you call lands %s s sooner, pending ones too." % [_ranked_scaled(a, "attack_speed_pct", "attack_speed_pct_per_rank", rank, 100.0), dur, _n(a.strike_cut)]
 		"evac":
 			s = "Dash %s m and leave a %s m zone where you started for %s s. Enemies inside are slowed by %d%% for %s s." % [rng, rad, dur, roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"spanner_swing":
+			s = "Swing through a 150-degree arc within %s m, dealing %s kinetic damage plus all stored spin to each enemy hit." % [rng, dmg]
+		"clutch":
+			s = "For %s s, block new crowd control, take 20%% less damage and walk 20%% faster toward nearby enemy Voyagers." % dur
+		"lug_wrench":
+			s = "Grab an enemy within %s m for %s kinetic damage plus stored spin. Pull it 2.5 m behind you over 0.5 s, then stun it for %s s on arrival." % [rng, dmg, _ranked(a, "stun_duration", "stun_per_rank", rank)]
+		"redline":
+			s = "For %s s, ignore slows and roots, gain 15%% attack speed and double Flywheel capacity. Each attack deals %s kinetic damage plus one quarter of your spin in a %s m shockwave." % [dur, dmg, rad]
 		"pod_spike":
 			s = "Strike a %s m line in front of you for %s damage. Enemies whose back you stand in are hit again for %d%%." % [rng, dmg, roundi(a.back_hit_share * 100.0)]
 		"radar_blackout":
 			s = "Become unseen for %s s (attacking or casting ends it). Your next attack within %s s slows by %d%% for %s s." % [dur, _n(a.buff_duration), roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
 		"ripcord":
 			s = "Remove every slow on you, then dash %s m. Stuns and roots stay." % rng
+		"gut_hook":
+			s = "Stab the enemy nearest the cursor within %s m twice for %s damage each. The second stab deals %d%% more to a slowed target." % [rng, dmg, roundi(a.slowed_bonus * 100.0)]
+			if a.slow_pct > 0.0:
+				s += " The first stab slows by %d%% for %s s." % [roundi(a.slow_pct * 100.0), _n(a.slow_duration)]
+		"stow":
+			s = "Dive into a lane minion (either team, not cannon or super) within %s m and ride it for up to %s s, hidden from enemies and untargetable. Recast to hop to another minion within %s m (%s per Stow) or to leave. If the minion dies you pop out and are stunned for %s s." % [rng, dur, _n(a.hop_range), "once" if a.hops <= 1 else "%d times" % a.hops, _n(a.stun_duration)]
+		"jump_ship":
+			s = "Leap onto the enemy nearest the cursor within %s m (%s m from inside a minion) for %s damage, silencing it for %s s." % [rng, _n(a.stowed_cast_range), dmg, _n(a.silence_duration)]
+		"breakout":
+			s = "Mark the enemy Voyager nearest the cursor within %s m for %s s. %s while it's marked, recast to burst out of a minion within %s m of it straight onto it for %s damage. A takedown on it refunds %d%% of the cooldown." % [rng, dur, "Once" if a.bursts <= 1 else "%d times" % a.bursts, _n(a.burst_range), dmg, roundi(a.mark_takedown_refund * 100.0)]
+			if a.takedown_camo > 0.0:
+				s += " That takedown also gives %s s of camouflage." % _n(a.takedown_camo)
 		"drop":
 			s = "Leave the map for %s s while a warning ring follows the enemy Voyager nearest the cursor within %s m, then land on it for %s damage within %s m. If it vanishes, you land where it was last seen." % [_n(a.flight_time), rng, dmg, rad]
 		"pin_shot":
@@ -859,7 +887,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	var parts := PackedStringArray()
 	if a.inner_radius > 0.0:
 		return "The inner %s m stuns for %s s. Other enemies hit are slowed by %s%% for %s s." % [_n(a.inner_radius), _n(a.stun_duration), _n(a.slow_pct * 100.0), _n(a.slow_duration)]
-	if a.stun_duration > 0.0 and a.kind not in ["pin_shot", "eclipse_step", "blast_wall", "beacon", "mooring_line", "transfer_orbit"]:
+	if a.stun_duration > 0.0 and a.kind not in ["pin_shot", "eclipse_step", "blast_wall", "beacon", "mooring_line", "transfer_orbit", "stow", "lug_wrench"]:
 		if _field(a, "knockup", false):
 			parts.append("Knocks up for %s s (they can't move, attack or cast)." % _ranked(a, "stun_duration", "stun_per_rank", rank))
 		elif _field(a, "charge_time", 0.0) > 0.0 and a.charge_min_stun < a.stun_duration:
@@ -871,7 +899,7 @@ static func _cc_text(a: AbilityData, rank: int) -> String:
 	if a.kind not in ["shield", "inversion"] and _field(a, "root_duration", 0.0) > 0.0:
 		parts.append("Roots for %s s (no walking or dashing)." % _n(a.root_duration))
 	var silence = _field(a, "silence_duration", 0.0)
-	if silence > 0.0:
+	if silence > 0.0 and a.kind != "jump_ship":
 		parts.append("Silences for %s s (no casting)." % _n(silence))
 	if a.slow_pct > 0.0 and a.kind not in ["dust_bank", "radar_blackout", "tidebind", "blast_wall", "tripwire", "full_eclipse", "lock_point", "meridian_line", "veil_ring", "evac"]:
 		if a.kind in ["field", "dome"]:
