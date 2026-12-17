@@ -150,6 +150,11 @@ func _ready() -> void:
 	k.cast(c, c.abilities.R, foe.position)
 	k.tick(c, 0.75)
 	check(not foe.alive and c.cooldowns.R == 45 and k.ride_left > 8, "Last Bite executes after the hold, extends the ride, and refunds half cooldown")
+	var bite := c.abilities.R.duplicate() as AbilityData
+	bite.takedown_extension = 3.0
+	bite.refund_on_kill = 0.25
+	var text := AbilityText.effect(bite, 1, false, bite)
+	check("by 3 s" in text and "refunds 25%" in text, "Last Bite describes the configured takedown rewards")
 	k.tick(c, 12)
 	k.gain(c, "attack_voyager")
 	check(c.shark_form == "sharkbite" and k.spent_left == 12 and k.bar == 0, "dismount applies Spent and blocks gains")

@@ -343,13 +343,12 @@ func finish_bite(c, u, a: AbilityData) -> void:
 		fx(c, "execute", u)
 		u.die(c)
 	if not u.alive:
-		var rules: Dictionary = c.data.passive.shark_rules
 		var maximum: float = c.passive_value("duration")
 		if c.shark_form == "jarvis":
-			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + float(rules.extension))
-			c.cooldowns.R *= 1.0 - float(rules.refund)
+			ride_left = maximum if c.passive_value("shark_refill") > 0.0 else minf(maximum, ride_left + a.takedown_extension)
+			c.cooldowns.R *= 1.0 - a.refund_on_kill
 		else:
-			c.inactive_cooldowns.R *= 1.0 - float(rules.refund)
+			c.inactive_cooldowns.R *= 1.0 - a.refund_on_kill
 
 func bot_cast(c, enemy, hp_ratio: float) -> bool:
 	if not is_instance_valid(enemy) or not Game.can_see(c.team, enemy):

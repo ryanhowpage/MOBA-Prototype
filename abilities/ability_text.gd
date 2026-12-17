@@ -152,20 +152,22 @@ static func effect(a: AbilityData, rank := 0, short := false, learned: AbilityDa
 		"twin_overclock":
 			s = "Fire both guns for %s s with +%s KIN and +%d%% move speed. Slide Step has %d%% cooldown and gives %s s of camouflage." % [dur, _ranked(a, "gun_kin", "gun_kin_per_rank", rank), roundi(100 * a.move_speed_pct), roundi(100 * a.slide_cd_mult), _n(a.slide_camo)]
 		"whipcrack":
-			s = "Lash a 90-degree arc for %s kinetic damage. Tip hits slow by 35%% for one second." % dmg
+			var active := learned if learned != null else a
+			s = "Lash a %s-degree arc for %s kinetic damage. Tip hits slow by %s%% for %s s." % [_n(active.cone_angle), dmg, _n(active.cable_rules.tip_slow * 100), _n(active.cable_rules.slow_seconds)]
 		"snag":
-			s = "Shoot a line up to %s m. Hit the first enemy for %s kinetic damage and tether it for %s s (breaks beyond 10 m). Recast while moving toward it to dash to 2 m from it, or otherwise to pull it 2.5 m toward you." % [rng, dmg, dur]
+			var active := learned if learned != null else a
+			s = "Shoot a line up to %s m. Hit the first enemy for %s kinetic damage and tether it for %s s (breaks beyond %s m). Recast while moving toward it to dash to %s m from it, or otherwise to pull it %s m toward you." % [rng, dmg, dur, _n(active.cable_rules.break_range), _n(active.cable_rules.reel_gap), _n(active.pull_distance)]
 		"belay":
 			var active := learned if learned != null else a
-			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a 120-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100)]
+			s = "Anchor for %s s, reducing damage by %d%% and preventing displacement. Attacks sweep a %s-degree arc." % [_n(active.duration), roundi(active.damage_cut_pct * 100), _n(active.cone_angle)]
 			if active.slow_pct > 0.0:
-				s += " Sweep hits slow by %d%% for one second." % roundi(active.slow_pct * 100)
+				s += " Sweep hits slow by %d%% for %s s." % [roundi(active.slow_pct * 100), _n(active.slow_duration)]
 		"hard_over":
 			var active := learned if learned != null else a
-			s = "After %s s, fling up to %d nearby Voyagers, nearest first, five meters for %s kinetic damage and a one-second stun." % [_n(active.delay), active.max_hits, dmg]
+			s = "After %s s, fling up to %d nearby Voyagers, nearest first, %s m for %s kinetic damage and a %s s stun." % [_n(active.delay), active.max_hits, _n(active.cable_rules.throw_distance), dmg, _n(active.cable_rules.landing_stun)]
 			if active.target_max_hp_ratio > 0.0:
 				s += " Each target takes additional damage equal to %d%% of its maximum health." % roundi(active.target_max_hp_ratio * 100)
-			s += " A collision adds 100 damage and half a second of stun."
+			s += " A collision adds %s damage and %s s of stun." % [_n(active.cable_rules.collision_damage), _n(active.cable_rules.collision_stun)]
 		"paint":
 			s = "Paints a spot up to %s m away; %s s later a strike from orbit hits every enemy within %s m of it for %s damage. Recast within %s s to paint up to %d spots in all. Spots never hit the same enemy twice at once, and a later strike of the same cast on the same enemy deals %d%%." % [rng, _n(a.delay), rad, dmg, _n(a.recast_window), a.paint_spots, roundi(a.paint_repeat_mult * 100.0)]
 		"overwatch":
@@ -698,7 +700,7 @@ static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData, ref
 		"deep_dive":
 			effect = "Become untargetable and invulnerable for %s s, then surface up to %s m away. Knock up enemies within %s m for %s s and consume marks." % [_n(spec.delay), _n(spec.cast_range), _n(spec.radius), _n(spec.stun_duration)]
 		"last_bite":
-			effect = "Hold a Voyager within %s m for %s s. Consume marks, then execute below %s%% health plus %s%% per mark after damage. A takedown %s and refunds half the cooldown." % [_n(spec.cast_range), _n(spec.delay), _ranked_scaled(a, "execute_threshold", "execute_threshold_per_rank", rank, 100.0), _n(spec.per_stack_execute * 100), "refills Jarvis form" if refill_jarvis else "extends Jarvis form by 4 s, up to its full duration"]
+			effect = "Hold a Voyager within %s m for %s s. Consume marks, then execute below %s%% health plus %s%% per mark after damage. A takedown %s and refunds %s%% of the cooldown." % [_n(spec.cast_range), _n(spec.delay), _ranked_scaled(a, "execute_threshold", "execute_threshold_per_rank", rank, 100.0), _n(spec.per_stack_execute * 100), "refills Jarvis form" if refill_jarvis else "extends Jarvis form by %s s, up to its full duration" % _n(spec.takedown_extension), _n(spec.refund_on_kill * 100)]
 	return effect + " Deals " + damage + "."
 
 

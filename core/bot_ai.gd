@@ -485,7 +485,7 @@ func _hawser_decision() -> bool:
 			return kit.snag_recast(champ, "reel")
 	if champ.can_cast("E") and (nearby >= 2 or (enemy.attack_target == champ and (enemy.dashing or d <= 2.0))):
 		return champ.cast("E", champ.global_position)
-	if HawserKit.tipped(d, HawserKit.reach(champ, "Q")) and champ.cast("Q", enemy.global_position):
+	if HawserKit.tipped(champ, d, HawserKit.reach(champ, "Q")) and champ.cast("Q", enemy.global_position):
 		return true
 	if not is_instance_valid(kit.snagged) and d <= HawserKit.reach(champ, "W") and champ.cast("W", enemy.global_position):
 		return true
