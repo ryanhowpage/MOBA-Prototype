@@ -4,7 +4,7 @@ _How to open, run and test the project, and every optional check. Moved out of t
 
 ## Scheduled bot matches
 
-The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit.
+The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit. Runs on another ref or with featured Voyagers go under `custom-results/` on the same branch. Each file records the ref, commit and featured Voyagers. The collector skips cancelled runs and empty batches and rejects chunks from different commits.
 
 ## Run it
 
@@ -56,6 +56,6 @@ The first import takes a few seconds while Godot indexes the scripts.
 
 **Leave Match smoke test.** Run `godot --headless --path . res://tests/leave_match_smoke.tscn` to check the return to the main menu. The game frees the old match over several frames. On the first menu frame, the test checks that old units have left the match registries, the old environment has released its lighting, and match UI can no longer draw or process input.
 
-**Slow-frame log (DEV and Voyager Test builds):** every frame over 50 ms writes a line to `user://frame_logs/` with the phase (menu, loading stage, match), process and physics time, shader compiles, node, unit and draw-call counts, and the casts and effects of the last second. Once a minute a summary line gives average FPS, 1% low and the worst frame. Each session gets its own file. It is on by default in DEV, off in main/LIVE; Settings > Video > Log Slow Frames switches it.
+**Slow-frame log (DEV and Voyager Test builds):** every frame over 50 ms writes a line to `user://frame_logs/` with the phase (including replay playback and online matches), process and physics time, shader compilations on that frame, node, unit and draw-call counts, and the casts and effects of the last second. Once a minute a summary line gives average FPS, 1% low and the worst frame. Each session gets its own file. It is on by default in DEV, off in main/LIVE; Settings > Video > Log Slow Frames switches it.
 
 **Kit and item reference docs:** after changing Voyager, item or relic data, rebuild `docs/design/kit-reference.md` and `docs/design/item-reference.md`: `godot --headless --path . res://docs/design/src/dump_kits.tscn -- /tmp/kits.json`, then `python3 docs/design/src/build_kit_reference.py /tmp/kits.json`.

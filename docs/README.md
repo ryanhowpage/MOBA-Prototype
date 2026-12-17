@@ -66,7 +66,7 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 124 (2026-12-16), so check the code or the Kit and Item References for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 127 (2026-12-17), so check the code or the Kit and Item References for anything newer |
 
 ## Contributor Rules
 
