@@ -876,14 +876,15 @@ func _show_join() -> void:
 
 func _on_direct_toggled(open: bool) -> void:
 	_direct.visible = open
-	if open:
-		# Scroll the panel so the address, password and buttons are in view.
-		(func() -> void:
-			await get_tree().process_frame
-			if is_instance_valid(_join_scroll):
-				_join_scroll.scroll_vertical = int(_direct_toggle.position.y)).call_deferred()
+	if open and is_inside_tree() and not get_tree().process_frame.is_connected(_scroll_to_direct):
+		get_tree().process_frame.connect(_scroll_to_direct, CONNECT_ONE_SHOT)
 	_refresh_directory_host()
 	_save_config(_address.text, int(_port.value))
+
+
+func _scroll_to_direct() -> void:
+	if is_inside_tree() and not is_queued_for_deletion() and _direct.is_visible_in_tree():
+		_join_scroll.scroll_vertical = int(_direct_toggle.position.y)
 
 
 func _refresh_directory_host() -> void:

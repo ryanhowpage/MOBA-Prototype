@@ -262,10 +262,6 @@ func _replays_esc() -> void:
 	var footer = menu._join_box.get_child(-1)
 	var screen := get_viewport().get_visible_rect()
 	_check(footer.get_child(0).text == "Replays" and screen.encloses(footer.get_global_rect()), "Replays is in the visible 1280x720 footer")
-	if had_config:
-		saved.save(menu.CONFIG_PATH)
-	else:
-		DirAccess.remove_absolute(menu.CONFIG_PATH)
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
@@ -280,5 +276,12 @@ func _replays_esc() -> void:
 	_check(menu._play_box.visible, "Esc from Online returns to Play")
 	menu._unhandled_input(esc)
 	_check(menu._main_box.visible and menu._play_button.has_focus(), "Esc from Play returns focus to Play")
-	menu.queue_free()
-	await _frames(1)
+	menu._direct_toggle.button_pressed = true
+	remove_child(menu)
+	await _frames(2)
+	_check(not menu.is_inside_tree(), "opening direct connection can be followed immediately by leaving the menu")
+	if had_config:
+		saved.save(menu.CONFIG_PATH)
+	else:
+		DirAccess.remove_absolute(menu.CONFIG_PATH)
+	menu.free()
