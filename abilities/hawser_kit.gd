@@ -13,6 +13,7 @@ var warning: AreaEffect
 var last_attack_at := -INF
 const BELAY_BIT := 1
 const SNAG_BIT := 2
+const FLIGHT_BIT := 4
 
 
 static func reach(c, key: String) -> float:

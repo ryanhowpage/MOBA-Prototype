@@ -1,5 +1,9 @@
 extends Node3D
 
+class FogFixture extends RefCounted:
+	func is_visible_to(_team, _unit) -> bool:
+		return false
+
 class Replica extends ClientWorld:
 	func _ready() -> void:
 		pass
@@ -272,6 +276,12 @@ func test_replication() -> void:
 	client._units = {41: replica, 42: target}
 	client._apply_hawser(state)
 	check(replica.belay_time > 0 and replica.hawser.snagged == target and replica.hard_over_winding(), "client restores Belay, Snag and windup")
+	var previous_vision = Game.vision
+	Game.vision = FogFixture.new()
+	var friendly := net._hawser_state(c.team)
+	client._apply_hawser(friendly)
+	check(replica._recast_until.W == c._recast_until.W and replica.hawser.snagged == null, "friendly snapshot retains recast without revealing a hidden target")
+	Game.vision = previous_vision
 	client._apply_hawser({})
 	check(replica.belay_time == 0 and replica.hawser.snagged == null and target.hawser_lines.is_empty(), "client clears absent status and tether")
 	var ev := FxDirector.describe("passive", c, c.position, {"effect":"hard_over_land", "target":a, "wall":true})
@@ -293,6 +303,7 @@ func test_prediction() -> void:
 	check(local.cast("W", a.position) and recorder.keys == ["W"], "client sends initial Snag")
 	check(local.cooldowns.W == 0 and not local._predicted_fx.is_empty(), "initial throw predicts its effect and leaves cooldown to server")
 	local._predicted_fx.clear()
+	check(not local.cast("W", a.position) and local._predicted_fx.is_empty() and recorder.keys == ["W"], "a second press before confirmation cannot replay Snag")
 	local._recast_until.W = Game.match_time + 2
 	check(local.cast("W", a.position) and recorder.keys == ["W", "W"], "client sends Snag recast")
 	check(local._predicted_fx.is_empty() and local.cooldowns.W == 0, "recast skips throw presentation and cooldown prediction")

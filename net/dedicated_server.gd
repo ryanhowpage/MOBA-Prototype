@@ -3024,10 +3024,12 @@ func _hawser_state(team: int) -> Dictionary:
 		var u: Unit = c.hawser.snagged
 		var mask := HawserKit.BELAY_BIT if c.belay_time > 0.0 else 0
 		var target := -1
+		if c.hawser.snag_in_flight and (team < 0 or c.team == team):
+			mask |= HawserKit.FLIGHT_BIT
 		if is_instance_valid(u) and (team < 0 or Game.can_see(team, u)):
 			mask |= HawserKit.SNAG_BIT
 			target = _id_of(u)
-		out[_id_of(c)] = [mask, target, c._recast_until.get("W", 0.0) if target >= 0 else 0.0, c.hawser.windup, c.hawser.fling_dir]
+		out[_id_of(c)] = [mask, target, c._recast_until.get("W", 0.0) if target >= 0 or team == c.team else 0.0, c.hawser.windup, c.hawser.fling_dir]
 	return out
 
 
