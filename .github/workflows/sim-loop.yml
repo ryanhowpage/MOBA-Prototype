@@ -76,15 +76,15 @@ jobs:
         run: |
           # New seeds every loop: 52 seeds a loop from 10000 + 52 x run number.
           first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 4 + ${{ matrix.chunk }} * 4 ))
+          git rev-parse --short=8 HEAD > commit.txt
           extra=()
           if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
           python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
             --jobs 4 --minutes 55 --timeout 4200 "${extra[@]}" \
             --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
-          echo "$(git rev-parse --short=8 HEAD)" > commit.txt
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           name: sim-${{ matrix.chunk }}
           path: |
@@ -94,7 +94,7 @@ jobs:
 
   collect:
     needs: sims
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -105,7 +105,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          commit=$(cat dl/*/commit.txt 2>/dev/null | head -1)
+          chunks=(dl/*/sim-*.json)
+          if [[ ! -f "${chunks[0]}" ]]; then
+            echo "No finished sim chunks to collect"
+            exit 0
+          fi
+          read -r commit < "${chunks[0]%/*}/commit.txt"
+          for chunk in "${chunks[@]}"; do
+            read -r chunk_commit < "${chunk%/*}/commit.txt"
+            [[ "$chunk_commit" == "$commit" ]] || { echo "Mixed simulation commits"; exit 1; }
+          done
           stamp=$(date -u +%Y%m%d-%H%M)
           python3 - "$commit" > combined.json <<'PY'
           import glob, json, sys
