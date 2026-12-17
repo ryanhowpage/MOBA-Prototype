@@ -250,6 +250,11 @@ func test_snapshot() -> void:
 ## unknown to this client; victim-side events route by the victim.
 func test_fog() -> void:
 	reset()
+	c.talent_picks = {10: 0, 25: 1}
+	c._refresh_ability("Q")
+	c._refresh_ability("R")
+	check(AbilityText.describe(c.base_abilities.Q, c, 1).contains("11 m"), "Hitch Chain shows its talented range")
+	check(AbilityText.describe(c.base_abilities.R, c, 1).contains("Grab up to 4"), "Runaway Train shows its talented target cap")
 	link(0, 1)
 	CouplerFx.ensure_drawer()
 	var drawer: Node = CouplerFx._drawer

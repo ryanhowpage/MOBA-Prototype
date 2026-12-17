@@ -165,8 +165,33 @@ func _ready() -> void:
 	test_chomp_and_invalid_cast()
 	test_parry_fog_and_freed_pull()
 	test_nightfall_shard()
+	test_parried_cash_and_stasis_pull()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
+
+func test_parried_cash_and_stasis_pull() -> void:
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	target.position = owner.position + Vector3.RIGHT * 3
+	owner.shark.mark(owner, target, 1)
+	owner.shark.stick(owner, target, target.position, 3.0)
+	check(owner.cast("Q", target.position), "recast starts before stasis")
+	target.enter_stasis(2)
+	owner._tick_dash(1)
+	check(StackMarks.count(owner, target) == 1, "recast cannot mark an untargetable Voyager")
+	target.stasis_time = 0
+	target.targetable = true
+	owner.shark.form(owner, "jarvis")
+	owner.hp = owner.max_hp * 0.5
+	for key in ["Q", "W", "E"]:
+		var hp_before := owner.hp
+		var target_before := target.hp
+		target.parry_time = 1.0
+		target.parry_stun = 0.5
+		owner.stun_time = 0.0
+		owner.shark.cash_hit(owner, target, owner.abilities[key])
+		check(target.parry_time == 0 and target.hp == target_before and owner.hp == hp_before and StackMarks.count(owner, target) == 1, "parried %s preserves the mark and gives no heal" % key)
+		check(owner.stun_time > 0 and target.stun_time == 0 and target.slow_time == 0 and target.airborne_until <= Game.match_time, "parried %s only controls the attacker" % key)
 
 func test_talents_and_cash() -> void:
 	var k := c.shark
@@ -204,6 +229,7 @@ func test_talents_and_cash() -> void:
 	k.surface(c)
 	var a: AbilityData = c.abilities.R
 	check(is_equal_approx(a.execute_threshold, 0.16), "Blood Frenzy raises rank-one execute threshold by four points")
+	check(AbilityText.describe(c.base_abilities.R.form_variant, c, 1).contains("[16]"), "Last Bite displays the talented execute threshold")
 	c.ranks.R = 3
 	c._refresh_ability("R")
 	check(is_equal_approx(c.abilities.R.execute_threshold, 0.20), "rank-three Blood Frenzy starts at twenty percent")
