@@ -229,12 +229,13 @@ func fling(c) -> void:
 			victims.append(u)
 	victims.sort_custom(func(x, y): return c.global_position.distance_squared_to(x.global_position) < c.global_position.distance_squared_to(y.global_position))
 	victims.resize(mini(victims.size(), c.abilities.R.max_hits))
+	for u in victims.duplicate():
+		if u.can_parry_hit(c):
+			u.take_damage(AbilityRunner.scaled_damage(c, c.abilities.R), c, AbilityRunner.damage_type_of(c.abilities.R))
+			victims.erase(u)
 	var healed := false
 	for i in victims.size():
 		var u: Unit = victims[i]
-		if u.can_parry_hit(c):
-			AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, c.abilities.R), c.abilities.R)
-			continue
 		var tip := tipped(c, distance(c, u), reach(c, "R"))
 		if tip:
 			healed = tip_effect(c, u, healed)

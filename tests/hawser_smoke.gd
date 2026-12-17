@@ -217,6 +217,16 @@ func test_fling() -> void:
 	b._tick_knock(0.51)
 	check(seen("hard_over_land", a) == 1 and seen("hard_over_land", b) == 1 and events.back().wall, "each paired landing publishes its collision bonus")
 	check(is_equal_approx(a.position.z, 5) and is_equal_approx(before - a.hp, 250) and is_equal_approx(a.stun_time, 1.5), "paired landing applies the collision bonus once")
+	a.position = Vector3.RIGHT
+	b.position = Vector3.RIGHT * 2
+	b.parry_time = 1.0
+	third.position.x = 30
+	a.stun_time = 0.0
+	c.hawser.fling(c)
+	before = a.hp
+	a._tick_knock(1.0)
+	check(b.parry_time == 0.0 and not b.knocked and is_zero_approx(a.position.x) and is_equal_approx(before - a.hp, 150.0) and is_equal_approx(a.stun_time, 1.0), "a parried partner leaves a centered solo fling without collision damage or stun")
+	c.stun_time = 0.0
 	b.position.x = 30
 	third.position.x = 30
 	a.position = Vector3.RIGHT
