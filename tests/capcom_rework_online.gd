@@ -97,6 +97,11 @@ func run() -> void:
 			await get_tree().process_frame
 		var copy = Pickup.live.get(-k.pid)
 		check(is_instance_valid(copy) and copy.homing_target == puppet and view.get_children().any(func(n): return n is Construct and n.target == puppet), "remote ally sees their tag and incoming crate")
+		var hidden_id := k.pid + 1000000
+		view._on_effects([{"k":"pick", "id":hidden_id, "kind":k.kind, "team":ally.team,
+			"delay":0.0, "dur":2.0, "x":0.0, "z":0.0, "fol":11}])
+		var hidden_copy: Pickup = Pickup.live.get(-hidden_id)
+		check(is_instance_valid(hidden_copy) and hidden_copy.homing_target == null, "crate ignores a follower hidden by fog")
 		var pid := k.pid
 		ally.position.x = 8
 		puppet.position = ally.position

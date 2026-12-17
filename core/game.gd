@@ -240,17 +240,32 @@ func _process(delta: float) -> void:
 		_tick_passive_gold(delta)
 
 
-func reset() -> void:
+## Release scene-owned objects before the next scene starts using the autoload.
+func clear_world_references() -> void:
+	CouplerFx.release_world()
 	jammers.clear()
 	units.clear()
 	player = null
-	spectating = false
-	spectate_team = -1
 	camera = null
 	world = null
 	vision = null
 	_visible_cache = [[], [], []]
 	_visible_key = [-1, -1, -1]
+	lanes = []
+	map_info = {}
+	walls = null
+	pool = null
+	rules = null
+	team_systems = null
+	synergies = null
+	pings = null
+	practice = null
+
+
+func reset() -> void:
+	clear_world_references()
+	spectating = false
+	spectate_team = -1
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
@@ -259,20 +274,11 @@ func reset() -> void:
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	map_bounds = PackedVector2Array()
 	floor_size = Vector2(170, 90)
-	lanes = []
-	map_info = {}
 	obstacles = PackedVector3Array()
-	walls = null
 	clouds = []
 	tower_early_damage_taken = 1.0
 	arena_rect = Rect2()
 	tower_early_seconds = 0.0
-	pool = null
-	rules = null
-	team_systems = null
-	synergies = null
-	pings = null
-	practice = null
 	show_enemy_cooldowns = false
 	map_id = ""
 	Crits.reset()

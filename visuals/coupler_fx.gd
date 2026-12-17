@@ -55,6 +55,13 @@ static func is_target_passive(ev: Dictionary) -> bool:
 	return ev.get("st") == "passive:coupler" and ev.get("pe") in ["slack", "drawbar_pull", "train_end"]
 
 
+static func release_world() -> void:
+	if is_instance_valid(_drawer):
+		_drawer.queue_free()
+	_drawer = null
+	orphan_links.clear()
+
+
 ## Makes the world's chain drawer if there isn't one. It lives in the game
 ## world, not on Coupler, so a Coupler in fog (hidden) doesn't hide chains
 ## between enemies the viewer can see.
