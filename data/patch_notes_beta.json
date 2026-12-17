@@ -10,7 +10,15 @@
 			"Mender Pylon now benefits from allied heal power, including the bonus on the item itself.",
 			"Mender Pylon now heals for the listed four seconds without an extra tick at expiry.",
 			"Parrying Chomp, Thrash or Deep Dive preserves your Bite Marks and prevents Sharkbite from healing off them.",
-			"Sharkbite's javelin recast can no longer add a Bite Mark to a Voyager in stasis."
+			"Sharkbite's javelin recast can no longer add a Bite Mark to a Voyager in stasis.",
+			"Play Again releases the old match objects immediately so Coupler can draw links in the new match.",
+			"Title music resumes when you return to the menu or lobby after a match.",
+			"Starting Play Vs Bots now goes straight from Voyager select music to match music.",
+			"Your online loading card shows the spells and relics from the current draft.",
+			"Spectator loading progress now includes the time your client needs to build the map.",
+			"Servers now handle clients disconnecting during a version check.",
+			"Homing Beacon crates respect the viewer's fog of war when following a target.",
+			"Leaving the menu immediately after expanding Direct Connection no longer triggers a scroll error."
 		]},
 		{"date":"2026-12-16","title":"New Voyager: Sharkbite, plus new title screen and Voyager select music, shop guide for NRG fighter items and menu and UI streamlining","notes":[
 			"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin, Drifter). A robot bounty hunter with no mana: he fills his Shark Bar by fighting, marks Voyagers with Bite Marks (5% more damage per mark on foot), then rides his robo-shark Jarvis, whose ride resets on every hit against an enemy Voyager, to cash the marks in and finish targets with Last Bite. All his dashes go over walls.",

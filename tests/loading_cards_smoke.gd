@@ -56,10 +56,16 @@ func run() -> void:
 			team.append({"pick":d.resource_path,"spells":Spells.default_ids(d.champion_class),"relics":Relics.default_loadout(d.champion_class).map(func(r): return r.id)})
 		picks.append(team)
 	net.draft_state = {"teams":picks}
+	Game.picked_spells = ["jump_drive", "thermite_tag"]
+	Game.picked_relics = Relics.default_loadout("Fighter").map(func(r): return r.id)
+	picks[0][0].spells = ["jammer", "system_purge"]
+	picks[0][0].relics = []
 	overlay.connection = net
 	overlay.lineups(rows,MatchSetup.MAP_PRIME)
 	overlay.cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await overlay.step(83,"Building Map")
+	var mine: LoadingCards.Seat = overlay.cards.seats[0][0]
+	check(mine.spells == PackedStringArray(["Jammer", "System Purge"]) and mine.relics.is_empty(), "online loadouts ignore previous offline picks")
 	check(overlay.cards.overall == 57 and overlay.cards.seats[0][1].percent == 100, "online bots are ready and the slowest human controls overall progress")
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture=") and DisplayServer.get_name() != "headless":
@@ -87,6 +93,11 @@ func run() -> void:
 	net.last_roster = scoreboard.filter(func(entry): return entry[1] == 1)
 	overlay.online_lineups(net)
 	check(not red_cards._first_row().is_empty() and red_cards.map_name == "Relay Prime" and red_cards.mode_name.begins_with("5v5"), "red-only roster fallback still draws the map band and overall progress")
+	net.spectating = true
+	net.seat_load_progress.fill(100)
+	overlay.lineups(rows,MatchSetup.MAP_PRIME)
+	await overlay.step(25,"Building Map")
+	check(overlay.cards.overall == 25 and overlay.cards.seats[0][0].percent == 100, "spectator progress includes local map loading while players are ready")
 	net.replaying = true
 	overlay.lineups(rows,MatchSetup.MAP_PRIME)
 	await overlay.step(49,"Building Map")
