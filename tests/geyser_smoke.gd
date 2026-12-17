@@ -197,6 +197,11 @@ func test_caps() -> void:
 	step(1)
 	check(kit.try_knockup(c, a, 0.5, "crust"), "crust interval reads the data")
 	caps.crust_cap_s = old_crust
+	step(30)
+	check(kit.recent.is_empty() and kit.crust_at.is_empty(), "expired knock-up records clear without another hit")
+	a.parry_time = 1.0
+	kit.resolve(c, {"kind": "crust", "pos": a.position})
+	check(a.parry_time == 0.0 and not kit.recent.has(a.get_instance_id()), "parrying Thin Crust prevents its knock-up")
 
 func test_replication() -> void:
 	reset()

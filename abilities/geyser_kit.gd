@@ -7,6 +7,7 @@ var scald_in := 0.0
 var landing: AbilityData
 var recent := {}
 var crust_at := {}
+var next_prune := 0.0
 
 func try_knockup(c, target: Unit, duration: float, source: String, ring_hits := {}) -> bool:
 	if c.puppet or duration <= 0.0:
@@ -107,8 +108,8 @@ func landed(c) -> void:
 	var pos: Vector3 = c.global_position
 	fx(c, "land", pos, {"r": a.radius})
 	for u in nearby(c, pos, a.radius):
-		damage(c, u, a)
-		try_knockup(c, u, a.geyser_landing_knockup, "landing")
+		if damage(c, u, a):
+			try_knockup(c, u, a.geyser_landing_knockup, "landing")
 	crack(c, pos)
 
 func nearby(c, pos: Vector3, radius: float) -> Array:
@@ -118,10 +119,25 @@ func nearby(c, pos: Vector3, radius: float) -> Array:
 			out.append(u)
 	return out
 
-func damage(c, u, a: AbilityData, mult := 1.0) -> void:
+func damage(c, u, a: AbilityData, mult := 1.0) -> bool:
+	var parried: bool = u.can_parry_hit(c)
 	AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * mult, a)
+	return not parried
+
+func prune_history(c) -> void:
+	var now := Game.match_time
+	var caps = c.data.passive
+	for id in recent.keys():
+		if now - float(recent[id].back().at) >= caps.window_s:
+			recent.erase(id)
+	for id in crust_at.keys():
+		if now - float(crust_at[id]) >= caps.crust_cap_s:
+			crust_at.erase(id)
+	next_prune = now + maxf(caps.window_s, caps.crust_cap_s)
 
 func tick(c, delta: float) -> void:
+	if Game.match_time >= next_prune:
+		prune_history(c)
 	# Steam Mantle holds while he rides Blowhole's jet (stasis freezes the
 	# shield's timer too); placed eruptions below still go off on time.
 	if mantle_left > 0.0 and (c.in_stasis() or c.jump_time > 0.0):
@@ -157,7 +173,9 @@ func resolve(c, event: Dictionary) -> void:
 			for u in nearby(c, pos, p.crust_radius):
 				var parried: bool = u.can_parry_hit(c)
 				u.take_damage(amount, c, Unit.DMG_ENERGY)
-				if not spring.is_empty() and not parried:
+				if parried:
+					continue
+				if not spring.is_empty():
 					u.apply_slow(spring.slow_pct / 100.0, spring.slow_time_s)
 				try_knockup(c, u, p.crust_knockup, "crust")
 		"line":
@@ -168,16 +186,17 @@ func resolve(c, event: Dictionary) -> void:
 				p.y = pos.y
 				var along := axis.dot(p - Vector3(event.start))
 				if along >= 0.0 and along <= a.cast_range and p.distance_to(event.start + axis * along) <= a.width * 0.5:
-					damage(c, u, a)
-					try_knockup(c, u, a.geyser_knockup, "line")
+					if damage(c, u, a):
+						try_knockup(c, u, a.geyser_knockup, "line")
 		"ring":
 			var i: int = event.i
 			var r0 := (i - 1) * a.radius / 3.0
 			var r1 := i * a.radius / 3.0
 			fx(c, "ring", pos, {"n": i, "r": r1})
 			for u in nearby(c, pos, r1):
+				var parried: bool = u.can_parry_hit(c)
 				if i == 1 or Game.flat_dist(u.global_position, pos) > r0:
-					damage(c, u, a)
-					try_knockup(c, u, a.geyser_knockup, "ring", event.hits)
-				if i == 3 and a.field_slow_pct > 0.0:
+					if damage(c, u, a):
+						try_knockup(c, u, a.geyser_knockup, "ring", event.hits)
+				if i == 3 and not parried and a.field_slow_pct > 0.0:
 					u.apply_slow(a.field_slow_pct, a.slow_field_duration)
