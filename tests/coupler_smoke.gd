@@ -163,8 +163,14 @@ func test_drawbar() -> void:
 	check(AbilityRunner.why_no_target(c, c.abilities.E, foes[0].position) != "", "Drawbar refuses without a link")
 	foes[1].position = Vector3.RIGHT * 5
 	link(0, 1)
+	var rival := voyager("coupler", 2)
+	CouplerKit.add_link(rival, foes[0], ally)
+	var ally_hp := ally.hp
 	AbilityRunner.execute(c, c.abilities.E, foes[0].position)
 	c._tick_dash(1)
+	check(ally.hp == ally_hp and not ally.knocked, "Drawbar skips allies linked by a third team")
+	rival.coupler.remove(rival, rival.coupler.links.front())
+	rival.free()
 	check(foes[0].max_hp - foes[0].hp == 54 and foes[1].max_hp - foes[1].hp == 54, "Drawbar damages both endpoints")
 	check(is_equal_approx(foes[0].stun_time, 0.5) and is_equal_approx(foes[1].stun_time, 0.2), "Drawbar stun spreads through Slack")
 	check(foes[1].knocked and is_equal_approx(foes[1]._knock_target.x, 3), "partner pulled two metres")
