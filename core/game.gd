@@ -243,6 +243,7 @@ func _process(delta: float) -> void:
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
 	CouplerFx.release_world()
+	Minion.release_world()
 	jammers.clear()
 	units.clear()
 	player = null
