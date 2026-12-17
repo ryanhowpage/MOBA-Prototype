@@ -1617,7 +1617,7 @@ func _on_effects(effects: Array) -> void:
 				k.power = fx.get("pw", 1.0)
 				k.fx_style = fx.get("st", "")
 				k.dropper = _units.get(fx.get("src", 0))
-				k.homing_target = _units.get(fx.get("fol", 0))
+				k.homing_target = _visible_follow_unit(fx)
 				k.homing_time = fx.get("homing_left", 0.0)
 				k.visual_only = true
 				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
