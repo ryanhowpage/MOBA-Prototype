@@ -120,15 +120,18 @@ func nearby(c, pos: Vector3, radius: float) -> Array:
 	return out
 
 func damage(c, u, a: AbilityData, mult := 1.0) -> bool:
-	var parried: bool = u.can_parry_hit(c)
-	AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a) * mult, a)
-	return not parried
+	var amount := AbilityRunner.scaled_damage(c, a) * mult
+	if u.can_parry_hit(c):
+		u.take_damage(amount, c, AbilityRunner.damage_type_of(a))
+		return false
+	AbilityRunner.hit(c, u, amount, a)
+	return true
 
 func prune_history(c) -> void:
 	var now := Game.match_time
 	var caps = c.data.passive
 	for id in recent.keys():
-		if now - float(recent[id].back().at) >= caps.window_s:
+		if recent[id].is_empty() or now - float(recent[id].back().at) >= caps.window_s:
 			recent.erase(id)
 	for id in crust_at.keys():
 		if now - float(crust_at[id]) >= caps.crust_cap_s:
@@ -194,9 +197,10 @@ func resolve(c, event: Dictionary) -> void:
 			var r1 := i * a.radius / 3.0
 			fx(c, "ring", pos, {"n": i, "r": r1})
 			for u in nearby(c, pos, r1):
-				var parried: bool = u.can_parry_hit(c)
+				var parried := false
 				if i == 1 or Game.flat_dist(u.global_position, pos) > r0:
-					if damage(c, u, a):
+					parried = not damage(c, u, a)
+					if not parried:
 						try_knockup(c, u, a.geyser_knockup, "ring", event.hits)
 				if i == 3 and not parried and a.field_slow_pct > 0.0:
 					u.apply_slow(a.field_slow_pct, a.slow_field_duration)
