@@ -2989,10 +2989,16 @@ func _brood_state(team: int) -> Dictionary:
 			continue
 		if unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty():
 			rows[_id_of(unit)] = [unit.druid_brood]
-		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time):
+		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time \
+				or (unit.druid_guard_until > Game.match_time and unit.druid_guard_pct > 0.0)):
 			var focus = unit.druid_focus_target
 			var owner = unit.druid_claim_owner
-			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
+			# Additive (older clients read the first five): Brood Shift's guard,
+			# and which W/E variant is on (1 Iron Herd, 2 Hornet Sting,
+			# 4 Trample) for the buff icons (StatusFx.BroodIcons).
+			var bits := (1 if unit.druid_iron_herd else 0) | (2 if unit.druid_hornet_sting else 0) | (4 if unit.druid_trample else 0)
+			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0,
+				unit.druid_guard_until if unit.druid_guard_pct > 0.0 else 0.0, bits]
 	_broods_by_team[team] = rows
 	return rows
 

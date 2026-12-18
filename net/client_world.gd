@@ -1831,6 +1831,7 @@ func _apply_broods(states: Dictionary) -> void:
 			m.druid_focus_until = 0.0
 			m.druid_focus_target = null
 			m.druid_claim_owner = null
+			m.druid_guard_until = 0.0
 	_brood_minions.clear()
 	for id in states:
 		var u = _units.get(id)
@@ -1846,6 +1847,13 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+			if row.size() > 6:
+				# Brood Shift's guard and the W/E variant, for the buff icons.
+				u.druid_guard_until = float(row[5])
+				var bits := int(row[6])
+				u.druid_iron_herd = bits & 1 != 0
+				u.druid_hornet_sting = bits & 2 != 0
+				u.druid_trample = bits & 4 != 0
 
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:

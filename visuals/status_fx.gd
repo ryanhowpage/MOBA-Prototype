@@ -30,7 +30,7 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
-	"eclipsed", "shield_locked", "drop_marked",
+	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
@@ -159,6 +159,7 @@ const COLORS := {
 	"red_light": Color("C62970"), "drawn_fire": Color("FF58A4"),
 	"taunted": Color("FFAC3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FFFEC"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
+	"brood": Color("A6E83A"), "brood_prey": Color("E6EE5A"),
 	"harmony": Color("7FFFE1"),
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
@@ -228,12 +229,10 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
 		on["river_current"] = true
 	if u is Minion:
-		if u.druid_buff_until > Game.match_time:
-			on["guarded" if u.kind == "melee" else "frenzied"] = true
-		if u.druid_claim_until > Game.match_time:
-			on["linked"] = true
+		if not BroodIcons.shown(u).is_empty():
+			on["brood"] = true
 	elif u.is_champion and u.get_meta("druid_focus_end", 0.0) > Game.match_time:
-		on["marked"] = true
+		on["brood_prey"] = true
 	if u.is_stunned():
 		on["stun"] = true
 	if u.is_slowed():
@@ -685,6 +684,26 @@ func _build(id: String) -> Node3D:
 			# Crystal flakes chipping off the body: armor is cracked.
 			_emit(n, {"tex": "flake", "col": c, "box": Vector3(0.35, 0.5, 0.35) * sc, "pos": chest, "amount": 10,
 				"life": 0.8, "speed": 0.6, "dir": Vector3.DOWN, "gravity": Vector3(0, -3.0, 0), "size": 0.2, "spin": true})
+		"brood":
+			# Drone Druid's brood buffs: one leaf-green aura (leaves drifting up
+			# from a ring at the feet) and a small icon over the head for each
+			# buff it carries (BroodIcons).
+			_emit(n, {"tex": "petal", "col": c, "ring": [0.4 * sc, 0.5 * sc], "pos": Vector3(0, 0.15, 0), "amount": 8,
+				"life": 1.1, "speed": 0.5, "dir": Vector3.UP, "spread": 15.0, "size": 0.2, "spin": true})
+			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.2 * sc, "grow_out": true})
+			var icons := BroodIcons.new()
+			icons.position = head + Vector3(0, 0.45, 0)
+			n.add_child(icons)
+		"brood_prey":
+			# Drone Druid's Swarm Focus: his brood is hunting you. A leaf-green
+			# eye over the head and leaves circling in.
+			n.add_child(AbilityFx.sprite(c, 0.6, "eye", head + Vector3(0, 0.45, 0)))
+			n.add_child(Pulse.new())
+			var p := _emit(n, {"tex": "petal", "col": COLORS["brood"], "ring": [0.6 * sc, 0.7 * sc], "pos": chest, "amount": 8,
+				"life": 0.8, "speed": 0.0, "size": 0.18, "spin": true, "radial": -1.5})
+			p.tangential_accel_min = 4.0
+			p.tangential_accel_max = 4.0
 		"marked":
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))
@@ -1090,6 +1109,55 @@ class Pulse extends Node:
 		for c in get_parent().get_children():
 			if c is MeshInstance3D:
 				c.scale = Vector3.ONE * k
+
+
+## Drone Druid's brood buffs on a minion, one small icon each over its head,
+## side by side: Brood Shift's guard (hex), Swarm Rally (chevron), Iron Herd
+## (square), Hornet Sting (bolt), a claimed minion (link), Swarm Focus (cross)
+## and Trample (triangle). Presentation only.
+class BroodIcons extends Node3D:
+	const ICONS := {"guard": ["hex", "C9EE7A"], "rally": ["chevron", "D7F26A"], "iron": ["square", "C3D49A"],
+		"sting": ["bolt", "EEE43A"], "claim": ["link", "B9F07A"], "focus": ["cross", "E6EE5A"], "trample": ["tri", "F2E86A"]}
+	const GAP := 0.34
+	var _icons := {}
+
+	## The buffs minion `m` shows now, in display order.
+	static func shown(m) -> Array:
+		var out := []
+		var now := Game.match_time
+		if m.druid_guard_until > now and (m.druid_guard_pct > 0.0 or m.puppet):
+			out.append("guard")
+		if m.druid_buff_until > now:
+			out.append("iron" if m.druid_iron_herd else ("sting" if m.druid_hornet_sting else "rally"))
+		if m.druid_claim_until > now:
+			out.append("claim")
+		if m.druid_focus_until > now:
+			out.append("trample" if m.druid_trample else "focus")
+		return out
+
+	func _ready() -> void:
+		for id in ICONS:
+			var spec: Array = ICONS[id]
+			var sp := AbilityFx.sprite(Color(spec[1]), 0.3, spec[0], Vector3.ZERO)
+			sp.name = id
+			sp.visible = false
+			add_child(sp)
+			_icons[id] = sp
+
+	func _process(_delta: float) -> void:
+		var sfx: Node = get_parent().get_parent() if get_parent() != null else null
+		var u = sfx.get("unit") if sfx != null else null
+		if u == null or not is_instance_valid(u) or not (u is Minion):
+			return
+		var list := shown(u)
+		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var right := cam.global_basis.x if cam != null else Vector3.RIGHT
+		for id in _icons:
+			var sp: Node3D = _icons[id]
+			var i := list.find(id)
+			sp.visible = i >= 0 and get_parent().get_meta("on", false)
+			if i >= 0:
+				sp.global_position = global_position + right * (float(i) - float(list.size() - 1) * 0.5) * GAP
 
 
 ## Sable's Mark: lights one blade per mark on the unit (StackMarks), and
