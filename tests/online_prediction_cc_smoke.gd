@@ -10,6 +10,7 @@ var failures := 0
 
 
 class RecordingServer extends DedicatedServer:
+	var last_cast_key := ""
 	var aimed_at := 0
 	var last_charge_request := 0
 
@@ -25,7 +26,8 @@ class RecordingServer extends DedicatedServer:
 	func send_recall() -> void:
 		pass
 
-	func send_cast(_key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
+	func send_cast(key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
+		last_cast_key = key
 		last_charge_request = charge_request
 
 	func send_attack(target_id: int) -> void:
@@ -123,6 +125,16 @@ func _ready() -> void:
 	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
 	me.position = origin
 	creep.free()
+	var rider := NetChampion.new()
+	rider.apply_data(load("res://data/stowaway.tres"), me.team)
+	rider.puppet = true
+	add_child(rider)
+	rider.net = client.net
+	rider.ranks.R = 1
+	rider._recast_until["R"] = Game.match_time + 5.0
+	check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
+	check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
+	rider.free()
 	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()

@@ -570,7 +570,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
-	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis"]):
+	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
 		return true # The server sends the form change or recast effect.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
