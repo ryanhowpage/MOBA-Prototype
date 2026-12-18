@@ -50,8 +50,9 @@ static func energy(src) -> bool:
 
 
 ## Builds the flying head of a Voyager's ranged attack under `shot` (a
-## Projectile) and its trail. Returns the head (+Z is forward), or null when
-## this attack keeps the plain look.
+## Projectile). Its trail comes from trail() on the shot's first frame.
+## Returns the head (+Z is forward), or null when this attack keeps the
+## plain look.
 static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	if not AbilityFx.enabled():
 		return null
@@ -65,6 +66,15 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	var tc := Game.team_color(team)
 	var hostile := AbilityFx.is_hostile(team)
 	head.add_child(AbilityFx.sprite(Color(tc, 0.55 if hostile else 0.4), HEAD_W * (1.9 if hostile else 1.5), "dot", Vector3.ZERO))
+	return head
+
+
+## The trail behind a Voyager's ranged attack, in `rec`'s motif. Called once
+## the shot has its launch position (its first frame), so the world-space
+## trail doesn't start at the world origin.
+static func trail(shot: Node3D, rec: Dictionary) -> void:
+	if rec.is_empty() or not AbilityFx.enabled():
+		return
 	var f := AbilityFx.Follow.new()
 	f.target = shot
 	f.linger = 0.5
@@ -73,7 +83,6 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 		t["amount"] = 14
 		t["life"] = minf(float(t["life"]), 0.45)
 		AbilityFx.particles(f, t)
-	return head
 
 
 ## A small burst in `rec`'s motif where an attack lands on `target`.
@@ -101,10 +110,10 @@ static func swing(u, target) -> void:
 	if rec.is_empty():
 		return
 	var at: Vector3 = u.global_position
-	var to: Vector3 = target.global_position if target != null and is_instance_valid(target) else at - u.global_basis.z
+	var to: Vector3 = target.global_position if target != null and is_instance_valid(target) else at + u.global_basis.z
 	var dir := Vector3(to.x - at.x, 0.0, to.z - at.z)
 	if dir.length_squared() < 0.0001:
-		dir = -u.global_basis.z
+		dir = u.global_basis.z
 	dir = dir.normalized()
 	var nrg: bool = rec.nrg
 	var reach := clampf(Game.flat_dist(at, to) - 0.2, 0.9, 1.8)

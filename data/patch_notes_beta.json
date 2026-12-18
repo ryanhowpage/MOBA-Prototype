@@ -1911,7 +1911,7 @@
 				"Reel In's damage grows with the charge: 50% on a tap, up to the full 160 / 240 / 320 + 50% NRG at full charge.",
 				"While Salvor charges, everyone sees a ring at Reel In's 7 m reach with a second ring growing out to it, and hears the tow winch spin up. The ring flashes when the charge is full. Enemies see it with the hostile team band.",
 				"Nothing is spent until Reel In fires. A stun, silence, knock-up or stasis while charging cancels it with no mana or cooldown spent.",
-				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.",
+				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.\"",
 				"Bots playing Salvor hold Reel In for a full charge when 2 or more enemy Voyagers are in reach, and tap it otherwise.",
 				"Online: the release reaches the server, so it plays the same for everyone. The protocol version went up, so old clients must update."
 			]
