@@ -82,6 +82,7 @@ uniform float river_corner_round = 0.0;
 varying vec3 world_pos;
 #NOISE
 #AA
+#DETAIL
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -136,6 +137,11 @@ void fragment() {
 	// Bolts near each plate corner.
 	float bolt = aa_soft_line(0.05, 0.075, length(fe - vec2(0.32)));
 	col = mix(col, hull_col * 1.9, bolt * (1.0 - aa_step(0.6, fe.x)) * (1.0 - aa_step(0.6, fe.y)));
+	// Triplanar detail (MapLook): brushed plating, scuffs, worn scratches.
+	vec3 dt = ml_plane(p * 1.3 + h * 17.0);
+	col *= dt.x;
+	col = mix(col, hull_col * 1.5, dt.y * 0.35);
+	rough += dt.z;
 
 	// River banks: the deck sinks into shadow toward the channel.
 	float rd = abs(p.x - p.y) * 0.70710678;
@@ -287,6 +293,7 @@ varying vec3 local_pos;
 varying vec3 wnormal;
 #NOISE
 #AA
+#DETAIL
 #FOG
 
 void vertex() {
@@ -314,11 +321,16 @@ void fragment() {
 	col = mix(col, seam_col, seam * 0.85);
 	// Lighter top plate with a glowing line along each edge.
 	col = mix(col, hull_col * 1.45, top);
+	// Triplanar detail (MapLook) and grime where the wall meets the deck.
+	vec3 dt = ml_detail(world_pos * 1.4, wnormal);
+	col *= dt.x;
+	col = mix(col, hull_col * 2.2, dt.y * 0.3);
+	col *= mix(0.62, 1.0, smoothstep(0.0, 0.45, y) * (1.0 - top) + top);
 	float edge = top * (1.0 - aa_smooth(0.03, 0.07, half_thick - abs(local_pos.z)));
 	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - (height - 0.1)));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
-	ROUGHNESS = 0.6;
+	ROUGHNESS = 0.6 + dt.z;
 	METALLIC = 0.45;
 	EMISSION = glow_col * (edge * 1.6 + lip * 0.7) * (1.0 - fog * 0.9);
 }
@@ -341,12 +353,15 @@ uniform float height = 1.6;
 // Top face brightness: base + noise. The light palette uses darker tops.
 uniform vec2 top_tone = vec2(0.7, 0.35);
 varying vec3 world_pos;
+varying vec3 wnormal;
 #NOISE
 #AA
+#DETAIL
 #FOG
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
@@ -367,10 +382,15 @@ void fragment() {
 	vec3 top_col = hull_col * (top_tone.x + top_tone.y * fbm(world_pos.xz * 0.15));
 	top_col = mix(top_col, seam_col, gseam * 0.6);
 	col = mix(col, top_col, top);
+	// Triplanar detail (MapLook) and grime at the foot of the sides.
+	vec3 dt = ml_detail(world_pos * 1.4, wnormal);
+	col *= dt.x;
+	col = mix(col, hull_col * 2.0, dt.y * 0.3);
+	col *= mix(0.62, 1.0, smoothstep(0.0, 0.5, y) * (1.0 - top) + top);
 	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - (height - 0.08)));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
-	ROUGHNESS = 0.62;
+	ROUGHNESS = 0.62 + dt.z;
 	METALLIC = 0.4;
 	EMISSION = glow_col * lip * 1.4 * (1.0 - fog * 0.9);
 }
@@ -379,7 +399,7 @@ void fragment() {
 
 static func _shader(code: String) -> Shader:
 	var s := Shader.new()
-	s.code = ShaderAA.code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL))
+	s.code = MapLook.shader_code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL))
 	return s
 
 
@@ -610,8 +630,8 @@ static func _deck(root: Node3D, layout: MapLayout) -> void:
 	deck.position.y = 0.002
 	var m := ShaderMaterial.new()
 	m.shader = _shader(DECK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_DECK if layout.light_palette else DarkRelay.HULL.darkened(0.32))
-	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_DECK_SEAM if layout.light_palette else DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", MapLook.DECK)
+	m.set_shader_parameter("seam_col", MapLook.DECK_SEAM)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
@@ -736,10 +756,7 @@ const RIM_HEIGHT := 1.8
 ## rim_wall). Game.map_bounds is set to its inner face in ThreeLaneMap.build.
 static func _rim(root: Node3D, layout: MapLayout) -> void:
 	if layout.base_corner_pull > 0.0:
-		if layout.light_palette:
-			rim_wall_poly(root, kite_bounds(layout), DarkRelay.LIGHT_WALL, DarkRelay.LIGHT_WALL_SEAM)
-		else:
-			rim_wall_poly(root, kite_bounds(layout))
+		rim_wall_poly(root, kite_bounds(layout), MapLook.WALL, MapLook.WALL_SEAM)
 	else:
 		rim_wall(root, Vector2(layout.map_half, layout.map_half))
 
@@ -846,8 +863,8 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 	root.add_child(rim)
 	var m := ShaderMaterial.new()
 	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.lightened(0.04))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", MapLook.WALL)
+	m.set_shader_parameter("seam_col", MapLook.WALL_SEAM)
 	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
 	m.set_shader_parameter("height", RIM_HEIGHT)
 	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
@@ -928,8 +945,8 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 	var t := layout.wall_thickness
 	var m := ShaderMaterial.new()
 	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_WALL if layout.light_palette else DarkRelay.HULL.darkened(0.08))
-	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_WALL_SEAM if layout.light_palette else DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", MapLook.WALL)
+	m.set_shader_parameter("seam_col", MapLook.WALL_SEAM)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
 	m.set_shader_parameter("half_thick", t * 0.5)
@@ -982,10 +999,9 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	var h := layout.block_height
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.LIGHT_BLOCK if layout.light_palette else DarkRelay.HULL.darkened(0.12))
-	m.set_shader_parameter("seam_col", DarkRelay.LIGHT_BLOCK_SEAM if layout.light_palette else DarkRelay.VOID)
-	if layout.light_palette:
-		m.set_shader_parameter("top_tone", Vector2(0.32, 0.12))
+	m.set_shader_parameter("hull_col", MapLook.BLOCK)
+	m.set_shader_parameter("seam_col", MapLook.BLOCK_SEAM)
+	m.set_shader_parameter("top_tone", MapLook.BLOCK_TOP_TONE)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
 	_register_fog(m)
@@ -999,6 +1015,8 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	mi.mesh = st.commit()
 	mi.material_override = m
 	root.add_child(mi)
+	# Small props on the block tops (visual only; nothing walks there).
+	MapLook.block_props(root, blocks, h, blocks.size() * 7919 + int(h * 100.0))
 
 
 ## Clipper rounds corners to a fixed 0.25-unit tolerance, too coarse in

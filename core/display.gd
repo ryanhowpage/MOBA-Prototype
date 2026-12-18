@@ -10,6 +10,7 @@ extends Node
 ## skips it.
 
 signal shadows_enabled_changed(on: bool)
+signal ambient_occlusion_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -49,6 +50,10 @@ var fps_cap := 0
 var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
+## Settings (F10) > Ambient Occlusion: soft contact shadows (SSAO) where
+## units, walls and props meet the deck. On by default; turning it off saves
+## GPU time on slower cards (core/main.gd applies it to the match).
+var ambient_occlusion := true
 var ui_scale := UI_SCALE_AUTO
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
@@ -202,6 +207,12 @@ func set_shadow_quality(level: int) -> void:
 	save_settings()
 
 
+func set_ambient_occlusion(on: bool) -> void:
+	ambient_occlusion = on
+	ambient_occlusion_changed.emit(on)
+	save_settings()
+
+
 func _apply_shadow_quality() -> void:
 	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
@@ -303,6 +314,7 @@ func load_settings() -> void:
 	vsync = bool(cfg.get_value("display", "vsync", true))
 	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
 	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
+	ambient_occlusion = bool(cfg.get_value("display", "ambient_occlusion", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
@@ -327,6 +339,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
+	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
