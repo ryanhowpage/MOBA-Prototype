@@ -40,7 +40,7 @@ func _ready() -> void:
 	_title = DarkRelay.label("Paused", 34)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
-	_sub = DarkRelay.label("", 15)
+	_sub = DarkRelay.label("", DarkRelay.FS_BODY)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_sub)
@@ -78,7 +78,7 @@ static func minimap_top() -> float:
 static func make_delay_control(server: DedicatedServer) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(DarkRelay.label("Spectator Delay", 15))
+	row.add_child(DarkRelay.label("Spectator Delay", DarkRelay.FS_BODY))
 	var seconds := SpinBox.new()
 	seconds.max_value = 600.0
 	seconds.step = 0.1

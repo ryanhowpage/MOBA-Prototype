@@ -7,19 +7,19 @@ extends HBoxContainer
 
 ## Mirrors the DarkRelay design tokens (VOID, INSET, HULL, HULL_EDGE, SIGNAL).
 const BG := DarkRelay.VOID
-const SEAT := Color("121829")
+const SEAT := DarkRelay.INSET
 const CARD := DarkRelay.HULL
 const BORDER := DarkRelay.HULL_EDGE
-const BAR := Color("141B2B")
+const BAR := DarkRelay.INSET
 const TEXT := DarkRelay.SIGNAL
 const SOFT := Color("C9D1E0")
 const DIM := Color("8A93A8")
 const TITLE := DarkRelay.UI_LINE
-const GOLD := Color("FFC94A")
+const GOLD := DarkRelay.WARN
 const TEAM_COLORS := [Color("5B8DEF"), Color("FF6B5E"), Color("73E680")]
 const CLASS_COLORS := {
 	"Engage": Color("E0864F"), "Warden": Color("6FA8DC"), "Enchanter": Color("8BD17C"),
-	"Mage": Color("B583FF"), "Marksman": Color("7FE3FF"), "Fighter": Color("F2C14E"),
+	"Mage": DarkRelay.ENERGY_TEXT, "Marksman": DarkRelay.MANA, "Fighter": DarkRelay.WARN,
 	"Tank": Color("B89A72"), "Assassin": Color("E25C6A"),
 }
 const SIDE_WIDTH := 250.0
@@ -64,7 +64,8 @@ static func team_style(team: int) -> StyleBoxFlat:
 	sb.bg_color = Color(col, 0.06)
 	sb.border_color = col
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
+	sb.set_corner_radius_all(DarkRelay.R_CTL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(12)
 	return sb
 
@@ -75,7 +76,8 @@ static func seat_style(mine: bool) -> StyleBoxFlat:
 	sb.bg_color = Color(TITLE, 0.12) if mine else SEAT
 	sb.border_color = TITLE if mine else CARD
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
+	sb.set_corner_radius_all(DarkRelay.R_CTL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(8)
 	return sb
 
@@ -88,7 +90,7 @@ static func team_panel(team: int, heading: String) -> Dictionary:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	var head := DarkRelay.label(heading, 18, team_color(team))
+	var head := DarkRelay.label(heading, DarkRelay.FS_SUB, team_color(team))
 	box.add_child(head)
 	var seats := VBoxContainer.new()
 	seats.add_theme_constant_override("separation", 8)
@@ -111,10 +113,10 @@ static func seat(mine: bool) -> Dictionary:
 	col.add_theme_constant_override("separation", 1)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(col)
-	var name_label := DarkRelay.label("", 14, TEXT)
+	var name_label := DarkRelay.label("", DarkRelay.FS_BODY, TEXT)
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(name_label)
-	var sub := DarkRelay.label("", 12, DIM)
+	var sub := DarkRelay.label("", DarkRelay.FS_SMALL, DIM)
 	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(sub)
 	var controls := HBoxContainer.new()
@@ -141,7 +143,8 @@ static func bar_style() -> StyleBoxFlat:
 static func style_button(b: Button, primary: bool) -> void:
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
-		sb.set_corner_radius_all(6)
+		sb.set_corner_radius_all(DarkRelay.R_CTL)
+		sb.corner_detail = 1
 		sb.set_border_width_all(1)
 		sb.content_margin_left = 26 if primary else 18
 		sb.content_margin_right = sb.content_margin_left

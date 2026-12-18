@@ -80,24 +80,30 @@ func _ready() -> void:
 			_look = "voyager"
 			_rec = AttackFx.look(source)
 			return
-	var mi := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	# A ramping tower bolt swells and heats toward white with each stage.
+	if Game.presentation:
+		_build_bolt()
+
+
+## Every other shot (towers, fountain turrets, pets, dummies) in the Lit
+## Hull look: a stretched slug with a white-hot core, flying nose first,
+## with a spark trail, and hit sparks where it lands. A
+## ramping tower bolt (ramp_stage) swells, heats toward white and trails
+## thicker with each stage. Glow stays on the head only (the glow budget).
+func _build_bolt() -> void:
+	_look = "bolt"
+	_visual = Node3D.new()
+	add_child(_visual)
 	var stage := maxi(ramp_stage, 0)
-	sphere.radius = 0.15 + 0.07 * stage
-	sphere.height = sphere.radius * 2.0
-	mi.mesh = sphere
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color.lightened(0.3 + 0.25 * stage)
-	m.emission_enabled = true
-	m.emission = color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
-	m.emission_energy_multiplier = 3.0 + 2.0 * stage
-	mi.material_override = m
-	add_child(mi)
-	if ramp_stage >= 1 and AbilityFx.enabled():
-		# A spark trail behind charged bolts, thicker at the cap.
-		AbilityFx.particles(self, {"pos": Vector3.ZERO, "col": m.emission, "amount": 6 * ramp_stage,
-			"life": 0.25, "speed": 0.3, "size": sphere.radius * 1.2})
+	var r := 0.12 + 0.05 * stage
+	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
+	_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("slug%d" % stage, hot, 2.4 + 0.6 * stage),
+		Vector3.ZERO, Vector3(1, 1, 2.4) * (r / 0.11))
+	_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 3.0),
+		Vector3(0, 0, -0.1 * r / 0.11), Vector3(1, 1, 1.6) * (r / 0.11))
+	if AbilityFx.enabled():
+		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.15), "col": Color(hot.lightened(0.2), 0.9), "amount": 8 + 6 * stage,
+			"life": 0.22 + 0.04 * stage, "speed": 0.4, "spread": 30.0, "dir": Vector3(0, 0, 1), "size": minf(0.08 + 0.03 * stage, 0.2),
+			"tex": "spark", "world": true})
 
 
 ## A Voyager attack's recipe (AttackFx.look), for its landing burst.
@@ -220,6 +226,8 @@ func _process(delta: float) -> void:
 			EpochFx.attack_hit(target)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec)
+		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
+			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
 		if visual_only:
 			queue_free()
 			return

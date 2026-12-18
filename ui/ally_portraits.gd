@@ -155,7 +155,7 @@ func _draw() -> void:
 		var bar := Rect2(r.position.x, r.end.y + 2.0, r.size.x, BAR_H)
 		draw_rect(bar, Color(0, 0, 0, 0.7))
 		var share: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0) if u.alive else 0.0
-		var hp_col := Color(0.35, 0.9, 0.45) if share > 0.35 else Color(1.0, 0.35, 0.3)
+		var hp_col := Color(0.35, 0.9, 0.45) if share > 0.35 else DarkRelay.BAD
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), hp_col)
 		# Its camera key, small, under the bar.
 		var key := Keybinds.short_label("camera_ally_%d" % (i + 1)) if Display.camera_option("ally_keys") else ""

@@ -87,11 +87,11 @@ func _ready() -> void:
 	col.custom_minimum_size.x = 500
 	col.add_theme_constant_override("separation", 12)
 	center.add_child(col)
-	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_DISPLAY)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
-	tip.add_theme_font_size_override("font_size", 14)
+	tip.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	# A slim bar in the Voyager select's colors, no percent text.
 	bar.show_percentage = false
 	bar.custom_minimum_size.y = 8
@@ -99,10 +99,12 @@ func _ready() -> void:
 	track.bg_color = VoyagerSelectLayout.SEAT
 	track.border_color = VoyagerSelectLayout.BORDER
 	track.set_border_width_all(1)
-	track.set_corner_radius_all(4)
+	track.set_corner_radius_all(DarkRelay.R_CHIP)
+	track.corner_detail = 1
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = VoyagerSelectLayout.TITLE
-	fill.set_corner_radius_all(4)
+	fill.set_corner_radius_all(DarkRelay.R_CHIP)
+	fill.corner_detail = 1
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, stage, bar, tip]:

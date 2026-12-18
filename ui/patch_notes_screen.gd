@@ -15,7 +15,7 @@ const MAX_WIDTH := 1100
 const NAV_WIDTH := 230
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July",
 	"August", "September", "October", "November", "December"]
-const COL_DIM := Color(0.7, 0.72, 0.78)
+const COL_DIM := DarkRelay.TEXT_2
 const COL_BETA := Color(1.0, 0.7, 0.42)
 
 ## The list's scroll box (tests scroll it).
@@ -47,7 +47,7 @@ func _ready() -> void:
 		_section("Main game", DarkRelay.UI_LINE)
 	_add_entries(main, "main")
 	if beta.is_empty() and main.is_empty():
-		_list.add_child(DarkRelay.label("No patch notes in this build.", 18, COL_DIM))
+		_list.add_child(DarkRelay.label("No patch notes in this build.", DarkRelay.FS_SUB, COL_DIM))
 	_back.grab_focus.call_deferred()
 
 
@@ -154,7 +154,7 @@ func _build() -> void:
 	_back = Button.new()
 	_back.text = "Back (Esc)"
 	_back.custom_minimum_size = Vector2(120, 34)
-	_back.add_theme_font_size_override("font_size", 16)
+	_back.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_back.pressed.connect(close)
 	header.add_child(_back)
 
@@ -231,7 +231,7 @@ func _add_entries(entries: Array, section: String) -> void:
 		jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		jump.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		jump.tooltip_text = jump.text
-		jump.add_theme_font_size_override("font_size", 14)
+		jump.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		jump.pressed.connect(_jump_to.bind(card))
 		_nav.add_child(jump)
 		if shown.size() == 1:
@@ -264,7 +264,7 @@ func _toggle_day(open: bool, card: Dictionary) -> void:
 				ordered.push_front("")
 			for heading in ordered:
 				if heading != "":
-					body.add_child(_bold(heading, 15, Color(0.92, 0.94, 1.0)))
+					body.add_child(_bold(heading, 15, DarkRelay.SIGNAL))
 				for note in headings[heading]:
 					var bullet := DarkRelay.label("•  " + note, 15, COL_DIM)
 					bullet.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

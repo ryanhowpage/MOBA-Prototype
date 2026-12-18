@@ -16,8 +16,8 @@ const HINTS := {"blue": "Play from the Blue base", "red": "Play from the Red bas
 
 var _title := DarkRelay.title_label("First Selection", 28, VoyagerSelectLayout.TITLE)
 var _who := RichTextLabel.new()
-var _prompt := DarkRelay.label("", 16, VoyagerSelectLayout.SOFT)
-var _clock := DarkRelay.title_label("", 22, VoyagerSelectLayout.GOLD)
+var _prompt := DarkRelay.label("", DarkRelay.FS_BODY, VoyagerSelectLayout.SOFT)
+var _clock := DarkRelay.title_label("", DarkRelay.FS_TITLE, VoyagerSelectLayout.GOLD)
 var _row := HBoxContainer.new()
 var _buttons := {}
 var _left := 0.0
@@ -42,7 +42,8 @@ func _ready() -> void:
 	sb.bg_color = VoyagerSelectLayout.BG
 	sb.border_color = VoyagerSelectLayout.BORDER
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(DarkRelay.R_PANEL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(26)
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 18

@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(col)
 	_title = Label.new()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 18)
+	_title.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	col.add_child(_title)
 	_row = HBoxContainer.new()
 	_row.add_theme_constant_override("separation", 8)
@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
 			b.focus_mode = Control.FOCUS_NONE
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.text = "%s\n%s" % [r.display_name, r.text_at(1)]
-			b.add_theme_font_size_override("font_size", 13)
+			b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 			b.add_theme_color_override("font_color", r.color)
 			# The relic's icon on the left, the same picture its slot shows after the pick.
 			b.icon = AbilityIcons.relic(r)

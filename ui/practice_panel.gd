@@ -205,9 +205,9 @@ func _build() -> void:
 		practice.meter.reset()
 		_update_meter()))
 	col.add_child(meter_head)
-	_dps = DarkRelay.label("", 22, DarkRelay.SIGNAL)
+	_dps = DarkRelay.label("", DarkRelay.FS_TITLE, DarkRelay.SIGNAL)
 	col.add_child(_dps)
-	_totals = DarkRelay.label("", 14, COL_DIM)
+	_totals = DarkRelay.label("", DarkRelay.FS_BODY, COL_DIM)
 	_totals.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_totals)
 	_rows = GridContainer.new()
@@ -226,14 +226,14 @@ func _fit_height(scroll: ScrollContainer) -> void:
 
 
 func _caption(text: String) -> Label:
-	return DarkRelay.label(text, 15, COL_DIM)
+	return DarkRelay.label(text, DarkRelay.FS_BODY, COL_DIM)
 
 
 func _small_button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	b.pressed.connect(cb)
 	return b
 
@@ -244,7 +244,7 @@ func _check(text: String, on: bool, cb: Callable, tip: String) -> CheckBox:
 	c.button_pressed = on
 	c.focus_mode = Control.FOCUS_NONE
 	c.tooltip_text = tip
-	c.add_theme_font_size_override("font_size", 15)
+	c.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	c.toggled.connect(cb)
 	return c
 
@@ -278,7 +278,7 @@ func _filter_pick() -> void:
 func _voyager_dropdown(with_random: bool) -> OptionButton:
 	var o := OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
-	o.add_theme_font_size_override("font_size", 16)
+	o.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	o.custom_minimum_size = Vector2(0, 34)
 	if with_random:
 		o.add_item(RANDOM)
@@ -332,7 +332,7 @@ func _update_meter() -> void:
 		_rows.remove_child(c)
 		c.queue_free()
 	for h in ["Source", "Damage", "Hits", "Heal", "Shield"]:
-		_rows.add_child(DarkRelay.label(h, 13, DarkRelay.UI_LINE))
+		_rows.add_child(DarkRelay.label(h, DarkRelay.FS_SMALL, DarkRelay.UI_LINE))
 	for pair in m.sorted_rows():
 		var r: Dictionary = pair[1]
 		var name_l := DarkRelay.label(pair[0], 13, DarkRelay.SIGNAL)

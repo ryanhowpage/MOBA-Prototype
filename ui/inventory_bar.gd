@@ -36,7 +36,7 @@ const SEPARATION := 4
 ## Size of the whole grid (three item columns plus the ward column, two rows).
 const GRID_SIZE := Vector2(SLOT_SIZE.x * 4 + SEPARATION * 3, SLOT_SIZE.y * 2 + SEPARATION)
 const COL_EMPTY := Color(1, 1, 1, 0.35)
-const COL_QUEST := Color(1.0, 0.85, 0.35)
+const COL_QUEST := DarkRelay.GOLD
 const COL_WARD := Color(0.55, 1.0, 0.6)
 const COL_RESTORE := Color(0.55, 1.0, 0.75)
 ## Slot index the relic slot reports; it never holds an item.
@@ -125,7 +125,7 @@ func _make_slot(slot: int) -> Dictionary:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	l.add_theme_constant_override("outline_size", 4)
 	b.add_child(l)
@@ -174,7 +174,7 @@ func _make_slot(slot: int) -> Dictionary:
 	cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var key := Label.new()
 	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key.add_theme_font_size_override("font_size", 13)
+	key.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	key.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	key.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	key.add_theme_constant_override("outline_size", 4)
@@ -186,8 +186,8 @@ func _make_slot(slot: int) -> Dictionary:
 	var sell := Button.new()
 	sell.focus_mode = Control.FOCUS_NONE
 	sell.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
-	sell.add_theme_font_size_override("font_size", 11)
-	var sell_style := DarkRelay.panel_style(Color(1.0, 0.85, 0.35, 0.9), 1, 4)
+	sell.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
+	var sell_style := DarkRelay.panel_style(Color(DarkRelay.GOLD, 0.9), 1, 4)
 	sell_style.bg_color = Color(0.08, 0.06, 0.02, 0.92)
 	sell_style.set_content_margin_all(1)
 	sell.add_theme_stylebox_override("normal", sell_style)
@@ -195,7 +195,7 @@ func _make_slot(slot: int) -> Dictionary:
 	sell_hover.bg_color = Color(0.3, 0.22, 0.05, 0.95)
 	sell.add_theme_stylebox_override("hover", sell_hover)
 	sell.add_theme_stylebox_override("pressed", sell_hover)
-	sell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35))
+	sell.add_theme_color_override("font_color", DarkRelay.GOLD)
 	sell.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.7))
 	b.add_child(sell)
 	sell.anchor_left = 0.0

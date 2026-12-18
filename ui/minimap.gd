@@ -16,8 +16,8 @@ extends Control
 const MARGIN := Vector2(4.0, 4.0)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GROUND := Color(0.06, 0.06, 0.12)
-const COL_LANE := Color("222C42")
+const COL_GROUND := DarkRelay.VOID
+const COL_LANE := DarkRelay.HULL
 const SWEEP_SECONDS := 4.0
 ## How long the ring marking a minimap move order stays (seconds).
 const MOVE_MARK_SECONDS := 0.6
@@ -280,7 +280,7 @@ func _draw() -> void:
 			draw_rect(r, Color(0, 0, 0), false, 1.0)
 			# Health shown as a thin bar under the tower.
 			var f: float = clampf(u.hp / maxf(u.max_hp, 1.0), 0.0, 1.0)
-			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), Color(0.9, 0.9, 0.9))
+			draw_rect(Rect2(p + Vector2(-6, 7), Vector2(12 * f, 2)), DarkRelay.SIGNAL)
 		elif u is SiegeWalker or u.has_meta("siege_walker"):
 			MinimapIcons.walker(self, p, col)
 		elif u is AlliedHauler:
