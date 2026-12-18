@@ -165,6 +165,8 @@ func show_event(kind: int, unit, pos: Vector3, amount: float, dmg_type := 0, cri
 	l.pixel_size = PIXEL_SIZE
 	l.render_priority = 9
 	l.outline_size = 12
+	# Design system: numbers you glance at are in the display face.
+	l.font = DarkRelay.display_font(true)
 	l.outline_modulate = Color(DarkRelay.VOID, 0.9)
 	add_child(l)
 	var side := 0.0
