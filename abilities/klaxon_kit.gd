@@ -49,6 +49,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 			ring.fx_style = FxCatalog.key_for(c, a)
 			ring.visual_only = true
 			ring.show_all = true
+			ring.wait_for_result = true
 			Game.world.add_child(ring)
 			ring.global_position = c.global_position
 			c.alert_ring = ring
@@ -143,8 +144,18 @@ static func tick_brace(c, delta: float) -> void:
 ## the warning ring goes away.
 static func cancel_alert(c) -> void:
 	c.alert_time = 0.0
-	if c.alert_ring != null and is_instance_valid(c.alert_ring):
-		c.alert_ring.queue_free()
+	_finish_ring(c, false)
+
+
+static func _finish_ring(c, landed: bool) -> void:
+	var ring := c.alert_ring as AreaEffect
+	if not is_instance_valid(ring):
+		return
+	Game.emit_fx("red_alert_result", c, ring.global_position, {"ring_id": ring.get_instance_id(), "landed": landed})
+	if landed:
+		ring.land()
+	else:
+		ring.cancel()
 	c.alert_ring = null
 
 
@@ -152,6 +163,7 @@ static func tick_alert(c, delta: float) -> void:
 	c.alert_time = maxf(0.0, c.alert_time - delta)
 	if c.alert_time > 0.0:
 		return
+	_finish_ring(c, true)
 	var a: AbilityData = c.abilities.R
 	var count := 0
 	for e in pulse_targets(c, a.radius):

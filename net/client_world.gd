@@ -1483,6 +1483,9 @@ func _on_effects(effects: Array) -> void:
 				a.delay = fx.delay
 				a.fx_style = fx.get("st", "")
 				a.visual_only = true
+				if fx.has("ring_id"):
+					a.wait_for_result = true
+					a.name = "RedAlert%d" % int(fx.ring_id)
 				var area_rim: int = int(fx.get("rim", 1 if fx.stun else 0))
 				if area_rim != 0:
 					a.ability = AbilityData.new()
@@ -1754,6 +1757,16 @@ func _on_effects(effects: Array) -> void:
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				if FrameLog.active:
 					FrameLog.note_event(ev)
+				if ev.e == "red_alert_result":
+					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
+					if ring != null:
+						if ev.landed:
+							ring.land()
+						else:
+							ring.cancel()
+					if player != null and ev.unit == player:
+						player.alert_time = 0.0
+					continue
 				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
 					continue # The player draws these from authoritative private snapshots.
 				if ev.get("e") == "calldown_walker_drop":

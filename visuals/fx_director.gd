@@ -32,7 +32,7 @@ const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -136,7 +136,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
-	if kind in FxCatalog.CALLDOWNS:
+	if kind == "red_alert_result" or kind in FxCatalog.CALLDOWNS:
 		ev.merge(info)
 		return ev
 	if kind == "bond":

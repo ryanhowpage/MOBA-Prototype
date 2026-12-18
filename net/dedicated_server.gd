@@ -286,7 +286,8 @@ signal disconnected
 ## 126: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects.
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 127: Stowaway/Torque/Klaxon state and effect events.
-const PROTOCOL_VERSION := 127
+## 128: Red Alert rings resolve on the authoritative result.
+const PROTOCOL_VERSION := 128
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -3515,7 +3516,7 @@ func _collect_effects() -> Array:
 		if ev.e == "bond":
 			e.bond_units = {"u": u, "s": ev.get("src"), "t": ev.get("tgt")}
 			e.bond_anchor = "t" if typeof(ev.get("tgt")) == TYPE_OBJECT else "u"
-		if ev.e in ["bond", "ruin_recapture"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
+		if ev.e in ["bond", "ruin_recapture", "red_alert_result"] or ev.e in FxCatalog.GLOBAL_CALLDOWNS:
 			e["all"] = true
 		elif ev.e == "passive" and ev.get("st") == "passive:epoch" and ev.get("pe") in ["clock", "strike"]:
 			var marked = ev.get("tgt")
@@ -3583,6 +3584,8 @@ func _zone_effect(n) -> Dictionary:
 			fx["fu"] = maxf(0.0, n.follow_time - n._time)
 			fx["fox"] = n.follow_offset.x
 			fx["foz"] = n.follow_offset.z
+		if n.wait_for_result:
+			fx["ring_id"] = n.get_instance_id()
 		if n.show_all:
 			fx["sa"] = true
 			fx["src"] = _id_of(n.caster)
