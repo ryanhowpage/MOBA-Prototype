@@ -56,6 +56,12 @@ Every Voyager has a thin mana bar under its health bar (Voyagers without mana ha
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on Voyager select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 
+### Reading pings and ability previews
+
+You can identify a team ping by its badge. Look Here uses an eye, Danger an exclamation mark, On My Way arrows, Enemy Missing a question mark, Need Help a plus sign and Objective a crosshair. Danger is orange, On My Way teal and Look Here cyan on the wheel, map and minimap.
+
+Hover an ability icon to see its range and shape in the ability's color. The dashed boundary shows reach. Chevrons show the direction of travel, and the preview follows the way your Voyager faces.
+
 ## Playtest notes (F3)
 
 During a match (or on the post-game screen), **F3** takes a screenshot and opens a small box in the lower middle of the screen. Type one line (up to 500 characters) and press **Enter** to send it; **Esc**, or F3 again on an empty box, cancels. The match keeps running and the mouse still plays; only the keyboard goes to the box, so typing never casts, buys or restarts anything. One note every 15 seconds. F3 can be remapped in Key bindings ("Playtest note").

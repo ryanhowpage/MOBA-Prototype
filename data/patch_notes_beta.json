@@ -56,6 +56,7 @@
 			"Truss's turret core and mine eyes glow less.",
 			"Systems: Sight now stops at the drawn edge of jungle blocks.",
 			"Systems: Sight checks around jungle block corners are cheaper again, so bots pick ward spots without slowing the match.",
+			"Recommended builds now support weights that control how often bots choose each path without changing the options players see.",
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",
