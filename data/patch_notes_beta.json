@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-18","title":"Bug fixes","notes":[
+			"Jungle blocks and cover blocks on every map are now drawn 0.4 m wider, matching where walking actually stops. Before, Voyagers and minions stopped short of a block's face, and gaps between blocks looked wider than they were. Walking, pathing and vision are unchanged."
+		]},
 		{"date":"2026-12-17","title":"New Voyagers: Stowaway, Torque and Klaxon, plus bug fixes","notes":[
 			"New Voyager: Stowaway, The Hidden Passenger (Assassin, Corsa), who hides inside the minion wave and bursts out onto her targets.",
 			"Stowaway's passive, Free Ride, heals her for 2% of her max health each second while she rides inside a minion, and her first attack or Gut Hook within 3 s of leaving one crits for +60% damage.",

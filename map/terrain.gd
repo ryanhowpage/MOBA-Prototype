@@ -971,9 +971,14 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 
 
 ## The jungle blocks: each polygon extruded into a solid plated mass.
+## Walking keeps Game.walls.half (half a wall's thickness) plus the unit's
+## radius from every block edge (map/lane_walls.gd), so each mass is drawn
+## grown by that much, rounded at the corners like the walking shape: a
+## Voyager's body then stops right at the face it sees, not 0.4 m short.
 static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array]) -> void:
 	if blocks.is_empty():
 		return
+	blocks = drawn_blocks(blocks, Game.walls.half if Game.walls != null else 0.0)
 	var h := layout.block_height
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
@@ -994,6 +999,20 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	mi.mesh = st.commit()
 	mi.material_override = m
 	root.add_child(mi)
+
+
+## `blocks` as drawn: each grown by `pad` with round corners (the outline
+## walking stops at for a unit of zero radius), clockwise like the input.
+static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array[PackedVector2Array]:
+	if pad <= 0.0:
+		return blocks
+	var out: Array[PackedVector2Array] = []
+	for poly in blocks:
+		for grown in Geometry2D.offset_polygon(poly, pad, Geometry2D.JOIN_ROUND):
+			if not Geometry2D.is_polygon_clockwise(grown):
+				grown.reverse()
+			out.append(grown)
+	return out
 
 
 ## Adds `poly` to `st` as a prism of height `h`: a flat top (vertex color
