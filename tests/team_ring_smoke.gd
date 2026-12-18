@@ -93,6 +93,14 @@ func _copies() -> void:
 	var d := Decoy.spawn(me, me.team, 5.0, Vector3(1.4, 0, 0), false)
 	await _frames(2)
 	_check(d != null and _ring(d) != null and _ring(d).visible, "Mirage's decoy wears the team ring")
+	var puppet := Decoy.new()
+	puppet.setup_puppet(me.team, me.data, 500.0)
+	Game.world.add_child(puppet)
+	await _frames(2)
+	var real_size: float = _ring(me).get_aabb().size.x if _ring(me) is MeshInstance3D else -1.0
+	var copy_size: float = _ring(puppet).get_aabb().size.x if _ring(puppet) is MeshInstance3D else -2.0
+	_check(is_equal_approx(real_size, copy_size), "an online decoy's ring is the same size as the Voyager's (%.2f vs %.2f)" % [copy_size, real_size])
+	puppet.queue_free()
 	var img := Afterimage.spawn(me, 2.0)
 	await _frames(2)
 	_check(img != null and _ring(img) != null, "an afterimage wears the team ring")
