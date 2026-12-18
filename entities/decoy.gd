@@ -264,6 +264,8 @@ func _build_visual() -> void:
 		model = ChampionModel.create(data, team_color)
 	if model != null:
 		add_child(model)
+		# Same lit team ring as the real Voyager, so the ring never gives a copy away.
+		add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 		# A faint shimmer only its own team can make out: allies see it is a
 		# copy, enemies see the Voyager.
 		if Game.player != null and is_instance_valid(Game.player) and Game.player.team == team:

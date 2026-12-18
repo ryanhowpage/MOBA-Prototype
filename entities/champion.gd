@@ -1081,7 +1081,9 @@ func _process(delta: float) -> void:
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
 	if _team_ring != null and alive:
-		_team_ring.visible = model.visible and not hidden_in_peak_drop()
+		# Airborne (long jumps, Drop, carried passengers): the ring would sit
+		# on the ground where the Voyager left, so it hides until landing.
+		_team_ring.visible = model.visible and not hidden_in_peak_drop() and jump_time <= 0.0
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()

@@ -324,7 +324,7 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 ## Keeps -1, 0 and 1 in place and pulls points toward the ends, so the
 ## rounded edges get most of the segments.
 static func _bunch(t: float) -> float:
-	return signf(t) * (1.0 - pow(1.0 - absf(t), 1.8))
+	return signf(t) * (1.0 - pow(1.0 - minf(absf(t), 1.0), 1.8))
 
 
 # --- Team ring -----------------------------------------------------------
