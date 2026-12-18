@@ -58,7 +58,7 @@ void fragment() {
 		float dd = abs(fract(UV.y * 4.0 + 0.125) - 0.5) * 1.5707963 * size.x;
 		chev = (1.0 - smoothstep(0.03, 0.06, abs(d - (0.2 + dd * 0.9)))) * step(dd, 0.32) * 0.9;
 	} else if (kind != 1) {
-		float v = fract((along - abs(across) * 0.7) / 1.1 - TIME * 0.7);
+		float v = fract((along + abs(across) * 0.7) / 1.1 - TIME * 0.7);
 		chev = smoothstep(0.78, 0.86, v) * (1.0 - smoothstep(0.92, 1.0, v)) * 0.22 * smoothstep(0.18, 0.4, d);
 	}
 	vec3 c = col.rgb;
