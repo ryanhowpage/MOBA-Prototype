@@ -127,15 +127,10 @@ func _ready() -> void:
 	floor_mi.global_position = center + Vector3(0, 0.005, 0)
 	_edge_wall(h)
 	# Inner ring the creature hovers over.
-	var ring := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = h * 0.55
-	tor.outer_radius = h * 0.55 + 0.15
-	ring.mesh = tor
-	ring.scale.y = 0.2
-	ring.material_override = DarkRelay.glow_mat(DarkRelay.NEBULA, 1.8)
-	add_child(ring)
-	ring.global_position = center + Vector3(0, 0.03, 0)
+	var ring_root := Node3D.new()
+	add_child(ring_root)
+	ring_root.global_position = center
+	NpcCue.marker(ring_root, h * 0.55 + 0.15, Color(DarkRelay.NEBULA.lightened(0.15), 0.8), 10)
 	var light := OmniLight3D.new()
 	light.light_color = DarkRelay.NEBULA
 	light.omni_range = h * 2.2

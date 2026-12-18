@@ -31,6 +31,8 @@ const SCOUT := Color("FFA040")
 const SCOUT_ARC := Color("7FE3FF")
 ## The Relay Prime model ids this file has its own looks for.
 const PRIME_IDS := ["sentinel", "raider", "scrap_scout"]
+## The classic jungle camps, which get basic attack cues too (attack()).
+const CAMP_IDS := ["minor_a", "minor_b", "minor_c", "major"]
 
 
 # ------------------------------------------------------------------ idle
@@ -162,11 +164,37 @@ static func hit_prime(parent: Node, pos: Vector3, id: String, size := 0.5) -> vo
 ## shock sparks), a Raider's cleaver arc (a sweep of steel sparks), a Scrap
 ## scout's peck (a small blue zap).
 static func attack(parent: Node, pos: Vector3, id: String, fwd: Vector3, size := 0.5) -> void:
-	if not id in PRIME_IDS:
+	if not id in PRIME_IDS and not id in CAMP_IDS:
 		return
 	var root := Node3D.new()
 	var side := Vector3(fwd.z, 0.0, -fwd.x)
+	var nc := DarkRelay.NEBULA
 	match id:
+		"minor_a":
+			# Shardback: a pincer snap, crystal chips flicking forward.
+			_emit(root, {"pos": Vector3(0, 0.5, 0), "col": nc.lightened(0.45), "amount": 1, "life": 0.12, "speed": 0.0,
+				"size": 0.9, "grow_out": true, "once": true})
+			_emit(root, {"pos": Vector3(0, 0.5, 0), "col": nc.lightened(0.3), "amount": 8, "life": 0.3, "sphere": 0.1,
+				"dir": fwd, "spread": 40.0, "speed": 4.0, "size": 0.12, "tex": "shard", "gravity": Vector3(0, -9, 0), "once": true})
+		"minor_b":
+			# Drift jelly: a stinging pulse of spores pushed forward.
+			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": nc.lightened(0.35), "amount": 14, "life": 0.5, "sphere": 0.15,
+				"dir": fwd, "spread": 30.0, "speed": 3.0, "size": 0.09, "damping": 4.0, "once": true})
+			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": Color(nc.lightened(0.2), 0.8), "amount": 10, "life": 0.3,
+				"ring": [0.15, 0.2], "ring_axis": fwd, "radial": 6.0, "speed": 0.0, "size": 0.08, "once": true})
+		"minor_c":
+			# Scrap hound: a bite, white sparks off its jaw.
+			_emit(root, {"pos": Vector3(0, 0.7, 0), "col": DarkRelay.SIGNAL, "amount": 10, "life": 0.22, "sphere": 0.08,
+				"dir": fwd, "spread": 60.0, "speed": 4.5, "size": 0.05, "tex": "spark", "gravity": Vector3(0, -6, 0), "once": true})
+			_emit(root, {"pos": Vector3(0, 0.7, 0), "col": nc.lightened(0.45), "amount": 1, "life": 0.1, "speed": 0.0,
+				"size": 0.7, "grow_out": true, "once": true})
+		"major":
+			# Hollow warden: a horn slam, dust thrown out along the ground
+			# and crystal chips kicked up.
+			_emit(root, {"pos": Vector3(0, 0.1, 0), "col": Color(NpcLook.wild("major")[0], 0.7), "amount": 12, "life": 0.8,
+				"ring": [0.2, 0.4], "radial": 5.0, "speed": 0.4, "size": 0.45, "tex": "smoke", "add": false, "grow": 1.8, "once": true})
+			_emit(root, {"pos": Vector3(0, 0.6, 0), "col": nc.lightened(0.3), "amount": 12, "life": 0.6, "sphere": 0.2,
+				"dir": Vector3.UP, "spread": 50.0, "speed": 4.0, "size": 0.14, "tex": "shard", "gravity": Vector3(0, -10, 0), "once": true})
 		"sentinel":
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": SENTINEL_CORE, "amount": 1, "life": 0.18, "speed": 0.0,
 				"size": 1.8, "grow_out": true, "once": true})
@@ -233,20 +261,8 @@ static func sentinel_pulse(parent: Node, pos: Vector3, r := 3.0, delay := 0.35) 
 	var root := Node3D.new()
 	parent.add_child(root)
 	root.global_position = Vector3(pos.x, 0.0, pos.z)
-	# The telegraph: a thin ring at the edge and motes drawn inward.
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = r - 0.08
-	torus.outer_radius = r
-	ring.mesh = torus
-	ring.scale = Vector3(1.0, 0.05, 1.0)
-	ring.position.y = 0.05
-	var rm := Unit.make_ground_mat(Color(SENTINEL, 0.75))
-	ring.material_override = rm
-	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(ring)
-	_emit(root, {"pos": Vector3(0, 0.1, 0), "col": SENTINEL, "amount": 36, "life": maxf(0.2, delay),
-		"ring": [r - 0.1, r], "radial": -r / maxf(0.2, delay) * 1.5, "speed": 0.0, "size": 0.1, "once": true})
+	# The telegraph: a fill that sweeps out to a toothed rim, motes drawn in.
+	NpcCue.warning_disc(root, pos, r, SENTINEL, maxf(0.2, delay))
 	# The shockwave: a fat ring that grows from the Sentinel to `r` and fades.
 	var wave := MeshInstance3D.new()
 	var wt := TorusMesh.new()
@@ -263,7 +279,6 @@ static func sentinel_pulse(parent: Node, pos: Vector3, r := 3.0, delay := 0.35) 
 	var tw := root.create_tween()
 	tw.tween_interval(delay)
 	tw.tween_callback(func() -> void:
-		ring.visible = false
 		wave.visible = true
 		_emit(root, {"pos": Vector3(0, 0.1, 0), "col": SENTINEL, "amount": 48, "life": 0.45, "ring": [0.2, 0.3],
 			"radial": r * 9.0, "speed": 0.0, "size": 0.14, "once": true})
@@ -350,10 +365,10 @@ static func death(parent: Node, pos: Vector3, id: String, c: Color, size := 0.5)
 		"radial": 12.0, "speed": 0.0, "size": 0.12, "once": true})
 	match id:
 		"melee", "caster", "cannon":
-			# Hull shards and team sparks.
-			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": c.darkened(0.2), "amount": 14, "life": 0.9,
+			# Painted hull shards (NpcLook.MINION) and team sparks.
+			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": NpcLook.MINION[0], "amount": 14, "life": 0.9,
 				"sphere": 0.3, "speed": 4.5, "spread": 70.0, "dir": Vector3.UP, "size": 0.22, "tex": "shard",
-				"gravity": Vector3(0, -12, 0), "once": true})
+				"gravity": Vector3(0, -12, 0), "add": false, "once": true})
 			_emit(root, {"pos": Vector3(0, 1.0, 0), "col": c, "amount": 18, "life": 0.6, "sphere": 0.2, "speed": 5.0,
 				"spread": 180.0, "size": 0.07, "tex": "spark", "gravity": Vector3(0, -6, 0), "once": true})
 			if id == "cannon":
@@ -368,10 +383,10 @@ static func death(parent: Node, pos: Vector3, id: String, c: Color, size := 0.5)
 			_emit(root, {"pos": Vector3(0, 1.3, 0), "col": c.lightened(0.3), "amount": 40, "life": 2.0, "sphere": 0.4,
 				"speed": 1.2, "spread": 180.0, "size": 0.1, "gravity": Vector3(0, -0.3, 0), "damping": 1.0, "once": true})
 		"minor_c":
-			# Scrap bolts and a short electrical fizz.
-			_emit(root, {"pos": Vector3(0, 0.8, 0), "col": c.darkened(0.1), "amount": 14, "life": 0.9,
+			# Scrap bolts in its paint and a short electrical fizz.
+			_emit(root, {"pos": Vector3(0, 0.8, 0), "col": NpcLook.wild("minor_c")[0], "amount": 14, "life": 0.9,
 				"sphere": 0.3, "speed": 3.5, "spread": 70.0, "dir": Vector3.UP, "size": 0.18, "tex": "shard",
-				"gravity": Vector3(0, -12, 0), "once": true})
+				"gravity": Vector3(0, -12, 0), "add": false, "once": true})
 			_emit(root, {"pos": Vector3(0, 0.9, 0), "col": DarkRelay.SIGNAL, "amount": 20, "life": 0.4, "sphere": 0.4,
 				"speed": 3.0, "spread": 180.0, "size": 0.05, "tex": "spark", "gravity": Vector3(0, -8, 0), "once": true})
 		"major", "relay_beast":
@@ -406,14 +421,18 @@ static func death(parent: Node, pos: Vector3, id: String, c: Color, size := 0.5)
 			_emit(root, {"pos": Vector3(0, 0.7, 0), "col": SCOUT, "amount": 10, "life": 0.9, "sphere": 0.2,
 				"speed": 3.5, "spread": 70.0, "dir": Vector3.UP, "size": 0.14, "tex": "shard", "gravity": Vector3(0, -12, 0), "once": true})
 		"salvage", "salvage_last":
-			_emit(root, {"pos": Vector3(0, 1.6, 0), "col": c.darkened(0.1), "amount": 20, "life": 1.2,
+			_emit(root, {"pos": Vector3(0, 1.6, 0), "col": NpcLook.SALVAGE[0], "amount": 20, "life": 1.2,
 				"sphere": 0.6, "speed": 4.0, "spread": 80.0, "dir": Vector3.UP, "size": 0.26, "tex": "shard",
-				"gravity": Vector3(0, -10, 0), "once": true})
+				"gravity": Vector3(0, -10, 0), "add": false, "once": true})
 			if id == "salvage_last":
 				# The payout: a fountain of gold glints.
 				_emit(root, {"pos": Vector3(0, 1.2, 0), "col": NpcModels.LOOT, "amount": 50, "life": 1.4, "sphere": 0.3,
 					"speed": 5.5, "spread": 35.0, "dir": Vector3.UP, "size": 0.1, "tex": "spark", "gravity": Vector3(0, -9, 0), "once": true})
 		"tower":
+			# Ceramic chunks (NpcLook.STRUCTURE), then smoke and embers.
+			_emit(root, {"pos": Vector3(0, 2.0, 0), "col": NpcLook.STRUCTURE[0], "amount": 16, "life": 1.3, "sphere": 0.8,
+				"speed": 5.0, "spread": 70.0, "dir": Vector3.UP, "size": 0.3, "tex": "shard", "add": false,
+				"gravity": Vector3(0, -12, 0), "once": true})
 			_emit(root, {"pos": Vector3(0, 1.5, 0), "col": Color(DarkRelay.HULL, 0.85), "amount": 20, "life": 2.5,
 				"sphere": 1.0, "speed": 1.5, "spread": 180.0, "size": 1.2, "tex": "smoke", "add": false, "grow": 2.0, "once": true})
 			_emit(root, {"pos": Vector3(0, 2.0, 0), "col": Color("FF7A3D"), "amount": 30, "life": 1.2, "sphere": 0.8,

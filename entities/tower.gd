@@ -69,10 +69,8 @@ func clear_overload() -> void:
 func _refresh_range_ring() -> void:
 	if not is_instance_valid(_range_ring):
 		return
-	var ring := _range_ring.mesh as TorusMesh
-	ring.inner_radius = attack_range + radius - 0.06
-	ring.outer_radius = attack_range + radius + 0.06
-	_range_ring.material_override = make_ground_mat(Color(1.0, 0.72, 0.25, 0.8) if overload_time > 0.0 else Color(team_color, 0.28))
+	_range_ring.mesh = NpcCue._disc(attack_range + radius, 0.12)
+	NpcCue.set_marker_color(_range_ring, Color(1.0, 0.72, 0.25, 0.9) if overload_time > 0.0 else Color(team_color, 0.6))
 
 
 ## Turns this into a recaptured tower at `strength` (share of a fresh
@@ -153,20 +151,10 @@ func _build_visual() -> void:
 	orb.material_override = DarkRelay.glow_mat(team_color, 3.0)
 	add_child(orb)
 
-	# Faint ring on the ground showing the tower's reach.
-	_range_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	var reach := attack_range + radius
-	ring.inner_radius = reach - 0.06
-	ring.outer_radius = reach + 0.06
-	# A smooth circle: twice the default sides (the ring is flattened, so
-	# its cross-section needs few).
-	ring.rings = 128
-	ring.ring_segments = 6
-	_range_ring.mesh = ring
-	_range_ring.position.y = 0.03
-	_range_ring.scale.y = 0.05
-	_range_ring.material_override = make_ground_mat(Color(team_color, 0.28))
+	# The tower's reach: a dashed edge with inward chevrons (NpcCue), no
+	# motes since it shows all match.
+	_range_ring = NpcCue.marker(self, attack_range + radius, Color(team_color, 0.6), 0, 0.03, 0.05)
+	remove_child(_range_ring)
 	_range_ring.visible = show_range_ring
 	add_child(_range_ring)
 	# Lit Hull: painted body with an ink edge; the team reads from the orb
