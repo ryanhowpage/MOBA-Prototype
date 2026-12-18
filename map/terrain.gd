@@ -1001,6 +1001,11 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	root.add_child(mi)
 
 
+## Clipper rounds corners to a fixed 0.25-unit tolerance, too coarse in
+## meters, so drawn_blocks offsets in 5 cm units and scales back.
+const DRAWN_BLOCK_SCALE := 20.0
+
+
 ## `blocks` as drawn: each grown by `pad` with round corners (the outline
 ## walking stops at for a unit of zero radius), clockwise like the input.
 static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array[PackedVector2Array]:
@@ -1008,7 +1013,9 @@ static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array
 		return blocks
 	var out: Array[PackedVector2Array] = []
 	for poly in blocks:
-		for grown in Geometry2D.offset_polygon(poly, pad, Geometry2D.JOIN_ROUND):
+		var big := Transform2D.IDENTITY.scaled(Vector2.ONE * DRAWN_BLOCK_SCALE) * poly
+		for grown in Geometry2D.offset_polygon(big, pad * DRAWN_BLOCK_SCALE, Geometry2D.JOIN_ROUND):
+			grown = Transform2D.IDENTITY.scaled(Vector2.ONE / DRAWN_BLOCK_SCALE) * grown
 			if not Geometry2D.is_polygon_clockwise(grown):
 				grown.reverse()
 			out.append(grown)
@@ -1149,7 +1156,7 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 			for i in poly.size():
 				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]))
 				nearest = minf(nearest, d)
-				if d < 0.9:
+				if d < layout.wall_thickness * 0.5 + 0.9:
 					on_wall = true
 					break
 			if on_wall:
