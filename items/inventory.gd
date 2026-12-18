@@ -47,6 +47,7 @@ var pool_paid: Array = []
 var restores: Array = []
 
 var _quest_hit_cooldown := 0.0
+var passives_d := ItemPassivesD.new()
 var _last_stand_cooldown := 0.0
 ## Seconds until "energy_burst" (Zerus Blade) and "frost_slow" (Sword of Snow)
 ## can fire again.
@@ -671,6 +672,7 @@ func on_damaged(source = null, taken := 0.0) -> void:
 		if source.is_champion or source.is_pet:
 			_start_shroud_heal()
 	_check_grounding()
+	passives_d.on_damaged(self, taken)
 	if _last_stand_cooldown > 0.0:
 		return
 	var it := find_effect("last_stand")
@@ -764,6 +766,7 @@ func typed_shield(kind: int) -> float:
 
 ## The champion died: item shields and damage cuts from this life end.
 func on_death() -> void:
+	passives_d.wind_until = 0.0
 	_stop_shroud_heal()
 	_grounding_shield = 0.0
 	_dash_guard_until.clear()
@@ -1207,6 +1210,7 @@ func _double_tap(it: ItemData, target, key := "") -> void:
 
 ## The champion cast an ability (Champion._fire).
 func on_cast(_a: AbilityData) -> void:
+	passives_d.on_cast(self, _a)
 	var it := find_effect("primer")
 	if it != null:
 		_primed_until = _now() + it.param("window", 6.0)

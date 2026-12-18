@@ -29,6 +29,13 @@ extends Resource
 ##                  as kinetic damage and is wounded (heal_reduction for
 ##                  duration). Stunning an enemy Voyager wounds them
 ##                  stun_heal_reduction for stun_duration.
+##   wind_back:     ultimate casts shorten new basic cooldowns for a time.
+##   spare_cells:   ultimate casts restore health over time.
+##   drink_deep:    drain and lifesteal heal more against low-health enemies.
+##   swarm_reserve: excess lifesteal builds a capped shield.
+##   backscatter:   spell drain restores mana based on actual healing.
+##   overdraw:      spell drain heals more at low health.
+##   cell_reserve:  low health grants a shield based on max mana.
 ##   last_stand:    dropping below a health share grants a shield.
 ##                  Params: hp_threshold (0-1), shield, shield_per_level,
 ##                  duration, cooldown.
@@ -332,7 +339,7 @@ var ability_power_pct: float:
 		return param("ability_power_pct", 0.0)
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger", "recharge_loop", "hot_barrel", "thermal_bite", "target_overlay", "riot_control", "reverse_polarity", "scatter_field") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger", "recharge_loop", "hot_barrel", "thermal_bite", "target_overlay", "riot_control", "reverse_polarity", "scatter_field", "wind_back", "spare_cells", "drink_deep", "swarm_reserve", "backscatter", "overdraw", "cell_reserve") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
