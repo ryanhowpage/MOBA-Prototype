@@ -475,7 +475,7 @@ func _make_tile(it: ItemData) -> Button:
 	lit.bg_color = DarkRelay.BUTTON_FILL
 	lit.border_color = Color(DarkRelay.UI_LINE, 0.6)
 	var picked := lit.duplicate()
-	picked.bg_color = DarkRelay.BUTTON_FILL
+	picked.bg_color = DarkRelay.BUTTON_HOVER
 	b.add_theme_stylebox_override("normal", well)
 	b.add_theme_stylebox_override("hover", lit)
 	b.add_theme_stylebox_override("pressed", picked)

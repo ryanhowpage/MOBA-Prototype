@@ -41,7 +41,7 @@ const NOTES := {
 }
 const GOLD := DarkRelay.WARN
 const BLUE := Color("3FB8F5")
-const RED := DarkRelay.BAD
+const RED := Color("F05A5A")  # red team, not a status color
 const PING_SECONDS := 0.9
 
 var role: int = Role.CAPTAIN

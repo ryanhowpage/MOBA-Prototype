@@ -26,7 +26,7 @@ extends Control
 const CANVAS := Vector2(1920, 1080)
 const BG := DarkRelay.VOID
 const PANEL := DarkRelay.INSET
-const PANEL_DARK := DarkRelay.INSET
+const PANEL_DARK := Color(0.055, 0.078, 0.141)  # one step below INSET
 const LINE := DarkRelay.BUTTON_HOVER
 const TXT := DarkRelay.TRUE_TEXT
 const MUT := Color(0.604, 0.651, 0.737)

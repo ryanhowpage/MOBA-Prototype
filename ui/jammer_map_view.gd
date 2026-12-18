@@ -20,7 +20,7 @@ const LANE := Color("8D8470")
 const CAMP := Color("C9A23A")
 const SHADE := Color(DarkRelay.VOID, 0.72)
 const GOLD := DarkRelay.WARN
-const RING_COLORS := [Color("3FB8F5"), DarkRelay.BAD]
+const RING_COLORS := [Color("3FB8F5"), Color("F05A5A")]  # team rings, not status colors
 
 ## Blue-side spot positions (x, z); red's are turned half a turn.
 var spots := PackedVector2Array()

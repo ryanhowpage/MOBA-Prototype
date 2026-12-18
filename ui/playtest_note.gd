@@ -49,7 +49,9 @@ func _ready() -> void:
 	line.focus_previous = NodePath(".")
 	line.text_submitted.connect(func(_t: String) -> void: _submit())
 	col.add_child(line)
-	col.add_child(DarkRelay.label("Sent with your name, Voyager, map, match time and a screenshot. The match keeps running.", DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
+	var sent := DarkRelay.label("Sent with your name, Voyager, map, match time and a screenshot. The match keeps running.", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	sent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(sent)
 
 
 func is_open() -> bool:
