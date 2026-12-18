@@ -72,6 +72,14 @@ func _ready() -> void:
 		_look = "epoch"
 		_visual = EpochFx.attack_bolt(self)
 		return
+	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
+	if Game.presentation and ramp_stage < 0 and strafe_gun == "" and source != null and is_instance_valid(source) \
+			and source.get("is_champion") == true and not StrafeKit.owns(source):
+		_visual = AttackFx.build_bolt(self, source, source.team)
+		if _visual != null:
+			_look = "voyager"
+			_rec = AttackFx.look(source)
+			return
 	var mi := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	# A ramping tower bolt swells and heats toward white with each stage.
@@ -92,7 +100,10 @@ func _ready() -> void:
 			"life": 0.25, "speed": 0.3, "size": sphere.radius * 1.2})
 
 
-## "caster" or "cannon" for a minion's shot, else "".
+## A Voyager attack's recipe (AttackFx.look), for its landing burst.
+var _rec := {}
+## "caster" or "cannon" for a minion's shot, "voyager" for a Voyager's own
+## attack look, else "".
 var _look := ""
 ## The drawn shot of a minion (lifted on an arc for the cannon's shell).
 var _visual: Node3D = null
@@ -206,6 +217,8 @@ func _process(delta: float) -> void:
 			_splash_fx()
 		if _look == "epoch":
 			EpochFx.attack_hit(target)
+		elif _look == "voyager":
+			AttackFx.hit(target, _rec)
 		if visual_only:
 			queue_free()
 			return
@@ -228,7 +241,10 @@ func _process(delta: float) -> void:
 			_splash(src)
 		queue_free()
 	else:
-		if _visual != null:
+		if _look == "voyager":
+			if Vector2(to.x, to.z).length_squared() > 0.0001:
+				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
+		elif _visual != null:
 			_pose_minion_shot(to, d)
 		var before := global_position
 		global_position += to / d * step

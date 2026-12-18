@@ -2,6 +2,14 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-18","title":"New look for every Voyager, plus bug fixes","notes":[
+			"Ability zones now have one crisp rim line with a dark edge on both sides, so stun, slow and damage zones read on any floor. The glowing patterns inside zones are unchanged.",
+			"Effects no longer bloom into blobs of light: particles, flashes and columns of light are smaller and dimmer, and shields show as a crisp outline that doesn't hide the Voyager inside.",
+			"Ability and Voyager colors now stay clearly away from the blue, red and green team colors, so an enemy's ability never looks like an ally's. About 60 Voyagers have new spell and card colors, and some have a new card pattern.",
+			"Every ability now looks different from every other: dashes lead with their own shape and leave a ground trail, and 50 abilities got a new shape, ground pattern, cast flash or accent color.",
+			"No ability marker is a bare circle anymore: expanding rings throw sparks outward, collapsing rings pull motes in, and lasting markers have orbiting motes and inward-pointing chevrons.",
+			"Every Voyager's basic attack now has its own look in its spell colors: ranged attacks fly as a small shaped bolt with a trail, melee attacks draw a quick swing arc, and every hit lands with a small spark burst.",
+			"Truss's turret core and mine eyes glow less.",
+			"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.",
 			"Maps have a new look on Relay Prime, The Delta and The Spire: warm light lane plating, a neutral gray deck and dark jungle blocks, so lanes, Voyagers and team markers stand out from the ground.",
 			"New lighting on every map: a warm key light with a soft cool fill, AgX color grading and ambient occlusion (soft contact shadows where units, walls and props meet the deck).",
 			"New setting: Settings > Video > Ambient Occlusion. Turn it off for more frames on slower graphics cards.",

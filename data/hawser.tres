@@ -166,7 +166,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.113725, 0.372549, 0.478431, 1)
+color_tint = Color(0.114, 0.460, 0.478, 1)
 display_name = "Hawser"
 title = "The Mooring Rigger"
 champion_class = "Fighter"

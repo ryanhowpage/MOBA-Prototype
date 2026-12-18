@@ -156,7 +156,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.47843, 0.29020, 0.07059, 1)
+color_tint = Color(0.478, 0.396, 0.071, 1)
 display_name = "Torque"
 title = "The Drill Rig"
 champion_class = "Fighter"
