@@ -116,6 +116,11 @@ func disk_clear(q: Vector2, radius: float) -> bool:
 	return radius <= GRID_REACH and block_at(q) < 0 and _first_inside(q, half + radius, radius) == segments.size()
 
 
+## Standalone wall segments, before the polygon edges used by walking.
+func free_wall_segments() -> PackedVector4Array:
+	return segments.slice(0, _free_walls)
+
+
 func is_empty() -> bool:
 	return segments.is_empty()
 
