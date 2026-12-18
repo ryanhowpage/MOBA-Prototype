@@ -51,6 +51,7 @@ var _awake := 0.0           ## 0 resting, 1 fighting.
 var _calm := 0.0            ## Seconds since it last looked busy.
 var _last_hp := -1.0
 var _mend_cd := 0.0
+var _gait := 0.0            ## Walk cycle phase (radians), runs with speed.
 
 ## Seconds the entrance takes.
 const ENTER_TIME := 0.9
@@ -150,6 +151,7 @@ func _process(delta: float) -> void:
 		speed = Game.flat_dist(pos, _last_pos) / delta
 	_last_pos = pos
 	_walk = move_toward(_walk, clampf(speed / 2.5, 0.0, 1.0), delta * 5.0)
+	_gait += delta * (1.2 + 8.0 * _walk)
 	if u.is_winding_up() and u.alive:
 		if _wind <= 0.0 and model_id in NpcFx.CAMP_IDS:
 			_glint(u)
@@ -209,8 +211,10 @@ func _strike_curve() -> float:
 func _pose(c: float, k: float, w: float) -> void:
 	var body = _parts.get("body")
 	var head = _parts.get("head")
-	var step := absf(sin(_t * 8.0)) * 0.03 * w
-	var sway := sin(_t * 8.0) * 0.05 * w
+	# The legs carry the walk now, so the body only dips a little per step.
+	var step := absf(sin(_gait * 2.0)) * 0.015 * w
+	var sway := sin(_gait) * 0.04 * w
+	_limbs(c, k, w)
 	match model_id:
 		"minor_a":
 			# Shardback: rears its front and pincers up, then snaps down and
@@ -245,6 +249,96 @@ func _pose(c: float, k: float, w: float) -> void:
 			_rig.bob_offset = Vector3(0, 0.06 * k + step, -0.2 * k + 0.45 * c)
 			if body != null:
 				body.rotation = Vector3(-0.25 * k + 0.35 * c, 0.0, sway)
+
+
+## How wide a biter's jaw (or pincer) is open: wide through the wind-up,
+## still open as the lunge starts, then it snaps shut just before contact.
+func _bite(k: float) -> float:
+	var snap := 0.0
+	if _strike > 0.0:
+		snap = 1.0 - smoothstep(0.08, 0.24, 1.0 - _strike)
+	return maxf(k, snap)
+
+
+## The classic camps' limbs, jaws and pincers (parts from NpcModels): a
+## gait while they move (legs swing in their real pattern, knees lift on
+## the forward swing), a small weight shift at rest, and each one's own
+## wind-up and strike. Parts a model doesn't have are skipped.
+func _limbs(c: float, k: float, w: float) -> void:
+	var b := _bite(k)
+	var idle := 1.0 - w
+	match model_id:
+		"minor_a":
+			# Shardback: alternating tripods scuttle; pincers open on the
+			# wind-up and clack shut on the hit; legs brace wide to strike.
+			for i in 3:
+				for side in ["l", "r"]:
+					var sg := 1.0 if side == "r" else -1.0
+					var ph := _gait * 1.6 + (0.0 if (i % 2 == 0) == (side == "r") else PI)
+					var leg = _parts.get("leg_%s%d" % [side, i])
+					if leg != null:
+						leg.rotation.y = sin(ph) * 0.45 * w + sin(_t * 1.3 + i) * 0.04 * idle
+						leg.rotation.z = sg * (maxf(0.0, cos(ph)) * 0.35 * w + 0.15 * k - 0.1 * c)
+					var knee = _parts.get("knee_%s%d" % [side, i])
+					if knee != null:
+						knee.rotation.z = sg * (maxf(0.0, cos(ph)) * 0.3 * w - 0.2 * k)
+			for side in ["l", "r"]:
+				var sg := 1.0 if side == "r" else -1.0
+				var pincer = _parts.get("pincer_" + side)
+				if pincer != null:
+					pincer.rotation = Vector3(-0.5 * k + 0.4 * c, sg * (0.35 * k - 0.2 * c) + sin(_t * 2.0 + sg) * 0.05 * idle, 0.0)
+				var finger = _parts.get("finger_" + side)
+				if finger != null:
+					finger.rotation.y = sg * 0.7 * b
+		"minor_b":
+			# Drift jelly: tendrils drift, trail behind as it moves, curl up
+			# under the bell on the wind-up and lash out wide on the pulse.
+			var n := 0
+			while _parts.has("tendril%d" % n):
+				n += 1
+			for i in n:
+				var a := TAU * i / n
+				var root = _parts.get("tendril%d" % i)
+				var tip = _parts.get("tip%d" % i)
+				var wave := sin(_t * 2.2 + a)
+				var trail := 0.55 * w
+				var flare := 0.25 * wave * idle - 0.55 * k + 1.0 * c
+				root.rotation = Vector3(trail * cos(a) + 0.15 * wave, -a, -trail * sin(a) + flare)
+				if tip != null:
+					tip.rotation = Vector3(0.3 * sin(_t * 2.2 + a + 1.0) + 0.3 * w, 0.0, -0.9 * k + 0.5 * c)
+		"minor_c":
+			# Scrap hound: a diagonal trot; crouches on bent legs to spring,
+			# front legs reach out as it lunges; the jaw gapes and bites.
+			for key in ["fl", "fr", "bl", "br"]:
+				var front: bool = key[0] == "f"
+				var ph := _gait * 1.4 + (0.0 if key in ["fl", "br"] else PI)
+				var leg = _parts.get("leg_" + key)
+				if leg != null:
+					leg.rotation.x = -sin(ph) * 0.55 * w + (0.35 * k - 0.7 * c if front else -0.3 * k + 0.4 * c)
+				var knee = _parts.get("knee_" + key)
+				if knee != null:
+					var lift := maxf(0.0, cos(ph)) * 0.6 * w
+					knee.rotation.x = (lift if front else -lift) + (0.6 * k if front else -0.5 * k) + sin(_t * 1.1) * 0.03 * idle
+			var jaw = _parts.get("jaw")
+			if jaw != null:
+				jaw.rotation.x = 0.75 * b + 0.06 * sin(_t * 3.0) * idle
+		"major":
+			# Hollow warden: a slow, heavy walk; rears onto its back legs
+			# with the front ones pawing the air, then stamps them down;
+			# its mandibles spread and scissor shut.
+			for key in ["fl", "fr", "bl", "br"]:
+				var front: bool = key[0] == "f"
+				var ph := _gait + (0.0 if key in ["fl", "br"] else PI)
+				var leg = _parts.get("leg_" + key)
+				if leg != null:
+					leg.rotation.x = -sin(ph) * 0.35 * w + (-0.9 * k - 0.2 * c if front else 0.5 * k - 0.3 * c)
+				var knee = _parts.get("knee_" + key)
+				if knee != null:
+					knee.rotation.x = (maxf(0.0, cos(ph)) * 0.45 * w if front else -maxf(0.0, cos(ph)) * 0.45 * w) + (0.6 * k + 0.25 * k * sin(_t * 9.0) if front else 0.0)
+			for side in ["l", "r"]:
+				var m = _parts.get("mandible_" + side)
+				if m != null:
+					m.rotation.y = (1.0 if side == "r" else -1.0) * (0.6 * b - 0.25 * c)
 
 
 ## A glint at the eyes as a classic camp's attack starts winding up, so
