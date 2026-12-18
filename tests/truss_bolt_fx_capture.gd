@@ -42,6 +42,11 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(6)
+	for _i in 3000:
+		if Game.player != null and Game.units.size() > 4:
+			break
+		await get_tree().process_frame
+	await _frames(30)
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:
