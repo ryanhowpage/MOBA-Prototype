@@ -18,7 +18,7 @@ const NRG_SHAPES := ["orb", "star", "disc", "swarm"]
 ## Classes whose attacks read as Energy.
 const NRG_CLASSES := ["Mage", "Enchanter"]
 ## Head size (the `w` handed to AbilityFx._shape), in meters.
-const HEAD_W := 0.28
+const HEAD_W := 0.42
 ## Swing arc: how long it sweeps and fades, and its spread.
 const SWING_LIFE := 0.2
 const SWING_DEG := 110.0
@@ -69,8 +69,8 @@ static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
 	f.target = shot
 	f.linger = 0.5
 	if AbilityFx.spawn_into_world(f, shot.global_position):
-		var t := AbilityFx.motif_spec(rec, "trail", 0.45)
-		t["amount"] = 10
+		var t := AbilityFx.motif_spec(rec, "trail", 0.6)
+		t["amount"] = 14
 		t["life"] = minf(float(t["life"]), 0.45)
 		AbilityFx.particles(f, t)
 	return head
@@ -85,11 +85,11 @@ static func hit(target, rec: Dictionary) -> void:
 	if root == null:
 		return
 	for accent in [false, true]:
-		var s := AbilityFx.motif_spec(rec, "burst", 0.45, accent)
-		s["amount"] = 4 if accent else 8
+		var s := AbilityFx.motif_spec(rec, "burst", 0.8, accent)
+		s["amount"] = 6 if accent else 14
 		s["life"] = minf(float(s["life"]), 0.5)
 		AbilityFx.particles(root, s)
-	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.35, 0.12)
+	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.7, 0.15)
 
 
 ## A melee attack by `u` at `target`: a swing arc in front of `u` and the
