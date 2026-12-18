@@ -1092,6 +1092,8 @@ func _start_death_anim() -> void:
 	if _death_anim_left > 0.0:
 		return
 	_death_anim_left = ChampionModel.DEATH_TIME + 0.15
+	if StowawayKit.owns(self):
+		model.visible = true
 	model.on_death()
 	for c in get_children():
 		if c != model and c is Node3D and c.visible:

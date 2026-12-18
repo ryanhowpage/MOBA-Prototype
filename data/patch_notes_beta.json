@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-18","title":"Bug fixes","notes":[
+			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",
 			"Online, Breakout now plays its burst cue only when the recast succeeds.",
 			"Gut Hook and Jump Ship now hit the enemy closest to the cursor, including minions beside an enemy Voyager.",
