@@ -137,9 +137,14 @@ static func level_up(c) -> void:
 	if root == null:
 		return
 	AbilityFx.shock_ring(root, Vector3.ZERO, LEVEL, 1.5 * sc, 0.55, 0.12)
-	AbilityFx.particles(root, {"tex": "chevron", "col": LEVEL, "once": true, "amount": 10, "life": 0.8,
-		"ring": [0.45 * sc, 0.6 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 4.0,
-		"speed": 2.8 * sc, "damping": 2.0, "size": 0.3 * sc, "add": true})
+	# A band of streaks rising from the feet past the head (reads as a ring
+	# of light climbing the body, without a column).
+	AbilityFx.particles(root, {"tex": "spark", "col": LEVEL, "once": true, "amount": 30, "life": 0.6,
+		"ring": [0.55 * sc, 0.6 * sc], "pos": Vector3(0, 0.1, 0), "dir": Vector3.UP, "spread": 0.0,
+		"speed": 4.2 * sc, "damping": 3.0, "size": 0.1, "add": true})
+	AbilityFx.particles(root, {"tex": "chevron", "col": LEVEL, "once": true, "amount": 12, "life": 0.85,
+		"ring": [0.75 * sc, 0.85 * sc], "pos": Vector3(0, 0.15, 0), "dir": Vector3.UP, "spread": 4.0,
+		"speed": 2.6 * sc, "damping": 2.0, "size": 0.36 * sc, "add": true})
 	var halo := AbilityFx.particles(root, {"tex": "spark", "col": LEVEL.lightened(0.35), "once": true, "amount": 16,
 		"life": 0.9, "ring": [0.42 * sc, 0.5 * sc], "pos": Vector3(0, 2.25 * sc, 0), "dir": Vector3.UP, "spread": 8.0,
 		"speed": 0.2, "size": 0.12, "add": true})
@@ -179,12 +184,12 @@ static func death(c) -> void:
 	var id := FxCatalog.champion_id(c)
 	var chest := Vector3(0, 1.0 * sc, 0)
 	AbilityFx.collapse_ring(root, Vector3.ZERO, tc, 1.1 * sc, 0.4, 0.1)
-	AbilityFx.particles(root, {"tex": "spark", "col": tc.lightened(0.3), "once": true, "amount": 18, "life": 0.65,
+	AbilityFx.particles(root, {"tex": "spark", "col": tc.lightened(0.15), "once": true, "amount": 22, "life": 0.65,
 		"sphere": 0.25 * sc, "pos": chest, "dir": Vector3.UP, "spread": 70.0, "speed": 3.6 * sc,
 		"gravity": Vector3(0, -7.0, 0), "size": 0.12, "add": true})
-	AbilityFx.particles(root, {"tex": "shard", "col": ArtDirection.paint(id, tc).darkened(0.25), "once": true, "amount": 10,
+	AbilityFx.particles(root, {"tex": "shard", "col": ArtDirection.paint(id, tc).darkened(0.25), "once": true, "amount": 14,
 		"life": 0.95, "sphere": 0.3 * sc, "pos": chest, "dir": Vector3.UP, "spread": 55.0, "speed": 3.0 * sc,
-		"gravity": Vector3(0, -9.0, 0), "size": 0.2 * sc, "add": false})
+		"gravity": Vector3(0, -9.0, 0), "size": 0.3 * sc, "add": false})
 	AbilityFx.particles(root, {"tex": "smoke", "col": Color(ArtDirection.INK, 0.55), "once": true, "amount": 6,
 		"life": 1.3, "sphere": 0.35 * sc, "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 30.0,
 		"speed": 0.6, "grow": 1.6, "size": 0.45, "add": false})
