@@ -269,8 +269,8 @@ static func _deck(parent: Node3D, half: Vector2) -> void:
 	deck.position.y = 0.004
 	var m := ShaderMaterial.new()
 	m.shader = Terrain._shader(Terrain.DECK_SHADER)
-	m.set_shader_parameter("hull_col", DarkRelay.HULL.darkened(0.32))
-	m.set_shader_parameter("seam_col", DarkRelay.VOID)
+	m.set_shader_parameter("hull_col", MapLook.DECK)
+	m.set_shader_parameter("seam_col", MapLook.DECK_SEAM)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
 	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
@@ -376,11 +376,13 @@ uniform vec3 seam_col : source_color;
 uniform vec3 blue_col : source_color;
 uniform vec3 red_col : source_color;
 uniform vec3 mid_col : source_color;
+uniform float edge_glow = 3.0;
 uniform float half_width = 3.5;
 varying vec3 world_pos;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 #AA
+#DETAIL
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -395,17 +397,24 @@ void fragment() {
 	float seam = max(aa_line(min(f.x, 1.0 - f.x), 0.025), aa_line(min(f.y, 1.0 - f.y), 0.04));
 	vec3 col = hull_col * (0.85 + 0.3 * hash(cell));
 	col = mix(col, seam_col, seam * 0.8);
+	// Lit Hull detail (MapLook): brushed plating and worn scratches.
+	vec3 dt = ml_plane(world_pos.xz * 1.3);
+	col *= dt.x;
+	col = mix(col, hull_col * 1.35, dt.y * 0.35);
 	// Guide strips: thin glowing bands just inside each edge.
 	float edge = abs(w.y);
 	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
+	// A dark kerb along each edge: the lane ends crisply against the deck
+	// and the team strip glows over a dark channel on the light plating.
+	col *= 1.0 - 0.72 * aa_smooth(half_width - 0.4, half_width - 0.32, edge);
 	vec3 team = w.x < 0.0 ? blue_col : red_col;
 	float fade = smoothstep(0.0, 6.0, abs(w.x));
-	vec3 glow = team * strip * fade * 1.1;
+	vec3 glow = team * strip * fade * edge_glow;
 	// Center line so you can read how far the wave has pushed.
 	float mid = aa_soft_line(0.05, 0.1, abs(w.x));
 	glow += mid_col * mid * 0.9;
 	ALBEDO = col;
-	ROUGHNESS = 0.55;
+	ROUGHNESS = 0.55 + dt.z;
 	METALLIC = 0.3;
 	EMISSION = glow;
 }
@@ -433,9 +442,9 @@ static func _ground(parent: Node3D) -> void:
 	lane.position.y = 0.01
 	var plating := ShaderMaterial.new()
 	plating.shader = Shader.new()
-	plating.shader.code = ShaderAA.code(LANE_SHADER)
-	plating.set_shader_parameter("hull_col", DarkRelay.HULL)
-	plating.set_shader_parameter("seam_col", DarkRelay.VOID)
+	plating.shader.code = MapLook.shader_code(LANE_SHADER)
+	plating.set_shader_parameter("hull_col", MapLook.LANE)
+	plating.set_shader_parameter("seam_col", MapLook.LANE_SEAM)
 	plating.set_shader_parameter("blue_col", Color(0.3, 0.55, 1.0))
 	plating.set_shader_parameter("red_col", Color(1.0, 0.32, 0.28))
 	plating.set_shader_parameter("mid_col", DarkRelay.SIGNAL)

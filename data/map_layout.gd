@@ -136,8 +136,8 @@ extends Resource
 ## block or lane wall, so it sits in small piles along the walls instead of
 ## spread over the open floor (Relay Prime).
 @export var debris_wall_hug := 0.0
-## Lighter map palette (DarkRelay.LIGHT_*) instead of the dark one: pale
-## deck and lanes, darker blocks and walls, brighter team lane edges.
+## Lighter river (DarkRelay.LIGHT_RIVER*) instead of the dark one. The rest
+## of every map's look (deck, lanes, walls, blocks) comes from MapLook.
 @export var light_palette := false
 ## Relay Prime: radius of the rim wall's rounded river corners (top-left and
 ## bottom-right), at the wall's inner face. 0: sharp kite corners. Set so the

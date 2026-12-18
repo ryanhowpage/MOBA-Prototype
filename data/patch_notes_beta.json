@@ -1,6 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-18","title":"Map look overhaul","notes":[
+			"Maps have a new look on Relay Prime, The Delta and The Spire: warm light lane plating, a neutral gray deck and dark jungle blocks, so lanes, Voyagers and team markers stand out from the ground.",
+			"New lighting on every map: a warm key light with a soft cool fill, AgX color grading and ambient occlusion (soft contact shadows where units, walls and props meet the deck).",
+			"New setting: Settings > Video > Ambient Occlusion. Turn it off for more frames on slower graphics cards.",
+			"Deck, lane, wall and jungle block plating now has brushed metal detail, scratches and grime at the base of walls.",
+			"Jungle block tops now carry small props: crate stacks, cable coils, vents, antennas with blinking tips and planters. They are decoration only; walking, vision and collision are unchanged.",
+			"Lane team edge strips now glow over a dark kerb so they read on the lighter plating."
+		]},
 		{"date":"2026-12-18","title":"Bug fixes","notes":[
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
