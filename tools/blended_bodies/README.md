@@ -38,3 +38,22 @@ Delete `art/bodies/<id>.res` to go back to the separate parts.
   The surface sits 6 mm inside the parts so flush trims and strips stay visible.
 - Vertex colors carry the parts' paint. The material is the Voyager's paint
   material (detail texture and ink outline) with vertex colors as albedo.
+
+## Joints, stretch and staleness
+
+- `export_parts` also plays each model through a fixed set of poses (10 s
+  idle, a walk, an attack, Q/W/E/R casts, death) and records every part's
+  transform in each. Parts placed at random (different in two copies of the
+  model, like Roche's debris) are marked and never baked.
+- `bake.py` grows a joint collar only into the parent group (shoulder into
+  torso), and only if the group moves like a joint in every pose (its pivot
+  stays on the parent and it turns less than `JOINT_TURN`). Spinning props
+  and weapons that swing loose or drop stay rigid. It then skins the body
+  through every pose; a group whose edges stretch past `MAX_STRETCH` and
+  `STRETCH_SLACK` loses its collar, and a group that still stretches sheds
+  the parts that move inside it. Each body JSON records its worst stretch.
+- `import_body` stores a fingerprint of the model (every drawn part's path,
+  mesh type and size, plus the rest transform of each replaced part).
+  `BlendedBody.attach` skips a body whose model no longer matches it, so a
+  model change without a rebake draws the plain parts, and
+  `tests/blended_body_smoke` fails until it is rebaked.

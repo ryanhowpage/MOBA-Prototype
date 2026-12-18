@@ -54,6 +54,41 @@ static func model_xform(root: Node3D, n: Node) -> Transform3D:
 	return t
 
 
+## True unless the part or a node between it and the model is hidden. Only
+## the model's own nodes count: fog, death and stow hide the Voyager or the
+## whole model, and the body must keep its shape for when it shows again.
+static func shown_in_model(root: Node3D, n: Node) -> bool:
+	while n != root and n is Node3D:
+		if not (n as Node3D).visible:
+			return false
+		n = n.get_parent()
+	return true
+
+
+## A fingerprint of the model's drawn parts: every part's path, mesh type and
+## size, plus the rest transform of each part the body replaces (`body`
+## paths; other parts may be placed at random, like Roche's debris). The bake
+## stores it; a model script that adds, removes or resizes a part, or moves
+## or turns a replaced one, changes it, and the stale body is skipped (the
+## plain parts draw) until it is rebaked.
+static func signature(m: Node3D, body: PackedStringArray) -> String:
+	var lines := PackedStringArray()
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or not shown_in_model(m, mi) or mi.name == "BlendedBody":
+			continue
+		var path := index_path(m, mi)
+		var line := "%s %s %s" % [path, mi.mesh.get_class(), _r(mi.mesh.get_aabb().size)]
+		if path in body:
+			var t := model_xform(m, mi)
+			line += " %s %s %s %s" % [_r(t.basis.x), _r(t.basis.y), _r(t.basis.z), _r(t.origin)]
+		lines.append(line)
+	return "\n".join(lines).md5_text()
+
+
+static func _r(v: Vector3) -> String:
+	return "%.3f,%.3f,%.3f" % [v.x, v.y, v.z]
+
+
 static func has_body(id: String) -> bool:
 	return enabled and id != "" and ResourceLoader.exists(DIR + id + ".res")
 
@@ -67,6 +102,9 @@ static func attach(m: Node3D, id: String, paint_mat: StandardMaterial3D) -> Blen
 	var paths: PackedStringArray = mesh.get_meta("parts", PackedStringArray())
 	var binds: Array = mesh.get_meta("binds", [])
 	if paths.is_empty() or paths.size() != binds.size():
+		return null
+	if mesh.get_meta("signature", "") != signature(m, paths):
+		push_warning("BlendedBody: %s model changed since its bake; rebake it" % id)
 		return null
 	var bb := BlendedBody.new()
 	bb.model = m
@@ -155,7 +193,7 @@ func sync() -> void:
 		var n := parts[i]
 		var t := model_xform(model, n)
 		var s := t.basis.get_scale()
-		if not n.is_visible_in_tree():
+		if not shown_in_model(model, n):
 			s = Vector3.ONE * 0.001
 		skeleton.set_bone_pose_position(i, t.origin)
 		skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())

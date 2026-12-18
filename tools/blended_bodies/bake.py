@@ -28,6 +28,10 @@ SIGMA_W = 0.014      # Bone weight falloff (m).
 SIGMA_C = 0.006      # Color falloff (m).
 TRI_BUDGET = 9000    # Triangles for the whole body.
 SHRINK = 0.006       # Body surface sits this far inside the parts (m).
+JOINT_DRIFT = 0.03   # A joint's pivot may slide this far off its parent (m).
+JOINT_TURN = 2.4     # ...and turn this far from rest (rad), or it is a prop.
+MAX_STRETCH = 3.0    # An edge may not grow past this many times its rest length...
+STRETCH_SLACK = 0.15 # ...and by more than this (m): joint bends stay under it.
 
 
 def frame(p):
@@ -81,8 +85,111 @@ def sdf(p, P):
     if k == "torus":
         ri, ro = z[0] * s[0], z[1] * s[0]
         qq = np.hypot(q[:, 0], q[:, 2]) - (ri + ro) * 0.5
-        return np.hypot(qq, q[:, 1] * s[1] / max(s[0], 1e-9)) - (ro - ri) * 0.5
+        return np.hypot(qq, q[:, 1] * s[0] / max(s[1], 1e-9)) - (ro - ri) * 0.5
     raise ValueError(k)
+
+
+def mat4(a):
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = a[0:3], a[3:6], a[6:9], a[9:12]
+    return M
+
+
+def poses(p):
+    """The part's model-space 4x4 transform in every exported pose."""
+    if "_P" not in p:
+        p["_P"] = np.array([mat4(a) for a in p.get("poses", [])]).reshape(-1, 4, 4)
+        p["_S"] = np.array(p.get("shown", []), dtype=bool)
+    return p["_P"], p["_S"]
+
+
+def rest(p):
+    return mat4(p["basis"] + p["origin"])
+
+
+def parent_pivot(piv, keys):
+    """The nearest ancestor pivot that has its own group, or None."""
+    parts = piv.split("/") if piv else []
+    for n in range(len(parts) - 1, -1, -1):
+        cand = "/".join(parts[:n])
+        if cand in keys and cand != piv:
+            return cand
+    return None
+
+
+def moves_like_joint(own, par, joint):
+    """True when the group turns about its pivot like a shoulder or knee in
+    every pose: the pivot stays on the parent and the turn stays bounded.
+    Spinning props and weapons that swing loose or drop fail this."""
+    Po, So = poses(own)
+    Pp, Sp = poses(par)
+    if len(Po) == 0 or len(Po) != len(Pp):
+        return True
+    j = np.append(joint, 1.0)
+    jo = Po @ (np.linalg.inv(rest(own)) @ j)
+    jp = Pp @ (np.linalg.inv(rest(par)) @ j)
+    ok = So & Sp
+    if not ok.any():
+        return True
+    if np.linalg.norm(jo[ok, :3] - jp[ok, :3], axis=1).max() > JOINT_DRIFT:
+        return False
+    rel0 = np.linalg.inv(rest(par)) @ rest(own)
+    R0 = rel0[:3, :3] / np.linalg.norm(rel0[:3, :3], axis=0)
+    for P1, P2 in zip(Pp[ok], Po[ok]):
+        rel = np.linalg.inv(P1) @ P2
+        R = rel[:3, :3] / np.linalg.norm(rel[:3, :3], axis=0)
+        c = (np.trace(R0.T @ R) - 1.0) / 2.0
+        if np.arccos(np.clip(c, -1.0, 1.0)) > JOINT_TURN:
+            return False
+    return True
+
+
+def worst_stretch(v, f, ids, w4, members_by_bone):
+    """Skins the mesh through every exported pose (as Godot will) and returns
+    the worst edge growth: (ratio, meters)."""
+    bone_ids = sorted(set(ids.ravel().tolist()))
+    if not bone_ids or len(poses(members_by_bone[bone_ids[0]])[0]) == 0:
+        return 1.0, 0.0
+    n = len(poses(members_by_bone[bone_ids[0]])[0])
+    E = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    L0 = np.linalg.norm(v[E[:, 0]] - v[E[:, 1]], axis=1)
+    vh = np.c_[v, np.ones(len(v))]
+    worst_r, worst_m = 1.0, 0.0
+    for s in range(n):
+        out = np.zeros((len(v), 3))
+        hidden = False
+        for b in bone_ids:
+            p = members_by_bone[b]
+            P, S = poses(p)
+            if not S[s]:
+                hidden = True
+                break
+            M = P[s] @ np.linalg.inv(rest(p))
+            wb = np.where(ids == b, w4, 0.0).sum(1)
+            out += wb[:, None] * (vh @ M.T)[:, :3]
+        if hidden:
+            continue
+        L = np.linalg.norm(out[E[:, 0]] - out[E[:, 1]], axis=1)
+        bad = (L > L0 * MAX_STRETCH) & (L > L0 + STRETCH_SLACK)
+        r = (L / np.maximum(L0, 1e-6)).max()
+        worst_r = max(worst_r, r if bad.any() else 1.0)
+        worst_m = max(worst_m, (L - L0).max() if bad.any() else 0.0)
+    return worst_r, worst_m
+
+
+def weights(g, v):
+    """Four bone ids and weights per vertex, falling off with distance."""
+    D = np.stack([sdf(p, v) for p in g.members], 1)
+    ww = np.exp(-(D - D.min(1, keepdims=True)) / SIGMA_W)
+    order = np.argsort(-ww, 1)[:, :4]
+    w4 = np.take_along_axis(ww, order, 1)
+    w4 /= w4.sum(1, keepdims=True)
+    ids = np.array([p["bone"] for p in g.members])[order]
+    if ids.shape[1] < 4:
+        pad = 4 - ids.shape[1]
+        ids = np.pad(ids, ((0, 0), (0, pad)))
+        w4 = np.pad(w4, ((0, 0), (0, pad)))
+    return ids, w4
 
 
 def smin(D):
@@ -136,34 +243,77 @@ def main():
     allp = data["parts"]
     bones = [p for p in allp if p["kind"] in ("box", "sphere", "cyl", "torus")
              and not p["glow"] and p["opaque"] and p.get("metal", 0.0) < MAX_METAL
+             and not p.get("random", False)
              and thick(p) >= MIN_THICK]
     for i, p in enumerate(bones):
         p["bone"] = i
     groups = {}
     for p in bones:
         groups.setdefault(p["pivot"], []).append(p)
-    built = []
+    by_bone = {p["bone"]: p for p in bones}
+    plans = []
+    loose = 0
     for piv, own in groups.items():
-        others = [p for p in bones if p["pivot"] != piv]
         origin = np.array(own[0]["pivot_origin"])
+        # A collar only grows into the parent group (shoulder into torso,
+        # shin into thigh), never into a sibling, and only if the group
+        # moves like a joint: spinning props and weapons stay rigid.
+        par = parent_pivot(piv, groups.keys()) if piv != "" else None
+        others = groups[par] if par is not None else []
         collar, reach = [], 0.0
-        if piv != "" and others:
+        if others and moves_like_joint(own[0], others[0], origin):
             d = np.array([sdf(p, origin[None, :])[0] for p in others])
             if d.min() < JOINT_REACH:
                 reach = max(d.min(), 0.0) + COLLAR
                 collar = [p for p, dd in zip(others, d) if dd < reach]
-        g = Group(own, collar, origin, reach)
-        out = mesh_group(g)
-        if out is not None:
-            built.append((g, out[0], out[1]))
-    total = sum(len(f) for _, _, f in built)
-    keep = min(1.0, TRI_BUDGET / max(total, 1))
+        plans.append([piv, own, collar, origin, reach])
+    # Mesh every group, decimate to the shared budget, then skin each through
+    # every pose. A group that stretches loses its collar; one that still
+    # stretches sheds the parts that move inside it. Repeat until clean.
+    for attempt in range(6):
+        built = []
+        for plan in plans:
+            g = Group(plan[1], plan[2], plan[3], plan[4])
+            out = mesh_group(g) if plan[1] else None
+            if out is not None:
+                built.append((g, out[0], out[1], plan))
+        total = sum(len(f) for _, _, f, _ in built)
+        keep = min(1.0, TRI_BUDGET / max(total, 1))
+        dirty = False
+        for i, (g, v, f, plan) in enumerate(built):
+            if keep < 1.0 and len(f) > 200:
+                v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), 1.0 - keep)
+                v = v.astype(np.float64)
+            built[i] = (g, v, f, plan)
+            ids, w4 = weights(g, v)
+            r, m = worst_stretch(v, f, ids, w4, by_bone)
+            if r <= 1.0:
+                continue
+            dirty = True
+            piv, own = plan[0], plan[1]
+            if plan[2]:
+                print("  %s: collar stretches %.1fx (%.2f m) in some pose; meshed without it" % (piv, r, m))
+                plan[2], plan[4] = [], 0.0
+                continue
+            # Parts that move against the rest of their own group (a spinning
+            # disc on a fixed mount) leave the body and keep their own mesh.
+            mover = [p for p in own[1:] if not moves_like_joint(p, own[0], np.array(p["origin"]))]
+            if not mover:
+                mover = own[1:] if len(own) > 1 else own
+            print("  %s: %d part(s) move inside the group; left separate" % (piv, len(mover)))
+            loose += len(mover)
+            plan[1] = [p for p in own if p not in mover]
+        if not dirty:
+            break
+    built = [(g, v, f) for g, v, f, _ in built]
+    used = [p for g, _, _ in built for p in g.members]
+    bones = [p for p in bones if p in used]
+    remap = {p["bone"]: i for i, p in enumerate(bones)}
+    for p in bones:
+        p["bone"] = remap[p["bone"]]
     V, N, C, BI, BW, I = [], [], [], [], [], []
     base = 0
     for g, v, f in built:
-        if keep < 1.0 and len(f) > 200:
-            v, f = fast_simplification.simplify(v.astype(np.float32), f.astype(np.int32), 1.0 - keep)
-            v = v.astype(np.float64)
         # Normals from the field's gradient: smooth and outward.
         e = 0.003
         n = np.stack([g.field(v + d) - g.field(v - d) for d in np.eye(3) * e], 1)
@@ -173,27 +323,21 @@ def main():
         cols = np.array([p["col"] for p in g.members])
         wc = np.exp(-(D - dmin) / SIGMA_C)
         c = (wc @ cols) / wc.sum(1, keepdims=True)
-        ww = np.exp(-(D - dmin) / SIGMA_W)
-        order = np.argsort(-ww, 1)[:, :4]
-        w4 = np.take_along_axis(ww, order, 1)
-        w4 /= w4.sum(1, keepdims=True)
-        ids = np.array([p["bone"] for p in g.members])[order]
-        if ids.shape[1] < 4:
-            pad = 4 - ids.shape[1]
-            ids = np.pad(ids, ((0, 0), (0, pad)))
-            w4 = np.pad(w4, ((0, 0), (0, pad)))
+        ids, w4 = weights(g, v)
         V.append(v); N.append(n); C.append(c); BI.append(ids); BW.append(w4); I.append(f + base)
         base += len(v)
     V, N, C = np.concatenate(V), np.concatenate(N), np.concatenate(C)
     BI, BW, I = np.concatenate(BI), np.concatenate(BW), np.concatenate(I)
-    out = {"id": data["id"], "parts": [p["path"] for p in bones],
+    r, m = worst_stretch(V, I, BI, BW, {p["bone"]: p for p in bones})
+    out = {"id": data["id"], "stretch": [round(float(r), 2), round(float(m), 3)],
+           "parts": [p["path"] for p in bones],
            "binds": [p["basis"] + p["origin"] for p in bones],
            "cols": [p["col"] for p in bones],
            "v": V.round(4).ravel().tolist(), "n": N.round(3).ravel().tolist(),
            "c": C.round(3).ravel().tolist(), "bi": BI.astype(int).ravel().tolist(),
            "bw": BW.round(4).ravel().tolist(), "i": I.astype(int).ravel().tolist()}
     json.dump(out, open(dst, "w"))
-    print(dst, len(V), "verts", len(I), "tris", len(bones), "bones", len(built), "groups")
+    print(dst, len(V), "verts", len(I), "tris", len(bones), "bones", len(built), "groups", loose, "loose", "stretch", out["stretch"])
 
 
 if __name__ == "__main__":

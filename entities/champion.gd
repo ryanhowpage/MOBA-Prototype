@@ -1039,7 +1039,7 @@ func _apply_xray() -> void:
 		m.set_shader_parameter("color", col)
 		_xray_mats[col] = m
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell:
+		if mi.get_parent() == _bar_root or mi.get_parent() == _mana_root or mi == _range_ring or mi == _stasis_shell or mi.layers == 0:
 			continue
 		mi.material_overlay = _xray_mats[col]
 

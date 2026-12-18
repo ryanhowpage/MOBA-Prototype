@@ -4,7 +4,9 @@ extends Node
 ## path; if a model script adds, removes or reorders parts, those paths point
 ## at the wrong nodes and the body must be rebaked (tools/blended_bodies).
 ## Also checks that the body is attached, its parts are hidden from cameras,
-## and its bones follow the parts through a walk.
+## its bones follow the parts (position, turn and scale) through a walk, the
+## model still matches the bake fingerprint, a hidden Voyager keeps its body,
+## and a part color change recolors the body.
 ##   godot --headless --path . res://tests/blended_body_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
@@ -23,6 +25,13 @@ func _ready() -> void:
 		var paths: PackedStringArray = mesh.get_meta("parts", PackedStringArray())
 		var binds: Array = mesh.get_meta("binds", [])
 		_check(paths.size() > 0 and paths.size() == binds.size(), "%s body lists its parts and binds" % id)
+		BlendedBody.enabled = false
+		var plain := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+		BlendedBody.enabled = true
+		# Every drawn part (added, moved, turned or resized) is in the
+		# fingerprint, so a model change without a rebake shows up here.
+		_check(BlendedBody.signature(plain, paths) == mesh.get_meta("signature", ""), "%s model is unchanged since its bake" % id)
+		plain.free()
 		var m := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
 		add_child(m)
 		_check(m.blended != null, "%s attaches its blended body" % id)
@@ -38,7 +47,7 @@ func _ready() -> void:
 				continue
 			# Rest pose: the part sits where it sat at bake time.
 			var t := BlendedBody.model_xform(m, n)
-			if not t.origin.is_equal_approx(binds[i].origin) and t.origin.distance_to(binds[i].origin) > 0.002:
+			if not _same(t, binds[i]):
 				fits = false
 		_check(fits, "%s body parts resolve, are hidden and match the bake pose" % id)
 		for k in 20:
@@ -48,11 +57,15 @@ func _ready() -> void:
 			var n := BlendedBody.find_by_path(m, paths[i])
 			var t := BlendedBody.model_xform(m, n)
 			var bt := m.blended.skeleton.get_bone_global_pose(i)
-			if bt.origin.distance_to(t.origin) > 0.001:
+			# A part hidden mid-walk shrinks its bone to nothing on purpose.
+			var hid := not BlendedBody.shown_in_model(m, n)
+			if not (_same(bt, t) or (hid and bt.origin.distance_to(t.origin) <= 0.002)):
 				follows = false
 		_check(follows, "%s bones follow their parts while walking" % id)
 		m.free()
 	_recolor_check(ids[0])
+	_hidden_check(ids[0])
+	_stale_check(ids[0])
 	BlendedBody.enabled = false
 	var plain := ChampionModel.create(load("res://data/%s.tres" % ids[0]), Color(0.3, 0.55, 1.0))
 	BlendedBody.enabled = true
@@ -94,6 +107,50 @@ func _recolor_check(id: String) -> void:
 	_check(out != mesh and owned > 0 and moved == owned, "%s recolors its body when a part's color changes (%d/%d)" % [id, moved, owned])
 	_check(others_same, "%s leaves the other parts' colors alone" % id)
 	m.free()
+
+
+## Hiding the whole Voyager (fog, death, stow) keeps the body's shape, so
+## it shows whole again even if no pose update runs before (stasis).
+func _hidden_check(id: String) -> void:
+	var holder := Node3D.new()
+	add_child(holder)
+	var m := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+	holder.add_child(m)
+	holder.visible = false
+	m.visible = false
+	m.update_state(1.0 / 60.0, 0.0, 3.75, false, false)
+	var whole := true
+	for i in m.blended.parts.size():
+		if m.blended.skeleton.get_bone_pose_scale(i).x < 0.01:
+			whole = false
+	_check(whole, "%s body keeps its shape while the Voyager is hidden" % id)
+	holder.free()
+
+
+## Same transform: origin, rotation and scale (the basis columns).
+func _same(a: Transform3D, b: Transform3D) -> bool:
+	return a.origin.distance_to(b.origin) <= 0.002 and a.basis.x.distance_to(b.basis.x) <= 0.002 \
+		and a.basis.y.distance_to(b.basis.y) <= 0.002 and a.basis.z.distance_to(b.basis.z) <= 0.002
+
+
+## Turning one part in place changes the fingerprint, so the stale body is
+## skipped instead of drawing over the changed part.
+func _stale_check(id: String) -> void:
+	BlendedBody.enabled = false
+	var plain := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+	BlendedBody.enabled = true
+	var mesh: ArrayMesh = load(BlendedBody.DIR + id + ".res")
+	var paths: PackedStringArray = mesh.get_meta("parts", PackedStringArray())
+	var before := BlendedBody.signature(plain, paths)
+	var part: MeshInstance3D = BlendedBody.find_by_path(plain, paths[0])
+	part.rotate_y(0.3)
+	_check(BlendedBody.signature(plain, paths) != before, "%s: turning a replaced part in place marks the body stale" % id)
+	var extra := MeshInstance3D.new()
+	extra.mesh = BoxMesh.new()
+	plain.add_child(extra)
+	part.rotate_y(-0.3)
+	_check(BlendedBody.signature(plain, paths) != before, "%s: adding a part marks the body stale" % id)
+	plain.free()
 
 
 func _check(ok: bool, what: String) -> void:

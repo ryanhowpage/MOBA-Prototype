@@ -286,7 +286,7 @@ func _build_visual() -> void:
 ## Makes every mesh under `n` see-through (how allies see their decoy).
 func _tint_ghostly(n: Node) -> void:
 	for c in n.get_children():
-		if c is MeshInstance3D and c.material_override is BaseMaterial3D:
+		if c is MeshInstance3D and c.layers != 0 and c.material_override is BaseMaterial3D:
 			var m: BaseMaterial3D = c.material_override.duplicate()
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.albedo_color.a = 0.45

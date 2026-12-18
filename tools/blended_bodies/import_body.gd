@@ -54,4 +54,10 @@ static func build(d: Dictionary) -> ArrayMesh:
 	for col in d.get("cols", []):
 		cols.append(Color(col[0], col[1], col[2]))
 	mesh.set_meta("cols", cols)
+	# Fingerprint of the model as it is now (see BlendedBody.signature).
+	BlendedBody.enabled = false
+	var plain := ChampionModel.create(load("res://data/%s.tres" % d["id"]), Color(0.3, 0.55, 1.0))
+	BlendedBody.enabled = true
+	mesh.set_meta("signature", BlendedBody.signature(plain, PackedStringArray(d["parts"])))
+	plain.free()
 	return mesh
