@@ -19,6 +19,8 @@
 			"Every ability now looks different from every other: dashes lead with their own shape and leave a ground trail, and 50 abilities got a new shape, ground pattern, cast flash or accent color.",
 			"No ability marker is a bare circle anymore: expanding rings throw sparks outward, collapsing rings pull motes in, and lasting markers have orbiting motes and inward-pointing chevrons.",
 			"Every Voyager's basic attack now has its own look in its spell colors: ranged attacks fly as a small shaped bolt with a trail, melee attacks draw a quick swing arc, and every hit lands with a small spark burst.",
+			"Kinetic hits now throw thin white spark streaks, from abilities and basic attacks alike, so Kinetic damage reads apart from Energy damage at a glance.",
+			"Status effect colors (burn, wounds, haste, guarded, regen, taunted and about 20 more) now stay clearly away from the blue, red and green team colors.",
 			"New UI look: every menu, the HUD and the shop now use one design system, with the Inter font for text and Chakra Petch for titles and big numbers.",
 			"HUD: the stats grid moves left of the level badge. Ability slots show a cyan ring when ready, a clockwise cooldown sweep, a mana ring when you are short on mana, and a gold notch above a slot that can learn a rank.",
 			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show grey instead of red.",

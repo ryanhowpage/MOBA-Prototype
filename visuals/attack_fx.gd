@@ -99,6 +99,9 @@ static func hit(target, rec: Dictionary) -> void:
 		s["life"] = minf(float(s["life"]), 0.5)
 		AbilityFx.particles(root, s)
 	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.95, 0.18)
+	if not rec.get("nrg", false):
+		# Kinetic shape language: a few white spark streaks.
+		AbilityFx.kinetic_streaks(root, Vector3.ZERO, Vector3.ZERO, 0.6, 6)
 
 
 ## A melee attack by `u` at `target`: a swing arc in front of `u` and the

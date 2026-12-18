@@ -129,46 +129,46 @@ const FLAG_SCATTERED := 1 << 31
 ## team colors.
 const COLORS := {
 	"stun": Color("FFE04A"), "slow": Color("3FD6E8"), "silence": Color("B07CFF"), "stasis": Color("FFD873"),
-	"steam_mantle": Color("8FE9FF"),
-	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
-	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
-	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
+	"steam_mantle": Color("8FF0FF"),
+	"shield": Color("DDF3FF"), "burn": Color("FF9E1F"), "wounds": Color("B3125B"), "jammed": Color("FF3FD0"),
+	"haste": Color("6CFFD0"), "revealed": Color("FFBE3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
+	"guarded": Color("6FFFF5"), "immune": Color("FFFFFF"), "regen": Color("5CFFD6"), "blinded": Color("8A90B8"),
 	"leashed": Color("FFB347"),
-	"sight_capped": Color("5B3FD0"), "grounded": Color("FF9A3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
-	"frenzied": Color("FFC93C"), "hunted": Color("FF4F6D"), "enlarged": Color("FF7A3A"),
+	"sight_capped": Color("5B3FD0"), "grounded": Color("FFDB3C"), "shredded": Color("C9A6FF"), "marked": Color("E8ECF4"),
+	"frenzied": Color("FFC93C"), "hunted": Color("FF4F9F"), "enlarged": Color("FFD13A"),
 	"branded": Color("B8FF3C"),
 	"flocked": Color("2B2F3A"), "scattered": Color("101218"),
 	"dissonant": Color("FF73B3"),
 	"rooted": Color("D9C27A"),
-	"airborne": Color("9FE8FF"),
+	"airborne": Color("9FF9FF"),
 	"spellblade": Color("B39CFF"),
-	"rhythm": Color("6AD6FF"),
+	"rhythm": Color("6AFDFF"),
 	"charged": Color("E9B8FF"),
 	"frosted": Color("CFF6FF"),
 	"focused": Color("FFF3A8"),
 	"reflecting": Color("D6F0FF"),
 	"ghosted": Color("D9A6FF"),
 	"veiled": Color("F2E2FF"),
-	"looping": Color("FFA94D"),
-	"fed": Color("9C8CFF"),
-	"night": Color("5F7BFF"),
+	"looping": Color("FFCD4D"),
+	"fed": Color("9D8CFF"),
+	"night": Color("775FFF"),
 	"dual": Color("FFE6A0"),
-	"clutch": Color("FFB000"), "redline": Color("FF6200"),
-	"drop_marked": Color("FF8A3D"),
+	"clutch": Color("FFB000"), "redline": Color("FF9D00"),
+	"drop_marked": Color("FFBE3D"),
 	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
-	"red_light": Color("C62932"), "drawn_fire": Color("FF5C58"),
-	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
+	"red_light": Color("C62970"), "drawn_fire": Color("FF58A4"),
+	"taunted": Color("FFAC3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FFFEC"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
-	"harmony": Color("7FE3FF"),
+	"harmony": Color("7FFFE1"),
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
 	# Sable's Mark and Ferrite's magnetize ride on passive effect events
 	# online (StackMarks / Magnetize note_shown), not snapshot bits.
-	"nightmarked": Color("6F8DFF"), "magnetized": Color("E07A3A"),
+	"nightmarked": Color("856FFF"), "magnetized": Color("E0D23A"),
 	# The Overclock Sentinel's amber (NpcFx.SENTINEL family).
 	"river_current": Color("aa88ff"),
-	"overclocked": Color("FFA238"),
-	"eclipsed": Color("FFC857"), "shield_locked": Color("39D0FF"),
+	"overclocked": Color("FFE438"),
+	"eclipsed": Color("FFC857"), "shield_locked": Color("39EBFF"),
 }
 
 var unit: Node3D
@@ -638,7 +638,7 @@ func _build(id: String) -> Node3D:
 				em.radius = 0.03
 				em.height = 0.06
 				eye.mesh = em
-				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.35), 3.0)
+				eye.material_override = DarkRelay.glow_mat(Color(1.0, 0.3, 0.62), 2.0)
 				eye.position = Vector3(0, 0, 0.1)
 				dr.add_child(eye)
 		"scattered":

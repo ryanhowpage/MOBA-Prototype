@@ -223,6 +223,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if kind == "ability_hit" and a.damage_type_id() == Unit.DMG_KINETIC and a.deals_damage():
+			# Kinetic hits throw white spark streaks (AbilityFx.kinetic_streaks).
+			# Additive: an older client ignores it.
+			ev["kin"] = true
 		if kind == "ability_hit" and ev["st"] == "summit:Q":
 			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
 		if a.kind == "seep":
