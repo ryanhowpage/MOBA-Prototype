@@ -13,7 +13,8 @@ extends RefCounted
 ## A mesh is left alone when merging could change how it looks or behaves:
 ## it has a name (gameplay may look it up, e.g. a model's "Eye"), a script,
 ## children, no material_override, a transparent or billboard material, a
-## mirrored transform, an instance-level transparency or overlay, or a
+## mirrored transform, an instance-level transparency or overlay, a scaled
+## mesh with object-space triplanar texture, or a
 ## ShaderMaterial not listed in `world_space_shaders` (shaders that read local
 ## VERTEX would draw differently once merged). A material with a next_pass
 ## (the style's rim outline grows along normals in object space) is merged
@@ -96,7 +97,14 @@ static func _mergeable(mi: MeshInstance3D, xf: Transform3D, shaders: Array) -> b
 	var sm: StandardMaterial3D = mat
 	if sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or sm.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED:
 		return false
-	if sm.uv1_triplanar or sm.uv2_triplanar or sm.grow:
+	# Object-space triplanar texture (the Lit Hull surface detail,
+	# ArtDirection.add_detail) is a tiling pattern with no fixed place, so it
+	# may merge: it is then laid out in the anchor's space instead of each
+	# part's, which looks the same. World-space triplanar is left alone.
+	if sm.uv2_triplanar or sm.grow or sm.uv1_world_triplanar:
+		return false
+	if sm.uv1_triplanar and not xf.basis.get_scale().is_equal_approx(Vector3.ONE):
+		# A scaled part would change the pattern's size once merged.
 		return false
 	if sm.next_pass != null:
 		var scl := xf.basis.get_scale()
