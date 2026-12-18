@@ -36,7 +36,22 @@ env:
   CHUNKS: 13
 
 jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'beta/nebula-touched' }}
+          persist-credentials: false
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   sims:
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -47,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || 'beta/nebula-touched' }}
+          ref: ${{ needs.resolve.outputs.sha }}
 
       - name: Cache Godot
         id: godot-cache
