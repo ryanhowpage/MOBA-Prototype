@@ -3,6 +3,7 @@
 	"entries": [
 		{"date":"2026-12-18","title":"New look for every Voyager, plus bug fixes","notes":[
 			"New look for every Voyager: bodies wear their faction's paint with a dark outline, panel seams and chipped paint, and their parts are rounded. Team color now shows as light: a glowing ring under each Voyager (solid for blue, notched for red, dashed for green) and its team strips.",
+			"Systems: Sight now stops at the drawn edge of jungle blocks.",
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",
