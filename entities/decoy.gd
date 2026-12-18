@@ -186,9 +186,11 @@ func setup_puppet(t: int, d: ChampionData, hp_max: float, level := 1, label := "
 	data = d
 	max_hp = hp_max
 	hp = hp_max
-	radius = 0.5
+	# Same size as a real Voyager (Champion.apply_data), so its team ring and
+	# bar don't give the copy away online.
+	radius = 0.6
 	unit_name = d.display_name if d != null else "Voyager"
-	bar_width = 1.4
+	bar_width = 1.5
 	bar_height_offset = 2.7
 	bar_priority = 10
 	_level = level
