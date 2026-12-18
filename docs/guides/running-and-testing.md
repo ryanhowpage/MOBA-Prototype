@@ -4,7 +4,7 @@ _How to open, run and test the project, and every optional check. Moved out of t
 
 ## Scheduled bot matches
 
-The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit. Runs on another ref or with featured Voyagers go under `custom-results/` on the same branch. Each file records the ref, commit and featured Voyagers. The collector skips cancelled runs and empty batches and rejects chunks from different commits.
+The [Sim loop workflow](../../.github/workflows/sim-loop.yml) runs every three hours on the latest DEV build. Each batch plays random-roster 5v5 matches twice per seed, switching sides. Look on the `sim-results` branch under `results/` for a JSON file named with the UTC run time and DEV commit. Runs on another ref or with featured Voyagers go under `custom-results/` on the same branch. Each file records the ref, commit and featured Voyagers. All chunks use the commit selected at the start of the run. The collector skips canceled runs and empty batches and rejects chunks from different commits.
 
 ## Run it
 
