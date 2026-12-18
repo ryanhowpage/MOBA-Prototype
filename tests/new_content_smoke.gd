@@ -78,6 +78,10 @@ func _run() -> void:
 		var who := title.trim_prefix("New Voyager: ").get_slice(",", 0).get_slice(" ", 0).to_lower()
 		_check(badged.has(who), "new Voyager %s from the patch notes has a NEW badge" % who)
 
+	for item_name in ["galvanic shard", "surge bracer", "snare dynamo"]:
+		_check(added_at.get("item:" + item_name) == Time.get_unix_time_from_datetime_string("2026-12-15T00:00:00"), item_name + " badge starts on release day")
+	_check(added_at.get("voyager:sharkbite") == Time.get_unix_time_from_datetime_string("2026-12-16T00:00:00"), "Sharkbite badge starts on release day")
+
 	# Inside the window, then after it.
 	NewContent.reload()
 	var discord_at: float = added_at.get("feature:discord", newest)
