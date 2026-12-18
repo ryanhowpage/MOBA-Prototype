@@ -477,9 +477,9 @@ func _draw_ability() -> void:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
-		for line in _talent_lines_for(a.key if a.brood_slot > 0 else _key_of(a)):
+		for line in _talent_lines_for(_talent_key(a)):
 			_ability_body.text += "\n" + line
-		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
+		_ability_cost.text = AbilityText.cost_text(a, 0, d.resource_kind == "mana" and d.max_mana > 0.0)
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
 		var dmg_line := AbilityText.passive_damage_line(e)
@@ -554,15 +554,22 @@ func _fill_overview(entries: Array, tint: Color) -> void:
 		_overview.add_child(line)
 
 
+func _talent_key(a: AbilityData) -> String:
+	for base in champion().abilities:
+		if base != null and base.form_variant == a:
+			return "C" + a.key
+	return a.key
+
+
 func _key_of(e) -> String:
-	if e is AbilityData:
-		if e.brood_slot > 0:
-			return e.key + str(e.brood_slot)
-		for base in champion().abilities:
-			if base != null and base.form_variant == e:
-				return "C" + e.key
-		return e.key
-	return "Passive"
+	if not e is AbilityData:
+		return "Passive"
+	if e.brood_slot > 0:
+		return e.key + str(e.brood_slot)
+	var key := _talent_key(e)
+	if key != e.key and e.kind in SharkbiteKit.KINDS:
+		return "Jarvis " + e.key
+	return key
 
 
 # ------------------------------------------------------------ input
