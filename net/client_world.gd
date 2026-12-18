@@ -574,6 +574,7 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+			u.rotation.y = float(d.get("rot", 0.0))
 		"probe":
 			u = ScanProbe.new()
 			u.configure(team, d.scan, 0.0, d.max_life)

@@ -138,7 +138,7 @@ func _finish_recapture(champ, cell = null) -> void:
 			continue
 		if unit.knocked or (unit is Champion and (unit.dashing or unit.jump_time > 0.0)):
 			continue
-		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + t.radius:
+		if Game.flat_dist(unit.global_position, t.global_position) < unit.radius + Tower.WALK_RADIUS:
 			unit._push_out_of_rocks()
 	tower = t
 	holder = champ.team
