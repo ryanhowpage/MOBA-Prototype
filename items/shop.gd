@@ -599,7 +599,7 @@ static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := 
 	var paths := recommended_paths(data)
 	if paths.is_empty():
 		return []
-	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else rng.randi() % paths.size()]
+	var path: Dictionary = paths[index if index >= 0 and index < paths.size() else _bot_path_index(paths, rng)]
 	var flex := []
 	for pick in path.get("flex", []):
 		flex.append(str(pick[0]))
@@ -617,6 +617,41 @@ static func bot_build_path(data: Resource, rng: RandomNumberGenerator, index := 
 		out.erase(drop)
 		extra -= 1
 	return out
+
+
+## Which of a Voyager's paths a bot follows. A path may carry "bot_weight"
+## (default 1.0): bots pick paths in proportion to it, and 0 keeps bots off
+## a path players can still pick in the shop. With no "bot_weight" on any
+## path (or all of them 0) every path is equally likely, using the same
+## random draw as before so other Voyagers' sims are unchanged.
+static func _bot_path_index(paths: Array, rng: RandomNumberGenerator) -> int:
+	var total := 0.0
+	var weighted := false
+	for p in paths:
+		if p is Dictionary and p.has("bot_weight"):
+			weighted = true
+		total += _bot_path_weight(p)
+	if not weighted or total <= 0.0:
+		return rng.randi() % paths.size()
+	var roll := rng.randf() * total
+	for i in paths.size():
+		var w := _bot_path_weight(paths[i])
+		if w <= 0.0:
+			continue
+		roll -= w
+		if roll < 0.0:
+			return i
+	for i in range(paths.size() - 1, -1, -1):
+		if _bot_path_weight(paths[i]) > 0.0:
+			return i
+	return 0
+
+
+static func _bot_path_weight(path) -> float:
+	if not path is Dictionary:
+		return 0.0
+	var w = path.get("bot_weight", 1.0)
+	return maxf(float(w), 0.0) if (w is float or w is int) else 1.0
 
 
 ## True if `ids` already holds the armor / energy resist twin of `id`
