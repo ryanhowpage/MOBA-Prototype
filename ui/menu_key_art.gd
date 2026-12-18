@@ -95,13 +95,13 @@ func _player() -> VideoStreamPlayer:
 	return v
 
 
-## Dark band down the middle, behind the menu column: solid under the column,
-## fading out toward the fight on each side.
+## Dark band from the left edge, behind the left-anchored menu column:
+## solid under the column, fading out toward the fight on the right.
 func _make_band() -> TextureRect:
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.3, 0.5, 0.7, 1.0])
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
 	var c := DarkRelay.VOID
-	g.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.66), Color(c, 0.8), Color(c, 0.66), Color(c, 0.0)])
+	g.colors = PackedColorArray([Color(c, 0.82), Color(c, 0.66), Color(c, 0.0)])
 	var gt := GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 256
@@ -139,8 +139,11 @@ func _layout() -> void:
 	var col_w := 420.0
 	if column != null and is_instance_valid(column):
 		col_w = maxf(col_w, column.size.x)
-	var w := minf(size.x, col_w * 2.6)
-	_band.position = Vector2((size.x - w) * 0.5, 0)
+	var right := col_w
+	if column != null and is_instance_valid(column):
+		right = column.global_position.x - global_position.x + col_w
+	var w := minf(size.x, right + col_w * 0.9)
+	_band.position = Vector2.ZERO
 	_band.size = Vector2(w, size.y)
 	for v in [_front, _back]:
 		_cover(v)
