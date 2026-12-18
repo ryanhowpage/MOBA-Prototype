@@ -5,14 +5,16 @@
 Checks every ItemData in data/items/ against the icon standard:
   1. It has an icon: art/items/<id>.png, referenced as the item's icon.
   2. The PNG is 128x128 RGBA with transparent corners.
-  3. tools/item_icons/glyphs.py has a glyph for it, and the glyph's tier
+  3. tools/item_icons/glyphs_v2.py (or gen_v2.py) has a glyph for it, and the glyph's tier
      (frame style) matches the item's tier in data.
-  4. The glyph stays inside the frame: drawn without the frame, no solid
-     stroke pixel reaches the frame line (outer 9 px; the line is at 8..120).
+  4. The glyph stays inside the frame: drawn without the frame, no bright
+     pixel reaches the frame line (outer 9 px; the line is at 8..120).
      Needs node + playwright (render.js); skipped if that fails.
-  5. It doesn't look like another icon: the mean difference of 16x16
-     grayscale thumbnails against every other icon must be at least 10
-     (warning under 12). Same class color + same glyph base lands under 10.
+  5. It doesn't look like another icon of a similar color: the glyph alone
+     (no frame) is shrunk to a 16x16 grayscale thumbnail and contrast-
+     normalized; for pairs whose class colors are close, the mean difference
+     must be at least 0.10 (warning under 0.14). Different-color pairs may
+     share a silhouette (boots, cells), since color tells them apart.
   6. No two PNGs are byte-identical, and no PNG is left unused.
 Writes <out>/contact-sheet.png (128 px, then 26 px as in a shop tile) and
 <out>/report.txt. Exits 1 with --strict if anything fails.
@@ -22,19 +24,17 @@ import hashlib, itertools, os, re, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-NEAR_DUP = 10.0   # under this: fail
-NEAR_WARN = 12.0  # under this: warn, look at the pair
+NEAR_DUP = 0.10   # under this: fail (shape thumbnails, same color family)
+NEAR_WARN = 0.14  # under this: warn, look at the pair
+COLOR_NEAR = 110  # RGB distance under which two class colors count as one family
 EDGE_SLACK = 4    # anti-aliased pixels allowed on the frame line
 EDGE = 9
 
 
 def load_glyphs(root):
-    ns = {}
-    gen = open(f"{root}/tools/item_icons/gen.py").read()
-    gen = gen.split('if __name__')[0].replace(
-        'exec(open(os.path.join(os.path.dirname(__file__), "glyphs.py")).read())', '')
-    exec(gen, ns)
-    exec(open(f"{root}/tools/item_icons/glyphs.py").read(), ns)
+    """The v2 (Lit Hull) generator: gen_v2.py + motifs_v2.py + glyphs_v2.py."""
+    ns = {"__file__": f"{root}/tools/item_icons/gen_v2.py"}
+    exec(open(f"{root}/tools/item_icons/gen_v2.py").read().rsplit("\nif __name__", 1)[0], ns)
     return ns
 
 
@@ -63,22 +63,24 @@ def glyph_bounds(root, ns, ids):
         tmp = tempfile.mkdtemp()
         os.makedirs(f"{tmp}/svg")
         frame = ns["frame"]
-        ns["frame"] = lambda t, a: ""
+        ns["frame"] = lambda t, a: ""  # and the class tint behind it, so only the glyph counts
         for k in ids:
-            t, c, g = ns["GLYPHS"][k]
-            open(f"{tmp}/svg/{k}.svg", "w").write(ns["svg"](t, c, g, ns.get("FIT", {}).get(k, 1.0)))
+            open(f"{tmp}/svg/{k}.svg", "w").write(ns["svg"](k).replace('<circle cx="64" cy="64" r="62" fill="url(#tint)"/>', ""))
         ns["frame"] = frame
         subprocess.run(["node", f"{root}/tools/item_icons/render.js", f"{tmp}/svg", f"{tmp}/png", "128"],
                        check=True, capture_output=True, timeout=600)
     except Exception as e:
         print("glyph bounds skipped:", e)
         return None
-    out = {}
+    out, shapes = {}, {}
     for k in ids:
         a = np.asarray(Image.open(f"{tmp}/png/{k}.png").convert("RGBA")).astype(float)
         m = a[..., :3].max(-1) * (a[..., 3] / 255) > 110
         out[k] = int(m[:, :EDGE].sum() + m[:, -EDGE:].sum() + m[:EDGE].sum() + m[-EDGE:].sum())
-    return out
+        g = a[..., :3].mean(-1) * a[..., 3] / 255
+        v = np.asarray(Image.fromarray(g.astype(np.uint8)).resize((16, 16), Image.BOX)).astype(float)
+        shapes[k] = (v - v.mean()) / (v.std() + 1e-6)
+    return out, shapes
 
 
 def main():
@@ -88,7 +90,7 @@ def main():
     G = ns["GLYPHS"]
     items = load_items(root)
     fails, warns = [], []
-    shas, thumbs = {}, {}
+    shas = {}
     for it in items:
         tag = f'{it["name"]} ({it["id"]})'
         if not it["icon"]:
@@ -110,9 +112,8 @@ def main():
         bg = Image.new("RGBA", im.size, (20, 26, 40, 255))
         bg.alpha_composite(im.convert("RGBA"))
         it["img"] = bg
-        thumbs[it["id"]] = np.asarray(bg.convert("L").resize((16, 16), Image.BILINEAR)).astype(float)
         if it["id"] not in G:
-            fails.append(f"{tag}: no glyph in glyphs.py")
+            fails.append(f"{tag}: no glyph in glyphs_v2.py")
         elif G[it["id"]][0] != it["tier"]:
             fails.append(f'{tag}: frame tier {G[it["id"]][0]} but data tier {it["tier"]}')
     for v in shas.values():
@@ -123,17 +124,22 @@ def main():
         if f.endswith(".png") and f not in used:
             warns.append(f"unused icon art/items/{f}")
     names = {i["id"]: i["name"] for i in items}
-    for a, b in itertools.combinations(sorted(thumbs), 2):
-        d = float(np.abs(thumbs[a] - thumbs[b]).mean())
-        if d < NEAR_DUP:
-            fails.append(f"looks like another icon: {names[a]} / {names[b]} (diff {d:.1f} < {NEAR_DUP})")
-        elif d < NEAR_WARN:
-            warns.append(f"close to another icon: {names[a]} / {names[b]} (diff {d:.1f})")
-    edge = glyph_bounds(root, ns, [i["id"] for i in items if i["id"] in G])
-    if edge is not None:
+    res = glyph_bounds(root, ns, [i["id"] for i in items if i["id"] in G])
+    if res is not None:
+        edge, shapes = res
         for it in items:
             if edge.get(it["id"], 0) > EDGE_SLACK:
                 fails.append(f'{it["name"]} ({it["id"]}): glyph crosses the frame ({edge[it["id"]]} px in the outer {EDGE} px)')
+        rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+        col = {k: rgb(ns["ACC"][G[k][1]]) for k in shapes}
+        for a, b in itertools.combinations(sorted(shapes), 2):
+            if np.linalg.norm(col[a] - col[b]) >= COLOR_NEAR:
+                continue
+            d = float(np.abs(shapes[a] - shapes[b]).mean())
+            if d < NEAR_DUP:
+                fails.append(f"looks like another icon: {names[a]} / {names[b]} (diff {d:.3f} < {NEAR_DUP})")
+            elif d < NEAR_WARN:
+                warns.append(f"close to another icon: {names[a]} / {names[b]} (diff {d:.3f})")
 
     # Contact sheet, grouped by tier then class.
     order = {"consumable": 0, "starter": 1, "component": 2, "advanced": 3, "completed": 4}

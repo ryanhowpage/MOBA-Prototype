@@ -1,6 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-21","title":"New item icons","notes":[
+			"All 159 item icons are redrawn as painted, lit pieces of gear with a dark outline. Only the charged part of each item glows now, so icons read more clearly at shop size. Frames and class colors are unchanged.",
+			"Arcguard Blade and Slipguard Blade, and several other items that looked alike, now have clearly different icons."
+		]},
 		{"date":"2026-12-18","title":"Bug fixes","notes":[
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
