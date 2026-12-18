@@ -69,6 +69,20 @@ func _ready() -> void:
 	t.slow_pct = 0.0
 	t._slow_durations.clear()
 
+	var barbed: AbilityData = c.abilities.Q.duplicate()
+	barbed.slow_pct = 0.25
+	barbed.slow_duration = 1.0
+	t.parry_time = 1.0
+	hp0 = t.hp
+	StowawayKit.gut_hook(c, barbed, t)
+	check(t.hp == hp0 and t.parry_time == 0.0 and not t.is_slowed(), "a parried Barbed Hook stab deals no damage or slow")
+	await get_tree().create_timer(0.3).timeout
+	check(t.hp < hp0 and t.is_slowed(), "the unblocked second stab still applies Barbed Hook")
+	c.stun_time = 0.0
+	t._slow_durations.clear()
+	t.slow_time = 0.0
+	t.slow_pct = 0.0
+
 	# A Voyager near the cursor must not take a cast aimed at a minion.
 	var aimed := minion("melee", Game.TEAM_RED, Vector3(1.5, 0, 0))
 	t.position = aimed.position + Vector3(0, 0, 1.1)

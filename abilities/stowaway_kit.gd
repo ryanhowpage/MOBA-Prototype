@@ -151,9 +151,6 @@ static func gut_hook(c, a: AbilityData, t) -> void:
 	if crit > 0.0:
 		dmg *= crit
 	AbilityRunner.hit(c, t, dmg, a)
-	if a.slow_pct > 0.0 and a.slow_duration > 0.0 and is_instance_valid(t) and t.alive:
-		t.apply_slow(a.slow_pct, a.slow_duration)
-		t.mark_cc(c, a.slow_duration, false)
 	c.get_tree().create_timer(maxf(a.stab_delay, 0.01), false).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
 
 
