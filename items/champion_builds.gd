@@ -13,8 +13,11 @@ extends Resource
 ##   core:   [[item id, reason], ...] in buy order
 ##   flex:   [[item id, reason], ...] picks for the last slots
 ##   relic:  [relic id from data/relics/, reason]
-## A suggestion only: anyone can buy anything. Bots follow the class builds in
-## shop_rules.tres, not these.
+##   bot_weight: optional, default 1.0. How often bots take this path
+##           relative to the others (Shop.bot_build_path); 0 keeps bots off
+##           it while players still see it in the shop.
+## A suggestion only: anyone can buy anything. Bots follow one of these paths
+## (Shop.bot_build_path), or the class build in shop_rules.tres if none.
 
 @export var builds: Dictionary = {}
 
