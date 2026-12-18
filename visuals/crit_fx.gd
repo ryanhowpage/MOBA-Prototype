@@ -47,6 +47,8 @@ static func _number(root: Node3D, amount: int, col: Color, mine: bool, sc: float
 	l.text = "%d!" % amount
 	l.font_size = SIZE_MINE if mine else SIZE_OTHER
 	l.outline_size = 14
+	# Design system: numbers you glance at are in the display face.
+	l.font = DarkRelay.display_font(true)
 	l.modulate = col.lightened(0.15)
 	l.outline_modulate = Color(DarkRelay.VOID, 0.9)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
