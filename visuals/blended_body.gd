@@ -15,6 +15,7 @@ extends RefCounted
 const DIR := "res://art/bodies/"
 ## Off draws every Voyager from its separate parts again (comparisons, tests).
 static var enabled := true
+static var _recolor_cache := {}
 
 var model: Node3D
 var parts: Array[Node3D] = []
@@ -84,7 +85,7 @@ static func attach(m: Node3D, id: String, paint_mat: StandardMaterial3D) -> Blen
 	m.add_child(bb.skeleton)
 	bb.body = MeshInstance3D.new()
 	bb.body.name = "BlendedBody"
-	bb.body.mesh = mesh
+	bb.body.mesh = _recolored(mesh, id, bb.parts)
 	bb.body.skin = skin
 	var mat: StandardMaterial3D = paint_mat.duplicate()
 	# The baked vertex colors are the parts' own colors, detail lift included.
@@ -101,6 +102,50 @@ static func attach(m: Node3D, id: String, paint_mat: StandardMaterial3D) -> Blen
 		(n as MeshInstance3D).set_layer_mask(0)
 	bb.sync()
 	return bb
+
+
+## The baked vertex colors are the parts' colors at bake time. When a part's
+## color has changed since (a new Voyager card color shifts its paint), each
+## vertex moves by its parts' color change, weighted like its bones, so the
+## body follows the parts without a rebake. Cached per color set.
+static func _recolored(mesh: ArrayMesh, id: String, parts: Array) -> ArrayMesh:
+	var baked: PackedColorArray = mesh.get_meta("cols", PackedColorArray())
+	if baked.size() != parts.size():
+		return mesh
+	var delta: Array[Color] = []
+	var changed := false
+	var key := id
+	for i in parts.size():
+		var mat = (parts[i] as MeshInstance3D).material_override
+		var live: Color = mat.albedo_color if mat is BaseMaterial3D else baked[i]
+		var d := Color(live.r - baked[i].r, live.g - baked[i].g, live.b - baked[i].b, 0.0)
+		if absf(d.r) + absf(d.g) + absf(d.b) > 0.004:
+			changed = true
+		delta.append(d)
+		key += "|" + live.to_html(false)
+	if not changed:
+		return mesh
+	if _recolor_cache.has(key):
+		return _recolor_cache[key]
+	var arr := mesh.surface_get_arrays(0)
+	var cols: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+	var bones: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	for v in cols.size():
+		var c := cols[v]
+		for k in 4:
+			var w := weights[v * 4 + k]
+			if w > 0.0:
+				var d: Color = delta[bones[v * 4 + k]]
+				c.r += d.r * w
+				c.g += d.g * w
+				c.b += d.b * w
+		cols[v] = Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0))
+	arr[Mesh.ARRAY_COLOR] = cols
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_recolor_cache[key] = out
+	return out
 
 
 ## Moves every bone onto the part it stands for. A hidden part shrinks its

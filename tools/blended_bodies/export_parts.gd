@@ -38,11 +38,13 @@ static func _describe(m: ChampionModel, mi: MeshInstance3D) -> Dictionary:
 	var col := Color.WHITE
 	var glow := true
 	var opaque := false
+	var metal := 0.0
 	if mat is StandardMaterial3D:
+		metal = mat.metallic
 		col = mat.albedo_color
 		glow = mat.emission_enabled
 		opaque = mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
-	var e := {"path": BlendedBody.index_path(m, mi), "glow": glow, "opaque": opaque,
+	var e := {"path": BlendedBody.index_path(m, mi), "glow": glow, "opaque": opaque, "metal": metal,
 		"col": [col.r, col.g, col.b],
 		"basis": [t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z],
 		"origin": [t.origin.x, t.origin.y, t.origin.z],

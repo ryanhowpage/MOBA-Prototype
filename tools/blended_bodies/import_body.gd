@@ -48,4 +48,10 @@ static func build(d: Dictionary) -> ArrayMesh:
 		binds.append(Transform3D(Basis(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), Vector3(b[6], b[7], b[8])), Vector3(b[9], b[10], b[11])))
 	mesh.set_meta("parts", PackedStringArray(d["parts"]))
 	mesh.set_meta("binds", binds)
+	# The parts' colors at bake time; BlendedBody recolors from the live parts
+	# when these change.
+	var cols := PackedColorArray()
+	for col in d.get("cols", []):
+		cols.append(Color(col[0], col[1], col[2]))
+	mesh.set_meta("cols", cols)
 	return mesh

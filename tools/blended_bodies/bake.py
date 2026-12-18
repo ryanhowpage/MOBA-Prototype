@@ -21,6 +21,7 @@ from skimage.measure import marching_cubes
 RES = 0.012          # Grid step (m) for meshing.
 K = 0.04             # Smooth-union radius (m) inside a group.
 MIN_THICK = 0.06     # Thinner parts (straps, trims, props) stay separate.
+MAX_METAL = 0.6      # Chrome and mirror parts keep their own shiny material.
 JOINT_REACH = 0.18   # A collar only forms if a neighbour is this close (m).
 COLLAR = 0.08        # How far past the gap the collar reaches (m).
 SIGMA_W = 0.014      # Bone weight falloff (m).
@@ -134,7 +135,8 @@ def main():
     data = json.load(open(src))
     allp = data["parts"]
     bones = [p for p in allp if p["kind"] in ("box", "sphere", "cyl", "torus")
-             and not p["glow"] and p["opaque"] and thick(p) >= MIN_THICK]
+             and not p["glow"] and p["opaque"] and p.get("metal", 0.0) < MAX_METAL
+             and thick(p) >= MIN_THICK]
     for i, p in enumerate(bones):
         p["bone"] = i
     groups = {}
@@ -186,6 +188,7 @@ def main():
     BI, BW, I = np.concatenate(BI), np.concatenate(BW), np.concatenate(I)
     out = {"id": data["id"], "parts": [p["path"] for p in bones],
            "binds": [p["basis"] + p["origin"] for p in bones],
+           "cols": [p["col"] for p in bones],
            "v": V.round(4).ravel().tolist(), "n": N.round(3).ravel().tolist(),
            "c": C.round(3).ravel().tolist(), "bi": BI.astype(int).ravel().tolist(),
            "bw": BW.round(4).ravel().tolist(), "i": I.astype(int).ravel().tolist()}
