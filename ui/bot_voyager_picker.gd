@@ -21,7 +21,7 @@ var _voyagers: Array = []
 var _taken: Array = []
 var _current := -1
 var _hover := -1
-var _title := DarkRelay.label("", 22, VoyagerSelectLayout.TITLE)
+var _title := DarkRelay.label("", DarkRelay.FS_TITLE, VoyagerSelectLayout.TITLE)
 var _auto := Button.new()
 
 
@@ -50,7 +50,8 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 	sb.bg_color = VoyagerSelectLayout.BG
 	sb.border_color = VoyagerSelectLayout.BORDER
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(10)
+	sb.set_corner_radius_all(DarkRelay.R_PANEL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(18)
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 18
@@ -89,7 +90,7 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
 	col.add_child(bar)
-	var hint := DarkRelay.label("Click a Voyager to give it to this bot.", 13, VoyagerSelectLayout.DIM)
+	var hint := DarkRelay.label("Click a Voyager to give it to this bot.", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.add_child(hint)

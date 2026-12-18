@@ -29,7 +29,7 @@ const ROW_H_THREE := 44.0
 const MID := 40.0
 const ITEM := 24.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_GOLD := Color(1.0, 0.84, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_HP := Color(0.35, 0.85, 0.4)
 const COL_MANA := Color(0.35, 0.6, 1.0)
 

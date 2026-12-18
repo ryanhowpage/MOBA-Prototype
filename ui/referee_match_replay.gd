@@ -28,7 +28,7 @@ func _ready() -> void:
 	# SpectatorHud skips its hotkeys while this group has a member.
 	add_to_group(&"referee_match_replay")
 	var backdrop := ColorRect.new()
-	backdrop.color = Color("090e1a")
+	backdrop.color = DarkRelay.VOID
 	add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
@@ -191,13 +191,13 @@ func _point(x: float, z: float) -> Vector2:
 
 func _draw_map() -> void:
 	var scale_by := _scale_map()
-	_map.draw_rect(Rect2(_point(-Game.map_half.x, -Game.map_half.y), Game.map_half * 2 * scale_by), Color("142133"))
+	_map.draw_rect(Rect2(_point(-Game.map_half.x, -Game.map_half.y), Game.map_half * 2 * scale_by), DarkRelay.BUTTON_FILL)
 	for lane in Game.lanes:
 		var points := PackedVector2Array()
 		for p in lane.points:
 			points.append(_point(p.x, p.z))
 		if points.size() > 1:
-			_map.draw_polyline(points, Color("24374a"), maxf(2.0, lane.width * scale_by))
+			_map.draw_polyline(points, DarkRelay.HULL_EDGE, maxf(2.0, lane.width * scale_by))
 	for rock in Game.obstacles:
 		_map.draw_circle(_point(rock.x, rock.y), rock.z * scale_by, Color("374058"))
 	if Game.walls != null:
