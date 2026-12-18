@@ -69,6 +69,20 @@ func _ready() -> void:
 	t.slow_pct = 0.0
 	t._slow_durations.clear()
 
+	# A Voyager near the cursor must not take a cast aimed at a minion.
+	var aimed := minion("melee", Game.TEAM_RED, Vector3(1.5, 0, 0))
+	t.position = aimed.position + Vector3(0, 0, 1.1)
+	var minion_hp := aimed.hp
+	ready_all(c)
+	check(c.cast("Q", aimed.position) and aimed.hp < minion_hp, "Gut Hook stabs the minion under the cursor")
+	await get_tree().create_timer(0.3).timeout
+	minion_hp = aimed.hp
+	check(c.cast("E", aimed.position), "Jump Ship can aim at the same minion")
+	await get_tree().create_timer(0.4).timeout
+	check(aimed.hp < minion_hp, "Jump Ship lands on the minion under the cursor")
+	aimed.free()
+	c.position = Vector3.ZERO
+
 	# Stow: needs a melee or caster minion in range; never a cannon or super.
 	ready_all(c)
 	var cannon := minion("cannon", Game.TEAM_RED, Vector3(2, 0, 0))

@@ -99,13 +99,13 @@ static func why_no_target(c, a: AbilityData, point: Vector3) -> String:
 		"gut_hook":
 			if stowed(c):
 				return "Leave the minion first"
-			if AbilityRunner.pet_leap_target(c, point, a.cast_range) == null:
+			if AbilityRunner.pet_leap_target(c, point, a.cast_range, false) == null:
 				return "No enemy in range"
 		"stow":
 			if carrier_near(c, c.global_position, point, a.cast_range) == null:
 				return "No minion in range"
 		"jump_ship":
-			if AbilityRunner.pet_leap_target(c, point, leap_range(c, a)) == null:
+			if AbilityRunner.pet_leap_target(c, point, leap_range(c, a), false) == null:
 				return "No enemy in range"
 		"breakout":
 			if AbilityRunner.strike_target(c, point, a.cast_range) == null:
@@ -116,7 +116,7 @@ static func why_no_target(c, a: AbilityData, point: Vector3) -> String:
 static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 	match a.kind:
 		"gut_hook":
-			var t = AbilityRunner.pet_leap_target(c, point, a.cast_range)
+			var t = AbilityRunner.pet_leap_target(c, point, a.cast_range, false)
 			if t != null:
 				gut_hook(c, a, t)
 		"stow":
@@ -124,7 +124,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 			if m != null:
 				enter(c, a, m)
 		"jump_ship":
-			var t = AbilityRunner.pet_leap_target(c, point, leap_range(c, a))
+			var t = AbilityRunner.pet_leap_target(c, point, leap_range(c, a), false)
 			if t == null:
 				return
 			if stowed(c):
