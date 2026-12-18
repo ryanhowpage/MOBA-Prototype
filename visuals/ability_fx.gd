@@ -3069,6 +3069,9 @@ class DashWake extends Node3D:
 		if _last != Vector3.INF and Game.flat_dist(p, _last) < STEP:
 			return
 		_last = p
+		# Never stamp the wake where the viewer can't see (fog, stealth).
+		if not AbilityFx.viewer_sees(target) or not Game.viewer_sees_landing(int(target.get("team")), p):
+			return
 		var root := AbilityFx.spawn_root(p, 0.9)
 		if root == null:
 			return
@@ -3108,7 +3111,9 @@ class Follow extends Node3D:
 		for c in get_children():
 			if c is CPUParticles3D:
 				c.emitting = false
-			elif c is MeshInstance3D:
+			elif c is Node3D:
+				# Meshes and built heads (a dash's 3D shape) vanish at once
+				# instead of hanging in mid-air while the trail fades.
 				c.visible = false
 		get_tree().create_timer(linger, false).timeout.connect(queue_free)
 

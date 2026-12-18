@@ -1,15 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-18","title":"Ability effects overhaul","notes":[
+		{"date":"2026-12-18","title":"Ability effects overhaul, plus bug fixes","notes":[
 			"Ability zones now have one crisp rim line with a dark edge on both sides, so stun, slow and damage zones read on any floor. The glowing patterns inside zones are unchanged.",
 			"Effects no longer bloom into blobs of light: particles, flashes and columns of light are smaller and dimmer, and shields show as a crisp outline that doesn't hide the Voyager inside.",
 			"Ability and Voyager colors now stay clearly away from the blue, red and green team colors, so an enemy's ability never looks like an ally's. About 60 Voyagers have new spell and card colors, and some have a new card pattern.",
 			"Every ability now looks different from every other: dashes lead with their own shape and leave a ground trail, and 50 abilities got a new shape, ground pattern, cast flash or accent color.",
 			"No ability marker is a bare circle anymore: expanding rings throw sparks outward, collapsing rings pull motes in, and lasting markers have orbiting motes and inward-pointing chevrons.",
-			"Truss's turret core and mine eyes glow less."
-		]},
-		{"date":"2026-12-18","title":"Bug fixes","notes":[
+			"Every Voyager's basic attack now has its own look in its spell colors: ranged attacks fly as a small shaped bolt with a trail, melee attacks draw a quick swing arc, and every hit lands with a small spark burst.",
+			"Truss's turret core and mine eyes glow less.",
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",
@@ -1910,7 +1909,7 @@
 				"Reel In's damage grows with the charge: 50% on a tap, up to the full 160 / 240 / 320 + 50% NRG at full charge.",
 				"While Salvor charges, everyone sees a ring at Reel In's 7 m reach with a second ring growing out to it, and hears the tow winch spin up. The ring flashes when the charge is full. Enemies see it with the hostile team band.",
 				"Nothing is spent until Reel In fires. A stun, silence, knock-up or stasis while charging cancels it with no mana or cooldown spent.",
-				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.\"",
+				"Salvage Rights (level 25 talent) now reads \"A full charge of Reel In stuns 0.75 s longer.",
 				"Bots playing Salvor hold Reel In for a full charge when 2 or more enemy Voyagers are in reach, and tap it otherwise.",
 				"Online: the release reaches the server, so it plays the same for everyone. The protocol version went up, so old clients must update."
 			]
