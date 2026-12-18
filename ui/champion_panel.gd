@@ -12,7 +12,7 @@ extends Control
 
 ## The stats grid sits left of the level badge (design system, Dec 2026);
 ## everything else is laid out from LEFT.
-const LEFT := 150.0
+const LEFT := 142.0
 const PANEL_SIZE := Vector2(LEFT + 568, 122)
 const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
@@ -230,7 +230,7 @@ func _has_champ() -> bool:
 func _draw() -> void:
 	draw_style_box(DarkRelay.panel_style(COL_BORDER, 1, DarkRelay.R_PANEL), Rect2(Vector2.ZERO, size))
 	# The stats grid's own well, left of the level badge.
-	draw_style_box(DarkRelay.inset_style(DarkRelay.R_CTL), Rect2(6, 6, LEFT - 12, size.y - 12))
+	draw_style_box(DarkRelay.inset_style(DarkRelay.R_CTL), Rect2(6, 6, LEFT - 4, size.y - 12))
 	if not _has_champ():
 		return
 	var font := get_theme_default_font()
@@ -649,8 +649,8 @@ func _draw_stats(font: Font) -> void:
 		_text(font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
 		_text(DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
 	_text(font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 32, HORIZONTAL_ALIGNMENT_RIGHT)
-	draw_line(Vector2(x, 31), Vector2(LEFT - 16, 31), DarkRelay.HULL_EDGE, 1.0)
+	_text(font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	draw_line(Vector2(x, 31), Vector2(LEFT - 8, 31), DarkRelay.HULL_EDGE, 1.0)
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).
 	var crit_on: bool = champ.spell_crit_chance > 0.0 or champ.crit_damage > 0.0 or champ.spell_crit_damage > 0.0
@@ -676,7 +676,7 @@ func _draw_stats(font: Font) -> void:
 			extra.append("Ten %d%%" % roundi(champ.tenacity * 100.0))
 		if _starless_ready(champ):
 			extra.append("STARLESS")
-		_text(font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 28, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(font, Vector2(x, 114), "  ".join(extra), 11, COL_DIM, LEFT - 20, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 ## True when a Nebula-Touched item's Starless hit is ready (offline: the
