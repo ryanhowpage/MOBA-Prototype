@@ -71,7 +71,8 @@ func _simulate(delta: float) -> void:
 const PAINT := Color("AEB4BF")
 const TRIM := Color("3A404C")
 ## Lens glow at rest and at the top of a sensor ping (team light, so it may
-## reach ArtDirection.TEAM_ENERGY but never past it).
+## reach ArtDirection.GLOW_CAP but never past it; buoys that reuse _orb_mat
+## for a non-team lamp follow the same cap).
 const LENS_REST := 1.1
 ## Seconds the sensor head takes for one full sweep.
 const SWEEP_SECS := 6.0
@@ -273,7 +274,7 @@ func _process(delta: float) -> void:
 		return
 	_ping = fmod(_ping + delta, PING_EVERY)
 	var flash := maxf(0.0, 1.0 - _ping / 0.35)
-	_orb_mat.emission_energy_multiplier = LENS_REST + (ArtDirection.TEAM_ENERGY - LENS_REST) * flash
+	_orb_mat.emission_energy_multiplier = LENS_REST + (ArtDirection.GLOW_CAP - LENS_REST) * flash
 	if _head != null:
 		_head.rotation.y = fmod(_head.rotation.y + delta * TAU / SWEEP_SECS, TAU)
 
