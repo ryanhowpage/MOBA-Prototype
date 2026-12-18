@@ -52,6 +52,14 @@ extends Resource
 ##   energy_shred:  your energy damage to an enemy champion lowers their
 ##                  energy resist (does not stack; a new hit refreshes it).
 ##                  Params: amount, duration.
+##   capacitor_tap: first Voyager hit per cast adds kinetic damage from max mana.
+##   chill_vent:    ability hits slow attack speed with a cooldown per Voyager.
+##   fault_line:    distinct casts in a window deal max-health energy damage.
+##   ravenous:      ability hits stack temporary attack damage.
+##   surge_guard:   close ability hits grant temporary damage reduction.
+##   nova_burst:    spell crits splash same-type damage around a Voyager.
+##   peak_output:   spell crits refund the casting ability once per cast.
+##   void_hunger:   amplify ability damage and spell drain against Voyagers.
 ##   energy_burst:  your first energy hit on an enemy champion every
 ##                  `cooldown` seconds deals extra energy damage.
 ##                  Params: damage, ap_ratio, cooldown.
@@ -317,7 +325,7 @@ var ability_power_pct: float:
 		return param("ability_power_pct", 0.0)
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

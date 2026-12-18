@@ -2249,7 +2249,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var fed := _spend_feed(a)
 	var was_source = Unit.pending_source
 	Unit.pending_source = a
-	for c in stance_casts(fed):
+	for c in ItemPassivesB.track_cast(inventory, stance_casts(fed), key):
 		AbilityRunner.execute(self, c, target_point)
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
@@ -4032,6 +4032,7 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		if RocheKit.owns(self):
 			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
+		if inventory != null and inventory.passives_b.splashing: return
 		_censer_heal(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
@@ -4049,7 +4050,7 @@ func _spell_drain(target, amount: float) -> void:
 	elif src is String and src == "dot":
 		share = SPELL_DRAIN_AREA_SHARE
 	if share > 0.0:
-		heal(amount * spell_drain * share, self)
+		heal(amount * spell_drain * share * ItemPassivesB.drain_mult(inventory, target), self)
 
 
 ## Starlight Censer: hitting an enemy an ally of ours marked heals us once.

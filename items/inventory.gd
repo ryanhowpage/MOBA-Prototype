@@ -22,6 +22,7 @@ const ENERGY_SHRED_KEY := "item_energy_shred"
 const STACKING_RESIST_KEY := "item_stacking_resist"
 
 var champ = null
+var passives_b := ItemPassivesB.new()
 ## ITEM_SLOTS entries, each an ItemData or null.
 var slots: Array = []
 var ward: ItemData = null
@@ -565,6 +566,7 @@ func _tick_ward_charges(delta: float) -> void:
 func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> void:
 	if amount > 0.0:
 		_enter_combat()
+		passives_b.on_hit(self, target, amount, kind)
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
 		return
 	for it in items():
@@ -762,6 +764,7 @@ func on_death() -> void:
 	_stop_shroud_heal()
 	_grounding_shield = 0.0
 	_dash_guard_until.clear()
+	passives_b.guard_until = 0.0
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit
@@ -1270,7 +1273,7 @@ func outgoing_mult(target) -> float:
 			"burn":
 				if target.get("item_burn_source") == champ and target.item_burn_time > 0.0:
 					mult += it.param("amp_pct", 0.0)
-	return mult
+	return mult * passives_b.damage_mult(self)
 
 
 ## Lifesteal multiplier on a crit (Crimson Scope).
@@ -1448,7 +1451,7 @@ func _tick_dash_guards() -> void:
 ## Damage of type `kind` (Unit.DMG_*) this champion takes is multiplied by
 ## this, before resists. "dash_guard" cuts its damage type while it holds.
 func incoming_mult(kind: int) -> float:
-	var mult := 1.0
+	var mult := passives_b.guard_mult(self)
 	if _dash_guard_until.is_empty():
 		return mult
 	var now := Game.match_time
