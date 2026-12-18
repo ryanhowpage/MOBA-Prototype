@@ -915,6 +915,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var prevented: float = dmg * self.abilities.W.damage_cut_pct
 		self.red_light_absorbed += prevented
 		dmg -= prevented
+	dmg = ItemPassivesC.incoming(self, src, dmg)
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield

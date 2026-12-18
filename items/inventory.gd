@@ -21,6 +21,7 @@ const MAX_UNDO := 20
 const ENERGY_SHRED_KEY := "item_energy_shred"
 const STACKING_RESIST_KEY := "item_stacking_resist"
 
+var passives_c := ItemPassivesC.new()
 var champ = null
 var passives_b := ItemPassivesB.new()
 ## ITEM_SLOTS entries, each an ItemData or null.
@@ -439,6 +440,7 @@ func tick(delta: float) -> void:
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
+	passives_c.tick_burns(champ, delta)
 	_tick_new_passives(delta)
 	# Undo only lasts for the current fountain visit or death (respawning
 	# in the fountain keeps it until you walk out).
@@ -567,6 +569,7 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 	if amount > 0.0:
 		_enter_combat()
 		passives_b.on_hit(self, target, amount, kind)
+		passives_c.ability_hit(self, target)
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
 		return
 	for it in items():
@@ -1075,7 +1078,10 @@ func _apply_burns(target) -> void:
 ## (Champion._on_attack_landed). `crit` is true for a critical hit.
 func on_attack_landed(target, amount: float, crit: bool) -> void:
 	ItemPassivesA.split_plating(self, target, amount, crit)
-	if target == null or not is_instance_valid(target) or target.team == champ.team or target.is_ward:
+	if target == null or not is_instance_valid(target) or target.team == champ.team:
+		return
+	passives_c.attack(self, target, amount, crit)
+	if target.is_ward:
 		return
 	var is_unit: bool = not target.is_champion and not target.is_structure
 	for it in items():

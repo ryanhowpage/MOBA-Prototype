@@ -70,6 +70,13 @@ extends Resource
 ##                  speeds you up, at most once every `cooldown` seconds.
 ##                  Params: slow_pct (0-1), duration, move_speed (m/s),
 ##                  haste_duration, cooldown.
+##   recharge_loop: attacks on Voyagers refund a share of Q/W/E once per cooldown.
+##   hot_barrel:    every 'hits' attacks deal bonus energy damage.
+##   thermal_bite:  consecutive hits burn for max_hp_pct over duration.
+##   target_overlay: attack crits mark for duration, giving allies amp damage.
+##   riot_control:  being attacked primes kinetic damage and a slow.
+##   reverse_polarity: ability damage primes energy damage and a heal.
+##   scatter_field: cut incoming ability damage and prime the next ability hit.
 ##   starless:      Nebula-Touched items (unique_group "starless", one per
 ##                  Voyager). After `shroud_time` seconds unseen by every enemy
 ##                  team, your next hit on an enemy Voyager while still unseen
@@ -325,7 +332,7 @@ var ability_power_pct: float:
 		return param("ability_power_pct", 0.0)
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating", "capacitor_tap", "chill_vent", "fault_line", "ravenous", "surge_guard", "nova_burst", "peak_output", "void_hunger", "recharge_loop", "hot_barrel", "thermal_bite", "target_overlay", "riot_control", "reverse_polarity", "scatter_field") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""

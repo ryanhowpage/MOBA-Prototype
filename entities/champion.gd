@@ -4261,6 +4261,7 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if inventory != null: inventory.passives_c.reset_on_death(self)
 	if geyser != null:
 		geyser.landing = null
 		geyser.mantle_left = 0.0
