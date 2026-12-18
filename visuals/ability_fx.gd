@@ -1991,7 +1991,7 @@ static func ring_cue(ring: MeshInstance3D, col: Color, radius: float, motion: in
 				var a := k * TAU / 4.0
 				var tick := PrismMesh.new()
 				tick.size = Vector3(0.22, 0.18, 0.03)
-				var t := _mesh(spin, tick, DarkRelay.glow_mat(Color(c, 1.0), 1.4), Vector3(sin(a), 0.0, cos(a)) * (radius - 0.12) + Vector3(0, 0.02, 0), Vector3(-90, rad_to_deg(a) + 180.0, 0))
+				var t := _mesh(spin, tick, DarkRelay.glow_mat(Color(c, 1.0), 1.4), Vector3(sin(a), 0.0, cos(a)) * (radius - 0.12) + Vector3(0, 0.02, 0), Vector3(-90, rad_to_deg(a), 0))
 				t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			spin.create_tween().set_loops().tween_property(spin, "rotation:y", TAU, 6.0).from(0.0)
 	particles(cue, s)

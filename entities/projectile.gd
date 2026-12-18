@@ -102,6 +102,7 @@ func _ready() -> void:
 
 ## A Voyager attack's recipe (AttackFx.look), for its landing burst.
 var _rec := {}
+var _trailed := false
 ## "caster" or "cannon" for a minion's shot, "voyager" for a Voyager's own
 ## attack look, else "".
 var _look := ""
@@ -242,6 +243,9 @@ func _process(delta: float) -> void:
 		queue_free()
 	else:
 		if _look == "voyager":
+			if not _trailed:
+				_trailed = true
+				AttackFx.trail(self, _rec)
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_visual.basis = Basis.looking_at(-to.normalized(), Vector3.UP)
 		elif _visual != null:
