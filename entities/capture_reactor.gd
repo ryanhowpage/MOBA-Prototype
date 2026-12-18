@@ -65,6 +65,8 @@ var _spin := 0.0
 ## The state the visuals last showed ("" before the first refresh), so the
 ## open and capture moments play once on every machine that draws them.
 var _shown_state := ""
+## The colors and state the lights last showed (see _refresh_visuals).
+var _shown_look: Array = []
 
 
 func setup(r: ReactorRules) -> void:
@@ -465,27 +467,32 @@ func _refresh_visuals() -> void:
 	var f := 0.0
 	if open and lead >= 0 and rules != null:
 		f = charge[lead] / rules.capture_seconds
-	_marker.visible = not open
-	_meter.visible = open
-	NpcCue.set_marker_color(_marker, Color(col, 0.55 if held else 0.35))
 	NpcCue.set_meter(_meter, f, Color(col, 0.9))
-	for m in _lights:
-		m.albedo_color = col
-		m.emission = col
-		m.emission_energy_multiplier = PropLook.LIGHT_ENERGY if open or held else PropLook.DIM_ENERGY
-	_core_mat.albedo_color = col
-	_core_mat.emission = col
-	_core_mat.emission_energy_multiplier = ArtDirection.CORE_ENERGY if open else (1.2 if held else 0.5)
-	PropLook.set_motes_color(_motes, col)
-	if _motes != null:
-		_motes.speed_scale = 2.0 if open and lead >= 0 else (1.0 if open or held else 0.4)
-	_label.modulate = col.lightened(0.3)
-	# Beacon: the holder's light beam while it is held.
-	if _beam != null:
-		_beam.visible = held
-		if held:
-			_beam_mat.albedo_color = Color(col, 0.35)
-			PropLook.set_motes_color(_beam_motes, col.lightened(0.3))
+	# Colors only change with the state or the leading team: skip the
+	# material and particle ramp updates (new Gradients) on other ticks.
+	var look_key := [col, state, open and lead >= 0]
+	if look_key != _shown_look:
+		_shown_look = look_key
+		_marker.visible = not open
+		_meter.visible = open
+		NpcCue.set_marker_color(_marker, Color(col, 0.55 if held else 0.35))
+		for m in _lights:
+			m.albedo_color = col
+			m.emission = col
+			m.emission_energy_multiplier = PropLook.LIGHT_ENERGY if open or held else PropLook.DIM_ENERGY
+		_core_mat.albedo_color = col
+		_core_mat.emission = col
+		_core_mat.emission_energy_multiplier = ArtDirection.CORE_ENERGY if open else (1.2 if held else 0.5)
+		PropLook.set_motes_color(_motes, col)
+		if _motes != null:
+			_motes.speed_scale = 2.0 if open and lead >= 0 else (1.0 if open or held else 0.4)
+		_label.modulate = col.lightened(0.3)
+		# Beacon: the holder's light beam while it is held.
+		if _beam != null:
+			_beam.visible = held
+			if held:
+				_beam_mat.albedo_color = Color(col, 0.35)
+				PropLook.set_motes_color(_beam_motes, col.lightened(0.3))
 	# The open and capture moments (sound alone before; every machine that
 	# draws the objective sees them as its state changes).
 	if _shown_state != "" and _shown_state != state:

@@ -10,7 +10,7 @@ extends Node3D
 ## lights up to TEAM_ENERGY), and painted bodies carry an ink outline. Every
 ## neutral accent color keeps PropLook.ACCENT_GAP_DEG of hue from the team
 ## colors. The Reactor plays its open and capture moments, and the walker
-## fires and falls without errors.
+## fires and falls without errors (also from an online death event).
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const BLUE := Color(0.3, 0.55, 1.0)
@@ -217,3 +217,8 @@ func _check_moments() -> void:
 	host.queue_free()
 	await get_tree().create_timer(3.0).timeout
 	_check(not is_instance_valid(w), "walker wreck sinks away")
+	# Online: the walker's death event arrives after its puppet is gone.
+	FxDirector._creep_died({"mk": "walker", "tm": 0, "r": 0.6, "x": 3.0, "z": 3.0, "ry": 0.5})
+	var wrecks := find_children("SiegeWalker", "Node3D", false, false)
+	_check(wrecks.size() == 1, "a Siege Walker death without its puppet still shows the walker falling")
+	_check(find_children("*", "CreepAnim", true, false).is_empty(), "and no cannon minion wreck")
