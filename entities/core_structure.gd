@@ -55,7 +55,7 @@ func _build_visual() -> void:
 	col_mesh.height = 3.6
 	column.mesh = col_mesh
 	column.position.y = 1.9
-	column.material_override = DarkRelay.glow_mat(team_color.lightened(0.3), 3.0)
+	column.material_override = DarkRelay.glow_mat(team_color.lightened(0.3), ArtDirection.GLOW_CAP)  # Glow budget.
 	add_child(column)
 
 	var crystal := MeshInstance3D.new()
@@ -95,16 +95,10 @@ func _build_shield() -> void:
 	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_shield)
 
-	_shield_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 3.15
-	ring.outer_radius = 3.45
-	ring.rings = 6
-	_shield_ring.mesh = ring
-	_shield_ring.position.y = 0.04
-	_shield_ring.scale.y = 0.05
-	_shield_ring.material_override = DarkRelay.glow_mat(team_color.lightened(0.2), 2.2)
-	add_child(_shield_ring)
+	# Lit Hull cue: a dashed team edge with inward ticks and motes, like
+	# the other ground markers, instead of a bare glowing ring.
+	_shield_ring = NpcCue.marker(self, 3.3, Color(team_color.lightened(0.2), 0.8), 8, 0.04, 0.1)
+	_shield_ring.name = "ShieldEdge"
 	_update_shield(0.0)
 
 

@@ -148,7 +148,7 @@ func _build_visual() -> void:
 	sph.height = 1.0
 	orb.mesh = sph
 	orb.position.y = 4.7
-	orb.material_override = DarkRelay.glow_mat(team_color, 3.0)
+	orb.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
 	add_child(orb)
 
 	# The tower's reach: a dashed edge with inward chevrons (NpcCue), no

@@ -83,7 +83,7 @@ func _build_visual() -> void:
 	t.outer_radius = 0.68
 	ring.mesh = t
 	ring.position.y = 3.0
-	ring.material_override = DarkRelay.glow_mat(team_color, 2.4)
+	ring.material_override = DarkRelay.glow_mat(team_color, 1.8)
 	add_child(ring)
 	_orb = MeshInstance3D.new()
 	var sph := SphereMesh.new()
@@ -91,7 +91,7 @@ func _build_visual() -> void:
 	sph.height = 0.64
 	_orb.mesh = sph
 	_orb.position.y = 3.6
-	_orb.material_override = DarkRelay.glow_mat(team_color, 3.5)
+	_orb.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
 	add_child(_orb)
 	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 
