@@ -94,7 +94,11 @@ func _ready() -> void:
 	c.talent_picks[25] = 1
 	c._refresh_ability("R")
 	AbilityRunner.execute(c, c.abilities.R, c.position)
+	var despawned := Node.new()
+	Game.units.push_front(despawned)
+	despawned.free()
 	KlaxonKit.tick_alert(c, 0.76)
+	Game.units.pop_front()
 	check(is_equal_approx(ally.current_haste_move_pct(), 0.15), "Battle Stations hastes nearby allies")
 	c.position = Vector3.ZERO
 	first.taunt_time = 0.0

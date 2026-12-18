@@ -162,5 +162,5 @@ static func tick_alert(c, delta: float) -> void:
 		c.add_timed_stats("red_alert", {"armor": resist, "energy_resist": resist}, a.duration)
 	if a.move_speed_pct > 0.0:
 		for ally in Game.units:
-			if ally != c and ally.team == c.team and ally.is_champion and ally.alive and Game.flat_dist(c.global_position, ally.global_position) <= 6.0:
+			if is_instance_valid(ally) and ally != c and ally.team == c.team and ally.is_champion and ally.alive and Game.flat_dist(c.global_position, ally.global_position) <= 6.0:
 				ally.apply_haste(a.move_speed_pct, 0.0, 3.0)
