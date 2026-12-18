@@ -254,12 +254,20 @@ static func _shardback(leader: bool) -> Node3D:
 	for s in [-1.0, 1.0]:
 		for i in 3:
 			var z := 0.35 - i * 0.4
+			# MonsterAnim walks them: the hip swings, the knee lifts.
 			var leg := _pivot(body, "", Vector3(s * 0.55, -0.05, z))
+			rig.pose_part("leg_%s%d" % ["r" if s > 0 else "l", i], leg)
 			_mi(leg, _box(0.5, 0.07, 0.07), hull, Vector3(s * 0.22, 0.08, 0), Vector3(0, 0, s * 25.0))
-			_mi(leg, _box(0.07, 0.5, 0.07), hull, Vector3(s * 0.45, -0.18, 0), Vector3(0, 0, s * -15.0))
-			rig.anim(leg, "sway_x", 0.18, 9.0, i * 2.0 + (0.0 if s > 0 else PI))
-		# Pincers.
-		_mi(body, _cyl(0.0, 0.12, 0.55, 5), hull, Vector3(s * 0.35, -0.05, 1.05), Vector3(80, s * -20.0, 0))
+			var knee := _pivot(leg, "", Vector3(s * 0.44, 0.08, 0))
+			rig.pose_part("knee_%s%d" % ["r" if s > 0 else "l", i], knee)
+			_mi(knee, _box(0.07, 0.5, 0.07), hull, Vector3(s * 0.01, -0.26, 0), Vector3(0, 0, s * -15.0))
+		# Pincers: a fixed jaw and a hinged finger that opens and clacks shut.
+		var pincer := _pivot(body, "", Vector3(s * 0.33, -0.05, 0.8))
+		rig.pose_part("pincer_" + ("r" if s > 0 else "l"), pincer)
+		_mi(pincer, _cyl(0.0, 0.12, 0.55, 5), hull, Vector3(s * 0.02, 0.0, 0.25), Vector3(80, s * -20.0, 0))
+		var finger := _pivot(pincer, "", Vector3(s * 0.08, 0.03, 0.05))
+		rig.pose_part("finger_" + ("r" if s > 0 else "l"), finger)
+		_mi(finger, _cyl(0.0, 0.07, 0.42, 5), hull, Vector3(s * -0.04, 0.02, 0.2), Vector3(80, s * 15.0, 0))
 	# Crystal shards.
 	var crystal := DarkRelay.glow_mat(nc.lightened(0.15), 2.6)
 	var shards := [Vector3(0, 0.3, -0.1), Vector3(-0.3, 0.22, 0.1), Vector3(0.28, 0.24, -0.3), Vector3(0.05, 0.22, 0.3)]
@@ -297,12 +305,15 @@ static func _drift_jelly(leader: bool) -> Node3D:
 	var tendril := DarkRelay.glow_mat(nc, 1.6)
 	for i in n:
 		var a := TAU * i / n
+		# MonsterAnim moves them: drifting, trailing behind, curling in and
+		# lashing out.
 		var root := _pivot(body, "", Vector3(cos(a) * 0.5, -0.05, sin(a) * 0.5))
+		root.rotation.y = -a
+		rig.pose_part("tendril%d" % i, root)
 		_mi(root, _cyl(0.035, 0.05, 0.55, 5), tendril, Vector3(0, -0.27, 0))
 		var tip := _pivot(root, "", Vector3(0, -0.55, 0))
+		rig.pose_part("tip%d" % i, tip)
 		_mi(tip, _cyl(0.0, 0.035, 0.45, 5), tendril, Vector3(0, -0.22, 0))
-		rig.anim(root, "sway_x", 0.25, 2.2, a)
-		rig.anim(tip, "sway_x", 0.35, 2.2, a + 1.0)
 	if leader:
 		var halo := _pivot(body, "Halo", Vector3(0, 0.75, 0))
 		_mi(halo, _torus(0.45, 0.52), DarkRelay.glow_mat(nc.lightened(0.35), 2.5))
@@ -331,7 +342,12 @@ static func _scrap_hound(leader: bool) -> Node3D:
 	var head := _pivot(body, "Head", Vector3(0, 0.18, 0.72))
 	rig.anim(head, "sway", 0.15, 1.3)
 	_mi(head, _box(0.45, 0.35, 0.5), hull, Vector3(0, 0, 0.15))
-	_mi(head, _box(0.38, 0.12, 0.45), dark, Vector3(0, -0.24, 0.22), Vector3(12, 0, 0))
+	# Jaw hinged at the back of the head: it gapes on the wind-up and bites shut.
+	var jaw := _pivot(head, "Jaw", Vector3(0, -0.17, -0.05))
+	rig.pose_part("jaw", jaw)
+	_mi(jaw, _box(0.38, 0.12, 0.45), dark, Vector3(0, -0.07, 0.27), Vector3(12, 0, 0))
+	for s in [-1.0, 1.0]:
+		_mi(jaw, _cyl(0.0, 0.035, 0.1, 4), _hull(Color("C9C2B0")), Vector3(s * 0.12, 0.02, 0.43))
 	var eye := _mi(head, _box(0.36, 0.08, 0.04), DarkRelay.glow_mat(nc.lightened(0.45), 4.0), Vector3(0, 0.04, 0.41))
 	eye.name = "Eye"
 	for s in [-1.0, 1.0]:
@@ -339,10 +355,13 @@ static func _scrap_hound(leader: bool) -> Node3D:
 	# Legs.
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
+			var key := ("f" if sz > 0 else "b") + ("r" if sx > 0 else "l")
 			var leg := _pivot(body, "", Vector3(sx * 0.3, -0.15, sz * 0.45))
+			rig.pose_part("leg_" + key, leg)
 			_mi(leg, _box(0.14, 0.4, 0.14), dark, Vector3(0, -0.15, sz * 0.05), Vector3(sz * -15.0, 0, 0))
-			_mi(leg, _box(0.11, 0.38, 0.11), dark, Vector3(0, -0.5, sz * -0.02), Vector3(sz * 15.0, 0, 0))
-			rig.anim(leg, "sway_x", 0.12, 6.0, (0.0 if sx * sz > 0 else PI))
+			var knee := _pivot(leg, "", Vector3(0, -0.32, sz * 0.03))
+			rig.pose_part("knee_" + key, knee)
+			_mi(knee, _box(0.11, 0.38, 0.11), dark, Vector3(0, -0.18, sz * -0.05), Vector3(sz * 15.0, 0, 0))
 	# Tail antenna with a lit tip.
 	var tail := _pivot(body, "", Vector3(0, 0.2, -0.62))
 	_mi(tail, _cyl(0.02, 0.04, 0.6, 4), dark, Vector3(0, 0.25, -0.12), Vector3(-25, 0, 0))
@@ -378,7 +397,10 @@ static func _hollow_warden() -> Node3D:
 	_mi(head, _cyl(0.0, 0.05, 0.25, 4), crystal, Vector3(0, 0.78, 0.73), Vector3(55, 0, 0))
 	for s in [-1.0, 1.0]:
 		_mi(head, _cyl(0.0, 0.1, 0.7, 5), dark, Vector3(s * 0.32, 0.2, 0.25), Vector3(40, 0, s * -45.0))
-		_mi(head, _cyl(0.0, 0.07, 0.45, 5), hull, Vector3(s * 0.2, -0.22, 0.42), Vector3(95, s * -25.0, 0))
+		# Mandibles hinge at the jaw line: they spread wide and scissor shut.
+		var mandible := _pivot(head, "", Vector3(s * 0.22, -0.2, 0.25))
+		rig.pose_part("mandible_" + ("r" if s > 0 else "l"), mandible)
+		_mi(mandible, _cyl(0.0, 0.07, 0.45, 5), hull, Vector3(s * -0.02, -0.02, 0.17), Vector3(95, s * -25.0, 0))
 	var eye := _pivot(head, "Eye", Vector3(0, 0.05, 0.38))
 	for s in [-1.0, 1.0]:
 		_mi(eye, _sph(0.07), DarkRelay.glow_mat(DarkRelay.SIGNAL, 4.0), Vector3(s * 0.17, 0, 0))
@@ -397,9 +419,13 @@ static func _hollow_warden() -> Node3D:
 	# Four thick legs.
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
+			var key := ("f" if sz > 0 else "b") + ("r" if sx > 0 else "l")
 			var leg := _pivot(body, "", Vector3(sx * 0.7, -0.2, sz * 0.5))
+			rig.pose_part("leg_" + key, leg)
 			_mi(leg, _box(0.3, 0.5, 0.3), dark, Vector3(sx * 0.12, -0.1, 0), Vector3(0, 0, sx * 30.0))
-			_mi(leg, _cyl(0.16, 0.22, 0.55, 6), hull, Vector3(sx * 0.25, -0.52, 0))
+			var knee := _pivot(leg, "", Vector3(sx * 0.25, -0.3, 0))
+			rig.pose_part("knee_" + key, knee)
+			_mi(knee, _cyl(0.16, 0.22, 0.55, 6), hull, Vector3(0, -0.22, 0))
 	return rig
 
 
