@@ -52,9 +52,9 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 | Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
 | Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
-| Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts. Red Alert taunts nearby Voyagers and grants resists. |
-| Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him. Redline releases spin with each attack. |
-| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion near it |
+| Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts on impact. Parry blocks its taunt and Drawn Fire mark. Red Alert taunts nearby Voyagers and grants resists. |
+| Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him and stuns it on arrival. Parry blocks both effects. Redline releases spin with each attack. |
+| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion within reach of both Stowaway and her target |
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
@@ -114,13 +114,17 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Static clouds (brush):** the teal patches of haze at lane entryways, river mouths and corridor pockets (12 on Relay Prime, `MapLayout.clouds`). Anyone standing in one is hidden from enemies outside it, unless they come within touching distance (2.5 m), stand in the same cloud, or have true sight. From inside you see out normally. Attacking or casting from a cloud gives you away for 1 s.
 
+**Reading vision.** A pale line with a dark outline marks the edge of team sight against the gray fog. The ward preview marks the landing spot and traces the visible area with a moving dashed line. Only your team sees the legs unfold and the sight boundary expand when the ward lands.
+
 **Wards:** everyone starts with a free Sensor Buoy in the ward slot. Hold 7 to see what a ward would see at the cursor (its sight cut by walls and blocks, at the spot it would land up to 6 m away), and let go to place it; right-click cancels. It reveals the fog around it, following the terrain like any sight, and a ward inside a static cloud sees that cloud. Your ward's ring traces exactly what it sees. Enemies only spot it when one of their units comes within 5 m. Three hits break it (15 gold to whoever breaks it, and the ward's team sees the breaker for 1.5 s); minions, towers and abilities ignore wards. Bots ward the side of the lane ahead that sees the most ground, or a static cloud close by.
 
 **Null Buoy (75 gold, consumable):** press its item key to plant a visible counter-ward at the cursor. It reveals enemy wards and anyone hiding in a static cloud within 8 m (walls and blocks still block it), and enemy wards it can see go blind until it falls. It stands until destroyed (4 hits, 25 gold). One of yours stands at a time; carry up to 2. Bots pick one up after 6 minutes and plant it on enemy wards they spot.
 
-**Last seen:** an enemy Voyager who drops out of sight leaves a fading ring for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
+**Last seen:** an enemy Voyager who drops out of sight leaves a fading dashed ring in their team color for 3 s where they were, with an arrow pointing the way they were heading, on the ground and on the minimap.
 
 Null rework tests: `godot --headless --path . res://tests/null_rework_smoke.tscn`. For online prediction and Void Cut visuals, run `charge_online_server.tscn` with `--quick-draft`, then `charge_online_client.tscn` with `--voyager=null` on the same port.
+
+Sight checks and the fog mask share a simplified outline around each jungle block. At rounded corners, sight can stop slightly outside the visible edge. When bots compare ward spots, the visibility calculation checks nearby grid cells for corners instead of scanning the whole map.
 
 Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of sight, clouds, and how long a vision update takes) and `res://tests/null_buoy_smoke.tscn` (Null Buoy, ward preview, ward rings, last-seen ghosts). Screenshot the fog with `res://tests/fog_screenshot.tscn` (needs a display; see the file).
 - Waves every 30 s (first at 0:05): 3 melee, 3 casters, plus a cannon every third wave.
@@ -134,6 +138,10 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
+
+## Sharkbite in the Voyager browser
+
+Sharkbite’s base abilities use the usual key labels. Jarvis abilities add the form name before the key, as in **Jarvis W** for Thrash. Both forms show cooldowns without a mana cost.
 
 ## Parrying Voyager abilities
 
