@@ -230,6 +230,10 @@ func _ready() -> void:
 	# Solid buttons in every menu and screen (DarkRelay.ui_theme).
 	var theme := DarkRelay.ui_theme()
 	get_tree().root.theme = theme
+	# The design system's UI font (Inter) for anything that falls back to the
+	# engine font, including text measured with ThemeDB.fallback_font.
+	ThemeDB.fallback_font = theme.default_font
+	ThemeDB.fallback_font_size = theme.default_font_size
 	# Screens on a CanvasLayer (Settings, Key Bindings, Feedback, the HUD and
 	# shop) don't inherit the root window's theme, so the default theme takes
 	# the same buttons and check boxes.
