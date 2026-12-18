@@ -74,7 +74,7 @@ func _ready() -> void:
 	_dim.hide()
 	add_child(_dim)
 	_panel = PanelContainer.new()
-	var panel_box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10)
+	var panel_box := DarkRelay.window_style()
 	panel_box.bg_color = Color(DarkRelay.UI_BG, 0.98)
 	_panel.add_theme_stylebox_override("panel", panel_box)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -95,8 +95,8 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Settings"
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_override("font", DarkRelay.display_font())
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	box.add_child(title)
 
 	_tabs = TabContainer.new()

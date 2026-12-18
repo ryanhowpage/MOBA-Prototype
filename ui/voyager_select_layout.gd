@@ -5,15 +5,16 @@ extends HBoxContainer
 ## stacked on the right. Also holds the screen's palette and panel styles, so
 ## offline, online, The Spire and The Delta look the same.
 
-const BG := Color("0B0F1A")
+## Mirrors the DarkRelay design tokens (VOID, INSET, HULL, HULL_EDGE, SIGNAL).
+const BG := DarkRelay.VOID
 const SEAT := Color("121829")
-const CARD := Color("1C2538")
-const BORDER := Color("2A3550")
+const CARD := DarkRelay.HULL
+const BORDER := DarkRelay.HULL_EDGE
 const BAR := Color("141B2B")
-const TEXT := Color("E8ECF4")
+const TEXT := DarkRelay.SIGNAL
 const SOFT := Color("C9D1E0")
 const DIM := Color("8A93A8")
-const TITLE := Color("4FC3F7")
+const TITLE := DarkRelay.UI_LINE
 const GOLD := Color("FFC94A")
 const TEAM_COLORS := [Color("5B8DEF"), Color("FF6B5E"), Color("73E680")]
 const CLASS_COLORS := {

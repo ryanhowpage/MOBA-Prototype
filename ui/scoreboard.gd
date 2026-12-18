@@ -118,13 +118,13 @@ func _height() -> float:
 
 func _draw() -> void:
 	_item_boxes.clear()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
+	var box := DarkRelay.window_style()
 	box.bg_color.a = 0.94
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var teams := _teams()
 	# Title, and the map in play top right.
-	draw_string(font, Vector2(16, 21), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1))
+	draw_string(DarkRelay.display_font(), Vector2(16, 22), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
 	if is_instance_valid(Game.player):
 		var st = Game.team_systems.calldown_state(Game.player) if Game.team_systems != null else Game.player.get("team_buffs")

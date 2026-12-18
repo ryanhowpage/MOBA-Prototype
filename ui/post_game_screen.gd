@@ -220,7 +220,7 @@ static func clock(seconds: float) -> String:
 
 func _draw() -> void:
 	_row_rects.clear()
-	var box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.7), 2, 14)
+	var box := DarkRelay.window_style()
 	box.bg_color.a = 0.96
 	draw_style_box(box, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
@@ -232,11 +232,11 @@ func _draw() -> void:
 		# A spectator has no side: name the winner instead.
 		title = "%s wins" % team_name(winner_team)
 		won = true
-	draw_string(font, Vector2(0, 46), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, COL_WIN if won else COL_LOSS)
+	draw_string(DarkRelay.display_font(true), Vector2(0, 48), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, DarkRelay.FS_HERO, COL_WIN if won else COL_LOSS)
 	var sub := "%s   %s" % [map_name, clock(match_seconds)]
 	if winner_team >= 0:
 		sub += "   %s wins" % team_name(winner_team)
-	draw_string(font, Vector2(16, 26), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, DarkRelay.UI_LINE)
+	draw_string(font, Vector2(16, 26), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, DarkRelay.TEXT_2)
 	var y := TITLE_H
 	_draw_mvp(font, y)
 	y += MVP_H

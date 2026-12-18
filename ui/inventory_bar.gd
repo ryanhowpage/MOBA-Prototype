@@ -96,8 +96,11 @@ func _make_slot(slot: int) -> Dictionary:
 	b.custom_minimum_size = SLOT_SIZE
 	b.focus_mode = Control.FOCUS_NONE
 	b.clip_contents = true
-	var normal := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, 8)
-	var hover := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 1, 8)
+	# A dark well with a hull edge; the item art keeps its own frame.
+	var normal := DarkRelay.panel_style(DarkRelay.HULL_EDGE, 1, DarkRelay.R_CTL)
+	normal.bg_color = Color(DarkRelay.INSET, 0.92)
+	var hover := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 1, DarkRelay.R_CTL)
+	hover.bg_color = normal.bg_color
 	b.add_theme_stylebox_override("normal", normal)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)

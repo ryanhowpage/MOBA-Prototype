@@ -135,8 +135,7 @@ func _build() -> void:
 
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	var title := DarkRelay.label("Items And Builds", 26)
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	var title := DarkRelay.title_label("Items And Builds", DarkRelay.FS_DISPLAY)
 	header.add_child(title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
