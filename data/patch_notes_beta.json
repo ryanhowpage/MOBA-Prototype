@@ -2,6 +2,11 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-18","title":"Bug fixes","notes":[
+			"New UI look: every menu, the HUD and the shop now use one design system, with the Inter font for text and Chakra Petch for titles and big numbers.",
+			"HUD: the stats grid moves left of the level badge. Ability slots show a cyan ring when ready, a clockwise cooldown sweep, a mana ring when you are short on mana, and a gold notch above a slot that can learn a rank.",
+			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show grey instead of red.",
+			"Main menu: the menu column moves to the left so the match loop fills the rest of the screen, and Play is now the one highlighted button.",
+			"Settings, Key Bindings, Feedback, the scoreboard and the post-game screen use the new window panels, and Voyager select, Patch Notes and Victory/Defeat use the new title font.",
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",

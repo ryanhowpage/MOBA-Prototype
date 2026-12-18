@@ -8,10 +8,10 @@ const SIDE_WIDTH := 260.0
 
 ## Set `title.text` as before ("Voyager Select  ·  5v5  ·  Relay Prime"); the
 ## shown heading colors the part after the first "·" dimmer.
-var title := DarkRelay.label("", 30)
+var title := DarkRelay.title_label("", DarkRelay.FS_DISPLAY)
 var status := DarkRelay.label("", 17)
 var mode_label := DarkRelay.label("", 13)
-var clock := DarkRelay.label("", 18)
+var clock := DarkRelay.title_label("", 20)
 var _heading := RichTextLabel.new()
 var _shown := "\u0000"
 
@@ -37,7 +37,8 @@ func _init() -> void:
 	_heading.scroll_active = false
 	_heading.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_heading.add_theme_font_size_override("normal_font_size", 30)
+	_heading.add_theme_font_size_override("normal_font_size", DarkRelay.FS_DISPLAY)
+	_heading.add_theme_font_override("normal_font", DarkRelay.display_font())
 	center.add_child(_heading)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
