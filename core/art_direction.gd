@@ -1,0 +1,292 @@
+class_name ArtDirection
+extends RefCounted
+## The "Lit Hull" art direction (visual overhaul, Dec 2026): faction is paint,
+## team is light. Voyager bodies wear matte paint from their faction's palette
+## with a dark ink outline; team color only appears as light (the ground ring
+## under each Voyager, one glowing strip, bars, beams and ability edges); glow
+## is kept small on bodies so abilities read first. Presentation only.
+##
+## Value ladder, darkest to brightest: space and fog, walls and blocks, deck
+## and jungle floor, lanes, Voyager bodies, team markers, ability effects.
+##
+## Factions are the 12 groups of the Faction Codex. Each has a paint (main
+## body), a trim (joints, frames, undersuits) and an accent, plus how rounded
+## its box parts are (0 sharp, 0.45 soft, 0.9 round). Large paint areas stay
+## clear of the team hues, which is why Ouros is graphite and not blue.
+
+## Faction id -> [paint, trim, accent, roundness].
+const FACTIONS := {
+	"home": [Color("D9D2C3"), Color("4A5160"), Color("F2B23A"), 0.45],       # The Star Command
+	"celestial": [Color("C9A45C"), Color("2E2A3A"), Color("F6E3A1"), 0.45],  # The Scions of Time
+	"fire": [Color("8C5A3C"), Color("2B2522"), Color("FFB347"), 0.45],       # The Solar Tribe
+	"light": [Color("E6EEF2"), Color("7FA7B8"), Color("BFF3FF"), 0.45],      # Halcyon
+	"officers": [Color("5E6B4E"), Color("2F3529"), Color("D8C48A"), 0.3],    # Castellan
+	"industry": [Color("C98B1E"), Color("3B3835"), Color("E9E2D0"), 0.2],    # Kestrel
+	"gravity": [Color("3E4456"), Color("1C1F29"), Color("E8ECF4"), 0.45],    # Ouros
+	"ice": [Color("CFE3EE"), Color("5B6B78"), Color("9FD9F5"), 0.9],         # Nivalis
+	"signals": [Color("2F4A44"), Color("1A2422"), Color("B6F0D8"), 0.45],    # The Lattice
+	"pilots": [Color("C76A9A"), Color("2C2833"), Color("FFD166"), 0.45],     # Corsa
+	"robes": [Color("7E8F4A"), Color("4A3B2C"), Color("E8D9A8"), 0.9],       # Aylum
+	"nebula": [Color("4A3866"), Color("1C1626"), Color("B48CFF"), 0.9],      # Vael
+}
+
+## Voyager model id (file name in data/ and entities/models/) -> faction id.
+## Follows the Faction Codex member lists; Voyagers newer than the Codex use
+## their data faction or their model's description.
+const VOYAGERS := {
+	"astronaut": "home", "capcom": "home", "summit": "home", "bivouac": "home", "rover": "home",
+	"epoch": "celestial", "solstice": "celestial", "equinox": "celestial", "orrery": "celestial",
+	"corona": "celestial", "umbra": "celestial", "tachyon": "celestial",
+	"flashpoint": "fire", "perihelion": "fire", "cinder": "fire", "drogue": "fire", "crucible": "fire",
+	"cordon": "light", "albedo": "light", "photon": "light", "lodestar": "light", "meridian": "light",
+	"cadence": "light", "vela": "light", "coupler": "light", "hawser": "light",
+	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
+	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
+	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
+	"truss": "industry", "klaxon": "industry", "torque": "industry",
+	"magnetar": "gravity", "monolith": "gravity", "ferrite": "gravity", "accretor": "gravity",
+	"coil": "gravity", "kessler": "gravity", "roche": "gravity", "quasar": "gravity",
+	"oort": "ice", "comet": "ice", "rime": "ice", "gyre": "ice", "geyser": "ice",
+	"chorus": "signals", "ansible": "signals", "lumen": "signals", "ion": "signals",
+	"kite": "signals", "corvid": "signals",
+	"beepis": "pilots", "redshift": "pilots", "strafe": "pilots", "parsec": "pilots",
+	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots", "stowaway": "pilots",
+	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
+	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
+	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
+}
+
+## Fallback for a Voyager with no faction yet.
+const NEUTRAL := [Color("8A93A8"), Color("3A4152"), Color("E8ECF4"), 0.45]
+
+## How far a Voyager's paint leans toward its own spell hue, so Voyagers of
+## one faction still read apart.
+const OWN_HUE := 0.22
+## Ink outline width (m) and color.
+const INK_WIDTH := 0.022
+const INK := Color(0.03, 0.035, 0.05)
+## Glow energies on bodies (they used to be 1.0 tint, 3.0 cores, 2.6 team).
+const TINT_ENERGY := 0.6
+const CORE_ENERGY := 2.0
+const TEAM_ENERGY := 2.2
+## Model-made glow parts above this energy are toned down to it (unless they
+## are team strips, which stay as bright as the team edge).
+const GLOW_CAP := 2.0
+
+
+## Faction palette row for a Voyager model id.
+static func palette(id: String) -> Array:
+	var f: String = VOYAGERS.get(id, "")
+	return FACTIONS.get(f, NEUTRAL)
+
+
+static func faction_of(id: String) -> String:
+	return VOYAGERS.get(id, "")
+
+
+## Body paint for Voyager `id` whose own color is `tint`.
+static func paint(id: String, tint: Color) -> Color:
+	var p: Color = palette(id)[0]
+	return p.lerp(Color.from_hsv(tint.h, minf(tint.s, 0.6), p.v), OWN_HUE)
+
+
+static func trim(id: String) -> Color:
+	return palette(id)[1]
+
+
+static func accent(id: String) -> Color:
+	return palette(id)[2]
+
+
+static func roundness(id: String) -> float:
+	return palette(id)[3]
+
+
+## Matte painted body material.
+static func paint_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.5
+	m.metallic = 0.15
+	return m
+
+
+## Satin metal trim material.
+static func trim_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.4
+	m.metallic = 0.5
+	return m
+
+
+## Adds the dark ink outline (an inverted-hull pass) to `body`.
+static func add_ink(body: StandardMaterial3D, width := INK_WIDTH) -> StandardMaterial3D:
+	var ink := StandardMaterial3D.new()
+	ink.cull_mode = BaseMaterial3D.CULL_FRONT
+	ink.grow = true
+	ink.grow_amount = width
+	ink.albedo_color = INK
+	ink.roughness = 1.0
+	body.next_pass = ink
+	return ink
+
+
+## Turns an existing glowing team edge (DarkRelay.add_rim) into ink.
+static func ink_rim(rim: StandardMaterial3D) -> void:
+	rim.emission_enabled = false
+	rim.albedo_color = INK
+	rim.grow_amount = minf(rim.grow_amount, INK_WIDTH)
+
+
+## After a model is built: rounds its box parts, turns any other glowing team
+## edges into ink and caps bright glow parts. `team` keeps team strips lit.
+static func finish(model: Node3D, id: String, team: Color, keep: Array = []) -> void:
+	var frac := roundness(id)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if frac > 0.0 and not mi.has_meta("sharp"):
+			_soften(mi, frac)
+		var mat = mi.material_override
+		if not (mat is StandardMaterial3D) or mat in keep:
+			continue
+		var sm: StandardMaterial3D = mat
+		var nxt = sm.next_pass
+		if nxt is StandardMaterial3D and nxt.grow and nxt.emission_enabled:
+			ink_rim(nxt)
+		if sm.emission_enabled and sm.emission_energy_multiplier > GLOW_CAP and not _near(sm.emission, team):
+			sm.emission_energy_multiplier = GLOW_CAP
+
+
+static func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.25
+
+
+# --- Rounded parts -------------------------------------------------------
+
+## Rounded box meshes by size and roundness, shared by every model.
+static var _round_cache := {}
+## Segments along each box edge; the curve gets most of them.
+const ROUND_SUBDIV := 4
+
+
+static func _soften(mi: MeshInstance3D, frac: float) -> void:
+	var mesh = mi.mesh
+	if mesh is BoxMesh:
+		var bm: BoxMesh = mesh
+		var surf_mat: Material = bm.material
+		mi.mesh = rounded_box(bm.size, frac)
+		if surf_mat != null and mi.material_override == null:
+			mi.material_override = surf_mat
+	elif mesh is CylinderMesh and mesh.radial_segments < 20:
+		var c: CylinderMesh = mesh.duplicate()
+		c.radial_segments = 20
+		mi.mesh = c
+	elif mesh is SphereMesh and mesh.radial_segments < 24:
+		var s: SphereMesh = mesh.duplicate()
+		s.radial_segments = 24
+		s.rings = maxi(s.rings, 12)
+		mi.mesh = s
+
+
+## A box of `size` whose edges are rounded by `frac` of half its thinnest side
+## (0 sharp, 1 fully round like a capsule).
+static func rounded_box(size: Vector3, frac: float) -> Mesh:
+	var key := "%.3f,%.3f,%.3f|%.2f" % [size.x, size.y, size.z, frac]
+	if _round_cache.has(key):
+		return _round_cache[key]
+	var r: float = minf(size.x, minf(size.y, size.z)) * 0.5 * clampf(frac, 0.0, 0.98)
+	var bm := BoxMesh.new()
+	bm.size = size
+	bm.subdivide_width = ROUND_SUBDIV
+	bm.subdivide_height = ROUND_SUBDIV
+	bm.subdivide_depth = ROUND_SUBDIV
+	var arr := bm.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var half := size * 0.5
+	var inner := half - Vector3(r, r, r)
+	for i in verts.size():
+		var p := verts[i]
+		p = Vector3(_bunch(p.x / half.x), _bunch(p.y / half.y), _bunch(p.z / half.z)) * half
+		var q := p.clamp(-inner, inner)
+		var d := p - q
+		if d.length() > 0.00001:
+			var n := d.normalized()
+			verts[i] = q + n * r
+			norms[i] = n
+		else:
+			verts[i] = p
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TANGENT] = null
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_round_cache[key] = am
+	return am
+
+
+## Keeps -1, 0 and 1 in place and pulls points toward the ends, so the
+## rounded edges get most of the segments.
+static func _bunch(t: float) -> float:
+	return signf(t) * (1.0 - pow(1.0 - absf(t), 1.8))
+
+
+# --- Team ring -----------------------------------------------------------
+
+## Ring meshes by team (blue solid, red notched, green dashed, so the teams
+## read apart without relying on hue).
+static var _ring_cache := {}
+
+
+## The lit team ring that sits on the ground under a Voyager.
+static func team_ring(team: int, col: Color, radius: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = "TeamRing"
+	var key := "%d|%.2f" % [team, radius]
+	if not _ring_cache.has(key):
+		_ring_cache[key] = _ring_mesh(team, radius)
+	mi.mesh = _ring_cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.emission_enabled = true
+	m.emission = col
+	m.emission_energy_multiplier = 1.5
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.position.y = 0.03
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+static func _ring_mesh(team: int, radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var inner := radius
+	var outer := radius + 0.1
+	var segs := 64
+	for i in segs:
+		var a0 := TAU * i / segs
+		var a1 := TAU * (i + 1) / segs
+		# Green (third team): dashed, every other pair of segments left out.
+		if team == 2 and (i / 2) % 2 == 1:
+			continue
+		var o0 := outer
+		var o1 := outer
+		# Red: six short teeth pointing outward.
+		if team == 1 and i % (segs / 6) == 0:
+			o0 = outer + 0.12
+			o1 = outer + 0.12
+		_quad(st, a0, a1, inner, o0, o1)
+	return st.commit()
+
+
+static func _quad(st: SurfaceTool, a0: float, a1: float, r_in: float, o0: float, o1: float) -> void:
+	var p0 := Vector3(sin(a0) * r_in, 0, cos(a0) * r_in)
+	var p1 := Vector3(sin(a1) * r_in, 0, cos(a1) * r_in)
+	var p2 := Vector3(sin(a1) * o1, 0, cos(a1) * o1)
+	var p3 := Vector3(sin(a0) * o0, 0, cos(a0) * o0)
+	for p in [p0, p2, p1, p0, p3, p2]:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(p)

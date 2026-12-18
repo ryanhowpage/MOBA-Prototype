@@ -400,6 +400,9 @@ var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
 var _cd_label: Label3D
 var _range_ring: MeshInstance3D
+## The lit team ring on the ground (ArtDirection.team_ring); follows the
+## model's visibility (hidden inside a Stow, while dead).
+var _team_ring: MeshInstance3D
 ## Gold shell shown while in stasis.
 var _stasis_shell: MeshInstance3D
 var _body_mat: StandardMaterial3D
@@ -762,6 +765,10 @@ func _build_visual() -> void:
 	model = ChampionModel.create(data, team_color)
 	if model != null:
 		add_child(model)
+		# Lit Hull: the team reads from a lit ring on the ground (solid blue,
+		# notched red, dashed green), not from the body's paint.
+		_team_ring = ArtDirection.team_ring(team, team_color, radius + 0.12)
+		add_child(_team_ring)
 	else:
 		_build_capsule()
 	_build_overlays()
@@ -1073,6 +1080,8 @@ func _process(delta: float) -> void:
 		model.visible = stow_left <= 0.0
 	if _stasis_shell != null:
 		_stasis_shell.visible = alive and in_stasis() and jump_time <= 0.0
+	if _team_ring != null and alive:
+		_team_ring.visible = model.visible and not hidden_in_peak_drop()
 	# The nose lights up while an auto-attack winds up, so you can see it coming.
 	if _nose_mat != null:
 		_nose_mat.emission_enabled = is_winding_up()
