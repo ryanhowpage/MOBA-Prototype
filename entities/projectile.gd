@@ -114,7 +114,10 @@ func _build_minion_shot() -> void:
 		_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 4.0), Vector3(0, 0, -0.08), Vector3(1, 1, 1.8))
 	else:
 		if not _shot_cache.has("shell"):
-			_shot_cache["shell"] = DarkRelay.hull_mat(DarkRelay.HULL.lightened(0.2))
+			# Lit Hull: the minions' fleet paint with an ink edge.
+			var shell := ArtDirection.paint_mat(NpcLook.MINION[0])
+			ArtDirection.add_ink(shell, 0.02)
+			_shot_cache["shell"] = shell
 		var shell_mesh := _shot_mesh("shell_mesh", func():
 			var cap := CapsuleMesh.new()
 			cap.radius = 0.13

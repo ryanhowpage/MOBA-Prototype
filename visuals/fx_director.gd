@@ -630,22 +630,9 @@ static func _beast_slam_ring(ev: Dictionary) -> void:
 	if not Game.presentation or Game.world == null:
 		return
 	var r := float(ev.get("r", 5.0))
-	var ring := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = r
-	disc.bottom_radius = r
-	disc.height = 0.04
-	ring.mesh = disc
-	ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	ring.add_to_group("beast_slam_ring")
-	Game.world.add_child(ring)
-	ring.global_position = Vector3(float(ev.get("x", 0.0)), 0.06, float(ev.get("z", 0.0)))
-	# A weakref, so leaving the match before the timer ends frees cleanly.
-	var ring_ref: WeakRef = weakref(ring)
-	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1), false).timeout.connect(func() -> void:
-		var n = ring_ref.get_ref()
-		if n != null and is_instance_valid(n):
-			n.queue_free())
+	# Fills over the wind-up, then frees itself (NpcCue).
+	NpcCue.warning_disc(Game.world, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), r,
+		DarkRelay.NEBULA.lightened(0.2), maxf(float(ev.get("dur", 1.4)), 0.1), "beast_slam_ring")
 
 
 ## A spectator watching one team's fog only sees the slam where that team

@@ -81,6 +81,7 @@ static func lane_creep(kind: String, team_color: Color) -> Node3D:
 				m = _siege_crawler(team_color)
 			_:
 				m = _bulwark(team_color)
+		NpcLook.restyle(m, NpcLook.MINION, team_color)
 		_remember(key, m)
 	NpcFx.add_idle(m, kind, team_color)
 	# Wind-up, strike, walk and death poses (visuals/creep_anim.gd).
@@ -221,6 +222,8 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 				m = relay_beast()
 			_:
 				m = _shardback(leader)
+		if model_id not in ["salvage_hauler", "relay_beast"]:  # those restyle themselves
+			NpcLook.restyle(m, NpcLook.wild(model_id))
 		_remember(key, m)
 	if model_id != "relay_beast":  # relay_beast() adds its own idle glow
 		NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
@@ -470,6 +473,7 @@ static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 	var anim := HaulerAnim.new()
 	anim.model_id = "salvage_hauler"
 	rig.add_child(anim)
+	NpcLook.restyle(rig, NpcLook.SALVAGE, accent)
 	return rig
 
 
@@ -479,6 +483,7 @@ static func salvage_drone(is_last := false) -> Node3D:
 	var accent := LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
 	if rig == null:
 		rig = _drone(is_last, accent)
+		NpcLook.restyle(rig, NpcLook.SALVAGE, accent)
 		_remember(key, rig)
 	NpcFx.add_idle(rig, "salvage_last" if is_last else "salvage", accent)
 	return rig
@@ -569,6 +574,7 @@ static func relay_gate() -> Node3D:
 	var heart := _mi(field, _sph(0.3), DarkRelay.glow_mat(DarkRelay.SIGNAL, 5.0))
 	rig.anim(heart, "pulse", 0.25, 2.5)
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
+	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
 	return rig
 
 
@@ -625,6 +631,7 @@ static func relay_beast() -> Node3D:
 	var anim := LeviathanAnim.new()
 	anim.model_id = "relay_beast"
 	rig.add_child(anim)
+	NpcLook.restyle(rig, NpcLook.wild("relay_beast"))
 	return rig
 
 
@@ -651,6 +658,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 			if i == 0:
 				lamp.name = "Core"
 		NpcFx.add_idle(rig, "tower_recaptured", team_color)
+		NpcLook.restyle(rig, NpcLook.STRUCTURE, team_color)
 		return rig
 	# Destroyed: cracked pad in two tilted halves.
 	var scorched := _hull(DarkRelay.HULL.darkened(0.35), DarkRelay.HULL_EDGE, 0.04, 1.0)
@@ -677,6 +685,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 	for i in 4:
 		_mi(body, _sph(0.05), ember, Vector3(-0.9 + i * 0.6, 0.12, 1.4 - i * 0.7))
 	NpcFx.add_idle(rig, "tower", team_color)
+	NpcLook.restyle(rig, NpcLook.RUIN)
 	return rig
 
 

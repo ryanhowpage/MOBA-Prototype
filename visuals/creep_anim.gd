@@ -97,9 +97,13 @@ func die_in(world: Node) -> void:
 	_dying = 0.0
 	_strike = 0.0
 	_wind = 0.0
-	# The idle particles (thruster glow, sparks) die with it.
+	# The idle particles (thruster glow, sparks) die with it, and so does
+	# its team ring (NpcLook.minion_ring).
 	for p in _rig.find_children("*", "CPUParticles3D", true, false):
 		p.emitting = false
+	var ring = _rig.get_node_or_null("TeamRing")
+	if ring != null:
+		ring.visible = false
 	set_process(true)
 
 

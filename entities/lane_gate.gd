@@ -55,6 +55,7 @@ func _build_visual() -> void:
 	bar.position.y = 2.6
 	bar.material_override = DarkRelay.glow_mat(team_color, 3.0)
 	add_child(bar)
+	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 
 
 ## The circles (x, z, r) this gate blocks walking with: one per pylon.
