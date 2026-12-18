@@ -24,11 +24,11 @@ extends Control
 ## `by_path` (Voyager resource path -> ChampionData), all set by the lobby.
 
 const CANVAS := Vector2(1920, 1080)
-const BG := Color(0.043, 0.059, 0.102)
-const PANEL := Color(0.071, 0.102, 0.169)
-const PANEL_DARK := Color(0.055, 0.078, 0.141)
-const LINE := Color(0.149, 0.196, 0.298)
-const TXT := Color(0.933, 0.949, 0.976)
+const BG := DarkRelay.VOID
+const PANEL := DarkRelay.INSET
+const PANEL_DARK := DarkRelay.INSET
+const LINE := DarkRelay.BUTTON_HOVER
+const TXT := DarkRelay.TRUE_TEXT
 const MUT := Color(0.604, 0.651, 0.737)
 const GOLD := Color(0.961, 0.722, 0.29)
 const SLOT_LETTERS := ["A", "B", "C"]
@@ -338,7 +338,7 @@ func _ban_tile(at: Vector2, side: float, path, label: bool) -> void:
 		draw_rect(r, PANEL_DARK)
 		draw_texture_rect(AbilityIcons.broadcast_portrait(c), r, false, Color(0.55, 0.55, 0.6, 0.6))
 		_frame(r, LINE)
-		draw_line(r.position + Vector2(6, side - 6), r.position + Vector2(side - 6, 6), Color(1.0, 0.35, 0.37), 3.0)
+		draw_line(r.position + Vector2(6, side - 6), r.position + Vector2(side - 6, 6), DarkRelay.BAD, 3.0)
 		if label:
 			_text(Vector2(at.x - 8, at.y + side + 15), c.display_name, 12, MUT, side + 16, HORIZONTAL_ALIGNMENT_CENTER)
 	elif str(path) == "?":
@@ -360,7 +360,7 @@ func _reserve_bar(at: Vector2, w: float, team: int) -> void:
 	var active := _reserve_counts(team) and time_now() <= 0.0 and r > 0.0
 	_text(at + Vector2(0, 14), "In reserve" if active else "Reserve", 13, GOLD if active else MUT, w / 2.0)
 	_text(at + Vector2(w / 2.0, 14), clock(r), 16, TXT, w / 2.0, HORIZONTAL_ALIGNMENT_RIGHT, true)
-	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w, 6)), Color(0.114, 0.153, 0.251))
+	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w, 6)), DarkRelay.HULL)
 	draw_rect(Rect2(at + Vector2(0, 22), Vector2(w * clampf(r / full, 0.0, 1.0), 6)), GOLD if active else col)
 
 

@@ -26,7 +26,7 @@ extends CanvasLayer
 
 signal confirmed(pick: ChampionData, team_size: int)
 
-const FACTION_COLORS := {"Halcyon": Color(0.31, 0.76, 0.97), "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
+const FACTION_COLORS := {"Halcyon": DarkRelay.UI_LINE, "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
 const CARD_SIZE := Vector2(112, 0)
 ## Side of the portrait on each card.
@@ -104,7 +104,7 @@ var bot_lanes: Array = [[], [], []]
 var _your_name: Label
 var _your_portrait: Control
 var _board := preload("res://ui/voyager_select_layout.gd").new()
-var _mode_status := DarkRelay.label("", 16)
+var _mode_status := DarkRelay.label("", DarkRelay.FS_BODY)
 var _back := Button.new()
 var _header := preload("res://ui/voyager_select_header.gd").new()
 ## Jammer spots chosen for this match (index into the spots of
@@ -275,7 +275,7 @@ func _build() -> void:
 	mode_box.visible = not online
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
-	mode_box.add_child(DarkRelay.label("Mode", 14, VoyagerSelectLayout.DIM))
+	mode_box.add_child(DarkRelay.label("Mode", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	_mode_pick = _dropdown(150.0, "Team size and map")
 	var max_size := setup.max_team_size() if setup != null else 1
 	for n in range(1, max_size + 1):
@@ -295,7 +295,7 @@ func _build() -> void:
 	_enemy_cd_box.text = "Enemy Cooldowns"
 	_enemy_cd_box.tooltip_text = "1v1 practice: an enemy's ability and spell cooldowns show over its head once you have seen them used."
 	_enemy_cd_box.focus_mode = Control.FOCUS_NONE
-	_enemy_cd_box.add_theme_font_size_override("font_size", 13)
+	_enemy_cd_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_enemy_cd_box.button_pressed = show_enemy_cooldowns
 	_enemy_cd_box.toggled.connect(func(on: bool) -> void: show_enemy_cooldowns = on)
 	mode_box.add_child(_enemy_cd_box)
@@ -307,7 +307,7 @@ func _build() -> void:
 			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
 		_random_box = CheckBox.new()
 		_random_box.focus_mode = Control.FOCUS_NONE
-		_random_box.add_theme_font_size_override("font_size", 13)
+		_random_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		_random_box.text = "Random Bot Voyagers"
 		_random_box.tooltip_text = "Bots play random Voyagers each match."
 		_random_box.button_pressed = random_bots
@@ -322,7 +322,7 @@ func _build() -> void:
 	_spell_picker.button_width = 124.0
 	_spell_picker.show_suggested = false
 	_spell_picker.show_heading = false
-	var spells_label := DarkRelay.label("Spells", 14, VoyagerSelectLayout.DIM)
+	var spells_label := DarkRelay.label("Spells", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
 	spells_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	options.add_child(spells_label)
 	_spell_picker.ids = spell_ids.duplicate()
@@ -333,10 +333,10 @@ func _build() -> void:
 	_relic_row = HBoxContainer.new()
 	_relic_row.add_theme_constant_override("separation", 8)
 	options.add_child(_relic_row)
-	_relic_row.add_child(DarkRelay.label("Relics", 14, VoyagerSelectLayout.DIM))
+	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
 		var rp := _dropdown(132.0, "Relic %d of your loadout" % (slot + 1))
-		rp.add_theme_font_size_override("font_size", 12)
+		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
 			rp.add_icon_item(AbilityIcons.relic(r), r.display_name)
@@ -354,7 +354,7 @@ func _build() -> void:
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_lineup.custom_minimum_size = Vector2(150, 0)
-	_lineup.add_theme_font_size_override("normal_font_size", 13)
+	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
 	var filler := Control.new()
 	filler.name = "Filler"
@@ -559,10 +559,10 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 	b.clip_text = true
 	b.custom_minimum_size = Vector2(width, 0)
 	b.tooltip_text = tip
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_constant_override("icon_max_width", ICON)
 	b.get_popup().add_theme_constant_override("icon_max_width", ICON)
-	b.get_popup().add_theme_font_size_override("font_size", 14)
+	b.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(1, 1, 1, 0.05) if state == "hover" else Color(0, 0, 0, 0)
@@ -570,7 +570,8 @@ func _dropdown(width: float, tip: String) -> OptionButton:
 		if state == "focus":
 			sb.border_color = Color(0, 0, 0, 0)
 		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
+		sb.set_corner_radius_all(DarkRelay.R_CTL)
+		sb.corner_detail = 1
 		sb.content_margin_left = 8
 		sb.content_margin_right = 6
 		sb.content_margin_top = 5
@@ -660,7 +661,7 @@ func _build_bots() -> void:
 		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
 		_board.place_team(team_box.panel, team == Game.TEAM_BLUE)
 		if team == Game.TEAM_BLUE and _three():
-			var note := DarkRelay.label("Three teams of three. Last team standing wins.", 12, VoyagerSelectLayout.DIM)
+			var note := DarkRelay.label("Three teams of three. Last team standing wins.", DarkRelay.FS_SMALL, VoyagerSelectLayout.DIM)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			team_box.box.add_child(note)
 			team_box.box.move_child(note, 1)
@@ -679,7 +680,7 @@ func _build_bots() -> void:
 			st.name.text = "Bot %d" % (slot + 1)
 			st.sub.hide()
 			var champ_pick := _dropdown(110.0 if lanes else 150.0, "This bot's Voyager")
-			champ_pick.add_theme_font_size_override("font_size", 11)
+			champ_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			# The button shows the name only; the list shows portraits.
 			champ_pick.add_theme_constant_override("icon_max_width", 16)
 			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
@@ -695,7 +696,7 @@ func _build_bots() -> void:
 			st.controls.show()
 			st.controls.add_child(champ_pick)
 			var lane_pick := _dropdown(92.0, "Where this bot plays")
-			lane_pick.add_theme_font_size_override("font_size", 11)
+			lane_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			lane_pick.visible = lanes
 			var choices := _lane_choices(team)
 			var keys: Array = choices.keys()
@@ -1023,7 +1024,7 @@ func _refresh() -> void:
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
 	_lineup.visible = not random_bots and not bonds.is_empty()
-	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [Color("FFD54F").to_html(false), ", ".join(names)]
+	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
 

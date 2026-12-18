@@ -34,22 +34,22 @@ func _ready() -> void:
 	add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var title := DarkRelay.label("PLAYTEST NOTE", 15, DarkRelay.UI_LINE)
+	var title := DarkRelay.label("PLAYTEST NOTE", DarkRelay.FS_BODY, DarkRelay.UI_LINE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	_shot_label = DarkRelay.label("", 13, Color(0.7, 0.72, 0.78))
+	_shot_label = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	head.add_child(_shot_label)
 	line = LineEdit.new()
 	line.max_length = PlaytestReports.MAX_TEXT
 	line.placeholder_text = "What happened, or what felt off? Enter sends, Esc cancels"
 	line.custom_minimum_size = Vector2(WIDTH - 24, 34)
-	line.add_theme_font_size_override("font_size", 16)
+	line.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	# Tab stays in the box instead of moving focus away.
 	line.focus_next = NodePath(".")
 	line.focus_previous = NodePath(".")
 	line.text_submitted.connect(func(_t: String) -> void: _submit())
 	col.add_child(line)
-	col.add_child(DarkRelay.label("Sent with your name, Voyager, map, match time and a screenshot. The match keeps running.", 12, Color(0.7, 0.72, 0.78)))
+	col.add_child(DarkRelay.label("Sent with your name, Voyager, map, match time and a screenshot. The match keeps running.", DarkRelay.FS_SMALL, DarkRelay.TEXT_2))
 
 
 func is_open() -> bool:

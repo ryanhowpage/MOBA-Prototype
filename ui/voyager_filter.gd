@@ -9,7 +9,7 @@ const CATEGORIES := ["All", "Engage", "Warden", "Enchanter", "Mage", "Marksman",
 
 var search := LineEdit.new()
 var category := "All"
-var empty := DarkRelay.label("No Voyagers match.", 14)
+var empty := DarkRelay.label("No Voyagers match.", DarkRelay.FS_BODY)
 
 
 func _init() -> void:
@@ -21,12 +21,13 @@ func _init() -> void:
 	search.placeholder_text = "Search Voyagers"
 	search.clear_button_enabled = true
 	search.custom_minimum_size = Vector2(200, 32)
-	search.add_theme_font_size_override("font_size", 13)
+	search.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	var box := StyleBoxFlat.new()
 	box.bg_color = VoyagerSelectLayout.SEAT
 	box.border_color = VoyagerSelectLayout.BORDER
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
+	box.set_corner_radius_all(DarkRelay.R_CTL)
+	box.corner_detail = 1
 	box.content_margin_left = 10
 	box.content_margin_right = 8
 	search.add_theme_stylebox_override("normal", box)
@@ -54,7 +55,7 @@ func _init() -> void:
 
 
 static func _style_chip(tab: Button) -> void:
-	tab.add_theme_font_size_override("font_size", 12)
+	tab.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	tab.custom_minimum_size.y = 30
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var sb := StyleBoxFlat.new()

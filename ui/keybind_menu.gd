@@ -29,8 +29,8 @@ static func open(tree: SceneTree) -> KeybindMenu:
 
 signal closed
 
-const COL_DIM := Color(0.62, 0.66, 0.74)
-const COL_CHANGED := Color(1.0, 0.82, 0.35)
+const COL_DIM := DarkRelay.TEXT_2
+const COL_CHANGED := DarkRelay.GOLD
 const COL_UNBOUND := Color(1.0, 0.42, 0.38)
 const CAPTURE_TEXT := "Press A Key..."
 
@@ -299,7 +299,7 @@ func _heading(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.85))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return l
 
 
@@ -307,5 +307,5 @@ func _small(text: String, col: Color) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", col)
-	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	return l

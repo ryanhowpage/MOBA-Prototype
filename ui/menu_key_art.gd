@@ -56,7 +56,7 @@ func _ready() -> void:
 	_band = _make_band()
 	add_child(_shade_bottom())
 	_caption = Label.new()
-	_caption.add_theme_font_size_override("font_size", 15)
+	_caption.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_caption.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.75))
 	_caption.add_theme_color_override("font_outline_color", Color(DarkRelay.VOID, 0.9))
 	_caption.add_theme_constant_override("outline_size", 6)

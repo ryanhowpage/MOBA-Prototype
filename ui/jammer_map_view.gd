@@ -12,15 +12,15 @@ signal ring_hovered(spot: int)
 signal ring_clicked(spot: int)
 
 const LAYOUT: MapLayout = preload("res://data/map/three_lane.tres")
-const GROUND := Color("0B1120")
-const DECK := Color("283147")
-const BLOCK := Color("1D2436")
+const GROUND := DarkRelay.VOID
+const DECK := DarkRelay.BUTTON_HOVER
+const BLOCK := DarkRelay.HULL
 const RIVER := Color("2F5A86")
 const LANE := Color("8D8470")
 const CAMP := Color("C9A23A")
-const SHADE := Color(0.043, 0.067, 0.125, 0.72)
-const GOLD := Color("F5C443")
-const RING_COLORS := [Color("3FB8F5"), Color("F05A5A")]
+const SHADE := Color(DarkRelay.VOID, 0.72)
+const GOLD := DarkRelay.WARN
+const RING_COLORS := [Color("3FB8F5"), DarkRelay.BAD]
 
 ## Blue-side spot positions (x, z); red's are turned half a turn.
 var spots := PackedVector2Array()
@@ -142,7 +142,8 @@ func _draw() -> void:
 	frame.bg_color = GROUND
 	frame.border_color = VoyagerSelectLayout.BORDER
 	frame.set_border_width_all(1)
-	frame.set_corner_radius_all(10)
+	frame.set_corner_radius_all(DarkRelay.R_PANEL)
+	frame.corner_detail = 1
 	var side := minf(size.x, size.y)
 	draw_style_box(frame, Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side)))
 	var deck := _view_poly(_deck)
