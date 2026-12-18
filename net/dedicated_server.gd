@@ -287,7 +287,7 @@ signal disconnected
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 127: Stowaway/Torque/Klaxon state and effect events.
 ## 128: Red Alert ring outcomes and spectator Flywheel capacity.
-const PROTOCOL_VERSION := 128
+const PROTOCOL_VERSION := 129
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
