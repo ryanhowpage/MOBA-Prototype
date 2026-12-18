@@ -2,6 +2,7 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-18","title":"Bug fixes","notes":[
+			"Online, Stowaway now stays inside her carrier when minions brush past or she receives a movement order.",
 			"Stowaway now leaves her minion and takes the carrier-death stun even when the minion disappears between updates.",
 			"When Stowaway hops between minions, the shimmer moves to her new carrier.",
 			"Jungle blocks and cover blocks on every map are now drawn 0.4 m wider, matching where walking actually stops. Before, Voyagers and minions stopped short of a block's face, and gaps between blocks looked wider than they were. Walking, pathing and vision are unchanged.",

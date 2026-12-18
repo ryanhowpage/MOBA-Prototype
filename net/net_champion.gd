@@ -105,6 +105,10 @@ var _attack_echoes: Array = []
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if stow_left > 0.0:
+		clear_move_intent()
+		attack_target = null
+		_cancel_predicted_swing()
 	_move_wait = maxf(0.0, _move_wait - delta)
 	if _pending_move != null and _move_wait <= 0.0:
 		_flush_move()
@@ -307,7 +311,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
+	return stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -340,6 +344,8 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
+	if stow_left > 0.0:
+		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -377,6 +383,8 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if stow_left > 0.0:
+		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
 	_order_delay = 0.0
@@ -405,6 +413,8 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
+	if stow_left > 0.0:
+		return
 	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
 		return
 	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0:

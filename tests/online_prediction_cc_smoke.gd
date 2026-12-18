@@ -91,6 +91,15 @@ func _ready() -> void:
 	add_child(creep)
 	creep.position = me.position + Vector3(0.2, 0, 0)
 	var origin := me.position
+	me.stow_left = 1.0
+	me.order_move(Vector3.RIGHT * 5.0)
+	me.order_attack_move(Vector3.RIGHT * 5.0)
+	check(me.predict_target == null, "stowed movement orders do not queue a predicted walk")
+	me.predict_target = Vector3.RIGHT * 5.0
+	client._move_player(1.0 / 60.0)
+	check(not me.can_predict_move() and me.position == origin, "a stowed puppet ignores pending movement and minion push")
+	me.predict_target = null
+	me.stow_left = 0.0
 	me.scatter_time = 1.0
 	client._move_player(1.0 / 60.0)
 	check(me.position == origin, "Scatter passes through minions during prediction")
