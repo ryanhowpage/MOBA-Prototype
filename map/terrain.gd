@@ -1008,17 +1008,13 @@ const DRAWN_BLOCK_SCALE := 20.0
 
 ## `blocks` as drawn: each grown by `pad` with round corners (the outline
 ## walking stops at for a unit of zero radius), clockwise like the input.
-## `join` JOIN_SQUARE cuts each corner with one flat edge that touches the
-## round corner at its middle (at most 0.09 x pad outside it): SightBlockers
-## uses that for fewer, cheaper edges.
-static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float,
-		join := Geometry2D.JOIN_ROUND) -> Array[PackedVector2Array]:
+static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array[PackedVector2Array]:
 	if pad <= 0.0:
 		return blocks
 	var out: Array[PackedVector2Array] = []
 	for poly in blocks:
 		var big := Transform2D.IDENTITY.scaled(Vector2.ONE * DRAWN_BLOCK_SCALE) * poly
-		for grown in Geometry2D.offset_polygon(big, pad * DRAWN_BLOCK_SCALE, join):
+		for grown in Geometry2D.offset_polygon(big, pad * DRAWN_BLOCK_SCALE, Geometry2D.JOIN_ROUND):
 			grown = Transform2D.IDENTITY.scaled(Vector2.ONE / DRAWN_BLOCK_SCALE) * grown
 			if not Geometry2D.is_polygon_clockwise(grown):
 				grown.reverse()
