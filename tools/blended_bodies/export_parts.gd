@@ -42,7 +42,7 @@ func _ready() -> void:
 			parts[i]["poses"] = []
 			parts[i]["shown"] = []
 		for step in pose_script():
-			_play(m, step)
+			_play(m, step, data)
 			for i in parts.size():
 				var t := BlendedBody.model_xform(m, nodes[i])
 				parts[i]["poses"].append([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z,
@@ -64,10 +64,11 @@ static func pose_script() -> Array:
 		steps.append(["", 10, 0.0, false])
 	for i in 8:
 		steps.append(["", 4, 3.8, false])
-	for ev in ["attack", "Q", "W", "E", "R"]:
+	# CQ..CR: second-form casts (Zerus condensed, Sharkbite's Jarvis).
+	for ev in ["attack", "Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]:
 		steps.append(["", 6, 0.0, true])
 		steps.append([ev, 1, 0.0, false])
-		for i in 8:
+		for i in 14:
 			steps.append(["", 3, 0.0, false])
 	steps.append(["death", 1, 0.0, false])
 	for i in 12:
@@ -75,12 +76,19 @@ static func pose_script() -> Array:
 	return steps
 
 
-static func _play(m: ChampionModel, step: Array) -> void:
+static func _play(m: ChampionModel, step: Array, data: ChampionData) -> void:
 	match step[0]:
 		"attack": m.on_attack()
 		"death": m.on_death()
 		"": pass
-		_: m.on_cast(step[0])
+		_:
+			# Cast the way Champion does: the key picks the model's pose, the
+			# ability's kind sets how long it plays.
+			var key: String = step[0]
+			var slot := "QWER".find(key.right(1))
+			var a = data.abilities[slot] if slot < data.abilities.size() else null
+			m.cast_key = key
+			m.on_cast(a.kind if a is AbilityData else "")
 	for f in step[1]:
 		m.update_state(1.0 / 30.0, step[2], 3.75, step[3], false)
 

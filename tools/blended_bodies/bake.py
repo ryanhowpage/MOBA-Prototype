@@ -157,18 +157,16 @@ def worst_stretch(v, f, ids, w4, members_by_bone):
     worst_r, worst_m = 1.0, 0.0
     for s in range(n):
         out = np.zeros((len(v), 3))
-        hidden = False
         for b in bone_ids:
             p = members_by_bone[b]
             P, S = poses(p)
+            Ms = P[s].copy()
             if not S[s]:
-                hidden = True
-                break
-            M = P[s] @ np.linalg.inv(rest(p))
+                # A hidden part's bone shrinks to nothing (BlendedBody.sync).
+                Ms[:3, :3] = Ms[:3, :3] / np.linalg.norm(Ms[:3, :3], axis=0) * 0.001
+            M = Ms @ np.linalg.inv(rest(p))
             wb = np.where(ids == b, w4, 0.0).sum(1)
             out += wb[:, None] * (vh @ M.T)[:, :3]
-        if hidden:
-            continue
         L = np.linalg.norm(out[E[:, 0]] - out[E[:, 1]], axis=1)
         bad = (L > L0 * MAX_STRETCH) & (L > L0 + STRETCH_SLACK)
         r = (L / np.maximum(L0, 1e-6)).max()
@@ -297,7 +295,9 @@ def main():
                 continue
             # Parts that move against the rest of their own group (a spinning
             # disc on a fixed mount) leave the body and keep their own mesh.
-            mover = [p for p in own[1:] if not moves_like_joint(p, own[0], np.array(p["origin"]))]
+            S0 = poses(own[0])[1]
+            mover = [p for p in own[1:] if not moves_like_joint(p, own[0], np.array(p["origin"]))
+                     or not np.array_equal(poses(p)[1], S0)]
             if not mover:
                 mover = own[1:] if len(own) > 1 else own
             print("  %s: %d part(s) move inside the group; left separate" % (piv, len(mover)))

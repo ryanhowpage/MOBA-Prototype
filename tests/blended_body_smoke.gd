@@ -10,6 +10,8 @@ extends Node
 ##   godot --headless --path . res://tests/blended_body_smoke.tscn
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
+const POSES := preload("res://tools/blended_bodies/export_parts.gd")
+
 var _failures := 0
 
 
@@ -63,6 +65,11 @@ func _ready() -> void:
 				follows = false
 		_check(follows, "%s bones follow their parts while walking" % id)
 		m.free()
+		var posed := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+		add_child(posed)
+		var grow := _worst_stretch(posed, load("res://data/%s.tres" % id))
+		_check(grow < 0.25, "%s skin never tears in any pose (worst edge growth %.2f m)" % [id, grow])
+		posed.free()
 	_recolor_check(ids[0])
 	_hidden_check(ids[0])
 	_stale_check(ids[0])
@@ -125,6 +132,54 @@ func _hidden_check(id: String) -> void:
 			whole = false
 	_check(whole, "%s body keeps its shape while the Voyager is hidden" % id)
 	holder.free()
+
+
+## Skins the body the way the GPU does through every pose the bake tool
+## plays (idle, walk, attack, each cast, death) and returns the worst growth
+## of any triangle edge (m) that also grew past 3x. Weapons, spinning props
+## and parts that fly off must not drag the skin with them.
+func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
+	var bb: BlendedBody = m.blended
+	var arr := (bb.body.mesh as ArrayMesh).surface_get_arrays(0)
+	var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var B: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+	var W: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+	var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var inv: Array = []
+	for i in bb.body.skin.get_bind_count():
+		inv.append(bb.body.skin.get_bind_pose(i))
+	var L0 := PackedFloat32Array()
+	for t in range(0, I.size(), 3):
+		for k in 3:
+			L0.append(V[I[t + k]].distance_to(V[I[t + (k + 1) % 3]]))
+	var worst := 0.0
+	var n := 0
+	for step in POSES.pose_script():
+		POSES._play(m, step, data)
+		n += 1
+		if n % 2:
+			continue
+		var M: Array = []
+		for i in inv.size():
+			M.append(bb.skeleton.get_bone_global_pose(i) * inv[i])
+		var P := PackedVector3Array()
+		P.resize(V.size())
+		for v in V.size():
+			var p := Vector3.ZERO
+			for k in 4:
+				var w := W[v * 4 + k]
+				if w > 0.0:
+					p += (M[B[v * 4 + k]] * V[v]) * w
+			P[v] = p
+		var e := 0
+		for t in range(0, I.size(), 3):
+			for k in 3:
+				var l := P[I[t + k]].distance_to(P[I[t + (k + 1) % 3]])
+				var g := l - L0[e]
+				if l > L0[e] * 3.0 and g > worst:
+					worst = g
+				e += 1
+	return worst
 
 
 ## Same transform: origin, rotation and scale (the basis columns).
