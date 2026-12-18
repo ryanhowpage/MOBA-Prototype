@@ -18,6 +18,7 @@ func _start() -> void:
 	_formatting()
 	_wave_one_cc()
 	_passive_amounts()
+	_wave_one_talents()
 	_every_ability_and_item()
 	_item_text()
 	_turn_banner()
@@ -107,6 +108,29 @@ func _wave_one_cc() -> void:
 				_check(effect.contains("1.5 / 1.75 / 2 s"), "Red Alert shows its taunt duration at every rank")
 			seen[a.kind] = true
 	_check(seen.size() == expected.size(), "checked all five Wave 1 tooltips")
+
+
+func _wave_one_talents() -> void:
+	for kit in [preload("res://data/stowaway.tres"), preload("res://data/torque.tres"), preload("res://data/klaxon.tres")]:
+		var c := Champion.new()
+		c.apply_data(kit, 0)
+		for tier in kit.talents:
+			for index in tier.options.size():
+				var option: TalentOption = tier.options[index]
+				for key in option.ability_mods:
+					var a: AbilityData = c.base_abilities[key]
+					var before := AbilityText.describe(a, c, 1)
+					c.talent_picks[tier.level] = index
+					c._refresh_ability(key)
+					var after := AbilityText.describe(a, c, 1)
+					_check(before != after, option.display_name + " updates ability text or cooldown")
+					if option.display_name == "Barbed Hook":
+						_check(after.count("25%") == 1, "Barbed Hook explains the slow once")
+					c.talent_picks.clear()
+					c._refresh_ability(key)
+		c.free()
+	var breakout := AbilityText.effect(preload("res://data/stowaway.tres").abilities[3])
+	_check("12 m of you and 8 m of the target" in breakout, "Breakout explains both minion distance checks")
 
 
 func _passive_amounts() -> void:

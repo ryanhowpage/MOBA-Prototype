@@ -1025,10 +1025,10 @@ Level 1 stats: HP 690, Mana 350, KIN 58, Attack speed 0.62, Range 1.4, K.Res 34,
 | Key | Ability | What it does | Mana | Cooldown (s) |
 | --- | --- | --- | --- | --- |
 | Passive | Drawn Fire | Enemy Voyagers taunted by Klaxon take 12% more damage from its allied Voyagers until 1 s after the taunt ends. | | |
-| Q | Siren Pulse | Send a sound wave through every enemy in an 8 m line for 60 / 95 / 130 / 165 (+5% bonus health) kinetic damage. Slows by 30% for 1.5 s. | 45 | 8 / 7.5 / 7 / 6.5 |
+| Q | Siren Pulse | Send a sound wave 8 m forward through every enemy in its path for 60 / 95 / 130 / 165 (+5% bonus health) kinetic damage. Slows by 30% for 1.5 s. | 45 | 8 / 7.5 / 7 / 6.5 |
 | W | Red Light | Brace for 2 s, reducing incoming damage by 35 / 40 / 45 / 50%. At the end, deal 30% of the damage prevented to enemies within 3 m. | 50 | 16 / 15 / 14 / 13 |
 | E | All Hands | Charge up to 5 m. Stop on the first enemy Voyager, dealing 50 / 80 / 110 / 140 (+5% bonus health) kinetic damage and taunting it for 1 / 1.1 / 1.2 / 1.3 s. | 55 | 14 / 13 / 12 / 11 |
-| R | Red Alert | Sound the alarm for 0.75 s, then taunt enemy Voyagers within 5 m for 1.5 / 1.75 / 2 s. Gain 15 Kinetic and Energy Resist for 4 s per Voyager taunted. | 100 | 120 / 105 / 90 |
+| R | Red Alert | Sound the alarm for 0.75 s, then taunt enemy Voyagers within 5 m for 1.5 / 1.75 / 2 s. For 4 s, gain 15 Kinetic and Energy Resist per Voyager taunted. | 100 | 120 / 105 / 90 |
 
 | Talent level | Choices |
 | --- | --- |
@@ -1732,7 +1732,7 @@ Level 1 stats: HP 550, Mana 300, KIN 64, Attack speed 0.72, Range 1.6, K.Res 24,
 | Q | Gut Hook | Stab the enemy nearest the cursor within 2 m twice for 40 / 60 / 80 / 100 (+50% bonus KIN) kinetic damage each. The second stab deals 50% more to a slowed target. | 30 | 6 / 5.5 / 5 / 4.5 |
 | W | Stow | Dive into a lane minion (either team, not cannon or super) within 4 m and ride it for up to 6 s, hidden from enemies and untargetable. Recast to hop to another minion within 3 m (once per Stow) or to leave. If the minion dies you pop out and are stunned for 0.5 s. | 50 | 16 / 15 / 14 / 13 |
 | E | Jump Ship | Leap onto the enemy nearest the cursor within 2.5 m (5 m from inside a minion) for 60 / 90 / 120 / 150 (+60% bonus KIN) kinetic damage, silencing it for 0.75 s. | 40 | 12 / 11 / 10 / 9 |
-| R | Breakout | Mark the enemy Voyager nearest the cursor within 12 m for 8 s. Once while it's marked, recast to burst out of a minion within 8 m of it straight onto it for 150 / 250 / 350 (+100% bonus KIN) kinetic damage. A takedown on it refunds 50% of the cooldown. | 100 | 90 / 80 / 70 |
+| R | Breakout | Mark the enemy Voyager nearest the cursor within 12 m for 8 s. Once while it's marked, recast to burst onto it for 150 / 250 / 350 (+100% bonus KIN) kinetic damage from a minion within 12 m of you and 8 m of the target. A takedown on it refunds 50% of the cooldown. | 100 | 90 / 80 / 70 |
 
 | Talent level | Choices |
 | --- | --- |
