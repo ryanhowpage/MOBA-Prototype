@@ -315,10 +315,47 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_TANGENT] = null
-	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var am := lod_mesh(arr)
 	am.set_meta("box_size", size)  # Read by the blended-body bake.
 	_round_cache[key] = am
+	return am
+
+
+## An ArrayMesh of one triangle surface with distance LODs: the game camera
+## sees most parts only a few pixels wide, so far and small parts draw with a
+## fraction of their triangles (the renderer picks the level by screen size).
+## Headless runs (server, tests) skip the LODs: nothing is drawn there;
+## `always` makes them anyway (the blended-body bake, which saves the mesh).
+static func lod_mesh(arrays: Array, always := false) -> ArrayMesh:
+	if not always and DisplayServer.get_name() == "headless":
+		var plain := ArrayMesh.new()
+		plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return plain
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	im.generate_lods(25.0, 60.0, [])
+	return im.get_mesh()
+
+
+## A cached ArrayMesh copy of a round primitive (sphere, cylinder) with
+## distance LODs, for parts whose segments were raised so they look smooth.
+static var _primitive_cache := {}
+static func lod_primitive(mesh: PrimitiveMesh) -> Mesh:
+	var key := mesh.get_class() + str(mesh.get_aabb())
+	if mesh is SphereMesh:
+		key += "|%d,%d,%s" % [mesh.radial_segments, mesh.rings, mesh.is_hemisphere]
+	elif mesh is CylinderMesh:
+		key += "|%d,%d,%.3f,%.3f,%s,%s" % [mesh.radial_segments, mesh.rings, mesh.top_radius, mesh.bottom_radius, mesh.cap_top, mesh.cap_bottom]
+	else:
+		return mesh
+	if _primitive_cache.has(key):
+		return _primitive_cache[key]
+	var arr := mesh.get_mesh_arrays()
+	arr[Mesh.ARRAY_TANGENT] = null
+	var am := lod_mesh(arr)
+	if mesh.material != null:
+		am.surface_set_material(0, mesh.material)
+	_primitive_cache[key] = am
 	return am
 
 
