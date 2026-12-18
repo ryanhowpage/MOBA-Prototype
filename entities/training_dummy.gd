@@ -28,8 +28,10 @@ signal defeated(killer, source)
 enum Kind { STATIONARY, MOVING, SHIELDED, HEALING, FIGHTER }
 
 const NAMES := ["Stationary", "Moving", "Shielded", "Healing", "Fights back"]
-## Body color per kind (hull tint; the rim is the red team's).
-const TINTS := [Color("8A93A8"), Color("4FC3F7"), Color("BFE6FF"), Color("6BF08A"), Color("FF8F3F")]
+## Color per kind: its target bands' light and a lean in its paint. Kept
+## 30 deg of hue from every team color (the team reads from its ring and
+## band): gray, teal, pale ice, lime, amber.
+const TINTS := [Color("8A93A8"), Color("3FE0C8"), Color("BFE6FF"), Color("B8F05A"), Color("FFB23F")]
 const BASE_HP := 3000.0
 const RESET_AFTER := 4.0
 const STRAFE := 5.0
@@ -212,45 +214,22 @@ func _fight() -> void:
 
 
 func _build_visual() -> void:
-	# A training post: a dark hull pillar on a base plate, a target ring
-	# round its middle in the kind's color, and the red team rim.
+	# Lit Hull look (visuals/prop_look.gd): a painted training post (the
+	# station ceramic leaning toward the kind's color) on a trim base plate,
+	# two lit target bands in the kind's color and the team ring on the
+	# ground. Ink outlines, no glowing edge.
 	var tint: Color = TINTS[kind]
-	var body_mat := DarkRelay.hull_mat(tint.darkened(0.6))
-	DarkRelay.add_rim(body_mat, team_color, 0.06, 2.4)
-	var base := MeshInstance3D.new()
-	var plate := CylinderMesh.new()
-	plate.top_radius = 0.75
-	plate.bottom_radius = 0.85
-	plate.height = 0.2
-	base.mesh = plate
-	base.position.y = 0.1
-	base.material_override = body_mat
-	add_child(base)
-	var post := MeshInstance3D.new()
-	var pillar := CylinderMesh.new()
-	pillar.top_radius = 0.38
-	pillar.bottom_radius = 0.48
-	pillar.height = 1.7
-	post.mesh = pillar
-	post.position.y = 1.05
-	post.material_override = body_mat
-	add_child(post)
-	var head := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.36
-	ball.height = 0.72
-	head.mesh = ball
-	head.position.y = 2.15
-	head.material_override = body_mat
-	add_child(head)
+	var look: Array = PropLook.GEAR
+	var paint := PropLook.body(look[0].lerp(tint, 0.25).darkened(0.1), look[3])
+	var trim := PropLook.trim(look[1], look[3])
+	PropLook.part(self, PropLook.cyl(0.75, 0.85, 0.2, 8), trim, Vector3(0, 0.1, 0)).set_meta("sharp", true)
+	PropLook.part(self, PropLook.cyl(0.38, 0.48, 1.7), paint, Vector3(0, 1.05, 0))
+	PropLook.part(self, PropLook.ball(0.36), paint, Vector3(0, 2.15, 0))
+	PropLook.part(self, PropLook.cyl(0.3, 0.36, 0.16), trim, Vector3(0, 1.94, 0))
+	var band := PropLook.light(tint)
 	for y in [0.8, 1.4]:
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.46
-		torus.outer_radius = 0.56
-		ring.mesh = torus
-		ring.position.y = y
-		ring.material_override = DarkRelay.glow_mat(tint, 2.2)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(ring)
+		var r := lerpf(0.48, 0.38, (y - 0.2) / 1.7) + 0.025
+		PropLook.part(self, PropLook.cyl(r, r, 0.12), band, Vector3(0, y, 0), Vector3.ZERO, false)
+	add_child(ArtDirection.team_ring(team, team_color, 0.95))
+	PropLook.soften(self, look[2])
 	_build_overlays()

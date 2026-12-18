@@ -316,6 +316,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "creep_died":
 		# Enough to draw the wreck even if the puppet is already gone.
 		ev["mk"] = str(info.get("kind", "melee"))
+		# A Siege Walker is a cannon minion underneath; its wreck is its own.
+		if unit is SiegeWalker:
+			ev["mk"] = "walker"
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
@@ -674,6 +677,16 @@ static func _creep_died(ev: Dictionary) -> void:
 	var tc := Game.team_color(int(ev.get("tm", 0)))
 	var r := float(ev.get("r", 0.45))
 	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	if kind == "walker":
+		# Online the puppet is usually gone before this event arrives
+		# (_gone is sent before _effects): draw the walker's own fall.
+		NpcFx.death(world, pos, "cannon", tc, r)
+		var wreck := CalldownFx.walker_model(tc)
+		world.add_child(wreck)
+		wreck.global_position = pos
+		wreck.rotation.y = float(ev.get("ry", 0.0))
+		CalldownFx.walker_death(wreck, world)
+		return
 	NpcFx.death(world, pos, kind, tc, r)
 	var model := NpcModels.lane_creep(kind, tc)
 	model.scale = Vector3.ONE * r
