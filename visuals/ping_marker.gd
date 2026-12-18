@@ -105,7 +105,7 @@ func _process(delta: float) -> void:
 		return
 	if _t >= _next_pulse and _t < lifetime - 0.5:
 		_next_pulse += PULSE_EVERY
-		AbilityFx.shock_ring(self, Vector3(0, 0.06, 0), color, 1.7, 0.55, 0.08)
+		AbilityFx.shock_ring(self, Vector3(0, 0.06, 0), color, 1.6, 0.55, 0.045)
 	_draw()
 
 

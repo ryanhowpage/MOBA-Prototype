@@ -27,7 +27,7 @@ void fragment() {
 		alpha = fill;
 	} else {
 		float r = UV.x;
-		float edge = smoothstep(0.8, 0.86, r) * (1.0 - smoothstep(0.96, 1.0, r));
+		float edge = smoothstep(0.7, 0.78, r) * (1.0 - smoothstep(0.96, 1.0, r));
 		float d = 0.4 + 0.6 * step(0.35, fract(UV.y / dash - TIME * crawl));
 		float glow = r * r * glow_amount;
 		alpha = fill + glow + edge * d * edge_alpha;

@@ -36,7 +36,7 @@ void fragment() {
 		d = min(min(UV.x, 1.0 - UV.x) * size.x, min(UV.y, 1.0 - UV.y) * size.y);
 		along = UV.y * size.y;
 		across = (UV.x - 0.5) * size.x;
-	} else if (kind == 1) {
+	} else if (kind == 1 || kind == 3) {
 		d = (1.0 - UV.x) * size.x;
 		along = UV.x * size.x;
 		across = 0.0;
@@ -49,7 +49,15 @@ void fragment() {
 	float inkm = smoothstep(0.06, 0.08, d) * (1.0 - smoothstep(0.12, 0.17, d));
 	float fill = 0.08 + 0.14 * exp(-d * 1.6);
 	float chev = 0.0;
-	if (kind != 1) {
+	if (kind == 3) {
+		// The cast range: a thin dashed rim crawling slowly, a soft glow just
+		// inside it and four chevrons pointing in, no fill.
+		float around = UV.y * 6.2831853 * size.x;
+		rim *= 0.45 + 0.55 * step(0.35, fract(around / 0.9 - TIME * 0.15));
+		fill = 0.16 * exp(-d * 3.0);
+		float dd = abs(fract(UV.y * 4.0 + 0.125) - 0.5) * 1.5707963 * size.x;
+		chev = (1.0 - smoothstep(0.03, 0.06, abs(d - (0.2 + dd * 0.9)))) * step(dd, 0.32) * 0.9;
+	} else if (kind != 1) {
 		float v = fract((along - abs(across) * 0.7) / 1.1 - TIME * 0.7);
 		chev = smoothstep(0.78, 0.86, v) * (1.0 - smoothstep(0.92, 1.0, v)) * 0.22 * smoothstep(0.18, 0.4, d);
 	}
@@ -160,11 +168,24 @@ func _mooring_rings() -> void:
 		holder.add_child(disc)
 
 
-## The cast range: an NpcCue marker in a pale tint of the spell color.
+## The cast range in a pale tint of the spell color: a thin dashed rim with
+## an ink edge, chevrons pointing in and motes circling it (meter-wide parts,
+## so a long range doesn't get a thick band the way a scaled marker would).
 func _range_ring(parent: Node3D, r: float) -> MeshInstance3D:
-	var mi := NpcCue.marker(parent, r, Color(_col.lerp(Color.WHITE, 0.45), 0.85), clampi(int(r * 1.2), 6, 14), 0.0, 0.1)
+	var col := _col.lerp(Color.WHITE, 0.35)
+	var mi := MeshInstance3D.new()
 	mi.name = "RangeRing"
+	mi.mesh = NpcCue._disc(r, maxf(0.0, 1.0 - 0.9 / r))
+	mi.material_override = _shape_mat(3, Vector2(r, TAU))
+	(mi.material_override as ShaderMaterial).set_shader_parameter("col", Color(col, 0.85))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	if Game.presentation:
+		var p := AbilityFx.particles(mi, {"tex": "dot", "col": Color(col, 0.7), "amount": clampi(int(r * 1.5), 6, 16), "life": 1.4,
+			"ring": [r - 0.12, r], "speed": 0.15, "dir": Vector3.UP, "spread": 10.0, "size": 0.1, "pos": Vector3(0, 0.03, 0)})
+		p.tangential_accel_min = 0.3
+		p.tangential_accel_max = 0.45
+		p.name = "RangeMotes"
 	return mi
 
 
