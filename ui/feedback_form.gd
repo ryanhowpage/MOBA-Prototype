@@ -64,7 +64,7 @@ func _build() -> void:
 	add_child(center)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10))
+	_panel.add_theme_stylebox_override("panel", DarkRelay.window_style())
 	_panel.custom_minimum_size = Vector2(560, 0)
 	center.add_child(_panel)
 	var margin := MarginContainer.new()
@@ -77,8 +77,8 @@ func _build() -> void:
 
 	var title := Label.new()
 	title.text = "Feedback / Report Bug"
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_override("font", DarkRelay.display_font())
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	box.add_child(title)
 
 	var kind_row := HBoxContainer.new()

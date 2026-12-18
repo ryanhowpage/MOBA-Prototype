@@ -14,10 +14,10 @@ const LABELS := {"blue": "Blue Side", "red": "Red Side", "first": "Draft First",
 const HINTS := {"blue": "Play from the Blue base", "red": "Play from the Red base",
 	"first": "Make the first pick of the draft", "second": "Pick second, and answer their first pick"}
 
-var _title := DarkRelay.label("First Selection", 28, VoyagerSelectLayout.TITLE)
+var _title := DarkRelay.title_label("First Selection", 28, VoyagerSelectLayout.TITLE)
 var _who := RichTextLabel.new()
 var _prompt := DarkRelay.label("", 16, VoyagerSelectLayout.SOFT)
-var _clock := DarkRelay.label("", 22, VoyagerSelectLayout.GOLD)
+var _clock := DarkRelay.title_label("", 22, VoyagerSelectLayout.GOLD)
 var _row := HBoxContainer.new()
 var _buttons := {}
 var _left := 0.0

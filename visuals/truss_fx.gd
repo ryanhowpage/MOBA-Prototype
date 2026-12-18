@@ -6,9 +6,9 @@ extends RefCounted
 ## the "Ryan's Relay" style (DarkRelay materials). Visual only: the server
 ## never builds any of this (Game.presentation is off there).
 
-const GREEN := Color("3E7C59")
+const GREEN := Color("3E7C68")
 const AMBER := Color("FFB000")
-const ARC := Color("8CFFC0")
+const ARC := Color("8CFFDB")
 ## The white-hot heart of an Arc Turret bolt.
 const BOLT_CORE := Color("EAFFF4")
 ## How long a turret keeps tracking its last bolt target with no new shot.
@@ -81,7 +81,7 @@ static func dress_build(u: Node3D, role: String) -> Node3D:
 		var core := SphereMesh.new()
 		core.radius = 0.22
 		core.height = 0.44
-		var c := _mesh(root, core, Vector3(0, 1.6, 0.36), DarkRelay.glow_mat(AMBER, 3.5))
+		var c := _mesh(root, core, Vector3(0, 1.6, 0.36), DarkRelay.glow_mat(AMBER, 2.0))
 		c.name = "Core"
 		for k in 4:
 			var stripe := _box(root, Vector3(0.1, 0.5, 0.02), Vector3(sin(k * TAU / 4.0) * 0.4, 1.0, cos(k * TAU / 4.0) * 0.4), DarkRelay.glow_mat(AMBER, 1.6))
@@ -133,7 +133,7 @@ static func animate_build(root: Node3D, role: String, delta: float, built: bool)
 		var core := root.get_node_or_null("Core") as MeshInstance3D
 		if core != null and core.material_override is StandardMaterial3D:
 			var t := Time.get_ticks_msec() / 1000.0
-			(core.material_override as StandardMaterial3D).emission_energy_multiplier = 2.5 + 1.5 * sin(t * 4.0)
+			(core.material_override as StandardMaterial3D).emission_energy_multiplier = 1.6 + 0.4 * sin(t * 4.0)
 
 
 ## The unit turret `u` is tracking: its last bolt target while that is
@@ -165,7 +165,7 @@ static func dress_mine(u: Node3D) -> Node3D:
 	var eye := SphereMesh.new()
 	eye.radius = 0.06
 	eye.height = 0.12
-	_mesh(root, eye, Vector3(0, 0.12, 0), DarkRelay.glow_mat(AMBER, 3.0))
+	_mesh(root, eye, Vector3(0, 0.12, 0), DarkRelay.glow_mat(AMBER, 2.0))
 	var p = Game.player
 	var team = u.get("team")
 	if p != null and is_instance_valid(p) and team != null and p.team == team:

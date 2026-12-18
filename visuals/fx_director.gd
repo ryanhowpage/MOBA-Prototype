@@ -94,6 +94,11 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			owner = unit.team
 		if not Game.viewer_sees_landing(owner, pos) and not (is_instance_valid(unit) and Game.can_see(viewer, unit)):
 			return
+	# A Voyager's melee swing (visuals/attack_fx.gd). Online, puppets draw it
+	# from the server's event (play) and our own from the predicted swing.
+	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) \
+			and unit.get("is_champion") == true and not unit.puppet and Game.presentation:
+		AttackFx.swing(unit, info.get("target"))
 	# A dual-wielder's attack (Strafe) also draws its gun's tracers.
 	if kind in FxCatalog.CALLDOWNS or kind in KINDS or CampFx.wants(kind, unit) or (kind == "attack" and info.has("gun")):
 		play(describe(kind, unit, pos, info))
@@ -295,6 +300,11 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["spd"] = float(info["spd"])
 	if kind == "attack" and info.get("empowered", false):
 		ev["emp"] = true
+	if kind == "attack" and not info.get("ranged", true) and unit != null and is_instance_valid(unit) and unit.get("is_champion") == true:
+		# A Voyager's melee swing and who it hit, for its swing arc online.
+		# Additive: an older client ignores it.
+		ev["ml"] = true
+		ev["tgt"] = info.get("target")
 	if kind == "attack" and info.has("gun"):
 		# Which gun fired (Strafe's Twin Rhythm: "R", "L" or "both"), for
 		# its tracer colors and sound, and who it was fired at. Additive: an
@@ -399,6 +409,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				au.play_strike()
 			if ev.has("gun"):
 				BeamFx.gun_burst(au, ev.get("tgt"), str(ev["gun"]))
+			elif ev.get("ml", false) and au != null and is_instance_valid(au) and au.puppet:
+				AttackFx.swing(au, ev.get("tgt"))
 		"shelter_end":
 			var id := int(ev.get("sid", 0))
 			if id > 0 and Game.world != null:
@@ -630,22 +642,9 @@ static func _beast_slam_ring(ev: Dictionary) -> void:
 	if not Game.presentation or Game.world == null:
 		return
 	var r := float(ev.get("r", 5.0))
-	var ring := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = r
-	disc.bottom_radius = r
-	disc.height = 0.04
-	ring.mesh = disc
-	ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	ring.add_to_group("beast_slam_ring")
-	Game.world.add_child(ring)
-	ring.global_position = Vector3(float(ev.get("x", 0.0)), 0.06, float(ev.get("z", 0.0)))
-	# A weakref, so leaving the match before the timer ends frees cleanly.
-	var ring_ref: WeakRef = weakref(ring)
-	Game.world.get_tree().create_timer(maxf(float(ev.get("dur", 1.4)), 0.1), false).timeout.connect(func() -> void:
-		var n = ring_ref.get_ref()
-		if n != null and is_instance_valid(n):
-			n.queue_free())
+	# Fills over the wind-up, then frees itself (NpcCue).
+	NpcCue.warning_disc(Game.world, Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0))), r,
+		DarkRelay.NEBULA.lightened(0.2), maxf(float(ev.get("dur", 1.4)), 0.1), "beast_slam_ring")
 
 
 ## A spectator watching one team's fog only sees the slam where that team

@@ -496,10 +496,10 @@ func _build_waiting(mid: VBoxContainer) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	panel.add_child(col)
-	var head := DarkRelay.label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
+	var head := DarkRelay.title_label("Waiting For The Draft", 24, VoyagerSelectLayout.TITLE)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(head)
-	_waiting_count = DarkRelay.label("", 40, VoyagerSelectLayout.TEXT)
+	_waiting_count = DarkRelay.title_label("", 40, VoyagerSelectLayout.TEXT)
 	_waiting_count.name = "ReadyCount"
 	_waiting_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(_waiting_count)

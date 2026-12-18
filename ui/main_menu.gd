@@ -142,6 +142,9 @@ const DEV_BUILD_TITLE := "Ryan's Relay DEV BUILD"
 var _beta_tag: Label = null
 
 
+## Left margin of the menu column at 100% UI scale.
+const MENU_LEFT := 120
+
 func _ready() -> void:
 	if "--server" in OS.get_cmdline_user_args():
 		get_tree().change_scene_to_file.call_deferred(SERVER_SCENE)
@@ -197,14 +200,24 @@ func _build() -> void:
 	_menu_center.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_menu_center.follow_focus = true
 	add_child(_menu_center)
-	var center := CenterContainer.new()
+	# Left-anchored column (design system): the menu sits on a dark falloff
+	# on the left and the background video keeps the rest of the screen.
+	var center := MarginContainer.new()
+	center.name = "MenuMargin"
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.add_theme_constant_override("margin_left", MENU_LEFT)
+	center.add_theme_constant_override("margin_right", DarkRelay.SP_5)
 	_menu_center.add_child(center)
+	var middle := VBoxContainer.new()
+	middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	center.add_child(middle)
 	add_child(_version_label())
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
-	center.add_child(col)
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	middle.add_child(col)
 	_art.column = col
 
 	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
@@ -216,7 +229,7 @@ func _build() -> void:
 	title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var logo_size := RelayLogo.lockup_size()
 	title.custom_minimum_size = Vector2(LOGO_HEIGHT * logo_size.x / logo_size.y, LOGO_HEIGHT)
-	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var glint := ShaderMaterial.new()
 	glint.shader = Shader.new()
@@ -235,9 +248,10 @@ func _build() -> void:
 		_beta_tag = Label.new()
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "D E V   B U I L D"
-		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_beta_tag.add_theme_font_size_override("font_size", 16)
-		_beta_tag.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+		_beta_tag.add_theme_font_override("font", DarkRelay.display_font(true))
+		_beta_tag.add_theme_color_override("font_color", DarkRelay.WARN)
 		_beta_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 		_beta_tag.add_theme_constant_override("outline_size", 6)
 		col.add_child(_beta_tag)
@@ -257,6 +271,11 @@ func _build() -> void:
 		col.add_child(box)
 	col.add_child(_single_map)
 	_play_button = _button("Play", func(): _show_list(_play_box))
+	# Play is the screen's one primary action.
+	DarkRelay.make_primary(_play_button)
+	_play_button.add_theme_font_override("font", DarkRelay.display_font(true))
+	_play_button.add_theme_font_size_override("font_size", 28)
+	_play_button.custom_minimum_size.y = 64
 	_collection_button = _button("Collection", func(): _show_list(_collection_box))
 	_main_box.add_child(_play_button)
 	_main_box.add_child(_collection_button)
@@ -285,6 +304,7 @@ func _build() -> void:
 	# so Quit's text sits on the same center line as the buttons above.
 	last_row.add_child(_website_button())
 	var quit := _button("Quit", func() -> void: get_tree().quit())
+	DarkRelay.make_ghost(quit)
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	last_row.add_child(quit)
@@ -469,9 +489,9 @@ func _join_list_height() -> float:
 	return clampf(get_viewport().get_visible_rect().size.y - 380.0, 300.0, 620.0)
 
 
-## A soft dark band down the middle of the screen, behind the logo and the
-## menu, so the background video's Voyagers and lights never run through
-## the logo or the button text. Fades out to the sides.
+## A soft dark falloff from the left edge, behind the logo and the menu
+## column, so the background video's Voyagers and lights never run through
+## the logo or the button text. Fades out toward the middle of the screen.
 func _menu_backing() -> ColorRect:
 	var r := ColorRect.new()
 	r.name = "MenuBacking"
@@ -482,9 +502,8 @@ func _menu_backing() -> ColorRect:
 	mat.shader.code = """shader_type canvas_item;
 uniform vec4 tint : source_color = vec4(0.02, 0.03, 0.07, 1.0);
 void fragment() {
-	float x = abs(UV.x - 0.5) * 2.0;
-	float band = 1.0 - smoothstep(0.22, 0.62, x);
-	COLOR = vec4(tint.rgb, 0.72 * band);
+	float band = 1.0 - smoothstep(0.30, 0.62, UV.x);
+	COLOR = vec4(tint.rgb, 0.78 * band);
 }"""
 	r.material = mat
 	return r
@@ -514,8 +533,8 @@ func _version_label() -> Label:
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(360, 52)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(400, 52)
+	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(cb)
 	return b
 

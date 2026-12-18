@@ -17,6 +17,11 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+func _look(m: Node3D, look: Array, team := Color(0, 0, 0, 0)) -> Node3D:
+	NpcLook.restyle(m, look, team)
+	return m
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
@@ -25,14 +30,16 @@ func _check(ok: bool, what: String) -> void:
 
 func _run() -> void:
 	var tc := Color(0.3, 0.55, 1.0)
+	# The plain builds get the same Lit Hull restyle (NpcLook) as the
+	# cached ones, so only batching differs between the two.
 	var cases := [
-		["melee", NpcModels.lane_creep("melee", tc), NpcModels._bulwark(tc)],
-		["caster", NpcModels.lane_creep("caster", tc), NpcModels._lancet(tc)],
-		["cannon", NpcModels.lane_creep("cannon", tc), NpcModels._siege_crawler(tc)],
-		["minor_a", NpcModels.jungle("minor_a", true), NpcModels._shardback(true)],
-		["minor_b", NpcModels.jungle("minor_b"), NpcModels._drift_jelly(false)],
-		["minor_c", NpcModels.jungle("minor_c"), NpcModels._scrap_hound(false)],
-		["major", NpcModels.jungle("major"), NpcModels._hollow_warden()],
+		["melee", NpcModels.lane_creep("melee", tc), _look(NpcModels._bulwark(tc), NpcLook.MINION, tc)],
+		["caster", NpcModels.lane_creep("caster", tc), _look(NpcModels._lancet(tc), NpcLook.MINION, tc)],
+		["cannon", NpcModels.lane_creep("cannon", tc), _look(NpcModels._siege_crawler(tc), NpcLook.MINION, tc)],
+		["minor_a", NpcModels.jungle("minor_a", true), _look(NpcModels._shardback(true), NpcLook.wild("minor_a"))],
+		["minor_b", NpcModels.jungle("minor_b"), _look(NpcModels._drift_jelly(false), NpcLook.wild("minor_b"))],
+		["minor_c", NpcModels.jungle("minor_c"), _look(NpcModels._scrap_hound(false), NpcLook.wild("minor_c"))],
+		["major", NpcModels.jungle("major"), _look(NpcModels._hollow_warden(), NpcLook.wild("major"))],
 	]
 	var before_total := 0
 	var after_total := 0

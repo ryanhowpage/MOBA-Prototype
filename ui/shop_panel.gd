@@ -64,10 +64,12 @@ const STAT_TABS := [
 const DETAILS_WIDTH := 300
 const DETAIL_ICON := 56
 const TIER_TITLES := {"consumable": "Consumables", "starter": "Starter", "component": "Components", "advanced": "Advanced", "completed": "Completed"}
-const COL_OK := Color(0.55, 1.0, 0.55)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_OK := DarkRelay.GOOD
+const COL_GOLD := DarkRelay.GOLD
 const COL_BAD := Color(1.0, 0.45, 0.4)
-const COL_DIM := Color(0.7, 0.7, 0.7)
+## A price you can't pay yet: grey, so gold always means "you can buy this".
+const COL_CANT := DarkRelay.TEXT_3
+const COL_DIM := DarkRelay.TEXT_2
 const COL_FLEX := Color(1.0, 0.7, 0.42)
 const REC_ICON := 40
 ## Stat chips: [label, [ItemData fields]]. A chip matches an item that gives
@@ -207,7 +209,8 @@ var _drag_moved := false
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Drag the left or bottom edge to resize the shop. Double-click it for the default size."
-	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.8), 2, 14)
+	# A window panel (design system): cyan edge with a brighter top.
+	var style := DarkRelay.window_style()
 	style.bg_color.a = 0.97
 	style.set_content_margin_all(10)
 	add_theme_stylebox_override("panel", style)
@@ -219,7 +222,7 @@ func _ready() -> void:
 	# Header: title, fountain status, gold, close.
 	var header := HBoxContainer.new()
 	root.add_child(header)
-	header.add_child(DarkRelay.label("Shop", 22))
+	header.add_child(DarkRelay.title_label("Shop", DarkRelay.FS_TITLE))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
@@ -228,8 +231,7 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(16, 0)
 	header.add_child(gap)
-	_gold = DarkRelay.label("", 20)
-	_gold.add_theme_color_override("font_color", COL_GOLD)
+	_gold = DarkRelay.title_label("", 22, COL_GOLD)
 	header.add_child(_gold)
 	var close := _button("X")
 	close.custom_minimum_size = Vector2(32, 0)
@@ -271,8 +273,8 @@ func _ready() -> void:
 		var items := Shop.items_by_tier(tier)
 		if items.is_empty():
 			continue
-		var title := DarkRelay.label(TIER_TITLES.get(tier, tier.capitalize()), 14)
-		title.add_theme_color_override("font_color", COL_DIM)
+		# Small caps tier header (COMPLETED, ADVANCED...).
+		var title := DarkRelay.caps_label(TIER_TITLES.get(tier, tier.capitalize()), DarkRelay.TEXT_2)
 		catalog.add_child(title)
 		var grid := GridContainer.new()
 		grid.columns = _columns
@@ -464,6 +466,20 @@ func _make_tile(it: ItemData) -> Button:
 	var b := _button("")
 	b.toggle_mode = true
 	b.custom_minimum_size = TILE_SIZE
+	# Tiles are wells; hover lights the edge, the selected tile stays lit.
+	var well := DarkRelay.inset_style()
+	well.set_content_margin_all(2)
+	well.border_color = Color(DarkRelay.INSET, 0.0)
+	well.set_border_width_all(1)
+	var lit := well.duplicate()
+	lit.bg_color = Color("16213A")
+	lit.border_color = Color(DarkRelay.UI_LINE, 0.6)
+	var picked := lit.duplicate()
+	picked.bg_color = Color("13203A")
+	b.add_theme_stylebox_override("normal", well)
+	b.add_theme_stylebox_override("hover", lit)
+	b.add_theme_stylebox_override("pressed", picked)
+	b.add_theme_stylebox_override("hover_pressed", picked)
 	var tip := it.display_name
 	if it.stat_text() != "":
 		tip += "\n" + it.stat_text()
@@ -498,6 +514,7 @@ func _make_tile(it: ItemData) -> Button:
 	name_label.clip_text = true
 	box.add_child(name_label)
 	var price_label := DarkRelay.label("", 14)
+	price_label.add_theme_font_override("font", DarkRelay.ui_font(700))
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	price_label.size_flags_vertical = Control.SIZE_FILL
@@ -682,15 +699,15 @@ func _build_filters(parent: VBoxContainer) -> void:
 	_chips = stat_chips()
 
 
-## A small toggle that turns gold while it is on (stat chips, Can Afford).
+## A small toggle chip that lights cyan while it is on (Can Afford).
 func _chip_button(t: String) -> Button:
 	var b := _button(t)
 	b.toggle_mode = true
 	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_pressed_color", COL_GOLD)
-	b.add_theme_color_override("font_hover_pressed_color", COL_GOLD)
-	var on := DarkRelay.panel_style(COL_GOLD, 1, 4)
-	on.bg_color = Color(COL_GOLD, 0.15)
+	b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
+	b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
+	var on := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, DarkRelay.R_CHIP)
+	on.bg_color = Color(DarkRelay.UI_LINE, 0.12)
 	on.set_content_margin_all(4)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
@@ -1004,7 +1021,7 @@ func _refresh(force := true) -> void:
 			if name_label.has_theme_color_override("font_color"):
 				name_label.remove_theme_color_override("font_color")
 			price_label.text = "Free" if price <= 0 else str(price)
-			_font_color(price_label, COL_GOLD if spendable >= price else COL_BAD)
+			_font_color(price_label, COL_GOLD if spendable >= price else COL_CANT)
 		(t["button"] as Button).set_pressed_no_signal(it == selected)
 
 	for pick in _rec_picks:
@@ -1019,7 +1036,7 @@ func _refresh(force := true) -> void:
 		else:
 			var p := Shop.buy_price(champ, pit)
 			pl.text = "Free" if p <= 0 else str(p)
-			_font_color(pl, COL_GOLD if spendable >= p else COL_BAD)
+			_font_color(pl, COL_GOLD if spendable >= p else COL_CANT)
 
 	var next := suggested_next()
 	if next == null:
@@ -1260,16 +1277,37 @@ func _on_visibility_changed() -> void:
 
 # ------------------------------------------------------- class tabs and rail
 
-## A tab button: toggle look shared by the class tabs and the stat rail.
-func _tab_button(t: String, font_size: int) -> Button:
+## A tab button shared by the class tabs and the stat rail (design system):
+## `underline` gives the class tab strip (cyan line under the open tab),
+## otherwise a quiet list row with a cyan edge on the left when on.
+func _tab_button(t: String, font_size: int, underline := false) -> Button:
 	var b := _button(t)
 	b.toggle_mode = true
 	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", DarkRelay.TEXT_2)
 	b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
 	b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
-	var on := DarkRelay.panel_style(DarkRelay.UI_LINE, 1, 4)
-	on.bg_color = Color(DarkRelay.UI_LINE, 0.15)
-	on.set_content_margin_all(4)
+	var off := StyleBoxFlat.new()
+	off.bg_color = Color(0, 0, 0, 0)
+	off.set_corner_radius_all(DarkRelay.R_CHIP)
+	off.corner_detail = 1
+	off.content_margin_left = DarkRelay.SP_2
+	off.content_margin_right = DarkRelay.SP_2
+	off.content_margin_top = 4
+	off.content_margin_bottom = 4
+	var hover := off.duplicate()
+	hover.bg_color = Color(DarkRelay.BUTTON_HOVER, 0.6)
+	var on := off.duplicate()
+	if underline:
+		on.border_color = DarkRelay.UI_LINE
+		on.border_width_bottom = 2
+		on.set_corner_radius_all(0)
+	else:
+		on.bg_color = Color(DarkRelay.UI_LINE, 0.12)
+		on.border_color = DarkRelay.UI_LINE
+		on.border_width_left = 2
+	b.add_theme_stylebox_override("normal", off)
+	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", on)
 	b.add_theme_stylebox_override("hover_pressed", on)
 	return b
@@ -1284,7 +1322,7 @@ func _build_class_tabs(parent: Control) -> void:
 		var label: String = cls
 		if cls == "all":
 			label = "All"
-		var b := _tab_button(label, 15)
+		var b := _tab_button(label, 15, true)
 		b.custom_minimum_size = Vector2(0, 32)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if cls == "all":
@@ -1310,7 +1348,7 @@ func _build_rail(parent: Control) -> void:
 	rail.add_theme_constant_override("separation", 3)
 	scroll.add_child(rail)
 	for entry in STAT_TABS:
-		var b := _tab_button(entry[0], 14)
+		var b := _tab_button(entry[0], 13)
 		b.custom_minimum_size = Vector2(0, 28)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if entry[1] == "all":
@@ -1378,7 +1416,7 @@ func _build_recommended(parent: VBoxContainer) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	parent.add_child(head)
-	var title := DarkRelay.label("Recommended for %s" % champ.data.display_name, 14)
+	var title := DarkRelay.title_label("Recommended For %s" % champ.data.display_name, DarkRelay.FS_SUB)
 	title.add_theme_color_override("font_color", COL_DIM)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)

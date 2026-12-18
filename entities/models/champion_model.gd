@@ -19,6 +19,9 @@ const MODEL_DIR := "res://entities/models/"
 ## Signature tint from the champion data, and the team color for edges.
 var tint := Color.WHITE
 var team_color := Color.WHITE
+## The Voyager's data file name ("beepis"), set by create(); picks its
+## faction paint (ArtDirection). Empty for models made without data.
+var voyager_id := ""
 
 ## Animation inputs, set by update_state() every frame.
 var time := 0.0
@@ -74,11 +77,14 @@ var death_side := 1.0
 var _death_glow := {}
 
 ## Shared materials, made in setup() so every part of one model shares them.
-var mat_hull: StandardMaterial3D   ## Dark body with the glowing team edge.
-var mat_trim: StandardMaterial3D   ## Dark body without an edge (inner parts).
+var mat_hull: StandardMaterial3D   ## Faction-painted body with the ink outline.
+var mat_trim: StandardMaterial3D   ## Faction trim without an outline (inner parts).
 var mat_tint: StandardMaterial3D   ## Softly lit signature color.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
 var mat_team: StandardMaterial3D   ## Team-colored glow strips.
+## The baked one-piece body that replaces the main parts, if this Voyager has
+## one (art/bodies/<id>.res); null otherwise.
+var blended: BlendedBody
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -144,6 +150,7 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 		return null
 	var script: Script = load(path)
 	var m: ChampionModel = script.new()
+	m.voyager_id = id
 	m.setup(data.color_tint, team_col)
 	return m
 
@@ -151,14 +158,20 @@ static func create(data: ChampionData, team_col: Color) -> ChampionModel:
 func setup(champion_tint: Color, team_col: Color) -> void:
 	tint = champion_tint
 	team_color = team_col
-	mat_hull = DarkRelay.hull_mat(tint.darkened(0.72))
-	DarkRelay.add_rim(mat_hull, team_color, 0.045, 2.4)
-	mat_trim = DarkRelay.hull_mat(tint.darkened(0.55))
-	mat_tint = DarkRelay.glow_mat(tint, 1.0)
-	mat_core = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.7), 3.0)
-	mat_team = DarkRelay.glow_mat(team_color, 2.6)
+	# Lit Hull (ArtDirection): faction paint with a dark ink outline; team
+	# color stays only in the glowing team strips (and the ground ring the
+	# Champion adds), and body glow is kept low so abilities read first.
+	mat_hull = ArtDirection.paint_mat(ArtDirection.paint(voyager_id, tint))
+	ArtDirection.add_ink(mat_hull)
+	mat_trim = ArtDirection.trim_mat(ArtDirection.trim(voyager_id))
+	mat_tint = DarkRelay.glow_mat(tint, ArtDirection.TINT_ENERGY)
+	mat_core = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.7), ArtDirection.CORE_ENERGY)
+	mat_team = DarkRelay.glow_mat(team_color, ArtDirection.TEAM_ENERGY)
+	var shared := [mat_hull, mat_trim, mat_tint, mat_core, mat_team]
 	_build()
+	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
+	blended = BlendedBody.attach(self, voyager_id, mat_hull)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -256,6 +269,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 	fit_robe()
+	if blended != null:
+		blended.sync()
 
 
 func reset_gait() -> void:
@@ -313,6 +328,8 @@ func on_revive() -> void:
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if blended != null:
+		blended.sync()
 
 
 # ------------------------------------------------------------ for subclasses

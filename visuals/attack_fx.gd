@@ -1,0 +1,186 @@
+class_name AttackFx
+extends RefCounted
+## Voyager basic attacks in the Voyager's own look (presentation only).
+##
+## A ranged attack flies as a small shaped bolt built from the Voyager's
+## passive recipe (visuals/fx_catalog.gd), with a thin team halo for whose
+## shot it is and a short trail in its particle motif. A melee attack draws
+## a quick swing arc in front of the attacker. Either one lands with a small
+## spark burst in the same motif. Shape language follows the damage it
+## stands for: Kinetic users (and fighters, tanks, marksmen, assassins) get
+## angular heads and a crisp thin swing; Energy users (mages, enchanters)
+## get round heads and a wider soft swing. Kept small and dim so ability
+## effects stay the brightest thing on screen.
+
+## Bolt heads by shape language.
+const KIN_SHAPES := ["knife", "bolt", "claw"]
+const NRG_SHAPES := ["orb", "star", "disc", "swarm"]
+## Classes whose attacks read as Energy.
+const NRG_CLASSES := ["Mage", "Enchanter"]
+## Head size (the `w` handed to AbilityFx._shape), in meters.
+const HEAD_W := 0.42
+## Swing arc: how long it sweeps and fades, and its spread.
+const SWING_LIFE := 0.2
+const SWING_DEG := 110.0
+static var _arc_cache := {}
+
+
+## The recipe a Voyager's attacks are drawn from: its passive's, with a
+## head shape picked for its shape language. Empty for anything else.
+static func look(src) -> Dictionary:
+	if src == null or not is_instance_valid(src) or not src.get("is_champion"):
+		return {}
+	var id := FxCatalog.champion_id(src)
+	if id == "":
+		return {}
+	var rec := FxCatalog.recipe("passive:" + id)
+	var nrg := energy(src)
+	var pool: Array = NRG_SHAPES if nrg else KIN_SHAPES
+	rec["shape"] = pool[absi(hash(id)) % pool.size()]
+	rec["nrg"] = nrg
+	return rec
+
+
+## True when `src`'s attacks use the Energy shape language.
+static func energy(src) -> bool:
+	if src.get("attack_damage_type") == Unit.DMG_ENERGY:
+		return true
+	var d = src.get("data")
+	return d != null and str(d.champion_class) in NRG_CLASSES
+
+
+## Builds the flying head of a Voyager's ranged attack under `shot` (a
+## Projectile). Its trail comes from trail() on the shot's first frame.
+## Returns the head (+Z is forward), or null when this attack keeps the
+## plain look.
+static func build_bolt(shot: Node3D, src, team: int) -> Node3D:
+	if not AbilityFx.enabled():
+		return null
+	var rec := look(src)
+	if rec.is_empty():
+		return null
+	var head := Node3D.new()
+	head.name = "AttackHead"
+	shot.add_child(head)
+	AbilityFx._shape(head, rec, HEAD_W)
+	var tc := Game.team_color(team)
+	var hostile := AbilityFx.is_hostile(team)
+	head.add_child(AbilityFx.sprite(Color(tc, 0.55 if hostile else 0.4), HEAD_W * (1.9 if hostile else 1.5), "dot", Vector3.ZERO))
+	return head
+
+
+## The trail behind a Voyager's ranged attack, in `rec`'s motif. Called once
+## the shot has its launch position (its first frame), so the world-space
+## trail doesn't start at the world origin.
+static func trail(shot: Node3D, rec: Dictionary) -> void:
+	if rec.is_empty() or not AbilityFx.enabled():
+		return
+	var f := AbilityFx.Follow.new()
+	f.target = shot
+	f.linger = 0.5
+	if AbilityFx.spawn_into_world(f, shot.global_position):
+		var t := AbilityFx.motif_spec(rec, "trail", 0.6)
+		t["amount"] = 14
+		t["life"] = minf(float(t["life"]), 0.45)
+		AbilityFx.particles(f, t)
+
+
+## A small burst in `rec`'s motif where an attack lands on `target`.
+static func hit(target, rec: Dictionary) -> void:
+	if rec.is_empty() or not AbilityFx.enabled() or not AbilityFx.viewer_sees(target):
+		return
+	var at: Vector3 = target.global_position + Vector3(0, 1.0, 0)
+	var root := AbilityFx.spawn_root(at, 1.0)
+	if root == null:
+		return
+	for accent in [false, true]:
+		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)
+		s["amount"] = 9 if accent else 20
+		s["life"] = minf(float(s["life"]), 0.5)
+		AbilityFx.particles(root, s)
+	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.95, 0.18)
+
+
+## A melee attack by `u` at `target`: a swing arc in front of `u` and the
+## landing burst on the target.
+static func swing(u, target) -> void:
+	if not AbilityFx.enabled() or not AbilityFx.viewer_sees(u):
+		return
+	var rec := look(u)
+	if rec.is_empty():
+		return
+	var at: Vector3 = u.global_position
+	var to: Vector3 = target.global_position if target != null and is_instance_valid(target) else at + u.global_basis.z
+	var dir := Vector3(to.x - at.x, 0.0, to.z - at.z)
+	if dir.length_squared() < 0.0001:
+		dir = u.global_basis.z
+	dir = dir.normalized()
+	var nrg: bool = rec.nrg
+	var reach := clampf(Game.flat_dist(at, to) - 0.2, 0.9, 1.8)
+	var root := Node3D.new()
+	root.name = "AttackSwing"
+	if not AbilityFx.spawn_into_world(root, at + Vector3(0, 0.95, 0)):
+		return
+	root.basis = Basis.looking_at(-dir, Vector3.UP)
+	# Kinetic swings tilt like a blade stroke; Energy swings stay level.
+	var pivot := Node3D.new()
+	root.add_child(pivot)
+	pivot.rotation_degrees = Vector3(0, 0, 0.0 if nrg else 22.0 * (1.0 if absi(hash(rec.key)) % 2 == 0 else -1.0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = _arc(0.2 if nrg else 0.1)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	var c: Color = rec.color.lerp(rec.accent, 0.25)
+	m.albedo_color = Color(c.r * 1.6, c.g * 1.6, c.b * 1.6, 1.0)
+	mi.material_override = m
+	mi.scale = Vector3(reach, 1.0, reach)
+	pivot.add_child(mi)
+	var half := deg_to_rad(SWING_DEG * 0.5)
+	var tw := mi.create_tween().set_parallel()
+	tw.tween_property(mi, "rotation:y", -half * 0.5, SWING_LIFE * 0.6).from(half * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(m, "albedo_color:a", 0.0, SWING_LIFE).from(1.0).set_ease(Tween.EASE_IN)
+	if nrg:
+		var s := AbilityFx.motif_spec(rec, "burst", 0.35, true)
+		s["amount"] = 6
+		s["pos"] = Vector3(0, 0, reach * 0.8)
+		AbilityFx.particles(pivot, s)
+	root.get_tree().create_timer(SWING_LIFE + 0.6, false).timeout.connect(root.queue_free)
+	if target != null and is_instance_valid(target):
+		hit(target, rec)
+
+
+## A flat crescent of `width` (fraction of the radius) in the XZ plane,
+## centered on +Z, bright at its leading (-X) edge and fading behind it.
+static func _arc(width: float) -> ArrayMesh:
+	var key := "arc:%.2f" % width
+	if _arc_cache.has(key):
+		return _arc_cache[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 14
+	var half := deg_to_rad(SWING_DEG * 0.5)
+	for i in n:
+		var t0 := float(i) / float(n)
+		var t1 := float(i + 1) / float(n)
+		var a0 := lerpf(-half, half, t0)
+		var a1 := lerpf(-half, half, t1)
+		# Thickest mid-swing, tapering to points at both ends.
+		var w0 := width * sin(PI * t0)
+		var w1 := width * sin(PI * t1)
+		var c0 := Color(1, 1, 1, pow(1.0 - t0, 1.5))
+		var c1 := Color(1, 1, 1, pow(1.0 - t1, 1.5))
+		var o0 := Vector3(sin(a0), 0, cos(a0))
+		var o1 := Vector3(sin(a1), 0, cos(a1))
+		var i0 := o0 * (1.0 - w0)
+		var i1 := o1 * (1.0 - w1)
+		for v in [[o0, c0], [i0, c0], [o1, c1], [o1, c1], [i0, c0], [i1, c1]]:
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+	var mesh := st.commit()
+	_arc_cache[key] = mesh
+	return mesh

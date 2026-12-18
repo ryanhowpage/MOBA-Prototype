@@ -93,6 +93,7 @@ func _build_visual() -> void:
 	_orb.position.y = 3.6
 	_orb.material_override = DarkRelay.glow_mat(team_color, 3.5)
 	add_child(_orb)
+	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 
 
 func _process(delta: float) -> void:

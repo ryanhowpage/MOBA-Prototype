@@ -35,6 +35,7 @@ var _gold_popups: CheckBox
 var _tabs: TabContainer
 var _fps: OptionButton
 var _vsync: CheckBox
+var _ambient_occlusion: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
 var _ui_scale: OptionButton
@@ -73,7 +74,7 @@ func _ready() -> void:
 	_dim.hide()
 	add_child(_dim)
 	_panel = PanelContainer.new()
-	var panel_box := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, 10)
+	var panel_box := DarkRelay.window_style()
 	panel_box.bg_color = Color(DarkRelay.UI_BG, 0.98)
 	_panel.add_theme_stylebox_override("panel", panel_box)
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -94,8 +95,8 @@ func _ready() -> void:
 
 	var title := Label.new()
 	title.text = "Settings"
-	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_font_override("font", DarkRelay.display_font())
+	title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	box.add_child(title)
 
 	_tabs = TabContainer.new()
@@ -126,6 +127,12 @@ func _ready() -> void:
 	_antialiasing = _picker(video, "Antialiasing", Display.AA_NAMES, Display.antialiasing, Display.set_antialiasing)
 	_antialiasing.tooltip_text = NewContent.tag_feature("Smooths jagged edges on the map, Voyagers and effects.", "antialiasing")
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
+	_ambient_occlusion = CheckBox.new()
+	_ambient_occlusion.text = "Ambient Occlusion"
+	_ambient_occlusion.tooltip_text = "Soft contact shadows where Voyagers, walls and props meet the ground. Turn off for more frames on slower graphics cards."
+	_ambient_occlusion.set_pressed_no_signal(Display.ambient_occlusion)
+	_ambient_occlusion.toggled.connect(Display.set_ambient_occlusion)
+	video.add_child(_ambient_occlusion)
 	var scale_names := []
 	for value in Display.UI_SCALES:
 		scale_names.append("Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
@@ -494,6 +501,7 @@ func set_open(open: bool) -> void:
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
+		_ambient_occlusion.set_pressed_no_signal(Display.ambient_occlusion)
 		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:

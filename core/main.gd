@@ -351,7 +351,6 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			map_info = TriangleMap.build(self, TRIANGLE)
 		else:
 			map_info = ThreeLaneMap.build(self, THREE_LANE)
-			_apply_map_palette(THREE_LANE)
 		Game.rules = TEAM_RULES
 		Game.pool = TeamPool.new(TEAM_RULES)
 		if systems:
@@ -363,16 +362,6 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			Game.team_systems = ts
 	else:
 		map_info = LaneMap.build(self)
-
-
-## The lighter map palette (MapLayout.light_palette) also lifts the space
-## background and the ambient light, so the pale deck isn't lit like the dark one.
-func _apply_map_palette(layout: MapLayout) -> void:
-	if _env == null or not layout.light_palette:
-		return
-	_env.background_color = DarkRelay.LIGHT_SPACE
-	_env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
-	_env.ambient_light_energy = DarkRelay.LIGHT_AMBIENT_ENERGY
 
 
 func _team_size() -> int:
@@ -535,11 +524,10 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
-## Ryan's Relay lighting: near-black space, a cool key light and glow, so
-## anything self-lit (team edges, reactors, shots) blooms. The key and ambient
-## light were raised a little (key 0.85 to 1.05, ambient 0.6 to 0.8) so the
-## lit hulls and floors read brighter on every map while self-lit effects and
-## team colors keep the same glow. The player's Brightness setting (Display,
+## Lit Hull lighting (map/map_look.gd): near-black space, a warm key light
+## with a faint cool fill, AgX tone mapping, ambient occlusion (Settings >
+## Ambient Occlusion turns it off) and glow, so anything self-lit (team edges,
+## reactors, shots) blooms. The player's Brightness setting (Display,
 ## Settings > Brightness) scales the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
@@ -568,7 +556,11 @@ func _build_environment() -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.adjustment_enabled = true
 	env.adjustment_brightness = Display.brightness
+	MapLook.apply_environment(env, sun)
+	add_child(MapLook.fill_light())
 	_env = env
+	if not Display.ambient_occlusion_changed.is_connected(_on_ambient_occlusion_changed):
+		Display.ambient_occlusion_changed.connect(_on_ambient_occlusion_changed)
 	if not Display.brightness_changed.is_connected(_on_brightness_changed):
 		Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
@@ -579,3 +571,8 @@ func _build_environment() -> void:
 func _on_brightness_changed(v: float) -> void:
 	if _env:
 		_env.adjustment_brightness = v
+
+
+func _on_ambient_occlusion_changed(on: bool) -> void:
+	if _env:
+		_env.ssao_enabled = on

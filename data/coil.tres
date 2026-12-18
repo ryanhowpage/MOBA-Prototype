@@ -175,6 +175,7 @@ script = ExtResource("1_champ")
 display_name = "Coil"
 champion_class = "Fighter"
 color_tint = Color(0.950, 0.380, 0.931, 1)
+color_mark = "stripes"
 title = "Magnetic brawler"
 faction = "Drifter"
 lore = "Wears a salvaged containment coil wrapped around both arms. Every punch winds the coil tighter, until the charge has nowhere to go but into whoever is standing close."

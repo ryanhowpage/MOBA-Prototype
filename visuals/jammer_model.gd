@@ -129,6 +129,7 @@ func _assemble() -> void:
 	_halo = NpcModels._mi(body, NpcModels._sph(0.42), hm, Vector3(0, 3.95, 0))
 	_build_ring()
 	_build_particles()
+	NpcLook.restyle(self, NpcLook.STRUCTURE, owner_color)
 
 
 func _build_ring() -> void:

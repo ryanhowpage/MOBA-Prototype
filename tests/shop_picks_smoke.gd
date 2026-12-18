@@ -146,7 +146,7 @@ func _run() -> void:
 				"an affordable pick shows its price in gold (%s)" % pl.text)
 	if not dear.is_empty():
 		var pl2: Label = dear["price"]
-		_check(pl2.get_theme_color("font_color") == ShopPanel.COL_BAD, "an unaffordable pick shows its price in red (%s)" % pl2.text)
+		_check(pl2.get_theme_color("font_color") == ShopPanel.COL_CANT, "an unaffordable pick shows its price in grey (%s)" % pl2.text)
 	await _shot("1_recommended_prices.png")
 	if not cheap.is_empty():
 		me.order_buy(cheap["item"].id)

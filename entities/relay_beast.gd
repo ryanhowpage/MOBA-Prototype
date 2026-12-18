@@ -144,15 +144,7 @@ func _start_slam(at: Vector3) -> void:
 	_slam_at = Vector3(at.x, 0.0, at.z)
 	cancel_attack()
 	face_point(_slam_at)
-	_ring = MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = rules.beast_slam_radius
-	disc.bottom_radius = rules.beast_slam_radius
-	disc.height = 0.04
-	_ring.mesh = disc
-	_ring.material_override = Unit.make_ground_mat(Color(DarkRelay.NEBULA.lightened(0.2), 0.35))
-	get_parent().add_child(_ring)
-	_ring.global_position = _slam_at + Vector3(0, 0.06, 0)
+	_ring = NpcCue.warning_disc(get_parent(), _slam_at, rules.beast_slam_radius, DarkRelay.NEBULA.lightened(0.2), rules.beast_slam_windup)
 	# Online clients draw the ring from this event (visuals/fx_director.gd).
 	Game.emit_fx("beast_slam_windup", self, _slam_at, {"radius": rules.beast_slam_radius,
 		"r": rules.beast_slam_radius, "duration": rules.beast_slam_windup})

@@ -158,7 +158,7 @@ options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
 
 [resource]
 script = ExtResource("1_champ")
-color_tint = Color(0.56078, 0.11373, 0.11373, 1)
+color_tint = Color(0.561, 0.114, 0.325, 1)
 display_name = "Klaxon"
 title = "The Alarm"
 champion_class = "Engage"
