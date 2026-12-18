@@ -29,6 +29,15 @@ const DAMAGE_EDGE := Color(1.0, 0.45, 0.2)
 const SLOW_EDGE := Color("3FD6E8")
 ## Skillshot heads are drawn at least this wide, so thin shots stay visible.
 const MIN_SHOT_WIDTH := 0.75
+## Glow budget (visual overhaul): effect particles are never wider than
+## MAX_MOTE (a flash: MAX_FLASH) and never grow past MAX_GROW, so a cast reads
+## by its shape, not as a blob of light. Columns of light wider than
+## WIDE_PILLAR are dimmed to WIDE_PILLAR_GAIN.
+const MAX_MOTE := 0.45
+const MAX_FLASH := 1.0
+const MAX_GROW := 1.6
+const WIDE_PILLAR := 0.6
+const WIDE_PILLAR_GAIN := 0.3
 
 ## Particle families. tex / tex2: main and accent sprite. g: gravity. size,
 ## life, speed: base values. spin: sprites turn. radial: pull in (<0) or push
@@ -2406,7 +2415,7 @@ static func burst(root: Node3D, pos: Vector3, rec: Dictionary, sc := 1.0) -> voi
 ## A bright billboard flash that swells and fades.
 static func flash(root: Node3D, pos: Vector3, col: Color, size: float, life := 0.3) -> void:
 	particles(root, {"pos": pos, "col": col.lightened(0.3), "amount": 1, "life": life, "speed": 0.0,
-		"size": size, "grow_out": true, "once": true})
+		"size": size, "grow_out": true, "once": true, "flash": true})
 
 
 ## An expanding shockwave ring on the ground.
@@ -2501,6 +2510,8 @@ static func pillar(root: Node3D, pos: Vector3, col: Color, height: float, radius
 	var m := ShaderMaterial.new()
 	m.shader = BEAM_SHADER
 	m.set_shader_parameter("color", col)
+	if radius > WIDE_PILLAR:
+		m.set_shader_parameter("gain", WIDE_PILLAR_GAIN)
 	mi.material_override = m
 	mi.position = pos + Vector3(0, height * 0.5, 0)
 	root.add_child(mi)
@@ -2669,6 +2680,10 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 ## kinds in SPRITES and "spin") under `parent`.
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
+	s = s.duplicate()
+	s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
+	if s.has("grow"):
+		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
 		var q := p.mesh as QuadMesh

@@ -3,7 +3,8 @@ shader_type spatial;
 // Drawn on a PlaneMesh twice the zone's radius wide: UV (0.5, 0.5) is the
 // center and the unit circle is the zone's edge. `pattern` picks the motif
 // inside the zone; `edge_color` draws the rim that says what the zone does.
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+// Mixed, not added: the rim's dark ink must darken the deck under it.
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform vec4 color : source_color = vec4(1.0, 0.5, 0.2, 1.0);
 uniform vec4 edge_color : source_color = vec4(1.0, 0.45, 0.2, 1.0);
@@ -125,22 +126,27 @@ void fragment() {
 		float c = length(vec2((fract(seg * 1.5 - t * 0.4) - 0.5) * 0.18, (r - outer + edge_width * 0.5) / max(edge_width, 0.01)));
 		rim = (1.0 - smoothstep(0.35, 0.5, c)) * step(r, outer);
 	}
-	vec3 col = color.rgb * body + edge_color.rgb * rim * 1.6;
-	float alpha = body * 0.85 + rim;
+	// The inside keeps its glowing pattern (Flashpoint's molten cracks...);
+	// the indicator line is one crisp rim with dark ink on both sides, so it
+	// reads on light and dark decks without a glow haze.
+	vec3 col = color.rgb * body;
+	float alpha = body * 0.85;
+	float ink = smoothstep(outer - edge_width - 0.05, outer - edge_width - 0.02, r) * step(r, outer + 0.0) * (1.0 - rim);
+	col = mix(col, vec3(0.0), ink * 0.8);
+	alpha = max(alpha, ink * 0.8);
+	col = mix(col, edge_color.rgb * 1.5, rim);
+	alpha = max(alpha, rim);
 	if (teamed) {
-		// Allies: a thin steady band. Enemies: a thick pulsing band with
-		// teeth pointing in, so danger reads before the colors do.
 		float band = foe ? smoothstep(0.9, 0.915, r) : smoothstep(0.94, 0.955, r);
 		float pulse = foe ? 0.8 + 0.2 * sin(t * 7.0) : 0.55;
 		float tooth = 0.0;
 		if (foe) {
 			float ta = abs(fract(a / 6.2831853 * 16.0) - 0.5) * 2.0;
 			tooth = step(ta, (r - 0.82) / 0.08) * step(0.82, r) * step(r, 0.9);
-			col += team_color.rgb * 0.06 * filled;
-			alpha += 0.06 * filled;
 		}
-		col += team_color.rgb * max(band, tooth) * 1.8 * pulse;
-		alpha += max(band, tooth) * pulse;
+		float tb = max(band, tooth);
+		col = mix(col, team_color.rgb * 1.2, tb * pulse);
+		alpha = max(alpha, tb * pulse);
 	}
 	ALBEDO = col;
 	ALPHA = clamp(alpha * fade, 0.0, 1.0);
