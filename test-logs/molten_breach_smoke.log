@@ -1,0 +1,102 @@
+$ /home/user/godot/Godot_v4.7.1-stable_linux.x86_64 --headless --path /home/user/moba-prototype res://tests/molten_breach_smoke.tscn
+
+===== res://tests/molten_breach_smoke.tscn =====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+
+== Data and text
+PASS  Shear's R is Molten Rush
+PASS  a hold-to-charge ram with a kill reset
+PASS  seam width is 1.5 m
+PASS  Finishing Cut shows the stun duration
+PASS  Breach Surge tooltip uses the cast bonuses
+PASS  Shear Molten Spin burns over 3 s
+PASS  Shear Smoldering Cut burns over 3 s
+PASS  Corona Stellar Remnant burns over 3 s
+PASS  Flashpoint Lingering Flame burns over 3 s
+PASS  Searing Cut stacks with the stun
+PASS  Smoldering Cut stacks with the stun
+PASS  reach 3.5 m on a tap, 9 m at full (3.50, 9.00)
+PASS  reach grows evenly (6.25 m at half)
+PASS  damage 73.5 + 45% on a tap, 147 + 90% at full
+PASS  missing-health bonus is half on a tap like the rest of the damage (0.075, 0.150)
+PASS  a tap on a damaged Voyager adds 7.5% of missing health
+PASS  rank 3: seam burns 62/s, 287 damage, 70 s cooldown
+PASS  tooltip: hold to charge, 3.5 m to 9 m
+PASS  tooltip shows seam damage at every rank
+PASS  Finishing Cut has no missing-health execute
+PASS  tooltip: the seam burns and kills refresh it
+PASS  tooltip uses Kinetic wording
+PASS  Voyagers spawned
+PASS  Finishing Cut arms
+PASS  Finishing Cut triggers Molten Edge healing
+PASS  the empowered hit stuns a Voyager for 0.5 s
+
+== Interruptions while revving
+PASS  start rev before root
+PASS  other abilities cannot interrupt the rev
+PASS  root cancels the rev for free
+PASS  root grants no Breach Surge
+PASS  start rev before grounded
+PASS  other abilities cannot interrupt the rev
+PASS  grounded cancels the rev for free
+PASS  grounded grants no Breach Surge
+PASS  start rev before taunt
+PASS  other abilities cannot interrupt the rev
+PASS  taunt cancels the rev for free
+PASS  taunt grants no Breach Surge
+
+== Reach grows with the charge
+PASS  R starts charging
+PASS  Shear is revving
+PASS  a tap fires
+PASS  tap applies one stack to total stats
+PASS  a tap runs about 3.5 m (3.50 m)
+PASS  the charge leaves a seam
+PASS  a full charge fires by itself and runs about 9 m (9.00 m)
+PASS  R is on cooldown after firing
+PASS  full charge adds a second stack without compounding
+PASS  client restores both independent deadlines from snapshot
+PASS  client clears the buff when the server drops it
+PASS  only first cast expires after five seconds
+PASS  second expiry restores base stats
+PASS  surge label fits beside the resource bars, clear of gold, income, spells and rank pips
+PASS  death clears Breach Surge from the server snapshot
+PASS  immediate revive keeps stats and the cleared buff in sync
+
+== Hit, knock aside and seam burn
+PASS  Glass in the path takes the hit (2780 -> 2592)
+PASS  Glass is knocked aside (1.80 m off the line)
+PASS  the seam burns a minion on it (52 -> 28)
+
+== Kill reset
+PASS  Molten Breach's hit kills a low Glass
+PASS  a Voyager kill by the hit refreshes Molten Breach
+
+== Seam kill reset
+PASS  R on cooldown after a miss
+PASS  the seam is down
+PASS  enemy center 0.7 m from path lies on the seam
+PASS  the seam's burn kills a low Coil
+PASS  a Voyager kill by the seam refreshes Molten Breach
+
+== Other kills do not reset
+PASS  a kill by Spin Cut leaves R on cooldown
+
+== Salvage Cutter
+PASS  Salvage Cutter makes Molten Breach refund on an assist
+PASS  the tooltip mentions the assist refund
+PASS  a seam-only hit starts the assist window
+PASS  a Voyager it hit dying to an ally within 3 s refunds Molten Breach
+PASS  a full assist refund emits one cooldown reset cue
+PASS  a killed target cannot leave an assist watch behind
+
+ALL PASSED: 0 failure(s)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+===== PASS in 20.4 s =====

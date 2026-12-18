@@ -7,13 +7,13 @@ extends Control
 ## stats grid, and a pet's health strip under the passive. Abilities, the passive and spells show their icons
 ## (AbilityIcons), or their names when they have none. Hover a spell for its numbers. Hover an ability or the
 ## passive for its numbers. An ability that can take a skill point shows a
-## gold +; clicking it (or Ctrl + its key) learns the next rank through
+## gold notch; clicking it (or Ctrl + its key) learns the next rank through
 ## Champion.order_level_ability. Otherwise it only reads game state.
 
 ## The stats grid sits left of the level badge (design system, Dec 2026);
 ## everything else is laid out from LEFT.
 const LEFT := 150.0
-const PANEL_SIZE := Vector2(LEFT + 556, 122)
+const PANEL_SIZE := Vector2(LEFT + 568, 122)
 const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
 const ABILITY_X := LEFT + 144.0
@@ -25,7 +25,7 @@ const SPELL_GAP := 6.0
 const SPELL_X := ABILITY_X + 4 * (ABILITY_SIZE + ABILITY_GAP) + 4
 ## Left edge of the health and mana bars.
 const BARS_X := LEFT + 98.0
-const BARS_RIGHT := LEFT + 544.0
+const BARS_RIGHT := LEFT + 556.0
 ## Reserve the right end of the resource bars while Breach Surge is active.
 const SURGE_RECT := Rect2(SPELL_X, 82, BARS_RIGHT - SPELL_X, 35)
 
@@ -133,12 +133,13 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	return DarkRelay.tooltip(for_text, _tip_icon)
 
 
-## Left-click an ability with a gold + to learn its next rank.
+## Left-click an ability with a gold notch (or the notch) to learn its next rank.
 func _gui_input(event: InputEvent) -> void:
 	if not _has_champ() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	for i in champ.ability_order.size():
-		if _ability_rect(i).has_point(event.position):
+		# The hit area reaches up over the gold notch above the slot.
+		if _ability_rect(i).grow_individual(0, 6, 0, 0).has_point(event.position):
 			if champ.order_level_ability(champ.ability_order[i]):
 				accept_event()
 			return
@@ -192,7 +193,7 @@ func _level_tooltip() -> String:
 	if champ.has_leftover_point():
 		lines.append("%d stat point%s: %s or pick one bottom left" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["talent_1", "talent_2", "talent_3", "talent_4"])])
 	elif champ.skill_points > 0:
-		lines.append("%d skill point%s: %s or click a gold +" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
+		lines.append("%d skill point%s: %s or click a gold notch" % [champ.skill_points, "" if champ.skill_points == 1 else "s", Hud._ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])])
 	var tier: TalentTier = champ.open_talent_tier()
 	if tier != null:
 		lines.append("Talent open (level %d): %s" % [tier.level, Hud._ks(["talent_1", "talent_2"])])
@@ -620,7 +621,11 @@ func _draw_economy(font: Font) -> void:
 		var bonus: float = champ.inventory.item_passive_gold() if champ.inventory != null else 0.0
 		var rate := r.passive_gold + bonus
 		if rate > 0.0:
-			var txt := "+%s / %d s" % [str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate, int(r.passive_gold_interval)]
+			var amount: String = str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate
+			var txt := "+%s / %d s" % [amount, int(r.passive_gold_interval)]
+			# Five-digit gold leaves less room: keep the amount, drop the interval.
+			if font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x > w - gx:
+				txt = "+" + amount
 			_text(font, Vector2(x + gx, 76), txt, 12, DarkRelay.TEXT_2 if bonus <= 0.0 else Color(1.0, 0.95, 0.6), maxf(w - gx, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
 
 
@@ -641,10 +646,10 @@ func _draw_stats(font: Font) -> void:
 			vcol = DarkRelay.KINETIC_TEXT
 		elif i == 1:
 			vcol = DarkRelay.ENERGY_TEXT
-		_text(font, p, rows[i][0], 12, DarkRelay.TEXT_3, 40, HORIZONTAL_ALIGNMENT_LEFT)
-		_text(DarkRelay.ui_font(600), p, rows[i][1], DarkRelay.FS_SMALL, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text(font, Vector2(x, 25), "K/D/A %d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 120, HORIZONTAL_ALIGNMENT_LEFT)
-	_text(font, Vector2(x, 25), "CS %d" % champ.cs, DarkRelay.FS_SMALL, COL_TEXT, LEFT - 32, HORIZONTAL_ALIGNMENT_RIGHT)
+		_text(font, p, rows[i][0], DarkRelay.FS_MICRO, DarkRelay.TEXT_3, 34, HORIZONTAL_ALIGNMENT_LEFT)
+		_text(DarkRelay.ui_font(600), p, rows[i][1], 12, vcol, 58, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(font, Vector2(x, 25), "%d/%d/%d" % [champ.kills, champ.deaths, champ.assists], DarkRelay.FS_SMALL, COL_TEXT, 70, HORIZONTAL_ALIGNMENT_LEFT)
+	_text(font, Vector2(x, 25), "CS %d" % champ.cs, 12, DarkRelay.TEXT_2, LEFT - 32, HORIZONTAL_ALIGNMENT_RIGHT)
 	draw_line(Vector2(x, 31), Vector2(LEFT - 16, 31), DarkRelay.HULL_EDGE, 1.0)
 	# Spell crit chance, and crit multipliers once items raise them (the
 	# attack crit chance is in the grid above).

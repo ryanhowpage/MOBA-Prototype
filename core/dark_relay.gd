@@ -79,8 +79,12 @@ static var _fonts := {}
 static func ui_font(weight := 500) -> Font:
 	var key := "ui%d" % weight
 	if not _fonts.has(key):
+		var base: Font = load("res://art/fonts/Inter-Variable.ttf")
+		if base == null:
+			# Missing font file: fall back to Godot's built-in font.
+			return ThemeDB.fallback_font if ThemeDB.fallback_font != null else SystemFont.new()
 		var f := FontVariation.new()
-		f.base_font = load("res://art/fonts/Inter-Variable.ttf")
+		f.base_font = base
 		f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 		f.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 		_fonts[key] = f
@@ -92,7 +96,10 @@ static func ui_font(weight := 500) -> Font:
 static func display_font(bold := false) -> Font:
 	var key := "display_bold" if bold else "display"
 	if not _fonts.has(key):
-		_fonts[key] = load("res://art/fonts/ChakraPetch-Bold.ttf" if bold else "res://art/fonts/ChakraPetch-SemiBold.ttf")
+		var f: Font = load("res://art/fonts/ChakraPetch-Bold.ttf" if bold else "res://art/fonts/ChakraPetch-SemiBold.ttf")
+		if f == null:
+			return ui_font(700)
+		_fonts[key] = f
 	return _fonts[key]
 
 

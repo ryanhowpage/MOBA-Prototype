@@ -1,0 +1,37 @@
+$ /home/user/godot/Godot_v4.7.1-stable_linux.x86_64 --headless --path /home/user/moba-prototype res://tests/hud_camera_fixes_smoke.tscn
+
+===== res://tests/hud_camera_fixes_smoke.tscn =====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+PASS  loaded The Spire
+PASS  The Spire minimap draws no river
+PASS  match has a camera rig
+PASS  no arrow for an ally on screen
+PASS  a point far south is behind the camera
+PASS  ally behind the camera: arrow on the bottom edge pointing down ({ "at": (640.0, 674.0), "dir": (0.0, 1.0) })
+PASS  ally far north: arrow on the top edge pointing up ({ "at": (640.0, 46.0), "dir": (0.0, -1.0) })
+PASS  ally behind and east: arrow points down-right
+PASS  ally inside the near plane to the east: arrow points right ({ "at": (1234.0, 360.0), "dir": (1.0, 0.0) })
+PASS  a point on the camera axis inside the near plane still gets an arrow
+PASS  HUD has the ally portrait strip
+PASS  the player has an ally
+PASS  holding a portrait looks at that ally
+PASS  releasing the button outside the strip lets the camera go
+PASS  losing window focus lets the camera go
+PASS  loaded Relay Prime
+PASS  Relay Prime minimap draws its river
+PASS  The Delta minimap draws its deck, not a river
+PASS  Tab shows an eliminated Voyager has no respawn
+PASS  follow panel keeps the eliminated label at zero
+PASS  Tab keeps the surviving team's countdown
+PASS  follow panel keeps the surviving team's countdown
+
+ALL PASSED: 0 failure(s)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+===== PASS in 8.1 s =====

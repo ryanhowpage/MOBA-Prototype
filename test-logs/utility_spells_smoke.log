@@ -1,0 +1,186 @@
+$ /home/user/godot/Godot_v4.7.1-stable_linux.x86_64 --headless --path /home/user/moba-prototype res://tests/utility_spells_smoke.tscn
+
+===== res://tests/utility_spells_smoke.tscn =====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+
+== Data
+PASS  ten spells in the pool (10)
+PASS  in the pool order of spell_rules.tres
+PASS  jump_drive: 300 s cooldown, no mana
+PASS  sprint_jets: 180 s cooldown, no mana
+PASS  field_medkit: 210 s cooldown, no mana
+PASS  barrier_pulse: 210 s cooldown, no mana
+PASS  thermite_tag: 180 s cooldown, no mana
+PASS  jammer: 210 s cooldown, no mana
+PASS  system_purge: 210 s cooldown, no mana
+PASS  salvage_claw: 70 s cooldown, no mana
+PASS  relay_transit: 300 s cooldown, no mana
+PASS  revive: 360 s cooldown, no mana
+PASS  Scan Pulse is gone
+PASS  Relay Transit unlocks at 6:00
+PASS  Engage bots take jump_drive + relay_transit
+PASS  Warden bots take jammer + field_medkit
+PASS  Enchanter bots take jammer + system_purge
+PASS  Mage bots take jump_drive + barrier_pulse
+PASS  Marksman bots take jump_drive + field_medkit
+PASS  Fighter bots take sprint_jets + thermite_tag
+PASS  Tank bots take sprint_jets + relay_transit
+PASS  Assassin bots take jump_drive + thermite_tag
+PASS  an unknown class still gets a pair
+PASS  a repeated spell is replaced
+PASS  an unknown id is dropped
+PASS  jump_drive has tooltip text
+PASS  sprint_jets has tooltip text
+PASS  field_medkit has tooltip text
+PASS  barrier_pulse has tooltip text
+PASS  thermite_tag has tooltip text
+PASS  jammer has tooltip text
+PASS  system_purge has tooltip text
+PASS  salvage_claw has tooltip text
+PASS  relay_transit has tooltip text
+PASS  revive has tooltip text
+
+== Keys
+PASS  spell_1 and spell_2 actions registered
+PASS  D is only spell_1 ([&"spell_1"])
+PASS  F is only spell_2 ([&"spell_2"])
+PASS  Z and X are free by default
+
+== Picks reach the match
+PASS  you play your pick (["thermite_tag", "barrier_pulse"])
+PASS  every bot has its class pair
+PASS  spells start ready
+PASS  no pick: your class pair
+
+== Jump Drive
+PASS  Jump Drive fires
+PASS  teleports up to 5.0 m (5.00)
+PASS  300 s cooldown, ability haste ignored (300.0)
+PASS  can't use it again (Jump Drive is cooling down (300 s))
+
+== Sprint Jets
+PASS  Sprint Jets fires
+PASS  about +45% at once (3.90 -> 5.65)
+PASS  fades (4.77 at 1.5 s)
+PASS  gone after 3 s
+
+== Field Medkit
+PASS  90 + 15 per level after 1 (150 at level 5)
+PASS  Field Medkit fires
+PASS  heals you (150)
+PASS  heals the most hurt ally (150)
+PASS  not the healthier ally
+PASS  you get +25% move speed
+PASS  the healed ally does too
+PASS  an ally 12 m away isn't healed
+
+== Barrier Pulse
+PASS  Barrier Pulse fires
+PASS  shields you and an ally 6 m away for 110
+PASS  not an ally 12 m away
+PASS  for 2.5 s
+
+== Thermite Tag
+PASS  no enemy within 6 m: nothing spent (No enemy Voyager within 6 m)
+PASS  Thermite Tag on an enemy 5 m away
+PASS  burning, healing cut 40%
+PASS  revealed far away
+PASS  84 energy damage over 5 s after energy resist (84.8)
+PASS  the reveal ends with the burn
+
+== Jammer
+PASS  Jammer on an enemy 4 m away
+PASS  slowed 30%
+PASS  deals 20% less (70.9 -> 56.7)
+PASS  takes 12% more (79.4 -> 88.9)
+PASS  wears off after 2.5 s
+
+== System Purge
+PASS  usable while stunned
+PASS  System Purge fires
+PASS  stun, slow and silence removed
+PASS  immune to a new stun right away
+PASS  immunity ends after 1 s
+
+== Stun and silence rules
+PASS  spells work while silenced
+PASS  but not while stunned
+
+== Salvage Claw
+PASS  never hits a Voyager (No monster, drone or enemy minion within 5 m)
+PASS  Salvage Claw on an enemy minion
+PASS  big hit (452 of 900)
+PASS  heals you 10% of max health (98)
+PASS  70 s cooldown
+PASS  jungle regen +3 health and +2 mana a second
+PASS  the tooltip names the jungle regen
+PASS  found a jungle spot
+PASS  no jungle regen on a lane
+PASS  no jungle regen in the base
+PASS  jungle regen in the jungle ((3.0, 2.0))
+PASS  heals 3 a second in the jungle (3.00)
+PASS  restores 2 mana a second in the jungle (2.00)
+PASS  no jungle regen without Salvage Claw
+
+== Relay Transit
+PASS  locked before 6:00 (Relay Transit unlocks at 6:00)
+PASS  an allied tower is a destination
+PASS  Relay Transit starts its channel
+PASS  channeling; the cooldown waits for the landing
+PASS  damage cancels it at no cost
+PASS  start again
+PASS  arrives beside the tower (2.4 m)
+PASS  300 s cooldown starts on arrival
+PASS  an allied ward is a destination
+
+== Revive
+PASS  not while alive (Revive works only while you're dead)
+PASS  dead with a long timer (36 s)
+PASS  usable while dead
+PASS  Revive fires
+PASS  back alive in the fountain
+PASS  360 s cooldown
+PASS  the other spell is unaffected
+
+== D key
+PASS  D fires the first spell
+PASS  F fires the second
+PASS  pressing D again while cooling does nothing
+
+== HUD
+PASS  hovering D shows the spell
+PASS  D and F fit beside R
+PASS  the scoreboard fits 1280 px (1080)
+PASS  your own cooldown line stays hidden from you
+PASS  enemy cooldowns stay hidden over heads by default
+PASS  with the 1v1 practice option, an enemy's seen spell shows under its bar (Jammer 50)
+
+== Bots
+PASS  a bot uses Thermite Tag on a hurt enemy
+PASS  a dead bot with a long timer uses Revive
+
+== Online draft
+PASS  a player sets two spells
+PASS  the same spell twice is refused
+PASS  one spell is refused
+PASS  an unknown spell is refused
+PASS  the seat keeps its pick
+PASS  teammates see it
+PASS  the other team doesn't
+PASS  the draft finishes
+PASS  the match gets the player's spells
+PASS  a bot seat gets its class pair
+PASS  a player who never chose gets their class pair
+PASS  no changes once the draft is done
+PASS  protocol bumped for spells
+
+ALL PASSED: 0 failure(s)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+===== PASS in 27.0 s =====

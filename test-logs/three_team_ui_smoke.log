@@ -1,0 +1,65 @@
+$ /home/user/godot/Godot_v4.7.1-stable_linux.x86_64 --headless --path /home/user/moba-prototype res://tests/three_team_ui_smoke.tscn
+
+===== res://tests/three_team_ui_smoke.tscn =====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+
+== Top bar
+PASS  the top bar uses its three-team layout ((420.0, 76.0))
+PASS  it counts green's and red's towers ([6, 6, 6])
+
+== Scoreboard
+PASS  three teams of three on the scoreboard
+PASS  its height fits three team headers and nine rows
+PASS  the gold lead names the richest team and its margin over the next ([1, 1500])
+PASS  a lead under 100 reads as even
+PASS  gold reads 850, 12.3k
+
+== Kill feed
+PASS  the feed says who took the tower ("Green Tower Destroyed by Red")
+PASS  in the destroying team's color
+PASS  a Voyager kill takes the killer's color (green)
+PASS  long names in the feed are cut to 16 letters
+PASS  (1600, 900): the feed keeps 1 to 5 lines (3)
+PASS  (1600, 900): the feed stays inside the window with long lines ([P: (598.0, 114.0), S: (404.0, 170.0)])
+PASS  (1600, 900): the feed stays clear of the minimap
+PASS  (1600, 900): every line fits in the feed's box
+PASS  (1600, 900): a long line ends inside the window ([P: (598.0, 121.0), S: (404.0, 49.0)])
+PASS  (1280, 720): the feed keeps 1 to 5 lines (3)
+PASS  (1280, 720): the feed stays inside the window with long lines ([P: (454.0, 266.0), S: (372.0, 170.0)])
+PASS  (1280, 720): the feed stays clear of the minimap
+PASS  (1280, 720): every line fits in the feed's box
+PASS  (1280, 720): a long line ends inside the window ([P: (454.0, 273.0), S: (372.0, 49.0)])
+PASS  (1024, 600): the feed keeps 1 to 5 lines (2)
+PASS  (1024, 600): the feed stays inside the window with long lines ([P: (310.0, 206.0), S: (404.0, 134.0)])
+PASS  (1024, 600): the feed stays clear of the minimap
+PASS  (1024, 600): every line fits in the feed's box
+PASS  (1024, 600): a long line ends inside the window ([P: (310.0, 222.0), S: (404.0, 49.0)])
+PASS  (800, 600): the feed keeps 1 to 5 lines (2)
+PASS  (800, 600): the feed stays inside the window with long lines ([P: (198.0, 206.0), S: (404.0, 134.0)])
+PASS  (800, 600): the feed stays clear of the minimap
+PASS  (800, 600): every line fits in the feed's box
+PASS  (800, 600): a long line ends inside the window ([P: (198.0, 222.0), S: (404.0, 49.0)])
+PASS  (2560, 1080): the feed keeps 1 to 5 lines (3)
+PASS  (2560, 1080): the feed stays inside the window with long lines ([P: (1078.0, 204.0), S: (404.0, 170.0)])
+PASS  (2560, 1080): the feed stays clear of the minimap
+PASS  (2560, 1080): every line fits in the feed's box
+PASS  (2560, 1080): a long line ends inside the window ([P: (1078.0, 211.0), S: (404.0, 49.0)])
+
+== A team is knocked out
+PASS  the feed says red is out ("Red Team Is Out, Core Destroyed by Green")
+PASS  no post-game screen while two teams are left
+
+== Match end
+PASS  the post-game screen opens
+PASS  it names Green the winner, a defeat for you (winner 2, you 0)
+
+ALL PASSED: 0 failure(s)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+===== PASS in 6.6 s =====

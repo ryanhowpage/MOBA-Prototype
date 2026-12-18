@@ -1,0 +1,70 @@
+$ /home/user/godot/Godot_v4.7.1-stable_linux.x86_64 --headless --path /home/user/moba-prototype res://tests/shop_picks_smoke.tscn
+
+===== res://tests/shop_picks_smoke.tscn =====
+Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org
+
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+Unicode parsing error, some characters were replaced with � (U+FFFD): Unexpected NUL character
+PASS  the player and the HUD exist
+PASS  the player can shop at the fountain
+
+== 1. Recommended picks: price, owned, can afford
+PASS  the recommended build has picks (8)
+PASS  an affordable pick shows its price in gold (450)
+PASS  an unaffordable pick shows its price in grey (1600)
+PASS  a bought pick shows Owned (Owned)
+PASS  an owned item's tile shows its sell price (Sell 315)
+
+== 2. Can Afford, sort
+PASS  Can Afford shows only items you can pay for (34)
+PASS  Can Afford counts as a filter
+PASS  more gold shows more items (156)
+PASS  Clear Filters turns Can Afford off
+PASS  Price: High To Low orders every section
+PASS  Sort: Default restores the data order
+
+== 3. Sell from the item bar, named Undo
+PASS  bought a component (coolant_loop)
+PASS  Undo names the buy: Undo Buy Coolant Loop
+PASS  hovering the slot shows Sell 210
+PASS  the hover Sell button sold it (passive gold may tick too)
+PASS  Undo names the sale: Undo Sell Coolant Loop
+PASS  no Sell button while the shop is closed
+PASS  with nothing to undo the button is generic
+
+== 4. Stat preview
+PASS  found a completed item with a KIN/NRG part (overcharge_greaves)
+PASS  preview shows NRG 0 → 10 (["NRG 0 → 10", "Energy pen (flat) 0 → 12", "Move speed 3.95 → 4.65"])
+PASS  owned parts are subtracted (NRG +-5.0)
+PASS  the details show the preview
+PASS  hovering a tile adds the preview to its tooltip
+PASS  an unowned part still previews
+PASS  the four-digit Sell button gets its full minimum height inside the slot
+PASS  health preview with max health % held matches the buy (Health 1124 → 1283, real 1283)
+PASS  bought Arc Cutter with pool gold
+PASS  owned tile shows the personal refund on a pool-funded purchase
+PASS  bought Flux Cell with Phase Drive equipped
+PASS  preview includes KIN lost to the relic flip
+PASS  preview includes NRG gained from both the item and the relic
+
+== 5. Drag to resize
+PASS  a click on the edge doesn't resize
+PASS  edges are found
+PASS  dragging the left edge right drops a column (3 -> 2, 880 px)
+PASS  the shop's right edge stays on screen (1584 of 1600)
+PASS  dragging the bottom edge up makes it shorter (528 -> 468)
+PASS  the size is saved
+PASS  a new match loads the saved size
+PASS  reset gives the default size back
+PASS  the shop fits an 800 px window, including its left resize grip
+PASS  leveling while shopping redraws the selected item's stat preview
+PASS  spent a leftover point on health while shopping
+PASS  spending a health point redraws the selected item's stat preview
+
+ALL PASSED: 0 failure(s)
+WARNING: 1 ObjectDB instance was leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+
+===== PASS in 9.5 s =====
