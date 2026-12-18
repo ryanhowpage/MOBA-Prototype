@@ -24,7 +24,7 @@ static func handles(kind: String) -> bool:
 
 
 static func stowed(c) -> bool:
-	return c != null and c.get("stow_carrier") != null and c.stow_carrier != null
+	return c != null and c.get("stow_until") != null and c.stow_until > 0.0
 
 
 ## A lane minion Stowaway can ride: either team, alive, melee or caster, not
@@ -74,7 +74,7 @@ static func mark_target(c):
 static func burst_minion(c, a: AbilityData, t):
 	if t == null:
 		return null
-	if stowed(c) and Game.flat_dist(c.stow_carrier.global_position, t.global_position) <= a.burst_range + t.radius:
+	if is_instance_valid(c.stow_carrier) and Game.flat_dist(c.stow_carrier.global_position, t.global_position) <= a.burst_range + t.radius:
 		return c.stow_carrier
 	var best = null
 	var best_d := INF
@@ -99,13 +99,13 @@ static func why_no_target(c, a: AbilityData, point: Vector3) -> String:
 		"gut_hook":
 			if stowed(c):
 				return "Leave the minion first"
-			if AbilityRunner.pet_leap_target(c, point, a.cast_range) == null:
+			if AbilityRunner.pet_leap_target(c, point, a.cast_range, false) == null:
 				return "No enemy in range"
 		"stow":
 			if carrier_near(c, c.global_position, point, a.cast_range) == null:
 				return "No minion in range"
 		"jump_ship":
-			if AbilityRunner.pet_leap_target(c, point, leap_range(c, a)) == null:
+			if AbilityRunner.pet_leap_target(c, point, leap_range(c, a), false) == null:
 				return "No enemy in range"
 		"breakout":
 			if AbilityRunner.strike_target(c, point, a.cast_range) == null:
@@ -116,7 +116,7 @@ static func why_no_target(c, a: AbilityData, point: Vector3) -> String:
 static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 	match a.kind:
 		"gut_hook":
-			var t = AbilityRunner.pet_leap_target(c, point, a.cast_range)
+			var t = AbilityRunner.pet_leap_target(c, point, a.cast_range, false)
 			if t != null:
 				gut_hook(c, a, t)
 		"stow":
@@ -124,7 +124,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 			if m != null:
 				enter(c, a, m)
 		"jump_ship":
-			var t = AbilityRunner.pet_leap_target(c, point, leap_range(c, a))
+			var t = AbilityRunner.pet_leap_target(c, point, leap_range(c, a), false)
 			if t == null:
 				return
 			if stowed(c):
@@ -151,9 +151,6 @@ static func gut_hook(c, a: AbilityData, t) -> void:
 	if crit > 0.0:
 		dmg *= crit
 	AbilityRunner.hit(c, t, dmg, a)
-	if a.slow_pct > 0.0 and a.slow_duration > 0.0 and is_instance_valid(t) and t.alive:
-		t.apply_slow(a.slow_pct, a.slow_duration)
-		t.mark_cc(c, a.slow_duration, false)
 	c.get_tree().create_timer(maxf(a.stab_delay, 0.01), false).timeout.connect(_second_stab.bind(weakref(c), weakref(t), dmg, a))
 
 
@@ -195,11 +192,12 @@ static func recast(c, a: AbilityData, point: Vector3) -> bool:
 	if not stowed(c):
 		return false
 	# Grounded or rooted, she can only leave the minion in place.
-	if c.stow_hops_left > 0 and not c.is_grounded():
+	if is_instance_valid(c.stow_carrier) and c.stow_hops_left > 0 and not c.is_grounded():
 		var m = carrier_near(c, c.stow_carrier.global_position, point, a.hop_range, c.stow_carrier)
 		if m != null and Game.flat_dist(m.global_position, point) <= 1.5 + m.radius:
 			c.stow_hops_left -= 1
 			c.stow_carrier.stow_rider = null
+			c.stow_carrier.stow_carry_left = 0.0
 			c.stow_carrier = m
 			m.stow_rider = c
 			_snap(c)
@@ -221,7 +219,7 @@ static func keeps_recast(c, a: AbilityData) -> bool:
 ## Pops out beside the carrier. `stunned`: it died under her.
 static func leave(c, stunned: bool) -> void:
 	var m = c.stow_carrier
-	if m == null:
+	if not stowed(c):
 		return
 	var at: Vector3 = m.global_position if is_instance_valid(m) else c.global_position
 	if is_instance_valid(m) and m.get("stow_rider") == c:
@@ -303,7 +301,7 @@ static func tick(c, delta: float) -> void:
 static func bot_carrier(c, a: AbilityData, enemy):
 	var ep: Vector3 = enemy.global_position
 	if stowed(c):
-		if c.stow_hops_left <= 0:
+		if not is_instance_valid(c.stow_carrier) or c.stow_hops_left <= 0:
 			return null
 		var here: float = Game.flat_dist(c.stow_carrier.global_position, ep)
 		var best = null

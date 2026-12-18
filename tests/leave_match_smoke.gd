@@ -205,6 +205,9 @@ func _exercise(world: Node, label: String) -> void:
 		_check(_prompt(world) == null, "%s: Esc closes that box" % label)
 	LeavePrompt.menu_path = "res://menu.tscn"
 
+	# Register a material even if the headless run skipped terrain visuals.
+	var fog_material := ShaderMaterial.new()
+	FogOverlay.tinted.append(fog_material)
 	# Observe the first live menu frame, while the old match may still exist.
 	# A check after the usual half-second wait can miss stale groups and UI.
 	var old_hud: WeakRef = weakref(_find_hud(world))
@@ -224,6 +227,7 @@ func _exercise(world: Node, label: String) -> void:
 	world.add_child(old_env)
 	var env_ref: WeakRef = weakref(old_env)
 	get_tree().scene_changed.connect(func() -> void:
+		_check(not FogOverlay.tinted.has(fog_material), "%s: the menu releases the previous map fog materials" % label)
 		_check(not Mirror.all.has(old_mirror), "%s: the old match's nodes leave match registries at handoff" % label)
 		var hud_node = old_hud.get_ref()
 		_check(hud_node == null or not get_viewport().size_changed.is_connected(hud_node._place_feed), "%s: old HUD resize callback is disconnected" % label)

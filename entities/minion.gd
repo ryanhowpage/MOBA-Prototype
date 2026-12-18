@@ -313,6 +313,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
+		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
 	# never die): FxDirector.play draws it, core/audio.gd sounds it.
 	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius})
@@ -375,7 +377,7 @@ func _collide_with_units(delta: float) -> void:
 ## while riding inside one (Stowaway's Stow).
 static func collides_with_minions(c) -> bool:
 	return c.alive and c.scatter_time <= 0.0 and not c.knocked and not c.dashing and c.jump_time <= 0.0 \
-		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_carrier == null
+		and c.ghost_time <= 0.0 and c.veil_time <= 0.0 and not c.stealthed and not c.in_stasis() and c.stow_left <= 0.0
 
 
 ## Whether Voyager `c` is held in place (recalling, channeling, winding up

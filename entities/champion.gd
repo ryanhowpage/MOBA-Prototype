@@ -449,6 +449,8 @@ var payload_strike_hit: AbilityData = null
 ## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
 ## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var spin := 0.0
+## Spectator puppets do not receive private talent picks.
+var spectator_spin_cap := 0.0
 var spin_combat_at := -100.0
 var torque_stunned_until := -100.0
 var clutch_time := 0.0
@@ -1092,6 +1094,8 @@ func _start_death_anim() -> void:
 	if _death_anim_left > 0.0:
 		return
 	_death_anim_left = ChampionModel.DEATH_TIME + 0.15
+	if StowawayKit.owns(self):
+		model.visible = true
 	model.on_death()
 	for c in get_children():
 		if c != model and c is Node3D and c.visible:
@@ -1401,7 +1405,7 @@ func _simulate(delta: float) -> void:
 		EclipseKits.tick(self, delta)
 	if drogue_drop_target != null:
 		DrogueKit.track_drop(self)
-	if stow_carrier != null or stow_mark_target != null:
+	if stow_until > 0.0 or stow_mark_target != null:
 		StowawayKit.tick(self, delta)
 	if jump_time > 0.0:
 		_tick_long_jump(delta)
@@ -1469,7 +1473,7 @@ func _simulate(delta: float) -> void:
 			beam_channel_left = 0.0
 
 	super._simulate(delta)
-	if stow_carrier != null:
+	if stow_until > 0.0:
 		# Riding a minion: no walking or attacking until she leaves it.
 		attack_target = null
 		move_target = null

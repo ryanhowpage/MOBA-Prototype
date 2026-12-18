@@ -1,6 +1,10 @@
 extends Node3D
 ## Deterministic combat checks for Klaxon.
 
+class RingView extends ClientWorld:
+	func _ready() -> void:
+		pass
+
 var failures := 0
 
 
@@ -69,17 +73,43 @@ func _ready() -> void:
 	# A stun during the warning cancels Red Alert: no taunt.
 	AbilityRunner.execute(c, c.abilities.R, c.position)
 	var ring = c.alert_ring
+	var host := DedicatedServer.new()
+	var view := RingView.new()
+	add_child(view)
+	view.set_process(false)
+	var wire := host._zone_effect(ring)
+	view._on_effects([wire.fx])
+	var remote := view.get_node("RedAlert%d" % ring.get_instance_id()) as AreaEffect
+	remote._process(1.0)
+	check(not remote._fired, "A delayed result cannot make the remote warning explode")
+	var results := []
+	Game.fx.connect(func(kind, unit, pos, info):
+		if kind == "red_alert_result":
+			results.append(FxDirector.encode(FxDirector.describe(kind, unit, pos, info), host._id_of))
+	)
 	c.apply_stun(0.1)
 	check(c.alert_time == 0.0 and not first.is_taunted(), "A stun cancels Red Alert's warning")
 	check(ring != null and (not is_instance_valid(ring) or ring.is_queued_for_deletion()) and c.alert_ring == null, "A cancelled Red Alert removes its warning ring")
+	view._on_effects(results)
+	check(remote.is_queued_for_deletion(), "The authoritative cancel removes the remote ring without a visible caster")
+	var local := NetChampion.new()
+	local.alert_time = 0.75
+	local._count_down(0.8)
+	check(local.alert_time == 0.0, "The local windup expires without another private snapshot")
+	local.free()
 	c.stun_time = 0.0
 	AbilityRunner.execute(c, c.abilities.R, c.position)
 	check(not c.can_cast("Q") and not first.is_taunted(), "Red Alert locks actions during its warning")
+	results.clear()
+	view._on_effects([host._zone_effect(c.alert_ring).fx])
+	var completed := view.get_node("RedAlert%d" % c.alert_ring.get_instance_id()) as AreaEffect
 	KlaxonKit.tick_alert(c, 0.74)
 	check(not first.is_taunted(), "No taunt before the warning ends")
 	c.recalculate_stats()
 	var armor0 := c.armor
 	KlaxonKit.tick_alert(c, 0.02)
+	view._on_effects(results)
+	check(completed._fired and not completed.is_queued_for_deletion(), "A successful Red Alert lands on the client")
 	check(first.taunt_by == c and next.taunt_by == c and not off.is_taunted(), "Red Alert taunts every enemy Voyager in range")
 	check(is_equal_approx(c.armor, armor0 + 30.0), "Red Alert gains resists for each successful taunt")
 	c.talent_picks[20] = 1
@@ -94,10 +124,25 @@ func _ready() -> void:
 	c.talent_picks[25] = 1
 	c._refresh_ability("R")
 	AbilityRunner.execute(c, c.abilities.R, c.position)
+	var despawned := Node.new()
+	Game.units.push_front(despawned)
+	despawned.free()
 	KlaxonKit.tick_alert(c, 0.76)
+	Game.units.pop_front()
 	check(is_equal_approx(ally.current_haste_move_pct(), 0.15), "Battle Stations hastes nearby allies")
+	c.position = Vector3.ZERO
+	first.taunt_time = 0.0
+	first.drawn_fire_time = 0.0
+	first.parry_time = 1.0
+	first.parry_stun = 0.5
+	var before_parry := first.hp
+	AbilityRunner.execute(c, c.abilities.E, first.position)
+	c._tick_dash(0.5)
+	check(c.is_stunned() and first.hp == before_parry and not first.is_taunted() and first.drawn_fire_time == 0.0, "Parry blocks All Hands taunt and Drawn Fire")
+	c.stun_time = 0.0
 	c.apply_grounded(3.0)
 	check(not c.can_cast("E"), "Grounding blocks All Hands")
+	host.free()
 	tower.free()
 	print("Klaxon: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

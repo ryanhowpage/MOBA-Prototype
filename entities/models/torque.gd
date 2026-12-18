@@ -20,7 +20,6 @@ var _spanner: Node3D
 var _lever: Node3D
 var _spin := 0.0
 ## Seconds since the last Redline cast (the wheel glows red while it lasts).
-var _red_t := 99.0
 
 
 func _build() -> void:
@@ -79,32 +78,26 @@ func _build() -> void:
 	part(box(0.2, 0.02, 0.09), _rim_mat, Vector3(0, 1.06, 0), Vector3.ZERO, Vector3.ONE, _spanner)
 
 
-func on_cast(kind: String) -> void:
-	super.on_cast(kind)
-	if not dying and cast_key == "R":
-		_red_t = 0.0
-
-
 func on_revive() -> void:
 	super.on_revive()
-	_red_t = 99.0
 	_wheel.rotation.x = 0.0
 
 
 ## Stored Flywheel spin, 0..1 of the cap (from the champion, when it has one).
 func _spin_share() -> float:
-	var c = get_parent()
-	if c == null or c.get("spin") == null or c.get("max_hp") == null or c.max_hp <= 0.0:
+	var c := get_parent() as Champion
+	if c == null or not TorqueKit.owns(c):
 		return 0.0
-	return clampf(float(c.spin) / maxf(c.max_hp * 0.08, 1.0), 0.0, 1.0)
+	var cap := c.spectator_spin_cap if c.spectator_spin_cap > 0.0 else TorqueKit.cap(c)
+	return clampf(c.spin / maxf(cap, 1.0), 0.0, 1.0)
 
 
 func _pose(delta: float) -> void:
 	pose_humanoid()
-	_red_t += delta
 	var run := minf(stride_scale, 1.0)
 	var still := idle_weight()
-	var red := _red_t < 7.0
+	var c := get_parent() as Champion
+	var red := c != null and c.redline_time > 0.0
 	var share := _spin_share()
 	# Heavy stomp: the whole body drops on each footfall.
 	hips.position.y -= 0.04 * absf(gait_wave()) * run

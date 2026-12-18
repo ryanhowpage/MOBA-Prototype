@@ -88,7 +88,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
-	if control_leap and parry_before > 0.0 and target.parry_time == 0.0:
+	if (control_leap or (a != null and a.kind == "gut_hook")) and parry_before > 0.0 and target.parry_time == 0.0:
 		return
 	if not is_instance_valid(target) or not target.is_proc_target(true):
 		return
@@ -426,7 +426,7 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 
 ## pet_leap: the enemy nearest `point` within `max_range` of the caster (and
 ## within 3 m of `point`), champions first. Null if there is none.
-static func pet_leap_target(caster, point: Vector3, max_range: float):
+static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_champions := true):
 	var best = null
 	var best_score := INF
 	for e in Game.visible_enemies_of(caster.team):
@@ -437,7 +437,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 		var d: float = Game.flat_dist(e.global_position, point)
 		if d > 3.0 + e.radius:
 			continue
-		var score := d - (2.0 if e.is_champion else 0.0)
+		var score := d - (2.0 if prefer_champions and e.is_champion else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e
