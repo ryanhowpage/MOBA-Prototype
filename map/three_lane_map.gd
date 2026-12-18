@@ -405,9 +405,19 @@ static func _pit(parent: Node3D, pos: Vector3, r: float, label: String, relay :=
 	rim.mesh = ring
 	rim.position = pos + Vector3(0, 0.05, 0)
 	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.2)
+	rim.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.6)
 	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(rim)
+	# Slow motes circling the rim (the marker style of visuals/npc_cue.gd).
+	if Game.presentation:
+		var motes := Node3D.new()
+		motes.name = "PitMotes"
+		motes.position = pos
+		parent.add_child(motes)
+		var p := NpcFx._emit(motes, {"pos": Vector3(0, 0.08, 0), "col": Color(PIT_GLOW, 0.7), "amount": 10, "life": 3.0,
+			"ring": [r * 0.9, r], "speed": 0.12, "dir": Vector3.UP, "spread": 10.0, "size": 0.18, "damping": 0.0})
+		p.tangential_accel_min = 0.3
+		p.tangential_accel_max = 0.45
 
 	var l := Label3D.new()
 	l.text = label
@@ -433,7 +443,11 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	lip.mesh = ring
 	lip.position = pos + Vector3(0, 0.02, 0)
 	lip.scale.y = 0.45
-	lip.material_override = DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
+	# Lit Hull: the Relay gate's weathered alloy (visuals/npc_look.gd) with
+	# an ink outline, not the old dark hull.
+	var lip_mat := ArtDirection.paint_mat(NpcLook.RELAY_GATE[1].lerp(NpcLook.RELAY_GATE[0], 0.45))
+	ArtDirection.add_ink(lip_mat, 0.03)
+	lip.material_override = lip_mat
 	parent.add_child(lip)
 	var glow := MeshInstance3D.new()
 	var g := TorusMesh.new()
@@ -444,6 +458,6 @@ static func _pit_lip(parent: Node3D, pos: Vector3, r: float) -> void:
 	glow.mesh = g
 	glow.position = pos + Vector3(0, 0.13, 0)
 	glow.scale.y = 0.3
-	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 2.6)
+	glow.material_override = DarkRelay.glow_mat(PIT_GLOW, 1.8)
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(glow)

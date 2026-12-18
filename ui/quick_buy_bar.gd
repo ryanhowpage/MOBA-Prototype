@@ -31,7 +31,7 @@ func _ready() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
-	_label = DarkRelay.label("Quick Buy", 13)
+	_label = DarkRelay.label("Quick Buy", DarkRelay.FS_SMALL)
 	_label.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
 	_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_label.add_theme_constant_override("outline_size", 4)
@@ -46,14 +46,14 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(PIN_SIZE, PIN_SIZE)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 		b.pressed.connect(_on_pin_clicked.bind(i))
 		b.gui_input.connect(_on_pin_input.bind(i))
 		row.add_child(b)
 		_pins.append(b)
 	_next = Button.new()
 	_next.focus_mode = Control.FOCUS_NONE
-	_next.add_theme_font_size_override("font_size", 14)
+	_next.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_next.custom_minimum_size = Vector2(0, PIN_SIZE)
 	_next.clip_text = true
 	_next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

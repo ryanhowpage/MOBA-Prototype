@@ -783,7 +783,7 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 	_register_fog(m)
 	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
 	var pyl_mesh := CylinderMesh.new()
 	pyl_mesh.radial_segments = 6
 	pyl_mesh.top_radius = 0.42
@@ -900,7 +900,7 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 		l.position = out * (off - RIM_THICK * 0.5 - 0.08) + Vector3(0, 0.03, 0)
 		rim.add_child(l)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
 	var pyl_mesh := CylinderMesh.new()
 	pyl_mesh.radial_segments = 6
 	pyl_mesh.top_radius = 0.42

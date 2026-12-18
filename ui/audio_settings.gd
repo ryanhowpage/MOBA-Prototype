@@ -342,7 +342,7 @@ func _heading(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_color_override("font_color", Color(DarkRelay.UI_LINE, 0.8))
-	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return l
 
 

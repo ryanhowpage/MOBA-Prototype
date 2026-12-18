@@ -821,17 +821,11 @@ func _build_overlays() -> void:
 	_cd_label = _make_label(Vector3(0, bar_height_offset - 0.35, 0), 34)
 	_cd_label.modulate = Color(1, 0.85, 0.5)
 
-	_range_ring = MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	var reach := attack_range + radius
-	ring.inner_radius = reach - 0.04
-	ring.outer_radius = reach + 0.04
-	_range_ring.mesh = ring
-	_range_ring.position.y = 0.04
-	_range_ring.scale.y = 0.05
-	_range_ring.material_override = make_ground_mat(Color(1, 1, 1, 0.25))
+	# Attack range (hold the range key): the Lit Hull marker style, a dashed
+	# edge with inward ticks like tower reach, not a plain circle.
+	_range_ring = NpcCue.marker(self, attack_range + radius, Color(DarkRelay.SIGNAL, 0.55), 0, 0.04, 0.04)
+	_range_ring.name = "RangeRing"
 	_range_ring.visible = false
-	add_child(_range_ring)
 
 	_stasis_shell = MeshInstance3D.new()
 	var shell := SphereMesh.new()

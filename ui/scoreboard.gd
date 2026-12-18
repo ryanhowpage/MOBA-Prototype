@@ -20,7 +20,7 @@ const TEAM_H := 30.0
 const FOOT_H := 22.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_DIM := Color(0.72, 0.74, 0.8)
 ## Column x positions: champion, level, K/D/A, CS, gold, spells, items.
 ## Level and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.

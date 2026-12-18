@@ -226,12 +226,12 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	_status = DarkRelay.label("", 16)
+	_status = DarkRelay.label("", DarkRelay.FS_BODY)
 	header.add_child(_status)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(16, 0)
 	header.add_child(gap)
-	_gold = DarkRelay.title_label("", 22, COL_GOLD)
+	_gold = DarkRelay.title_label("", DarkRelay.FS_TITLE, COL_GOLD)
 	header.add_child(_gold)
 	var close := _button("X")
 	close.custom_minimum_size = Vector2(32, 0)
@@ -265,7 +265,7 @@ func _ready() -> void:
 	_rec_box.add_theme_constant_override("separation", 4)
 	catalog.add_child(_rec_box)
 	_build_recommended(_rec_box)
-	_no_match = DarkRelay.label("No items match. Clear the search or a filter.", 14)
+	_no_match = DarkRelay.label("No items match. Clear the search or a filter.", DarkRelay.FS_BODY)
 	_no_match.add_theme_color_override("font_color", COL_DIM)
 	_no_match.visible = false
 	catalog.add_child(_no_match)
@@ -306,7 +306,7 @@ func _ready() -> void:
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(spacer2)
-	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy   Pin: quick buy", 14)
+	var hint := DarkRelay.label("Green: owned   Left-click: details   Right-click: buy   Pin: quick buy", DarkRelay.FS_BODY)
 	hint.add_theme_color_override("font_color", COL_DIM)
 	footer.add_child(hint)
 
@@ -458,7 +458,7 @@ func _button(t: String) -> Button:
 	b.text = t
 	# No keyboard focus: Space (center camera) must never press a shop button.
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return b
 
 
@@ -472,10 +472,10 @@ func _make_tile(it: ItemData) -> Button:
 	well.border_color = Color(DarkRelay.INSET, 0.0)
 	well.set_border_width_all(1)
 	var lit := well.duplicate()
-	lit.bg_color = Color("16213A")
+	lit.bg_color = DarkRelay.BUTTON_FILL
 	lit.border_color = Color(DarkRelay.UI_LINE, 0.6)
 	var picked := lit.duplicate()
-	picked.bg_color = Color("13203A")
+	picked.bg_color = DarkRelay.BUTTON_HOVER
 	b.add_theme_stylebox_override("normal", well)
 	b.add_theme_stylebox_override("hover", lit)
 	b.add_theme_stylebox_override("pressed", picked)
@@ -507,13 +507,13 @@ func _make_tile(it: ItemData) -> Button:
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
 	# 13 px so long names fit beside a four-digit price in three columns.
-	var name_label := DarkRelay.label(it.display_name, 13)
+	var name_label := DarkRelay.label(it.display_name, DarkRelay.FS_SMALL)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
 	name_label.clip_text = true
 	box.add_child(name_label)
-	var price_label := DarkRelay.label("", 14)
+	var price_label := DarkRelay.label("", DarkRelay.FS_BODY)
 	price_label.add_theme_font_override("font", DarkRelay.ui_font(700))
 	price_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	price_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -584,7 +584,7 @@ func _build_details() -> void:
 	_pin.pressed.connect(_on_pin_pressed)
 	_d_box.add_child(_pin)
 
-	_d_tree_title = DarkRelay.label("Build path", 14)
+	_d_tree_title = DarkRelay.label("Build path", DarkRelay.FS_BODY)
 	_d_tree_title.add_theme_color_override("font_color", COL_DIM)
 	_d_box.add_child(_d_tree_title)
 	_d_tree = BuildTree.new()
@@ -610,7 +610,7 @@ func _build_forge_offer() -> void:
 	_forge_box.visible = false
 	_d_box.add_child(_forge_box)
 	_d_box.move_child(_forge_box, 0)
-	var title := DarkRelay.label("Forge Core: pick one stat to keep", 16)
+	var title := DarkRelay.label("Forge Core: pick one stat to keep", DarkRelay.FS_BODY)
 	title.add_theme_color_override("font_color", COL_GOLD)
 	_forge_box.add_child(title)
 	for i in 2:
@@ -669,7 +669,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 	_search.placeholder_text = "Search items or stats (e.g. NRG, lifesteal)"
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(320, 30)
-	_search.add_theme_font_size_override("font_size", 14)
+	_search.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_search.text_changed.connect(func(_t: String) -> void: apply_filters())
 	# Enter or Esc hands the keys back to the game (Esc again closes the shop).
 	_search.text_submitted.connect(func(_t: String) -> void: _search.release_focus())
@@ -680,13 +680,13 @@ func _build_filters(parent: VBoxContainer) -> void:
 	row.add_child(_afford)
 	_sort = OptionButton.new()
 	_sort.focus_mode = Control.FOCUS_NONE
-	_sort.add_theme_font_size_override("font_size", 13)
+	_sort.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	for entry in SORTS:
 		_sort.add_item(entry[0])
 	_sort.tooltip_text = "Order of the items in each section."
 	_sort.item_selected.connect(func(i: int) -> void: set_sort(SORTS[i][1]))
 	row.add_child(_sort)
-	_match_count = DarkRelay.label("", 13)
+	_match_count = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_match_count.add_theme_color_override("font_color", COL_DIM)
 	_match_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_match_count)
@@ -703,7 +703,7 @@ func _build_filters(parent: VBoxContainer) -> void:
 func _chip_button(t: String) -> Button:
 	var b := _button(t)
 	b.toggle_mode = true
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.add_theme_color_override("font_pressed_color", DarkRelay.UI_LINE)
 	b.add_theme_color_override("font_hover_pressed_color", DarkRelay.UI_LINE)
 	var on := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.6), 1, DarkRelay.R_CHIP)
@@ -1480,7 +1480,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	_rec_row.add_child(box)
-	var cap := DarkRelay.label(caption, 12)
+	var cap := DarkRelay.label(caption, DarkRelay.FS_SMALL)
 	cap.add_theme_color_override("font_color", col)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(cap)
@@ -1502,7 +1502,7 @@ func _add_pick(caption: String, pick: Array, col: Color) -> void:
 	b.mouse_entered.connect(_on_tile_hovered.bind(b, it, b.tooltip_text))
 	box.add_child(b)
 	# Under the icon: the price now (gold if you can pay, red if not) or Owned.
-	var price := DarkRelay.label("", 12)
+	var price := DarkRelay.label("", DarkRelay.FS_SMALL)
 	price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(price)
 	_rec_picks.append({"item": it, "button": b, "price": price})

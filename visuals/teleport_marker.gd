@@ -13,6 +13,10 @@ extends Node3D
 ## enemies who can see the spot. It goes when the channel ends: canceled, or
 ## the champion arrives (its RecallFx stops teleporting), or after the
 ## channel's time plus a moment if the champion isn't known here.
+##
+## Lit Hull look: around the pad an NpcCue marker in the team color (dashed
+## edge crawling slowly, chevrons pointing in at the landing spot, motes
+## circling it), so the spot reads as "something lands here" from afar.
 
 ## Seconds the marker outlives its channel's time at most.
 const LINGER := 1.0
@@ -30,6 +34,7 @@ var _pad: ShaderMaterial
 var _ring: ShaderMaterial
 var _beam_mat: ShaderMaterial
 var _motes: CPUParticles3D
+var _mark: MeshInstance3D
 var _ending := false
 
 
@@ -105,6 +110,7 @@ func _ready() -> void:
 	s["amount"] = 16
 	_motes = AbilityFx.particles(self, s)
 	AbilityFx.shock_ring(self, Vector3.ZERO, team_color, 1.8, 0.4)
+	_mark = NpcCue.marker(self, 2.0, Color(team_color, 0.9), 8, 0.03, 0.12)
 	_draw()
 
 
@@ -137,7 +143,8 @@ func _end() -> void:
 	tw.tween_method(func(v: float) -> void:
 		_pad.set_shader_parameter("fade", v)
 		_ring.set_shader_parameter("alpha", v)
-		_beam_mat.set_shader_parameter("alpha", v * 0.5), 1.0, 0.0, 0.3)
+		_beam_mat.set_shader_parameter("alpha", v * 0.5)
+		(_mark.material_override as ShaderMaterial).set_shader_parameter("col", Color(team_color, 0.9 * v)), 1.0, 0.0, 0.3)
 	tw.tween_callback(queue_free)
 
 

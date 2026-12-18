@@ -97,7 +97,7 @@ func _build() -> void:
 	box.add_child(_text)
 	_count = Label.new()
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_count.add_theme_font_size_override("font_size", 12)
+	_count.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_count.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.55))
 	box.add_child(_count)
 
@@ -136,7 +136,7 @@ func _build() -> void:
 	_preview = TextEdit.new()
 	_preview.editable = false
 	_preview.custom_minimum_size = Vector2(0, 150)
-	_preview.add_theme_font_size_override("font_size", 12)
+	_preview.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_preview.visible = false
 	box.add_child(_preview)
 
@@ -157,7 +157,7 @@ func _build() -> void:
 	_send = Button.new()
 	_send.text = "Send"
 	_send.custom_minimum_size = Vector2(140, 44)
-	_send.add_theme_font_size_override("font_size", 18)
+	_send.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_send.pressed.connect(send)
 	buttons.add_child(_send)
 	_update_send()

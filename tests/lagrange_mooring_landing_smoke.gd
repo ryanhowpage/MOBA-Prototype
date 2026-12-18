@@ -204,8 +204,8 @@ func _test_preview() -> void:
 	var found := false
 	for holder in pv.get_children():
 		for c in holder.get_children():
-			if c is MeshInstance3D and c.mesh is CylinderMesh and _flat(c.global_position, buoy) < 0.1 \
-					and absf(c.mesh.top_radius - m.sight_radius) < 0.01:
+			if c is MeshInstance3D and c.material_override is ShaderMaterial and _flat(c.global_position, buoy) < 0.1 \
+					and absf(c.material_override.get_shader_parameter("size").x - m.sight_radius) < 0.01:
 				found = true
 	_check(found, "hovering R draws the Mooring's %s m landing area" % m.sight_radius)
 	pv.queue_free()
