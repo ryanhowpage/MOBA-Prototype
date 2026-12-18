@@ -317,6 +317,7 @@ static func rounded_box(size: Vector3, frac: float) -> Mesh:
 	arr[Mesh.ARRAY_TANGENT] = null
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	am.set_meta("box_size", size)  # Read by the blended-body bake.
 	_round_cache[key] = am
 	return am
 

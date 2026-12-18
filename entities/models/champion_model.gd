@@ -82,6 +82,9 @@ var mat_trim: StandardMaterial3D   ## Faction trim without an outline (inner par
 var mat_tint: StandardMaterial3D   ## Softly lit signature color.
 var mat_core: StandardMaterial3D   ## Bright core light (eyes, visors, cells).
 var mat_team: StandardMaterial3D   ## Team-colored glow strips.
+## The baked one-piece body that replaces the main parts, if this Voyager has
+## one (art/bodies/<id>.res); null otherwise.
+var blended: BlendedBody
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -168,6 +171,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	_build()
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
+	blended = BlendedBody.attach(self, voyager_id, mat_hull)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -265,6 +269,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_death_extra(death_t)
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 	fit_robe()
+	if blended != null:
+		blended.sync()
 
 
 func reset_gait() -> void:
@@ -322,6 +328,8 @@ func on_revive() -> void:
 	scale = Vector3.ONE
 	_death_glow.clear()
 	_pose(0.0)
+	if blended != null:
+		blended.sync()
 
 
 # ------------------------------------------------------------ for subclasses
