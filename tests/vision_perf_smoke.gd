@@ -323,7 +323,7 @@ func _beacon_spotted(u, team: int) -> bool:
 
 func _spotted(u, srcs: Array) -> bool:
 	for s in srcs:
-		var reach: float = s.sight_radius + u.radius
+		var reach: float = s.effective_sight() + u.radius
 		if u.stealthed and not s.true_sight:
 			if u.reveal_radius <= 0.0:
 				continue
