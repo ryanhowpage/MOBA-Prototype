@@ -1,8 +1,8 @@
 class_name SightBlockers
 extends RefCounted
 ## What blocks line of sight on the current map, and the static clouds that
-## hide units standing in them. Built from the map's walking blockers: lane
-## walls and jungle block edges (Game.walls.segments) and asteroid rocks
+## hide units standing in them. Built from lane and base walls, the drawn
+## outlines of solid jungle blocks, and asteroid rocks
 ## (Game.obstacles), plus the clouds (Game.clouds). Ask through
 ## SightBlockers.current(), which rebuilds when the map changes.
 ##
@@ -32,11 +32,11 @@ var circles := PackedVector3Array()
 ## Static clouds, as closed polygons on the ground plane.
 var clouds: Array[PackedVector2Array] = []
 var _cloud_boxes: Array[Rect2] = []
-## Solid blocks (MapLayout.blocks), whose edges are already in `segments`;
-## kept whole so the mask picture fills them in.
+## Drawn block outlines shared by sight rays and the filled fog mask.
 var solids: Array[PackedVector2Array] = []
 ## Half the walls' thickness (for the mask picture).
 var wall_half := 0.4
+var _free_wall_count := 0
 ## Ground area the mask covers: x, z of its top-left corner and its size.
 var mask_rect := Rect2()
 
@@ -62,11 +62,9 @@ static func current() -> SightBlockers:
 		var half := 0.4
 		var solid: Array[PackedVector2Array] = []
 		if Game.walls != null:
-			segs = Game.walls.segments
+			segs = Game.walls.free_wall_segments()
 			half = Game.walls.half
-			var b = Game.walls.get("blocks")
-			if b is Array:
-				solid.assign(b)
+			solid = Game.walls.blocks
 		_current = SightBlockers.new(segs, Game.obstacles, Game.clouds, half, Game.map_half, solid)
 		_current_key = key
 	return _current
@@ -75,7 +73,13 @@ static func current() -> SightBlockers:
 func _init(segs := PackedVector4Array(), rocks := PackedVector3Array(), cloud_polys: Array[PackedVector2Array] = [],
 		half := 0.4, map_half := Vector2(58, 58), solid: Array[PackedVector2Array] = []) -> void:
 	segments = segs.duplicate()
-	solids = solid
+	_free_wall_count = segments.size()
+	solids = Terrain.drawn_blocks(solid, half)
+	for poly in solids:
+		for i in poly.size():
+			var a := poly[i]
+			var b := poly[(i + 1) % poly.size()]
+			segments.append(Vector4(a.x, a.y, b.x, b.y))
 	wall_half = half
 	for r in rocks:
 		circles.append(Vector3(r.x, r.y, r.z * ROCK_SIGHT_SHARE))
@@ -247,7 +251,8 @@ func mask_texture() -> ImageTexture:
 	var img := Image.create(MASK_SIZE, MASK_SIZE, false, Image.FORMAT_RG8)
 	var px := mask_rect.size.x / MASK_SIZE
 	var half := maxf(wall_half, MASK_MIN_HALF)
-	for s in segments:
+	for i in _free_wall_count:
+		var s := segments[i]
 		var a := Vector2(s.x, s.y)
 		var b := Vector2(s.z, s.w)
 		var box := Rect2(a, Vector2.ZERO).expand(b).grow(half + px)

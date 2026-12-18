@@ -7,6 +7,7 @@
 			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show grey instead of red.",
 			"Main menu: the menu column moves to the left so the match loop fills the rest of the screen, and Play is now the one highlighted button.",
 			"Settings, Key Bindings, Feedback, the scoreboard and the post-game screen use the new window panels, and Voyager select, Patch Notes and Victory/Defeat use the new title font.",
+			"Systems: Sight now stops at the drawn edge of jungle blocks.",
 			"The Voyager browser now labels Sharkbite's Jarvis abilities by form and shows their cooldowns without a mana cost.",
 			"Stowaway now becomes visible for her death animation if she dies while riding a minion.",
 			"Parrying a Barbed Hook stab now blocks its slow as well as its damage.",
