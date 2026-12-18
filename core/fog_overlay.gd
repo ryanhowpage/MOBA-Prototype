@@ -1,7 +1,9 @@
 class_name FogOverlay
 extends MeshInstance3D
-## Draws the fog of war for the player's team: a violet nebula haze with
-## slowly drifting dust over the ground, and clear areas (with soft edges)
+## Draws the fog of war for the player's team: a dark space haze with
+## slowly drifting dust over the ground (Lit Hull look: the darkest step of
+## the map value ladder, MapLook.SPACE, cool and neutral, never tinted by a
+## team or the old violet nebula), and clear areas (with soft edges)
 ## where the team has sight. Sight follows the terrain like core/vision.gd:
 ## the shader walks from each ground point toward each sight source through
 ## a top-down picture of the walls, blocks and rocks
@@ -118,9 +120,11 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform vec3 void_col : source_color;
 uniform vec3 haze_col : source_color;
-// A thin glowing line where your team's sight ends, so the edge of vision
-// reads on any ground.
-uniform vec3 edge_col : source_color = vec3(0.55, 0.75, 1.0);
+// A thin pale line where your team's sight ends, so the edge of vision
+// reads on any ground: neutral steel, not a team hue, with a faint ink
+// shade just outside it so it stays crisp on the light lanes.
+uniform vec3 edge_col : source_color = vec3(0.79, 0.83, 0.88);
+uniform vec3 ink_col : source_color = vec3(0.03, 0.035, 0.05);
 varying vec3 world_pos;
 #FOG
 
@@ -142,9 +146,13 @@ void fragment() {
 	vec2 p = world_pos.xz * 0.18;
 	float t = TIME * 0.05;
 	float dust = noise(p + vec2(t, t * 0.4)) * 0.6 + noise(p * 2.3 - vec2(t * 0.7, -t)) * 0.4;
-	float edge = fog_alpha > 0.0 ? smoothstep(0.02, 0.2, lit) * (1.0 - smoothstep(0.2, 0.5, lit)) : 0.0;
-	ALBEDO = mix(mix(void_col, haze_col, dust * 0.6), edge_col, edge);
-	ALPHA = max(fog_alpha * (0.85 + 0.25 * dust) * (1.0 - lit), edge * 0.55);
+	float on = fog_alpha > 0.0 ? 1.0 : 0.0;
+	float edge = on * smoothstep(0.16, 0.26, lit) * (1.0 - smoothstep(0.3, 0.45, lit));
+	float ink = on * smoothstep(0.02, 0.08, lit) * (1.0 - smoothstep(0.1, 0.18, lit));
+	vec3 c = mix(void_col, haze_col, dust * 0.5);
+	c = mix(c, ink_col, ink);
+	ALBEDO = mix(c, edge_col, edge);
+	ALPHA = max(max(fog_alpha * (0.88 + 0.18 * dust) * (1.0 - lit), edge * 0.5), ink * 0.6);
 }
 """
 
@@ -160,8 +168,10 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = sh
 	_mat.set_shader_parameter("fog_alpha", fog_alpha)
-	_mat.set_shader_parameter("void_col", DarkRelay.VOID)
-	_mat.set_shader_parameter("haze_col", DarkRelay.NEBULA.darkened(0.7))
+	_mat.set_shader_parameter("void_col", MapLook.SPACE)
+	_mat.set_shader_parameter("haze_col", MapLook.WALL.darkened(0.35))
+	_mat.set_shader_parameter("edge_col", Color("C9D3E0"))
+	_mat.set_shader_parameter("ink_col", ArtDirection.INK)
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -188,6 +198,7 @@ func _bind_mask(blk: SightBlockers) -> void:
 			m.set_shader_parameter("fog_mask", tex)
 			m.set_shader_parameter("fog_mask_rect", rect)
 			m.set_shader_parameter("fog_touch", SightBlockers.CLOUD_TOUCH)
+			m.set_shader_parameter("fog_col", MapLook.SPACE)
 
 
 ## Every sight source of `team` as the shader takes them: (x, z, radius,
