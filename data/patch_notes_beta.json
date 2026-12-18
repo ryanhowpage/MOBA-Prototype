@@ -2,6 +2,10 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-18","title":"Visual overhaul: new look for Voyagers, maps, effects, HUD and item icons, plus bug fixes","notes":[
+			"Fountains: the bare glowing circle around each fountain pad is now a dashed team edge with inward ticks, like the other ground markers.",
+			"The attack range ring (toggled with the range key) is now a dashed marker with ticks instead of a plain white circle.",
+			"Relay Prime: the Relay gate pit lip is painted alloy with a dark outline, glows less, and has slow circling motes.",
+			"Map edge pylon tips glow less so they stay under the effect glow budget.",
 			"Level ups, learned ranks, deaths, respawns and purchases now have their own effects: a gold ring with rising chevrons and streaks on level up, a burst in the ability's own colors when you learn a rank, team sparks, hull shards and smoke when a Voyager dies, a lit team pad with rising sparks on respawn, and gold coins when you buy (falling coins when you sell). Enemies in the fog of war show none of them.",
 			"Tower, fountain turret and pet shots now fly as hot slugs with a spark trail and land with sparks, instead of plain glowing balls. A tower's ramping shot still grows and heats toward white with each stage.",
 			"Truss: the Arc Turret, Keystone pylon and Tripwire wear Truss's painted steel with a dark outline. The Keystone field and the Tripwire's reach show a dashed edge with inward ticks instead of a plain glowing circle, the team ring under the turret matches the Voyagers' rings, and the turret's bolt glows less.",

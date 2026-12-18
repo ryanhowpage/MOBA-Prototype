@@ -220,7 +220,7 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 	var body := DarkRelay.hull_mat(DarkRelay.HULL)
 	DarkRelay.add_rim(body, DarkRelay.NEBULA.darkened(0.2), 0.03, 1.2)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, 3.0)
+	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
 	var center := Vector3.ZERO
 	for i in c.size():
 		var a := c[i]
