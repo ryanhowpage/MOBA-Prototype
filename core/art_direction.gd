@@ -339,9 +339,11 @@ static func lod_mesh(arrays: Array, always := false) -> ArrayMesh:
 
 ## A cached ArrayMesh copy of a round primitive (sphere, cylinder) with
 ## distance LODs, for parts whose segments were raised so they look smooth.
+## The copy has no material (it is shared by shape): the caller keeps the
+## primitive's material on the MeshInstance3D.
 static var _primitive_cache := {}
 static func lod_primitive(mesh: PrimitiveMesh) -> Mesh:
-	var key := mesh.get_class() + str(mesh.get_aabb())
+	var key := mesh.get_class() + str(mesh.get_aabb()) + "|%s" % mesh.flip_faces
 	if mesh is SphereMesh:
 		key += "|%d,%d,%s" % [mesh.radial_segments, mesh.rings, mesh.is_hemisphere]
 	elif mesh is CylinderMesh:
@@ -353,8 +355,6 @@ static func lod_primitive(mesh: PrimitiveMesh) -> Mesh:
 	var arr := mesh.get_mesh_arrays()
 	arr[Mesh.ARRAY_TANGENT] = null
 	var am := lod_mesh(arr)
-	if mesh.material != null:
-		am.surface_set_material(0, mesh.material)
 	_primitive_cache[key] = am
 	return am
 
