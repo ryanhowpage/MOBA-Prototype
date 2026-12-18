@@ -38,6 +38,8 @@ const MAX_FLASH := 1.0
 const MAX_GROW := 1.6
 const WIDE_PILLAR := 0.6
 const WIDE_PILLAR_GAIN := 0.3
+## Dashes that draw their own landing, so they leave no ground-pattern wake.
+const OWN_LANDING_DASHES := ["bivouac:E", "summit:E"]
 
 ## Particle families. tex / tex2: main and accent sprite. g: gravity. size,
 ## life, speed: base values. spin: sprites turn. radial: pull in (<0) or push
@@ -2614,7 +2616,23 @@ static func dash_trail(u, rec: Dictionary) -> void:
 	var t2 := motif_spec(rec, "trail", 1.0, true)
 	t2["amount"] = 20
 	particles(f, t2)
-	f.add_child(sprite(rec.color, 1.0, "dot", Vector3.ZERO))
+	# What the dash leads with: the recipe's shape, pointed where it goes (a
+	# plain glow when the recipe names none), so two dashes in one hue still
+	# read apart.
+	if rec.shape != "" and rec.shape != "front":
+		var head := Node3D.new()
+		f.add_child(head)
+		_shape(head, rec, 0.55)
+		f.face_motion = true
+	else:
+		f.add_child(sprite(rec.color, 1.0, "dot", Vector3.ZERO))
+	# Its footprint: small stamps of the recipe's ground pattern along the path
+	# (not for leaps that draw their own landing).
+	if rec.ground != "" and not rec.get("key", "") in OWN_LANDING_DASHES:
+		var w := DashWake.new()
+		w.target = u
+		w.rec = rec
+		spawn_into_world(w, Vector3(u.global_position.x, 0.0, u.global_position.z))
 
 
 ## A self-buff aura on `u` for `life` seconds: motes rising in its motif.
@@ -2977,12 +2995,43 @@ static func _ok(u) -> bool:
 ## Keeps its particles on a moving target (a shot or a dashing champion);
 ## when the target is gone, or stops dashing, it stops emitting and frees
 ## itself once the last particles fade.
+## A dash's ground signature: small stamps of its recipe's ground pattern
+## left every STEP meters while the target dashes, each fading out.
+class DashWake extends Node3D:
+	const STEP := 0.8
+	const RADIUS := 0.55
+	var target: Node3D
+	var rec: Dictionary
+	var _last := Vector3.INF
+	var _t := 0.0
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var on: bool = target != null and is_instance_valid(target) and target.is_inside_tree() and _t < 1.5 \
+			and (_t < 0.1 or target.get("dashing") == true)
+		if not on:
+			queue_free()
+			return
+		var p := Vector3(target.global_position.x, 0.0, target.global_position.z)
+		if _last != Vector3.INF and Game.flat_dist(p, _last) < STEP:
+			return
+		_last = p
+		var root := AbilityFx.spawn_root(p, 0.9)
+		if root == null:
+			return
+		var m := AbilityFx.ground_decal(root, Vector3.ZERO, rec, RADIUS, rec.accent, rec.ground)
+		m.set_shader_parameter("spin", 0.0)
+		root.create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 0.9, 0.0, 0.8)
+
+
 class Follow extends Node3D:
 	var target: Node3D
 	var offset := Vector3.ZERO
 	var linger := 0.8
 	var until_not_dashing := false
 	var max_time := 0.0
+	## Turn so +Z points the way the target moves (dash heads).
+	var face_motion := false
 	var _t := 0.0
 	var _done := false
 
@@ -2996,7 +3045,11 @@ class Follow extends Node3D:
 		if on and max_time > 0.0 and _t > max_time:
 			on = false
 		if on:
-			global_position = target.global_position + offset
+			var to: Vector3 = target.global_position + offset
+			var step := Vector3(to.x - global_position.x, 0.0, to.z - global_position.z)
+			if face_motion and step.length() > 0.01:
+				basis = Basis.looking_at(-step.normalized(), Vector3.UP)
+			global_position = to
 			return
 		_done = true
 		for c in get_children():

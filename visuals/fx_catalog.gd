@@ -43,7 +43,7 @@ const CALLDOWNS := {
 
 const RECIPES := {
 	# Perihelion (roadmap): white-hot sun-grazer orange, molten sparks.
-	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "", "burst", ""],
+	"perihelion:Q": ["FFC32E", "FFF38A", "molten", "grid", "burst", "knife"],
 	"perihelion:W": ["FFB31A", "FFE44A", "molten", "rings", "nova", ""],
 	"perihelion:E": ["FFD45A", "FFF0C8", "molten", "", "spiral", ""],
 	"perihelion:R": ["FFCC40", "FFFFFF", "molten", "spokes", "crown", ""],
@@ -153,7 +153,7 @@ const RECIPES := {
 	"stowaway:R": ["B040D8", "FFB8FF", "cargo", "reticle", "nova", ""],
 	"passive:stowaway": ["9A4AB8", "F0A8FF", "cargo", "", "ring", ""],
 	# Parsec (roadmap): jump-drive violet, thruster steam.
-	"parsec:Q": ["B87BFF", "D8CCFF", "steam", "", "burst", ""],
+	"parsec:Q": ["B87BFF", "D8CCFF", "steam", "cracks", "burst", "knife"],
 	"parsec:W": ["A05CF0", "FFEC7A", "steam", "hex", "ring", ""],
 	"parsec:E": ["CDA2FF", "FFFFFF", "steam", "", "spiral", ""],
 	"parsec:R": ["C9B8FF", "A05CF0", "steam", "reticle", "nova", ""],
@@ -176,7 +176,7 @@ const RECIPES := {
 	# Nebula-Touched update: violet nebula accents over each champion's light.
 	"wane:Q": ["AE6BFF", "E8ECF4", "dusk", "", "spiral", "star"],
 	"wane:W": ["692FB0", "AE6BFF", "dusk", "vortex", "sigil", ""],
-	"wane:E": ["CA9CFF", "4FEDF7", "dusk", "dots", "wings", ""],
+	"wane:E": ["FB9CFF", "F4F4F4", "dusk", "dots", "wings", ""],
 	"wane:R": ["401A70", "CA9CFF", "dusk", "spiral", "nova", ""],
 	"passive:wane": ["8C4FD8", "E8ECF4", "dusk", "", "crown", ""],
 	# Lodestar: warm gold starlight on the "stars" motif.
@@ -194,7 +194,7 @@ const RECIPES := {
 	# Flock Mark pop (BETA): the drones burst red and fold back as a shield.
 	"passive:corvid/flock_pop": ["FF2A9C", "8A90B8", "drones", "", "burst", ""],
 	# Sable: night-watch blue blades and star specks ("nightblade").
-	"sable:Q": ["966FFF", "E8F0FF", "nightblade", "", "burst", ""],
+	"sable:Q": ["966FFF", "F88CFF", "nightblade", "", "ring", ""],
 	"sable:W": ["A9BCFF", "966FFF", "nightblade", "", "ring", "knife"],
 	"sable:E": ["593AA8", "A9BCFF", "nightblade", "", "implode", ""],
 	"sable:R": ["472B8C", "D8E2FF", "nightblade", "reticle", "nova", ""],
@@ -203,7 +203,7 @@ const RECIPES := {
 	"passive:sable/detonate": ["DDE6FF", "754AE0", "nightblade", "", "burst", ""],
 	# Ferrite: rust and iron filings, with a hot red pole ("filings").
 	"ferrite:Q": ["C9AD5A", "FFDB70", "filings", "", "burst", "orb"],
-	"ferrite:W": ["E0C370", "FFB23A", "filings", "rings", "wings", ""],
+	"ferrite:W": ["E0C370", "FF8CD0", "filings", "rings", "wings", ""],
 	"ferrite:E": ["B0933F", "FFEAA0", "filings", "chevrons", "spiral", ""],
 	"ferrite:R": ["8C6E2A", "FFDB70", "filings", "cracks", "nova", ""],
 	"passive:ferrite": ["D4BA6A", "795FFF", "filings", "", "ring", ""],
@@ -221,7 +221,7 @@ const RECIPES := {
 	# Drydock: yard-yellow sparks and welding light ("rivets").
 	"drydock:Q": ["FFE93A", "FFCB20", "rivets", "", "burst", "bolt"],
 	"drydock:W": ["FFF04A", "5FF3FF", "rivets", "grid", "pillar", ""],
-	"drydock:E": ["FFDE20", "FFFFFF", "rivets", "chevrons", "implode", ""],
+	"drydock:E": ["FFDE20", "FFFFFF", "rivets", "chevrons", "implode", "knife"],
 	"drydock:R": ["FFF370", "5FFFD0", "rivets", "hex", "nova", ""],
 	"passive:drydock": ["FFEC60", "5FFFD0", "rivets", "", "ring", ""],
 	"truss:Q": ["4CFFC5", "FFDF00", "arcs", "grid", "pillar", "bolt"],
@@ -230,16 +230,16 @@ const RECIPES := {
 	"truss:R": ["44F0B9", "FFDF00", "field", "hex", "crown", ""],
 	"passive:truss": ["60E8BE", "FFDF00", "scrap", "", "ring", ""],
 	# Comet: glacier blue and white ice streaming off a comet ("comet").
-	"comet:Q": ["9FFAFF", "FFFFFF", "comet", "", "burst", "spear"],
+	"comet:Q": ["9FFAFF", "FFFFFF", "comet", "", "burst", "orb"],
 	"comet:W": ["C8F2FF", "7FF8FF", "comet", "cracks", "crown", ""],
 	"comet:E": ["7FF8FF", "E8FBFF", "comet", "spiral", "spiral", ""],
 	"comet:R": ["5CF3FF", "FFFFFF", "comet", "chevrons", "wings", ""],
 	"passive:comet": ["B8EEFF", "FFFFFF", "comet", "", "ring", ""],
 	# Magnetar: collapsed-star orange on bending field lines ("field").
 	"magnetar:Q": ["FFC94D", "FFE0C8", "field", "", "ring", "bolt"],
-	"magnetar:W": ["FFBA2A", "FFEAA0", "field", "rings", "nova", ""],
+	"magnetar:W": ["FFBA2A", "FF8CD8", "field", "rings", "nova", ""],
 	"magnetar:E": ["FFD460", "FFFFFF", "field", "vortex", "implode", ""],
-	"magnetar:R": ["FFB31E", "FFE8D0", "field", "spiral", "pillar", ""],
+	"magnetar:R": ["FFB31E", "D9FF8C", "field", "spiral", "pillar", ""],
 	"passive:magnetar": ["FFDB80", "FFFFFF", "field", "", "crown", ""],
 	# Meridian: pale survey blue, map crosses and grid lines ("survey").
 	"meridian:Q": ["B4CCFF", "FFFFFF", "survey", "", "wings", ""],
@@ -274,9 +274,9 @@ const RECIPES := {
 	"passive:goobler": ["FFE9A8", "FFBA3A", "debris", "", "spiral", ""],
 	# Capcom: mission-control gold with comm chevrons ("signal").
 	"capcom:Q": ["FFF06A", "FFFFFF", "signal", "reticle", "pillar", ""],
-	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "", "burst", "wave"],
+	"capcom:W": ["FFF7A0", "8AFEFF", "signal", "", "burst", "singularity"],
 	"capcom:E": ["FFF2C0", "8AFFDE", "signal", "rings", "ring", ""],
-	"capcom:R": ["FFEA4A", "FFFFFF", "signal", "grid", "nova", ""],
+	"capcom:R": ["D2FF4A", "FFFFFF", "signal", "grid", "nova", ""],
 	"passive:capcom": ["FFF58F", "FFFFFF", "signal", "", "crown", ""],
 	# Accretor: copper hull fragments drawn inward ("accrete").
 	"accretor:Q": ["E0BE5A", "FFEAA0", "accrete", "vortex", "implode", ""],
@@ -288,7 +288,7 @@ const RECIPES := {
 	"passive:accretor/accrete_drop": ["B89748", "FFE0C0", "accrete", "", "burst", ""],
 	"passive:accretor/accrete": ["FFDF80", "FFFFFF", "accrete", "", "crown", ""],
 	# Q.U.I.N.N.: sand-gold planetary dust kicked up by treads ("dust").
-	"rover:Q": ["E8D770", "FFFFFF", "dust", "", "burst", ""],
+	"rover:Q": ["E8D770", "FFFFFF", "dust", "rings", "burst", "orb"],
 	"rover:W": ["C8BA70", "FFF2A0", "dust", "dots", "ring", ""],
 	"rover:E": ["F0E390", "8AF3FF", "dust", "", "implode", "claw"],
 	"rover:R": ["D8C448", "FFF0C0", "dust", "cracks", "pillar", ""],
@@ -297,7 +297,7 @@ const RECIPES := {
 	"vigil:Q": ["814FB8", "4FEDF7", "crystal", "chevrons", "pillar", ""],
 	"vigil:W": ["CA9CFF", "FFFFFF", "crystal", "cracks", "ring", ""],
 	"vigil:E": ["B17FE8", "4FEDF7", "crystal", "", "burst", "lance"],
-	"vigil:R": ["C9A6FF", "814FB8", "crystal", "cracks", "nova", ""],
+	"vigil:R": ["C9A6FF", "FF8CF8", "crystal", "cracks", "nova", ""],
 	"passive:vigil": ["A87AE0", "E8ECF4", "crystal", "", "crown", ""],
 	# Fixation (BETA spellblade): the charge creeps up the glass arm, the
 	# charged hit shatters white-violet on the target.
@@ -318,13 +318,13 @@ const RECIPES := {
 	"spall:R": ["B17FE8", "FFD94D", "grit", "cracks", "nova", ""],
 	"passive:spall": ["E0C150", "C9A6FF", "grit", "", "crown", ""],
 
-	"crucible:Q": ["FFD23C", "FFF2A0", "slag", "rings", "ring", ""],
+	"crucible:Q": ["FFD23C", "CDFF8C", "slag", "rings", "pillar", ""],
 	"crucible:W": ["FFE370", "CA9CFF", "slag", "hex", "wings", ""],
 	"crucible:E": ["FFC22A", "CA9CFF", "slag", "", "burst", "disc"],
 	"crucible:R": ["CA9CFF", "FFD23C", "slag", "sigil", "pillar", ""],
 	"passive:crucible": ["FFDC60", "E8ECF4", "slag", "", "crown", ""],
 
-	"ballast:Q": ["D9BB3A", "FFE97A", "rivets", "cracks", "ring", ""],
+	"ballast:Q": ["D9BB3A", "C8FF8C", "rivets", "spiral", "ring", "orb"],
 	"ballast:W": ["B89F33", "FFF2A0", "rivets", "hex", "pillar", ""],
 	"ballast:E": ["8A782B", "E0C960", "rivets", "grid", "sigil", ""],
 	"ballast:R": ["FFDA3C", "FFF5C0", "rivets", "spokes", "nova", ""],
@@ -333,25 +333,25 @@ const RECIPES := {
 	"bloom:Q": ["7CF2CB", "FFB3BC", "petals", "petals", "spiral", ""],
 	"bloom:W": ["A3E35A", "7CF2D6", "petals", "dots", "sigil", ""],
 	"bloom:E": ["839C4A", "C5F29A", "petals", "hex", "wings", ""],
-	"bloom:R": ["4CFFC7", "FF9AD4", "petals", "petals", "nova", ""],
+	"bloom:R": ["4CF5FF", "FF9AD4", "petals", "petals", "nova", ""],
 	"passive:bloom": ["8CFFDA", "FFFFFF", "petals", "", "crown", ""],
 	# Pollinate (heal_near_target): a pollen-gold bloom over Bloom's green.
 	"passive:bloom/heal_near_target": ["CEFF8A", "FFF38A", "petals", "petals", "crown", ""],
 
 	"breach:Q": ["FFA62A", "FFD1B0", "blast", "cracks", "burst", ""],
 	"breach:W": ["FFC055", "FFFFFF", "blast", "rings", "ring", ""],
-	"breach:E": ["FFB444", "FFE0A0", "blast", "hex", "pillar", ""],
+	"breach:E": ["FFB444", "F4F4F4", "blast", "hex", "spiral", ""],
 	"breach:R": ["FF2086", "FFCA60", "blast", "cracks", "nova", ""],
 	"passive:breach": ["FFC870", "FFFFFF", "blast", "", "wings", ""],
 
 	"bulkhead:Q": ["8FB4D9", "FFE940", "panels", "grid", "ring", ""],
-	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hex", "wings", ""],
+	"bulkhead:W": ["6FCEDC", "FFF38A", "panels", "hex", "pillar", ""],
 	"bulkhead:E": ["FFE940", "8FB4D9", "panels", "chevrons", "sigil", ""],
 	"bulkhead:R": ["FFB43A", "FFE940", "panels", "sigil", "pillar", ""],
 	"passive:bulkhead": ["A8C8E8", "FFFFFF", "panels", "", "crown", ""],
 
 	"chorus:Q": ["8F7AFF", "CCA0FF", "notes", "waves", "wings", ""],
-	"chorus:W": ["C9A0FF", "FFFFFF", "notes", "waves", "spiral", ""],
+	"chorus:W": ["F8A0FF", "FFFFFF", "notes", "waves", "spiral", ""],
 	"chorus:E": ["B970FF", "7AFFF3", "notes", "", "burst", "wave"],
 	"chorus:R": ["D28AFF", "7AFFF3", "notes", "waves", "nova", ""],
 	"passive:chorus": ["A88AFF", "E8D0FF", "notes", "", "crown", ""],
@@ -364,13 +364,13 @@ const RECIPES := {
 	"coil:W": ["805AFF", "FF3ACE", "magnet", "cracks", "pillar", ""],
 	## Charged Fist also uses this magnetic motif for its dash trail.
 	"coil:E": ["FF6AE7", "9AF9FF", "magnet", "", "spiral", ""],
-	"coil:R": ["FF2AC7", "775AFF", "magnet", "vortex", "implode", ""],
+	"coil:R": ["E92AFF", "775AFF", "magnet", "vortex", "implode", ""],
 	"passive:coil": ["E07AF0", "A08AFF", "magnet", "", "crown", ""],
 	# Polarity at 5 charges: a white-hot discharge arcing through the crowd.
 	"passive:coil/chain_shock": ["FF8AF4", "E8F4FF", "magnet", "cracks", "burst", ""],
 
 	"corona:Q": ["FFE220", "FFBB00", "stars", "spokes", "sigil", ""],
-	"corona:W": ["FFEC40", "FFC220", "stars", "rings", "pillar", ""],
+	"corona:W": ["FFEC40", "BEFF8C", "stars", "rings", "pillar", ""],
 	"corona:E": ["FFF170", "FFFFFF", "stars", "hex", "nova", ""],
 	"corona:R": ["FFF8A0", "FFB310", "stars", "spiral", "nova", ""],
 	"passive:corona": ["FFEB60", "FFFFFF", "stars", "", "burst", ""],
@@ -383,10 +383,10 @@ const RECIPES := {
 	"passive:beepis/double_shot": ["6AF9FF", "FFFC6A", "rails", "", "spiral", ""],
 	"passive:beepis/double_shot_fire": ["E8FAFF", "6AF9FF", "rails", "", "burst", "spear"],
 
-	"flashpoint:Q": ["FFC42E", "FFF05C", "embers", "rings", "pillar", ""],
-	"flashpoint:W": ["FFCD3A", "FFFCA0", "embers", "", "burst", "orb"],
-	"flashpoint:E": ["FFBC20", "FFE660", "embers", "hex", "nova", ""],
-	"flashpoint:R": ["FFB010", "FFF05C", "embers", "cracks", "sigil", ""],
+	"flashpoint:Q": ["FFC42E", "D3FF8C", "embers", "sigil", "pillar", ""],
+	"flashpoint:W": ["FFCD3A", "FFFCA0", "embers", "", "burst", "star"],
+	"flashpoint:E": ["F0FF20", "D5FF8C", "embers", "hex", "sigil", ""],
+	"flashpoint:R": ["FFB010", "FFF05C", "embers", "waves", "sigil", ""],
 	"passive:flashpoint": ["FFCA40", "FFF4A0", "embers", "", "burst", ""],
 
 	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "", "burst", "knife"],
@@ -395,28 +395,28 @@ const RECIPES := {
 	"glass:R": ["FFFFFF", "D48AFF", "shards", "", "nova", "swarm"],
 	"passive:glass": ["FFB0CD", "FFFFFF", "shards", "", "crown", ""],
 
-	"regolith:Q": ["C0A486", "FFDF73", "debris", "cracks", "burst", ""],
+	"regolith:Q": ["C0A486", "F4F4F4", "debris", "rings", "burst", "orb"],
 	"regolith:W": ["A08970", "FFE273", "debris", "rings", "ring", ""],
-	"regolith:E": ["D0B292", "FFEC80", "debris", "hex", "pillar", ""],
+	"regolith:E": ["D0B292", "EAFF8C", "debris", "hex", "ring", ""],
 	"regolith:R": ["FFD4B2", "FFEC90", "debris", "spiral", "nova", ""],
 	"passive:regolith": ["E0BF9D", "FFFFFF", "debris", "", "crown", ""],
 
 	"ion:Q": ["8D6AFF", "FFFFFF", "arcs", "", "burst", "bolt"],
 	"ion:W": ["7D4AFF", "B0D5FF", "arcs", "cracks", "sigil", ""],
-	"ion:E": ["A98FFF", "FFFFFF", "arcs", "spokes", "wings", ""],
+	"ion:E": ["A98FFF", "8CFFF3", "arcs", "spokes", "wings", ""],
 	"ion:R": ["A56AFF", "866AFF", "arcs", "waves", "pillar", "front"],
 	"passive:ion": ["B0C7FF", "F4FF9A", "arcs", "", "burst", ""],
 
 	"cordon:Q": ["40F0D3", "FFFFFF", "hexes", "", "burst", "disc"],
 	"cordon:W": ["40FFEE", "D0FFF8", "hexes", "hex", "wings", ""],
 	"cordon:E": ["60FFE1", "FFFFFF", "hexes", "hex", "pillar", ""],
-	"cordon:R": ["A0FFF0", "40F6FF", "hexes", "sigil", "nova", ""],
+	"cordon:R": ["E0FFFA", "40F6FF", "hexes", "sigil", "nova", ""],
 	"passive:cordon": ["70F0DC", "FFFFFF", "hexes", "", "crown", ""],
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
 	"keel:Q": ["3AD0C2", "E0FFFA", "wake", "", "implode", "claw"],
-	"keel:W": ["4ACFD0", "E0FFFA", "wake", "hex", "ring", ""],
+	"keel:W": ["4ACFD0", "B38CFF", "wake", "hex", "ring", ""],
 	"keel:E": ["2AAFB0", "8AFFFA", "wake", "rings", "pillar", ""],
 	"keel:R": ["60F0E3", "FFFFFF", "wake", "hex", "pillar", ""],
 	"passive:keel": ["50D0CB", "E0FFFA", "wake", "chevrons", "wings", ""],
@@ -424,7 +424,7 @@ const RECIPES := {
 	"kite:Q": ["C2FF6A", "FFD26A", "drones", "", "burst", "swarm"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "chevrons", "wings", ""],
 	"kite:E": ["E0FF6A", "FFFFFF", "drones", "rings", "ring", ""],
-	"kite:R": ["C2FF6A", "FFD26A", "drones", "dots", "sigil", ""],
+	"kite:R": ["C2FF6A", "FFD26A", "drones", "cracks", "sigil", ""],
 	"passive:kite": ["D1FF90", "FFFFFF", "drones", "", "spiral", ""],
 
 	"lumen:Q": ["C0FFD3", "D09AFF", "nanites", "", "burst", "star"],
@@ -455,19 +455,19 @@ const RECIPES := {
 	"null:R": ["FC2AFF", "A52AFF", "void", "vortex", "nova", ""],
 	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
 
-	"rime:Q": ["8AF3FF", "FFFFFF", "frost", "", "burst", "lance"],
+	"rime:Q": ["8AF3FF", "FFFFFF", "frost", "", "burst", "wave"],
 	"rime:W": ["6AEAFF", "D0F4FF", "frost", "cracks", "sigil", ""],
 	"rime:E": ["B0DDFF", "FFFFFF", "frost", "hex", "nova", ""],
 	"rime:R": ["674AFF", "E0FAFF", "frost", "spokes", "pillar", ""],
 	"passive:rime": ["A0F4FF", "FFFFFF", "frost", "", "burst", ""],
 
-	"rivet:Q": ["E0D786", "FFFFFF", "steam", "", "spiral", ""],
-	"rivet:W": ["D0C77D", "FFF7A0", "steam", "cracks", "burst", ""],
-	"rivet:E": ["F0E890", "FFFFFF", "steam", "chevrons", "wings", ""],
+	"rivet:Q": ["E0D786", "BEFF8C", "steam", "", "ring", ""],
+	"rivet:W": ["D0C77D", "FFF7A0", "steam", "cracks", "burst", "spear"],
+	"rivet:E": ["F0E890", "BCFF8C", "steam", "chevrons", "wings", ""],
 	"rivet:R": ["FFF499", "FFFFFF", "steam", "spokes", "pillar", ""],
 	"passive:rivet": ["E8DF8B", "FFFFFF", "steam", "", "crown", ""],
 
-	"salvor:Q": ["ACC040", "70FFD0", "scrap", "", "implode", "claw"],
+	"salvor:Q": ["ACC040", "70FFD0", "scrap", "", "implode", "orb"],
 	"salvor:W": ["A3B060", "B0FFBC", "scrap", "hex", "ring", ""],
 	"salvor:E": ["C0FF70", "B3C040", "scrap", "grid", "pillar", ""],
 	"salvor:R": ["E1FF40", "70FFD0", "scrap", "vortex", "implode", ""],
@@ -475,7 +475,7 @@ const RECIPES := {
 
 	"shear:Q": ["FFFE30", "FFFFFF", "molten", "spokes", "ring", ""],
 	"shear:W": ["FDFF60", "FFE320", "molten", "", "spiral", ""],
-	"shear:E": ["FEFFA0", "FFF320", "molten", "", "wings", ""],
+	"shear:E": ["FEFFA0", "F4F4F4", "molten", "cracks", "wings", "knife"],
 	"shear:R": ["FFF420", "FEFFC0", "molten", "chevrons", "burst", "wave"],
 	"passive:shear": ["FFFF50", "FFFFFF", "molten", "", "crown", ""],
 	# Shear's heals (Molten Edge's cut heal, Cutting Torch Dash's pass heal):
@@ -489,8 +489,8 @@ const RECIPES := {
 
 	"vesper:Q": ["FF5AB4", "FFFFFF", "scope", "", "burst", "spear"],
 	"vesper:W": ["FF3AA5", "FFE240", "scope", "reticle", "sigil", ""],
-	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "chevrons", "wings", ""],
-	"vesper:R": ["FF2AA3", "FFD0E0", "scope", "", "pillar", "lance"],
+	"vesper:E": ["FF8ACD", "CA8AFF", "scope", "chevrons", "ring", ""],
+	"vesper:R": ["FF2AA3", "E48CFF", "scope", "", "pillar", "lance"],
 	"passive:vesper": ["FF7AC3", "FFFFFF", "scope", "", "crown", ""],
 
 	# Oort: pale ice shards that drift ("icebelt"); her belt's breaks, lends
@@ -504,8 +504,8 @@ const RECIPES := {
 	"passive:oort/belt_lend": ["B0DCFF", "FFFFFF", "icebelt", "", "wings", ""],
 	"passive:oort/belt_grow": ["D0ECFF", "7FDBE8", "icebelt", "rings", "nova", ""],
 	# Gyre: gas-giant cream and rust bands spun outward ("storm").
-	"gyre:Q": ["FFDD6B", "FFF0D8", "storm", "waves", "wings", ""],
-	"gyre:W": ["FFD44A", "FFE0B0", "storm", "vortex", "spiral", ""],
+	"gyre:Q": ["FFDD6B", "CDFF8C", "storm", "waves", "ring", ""],
+	"gyre:W": ["E8FF4A", "FFE0B0", "storm", "vortex", "spiral", ""],
 	"gyre:E": ["FFE78A", "FFFFFF", "storm", "", "implode", ""],
 	"gyre:R": ["E8A12A", "FFDD6B", "storm", "spiral", "pillar", ""],
 	"passive:gyre": ["FFE280", "FFFFFF", "storm", "", "ring", ""],
@@ -518,7 +518,7 @@ const RECIPES := {
 	# Photon (BETA): pale-gold light on the "prism" motif; mirrors, bounces
 	# and a charging laser.
 	"photon:Q": ["FFF3A8", "FFFFFF", "prism", "hex", "crown", ""],
-	"photon:W": ["FFF56A", "FFF8D8", "prism", "", "spiral", ""],
+	"photon:W": ["FFF56A", "F4F4F4", "prism", "", "ring", ""],
 	"photon:E": ["FFF8D0", "FFED4A", "prism", "rings", "wings", ""],
 	"photon:R": ["FFF680", "FFFFFF", "prism", "spokes", "pillar", ""],
 	"passive:photon": ["FFFAA0", "FFFFFF", "prism", "", "burst", ""],
@@ -539,14 +539,14 @@ const RECIPES := {
 	# Tachyon: amber clockwork, ticks and crosshairs that hang in the air.
 	"tachyon:Q": ["FFD540", "FFF0D0", "chrono", "", "burst", ""],
 	"tachyon:W": ["FFCB2A", "FFF3A0", "chrono", "reticle", "sigil", ""],
-	"tachyon:E": ["FFDE5A", "FFFFFF", "chrono", "chevrons", "wings", ""],
+	"tachyon:E": ["FFDE5A", "FFFFFF", "chrono", "chevrons", "wings", "spear"],
 	"tachyon:R": ["FFD43D", "FFEFA0", "chrono", "spiral", "spiral", ""],
 	"passive:tachyon": ["FFE370", "FFFFFF", "chrono", "", "ring", ""],
 
 	# Quasar: violet jets from a white-hot core.
 	"quasar:Q": ["B178FF", "E6E0FF", "jets", "", "burst", ""],
 	"quasar:W": ["9F5CFF", "C8F0FF", "jets", "rings", "ring", ""],
-	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "vortex", "implode", ""],
+	"quasar:E": ["BD8CFF", "FFFFFF", "jets", "vortex", "ring", ""],
 	"quasar:R": ["A86BFF", "F0E8FF", "jets", "spokes", "pillar", ""],
 	"passive:quasar": ["C296FF", "FFFFFF", "jets", "", "crown", ""],
 
