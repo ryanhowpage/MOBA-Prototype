@@ -14,6 +14,7 @@ extends RefCounted
 ## and emits Champion.inventory_changed.
 
 const ITEM_SLOTS := 6
+var passives_a := ItemPassivesA.new()
 ## Slot index that means "the ward slot" in Shop.sell() and get_slot().
 const WARD_SLOT := 6
 const MAX_UNDO := 20
@@ -345,6 +346,7 @@ func clear_slot(slot: int) -> void:
 
 
 func notify_changed() -> void:
+	passives_a.inventory_changed(self)
 	champ.recalculate_stats()
 	champ.inventory_changed.emit(champ)
 
@@ -1069,6 +1071,7 @@ func _apply_burns(target) -> void:
 ## A basic attack of this champion landed on `target` for `amount`
 ## (Champion._on_attack_landed). `crit` is true for a critical hit.
 func on_attack_landed(target, amount: float, crit: bool) -> void:
+	ItemPassivesA.split_plating(self, target, amount, crit)
 	if target == null or not is_instance_valid(target) or target.team == champ.team or target.is_ward:
 		return
 	var is_unit: bool = not target.is_champion and not target.is_structure

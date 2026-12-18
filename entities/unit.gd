@@ -622,13 +622,13 @@ func attack_reach_bonus() -> float:
 ## Damage `amount` of type `kind` from this unit would deal to `t` after
 ## `t`'s armor (kinetic) or energy resist (energy), minus this unit's
 ## penetration for that type. True damage is not reduced.
-func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC) -> float:
+func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0.0) -> float:
 	match kind:
 		DMG_ENERGY:
 			return Unit.mitigate(amount, t.energy_resist + t.bonus_resist(), energy_pen, flat_energy_pen)
 		DMG_TRUE:
 			return amount
-	return Unit.mitigate(amount, t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), armor_pen, flat_armor_pen)
+	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
 
 
 ## Kinetic damage after `t`'s armor. Kept for callers written before damage
@@ -767,7 +767,7 @@ func _deliver_attack(t, dmg: float, instant: bool, echoes: Array, empowered: boo
 		var was_source = Unit.pending_source
 		Unit.pending_source = "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
-		var dealt: float = t.take_damage(dmg, self, attack_damage_type)
+		var dealt: float = ItemPassivesA.attack_hit(self, t, dmg, attack_damage_type)
 		Unit.pending_crit = Crits.NONE
 		_on_attack_landed(t, dealt)
 		Unit.pending_source = was_source
@@ -902,7 +902,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		split_with._taking_redirect = false
 	var dmg: float
 	if src != null:
-		dmg = src.damage_after_resist(amount, self, kind)
+		dmg = src.damage_after_resist(amount, self, kind, ItemPassivesA.hit_pen(src, self, _taking_redirect))
 	elif kind == DMG_TRUE:
 		dmg = amount
 	else:
@@ -922,6 +922,9 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var hitter = TeamSystems._gate_actor(src) if self is RelayBeast or self is SalvageHauler or self is SalvageDrone else src
 		if is_instance_valid(hitter) and hitter.is_champion:
 			stat_hitters[hitter] = Game.match_time
+	# Spend damage in shield points across all layers, then convert the remainder back for HP.
+	var shield_mult := ItemPassivesA.shield_mult(src, kind) if shield > 0.0 or typed_before > 0.0 or has_meta("oort_shards") else 1.0
+	dmg *= shield_mult
 	var shard_loss := 0.0
 	if has_meta("oort_shards"):
 		var after_shards := LoreBondsB.absorb_shards(self, dmg)
@@ -936,7 +939,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		var absorbed := minf(shield, dmg * mult)
 		shield -= absorbed
 		dmg -= absorbed / mult
-		LoreBondsA.blocked(self, src, absorbed, absorbed / mult)
+		LoreBondsA.blocked(self, src, absorbed, absorbed / (mult * shield_mult))
+	dmg /= shield_mult
 	# Report the shield points actually removed and the non-overkill health damage.
 	var shield_loss := shard_loss + (typed_before - _kind_shield(kind)) + (shield_before - shield)
 	var reported := shield_loss + minf(dmg, maxf(0.0, hp))

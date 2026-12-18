@@ -6,6 +6,13 @@ extends Resource
 ## Inventory runs, tuned by `effect_params`.
 ##
 ## Effects:
+##   dense_matter: raises total NRG by ability_power_pct.
+##   fusion_output: adds mana_ratio of final max mana as NRG.
+##   seam_finder: bonus kinetic damage against healthier enemy Voyagers (max HP).
+##   punch_through: extra pen on attack crits.
+##   half_phased: extra pen after each group of `attacks` basic hits on enemy Voyagers.
+##   piercing_beat: bonus energy damage against shields only.
+##   split_plating: attack crits remove armor per stack for duration, up to max_stacks.
 ##   utility_quest: earns gold from hitting enemy champions and from enemy
 ##                  minions that die near you without your last hit; at
 ##                  `gold_to_upgrade` it pays `completion_gold` and turns into
@@ -219,7 +226,7 @@ const STAT_FIELDS := [
 	"energy_resist", "max_mana",
 	"hp_regen", "mana_regen", "move_speed", "heal_shield_power",
 	"crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage",
-	"tenacity", "spell_drain", "max_hp_pct",
+	"tenacity", "spell_drain", "max_hp_pct", "ability_power_pct",
 ]
 const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 
@@ -305,9 +312,12 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var spell_drain := 0.0
 ## Max health raised by this share: 0.06 means 6% more (Colossus Frame).
 @export var max_hp_pct := 0.0
+var ability_power_pct: float:
+	get:
+		return param("ability_power_pct", 0.0)
 
 @export_group("Effect")
-@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field") var effect: String = "none"
+@export_enum("none", "utility_quest", "wounds", "last_stand", "roaming", "ward", "restore", "energy_shred", "energy_burst", "frost_slow", "stacking_resist", "null_ward", "sweep", "sweeper", "starless", "razorwire", "minion_bonus", "on_hit", "spin_up", "primer", "burn", "immolate", "crit_haste", "crit_bounce", "crit_execute", "crit_heal", "lifeline", "aura", "support_haste", "hit_haste", "cast_haste", "takedown_haste", "momentum", "low_hp_power", "conduit", "overflow", "bond", "chime", "censer", "recovery", "attacker_slow", "slow_ground", "unyielding", "reactive", "opener", "takedown_refund", "double_tap", "bailout", "execute", "forge_core", "crit_guard", "shroud_heal", "drag_field", "dense_matter", "fusion_output", "seam_finder", "punch_through", "half_phased", "piercing_beat", "split_plating") var effect: String = "none"
 @export var effect_params: Dictionary = {}
 ## Item id this one turns into when its quest completes.
 @export var upgrades_to := ""
@@ -384,5 +394,6 @@ func stat_text() -> String:
 			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
 			"tenacity": parts.append("+%d%% tenacity" % roundi(v * 100.0))
 			"spell_drain": parts.append("+%d%% spell drain" % roundi(v * 100.0))
+			"ability_power_pct": parts.append("+%d%% NRG" % roundi(v * 100.0))
 			"max_hp_pct": parts.append("+%d%% max health" % roundi(v * 100.0))
 	return ", ".join(parts)
