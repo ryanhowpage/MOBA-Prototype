@@ -6,9 +6,9 @@ extends RefCounted
 ## the "Ryan's Relay" style (DarkRelay materials). Visual only: the server
 ## never builds any of this (Game.presentation is off there).
 
-const GREEN := Color("3E7C59")
+const GREEN := Color("3E7C68")
 const AMBER := Color("FFB000")
-const ARC := Color("8CFFC0")
+const ARC := Color("8CFFDB")
 ## The white-hot heart of an Arc Turret bolt.
 const BOLT_CORE := Color("EAFFF4")
 ## How long a turret keeps tracking its last bolt target with no new shot.

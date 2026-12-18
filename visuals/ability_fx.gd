@@ -1370,7 +1370,7 @@ static func dress_field(field) -> void:
 ## Summit's glacier white, rope red and rock gray, drawn beside the gold of
 ## its recipes.
 const SUMMIT_SNOW := Color("E8F4FF")
-const SUMMIT_ROPE := Color("D9443A")
+const SUMMIT_ROPE := Color("D9933A")
 const SUMMIT_ROCK := Color("6E655A")
 ## Rockfall's stun core when neither the zone nor the data says (DEV kit).
 const SUMMIT_Q_CORE := 1.2

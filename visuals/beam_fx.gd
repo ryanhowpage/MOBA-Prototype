@@ -433,7 +433,7 @@ static func feed(u, pe: String, rec: Dictionary, root: Node3D) -> void:
 static func stance(u, pe: String, root: Node3D) -> void:
 	var sc := AbilityFx._scale(u)
 	var sun := Color("FFC860")
-	var moon := Color("6F8BFF")
+	var moon := Color("976FFF")
 	if pe in ["day", "dual"]:
 		AbilityFx.nova(root, Vector3(0, 1.3 * sc, 0), sun, 1.3 * sc, 0.45)
 		AbilityFx.particles(root, {"tex": "star", "col": sun, "pos": Vector3(0, 1.3 * sc, 0), "amount": 14,
