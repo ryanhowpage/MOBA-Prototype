@@ -96,6 +96,16 @@ func _ready() -> void:
 	AbilityRunner.execute(c, c.abilities.R, c.position)
 	KlaxonKit.tick_alert(c, 0.76)
 	check(is_equal_approx(ally.current_haste_move_pct(), 0.15), "Battle Stations hastes nearby allies")
+	c.position = Vector3.ZERO
+	first.taunt_time = 0.0
+	first.drawn_fire_time = 0.0
+	first.parry_time = 1.0
+	first.parry_stun = 0.5
+	var before_parry := first.hp
+	AbilityRunner.execute(c, c.abilities.E, first.position)
+	c._tick_dash(0.5)
+	check(c.is_stunned() and first.hp == before_parry and not first.is_taunted() and first.drawn_fire_time == 0.0, "Parry blocks All Hands taunt and Drawn Fire")
+	c.stun_time = 0.0
 	c.apply_grounded(3.0)
 	check(not c.can_cast("E"), "Grounding blocks All Hands")
 	tower.free()

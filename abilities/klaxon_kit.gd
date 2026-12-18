@@ -112,8 +112,10 @@ static func charge_step(c, finish: Vector3) -> bool:
 	c.global_position = Game.push_out_of_rocks(start + dir * earliest, c.radius, start)
 	c.dashing = false
 	c.klaxon_charge = null
+	var parried: bool = best.can_parry_hit(c)
 	AbilityRunner.hit(c, best, AbilityRunner.scaled_damage(c, a), a)
-	taunt(c, best, a.taunt_duration)
+	if not parried:
+		taunt(c, best, a.taunt_duration)
 	pile_on(c, a, best)
 	return true
 

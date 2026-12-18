@@ -128,6 +128,14 @@ func _ready() -> void:
 	hp0 = enemy.hp
 	TorqueKit.tick(c, 0.11)
 	check(is_zero_approx(c.spin) and enemy.hp < hp0, "Blowout releases remaining spin when Redline ends")
+	enemy.position = Vector3.RIGHT
+	enemy.parry_time = 1.0
+	enemy.parry_stun = 0.5
+	c.stun_time = 0.0
+	c.cc_immune_time = 0.0
+	hp0 = enemy.hp
+	AbilityRunner.execute(c, c.abilities.E, enemy.position)
+	check(c.is_stunned() and enemy.hp == hp0 and not enemy.knocked and enemy.wrench_stun == 0.0, "Parry blocks Lug Wrench displacement and landing stun")
 	minion.free()
 	tower.free()
 	print("Torque: %d failures" % failures)
