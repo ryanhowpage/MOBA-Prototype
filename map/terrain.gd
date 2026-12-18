@@ -971,9 +971,14 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 
 
 ## The jungle blocks: each polygon extruded into a solid plated mass.
+## Walking keeps Game.walls.half (half a wall's thickness) plus the unit's
+## radius from every block edge (map/lane_walls.gd), so each mass is drawn
+## grown by that much, rounded at the corners like the walking shape: a
+## Voyager's body then stops right at the face it sees, not 0.4 m short.
 static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array]) -> void:
 	if blocks.is_empty():
 		return
+	blocks = drawn_blocks(blocks, Game.walls.half if Game.walls != null else 0.0)
 	var h := layout.block_height
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
@@ -994,6 +999,27 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	mi.mesh = st.commit()
 	mi.material_override = m
 	root.add_child(mi)
+
+
+## Clipper rounds corners to a fixed 0.25-unit tolerance, too coarse in
+## meters, so drawn_blocks offsets in 5 cm units and scales back.
+const DRAWN_BLOCK_SCALE := 20.0
+
+
+## `blocks` as drawn: each grown by `pad` with round corners (the outline
+## walking stops at for a unit of zero radius), clockwise like the input.
+static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array[PackedVector2Array]:
+	if pad <= 0.0:
+		return blocks
+	var out: Array[PackedVector2Array] = []
+	for poly in blocks:
+		var big := Transform2D.IDENTITY.scaled(Vector2.ONE * DRAWN_BLOCK_SCALE) * poly
+		for grown in Geometry2D.offset_polygon(big, pad * DRAWN_BLOCK_SCALE, Geometry2D.JOIN_ROUND):
+			grown = Transform2D.IDENTITY.scaled(Vector2.ONE / DRAWN_BLOCK_SCALE) * grown
+			if not Geometry2D.is_polygon_clockwise(grown):
+				grown.reverse()
+			out.append(grown)
+	return out
 
 
 ## Adds `poly` to `st` as a prism of height `h`: a flat top (vertex color
@@ -1130,7 +1156,7 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 			for i in poly.size():
 				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]))
 				nearest = minf(nearest, d)
-				if d < 0.9:
+				if d < layout.wall_thickness * 0.5 + 0.9:
 					on_wall = true
 					break
 			if on_wall:
