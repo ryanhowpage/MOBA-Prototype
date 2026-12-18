@@ -85,7 +85,12 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if a != null:
 		Unit.pending_source = a
 	var parry_before: float = target.parry_time
+	var null_before := -1.0
+	if a != null and a.display_name == "Event Void" and target.is_champion and src != null and src.has_method("null_r_hit"):
+		null_before = maxf(0.0, target.hp) + target.shield
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
+	if null_before >= 0.0 and is_instance_valid(target):
+		src.null_r_hit(target, null_before)
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
 	if (control_leap or (a != null and a.kind == "gut_hook")) and parry_before > 0.0 and target.parry_time == 0.0:

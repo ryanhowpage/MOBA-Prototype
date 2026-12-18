@@ -145,6 +145,10 @@ func _ready() -> void:
 			_swap_sides = true
 		elif a.begins_with("--feature="):
 			_feature = a.get_slice("=", 1).split(",", false)
+		elif a.begins_with("--force-talent="):
+			# voyager:level:index, e.g. null:20:1 (sims branch only).
+			var parts := a.trim_prefix("--force-talent=").split(":")
+			BotAI.forced_talents["%s:%s" % [parts[0], parts[1]]] = parts[2].to_int()
 		elif a == "--feature-solo":
 			_feature_solo = true
 		elif a == "--delta":
@@ -896,6 +900,9 @@ func _inventories() -> Array:
 		if u.has_meta(&"bot_build_id"):
 			row["build_id"] = u.get_meta(&"bot_build_id")
 		row["casts"] = u.cast_counts.duplicate()
+		row["talents"] = u.talent_picks.duplicate()
+		if u.has_meta(&"null_r"):
+			row["null_r"] = u.get_meta(&"null_r")
 		row["buys"] = _buys.get(u.get_instance_id(), [])
 		out[u.team].append(row)
 	return out

@@ -2212,6 +2212,8 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 		a = _coma_boost(a)
 	cancel_recall()
 	cancel_attack()
+	if key == "R" and a.is_burst() and data != null and data.resource_path.get_file().get_basename() == "null":
+		_null_r_cast(key, a)
 	mana -= burst_mana_cost(key, a)
 	if a.is_burst():
 		if is_burst_recast(key) and a.burst_recast_damage_mult > 0.0:
@@ -2604,6 +2606,38 @@ func pending_talent_tier() -> TalentTier:
 	return open_talent_tier() if skill_points > 0 else null
 
 
+## Sims branch only: logs each Event Void burst (casts, mana, damage per target).
+func _null_r_cast(key: String, a: AbilityData) -> void:
+	var nlog: Dictionary = get_meta(&"null_r", {"bursts": []})
+	var bursts: Array = nlog.bursts
+	if not is_burst_recast(key) or bursts.is_empty():
+		bursts.append({"t": snappedf(Game.match_time, 0.1), "lvl": level, "rank": ranks.get("R", 0),
+			"charges": a.charges, "casts": 0, "mana": 0.0, "dmg": 0.0, "targets": {}, "kills": 0, "hits": 0})
+	var b: Dictionary = bursts[bursts.size() - 1]
+	b.casts += 1
+	b.mana += burst_mana_cost(key, a)
+	nlog.bursts = bursts
+	set_meta(&"null_r", nlog)
+
+
+## Sims branch only: credits an Event Void hit on an enemy Voyager to the open burst.
+func null_r_hit(target, before: float) -> void:
+	if not has_meta(&"null_r"):
+		return
+	var bursts: Array = get_meta(&"null_r").bursts
+	if bursts.is_empty():
+		return
+	var b: Dictionary = bursts[bursts.size() - 1]
+	var after: float = maxf(0.0, target.hp) + target.shield if target.alive else 0.0
+	var d := maxf(0.0, before - after)
+	b.dmg += d
+	b.hits += 1
+	var tk := str(target.data.resource_path.get_file().get_basename()) + "#" + str(target.get_instance_id() % 100000)
+	b.targets[tk] = float(b.targets.get(tk, 0.0)) + d
+	if not target.alive:
+		b.kills += 1
+
+
 ## Spends a skill point on option `index` of the open talent tier.
 func order_pick_talent(index: int) -> bool:
 	var t := pending_talent_tier()
@@ -2611,6 +2645,10 @@ func order_pick_talent(index: int) -> bool:
 		return false
 	skill_points -= 1
 	talent_picks[t.level] = index
+	if has_meta(&"null_r") or (data != null and data.resource_path.get_file().get_basename() == "null"):
+		var nlog: Dictionary = get_meta(&"null_r", {"bursts": []})
+		nlog["t" + str(t.level)] = snappedf(Game.match_time, 0.1)
+		set_meta(&"null_r", nlog)
 	Game.emit_fx("skill_learn", self, null, {"talent": t.level})
 	var opt: TalentOption = t.options[index]
 	for k in opt.ability_keys():

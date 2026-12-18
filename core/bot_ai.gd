@@ -40,6 +40,9 @@ extends Node
 ## Chance (0-1) that the bot skips an available last hit. Raise to make it easier.
 @export var miss_last_hit_chance := 0.15
 
+## Sim-only: "voyager:level" -> forced talent option index (tests/bot_sim.gd --force-talent).
+static var forced_talents := {}
+
 var champ = null:
 	set(value):
 		champ = value
@@ -810,6 +813,10 @@ func _pick_stat_point() -> int:
 ## health and armor or energy resist for classes that start fights or
 ## protect allies.
 func _pick_talent(tier: TalentTier) -> int:
+	if champ != null and champ.data != null:
+		var fk := "%s:%d" % [champ.data.resource_path.get_file().get_basename(), tier.level]
+		if forced_talents.has(fk):
+			return int(forced_talents[fk])
 	var weighted := []
 	var top := -INF
 	for i in tier.options.size():
