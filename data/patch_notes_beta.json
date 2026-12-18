@@ -6,6 +6,7 @@
 			"Effects no longer bloom into blobs of light: particles, flashes and columns of light are smaller and dimmer, and shields show as a crisp outline that doesn't hide the Voyager inside.",
 			"Ability and Voyager colors now stay clearly away from the blue, red and green team colors, so an enemy's ability never looks like an ally's. About 60 Voyagers have new spell and card colors, and some have a new card pattern.",
 			"Every ability now looks different from every other: dashes lead with their own shape and leave a ground trail, and 50 abilities got a new shape, ground pattern, cast flash or accent color.",
+			"No ability marker is a bare circle anymore: expanding rings throw sparks outward, collapsing rings pull motes in, and lasting markers have orbiting motes and inward-pointing chevrons.",
 			"Truss's turret core and mine eyes glow less."
 		]},
 		{"date":"2026-12-18","title":"Bug fixes","notes":[

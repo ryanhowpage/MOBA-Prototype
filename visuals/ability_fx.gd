@@ -1943,7 +1943,58 @@ static func _still_ring(parent: Node3D, pos: Vector3, col: Color, radius: float,
 	mi.position = pos + Vector3(0, 0.07, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
 	parent.add_child(mi)
+	ring_cue(mi, col, radius, 0, 0.0)
 	return mi
+
+
+## The particle cue every ring carries, so no marker is a bare circle
+## (Ryan, 12/18): `motion` 1 sparks ride out with an expanding ring, -1
+## motes are drawn in with a collapsing one, 0 (a lasting marker) motes orbit
+## the edge and four chevrons on it point in, turning slowly. Parented to the
+## ring (counter-scaled), so hiding or freeing the ring takes the cue with it.
+static func ring_cue(ring: MeshInstance3D, col: Color, radius: float, motion: int, life: float) -> void:
+	if radius < 0.3:
+		return
+	var cue := Node3D.new()
+	cue.name = "RingCue"
+	cue.scale = Vector3(1.0 / radius, 1.0, 1.0 / radius)
+	ring.add_child(cue)
+	var c := Color(col.lightened(0.25), col.a)
+	var s := {"tex": "spark", "col": c, "size": 0.12, "spin": false, "gravity": Vector3.ZERO, "dir": Vector3.UP, "spread": 10.0}
+	match motion:
+		1:
+			s["once"] = true
+			s["ring"] = [radius * 0.15, radius * 0.25]
+			s["amount"] = clampi(int(radius * 6.0), 8, 24)
+			s["speed"] = 0.4
+			s["radial"] = radius * 2.0 / maxf(life * life, 0.04)
+			s["damping"] = radius * 1.2 / maxf(life, 0.2)
+			s["life"] = maxf(life, 0.25)
+		-1:
+			s["once"] = true
+			s["ring"] = [radius * 0.9, radius]
+			s["amount"] = clampi(int(radius * 6.0), 8, 24)
+			s["speed"] = 0.2
+			s["radial"] = -radius * 2.0 / maxf(life * life, 0.04)
+			s["life"] = maxf(life, 0.25)
+		_:
+			s["tex"] = "dot"
+			s["size"] = 0.1
+			s["ring"] = [radius * 0.92, radius]
+			s["amount"] = clampi(int(radius * 5.0), 6, 20)
+			s["speed"] = 0.25
+			s["life"] = 0.9
+			s["world"] = false
+			var spin := Node3D.new()
+			cue.add_child(spin)
+			for k in 4:
+				var a := k * TAU / 4.0
+				var tick := PrismMesh.new()
+				tick.size = Vector3(0.22, 0.18, 0.03)
+				var t := _mesh(spin, tick, DarkRelay.glow_mat(Color(c, 1.0), 1.4), Vector3(sin(a), 0.0, cos(a)) * (radius - 0.12) + Vector3(0, 0.02, 0), Vector3(-90, rad_to_deg(a) + 180.0, 0))
+				t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			spin.create_tween().set_loops().tween_property(spin, "rotation:y", TAU, 6.0).from(0.0)
+	particles(cue, s)
 
 
 static func _summit_rock() -> StandardMaterial3D:
@@ -2439,6 +2490,7 @@ static func shock_ring(root: Node3D, pos: Vector3, col: Color, radius: float, li
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.15, 0.95, life) \
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.0, life).set_ease(Tween.EASE_IN)
+	ring_cue(mi, col, radius, 1, life)
 	return mi
 
 
@@ -2466,6 +2518,7 @@ static func collapse_ring(root: Node3D, pos: Vector3, col: Color, radius: float,
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("radius", v), 0.95, 0.08, life) \
 		.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("alpha", v), 1.0, 0.2, life).set_ease(Tween.EASE_IN)
+	ring_cue(mi, col, radius, -1, life)
 	return mi
 
 
