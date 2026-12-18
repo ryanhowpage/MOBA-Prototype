@@ -171,6 +171,7 @@ func _ready() -> void:
 	test_parry_fog_and_freed_pull()
 	test_nightfall_shard()
 	test_parried_cash_and_stasis_pull()
+	test_parried_foot_abilities()
 	print("Sharkbite smoke: %d failures" % failures)
 	get_tree().quit(int(failures > 0))
 
@@ -276,6 +277,34 @@ func test_wall_and_sync() -> void:
 	check(not replica._recast_until.has("Q"), "puppet drops stale javelin on form change")
 	net.free()
 	client.free()
+
+func test_parried_foot_abilities() -> void:
+	Game.reset()
+	Game.world = self
+	var owner := voyager("sharkbite", Game.TEAM_BLUE)
+	var target := voyager("glass", Game.TEAM_RED)
+	owner.position = Vector3.ZERO
+	target.position = Vector3.RIGHT * 3
+	for key in ["Q", "R", "E"]:
+		target.parry_time = 1.0
+		target.parry_stun = 0.5
+		owner.stun_time = 0.0
+		var hp_before := target.hp
+		if key == "E":
+			var ally := voyager("glass", Game.TEAM_BLUE)
+			ally.position = target.position
+			owner.shark.cast(owner, owner.abilities.E, target.position)
+			check(owner.dashing, "Fin Hop starts before the parry")
+			owner._tick_dash(1)
+			check(not owner.dashing, "a parried Fin Hop cannot bounce off an overlapping ally while stunned")
+		else:
+			owner.shark.cast(owner, owner.abilities[key], target.position)
+			for child in get_children():
+				if child is Skillshot and child.caster == owner and not child.is_queued_for_deletion():
+					child._process(1)
+		check(target.parry_time == 0 and owner.is_stunned() and target.hp == hp_before, "%s triggers the parry" % key)
+		check(StackMarks.count(owner, target) == 0 and owner.mana == 0, "parried %s grants no marks or bar" % key)
+		check(owner.shark.stuck == null and not owner._recast_until.has("Q") and owner.shark.quarry == null, "parried %s cannot attach or track" % key)
 
 func test_resource_items() -> void:
 	var user := voyager("sharkbite", Game.TEAM_BLUE)

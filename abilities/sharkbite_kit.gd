@@ -171,10 +171,15 @@ func mark(c, u, n: int) -> void:
 		var total := StackMarks.add(c, u, n, c.data.passive.count, c.data.passive.stack_duration)
 		fx(c, "mark", u, {"n": total, "dur": c.data.passive.stack_duration})
 
+func _resolve_parry(c, target, a: AbilityData, damage: float) -> bool:
+	if not target.can_parry_hit(c):
+		return false
+	target.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+	return true
+
 func cash_hit(c, u, a: AbilityData) -> int:
 	var damage := AbilityRunner.scaled_damage(c, a)
-	if u.can_parry_hit(c):
-		u.take_damage(damage, c, AbilityRunner.damage_type_of(a))
+	if _resolve_parry(c, u, a, damage):
 		return 0
 	var n := StackMarks.consume(c, u) if u.is_champion else 0
 	if n > 0:
@@ -255,16 +260,20 @@ func hop_land(c, a: AbilityData, dir: Vector3, bounce: bool, credit: Dictionary)
 	for u in Game.units:
 		if not is_instance_valid(u) or u == c or not u.alive or not u.targetable or Game.flat_dist(c.global_position, u.global_position) > a.radius:
 			continue
-		touched = true
 		if u.team == c.team or not u.is_proc_target():
+			touched = true
 			continue
+		var damage := AbilityRunner.scaled_damage(c, a)
+		if _resolve_parry(c, u, a, damage):
+			continue
+		touched = true
 		var earned: float = rules.ability_voyager if u.is_champion else rules.ability_other
 		if earned > float(credit.gain) and c.shark_form == "sharkbite" and spent_left <= 0.0:
 			gain_amount(c, earned - float(credit.gain))
 			credit.gain = earned
 		mark(c, u, int(a.residue_gain))
-		AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
-	if touched and bounce:
+		AbilityRunner.hit(c, u, damage, a)
+	if touched and bounce and c.alive and not c.is_stunned() and not c.is_grounded() and not c.is_rooted():
 		var dest := destination(c, c.global_position + dir * a.jump_range, a.jump_range)
 		c.start_dash(dest, 16.0, func(): hop_land(c, a, dir, false, credit))
 
@@ -293,6 +302,8 @@ func pull(c, a: AbilityData) -> bool:
 	return true
 
 func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:
+	if _resolve_parry(c, target, a, damage):
+		return
 	mark(c, target, int(a.residue_gain))
 	if a.kind == "blood_trail":
 		gain(c, "blood_trail")

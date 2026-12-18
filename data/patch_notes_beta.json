@@ -19,6 +19,7 @@
 			"Ability tooltips for Stowaway, Torque and Klaxon now reflect selected talents, including changes to range, crowd control and cooldowns.",
 			"Stowaway's Breakout tooltip now gives both the distance from Stowaway to the minion and the distance from the minion to the marked target.",
 			"Passive tooltips now show percentage effects as percentages, and Torque's Flywheel shows stored spin and its current capacity.",
+			"Parrying Sharkbite's Javelin of Jarvis, Blood Trail, or Fin Hop prevents Bite Marks and Shark Bar gain. A parried javelin cannot attach, and a parried Blood Trail cannot track its target.",
 			"Jungle blocks and cover blocks on every map are now drawn 0.4 m wider, matching where walking actually stops. Before, Voyagers and minions stopped short of a block's face, and gaps between blocks looked wider than they were. Walking, pathing and vision are unchanged.",
 			"Towers now block walking at the edge of their hex pad (1.3 m from the center, was 1.0 m), so bodies no longer sink into the tower model. Tower attack range and how big a target towers are for attacks and abilities are unchanged.",
 			"Lane gates now block walking only at their two pylons. The gap under the light bar is open, as it looks, instead of an invisible circle filling it. How big a target gates are for attacks and abilities is unchanged."
