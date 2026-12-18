@@ -23,7 +23,8 @@ func _init() -> void:
 	var ring := StyleBoxFlat.new()
 	ring.bg_color = VoyagerSelectLayout.BG
 	ring.set_border_width_all(2)
-	ring.set_corner_radius_all(6)
+	ring.set_corner_radius_all(DarkRelay.R_CTL)
+	ring.corner_detail = 1
 	_frame.add_theme_stylebox_override("panel", ring)
 	_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_frame)
@@ -37,8 +38,8 @@ func _init() -> void:
 	summary.scroll_active = false
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.custom_minimum_size = Vector2(760, 0)
-	summary.add_theme_font_size_override("normal_font_size", 13)
-	summary.add_theme_font_size_override("bold_font_size", 16)
+	summary.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
+	summary.add_theme_font_size_override("bold_font_size", DarkRelay.FS_BODY)
 	summary.add_theme_color_override("default_color", VoyagerSelectLayout.SOFT)
 	row.add_child(summary)
 

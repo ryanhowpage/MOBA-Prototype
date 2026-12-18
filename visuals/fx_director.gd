@@ -80,6 +80,8 @@ static func dress_unit(u, is_online := false) -> void:
 	u.add_child(StatusFx.for_unit(u))
 	if u.is_champion:
 		u.add_child(RecallFx.for_champion(u, is_online))
+		# Level up, ranks, death, respawn, purchases (visuals/moment_fx.gd).
+		u.add_child(MomentFx.for_champion(u))
 	if u.is_champion and ChargeFx.wanted(u):
 		u.add_child(ChargeFx.for_champion(u))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":

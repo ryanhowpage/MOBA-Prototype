@@ -50,12 +50,12 @@ static func build(d: ChampionData, minimum: Vector2, portrait_side: int, show_st
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(box)
-	var name_label := DarkRelay.label(d.display_name, 13, VoyagerSelectLayout.TEXT)
+	var name_label := DarkRelay.label(d.display_name, DarkRelay.FS_SMALL, VoyagerSelectLayout.TEXT)
 	name_label.name = "NameLabel"
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.tooltip_text = d.display_name
 	box.add_child(name_label)
-	var cls := DarkRelay.label(d.champion_class, 11, VoyagerSelectLayout.DIM)
+	var cls := DarkRelay.label(d.champion_class, DarkRelay.FS_MICRO, VoyagerSelectLayout.DIM)
 	cls.name = "ClassLabel"
 	cls.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(cls)
@@ -113,7 +113,8 @@ static func style(highlighted: bool) -> StyleBoxFlat:
 	sb.bg_color = VoyagerSelectLayout.CARD
 	sb.border_color = VoyagerSelectLayout.GOLD if highlighted else VoyagerSelectLayout.CARD
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(5)
+	sb.set_corner_radius_all(DarkRelay.R_CTL)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(0)
 	return sb
 

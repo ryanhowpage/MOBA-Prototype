@@ -24,7 +24,7 @@ signal closed
 
 const LIST_WIDTH := 260.0
 const COL_DIM := Color(0.72, 0.74, 0.8)
-const COL_KEY_OFF := Color(0.45, 0.5, 0.6)
+const COL_KEY_OFF := DarkRelay.TEXT_3
 const ALL_CLASSES := "All Classes"
 
 var _champions: Array = []
@@ -98,7 +98,7 @@ func _build() -> void:
 	_back = Button.new()
 	_back.text = "Back  (Esc)"
 	_back.custom_minimum_size = Vector2(140, 40)
-	_back.add_theme_font_size_override("font_size", 17)
+	_back.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.pressed.connect(close)
 	head.add_child(_back)
@@ -357,7 +357,8 @@ func _style_row(r: int, on: bool) -> void:
 	sb.bg_color = Color(d.color_tint, 0.22) if on else Color(DarkRelay.HULL, 0.6)
 	sb.border_color = Color(d.color_tint, 0.95) if on else Color(DarkRelay.HULL_EDGE, 0.6)
 	sb.set_border_width_all(2 if on else 1)
-	sb.set_corner_radius_all(4)
+	sb.set_corner_radius_all(DarkRelay.R_CHIP)
+	sb.corner_detail = 1
 	sb.set_content_margin_all(6)
 	_rows[r].add_theme_stylebox_override("panel", sb)
 
@@ -464,7 +465,7 @@ func _draw_ability() -> void:
 			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.custom_minimum_size = Vector2(64, 74)
-		b.add_theme_font_size_override("font_size", 15)
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		b.add_theme_color_override("font_pressed_color", tint)
 		b.add_theme_color_override("font_color", COL_KEY_OFF)
 		b.tooltip_text = entries[i].display_name

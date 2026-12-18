@@ -38,7 +38,7 @@ const SHAPES := {
 }
 
 const COLORS := {"setup": Color("#ffb547"), "callout": Color("#5aa2ff"), "rescue": Color("#ff6b62"),
-	"relay": Color("#4fd6d0"), "crew": Color("#c58cff"), "echo": Color("#ffd54f"), "rival": Color("#ff8a3d"), "squad": Color("#5fe08a")}
+	"relay": Color("#4fd6d0"), "crew": Color("#c58cff"), "echo": DarkRelay.GOLD, "rival": DarkRelay.KINETIC_TEXT, "squad": Color("#5fe08a")}
 
 static var meshes := {}
 

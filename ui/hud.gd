@@ -176,7 +176,7 @@ func _ready() -> void:
 	_bond_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bond_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bond_banner.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_bond_banner.add_theme_font_size_override("font_size", 18)
+	_bond_banner.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_bond_banner.add_theme_constant_override("outline_size", 5)
 	_bond_banner.hide()
 	add_child(_bond_banner)
@@ -257,7 +257,8 @@ func _ready() -> void:
 	# areas, and its margin keeps the text clear of the scroll bar.
 	var help_box := StyleBoxFlat.new()
 	help_box.bg_color = Color(DarkRelay.UI_BG, 0.55)
-	help_box.set_corner_radius_all(6)
+	help_box.set_corner_radius_all(DarkRelay.R_CTL)
+	help_box.corner_detail = 1
 	help_box.content_margin_left = 8
 	help_box.content_margin_right = 10
 	help_box.content_margin_top = 4
@@ -316,7 +317,7 @@ func _ready() -> void:
 		notice("Welcome to %s" % Game.map_name(), DarkRelay.UI_LINE)
 		if BuildChannel.is_dev() and not _playtest_notice_shown:
 			_playtest_notice_shown = true
-			notice("Playtest: click Send Note (top right) to send a note with a screenshot", Color(0.7, 0.72, 0.78))).call_deferred()
+			notice("Playtest: click Send Note (top right) to send a note with a screenshot", DarkRelay.TEXT_2)).call_deferred()
 
 
 ## Keeps the cursor inside the game window for the whole match, windowed or
@@ -365,7 +366,7 @@ func _corner_button(text: String, node_name: String, cb: Callable) -> Button:
 	b.text = text
 	b.name = node_name
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.custom_minimum_size = Vector2(0, 28)
 	b.pressed.connect(cb)
 	_corner.add_child(b)
@@ -892,7 +893,7 @@ func _watch_quest() -> void:
 		if w != null and w.id == _quest_item.upgrades_to:
 			var reward := int(_quest_item.param("completion_gold", 0.0))
 			notice("%s complete: %s%s unlocked" % [_quest_item.display_name,
-					("+%d gold, " % reward) if reward > 0 else "", w.display_name], Color(1.0, 0.85, 0.35))
+					("+%d gold, " % reward) if reward > 0 else "", w.display_name], DarkRelay.GOLD)
 	_quest_item = held
 
 

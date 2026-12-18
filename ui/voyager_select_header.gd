@@ -9,8 +9,8 @@ const SIDE_WIDTH := 260.0
 ## Set `title.text` as before ("Voyager Select  ·  5v5  ·  Relay Prime"); the
 ## shown heading colors the part after the first "·" dimmer.
 var title := DarkRelay.title_label("", DarkRelay.FS_DISPLAY)
-var status := DarkRelay.label("", 17)
-var mode_label := DarkRelay.label("", 13)
+var status := DarkRelay.label("", DarkRelay.FS_SUB)
+var mode_label := DarkRelay.label("", DarkRelay.FS_SMALL)
 var clock := DarkRelay.title_label("", 20)
 var _heading := RichTextLabel.new()
 var _shown := "\u0000"

@@ -41,7 +41,7 @@ func _ready() -> void:
 	top.add_theme_constant_override("separation", 6)
 	add_child(top)
 	if show_heading:
-		top.add_child(DarkRelay.label("Spells", 16, Color.WHITE))
+		top.add_child(DarkRelay.label("Spells", DarkRelay.FS_BODY, Color.WHITE))
 	for i in Spells.KEYS.size():
 		var key := DarkRelay.label(Spells.KEYS[i], 15, COL_DIM)
 		top.add_child(key)
@@ -49,10 +49,10 @@ func _ready() -> void:
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.fit_to_longest_item = false
 		pick.custom_minimum_size = Vector2(button_width, 0)
-		pick.add_theme_font_size_override("font_size", 14)
+		pick.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		pick.add_theme_constant_override("icon_max_width", ICON)
 		pick.get_popup().add_theme_constant_override("icon_max_width", ICON)
-		pick.get_popup().add_theme_font_size_override("font_size", 14)
+		pick.get_popup().add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		for s in Spells.all():
 			pick.add_icon_item(AbilityIcons.spell(s), s.display_name)
 			var at := pick.item_count - 1
@@ -64,7 +64,7 @@ func _ready() -> void:
 	_use_hint = Button.new()
 	_use_hint.text = "Suggested"
 	_use_hint.focus_mode = Control.FOCUS_NONE
-	_use_hint.add_theme_font_size_override("font_size", 13)
+	_use_hint.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_use_hint.pressed.connect(func() -> void: _set_ids(Spells.default_ids(champion_class)))
 	_use_hint.visible = show_suggested
 	if hint_below:

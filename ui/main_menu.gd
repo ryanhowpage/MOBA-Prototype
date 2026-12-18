@@ -249,7 +249,7 @@ func _build() -> void:
 		_beta_tag.name = "BetaTag"
 		_beta_tag.text = "D E V   B U I L D"
 		_beta_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_beta_tag.add_theme_font_size_override("font_size", 16)
+		_beta_tag.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 		_beta_tag.add_theme_font_override("font", DarkRelay.display_font(true))
 		_beta_tag.add_theme_color_override("font_color", DarkRelay.WARN)
 		_beta_tag.add_theme_color_override("font_outline_color", DarkRelay.VOID)
@@ -335,7 +335,8 @@ func _build() -> void:
 	panel_style.bg_color = Color(VoyagerSelectLayout.BG, 0.92)
 	panel_style.border_color = VoyagerSelectLayout.BORDER
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
+	panel_style.set_corner_radius_all(DarkRelay.R_PANEL)
+	panel_style.corner_detail = 1
 	panel_style.set_content_margin_all(14)
 	matches_panel.add_theme_stylebox_override("panel", panel_style)
 	_join_box.add_child(matches_panel)
@@ -375,7 +376,7 @@ func _build() -> void:
 	_host_map = OptionButton.new()
 	_host_map.custom_minimum_size = Vector2(0, 44)
 	_host_map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_host_map.add_theme_font_size_override("font_size", 18)
+	_host_map.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	_host_map.tooltip_text = "Map Of The Hosted Match (You Can Change It In The Lobby)"
 	for id in MatchSetup.MAPS:
 		_host_map.add_item(MatchSetup.map_title(id))
@@ -432,7 +433,7 @@ func _build() -> void:
 	_host_record = CheckBox.new()
 	_host_record.text = "Record Replays Of Hosted Games"
 	_host_record.tooltip_text = NewContent.tag_feature("Save Every Match You Host To Your Replays Folder (Multiplayer > Replays)", "record_replays")
-	_host_record.add_theme_font_size_override("font_size", 16)
+	_host_record.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_direct.add_child(_host_record)
 	_address.text_changed.connect(_directory.set_host)
 	var footer := HBoxContainer.new()
@@ -520,7 +521,7 @@ func _version_label() -> Label:
 	var l := Label.new()
 	l.name = "VersionLabel"
 	l.text = BuildInfo.player_label()
-	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	l.add_theme_color_override("font_color", Color(0.72, 0.74, 0.8, 0.75))
 	l.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 	l.add_theme_constant_override("outline_size", 4)
@@ -629,7 +630,7 @@ func _single_player_button() -> Button:
 		lines.add_theme_constant_override("separation", 0)
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		m.add_child(lines)
-		for part in [[MatchSetup.map_title(id), 22, Color(0.93, 0.95, 1.0)], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
+		for part in [[MatchSetup.map_title(id), 22, DarkRelay.TRUE_TEXT], [SINGLE_MAP_MODES[id], 15, Color(DarkRelay.UI_LINE, 0.9)]]:
 			var l := Label.new()
 			l.text = part[0]
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

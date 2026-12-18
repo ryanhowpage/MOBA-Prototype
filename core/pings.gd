@@ -27,13 +27,17 @@ signal shown(ping: Dictionary)
 enum {ALERT, DANGER, ON_MY_WAY, MISSING, ASSIST, OBJECTIVE}
 
 ## Per type: id (sound "ping_<id>"), feed text, short marker text, color.
+## Colors stay at least 30 degrees of hue away from the team colors (blue
+## 219, red 3, green 125), like ability effects, so a ping never reads as a
+## team marker; the marker's badge shape tells them apart too
+## (visuals/ping_marker.gd).
 const TYPES := [
-	{"id": "alert", "text": "Look here", "short": "LOOK", "color": Color("4FC3F7")},
-	{"id": "danger", "text": "Danger", "short": "DANGER", "color": Color(1.0, 0.36, 0.3)},
-	{"id": "on_my_way", "text": "On my way", "short": "ON MY WAY", "color": Color(0.35, 1.0, 0.6)},
-	{"id": "missing", "text": "Enemy missing", "short": "MISSING", "color": Color(1.0, 0.85, 0.3)},
-	{"id": "assist", "text": "Need help", "short": "HELP", "color": Color(1.0, 0.45, 0.85)},
-	{"id": "objective", "text": "Objective", "short": "OBJECTIVE", "color": Color(0.7, 0.55, 1.0)},
+	{"id": "alert", "text": "Look here", "short": "LOOK", "color": Color("4AE0F7")},
+	{"id": "danger", "text": "Danger", "short": "DANGER", "color": Color("FFA024")},
+	{"id": "on_my_way", "text": "On my way", "short": "ON MY WAY", "color": Color("4BFABA")},
+	{"id": "missing", "text": "Enemy missing", "short": "MISSING", "color": Color("FFEE80")},
+	{"id": "assist", "text": "Need help", "short": "HELP", "color": Color("FF73D5")},
+	{"id": "objective", "text": "Objective", "short": "OBJECTIVE", "color": Color("B68CFF")},
 ]
 ## The wheel around the cursor, clockwise from the top. The middle is ALERT.
 const WHEEL := [ASSIST, ON_MY_WAY, OBJECTIVE, DANGER, MISSING]

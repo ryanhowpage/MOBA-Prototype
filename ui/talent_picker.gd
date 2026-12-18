@@ -18,23 +18,24 @@ func _ready() -> void:
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.07, 0.08, 0.11, 0.9)
+	box.bg_color = Color(DarkRelay.VOID, 0.9)
 	box.border_color = Color(1.0, 0.78, 0.2, 0.85)
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(8)
+	box.set_corner_radius_all(DarkRelay.R_PANEL)
+	box.corner_detail = 1
 	box.set_content_margin_all(8)
 	add_theme_stylebox_override("panel", box)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	add_child(v)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 13)
+	_title.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 	v.add_child(_title)
 	for i in 2:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		b.clip_text = true
 		b.pressed.connect(_on_pressed.bind(i))
 		v.add_child(b)
@@ -42,7 +43,7 @@ func _ready() -> void:
 		var t := Label.new()
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size = Vector2(SIZE.x - 16, 0)
-		t.add_theme_font_size_override("font_size", 12)
+		t.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		t.add_theme_color_override("font_color", Color(0.78, 0.82, 0.9))
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(t)

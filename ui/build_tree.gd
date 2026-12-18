@@ -27,11 +27,11 @@ const GAP := 6.0
 const ROW_GAP := 30.0
 const CAPTION_H := 16.0
 const COL_OK := Color("4FE07A")
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_LINE := Color(DarkRelay.UI_LINE, 0.9)
-const COL_DIM := Color(0.7, 0.72, 0.78)
+const COL_DIM := DarkRelay.TEXT_2
 ## Frame of the highlighted part: white, apart from the gold root and green owned parts.
-const COL_LIT := Color(0.96, 0.97, 1.0)
+const COL_LIT := DarkRelay.TRUE_TEXT
 
 var champ = null
 var item: ItemData = null
@@ -198,7 +198,7 @@ func _place_children(tree: Dictionary, parent_bottom: Vector2, left: float, y: f
 
 
 func _caption(t: String, pos: Vector2) -> void:
-	var l := DarkRelay.label(t, 12)
+	var l := DarkRelay.label(t, DarkRelay.FS_SMALL)
 	l.add_theme_color_override("font_color", COL_DIM)
 	l.position = pos
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -242,7 +242,7 @@ func _node(it: ItemData, pos: Vector2, size: float, owned: bool, cost: String, i
 		icon.offset_bottom = -pad
 	else:
 		b.text = it.display_name.left(3)
-		b.add_theme_font_size_override("font_size", 11)
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 	b.pressed.connect(func() -> void: item_clicked.emit(it))
 	b.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
