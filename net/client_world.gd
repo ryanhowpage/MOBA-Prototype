@@ -867,6 +867,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
+			# A gate's walk circles turn with it (LaneGate.walk_circles).
+			if Game.is_walk_structure(u) and not is_equal_approx(u.rotation.y, r[3]):
+				Game.invalidate_walk_obstacles()
 			u.rotation.y = r[3]
 		u.max_hp = r[5]
 		u.hp = r[4]
