@@ -226,7 +226,7 @@ func _process(delta: float) -> void:
 			EpochFx.attack_hit(target)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec)
-		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null:
+		elif _look == "bolt" and AbilityFx.enabled() and Game.world != null and AbilityFx.viewer_sees(target):
 			NpcFx.hit(Game.world, target.global_position, color, 0.5 + 0.1 * maxi(ramp_stage, 0))
 		if visual_only:
 			queue_free()
