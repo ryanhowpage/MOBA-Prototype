@@ -66,6 +66,9 @@ func _build_visual() -> void:
 	_crystal_mat = DarkRelay.glow_mat(team_color, 2.0)
 	crystal.material_override = _crystal_mat
 	add_child(crystal)
+	# Lit Hull: painted cage with an ink edge and a lit collar at its base.
+	add_child(NpcLook.team_band(team_color, 1.95, 0.35))
+	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 	_build_shield()
 
 

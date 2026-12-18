@@ -169,6 +169,12 @@ func _build_visual() -> void:
 	_range_ring.material_override = make_ground_mat(Color(team_color, 0.28))
 	_range_ring.visible = show_range_ring
 	add_child(_range_ring)
+	# Lit Hull: painted body with an ink edge; the team reads from the orb
+	# and a lit collar near the top.
+	var band := NpcLook.team_band(team_color, 1.16, 3.75, 4)
+	band.rotation_degrees.y = 45.0  # square collar around the square body
+	add_child(band)
+	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 
 
 func _think(_delta: float) -> void:
