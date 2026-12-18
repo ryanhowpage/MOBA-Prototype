@@ -20,7 +20,7 @@ The main menu's background plays looping clips of real bot teamfights (`art/menu
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Recommended picks show that price in gold when you can afford it and red when you need more gold. A pick you already have shows **Owned**. Hover or select a shop item to preview how buying it would change your stats after the recipe consumes its components. Selling returns 70% of the total cost. Players can buy items from any class. **Suggested next** follows the selected build.
 
-Bots choose among a Voyager Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots.
+Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots. Bots choose among a Voyager's recommended build paths by each path's `bot_weight`; the weights don't change the options players see.
 
 | Item | Tier | Cost | Built from | Stats | What it's for |
 | --- | --- | --- | --- | --- | --- |
