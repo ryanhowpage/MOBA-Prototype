@@ -30,8 +30,15 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
-	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey",
+	"eclipsed", "shield_locked", "drop_marked", "brood", "brood_prey", "fortified", "reinforced", "surging",
 	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
+
+## Buff bits the server sends per Voyager in "status_buffs" (DedicatedServer._status_buff_state),
+## kept on the puppet as meta "sx": damage cut (Tow Cable, Grit and the
+## like), bonus resists (Halo Field) and a lifesteal surge.
+const SX_FORTIFIED := 1
+const SX_REINFORCED := 2
+const SX_SURGING := 4
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -160,6 +167,7 @@ const COLORS := {
 	"taunted": Color("FFAC3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FFFEC"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"brood": Color("A6E83A"), "brood_prey": Color("E6EE5A"),
+	"fortified": Color("E8C27A"), "reinforced": Color("B8A0FF"), "surging": Color("FF5FC8"),
 	"harmony": Color("7FFFE1"),
 	"broadcasting": Color("A8EEFF"),
 	"orbit_spin": Color("D9B36A"),
@@ -265,6 +273,14 @@ static func active(u, on: Dictionary = {}) -> Dictionary:
 		on["rhythm"] = true
 	if u is Champion and u.amplify_time > 0.0:
 		on["amplified"] = true
+	# Online these come from the server's buff bits (DedicatedServer._status_buff_state).
+	var sx: int = int(u.get_meta("sx", 0)) if u.puppet else 0
+	if u.damage_cut_time > 0.0 or sx & SX_FORTIFIED:
+		on["fortified"] = true
+	if u.resist_bonus_time > 0.0 or sx & SX_REINFORCED:
+		on["reinforced"] = true
+	if (u is Champion and u.surge_time > 0.0) or sx & SX_SURGING:
+		on["surging"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
 	if u.cc_immune_time > 0.0:
@@ -704,6 +720,38 @@ func _build(id: String) -> Node3D:
 				"life": 0.8, "speed": 0.0, "size": 0.18, "spin": true, "radial": -1.5})
 			p.tangential_accel_min = 4.0
 			p.tangential_accel_max = 4.0
+		"fortified":
+			# Takes less damage: four amber armor plates hang round the chest,
+			# turning slowly, with a glint running over them.
+			var spin := AbilityFx.Spin.new()
+			spin.rate = 1.2
+			spin.position = chest
+			n.add_child(spin)
+			for i in 4:
+				var a := i * TAU / 4.0
+				var plate := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.26, 0.34, 0.03) * sc
+				plate.mesh = bm
+				plate.material_override = DarkRelay.glow_mat(c, 1.2)
+				plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				plate.position = Vector3(sin(a), 0.0, cos(a)) * (unit.radius + 0.28)
+				plate.rotation.y = a
+				spin.add_child(plate)
+			_emit(n, {"tex": "spark", "col": c.lightened(0.4), "ring": [unit.radius + 0.25, unit.radius + 0.3], "pos": chest,
+				"amount": 4, "life": 0.5, "speed": 0.0, "size": 0.16})
+		"reinforced":
+			# Bonus resists: violet square plates rise from a square at the feet.
+			_emit(n, {"tex": "square", "col": c, "ring": [0.45 * sc, 0.5 * sc], "pos": Vector3(0, 0.1, 0), "amount": 8,
+				"life": 1.0, "speed": 0.9, "dir": Vector3.UP, "spread": 4.0, "size": 0.2})
+			_emit(n, {"tex": "frame", "col": Color(c, 0.6), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
+				"speed": 0.0, "size": 1.1 * sc, "grow_out": true})
+		"surging":
+			# Lifesteal surge: magenta drops are drawn into the body from round it.
+			_emit(n, {"tex": "dot", "col": c, "sphere": 1.1 * sc, "pos": chest, "amount": 14, "life": 0.6,
+				"speed": 0.0, "radial": -2.5, "size": 0.14})
+			_emit(n, {"tex": "petal", "col": c.lightened(0.25), "ring": [0.3 * sc, 0.35 * sc], "pos": chest, "amount": 4,
+				"life": 0.7, "speed": 0.3, "dir": Vector3.UP, "size": 0.18})
 		"marked":
 			# A white crosshair over the head: Vigil has chosen you.
 			n.add_child(AbilityFx.sprite(c, 0.7, "cross", head + Vector3(0, 0.45, 0)))

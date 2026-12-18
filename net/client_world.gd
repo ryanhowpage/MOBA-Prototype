@@ -737,6 +737,7 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	_apply_buffs(state.get("status_buffs", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
@@ -1110,6 +1111,7 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	_apply_buffs(me.get("status_buffs", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
@@ -1818,6 +1820,22 @@ func _on_effects(effects: Array) -> void:
 ## A teammate's ping from the server (core/pings.gd draws it).
 func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
 	Pings.ensure().show_remote(type, pos, sender, label)
+
+
+var _buffed := {}
+
+## Lasting buff bits per Voyager (DedicatedServer._status_buff_state), kept on each
+## puppet as meta "sx" for its status looks (StatusFx).
+func _apply_buffs(rows: Dictionary) -> void:
+	for id in _buffed:
+		if not rows.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].set_meta("sx", 0)
+	_buffed.clear()
+	for id in rows:
+		var u = _units.get(id)
+		if is_instance_valid(u):
+			u.set_meta("sx", int(rows[id]))
+			_buffed[id] = true
 
 
 var _brood_minions := {}

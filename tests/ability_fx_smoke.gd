@@ -664,7 +664,10 @@ func _test_statuses() -> void:
 		_clear(who)
 		await _frames(2)
 		_set_status(who, id, true)
-		await _frames(2 if who != minion else 10)
+		if who == minion:
+			await _wait(0.3)
+		else:
+			await _frames(2)
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
 		for other in StatusFx.IDS:
@@ -674,14 +677,17 @@ func _test_statuses() -> void:
 		_check(n != null and n.get_meta("on", false) and n.get_child_count() > 0 and others.is_empty(),
 			"%s shows its own effect%s" % [id, (" (also showing %s)" % [others]) if not others.is_empty() else ""])
 		_set_status(who, id, false)
-		await _frames(2 if who != minion else 10)
+		if who == minion:
+			await _wait(0.3)
+		else:
+			await _frames(2)
 		_check(n != null and not n.get_meta("on", true), "%s hides when it ends" % id)
 		if id == "brood" and n != null:
 			# One icon per buff, side by side.
 			_set_status(minion, "brood", true)
 			minion.druid_focus_until = Game.match_time + 3.0
 			minion.druid_trample = true
-			await _frames(10)
+			await _wait(0.3)
 			var shown := []
 			for ic in n.find_children("*", "MeshInstance3D", true, false):
 				if ic.get_parent() is StatusFx.BroodIcons and ic.is_visible_in_tree():
@@ -782,6 +788,12 @@ func _set_status(u, id: String, on: bool) -> void:
 			u.shred_pct_per = 0.05
 		"marked":
 			u.mark_time = t
+		"fortified":
+			u.damage_cut_time = t
+		"reinforced":
+			u.resist_bonus_time = t
+		"surging":
+			u.surge_time = t
 		"brood":
 			u.druid_buff_until = Game.match_time + t
 		"brood_prey":
