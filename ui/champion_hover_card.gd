@@ -171,7 +171,7 @@ func _draw_ability() -> void:
 		var a: AbilityData = e
 		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
 		_ability_body.text = AbilityText.effect(a)
-		_ability_cost.text = "Mana %s    Cooldown %s s" % [AbilityText._ranked(a, "mana_cost", "mana_cost_per_rank", 0), AbilityText._ranked(a, "cooldown", "cooldown_per_rank", 0)]
+		_ability_cost.text = AbilityText.cost_text(a)
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
 		_ability_body.text = e.description
@@ -186,7 +186,7 @@ func _key_of(e) -> String:
 			return e.key + str(e.brood_slot)
 		for base in _data.abilities:
 			if base != null and base.form_variant == e:
-				return "C" + e.key
+				return "Jarvis " + e.key if e.kind in SharkbiteKit.KINDS else "C" + e.key
 		return e.key
 	return "Passive"
 

@@ -33,9 +33,7 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 			a = a.at_rank(1, mods)
 		refill_jarvis = champ.passive_value("shark_refill") > 0.0
 	lines.append(wrap_text(effect(a, rank, false, learned, refill_jarvis)))
-	var cost := "Mana %s    Cooldown %s s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), _ranked(a, "cooldown", "cooldown_per_rank", rank)]
-	if a.kind in SharkbiteKit.KINDS:
-		cost = "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	var cost := cost_text(a, rank)
 	if champ != null and champ.get("ability_haste") != null and champ.ability_haste > 0.0:
 		cost += " (before %d haste)" % int(champ.ability_haste)
 	lines.append(cost)
@@ -51,6 +49,13 @@ static func describe(a: AbilityData, champ = null, rank := 0) -> String:
 		else:
 			lines.append("Not learned yet")
 	return "\n".join(lines)
+
+
+static func cost_text(a: AbilityData, rank := 0) -> String:
+	var cooldown := "Cooldown %s s" % _ranked(a, "cooldown", "cooldown_per_rank", rank)
+	if a.kind in SharkbiteKit.KINDS:
+		return cooldown
+	return "Mana %s    %s" % [_ranked(a, "mana_cost", "mana_cost_per_rank", rank), cooldown]
 
 
 ## One short line for cards: the effect without numbers' rank lists.

@@ -19,6 +19,7 @@ func _start() -> void:
 	_wave_one_cc()
 	_passive_amounts()
 	_wave_one_talents()
+	_sharkbite_card()
 	_every_ability_and_item()
 	_item_text()
 	_turn_banner()
@@ -131,6 +132,16 @@ func _wave_one_talents() -> void:
 		c.free()
 	var breakout := AbilityText.effect(preload("res://data/stowaway.tres").abilities[3])
 	_check("12 m of you and 8 m of the target" in breakout, "Breakout explains both minion distance checks")
+
+
+func _sharkbite_card() -> void:
+	var card := ChampionHoverCard.new()
+	card._data = preload("res://data/sharkbite.tres")
+	for base in card._data.abilities:
+		var jarvis: AbilityData = base.form_variant
+		_check(card._key_of(base) == base.key and card._key_of(jarvis) == "Jarvis " + base.key, "Hover card distinguishes " + base.key + " in both forms")
+		_check("Mana" not in AbilityText.cost_text(base) and "Mana" not in AbilityText.cost_text(jarvis), "Both Sharkbite forms omit mana")
+	card.free()
 
 
 func _passive_amounts() -> void:
