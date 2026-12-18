@@ -220,7 +220,14 @@ G("static_primer", "completed", E_, cell(64, 64, 48, 80, window=False) + coil(64
 
 # ---- fighter (teal)
 F_ = "fighter"
-G("cycle_edge", "completed", F_, T(blade("kris", guard="wing"), -4, 0, 38) + badge("ring", 96, 96, 0.75))
+# Cycle Edge: broad vibro blade with a recharge loop of cable circling it; the loop's arrowhead glows.
+G("cycle_edge", "completed", F_, T(
+    f'<ellipse cx="64" cy="52" rx="30" ry="11" fill="none" stroke="{INK}" stroke-width="11"/>'
+    f'<path d="M34,52 A30,11 0 0 1 94,52" fill="none" stroke="url(#C)" stroke-width="6"/>'
+    + blade("broad", guard="wing", wide=1.45)
+    + f'<path d="M94,52 A30,11 0 0 1 34,52" fill="none" stroke="{INK}" stroke-width="11"/><path d="M94,52 A30,11 0 0 1 40,58" fill="none" stroke="url(#C)" stroke-width="6"/>'
+    + zap("M58,62 Q46,62 38,57", 2, 5) + glow('<path d="M42,50 L32,57 L44,63 Z" fill="#FFFFFF"/>')
+    + lines("M56,40 L72,40 M56,30 L72,30", 1.4, 0.55, "ACC"), 0, 0, 36))
 G("fixation_brand", "completed", F_, ink('<rect x="58" y="44" width="12" height="70" rx="3" transform="rotate(30 64 64)"/>', "url(#Md)", 3)
   + T(ink('<circle cx="64" cy="64" r="24"/>', "url(#M)", 3.2) + ink('<circle cx="64" cy="64" r="16"/>', "#1A1210", 2.4) + sym("eye", 64, 64, 0.9), 18, -18))
 G("grapnel_launcher", "completed", F_, bracer() + ink('<rect x="52" y="12" width="24" height="30" rx="4"/>', "url(#M)", 3)
@@ -235,8 +242,19 @@ G("snare_dynamo", "completed", F_, coil(64, 64, 70, 44, 5, core=False) + ink('<r
   + zap("M108,98 Q118,110 104,118 Q90,122 84,110", 1.6, 4) + lamp(64, 26, 3.5))
 G("surge_bracer", "completed", F_, bracer() + coil(64, 66, 66, 18, 3, core=False) + sym("bolt", 64, 30, 0.7))
 G("sword_of_snow", "completed", F_, T(blade("sword", mat="url(#Gl)", guard="wing"), -4, 0, 38) + sym("snow", 96, 92, 0.9))
-G("thermal_cutter", "completed", F_, ink('<rect x="58" y="60" width="14" height="56" rx="4" transform="rotate(35 64 88)"/>', "url(#P)", 3)
-  + gear(58, 50, 38, 14) + ink('<circle cx="58" cy="50" r="12"/>', "url(#Md)", 2.4) + zap("M26,32 A38,38 0 0 1 58,12", 2.2, 6) + lamp(58, 50, 4))
+# Thermal Cutter: heavy bar cutter (motor housing + long cutting bar with teeth); a coolant pipe
+# loops from the housing along the bar; the hot cutting edge glows.
+G("thermal_cutter", "completed", F_, T(
+    ink('<path d="M50,40 L118,40 Q126,40 126,50 Q126,60 118,60 L50,60 Z"/>', "url(#M)", 3.2)
+    + ''.join(ink(f'<path d="M{x},60 L{x + 4},66 L{x + 8},60 Z"/>', "url(#Md)", 1.4) for x in range(52, 118, 9))
+    + zap("M52,62 L118,62 Q124,62 124,54", 2, 5)
+    + spec("M52,43 L118,43", 1.4, 0.8) + lines("M58,50 L114,50", 2, 0.5)
+    + two_tone("M8,30 L52,30 L56,40 L56,64 L48,74 L8,74 Z", "url(#P)", 3.4, 52, True)
+    + ink('<rect x="14" y="38" width="26" height="22" rx="3"/>', "#0A0E18", 2.2)
+    + ''.join(f'<rect x="{x}" y="41" width="3" height="16" fill="url(#M)"/>' for x in (18, 25, 32))
+    + ink('<path d="M14,74 L40,74 L36,96 Q26,102 16,96 Z"/>', "url(#Md)", 3)
+    + f'<path d="M44,32 Q60,18 88,30 Q104,36 112,40" fill="none" stroke="{INK}" stroke-width="9"/><path d="M44,32 Q60,18 88,30 Q104,36 112,40" fill="none" stroke="url(#C)" stroke-width="4.5"/>'
+    + spec("M11,33 L50,33", 1.6, 0.7) + lamp(46, 50, 3), 0, 4, -28))
 
 # ---- mage (magenta)
 M_ = "mage"
@@ -297,7 +315,17 @@ G("fleet_greaves", "completed", K, boot("side", 2) + sym("chev", 18, 64, 0.8))
 G("strider_optics", "completed", K, lens(38, 60, 20) + lens(90, 60, 20) + ink('<rect x="54" y="56" width="20" height="8" rx="3"/>', "url(#Md)", 2.4) + lamp(38, 60, 3) + lamp(90, 60, 3))
 
 # ---- shared
-G("ultralight_thrusters", "completed", "shared", boot("wing", 1))
+# Ultralight Thrusters: a stripped skeletal boot (cut-outs, bare struts) with one big heel nozzle
+# and a long thrust plume; speed lines trail it.
+G("ultralight_thrusters", "completed", "shared",
+  lines("M8,34 L30,34 M4,46 L24,46 M10,58 L26,58", 2.6, 0.6, "ACC")
+  + two_tone("M46,20 L70,20 L72,56 L100,66 Q108,70 106,84 L42,84 Z", "url(#P)", 3.4, 72)
+  + ''.join(ink(f'<ellipse cx="{x}" cy="{y}" rx="{rx}" ry="{ry}"/>', "#0A0E18", 2) for x, y, rx, ry in ((58, 34, 6, 8), (58, 56, 6, 8), (84, 74, 9, 4.5)))
+  + ink('<rect x="40" y="84" width="70" height="7" rx="3"/>', "url(#M)", 2.6)
+  + spec("M48,24 L48,80", 1.6, 0.7) + spec("M44,86 L106,86", 1.2, 0.6)
+  + ink('<path d="M24,62 L44,56 L44,82 L24,78 Z"/>', "url(#M)", 3)
+  + ink('<rect x="18" y="58" width="8" height="24" rx="3"/>', "url(#Md)", 2.4)
+  + glow('<path d="M18,62 L18,78 L-6,70 Z" fill="url(#E)"/>') + zap("M16,70 L2,70", 1.6, 4))
 
 # ---- tank (green)
 K_ = "tank"
