@@ -753,7 +753,14 @@ func _on_watch(state: Dictionary) -> void:
 	for id in state.get("torque_spins", {}):
 		var torque = _units.get(id)
 		if torque is Champion:
-			torque.spin = float(state.torque_spins[id])
+			var value = state.torque_spins[id]
+			if value is Array:
+				torque.spin = float(value[0])
+				torque.spectator_spin_cap = float(value[1])
+			else:
+				# Earlier recordings stored the spin amount alone.
+				torque.spin = float(value)
+				torque.spectator_spin_cap = 0.0
 	_apply_breach_surges(state.get("breach_surges", {}))
 	var out: Array = state.get("eliminated", [])
 	if out.size() != Game.eliminated.size():

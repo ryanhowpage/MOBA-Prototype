@@ -286,7 +286,7 @@ signal disconnected
 ## 126: Sharkbite state (form, Shark Bar timers, stuck javelin) and effects.
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 127: Stowaway/Torque/Klaxon state and effect events.
-## 128: Red Alert rings resolve on the authoritative result.
+## 128: Red Alert ring outcomes and spectator Flywheel capacity.
 const PROTOCOL_VERSION := 128
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
@@ -2890,7 +2890,7 @@ static func _torque_spins() -> Dictionary:
 	var spins := {}
 	for u in Game.units:
 		if u is Champion and TorqueKit.owns(u) and u.has_meta("net_id"):
-			spins[u.get_meta("net_id")] = roundi(u.spin)
+			spins[u.get_meta("net_id")] = [roundi(u.spin), TorqueKit.cap(u)]
 	return spins
 
 

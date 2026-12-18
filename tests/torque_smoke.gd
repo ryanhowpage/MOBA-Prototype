@@ -122,6 +122,23 @@ func _ready() -> void:
 	check(is_equal_approx(TorqueKit.cap(c), c.max_hp * 0.10), "Overspin raises the cap")
 	c.redline_time = 0.1
 	check(is_equal_approx(TorqueKit.cap(c), c.max_hp * 0.20), "Redline doubles Overspin's cap")
+	var rig = ChampionModel.create(c.data, Color.WHITE)
+	c.add_child(rig)
+	c.spin = c.max_hp * 0.08
+	check(is_equal_approx(rig._spin_share(), 0.4), "The flywheel shows 40 percent charge at 8 percent health with Overspin and Redline")
+	c.set_meta("net_id", 73)
+	var watch: Array = DedicatedServer._torque_spins()[73]
+	check(is_equal_approx(watch[1], TorqueKit.cap(c)), "Spectators receive the talented spin cap")
+	c.talent_picks[25] = 0
+	c._refresh_ability("R")
+	AbilityRunner.execute(c, c.abilities.R, c.position)
+	TorqueKit.tick(c, 7.5)
+	rig._pose(7.5)
+	check(c.redline_time > 0.0 and rig._rim_mat.albedo_color.is_equal_approx(rig.REDLINE), "Red Zone keeps the wheel red beyond seven seconds")
+	TorqueKit.tick(c, 1.5)
+	rig._pose(1.5)
+	check(rig._rim_mat.albedo_color.is_equal_approx(rig.AMBER), "The wheel returns to amber when Red Zone expires")
+	c.redline_time = 0.1
 	c.talent_picks[25] = 1
 	c._refresh_ability("R")
 	c.spin = 32.0

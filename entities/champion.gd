@@ -449,6 +449,8 @@ var payload_strike_hit: AbilityData = null
 ## Drogue (DrogueKit): last combat with an enemy Voyager or tower (High
 ## Orbit), Radar Blackout's empowered attack, and Drop's target.
 var spin := 0.0
+## Spectator puppets do not receive private talent picks.
+var spectator_spin_cap := 0.0
 var spin_combat_at := -100.0
 var torque_stunned_until := -100.0
 var clutch_time := 0.0
