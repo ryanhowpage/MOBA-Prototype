@@ -249,6 +249,7 @@ func _process(delta: float) -> void:
 func clear_world_references() -> void:
 	CouplerFx.release_world()
 	Minion.release_world()
+	FogOverlay.tinted.clear()
 	jammers.clear()
 	units.clear()
 	player = null
