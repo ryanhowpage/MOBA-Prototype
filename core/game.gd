@@ -161,8 +161,13 @@ func _refresh_walk_circles() -> void:
 	_walk_circles = obstacles.duplicate()
 	for unit in units:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
-			var at: Vector3 = unit.global_position
-			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+			# Towers and gates walk-block their drawn footprint (walk_circles),
+			# which can differ from the radius used for attacks and hits.
+			if unit.has_method("walk_circles"):
+				_walk_circles.append_array(unit.walk_circles())
+			else:
+				var at: Vector3 = unit.global_position
+				_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 	for jammer in jammers:
 		# A Jammer is solid only once it's online (or done): before 8:30 the
 		# enemy can't see it, so an invisible wall would give its spot away.

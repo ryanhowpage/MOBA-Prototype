@@ -2666,6 +2666,9 @@ func _describe(u) -> Dictionary:
 	elif u is LaneGate:
 		d.kind = "gate"
 		d.max_hp = u.max_hp
+		# Its facing places the pylons (LaneGate.walk_circles). Optional key:
+		# older clients ignore it, and a missing one reads as 0.
+		d.rot = u.rotation.y
 	elif u is ScanProbe:
 		d.kind = "probe"
 		d.life = u.life

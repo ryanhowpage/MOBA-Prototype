@@ -574,6 +574,7 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+			u.rotation.y = float(d.get("rot", 0.0))
 		"probe":
 			u = ScanProbe.new()
 			u.configure(team, d.scan, 0.0, d.max_life)
@@ -867,6 +868,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
+			# A gate's walk circles turn with it (LaneGate.walk_circles).
+			if Game.is_walk_structure(u) and not is_equal_approx(u.rotation.y, r[3]):
+				Game.invalidate_walk_obstacles()
 			u.rotation.y = r[3]
 		u.max_hp = r[5]
 		u.hp = r[4]
