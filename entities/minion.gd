@@ -313,6 +313,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
+		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
 	# never die): FxDirector.play draws it, core/audio.gd sounds it.
 	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius})

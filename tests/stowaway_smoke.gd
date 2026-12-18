@@ -108,6 +108,7 @@ func _ready() -> void:
 	# Hop to another minion within 3 m (once), then a recast leaves.
 	check(c.cast("W", m2.global_position) and c.stow_carrier == m2 and c.stow_hops_left == 0, "a recast hops to another minion within 3 m")
 	check(m1.stow_rider == null and m2.stow_rider == c, "the old carrier lets go")
+	check(m1.stow_carry_left == 0.0 and m2.stow_carry_left > 0.0, "only the new carrier shimmers")
 	check(c.cast("W", far.global_position) and not StowawayKit.stowed(c), "with no hop left, a recast leaves")
 	check(c.targetable and Game.flat_dist(c.global_position, m2.global_position) >= m2.radius + c.radius - 0.05, "she pops out beside the minion, targetable again")
 	check(c.stow_crit_until > Game.match_time, "Free Ride's crit is ready after leaving")
@@ -128,6 +129,7 @@ func _ready() -> void:
 	c.position = Vector3(1, 0, 0)
 	check(c.cast("W", m2.global_position), "Stow again")
 	m2.take_damage(100000.0, null)
+	check(c.targetable and c.is_stunned() and c.stow_left == 0.0, "carrier death ejects her before the minion is freed")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(not StowawayKit.stowed(c) and c.is_stunned() and c.targetable, "if the minion dies she pops out stunned")
@@ -140,6 +142,14 @@ func _ready() -> void:
 	Game.match_time += 6.1
 	await get_tree().process_frame
 	check(not StowawayKit.stowed(c) and not c.is_stunned(), "the ride ends after 6 s without a stun")
+
+	ready_all(c)
+	var removed := minion("caster", Game.TEAM_RED, c.position)
+	StowawayKit.enter(c, c.abilities.W, removed)
+	removed.free()
+	StowawayKit.tick(c, 0.016)
+	check(c.targetable and c.stow_left == 0.0 and c.is_stunned(), "a removed carrier cannot leave its rider hidden")
+	c.stun_time = 0.0
 
 	# Jump Ship: 2.5 m on foot, 5 m from inside a minion; silences.
 	ready_all(c)

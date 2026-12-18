@@ -1401,7 +1401,7 @@ func _simulate(delta: float) -> void:
 		EclipseKits.tick(self, delta)
 	if drogue_drop_target != null:
 		DrogueKit.track_drop(self)
-	if stow_carrier != null or stow_mark_target != null:
+	if stow_until > 0.0 or stow_mark_target != null:
 		StowawayKit.tick(self, delta)
 	if jump_time > 0.0:
 		_tick_long_jump(delta)
@@ -1469,7 +1469,7 @@ func _simulate(delta: float) -> void:
 			beam_channel_left = 0.0
 
 	super._simulate(delta)
-	if stow_carrier != null:
+	if stow_until > 0.0:
 		# Riding a minion: no walking or attacking until she leaves it.
 		attack_target = null
 		move_target = null
