@@ -1,0 +1,29 @@
+# Sims branch only: copy finished Null burst sim chunks (artifacts of a run) to sim-results.
+name: Collect Null burst chunks
+on:
+  push:
+    branches: ["sims/collect-null"]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(cat .github/sim-collect-run.txt)
+          mkdir dl
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -D dl || true
+          git clone --quiet --depth 1 --branch sim-results "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" out
+          mkdir -p out/custom-results/null-burst-partial-$run
+          find dl -name '*.json' -exec cp {} out/custom-results/null-burst-partial-$run/ \;
+          cd out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add custom-results
+          git commit --quiet -m "Null burst partial chunks of run $run" || exit 0
+          for i in 1 2 3; do git push --quiet origin sim-results && break; git pull --quiet --rebase origin sim-results; done
