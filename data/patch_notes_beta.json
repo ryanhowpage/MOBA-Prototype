@@ -24,6 +24,7 @@
 			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show grey instead of red.",
 			"Main menu: the menu column moves to the left so the match loop fills the rest of the screen, and Play is now the one highlighted button.",
 			"Settings, Key Bindings, Feedback, the scoreboard and the post-game screen use the new window panels, and Voyager select, Patch Notes and Victory/Defeat use the new title font.",
+			"UI cleanup: the remaining menus, pickers, overlays and tooltips now use the same colors, text sizes and cut corners as the new HUD and menus.",
 			"All 159 item icons are redrawn as painted, lit pieces of gear with a dark outline. Only the charged part of each item glows now, so icons read more clearly at shop size. Frames and class colors are unchanged.",
 			"Arcguard Blade and Slipguard Blade, and several other items that looked alike, now have clearly different icons.",
 			"Truss's turret core and mine eyes glow less.",
