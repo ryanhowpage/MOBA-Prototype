@@ -164,8 +164,9 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	mat_tint = DarkRelay.glow_mat(tint, ArtDirection.TINT_ENERGY)
 	mat_core = DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.7), ArtDirection.CORE_ENERGY)
 	mat_team = DarkRelay.glow_mat(team_color, ArtDirection.TEAM_ENERGY)
+	var shared := [mat_hull, mat_trim, mat_tint, mat_core, mat_team]
 	_build()
-	ArtDirection.finish(self, voyager_id, team_color, [mat_hull, mat_trim, mat_tint, mat_core, mat_team])
+	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
 
 

@@ -22,12 +22,12 @@ const FACTIONS := {
 	"light": [Color("E6EEF2"), Color("7FA7B8"), Color("BFF3FF"), 0.45],      # Halcyon
 	"officers": [Color("5E6B4E"), Color("2F3529"), Color("D8C48A"), 0.3],    # Castellan
 	"industry": [Color("C98B1E"), Color("3B3835"), Color("E9E2D0"), 0.2],    # Kestrel
-	"gravity": [Color("3E4456"), Color("1C1F29"), Color("E8ECF4"), 0.45],    # Ouros
+	"gravity": [Color("555D75"), Color("1C1F29"), Color("E8ECF4"), 0.45],    # Ouros
 	"ice": [Color("CFE3EE"), Color("5B6B78"), Color("9FD9F5"), 0.9],         # Nivalis
-	"signals": [Color("2F4A44"), Color("1A2422"), Color("B6F0D8"), 0.45],    # The Lattice
+	"signals": [Color("3F6359"), Color("1A2422"), Color("B6F0D8"), 0.45],    # The Lattice
 	"pilots": [Color("C76A9A"), Color("2C2833"), Color("FFD166"), 0.45],     # Corsa
 	"robes": [Color("7E8F4A"), Color("4A3B2C"), Color("E8D9A8"), 0.9],       # Aylum
-	"nebula": [Color("4A3866"), Color("1C1626"), Color("B48CFF"), 0.9],      # Vael
+	"nebula": [Color("5E4A82"), Color("1C1626"), Color("B48CFF"), 0.9],      # Vael
 }
 
 ## Voyager model id (file name in data/ and entities/models/) -> faction id.
@@ -87,7 +87,7 @@ static func faction_of(id: String) -> String:
 ## Body paint for Voyager `id` whose own color is `tint`.
 static func paint(id: String, tint: Color) -> Color:
 	var p: Color = palette(id)[0]
-	return p.lerp(Color.from_hsv(tint.h, minf(tint.s, 0.6), p.v), OWN_HUE)
+	return p.lerp(Color.from_hsv(tint.h, maxf(p.s, 0.25), p.v), OWN_HUE)
 
 
 static func trim(id: String) -> Color:
@@ -102,13 +102,91 @@ static func roundness(id: String) -> float:
 	return palette(id)[3]
 
 
-## Matte painted body material.
+## Matte painted body material, with the surface detail (panel seams, plate
+## shades, grime and chipped paint) so bodies are not flat color.
 static func paint_mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.5
 	m.metallic = 0.15
+	add_detail(m)
 	return m
+
+
+## Size (m) of one repeat of the surface detail: two wide plates, one above
+## the other.
+const DETAIL_TILE := 0.72
+## Average brightness of the detail texture; paint is raised by its inverse
+## so a detailed body keeps the palette's value.
+const DETAIL_MEAN := 0.9
+static var _detail_tex: ImageTexture
+
+
+## Lays the surface detail over a body material: a small grayscale texture
+## projected on each part from its three axes (no UVs needed), which the
+## paint color multiplies.
+static func add_detail(m: StandardMaterial3D) -> void:
+	m.albedo_texture = detail_texture()
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE / DETAIL_TILE
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var c := m.albedo_color
+	m.albedo_color = Color(minf(c.r / DETAIL_MEAN, 1.0), minf(c.g / DETAIL_MEAN, 1.0), minf(c.b / DETAIL_MEAN, 1.0), c.a)
+
+
+## The shared, tileable detail texture (built once): wide plates with
+## their own shade, thin dark seams, soft grime and light chips along seams.
+static func detail_texture() -> ImageTexture:
+	if _detail_tex != null:
+		return _detail_tex
+	const N := 256
+	const P := 128  # One plate's height.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var tone := PackedFloat32Array()
+	for k in 2:
+		tone.append(rng.randf_range(-0.05, 0.05))
+	var lat := PackedFloat32Array()
+	for k in 16 * 16:
+		lat.append(rng.randf())
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	for y in N:
+		var row := y / P
+		for x in N:
+			# Distance (px) to the nearest seam of this plate.
+			var sx := mini(x, N - x)
+			var sy := mini(y % P, P - y % P)
+			var seam := mini(sx, sy)
+			var g := _wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
+				+ _wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
+			var v := DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
+			if seam < 2:
+				v *= 0.5
+			elif seam < 3:
+				v *= 0.75
+			elif seam < 9 and g > 0.68:
+				v = 1.0
+			img.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	_detail_tex = ImageTexture.create_from_image(img)
+	return _detail_tex
+
+
+## Value noise on an n x n lattice that wraps, so the texture tiles.
+static func _wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
+	var ix := int(floor(x))
+	var iy := int(floor(y))
+	var fx := x - ix
+	var fy := y - iy
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	var x0 := posmod(ix, n)
+	var x1 := posmod(ix + 1, n)
+	var y0 := posmod(iy, n)
+	var y1 := posmod(iy + 1, n)
+	var a := lerpf(lat[y0 * n + x0], lat[y0 * n + x1], fx)
+	var b := lerpf(lat[y1 * n + x0], lat[y1 * n + x1], fx)
+	return lerpf(a, b, fy)
 
 
 ## Satin metal trim material.
@@ -139,22 +217,40 @@ static func ink_rim(rim: StandardMaterial3D) -> void:
 	rim.grow_amount = minf(rim.grow_amount, INK_WIDTH)
 
 
-## After a model is built: rounds its box parts, turns any other glowing team
-## edges into ink and caps bright glow parts. `team` keeps team strips lit.
-static func finish(model: Node3D, id: String, team: Color, keep: Array = []) -> void:
+## After a model is built: rounds its box parts, repaints bodies the model
+## made itself (a dark material with a glowing team edge is a body) in the
+## faction paint, turns those team edges into ink and caps bright glow parts.
+## `keep` lists the shared materials setup() already styled; team-colored glow
+## stays as bright as the team strips.
+static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Array = []) -> void:
 	var frac := roundness(id)
+	var done := {}
 	for mi in model.find_children("*", "MeshInstance3D", true, false):
 		if frac > 0.0 and not mi.has_meta("sharp"):
 			_soften(mi, frac)
 		var mat = mi.material_override
-		if not (mat is StandardMaterial3D) or mat in keep:
+		if not (mat is StandardMaterial3D) or mat in keep or done.has(mat):
 			continue
+		done[mat] = true
 		var sm: StandardMaterial3D = mat
 		var nxt = sm.next_pass
 		if nxt is StandardMaterial3D and nxt.grow and nxt.emission_enabled:
 			ink_rim(nxt)
+			if not sm.emission_enabled and sm.albedo_color.v < BODY_DARK:
+				# The old style's dark body: give it the faction paint, keeping
+				# a little of the model's own color.
+				sm.albedo_color = paint(id, tint).lerp(sm.albedo_color.lightened(0.5), 0.2)
+				sm.roughness = 0.5
+				sm.metallic = 0.15
+		if not sm.emission_enabled and sm.albedo_texture == null and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+				and sm.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and sm.albedo_color.v >= BODY_DARK:
+			add_detail(sm)
 		if sm.emission_enabled and sm.emission_energy_multiplier > GLOW_CAP and not _near(sm.emission, team):
 			sm.emission_energy_multiplier = GLOW_CAP
+
+
+## Bodies darker than this (HSV value) are the old near-black hulls.
+const BODY_DARK := 0.32
 
 
 static func _near(a: Color, b: Color) -> bool:
