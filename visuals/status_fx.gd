@@ -709,7 +709,8 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "ring", "col": Color(c, 0.55), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 1.0,
 				"speed": 0.0, "size": 1.2 * sc, "grow_out": true})
 			var icons := BroodIcons.new()
-			icons.position = head + Vector3(0, 0.45, 0)
+			# Above the health bar, not beside it.
+			icons.position = head + Vector3(0, 0.85, 0)
 			n.add_child(icons)
 		"brood_prey":
 			# Drone Druid's Swarm Focus: his brood is hunting you. A leaf-green
@@ -1186,7 +1187,7 @@ class BroodIcons extends Node3D:
 	func _ready() -> void:
 		for id in ICONS:
 			var spec: Array = ICONS[id]
-			var sp := AbilityFx.sprite(Color(spec[1]), 0.3, spec[0], Vector3.ZERO)
+			var sp := AbilityFx.sprite(Color(spec[1]), 0.34, spec[0], Vector3.ZERO)
 			sp.name = id
 			sp.visible = false
 			add_child(sp)
