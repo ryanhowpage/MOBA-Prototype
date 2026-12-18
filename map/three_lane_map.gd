@@ -76,7 +76,7 @@ void fragment() {
 	float edge = abs(l.y);
 	col *= 1.0 + 0.35 * aa_smooth(half_width - 0.7, half_width - 0.45, edge) * (1.0 - aa_smooth(half_width - 0.45, half_width - 0.35, edge));
 	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
-	// A dark kerb along each edge: the lane ends crisply against the deck
+	// A dark curb along each edge: the lane ends crisply against the deck
 	// and the team strip glows over a dark channel on the light plating.
 	col *= 1.0 - 0.72 * aa_smooth(half_width - 0.4, half_width - 0.32, edge);
 	float side = (world_pos.x - world_pos.z) * 0.7071;

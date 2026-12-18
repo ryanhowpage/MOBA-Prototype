@@ -404,7 +404,7 @@ void fragment() {
 	// Guide strips: thin glowing bands just inside each edge.
 	float edge = abs(w.y);
 	float strip = aa_smooth(half_width - 0.3, half_width - 0.24, edge) * (1.0 - aa_smooth(half_width - 0.18, half_width - 0.12, edge));
-	// A dark kerb along each edge: the lane ends crisply against the deck
+	// A dark curb along each edge: the lane ends crisply against the deck
 	// and the team strip glows over a dark channel on the light plating.
 	col *= 1.0 - 0.72 * aa_smooth(half_width - 0.4, half_width - 0.32, edge);
 	vec3 team = w.x < 0.0 ? blue_col : red_col;

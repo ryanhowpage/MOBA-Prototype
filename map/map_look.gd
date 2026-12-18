@@ -114,6 +114,10 @@ static func fill_light() -> DirectionalLight3D:
 
 # --- Prop kit ---------------------------------------------------------------
 
+## How far any part of a prop cluster reaches from its center, plus a margin,
+## so no prop hangs over a block edge (the vent's coil reaches about 1.3 m).
+const PROP_REACH := 1.4
+
 ## The props on jungle block tops: small crate stacks, cable coils, vent
 ## boxes, antenna masts with a blinking tip, and hydroponic planters. One
 ## MultiMesh per part, seeded so every client builds the same set.
@@ -136,7 +140,8 @@ static func block_props(root: Node3D, blocks: Array[PackedVector2Array], h: floa
 		while placed.size() < count and tries < count * 25:
 			tries += 1
 			var p := _random_inside(poly, rng)
-			if p.x == INF or _edge_dist(poly, p) < 0.9:
+			# Every cluster part stays within PROP_REACH of its center.
+			if p.x == INF or _edge_dist(poly, p) < PROP_REACH:
 				continue
 			var crowded := false
 			for q in placed:
@@ -195,7 +200,7 @@ static func _cluster(parts: Dictionary, rng: RandomNumberGenerator, p: Vector3, 
 		parts["crate"].append(Transform3D(b, p + Vector3(0, 0.25, 0)))
 		parts["crate"].append(Transform3D(Basis(Vector3.UP, yaw + 0.3), p + b * Vector3(0.78, 0.25, 0.1)))
 		parts["crate_small"].append(Transform3D(Basis(Vector3.UP, yaw + 0.7), p + b * Vector3(0.2, 0.675, 0.05)))
-		if room > 1.6:
+		if room > 1.7:
 			parts["coil"].append(Transform3D(b, p + b * Vector3(-0.7, 0.05, 0.5)))
 	elif roll < 0.5:
 		# Antenna: a mast with a dish part way up and a blinking amber tip.
