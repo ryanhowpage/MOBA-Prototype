@@ -796,6 +796,8 @@ static func passive_text(p, champ = null) -> String:
 		if float(r.get("dash_walls", 0)) > 0.0:
 			lines.append("Your dashes go over walls.")
 		return "\n".join(lines)
+	if p.get("effect") == "flywheel" and champ is Champion:
+		return "Stores %s%% of health lost to enemy Voyagers and towers as spin, up to %s%% of max health. Spanner Swing and Lug Wrench release it on hit. Spin drains 5%% per second after %s s out of combat." % [_n(p.amount * 100), _n(100.0 * TorqueKit.cap(champ) / maxf(1.0, champ.max_hp)), _n(p.out_of_combat)]
 	if p.get("effect") == "slack":
 		var share: float = champ.passive_value("amount") if champ is Champion else p.amount
 		return "Linked enemies share stuns, roots, slows and knock-ups for %s%% of their duration. Links last %s seconds and break beyond %s m." % [_n(share * 100), _n(CouplerKit.LINK_TIME), _n(CouplerKit.BREAK_RANGE)]

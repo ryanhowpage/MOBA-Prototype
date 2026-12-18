@@ -17,6 +17,7 @@ func _start() -> void:
 	reparent(get_tree().root)
 	_formatting()
 	_wave_one_cc()
+	_passive_amounts()
 	_every_ability_and_item()
 	_item_text()
 	_turn_banner()
@@ -106,6 +107,24 @@ func _wave_one_cc() -> void:
 				_check(effect.contains("1.5 / 1.75 / 2 s"), "Red Alert shows its taunt duration at every rank")
 			seen[a.kind] = true
 	_check(seen.size() == expected.size(), "checked all five Wave 1 tooltips")
+
+
+func _passive_amounts() -> void:
+	var panel := ChampionPanel.new()
+	var torque := Champion.new()
+	torque.apply_data(preload("res://data/torque.tres"), 0)
+	panel.champ = torque
+	torque.talent_picks[10] = 1
+	torque.spin = 20.0
+	var text := panel._passive_tooltip()
+	_check("10% of max health" in text and "Stored spin: 20 / 66" in text, "Flywheel shows Overspin capacity and current spin")
+	var klaxon := Champion.new()
+	klaxon.apply_data(preload("res://data/klaxon.tres"), 0)
+	panel.champ = klaxon
+	_check("Now: 12%" in panel._passive_tooltip(), "Drawn Fire displays a percentage")
+	panel.free()
+	torque.free()
+	klaxon.free()
 
 
 func _item_text() -> void:
