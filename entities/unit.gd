@@ -1714,10 +1714,11 @@ func _build_visual() -> void:
 	cap.height = radius * 3.0
 	mi.mesh = cap
 	mi.position.y = cap.height * 0.5
-	var body := DarkRelay.hull_mat()
-	DarkRelay.add_rim(body, team_color)
-	mi.material_override = body
+	# Lit Hull fallback: neutral matte paint with an ink outline; the team
+	# reads from the lit ring on the ground.
+	mi.material_override = PropLook.body(ArtDirection.NEUTRAL[0], ArtDirection.INK_WIDTH)
 	add_child(mi)
+	add_child(ArtDirection.team_ring(team, team_color, radius + 0.12))
 
 
 func _build_bar() -> void:

@@ -99,6 +99,26 @@ static func set_marker_color(mi: MeshInstance3D, col: Color) -> void:
 		p.color_ramp = ramp
 
 
+## A charge meter of radius `r` around `parent`'s origin (capture rings): the
+## warning look held still, a toothed rim with a fill that set_meter() moves
+## from the center out. Stays until freed.
+static func meter(parent: Node3D, r: float, col: Color, y := 0.04) -> MeshInstance3D:
+	var mi := _decal(_disc(r, 0.0), col, 0.0, maxf(16.0, roundf(r * 6.0)))
+	mi.name = "CueMeter"
+	mi.position.y = y
+	parent.add_child(mi)
+	return mi
+
+
+## Moves a meter's fill to `progress` (0 to 1) and recolors it.
+static func set_meter(mi: MeshInstance3D, progress: float, col: Color) -> void:
+	if mi == null:
+		return
+	var mat := mi.material_override as ShaderMaterial
+	mat.set_shader_parameter("progress", clampf(progress, 0.0, 1.0))
+	mat.set_shader_parameter("col", col)
+
+
 ## A move's wind-up on a disc of radius `r` at world point `at`, for `dur`
 ## seconds, under `root` (Game.world). Frees itself when the move lands.
 static func warning_disc(root: Node, at: Vector3, r: float, col: Color, dur: float, group := "") -> MeshInstance3D:

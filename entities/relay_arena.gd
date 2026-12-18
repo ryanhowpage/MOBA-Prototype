@@ -98,21 +98,23 @@ static func floor_material(half_size: float, hex := false) -> ShaderMaterial:
 
 func _ready() -> void:
 	var h := rules.arena_half
-	# Deck: a dark hull slab with a glowing band under its edge.
+	# Deck: a slab in the map's wall paint with a soft glowing band under
+	# its edge (Lit Hull: MapLook value ladder, glow under the cap).
 	var deck := MeshInstance3D.new()
 	deck.name = "ArenaDeck"
 	var box := BoxMesh.new()
 	var deck_half := h + LIP_INSET + LIP_THICK + 0.3
 	box.size = Vector3(deck_half * 2.0, 0.6, deck_half * 2.0)
 	deck.mesh = box
-	deck.material_override = DarkRelay.hull_mat()
+	deck.material_override = PropLook.body(MapLook.WALL, 0.03)
 	add_child(deck)
 	deck.global_position = center + Vector3(0, -0.31, 0)
 	var rim := MeshInstance3D.new()
 	var edge := BoxMesh.new()
 	edge.size = Vector3(deck_half * 2.0 + 0.2, 0.08, deck_half * 2.0 + 0.2)
 	rim.mesh = edge
-	rim.material_override = DarkRelay.glow_mat(ThreeLaneMap.PIT_GLOW, 1.6)
+	rim.material_override = PropLook.light(ThreeLaneMap.PIT_GLOW, 1.4)
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(rim)
 	rim.global_position = center + Vector3(0, -0.6, 0)
 	# Floor: the Relay plate, a shade above the deck.
@@ -154,15 +156,17 @@ func _ready() -> void:
 		l.global_position = p + Vector3(0, 3.2, 0)
 
 
-## The arena's edge: a raised hull lip on all four sides with a glowing top,
-## its inner face just past where movement in the arena stops, and a glowing
-## pylon at each corner. Nobody walks in: the exit portals are the way out.
+## The arena's edge: a raised lip of relay alloy (PropLook.OBJECTIVE, ink
+## outlined) on all four sides with a lit top strip, its inner face just past
+## where movement in the arena stops, and a trim pylon at each corner with a
+## capped lamp and slow motes. Nobody walks in: the exit portals are the way
+## out.
 func _edge_wall(h: float) -> void:
 	var wall := Node3D.new()
 	wall.name = "ArenaEdge"
 	add_child(wall)
-	var body := DarkRelay.hull_mat(DarkRelay.HULL.lightened(0.05))
-	var top_mat := DarkRelay.glow_mat(ThreeLaneMap.PIT_GLOW, 2.4)
+	var body := PropLook.body(PropLook.OBJECTIVE[0].darkened(0.3), PropLook.OBJECTIVE[3])
+	var top_mat := PropLook.light(ThreeLaneMap.PIT_GLOW)
 	var mid := h + LIP_INSET + LIP_THICK * 0.5
 	var len := (h + LIP_INSET + LIP_THICK) * 2.0
 	for side in 4:
@@ -195,8 +199,8 @@ func _edge_wall(h: float) -> void:
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.24
 	tip_mesh.height = 0.48
-	var pyl_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(ThreeLaneMap.PIT_GLOW, 3.2)
+	var pyl_mat := PropLook.trim(PropLook.OBJECTIVE[1], PropLook.OBJECTIVE[3])
+	var tip_mat := PropLook.light(ThreeLaneMap.PIT_GLOW, ArtDirection.CORE_ENERGY)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var c := center + Vector3(sx * mid, 0, sz * mid)
@@ -211,3 +215,6 @@ func _edge_wall(h: float) -> void:
 			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			wall.add_child(tip)
 			tip.global_position = c + Vector3(0, LIP_HEIGHT + 1.25, 0)
+			if Game.presentation:
+				PropLook.motes(tip, ThreeLaneMap.PIT_GLOW, {"sphere": 0.3, "amount": 6, "speed": 0.4, "life": 1.8})
+	PropLook.soften(wall, PropLook.OBJECTIVE[2])
