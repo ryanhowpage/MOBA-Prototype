@@ -180,8 +180,7 @@ static func _recolored(mesh: ArrayMesh, id: String, parts: Array) -> ArrayMesh:
 				c.b += d.b * w
 		cols[v] = Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0))
 	arr[Mesh.ARRAY_COLOR] = cols
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var out := ArtDirection.lod_mesh(arr)
 	_recolor_cache[key] = out
 	return out
 

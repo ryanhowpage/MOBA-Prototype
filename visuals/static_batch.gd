@@ -185,6 +185,5 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 	if with_tangents:
 		arrays[Mesh.ARRAY_TANGENT] = tangents
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
+	# With distance LODs: merged models are mostly seen from far above.
+	return ArtDirection.lod_mesh(arrays)

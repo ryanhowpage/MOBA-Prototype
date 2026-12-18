@@ -169,6 +169,9 @@ static func _near(a: Color, b: Color) -> bool:
 ## (ArtDirection.rounded_box). Only the drawn mesh changes.
 static func _soften(mi: MeshInstance3D, frac: float) -> void:
 	var mesh = mi.mesh
+	if mesh is PrimitiveMesh and mesh.material != null and mi.material_override == null:
+		# The shared rounded/LOD copies carry no material.
+		mi.material_override = mesh.material
 	if mesh is BoxMesh:
 		mi.mesh = ArtDirection.rounded_box(mesh.size, frac)
 	elif mesh is CylinderMesh and mesh.radial_segments < 16 and mesh.radial_segments > 6:
@@ -176,9 +179,9 @@ static func _soften(mi: MeshInstance3D, frac: float) -> void:
 		# square cylinders (pads, prisms, crystals) keep their facets.
 		var c: CylinderMesh = mesh.duplicate()
 		c.radial_segments = 20
-		mi.mesh = c
+		mi.mesh = ArtDirection.lod_primitive(c)
 	elif mesh is SphereMesh and mesh.radial_segments < 24:
 		var s: SphereMesh = mesh.duplicate()
 		s.radial_segments = 24
 		s.rings = maxi(s.rings, 12)
-		mi.mesh = s
+		mi.mesh = ArtDirection.lod_primitive(s)
