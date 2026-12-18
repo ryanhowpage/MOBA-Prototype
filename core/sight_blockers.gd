@@ -32,7 +32,9 @@ var circles := PackedVector3Array()
 ## Static clouds, as closed polygons on the ground plane.
 var clouds: Array[PackedVector2Array] = []
 var _cloud_boxes: Array[Rect2] = []
-## Drawn block outlines shared by sight rays and the filled fog mask.
+## Drawn block outlines shared by sight rays and the filled fog mask, with
+## each round corner cut flat (Terrain.drawn_blocks JOIN_SQUARE) so a corner
+## is one edge instead of several.
 var solids: Array[PackedVector2Array] = []
 ## Half the walls' thickness (for the mask picture).
 var wall_half := 0.4
@@ -74,7 +76,7 @@ func _init(segs := PackedVector4Array(), rocks := PackedVector3Array(), cloud_po
 		half := 0.4, map_half := Vector2(58, 58), solid: Array[PackedVector2Array] = []) -> void:
 	segments = segs.duplicate()
 	_free_wall_count = segments.size()
-	solids = Terrain.drawn_blocks(solid, half)
+	solids = Terrain.drawn_blocks(solid, half, Geometry2D.JOIN_SQUARE)
 	for poly in solids:
 		for i in poly.size():
 			var a := poly[i]
@@ -219,7 +221,20 @@ func visibility_polygon(o: Vector2, reach: float, base_rays := 72) -> PackedVect
 	for i in base_rays:
 		angles.append(TAU * i / base_rays)
 	var eps := 0.002
-	for s in segments:
+	# Only the edges in grid cells within reach can add corner rays.
+	_query += 1
+	var near := PackedInt32Array()
+	for cx in range(floori((o.x - reach - 0.5) / CELL), floori((o.x + reach + 0.5) / CELL) + 1):
+		for cz in range(floori((o.y - reach - 0.5) / CELL), floori((o.y + reach + 0.5) / CELL) + 1):
+			var k := _key(cx, cz)
+			if not _grid.has(k):
+				continue
+			for idx in _grid[k]:
+				if idx >= 0 and _stamp[idx] != _query:
+					_stamp[idx] = _query
+					near.append(idx)
+	for si in near:
+		var s := segments[si]
 		for v: Vector2 in [Vector2(s.x, s.y), Vector2(s.z, s.w)]:
 			if o.distance_to(v) <= reach + 0.5:
 				var a := (v - o).angle()
