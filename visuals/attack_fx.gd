@@ -85,11 +85,11 @@ static func hit(target, rec: Dictionary) -> void:
 	if root == null:
 		return
 	for accent in [false, true]:
-		var s := AbilityFx.motif_spec(rec, "burst", 0.8, accent)
-		s["amount"] = 6 if accent else 14
+		var s := AbilityFx.motif_spec(rec, "burst", 1.0, accent)
+		s["amount"] = 9 if accent else 20
 		s["life"] = minf(float(s["life"]), 0.5)
 		AbilityFx.particles(root, s)
-	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.7, 0.15)
+	AbilityFx.flash(root, Vector3.ZERO, rec.accent, 0.95, 0.18)
 
 
 ## A melee attack by `u` at `target`: a swing arc in front of `u` and the
