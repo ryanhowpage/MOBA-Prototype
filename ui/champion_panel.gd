@@ -13,7 +13,7 @@ extends Control
 ## The stats grid sits left of the level badge (design system, Dec 2026);
 ## everything else is laid out from LEFT.
 const LEFT := 142.0
-const PANEL_SIZE := Vector2(LEFT + 568, 122)
+const PANEL_SIZE := Vector2(LEFT + 564, 122)
 const ABILITY_SIZE := 60.0
 const ABILITY_GAP := 8.0
 const ABILITY_X := LEFT + 144.0
