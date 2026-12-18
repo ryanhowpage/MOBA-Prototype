@@ -222,7 +222,8 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 				m = relay_beast()
 			_:
 				m = _shardback(leader)
-		NpcLook.restyle(m, NpcLook.wild(model_id))
+		if model_id not in ["salvage_hauler", "relay_beast"]:  # those restyle themselves
+			NpcLook.restyle(m, NpcLook.wild(model_id))
 		_remember(key, m)
 	if model_id != "relay_beast":  # relay_beast() adds its own idle glow
 		NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)

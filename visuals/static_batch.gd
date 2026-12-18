@@ -123,7 +123,8 @@ static func _signature(m: Material) -> String:
 	var parts := [sm.albedo_color, sm.albedo_texture, sm.roughness, sm.metallic, sm.emission_enabled,
 		sm.emission, sm.emission_energy_multiplier, sm.emission_texture, sm.cull_mode, sm.shading_mode,
 		sm.transparency, sm.grow, sm.grow_amount, sm.no_depth_test, sm.disable_receive_shadows,
-		sm.vertex_color_use_as_albedo, sm.normal_enabled, sm.rim_enabled, sm.render_priority]
+		sm.vertex_color_use_as_albedo, sm.normal_enabled, sm.rim_enabled, sm.render_priority,
+		sm.uv1_triplanar, sm.uv1_scale, sm.uv1_offset, sm.uv1_triplanar_sharpness]
 	var sig := "std:" + str(parts)
 	if sm.next_pass != null:
 		sig += "|" + _signature(sm.next_pass)

@@ -77,6 +77,10 @@ static func restyle(model: Node3D, look: Array, team := Color(0, 0, 0, 0)) -> vo
 				_soften(mi, frac)
 		elif sm.emission_enabled:
 			glows[sm] = true
+	if bodies.is_empty():
+		# Already restyled (or nothing to paint): leave its glow alone, so a
+		# second call can't cap a team or loot accent the first one kept.
+		return
 	var most := 0.0
 	for sm in bodies:
 		most = maxf(most, bodies[sm])
