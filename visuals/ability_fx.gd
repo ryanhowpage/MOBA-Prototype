@@ -482,6 +482,10 @@ static func impact(ev: Dictionary) -> void:
 		return
 	flash(root, Vector3.ZERO, rec.color, 1.1 * sc, 0.25)
 	burst(root, Vector3.ZERO, rec, 0.7 * sc)
+	if ev.get("kin", false):
+		var src = ev.get("src")
+		var from: Vector3 = src.global_position if _ok(src) else u.global_position
+		kinetic_streaks(root, Vector3.ZERO, u.global_position - from, sc)
 	if ev.get("st", "") == "summit:Q" and float(ev.get("dur", 0.0)) > 0.0:
 		# Rockfall's rim: snow crusts on the feet of the slowed.
 		summit_snow_crust(u, rec, ev.dur)
@@ -496,6 +500,60 @@ static func impact(ev: Dictionary) -> void:
 		if _ok(src):
 			beam(src.global_position + Vector3(0, 1.1, 0), root.global_position, rec.color, 0.4, 0.1)
 		shock_ring(root, Vector3(0, -1.0 * sc, 0), rec.accent, 1.4 * sc, 0.45)
+
+
+## Kinetic shape language: a spray of thin white-hot spark streaks, each
+## stretched along its flight, thrown mostly along `push` (the way the hit
+## travels; any direction when it is zero) and falling under gravity.
+static func kinetic_streaks(root: Node3D, pos: Vector3, push: Vector3, sc := 1.0, n := 10) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "KineticStreaks"
+	if not _streak_cache.has("mesh"):
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.025, 0.26, 0.025)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.98, 0.92)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.97, 0.88)
+		m.emission_energy_multiplier = 1.6
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.vertex_color_use_as_albedo = true
+		bm.material = m
+		_streak_cache["mesh"] = bm
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		_streak_cache["fade"] = fade
+	p.mesh = _streak_cache["mesh"]
+	p.color_ramp = _streak_cache["fade"]
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = n
+	p.lifetime = 0.35
+	p.particle_flag_align_y = true
+	var flat := Vector3(push.x, 0.0, push.z)
+	if flat.length_squared() > 0.0001:
+		p.direction = (flat.normalized() + Vector3(0, 0.45, 0)).normalized()
+		p.spread = 50.0
+	else:
+		p.direction = Vector3.UP
+		p.spread = 180.0
+	p.initial_velocity_min = 4.5 * sc
+	p.initial_velocity_max = 8.0 * sc
+	p.gravity = Vector3(0, -14.0, 0)
+	p.damping_min = 4.0
+	p.damping_max = 7.0
+	p.scale_amount_min = 0.7 * sc
+	p.scale_amount_max = 1.2 * sc
+	p.position = pos
+	p.emitting = true
+	root.add_child(p)
+	return p
+
+
+static var _streak_cache := {}
 
 
 ## A passive firing on `ev.unit` (and touching `ev.tgt`, if any).

@@ -10,7 +10,8 @@ extends Node
 ## itself for the rest). A pair at LIMIT or above fails: give one of them a
 ## different shape, ground, form or accent (a kit keeps its motif and hue).
 ## Saturated effect colors must also stay TEAM_GAP_DEG of hue away from
-## every team color, so an enemy's ability never reads as an ally's.
+## every team color, so an enemy's ability never reads as an ally's; status
+## effect colors (visuals/status_fx.gd) too.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const LIMIT := 0.7
@@ -48,6 +49,15 @@ func _ready() -> void:
 						near += 1
 						_check(false, "%s color %s keeps clear of team hue %.0f" % [key, r[i], th])
 	_check(near == 0, "no effect color sits near a team color")
+	var near_status := 0
+	for st in StatusFx.COLORS:
+		var c: Color = StatusFx.COLORS[st]
+		if c.s >= 0.35:
+			for th in team_hues:
+				if _hue_gap(c.h * 360.0, th) < TEAM_GAP_DEG:
+					near_status += 1
+					_check(false, "status %s color %s keeps clear of team hue %.0f" % [st, c.to_html(false), th])
+	_check(near_status == 0, "no status effect color sits near a team color")
 	var alike := 0
 	for i in keys.size():
 		for j in range(i + 1, keys.size()):
