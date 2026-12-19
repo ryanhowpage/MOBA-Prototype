@@ -62,6 +62,15 @@ var parent_bone: PackedInt32Array = []
 ## shin or forearm) or above it (rides the thigh or upper arm).
 var limb_of: PackedInt32Array = []
 var limb_below: PackedByteArray = []
+## Kept mesh parts (drawn by the model, not the mesh) under a bending limb:
+## sync() moves them by the same bend so they stay on the sculpted hand or
+## calf. `kept_base` is the part's own transform before that move (what the
+## model script last set), `kept_written` what sync() wrote over it.
+var kept_parts: Array[Node3D] = []
+var kept_limb: PackedInt32Array = []
+var kept_below: PackedByteArray = []
+var kept_base: Array[Transform3D] = []
+var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
@@ -153,21 +162,11 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	# Plain bones on nodes under a bending limb ride the bend, so props held
 	# in a hand or strapped to a calf stay on the sculpted limb.
 	for i in bones.size():
-		var j := -1
-		var below := 0
+		var lb := [-1, 0]
 		if sb.kinds[i] == "":
-			var a := sb.drivers[i].get_parent()
-			while a != null and a != m and j < 0:
-				for k in bones.size():
-					if (sb.kinds[k] == "shin" or sb.kinds[k] == "fore") and sb.drivers[k] == a:
-						j = k
-				a = a.get_parent()
-			if j >= 0:
-				var bind_i: Transform3D = bones[i]["bind"]
-				var bind_j: Transform3D = bones[j]["bind"]
-				below = 1 if (bind_j.affine_inverse() * bind_i.origin).y < sb.joint_at[j].y else 0
-		sb.limb_of.append(j)
-		sb.limb_below.append(below)
+			lb = sb._limb_for(sb.drivers[i])
+		sb.limb_of.append(lb[0])
+		sb.limb_below.append(lb[1])
 	m.add_child(sb.skeleton)
 	sb.body = MeshInstance3D.new()
 	sb.body.name = "SculptedBody"
@@ -178,14 +177,53 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 	sb.skeleton.add_child(sb.body)
 	sb.body.skeleton = NodePath("..")
 	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
+	var kept: Array[Node] = []
 	for mi in m.find_children("*", "MeshInstance3D", true, false):
-		if mi == sb.body or BlendedBody.index_path(m, mi) in keep:
+		if mi == sb.body:
+			continue
+		if BlendedBody.index_path(m, mi) in keep:
+			kept.append(mi)
 			continue
 		# Keep the node (it may drive a bone) but stop drawing it.
 		(mi as MeshInstance3D).set_layer_mask(0)
 		sb.hidden_parts.append(mi)
+	# Kept parts under a bending limb ride the bend like the bones do. A part
+	# under another such part already moves with it.
+	for mi in kept:
+		var lb := sb._limb_for(mi)
+		if lb[0] < 0:
+			continue
+		var nested := false
+		var a: Node = mi.get_parent()
+		while a != null and a != sb.drivers[lb[0]] and not nested:
+			nested = a in kept
+			a = a.get_parent()
+		if nested:
+			continue
+		sb.kept_parts.append(mi)
+		sb.kept_limb.append(lb[0])
+		sb.kept_below.append(lb[1])
+		sb.kept_base.append((mi as Node3D).transform)
+		sb.kept_written.append((mi as Node3D).transform)
 	sb.sync()
 	return sb
+
+
+## [shin or forearm bone, 1 if past the joint else 0] for node `n` under a
+## bending limb, or [-1, 0]. Which side of the joint is decided by the node
+## hanging straight off the limb's own node (a hand, a calf piston) so that
+## everything held in that hand moves together, however long the weapon.
+func _limb_for(n: Node) -> Array:
+	var prev := n
+	var a := n.get_parent()
+	while a != null and a != model:
+		for k in drivers.size():
+			if (kinds[k] == "shin" or kinds[k] == "fore") and drivers[k] == a:
+				var rel := BlendedBody.model_xform(a as Node3D, prev)
+				return [k, 1 if rel.origin.y < joint_at[k].y else 0]
+		prev = a
+		a = a.get_parent()
+	return [-1, 0]
 
 
 ## The material for surface role `role` on model `m`.
@@ -243,6 +281,30 @@ static func material(m: ChampionModel, role: String) -> Material:
 ## elbows (and carries what hangs off the bent limbs along). A hidden node
 ## shrinks its bone so its share of the mesh hides too.
 func sync() -> void:
+	# Kept parts go back to where the model script put them before anything
+	# reads the tree (a changed transform means the script moved it).
+	for k in kept_parts.size():
+		var part := kept_parts[k]
+		if not is_instance_valid(part):
+			continue
+		if not part.transform.is_equal_approx(kept_written[k]):
+			kept_base[k] = part.transform
+		part.transform = kept_base[k]
+	_sync_bones()
+
+
+## Puts kept parts back where the model script left them (undoing the bend
+## sync() gave them), so a script that nudges a part (rotation.y += ...)
+## builds on its own pose. ChampionModel calls this before it poses.
+func unbend() -> void:
+	for k in kept_parts.size():
+		var part := kept_parts[k]
+		if is_instance_valid(part) and part.transform.is_equal_approx(kept_written[k]):
+			part.transform = kept_base[k]
+			kept_written[k] = kept_base[k]
+
+
+func _sync_bones() -> void:
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
 	for i in drivers.size():
@@ -269,6 +331,17 @@ func sync() -> void:
 		if limb_below[i] == 0:
 			ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
 		xf[i] = ride * straight[j].affine_inverse() * xf[i]
+	for k in kept_parts.size():
+		var part := kept_parts[k]
+		if not is_instance_valid(part):
+			continue
+		var j := kept_limb[k]
+		var ride: Transform3D = xf[j]
+		if kept_below[k] == 0:
+			ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
+		var up := BlendedBody.model_xform(model, part.get_parent())
+		part.transform = up.affine_inverse() * ride * straight[j].affine_inverse() * up * kept_base[k]
+		kept_written[k] = part.transform
 	for i in xf.size():
 		var t := xf[i]
 		var s := t.basis.get_scale()
