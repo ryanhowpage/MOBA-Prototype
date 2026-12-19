@@ -86,12 +86,13 @@ def build(b: vm.Build):
     # --- the deep cowl, dark face, eyes.
     cowl = [(-0.16, 0.2, 0.19, 2.2, 0.0, 0.0), (-0.02, 0.185, 0.18, 2.2, 0.0, -0.01), (0.12, 0.15, 0.15, 2.2, 0.0, -0.03),
             (0.22, 0.09, 0.09, 2.0, 0.0, -0.06), (0.3, 0.03, 0.03, 2.0, 0.0, -0.09)]
-    b.add(kh.loft(cowl, 26, cap0=None, cap1=0.3), "hull+ink", head, at="head", local=tr(0, 0.04, -0.02) @ rot(x=-6))
-    b.add(vm.sphere_patch(0.148, -55, 55, -55, 40, 16, 8, ry=0.16, rz=0.15, center=(0, -0.03, 0.02)), FACE, head, at="head",
+    b.add(kh.loft(cowl, 26, cap0=None, cap1=0.3), "hull+ink", head, at="head", local=tr(0, 0.04, -0.055) @ rot(x=-6))
+    b.add(vm.sphere_patch(0.148, -55, 55, -55, 40, 16, 8, ry=0.16, rz=0.15, center=(0, -0.03, 0.035)), FACE, head, at="head",
           ao=False)
-    b.add(vm.tube(kh.rim_loop(0.17, 58, 48, cy=-0.03, ry=0.18, rz=0.17), 0.026, 8), "hull", head, at="head")
+    b.add(vm.tube(kh.rim_loop(0.17, 58, 48, cy=-0.03, ry=0.18, rz=0.17), 0.026, 8), "hull", head, at="head",
+          local=tr(0, 0, 0.012))
     for sx in (-1.0, 1.0):
-        b.add(vm.ellipsoid(0.026, 0.02, 0.014, 10, 6), "core", head, at="head", local=tr(0.05 * sx, -0.03, 0.172),
+        b.add(vm.ellipsoid(0.026, 0.02, 0.014, 10, 6), "core", head, at="head", local=tr(0.05 * sx, -0.03, 0.188),
               ao=False)
 
     # --- dish antenna: braced mast, ribbed dish, glowing feed.
