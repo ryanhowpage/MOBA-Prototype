@@ -163,3 +163,89 @@ static func frost() -> Image:
 				v = 0.98 - crack * 0.01
 			_put(img, x, y, v)
 	return img
+
+
+## Brushed metal: fine streaks running one way, a few deeper scratches and
+## faint panel seams.
+static func brushed() -> Image:
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	var lat := _lattice(83)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 89
+	var streak := PackedFloat32Array()
+	for y in N:
+		streak.append(rng.randf_range(-0.05, 0.05))
+	for y in N:
+		for x in N:
+			var v := 0.86 + streak[y] + (ArtDirection.wrap_noise(lat, 16, x * 2.0 / N, y * 16.0 / N) - 0.5) * 0.08
+			if (x % 128) < 2:
+				v = 0.58  # Panel seam.
+			_put(img, x, y, v)
+	for k in 10:
+		# A few long diagonal scratches.
+		var x0 := rng.randi_range(0, N - 1)
+		var y0 := rng.randi_range(0, N - 1)
+		for t in rng.randi_range(20, 60):
+			var xx := posmod(x0 + t, N)
+			var yy := posmod(y0 + t / 3, N)
+			_put(img, xx, yy, 0.98)
+	return img
+
+
+## Hex cells: a honeycomb of faceted cells with dark edges and a lighter
+## inner bevel, like crystal or armored void-glass.
+static func hex() -> Image:
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	var lat := _lattice(97)
+	# 4 cells across and 4 rows down so the tile wraps (slightly stretched
+	# from a regular hex).
+	var w := N / 4.0
+	var hh := N / 4.0
+	for y in N:
+		for x in N:
+			# Nearest center on a hex lattice (offset rows), wrapped.
+			var best := INF
+			var second := INF
+			for row in range(0, 4):
+				var cy := row * hh
+				var off := (w * 0.5) if posmod(row, 2) != 0 else 0.0
+				for col in range(0, 4):
+					var cx := col * w + off
+					var dx := fposmod(x - cx + N * 0.5, N) - N * 0.5
+					var dy := fposmod(y - cy + N * 0.5, N) - N * 0.5
+					var d := sqrt(dx * dx + dy * dy)
+					if d < best:
+						second = best
+						best = d
+					elif d < second:
+						second = d
+			var edge := second - best
+			var v := 0.88 + (ArtDirection.wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) - 0.5) * 0.06
+			if edge < 2.0:
+				v = 0.52
+			elif edge < 6.0:
+				v = 0.97
+			_put(img, x, y, v)
+	return img
+
+
+## Shark skin: small overlapping scales in staggered rows, each darker at
+## its trailing edge.
+static func scale() -> Image:
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	var lat := _lattice(101)
+	const S := 16  # Scale width (px).
+	for y in N:
+		for x in N:
+			var row := y / S
+			var sx := float((x + (S / 2 if row % 2 == 1 else 0)) % S) / S
+			var sy := float(y % S) / S
+			# A rounded scale: brightest at its middle, a dark rim where the
+			# next row overlaps it.
+			var r := Vector2(sx - 0.5, sy * 1.1).length()
+			var v := 0.98 - r * 0.22
+			if r > 0.66:
+				v = 0.66
+			v += (ArtDirection.wrap_noise(lat, 16, x * 8.0 / N, y * 8.0 / N) - 0.5) * 0.06
+			_put(img, x, y, v)
+	return img

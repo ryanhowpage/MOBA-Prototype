@@ -29,7 +29,9 @@ const CORONA_REST := Vector3(0, 0.02, -0.06)
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
-	humanoid({"hip": 0.95, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.5, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.17, "arm_w": 0.12, "arm_len": 0.6})
+	humanoid({"hip": 0.95, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.52, "torso_h": 0.56, "torso_d": 0.31, "head_r": 0.17, "arm_w": 0.14, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins", "bands"])
 	# A slow, heavy plod: short stride, little arm swing, upright.
 	stride = 0.42
 	arm_swing = 0.16

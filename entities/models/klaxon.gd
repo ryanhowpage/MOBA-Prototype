@@ -25,11 +25,10 @@ var _alert_t := 99.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
-	var plate := DarkRelay.hull_mat(Color(0.5, 0.1, 0.1))
-	DarkRelay.add_rim(plate, team_color, 0.04, 2.2)
-	mat_hull = plate
-	mat_trim = DarkRelay.hull_mat(Color(0.14, 0.13, 0.13))
+	var plate := mat_hull
 	humanoid({"hip": 0.78, "hip_w": 0.22, "leg_w": 0.26, "torso_w": 0.86, "torso_h": 0.7, "torso_d": 0.56, "head_r": 0.0, "arm_w": 0.22, "arm_len": 0.66})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "shins"])
 	stride = 0.42
 	arm_swing = 0.25
 	lean = 0.06

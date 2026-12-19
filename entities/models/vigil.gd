@@ -30,6 +30,8 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.98, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.32, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.62})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shins", "bands"])
 	stride = 0.45
 	# Square helmet with a visor line.
 	part(box(0.3, 0.32, 0.3), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)

@@ -21,6 +21,8 @@ func _build() -> void:
 	death_style = "spin"
 	death_side = -1.0
 	humanoid({"hip": 0.72, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.09, "arm_len": 0.55})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins", "back"])
 	lean = 0.3
 	stride = 0.65
 	head.scale = Vector3(1, 1.1, 1.1)

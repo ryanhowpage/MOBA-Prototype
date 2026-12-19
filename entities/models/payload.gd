@@ -31,16 +31,14 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
-	var suit := DarkRelay.hull_mat(tint.darkened(0.35))
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.0)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.16, 0.16, 0.14))
+	var suit := mat_hull
 	humanoid({"hip": 0.88, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.48, "torso_d": 0.25, "head_r": 0.14, "arm_w": 0.1, "arm_len": 0.55})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shins"])
 	stride = 0.52
 	arm_swing = 0.18
 	lean = 0.12
-	var pad := DarkRelay.hull_mat(tint.darkened(0.15))
-	DarkRelay.add_rim(pad, team_color, 0.03, 1.4)
+	var pad := paint2()
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.38, 0.28))
 	# Padded vest with quilted ribs and a sand chest panel.
 	part(box(0.41, 0.36, 0.28), pad, Vector3(0, 0.46, 0), Vector3.ZERO, Vector3.ONE, torso)

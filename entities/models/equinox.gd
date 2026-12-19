@@ -28,10 +28,11 @@ const YOKE_REST := Vector3(0, 0.74, -0.16)
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
-	humanoid({"hip": 0.98, "hip_w": 0.13, "leg_w": 0.14, "torso_w": 0.46, "torso_h": 0.54, "torso_d": 0.27, "head_r": 0.15, "arm_w": 0.11})
+	humanoid({"hip": 0.98, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.54, "torso_d": 0.28, "head_r": 0.15, "arm_w": 0.13})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shoulders", "shins"])
 	lean = 0.24
-	var dark := DarkRelay.hull_mat(Color(0.03, 0.04, 0.1))
-	DarkRelay.add_rim(dark, team_color, 0.06, 3.0)
+	var dark := paint2()
 	_bright = DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.5), 2.6)
 	_dark_glow = DarkRelay.glow_mat(Color("2A2F55"), 1.6)
 	# Half-light, half-dark mask.

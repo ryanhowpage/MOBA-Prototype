@@ -82,10 +82,7 @@ func _build() -> void:
 	stride = 0.7
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
 	death_style = "kneel"
-	var plate := DarkRelay.hull_mat(TEAL)
-	DarkRelay.add_rim(plate, team_color, 0.04, 2.2)
-	mat_hull = plate
-	mat_trim = DarkRelay.hull_mat(Color(0.05, 0.06, 0.07))
+	var plate := mat_hull
 	_chrome = DarkRelay.hull_mat(CHROME)
 	DarkRelay.add_rim(_chrome, team_color, 0.03, 1.6)
 	_visor_mat = DarkRelay.glow_mat(Color(0.55, 0.95, 1.0), 2.6)
@@ -96,6 +93,8 @@ func _build() -> void:
 	_splash_mat = glass_mat(WAKE.lightened(0.3), 0.6, 2.6)
 	_fin_mat = DarkRelay.glow_mat(BLOOD, 2.2)
 	humanoid({"hip": 0.92, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "thighs"])
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.22

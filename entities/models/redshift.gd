@@ -28,12 +28,12 @@ var _stripe_mat: StandardMaterial3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
-	var suit := DarkRelay.hull_mat(Color(0.08, 0.05, 0.07))
+	var suit := mat_hull
 	suit.roughness = 0.4
 	suit.metallic = 0.35
-	DarkRelay.add_rim(suit, team_color, 0.035, 2.0)
-	mat_hull = suit
 	humanoid({"hip": 1.0, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.34, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "thighs", "shins"])
 	lean = 0.34
 	stride = 0.75
 	arm_swing = 0.55
