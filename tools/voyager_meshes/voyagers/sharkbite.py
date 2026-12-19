@@ -88,7 +88,7 @@ def build(b: vm.Build):
     # --- arms: white shoulder pads, chrome gauntlets, robot hands, tallies.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
         up, fore, elbow, hy = F.arm(b, name, hand, 0.09, side, role="hull+ink", glove="trim+ink",
-                                    shoulder="paint2+ink")
+                                    shoulder="paint2+ink", elbows=(name != "arm_r"))
         gaunt = [(hy + 0.2, 0.058, 0.058, 3.0), (hy + 0.12, 0.064, 0.064, 3.0), (hy + 0.04, 0.06, 0.06, 3.0)]
         b.add(vm.loft(gaunt, 16, cap0=0.3, cap1=0.3), CHROME + "+ink", fore, at=name)
         b.add(vm.ellipsoid(0.045, 0.045, 0.045, 12, 8), CHROME, elbow, at=name, local=tr(0, hy * 0.48, 0))

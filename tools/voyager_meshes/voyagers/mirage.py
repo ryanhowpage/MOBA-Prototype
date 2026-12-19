@@ -80,7 +80,7 @@ def build(b: vm.Build):
 
     # --- arms: light under-sleeves, sand bell sleeves, wrapped hands.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.1, side, role="hull+ink", glove="rgb:C9A98A")
+        up, fore, elbow, hy = F.arm(b, name, hand, 0.1, side, role="hull+ink", glove="rgb:C9A98A", elbows=(name != "arm_l"))
         bell = [(-0.24, 0.066, 0.064, 2.1), (-0.32, 0.08, 0.077, 2.1), (-0.46, 0.115, 0.108, 2.1),
                 (-0.56, 0.135, 0.125, 2.1)]
         b.add(F.fold_loft(bell, 24, folds=6, depth=0.008, cap0=0.3, cap1=0.0), SAND + "+ink", elbow, at=name)

@@ -69,7 +69,9 @@ def build(b: vm.Build):
         up, fore, elbow, hy = F.arm(b, name, hand, 0.09, side, role="hull+ink", glove="trim+ink", cuff="paint2")
         b.add(vm.ellipsoid(0.05, 0.04, 0.055, 14, 8), "trim+ink", fore, at=name, local=tr(0, hy - 0.035, 0.012))
     # The blade of light from the right fist (hand space: out along +Z).
-    hand_r = b.bone("hand_r")
+    # Weighted to the right forearm (hand_r never moves on its own), so the
+    # blade stays in the fist as the elbow bends.
+    hand_r = fore
     # Matches the weapon pass: a broad light blade with a long point, over a
     # crossguard and grip.
     blade = vm.slab([(0.0, 0.04), (0.055, 0.08), (0.055, 0.64), (0.0, 0.87), (-0.055, 0.64), (-0.055, 0.08)], 0.024, 0.005)

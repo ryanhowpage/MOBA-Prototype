@@ -63,7 +63,7 @@ def build(b: vm.Build):
     # --- arms: slim, a bracer under the blade on the right.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
         up, fore, elbow, hy = F.arm(b, name, hand, 0.09, side, role="hull+ink", glove="trim+ink",
-                                    shoulder="paint2+ink")
+                                    shoulder="paint2+ink", elbows=(name != "arm_r"))
         # Claw tips on the fingers.
         for k in range(3):
             x = (-0.022 + k * 0.022) * (0.09 / 0.11)

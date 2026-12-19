@@ -81,13 +81,15 @@ def build(b: vm.Build):
               local=tr(0, 0.44, -0.12) @ rot(z=35 * sx) @ tr(0, 0.17, 0))
 
     # --- arms: suit, grey shoulder caps, mag-grip gloves with pads.
+    fores = {}
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.08, side, role="hull+ink", glove="trim+ink", shoulder=GREY + "+ink",
+        up, fore, elbow, hy = fores[name] = F.arm(b, name, hand, 0.08, side, role="hull+ink", glove="trim+ink", shoulder=GREY + "+ink",
                                     cuff=GREY)
         b.add(vm.rbox(0.07, 0.016, 0.07, 0.3), PAD, fore, at=name, local=tr(0, hy - 0.035, 0.025), ao=False)
-    # Hook knives (their own pivots, along -Y).
-    for name in ("_knife_l", "_knife_r"):
-        k = b.bone(name)
+    # Hook knives (their own pivots, along -Y), weighted to their forearms
+    # (the pivots never move on their own) so they stay in the hands.
+    for name, arm in (("_knife_l", "arm_l"), ("_knife_r", "arm_r")):
+        k = fores[arm][1]
         s = 1.25
         b.add(vm.cylinder(0.017, 0.019, 0.125, 10, 0.004), "trim+ink", k, at=name, local=tr(0, -0.125, 0))
         for j in range(3):

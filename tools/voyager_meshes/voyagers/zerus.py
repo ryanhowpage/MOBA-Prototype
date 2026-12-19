@@ -88,7 +88,7 @@ def build(b: vm.Build):
 
     # --- arms: canvas sleeves, rust patch on the right arm, gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.08, side, role="hull+ink", glove="trim+ink", cuff="trim")
+        up, fore, elbow, hy = F.arm(b, name, hand, 0.08, side, role="hull+ink", glove="trim+ink", cuff="trim", elbows=False)
         if name == "arm_r":
             patch = vm.sphere_patch(0.05, -70, 70, -60, 60, 12, 8, ry=0.06, rz=0.05)
             b.add(patch, "paint2+ink", up, at=name, local=tr(0, -0.2, 0.0) @ rot(z=-6))

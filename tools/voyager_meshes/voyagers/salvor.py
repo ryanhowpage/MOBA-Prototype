@@ -66,7 +66,7 @@ def build(b: vm.Build):
     # --- arms: padded, elbow pads, heavy gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
         up, fore, elbow, hy = F.arm(b, name, hand, 0.14, side, role="hull+ink", glove="trim+ink", cuff="accent",
-                                    shoulder="trim+ink", upper=1.05, fore=1.05)
+                                    shoulder="trim+ink", upper=1.05, fore=1.05, elbows=(name != "arm_r"))
         b.add(vm.ellipsoid(0.06, 0.055, 0.05, 12, 8), "trim+ink", elbow, at=name, local=tr(0, hy * 0.48, -0.06))
 
     # --- head in the bowl: neck ring, hooded head, lamp eye, brass arc.

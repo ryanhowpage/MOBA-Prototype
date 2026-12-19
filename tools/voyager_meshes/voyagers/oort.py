@@ -28,7 +28,6 @@ def build(b: vm.Build):
     head = b.bone("head")
     collar = b.bone("_collar")
     ring = b.bone("_ring")
-    gaunt = b.bone("_gauntlet")
 
     # --- legs: quilted trousers, big frost boots with fur cuffs.
     for side, name in ((1.0, "leg_l"), (-1.0, "leg_r")):
@@ -141,7 +140,10 @@ def build(b: vm.Build):
         else:
             b.add(vm.loft([(hy + 0.2, 0.1, 0.1, 3.0), (hy + 0.06, 0.112, 0.11, 3.0)], 16, cap0=0.3, cap1=0.3), "trim+ink",
                   fore, at=name)
-    # The gauntlet crystal (its own pivot), a faceted block, two spikes, the core.
+    # The gauntlet crystal, a faceted block, two spikes, the core. Built in its
+    # pivot's space but weighted to the right forearm (the pivot never moves on
+    # its own), so it stays on the fist as the elbow bends.
+    gaunt = fore
     block = vm.ellipsoid(0.13, 0.12, 0.13, 6, 6)
     b.add(block, "var:_gauntlet_mat", gaunt, at="_gauntlet", local=tr(0, -0.07, 0) @ rot(y=30), ao=False)
     for (x, z, ln, tz) in ((0.07, 0.03, 0.27, 15), (-0.06, -0.02, 0.23, -12), (0.0, 0.07, 0.2, 4)):

@@ -160,15 +160,21 @@ def hand_y(b, arm, hand):
 
 
 def arm(b, name, hand, w, side, role="hull+ink", glove="trim+ink", elbow_at=0.48, upper=1.0, fore=1.0,
-        cuff=None, shoulder=None, segs=16, fingers=True, glove_len=1.0, ao=True):
+        cuff=None, shoulder=None, segs=16, fingers=True, glove_len=1.0, ao=True, elbows=True):
     """An arm on joint `name` (hanging along -Y) down to `hand`: a sleeve
     with an elbow, a wrist, and a gloved hand (palm, four fingers and a
     thumb). `side` is +1 for the left arm, -1 for the right. Returns
-    (upper bone, fore bone, elbow rule, hand y in the arm's space)."""
+    (upper bone, fore bone, elbow rule, hand y in the arm's space).
+    `elbows=False` keeps the arm rigid on its node: for an arm whose held
+    weapon or kept effect hangs off the unbent arm (a child pivot or a kept
+    part), so the hand stays on it."""
     hy = hand_y(b, name, hand)
     ey = hy * elbow_at
-    up_b, fore_b = b.arm(name, ey)
-    elbow = vm.split(up_b, fore_b, ey, 0.12)
+    if elbows:
+        up_b, fore_b = b.arm(name, ey)
+        elbow = vm.split(up_b, fore_b, ey, 0.12)
+    else:
+        up_b = fore_b = elbow = b.bone(name)
     r = w * 0.56
     rings = [(0.07, r * 0.9 * upper, r * 0.9 * upper, 2.0), (0.0, r * 1.05 * upper, r * 1.0 * upper, 2.2),
              (ey * 0.45, r * 0.98 * upper, r * 0.94 * upper, 2.2), (ey, r * 0.86, r * 0.86, 2.2, 0.0, -0.006),

@@ -76,7 +76,7 @@ def build(b: vm.Build):
 
     # --- arms: quilted sleeves, slate gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.15, side, role="hull+ink", glove="trim+ink", cuff="paint2")
+        up, fore, elbow, hy = F.arm(b, name, hand, 0.15, side, role="hull+ink", glove="trim+ink", cuff="paint2", elbows=(name != "arm_r"))
         b.add(vm.torus(0.082, 0.011, 20, 6), "hull", elbow, at=name, local=tr(0, -0.15, 0))
         b.add(vm.torus(0.077, 0.011, 20, 6), "hull", elbow, at=name, local=tr(0, -0.42, 0))
         if name == "arm_l":

@@ -84,7 +84,7 @@ def build(b: vm.Build):
 
     # --- arms: suit, jacket sleeves to the elbow, armored gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.085, side, role="hull+ink", glove="trim+ink")
+        up, fore, elbow, hy = F.arm(b, name, hand, 0.085, side, role="hull+ink", glove="trim+ink", elbows=False)
         sleeve = [(0.07, 0.06, 0.06, 2.0), (0.0, 0.066, 0.064, 2.2), (-0.16, 0.06, 0.058, 2.2), (-0.25, 0.058, 0.056, 2.2)]
         b.add(vm.loft(sleeve, 16, cap0=0.8, cap1=0.0), JACKET + "+ink", up, at=name)
         b.add(vm.band(-0.26, -0.24, 0.06, 0.058, 2.2, 0.014), "var:_stripe_mat", up, at=name, ao=False)

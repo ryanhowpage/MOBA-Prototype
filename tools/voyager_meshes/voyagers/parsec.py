@@ -71,7 +71,7 @@ def build(b: vm.Build):
 
     # --- arms: white sleeves, graphite gloves with gold cuffs.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        up, fore, elbow, hy = F.arm(b, name, hand, 0.12, side, role="hull+ink", glove="trim+ink", cuff="accent")
+        up, fore, elbow, hy = F.arm(b, name, hand, 0.12, side, role="hull+ink", glove="trim+ink", cuff="accent", elbows=(name != "arm_l"))
         b.add(vm.loft([(hy + 0.24, 0.06, 0.06, 2.8), (hy + 0.12, 0.066, 0.064, 2.8)], 14, cap0=0.3, cap1=0.3),
               "paint2", fore, at=name)
 
