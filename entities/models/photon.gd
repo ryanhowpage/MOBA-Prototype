@@ -63,7 +63,7 @@ func _build() -> void:
 	part(cyl(0.05, 0.05, 0.3, 10), mat_trim, Vector3(0, 0.13, 0.18), Vector3(90, 0, 0), Vector3.ONE, _rifle)
 	part(box(0.05, 0.12, 0.05), white, Vector3(0, -0.08, 0.32), Vector3(10, 0, 0), Vector3.ONE, _rifle)
 	part(torus(0.06, 0.09, 12), gold, Vector3(0, 0.02, 0.83), Vector3(90, 0, 0), Vector3.ONE, _rifle)
-	part(torus(0.03, 0.055, 12), gold, Vector3(0, 0.02, 0.4), Vector3(90, 0, 0), Vector3.ONE, _rifle)
+	part(torus(0.06, 0.085, 12), gold, Vector3(0, 0.02, 0.4), Vector3(90, 0, 0), Vector3.ONE, _rifle)
 	_lamp_mat = DarkRelay.glow_mat(Color(1.0, 0.95, 0.7), 2.5)
 	part(sphere(0.05, 10), _lamp_mat, Vector3(0, 0.02, 0.87), Vector3.ZERO, Vector3.ONE, _rifle)
 	# Two hand mirrors orbiting her shoulders, hexagon panes in gold frames.

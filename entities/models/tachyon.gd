@@ -73,8 +73,8 @@ func _build() -> void:
 		part(cyl(0.02, 0.02, 0.1, 8), mat_trim, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, g)
 		part(box(0.09, 0.045, 0.3), mat_trim, Vector3(0, 0.085, 0.12), Vector3.ZERO, Vector3.ONE, g)
 		part(torus(0.035, 0.055, 10), mat_trim, Vector3(0, -0.1, 0.09), Vector3(0, 0, 90), Vector3.ONE, g)
-		part(box(0.015, 0.03, 0.02), mat_tint, Vector3(0, 0.07, 0.54), Vector3.ZERO, Vector3.ONE, g)
-		part(box(0.015, 0.015, 0.3), mat_tint, Vector3(0, 0.05, 0.3), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.015, 0.03, 0.02), mat_tint, Vector3(0, 0.087, 0.54), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.015, 0.015, 0.3), mat_tint, Vector3(0, 0.077, 0.36), Vector3.ZERO, Vector3.ONE, g)
 		part(cyl(0.035, 0.035, 0.06, 8), mat_tint, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, g)
 		var fl := part(sphere(0.08, 8), DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.4), 4.0), Vector3(0, 0.02, 0.7), Vector3.ZERO, Vector3.ONE, g)
 		fl.visible = false
