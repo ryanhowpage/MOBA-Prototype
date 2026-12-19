@@ -56,6 +56,32 @@ const VOYAGERS := {
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
 }
 
+## Voyagers with their own hand-picked palette instead of the faction's
+## (Ryan's Dec 19 redo list): [paint, trim, accent, roundness, second paint].
+## The paint is used as is (no lean toward the spell hue); the second paint
+## is for the model's own two-tone parts (see ChampionModel.paint2()).
+const OWN := {
+	# Corsa racing livery: bone-white suit, magenta armor, graphite, gold.
+	"parsec": [Color("DCD6CC"), Color("2C2833"), Color("FFD166"), 0.45, Color("B8457E")],
+	# Cryo survivor: frost-teal quilted suit, white pod shell, hazard orange.
+	"rime": [Color("8DB3BC"), Color("3A4652"), Color("F08A3C"), 0.9, Color("E6EEF0")],
+	# Botanist: linen robe under a terracotta work coat, walnut leather, blossom.
+	"bloom": [Color("D8C9A2"), Color("4E3A2A"), Color("F29BBE"), 0.9, Color("B0613F")],
+	# Skimmer pilot: sun-worn khaki canvas suit, rust patches; violet dust.
+	"zerus": [Color("A8916A"), Color("2A2530"), Color("B48CFF"), 0.9, Color("B8643A")],
+	# Comet: dark rock-ice nucleus under a frost crust, cyan coma.
+	"comet": [Color("4A586C"), Color("2B3440"), Color("9FF0FF"), 0.9, Color("DDF2FA")],
+}
+
+## Surface pattern per Voyager (default "plates"); see detail_texture().
+const SURFACE := {
+	"parsec": "carbon", "rime": "quilt", "bloom": "linen", "zerus": "canvas", "comet": "frost",
+}
+## One repeat of each pattern (m).
+const SURFACE_TILE := {
+	"plates": 0.72, "carbon": 0.36, "quilt": 0.42, "linen": 0.3, "canvas": 0.5, "frost": 0.6,
+}
+
 ## Fallback for a Voyager with no faction yet.
 const NEUTRAL := [Color("8A93A8"), Color("3A4152"), Color("E8ECF4"), 0.45]
 
@@ -76,6 +102,8 @@ const GLOW_CAP := 2.0
 
 ## Faction palette row for a Voyager model id.
 static func palette(id: String) -> Array:
+	if OWN.has(id):
+		return OWN[id]
 	var f: String = VOYAGERS.get(id, "")
 	return FACTIONS.get(f, NEUTRAL)
 
@@ -87,6 +115,8 @@ static func faction_of(id: String) -> String:
 ## Body paint for Voyager `id` whose own color is `tint`.
 static func paint(id: String, tint: Color) -> Color:
 	var p: Color = palette(id)[0]
+	if OWN.has(id):
+		return p
 	return p.lerp(Color.from_hsv(tint.h, maxf(p.s, 0.25), p.v), OWN_HUE)
 
 
@@ -102,14 +132,24 @@ static func roundness(id: String) -> float:
 	return palette(id)[3]
 
 
+## The second paint of a Voyager with its own palette (its paint otherwise).
+static func paint2(id: String, tint: Color) -> Color:
+	var p := palette(id)
+	return p[4] if p.size() > 4 else paint(id, tint)
+
+
+static func surface(id: String) -> String:
+	return SURFACE.get(id, "plates")
+
+
 ## Matte painted body material, with the surface detail (panel seams, plate
 ## shades, grime and chipped paint) so bodies are not flat color.
-static func paint_mat(c: Color) -> StandardMaterial3D:
+static func paint_mat(c: Color, kind := "plates") -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.5
 	m.metallic = 0.15
-	add_detail(m)
+	add_detail(m, kind)
 	return m
 
 
@@ -119,16 +159,16 @@ const DETAIL_TILE := 0.72
 ## Average brightness of the detail texture; paint is raised by its inverse
 ## so a detailed body keeps the palette's value.
 const DETAIL_MEAN := 0.9
-static var _detail_tex: ImageTexture
+static var _detail_tex := {}
 
 
 ## Lays the surface detail over a body material: a small grayscale texture
 ## projected on each part from its three axes (no UVs needed), which the
 ## paint color multiplies.
-static func add_detail(m: StandardMaterial3D) -> void:
-	m.albedo_texture = detail_texture()
+static func add_detail(m: StandardMaterial3D, kind := "plates") -> void:
+	m.albedo_texture = detail_texture(kind)
 	m.uv1_triplanar = true
-	m.uv1_scale = Vector3.ONE / DETAIL_TILE
+	m.uv1_scale = Vector3.ONE / float(SURFACE_TILE.get(kind, DETAIL_TILE))
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var c := m.albedo_color
 	m.albedo_color = Color(minf(c.r / DETAIL_MEAN, 1.0), minf(c.g / DETAIL_MEAN, 1.0), minf(c.b / DETAIL_MEAN, 1.0), c.a)
@@ -136,9 +176,33 @@ static func add_detail(m: StandardMaterial3D) -> void:
 
 ## The shared, tileable detail texture (built once): wide plates with
 ## their own shade, thin dark seams, soft grime and light chips along seams.
-static func detail_texture() -> ImageTexture:
-	if _detail_tex != null:
-		return _detail_tex
+static func detail_texture(kind := "plates") -> ImageTexture:
+	if not SURFACE_TILE.has(kind):
+		kind = "plates"
+	if _detail_tex.has(kind):
+		return _detail_tex[kind]
+	var img: Image
+	match kind:
+		"carbon":
+			img = SurfaceArt.carbon()
+		"quilt":
+			img = SurfaceArt.quilt()
+		"linen":
+			img = SurfaceArt.linen()
+		"canvas":
+			img = SurfaceArt.canvas()
+		"frost":
+			img = SurfaceArt.frost()
+		_:
+			img = _plates()
+	img.generate_mipmaps()
+	_detail_tex[kind] = ImageTexture.create_from_image(img)
+	return _detail_tex[kind]
+
+
+## The default surface: wide plates with their own shade, thin dark seams,
+## soft grime and light chips along seams.
+static func _plates() -> Image:
 	const N := 256
 	const P := 128  # One plate's height.
 	var rng := RandomNumberGenerator.new()
@@ -157,8 +221,8 @@ static func detail_texture() -> ImageTexture:
 			var sx := mini(x, N - x)
 			var sy := mini(y % P, P - y % P)
 			var seam := mini(sx, sy)
-			var g := _wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
-				+ _wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
+			var g := wrap_noise(lat, 16, x * 16.0 / N, y * 16.0 / N) * 0.6 \
+				+ wrap_noise(lat, 16, x * 4.0 / N + 3.0, y * 4.0 / N + 5.0) * 0.4
 			var v := DETAIL_MEAN + tone[row] + (g - 0.5) * 0.1
 			if seam < 2:
 				v *= 0.5
@@ -167,13 +231,11 @@ static func detail_texture() -> ImageTexture:
 			elif seam < 9 and g > 0.68:
 				v = 1.0
 			img.set_pixel(x, y, Color(v, v, v))
-	img.generate_mipmaps()
-	_detail_tex = ImageTexture.create_from_image(img)
-	return _detail_tex
+	return img
 
 
 ## Value noise on an n x n lattice that wraps, so the texture tiles.
-static func _wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
+static func wrap_noise(lat: PackedFloat32Array, n: int, x: float, y: float) -> float:
 	var ix := int(floor(x))
 	var iy := int(floor(y))
 	var fx := x - ix
@@ -244,7 +306,7 @@ static func finish(model: Node3D, id: String, team: Color, tint: Color, keep: Ar
 				sm.metallic = 0.15
 		if not sm.emission_enabled and sm.albedo_texture == null and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
 				and sm.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL and sm.albedo_color.v >= BODY_DARK:
-			add_detail(sm)
+			add_detail(sm, surface(id))
 		if sm.emission_enabled and sm.emission_energy_multiplier > GLOW_CAP and not _near(sm.emission, team):
 			sm.emission_energy_multiplier = GLOW_CAP
 

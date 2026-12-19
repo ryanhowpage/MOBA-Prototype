@@ -1,6 +1,13 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-19","title":"New look for Comet; recolors for Parsec, Rime, Bloom and Zerus","notes":[
+			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
+			"Parsec: new colors and surface: a bone-white suit with magenta armor plates, graphite frames, gold trim and gold thruster flames, on a carbon-weave finish.",
+			"Rime: new colors and surface: a frost-teal quilted survival suit under white cryo-pod shell plates, with hazard-orange markings.",
+			"Bloom: new colors and surface: a linen robe under a terracotta work coat with a leather strap, and pink blossoms on the greenhouse plants.",
+			"Zerus: new colors and surface: a sun-worn khaki canvas pressure suit with rust-red patches and black straps, so the violet dust stands out."
+		]},
 		{"date":"2026-12-18","title":"Visual overhaul: new look for Voyagers, maps, effects, HUD and item icons, item passives, plus bug fixes","notes":[
 			"Fountains: the bare glowing circle around each fountain pad is now a dashed team edge with inward ticks, like the other ground markers.",
 			"The attack range ring (toggled with the range key) is now a dashed marker with ticks instead of a plain white circle.",
