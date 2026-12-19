@@ -93,6 +93,16 @@ const OWN := {
 	"klaxon": [Color("43454C"), Color("1C1D21"), Color("FFB347"), 0.2, Color("E0A030")],    # graphite, amber hazard
 	"hawser": [Color("B59B6E"), Color("2A2722"), Color("9FE6E0"), 0.45, Color("2F6B66")],   # rope tan, sea green
 	"sharkbite": [Color("8A949C"), Color("24282C"), Color("FFD166"), 0.45, Color("E4E6E8")], # shark gray, white belly
+	# Kestrel crew (Ryan 12/19): no longer all the same mustard yellow.
+	"rivet": [Color("6D6B64"), Color("2A2826"), Color("F2C230"), 0.2, Color("D9A62A")],    # warm steel, hazard yellow
+	"shear": [Color("6B4B35"), Color("2B2522"), Color("FFB347"), 0.2, Color("B79A6E")],    # leather apron, tan canvas
+	"drydock": [Color("6A6B3E"), Color("24251A"), Color("E9E2D0"), 0.2, Color("D8CFB4")],  # olive drab, cream
+	"regolith": [Color("8A5A3C"), Color("2E2420"), Color("E9E2D0"), 0.25, Color("8F8D86")], # rust ore, rock gray
+	"breach": [Color("3C3C3F"), Color("1A1A1C"), Color("F2C230"), 0.2, Color("E0B030")],   # charcoal, hazard yellow
+	"bulkhead": [Color("8E8C86"), Color("2C2B29"), Color("E9E2D0"), 0.15, Color("E07A2E")], # concrete, safety orange
+	"ballast": [Color("8E7040"), Color("2E2A26"), Color("E9E2D0"), 0.25, Color("3C3A38")],  # bronze, cast iron
+	"salvor": [Color("5E8C82"), Color("1F2A28"), Color("E9E2D0"), 0.3, Color("B8733A")],    # patina, copper
+	"truss": [Color("E4E1D8"), Color("2A2C30"), Color("FFB000"), 0.35, Color("6E7782")],    # site white, steel
 	# Comet: dark rock-ice nucleus under a frost crust, cyan coma.
 	"comet": [Color("4A586C"), Color("2B3440"), Color("9FF0FF"), 0.9, Color("DDF2FA")],
 }
@@ -103,7 +113,9 @@ const SURFACE := {
 	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
 	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
-	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "sharkbite": "scale",
+	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
+	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
+	"sharkbite": "scale",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
