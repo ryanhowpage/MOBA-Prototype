@@ -1,0 +1,110 @@
+{
+  "commit": "ff0f08b7aabbca70b3984c6f294c47f56b9abe18",
+  "built_at": "2026-12-19T16:54:45.661648+00:00",
+  "files": {
+    "app.webmanifest": {
+      "size": 584,
+      "sha256": "9793949a57fb9531d9bac9fbbd8b5f056d1684d7e071b3a72480c7f68c08f282"
+    },
+    "board/index.html": {
+      "size": 56037,
+      "sha256": "e52819adf111a496ed8c85aee521cff9227fc677d49912c856d8df23a82806e8"
+    },
+    "bridge.js": {
+      "size": 1732,
+      "sha256": "55ec5fa3c3bdfe1cb91f384a8c6f448e3d3f6065300cf102a85a0baa1471722f"
+    },
+    "build-creator/index.html": {
+      "size": 4626699,
+      "sha256": "8c5cd717e9cef34cf1b760e520f0affe908d950ca73cc07299af0c9de3dd6c23"
+    },
+    "changelist/changes.json": {
+      "size": 620718,
+      "sha256": "e82f13e616fc8d09a7853a88791b3e7903516973995d3a7d6606a92117ce48aa"
+    },
+    "changelist/index.html": {
+      "size": 13916,
+      "sha256": "dda829ffc2c09ccac0eef7fd2d32500e21cd9462ac0291e23d92b3c32b2384a7"
+    },
+    "codex-channel.js": {
+      "size": 1457,
+      "sha256": "9bd7bce2a6776366c3e39f5b29b7cee4530530c3727166925174af0cd5d02dea"
+    },
+    "icons/icon-180.png": {
+      "size": 22801,
+      "sha256": "bb03561a3ad9471c1d7f2946acceea06abbccf4ee2d2d92bcb77d1aad5f91559"
+    },
+    "icons/icon-192.png": {
+      "size": 25126,
+      "sha256": "d08d7489dd0e9c84499bb94f73ede14ebaf8d2c2e1a59840fd35e908a0a7894f"
+    },
+    "icons/icon-512.png": {
+      "size": 108336,
+      "sha256": "7ea97633276ea461364c54a8f962945d1eae913a0d74dbe5bc512d5596ccf016"
+    },
+    "icons/maskable-512.png": {
+      "size": 68948,
+      "sha256": "817462367a003f26441bdf38ee27e4a571831d46f667c01e806647e2a7629d7f"
+    },
+    "index.html": {
+      "size": 9337,
+      "sha256": "e0202b31acd57c0e7fe89f968e519721b28aad5683c82197c4f80b4a062f870b"
+    },
+    "item-codex/index.html": {
+      "size": 532015,
+      "sha256": "ddf7380a2ca4553446c9749137d5afe6fa2484f5bd754e19842f4e9967ba5e5c"
+    },
+    "item-rework/index.html": {
+      "size": 31193,
+      "sha256": "01d72aeccc7afc0872395c544a8b702f163bc818272814c2893aa2c5a432143e"
+    },
+    "item-rework/items.json": {
+      "size": 580636,
+      "sha256": "77520ea86ccc6ed01ef280324c2c8f29171ca0808cd36590bea07f88ae740ab1"
+    },
+    "ledger/index.html": {
+      "size": 52122,
+      "sha256": "336f0e411a42bcfd1571d51ee91e33ea7a923d87ced25cb8fbcbf9df390bdb3d"
+    },
+    "live/item-codex/index.html": {
+      "size": 525454,
+      "sha256": "d18e2d8f3cceb937c86db90db7c07b8ced9b52fd50138fad84ffaaacfc793452"
+    },
+    "live/voyager-codex/index.html": {
+      "size": 3337825,
+      "sha256": "5a494f3732da63792b4362f1f53de54d961ed4397631cbe62a9256a00e11d128"
+    },
+    "new-item/index.html": {
+      "size": 11311,
+      "sha256": "4fd7e8635d0b8baac03cb305e0878ce2720eb3ef3ce77bba150dfbe7dadd9ac6"
+    },
+    "new-voyager/index.html": {
+      "size": 20677,
+      "sha256": "f6a65ae4e529c04a0c8736aa631894f5a1e35c99e69a5f88e1af46ee22b79f68"
+    },
+    "review/index.html": {
+      "size": 1984456,
+      "sha256": "cc7e54f0f00fb4cf903e9473feb561d25563a15bb2a1050f731d3e1aec5d8a48"
+    },
+    "rework/index.html": {
+      "size": 32780,
+      "sha256": "6be75075006aa48b405243415534a2c5bba528d0fae88041df81ad4b5e5ac6b0"
+    },
+    "rework/voyagers.json": {
+      "size": 596989,
+      "sha256": "69a4cba4fdce3e6cf40ddca726b377ed29678fcee08a5f87796b7ecc7ea0a66a"
+    },
+    "roadmap/index.html": {
+      "size": 29634,
+      "sha256": "02478006822179b0d2c5ea788a180c829e4fd59611729cccb9b507b4816f6bce"
+    },
+    "sw.js": {
+      "size": 6029,
+      "sha256": "ad5be159238054b772c457ef5976be4fc45621638123cd87f0e58c87fabca072"
+    },
+    "voyager-codex/index.html": {
+      "size": 4773660,
+      "sha256": "285878f9bdb1d9ba08d0ee6492e9c00b78fa5faa5e0fb7aea16be50f41584119"
+    }
+  }
+}
