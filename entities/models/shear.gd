@@ -38,6 +38,7 @@ func _build() -> void:
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.6})
+	livery(["shoulders", "shins"])
 	lean = 0.25
 	# Welding mask with a narrow slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, head)
