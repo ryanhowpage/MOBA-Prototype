@@ -47,13 +47,14 @@ func _build() -> void:
 	# A soft collar and a long tabard panel, moon-gray.
 	part(cyl(0.16, 0.2, 0.08, 14), mat_tint, Vector3(0, 0.52, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.2, 0.42, 0.02), mat_tint, Vector3(0, -0.08, 0.125), Vector3.ZERO, Vector3.ONE, torso)
-	# The broken debris ring: chips on a tilted orbit, one gap left open.
+	# The broken debris ring: chips on a tilted orbit, one gap left open. Each
+	# chip's tumble is fixed (not random) so the sculpted mesh can follow it.
 	_ring = pivot(Vector3(0, 1.0, 0))
 	_chip_mat = DarkRelay.glow_mat(TIDE, 1.0)
 	for i in CHIPS:
 		var ang := TAU * float(i) / float(CHIPS + 2)
 		var chip := part(box(0.13, 0.08, 0.1), _chip_mat if i % 3 != 1 else mat_hull,
-			Vector3(cos(ang) * 0.65, 0, sin(ang) * 0.65), Vector3(randf() * 40.0, ang * 57.3, randf() * 40.0), Vector3.ONE * (0.8 + 0.1 * (i % 3)), _ring)
+			Vector3(cos(ang) * 0.65, 0, sin(ang) * 0.65), Vector3(fmod(i * 23.0 + 7.0, 40.0), ang * 57.3, fmod(i * 31.0 + 11.0, 40.0)), Vector3.ONE * (0.8 + 0.1 * (i % 3)), _ring)
 		_chips.append(chip)
 	# Silver bracers.
 	for hand in [hand_l, hand_r]:

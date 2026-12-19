@@ -81,10 +81,25 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 	var ride := 0.0
 	var riders := 0
 	var sb := m.sculpted
+	# Read the tree as the model script left it: kept parts on bent limbs
+	# back where the script put them, then moved again after.
+	var written: Array[Transform3D] = []
+	for k in sb.kept_parts.size():
+		written.append(sb.kept_parts[k].transform)
+		sb.kept_parts[k].transform = sb.kept_base[k]
+	var wants: Array[Transform3D] = []
+	for i in sb.drivers.size():
+		wants.append(BlendedBody.model_xform(m, sb.drivers[i]))
+	var kept_wants: Array[Transform3D] = []
+	for k in sb.kept_parts.size():
+		kept_wants.append(BlendedBody.model_xform(m, sb.kept_parts[k]))
+	for k in sb.kept_parts.size():
+		sb.kept_parts[k].transform = written[k]
+	var split := 0
 	for i in sb.drivers.size():
 		if sb.kinds[i] != "":
 			continue
-		var want := BlendedBody.model_xform(m, sb.drivers[i])
+		var want := wants[i]
 		var got := sb.skeleton.get_bone_global_pose(i)
 		var j := sb.limb_of[i]
 		if j < 0:
@@ -98,8 +113,26 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 		var bent := sb.skeleton.get_bone_global_pose(on) if on >= 0 else limb
 		var expect := bent * limb.affine_inverse() * want
 		ride = maxf(ride, expect.origin.distance_to(got.origin))
+		# Everything under one hand or calf rides the same side of the joint,
+		# so a long weapon's head stays on its shaft.
+		for k in sb.drivers.size():
+			if k != i and sb.limb_of[k] == j and sb.drivers[k].is_ancestor_of(sb.drivers[i]) \
+					and sb.limb_below[k] != sb.limb_below[i]:
+				split += 1
+	# Kept parts (drawn by the model) on a bent limb move with it too.
+	var kept_off := 0.0
+	for k in sb.kept_parts.size():
+		var j := sb.kept_limb[k]
+		var limb := wants[j]
+		var on: int = j if sb.kept_below[k] == 1 else sb.parent_bone[j]
+		var bent := sb.skeleton.get_bone_global_pose(on) if on >= 0 else limb
+		var expect := bent * limb.affine_inverse() * kept_wants[k]
+		var got := BlendedBody.model_xform(m, sb.kept_parts[k])
+		kept_off = maxf(kept_off, expect.origin.distance_to(got.origin))
 	_check(worst < 0.002, "%s: bones follow their nodes in a walk (off by %.4f m)" % [id, worst])
 	_check(ride < 0.002, "%s: what hangs off a bent knee or elbow rides the bend (%d bones, off by %.4f m)" % [id, riders, ride])
+	_check(split == 0, "%s: a held prop's bones all ride the same side of the joint (%d split)" % [id, split])
+	_check(kept_off < 0.002, "%s: kept parts on a bent limb ride the bend (%d parts, off by %.4f m)" % [id, sb.kept_parts.size(), kept_off])
 	# Through a walk and every cast, a plain bone keeps its place against the
 	# nearest plain bone above it (a lantern stays on its staff's tip).
 	var torn := 0.0
