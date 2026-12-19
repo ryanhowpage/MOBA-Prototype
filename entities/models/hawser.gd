@@ -40,7 +40,7 @@ func _build() -> void:
 	var suit := mat_hull
 	humanoid({"hip": 1.0, "hip_w": 0.1, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.64})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
-	livery(["chest", "shins", "bands"])
+	livery(["back", "shins", "bands"])
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.14

@@ -94,7 +94,7 @@ func _build() -> void:
 	_fin_mat = DarkRelay.glow_mat(BLOOD, 2.2)
 	humanoid({"hip": 0.92, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.6})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
-	livery(["chest", "thighs"])
+	livery(["shoulders", "thighs"])
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.22
