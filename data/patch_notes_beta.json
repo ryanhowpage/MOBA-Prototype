@@ -1,7 +1,8 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-19","title":"New look for Comet; recolors for 23 Voyagers; Fusion Lattice and Chrono Spindle buffs","notes":[
+		{"date":"2026-12-19","title":"New look for Comet; new models for Astronaut, Keel and Chorus; recolors for 23 Voyagers; Fusion Lattice and Chrono Spindle buffs","notes":[
+			"Astronaut, Keel, Chorus: brand-new models, built as real sculpted meshes instead of stacked blocks. Astronaut has a padded EVA suit with a bubble helmet and gold visor, accordion knees and elbows, moon boots and a life-support pack with side tanks. Keel is a bearded captain in a long greatcoat with brass buttons and epaulettes whose skirt swings with his legs, and his grav anchor has curved arms and spade flukes. Chorus has a teardrop hover pod, a telescoping mast with wound cables and three real dish antennas. Knees now bend as they walk and crouch, and elbows relax when the arms hang. All animations, abilities and colors work as before.",
 			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
 			"Parsec: new colors and surface: a bone-white suit with magenta armor plates, graphite frames, gold trim and gold thruster flames, on a carbon-weave finish.",
 			"Rime: new colors and surface: a frost-teal quilted survival suit under white cryo-pod shell plates, with hazard-orange markings.",
