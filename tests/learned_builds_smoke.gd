@@ -1,6 +1,13 @@
 extends Node
 ## godot --headless --path . res://tests/learned_builds_smoke.tscn
 
+const PASSIVE_BUILDS := {
+	"kite": ["hairtrigger_carbine", "overclock_rail"],
+	"ion": ["nova_lattice", "zenith_orb"],
+	"sharkbite": ["leech_core"],
+	"hush": ["void_siphon", "blazing_codex"],
+}
+
 var failures := 0
 
 
@@ -17,7 +24,11 @@ func _ready() -> void:
 		var options: Array = catalog[key]
 		var data: Resource = load("res://data/%s.tres" % key)
 		var paths := Shop.recommended_paths(data)
-		check(options.size() >= paths.size() and options.size() <= paths.size() + 4, key)
+		var extra := 1 if PASSIVE_BUILDS.has(key) else 0
+		check(options.size() >= paths.size() and options.size() <= paths.size() + 4 + extra, key)
+		if extra == 1:
+			check(options.any(func(c): return not c.recommended and PASSIVE_BUILDS[key].all(
+				func(id): return c.items.has(id))), key + " passive build")
 		for c in options:
 			check(Shop._valid_build(c.items), "Illegal path: %s %s" % [key, c.id])
 		for i in paths.size():

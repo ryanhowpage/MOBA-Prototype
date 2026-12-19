@@ -32,7 +32,7 @@ const RELICS_DIR := "res://data/relics/"
 const STAT_FILTERS := [
 	["Any Stat", ""], ["Kinetic", "attack_damage"],
 	["Attack Speed", "attack_speed_pct"], ["Kinetic Pen %", "armor_pen"], ["Kinetic Pen", "flat_armor_pen"],
-	["Lifesteal", "lifesteal"], ["Energy", "ability_power"],
+	["Lifesteal", "lifesteal"], ["Energy", "ability_power"], ["NRG %", "ability_power_pct"],
 	["Energy Pen %", "energy_pen"], ["Energy Pen", "flat_energy_pen"], ["Ability Haste", "ability_haste"],
 	["Health", "max_hp"], ["Kinetic Resist", "armor"], ["Energy Resist", "energy_resist"],
 	["Mana", "max_mana"], ["Health Regen", "hp_regen"],

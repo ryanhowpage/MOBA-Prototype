@@ -14,13 +14,16 @@ extends RefCounted
 ## and emits Champion.inventory_changed.
 
 const ITEM_SLOTS := 6
+var passives_a := ItemPassivesA.new()
 ## Slot index that means "the ward slot" in Shop.sell() and get_slot().
 const WARD_SLOT := 6
 const MAX_UNDO := 20
 const ENERGY_SHRED_KEY := "item_energy_shred"
 const STACKING_RESIST_KEY := "item_stacking_resist"
 
+var passives_c := ItemPassivesC.new()
 var champ = null
+var passives_b := ItemPassivesB.new()
 ## ITEM_SLOTS entries, each an ItemData or null.
 var slots: Array = []
 var ward: ItemData = null
@@ -44,6 +47,7 @@ var pool_paid: Array = []
 var restores: Array = []
 
 var _quest_hit_cooldown := 0.0
+var passives_d := ItemPassivesD.new()
 var _last_stand_cooldown := 0.0
 ## Seconds until "energy_burst" (Zerus Blade) and "frost_slow" (Sword of Snow)
 ## can fire again.
@@ -345,6 +349,7 @@ func clear_slot(slot: int) -> void:
 
 
 func notify_changed() -> void:
+	passives_a.inventory_changed(self)
 	champ.recalculate_stats()
 	champ.inventory_changed.emit(champ)
 
@@ -436,6 +441,7 @@ func tick(delta: float) -> void:
 	_tick_ward_charges(delta)
 	_out_of_combat += delta
 	_update_roaming()
+	passives_c.tick_burns(champ, delta)
 	_tick_new_passives(delta)
 	# Undo only lasts for the current fountain visit or death (respawning
 	# in the fountain keeps it until you walk out).
@@ -563,6 +569,8 @@ func _tick_ward_charges(delta: float) -> void:
 func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> void:
 	if amount > 0.0:
 		_enter_combat()
+		passives_b.on_hit(self, target, amount, kind)
+		passives_c.ability_hit(self, target)
 	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
 		return
 	for it in items():
@@ -664,6 +672,7 @@ func on_damaged(source = null, taken := 0.0) -> void:
 		if source.is_champion or source.is_pet:
 			_start_shroud_heal()
 	_check_grounding()
+	passives_d.on_damaged(self, taken)
 	if _last_stand_cooldown > 0.0:
 		return
 	var it := find_effect("last_stand")
@@ -757,9 +766,11 @@ func typed_shield(kind: int) -> float:
 
 ## The champion died: item shields and damage cuts from this life end.
 func on_death() -> void:
+	passives_d.wind_until = 0.0
 	_stop_shroud_heal()
 	_grounding_shield = 0.0
 	_dash_guard_until.clear()
+	passives_b.guard_until = 0.0
 
 
 ## Any unit died. Enemy minions dying near the champion without its last hit
@@ -1069,7 +1080,11 @@ func _apply_burns(target) -> void:
 ## A basic attack of this champion landed on `target` for `amount`
 ## (Champion._on_attack_landed). `crit` is true for a critical hit.
 func on_attack_landed(target, amount: float, crit: bool) -> void:
-	if target == null or not is_instance_valid(target) or target.team == champ.team or target.is_ward:
+	ItemPassivesA.split_plating(self, target, amount, crit)
+	if target == null or not is_instance_valid(target) or target.team == champ.team:
+		return
+	passives_c.attack(self, target, amount, crit)
+	if target.is_ward:
 		return
 	var is_unit: bool = not target.is_champion and not target.is_structure
 	for it in items():
@@ -1195,6 +1210,7 @@ func _double_tap(it: ItemData, target, key := "") -> void:
 
 ## The champion cast an ability (Champion._fire).
 func on_cast(_a: AbilityData) -> void:
+	passives_d.on_cast(self, _a)
 	var it := find_effect("primer")
 	if it != null:
 		_primed_until = _now() + it.param("window", 6.0)
@@ -1267,7 +1283,7 @@ func outgoing_mult(target) -> float:
 			"burn":
 				if target.get("item_burn_source") == champ and target.item_burn_time > 0.0:
 					mult += it.param("amp_pct", 0.0)
-	return mult
+	return mult * passives_b.damage_mult(self)
 
 
 ## Lifesteal multiplier on a crit (Crimson Scope).
@@ -1445,7 +1461,7 @@ func _tick_dash_guards() -> void:
 ## Damage of type `kind` (Unit.DMG_*) this champion takes is multiplied by
 ## this, before resists. "dash_guard" cuts its damage type while it holds.
 func incoming_mult(kind: int) -> float:
-	var mult := 1.0
+	var mult := passives_b.guard_mult(self)
 	if _dash_guard_until.is_empty():
 		return mult
 	var now := Game.match_time

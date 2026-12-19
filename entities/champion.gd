@@ -2003,7 +2003,7 @@ func _end_burst(key: String, a: AbilityData) -> void:
 	_burst_until.erase(key)
 	_burst_gap_until.erase(key)
 	charges[key] = 0
-	cooldowns[key] = cooldown_after_haste(a)
+	cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 func _spend_burst(key: String, a: AbilityData) -> void:
@@ -2028,7 +2028,7 @@ func cooldown_after_haste(a: AbilityData) -> float:
 func _spend_charge(key: String, a: AbilityData) -> void:
 	charges[key] = charges.get(key, 1) - 1
 	if cooldowns[key] <= 0.0:
-		cooldowns[key] = cooldown_after_haste(a)
+		cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 ## Charges ready for `key` (abilities with one charge: 1 when off cooldown).
@@ -2059,7 +2059,7 @@ func _tick_charges() -> void:
 		elif cooldowns[k] <= 0.0:
 			charges[k] += 1
 			if charges[k] < a.charges:
-				cooldowns[k] = cooldown_after_haste(a)
+				cooldowns[k] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 
 
 ## refund_on_hit: the first champion hit of a cast gives back that share
@@ -2230,7 +2230,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	elif a.charges > 1:
 		_spend_charge(key, a)
 	else:
-		cooldowns[key] = cooldown_after_haste(a)
+		cooldowns[key] = cooldown_after_haste(a) * ItemPassivesD.start_mult(self, a)
 	if a.takedown_reset_window > 0.0:
 		_takedown_reset_until[key] = Game.match_time + a.takedown_reset_window
 	_refund_open[key] = a.refund_on_hit > 0.0
@@ -2243,7 +2243,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	var fed := _spend_feed(a)
 	var was_source = Unit.pending_source
 	Unit.pending_source = a
-	for c in stance_casts(fed):
+	for c in ItemPassivesB.track_cast(inventory, stance_casts(fed), key):
 		AbilityRunner.execute(self, c, target_point)
 	if data != null and data.passive != null and data.passive.effect == "supply_cycle":
 		AbilityRunner.manifest_drop(self, data.passive.bonus_crate_radius)
@@ -3648,7 +3648,7 @@ func recalculate_stats() -> void:
 		max_mana = 100.0
 		mana_regen = 0.0
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
-	ability_power *= 1.0 + float(pct.get("ability_power", 0.0))
+	ability_power = ItemPassivesA.power(self, ability_power, b, pct)
 	armor *= 1.0 + float(pct.get("armor", 0.0))
 	energy_resist *= 1.0 + float(pct.get("energy_resist", 0.0))
 	move_speed *= 1.0 + float(pct.get("move_speed", 0.0)) + float(b.get("move_speed_pct", 0.0))
@@ -3748,7 +3748,7 @@ func _item_bonuses() -> Dictionary:
 ## Restores health, reduced while wounded. Fountain healing bypasses this.
 ## `source`, a champion, gets credit in its post-game healing for what the
 ## health actually went up by (leave it null for regeneration).
-func heal(amount: float, source = null) -> void:
+func heal(amount: float, source = null, from_lifesteal := false) -> void:
 	if not alive or amount <= 0.0:
 		return
 	amount = LoreBondsA.crew_support(source, self, amount)
@@ -3766,6 +3766,7 @@ func heal(amount: float, source = null) -> void:
 	var excess := hp + amount - max_hp
 	hp = minf(max_hp, hp + amount)
 	MatchStats.record_heal(source, self, hp - before)
+	if from_lifesteal and excess > 0.0: ItemPassivesD.on_excess(self, excess)
 	if excess > 0.0 and source != null and is_instance_valid(source) and source != self \
 			and source.team == team and source.get("inventory") != null:
 		source.inventory.on_overheal(self, excess)
@@ -3944,7 +3945,7 @@ func _on_attack_landed(target, amount: float) -> void:
 	if steal > 0.0:
 		if crit and inventory != null:
 			steal *= inventory.crit_lifesteal_mult()
-		heal(amount * steal, self)
+		heal(amount * steal * ItemPassivesD.drink_mult(self, target), self, true)
 	if inventory != null:
 		inventory.on_attack_landed(target, amount, crit)
 	if not _charged_landing.is_empty():
@@ -4026,6 +4027,7 @@ func _on_damage_dealt(target, amount: float, kind: int = DMG_KINETIC) -> void:
 		if RocheKit.owns(self):
 			roche_combat_at = Game.match_time
 		_spell_drain(target, amount)
+		if inventory != null and inventory.passives_b.splashing: return
 		_censer_heal(target)
 	if inventory != null:
 		inventory.on_damage_dealt(target, amount, kind)
@@ -4043,7 +4045,7 @@ func _spell_drain(target, amount: float) -> void:
 	elif src is String and src == "dot":
 		share = SPELL_DRAIN_AREA_SHARE
 	if share > 0.0:
-		heal(amount * spell_drain * share, self)
+		ItemPassivesD.drain(self, target, amount * spell_drain * share * ItemPassivesB.drain_mult(inventory, target))
 
 
 ## Starlight Censer: hitting an enemy an ally of ours marked heals us once.
@@ -4254,6 +4256,7 @@ func outgoing_damage_mult(target) -> float:
 ## who damaged them within ShopRules.kill_credit_window seconds, so the kill
 ## feed, kill gold, streaks and assists all treat it as their kill.
 func die(killer) -> void:
+	if inventory != null: inventory.passives_c.reset_on_death(self)
 	if geyser != null:
 		geyser.landing = null
 		geyser.mantle_left = 0.0

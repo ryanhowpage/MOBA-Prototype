@@ -168,7 +168,7 @@ func end_snag(c) -> void:
 	snag_in_flight = false
 	used_mode = ""
 	c._recast_until.erase("W")
-	c.cooldowns.W = c.cooldown_after_haste(c.abilities.W)
+	c.cooldowns.W = c.cooldown_after_haste(c.abilities.W) * ItemPassivesD.start_mult(c, c.abilities.W)
 
 
 func snag_recast(c, mode := "") -> bool:

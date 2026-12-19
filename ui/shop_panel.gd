@@ -48,7 +48,7 @@ const RAIL_WIDTH := 108
 ## an item that gives any of its fields; "active" matches items with an
 ## active. "all" shows every item.
 const STAT_TABS := [
-	["All Stats", "all", []], ["KIN", "kin", ["attack_damage"]], ["NRG", "nrg", ["ability_power"]],
+	["All Stats", "all", []], ["KIN", "kin", ["attack_damage"]], ["NRG", "nrg", ["ability_power", "ability_power_pct"]],
 	["Attack Speed", "attack_speed", ["attack_speed_pct"]],
 	["Crit", "crit", ["crit_chance", "crit_damage", "spell_crit_chance", "spell_crit_damage"]],
 	["Kinetic Pen", "kinetic_pen", ["armor_pen", "flat_armor_pen"]],
@@ -77,7 +77,7 @@ const REC_ICON := 40
 ## a chip of their own named from the field, and chips no item uses are
 ## hidden, so this list never has to keep up with item changes.
 const STAT_CHIPS := [
-	["KIN", ["attack_damage"]], ["NRG", ["ability_power"]],
+	["KIN", ["attack_damage"]], ["NRG", ["ability_power", "ability_power_pct"]],
 	["Attack Speed", ["attack_speed_pct"]], ["Crit", ["crit_chance", "crit_damage"]],
 	["Spell Crit", ["spell_crit_chance", "spell_crit_damage"]],
 	["Kinetic Pen", ["armor_pen", "flat_armor_pen"]], ["Energy Pen", ["energy_pen", "flat_energy_pen"]],
@@ -1169,6 +1169,8 @@ func preview_lines(it: ItemData) -> Array:
 				if champ.get("zerus") != null and champ.get("zerus_form") == "condensed":
 					gain *= 1.0 + champ.data.form_attack_speed_pct
 				after = minf(Champion.MAX_ATTACK_SPEED, before + gain)
+			"ability_power":
+				after = ItemPassivesA.preview_power(champ, it, before, change, pct)
 			"max_hp":
 				var add_hp: float = change.get("max_hp", 0.0)
 				var add_pct: float = change.get("max_hp_pct", 0.0)

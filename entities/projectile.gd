@@ -235,7 +235,7 @@ func _process(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
-		var dealt: float = target.take_damage(damage, src, damage_type)
+		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
 		if src != null and not follow_up:
 			if empower_ability != null and "_empower_landing" in src:
