@@ -18,6 +18,7 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.62, "torso_h": 0.58, "torso_d": 0.36, "head_r": 0.14, "arm_w": 0.16, "arm_len": 0.56})
+	livery(["shoulders", "shins"])
 	stride = 0.45
 	head.position += Vector3(0, -0.03, 0.04)
 	# Big forearms.
