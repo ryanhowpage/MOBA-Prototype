@@ -133,6 +133,41 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 	_check(ride < 0.002, "%s: what hangs off a bent knee or elbow rides the bend (%d bones, off by %.4f m)" % [id, riders, ride])
 	_check(split == 0, "%s: a held prop's bones all ride the same side of the joint (%d split)" % [id, split])
 	_check(kept_off < 0.002, "%s: kept parts on a bent limb ride the bend (%d parts, off by %.4f m)" % [id, sb.kept_parts.size(), kept_off])
+	# Through a walk and every cast, a plain bone keeps its place against the
+	# nearest plain bone above it (a lantern stays on its staff's tip).
+	var torn := 0.0
+	var plays: Array = [["", 3.8]]
+	for kind in ["q", "w", "e", "r"]:
+		plays.append([kind, 0.0])
+	for play in plays:
+		if play[0] != "":
+			m.on_cast(play[0])
+		for t in 30:
+			m.update_state(1.0 / 60.0, play[1], 3.8, false, false)
+			torn = maxf(torn, _chain_gap(m, sb))
+	_check(torn < 0.002, "%s: props on props stay together on a bent limb (off by %.4f m)" % [id, torn])
+
+
+## Worst gap between where a plain bone sits against the nearest plain bone
+## above it on the same bent limb, and where its node sits against that node.
+static func _chain_gap(m: ChampionModel, sb: SculptedBody) -> float:
+	var worst := 0.0
+	for i in sb.drivers.size():
+		if sb.kinds[i] != "" or sb.limb_of[i] < 0:
+			continue
+		var p := -1
+		var a := sb.drivers[i].get_parent()
+		while a != null and a != m and p < 0:
+			for k in sb.drivers.size():
+				if sb.kinds[k] == "" and sb.drivers[k] == a and sb.limb_of[k] == sb.limb_of[i]:
+					p = k
+			a = a.get_parent()
+		if p < 0:
+			continue
+		var want := BlendedBody.model_xform(m, sb.drivers[p]).affine_inverse() * BlendedBody.model_xform(m, sb.drivers[i])
+		var got := sb.skeleton.get_bone_global_pose(p).affine_inverse() * sb.skeleton.get_bone_global_pose(i)
+		worst = maxf(worst, want.origin.distance_to(got.origin))
+	return worst
 
 
 ## Walking bends the knees; sinking the hips folds them so the ankle stays
