@@ -78,14 +78,28 @@ func _follow_check(id: String, m: ChampionModel) -> void:
 	for t in 40:
 		m.update_state(1.0 / 60.0, 3.8, 3.8, false, false)
 	var worst := 0.0
+	var ride := 0.0
+	var riders := 0
 	var sb := m.sculpted
 	for i in sb.drivers.size():
 		if sb.kinds[i] != "":
 			continue
 		var want := BlendedBody.model_xform(m, sb.drivers[i])
 		var got := sb.skeleton.get_bone_global_pose(i)
-		worst = maxf(worst, want.origin.distance_to(got.origin))
+		var j := sb.limb_of[i]
+		if j < 0:
+			worst = maxf(worst, want.origin.distance_to(got.origin))
+			continue
+		# A bone hanging off a bent limb keeps its place on that limb: what
+		# it holds stays in the sculpted hand or on the sculpted calf.
+		riders += 1
+		var limb := BlendedBody.model_xform(m, sb.drivers[j])
+		var on: int = j if sb.limb_below[i] == 1 else sb.parent_bone[j]
+		var bent := sb.skeleton.get_bone_global_pose(on) if on >= 0 else limb
+		var expect := bent * limb.affine_inverse() * want
+		ride = maxf(ride, expect.origin.distance_to(got.origin))
 	_check(worst < 0.002, "%s: bones follow their nodes in a walk (off by %.4f m)" % [id, worst])
+	_check(ride < 0.002, "%s: what hangs off a bent knee or elbow rides the bend (%d bones, off by %.4f m)" % [id, riders, ride])
 
 
 ## Walking bends the knees; sinking the hips folds them so the ankle stays
