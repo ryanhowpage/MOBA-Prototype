@@ -32,8 +32,16 @@ func _build() -> void:
 	part(box(0.35, 0.04, 0.23), mat_team, Vector3(0, 0.26, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Long blade along the right forearm, reaching past the hand.
 	_blade = pivot(Vector3(-0.06, 0.1, 0), hand_r)
-	part(box(0.02, 0.85, 0.08), mat_tint, Vector3(0, 0.05, 0.02), Vector3.ZERO, Vector3.ONE, _blade)
-	part(prism(0.08, 0.14, 0.02), mat_tint, Vector3(0, -0.44, 0.02), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	part(box(0.024, 0.85, 0.15), mat_tint, Vector3(0, 0.05, 0.055), Vector3.ZERO, Vector3.ONE, _blade)
+	part(prism(0.15, 0.24, 0.024), mat_tint, Vector3(0, -0.49, 0.055), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	# Spine along the back, a glowing cutting edge, and two clamps on the forearm.
+	part(box(0.032, 0.8, 0.022), mat_trim, Vector3(0, 0.08, -0.03), Vector3.ZERO, Vector3.ONE, _blade)
+	part(box(0.012, 0.78, 0.016), mat_core, Vector3(0, 0.04, 0.135), Vector3.ZERO, Vector3.ONE, _blade)
+	part(prism(0.07, 0.16, 0.014), mat_core, Vector3(0, -0.47, 0.1), Vector3(0, 90, 180), Vector3.ONE, _blade)
+	for y in [0.1, -0.15]:
+		part(prism(0.04, 0.12, 0.08), mat_tint, Vector3(0, y, -0.06), Vector3(-90, 0, 0), Vector3.ONE, _blade)
+	for y in [0.34, 0.16]:
+		part(box(0.08, 0.045, 0.13), mat_trim, Vector3(0.03, y, 0.0), Vector3.ZERO, Vector3.ONE, _blade)
 	# Trailing wisps.
 	_wisp_mat = glass_mat(tint, 0.55)
 	for i in 5:

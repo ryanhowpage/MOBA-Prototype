@@ -49,8 +49,14 @@ func _build() -> void:
 	# Saw housing on the forearm and the long plasma blade.
 	part(box(0.16, 0.3, 0.16), mat_trim, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
-	part(box(0.03, 0.95, 0.1), mat_hull, Vector3(-0.07, -0.2, 0.0), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(box(0.03, 0.95, 0.2), mat_hull, Vector3(-0.07, -0.2, -0.04), Vector3.ZERO, Vector3.ONE, hand_r)
 	_edge = part(box(0.035, 0.95, 0.025), _blade_mat, Vector3(-0.07, -0.2, 0.06), Vector3.ZERO, Vector3.ONE, hand_r)
+	# A clipped point, saw teeth along the back edge and a cooling collar at the housing.
+	part(prism(0.2, 0.24, 0.03), mat_hull, Vector3(-0.07, -0.79, -0.04), Vector3(0, 90, 180), Vector3.ONE, hand_r)
+	part(prism(0.04, 0.16, 0.035), _blade_mat, Vector3(-0.07, -0.75, 0.04), Vector3(0, 90, 180), Vector3.ONE, hand_r)
+	for i in 6:
+		part(prism(0.04, 0.09, 0.07), mat_trim, Vector3(-0.07, -0.55 + i * 0.12, -0.17), Vector3(-90, 0, 0), Vector3.ONE, hand_r)
+	part(cyl(0.15, 0.15, 0.04, 16), mat_trim, Vector3(-0.07, 0.22, -0.04), Vector3(0, 0, 90), Vector3.ONE, hand_r)
 	var spark_mat := DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	for i in 5:
 		_sparks.append(part(box(0.03, 0.03, 0.03), spark_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
