@@ -50,6 +50,9 @@ Then redraw the Voyager's portraits (tools/champion_portraits).
 - Roles (materials): `hull`, `trim`, `tint`, `core`, `team`, `paint2`,
   `accent`, `var:<name>` (a material the model script animates, such as
   `var:_visor_mat`), `rgb:RRGGBB`; add `+ink` for the outline and `+metal`.
+  A model's own paint material that the script never changes can take the
+  baked shading too: `var:_mat_suit+ao` (a `var:` role is shared as is
+  otherwise, so animated materials keep working).
   Team color only goes on `team` pieces (Lit Hull rule).
 - `b.keep_part(name)` leaves an effect part of the model drawing (Chorus's
   sound rings).

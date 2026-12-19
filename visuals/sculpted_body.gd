@@ -188,8 +188,9 @@ static func material(m: ChampionModel, role: String) -> Material:
 	var sm: StandardMaterial3D = mat
 	# Glowing and animated materials are shared as they are (their energy is
 	# driven by the model). Painted ones get a copy that shades by the baked
-	# ambient occlusion in the vertex colors.
-	if not sm.emission_enabled and not base.begins_with("var:"):
+	# ambient occlusion in the vertex colors; so does a model's own unlit paint
+	# material given as `var:<name>+ao` (one the script never changes).
+	if not sm.emission_enabled and (not base.begins_with("var:") or "ao" in bits):
 		if shared:
 			sm = sm.duplicate()
 			if sm.next_pass != null:
