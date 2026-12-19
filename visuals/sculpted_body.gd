@@ -33,6 +33,11 @@ static var enabled := true
 
 ## Knee bend (radians) with a foot at the top of its step.
 const KNEE_STEP := 0.85
+## How far (m) the ankle may sink below its rest height before a crouch bends
+## the knee (covers the idle breathing bob), and how much more it gives as the
+## crouch eases in.
+const SINK_FREE := 0.014
+const SINK_GIVE := 0.01
 ## Elbow bend (radians) with the arm hanging, and the extra on a forward swing.
 const ELBOW_REST := 0.22
 const ELBOW_SWING := 0.3
@@ -169,7 +174,10 @@ static func material(m: ChampionModel, role: String) -> Material:
 			idx = int(name.get_slice("[", 1).trim_suffix("]"))
 			name = name.get_slice("[", 0)
 		var v = m.get(name)
-		mat = v[idx] if idx >= 0 and v is Array and idx < v.size() else v
+		if idx < 0:
+			mat = v as Material
+		elif v is Array and idx < v.size():
+			mat = v[idx] as Material
 		shared = true
 	elif base.begins_with("rgb:"):
 		mat = ArtDirection.trim_mat(Color(base.substr(4)))
@@ -185,7 +193,7 @@ static func material(m: ChampionModel, role: String) -> Material:
 		if shared:
 			sm = sm.duplicate()
 			if sm.next_pass != null:
-				sm.next_pass = sm.next_pass
+				sm.next_pass = sm.next_pass.duplicate()
 		sm.vertex_color_use_as_albedo = true
 		sm.vertex_color_is_srgb = true
 		if "metal" in bits:
@@ -237,7 +245,9 @@ func _bend_local(i: int, angle: float) -> Transform3D:
 ## [thigh tip, knee bend] for shin bone `i` on a leg posed at `leg`: the knee
 ## bends as the foot lifts in its step, and if the hips sink so low that the
 ## foot would go through the floor, the thigh tips forward and the knee folds
-## twice as far until the ankle clears it again (a two-joint crouch).
+## twice as far until the ankle clears it again (a two-joint crouch). The
+## ankle may sink a little first (SINK_FREE, enough for the idle bob), then
+## gives way smoothly (SINK_GIVE), so the bend starts from zero with no pop.
 func _knee(i: int, leg: Transform3D) -> Array:
 	var n := drivers[i]
 	var lift := 0.0
@@ -247,17 +257,19 @@ func _knee(i: int, leg: Transform3D) -> Array:
 	var tip := 0.0
 	if not model.dying:
 		var floor_y := foot_rest_y[i]
-		if (leg * _bend_local(i, knee) * foot_at[i]).y < floor_y - 0.005:
+		var sink := floor_y - (leg * _bend_local(i, knee) * foot_at[i]).y
+		if sink > SINK_FREE:
+			var target := floor_y - SINK_FREE - SINK_GIVE * tanh((sink - SINK_FREE) / SINK_GIVE)
 			var lo := 0.0
 			var hi := 1.2
-			for it in 10:
+			for it in 14:
 				var mid := (lo + hi) * 0.5
 				var t := leg * Transform3D(Basis(Vector3.RIGHT, -mid), Vector3.ZERO) * _bend_local(i, knee + 2.0 * mid)
-				if (t * foot_at[i]).y < floor_y:
+				if (t * foot_at[i]).y < target:
 					lo = mid
 				else:
 					hi = mid
-			tip = hi
+			tip = (lo + hi) * 0.5
 	return [Transform3D(Basis(Vector3.RIGHT, -tip), Vector3.ZERO), knee + 2.0 * tip]
 
 

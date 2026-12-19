@@ -38,6 +38,20 @@ func _ready() -> void:
 		for s in mesh.get_surface_count():
 			all_mats = all_mats and sb.body.get_surface_override_material(s) != null
 		_check(all_mats, "%s: all %d surfaces have a material" % [id, roles.size()])
+		var shared_ink := 0
+		var solid_ghost_ink := 0
+		var hull_ink: Material = m.mat_hull.next_pass if m.mat_hull != null else null
+		for s in mesh.get_surface_count():
+			var sm := sb.body.get_surface_override_material(s) as BaseMaterial3D
+			if sm == null or sm.next_pass == null:
+				continue
+			if sm != m.mat_hull and sm.next_pass == hull_ink:
+				shared_ink += 1
+			var ghost := Decoy._ghostly(sm)
+			if (ghost.next_pass as BaseMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				solid_ghost_ink += 1
+		_check(shared_ink == 0, "%s: painted surfaces own their ink outline (%d shared)" % [id, shared_ink])
+		_check(solid_ghost_ink == 0, "%s: a see-through decoy's ink outline fades too (%d solid)" % [id, solid_ghost_ink])
 		var keep: PackedStringArray = mesh.get_meta("keep")
 		var drawn_wrong := 0
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
@@ -50,6 +64,7 @@ func _ready() -> void:
 		_follow_check(id, m)
 		if m.hips != null:
 			_knee_check(id, m)
+			_smooth_check(id, m)
 		var worst := _worst_stretch(m, data)
 		_check(worst < 0.12, "%s: no edge tears through every pose (worst growth %.3f m)" % [id, worst])
 		m.free()
@@ -92,8 +107,64 @@ func _knee_check(id: String, m: ChampionModel) -> void:
 	m.hips.position.y -= 0.3
 	sb.sync()
 	var ankle := sb.skeleton.get_bone_global_pose(shin) * (sb.skin_inverse(shin) * sb.foot_rest(shin))
-	_check(ankle.y >= sb.foot_rest_y[shin] - 0.01, "%s: a deep crouch keeps the ankle above the floor (%.3f)" % [id, ankle.y])
+	_check(ankle.y >= sb.foot_rest_y[shin] - SculptedBody.SINK_FREE - SculptedBody.SINK_GIVE - 0.002, "%s: a deep crouch keeps the ankle above the floor (%.3f)" % [id, ankle.y])
 	m.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
+
+
+## Knees never pop: at 60 frames a second through idle breathing, a walk
+## and casts, the crouch part of the knee bend (all but the step lift, which
+## follows the foot node smoothly) never turns more than 0.06 rad in one
+## frame, and standing still leaves the knees straight.
+func _smooth_check(id: String, m: ChampionModel) -> void:
+	var sb := m.sculpted
+	var shins: Array[int] = []
+	for i in sb.kinds.size():
+		if sb.kinds[i] == "shin":
+			shins.append(i)
+	if shins.is_empty():
+		return
+	var last: Array[float] = []
+	last.resize(sb.drivers.size())
+	var worst := 0.0
+	var idle_most := 0.0
+	# 4 s idle, 4 s walk, then each cast while standing.
+	var plan: Array = []
+	for t in 240:
+		plan.append(["idle", ""])
+	for t in 240:
+		plan.append(["walk", ""])
+	for kind in ["q", "w", "e", "r"]:
+		for t in 60:
+			plan.append(["idle", kind if t == 0 else ""])
+	for f in plan.size():
+		var step: Array = plan[f]
+		if step[1] != "":
+			m.on_cast(step[1])
+		var speed := 3.8 if step[0] == "walk" else 0.0
+		m.update_state(1.0 / 60.0, speed, 3.8, false, false)
+		for i in shins:
+			var bend := _knee_angle(sb, i) - _step_bend(m, sb, i)
+			if f > 0 and not (f == 240 or f == 480):
+				worst = maxf(worst, absf(bend - last[i]))
+			if f >= 60 and f < 240:
+				idle_most = maxf(idle_most, bend)
+			last[i] = bend
+	_check(worst < 0.06, "%s: knees never pop in one frame (worst %.3f rad)" % [id, worst])
+	_check(idle_most < 0.05, "%s: idle breathing keeps the knees straight (%.3f rad)" % [id, idle_most])
+
+
+## The knee bend that the foot's step lift alone gives shin bone `i`.
+static func _step_bend(m: ChampionModel, sb: SculptedBody, i: int) -> float:
+	if m.foot_lift <= 0.001:
+		return 0.0
+	return SculptedBody.KNEE_STEP * clampf(sb.drivers[i].position.y / maxf(m.foot_lift, 0.05), 0.0, 1.0)
+
+
+## How far shin bone `i` is turned from the leg node it follows (radians).
+static func _knee_angle(sb: SculptedBody, i: int) -> float:
+	var leg := BlendedBody.model_xform(sb.model, sb.drivers[i])
+	var got := sb.skeleton.get_bone_global_pose(i)
+	return leg.basis.get_rotation_quaternion().angle_to(got.basis.get_rotation_quaternion())
 
 
 ## Plays the pose script and returns the worst growth (m) of any triangle

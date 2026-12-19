@@ -289,6 +289,8 @@ static func _ghostly(mat: BaseMaterial3D) -> BaseMaterial3D:
 	var m: BaseMaterial3D = mat.duplicate()
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color.a = 0.45
+	if m.next_pass is BaseMaterial3D:
+		m.next_pass = _ghostly(m.next_pass)
 	return m
 
 
