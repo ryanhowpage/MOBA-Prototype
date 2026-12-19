@@ -15,7 +15,8 @@ const ARM_R_AT := Vector3(-0.25, 0.58, -0.04)
 const ARM_L_AT := Vector3(0.28, 0.56, -0.04)
 const ARM_R_LEN := 0.46
 const ARM_L_LEN := 0.62
-## Where each hand holds the gun, in the gun's space.
+## Where each hand holds the gun at rest, in the gun's space; when a pose
+## brings the gun closer, the hand slides forward along it (grip_on).
 const GRIP_R := Vector3(0, -0.13, -0.08)
 const GRIP_L := Vector3(0, -0.07, 0.14)
 var _flame_l: MeshInstance3D
@@ -102,8 +103,8 @@ func _build() -> void:
 
 ## Aims both arms at their grips on the railgun, wherever the pose put it.
 func _hold_gun() -> void:
-	reach_for(_arm_r, _gun.transform * GRIP_R)
-	reach_for(_arm_l, _gun.transform * GRIP_L)
+	reach_for(_arm_r, grip_on(_gun, ARM_R_AT, ARM_R_LEN, GRIP_R.y, GRIP_R.z, 0.5))
+	reach_for(_arm_l, grip_on(_gun, ARM_L_AT, ARM_L_LEN, GRIP_L.y, GRIP_L.z, 0.95))
 
 
 func _pose(_delta: float) -> void:
@@ -214,7 +215,7 @@ func _pose(_delta: float) -> void:
 			_gun.position.y += 0.36 * go * env
 			_gun.position.x -= 0.06 * go * env
 			_gun.rotation.y -= 0.05 * go * env
-			_gun.position.z -= 0.22 * kick
+			_gun.position.z -= 0.12 * kick
 			_gun.rotation.x -= 0.28 * kick
 			_packs[0].rotation.z -= 0.7 * go * env
 			_packs[1].rotation.z += 0.7 * go * env
