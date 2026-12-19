@@ -95,7 +95,7 @@ def build(b: vm.Build):
 
     # --- the saw arm (in the right arm's space; the hand node sits at -0.6).
     hy = k.hand_y(b, "arm_r", "hand_r")
-    fore_r = b.bone("arm_r", "fore")
+    fore_r = b.bone("arm_r")
     housing = [(hy + 0.3, 0.06, 0.06, 2.6), (hy + 0.24, 0.085, 0.085, 3.0), (hy + 0.0, 0.09, 0.09, 3.2),
                (hy - 0.04, 0.078, 0.078, 3.0)]
     b.add(vm.loft(housing, 20, cap0=None, cap1=0.2), DARK + "+ink", fore_r, at="arm_r")
