@@ -68,6 +68,10 @@ static func signature(m: Node3D, followed: PackedStringArray) -> String:
 	for n in m.find_children("*", "Node3D", true, false):
 		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.name.begins_with("Blended"):
 			continue
+		# Particle emitters come and go with the effects setting (none on a
+		# headless run), and are not part of the body.
+		if n is CPUParticles3D or n is GPUParticles3D:
+			continue
 		var path := BlendedBody.index_path(m, n)
 		var line := "%s %s" % [path, n.get_class()]
 		if n is MeshInstance3D and n.mesh != null:
