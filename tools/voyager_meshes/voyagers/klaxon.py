@@ -50,8 +50,9 @@ def build(b: vm.Build):
 
     # --- torso: a barrel chest, wider at the top, soft-square.
     tor = [(0.02, 0.36, 0.25, 4.0), (0.14, 0.38, 0.26, 4.0), (0.38, 0.43, 0.285, 4.2), (0.6, 0.45, 0.29, 4.4),
-           (0.78, 0.43, 0.28, 4.2), (0.88, 0.34, 0.24, 3.6)]
-    b.add(vm.loft(tor, 32, cap0=None, cap1=0.18), "hull+ink", waist, at="torso")
+           (0.7, 0.43, 0.28, 4.2), (0.76, 0.36, 0.25, 3.6)]
+    # Low shoulders so the squat head and its strobe slit sit clear on top.
+    b.add(vm.loft(tor, 32, cap0=None, cap1=0.06), "hull+ink", waist, at="torso")
     for y in (0.3, 0.66):
         b.add(k.seam_ring(tor, y, 32), "trim", waist, at="torso")
     # Team band at the waist.

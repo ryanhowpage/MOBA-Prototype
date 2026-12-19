@@ -72,7 +72,7 @@ def build(b: vm.Build):
 
     # --- arms: suit sleeves, lilac shoulder caps and forearm bands, gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.62, 0.09, sleeve="hull+ink", elbow=0.48, bulk=1.35, end=0.84)
+        upper, fore, er = k.arm(b, name, 0.62, 0.09, sleeve="hull+ink", elbow=0.48, bulk=1.35, end=0.84, rigid=True)
         b.add(vm.loft([(0.07, 0.085, 0.085, 2.4), (0.02, 0.095, 0.09, 2.4), (-0.08, 0.085, 0.082, 2.4)], 16,
                       cap0=0.5, cap1=None), "paint2+ink", upper, at=name)
         b.add(vm.ellipsoid(0.065, 0.06, 0.065, 12, 6), DARK, er, at=name, local=tr(0, -0.3, -0.01))

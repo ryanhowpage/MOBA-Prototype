@@ -83,10 +83,10 @@ def build(b: vm.Build):
 
     # --- arms: jacket sleeves, tan shoulder guards.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.6, 0.1, sleeve="hull+ink", elbow=0.48, bulk=1.3, end=0.82)
+        upper, fore, er = k.arm(b, name, 0.6, 0.1, sleeve="hull+ink", elbow=0.48, bulk=1.3, end=0.82, rigid=side < 0)
         guard = [(0.08, 0.1, 0.1, 2.6), (0.03, 0.115, 0.11, 2.6), (-0.1, 0.1, 0.098, 2.6)]
         b.add(vm.loft(guard, 18, cap0=0.5, cap1=None), "paint2+ink", upper, at=name, local=tr(0.008 * side, 0, 0))
-        b.add(vm.band(-0.03, -0.0, 0.11, 0.105, 2.6, 0.01), LEATHER, upper, at=name)
+        b.add(vm.band(-0.045, -0.015, 0.124, 0.12, 2.6, 0.012), LEATHER, upper, at=name)
         if side > 0:
             # Heat glove with a long cuff.
             b.add(vm.loft([(-0.42, 0.07, 0.07, 2.4), (-0.52, 0.064, 0.064, 2.4), (-0.56, 0.058, 0.058, 2.4)], 16,

@@ -60,7 +60,7 @@ def build(b: vm.Build):
     b.add(vm.rbox(0.62, 0.2, 0.025, 0.3), "hull", torso, at="torso", local=face @ tr(0, 0, 0.006))
     for i in range(6):
         bar = vm.slab([(-0.03, -0.1), (0.03, -0.1), (0.1, 0.1), (0.04, 0.1)], 0.02, 0.004)
-        b.add(bar, "trim", torso, at="torso", local=face @ tr(-0.3 + i * 0.105, 0, 0.022))
+        b.add(bar, "trim", torso, at="torso", local=face @ tr(-0.26 + i * 0.09, 0, 0.022))
     for sx in (-0.29, 0.29):
         for sy in (0.62, 0.3):
             q, m = k.surf(armor, sx, sy, lift=0.002)
@@ -93,7 +93,7 @@ def build(b: vm.Build):
 
     # --- arms: orange shoulder blocks, pistoned arms, dark fists.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.62, 0.2, sleeve="trim+ink", elbow=0.46, n=3.2, end=0.82)
+        upper, fore, er = k.arm(b, name, 0.62, 0.2, sleeve="trim+ink", elbow=0.46, n=3.2, end=0.82, rigid=True)
         b.add(vm.rbox(0.3, 0.2, 0.32, 0.3), "hull+ink", upper, at=name, local=tr(0.015 * side, 0.02, 0))
         b.add(vm.rbox(0.24, 0.05, 0.26, 0.3), "trim", upper, at=name, local=tr(0.015 * side, 0.125, 0))
         b.add(vm.rbox(0.18, 0.18, 0.2, 0.3), "hull+ink", upper, at=name, local=tr(0, -0.16, 0.0))

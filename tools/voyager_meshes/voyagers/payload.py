@@ -83,7 +83,7 @@ def build(b: vm.Build):
 
     # --- arms: padded sleeves, the uplink, gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.55, 0.1, sleeve="hull+ink", elbow=0.48, bulk=1.3, end=0.84)
+        upper, fore, er = k.arm(b, name, 0.55, 0.1, sleeve="hull+ink", elbow=0.48, bulk=1.3, end=0.84, rigid=side < 0)
         b.add(vm.loft([(0.06, 0.08, 0.08, 2.4), (0.0, 0.09, 0.088, 2.4), (-0.22, 0.082, 0.08, 2.4)], 16,
                       cap0=0.5, cap1=None), "paint2+ink", upper, at=name)
         for y in (-0.06, -0.13):
@@ -98,11 +98,11 @@ def build(b: vm.Build):
     # --- head: face, padded helmet, ear cups, raised visor.
     b.add(vm.ellipsoid(0.11, 0.13, 0.12, 20, 12), "rgb:B98B6A+ink", head, at="head", local=tr(0, -0.02, 0.01))
     for sx in (-1.0, 1.0):
-        b.add(vm.ellipsoid(0.014, 0.01, 0.008, 8, 6), "rgb:1E1A18", head, at="head", local=tr(0.04 * sx, 0.0, 0.122))
+        b.add(vm.ellipsoid(0.014, 0.01, 0.008, 8, 6), "rgb:1E1A18", head, at="head", local=tr(0.04 * sx, -0.008, 0.122))
     b.add(vm.ellipsoid(0.02, 0.025, 0.02, 8, 6), "rgb:B98B6A", head, at="head", local=tr(0, -0.025, 0.128))
-    helmet = vm.sphere_patch(0.155, -180, 180, -12, 88, 28, 9, ry=0.15, rz=0.162, center=(0, 0.02, -0.01))
+    helmet = vm.sphere_patch(0.155, -180, 180, -12, 88, 28, 9, ry=0.15, rz=0.162, center=(0, 0.045, -0.01))
     b.add(helmet, "paint2+ink", head, at="head")
-    b.add(vm.loft([(0.0, 0.156, 0.163, 2.2, 0.0, -0.01), (0.03, 0.158, 0.165, 2.2, 0.0, -0.01)], 28, cap0=0.0,
+    b.add(vm.loft([(0.025, 0.156, 0.163, 2.2, 0.0, -0.01), (0.055, 0.158, 0.165, 2.2, 0.0, -0.01)], 28, cap0=0.0,
                   cap1=0.0), "trim", head, at="head")
     for sx in (-1.0, 1.0):
         b.add(vm.cylinder(0.055, 0.05, 0.04, 16, 0.01), "trim+ink", head, at="head", local=tr(0.13 * sx, -0.01, 0) @ rot(z=-90 * sx))

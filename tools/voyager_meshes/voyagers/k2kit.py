@@ -143,12 +143,18 @@ def leg(b, name, h, w, pants="hull+ink", boot="trim+ink", sole="rgb:1C1D22", kne
     return thigh, shin, kr
 
 
-def arm(b, name, L, w, sleeve="hull+ink", elbow=0.48, bulk=1.0, n=2.2, cap=0.8, end=0.86):
+def arm(b, name, L, w, sleeve="hull+ink", elbow=0.48, bulk=1.0, n=2.2, cap=0.8, end=0.86, rigid=False):
     """A sleeve from the shoulder joint down to the wrist (end * L). Returns
-    (upper, fore, elbow_rule)."""
+    (upper, fore, elbow_rule). A rigid arm has no elbow bend: use it for an
+    arm whose hand holds a part on its own bone (a weapon, an emitter), which
+    follows the straight arm node and would leave a bent hand behind."""
     ey = -elbow * L
-    upper, fore = b.arm(name, ey)
-    er = vm.split(upper, fore, ey, 0.14)
+    if rigid:
+        upper = fore = b.bone(name)
+        er = upper
+    else:
+        upper, fore = b.arm(name, ey)
+        er = vm.split(upper, fore, ey, 0.14)
     r = w * 0.5 * bulk
     rings = [(0.05, r * 1.05, r * 1.05, n), (-0.03, r * 1.15, r * 1.12, n), (ey * 0.5, r * 1.02, r * 1.0, n),
              (ey + 0.02, r * 0.9, r * 0.9, n), (ey - 0.05, r * 0.95, r * 0.95, n), (-end * L, r * 0.82, r * 0.82, n)]

@@ -69,8 +69,8 @@ def build(b: vm.Build):
     b.add(vm.band(0.7, 0.72, 0.122, 0.102, 2.4, 0.01), "accent", torso, at="torso")
     # Shoulder plates with amber trim.
     for sx in (-1.0, 1.0):
-        place = tr(0.21 * sx, 0.63, 0) @ rot(z=-14 * sx)
-        b.add(vm.rbox(0.17, 0.05, 0.25, 0.35), "trim+ink", torso, at="torso", local=place)
+        place = tr(0.21 * sx, 0.655, 0) @ rot(z=-14 * sx)
+        b.add(vm.rbox(0.17, 0.06, 0.25, 0.35), "trim+ink", torso, at="torso", local=place)
         b.add(vm.rbox(0.16, 0.015, 0.23, 0.35), "tint", torso, at="torso", local=place @ tr(0, 0.03, 0), ao=False)
     # Belt with holster loops and the team strip.
     b.add(vm.band(0.13, 0.19, 0.175, 0.13, 2.8, 0.03, 28), "trim+ink", waist, at="torso")
@@ -97,7 +97,7 @@ def build(b: vm.Build):
 
     # --- arms: suit sleeves, violet forearm bands, slim gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.58, 0.12, sleeve="hull+ink", elbow=0.48, bulk=1.0, end=0.84)
+        upper, fore, er = k.arm(b, name, 0.58, 0.12, sleeve="hull+ink", elbow=0.48, bulk=1.0, end=0.84, cap=0.4, rigid=True)
         b.add(vm.band(-0.48, -0.38, 0.066, 0.066, 2.4, 0.02), "paint2", fore, at=name)
         b.add(vm.band(-0.36, -0.35, 0.066, 0.066, 2.4, 0.01), "accent", fore, at=name)
         k.glove(b, name, hand, fore, side, role=DARK + "+ink", size=1.0)

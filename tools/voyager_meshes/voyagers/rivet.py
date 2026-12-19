@@ -45,11 +45,9 @@ def build(b: vm.Build):
 
     # --- torso: a broad barrel chest, top heavy.
     tor = [(0.04, 0.24, 0.17, 2.8), (0.16, 0.26, 0.18, 3.0), (0.38, 0.32, 0.2, 3.2), (0.58, 0.34, 0.21, 3.4),
-           (0.7, 0.32, 0.2, 3.2), (0.77, 0.24, 0.16, 2.6)]
-    b.add(vm.loft(tor, 32, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
-    # Shirt seams and a breast pocket.
-    p, n = k.surf(tor, 0.17, 0.58, lift=0.003)
-    b.add(vm.rbox(0.11, 0.1, 0.02, 0.3), "hull", torso, at="torso", local=k.facing(p, n))
+           (0.66, 0.32, 0.19, 3.2), (0.71, 0.22, 0.14, 2.6)]
+    # Low shoulders so his jaw sits clear of the chest.
+    b.add(vm.loft(tor, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
     # Apron: a bib over the chest and a skirt past the knees, riveted.
     apron = [(0.18, 0.21, 0.035, 2.6, 0.0, 0.17), (0.02, 0.23, 0.04, 2.6, 0.0, 0.19), (-0.2, 0.24, 0.04, 2.6, 0.0, 0.21),
              (-0.44, 0.25, 0.035, 2.6, 0.0, 0.23)]
@@ -81,7 +79,7 @@ def build(b: vm.Build):
         b.add(k.rivet(0.016), "accent", torso, at="torso", local=k.facing(q, m))
     # Shoulder straps over to the back.
     for sx in (-1.0, 1.0):
-        strap = [(0.13 * sx, 0.64, 0.21), (0.16 * sx, 0.74, 0.14), (0.17 * sx, 0.785, 0.0), (0.16 * sx, 0.74, -0.15),
+        strap = [(0.13 * sx, 0.6, 0.215), (0.15 * sx, 0.69, 0.165), (0.16 * sx, 0.75, 0.0), (0.15 * sx, 0.69, -0.165),
                  (0.13 * sx, 0.6, -0.225), (0.1 * sx, 0.4, -0.215), (0.06 * sx, 0.22, -0.2)]
         b.add(vm.tube(strap, 0.022, 6), LEATHER, torso, at="torso")
     # Team belt with a big buckle, over the apron.
@@ -90,9 +88,9 @@ def build(b: vm.Build):
 
     # --- arms: rolled sleeves, then the huge gauntlets.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.56, 0.16, sleeve="hull+ink", elbow=0.42, bulk=1.15, end=0.5)
+        upper, fore, er = k.arm(b, name, 0.56, 0.16, sleeve="hull+ink", elbow=0.42, bulk=1.15, end=0.5, cap=0.45, rigid=side < 0)
         b.add(vm.band(-0.28, -0.22, 0.1, 0.1, 2.2, 0.03), "hull", er, at=name)
-        b.add(vm.rbox(0.28, 0.07, 0.27, 0.35), "paint2", upper, at=name, local=tr(0.01 * side, 0.03, 0))
+        b.add(vm.rbox(0.28, 0.08, 0.27, 0.35), "paint2", upper, at=name, local=tr(0.01 * side, 0.09, 0))
         # Gauntlet: a swelling armored forearm.
         g = [(-0.26, 0.1, 0.1, 2.6), (-0.34, 0.135, 0.13, 3.0), (-0.46, 0.14, 0.135, 3.2), (-0.56, 0.12, 0.12, 3.0),
              (-0.6, 0.11, 0.11, 2.8)]
@@ -107,7 +105,7 @@ def build(b: vm.Build):
         k.glove(b, name, hand, fore, side, role="trim+ink", size=1.55)
 
     # --- head: square jaw, stubble, goggles, hard hat with a lamp.
-    hr = [(-0.13, 0.1, 0.11, 2.6, 0.0, 0.01), (-0.06, 0.125, 0.13, 2.6), (0.04, 0.13, 0.135, 2.4), (0.1, 0.115, 0.12, 2.2)]
+    hr = [(-0.115, 0.1, 0.11, 2.6, 0.0, 0.01), (-0.06, 0.125, 0.13, 2.6), (0.04, 0.13, 0.135, 2.4), (0.1, 0.115, 0.12, 2.2)]
     b.add(vm.loft(hr, 24, cap0=0.4, cap1=0.6), SKIN + "+ink", head, at="head")
     b.add(vm.sphere_patch(0.133, -100, 100, -60, -18, 20, 6, ry=0.135, rz=0.14, center=(0, -0.03, 0.0)), STUBBLE,
           head, at="head")

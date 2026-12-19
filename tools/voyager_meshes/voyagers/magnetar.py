@@ -82,7 +82,7 @@ def build(b: vm.Build):
 
     # --- arms: suit sleeves, ribbed elbows, emitter cuffs, gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, er = k.arm(b, name, 0.62, 0.11, sleeve="hull+ink", elbow=0.48, bulk=1.25, end=0.86)
+        upper, fore, er = k.arm(b, name, 0.62, 0.11, sleeve="hull+ink", elbow=0.48, bulk=1.25, end=0.86, rigid=True)
         b.add(vm.loft([(0.07, 0.085, 0.085, 2.6), (0.02, 0.095, 0.092, 2.6), (-0.07, 0.085, 0.082, 2.6)], 16,
                       cap0=0.5, cap1=None), "trim+ink", upper, at=name)
         for y in (-0.27, -0.3, -0.33):

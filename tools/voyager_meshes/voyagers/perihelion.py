@@ -55,9 +55,9 @@ def build(b: vm.Build):
     b.add(vm.slab([(0.0, -0.11), (0.105, 0.0), (0.0, 0.11), (-0.105, 0.0)], 0.03, 0.008), HOT, torso, at="torso",
           local=face @ tr(0, 0, 0.012), ao=False)
     for sx in (-1.0, 1.0):
-        pts, nrm = k.curve(tor, 0.12 * sx, 0.17 * sx, 0.56, 0.72, 6, lift=0.008)
+        pts, nrm = k.curve(tor, 0.12 * sx, 0.17 * sx, 0.56, 0.72, 6, lift=0.018)
         b.add(vm.ribbon(pts, nrm, 0.06, 0.012), DARK, torso, at="torso")
-        pts, nrm = k.curve(tor, 0.1 * sx, 0.17 * sx, 0.38, 0.2, 6, lift=0.008)
+        pts, nrm = k.curve(tor, 0.1 * sx, 0.17 * sx, 0.38, 0.2, 6, lift=0.014)
         b.add(vm.ribbon(pts, nrm, 0.05, 0.012), DARK, torso, at="torso")
     # Belt and buckle.
     b.add(vm.band(0.13, 0.19, 0.24, 0.165, 2.8, 0.03, 30), DARK + "+ink", waist, at="torso")
