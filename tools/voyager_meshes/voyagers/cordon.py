@@ -72,15 +72,25 @@ def build(b: vm.Build):
           "trim+ink", torso, at="torso")
 
     # --- arms: pauldrons, undersuit sleeves, elbow pads, forearm guards.
+    # The left fist grips the riot shield's handle, just behind its back
+    # face, so nothing pokes out the front; the shield is its own node, so
+    # that arm stays straight (no elbow bend) and keeps its fist when the
+    # shield is planted or thrown.
+    shield_end = k.arm_reach(b, "arm_l", "_shield", -0.09)
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, elbow = k.sleeve(b, name, 0.62, 0.11, "trim+ink")
+        reach = shield_end if side > 0 else None
+        upper, fore, elbow = k.sleeve(b, name, 0.62, 0.11, "trim+ink", rigid=side > 0, end=reach)
         b.add(vm.ellipsoid(0.115, 0.09, 0.15, 18, 10), "hull+ink", upper, at=name, local=tr(0.02 * side, 0.03, 0))
         b.add(vm.loft([(-0.04, 0.1, 0.13, 2.6), (-0.1, 0.095, 0.12, 2.6)], 18, cap0=None, cap1=None), "hull", upper,
               at=name, local=tr(0.02 * side, 0, 0))
         b.add(vm.ellipsoid(0.055, 0.06, 0.045, 12, 8), "hull+ink", fore, at=name, local=tr(0, -0.3, -0.045))
-        b.add(vm.loft([(-0.37, 0.062, 0.064, 2.6), (-0.54, 0.06, 0.062, 2.6)], 16, cap0=0.3, cap1=0.3), "hull+ink",
-              fore, at=name)
-        k.glove(b, name, hand, side, fore, "trim+ink", r=0.05)
+        guard_end = reach - 0.01 if reach is not None else 0.54
+        b.add(vm.loft([(-0.37, 0.062, 0.064, 2.6), (-guard_end, 0.06, 0.062, 2.6)], 16, cap0=0.3, cap1=0.3),
+              "hull+ink", fore, at=name)
+        if reach is None:
+            k.glove(b, name, hand, side, fore, "trim+ink", r=0.05)
+        else:
+            b.add(vm.ellipsoid(0.05, 0.06, 0.05, 14, 8), "trim+ink", fore, at=name, local=tr(0, -reach - 0.01, 0))
 
     # --- helmet: dome, brow ridge, dark visor slot with the glowing line.
     b.add(vm.ellipsoid(0.15, 0.16, 0.16, 26, 14), "hull+ink", head, at="head", local=tr(0, 0.01, -0.005))

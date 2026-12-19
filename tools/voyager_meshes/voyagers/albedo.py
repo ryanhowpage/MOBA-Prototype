@@ -85,8 +85,12 @@ def build(b: vm.Build):
     b.add(vm.torus(0.085, 0.013, 20, 6), DARK, hub, at="_panels", local=tr(0, -0.02, 0.0) @ rot(x=90))
 
     # --- arms: slate sleeves, plate pauldrons, couters, vambraces.
+    # The left forearm runs into the shield's back and stops there (the
+    # shield rides the forearm), so no fist pokes out of the mirror face.
+    shield_end = k.arm_reach(b, "arm_l", "_shield", -0.035)
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, elbow = k.sleeve(b, name, 0.62, 0.15, UNDER)
+        reach = shield_end if side > 0 else None
+        upper, fore, elbow = k.sleeve(b, name, 0.62, 0.15, UNDER, end=reach)
         # Domed pauldron of three lames, a mirror strip on top.
         b.add(vm.ellipsoid(0.17, 0.12, 0.19, 22, 12), PLATE + "+ink", upper, at=name, local=tr(0.03 * side, 0.03, 0))
         for j, (y, rr) in enumerate(((-0.07, 0.15), (-0.13, 0.135))):
@@ -98,11 +102,13 @@ def build(b: vm.Build):
         b.add(vm.loft([(-0.14, 0.084, 0.084, 2.4), (-0.27, 0.08, 0.08, 2.4)], 18, cap0=None, cap1=None), PLATE, upper,
               at=name)
         b.add(vm.ellipsoid(0.06, 0.065, 0.055, 12, 8), PLATE, fore, at=name, local=tr(0, -0.3, -0.06))
-        b.add(vm.loft([(-0.36, 0.078, 0.078, 2.4), (-0.5, 0.074, 0.074, 2.4), (-0.54, 0.082, 0.082, 2.4)], 18,
-                      cap0=None, cap1=None), PLATE, fore, at=name)
         if name == "arm_l":
-            k.glove(b, name, hand, side, fore, PLATE, r=0.06)
+            # Short vambrace up to the shield.
+            b.add(vm.loft([(-0.36, 0.078, 0.078, 2.4), (-(reach - 0.01), 0.074, 0.074, 2.4)], 18,
+                          cap0=None, cap1=None), PLATE, fore, at=name)
         else:
+            b.add(vm.loft([(-0.36, 0.078, 0.078, 2.4), (-0.5, 0.074, 0.074, 2.4), (-0.54, 0.082, 0.082, 2.4)], 18,
+                          cap0=None, cap1=None), PLATE, fore, at=name)
             # Heavy right gauntlet: a flared cuff and a big plated fist with
             # the glowing knuckle band.
             hy = k.hand_y(b, name, hand)

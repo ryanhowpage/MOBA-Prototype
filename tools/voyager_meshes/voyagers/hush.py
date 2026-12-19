@@ -37,8 +37,10 @@ def build(b: vm.Build):
         thigh, shin = k.leg(b, name, 0.82, 0.11, "hull+ink", "trim+ink", knee_role=BONE, d=0.12, boot_h=0.2,
                             toe=0.05)
         for y in (-0.12, -0.26):
-            b.add(vm.band(y - 0.02, y + 0.02, 0.058, 0.062, 2.4, 0.012), BONE, thigh, at=name,
-                  local=rot(z=6) if y < -0.2 else None)
+            # Built around y=0 and tilted about its own center, so the band
+            # stays on the thigh instead of swinging out around the hip.
+            b.add(vm.band(-0.02, 0.02, 0.058, 0.062, 2.4, 0.012), BONE, thigh, at=name,
+                  local=tr(0, y, 0) @ rot(z=6) if y < -0.2 else tr(0, y, 0))
         b.add(vm.loft([(-0.46, 0.056, 0.064, 2.6, 0.0, 0.008), (-0.56, 0.058, 0.066, 2.6, 0.0, 0.01),
                        (-0.62, 0.055, 0.062, 2.6, 0.0, 0.008)], 16, cap0=0.3, cap1=0.3), BONE, shin, at=name)
         b.add(vm.rbox(0.008, 0.04, 0.06, 0.3), DARK, shin, at=name, local=tr(0.012, -0.8, 0.07))
@@ -75,7 +77,8 @@ def build(b: vm.Build):
         upper, fore, elbow = k.sleeve(b, name, 0.5, 0.08, "hull+ink")
         b.add(vm.ellipsoid(0.07, 0.055, 0.08, 16, 8), BONE, upper, at=name, local=tr(0.015 * side, 0.02, 0))
         for y in (-0.33, -0.37, -0.41):
-            b.add(vm.band(y - 0.015, y + 0.015, 0.045, 0.045, 2.2, 0.01), BONE, fore, at=name, local=rot(z=8 * side))
+            b.add(vm.band(-0.015, 0.015, 0.045, 0.045, 2.2, 0.01), BONE, fore, at=name,
+                  local=tr(0, y, 0) @ rot(z=8 * side))
         k.glove(b, name, hand, side, fore, "trim+ink", r=0.036)
 
     # --- hooded head, face mask, visor, headset band and mic.

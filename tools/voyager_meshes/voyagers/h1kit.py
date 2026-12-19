@@ -72,14 +72,35 @@ def leg(b, name, h, w, role, boot_role, sole_role="rgb:1E2028", knee_role=None, 
     return thigh, shin
 
 
-def sleeve(b, arm, arm_len, w, role, elbow_frac=0.48, segs=16, n=2.2, cap=0.8, wrist=0.8):
+def sleeve(b, arm, arm_len, w, role, elbow_frac=0.48, segs=16, n=2.2, cap=0.8, wrist=0.8, rigid=False, end=None):
     """A sleeve down arm `arm` (shoulder at the node, hand at -arm_len).
-    Returns (upper, fore, elbow rule)."""
+    Returns (upper, fore, elbow rule). `rigid` keeps the arm straight (one
+    plain bone, no sculpted elbow): use it for an arm that holds kept parts,
+    which never ride the elbow bend. `end` stops the sleeve that far down
+    the arm with a flat cap (a forearm that runs into a shield's back)."""
     ey = -arm_len * elbow_frac
-    upper, fore = b.arm(arm, ey)
-    elbow = vm.split(upper, fore, ey, 0.14)
+    if rigid:
+        bone = b.bone(arm)
+        upper, fore, elbow = bone, bone, bone
+    else:
+        upper, fore = b.arm(arm, ey)
+        elbow = vm.split(upper, fore, ey, 0.14)
     r = w * 0.5
     rings = [(0.05, r * 0.95, r * 0.95, n), (0.0, r * 1.08, r * 1.05, n), (-arm_len * 0.25, r * 1.0, r * 0.98, n),
              (ey, r * 0.9, r * 0.9, n), (-arm_len * 0.75, r * 0.86, r * 0.86, n), (-arm_len * 0.9, r * wrist, r * wrist, n)]
-    b.add(vm.loft(rings, segs, cap0=cap, cap1=None), role, elbow, at=arm)
+    cap1 = None
+    if end is not None:
+        rings = [g for g in rings if g[0] > -end + 0.02] + [(-end, r * 0.86, r * 0.86, n)]
+        cap1 = 0.2
+    b.add(vm.loft(rings, segs, cap0=cap, cap1=cap1), role, elbow, at=arm)
     return upper, fore, elbow
+
+
+def arm_reach(b, arm, node, z):
+    """How far down arm `arm` (rest pose) its axis crosses the plane `z` of
+    node `node`'s space: where a forearm meets a shield's back."""
+    a = b.mat(arm)
+    s = b.mat(node).inverted()
+    z0 = (s @ (a @ Vector((0.0, 0.0, 0.0)))).z
+    z1 = (s @ (a @ Vector((0.0, -1.0, 0.0)))).z
+    return (z - z0) / (z1 - z0)

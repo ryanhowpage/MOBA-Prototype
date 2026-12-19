@@ -77,7 +77,9 @@ def build(b: vm.Build):
 
     # --- arms: slim plated sleeves, speaker-cone caps, gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
-        upper, fore, elbow = k.sleeve(b, name, 0.6, 0.085, "hull+ink")
+        # The left hand holds the lyre, whose strings and sound waves are kept
+        # parts: a rigid arm keeps the sculpted lyre frame with them.
+        upper, fore, elbow = k.sleeve(b, name, 0.6, 0.085, "hull+ink", rigid=side > 0)
         cone = vm.lathe([(0.03, 0.0), (0.075, 0.035), (0.085, 0.06)], 18, cap0=True, cap1=False)
         b.add(cone, "trim+ink", upper, at=name, local=tr(0.01 * side, 0.0, 0) @ rot(z=-90 * side))
         b.add(vm.torus(0.068, 0.011, 18, 6), "tint", upper, at=name,
