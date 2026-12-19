@@ -123,18 +123,18 @@ def build(b: vm.Build):
             # Down the front (t<0.55), over the shoulder top, down the back.
             if t < 0.6:
                 y = vm.lerp(0.3, 0.7, t / 0.6)
-                p, n = kit.on_surface(trings, y, math.radians(22 * sx), 0.012)
+                p, n = kit.on_surface(trings, y, math.radians(22 * sx), 0.022 + 0.02 * max(0.0, (t - 0.4) / 0.2))
             else:
                 u = (t - 0.6) / 0.4
                 ang = math.radians(vm.lerp(22, 160, u) * sx)
                 y = 0.7 + 0.06 * math.sin(u * math.pi) - 0.12 * u
-                p, n = kit.on_surface(trings, y, ang, 0.012)
+                p, n = kit.on_surface(trings, y, ang, 0.042)
                 n = (n + Vector((0, 0.6 * math.sin(u * math.pi), 0))).normalized()
             pts.append(tuple(p))
             nrm.append(n)
         b.add(vm.ribbon(pts, nrm, 0.09, 0.03), "trim+ink", chest, at="torso")
         # Buckle on each strap.
-        p, n = kit.on_surface(trings, 0.4, math.radians(22 * sx), 0.045)
+        p, n = kit.on_surface(trings, 0.53, math.radians(22 * sx), 0.045)
         b.add(vm.rbox(0.11, 0.06, 0.026, 0.3), "accent", chest, at="torso", local=tr(*p) @ _face_to(n))
 
     # --- the dome canister on the back (pack space: base at 0.05, lid at 0.95).
@@ -201,8 +201,13 @@ def build(b: vm.Build):
               local=tr(0.055 * s, 0.065, 0.195) @ rot(z=-8 * s))
     b.add(vm.rbox(0.06, 0.012, 0.012, 0.3), "rgb:6A3A30", head, at="head", local=tr(0, -0.085, 0.19))
     # Gold visor glass over the window.
-    b.add(vm.sphere_patch(0.262, -55, 55, -36, 28, 22, 12, center=(0, 0.02, -0.03)), "var:_mat_visor", head,
-          at="head", ao=False)
+    def outside_rim(c):
+        d = Vector((c.x, c.y, c.z + 0.03))
+        yaw = math.degrees(math.atan2(d.x, d.z))
+        pitch = math.degrees(math.atan2(d.y, math.hypot(d.x, d.z)))
+        return (yaw / 51.0) ** 2 + ((pitch + 4.0) / 29.5) ** 2 > 1.0
+    glass = vm.sphere_patch(0.262, -55, 55, -36, 28, 44, 26, center=(0, 0, -0.03))
+    b.add(cut(glass, outside_rim), "var:_mat_visor", head, at="head", ao=False)
     # Collar seal (orange tape) on the suit.
     b.add(vm.torus(0.2, 0.045, 28, 8, 0.7), TAPE, head, at="head", local=tr(0, -0.2, 0))
     # Headlamp on the brow.

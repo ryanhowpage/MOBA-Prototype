@@ -203,7 +203,7 @@ def build(b: vm.Build):
         b.add(vm.tube([tuple(d * 0.12 + Vector((0, 0.11, 0))), tuple(d * 0.27 + Vector((0, 0.145, 0)))], 0.016, 8),
               "trim", spin, at="_crate_spin")
         c = d * 0.27 + Vector((0, 0.15, 0))
-        b.add(vm.band(-0.025, 0.025, 0.095, 0.095, 2.0, 0.014, segs=24), "trim+ink", spin, at="_crate_spin",
+        b.add(vm.band(-0.025, 0.025, 0.095, 0.095, 2.0, 0.014, segs=24), "trim", spin, at="_crate_spin",
               local=tr(*c))
         b.add(vm.ellipsoid(0.082, 0.012, 0.082, 20, 6), "team", spin, at="_crate_spin", local=tr(*c) @ tr(0, 0.018, 0), ao=False)
         b.add(vm.cylinder(0.02, 0.02, 0.03, 10, 0.004), "trim", spin, at="_crate_spin", local=tr(*c) @ tr(0, -0.01, 0))

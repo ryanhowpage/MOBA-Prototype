@@ -86,7 +86,7 @@ def build(b: vm.Build):
     # Gold zip and pocket tab.
     pts, nrm = kit.seam_line(trings, math.radians(-6), 0.16, 0.74, 12, 0.003)
     b.add(vm.ribbon(pts, nrm, 0.022, 0.01), GOLD, torso, at="torso")
-    p, n = kit.on_surface(trings, 0.6, math.radians(-26), 0.006)
+    p, n = kit.on_surface(trings, 0.6, math.radians(-34), 0.006)
     b.add(vm.rbox(0.1, 0.09, 0.02, 0.3), CREAM + "+ink", torso, at="torso", local=tr(*p) @ face_to(n))
     b.add(vm.rbox(0.104, 0.024, 0.026, 0.3), GOLD, torso, at="torso", local=tr(*(p + Vector((0, 0.04, 0)))) @ face_to(n))
     # Team stripe across the chest.
@@ -132,13 +132,11 @@ def build(b: vm.Build):
           at="head", local=tr(0, 0.07, 0.11) @ rot(x=-84))
     b.add(vm.rbox(0.032, 0.04, 0.26, 0.35), GOLD, head, at="head", local=tr(0, 0.18, -0.02))
     # Amber glacier visor folded up on the brim.
-    vis = vm.sphere_patch(0.2, -42, 42, -8, 8, 16, 3)
-    b.add(vm.merge(vis), "rgb:F0A030+metal", head, at="head", local=tr(0, 0.12, -0.04) @ rot(x=-30), ao=False)
     b.add(vm.rbox(0.3, 0.09, 0.03, 0.4), "rgb:F0A030+metal", head, at="head", local=tr(0, 0.128, 0.14) @ rot(x=-30))
     b.add(vm.rbox(0.31, 0.02, 0.036, 0.3), "hull", head, at="head", local=tr(0, 0.088, 0.155) @ rot(x=-30))
     # Breath mask hanging at the neck, with its strap.
-    b.add(vm.ellipsoid(0.065, 0.045, 0.04, 14, 8), "hull+ink", head, at="head", local=tr(0, -0.175, 0.1) @ rot(x=25))
-    b.add(vm.cylinder(0.022, 0.022, 0.02, 10, 0.004), STEEL, head, at="head", local=tr(0, -0.19, 0.14) @ rot(x=115))
+    b.add(vm.ellipsoid(0.08, 0.055, 0.05, 14, 8), "hull+ink", head, at="head", local=tr(0, -0.15, 0.2) @ rot(x=25))
+    b.add(vm.cylinder(0.026, 0.026, 0.024, 10, 0.004), STEEL, head, at="head", local=tr(0, -0.168, 0.248) @ rot(x=115))
     b.add(vm.torus(0.09, 0.008, 22, 5), "hull", head, at="head", local=tr(0, -0.18, 0.0) @ rot(x=-10))
 
     # --- arms: cream sleeves, slate cuffs and gloves, the mission patch.
