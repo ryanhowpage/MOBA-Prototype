@@ -225,7 +225,9 @@ func _engine_motion(run: float, still: float) -> void:
 	arm_r.rotation = Vector3(-0.35 + 0.5 * sin(ph) * run, 0.0, -0.2 + 0.3 * cos(ph) * run)
 	var chug := sin(time * 13.0)
 	var piston := sin(time * 3.2)
-	hips.position.y += 0.014 * chug * still
+	# The chug lifts the frame off its feet (never pushes it down through
+	# them), so the sculpted mesh's knees stay straight while it idles.
+	hips.position.y += 0.014 * (0.5 - 0.5 * cos(time * 13.0)) * still
 	torso.rotation.x += 0.05 * sin(time * 6.5) * still
 	torso.rotation.y += 0.07 * piston * still
 	arm_l.rotation.x += 0.2 * piston * still
