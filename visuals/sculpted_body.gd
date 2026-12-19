@@ -56,6 +56,12 @@ var joint_at: Array[Vector3] = []
 var foot_at: Array[Vector3] = []
 ## Index of each shin's thigh (and each forearm's upper arm), -1 otherwise.
 var parent_bone: PackedInt32Array = []
+## For a plain bone on a node under a leg or arm with a knee or elbow (a
+## held weapon, a hand, a calf piston): that limb's shin or forearm bone,
+## else -1. `limb_below` says whether it sits past the joint (rides the
+## shin or forearm) or above it (rides the thigh or upper arm).
+var limb_of: PackedInt32Array = []
+var limb_below: PackedByteArray = []
 var hidden_parts: Array[MeshInstance3D] = []
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
@@ -144,6 +150,29 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 				if sb.kinds[j] == want and sb.drivers[j] == sb.drivers[i]:
 					p = j
 		sb.parent_bone.append(p)
+	# Plain bones on nodes under a bending limb ride the bend, so props held
+	# in a hand or strapped to a calf stay on the sculpted limb.
+	for i in bones.size():
+		var j := -1
+		var below := 0
+		if sb.kinds[i] == "":
+			# `attach`: the node hung straight on the limb (a hand, a strap)
+			# that this bone's node sits under. Where it hangs decides the
+			# side of the joint, so a long staff and the lantern at its tip
+			# ride together.
+			var attach: Node = sb.drivers[i]
+			var a := attach.get_parent()
+			while a != null and a != m and j < 0:
+				for k in bones.size():
+					if (sb.kinds[k] == "shin" or sb.kinds[k] == "fore") and sb.drivers[k] == a:
+						j = k
+				if j < 0:
+					attach = a
+					a = a.get_parent()
+			if j >= 0:
+				below = 1 if (attach as Node3D).position.y < sb.joint_at[j].y else 0
+		sb.limb_of.append(j)
+		sb.limb_below.append(below)
 	m.add_child(sb.skeleton)
 	sb.body = MeshInstance3D.new()
 	sb.body.name = "SculptedBody"
@@ -216,12 +245,14 @@ static func material(m: ChampionModel, role: String) -> Material:
 
 
 ## Moves every bone onto the node it follows, then bends the knees and
-## elbows. A hidden node shrinks its bone so its share of the mesh hides too.
+## elbows (and carries what hangs off the bent limbs along). A hidden node
+## shrinks its bone so its share of the mesh hides too.
 func sync() -> void:
 	var xf: Array[Transform3D] = []
 	xf.resize(drivers.size())
 	for i in drivers.size():
 		xf[i] = BlendedBody.model_xform(model, drivers[i])
+	var straight := xf.duplicate()
 	# Joints: shins (with their thighs) first, then forearms off their arms.
 	for i in drivers.size():
 		if kinds[i] == "shin":
@@ -235,6 +266,14 @@ func sync() -> void:
 		if kinds[i] == "fore":
 			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
 			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	for i in limb_of.size():
+		var j := limb_of[i]
+		if j < 0:
+			continue
+		var ride: Transform3D = xf[j]
+		if limb_below[i] == 0:
+			ride = xf[parent_bone[j]] if parent_bone[j] >= 0 else straight[j]
+		xf[i] = ride * straight[j].affine_inverse() * xf[i]
 	for i in xf.size():
 		var t := xf[i]
 		var s := t.basis.get_scale()
