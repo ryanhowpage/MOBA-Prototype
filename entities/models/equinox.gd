@@ -52,11 +52,23 @@ func _build() -> void:
 	_blade_r = pivot(Vector3.ZERO, hand_r)
 	part(box(0.04, 0.9, 0.09), _bright, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_r)
 	part(box(0.16, 0.04, 0.04), mat_trim, Vector3(0, -0.02, 0.06), Vector3.ZERO, Vector3.ONE, _blade_r)
+	_sword_fittings(_blade_r, _bright)
 	_blade_l = pivot(Vector3.ZERO, hand_l)
 	part(box(0.04, 0.9, 0.09), dark, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_l)
 	part(box(0.03, 0.8, 0.02), _dark_glow, Vector3(0, -0.02, 0.5), Vector3(90, 0, 0), Vector3.ONE, _blade_l)
 	part(box(0.16, 0.04, 0.04), mat_trim, Vector3(0, -0.02, 0.06), Vector3.ZERO, Vector3.ONE, _blade_l)
+	_sword_fittings(_blade_l, dark)
 
+
+
+## Point, grip, pommel and guard tips for a blade built along the pivot's +Z.
+func _sword_fittings(b: Node3D, blade: Material) -> void:
+	part(prism(0.09, 0.18, 0.04), blade, Vector3(0, -0.02, 1.04), Vector3(0, 90, 90), Vector3.ONE, b)
+	part(box(0.046, 0.6, 0.02), mat_trim, Vector3(0, -0.02, 0.42), Vector3(90, 0, 0), Vector3.ONE, b)
+	part(cyl(0.028, 0.028, 0.16, 8), mat_trim, Vector3(0, -0.02, -0.03), Vector3(90, 0, 0), Vector3.ONE, b)
+	part(sphere(0.045, 8), mat_team, Vector3(0, -0.02, -0.12), Vector3.ZERO, Vector3.ONE, b)
+	for s in [-1.0, 1.0]:
+		part(box(0.04, 0.04, 0.08), mat_trim, Vector3(0.09 * s, -0.02, 0.09), Vector3(0, -25 * s, 0), Vector3.ONE, b)
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()

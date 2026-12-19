@@ -54,11 +54,16 @@ func _build() -> void:
 	# The rifle: dark stock, glass barrel, lamp at the muzzle.
 	_rifle = pivot(Vector3(0, -0.1, 0.05), hand_r)
 	_rifle.rotation.x = PI * 0.5
-	part(box(0.07, 0.1, 0.5), mat_trim, Vector3(0, 0, 0.12), Vector3.ZERO, Vector3.ONE, _rifle)
+	part(box(0.1, 0.14, 0.55), mat_trim, Vector3(0, 0, 0.12), Vector3.ZERO, Vector3.ONE, _rifle)
 	part(box(0.05, 0.14, 0.06), white, Vector3(0, -0.07, -0.08), Vector3.ZERO, Vector3.ONE, _rifle)
 	_barrel_mat = glass_mat(tint, 0.7, 1.6)
-	part(cyl(0.035, 0.035, 0.5, 8), _barrel_mat, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, _rifle)
-	part(torus(0.03, 0.055, 12), gold, Vector3(0, 0.02, 0.4), Vector3(90, 0, 0), Vector3.ONE, _rifle)
+	part(cyl(0.065, 0.065, 0.5, 12), _barrel_mat, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, _rifle)
+	# Butt stock, scope, foregrip and a gold muzzle crown.
+	part(box(0.1, 0.24, 0.2), white, Vector3(0, -0.04, -0.22), Vector3.ZERO, Vector3.ONE, _rifle)
+	part(cyl(0.05, 0.05, 0.3, 10), mat_trim, Vector3(0, 0.13, 0.18), Vector3(90, 0, 0), Vector3.ONE, _rifle)
+	part(box(0.05, 0.12, 0.05), white, Vector3(0, -0.08, 0.32), Vector3(10, 0, 0), Vector3.ONE, _rifle)
+	part(torus(0.06, 0.09, 12), gold, Vector3(0, 0.02, 0.83), Vector3(90, 0, 0), Vector3.ONE, _rifle)
+	part(torus(0.06, 0.085, 12), gold, Vector3(0, 0.02, 0.4), Vector3(90, 0, 0), Vector3.ONE, _rifle)
 	_lamp_mat = DarkRelay.glow_mat(Color(1.0, 0.95, 0.7), 2.5)
 	part(sphere(0.05, 10), _lamp_mat, Vector3(0, 0.02, 0.87), Vector3.ZERO, Vector3.ONE, _rifle)
 	# Two hand mirrors orbiting her shoulders, hexagon panes in gold frames.

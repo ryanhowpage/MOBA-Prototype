@@ -1,7 +1,7 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-19","title":"New look for Comet; recolors for 23 Voyagers; Fusion Lattice and Chrono Spindle buffs","notes":[
+		{"date":"2026-12-19","title":"New look for Comet; recolors for 23 Voyagers; real weapons for 10; Fusion Lattice and Chrono Spindle buffs","notes":[
 			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
 			"Parsec: new colors and surface: a bone-white suit with magenta armor plates, graphite frames, gold trim and gold thruster flames, on a carbon-weave finish.",
 			"Rime: new colors and surface: a frost-teal quilted survival suit under white cryo-pod shell plates, with hazard-orange markings.",
@@ -11,6 +11,7 @@
 			"Beepis, Redshift, Kite, Kessler, Payload, Coil: single-color bodies now have a second color and a surface finish: Beepis white with teal panels, Redshift charcoal with burnt-orange plates, Kite sand with green panels, Kessler warm gunmetal with debris-orange pads, Payload faded olive with sand pads, Coil bronze graphite with copper plates.",
 			"Equinox, Umbra, Tachyon: no longer the same beige, and slightly bulkier limbs. Equinox ivory with navy plates, Umbra dark plum with gold trim on a hex weave, Tachyon silver-white with violet plates.",
 			"Klaxon, Hawser, Sharkbite: body colors no longer look like a team color. Klaxon is now charcoal with amber trim (was red), Hawser rope-tan with teal (was navy), Sharkbite shark-gray with white plates and scales (was navy).",
+			"Weapons that looked like plain poles now read as real weapons: Null's forearm blade is broad with a glowing edge and back hooks, Hush's twin daggers have grips and guards, Equinox's swords have points, grips and pommels, Shear's plasma blade has a saw-toothed back and a point, Redshift's light blade is wider with a hilt, Beepis's railgun has rails, charge coils and a stock, Spall's and Vesper's rifles have muzzle brakes, stocks, grips and magazines, Tachyon's pistols have slides and trigger guards, and Photon's rifle has a stock, scope and thicker barrel. Beepis's arms now follow her railgun through every move instead of hanging in place, and Spall keeps both hands on his rifle.",
 			"Fusion Lattice: Fusion Output now gives NRG equal to 4% of your max mana (was 2%).",
 			"Chrono Spindle: Wind Back now makes your Q, W and E cooldowns 30% shorter after you cast your ultimate (was 20%)."
 		]},
