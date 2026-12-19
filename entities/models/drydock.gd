@@ -35,6 +35,7 @@ func _build() -> void:
 	DarkRelay.add_rim(frame, team_color, 0.04, 2.0)
 	mat_hull = frame
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.24, "torso_w": 0.74, "torso_h": 0.62, "torso_d": 0.5, "head_r": 0.0, "arm_w": 0.18, "arm_len": 0.62})
+	livery(["shoulders", "shins"])
 	stride = 0.38
 	arm_swing = 0.18
 	var yellow := DarkRelay.hull_mat(Color(0.95, 0.78, 0.2))
