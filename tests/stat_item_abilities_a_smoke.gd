@@ -65,7 +65,7 @@ func _run() -> void:
 		u.energy_resist = 0.0
 		u.hp = 10000.0
 	_equip(me, ["blazing_codex", "wellspring_orb"])
-	_check(is_equal_approx(me.ability_power, (110.0 + me.max_mana * 0.02) * 1.12), "Fusion Output before Dense Matter")
+	_check(is_equal_approx(me.ability_power, (110.0 + me.max_mana * 0.04) * 1.12), "Fusion Output before Dense Matter")
 	_check("+12% NRG" in Shop.get_item("blazing_codex").stat_text(), "Dense Matter stat line")
 
 	var shop := ShopPanel.new()
