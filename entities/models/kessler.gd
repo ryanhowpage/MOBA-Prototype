@@ -24,6 +24,8 @@ func _build() -> void:
 	death_style = "side"
 	death_side = 1.0
 	humanoid({"hip": 0.88, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.46, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.52})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["shoulders", "thighs", "bands"])
 	# Helmet with a cyan visor slit and scorched foil patches on the suit.
 	part(sphere(0.165, 12), mat_trim, Vector3(0, 0.01, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.2, 0.04, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)

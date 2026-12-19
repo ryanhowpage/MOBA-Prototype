@@ -29,7 +29,9 @@ var _spin := 0.0
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
-	humanoid({"hip": 0.97, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.23, "head_r": 0.15, "arm_w": 0.1, "arm_len": 0.58})
+	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.15, "torso_w": 0.38, "torso_h": 0.5, "torso_d": 0.24, "head_r": 0.15, "arm_w": 0.12, "arm_len": 0.58})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["thighs", "shins", "bands"])
 	stride = 0.6
 	arm_swing = 0.3
 	# Flight coat: shoulder plates, a high collar and two tails split at the back.

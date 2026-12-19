@@ -404,6 +404,48 @@ static func prism(w: float, h: float, d: float) -> PrismMesh:
 	return m
 
 
+## Body sizes from the last humanoid() call, for livery().
+var _hum := {}
+
+
+## Two-tone livery over a humanoid() body, in the Voyager's second paint
+## (ArtDirection.OWN) unless `mat` is given: `parts` lists any of "chest"
+## (a plate on the chest), "back", "shoulders" (pads), "bands" (forearm
+## cuffs), "thighs" and "shins" (guards). Lets a flat single-color body read
+## in two tones without a hand-built part list.
+func livery(parts: PackedStringArray, mat: Material = null) -> void:
+	if _hum.is_empty():
+		return
+	if mat == null:
+		mat = paint2()
+	var h: float = _hum.hip
+	var tw: float = _hum.torso_w
+	var th: float = _hum.torso_h
+	var td: float = _hum.torso_d
+	var aw: float = _hum.arm_w
+	var al: float = _hum.arm_len
+	var lw: float = _hum.leg_w
+	var mid := 0.16 + th * 0.5
+	if "chest" in parts:
+		part(box(tw * 0.78, th * 0.46, 0.05), mat, Vector3(0, mid + th * 0.18, td * 0.5 + 0.015), Vector3(-4, 0, 0), Vector3.ONE, torso)
+	if "back" in parts:
+		part(box(tw * 0.7, th * 0.6, 0.05), mat, Vector3(0, mid + th * 0.08, -td * 0.5 - 0.015), Vector3.ZERO, Vector3.ONE, torso)
+	for arm in [arm_l, arm_r]:
+		if arm == null:
+			continue
+		if "shoulders" in parts:
+			part(box(aw * 1.7, 0.07, aw * 1.6), mat, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3.ONE, arm)
+		if "bands" in parts:
+			part(box(aw * 1.2, al * 0.16, aw * 1.2), mat, Vector3(0, -al * 0.76, 0), Vector3.ZERO, Vector3.ONE, arm)
+	for leg in [leg_l, leg_r]:
+		if leg == null:
+			continue
+		if "thighs" in parts:
+			part(box(lw * 1.12, h * 0.2, lw * 0.5), mat, Vector3(0, -h * 0.24, lw * 0.38), Vector3.ZERO, Vector3.ONE, leg)
+		if "shins" in parts:
+			part(box(lw * 1.05, h * 0.26, lw * 0.5), mat, Vector3(0, -h * 0.7, lw * 0.38), Vector3.ZERO, Vector3.ONE, leg)
+
+
 ## Builds a two-legged body with hips, legs, torso, head and arms, sized by
 ## `o` (all optional): hip, hip_w, leg_w, torso_w, torso_h, torso_d, head_r
 ## (0 for no head), arm_w, arm_len. Returns nothing; use the joint fields.
@@ -418,6 +460,7 @@ func humanoid(o := {}) -> void:
 	var arm_w: float = o.get("arm_w", 0.11)
 	var arm_len: float = o.get("arm_len", 0.62)
 	var h := hip_height
+	_hum = {"hip": h, "leg_w": leg_w, "torso_w": torso_w, "torso_h": torso_h, "torso_d": torso_d, "head_r": head_r, "arm_w": arm_w, "arm_len": arm_len}
 	hips = pivot(Vector3(0, h, 0))
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(hip_w * side, 0, 0), hips)

@@ -20,11 +20,14 @@ func _build() -> void:
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "topple"
+	# Own palette (ArtDirection.OWN): white flight suit with teal panels.
+	var panel := paint2()
 	_hips = pivot(Vector3(0, 0.95, 0))
 	for side in [-1.0, 1.0]:
 		var leg := pivot(Vector3(0.13 * side, 0, 0), _hips)
 		part(box(0.15, 0.5, 0.17), mat_hull, Vector3(0, -0.24, 0), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.12, 0.46, 0.14), mat_hull, Vector3(0, -0.68, 0.02), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.13, 0.24, 0.07), panel, Vector3(0, -0.7, 0.07), Vector3.ZERO, Vector3.ONE, leg)
 		part(box(0.14, 0.07, 0.26), mat_trim, Vector3(0, -0.92, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 		if side > 0.0:
 			_leg_l = leg
@@ -37,6 +40,7 @@ func _build() -> void:
 	_torso = pivot(Vector3(0, 0.0, 0), _hips)
 	part(box(0.42, 0.18, 0.24), mat_trim, Vector3(0, 0.08, 0), Vector3.ZERO, Vector3.ONE, _torso)
 	part(box(0.46, 0.52, 0.28), mat_hull, Vector3(0, 0.42, 0), Vector3.ZERO, Vector3.ONE, _torso)
+	part(box(0.36, 0.22, 0.05), panel, Vector3(0, 0.52, 0.145), Vector3.ZERO, Vector3.ONE, _torso)
 	part(box(0.47, 0.05, 0.29), mat_team, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3.ONE, _torso)
 	# Head with a narrow visor slit.
 	part(sphere(0.16), mat_hull, Vector3(0, 0.84, 0.0), Vector3.ZERO, Vector3.ONE, _torso)
@@ -46,7 +50,7 @@ func _build() -> void:
 	for side in [-1.0, 1.0]:
 		var pack := pivot(Vector3(0.15 * side, 0.46, -0.2), _torso)
 		_packs.append(pack)
-		part(cyl(0.08, 0.1, 0.44, 8), mat_hull, Vector3.ZERO, Vector3(-12, 0, 0), Vector3.ONE, pack)
+		part(cyl(0.08, 0.1, 0.44, 8), panel, Vector3.ZERO, Vector3(-12, 0, 0), Vector3.ONE, pack)
 		part(cyl(0.085, 0.085, 0.04, 8), mat_tint, Vector3(0, -0.2, 0.04), Vector3(-12, 0, 0), Vector3.ONE, pack)
 		var flame := part(cyl(0.07, 0.0, 0.35, 8), null, Vector3(0, -0.38, 0.0), Vector3(-12, 0, 0), Vector3.ONE, pack)
 		if side > 0.0:
@@ -60,7 +64,7 @@ func _build() -> void:
 	# Railgun held low across the body, muzzle forward-left of center.
 	_gun = pivot(Vector3(-0.12, 0.3, 0.2), _torso)
 	_gun.rotation_degrees = Vector3(0, 12, 0)
-	part(box(0.1, 0.12, 1.75), mat_hull, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.12, 1.75), panel, Vector3(0, 0, 0.35), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.16, 0.16, 0.3), mat_trim, Vector3(0, -0.02, -0.25), Vector3.ZERO, Vector3.ONE, _gun)
 	_rail_mat = DarkRelay.glow_mat(tint, 1.0)
 	part(box(0.035, 0.035, 1.5), _rail_mat, Vector3(0, 0.08, 0.42), Vector3.ZERO, Vector3.ONE, _gun)

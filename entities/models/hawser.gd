@@ -37,11 +37,10 @@ var _tip_ring: Node3D
 func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
-	var suit := DarkRelay.hull_mat(NAVY)
-	DarkRelay.add_rim(suit, team_color, 0.04, 2.2)
-	mat_hull = suit
-	mat_trim = DarkRelay.hull_mat(Color(0.07, 0.09, 0.14))
+	var suit := mat_hull
 	humanoid({"hip": 1.0, "hip_w": 0.1, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.64})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["back", "shins", "bands"])
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.14

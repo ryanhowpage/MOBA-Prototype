@@ -24,6 +24,8 @@ func _build() -> void:
 	death_style = "crumple"
 	death_side = -1.0
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.0, "arm_w": 0.09, "arm_len": 0.62})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "thighs", "bands"])
 	# Faceted helmet: a low-poly sphere with a hard-edged visor.
 	part(sphere(0.15, 6), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.15, 1), head)
 	part(prism(0.16, 0.07, 0.04), mat_core, Vector3(0, -0.01, 0.13), Vector3(0, 0, 180), Vector3.ONE, head)

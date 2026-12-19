@@ -31,15 +31,15 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = 1.0
-	var black := DarkRelay.hull_mat(Color(0.02, 0.025, 0.05))
+	var black := mat_hull
 	black.roughness = 0.55
-	DarkRelay.add_rim(black, team_color, 0.03, 1.6)
-	mat_hull = black
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.09, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shins"])
 	lean = 0.3
 	stride = 0.7
 	arm_swing = 0.35
-	var cloth := DarkRelay.hull_mat(Color(0.03, 0.035, 0.08))
+	var cloth := paint2()
 	cloth.roughness = 0.9
 	# Hood and the single eye line.
 	part(cyl(0.05, 0.24, 0.36, 10), black, Vector3(0, 0.08, -0.05), Vector3(-14, 0, 0), Vector3.ONE, head)

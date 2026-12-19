@@ -25,6 +25,8 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.6})
+	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
+	livery(["chest", "shoulders", "bands"])
 	stride = 0.35
 	lean = 0.08
 	# The long coat: a flared skirt below the torso, with a team-lit seam.

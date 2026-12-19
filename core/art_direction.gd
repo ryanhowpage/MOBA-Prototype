@@ -69,6 +69,30 @@ const OWN := {
 	"bloom": [Color("D8C9A2"), Color("4E3A2A"), Color("F29BBE"), 0.9, Color("B0613F")],
 	# Skimmer pilot: sun-worn khaki canvas suit, rust patches; violet dust.
 	"zerus": [Color("A8916A"), Color("2A2530"), Color("B48CFF"), 0.9, Color("B8643A")],
+	# Dec 19 touch-up batch (19 Voyagers).
+	# Vael: each its own scheme instead of one shared flat purple.
+	"glass": [Color("4A4858"), Color("1E1C26"), Color("C9A8FF"), 0.9, Color("6FC2B4")],    # smoked glass, iridescent teal
+	"hush": [Color("6C6662"), Color("231F27"), Color("B48CFF"), 0.9, Color("D3CBBE")],     # warm-gray wraps, bone
+	"null": [Color("34414A"), Color("16161F"), Color("B48CFF"), 0.9, Color("C9CEDF")],     # void slate, silver
+	"sable": [Color("5A4A42"), Color("1E1A18"), Color("B48CFF"), 0.9, Color("BC9A62")],    # sable brown coat, brass
+	"spall": [Color("8C7C68"), Color("2A2530"), Color("B48CFF"), 0.9, Color("9A7ACF")],    # stone ochre, lilac shards
+	"vigil": [Color("3F6E78"), Color("1A2124"), Color("B48CFF"), 0.9, Color("E2DCCB")],    # deep teal, ivory
+	"wane": [Color("B6B2CC"), Color("2E2C44"), Color("B48CFF"), 0.9, Color("3E3D63")],     # moon-silver robe, midnight
+	# Flat single-color bodies.
+	"beepis": [Color("E6E2DC"), Color("2C2833"), Color("FFD166"), 0.45, Color("3FA7A0")],  # white, teal panels
+	"redshift": [Color("45404A"), Color("1E1B22"), Color("FFD166"), 0.45, Color("D9733B")], # charcoal, ember orange
+	"kite": [Color("C4B596"), Color("2A2E2C"), Color("B6F0D8"), 0.45, Color("3F7A66")],    # sand, jade
+	"kessler": [Color("5E5B55"), Color("1F2229"), Color("E8ECF4"), 0.45, Color("C46A2E")],  # gunmetal, debris orange
+	"payload": [Color("ABA27D"), Color("2F3529"), Color("D8C48A"), 0.3, Color("4F5B3A")],  # khaki, olive drab
+	"coil": [Color("57514B"), Color("1C1F29"), Color("E8ECF4"), 0.45, Color("B8733A")],     # bronze graphite, copper
+	# Celestial beige: two tones with more contrast.
+	"equinox": [Color("E4DCCB"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("33395C")],  # day ivory, night blue-black
+	"umbra": [Color("45414C"), Color("1E1B24"), Color("F6E3A1"), 0.45, Color("C9A45C")],    # eclipse charcoal, corona gold
+	"tachyon": [Color("E2E4E8"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("6D4BC8")],  # white, violet streaks
+	# Bodies that used to sit too close to a team color.
+	"klaxon": [Color("43454C"), Color("1C1D21"), Color("FFB347"), 0.2, Color("E0A030")],    # graphite, amber hazard
+	"hawser": [Color("B59B6E"), Color("2A2722"), Color("9FE6E0"), 0.45, Color("2F6B66")],   # rope tan, sea green
+	"sharkbite": [Color("8A949C"), Color("24282C"), Color("FFD166"), 0.45, Color("E4E6E8")], # shark gray, white belly
 	# Comet: dark rock-ice nucleus under a frost crust, cyan coma.
 	"comet": [Color("4A586C"), Color("2B3440"), Color("9FF0FF"), 0.9, Color("DDF2FA")],
 }
@@ -76,10 +100,15 @@ const OWN := {
 ## Surface pattern per Voyager (default "plates"); see detail_texture().
 const SURFACE := {
 	"parsec": "carbon", "rime": "quilt", "bloom": "linen", "zerus": "canvas", "comet": "frost",
+	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
+	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
+	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
+	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "sharkbite": "scale",
 }
 ## One repeat of each pattern (m).
 const SURFACE_TILE := {
 	"plates": 0.72, "carbon": 0.36, "quilt": 0.42, "linen": 0.3, "canvas": 0.5, "frost": 0.6,
+	"brushed": 0.6, "hex": 0.4, "scale": 0.3,
 }
 
 ## Fallback for a Voyager with no faction yet.
@@ -181,6 +210,19 @@ static func detail_texture(kind := "plates") -> ImageTexture:
 		kind = "plates"
 	if _detail_tex.has(kind):
 		return _detail_tex[kind]
+	# Pre-drawn copies (tools/surface_art_bake) load instantly; drawing one
+	# here takes a moment, so a missing file only costs a first-use hitch.
+	var path := "res://art/surfaces/%s.png" % kind
+	if kind != "plates" and ResourceLoader.exists(path):
+		var tex: Texture2D = load(path)
+		var im: Image = tex.get_image() if tex != null else null
+		if im != null:
+			if im.is_compressed():
+				im.decompress()
+			if not im.has_mipmaps():
+				im.generate_mipmaps()
+			_detail_tex[kind] = ImageTexture.create_from_image(im)
+			return _detail_tex[kind]
 	var img: Image
 	match kind:
 		"carbon":
@@ -193,6 +235,12 @@ static func detail_texture(kind := "plates") -> ImageTexture:
 			img = SurfaceArt.canvas()
 		"frost":
 			img = SurfaceArt.frost()
+		"brushed":
+			img = SurfaceArt.brushed()
+		"hex":
+			img = SurfaceArt.hex()
+		"scale":
+			img = SurfaceArt.scale()
 		_:
 			img = _plates()
 	img.generate_mipmaps()
