@@ -20,6 +20,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	# Export the plain parts, never an older baked body.
 	BlendedBody.enabled = false
+	SculptedBody.enabled = false
 	for id in ids:
 		var data: ChampionData = load("res://data/%s.tres" % id)
 		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))

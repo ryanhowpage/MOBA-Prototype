@@ -1,0 +1,194 @@
+extends Node
+## Headless test: every sculpted Voyager mesh (art/voyager_meshes/<id>.res,
+## built in Blender by tools/voyager_meshes) still fits its Voyager's model
+## and moves with it. Checks that the mesh attaches in place of the parts
+## (and of any blended body), every surface has a material, the parts it
+## replaces stop drawing while kept effect parts still draw, each bone
+## follows its node, knees bend in the walk, a deep crouch folds the knee
+## instead of pushing the foot through the floor, no triangle tears through
+## idle, walk, attack, every cast and death, and a change to the model
+## script marks the mesh stale.
+##   godot --headless --path . res://tests/sculpted_body_smoke.tscn
+## Prints PASS/FAIL lines; exits 1 on any failure.
+
+const POSES := preload("res://tools/blended_bodies/export_parts.gd")
+var _failures := 0
+
+
+func _ready() -> void:
+	var ids: Array = []
+	for f in DirAccess.get_files_at(SculptedBody.DIR):
+		if f.ends_with(".res"):
+			ids.append(f.get_basename())
+	_check(not ids.is_empty(), "found %d sculpted meshes" % ids.size())
+	for id in ids:
+		_check(ResourceLoader.exists("res://data/%s.tres" % id), "%s has Voyager data" % id)
+		var data: ChampionData = load("res://data/%s.tres" % id)
+		var m := ChampionModel.create(data, Color(0.3, 0.55, 1.0))
+		add_child(m)
+		_check(m.sculpted != null, "%s attaches its sculpted mesh" % id)
+		if m.sculpted == null:
+			m.free()
+			continue
+		var sb := m.sculpted
+		_check(m.blended == null, "%s: the sculpted mesh replaces the blended body" % id)
+		var mesh: ArrayMesh = sb.body.mesh
+		var roles: PackedStringArray = mesh.get_meta("roles")
+		var all_mats := true
+		for s in mesh.get_surface_count():
+			all_mats = all_mats and sb.body.get_surface_override_material(s) != null
+		_check(all_mats, "%s: all %d surfaces have a material" % [id, roles.size()])
+		var keep: PackedStringArray = mesh.get_meta("keep")
+		var drawn_wrong := 0
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			if mi == sb.body:
+				continue
+			var kept := BlendedBody.index_path(m, mi) in keep
+			if kept != (mi.layers != 0):
+				drawn_wrong += 1
+		_check(drawn_wrong == 0, "%s: replaced parts hidden, kept effect parts drawn (%d wrong)" % [id, drawn_wrong])
+		_follow_check(id, m)
+		if m.hips != null:
+			_knee_check(id, m)
+		var worst := _worst_stretch(m, data)
+		_check(worst < 0.12, "%s: no edge tears through every pose (worst growth %.3f m)" % [id, worst])
+		m.free()
+		_stale_check(id)
+	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## Plain bones sit exactly on the nodes they follow through a walk.
+func _follow_check(id: String, m: ChampionModel) -> void:
+	for t in 40:
+		m.update_state(1.0 / 60.0, 3.8, 3.8, false, false)
+	var worst := 0.0
+	var sb := m.sculpted
+	for i in sb.drivers.size():
+		if sb.kinds[i] != "":
+			continue
+		var want := BlendedBody.model_xform(m, sb.drivers[i])
+		var got := sb.skeleton.get_bone_global_pose(i)
+		worst = maxf(worst, want.origin.distance_to(got.origin))
+	_check(worst < 0.002, "%s: bones follow their nodes in a walk (off by %.4f m)" % [id, worst])
+
+
+## Walking bends the knees; sinking the hips folds them so the ankle stays
+## above the floor.
+func _knee_check(id: String, m: ChampionModel) -> void:
+	var sb := m.sculpted
+	var shin := sb.kinds.find("shin")
+	if shin < 0:
+		return
+	var most := 0.0
+	for t in 90:
+		m.update_state(1.0 / 60.0, 3.8, 3.8, false, false)
+		var leg := BlendedBody.model_xform(m, sb.drivers[shin])
+		var got := sb.skeleton.get_bone_global_pose(shin)
+		most = maxf(most, leg.basis.get_rotation_quaternion().angle_to(got.basis.get_rotation_quaternion()))
+	_check(most > 0.3, "%s: the knee bends as the foot lifts (%.2f rad)" % [id, most])
+	for t in 60:
+		m.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
+	m.hips.position.y -= 0.3
+	sb.sync()
+	var ankle := sb.skeleton.get_bone_global_pose(shin) * (sb.skin_inverse(shin) * sb.foot_rest(shin))
+	_check(ankle.y >= sb.foot_rest_y[shin] - 0.01, "%s: a deep crouch keeps the ankle above the floor (%.3f)" % [id, ankle.y])
+	m.update_state(1.0 / 60.0, 0.0, 3.8, false, false)
+
+
+## Plays the pose script and returns the worst growth (m) of any triangle
+## edge that also grew past 3x its rest length. Skin on a bone whose node
+## the model scales on purpose (vent flames, a swelling ring) may stretch.
+func _worst_stretch(m: ChampionModel, data: ChampionData) -> float:
+	var sb := m.sculpted
+	# A private copy: reading arrays back from the drawn mesh upsets the
+	# headless renderer's materials.
+	var mesh: ArrayMesh = ResourceLoader.load(SculptedBody.DIR + m.voyager_id + ".res", "", ResourceLoader.CACHE_MODE_IGNORE)
+	var inv: Array = []
+	for i in sb.body.skin.get_bind_count():
+		inv.append(sb.body.skin.get_bind_pose(i))
+	var surfs := []
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var I: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var L0 := PackedFloat32Array()
+		for t in range(0, I.size(), 3):
+			for k in 3:
+				L0.append(V[I[t + k]].distance_to(V[I[t + (k + 1) % 3]]))
+		surfs.append([V, arr[Mesh.ARRAY_BONES], arr[Mesh.ARRAY_WEIGHTS], I, L0])
+	var worst := 0.0
+	var n := 0
+	var scaled := {}
+	for step in POSES.pose_script():
+		POSES._play(m, step, data)
+		for i in sb.drivers.size():
+			var sc := BlendedBody.model_xform(m, sb.drivers[i]).basis.get_scale()
+			if BlendedBody.shown_in_model(m, sb.drivers[i]) and (sc - Vector3.ONE).length() > 0.05:
+				scaled[i] = true
+		n += 1
+		if n % 3:
+			continue
+		var M: Array = []
+		for i in inv.size():
+			M.append(sb.skeleton.get_bone_global_pose(i) * inv[i])
+		for sf in surfs:
+			var V: PackedVector3Array = sf[0]
+			var B: PackedInt32Array = sf[1]
+			var W: PackedFloat32Array = sf[2]
+			var I: PackedInt32Array = sf[3]
+			var L0: PackedFloat32Array = sf[4]
+			var P := PackedVector3Array()
+			P.resize(V.size())
+			for v in V.size():
+				var p := Vector3.ZERO
+				for k in 4:
+					var w := W[v * 4 + k]
+					if w > 0.0:
+						p += (M[B[v * 4 + k]] * V[v]) * w
+				P[v] = p
+			var e := 0
+			for t in range(0, I.size(), 3):
+				for k in 3:
+					if _on_scaled(B, W, I[t + k], scaled) or _on_scaled(B, W, I[t + (k + 1) % 3], scaled):
+						e += 1
+						continue
+					var l := P[I[t + k]].distance_to(P[I[t + (k + 1) % 3]])
+					var g := l - L0[e]
+					if l > L0[e] * 3.0 and g > worst:
+						worst = g
+					e += 1
+	return worst
+
+
+static func _on_scaled(B: PackedInt32Array, W: PackedFloat32Array, v: int, scaled: Dictionary) -> bool:
+	for k in 4:
+		if W[v * 4 + k] > 0.0 and scaled.has(B[v * 4 + k]):
+			return true
+	return false
+
+
+## Adding a part to the model marks the mesh stale, and a stale mesh is
+## skipped (the parts draw).
+func _stale_check(id: String) -> void:
+	SculptedBody.enabled = false
+	BlendedBody.enabled = false
+	var plain := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+	SculptedBody.enabled = true
+	BlendedBody.enabled = true
+	var mesh: ArrayMesh = load(SculptedBody.DIR + id + ".res")
+	var bones: PackedStringArray = SculptedBody.followed_paths(mesh.get_meta("bones"))
+	var before := SculptedBody.signature(plain, bones)
+	_check(before == mesh.get_meta("signature"), "%s: the model still matches its mesh" % id)
+	var extra := MeshInstance3D.new()
+	extra.mesh = BoxMesh.new()
+	plain.add_child(extra)
+	_check(SculptedBody.signature(plain, bones) != before, "%s: adding a part marks the mesh stale" % id)
+	_check(SculptedBody.attach(plain, id) == null, "%s: a stale mesh is not attached" % id)
+	plain.free()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS " if ok else "FAIL ") + what)
+	if not ok:
+		_failures += 1

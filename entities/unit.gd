@@ -1841,11 +1841,16 @@ const XRAY_STENCIL := 1
 ## body (or another unit) is in front of its legs and arms.
 static func mark_xray_blocker(root: Node) -> void:
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m = mi.material_override
-		while m is BaseMaterial3D:
-			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
-				m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
-				m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
-				m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
-				m.stencil_reference = XRAY_STENCIL
-			m = m.next_pass
+		# A sculpted Voyager mesh (SculptedBody) has a material per surface.
+		var mats := [mi.material_override]
+		if mi.mesh != null:
+			for s in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(s))
+		for m in mats:
+			while m is BaseMaterial3D:
+				if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+					m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM
+					m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
+					m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS
+					m.stencil_reference = XRAY_STENCIL
+				m = m.next_pass

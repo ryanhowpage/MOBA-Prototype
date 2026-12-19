@@ -16,6 +16,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	# Sculpted meshes (SculptedBody) win over blended bodies; test the bodies alone.
+	SculptedBody.enabled = false
 	var ids: Array = []
 	for f in DirAccess.get_files_at(BlendedBody.DIR):
 		if f.ends_with(".res"):

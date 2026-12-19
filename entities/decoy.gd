@@ -285,12 +285,22 @@ func _build_visual() -> void:
 	add_child(_label)
 
 
+static func _ghostly(mat: BaseMaterial3D) -> BaseMaterial3D:
+	var m: BaseMaterial3D = mat.duplicate()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = 0.45
+	return m
+
+
 ## Makes every mesh under `n` see-through (how allies see their decoy).
 func _tint_ghostly(n: Node) -> void:
 	for c in n.get_children():
 		if c is MeshInstance3D and c.layers != 0 and c.material_override is BaseMaterial3D:
-			var m: BaseMaterial3D = c.material_override.duplicate()
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.albedo_color.a = 0.45
-			c.material_override = m
+			c.material_override = _ghostly(c.material_override)
+		elif c is MeshInstance3D and c.layers != 0 and c.mesh != null:
+			# A sculpted Voyager mesh (SculptedBody): one material per surface.
+			for s in c.mesh.get_surface_count():
+				var sm = c.get_surface_override_material(s)
+				if sm is BaseMaterial3D:
+					c.set_surface_override_material(s, _ghostly(sm))
 		_tint_ghostly(c)
