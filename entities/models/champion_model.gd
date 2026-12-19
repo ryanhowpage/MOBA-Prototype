@@ -161,7 +161,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	# Lit Hull (ArtDirection): faction paint with a dark ink outline; team
 	# color stays only in the glowing team strips (and the ground ring the
 	# Champion adds), and body glow is kept low so abilities read first.
-	mat_hull = ArtDirection.paint_mat(ArtDirection.paint(voyager_id, tint))
+	mat_hull = ArtDirection.paint_mat(ArtDirection.paint(voyager_id, tint), ArtDirection.surface(voyager_id))
 	ArtDirection.add_ink(mat_hull)
 	mat_trim = ArtDirection.trim_mat(ArtDirection.trim(voyager_id))
 	mat_tint = DarkRelay.glow_mat(tint, ArtDirection.TINT_ENERGY)
@@ -487,6 +487,24 @@ func fit_robe() -> void:
 	var splay := absf(leg_l.rotation.z) + absf(leg_r.rotation.z)
 	robe.rotation.x += fwd * 0.85
 	robe.scale = Vector3(1.0 + splay * 0.7, 1.0, 1.0 + spread * 1.0)
+
+
+## A painted body material in this Voyager's surface pattern with the ink
+## outline: `c`, or its second paint (ArtDirection.OWN) by default. For the
+## two-tone parts of a Voyager with its own palette.
+func paint2(c := Color(0, 0, 0, 0)) -> StandardMaterial3D:
+	if c.a == 0.0:
+		c = ArtDirection.paint2(voyager_id, tint)
+	var m := ArtDirection.paint_mat(c, ArtDirection.surface(voyager_id))
+	ArtDirection.add_ink(m)
+	return m
+
+
+## Matte (unlit-glow-free) accent paint, for color marks that used to glow.
+func accent_mat(c := Color(0, 0, 0, 0)) -> StandardMaterial3D:
+	if c.a == 0.0:
+		c = ArtDirection.accent(voyager_id)
+	return ArtDirection.trim_mat(c)
 
 
 ## Glowing, see-through material for glass domes and helmets.
