@@ -27,9 +27,11 @@ def build(b: vm.Build):
     b.keep_part("_streaks[1]")
 
     # --- legs: light suit, green shin guards, quick boots with heel jets.
+    # Straight legs (no knee): the kept afterburn streaks hang off the
+    # heels on the leg nodes, so a bent knee would pull the boots off them.
     for name in ("leg_l", "leg_r"):
         thigh, shin, kr = kh.leg(b, name, h, 0.12, role="hull+ink", boot=BOOT, sole=SOLE, cuff=DARK, knee=0.5,
-                                 boot_top=0.26, bulk=1.0, knee_pad=DARK)
+                                 boot_top=0.26, bulk=1.0, knee_pad=DARK, straight=True)
         b.add(kh.plate(kh.Section([(-0.45, 0.064, 0.066, 2.3), (-0.62, 0.062, 0.064, 2.3)]), -0.055, 0.055, -0.62, -0.46,
                        0.02), "paint2+ink", shin, at=name)
         b.add(vm.cylinder(0.04, 0.035, 0.05, 12, 0.008), DARK, shin, at=name, local=tr(0, -0.76, -0.12) @ rot(x=-80))
@@ -37,13 +39,13 @@ def build(b: vm.Build):
               local=tr(0, -0.765, -0.17) @ rot(x=-80), ao=False)
 
     # --- pelvis and torso.
-    b.add(vm.loft([(-0.1, 0.15, 0.1, 2.6), (0.0, 0.165, 0.11, 2.8), (0.14, 0.16, 0.108, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.15, 0.1, 2.6), (0.0, 0.165, 0.11, 2.8), (0.14, 0.16, 0.108, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.16, 0.108, 2.8), (0.22, 0.158, 0.108, 2.8), (0.38, 0.18, 0.118, 3.0), (0.54, 0.192, 0.12, 3.2),
              (0.62, 0.18, 0.112, 3.0), (0.68, 0.1, 0.08, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.15, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.24, 0.28), "team", waist, at="torso")
     b.add(vm.rbox(0.06, 0.05, 0.02, 0.3), DARK, waist, at="torso", local=kh.on(sec, 0.0, 0.26, 0.026))
     b.add(kh.plate(sec, -0.14, 0.14, 0.38, 0.6, 0.024), "paint2+ink", torso, at="torso")

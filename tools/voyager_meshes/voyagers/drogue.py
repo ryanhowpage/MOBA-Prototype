@@ -46,13 +46,13 @@ def build(b: vm.Build):
               local=tr(0, -0.1, 0), ao=False)
 
     # --- pelvis and torso.
-    b.add(vm.loft([(-0.1, 0.14, 0.1, 2.6), (0.0, 0.16, 0.11, 2.8), (0.14, 0.158, 0.108, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.14, 0.1, 2.6), (0.0, 0.16, 0.11, 2.8), (0.14, 0.158, 0.108, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.158, 0.108, 2.8), (0.25, 0.16, 0.108, 2.8), (0.4, 0.19, 0.122, 3.0), (0.58, 0.198, 0.126, 3.2),
              (0.66, 0.185, 0.118, 3.0), (0.72, 0.11, 0.085, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.15, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.175, 0.225), "team", waist, at="torso")
     b.add(vm.rbox(0.06, 0.05, 0.02, 0.3), STEEL, waist, at="torso", local=kh.on(sec, 0.0, 0.2, 0.026))
     # Ablative chest plates (upper and lower) with the ember seam ring
@@ -97,7 +97,7 @@ def build(b: vm.Build):
         upper, fore, er, hy = kh.arm(b, name, hand, 0.09, role="hull+ink", glove=PLATE, cuff=DARK, bulk=1.05,
                                      pad=PLATE, pad_size=1.05)
         if name == "arm_l":
-            b.add(vm.loft([(-0.32, 0.06, 0.062, 2.6), (-0.4, 0.066, 0.068, 2.6), (-0.5, 0.062, 0.064, 2.6)], 16,
+            b.add(kh.loft([(-0.32, 0.06, 0.062, 2.6), (-0.4, 0.066, 0.068, 2.6), (-0.5, 0.062, 0.064, 2.6)], 16,
                           cap0=0.0, cap1=0.0), PLATE, fore, at=name)
     b.add(vm.rbox(0.12, 0.21, 0.13, 0.35, 3), PLATE, piton, at="_piton")
     b.add(vm.rbox(0.125, 0.022, 0.135, 0.3), "var:_seam_mat", piton, at="_piton", local=tr(0, 0.06, 0), ao=False)

@@ -19,7 +19,7 @@ SOLE = "rgb:15141A"
 
 def gem(r, h, sides=5):
     """A faceted crystal along +Y: a short prism and a long point."""
-    bm = vm.loft([(0.0, r * 0.6, r * 0.6, 2.0), (h * 0.2, r, r, 2.0), (h * 0.55, r * 0.85, r * 0.85, 2.0), (h, 0.003, 0.003, 2.0)],
+    bm = kh.loft([(0.0, r * 0.6, r * 0.6, 2.0), (h * 0.2, r, r, 2.0), (h * 0.55, r * 0.85, r * 0.85, 2.0), (h, 0.003, 0.003, 2.0)],
                  sides, cap0=0.0, cap1=0.0)
     return kh.faceted(bm)
 
@@ -33,18 +33,18 @@ def build(b: vm.Build):
     for name in ("leg_l", "leg_r"):
         thigh, shin, kr = kh.leg(b, name, h, 0.12, role="hull+ink", boot=BOOT, sole=SOLE, cuff="paint2", knee=0.5,
                                  boot_top=0.26, bulk=0.95, toe=1.1)
-        b.add(kh.faceted(vm.loft([(-0.14, 0.06, 0.025, 4.0), (-0.24, 0.068, 0.03, 4.0), (-0.34, 0.055, 0.022, 4.0)], 8,
+        b.add(kh.faceted(kh.loft([(-0.14, 0.06, 0.025, 4.0), (-0.24, 0.068, 0.03, 4.0), (-0.34, 0.055, 0.022, 4.0)], 8,
                                  cap0=0.4, cap1=0.6)), "paint2+ink", thigh, at=name, local=tr(0, 0, 0.055))
         b.add(kh.faceted(vm.ellipsoid(0.05, 0.06, 0.03, 6, 6)), "paint2", kr, at=name, local=tr(0, -0.49, 0.06))
 
     # --- pelvis and slender torso.
-    b.add(vm.loft([(-0.1, 0.145, 0.1, 2.6), (0.0, 0.16, 0.11, 2.8), (0.14, 0.155, 0.105, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.145, 0.1, 2.6), (0.0, 0.16, 0.11, 2.8), (0.14, 0.155, 0.105, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.155, 0.105, 2.8), (0.25, 0.15, 0.104, 2.8), (0.42, 0.18, 0.115, 3.0), (0.6, 0.195, 0.118, 3.2),
-             (0.68, 0.18, 0.11, 3.0), (0.74, 0.1, 0.08, 2.4)]
+             (0.64, 0.17, 0.105, 3.0), (0.67, 0.095, 0.075, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.18, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.2), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.28, 0.32), "team", waist, at="torso")
     # Teal chest plate: two angled halves meeting in a V.
     for sx in (-1.0, 1.0):
@@ -64,7 +64,7 @@ def build(b: vm.Build):
     # --- arms: slim sleeves, teal forearm bands, gloves.
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         upper, fore, er, hy = kh.arm(b, name, hand, 0.09, role="hull+ink", glove=BOOT, cuff=None, bulk=1.05)
-        b.add(kh.faceted(vm.loft([(-0.42, 0.06, 0.06, 2.0), (-0.47, 0.066, 0.066, 2.0), (-0.53, 0.06, 0.06, 2.0)], 6,
+        b.add(kh.faceted(kh.loft([(-0.42, 0.06, 0.06, 2.0), (-0.47, 0.066, 0.066, 2.0), (-0.53, 0.06, 0.06, 2.0)], 6,
                                  cap0=0.0, cap1=0.0)), "paint2+ink", fore, at=name)
 
     # --- faceted helmet with a chevron visor.
@@ -72,7 +72,7 @@ def build(b: vm.Build):
     b.add(shell, "hull+ink", head, at="head", local=rot(y=22.5))
     visor = vm.slab([(-0.09, 0.03), (0.0, -0.025), (0.09, 0.03), (0.08, 0.0), (0.0, -0.06), (-0.08, 0.0)], 0.03, 0.004)
     b.add(visor, "core", head, at="head", local=tr(0, 0.0, 0.165) @ rot(x=-8), ao=False)
-    b.add(kh.faceted(vm.loft([(-0.13, 0.1, 0.1, 2.0), (-0.09, 0.12, 0.12, 2.0)], 8, cap0=None, cap1=None)), DARK, head,
+    b.add(kh.faceted(kh.loft([(-0.13, 0.1, 0.1, 2.0), (-0.09, 0.12, 0.12, 2.0)], 8, cap0=None, cap1=None)), DARK, head,
           at="head")
     crest = vm.slab([(0.0, 0.0), (0.04, 0.07), (0.0, 0.16), (-0.03, 0.06)], 0.02, 0.003)
     b.add(kh.faceted(vm.moved(crest, rot(y=90))), "tint", head, at="head", local=tr(0, 0.15, -0.02) @ rot(x=-35),

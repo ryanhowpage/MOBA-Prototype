@@ -14,6 +14,7 @@ import math
 
 import vm
 from vm import Vector, rot, tr
+from voyagers import kit_humanoid as kh
 
 UNDER = "rgb:2B3B4E+ink"
 SCALE = "rgb:9DB7CF+ink"
@@ -127,7 +128,7 @@ def build(b: vm.Build):
         sh = b.bone(sn)
         thigh = [(0.0, 0.02, 0.0), (0.12 * side, 0.1, 0.0), (0.24 * side, 0.17, 0.0), (0.33 * side, 0.2, 0.0)]
         b.add(vm.tube(thigh, 0.05, 12, radii=[0.06, 0.055, 0.048, 0.045]), UNDER, lg, at=ln)
-        plate = vm.loft([(-0.13, 0.05, 0.06, 3.0), (0.0, 0.06, 0.07, 3.0), (0.13, 0.045, 0.055, 3.0)], 14,
+        plate = kh.loft([(-0.13, 0.05, 0.06, 3.0), (0.0, 0.06, 0.07, 3.0), (0.13, 0.045, 0.055, 3.0)], 14,
                         cap0=0.5, cap1=0.5)
         b.add(plate, "hull+ink", lg, at=ln, local=tr(0.17 * side, 0.12, 0.0) @ rot(z=-58 * side) @ tr(0, 0, 0))
         b.add(vm.ellipsoid(0.065, 0.065, 0.065, 14, 8), SCALE, lg, at=ln, local=tr(0.33 * side, 0.2, 0))
@@ -137,6 +138,6 @@ def build(b: vm.Build):
             p = Vector(shin[0]).lerp(Vector(shin[-1]), t)
             b.add(vm.torus(0.05 - t * 0.012, 0.012, 14, 6), SCALE, sh, at=sn,
                   local=tr(*p) @ rot(z=18 * side))
-        spike = vm.loft([(0.0, 0.034, 0.034, 2.0), (0.05, 0.03, 0.03, 2.0), (0.15, 0.004, 0.004, 2.0)], 8,
+        spike = kh.loft([(0.0, 0.034, 0.034, 2.0), (0.05, 0.03, 0.03, 2.0), (0.15, 0.004, 0.004, 2.0)], 8,
                         cap0=0.0, cap1=0.0)
         b.add(spike, "var:_crack_mat", sh, at=sn, local=tr(0.155 * side, -0.46, 0.0) @ rot(z=180 + 18 * side), ao=False)

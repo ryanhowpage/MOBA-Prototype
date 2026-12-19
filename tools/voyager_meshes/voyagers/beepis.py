@@ -33,7 +33,7 @@ def build(b: vm.Build):
     for name in ("_leg_l", "_leg_r"):
         thigh, shin, kr = kh.leg(b, name, h, 0.15, role="hull+ink", boot=BOOT, sole=SOLE, cuff="paint2", knee=0.5,
                                  boot_top=0.24, bulk=0.95, knee_pad="paint2+ink")
-        panel = vm.loft([(-0.6, 0.05, 0.02, 4.0), (-0.68, 0.058, 0.024, 4.0), (-0.7, 0.056, 0.022, 4.0)], 14,
+        panel = kh.loft([(-0.6, 0.05, 0.02, 4.0), (-0.68, 0.058, 0.024, 4.0), (-0.7, 0.056, 0.022, 4.0)], 14,
                         cap0=0.5, cap1=0.5)
         b.add(panel, "paint2", shin, at=name, local=tr(0, 0, 0.075))
         # Thigh pocket.
@@ -44,17 +44,17 @@ def build(b: vm.Build):
               local=tr(0.077, -0.12 - i * 0.05, 0.03) @ rot(z=-20), ao=False)
 
     # --- pelvis and torso.
-    b.add(vm.loft([(-0.1, 0.17, 0.11, 2.6), (0.0, 0.2, 0.125, 2.8), (0.14, 0.2, 0.128, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.17, 0.11, 2.6), (0.0, 0.2, 0.125, 2.8), (0.14, 0.2, 0.128, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="_hips")
     rings = [(0.1, 0.2, 0.128, 2.8), (0.25, 0.205, 0.13, 2.8), (0.45, 0.235, 0.145, 3.2), (0.6, 0.24, 0.145, 3.2),
              (0.68, 0.21, 0.13, 3.0), (0.73, 0.12, 0.09, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.15, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="_torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="_torso")
     b.add(kh.belt(sec, 0.175, 0.225, 0.028), "team", waist, at="_torso")
     b.add(vm.rbox(0.06, 0.05, 0.02, 0.3), DARK, waist, at="_torso", local=kh.on(sec, 0.0, 0.2, 0.024))
     # Teal chest plate (raised, with a seam) and harness straps.
-    plate = vm.loft([(0.42, 0.17, 0.03, 4.0), (0.52, 0.185, 0.034, 4.0), (0.62, 0.16, 0.03, 4.0)], 18, cap0=0.4, cap1=0.4)
+    plate = kh.loft([(0.42, 0.17, 0.03, 4.0), (0.52, 0.185, 0.034, 4.0), (0.62, 0.16, 0.03, 4.0)], 18, cap0=0.4, cap1=0.4)
     b.add(plate, "paint2+ink", torso, at="_torso", local=tr(0, 0, 0.125))
     b.add(vm.rbox(0.016, 0.16, 0.02, 0.4), DARK, torso, at="_torso", local=tr(0, 0.52, 0.165))
     for sx in (-1.0, 1.0):
@@ -85,7 +85,7 @@ def build(b: vm.Build):
         b.add(vm.band(0.08, 0.11, 0.096, 0.096, 2.0, 0.015), DARK, pk, at=name, local=tilt)
         b.add(vm.band(-0.08, -0.05, 0.103, 0.103, 2.0, 0.015), DARK, pk, at=name, local=tilt)
         bell = [(-0.2, 0.09, 0.09, 2.0), (-0.24, 0.085, 0.085, 2.0), (-0.28, 0.1, 0.1, 2.0)]
-        b.add(vm.loft(bell, 18, cap0=None, cap1=None), GUNMETAL, pk, at=name, local=tilt)
+        b.add(kh.loft(bell, 18, cap0=None, cap1=None), GUNMETAL, pk, at=name, local=tilt)
         b.add(vm.torus(0.086, 0.012, 20, 6), "tint", pk, at=name, local=tilt @ tr(0, -0.2, 0), ao=False)
         side = -1.0 if k == 0 else 1.0
         for a in (0.0, 90.0 * side):
@@ -95,7 +95,7 @@ def build(b: vm.Build):
     # --- arms (aimed at the gun every frame) and gloves.
     for name, length in (("_arm_r", 0.46), ("_arm_l", 0.62)):
         kh.arm(b, name, -length, 0.1, role="hull+ink", glove=BOOT, cuff="paint2", bulk=1.0, elbow=0.5,
-               pad="paint2+ink", pad_size=0.85)
+               pad="paint2+ink", pad_size=0.85, straight=True)
 
     # --- the railgun (gun space: barrel along +Z).
     b.add(vm.rbox(0.1, 0.12, 1.5, 0.3, 3), "paint2+ink", gun, at="_gun", local=tr(0, 0, 0.45))

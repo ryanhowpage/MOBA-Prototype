@@ -32,22 +32,22 @@ def build(b: vm.Build):
     for name in ("leg_l", "leg_r"):
         thigh, shin, kr = kh.leg(b, name, h, 0.18, role="hull+ink", boot=PLATE, sole=SOLE, cuff=DARK, knee=0.5,
                                  boot_top=0.24, bulk=1.0, knee_pad=PLATE)
-        b.add(vm.loft([(-0.12, 0.1, 0.03, 4.0), (-0.21, 0.108, 0.034, 4.0), (-0.3, 0.1, 0.03, 4.0)], 16,
+        b.add(kh.loft([(-0.12, 0.1, 0.03, 4.0), (-0.21, 0.108, 0.034, 4.0), (-0.3, 0.1, 0.03, 4.0)], 16,
                       cap0=0.4, cap1=0.4), "paint2+ink", thigh, at=name, local=tr(0, 0, 0.088))
-        b.add(vm.loft([(-0.52, 0.09, 0.03, 4.0), (-0.62, 0.098, 0.034, 4.0), (-0.72, 0.09, 0.03, 4.0)], 16,
+        b.add(kh.loft([(-0.52, 0.09, 0.03, 4.0), (-0.62, 0.098, 0.034, 4.0), (-0.72, 0.09, 0.03, 4.0)], 16,
                       cap0=0.4, cap1=0.4), "paint2+ink", shin, at=name, local=tr(0, 0, 0.085))
         for y in (-0.56, -0.68):
             for gx in (-0.06, 0.06):
                 b.add(vm.ellipsoid(0.013, 0.013, 0.01, 8, 4), STEEL, shin, at=name, local=tr(gx, y, 0.12))
 
     # --- pelvis and torso.
-    b.add(vm.loft([(-0.12, 0.24, 0.16, 3.0), (-0.02, 0.27, 0.18, 3.2), (0.14, 0.27, 0.18, 3.2)], 28, cap0=0.3, cap1=None),
+    b.add(kh.loft([(-0.12, 0.24, 0.16, 3.0), (-0.02, 0.27, 0.18, 3.2), (0.14, 0.27, 0.18, 3.2)], 28, cap0=0.3, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.27, 0.18, 3.2), (0.25, 0.28, 0.18, 3.2), (0.42, 0.31, 0.19, 3.4), (0.6, 0.315, 0.19, 3.4),
              (0.7, 0.27, 0.17, 3.0), (0.76, 0.16, 0.12, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.2, 0.16)
-    b.add(vm.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
     b.add(vm.band(0.07, 0.16, 0.275, 0.185, 3.2, 0.03), "trim+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.335, 0.385, 0.03), "team", torso, at="torso")
     # Orange chest plate with a center ridge and bolts.
@@ -84,7 +84,7 @@ def build(b: vm.Build):
     # --- arms: thick sleeves; the gauntlets ride the hands.
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         upper, fore, er, hy = kh.arm(b, name, hand, 0.15, role="hull+ink", glove=PLATE, cuff=DARK, bulk=1.0,
-                                     thumb=False, fingers=False)
+                                     thumb=False, fingers=False, straight=True)
         hb = b.bone(hand)
         # Fist: a big rounded block with knuckle plates and a thumb guard.
         b.add(vm.rbox(0.3, 0.3, 0.32, 0.3, 4), "hull+ink", hb, at=hand, local=tr(0, -0.1, 0.02))

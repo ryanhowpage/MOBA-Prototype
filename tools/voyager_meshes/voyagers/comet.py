@@ -12,6 +12,7 @@ import math
 
 import vm
 from vm import Vector, rot, tr
+from voyagers import kit_humanoid as kh
 
 ICE = "rgb:CFEFFB"
 ICE_DARK = "rgb:9FC6D8"
@@ -34,7 +35,7 @@ def crystal(length, r, sides=6, twist=0.0):
     """A faceted crystal along +Z: a prism body ending in a point."""
     rings = [(0.0, r * 0.7, r * 0.7, 2.0), (length * 0.18, r, r, 2.0), (length * 0.62, r * 0.92, r * 0.92, 2.0),
              (length, 0.004, 0.004, 2.0)]
-    bm = vm.loft(rings, sides, cap0=0.0, cap1=0.0)
+    bm = kh.loft(rings, sides, cap0=0.0, cap1=0.0)
     return vm.moved(bm, rot(z=twist) @ rot(x=90))
 
 

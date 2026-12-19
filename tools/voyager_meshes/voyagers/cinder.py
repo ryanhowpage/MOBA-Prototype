@@ -35,22 +35,22 @@ def build(b: vm.Build):
     for name in ("leg_l", "leg_r"):
         thigh, shin, kr = kh.leg(b, name, h, 0.13, role="hull+ink", boot=PLATE, sole=SOLE, cuff=DARK, knee=0.5,
                                  boot_top=0.2, bulk=0.95, knee_pad=PLATE)
-        guard = vm.loft([(-0.47, 0.072, 0.03, 4.0), (-0.6, 0.078, 0.034, 4.0), (-0.76, 0.07, 0.03, 4.0)], 16,
+        guard = kh.loft([(-0.47, 0.072, 0.03, 4.0), (-0.6, 0.078, 0.034, 4.0), (-0.76, 0.07, 0.03, 4.0)], 16,
                         cap0=0.4, cap1=0.4)
         b.add(guard, PLATE, shin, at=name, local=tr(0, 0, 0.07))
         b.add(vm.rbox(0.016, 0.24, 0.014, 0.4), "var:_seam_mat", shin, at=name, local=tr(0, -0.61, 0.106), ao=False)
         # Thigh plate.
-        b.add(vm.loft([(-0.1, 0.07, 0.025, 4.0), (-0.22, 0.075, 0.028, 4.0), (-0.32, 0.065, 0.024, 4.0)], 14,
+        b.add(kh.loft([(-0.1, 0.07, 0.025, 4.0), (-0.22, 0.075, 0.028, 4.0), (-0.32, 0.065, 0.024, 4.0)], 14,
                       cap0=0.4, cap1=0.4), PLATE, thigh, at=name, local=tr(0, 0, 0.065))
         # Thruster heel: bell and glowing core, pointing down and back.
         place = tr(0, -0.9, -0.1) @ rot(x=-70)
-        b.add(vm.loft([(-0.05, 0.062, 0.062, 2.0), (0.0, 0.055, 0.055, 2.0), (0.05, 0.045, 0.045, 2.0)], 16,
+        b.add(kh.loft([(-0.05, 0.062, 0.062, 2.0), (0.0, 0.055, 0.055, 2.0), (0.05, 0.045, 0.045, 2.0)], 16,
                       cap0=None, cap1=0.0), PLATE, shin, at=name, local=place)
         b.add(vm.cylinder(0.048, 0.048, 0.02, 16, 0.004), "var:_heel_mat", shin, at=name,
               local=place @ tr(0, -0.06, 0), ao=False)
 
     # --- pelvis and lean torso.
-    b.add(vm.loft([(-0.1, 0.15, 0.105, 2.6), (0.0, 0.17, 0.115, 2.8), (0.14, 0.165, 0.112, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.15, 0.105, 2.6), (0.0, 0.17, 0.115, 2.8), (0.14, 0.165, 0.112, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="hips")
     for sx in (-1.0, 1.0):
         b.add(vm.sphere_patch(0.1, -60, 60, -50, 40, 12, 6, ry=0.1, rz=0.09, center=(0, 0, 0)), PLATE, hips, at="hips",
@@ -59,7 +59,7 @@ def build(b: vm.Build):
              (0.66, 0.19, 0.118, 3.0), (0.72, 0.12, 0.09, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.15, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.155, 0.205), "team", waist, at="torso")
     # Heat-shield plates with glowing seams between them (front and back).
     for back in (False, True):

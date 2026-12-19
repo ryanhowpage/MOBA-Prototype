@@ -43,13 +43,13 @@ def build(b: vm.Build):
                 b.add(vm.ribbon(seg, [(0, 0, 1)] * len(seg), 0.026, 0.012), "tint", kr, at=name, ao=False)
 
     # --- pelvis and fitted torso.
-    b.add(vm.loft([(-0.1, 0.15, 0.11, 2.6), (0.0, 0.17, 0.12, 2.8), (0.14, 0.168, 0.118, 2.8)], 24, cap0=0.35, cap1=None),
+    b.add(kh.loft([(-0.1, 0.15, 0.11, 2.6), (0.0, 0.17, 0.12, 2.8), (0.14, 0.168, 0.118, 2.8)], 24, cap0=0.35, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.17, 0.12, 2.8), (0.25, 0.165, 0.118, 2.8), (0.42, 0.19, 0.128, 3.0), (0.58, 0.215, 0.135, 3.2),
              (0.68, 0.2, 0.128, 3.0), (0.74, 0.14, 0.105, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.2, 0.14)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
     # Team belt with a buckle.
     b.add(kh.belt(sec, 0.28, 0.325), "team", waist, at="torso")
     b.add(vm.rbox(0.07, 0.055, 0.025, 0.3), "trim", torso, at="torso", local=kh.on(sec, 0.0, 0.302, 0.02))
@@ -86,9 +86,9 @@ def build(b: vm.Build):
     # and a feed arm (it folds on its own pivot).
     place = rot(x=-70)
     prof = [(0.04, 0.0), (0.12, 0.01), (0.2, 0.028), (0.26, 0.048), (0.29, 0.062)]
-    b.add(vm.loft([(y - 0.014, r + 0.005, r + 0.005, 2.0) for r, y in prof], 28, cap0=0.0, cap1=None), "trim+ink", dish,
+    b.add(kh.loft([(y - 0.014, r + 0.005, r + 0.005, 2.0) for r, y in prof], 28, cap0=0.0, cap1=None), "trim+ink", dish,
           at="_dish", local=place @ tr(0, -0.03, 0))
-    face = vm.loft([(y + 0.002, r - 0.004, r - 0.004, 2.0) for r, y in prof], 28, cap0=None, cap1=None)
+    face = kh.loft([(y + 0.002, r - 0.004, r - 0.004, 2.0) for r, y in prof], 28, cap0=None, cap1=None)
     if sum(f.normal.y for f in face.faces) < 0:
         vm.bmesh.ops.reverse_faces(face, faces=face.faces)
     b.add(face, "hull", dish, at="_dish", local=place @ tr(0, -0.03, 0))

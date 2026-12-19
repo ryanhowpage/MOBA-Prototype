@@ -41,13 +41,13 @@ def build(b: vm.Build):
         b.add(vm.rbox(0.2, 0.03, 0.05, 0.4), STEEL, shin, at=name, local=tr(0, -0.73, 0.22))
 
     # --- pelvis and padded torso.
-    b.add(vm.loft([(-0.12, 0.23, 0.16, 2.8), (-0.02, 0.27, 0.18, 3.0), (0.14, 0.27, 0.18, 3.0)], 28, cap0=0.3, cap1=None),
+    b.add(kh.loft([(-0.12, 0.23, 0.16, 2.8), (-0.02, 0.27, 0.18, 3.0), (0.14, 0.27, 0.18, 3.0)], 28, cap0=0.3, cap1=None),
           "hull+ink", hips, at="hips")
     rings = [(0.1, 0.27, 0.18, 3.0), (0.25, 0.275, 0.18, 3.0), (0.42, 0.295, 0.19, 3.2), (0.6, 0.3, 0.19, 3.2),
              (0.7, 0.26, 0.17, 3.0), (0.76, 0.16, 0.12, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.18, 0.16)
-    b.add(vm.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.16, 0.2, 0.03), "team", waist, at="torso")
     b.add(vm.rbox(0.08, 0.06, 0.025, 0.3), STEEL, waist, at="torso", local=kh.on(sec, 0.0, 0.18, 0.03))
     # Patches, a gold panel, the three team suit lights.
@@ -59,9 +59,10 @@ def build(b: vm.Build):
     for k in range(3):
         b.add(vm.rbox(0.04, 0.024, 0.02, 0.4), "team", torso, at="torso", local=kh.on(sec, 0.1 + k * 0.055, 0.565, 0.02),
               ao=False)
-    # Neck ring and shoulder yoke.
-    b.add(vm.torus(0.2, 0.035, 28, 8, 0.8), DARK + "+ink", torso, at="torso", local=tr(0, 0.77, 0.01))
-    # Jet frame: padded pack, rails, four nozzles.
+    # Jet frame: padded pack, rails, four nozzles. The flames are the
+    # model's own (they stretch, recolor and sputter).
+    for i in range(4):
+        b.keep_part("_jets[%d]" % i)
     b.add(vm.rbox(0.44, 0.44, 0.2, 0.3, 4), "hull+ink", torso, at="torso", local=tr(0, 0.44, -0.27))
     for y in (0.2, 0.7):
         b.add(vm.rbox(0.56, 0.05, 0.08, 0.4), DARK + "+ink", torso, at="torso", local=tr(0, y, -0.33))
@@ -70,7 +71,7 @@ def build(b: vm.Build):
         for y in (0.22, 0.68):
             place = tr(0.27 * sx, y, -0.34) @ rot(z=25 * sx)
             b.add(vm.cylinder(0.06, 0.05, 0.1, 14, 0.01), BOOT, torso, at="torso", local=place @ tr(0, -0.05, 0))
-            b.add(vm.loft([(-0.05, 0.045, 0.045, 2.0), (-0.09, 0.055, 0.055, 2.0)], 14, cap0=None, cap1=None), STEEL,
+            b.add(kh.loft([(-0.05, 0.045, 0.045, 2.0), (-0.09, 0.055, 0.055, 2.0)], 14, cap0=None, cap1=None), STEEL,
                   torso, at="torso", local=place)
     for k in range(3):
         b.add(vm.rbox(0.3, 0.025, 0.02, 0.4), DARK, torso, at="torso", local=tr(0, 0.34 + k * 0.1, -0.375))

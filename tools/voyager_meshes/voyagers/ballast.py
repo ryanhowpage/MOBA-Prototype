@@ -34,7 +34,7 @@ def build(b: vm.Build):
         thigh, shin, kr = kh.leg(b, name, h, 0.22, role="hull+ink", boot=BOOT, sole=SOLE, cuff=DARK, knee=0.5,
                                  boot_top=0.27, bulk=1.0, knee_pad=FRAME)
         # Shin guard plate (the second color).
-        guard = vm.loft([(-0.48, 0.1, 0.03, 4.0), (-0.56, 0.115, 0.036, 4.0), (-0.66, 0.11, 0.034, 4.0)], 16,
+        guard = kh.loft([(-0.48, 0.1, 0.03, 4.0), (-0.56, 0.115, 0.036, 4.0), (-0.66, 0.11, 0.034, 4.0)], 16,
                         cap0=0.4, cap1=0.4)
         b.add(guard, "paint2+ink", shin, at=name, local=tr(0, 0, 0.12))
         for y in (-0.5, -0.64):
@@ -53,14 +53,14 @@ def build(b: vm.Build):
             b.add(vm.rbox(0.05, 0.07, 0.08, 0.3), DARK, bone, at=name, local=tr(x * 0.85, y, -0.02))
 
     # --- pelvis: wide hips with a tool belt.
-    b.add(vm.loft([(-0.12, 0.28, 0.17, 3.0), (-0.02, 0.33, 0.2, 3.2), (0.14, 0.33, 0.2, 3.2)], 28, cap0=0.3, cap1=None),
+    b.add(kh.loft([(-0.12, 0.28, 0.17, 3.0), (-0.02, 0.33, 0.2, 3.2), (0.14, 0.33, 0.2, 3.2)], 28, cap0=0.3, cap1=None),
           "hull+ink", hips, at="hips")
     # --- torso: barrel chest.
     rings = [(0.1, 0.33, 0.2, 3.2), (0.25, 0.345, 0.205, 3.2), (0.45, 0.375, 0.215, 3.4), (0.62, 0.38, 0.215, 3.4),
-             (0.72, 0.33, 0.19, 3.0), (0.77, 0.2, 0.13, 2.4)]
+             (0.66, 0.34, 0.195, 3.0), (0.69, 0.2, 0.13, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.2, 0.16)
-    b.add(vm.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 32, cap0=None, cap1=0.15), "hull+ink", waist, at="torso")
     b.add(vm.band(0.07, 0.16, 0.335, 0.205, 3.2, 0.03), "trim+ink", waist, at="torso")
     for bx in (-0.12, 0.12):
         b.add(vm.rbox(0.11, 0.09, 0.05, 0.3), DARK, waist, at="torso", local=kh.on(sec, bx, 0.11, 0.03))
@@ -103,7 +103,7 @@ def build(b: vm.Build):
         b.add(vm.sphere_patch(0.15, -180, 180, 15, 88, 22, 6, ry=0.09, rz=0.145, center=(0, -0.01, 0)), "paint2+ink",
               upper, at=name)
         b.add(vm.band(-0.03, 0.0, 0.142, 0.138, 2.2, 0.015), "trim", upper, at=name)
-        guard = vm.loft([(-0.36, 0.105, 0.11, 2.6), (-0.46, 0.112, 0.118, 2.6), (-0.52, 0.108, 0.114, 2.6)], 18,
+        guard = kh.loft([(-0.36, 0.105, 0.11, 2.6), (-0.46, 0.112, 0.118, 2.6), (-0.52, 0.108, 0.114, 2.6)], 18,
                         cap0=0.0, cap1=0.0)
         b.add(guard, FRAME, fore, at=name)
         b.add(vm.rbox(0.05, 0.1, 0.02, 0.3), "tint", fore, at=name, local=tr(0.11 * side, -0.44, 0) @ rot(y=90),

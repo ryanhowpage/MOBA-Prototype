@@ -47,9 +47,9 @@ def build(b: vm.Build):
     # --- robe skirt (on the robe pivot): flared, folds, brass hem.
     skirt = [(0.0, 0.2, 0.15, 2.2), (-0.15, 0.24, 0.19, 2.2), (-0.45, 0.31, 0.25, 2.2), (-0.75, 0.37, 0.3, 2.2),
              (-0.94, 0.4, 0.33, 2.2)]
-    b.add(vm.loft(skirt, 36, cap0=None, cap1=None), "hull+ink", robe, at="robe")
+    b.add(kh.loft(skirt, 36, cap0=None, cap1=None), "hull+ink", robe, at="robe")
     inner = [(y, rx - 0.012, rz - 0.012, n) for (y, rx, rz, n) in skirt]
-    inner_bm = vm.loft(inner, 36, cap0=None, cap1=None)
+    inner_bm = kh.loft(inner, 36, cap0=None, cap1=None)
     vm.bmesh.ops.reverse_faces(inner_bm, faces=inner_bm.faces)
     b.add(inner_bm, "rgb:1C2416", robe, at="robe", ao=False)
     b.add(vm.band(-0.97, -0.92, 0.41, 0.34, 2.2, 0.025), BRASS, robe, at="robe")
@@ -73,12 +73,12 @@ def build(b: vm.Build):
         b.add(vm.ribbon(pts, nrm, 0.022, 0.01), BRASS, robe, at="robe")
 
     # --- torso: robe bodice, brass chest plate, sash, rope belt, charms.
-    b.add(vm.loft([(-0.08, 0.19, 0.14, 2.4), (0.06, 0.18, 0.13, 2.6)], 24, cap0=0.3, cap1=None), "hull+ink", hips, at="hips")
+    b.add(kh.loft([(-0.08, 0.19, 0.14, 2.4), (0.06, 0.18, 0.13, 2.6)], 24, cap0=0.3, cap1=None), "hull+ink", hips, at="hips")
     rings = [(0.04, 0.18, 0.13, 2.6), (0.2, 0.18, 0.125, 2.6), (0.42, 0.2, 0.13, 2.8), (0.6, 0.215, 0.135, 3.0),
              (0.7, 0.19, 0.125, 2.8), (0.76, 0.11, 0.09, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.1, 0.12)
-    b.add(vm.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 28, cap0=None, cap1=0.3), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.09, 0.15, 0.03), "team", waist, at="torso")
     b.add(kh.belt(sec, 0.04, 0.07, 0.02, 0.03), "rgb:8C7A55", waist, at="torso")
     for sx in (-1.0, 1.0):
@@ -95,7 +95,7 @@ def build(b: vm.Build):
               local=tr(*p) @ kh.facing(n) @ rot(x=90))
     # Mantle over the shoulders, with a brass clasp.
     mantle = [(0.77, 0.12, 0.1, 2.2), (0.7, 0.23, 0.16, 2.4), (0.6, 0.27, 0.18, 2.4), (0.53, 0.275, 0.185, 2.4)]
-    b.add(vm.loft(mantle, 32, cap0=None, cap1=None), HOOD, torso, at="torso")
+    b.add(kh.loft(mantle, 32, cap0=None, cap1=None), HOOD, torso, at="torso")
     b.add(vm.band(0.52, 0.545, 0.28, 0.19, 2.4, 0.015), BRASS, torso, at="torso")
     b.add(vm.cylinder(0.035, 0.035, 0.02, 12, 0.005), BRASS, torso, at="torso", local=tr(0, 0.57, 0.19) @ rot(x=80))
 
@@ -103,7 +103,7 @@ def build(b: vm.Build):
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         upper, fore, er, hy = kh.arm(b, name, hand, 0.1, role="hull+ink", glove=LEATHER, cuff=None, bulk=1.0)
         bell = [(hy * 0.45, 0.07, 0.07, 2.0), (hy * 0.75, 0.095, 0.095, 2.0), (hy + 0.03, 0.125, 0.125, 2.0)]
-        b.add(vm.loft(bell, 18, cap0=None, cap1=None), "hull+ink", fore, at=name)
+        b.add(kh.loft(bell, 18, cap0=None, cap1=None), "hull+ink", fore, at=name)
         b.add(vm.band(hy + 0.02, hy + 0.05, 0.128, 0.128, 2.0, 0.02), BRASS, fore, at=name)
         b.add(vm.ellipsoid(0.12, 0.085, 0.12, 18, 10), BRASS + "+ink", upper, at=name, local=tr(0, 0.01, 0))
         for k in range(3):
@@ -113,7 +113,7 @@ def build(b: vm.Build):
     # --- hood: deep cowl, pointed tip, dark face, honey eyes.
     b.add(vm.ellipsoid(0.17, 0.195, 0.187, 26, 16), HOOD, head, at="head", local=tr(0, 0.03, -0.02))
     tip = [(0.0, 0.1, 0.1, 2.0), (0.1, 0.07, 0.075, 2.0), (0.2, 0.035, 0.04, 2.0), (0.27, 0.01, 0.01, 2.0)]
-    b.add(vm.loft(tip, 14, cap0=None, cap1=0.0), HOOD, head, at="head", local=tr(0, 0.06, -0.12) @ rot(x=-110))
+    b.add(kh.loft(tip, 14, cap0=None, cap1=0.0), HOOD, head, at="head", local=tr(0, 0.06, -0.12) @ rot(x=-110))
     b.add(vm.sphere_patch(0.152, -50, 50, -45, 35, 16, 8, ry=0.17, rz=0.12, center=(0, 0.0, 0.07)), FACE, head,
           at="head", ao=False)
     b.add(vm.tube(kh.rim_loop(0.16, 56, 44, cy=0.0, ry=0.18, rz=0.205), 0.022, 8), HOOD, head, at="head")
