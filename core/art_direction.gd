@@ -215,7 +215,7 @@ static func detail_texture(kind := "plates") -> ImageTexture:
 	var path := "res://art/surfaces/%s.png" % kind
 	if kind != "plates" and ResourceLoader.exists(path):
 		var tex: Texture2D = load(path)
-		var im := tex.get_image()
+		var im: Image = tex.get_image() if tex != null else null
 		if im != null:
 			if im.is_compressed():
 				im.decompress()
