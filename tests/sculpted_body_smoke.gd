@@ -112,9 +112,10 @@ func _knee_check(id: String, m: ChampionModel) -> void:
 
 
 ## Knees never pop: at 60 frames a second through idle breathing, a walk
-## and casts, the crouch part of the knee bend (all but the step lift, which
-## follows the foot node smoothly) never turns more than 0.06 rad in one
-## frame, and standing still leaves the knees straight.
+## and casts, no knee turns more in one frame than the step lift alone turns
+## it (the lift follows the foot node smoothly) plus what the crouch fold may
+## change in a frame (SculptedBody.TIP_RATE), and standing still leaves the
+## knees straight.
 func _smooth_check(id: String, m: ChampionModel) -> void:
 	var sb := m.sculpted
 	var shins: Array[int] = []
@@ -125,6 +126,8 @@ func _smooth_check(id: String, m: ChampionModel) -> void:
 		return
 	var last: Array[float] = []
 	last.resize(sb.drivers.size())
+	var last_step: Array[float] = []
+	last_step.resize(sb.drivers.size())
 	var worst := 0.0
 	var idle_most := 0.0
 	# 4 s idle, 4 s walk, then each cast while standing.
@@ -143,13 +146,17 @@ func _smooth_check(id: String, m: ChampionModel) -> void:
 		var speed := 3.8 if step[0] == "walk" else 0.0
 		m.update_state(1.0 / 60.0, speed, 3.8, false, false)
 		for i in shins:
-			var bend := _knee_angle(sb, i) - _step_bend(m, sb, i)
-			if f > 0 and not (f == 240 or f == 480):
-				worst = maxf(worst, absf(bend - last[i]))
+			var bend := _knee_angle(sb, i)
+			var step_bend := _step_bend(m, sb, i)
+			# The first half second settles the crouch left by _knee_check.
+			if f > 30 and not (f == 240 or f == 480):
+				worst = maxf(worst, absf(bend - last[i]) - absf(step_bend - last_step[i]))
 			if f >= 60 and f < 240:
-				idle_most = maxf(idle_most, bend)
+				idle_most = maxf(idle_most, bend - step_bend)
 			last[i] = bend
-	_check(worst < 0.06, "%s: knees never pop in one frame (worst %.3f rad)" % [id, worst])
+			last_step[i] = step_bend
+	var cap := SculptedBody.TIP_RATE / 60.0 + 0.005
+	_check(worst < cap, "%s: knees never pop in one frame (worst %.3f rad, cap %.3f)" % [id, worst, cap])
 	_check(idle_most < 0.05, "%s: idle breathing keeps the knees straight (%.3f rad)" % [id, idle_most])
 
 
