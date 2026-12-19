@@ -242,6 +242,8 @@ func idle_weight() -> float:
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
 	time += delta
+	if sculpted != null:
+		sculpted.unbend()
 	# Smooth pose amplitude online, but advance the feet only by measured travel.
 	if dying or is_stunned:
 		reset_gait()
@@ -282,6 +284,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 
 
 func reset_gait() -> void:
+	if sculpted != null:
+		sculpted.unbend()
 	gait_speed = 0.0
 	move_blend = 0.0
 	stride_scale = 0.0
