@@ -43,11 +43,11 @@ def build(b: vm.Build):
     # --- pelvis and padded torso.
     b.add(kh.loft([(-0.12, 0.23, 0.16, 2.8), (-0.02, 0.27, 0.18, 3.0), (0.14, 0.27, 0.18, 3.0)], 28, cap0=0.3, cap1=None),
           "hull+ink", hips, at="hips")
-    rings = [(0.1, 0.27, 0.18, 3.0), (0.25, 0.275, 0.18, 3.0), (0.42, 0.295, 0.19, 3.2), (0.6, 0.3, 0.19, 3.2),
-             (0.7, 0.26, 0.17, 3.0), (0.76, 0.16, 0.12, 2.4)]
+    rings = [(0.1, 0.27, 0.18, 3.0), (0.25, 0.275, 0.18, 3.0), (0.42, 0.295, 0.19, 3.2), (0.58, 0.3, 0.19, 3.2),
+             (0.63, 0.27, 0.175, 3.0), (0.67, 0.16, 0.12, 2.4)]
     sec = kh.Section(rings)
     waist = vm.split(torso, hips, 0.18, 0.16)
-    b.add(kh.loft(rings, 32, cap0=None, cap1=0.25), "hull+ink", waist, at="torso")
+    b.add(kh.loft(rings, 32, cap0=None, cap1=0.15), "hull+ink", waist, at="torso")
     b.add(kh.belt(sec, 0.16, 0.2, 0.03), "team", waist, at="torso")
     b.add(vm.rbox(0.08, 0.06, 0.025, 0.3), STEEL, waist, at="torso", local=kh.on(sec, 0.0, 0.18, 0.03))
     # Patches, a gold panel, the three team suit lights.

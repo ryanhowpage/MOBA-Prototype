@@ -55,10 +55,10 @@ def build(b: vm.Build):
         s_l = vm.smoothstep(-0.12, 0.12, co[0])
         return {torso: up, hips: low * (1.0 - legs), thigh_l: low * legs * s_l, thigh_r: low * legs * (1.0 - s_l)}
     rings = [(-0.42, 0.24, 0.18, 2.4), (-0.2, 0.22, 0.16, 2.4), (0.0, 0.2, 0.14, 2.6), (0.15, 0.185, 0.13, 2.8),
-             (0.3, 0.19, 0.135, 2.8), (0.45, 0.21, 0.14, 3.0), (0.6, 0.225, 0.145, 3.2), (0.68, 0.21, 0.135, 3.0),
-             (0.74, 0.13, 0.1, 2.4)]
+             (0.3, 0.19, 0.135, 2.8), (0.45, 0.21, 0.14, 3.0), (0.56, 0.225, 0.145, 3.2), (0.6, 0.21, 0.135, 3.0),
+             (0.63, 0.13, 0.1, 2.4)]
     sec = kh.Section(rings)
-    b.add(kh.loft(rings, 32, cap0=None, cap1=0.3), "hull+ink", skirt_rule, at="torso")
+    b.add(kh.loft(rings, 32, cap0=None, cap1=0.15), "hull+ink", skirt_rule, at="torso")
     b.add(vm.band(-0.44, -0.4, 0.244, 0.184, 2.4, 0.016), DARK, skirt_rule, at="torso")
     for sx in (-1.0, 1.0):
         b.add(vm.rbox(0.012, 0.36, 0.03, 0.3), DARK, skirt_rule, at="torso", local=tr(0.0, -0.24, 0.14 * sx))
