@@ -36,6 +36,8 @@ func _ready() -> void:
 			for k in ["at", "foot"]:
 				if b.has(k):
 					bone[k] = Vector3(b[k][0], b[k][1], b[k][2])
+			if b.has("floor"):
+				bone["floor"] = float(b["floor"])
 			bones.append(bone)
 		var im := ImporterMesh.new()
 		var roles := PackedStringArray()
