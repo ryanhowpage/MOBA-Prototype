@@ -40,6 +40,9 @@ const KNEE_STEP := 0.85
 ## crouch eases in.
 const SINK_FREE := 0.014
 const SINK_GIVE := 0.01
+## How fast (radians a second) the crouch fold may change, so a one-frame dip
+## of the hips in a gait doesn't twitch the knees.
+const TIP_RATE := 3.0
 ## Elbow bend (radians) with the arm hanging, and the extra on a forward swing.
 const ELBOW_REST := 0.22
 const ELBOW_SWING := 0.3
@@ -59,6 +62,9 @@ var hidden_parts: Array[MeshInstance3D] = []
 ## Rest ankle height (model space) per shin bone: the floor the crouch fit
 ## keeps it above.
 var foot_rest_y: PackedFloat32Array = []
+## The crouch fold each shin bone has now, and the model time it was set.
+var _tip: PackedFloat32Array = []
+var _tip_time := -1.0
 
 
 ## A fingerprint of the model: every node's path and class, every mesh
@@ -226,6 +232,7 @@ func sync() -> void:
 			if parent_bone[i] >= 0:
 				xf[parent_bone[i]] = leg * bend[0]
 			xf[i] = leg * bend[0] * _bend_local(i, bend[1])
+	_tip_time = model.time
 	for i in drivers.size():
 		if kinds[i] == "fore":
 			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
@@ -277,6 +284,15 @@ func _knee(i: int, leg: Transform3D) -> Array:
 				else:
 					hi = mid
 			tip = (lo + hi) * 0.5
+	# Ease toward the fold at TIP_RATE as model time runs; a re-sync in the
+	# same frame (or a jump in time) takes it at once.
+	if _tip.size() != drivers.size():
+		_tip.resize(drivers.size())
+		_tip.fill(0.0)
+	var dt := model.time - _tip_time
+	if dt > 0.0 and dt < 0.1:
+		tip = move_toward(_tip[i], tip, TIP_RATE * dt)
+	_tip[i] = tip
 	return [Transform3D(Basis(Vector3.RIGHT, -tip), Vector3.ZERO), knee + 2.0 * tip]
 
 
