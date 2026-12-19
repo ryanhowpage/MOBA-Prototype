@@ -737,6 +737,7 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	_apply_buffs(state.get("status_buffs", {}))
 	if state.has("sharkbite"):
 		_apply_sharkbite(state.sharkbite)
 	if state.has("coupler"):
@@ -1110,6 +1111,7 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	_apply_buffs(me.get("status_buffs", {}))
 	if me.has("sharkbite"):
 		_apply_sharkbite(me.sharkbite)
 	if me.has("coupler"):
@@ -1820,6 +1822,22 @@ func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -
 	Pings.ensure().show_remote(type, pos, sender, label)
 
 
+var _buffed := {}
+
+## Lasting buff bits per Voyager (DedicatedServer._status_buff_state), kept on each
+## puppet as meta "sx" for its status looks (StatusFx).
+func _apply_buffs(rows: Dictionary) -> void:
+	for id in _buffed:
+		if not rows.has(id) and is_instance_valid(_units.get(id)):
+			_units[id].set_meta("sx", 0)
+	_buffed.clear()
+	for id in rows:
+		var u = _units.get(id)
+		if is_instance_valid(u):
+			u.set_meta("sx", int(rows[id]))
+			_buffed[id] = true
+
+
 var _brood_minions := {}
 
 func _apply_broods(states: Dictionary) -> void:
@@ -1831,6 +1849,7 @@ func _apply_broods(states: Dictionary) -> void:
 			m.druid_focus_until = 0.0
 			m.druid_focus_target = null
 			m.druid_claim_owner = null
+			m.druid_guard_until = 0.0
 	_brood_minions.clear()
 	for id in states:
 		var u = _units.get(id)
@@ -1846,6 +1865,13 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+			if row.size() > 6:
+				# Brood Shift's guard and the W/E variant, for the buff icons.
+				u.druid_guard_until = float(row[5])
+				var bits := int(row[6])
+				u.druid_iron_herd = bits & 1 != 0
+				u.druid_hornet_sting = bits & 2 != 0
+				u.druid_trample = bits & 4 != 0
 
 
 func _apply_sharkbite(swimmers: Dictionary) -> void:

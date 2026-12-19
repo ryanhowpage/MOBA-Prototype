@@ -581,6 +581,7 @@ var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
 var _broods_by_team := {}
+var _buffs_by_team := {}
 ## The last whole private state; updates that only carry changed keys are
 ## merged into it. Empty until the first whole one arrives.
 var _private_whole := {}
@@ -2246,6 +2247,7 @@ func _build_tick_view() -> void:
 	_pack_cache.clear()
 	_describe_cache.clear()
 	_broods_by_team.clear()
+	_buffs_by_team.clear()
 	_team_view.clear()
 	var teams_wanted := {}
 	for peer_id in _peers:
@@ -2798,7 +2800,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": _sharkbite_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": _sharkbite_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2989,11 +2991,40 @@ func _brood_state(team: int) -> Dictionary:
 			continue
 		if unit is Champion and unit.data != null and not unit.data.brood_variants.is_empty():
 			rows[_id_of(unit)] = [unit.druid_brood]
-		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time):
+		elif unit is Minion and (unit.druid_buff_until > Game.match_time or unit.druid_claim_until > Game.match_time or unit.druid_focus_until > Game.match_time \
+				or (unit.druid_guard_until > Game.match_time and unit.druid_guard_pct > 0.0)):
 			var focus = unit.druid_focus_target
 			var owner = unit.druid_claim_owner
-			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0]
+			# Additive (older clients read the first five): Brood Shift's guard,
+			# and which W/E variant is on (1 Iron Herd, 2 Hornet Sting,
+			# 4 Trample) for the buff icons (StatusFx.BroodIcons).
+			var bits := (1 if unit.druid_iron_herd else 0) | (2 if unit.druid_hornet_sting else 0) | (4 if unit.druid_trample else 0)
+			rows[_id_of(unit)] = [unit.druid_buff_until, unit.druid_claim_until, unit.druid_focus_until, _id_of(focus) if is_instance_valid(focus) and Game.can_see(team, focus) else 0, _id_of(owner) if is_instance_valid(owner) and Game.can_see(team, owner) else 0,
+				unit.druid_guard_until if unit.druid_guard_pct > 0.0 else 0.0, bits]
 	_broods_by_team[team] = rows
+	return rows
+
+
+## Lasting buffs that have no snapshot flag, per visible Voyager: net id ->
+## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge), for their
+## status looks. Additive: an older client ignores it.
+func _status_buff_state(team: int) -> Dictionary:
+	if _buffs_by_team.has(team):
+		return _buffs_by_team[team]
+	var rows := {}
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or not u.is_champion or (team >= 0 and not Game.can_see(team, u)):
+			continue
+		var bits := 0
+		if u.damage_cut_time > 0.0:
+			bits |= StatusFx.SX_FORTIFIED
+		if u.resist_bonus_time > 0.0:
+			bits |= StatusFx.SX_REINFORCED
+		if u is Champion and u.surge_time > 0.0:
+			bits |= StatusFx.SX_SURGING
+		if bits != 0:
+			rows[_id_of(u)] = bits
+	_buffs_by_team[team] = rows
 	return rows
 
 
@@ -4201,7 +4232,7 @@ func _watch_state() -> Dictionary:
 		"sweep": Game.vision.reveal_all_until.duplicate() if Game.vision is Vision else [],
 		"ward_sweep": Game.vision.reveal_wards_until.duplicate() if Game.vision is Vision else [],
 		"match_time": Game.match_time, "eliminated": Game.eliminated.duplicate(),
-		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "zerus_watch": _zerus_state(-1, null),
+		"jammers": _jammer_states(-1), "torque_spins": _torque_spins(), "pool_gold": pool, "pool_unlocked": unlocked, "breach_surges": _breach_surges(-1), "sharkbite": _sharkbite_state(-1), "coupler": _coupler_state(-1), "geyser": _geyser_state(-1), "hawser": _hawser_state(-1), "broods": _brood_state(-1), "status_buffs": _status_buff_state(-1), "zerus_watch": _zerus_state(-1, null),
 		# The capture objective (The Delta's Reactor, The Spire's Beacon):
 		# players get it in their private state; spectators and replays here.
 		"reactor": Game.reactor().state_dict() if Game.reactor() != null else {}}

@@ -26,7 +26,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	margin.add_child(column)
 	column.add_child(heading)
-	heading.add_theme_font_size_override("font_size", 22)
+	heading.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE)
 	column.add_child(prompt)
 	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var buttons := HBoxContainer.new()
@@ -38,7 +38,7 @@ func _ready() -> void:
 	exit_button.text = "Exit Tutorial"
 	add_child(arrow)
 	arrow.text = "▼"
-	arrow.add_theme_font_size_override("font_size", 30)
+	arrow.add_theme_font_size_override("font_size", DarkRelay.FS_DISPLAY)
 	arrow.add_theme_constant_override("outline_size", 4)
 	arrow.modulate = Color.GOLD
 	arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE

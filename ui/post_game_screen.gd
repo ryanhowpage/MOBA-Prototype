@@ -23,14 +23,14 @@ const TEAM_H := 26.0
 const FOOT_H := 34.0
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 ## The ACE badge: the best player on a losing team (silver, next to gold MVP).
 const COL_ACE := Color(0.78, 0.84, 0.95)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_WIN := Color(0.6, 0.85, 1.0)
 const COL_LOSS := Color(1.0, 0.55, 0.5)
 ## Damage type colors for the split bar: kinetic, energy, true.
-const DMG_COLORS := [Color(1.0, 0.62, 0.3), Color(0.72, 0.55, 1.0), Color(0.92, 0.92, 0.92)]
+const DMG_COLORS := [DarkRelay.KINETIC_TEXT, DarkRelay.ENERGY_TEXT, DarkRelay.TRUE_TEXT]
 
 ## Columns: header, x, width, key used to find the column's best value.
 const COLUMNS := [
@@ -120,7 +120,7 @@ func _button(row: HBoxContainer, text: String, node_name: String, tip: String) -
 	b.name = node_name
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	b.custom_minimum_size = Vector2(140, 0)
 	row.add_child(b)
 	return b

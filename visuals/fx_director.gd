@@ -80,6 +80,8 @@ static func dress_unit(u, is_online := false) -> void:
 	u.add_child(StatusFx.for_unit(u))
 	if u.is_champion:
 		u.add_child(RecallFx.for_champion(u, is_online))
+		# Level up, ranks, death, respawn, purchases (visuals/moment_fx.gd).
+		u.add_child(MomentFx.for_champion(u))
 	if u.is_champion and ChargeFx.wanted(u):
 		u.add_child(ChargeFx.for_champion(u))
 	if u.is_champion and u.get("data") != null and u.data.passive != null and u.data.passive.trigger == "always":
@@ -223,6 +225,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
 		ev["ak"] = a.kind
 		ev["dur"] = a.duration
+		if kind == "ability_hit" and a.damage_type_id() == Unit.DMG_KINETIC and a.deals_damage():
+			# Kinetic hits throw white spark streaks (AbilityFx.kinetic_streaks).
+			# Additive: an older client ignores it.
+			ev["kin"] = true
 		if kind == "ability_hit" and ev["st"] == "summit:Q":
 			ev["dur"] = a.slow_duration if a.slow_pct > 0.0 else 0.0
 		if a.kind == "seep":
@@ -314,6 +320,9 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "creep_died":
 		# Enough to draw the wreck even if the puppet is already gone.
 		ev["mk"] = str(info.get("kind", "melee"))
+		# A Siege Walker is a cannon minion underneath; its wreck is its own.
+		if unit is SiegeWalker:
+			ev["mk"] = "walker"
 		ev["tm"] = unit.team if unit != null and is_instance_valid(unit) else 0
 		ev["r"] = float(info.get("radius", 0.45))
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
@@ -672,6 +681,16 @@ static func _creep_died(ev: Dictionary) -> void:
 	var tc := Game.team_color(int(ev.get("tm", 0)))
 	var r := float(ev.get("r", 0.45))
 	var pos := Vector3(float(ev.get("x", 0.0)), 0.0, float(ev.get("z", 0.0)))
+	if kind == "walker":
+		# Online the puppet is usually gone before this event arrives
+		# (_gone is sent before _effects): draw the walker's own fall.
+		NpcFx.death(world, pos, "cannon", tc, r)
+		var wreck := CalldownFx.walker_model(tc)
+		world.add_child(wreck)
+		wreck.global_position = pos
+		wreck.rotation.y = float(ev.get("ry", 0.0))
+		CalldownFx.walker_death(wreck, world)
+		return
 	NpcFx.death(world, pos, kind, tc, r)
 	var model := NpcModels.lane_creep(kind, tc)
 	model.scale = Vector3.ONE * r

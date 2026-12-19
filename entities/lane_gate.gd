@@ -53,7 +53,7 @@ func _build_visual() -> void:
 	beam.size = Vector3(2.8, 0.25, 0.25)
 	bar.mesh = beam
 	bar.position.y = 2.6
-	bar.material_override = DarkRelay.glow_mat(team_color, 3.0)
+	bar.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
 	add_child(bar)
 	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 

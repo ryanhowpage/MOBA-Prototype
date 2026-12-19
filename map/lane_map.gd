@@ -470,14 +470,11 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	mi.material_override = Unit.make_ground_mat(Color(team_col, 0.08))
 	parent.add_child(mi)
 
-	# Glowing rim: the docking pad's edge lights.
-	var rim := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = 5.9
-	ring.outer_radius = 6.05
-	rim.mesh = ring
-	rim.position = pos + Vector3(0, 0.05, 0)
-	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(team_col, 2.0)
-	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(rim)
+	# The docking pad's edge (Lit Hull cue style, visuals/npc_cue.gd): a
+	# dashed team edge crawling slowly, inward ticks and a few motes
+	# circling it, instead of a plain glowing circle.
+	var edge := Node3D.new()
+	edge.name = "FountainEdge"
+	parent.add_child(edge)
+	edge.global_position = Vector3(pos.x, 0.0, pos.z)
+	NpcCue.marker(edge, 6.0, Color(team_col, 0.75), 10, 0.05, 0.06)

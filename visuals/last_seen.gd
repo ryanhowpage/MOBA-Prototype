@@ -4,9 +4,17 @@ extends Node3D
 ## a fading ghost ring stays where they were for FADE seconds, with an arrow
 ## pointing the way they were moving. The minimap draws the same ghosts
 ## (ui/minimap.gd reads LastSeen.ghosts). Presentation only: it reads
-## Game.can_see, so it works offline and online alike.
+## Game.can_see, so it works offline and online alike, and it only ever
+## shows where your team last saw them, never where they are now.
+##
+## Lit Hull look: the ghost is an NpcCue marker in the enemy's team color
+## (dashed edge, chevrons, a few motes drifting off it as it fades) with an
+## ink-edged arrowhead pointing the way they were heading.
 
 const FADE := 3.0
+## Ghost marker radius (m) and peak alpha.
+const RADIUS := 0.7
+const ALPHA := 0.75
 
 ## Ghosts showing now: {unit, pos: Vector3, dir: Vector3 (flat, may be
 ## zero), left: float (seconds), color: Color, initial: String}.
@@ -69,46 +77,60 @@ func _draw_marks() -> void:
 	for g in ghosts:
 		var key: int = g.unit.get_instance_id()
 		live[key] = true
-		var m: MeshInstance3D = _marks.get(key)
+		var m: Node3D = _marks.get(key)
 		if m == null:
 			m = _make_mark(g)
 			_marks[key] = m
 		m.global_position = Vector3(g.pos.x, 0.12, g.pos.z)
 		if g.dir != Vector3.ZERO:
 			m.look_at(m.global_position + g.dir, Vector3.UP)
-		(m.material_override as StandardMaterial3D).albedo_color.a = 0.55 * clampf(g.left / FADE, 0.0, 1.0)
+		var a := ALPHA * clampf(g.left / FADE, 0.0, 1.0)
+		var ring := m.get_node_or_null("CueMarker") as MeshInstance3D
+		if ring != null:
+			(ring.material_override as ShaderMaterial).set_shader_parameter("col", Color(g.color, a))
+		var arrow := m.get_node_or_null("Arrow") as MeshInstance3D
+		if arrow != null:
+			arrow.transparency = 1.0 - a / ALPHA
 	for key in _marks.keys():
 		if not live.has(key):
 			_marks[key].queue_free()
 			_marks.erase(key)
 
 
-## A flat ring with a short arrowhead in front (local -Z), in the enemy's
-## color.
-func _make_mark(g: Dictionary) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var r0 := 0.55
-	var r1 := 0.72
-	var n := 24
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var q := [Vector3(cos(a0) * r0, 0, sin(a0) * r0), Vector3(cos(a0) * r1, 0, sin(a0) * r1),
-			Vector3(cos(a1) * r1, 0, sin(a1) * r1), Vector3(cos(a1) * r0, 0, sin(a1) * r0)]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.add_vertex(q[k])
+## A ghost: an NpcCue marker in the enemy's color, with an ink-edged
+## arrowhead in front (local -Z) when they were moving.
+func _make_mark(g: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Ghost"
+	add_child(root)
+	NpcCue.marker(root, RADIUS, Color(g.color, ALPHA), 4, 0.0, 0.3)
 	if g.dir != Vector3.ZERO:
-		for v in [Vector3(-0.35, 0, -0.85), Vector3(0.35, 0, -0.85), Vector3(0, 0, -1.45)]:
-			st.add_vertex(v)
-	var m := MeshInstance3D.new()
-	m.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(g.color, 0.55)
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(m)
-	return m
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_normal(Vector3.UP)
+		# Ink underlay a little larger, then the arrowhead in team color.
+		var c0 := Vector3(0, 0, -1.12)
+		for layer in [[1.3, ArtDirection.INK, 0.0], [1.0, Color(g.color.lightened(0.15), 1.0), 0.004]]:
+			var k: float = layer[0]
+			var col: Color = layer[1]
+			var lift: float = layer[2]
+			var tip := c0 + (Vector3(0, 0, -1.48) - c0) * k
+			var notch := c0 + (Vector3(0, 0, -1.0) - c0) * k
+			var left := c0 + (Vector3(-0.34, 0, -0.84) - c0) * k
+			var right := c0 + (Vector3(0.34, 0, -0.84) - c0) * k
+			for v in [left, notch, tip, right, tip, notch]:
+				st.set_color(col)
+				st.add_vertex(v + Vector3(0, lift, 0))
+		var arrow := MeshInstance3D.new()
+		arrow.name = "Arrow"
+		arrow.mesh = st.commit()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_color = Color(1, 1, 1, ALPHA)
+		arrow.material_override = mat
+		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(arrow)
+	return root

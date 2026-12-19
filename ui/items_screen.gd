@@ -23,9 +23,9 @@ const DETAIL_ICON := 64
 const ROW_ICON := 28
 const TIER_TITLES := {"consumable": "Consumable", "starter": "Starter", "component": "Component", "advanced": "Advanced", "completed": "Completed"}
 const COL_OK := Color(0.55, 1.0, 0.55)
-const COL_GOLD := Color(1.0, 0.85, 0.35)
+const COL_GOLD := DarkRelay.GOLD
 const COL_BAD := Color(1.0, 0.45, 0.4)
-const COL_DIM := Color(0.7, 0.72, 0.78)
+const COL_DIM := DarkRelay.TEXT_2
 const COL_FLEX := Color(1.0, 0.7, 0.42)
 const RELICS_DIR := "res://data/relics/"
 ## [label, filter]. The filter is an ItemData stat field, or "active" / "boots".
@@ -192,7 +192,7 @@ func _build_browser() -> Control:
 	_stat.item_selected.connect(func(_i: int) -> void: _apply_filters())
 	filters.add_child(_stat)
 
-	_count = DarkRelay.label("", 13)
+	_count = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_count.add_theme_color_override("font_color", COL_DIM)
 	col.add_child(_count)
 
@@ -244,7 +244,7 @@ func _make_tile(it: ItemData) -> Button:
 		icon.custom_minimum_size = Vector2(TILE_SIZE.y - 6, TILE_SIZE.y - 6)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		box.add_child(icon)
-	var name_label := DarkRelay.label(it.display_name, 13)
+	var name_label := DarkRelay.label(it.display_name, DarkRelay.FS_SMALL)
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.size_flags_vertical = Control.SIZE_FILL
@@ -296,13 +296,13 @@ func _build_details() -> Control:
 	box.add_child(_d_active)
 	_d_desc = _wrapped(13)
 	box.add_child(_d_desc)
-	_d_recipe_title = DarkRelay.label("Built from", 13)
+	_d_recipe_title = DarkRelay.label("Built from", DarkRelay.FS_SMALL)
 	_d_recipe_title.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(_d_recipe_title)
 	_d_recipe = VBoxContainer.new()
 	_d_recipe.add_theme_constant_override("separation", 0)
 	box.add_child(_d_recipe)
-	_d_into_title = DarkRelay.label("Builds into", 13)
+	_d_into_title = DarkRelay.label("Builds into", DarkRelay.FS_SMALL)
 	_d_into_title.add_theme_color_override("font_color", COL_DIM)
 	box.add_child(_d_into_title)
 	_d_into = VBoxContainer.new()
@@ -659,7 +659,7 @@ func _refresh_build() -> void:
 	for i in build_ids.size():
 		_rows.add_child(_make_row(i, Shop.get_item(build_ids[i])))
 	if build_ids.is_empty():
-		var empty := DarkRelay.label("No items yet.", 13)
+		var empty := DarkRelay.label("No items yet.", DarkRelay.FS_SMALL)
 		empty.add_theme_color_override("font_color", COL_DIM)
 		_rows.add_child(empty)
 
@@ -689,7 +689,7 @@ func _make_row(index: int, it: ItemData) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	var role := OptionButton.new()
-	role.add_theme_font_size_override("font_size", 12)
+	role.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	# A narrow group picker leaves room for the item's name.
 	role.fit_to_longest_item = false
 	role.clip_text = true
@@ -786,13 +786,13 @@ func _wrapped(font_size: int, width := DETAILS_WIDTH - 32) -> Label:
 
 
 func _heading(t: String) -> Label:
-	var l := DarkRelay.label(t, 18)
+	var l := DarkRelay.label(t, DarkRelay.FS_SUB)
 	l.add_theme_color_override("font_color", DarkRelay.SIGNAL)
 	return l
 
 
 func _caption(t: String) -> Label:
-	var l := DarkRelay.label(t, 14)
+	var l := DarkRelay.label(t, DarkRelay.FS_BODY)
 	l.add_theme_color_override("font_color", COL_DIM)
 	return l
 
@@ -801,7 +801,7 @@ func _button(t: String) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	return b
 
 

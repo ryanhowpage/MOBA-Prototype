@@ -51,7 +51,7 @@ func _ready() -> void:
 	_title = DarkRelay.label("Surrender?", 20)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
-	_sub = DarkRelay.label("", 13)
+	_sub = DarkRelay.label("", DarkRelay.FS_SMALL)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_sub)
@@ -79,7 +79,7 @@ func _ready() -> void:
 	_start.text = "Surrender"
 	_start.focus_mode = Control.FOCUS_NONE
 	_start.tooltip_text = "Start a surrender vote for your team (%s)." % Keybinds.label("surrender")
-	_start.add_theme_font_size_override("font_size", 13)
+	_start.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_start.pressed.connect(start_vote)
 	add_child(_start)
 	_start.anchor_left = 1.0

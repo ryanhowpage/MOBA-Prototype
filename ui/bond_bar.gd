@@ -4,8 +4,8 @@ extends HBoxContainer
 ## its template. Its tooltip describes the effect, partner and current state.
 ## Offline and online use the same rows from Synergies.hud_rows.
 
-const GOLD := Color(1.0, 0.82, 0.35)
-const DIM := Color(0.7, 0.72, 0.78, 0.8)
+const GOLD := DarkRelay.GOLD
+const DIM := Color(DarkRelay.TEXT_2, 0.8)
 const KIND_TEXT := {"proximity": "Proximity bond", "passive": "Passive bond", "combo": "Combo bond"}
 
 const TEMPLATE_NAMES := {"crew": "Crossfire", "echo": "Ult Echo"}

@@ -20,6 +20,11 @@ Needs Godot 4.7 and Python with `numpy scikit-image fast-simplification`.
 
 Then redraw the Voyager's portraits (tools/champion_portraits).
 
+`import_body` saves each body with distance LODs (fewer triangles when the
+body is small on screen). Bodies saved before that get them without a rebake:
+
+    godot --headless --path . res://tools/blended_bodies/import_body.tscn -- relod
+
 ## When to rebake
 
 Rebake a Voyager whenever its model script adds, removes, reorders or resizes
