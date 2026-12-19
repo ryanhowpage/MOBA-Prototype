@@ -156,16 +156,21 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 		var j := -1
 		var below := 0
 		if sb.kinds[i] == "":
-			var a := sb.drivers[i].get_parent()
+			# `attach`: the node hung straight on the limb (a hand, a strap)
+			# that this bone's node sits under. Where it hangs decides the
+			# side of the joint, so a long staff and the lantern at its tip
+			# ride together.
+			var attach: Node = sb.drivers[i]
+			var a := attach.get_parent()
 			while a != null and a != m and j < 0:
 				for k in bones.size():
 					if (sb.kinds[k] == "shin" or sb.kinds[k] == "fore") and sb.drivers[k] == a:
 						j = k
-				a = a.get_parent()
+				if j < 0:
+					attach = a
+					a = a.get_parent()
 			if j >= 0:
-				var bind_i: Transform3D = bones[i]["bind"]
-				var bind_j: Transform3D = bones[j]["bind"]
-				below = 1 if (bind_j.affine_inverse() * bind_i.origin).y < sb.joint_at[j].y else 0
+				below = 1 if (attach as Node3D).position.y < sb.joint_at[j].y else 0
 		sb.limb_of.append(j)
 		sb.limb_below.append(below)
 	m.add_child(sb.skeleton)
