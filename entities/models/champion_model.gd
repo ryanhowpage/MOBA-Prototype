@@ -787,6 +787,37 @@ func _body_move(move: String, t: float, w: float) -> void:
 			rotation.z = 0.15 * w * sin(t * TAU * 2.0)
 
 
+## Turns `arm` so the way its hand points (-Y) runs at `target`, a point in
+## the arm's parent's space, blended in by `w`. Keeps a hand on a held
+## weapon that the pose moves around.
+func reach_for(arm: Node3D, target: Vector3, w := 1.0) -> void:
+	if arm == null or w <= 0.0:
+		return
+	var d := target - arm.position
+	if d.length() < 0.001:
+		return
+	var aim := Quaternion(Vector3.DOWN, d.normalized())
+	if w < 1.0:
+		# Blend along the shortest arc; Euler angles can wrap past PI.
+		aim = Quaternion.from_euler(arm.rotation).slerp(aim, w)
+	arm.rotation = aim.get_euler()
+
+
+## The point on a held gun's underside (gun-local y = `y`, z between `z0`
+## and `z1`) that sits closest to one straight arm's length from `shoulder`,
+## in the gun's parent's space: where a hand on a stiff arm can grab it.
+static func grip_on(gun: Node3D, shoulder: Vector3, length: float, y: float, z0: float, z1: float) -> Vector3:
+	var best := gun.transform * Vector3(0, y, z0)
+	var miss := INF
+	for i in 17:
+		var p := gun.transform * Vector3(0, y, lerpf(z0, z1, i / 16.0))
+		var m := absf((p - shoulder).length() - length)
+		if m < miss:
+			miss = m
+			best = p
+	return best
+
+
 ## Blends arm `arm` toward rotation `to` by `w` (0 keeps the model's pose).
 func _arm(arm: Node3D, to: Vector3, w: float) -> void:
 	if arm != null:
