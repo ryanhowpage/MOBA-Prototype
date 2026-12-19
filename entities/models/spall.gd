@@ -21,6 +21,9 @@ extends ChampionModel
 ## Leg width passed to humanoid(); _leg_reach() sizes the foot block from it.
 const FOOT_LEG_W := 0.12
 
+## Where each hand holds the rifle, in the rifle's space.
+const GRIP_R := Vector3(0, -0.15, -0.12)
+const GRIP_L := Vector3(0, -0.06, 0.42)
 var _gun: Node3D
 var _crystal_mat: StandardMaterial3D
 var _dust: Array[MeshInstance3D] = []
@@ -66,10 +69,13 @@ func _build() -> void:
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
-	arm_r.rotation = Vector3(-1.35, 0, -0.25)
-	arm_l.rotation = Vector3(-1.45, 0, 0.55)
 	_gun.position = GUN_REST + Vector3(0, 0, -attack_kick * 0.12)
 	_gun.rotation = Vector3(-attack_kick * 0.15, 0, 0)
+	# Right hand on the pistol grip, left hand under the barrel.
+	arm_r.rotation = Vector3.ZERO
+	arm_l.rotation = Vector3.ZERO
+	reach_for(arm_r, _gun.transform * GRIP_R)
+	reach_for(arm_l, _gun.transform * GRIP_L)
 	_crystal.visible = true
 	var glow := 2.0 + windup_blend * 2.0 + attack_kick * 3.0
 	var puff := 1.0
@@ -151,6 +157,11 @@ func _pose(_delta: float) -> void:
 				head.rotation.x -= 0.5 * k
 				glow += 8.0 * kick * w + 2.0 * w
 				puff = 1.0 + 2.5 * kick * w
+		# Whatever the pose did with the rifle, the hands stay on it (the
+		# left one runs free in Hot Seam).
+		reach_for(arm_r, _gun.transform * GRIP_R, w)
+		if cast_key != "E":
+			reach_for(arm_l, _gun.transform * (GRIP_L if cast_key != "R" else Vector3(0, 0, 0.55)), w)
 		_plant_feet()
 	_crystal_mat.emission_energy_multiplier = glow
 	for i in _dust.size():

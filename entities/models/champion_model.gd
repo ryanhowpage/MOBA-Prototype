@@ -778,6 +778,19 @@ func _body_move(move: String, t: float, w: float) -> void:
 
 
 ## Blends arm `arm` toward rotation `to` by `w` (0 keeps the model's pose).
+## Turns `arm` so the way its hand points (-Y) runs at `target`, a point in
+## the arm's parent's space, blended in by `w`. Keeps a hand on a held
+## weapon that the pose moves around.
+func reach_for(arm: Node3D, target: Vector3, w := 1.0) -> void:
+	if arm == null or w <= 0.0:
+		return
+	var d := target - arm.position
+	if d.length() < 0.001:
+		return
+	var aim := Quaternion(Vector3.DOWN, d.normalized()).get_euler()
+	arm.rotation = arm.rotation.lerp(aim, clampf(w, 0.0, 1.0))
+
+
 func _arm(arm: Node3D, to: Vector3, w: float) -> void:
 	if arm != null:
 		arm.rotation = arm.rotation.lerp(to, clampf(w, 0.0, 1.0))

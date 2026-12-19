@@ -9,6 +9,15 @@ var _torso: Node3D
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _gun: Node3D
+var _arm_r: Node3D
+var _arm_l: Node3D
+const ARM_R_AT := Vector3(-0.25, 0.58, -0.04)
+const ARM_L_AT := Vector3(0.28, 0.56, -0.04)
+const ARM_R_LEN := 0.46
+const ARM_L_LEN := 0.62
+## Where each hand holds the gun, in the gun's space.
+const GRIP_R := Vector3(0, -0.13, -0.08)
+const GRIP_L := Vector3(0, -0.07, 0.14)
 var _flame_l: MeshInstance3D
 var _flame_r: MeshInstance3D
 var _rail_mat: StandardMaterial3D
@@ -79,9 +88,22 @@ func _build() -> void:
 	part(box(0.08, 0.15, 0.28), panel, Vector3(0, -0.04, -0.52), Vector3(8, 0, 0), Vector3.ONE, _gun)
 	part(box(0.06, 0.14, 0.06), mat_trim, Vector3(0, -0.13, -0.08), Vector3(-15, 0, 0), Vector3.ONE, _gun)
 	part(cyl(0.035, 0.035, 0.24, 8), mat_trim, Vector3(0, 0.13, -0.02), Vector3(90, 0, 0), Vector3.ONE, _gun)
-	# Arms reaching to the gun.
-	part(box(0.1, 0.1, 0.42), mat_hull, Vector3(-0.22, 0.48, 0.12), Vector3(30, 8, 0), Vector3.ONE, _torso)
-	part(box(0.1, 0.1, 0.5), mat_hull, Vector3(0.18, 0.44, 0.16), Vector3(28, -38, 0), Vector3.ONE, _torso)
+	# Arms from the shoulders to the gun: the right hand on the pistol grip,
+	# the left on the barrel just ahead of the coils. _hold_gun() aims them
+	# every frame so the hands stay on the gun through every pose.
+	_arm_r = pivot(ARM_R_AT, _torso)
+	part(box(0.1, ARM_R_LEN, 0.1), mat_hull, Vector3(0, -ARM_R_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, _arm_r)
+	part(box(0.12, 0.09, 0.12), mat_trim, Vector3(0, -ARM_R_LEN, 0), Vector3.ZERO, Vector3.ONE, _arm_r)
+	_arm_l = pivot(ARM_L_AT, _torso)
+	part(box(0.1, ARM_L_LEN, 0.1), mat_hull, Vector3(0, -ARM_L_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
+	part(box(0.12, 0.09, 0.12), mat_trim, Vector3(0, -ARM_L_LEN, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
+	_hold_gun()
+
+
+## Aims both arms at their grips on the railgun, wherever the pose put it.
+func _hold_gun() -> void:
+	reach_for(_arm_r, _gun.transform * GRIP_R)
+	reach_for(_arm_l, _gun.transform * GRIP_L)
 
 
 func _pose(_delta: float) -> void:
@@ -203,6 +225,7 @@ func _pose(_delta: float) -> void:
 		var need := maxf(_leg_drop(_leg_l), _leg_drop(_leg_r))
 		if _hips.position.y < need:
 			_hips.position.y = lerpf(_hips.position.y, need, env)
+	_hold_gun()
 
 
 ## Blends the walk's leg swing and foot lift out by `k`, so a cast pose
