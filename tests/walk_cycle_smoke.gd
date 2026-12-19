@@ -175,7 +175,7 @@ func _stop(n: String, data: ChampionData) -> void:
 		for leg: Node3D in g_legs:
 			off = maxf(off, absf(leg.rotation.z))
 		_check(off < 0.05, "%s's legs settle back down (%.2f rad off)" % [n, off])
-	if n in ["chorus", "lumen", "truss"]:
+	if n in ["chorus", "lumen", "truss", "comet"]:
 		var body: Node3D = m.get({"chorus": "_mast", "lumen": "_drone", "truss": "_hull", "comet": "_core"}[n])
 		_check(absf(body.rotation.x) <= 0.021, "%s settles from its hover lean" % n)
 	elif n == "rover":

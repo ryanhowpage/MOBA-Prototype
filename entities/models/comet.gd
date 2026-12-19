@@ -174,6 +174,7 @@ func _pose(delta: float) -> void:
 			coma += 0.2 * k2
 			glow += 5.0 * w
 	if not dying:
+		_coma.visible = true
 		_coma_mat.set_shader_parameter("fade", 1.0)
 		_crack_mat.emission_energy_multiplier = minf(glow, 7.0) * (0.25 if stunned else 1.0)
 	_coma.scale = Vector3(coma, 1.0 + stream * 0.5, coma) * (1.0 + cast_pulse * 0.15)
