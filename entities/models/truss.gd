@@ -13,6 +13,8 @@ var _body: Node3D
 var _hull: Node3D
 var _lens: Node3D
 var _lens_mat: StandardMaterial3D
+## The amber hazard glow (stripes, plate strips, frame bar); the sculpted mesh uses it too.
+var _amber_mat: StandardMaterial3D
 var _frame: Node3D
 var _claw: Node3D
 var _driver: Node3D
@@ -25,6 +27,7 @@ func _build() -> void:
 	death_style = "power_down"
 	hip_height = HOVER
 	var amber := DarkRelay.glow_mat(AMBER, 1.8)
+	_amber_mat = amber
 	var shadow := DarkRelay.glow_mat(team_color, 1.0)
 	shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow.albedo_color.a = 0.3

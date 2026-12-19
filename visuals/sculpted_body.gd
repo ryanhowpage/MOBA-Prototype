@@ -18,7 +18,9 @@ extends RefCounted
 ##             "bind" (that node's model-space rest transform), "kind" (""
 ##             for a plain follower, "thigh", "shin", "upper", "fore") and
 ##             for joints "at" (the knee or elbow, model space at rest) and
-##             "foot" (the ankle, for shins).
+##             "foot" (the ankle, for shins), and optionally "floor" (the
+##             ankle's standing height, for a model whose rest pose kneels or
+##             sits so its rest ankle is off the floor; default foot.y).
 ##   "roles":  each surface's material: "hull", "trim", "tint", "core",
 ##             "team", "paint2", "accent", "var:<name>" or "var:<name>[i]" (a
 ##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
@@ -131,7 +133,7 @@ static func attach(m: ChampionModel, id: String) -> SculptedBody:
 		var inv := bind.affine_inverse()
 		sb.joint_at.append(inv * (b.get("at", Vector3.ZERO) as Vector3))
 		sb.foot_at.append(inv * (b.get("foot", Vector3.ZERO) as Vector3))
-		sb.foot_rest_y.append((b.get("foot", Vector3.ZERO) as Vector3).y)
+		sb.foot_rest_y.append(float(b.get("floor", (b.get("foot", Vector3.ZERO) as Vector3).y)))
 		sb.skeleton.add_bone("b%d" % i)
 		skin.add_bind(i, inv)
 	# Each shin's thigh and each forearm's upper arm: the bone before it on
