@@ -58,10 +58,10 @@ def build(b: vm.Build):
     for k, (x, ln) in enumerate(((-0.22, 0.1), (-0.1, 0.16), (0.05, 0.08), (0.17, 0.13), (0.26, 0.07))):
         drip(b, torso, "torso", tr(x, 0.35, 0.225 - abs(x) * 0.12), ln)
     # Glowing cracks in the plate.
-    for (x, y, a) in ((-0.2, 0.62, 30), (0.22, 0.44, -40)):
-        p, nn = kk.on_section(0.33, 0.07, 3.0, x, y, lift=0.0)
+    for (x, y, a) in ((-0.2, 0.66, 30), (0.15, 0.42, -40)):
+        p, nn = kk.on_section(*kk.section_at(chest, y), x, y, lift=0.002)
         b.add(vm.rbox(0.07, 0.01, 0.012, 0.3), "var:_grill_mat", torso, at="torso",
-              local=tr(p.x, p.y, p.z + 0.18) @ rot(z=a), ao=False)
+              local=tr(p.x, p.y, p.z + 0.18) @ kk.facing(nn) @ rot(z=a), ao=False)
     # Furnace grille: dark riveted frame, three glowing bars.
     b.add(vm.rbox(0.38, 0.26, 0.05, 0.25), DARK + "+ink", torso, at="torso", local=tr(0, 0.55, 0.245))
     for i in range(3):
@@ -104,22 +104,24 @@ def build(b: vm.Build):
             a = math.radians(-50 + k * 40)
             drip(b, upper, name, tr(0.19 * math.sin(a) * side * 0.6 + 0.08 * side, -0.02, 0.19 * math.cos(a)),
                  0.06 + 0.04 * (k % 2), r=0.018)
-    arms = kk.sleeves(b, 0.6, 0.17, role="hull+ink", bulk=1.0, shoulder=pauldron)
+    # Rigid arms: the ladles tip on the hands (Q/W/E), so no elbow.
+    arms = kk.sleeves(b, 0.6, 0.17, role="hull+ink", bulk=1.0, shoulder=pauldron, rigid=True)
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         up, fore, el, side = arms[name]
         # Gauntlet up the forearm.
         b.add(vm.loft([(-0.32, 0.1, 0.1, 2.6), (-0.42, 0.11, 0.11, 2.6), (-0.56, 0.115, 0.115, 2.6)], 18, cap0=None,
                       cap1=None), "hull+ink+metal", fore, at=name)
         b.add(vm.ellipsoid(0.08, 0.06, 0.07, 12, 8), "hull+ink+metal", el, at=name, local=tr(0, -0.28, -0.05))
+        lad = b.bone(hand)
         # The ladle bowl (hand space: rim at +0.01, bottom at -0.13).
         bowl = [(-0.14, 0.06, 0.06, 2.0), (-0.12, 0.11, 0.11, 2.0), (-0.07, 0.155, 0.155, 2.0), (-0.01, 0.175, 0.175, 2.0),
                 (0.015, 0.18, 0.18, 2.0)]
-        b.add(vm.loft(bowl, 28, cap0=0.0, cap1=None), "hull+ink+metal", fore, at=hand)
-        b.add(vm.torus(0.175, 0.022, 32, 8), "hull+metal", fore, at=hand, local=tr(0, 0.015, 0))
-        b.add(vm.cylinder(0.16, 0.16, 0.014, 28, 0.003), "var:_ladle_mat", fore, at=hand, local=tr(0, -0.005, 0), ao=False)
+        b.add(vm.loft(bowl, 28, cap0=0.0, cap1=None), "hull+ink+metal", lad, at=hand)
+        b.add(vm.torus(0.175, 0.022, 32, 8), "hull+metal", lad, at=hand, local=tr(0, 0.015, 0))
+        b.add(vm.cylinder(0.16, 0.16, 0.014, 28, 0.003), "var:_ladle_mat", lad, at=hand, local=tr(0, -0.005, 0), ao=False)
         spout = vm.slab([(-0.05, 0.0), (0.05, 0.0), (0.02, 0.06), (-0.02, 0.06)], 0.02, 0.006)
-        b.add(spout, "hull+metal", fore, at=hand, local=tr(0, 0.015, 0.175) @ rot(x=-70))
-        b.add(vm.band(-0.1, -0.07, 0.14, 0.14, 2.0, 0.012), DARK, fore, at=hand)
+        b.add(spout, "hull+metal", lad, at=hand, local=tr(0, 0.015, 0.175) @ rot(x=-70))
+        b.add(vm.band(-0.1, -0.07, 0.14, 0.14, 2.0, 0.012), DARK, lad, at=hand)
 
     # --- helm: bucket helm, slit visor, brow band, leather neck guard.
     helm = [(-0.15, 0.14, 0.14, 3.0), (-0.05, 0.14, 0.14, 3.2), (0.1, 0.135, 0.135, 3.2), (0.15, 0.12, 0.12, 3.0)]

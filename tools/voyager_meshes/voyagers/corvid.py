@@ -76,7 +76,9 @@ def build(b: vm.Build):
         b.add(vm.sphere_patch(0.075, -180, 180, 10, 90, 20, 5, ry=0.06, rz=0.08), "hull+ink", upper, at=name,
               local=tr(0.01 * side, 0.01, 0))
         b.add(vm.ellipsoid(0.012, 0.012, 0.008, 8, 6), "team", upper, at=name, local=tr(0.07 * side, 0.03, 0.03), ao=False)
-    arms = kk.sleeves(b, 0.58, 0.11, role="hull+ink", bulk=1.0, cuff="trim", cuff_at=0.82, shoulder=shoulder)
+    # Rigid arms: the kept coral blades ride the arm nodes, so the sheaths must too.
+    arms = kk.sleeves(b, 0.58, 0.11, role="hull+ink", bulk=1.0, cuff="trim", cuff_at=0.82, shoulder=shoulder,
+                      rigid=True)
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         up, fore, el, side = arms[name]
         b.add(vm.torus(0.058, 0.014, 18, 6), DARK, el, at=name, local=tr(0, -0.28, 0))

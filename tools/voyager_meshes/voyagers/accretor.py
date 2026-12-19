@@ -45,9 +45,9 @@ def build(b: vm.Build):
 
     # --- torso: a wide barrel.
     rings = [(0.06, 0.31, 0.22, 3.0), (0.2, 0.34, 0.235, 3.2), (0.4, 0.37, 0.25, 3.4), (0.6, 0.375, 0.25, 3.4),
-             (0.72, 0.35, 0.235, 3.2), (0.8, 0.27, 0.19, 2.8)]
+             (0.7, 0.34, 0.225, 3.2), (0.76, 0.22, 0.16, 2.8)]
     body = vm.split(torso, hips, 0.12, 0.14)
-    b.add(vm.loft(rings, 32, cap0=None, cap1=0.3), "hull+ink", body, at="torso")
+    b.add(vm.loft(rings, 32, cap0=None, cap1=0.12), "hull+ink", body, at="torso")
     # Team belt.
     b.add(vm.band(0.21, 0.27, 0.352, 0.248, 3.2, 0.035), "team", body, at="torso")
     # Gravity core: a black sphere deep in a bezel, the copper ring round it.
@@ -104,11 +104,13 @@ def build(b: vm.Build):
                   local=tr(x, -0.17, 0.11) @ rot(x=35))
 
     # --- head: low, armored, slit visor under a brim.
+    # (Raised off the head node so it clears the barrel's shoulders.)
+    up = tr(0, 0.05, 0)
     hel = [(-0.12, 0.15, 0.14, 3.2), (-0.04, 0.16, 0.15, 3.4), (0.06, 0.15, 0.14, 3.2), (0.08, 0.12, 0.12, 3.0)]
-    b.add(vm.loft(hel, 24, cap0=0.2, cap1=0.3), "hull+ink", head, at="head", local=tr(0, 0, 0.02))
-    b.add(vm.rbox(0.36, 0.05, 0.33, 0.4), "trim+ink", head, at="head", local=tr(0, 0.1, 0.01))
-    b.add(vm.rbox(0.24, 0.045, 0.04, 0.4), "core", head, at="head", local=tr(0, 0.0, 0.168), ao=False)
-    b.add(vm.rbox(0.3, 0.02, 0.05, 0.3), DARK, head, at="head", local=tr(0, -0.035, 0.16))
+    b.add(vm.loft(hel, 24, cap0=0.2, cap1=0.3), "hull+ink", head, at="head", local=up @ tr(0, 0, 0.02))
+    b.add(vm.rbox(0.36, 0.05, 0.33, 0.4), "trim+ink", head, at="head", local=up @ tr(0, 0.1, 0.01))
+    b.add(vm.rbox(0.24, 0.045, 0.04, 0.4), "core", head, at="head", local=up @ tr(0, 0.0, 0.168), ao=False)
+    b.add(vm.rbox(0.3, 0.02, 0.05, 0.3), DARK, head, at="head", local=up @ tr(0, -0.035, 0.16))
 
     # --- the rubble disk: a glowing inner ring, a dark outer rail, rocks.
     disk = b.bone("_disk")

@@ -69,7 +69,9 @@ def build(b: vm.Build):
     b.add(vm.rbox(0.14, 0.1, 0.02, 0.3), "hull", coat_rule, at="torso", local=tr(*p) @ kk.facing(nn))
     b.add(vm.rbox(0.14, 0.02, 0.024, 0.3), "trim", coat_rule, at="torso", local=tr(*(p + Vector((0, 0.05, 0)))) @ kk.facing(nn))
     # Leather strap across the chest (to the dome's harness).
-    kk.strap(b, rings, (0.17, 0.68), (-0.16, 0.34), "trim", torso, "torso", width=0.05, thick=0.016)
+    # (Lifted where it crosses the shirt front so it lies over it, not under.)
+    over_shirt = (lambda x, y: 0.008 + 0.03 * smoothstep(0.14, 0.07, abs(x)))
+    kk.strap(b, rings, (0.17, 0.68), (-0.16, 0.34), "trim", torso, "torso", width=0.05, thick=0.016, lift=over_shirt)
     kk.strap(b, rings, (-0.15, 0.68), (-0.15, 0.36), "trim", torso, "torso", width=0.04, thick=0.014)
     # Team belt with seed cartridges.
     b.add(vm.band(0.27, 0.33, 0.232, 0.164, 3.0, 0.03), "team", vm.split(torso, hips, 0.25, 0.1), at="torso")

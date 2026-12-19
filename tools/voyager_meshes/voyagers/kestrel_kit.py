@@ -77,7 +77,7 @@ def strap(b, rings, p0, p1, role, weights, at, width=0.05, thick=0.014, steps=10
         x = vm.lerp(p0[0], p1[0], t)
         y = vm.lerp(p0[1], p1[1], t)
         rx, rz, n = section_at(rings, y)
-        p, nn = on_section(rx, rz, n, x, y, lift=lift, back=back)
+        p, nn = on_section(rx, rz, n, x, y, lift=lift(x, y) if callable(lift) else lift, back=back)
         pts.append(p)
         nrm.append(nn)
     b.add(vm.ribbon(pts, nrm, width, thick), role, weights, at=at, ao=ao)
@@ -139,14 +139,20 @@ def legs(b, hip, leg_w, *, role="hull+ink", boot="trim+ink", sole="rgb:17181C", 
 
 
 def sleeves(b, arm_len, arm_w, *, role="hull+ink", elbow_frac=0.48, bulk=1.0, n=2.2, cuff=None, cuff_at=0.86,
-            shoulder=None):
-    """Sculpted sleeves with an elbow joint. Returns {side: (upper, fore, rule, sign)}."""
+            shoulder=None, rigid=False):
+    """Sculpted sleeves with an elbow joint. Returns {side: (upper, fore, rule, sign)}.
+    rigid=True: no elbow (fore is the arm's own bone), for arms whose hands
+    or forearms carry kept or hand-animated parts that must stay lined up."""
     out = {}
     r = arm_w * 0.5 * bulk
     ey = -arm_len * elbow_frac
     for side, name in ((1.0, "arm_l"), (-1.0, "arm_r")):
-        upper, fore = b.arm(name, ey)
-        elbow = vm.split(upper, fore, ey, 0.13)
+        if rigid:
+            upper = fore = b.bone(name)
+            elbow = vm.rigid(upper)
+        else:
+            upper, fore = b.arm(name, ey)
+            elbow = vm.split(upper, fore, ey, 0.13)
         rings = [(0.07, r * 0.95, r * 0.95, n), (0.0, r * 1.2, r * 1.15, n), (ey * 0.5, r * 1.08, r * 1.04, n),
                  (ey, r * 0.98, r * 0.98, n, 0.0, -0.004), (ey - 0.08, r * 1.02, r * 1.0, n),
                  (-arm_len * cuff_at, r * 0.86, r * 0.86, n), (-arm_len * 0.93, r * 0.82, r * 0.82, n)]

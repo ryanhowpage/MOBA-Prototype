@@ -76,23 +76,25 @@ def build(b: vm.Build):
         b.add(cloud(r * 1.05, i), CREAM, b.bone(name), at=name, ao=False)
 
     # --- arms: pale sleeves, slate cuffs, gloves cupped round the vortex.
-    arms = kk.sleeves(b, 0.58, 0.14, role="hull+ink", bulk=1.05, cuff="trim", cuff_at=0.84)
+    # Rigid arms: the kept vortex rides the hand nodes, so the cupped hands must too.
+    arms = kk.sleeves(b, 0.58, 0.14, role="hull+ink", bulk=1.05, cuff="trim", cuff_at=0.84, rigid=True)
     for name, hand in (("arm_l", "hand_l"), ("arm_r", "hand_r")):
         up, fore, el, side = arms[name]
         b.add(vm.torus(0.07, 0.014, 18, 6), "trim", el, at=name, local=tr(0, -0.28, 0))
         hy = kk.local_y(b, name, hand)
+        hb = b.bone(hand)
         # Open glove: a palm cupped under, fingers curled round the vortex.
         b.add(vm.loft([(hy + 0.06, 0.05, 0.055, 2.4), (hy + 0.01, 0.06, 0.06, 2.6), (hy - 0.03, 0.055, 0.05, 2.6)], 14,
-                      cap0=None, cap1=0.4), "trim+ink", fore, at=name)
+                      cap0=None, cap1=0.4), "trim+ink", hb, at=name)
         for k in range(3):
             a = -30 + k * 30
-            b.add(vm.tube([(0, 0, 0), (0, -0.05, 0.02), (0, -0.09, 0.0)], 0.014, 6), "trim", fore, at=name,
+            b.add(vm.tube([(0, 0, 0), (0, -0.05, 0.02), (0, -0.09, 0.0)], 0.014, 6), "trim", hb, at=name,
                   local=tr(0, hy - 0.02, 0) @ rot(y=a + (0 if side > 0 else 180)) @ tr(0, 0, 0.04))
 
     # --- head: banded storm world, raised cloud belts, the great spot.
     b.add(vm.ellipsoid(0.25, 0.25, 0.25, 32, 18), "trim+ink", head, at="head")
-    for y, k in ((-0.04, 0), (0.12, 1), (-0.17, 2)):
+    for y, k in ((0.02, 0), (0.12, 1), (-0.17, 2)):
         r = math.sqrt(max(0.0, 0.25 ** 2 - y * y))
         b.add(vm.torus(r, 0.018, 40, 6, 1.6), SLATE_D if k != 1 else "hull", head, at="head", local=tr(0, y, 0))
     b.add(vm.ellipsoid(0.07, 0.07, 0.07, 16, 10), "var:_spot_mat", head, at="head",
-          local=tr(0.06, -0.04, 0.21) @ vm.scl(1.4, 0.9, 0.6), ao=False)
+          local=tr(0.06, -0.08, 0.2) @ vm.scl(1.4, 0.9, 0.6), ao=False)

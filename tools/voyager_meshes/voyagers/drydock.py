@@ -88,15 +88,16 @@ def build(b: vm.Build):
     def shoulder(b, name, side, upper):
         sh = vm.subdivide(vm.rbox(0.3, 0.09, 0.3, 0.35, 2), 1)
         b.add(vm.deform(sh, lambda co: co + Vector((0, -0.9 * co.x * co.x - 0.6 * co.z * co.z, 0))), "paint2+ink", upper,
-              at=name, local=tr(0.0, 0.04, 0))
-        b.add(vm.rbox(0.22, 0.02, 0.3, 0.3), YELLOW, upper, at=name, local=tr(0.03 * side, 0.08, 0))
-    arms = kk.sleeves(b, 0.62, 0.18, role="hull+ink", bulk=1.0, shoulder=shoulder)
+              at=name, local=tr(0.0, 0.11, 0))
+        b.add(vm.rbox(0.22, 0.02, 0.3, 0.3), YELLOW, upper, at=name, local=tr(0.03 * side, 0.162, 0))
+    # Rigid arms: the claw and torch turn on the hands (Tow Clamp), so no elbow.
+    arms = kk.sleeves(b, 0.62, 0.18, role="hull+ink", bulk=1.0, shoulder=shoulder, rigid=True)
     for name in ("arm_l", "arm_r"):
         up, fore, el, side = arms[name]
         b.add(vm.ellipsoid(0.1, 0.07, 0.1, 14, 8), DARK + "+ink", el, at=name, local=tr(0, -0.3, 0))
         b.add(vm.band(-0.58, -0.5, 0.098, 0.098, 2.6, 0.02), DARK, fore, at=name)
     # Left: the claw.
-    fore_l = arms["arm_l"][1]
+    fore_l = b.bone("hand_l")
     b.add(vm.rbox(0.14, 0.13, 0.14, 0.35), "trim+ink", fore_l, at="hand_l", local=tr(0, -0.06, 0))
     b.add(vm.cylinder(0.05, 0.05, 0.06, 14, 0.008), "trim+metal", fore_l, at="hand_l", local=tr(0, -0.14, 0.0) @ rot(x=90) @ tr(0, -0.03, 0))
     for s in (-1.0, 1.0):
@@ -105,7 +106,7 @@ def build(b: vm.Build):
               local=tr(0.055 * s, -0.13, 0.03) @ rot(z=12 * s) @ rot(x=10))
         b.add(vm.rbox(0.02, 0.04, 0.04, 0.3), DARK, fore_l, at="hand_l", local=tr(0.07 * s, -0.27, 0.05) @ rot(z=-20 * s))
     # Right: the welding torch.
-    fore_r = arms["arm_r"][1]
+    fore_r = b.bone("hand_r")
     b.add(vm.rbox(0.13, 0.12, 0.13, 0.35), "trim+ink", fore_r, at="hand_r", local=tr(0, -0.05, 0))
     torch = [(-0.1, 0.055, 0.055, 2.0), (-0.16, 0.05, 0.05, 2.0), (-0.22, 0.032, 0.032, 2.0), (-0.27, 0.024, 0.024, 2.0)]
     b.add(vm.loft(torch, 14, cap0=0.0, cap1=0.0), "trim+metal", fore_r, at="hand_r")
@@ -123,7 +124,7 @@ def build(b: vm.Build):
     for sx in (-0.2, 0.2):
         b.add(vm.rbox(0.02, 0.06, 0.36, 0.3), YELLOW, head, at="head", local=tr(sx, 0.19, 0))
     for sx in (-0.16, 0.16):
-        b.add(vm.cylinder(0.03, 0.03, 0.02, 12, 0.004), "rgb:F4E9C8", head, at="head", local=tr(sx, -0.08, 0.17) @ rot(x=90),
+        b.add(vm.cylinder(0.026, 0.026, 0.02, 12, 0.004), "rgb:F4E9C8", head, at="head", local=tr(sx, -0.062, 0.18) @ rot(x=90),
               ao=False)
     b.add(vm.cylinder(0.011, 0.008, 0.21, 8, 0.002), "trim", head, at="head", local=tr(0.15, 0.14, -0.1))
     b.add(vm.cylinder(0.025, 0.025, 0.02, 10, 0.004), DARK, head, at="head", local=tr(0.15, 0.32, -0.1))

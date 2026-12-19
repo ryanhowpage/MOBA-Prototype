@@ -50,9 +50,9 @@ def build(b: vm.Build):
     b.add(vm.loft([(-0.12, 0.25, 0.18, 2.8), (0.0, 0.29, 0.21, 3.0), (0.12, 0.3, 0.21, 3.0)], 24, cap0=0.4, cap1=None),
           "trim+ink", hips, at="hips")
     rings = [(0.06, 0.27, 0.19, 3.0), (0.2, 0.3, 0.2, 3.2), (0.4, 0.32, 0.215, 3.2), (0.58, 0.32, 0.215, 3.2),
-             (0.68, 0.28, 0.19, 3.0), (0.74, 0.2, 0.15, 2.6)]
+             (0.64, 0.28, 0.185, 3.0), (0.68, 0.18, 0.13, 2.6)]
     body = vm.split(torso, hips, 0.12, 0.14)
-    b.add(vm.loft(rings, 30, cap0=None, cap1=0.2), "hull+ink", body, at="torso")
+    b.add(vm.loft(rings, 30, cap0=None, cap1=0.12), "hull+ink", body, at="torso")
     # Glowing seam panel behind the chest plates and the core.
     b.add(vm.rbox(0.52, 0.44, 0.04, 0.2), "var:_seam_mat", torso, at="torso", local=tr(0, 0.3, 0.2), ao=False)
     b.add(vm.ellipsoid(0.1, 0.1, 0.1, 18, 10), "var:_core_mat", torso, at="torso", local=tr(0, 0.44, 0.27), ao=False)
@@ -85,9 +85,12 @@ def build(b: vm.Build):
             b.add(vm.rbox(0.05, 0.04, 0.02, 0.3), DARK, fore, at=hand, local=tr(-0.07 + k * 0.07, -0.12, 0.118))
 
     # --- head: a small rock with a heavy brow and a slit of light.
-    b.add(kk.rock(1.0, 41, squash=(0.125, 0.105, 0.115), segs=16, rings=10, rough=0.1), ORE + "+ink", head, at="head")
-    b.add(vm.rbox(0.26, 0.05, 0.1, 0.35), ORE + "+ink", head, at="head", local=tr(0, 0.05, 0.08) @ rot(x=12))
-    b.add(vm.rbox(0.16, 0.026, 0.03, 0.4), "core", head, at="head", local=tr(0, 0.015, 0.115), ao=False)
+    # (Raised off the head node so it clears the frame's shoulders.)
+    up = tr(0, 0.06, 0)
+    b.add(kk.rock(1.0, 41, squash=(0.125, 0.105, 0.115), segs=16, rings=10, rough=0.1), ORE + "+ink", head, at="head",
+          local=up)
+    b.add(vm.rbox(0.26, 0.05, 0.1, 0.35), ORE + "+ink", head, at="head", local=up @ tr(0, 0.05, 0.08) @ rot(x=12))
+    b.add(vm.rbox(0.16, 0.026, 0.03, 0.4), "core", head, at="head", local=up @ tr(0, 0.015, 0.115), ao=False)
 
     # --- the horseshoe magnet (its own space, U opening down).
     u = []
