@@ -85,6 +85,10 @@ var mat_team: StandardMaterial3D   ## Team-colored glow strips.
 ## The baked one-piece body that replaces the main parts, if this Voyager has
 ## one (art/bodies/<id>.res); null otherwise.
 var blended: BlendedBody
+## The sculpted mesh (art/voyager_meshes/<id>.res, built in Blender) that
+## replaces every part, if this Voyager has one; null otherwise. It wins over
+## a blended body.
+var sculpted: SculptedBody
 
 ## Joints made by humanoid(), for two-legged champions. Arms hang down -Y from
 ## the shoulder: rotation.x = -PI/2 holds an arm straight forward, and a
@@ -171,7 +175,9 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	_build()
 	ArtDirection.finish(self, voyager_id, team_color, tint, shared)
 	_pose(0.0)
-	blended = BlendedBody.attach(self, voyager_id, mat_hull)
+	sculpted = SculptedBody.attach(self, voyager_id)
+	if sculpted == null:
+		blended = BlendedBody.attach(self, voyager_id, mat_hull)
 
 
 ## Full leg swing (radians) at a normal walk: `stride`, widened for short
@@ -271,6 +277,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	fit_robe()
 	if blended != null:
 		blended.sync()
+	if sculpted != null:
+		sculpted.sync()
 
 
 func reset_gait() -> void:
@@ -330,6 +338,8 @@ func on_revive() -> void:
 	_pose(0.0)
 	if blended != null:
 		blended.sync()
+	if sculpted != null:
+		sculpted.sync()
 
 
 # ------------------------------------------------------------ for subclasses

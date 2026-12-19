@@ -1,0 +1,313 @@
+class_name SculptedBody
+extends RefCounted
+## Sculpted Voyager meshes (visual overhaul Phase 3, Dec 2026): a Voyager
+## modeled as real meshes in Blender (tools/voyager_meshes) instead of a
+## stack of primitive parts. The mesh is skinned to the model's own joints,
+## so the model script keeps animating it exactly as before: every bone
+## follows a node of the model (a joint pivot such as `arm_l`, or a part such
+## as a spinning spool), and the original parts stop drawing. On top of that
+## it adds the joints the parts never had: knees that bend as a foot lifts
+## and when the hips sink below the legs, and elbows that relax when the arm
+## hangs. Glowing parts use the model's own materials, so its glow animation,
+## team light and death fade carry over. Presentation only.
+##
+## A mesh lives in res://art/voyager_meshes/<voyager id>.res: an ArrayMesh
+## with bone indices and weights, one surface per material role, and
+## metadata:
+##   "bones":  one Dictionary per bone: "path" (the node it follows),
+##             "bind" (that node's model-space rest transform), "kind" (""
+##             for a plain follower, "thigh", "shin", "upper", "fore") and
+##             for joints "at" (the knee or elbow, model space at rest) and
+##             "foot" (the ankle, for shins).
+##   "roles":  each surface's material: "hull", "trim", "tint", "core",
+##             "team", "paint2", "accent", "var:<name>" or "var:<name>[i]" (a
+##             material the model keeps in a variable), "rgb:RRGGBB" (a matte
+##             color); "+ink" adds the ink outline, "+metal" a metal finish.
+##   "keep":   paths of the model's mesh parts that keep drawing (effects
+##             such as Chorus's sound rings); every other part is hidden.
+##   "signature": SculptedBody.signature() of the model it was built for.
+
+const DIR := "res://art/voyager_meshes/"
+## Off draws every Voyager from its parts again (comparisons, tests).
+static var enabled := true
+
+## Knee bend (radians) with a foot at the top of its step.
+const KNEE_STEP := 0.85
+## How far (m) the ankle may sink below its rest height before a crouch bends
+## the knee (covers the idle breathing bob), and how much more it gives as the
+## crouch eases in.
+const SINK_FREE := 0.014
+const SINK_GIVE := 0.01
+## How fast (radians a second) the crouch fold may change, so a one-frame dip
+## of the hips in a gait doesn't twitch the knees.
+const TIP_RATE := 3.0
+## Elbow bend (radians) with the arm hanging, and the extra on a forward swing.
+const ELBOW_REST := 0.22
+const ELBOW_SWING := 0.3
+
+var model: ChampionModel
+var skeleton: Skeleton3D
+var body: MeshInstance3D
+## Per bone: the node it follows, its kind and joint points in that node's
+## rest space.
+var drivers: Array[Node3D] = []
+var kinds: PackedStringArray = []
+var joint_at: Array[Vector3] = []
+var foot_at: Array[Vector3] = []
+## Index of each shin's thigh (and each forearm's upper arm), -1 otherwise.
+var parent_bone: PackedInt32Array = []
+var hidden_parts: Array[MeshInstance3D] = []
+## Rest ankle height (model space) per shin bone: the floor the crouch fit
+## keeps it above.
+var foot_rest_y: PackedFloat32Array = []
+## The crouch fold each shin bone has now, and the model time it was set.
+var _tip: PackedFloat32Array = []
+var _tip_time := -1.0
+
+
+## A fingerprint of the model: every node's path and class, every mesh
+## part's mesh type and size, and the rest transform of every node a bone
+## follows. A model script that adds, removes or moves parts changes it, and
+## the stale mesh is skipped (the parts draw) until it is rebuilt.
+static func signature(m: Node3D, followed: PackedStringArray) -> String:
+	var lines := PackedStringArray()
+	for n in m.find_children("*", "Node3D", true, false):
+		if n.name == "SculptedSkeleton" or n.name == "SculptedBody" or n.name.begins_with("Blended"):
+			continue
+		# Particle emitters come and go with the effects setting (none on a
+		# headless run), and are not part of the body.
+		if n is CPUParticles3D or n is GPUParticles3D:
+			continue
+		var path := BlendedBody.index_path(m, n)
+		var line := "%s %s" % [path, n.get_class()]
+		if n is MeshInstance3D and n.mesh != null:
+			line += " %s %s" % [n.mesh.get_class(), BlendedBody._r(n.mesh.get_aabb().size)]
+		if path in followed:
+			var t := BlendedBody.model_xform(m, n)
+			line += " %s %s %s %s" % [BlendedBody._r(t.basis.x), BlendedBody._r(t.basis.y), BlendedBody._r(t.basis.z), BlendedBody._r(t.origin)]
+		lines.append(line)
+	return "\n".join(lines).md5_text()
+
+
+static func has_mesh(id: String) -> bool:
+	return enabled and id != "" and ResourceLoader.exists(DIR + id + ".res")
+
+
+static func followed_paths(bones: Array) -> PackedStringArray:
+	var out := PackedStringArray()
+	for b in bones:
+		if not out.has(str(b["path"])):
+			out.append(str(b["path"]))
+	return out
+
+
+## Swaps the model's parts for its sculpted mesh. Returns null (and changes
+## nothing) when there is no mesh or the model no longer matches it.
+static func attach(m: ChampionModel, id: String) -> SculptedBody:
+	if not has_mesh(id):
+		return null
+	var mesh: ArrayMesh = load(DIR + id + ".res")
+	var bones: Array = mesh.get_meta("bones", [])
+	var roles: PackedStringArray = mesh.get_meta("roles", PackedStringArray())
+	if bones.is_empty() or roles.size() != mesh.get_surface_count():
+		return null
+	if mesh.get_meta("signature", "") != signature(m, followed_paths(bones)):
+		push_warning("SculptedBody: %s model changed since its mesh was built; rebuild it" % id)
+		return null
+	var sb := SculptedBody.new()
+	sb.model = m
+	var skin := Skin.new()
+	sb.skeleton = Skeleton3D.new()
+	sb.skeleton.name = "SculptedSkeleton"
+	for i in bones.size():
+		var b: Dictionary = bones[i]
+		var n := BlendedBody.find_by_path(m, str(b["path"]))
+		if not (n is Node3D):
+			push_warning("SculptedBody: %s no longer matches its model; rebuild it" % id)
+			return null
+		var bind: Transform3D = b["bind"]
+		sb.drivers.append(n)
+		sb.kinds.append(str(b.get("kind", "")))
+		var inv := bind.affine_inverse()
+		sb.joint_at.append(inv * (b.get("at", Vector3.ZERO) as Vector3))
+		sb.foot_at.append(inv * (b.get("foot", Vector3.ZERO) as Vector3))
+		sb.foot_rest_y.append((b.get("foot", Vector3.ZERO) as Vector3).y)
+		sb.skeleton.add_bone("b%d" % i)
+		skin.add_bind(i, inv)
+	# Each shin's thigh and each forearm's upper arm: the bone before it on
+	# the same node.
+	for i in bones.size():
+		var p := -1
+		if sb.kinds[i] == "shin" or sb.kinds[i] == "fore":
+			var want := "thigh" if sb.kinds[i] == "shin" else "upper"
+			for j in bones.size():
+				if sb.kinds[j] == want and sb.drivers[j] == sb.drivers[i]:
+					p = j
+		sb.parent_bone.append(p)
+	m.add_child(sb.skeleton)
+	sb.body = MeshInstance3D.new()
+	sb.body.name = "SculptedBody"
+	sb.body.mesh = mesh
+	sb.body.skin = skin
+	for s in roles.size():
+		sb.body.set_surface_override_material(s, material(m, roles[s]))
+	sb.skeleton.add_child(sb.body)
+	sb.body.skeleton = NodePath("..")
+	var keep: PackedStringArray = mesh.get_meta("keep", PackedStringArray())
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if mi == sb.body or BlendedBody.index_path(m, mi) in keep:
+			continue
+		# Keep the node (it may drive a bone) but stop drawing it.
+		(mi as MeshInstance3D).set_layer_mask(0)
+		sb.hidden_parts.append(mi)
+	sb.sync()
+	return sb
+
+
+## The material for surface role `role` on model `m`.
+static func material(m: ChampionModel, role: String) -> Material:
+	var bits := role.split("+")
+	var base := bits[0]
+	var mat: Material = null
+	var shared := false
+	if base in ["hull", "trim", "tint", "core", "team"]:
+		mat = m.get("mat_" + base)
+		shared = true
+	elif base == "paint2":
+		mat = m.paint2()
+	elif base == "accent":
+		mat = m.accent_mat()
+	elif base.begins_with("var:"):
+		var name := base.substr(4)
+		var idx := -1
+		if name.ends_with("]"):
+			idx = int(name.get_slice("[", 1).trim_suffix("]"))
+			name = name.get_slice("[", 0)
+		var v = m.get(name)
+		if idx < 0:
+			mat = v as Material
+		elif v is Array and idx < v.size():
+			mat = v[idx] as Material
+		shared = true
+	elif base.begins_with("rgb:"):
+		mat = ArtDirection.trim_mat(Color(base.substr(4)))
+		(mat as StandardMaterial3D).metallic = 0.05
+		(mat as StandardMaterial3D).roughness = 0.6
+	if not (mat is StandardMaterial3D):
+		return mat
+	var sm: StandardMaterial3D = mat
+	# Glowing and animated materials are shared as they are (their energy is
+	# driven by the model). Painted ones get a copy that shades by the baked
+	# ambient occlusion in the vertex colors; so does a model's own unlit paint
+	# material given as `var:<name>+ao` (one the script never changes).
+	if not sm.emission_enabled and (not base.begins_with("var:") or "ao" in bits):
+		if shared:
+			sm = sm.duplicate()
+			if sm.next_pass != null:
+				sm.next_pass = sm.next_pass.duplicate()
+		sm.vertex_color_use_as_albedo = true
+		sm.vertex_color_is_srgb = true
+		if "metal" in bits:
+			sm.metallic = 0.3
+			sm.roughness = 0.38
+		if "ink" in bits and sm.next_pass == null:
+			ArtDirection.add_ink(sm)
+	return sm
+
+
+## Moves every bone onto the node it follows, then bends the knees and
+## elbows. A hidden node shrinks its bone so its share of the mesh hides too.
+func sync() -> void:
+	var xf: Array[Transform3D] = []
+	xf.resize(drivers.size())
+	for i in drivers.size():
+		xf[i] = BlendedBody.model_xform(model, drivers[i])
+	# Joints: shins (with their thighs) first, then forearms off their arms.
+	for i in drivers.size():
+		if kinds[i] == "shin":
+			var leg := xf[i]
+			var bend := _knee(i, leg)
+			if parent_bone[i] >= 0:
+				xf[parent_bone[i]] = leg * bend[0]
+			xf[i] = leg * bend[0] * _bend_local(i, bend[1])
+	_tip_time = model.time
+	for i in drivers.size():
+		if kinds[i] == "fore":
+			var up: Transform3D = xf[parent_bone[i]] if parent_bone[i] >= 0 else xf[i]
+			xf[i] = up * _bend_local(i, _elbow(drivers[i]))
+	for i in xf.size():
+		var t := xf[i]
+		var s := t.basis.get_scale()
+		if not BlendedBody.shown_in_model(model, drivers[i]):
+			s = Vector3.ONE * 0.001
+		skeleton.set_bone_pose_position(i, t.origin)
+		skeleton.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
+		skeleton.set_bone_pose_scale(i, s)
+
+
+## A turn of `angle` about the joint of bone `i` (around the node's X axis),
+## in the node's rest space. Positive swings the lower limb back.
+func _bend_local(i: int, angle: float) -> Transform3D:
+	if angle == 0.0:
+		return Transform3D.IDENTITY
+	var k := joint_at[i]
+	return Transform3D(Basis.IDENTITY, k) * Transform3D(Basis(Vector3.RIGHT, angle), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -k)
+
+
+## [thigh tip, knee bend] for shin bone `i` on a leg posed at `leg`: the knee
+## bends as the foot lifts in its step, and if the hips sink so low that the
+## foot would go through the floor, the thigh tips forward and the knee folds
+## twice as far until the ankle clears it again (a two-joint crouch). The
+## ankle may sink a little first (SINK_FREE, enough for the idle bob), then
+## gives way smoothly (SINK_GIVE), so the bend starts from zero with no pop.
+func _knee(i: int, leg: Transform3D) -> Array:
+	var n := drivers[i]
+	var lift := 0.0
+	if model.foot_lift > 0.001:
+		lift = clampf(n.position.y / maxf(model.foot_lift, 0.05), 0.0, 1.0)
+	var knee := KNEE_STEP * lift
+	var tip := 0.0
+	if not model.dying:
+		var floor_y := foot_rest_y[i]
+		var sink := floor_y - (leg * _bend_local(i, knee) * foot_at[i]).y
+		if sink > SINK_FREE:
+			var target := floor_y - SINK_FREE - SINK_GIVE * tanh((sink - SINK_FREE) / SINK_GIVE)
+			var lo := 0.0
+			var hi := 1.2
+			for it in 14:
+				var mid := (lo + hi) * 0.5
+				var t := leg * Transform3D(Basis(Vector3.RIGHT, -mid), Vector3.ZERO) * _bend_local(i, knee + 2.0 * mid)
+				if (t * foot_at[i]).y < target:
+					lo = mid
+				else:
+					hi = mid
+			tip = (lo + hi) * 0.5
+	# Ease toward the fold at TIP_RATE as model time runs; a re-sync in the
+	# same frame (or a jump in time) takes it at once.
+	if _tip.size() != drivers.size():
+		_tip.resize(drivers.size())
+		_tip.fill(0.0)
+	var dt := model.time - _tip_time
+	if dt > 0.0 and dt < 0.1:
+		tip = move_toward(_tip[i], tip, TIP_RATE * dt)
+	_tip[i] = tip
+	return [Transform3D(Basis(Vector3.RIGHT, -tip), Vector3.ZERO), knee + 2.0 * tip]
+
+
+## The inverse bind of bone `i` (model space to the node's rest space).
+func skin_inverse(i: int) -> Transform3D:
+	return body.skin.get_bind_pose(i)
+
+
+## The ankle of shin bone `i` in model space at rest.
+func foot_rest(i: int) -> Vector3:
+	return body.skin.get_bind_pose(i).affine_inverse() * foot_at[i]
+
+
+## Elbow bend from how the upper arm hangs: relaxed when hanging or swinging
+## forward, straight once the arm is raised to aim, throw or lift.
+func _elbow(arm: Node3D) -> float:
+	var x := arm.rotation.x
+	var swing := clampf(-x / 0.45, 0.0, 1.0)
+	var raised := smoothstep(0.75, 1.35, absf(x))
+	return -(ELBOW_REST + ELBOW_SWING * swing) * (1.0 - raised)
