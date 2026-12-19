@@ -1,0 +1,61 @@
+# Bot-sim balance batch on GitHub runners (sims/* branches only).
+# Each job plays two roster seeds, each on both sides (4 sims at once),
+# with random Voyagers (item passives check, PR 965).
+# Results come back as one JSON artifact per job. Not for DEV or main.
+name: Sim batch
+
+on:
+  push:
+    branches: ["sims/run/**"]
+
+env:
+  GODOT_VERSION: "4.7.1"
+  FEATURE: ""
+  SIM_PROGRESS_REPO: "none/none"
+
+jobs:
+  sims:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Import assets
+        run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
+
+      - name: Run sims
+        run: |
+          first=$(( ${{ matrix.chunk }} * 4 + 701 ))
+          python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
+            --jobs 4 --minutes 55 --timeout 4200 \
+            --out sim-${{ matrix.chunk }}.json --label "Fusion Lattice and Chrono Spindle buff check, chunk ${{ matrix.chunk }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-${{ matrix.chunk }}
+          path: sim-${{ matrix.chunk }}.json
+          if-no-files-found: warn
