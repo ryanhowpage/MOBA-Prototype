@@ -16,6 +16,8 @@ extends ChampionModel
 
 var _halo: Node3D
 var _halo_mat: StandardMaterial3D
+## The starfield eye glow (the sculpted mesh's eyes use it too).
+var _eye_mat: StandardMaterial3D
 var _motes: Array[MeshInstance3D] = []
 
 const HALO_REST := Vector3(0, 0.28, 0)
@@ -37,6 +39,7 @@ func _build() -> void:
 	part(box(0.38, 0.05, 0.24), mat_team, Vector3(0, 0.68, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Starfield eyes.
 	var eye_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.35), 3.0)
+	_eye_mat = eye_mat
 	for side in [-1.0, 1.0]:
 		part(sphere(0.03, 6), eye_mat, Vector3(0.055 * side, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	# The halo, tilted a little, with nebula motes.
