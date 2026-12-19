@@ -32,6 +32,10 @@ def build(b: vm.Build):
         th, sh, knee = F.leg(b, name, 0.75, 0.18, role="hull+ink", boot="trim+ink", sole="tint", boot_top=0.32,
                              boot_w=1.15, toe=1.05, knee_pad="trim+ink", thigh=1.05, segs=20, cuff="accent")
         F.wraps(b, "trim", th, name, -0.25, -0.12, 0.108, 0.112, count=1, thick=0.016)
+        # Second-paint shin plate (the Kestrel recolor's livery shins).
+        plate = vm.rbox(0.21, 0.17, 0.035, 0.35, 3)
+        plate = vm.deform(plate, lambda co: Vector((co.x, co.y, co.z - 2.2 * co.x * co.x)))
+        b.add(plate, "paint2+ink", sh, at=name, local=tr(0, -0.47, 0.118))
 
     # --- barrel torso: padded chest, belly plate, belt with pouches.
     body = F.Section([(0.02, 0.255, 0.168, 2.7), (0.14, 0.268, 0.178, 2.8), (0.32, 0.29, 0.19, 3.0),
@@ -66,7 +70,7 @@ def build(b: vm.Build):
     # --- arms: padded, elbow pads, heavy gloves.
     for side, name, hand in ((1.0, "arm_l", "hand_l"), (-1.0, "arm_r", "hand_r")):
         up, fore, elbow, hy = F.arm(b, name, hand, 0.14, side, role="hull+ink", glove="trim+ink", cuff="accent",
-                                    shoulder="trim+ink", upper=1.05, fore=1.05, elbows=(name != "arm_r"))
+                                    shoulder="paint2+ink", upper=1.05, fore=1.05, elbows=(name != "arm_r"))
         b.add(vm.ellipsoid(0.06, 0.055, 0.05, 12, 8), "trim+ink", elbow, at=name, local=tr(0, hy * 0.48, -0.06))
 
     # --- head in the bowl: neck ring, hooded head, lamp eye, brass arc.
