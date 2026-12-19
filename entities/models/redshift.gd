@@ -65,7 +65,10 @@ func _build() -> void:
 		parent = link
 	# The blade of light along the right forearm.
 	_blade_mat = DarkRelay.glow_mat(tint, 2.2)
-	part(prism(0.04, 0.5, 0.02), _blade_mat, Vector3(0, -0.05, 0.24), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(box(0.11, 0.024, 0.56), _blade_mat, Vector3(0, -0.05, 0.36), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(prism(0.11, 0.22, 0.024), _blade_mat, Vector3(0, -0.05, 0.75), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(cyl(0.035, 0.035, 0.12, 8), mat_trim, Vector3(0, -0.05, 0.05), Vector3(90, 0, 0), Vector3.ONE, hand_r)
+	part(box(0.22, 0.05, 0.05), mat_trim, Vector3(0, -0.05, 0.08), Vector3(0, 0, 0), Vector3.ONE, hand_r)
 	part(sphere(0.06, 8), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	part(sphere(0.06, 8), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, hand_l)
 	# Two fading afterimages that trail behind.
