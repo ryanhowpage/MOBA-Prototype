@@ -182,7 +182,7 @@ Astronaut wears a gold visor and a padded suit with joint bellows. Keel carries 
 
 Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather apron, Drydock's olive and cream paint, Regolith's rust-colored ore and Breach's yellow on charcoal. Bulkhead has a concrete finish, Ballast combines bronze and iron, Salvor has copper and green patina, and Truss wears white and steel.
 
-**Team markers.** Check the ring underfoot for team affiliation. Body colors and surface finishes identify individual Voyagers. Equinox, Umbra and Tachyon have broader limbs, so look for their contrasting armor and trim.
+**Team markers.** Check the ring underfoot for team affiliation. Body colors and surface finishes identify individual Voyagers. Equinox, Umbra and Tachyon have broader limbs, so look for their contrasting plating and trim.
 
 | Voyager | Distinguishing details |
 | --- | --- |
