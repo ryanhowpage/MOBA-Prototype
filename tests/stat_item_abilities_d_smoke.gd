@@ -48,7 +48,7 @@ func _run() -> void:
 		c.cooldowns[key] = 0.0
 		c.charges[key] = 1
 		c._spend_charge(key, a)
-		_check(c.cooldowns[key], c.cooldown_after_haste(a) * (1.0 if key == "R" else 0.8), "Wind Back " + key)
+		_check(c.cooldowns[key], c.cooldown_after_haste(a) * (1.0 if key == "R" else 0.7), "Wind Back " + key)
 	var hawser := Champion.new()
 	hawser.apply_data(load("res://data/hawser.tres"), c.team)
 	add_child(hawser)
@@ -56,7 +56,7 @@ func _run() -> void:
 	hawser.inventory.on_cast(hawser.abilities.R)
 	hawser.hawser.end_snag(hawser)
 	var full_w := hawser.cooldown_after_haste(hawser.abilities.W)
-	_check(hawser.cooldowns.W, full_w * 0.8, "Wind Back on Snag end")
+	_check(hawser.cooldowns.W, full_w * 0.7, "Wind Back on Snag end")
 	Game.match_time += 10.0
 	hawser.hawser.end_snag(hawser)
 	_check(hawser.cooldowns.W, full_w, "Snag ending after Wind Back")
