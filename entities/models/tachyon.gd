@@ -67,10 +67,14 @@ func _build() -> void:
 	for h in [hand_l, hand_r]:
 		var g := pivot(Vector3(0, -0.06, 0.04), h)
 		g.rotation.x = PI * 0.5
-		part(box(0.06, 0.1, 0.2), mat_hull, Vector3(0, 0, 0.06), Vector3.ZERO, Vector3.ONE, g)
-		part(box(0.05, 0.12, 0.05), mat_trim, Vector3(0, -0.08, -0.01), Vector3(-15, 0, 0), Vector3.ONE, g)
-		part(cyl(0.022, 0.022, 0.46, 8), mat_trim, Vector3(0, 0.02, 0.38), Vector3(90, 0, 0), Vector3.ONE, g)
-		part(box(0.015, 0.015, 0.3), mat_tint, Vector3(0, 0.05, 0.3), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.08, 0.13, 0.26), mat_hull, Vector3(0, 0, 0.08), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.07, 0.17, 0.08), mat_trim, Vector3(0, -0.12, -0.02), Vector3(-15, 0, 0), Vector3.ONE, g)
+		part(box(0.075, 0.085, 0.4), mat_hull, Vector3(0, 0.03, 0.36), Vector3.ZERO, Vector3.ONE, g)
+		part(cyl(0.02, 0.02, 0.1, 8), mat_trim, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, g)
+		part(box(0.09, 0.045, 0.3), mat_trim, Vector3(0, 0.085, 0.12), Vector3.ZERO, Vector3.ONE, g)
+		part(torus(0.035, 0.055, 10), mat_trim, Vector3(0, -0.1, 0.09), Vector3(0, 0, 90), Vector3.ONE, g)
+		part(box(0.015, 0.03, 0.02), mat_tint, Vector3(0, 0.087, 0.54), Vector3.ZERO, Vector3.ONE, g)
+		part(box(0.015, 0.015, 0.3), mat_tint, Vector3(0, 0.077, 0.36), Vector3.ZERO, Vector3.ONE, g)
 		part(cyl(0.035, 0.035, 0.06, 8), mat_tint, Vector3(0, 0.02, 0.6), Vector3(90, 0, 0), Vector3.ONE, g)
 		var fl := part(sphere(0.08, 8), DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.4), 4.0), Vector3(0, 0.02, 0.7), Vector3.ZERO, Vector3.ONE, g)
 		fl.visible = false

@@ -44,7 +44,11 @@ func _build() -> void:
 	_blade_mat = DarkRelay.glow_mat(tint, 2.0)
 	for hand in [hand_l, hand_r]:
 		var b := pivot(Vector3.ZERO, hand)
-		part(box(0.03, 0.04, 0.38), _blade_mat, Vector3(0, -0.02, 0.18), Vector3.ZERO, Vector3.ONE, b)
+		part(cyl(0.022, 0.022, 0.14, 8), mat_trim, Vector3(0, -0.02, -0.01), Vector3(90, 0, 0), Vector3.ONE, b)
+		part(sphere(0.032, 8), mat_trim, Vector3(0, -0.02, -0.09), Vector3.ZERO, Vector3.ONE, b)
+		part(box(0.15, 0.035, 0.035), mat_trim, Vector3(0, -0.02, 0.07), Vector3.ZERO, Vector3.ONE, b)
+		part(box(0.02, 0.06, 0.3), _blade_mat, Vector3(0, -0.02, 0.24), Vector3.ZERO, Vector3.ONE, b)
+		part(prism(0.06, 0.12, 0.02), _blade_mat, Vector3(0, -0.02, 0.45), Vector3(0, 90, 90), Vector3.ONE, b)
 		_blades.append(b)
 	# Static dashes that flicker over the body.
 	var st_mat := DarkRelay.glow_mat(DarkRelay.NEBULA.lightened(0.35), 2.2)
