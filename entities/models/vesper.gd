@@ -40,6 +40,14 @@ func _build() -> void:
 	# Scope with a lens.
 	part(cyl(0.04, 0.04, 0.3, 8), mat_trim, Vector3(0, 0.12, 0.05), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	part(cyl(0.035, 0.035, 0.02, 8), mat_core, Vector3(0, 0.12, 0.21), Vector3(90, 0, 0), Vector3.ONE, _gun)
+	# Muzzle brake, shoulder stock with a cheek rest, grip and magazine.
+	part(box(0.2, 0.15, 0.16), mat_trim, Vector3(0, 0, 1.84), Vector3.ZERO, Vector3.ONE, _gun)
+	for s in [-1.0, 1.0]:
+		part(box(0.02, 0.1, 0.1), mat_core, Vector3(0.105 * s, 0, 1.84), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.2, 0.34), mat_hull, Vector3(0, -0.05, -0.6), Vector3(6, 0, 0), Vector3.ONE, _gun)
+	part(box(0.08, 0.05, 0.2), mat_trim, Vector3(0, 0.06, -0.55), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.06, 0.16, 0.07), mat_trim, Vector3(0, -0.16, -0.12), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(box(0.07, 0.18, 0.12), mat_hull, Vector3(0, -0.15, 0.2), Vector3(10, 0, 0), Vector3.ONE, _gun)
 	# Bipod near the muzzle.
 	_bipod = pivot(Vector3(0, -0.05, 1.3), _gun)
 	for s in [-1.0, 1.0]:

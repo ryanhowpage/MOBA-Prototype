@@ -50,6 +50,12 @@ func _build() -> void:
 	part(box(0.09, 0.1, 1.9), mat_hull, Vector3(0, 0, 0.6), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.14, 0.16, 0.38), mat_trim, Vector3(0, -0.04, -0.2), Vector3.ZERO, Vector3.ONE, _gun)
 	part(box(0.025, 0.025, 1.6), mat_team, Vector3(0.05, 0.03, 0.6), Vector3.ZERO, Vector3.ONE, _gun)
+	# Muzzle brake, shoulder stock, pistol grip, magazine and scope.
+	part(box(0.19, 0.17, 0.18), mat_trim, Vector3(0, 0, 1.45), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.1, 0.24, 0.36), mat_trim, Vector3(0, -0.06, -0.54), Vector3(8, 0, 0), Vector3.ONE, _gun)
+	part(box(0.06, 0.15, 0.06), mat_hull, Vector3(0, -0.15, -0.12), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(box(0.08, 0.24, 0.12), mat_trim, Vector3(0, -0.17, 0.18), Vector3(10, 0, 0), Vector3.ONE, _gun)
+	part(cyl(0.05, 0.05, 0.34, 10), mat_trim, Vector3(0, 0.13, 0.18), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	_crystal_mat = glass_mat(DarkRelay.NEBULA.lightened(0.3), 0.9, 2.0)
 	_crystal = part(prism(0.1, 0.16, 0.1), _crystal_mat, Vector3(0, 0, 1.6), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	# Dust at the joints.

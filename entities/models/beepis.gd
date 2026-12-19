@@ -69,6 +69,16 @@ func _build() -> void:
 	_rail_mat = DarkRelay.glow_mat(tint, 1.0)
 	part(box(0.035, 0.035, 1.5), _rail_mat, Vector3(0, 0.08, 0.42), Vector3.ZERO, Vector3.ONE, _gun)
 	part(sphere(0.045, 8), mat_core, Vector3(0, 0.0, 1.24), Vector3.ZERO, Vector3.ONE, _gun)
+	# Twin rails along the sides, three charge coils, a muzzle block, a
+	# shoulder stock, pistol grip and a short scope.
+	for s in [-1.0, 1.0]:
+		part(box(0.03, 0.07, 1.3), mat_trim, Vector3(0.065 * s, 0.0, 0.55), Vector3.ZERO, Vector3.ONE, _gun)
+	for z in [0.3, 0.55, 0.8]:
+		part(torus(0.075, 0.1, 12), mat_trim, Vector3(0, 0, z), Vector3(90, 0, 0), Vector3.ONE, _gun)
+	part(box(0.18, 0.18, 0.1), mat_trim, Vector3(0, 0, 1.2), Vector3.ZERO, Vector3.ONE, _gun)
+	part(box(0.08, 0.15, 0.28), panel, Vector3(0, -0.04, -0.52), Vector3(8, 0, 0), Vector3.ONE, _gun)
+	part(box(0.06, 0.14, 0.06), mat_trim, Vector3(0, -0.13, -0.08), Vector3(-15, 0, 0), Vector3.ONE, _gun)
+	part(cyl(0.035, 0.035, 0.24, 8), mat_trim, Vector3(0, 0.13, -0.02), Vector3(90, 0, 0), Vector3.ONE, _gun)
 	# Arms reaching to the gun.
 	part(box(0.1, 0.1, 0.42), mat_hull, Vector3(-0.22, 0.48, 0.12), Vector3(30, 8, 0), Vector3.ONE, _torso)
 	part(box(0.1, 0.1, 0.5), mat_hull, Vector3(0.18, 0.44, 0.16), Vector3(28, -38, 0), Vector3.ONE, _torso)
