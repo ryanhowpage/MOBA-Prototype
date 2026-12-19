@@ -90,6 +90,15 @@ You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLES
 
 **Lodestar, Corvid and Drydock** (DEV only) bring built things and new tricks. **Lodestar** (Enchanter): **True North** speeds allies who move toward her; Q **Starline** shields the first ally it passes through, then hits an enemy; W **Guiding Link** tethers an ally for damage reduction (recast to reel them in); E **Polaris Ward** shields an ally and clears slows; R **North Star** plants a beacon that rushes allies toward it, shields them on arrival, and stuns enemies near it when it ends. **Corvid** (Assassin): **Flock Mark** stacks drones on enemies she hits and pops at three for missing-health damage and a reveal; Q **Peck Swarm** fires a fan of three drones; W **Scatter** breaks her into an untargetable drone cloud; E **Reform** blinks onto a marked enemy; R **Flock Strike** makes three passes through a marked enemy Voyager. **Drydock** (Tank): **Running Repairs** regenerates him and nearby allies after 4 s out of damage; Q **Bolt Gun** adds 4% of his max health as damage; W **Scaffold Wall** builds a wall that stops enemy shots (not tower shots) and heals allies behind it; E **Tow Clamp** dashes in and shields him; R **Dry Dock** raises a ring that pushes enemies out and heals allies inside. Walls, rings and beacons show online for both teams (protocol 31).
 
+**Reading Comet's casts.** Two shards orbit a floating nucleus of rock and ice. Watch the tail and shards to tell the casts apart.
+
+| Cast | What to watch for |
+| --- | --- |
+| Q, Ice Shard | The front shard shoots ahead as the tail whips back. |
+| W, Coma Shell | The tail folds over the nucleus and the shards tuck in. |
+| E, Tail Spin | The tail swings flat in a wide circle. |
+| R, Long Burn | The nucleus pitches forward, its cracks brighten and the tail stretches out behind it. |
+
 **Comet, Magnetar and Meridian** (DEV only) draw lines on the map. **Comet** (Engage): **Coma** builds frost while he moves 3 s in a straight line, so his next ability slows 25% more; Q **Ice Shard** chills a line; W **Coma Shell** shields him and pulses a chill when it ends; E **Tail Spin** throws nearby enemies back; R **Long Burn** charges across the fight, stuns the first enemy Voyager and freezes the path behind him. **Magnetar** (Mage): **Flux** stacks on enemy Voyager hits and at four yanks the next target toward her for bonus damage; Q **Field Line** leaves a slowing line; W **Repulse** pushes divers off; E **Attract** drags a group together; R **Neutron Core** pulls a fight inward before it detonates. **Meridian** (Warden, scales with **Pace**, his bonus move speed): **Mapped** speeds allies on Meridian's routes, and its Toll damages enemy Voyagers standing on any of his lines once a second; Q **Draw Route** cuts damage taken by allies on it; W **Waypoint** drops a marker to jump back to, and the jump leaves a marker behind, shockwaves both ends and joins them with a route; E **Fence** stops enemy dashes; R **Prime Meridian** cleanses and shields allies who cross it, slows enemies on it and hits them with a burst. Prime Meridian has 130 base damage and 80% NRG scaling. **Mirage** (Enchanter): Heat Haze has a base shield of 100. If an ally takes lethal damage within 3 s of receiving a shield from Mirage, Shimmer saves them at 1 health and hides them for 2 s, once per ally every 60 s. Double's decoys, and the one Shimmer leaves behind, taunt nearby enemy Voyagers, attack enemies in range and deal Feedback to anything that hits them. Lines, fences and markers show online for both teams.
 
 **Oort, Gyre and Cinder** (DEV only) guard and burn. **Oort** (Warden): **Belt** keeps three ice shards circling Oort, and each one stops an enemy skillshot before regrowing; Q **Fling Shard** is a slowing shot; W **Lend Belt** moves the belt onto an ally for 4 s; E **Glide** leaves a frost trail that slows; R **Heliopause** swells the belt to eight shards in a wide ring around the team. **Gyre** (Warden): **Pressure Front** slows enemies who dash near an ally Gyre has buffed; Q **Squall** knocks enemies back in a cone; W **Storm Wall** wraps an ally in a storm that shoves enemies out; E **Eye of the Storm** dashes to an ally and shields both; R **Great Red Spot** puts a big storm on an ally that hits and shoves enemies inside every second. **Cinder** (Assassin, scales with bonus Kinetic): **Afterburn** turns every dash into a burning trail, and Re-entry recharges faster while Cinder stands in it; Q **Ember Slash** burns a cone; W **Flashover** ignites every trail at once; E **Re-entry** is a two-charge dash; R **Burnout** dashes through up to three enemy Voyagers and leaves a long trail. Belts, storms and trails show online for both teams.
@@ -100,7 +109,7 @@ You can carry one (`unique_group = "starless"`). The Voyager panel shows STARLES
 
 Ally abilities go to the allied Voyager nearest your cursor (within range), or to you if no ally is in range. Stunned Voyagers show **STUNNED** next to their name; silenced ones (can move and attack, but not cast) show **SILENCED**; slowed ones show *slowed*. Yellow circles stun, orange circles only damage or slow. Violet zones stay for a few seconds, damaging and slowing every enemy inside them each half second. Hooks and knockbacks slide the enemy they hit, who can't act until they stop.
 
-**Voyager models.** Every Voyager has its own low-poly body in the Ryan's Relay style, built in code in `entities/models/<name>.gd` from the Voyager dossier: a dark hull with a glowing team-colored edge and the Voyager's signature color on its key features. They animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A Voyager without a model file falls back to the plain capsule.
+**Voyager models.** Lit Hull uses faction or individual paint, panel seams and a dark outline. Look for the lit strips and the ring underfoot to identify a team. Blue has a solid ring, red a notched ring and green a dashed ring. All 78 Voyagers have sculpted meshes in `art/voyager_meshes/`. The scripts in `entities/models/` attach each mesh to its animation rig. If a mesh cannot attach, the scripts try a blended body from `art/bodies/`. Weapons and tools follow the hands as elbows bend, and coat hems swing with the legs. Sculpted models can bend at the knees and relax their elbows while keeping team lights and animated effects. The scripts animate idle, walking, the auto-attack wind-up (a weapon or eye charges up, so you can see the hit coming) and release, and casting. A Voyager without a model file falls back to the plain capsule.
 
 **Setting: Ryan's Relay.** Two stranded stations, Halcyon and Kestrel, fight over the relay corridor through a dark nebula. Each Voyager has a home (Halcyon, Kestrel, Drifter for corridor freelancers, or Home for Astronaut, who came through the relay from the home side), a title and a line of lore, shown on the Voyager select screen. Home is story only: clone printing lets any Voyager play for either team. The story is told by Astronaut (the narrator, through his field log) and follows five main characters: Cordon, Flashpoint, Beepis, Lumen and Null. The main menu's Voyagers screen shows each Voyager's full backstory under its talents, and Narrator or Main character next to its faction (`backstory` and `story_role` in `data/<voyager>.tres`, written from `docs/lore/src/` with `python3 -I docs/lore/src/build.py . --sync-data`). The full setting (world bible, a backstory for every Voyager, a lore consistency review and a glossary) lives in `docs/lore/`; `python3 -I docs/lore/src/build.py . world-bible.pdf` rebuilds the PDF.
 
@@ -139,6 +148,12 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 
 Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
 
+## Recognizing Voyager weapons
+
+- **Blades.** Null wears a broad forearm blade with hooks along the back. Shear's plasma blade has a sawtooth spine, while Redshift carries a wide light blade with a hilt. Hush fights with two guarded daggers. Equinox carries pointed swords with pommels.
+- **Firearms.** Look for the rails and charge coils on Beepis's railgun, the scope and heavy barrel on Photon's rifle, and the slides and trigger guards on Tachyon's pistols. Spall and Vesper carry rifles with muzzle brakes and magazines.
+- **Grip animations.** Beepis keeps one hand on the grip and the other ahead of the coils as the railgun moves. Spall keeps both hands on his rifle throughout each pose.
+
 ## Sharkbite in the Voyager browser
 
 Sharkbite’s base abilities use the usual key labels. Jarvis abilities add the form name before the key, as in **Jarvis W** for Thrash. Both forms show cooldowns without a mana cost.
@@ -160,3 +175,20 @@ Each Voyager's card lists their bonds. Allied pairs trigger effects through spec
 Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
 
 Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.
+
+## Recognizing Voyagers
+
+Astronaut wears a gold visor and a padded suit with joint bellows. Keel carries a curved anchor and wears a greatcoat that swings as he walks. Chorus floats in a pod with a telescoping mast and three dishes.
+
+Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather apron, Drydock's olive and cream paint, Regolith's rust-colored ore and Breach's yellow on charcoal. Bulkhead has a concrete finish, Ballast combines bronze and iron, Salvor has copper and green patina, and Truss wears white and steel.
+
+**Team markers.** Check the ring underfoot for team affiliation. Body colors and surface finishes identify individual Voyagers. Equinox, Umbra and Tachyon have broader limbs, so look for their contrasting armor and trim.
+
+| Voyager | Distinguishing details |
+| --- | --- |
+| Glass, Hush, Null | Glass has teal facets on charcoal, Hush wears gray wraps with bone bands, and Null has silver plates over slate. |
+| Sable, Spall, Vigil, Wane | Look for Sable's brown leather, Spall's brushed metal over tan, Vigil's ivory panels over teal and Wane's navy vest over lavender. |
+| Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
+| Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
+| Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
+| Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |
