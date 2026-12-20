@@ -38,24 +38,9 @@ func configure(t: int, hp_value: float, armor_value: float) -> void:
 
 
 func _build_visual() -> void:
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
-	for side in [-1.0, 1.0]:
-		var pylon := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(PYLON_SIZE, 3.0, PYLON_SIZE)
-		pylon.mesh = box
-		pylon.position = Vector3(side * PYLON_OFFSET, 1.5, 0)
-		pylon.material_override = hull
-		add_child(pylon)
-	var bar := MeshInstance3D.new()
-	var beam := BoxMesh.new()
-	beam.size = Vector3(2.8, 0.25, 0.25)
-	bar.mesh = beam
-	bar.position.y = 2.6
-	bar.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
-	add_child(bar)
-	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
+	var model := StructureModels.lane_gate(team_color, PYLON_SIZE, PYLON_OFFSET)
+	add_child(model)
+	StructureModels.finish(model, "lane_gate", team_color)
 
 
 ## The circles (x, z, r) this gate blocks walking with: one per pylon.
