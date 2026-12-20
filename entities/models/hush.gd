@@ -30,6 +30,17 @@ func _build() -> void:
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["shoulders", "shins", "bands"])
 	lean = 0.3
+	# Motion: wired and jumpy: fast shallow breaths, a low crouching creep
+	# with the head held still, and at rest quick jittery twitches as the
+	# headset spits static. She darts into each stab and snaps back; every
+	# spell snaps her head and shoulders forward.
+	motion_style({
+		"breath_rate": 3.4, "breath": 0.7, "sway_rate": 2.0, "sway": 0.6,
+		"fidget": "twitch", "fidget_every": 5.0, "fidget_len": 1.2,
+		"bounce": 0.1, "hip_roll": 0.2, "swagger": 0.8, "nod": -0.3, "crouch": 0.7,
+		"atk_lean": 0.8, "atk_twist": 0.4, "atk_follow": 6.5,
+		"cast_snap": 3.8, "cast_accent": "snap", "cast_amp": 0.8,
+	})
 	# Oversized headset: a band and two big cracked earcups.
 	part(torus(0.15, 0.18, 16), mat_trim, Vector3(0, 0.04, 0), Vector3(0, 0, 90), Vector3(1, 1, 0.4), head)
 	# (The earcups are pivots so they can snap open: _cups[0] right, [1] left.)
@@ -156,6 +167,8 @@ func _pose(_delta: float) -> void:
 				_ghosts[i].rotation.x = 0.6 * k
 			reach = -0.25 * k
 			flicker = 14.0
+	# Twitching at rest: the static spits harder with each jerk of her head.
+	flicker += 10.0 * motion.fidget_env(time) * idle_weight()
 	for i in _static.size():
 		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
 		_static[i].visible = on

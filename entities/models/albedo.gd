@@ -30,6 +30,17 @@ func _build() -> void:
 	humanoid({"hip": 0.94, "hip_w": 0.17, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.0, "arm_w": 0.16})
 	stride = 0.45
 	step_scale = 1.1
+	# Motion: a knight on parade, helm held level, breathing slow and deep
+	# under the plate and barely shifting; now and then he squares his
+	# shoulders and puffs the mirror chest out, panels fanning wide. The fist
+	# hammers down with his whole weight; every spell plants his greaves.
+	motion_style({
+		"breath_rate": 1.4, "breath": 1.3, "sway_rate": 0.6, "sway": 0.5,
+		"fidget": "chest", "fidget_every": 10.0, "fidget_len": 2.4,
+		"bounce": 0.5, "hip_roll": 0.2, "swagger": 0.6, "nod": -0.6,
+		"atk_lean": 0.7, "atk_twist": 0.3, "atk_follow": 2.6,
+		"cast_snap": 1.9, "cast_accent": "brace", "cast_amp": 1.2,
+	})
 	_plate = DarkRelay.hull_mat(Color(0.86, 0.9, 0.95))
 	_plate.metallic = 0.9
 	_plate.roughness = 0.15
@@ -89,6 +100,10 @@ func _pose(delta: float) -> void:
 	var raise := 0.0
 	var orbit := 0.0
 	var flash := 0.0
+	# Chest out at rest: the reflector panels fan proudly wider and gleam.
+	var proud := motion.fidget_env(time) * idle_weight() * (1.0 - minf(cast_pulse, 1.0))
+	fan += 0.35 * proud
+	flash = 0.4 * proud
 	if cast_pulse > 0.0:
 		var t := cast_t()
 		var w := cast_env()

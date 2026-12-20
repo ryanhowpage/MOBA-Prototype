@@ -43,6 +43,17 @@ func _build() -> void:
 	arm_swing = 0.22
 	lean = 0.1
 	foot_lift = 0.06
+	# Motion: a freight tug under load: slow chugging engine breaths, a
+	# heavy lumbering waddle that lands hard on each tread; idle, it rocks
+	# on its tracks and the chains swing. The claw slam throws its whole
+	# hull into it; every spell leans it in like a train taking the strain.
+	motion_style({
+		"breath_rate": 1.0, "breath": 1.8, "sway_rate": 0.9, "sway": 1.2,
+		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.2,
+		"bounce": 0.9, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.2, "tilt": 0.8,
+		"atk_lean": 0.9, "atk_follow": 2.4,
+		"cast_snap": 1.7, "cast_accent": "lean", "cast_amp": 1.3,
+	})
 	_glow_mat = DarkRelay.glow_mat(LIME, 1.8)
 	_lamp_mat = DarkRelay.glow_mat(Color(1.0, 0.97, 0.82), 2.4)
 	_stack_mat = DarkRelay.glow_mat(LIME.lightened(0.2), 1.2)
@@ -153,6 +164,10 @@ func _pose(delta: float) -> void:
 	# Idle: the hanging chains sway; walking swings them with the stride.
 	for i in _hang.size():
 		_hang[i].rotation = Vector3(0.18 * sin(time * 1.7 + i * 1.3) * still + 0.4 * gait_wave(0.3 + i) * run, 0.0, 0.1 * sin(time * 1.1 + i) * still)
+	# Rocking at rest: the hanging chains swing out with each rock.
+	var rock := motion.fidget_env(time) * still
+	for i in _hang.size():
+		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * motion.fidget_t(time) - 0.6 - i * 0.4) * rock
 	# Attack: the right claw goes up over the shoulder, then slams down and snaps shut.
 	if windup_blend > 0.0:
 		_arm(arm_r, Vector3(-2.6, 0.0, -0.25), windup_blend)

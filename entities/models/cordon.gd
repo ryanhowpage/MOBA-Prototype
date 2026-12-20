@@ -30,6 +30,17 @@ func _build() -> void:
 	humanoid({"hip": 1.02, "torso_w": 0.44, "torso_h": 0.62, "torso_d": 0.28, "head_r": 0.15, "arm_len": 0.62})
 	arm_swing = 0.15
 	lean = 0.06
+	# Motion: the stillest body on the field: shallow breaths, almost no
+	# weight shift, the visor held dead level over a short, square march.
+	# Every so often it sinks lower behind the shield and comes back up. The
+	# shield bash leans in off the left arm; every spell braces it wide.
+	motion_style({
+		"breath_rate": 1.3, "breath": 0.6, "sway_rate": 0.55, "sway": 0.3,
+		"fidget": "settle", "fidget_every": 12.0, "fidget_len": 3.0,
+		"bounce": 0.2, "swagger": 0.35, "nod": -0.8, "crouch": 0.1,
+		"atk_lean": 0.6, "atk_twist": -0.2, "atk_follow": 3.0,
+		"cast_snap": 2.1, "cast_accent": "brace", "cast_amp": 1.1,
+	})
 	part(box(0.22, 0.03, 0.05), mat_core, Vector3(0, 0.01, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.45, 0.04, 0.29), mat_team, Vector3(0, 0.32, 0), Vector3.ZERO, Vector3.ONE, torso)
 	for s in [-1.0, 1.0]:
@@ -60,6 +71,10 @@ func _pose(_delta: float) -> void:
 	var srot := Vector3(move_blend * 0.08, -0.15 - attack_kick * 0.1, 0.0)
 	var s := 1.0 + cast_pulse * 0.25
 	_light_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
+	# Settling at rest: the shield sinks with it and the hard light firms up.
+	var settle := ease01(motion.fidget_env(time) * idle_weight() * 2.0)
+	spos.y -= 0.06 * settle
+	_light_mat.emission_energy_multiplier += 0.8 * settle
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":

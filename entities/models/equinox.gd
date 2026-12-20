@@ -32,6 +32,17 @@ func _build() -> void:
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["chest", "shoulders", "shins"])
 	lean = 0.24
+	# Motion: a fencer in perfect balance: even breaths, a level gait low
+	# in the knees, shoulders square to the hips; at rest he shifts his
+	# weight from one hip to the other and the yoke tips after it. The blades
+	# whip through fast; every spell coils and unwinds him through the hips.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.0, "sway_rate": 1.0, "sway": 1.0,
+		"fidget": "shift", "fidget_every": 7.5, "fidget_len": 2.0,
+		"bounce": 0.25, "hip_roll": 0.4, "swagger": 1.0, "nod": -0.2, "crouch": 0.3,
+		"atk_lean": 0.4, "atk_twist": 0.9, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "twist",
+	})
 	var dark := paint2()
 	_bright = DarkRelay.glow_mat(tint.lerp(Color.WHITE, 0.5), 2.6)
 	_dark_glow = DarkRelay.glow_mat(Color("2A2F55"), 1.6)
@@ -81,6 +92,8 @@ func _pose(_delta: float) -> void:
 	# strongest), sways at rest and kicks with each swing.
 	_yoke.position = YOKE_REST
 	_yoke.rotation = Vector3(0.0, 0.0, (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + attack_kick * 0.3)
+	# Weight shift at rest: the yoke tips after the hip, then settles level.
+	_yoke.rotation.z += 0.16 * ease01(motion.fidget_env(time) * idle_weight() * 2.0)
 	_blade_r.rotation = Vector3.ZERO
 	_blade_l.rotation = Vector3.ZERO
 	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.
