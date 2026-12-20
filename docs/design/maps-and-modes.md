@@ -4,6 +4,10 @@ _Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. M
 
 ## Maps and modes
 
+Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. Props on top of the blocks are decorative and leave movement and vision unchanged. **Settings > Video > Ambient Occlusion** controls contact shadows. Turn it off to improve performance on slower hardware.
+
+A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
+
 > **Maps and modes.** One client plays every mode. The main menu's **Play** >
 > **Play Vs Bots** shows three map buttons, each with its mode under the name:
 > **Relay Prime** (5v5), **The Delta** (3v3v3), three teams of three on a
@@ -57,6 +61,10 @@ _Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. M
 > `res://tests/reactor_smoke.tscn`, `res://tests/three_team_objectives_smoke.tscn`.
 
 On all three maps, the visible faces and rounded corners of jungle and cover blocks follow the movement boundary. The gap between blocks shows where a unit can walk, provided its body fits.
+
+## Fountain and structure markers
+
+Inward ticks break up the dashed team line around each fountain pad. A similar line with drifting motes surrounds a protected Core while you cannot hit it. On Relay Prime, look for the dark alloy rim and slowly circling motes around the Relay gate pit.
 
 ## 5v5 mode: map and team systems
 

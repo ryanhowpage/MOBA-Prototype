@@ -19,7 +19,7 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | Drag an item | Move it to another item slot (swaps with what's there; the number key follows the item) |
 | 7 (hold, let go) | Preview a ward's sight at the cursor, then place it (uses a charge of your ward-slot item) |
 | D / F | Use your first / second utility spell at the cursor (Revive works while dead) |
-| C | Show your attack range |
+| C | Toggle the dashed ring with tick marks that shows your attack range |
 | H | Last-hit helper on/off (off by default) |
 | Space (hold) | Center camera on your Voyager |
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |

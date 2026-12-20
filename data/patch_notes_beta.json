@@ -102,6 +102,7 @@
 			"UI cleanup: the remaining menus, pickers, overlays and tooltips now use the same colors, text sizes and cut corners as the new HUD and menus.",
 			"All 159 item icons are redrawn as painted, lit pieces of gear with a dark outline. Only the charged part of each item glows now, so icons read more clearly at shop size. Frames and class colors are unchanged.",
 			"Arcguard Blade and Slipguard Blade, and several other items that looked alike, now have clearly different icons.",
+			"You can now tell Ultralight Thrusters, Cycle Edge and Thermal Cutter apart by the heel nozzle, copper loop and toothed blade on their icons.",
 			"Truss's turret core and mine eyes glow less.",
 			"Systems: Sight now stops at the drawn edge of jungle blocks.",
 			"Systems: Sight checks around jungle block corners are cheaper again, so bots pick ward spots without slowing the match.",
