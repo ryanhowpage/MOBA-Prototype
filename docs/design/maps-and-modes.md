@@ -2,9 +2,32 @@
 
 _Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Practice Range
+
+Choose **Play > Practice Range** and press **F4**. The [practice controls](../guides/controls.md#practice-range) also work with the window closed.
+
+- **Voyager** lets you switch characters while keeping your items, settings and bots. Load a saved build, adjust level and gold, or reset skills. For repeated casts, enable No Cooldowns and Infinite Mana.
+- **Game** controls the clock, waves and practice turrets. Pause stops the clock, waves and minions. You, bots and dummies can still act. Buff durations, combo windows and the damage meter keep counting while the range clock is paused. To practice last hits, select a side and wave type, then send waves manually or enable automatic waves.
+- **Dummies** lets you place an ally or enemy. Alt-click a dummy or select it in the list to change its health, level, resistances and walk speed. Compare the same combo against different defenses using the damage meter on the right.
+- **Bots** lets you choose a Voyager or Random, then add an ally or enemy.
+
+Restarting or swapping Voyagers keeps your earned level and gold. Leaving the range resets both and clears No Cooldowns, Infinite Mana and Free Items. Removing a bot also removes its pets. Refill restores a Shielded dummy's shield.
+
+Use the rulers on both sides of the deck to judge reach from the firing line. Identify dummies by their equipment. Stationary dummies have clamps, Moving dummies have skids, Shielded dummies carry a shield, Healing dummies have medical canisters and Fights Back dummies raise their fists.
+
+The meter separates Kinetic, Energy and True damage by source. Switch between your last combo, recent damage, the session and damage taken. **Reset Everything** clears items, gold, bots and extra dummies and turns off cheats.
+
 ## Maps and modes
 
-Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
+Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. The outer faces of sculpted walls and jungle blocks follow the collision boundary. Rounded edges slope inward. A low bank of mist marks the edge of static clouds, and allies remain visible inside. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
+
+**Settings > Video > Map Atmosphere** toggles ambient lighting, particles, water effects and wildlife. These effects leave movement and vision unchanged. Light shafts stay off lanes and the river. Only visible units leave wakes.
+
+| Map | Ambient effects |
+| --- | --- |
+| Relay Prime | Violet dust, moths in cool light shafts, river ripples and void rays gliding below the deck edge |
+| The Delta | Embers, warm light shafts, ripples in coolant puddles and scrap gulls over the jungle |
+| The Spire | Wind streaks, frost, cold light shafts and sky whales below the deck |
 
 A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
 
@@ -62,11 +85,17 @@ A dashed rim with inward chevrons marks tower range and jungle camps. During Lev
 
 On all three maps, the visible faces and rounded corners of jungle and cover blocks follow the movement boundary. The gap between blocks shows where a unit can walk, provided its body fits.
 
+## Destroyed structures
+
+When a tower, lane gate or Core falls, its remains stay visible. You can walk through the rubble. On Relay Prime and The Delta, a tower ruin appears through the dust. Recapturing the tower clears the debris. The same sequence plays offline and online.
+
 ## Fountain and structure markers
 
 Inward ticks break up the dashed team line around each fountain pad. A similar line with drifting motes surrounds a protected Core while you cannot hit it. On Relay Prime, look for the dark alloy rim and slowly circling motes around the Relay gate pit.
 
 ## 5v5 mode: map and team systems
+
+**Relay Prime jungle routes.** In each quadrant, follow the side lane, cut through the camps or run along the river. Large walls separate these routes. Leave the side lane through a gap in the wall and check the brush just inside. The old passage behind the lane is gone. Look for the Overclock Sentinel, Scrap scouts and Raider pack in clearings along the lane route. The minimap shows the revised walls and openings.
 
 Jungle blocks stop vision at their visible edges. Fog of war follows the same boundary, so units just behind the edge stay hidden unless another source reveals them.
 
@@ -98,6 +127,8 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 **Bots as a team.** Bots weigh every fight by *fight odds*: the health and damage of both sides near the spot, towers included (1.0 is even). They trade in lane when the odds are good, go all in on an enemy they expect to kill in a few seconds, stay in a winning fight down to 18% health instead of 30%, and back off when the odds turn. Each bot rolls its own temperament, a little braver or more careful. Each team also makes one call on the neutral objectives (`core/bot_team_plan.gd`): it gathers at the Salvage pit just before the drones spawn (three bots early, the whole team from 14:00; the jungle bot keeps farming until it is time to walk over), gathers for the Relay Leviathan at 18:00, contests the Hauler and escorts or defends its push, and comes to defend a major camp an enemy is taking. When the enemy team shows up at the objective, healthy allies nearby come to help and they fight it out while the odds allow (on The Delta, fight odds count only the team they are fighting, since the third team is as likely to hit either side, and the drone call follows each pack to its pocket); when they are clearly losing there, the team backs off for a moment. All of these numbers live in `data/bot_tuning.tres`.
 
 **When bots leave a wave.** For an uncontested objective, bots compare the time until it opens with their travel time. Healthy bots can finish nearby minions before leaving or recalling to shop. A contested objective takes priority. During a regular late push, a full squad can send one healthy bot to clear a safe wave on another lane on its own side of the map. The bot rejoins when the wave is gone or enemies contest the push. See [Bot lane presence](tuning.md#bot-lane-presence) for the settings.
+
+**Bot last hits.** Lane bots account for incoming minion and tower attacks when choosing a target. They can wait for a finishing blow or prepare a minion under a friendly tower. When pushing, they attack a healthier minion if they have time to swing again before a last hit comes due. Bots defending against a siege use the same timing.
 
 **Bots pushing and picking fights.** Bots hit enemy towers while two or more of their minions stand in the tower's reach and the tower isn't shooting them (or when they can finish it off), and hit gates and the core whenever the enemy Voyagers there don't outweigh them. They step back out when a tower turns on them. When a team has two more Voyagers alive than the enemy (after a won fight), or from 20:00 whenever the numbers are even, it calls a group push down the lane whose enemy structure is closest, most hurt and has its own wave furthest up; the push ends when the enemy respawns or the team loses the fight there. When two or more enemy Voyagers gather at one of their structures, the nearest bots come to defend it. In fights a bot focuses the enemy Voyager it can kill fastest, favoring one its allies are already hitting and avoiding one under its own tower, steps in for a free hit when an enemy goes for a last hit, and walks out of a fight its side is losing before it gets low. The numbers are under Targeting and Pushing in `data/bot_tuning.tres`.
 
