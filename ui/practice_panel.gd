@@ -2,17 +2,20 @@ class_name PracticePanel
 extends CanvasLayer
 ## The Practice Range's control panel (core/practice_range.gd), down the left
 ## edge; its Hide button (or F4) folds it to a small tab and back. From top to bottom:
-## - Voyager: pick any Voyager to swap to it at once (the range reloads with
-##   your settings, items and bots).
+## - Voyager: your Voyager's portrait card; Change opens the same portrait
+##   picker as Voyager select (search, class chips) and swaps to the pick at
+##   once (the range reloads with your settings, items and bots).
 ## - Cheats: no cooldowns, infinite mana, free items (shop anywhere with P,
 ##   nothing costs gold).
 ## - Level and gold sliders, and Clear items.
 ## - Dummies: their Kinetic and Energy Resist and health, and Reset.
-## - Bots: add an ally or enemy bot playing any Voyager (or a random one),
-##   or remove them all, to try combos and pair synergies.
+## - Bots: pick the bot's Voyager on a portrait card (Random by default),
+##   then add it as an ally or enemy, or remove them all, to try combos and
+##   pair synergies.
 ## - Meter: DPS over the last 5 s, average DPS, totals, and a row per
 ##   ability (Q, W, E, R), basic attacks, item actives, spells, pet and
-##   everything else, with damage, hits, healing and shield; Reset meter.
+##   everything else (with its icon where it has one), with damage, hits,
+##   healing and shield; Reset meter.
 ##
 ## Every control has focus turned off, so Q, W, E, R and Space never press a
 ## panel button by accident.
@@ -20,16 +23,22 @@ extends CanvasLayer
 const WIDTH := 380.0
 const TOP := 64.0
 const REFRESH := 0.25
-const COL_DIM := Color(0.72, 0.74, 0.8)
+const COL_DIM := DarkRelay.TEXT_2
 const RANDOM := "Random Voyager"
+const PORTRAIT := 56.0
+const ROW_ICON := 20.0
 
 var practice = null
 var _box: PanelContainer
 var _tab: Button
 var _voyagers: Array = []
-var _filter := preload("res://ui/voyager_filter.gd").new()
-var _pick: OptionButton
-var _bot_pick: OptionButton
+## Your Voyager's card and the bot pick's card (portrait + name + class).
+var _me_card: Dictionary = {}
+var _bot_card: Dictionary = {}
+## The Voyager the next added bot plays (index in _voyagers), or -1 for Random.
+var _bot_choice := -1
+## The open portrait picker (BotVoyagerPicker), if any.
+var _picker: Control = null
 var _level: HSlider
 var _level_label: Label
 var _gold: HSlider
@@ -74,7 +83,7 @@ func toggle() -> void:
 ## click here never moves your Voyager).
 func mouse_over() -> bool:
 	var m := _box.get_viewport().get_mouse_position()
-	return (_box.visible and _box.get_global_rect().has_point(m)) or (_tab.visible and _tab.get_global_rect().has_point(m))
+	return _picker != null or (_box.visible and _box.get_global_rect().has_point(m)) or (_tab.visible and _tab.get_global_rect().has_point(m))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -109,7 +118,7 @@ func _build() -> void:
 
 	_box = PanelContainer.new()
 	_box.name = "PracticePanel"
-	_box.add_theme_stylebox_override("panel", DarkRelay.panel_style())
+	_box.add_theme_stylebox_override("panel", DarkRelay.window_style())
 	_box.position = Vector2(8, TOP)
 	_box.custom_minimum_size = Vector2(WIDTH, 0)
 	add_child(_box)
@@ -122,7 +131,7 @@ func _build() -> void:
 	scroll.custom_minimum_size = Vector2(WIDTH - 20, 0)
 	margin.add_child(scroll)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(col)
 	# Fit the window's height (resized with it).
@@ -131,7 +140,7 @@ func _build() -> void:
 
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	var title := DarkRelay.label("PRACTICE RANGE", 20, DarkRelay.UI_LINE)
+	var title := DarkRelay.title_label("Practice Range", DarkRelay.FS_TITLE, DarkRelay.UI_LINE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var hide_button := _small_button("Hide", toggle)
@@ -140,17 +149,14 @@ func _build() -> void:
 	head.add_child(hide_button)
 
 	# Voyager swap.
-	col.add_child(_caption("Voyager (swaps at once)"))
-	col.add_child(_filter)
-	_filter.changed.connect(_filter_pick)
-	_pick = _voyager_dropdown(false)
-	_pick.allow_reselect = true
-	_pick.item_selected.connect(func(i: int) -> void: practice.swap_to(_voyagers[_pick.get_item_id(i)]))
-	col.add_child(_pick)
-	_filter_pick()
+	col.add_child(_section("Voyager"))
+	_me_card = _voyager_card("Change", "Pick any Voyager; the range swaps to it at once", open_voyager_picker)
+	_me_card.box.name = "PracticeVoyager"
+	col.add_child(_me_card.box)
+	_show_card(_me_card, _current_index())
 
 	# Cheats.
-	col.add_child(_caption("Cheats"))
+	col.add_child(_section("Cheats"))
 	col.add_child(_check("No Cooldowns", PracticeRange.no_cooldowns, func(on: bool) -> void: PracticeRange.no_cooldowns = on,
 		"Abilities, spells and item actives are ready again the moment you use them"))
 	col.add_child(_check("Infinite Mana", PracticeRange.infinite_mana, func(on: bool) -> void: PracticeRange.infinite_mana = on,
@@ -173,7 +179,7 @@ func _build() -> void:
 	col.add_child(item_row)
 
 	# Dummies.
-	col.add_child(_caption("Dummies"))
+	col.add_child(_section("Dummies"))
 	_resist_label = _caption("")
 	col.add_child(_resist_label)
 	_resist = _slider(0, 300, 10, PracticeRange.dummy_resist, "resist")
@@ -187,9 +193,11 @@ func _build() -> void:
 	col.add_child(_small_button("Reset Dummies", func() -> void: practice.reset_dummies()))
 
 	# Bots.
-	col.add_child(_caption("Bots (normal bot AI)"))
-	_bot_pick = _voyager_dropdown(true)
-	col.add_child(_bot_pick)
+	col.add_child(_section("Bots (Normal Bot AI)"))
+	_bot_card = _voyager_card("Pick", "Pick the Voyager the next bot plays (Auto = a random Voyager not already on the deck)", open_bot_picker)
+	_bot_card.box.name = "PracticeBotPick"
+	col.add_child(_bot_card.box)
+	_show_card(_bot_card, _bot_choice)
 	var bot_row := HBoxContainer.new()
 	bot_row.add_child(_small_button("Add Ally", func() -> void: _add_bot(Game.TEAM_BLUE)))
 	bot_row.add_child(_small_button("Add Enemy", func() -> void: _add_bot(Game.TEAM_RED)))
@@ -198,7 +206,7 @@ func _build() -> void:
 
 	# Meter.
 	var meter_head := HBoxContainer.new()
-	var mt := _caption("Meter (your damage to enemies)")
+	var mt := _section("Meter (Your Damage To Enemies)")
 	mt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	meter_head.add_child(mt)
 	meter_head.add_child(_small_button("Reset Meter", func() -> void:
@@ -211,7 +219,7 @@ func _build() -> void:
 	_totals.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_totals)
 	_rows = GridContainer.new()
-	_rows.columns = 5
+	_rows.columns = 6
 	_rows.add_theme_constant_override("h_separation", 10)
 	_rows.add_theme_constant_override("v_separation", 2)
 	col.add_child(_rows)
@@ -263,29 +271,133 @@ func _slider(lo: float, hi: float, step: float, value: float, key: String) -> HS
 	return s
 
 
-func _filter_pick() -> void:
-	_pick.clear()
+## A small caps section header with a thin rule under it.
+func _section(text: String) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var l := DarkRelay.caps_label(text.to_upper(), DarkRelay.UI_LINE)
+	box.add_child(l)
+	var rule := ColorRect.new()
+	rule.color = Color(DarkRelay.UI_LINE, 0.25)
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(rule)
+	return box
+
+
+## A Voyager card: portrait, name, class line and a button that opens a picker.
+## Returns {box, portrait, name, info, button}.
+func _voyager_card(button_text: String, tip: String, cb: Callable) -> Dictionary:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", DarkRelay.inset_style())
+	box.tooltip_text = tip
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", DarkRelay.SP_3)
+	box.add_child(row)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.5), 1, DarkRelay.R_CHIP))
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(frame)
+	var portrait := AbilityIcons.rect(null, PORTRAIT)
+	frame.add_child(portrait)
+	var unknown := DarkRelay.title_label("?", DarkRelay.FS_DISPLAY, DarkRelay.TEXT_3)
+	unknown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	unknown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	unknown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(unknown)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(text)
+	var name_l := DarkRelay.label("", DarkRelay.FS_SUB, DarkRelay.SIGNAL)
+	name_l.clip_text = true
+	text.add_child(name_l)
+	var info := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
+	info.clip_text = true
+	text.add_child(info)
+	var b := _small_button(button_text, cb)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(76, DarkRelay.H_SM)
+	b.tooltip_text = tip
+	row.add_child(b)
+	return {"box": box, "portrait": portrait, "unknown": unknown, "name": name_l, "info": info, "button": b}
+
+
+## Shows Voyager `index` (in _voyagers) on `card`, or Random for -1.
+func _show_card(card: Dictionary, index: int) -> void:
+	if index < 0 or index >= _voyagers.size():
+		card.portrait.texture = null
+		card.unknown.visible = true
+		card.name.text = RANDOM
+		card.info.text = "Any Voyager not already on the deck"
+		return
+	var d: ChampionData = _voyagers[index]
+	card.portrait.texture = AbilityIcons.portrait(d)
+	card.unknown.visible = false
+	card.name.text = d.display_name
+	card.info.text = "%s · %s" % [d.champion_class, d.title] if d.title != "" else d.champion_class
+
+
+## Index of the Voyager you play now in _voyagers (-1 when unknown).
+func _current_index() -> int:
+	if practice == null or practice.player == null or practice.player.data == null:
+		return -1
 	for i in _voyagers.size():
-		var d: ChampionData = _voyagers[i]
-		if _filter.matches(d):
-			_pick.add_item("%s (%s)" % [d.display_name, d.champion_class], i)
-			if practice != null and practice.player != null and practice.player.data != null and d.resource_path == practice.player.data.resource_path:
-				_pick.select(_pick.item_count - 1)
-	_pick.disabled = _pick.item_count == 0
-	_filter.empty.visible = _pick.disabled
+		if _voyagers[i].resource_path == practice.player.data.resource_path:
+			return i
+	return -1
 
 
-func _voyager_dropdown(with_random: bool) -> OptionButton:
-	var o := OptionButton.new()
-	o.focus_mode = Control.FOCUS_NONE
-	o.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
-	o.custom_minimum_size = Vector2(0, 34)
-	if with_random:
-		o.add_item(RANDOM)
-	for d in _voyagers:
-		o.add_item("%s (%s)" % [d.display_name, d.champion_class])
-	o.get_popup().max_size = Vector2i(420, 520)
-	return o
+## Opens the portrait picker to swap your Voyager (Auto = a random one).
+func open_voyager_picker() -> void:
+	_open_picker("Practice As", _current_index(), "Random", "Click a Voyager to swap to it. The range keeps your settings, items and bots.",
+		func(index: int) -> void:
+			if practice == null:
+				return
+			var d: ChampionData = _voyagers[index] if index >= 0 else _random_free()
+			if d != null:
+				practice.swap_to(d))
+
+
+## Opens the portrait picker for the next bot's Voyager (Auto = Random).
+func open_bot_picker() -> void:
+	_open_picker("Pick A Voyager For The Next Bot", _bot_choice, "Random", "Click a Voyager, then Add Ally or Add Enemy.",
+		func(index: int) -> void:
+			_bot_choice = index
+			_show_card(_bot_card, _bot_choice))
+
+
+func _open_picker(heading: String, current: int, auto_name: String, hint: String, on_pick: Callable) -> void:
+	_close_picker()
+	var picker := BotVoyagerPicker.new()
+	_picker = picker
+	add_child(picker)
+	var taken := []
+	taken.resize(_voyagers.size())
+	taken.fill(false)
+	picker.setup(heading, _voyagers, taken, current, auto_name, hint)
+	picker.chosen.connect(func(index: int) -> void:
+		_close_picker()
+		on_pick.call(index))
+	picker.cancelled.connect(_close_picker)
+
+
+func _close_picker() -> void:
+	if _picker != null:
+		_picker.queue_free()
+		_picker = null
+
+
+## Any Voyager not already on the deck (any at all when every one is).
+func _random_free() -> ChampionData:
+	if _voyagers.is_empty():
+		return null
+	var used: Array = practice.voyagers_in_play().map(func(x): return x.resource_path) if practice != null else []
+	var free := _voyagers.filter(func(x): return not used.has(x.resource_path))
+	return (free if not free.is_empty() else _voyagers).pick_random()
 
 
 func _update_labels() -> void:
@@ -308,16 +420,9 @@ func _apply(key: String) -> void:
 
 
 func _add_bot(team: int) -> void:
-	var d: ChampionData = null
-	var i := _bot_pick.selected
-	if i <= 0:
-		# Random: any Voyager not already on the deck.
-		var used: Array = practice.voyagers_in_play().map(func(x): return x.resource_path)
-		var free := _voyagers.filter(func(x): return not used.has(x.resource_path))
-		d = (free if not free.is_empty() else _voyagers).pick_random()
-	else:
-		d = _voyagers[i - 1]
-	practice.add_bot(team, d)
+	var d: ChampionData = _voyagers[_bot_choice] if _bot_choice >= 0 and _bot_choice < _voyagers.size() else _random_free()
+	if d != null:
+		practice.add_bot(team, d)
 
 
 # ---------------------------------------------------------------- meter
@@ -331,12 +436,13 @@ func _update_meter() -> void:
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
-	for h in ["Source", "Damage", "Hits", "Heal", "Shield"]:
+	for h in ["", "Source", "Damage", "Hits", "Heal", "Shield"]:
 		_rows.add_child(DarkRelay.label(h, DarkRelay.FS_SMALL, DarkRelay.UI_LINE))
 	for pair in m.sorted_rows():
 		var r: Dictionary = pair[1]
+		_rows.add_child(AbilityIcons.rect(_row_icon(pair[0]), ROW_ICON))
 		var name_l := DarkRelay.label(pair[0], 13, DarkRelay.SIGNAL)
-		name_l.custom_minimum_size.x = 150
+		name_l.custom_minimum_size.x = 128
 		name_l.clip_text = true
 		name_l.tooltip_text = "%s\nBiggest hit %d" % [pair[0], roundi(r["biggest"])]
 		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -346,3 +452,29 @@ func _update_meter() -> void:
 		_rows.add_child(DarkRelay.label(str(r["hits"]) if r["hits"] > 0 else "-", 13, COL_DIM))
 		_rows.add_child(DarkRelay.label(str(roundi(r["heal"])) if r["heal"] > 0.0 else "-", 13, DarkRelay.HEAL_TEXT))
 		_rows.add_child(DarkRelay.label(str(roundi(r["shield"])) if r["shield"] > 0.0 else "-", 13, DarkRelay.SHIELD_TEXT))
+
+
+## The icon for a meter row: the ability ("Q: ..."), utility spell ("Spell: ...")
+## or item active ("Item: ...") it names, or null (basic attacks, pet, other).
+func _row_icon(label: String) -> Texture2D:
+	var p = practice.player if practice != null else null
+	if p == null or p.data == null:
+		return null
+	var colon := label.find(": ")
+	if colon < 0:
+		return null
+	var head := label.substr(0, colon)
+	var rest := label.substr(colon + 2)
+	if head == "Spell":
+		for sp in p.spells:
+			if sp != null and sp.display_name == rest:
+				return AbilityIcons.spell(sp)
+		return null
+	if head == "Item":
+		if p.inventory != null:
+			for it in p.inventory.active_items():
+				if it.display_name == rest:
+					return it.icon
+		return null
+	var a = p.base_abilities.get(head) if p.base_abilities.has(head) else p.abilities.get(head)
+	return AbilityIcons.champion(p.data, a) if a != null else null

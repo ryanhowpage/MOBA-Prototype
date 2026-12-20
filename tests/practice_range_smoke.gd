@@ -116,32 +116,40 @@ func _run() -> void:
 	_check(minions == 0, "no minion waves after 6 s")
 	_check(r.panel != null and r.panel.is_inside_tree(), "practice panel is up")
 	r.panel.show_panel()
-	var search: LineEdit = r.panel._filter.search
-	_check(r.panel._pick.focus_mode == Control.FOCUS_NONE and r.panel._pick.allow_reselect, "Practice swap preserves gameplay key focus and allows reselection")
-	for tab in r.panel._filter.find_children("*", "Button", true, false):
+	_check(r.panel._me_card.name.text == r.player.data.display_name and r.panel._me_card.portrait.texture != null, "Practice Voyager card shows your Voyager and portrait")
+	_check(r.panel._me_card.button.focus_mode == Control.FOCUS_NONE, "Practice Change button leaves gameplay keys available")
+	_check(r.panel._bot_card.name.text == PracticePanel.RANDOM and r.panel._bot_card.unknown.visible, "Bot card starts on Random")
+	r.panel.open_voyager_picker()
+	var picker = r.panel._picker
+	_check(picker != null and picker._cards.size() == r.panel._voyagers.size(), "Change opens the portrait picker with every Voyager")
+	_check(r.panel.mouse_over(), "an open picker keeps clicks off the deck")
+	var search: LineEdit = picker._filter.search
+	for tab in picker._filter.find_children("*", "Button", true, false):
 		_check(tab.focus_mode == Control.FOCUS_NONE, "%s filter tab leaves gameplay keys available" % tab.text)
-	for key: Key in [KEY_ENTER, KEY_ESCAPE]:
-		search.grab_focus()
-		var press := InputEventKey.new()
-		press.keycode = key
-		press.physical_keycode = key
-		press.pressed = true
-		get_viewport().push_input(press, true)
-		_check(not search.has_focus(), "%s releases Practice search focus" % OS.get_keycode_string(key))
 	search.grab_focus()
-	var outside := InputEventMouseButton.new()
-	outside.pressed = true
-	outside.button_index = MOUSE_BUTTON_LEFT
-	outside.position = search.get_global_transform_with_canvas().origin - Vector2(10, 10)
-	get_viewport().push_input(outside, true)
-	_check(not search.has_focus(), "clicking outside Practice search releases focus")
-	r.panel._filter.search.text = "sHeAr"
-	r.panel._filter._choose("Melee")
-	_check(r.panel._pick.item_count == 1 and r.panel._pick.get_item_text(0).begins_with("Shear"), "Practice filters its swap picker")
-	r.panel._filter._choose("Ranged")
-	_check(r.panel._pick.disabled and r.panel._filter.empty.visible, "Practice shows the empty result")
-	r.panel._filter.search.clear()
-	r.panel._filter._choose("All")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	get_viewport().push_input(enter, true)
+	_check(not search.has_focus(), "Enter releases Practice search focus")
+	search.text = "sHeAr"
+	picker._filter._choose("Melee")
+	var shown: Array = picker._cards.filter(func(c): return c.visible)
+	_check(shown.size() == 1 and r.panel._voyagers[picker._cards.find(shown[0])].display_name == "Shear", "Practice filters its swap picker")
+	picker._filter._choose("Ranged")
+	_check(picker._filter.empty.visible, "Practice shows the empty result")
+	picker._cancel()
+	await _frames(2)
+	_check(r.panel._picker == null, "Cancel closes the picker")
+	r.panel.open_bot_picker()
+	r.panel._picker.pick(3)
+	await _frames(2)
+	_check(r.panel._picker == null and r.panel._bot_choice == 3 and r.panel._bot_card.name.text == r.panel._voyagers[3].display_name, "the bot picker sets the next bot's Voyager")
+	r.panel.open_bot_picker()
+	r.panel._picker._auto.pressed.emit()
+	await _frames(2)
+	_check(r.panel._bot_choice == -1 and r.panel._bot_card.name.text == PracticePanel.RANDOM, "Auto puts the bot back on Random")
 
 	# 2. Dummies.
 	var still := _dummy(r, TrainingDummy.Kind.STATIONARY)
@@ -234,6 +242,11 @@ func _run() -> void:
 			if label.begins_with(k + ":"):
 				ability_rows += 1
 	_check(ability_rows >= 1, "meter shows ability rows after real casts (%s)" % ", ".join(m.rows.keys()))
+	var iconed := 0
+	for label in m.rows:
+		if String(label).substr(1, 2) == ": " and r.panel._row_icon(label) != null:
+			iconed += 1
+	_check(iconed >= 1, "meter ability rows show their ability icons")
 	PracticeRange.no_cooldowns = false
 	PracticeRange.infinite_mana = false
 
