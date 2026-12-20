@@ -2156,6 +2156,7 @@ func _on_welcomed(_champ_id: int, _team: int) -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	# The detached world can outlive its connection for several frames.
 	if is_instance_valid(net):
 		for connection in get_incoming_connections():
