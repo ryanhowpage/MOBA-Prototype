@@ -497,7 +497,7 @@ func why_cannot_teleport(champ) -> String:
 	if champ.carried_cell != null:
 		return "Can't teleport while carrying a relay cell"
 	if teleport_destinations(champ.team).is_empty():
-		return "No beacon to teleport to: plant a Signal Cell" if not rules.teleport_to_towers else "No teleport destination"
+		return "No beacon to teleport to: plant a Signal Cell" if not (rules.teleport_to_towers or rules.teleport_to_ruins) else "No teleport destination"
 	return ""
 
 

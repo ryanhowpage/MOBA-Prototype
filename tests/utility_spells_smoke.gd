@@ -432,11 +432,12 @@ func _run() -> void:
 		_check(SpellRunner.transit_destination(me, mpt) == minion, "an allied minion is a destination")
 		_fresh(me)
 		_put(me, me.spawn_point)
+		var marked: Vector3 = SpellRunner.arrival_spot(me, minion)
 		_check(me.use_spell(0, mpt), "Relay Transit starts toward the minion")
 		await _seconds(4.3)
 		if is_instance_valid(minion) and minion.alive:
-			var d_m := Game.flat_dist(me.global_position, minion.global_position)
-			_check(d_m < 3.0, "arrives beside the minion where it is now (%.1f m)" % d_m)
+			var d_m := Game.flat_dist(me.global_position, marked)
+			_check(d_m < 0.5, "lands at the marker, where the minion stood when it began (%.1f m)" % d_m)
 	var enemy_minion = null
 	for u in Game.units:
 		if u is Minion and u.alive and u.team != blue:

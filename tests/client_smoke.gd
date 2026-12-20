@@ -493,7 +493,7 @@ func _test_base_teleport(me) -> void:
 	if me.teleport_dests.is_empty():
 		# Only planted Signal Cell beacons are destinations now, and there are
 		# none this early: the server says so.
-		_check(me.teleport_why.contains("beacon"), "no beacon yet: the server says why T can't teleport (%s)" % me.teleport_why)
+		_check(me.teleport_why != "", "no beacon yet: the server says why T can't teleport (%s)" % me.teleport_why)
 		return
 	if me.teleport_why != "":
 		print("SKIP  base teleport closed right now (%s)" % me.teleport_why)

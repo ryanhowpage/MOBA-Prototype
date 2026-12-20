@@ -101,6 +101,7 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 	# Held weakly: a ward can expire during the channel, and a lambda that
 	# captured it directly logs an engine error when it runs.
 	var dest_ref: WeakRef = weakref(dest)
+	var landing: Vector3 = arrival_spot(caster, dest)
 	var arrive := func() -> void:
 		if not is_instance_valid(caster) or not caster.alive:
 			return
@@ -109,7 +110,10 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		var d = held if (held != null and held.alive) else transit_destination(caster, point)
 		if d == null:
 			return
-		var spot: Vector3 = arrival_spot(caster, d)
+		# A minion walks on during the channel: land where the marker showed
+		# (both teams saw it, and the camera preview and fog used it), as long
+		# as that minion still stands.
+		var spot: Vector3 = landing if (d == held and d is Minion) else arrival_spot(caster, d)
 		Game.emit_fx("recall_depart", caster)
 		caster.teleport_to(Vector3(spot.x, caster.global_position.y, spot.z))
 		caster._last_pos = caster.global_position
@@ -117,7 +121,6 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		Game.emit_fx("recall_done", caster)
 		if on_done.is_valid():
 			on_done.call()
-	var landing: Vector3 = arrival_spot(caster, dest)
 	if not caster.start_channel(s.delay, "Relay Transit", arrive, "transit", landing):
 		return "Busy"
 	return ""
@@ -177,8 +180,8 @@ static func claw_target(caster, point: Vector3, reach: float):
 
 
 ## Relay Transit's destination: the allied tower (recaptured ruins hold one),
-## lane minion or ward nearest `point`, or null. A minion keeps walking during
-## the channel; the caster lands beside wherever it is at the end.
+## lane minion or ward nearest `point`, or null. For a minion the caster
+## lands where it stood when the channel began (the marker's spot).
 static func transit_destination(caster, point: Vector3):
 	var best = null
 	var best_d := INF
