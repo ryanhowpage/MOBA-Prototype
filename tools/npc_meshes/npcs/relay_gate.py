@@ -54,20 +54,23 @@ def build(b):
 
     # -- Pylons: the old pylons' places and lean (6 degrees in at the top).
     for s, glow in ((-1, "part:0/4"), (1, "part:0/7")):
-        lean = tr(s * 2.55, 0.55, 0.0) @ rot(0, 0, s * 6)
+        # The foot stands on the lower tier, sunk into the upper one.
+        lean = tr(s * 2.55, 0.35, 0.0) @ rot(0, 0, s * 6)
         b.add(loft([
             (0.0, 0.46, 0.44, 3.2),
-            (0.3, 0.42, 0.42, 3.2),
-            (2.0, 0.36, 0.42, 3.2),
-            (3.35, 0.3, 0.38, 3.0),
+            (0.5, 0.42, 0.42, 3.2),
+            (2.2, 0.36, 0.42, 3.2),
+            (3.55, 0.3, 0.38, 3.0),
         ], segs=16, cap0=0.0, cap1=0.15), "paint", body, at="Body", local=lean)
         # A collar at the foot and one under the ring.
-        for y, r in ((0.12, 1.12), (2.45, 1.08)):
+        for y, r in ((0.1, 1.1), (2.65, 1.08)):
             b.add(loft([(y - 0.08, 0.46 * r, 0.44 * r, 3.2), (y + 0.08, 0.44 * r, 0.43 * r, 3.2)], segs=16,
                        cap0=0.0, cap1=0.0), "trim", body, at="Body", local=lean)
-        # Outer buttress fin.
-        fin = slab([(0.0, 0.0), (0.7, 0.0), (0.5, 0.6), (0.12, 2.6), (0.0, 2.8)], 0.16, bevel=0.03, segs=1)
-        b.add(fin, "trim", body, at="Body", local=lean @ tr(s * 0.38, 0.05, 0) @ rot(0, 0 if s > 0 else 180, 0))
+        # Outer buttress fin, standing on the lower tier (toe inside the old
+        # silhouette's 3.31 m) and hugging the pylon's leaning outer face.
+        out = [(2.88, 0.35), (3.28, 0.35), (3.22, 0.7), (2.98, 2.1), (2.8, 3.1), (2.7, 3.1)]
+        fin = slab([(s * x, y) for x, y in (out if s > 0 else list(reversed(out)))], 0.16, bevel=0.03, segs=1)
+        b.add(fin, "trim", body, at="Body")
         # Lit strip down the inner front face (the old strip's part).
         b.add(rbox(0.1, 2.6, 0.08, bevel=0.3, segs=1), glow, body, at="Body",
               local=tr(s * 2.27, 2.1, 0.44) @ rot(0, 0, s * 6))
@@ -76,7 +79,7 @@ def build(b):
         # Spire cap: a faceted four-sided crystal tip, leaning out a little.
         cap = loft([(0.0, 0.34, 0.34, 1.0), (0.25, 0.3, 0.3, 1.0), (1.05, 0.02, 0.02, 1.0)], segs=4,
                    cap0=0.0, cap1=None)
-        b.add(cap, "trim", body, at="Body", local=lean @ tr(0, 3.36, 0) @ rot(0, 45, s * -16))
+        b.add(cap, "trim", body, at="Body", local=lean @ tr(0, 3.56, 0) @ rot(0, 45, s * -16))
 
     # -- Ring: a chamfered band with a stepped inner lip, standing upright
     # and facing +Z (lathe round Y, then turned so Y -> Z).
