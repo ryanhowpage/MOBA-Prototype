@@ -140,6 +140,7 @@ func _prepare_session(hud: Hud) -> void:
 			add_bot(b[0], b[1])
 	if not free_items:
 		player.gold = gold
+	_restore_world()
 	panel = PracticePanel.new()
 	panel.practice = self
 	panel.hud = hud
@@ -212,6 +213,7 @@ func _process(_delta: float) -> void:
 	if not _started or player == null or not is_instance_valid(player):
 		return
 	_tick_voyager()
+	_tick_world(_delta)
 	if no_cooldowns:
 		for k in player.cooldowns.keys():
 			player.cooldowns[k] = 0.0
@@ -254,6 +256,7 @@ func leave_match() -> void:
 	carried_items = []
 	carried_bots = []
 	_clear_voyager_toggles()
+	_reset_world()
 	super.leave_match()
 
 
@@ -669,3 +672,218 @@ func _clear_dummy_visit() -> void:
 func _reset_dummies_to_default() -> void:
 	_clear_dummy_visit()
 	restore_default_row()
+
+
+# ----- B: Game clock, minion waves and practice turrets
+
+static var auto_waves := false
+static var wave_side := 0 # Both, allies, enemies.
+static var wave_kind := 0 # Normal, cannon, super.
+static var freeze_minions := false
+static var minions_ignore_you := false
+static var practice_turrets := false
+static var turrets_never_die := false
+static var clock_paused := false
+
+const RANGE_WAVE_DELAY := 3.0
+
+
+# Keep practice-only rules out of normal matches and the tutorial.
+class RangeMinion extends Minion:
+	func _may_fight(e) -> bool:
+		if PracticeRange.minions_ignore_you and e == Game.player:
+			return false
+		return super._may_fight(e)
+
+	func _tick_combat(delta: float) -> void:
+		# Taunts and direct orders can bypass normal target acquisition.
+		if PracticeRange.minions_ignore_you and attack_target == Game.player:
+			cancel_attack()
+			attack_target = null
+		super._tick_combat(delta)
+
+	func _process(delta: float) -> void:
+		if PracticeRange.freeze_minions or PracticeRange.clock_paused:
+			# Keep burns and health bars live, but skip walking, knockback,
+			# crowd separation and attacks.
+			_tick_status(delta)
+			if Game.presentation:
+				_update_bar()
+			return
+		super._process(delta)
+
+
+class RangeTower extends Tower:
+	func _on_lethal(_killer) -> bool:
+		if not PracticeRange.turrets_never_die:
+			return false
+		hp = max_hp
+		return true
+
+
+var _owns_clock := false
+var _clock_was_running := true
+
+
+func _notification(what: int) -> void:
+	# MatchLoading disables a retiring scene, then frees it over several
+	# frames. Release the clock before a replacement range can take it.
+	if _owns_clock and (what == NOTIFICATION_DISABLED or what == NOTIFICATION_EXIT_TREE):
+		_owns_clock = false
+		Game.set_process(_clock_was_running)
+
+
+func _restore_world() -> void:
+	_clock_was_running = Game.is_processing()
+	_owns_clock = true
+	set_clock_paused(clock_paused)
+	_wave_timer = RANGE_WAVE_DELAY
+	if practice_turrets:
+		set_practice_turrets(true)
+
+
+func _tick_world(delta: float) -> void:
+	if not auto_waves or clock_paused or Game.game_over:
+		return
+	_wave_timer -= delta
+	while _wave_timer <= 0.0:
+		_wave_timer += WAVE_INTERVAL
+		spawn_wave_now()
+
+
+## Start a fresh countdown when automatic waves are switched on.
+func set_auto_waves(on: bool) -> void:
+	if on and not auto_waves:
+		_wave_timer = RANGE_WAVE_DELAY
+	auto_waves = on
+
+
+## Send a full wave immediately. Manual waves leave the automatic timer alone.
+func spawn_wave_now() -> void:
+	_wave_count += 1
+	_send_range_wave()
+
+
+func _send_range_wave() -> void:
+	# Practice uses the default mode's three melee, three casters and
+	# every third wave's cannon. Super uses the same multipliers as a gate.
+	var kinds := ["melee", "melee", "melee"]
+	if wave_kind != 0 or (_wave_count > 0 and _wave_count % CANNON_EVERY == 0):
+		kinds.append("cannon")
+	kinds.append_array(["caster", "caster", "caster"])
+	for team in Game.teams():
+		if (wave_side == 1 and team != Game.TEAM_BLUE) or (wave_side == 2 and team != Game.TEAM_RED):
+			continue
+		var lane: Lane = Game.lanes[0]
+		for i in kinds.size():
+			var m := RangeMinion.new()
+			m.configure(kinds[i], team)
+			m.set_lane(lane)
+			if wave_kind == 2:
+				m.make_super(THREE_LANE.super_minion_hp_mult, THREE_LANE.super_minion_damage_mult)
+			# Start in ranks instead of queuing timers that could outlive Clear.
+			m.lane_z = float(i % 3 - 1) * 1.2
+			var spawn: Vector3 = map_info[team].minion_spawn
+			m.position = spawn + Vector3(-m.lane_dir * floori(i / 3.0) * 1.4, 0, -m.lane_z)
+			add_child(m)
+
+
+## Clear the lane without triggering deaths, last-hit rewards or XP.
+func kill_all_minions() -> void:
+	for u in Game.units.duplicate():
+		if is_instance_valid(u) and u is Minion:
+			if is_instance_valid(u.stow_rider) and u.stow_rider.stow_carrier == u:
+				StowawayKit.leave(u.stow_rider, false)
+			_remove_range_unit(u)
+
+
+func _remove_range_unit(u: Unit) -> void:
+	u.alive = false
+	u.targetable = false
+	u.set_process(false)
+	Game.unregister(u)
+	u.queue_free()
+
+
+## Stop movement and attacks without making the minions untargetable.
+func set_freeze_minions(on: bool) -> void:
+	freeze_minions = on
+
+
+## Drop the player as a target, including attacks still winding up.
+func set_minions_ignore_you(on: bool) -> void:
+	minions_ignore_you = on
+	if on:
+		for u in Game.units:
+			if is_instance_valid(u) and u is Minion and u.attack_target == player:
+				u.cancel_attack()
+				u.attack_target = null
+
+
+## Pause the match clock and minions while Voyagers and dummies keep acting.
+func set_clock_paused(on: bool) -> void:
+	clock_paused = on
+	Game.set_process(not on)
+
+
+## Skip elapsed waves without flooding the deck. Only the most recent
+## scheduled wave arrives, and the next wave keeps its remaining delay.
+func fast_forward(seconds: float) -> void:
+	if not is_finite(seconds) or seconds <= 0.0:
+		return
+	Game.match_time += seconds
+	_wave_count += floori(seconds / WAVE_INTERVAL)
+	if not free_items:
+		var rules := Shop.rules()
+		if rules.passive_gold > 0.0 and rules.passive_gold_interval > 0.0:
+			player.accrue_passive_gold(seconds * rules.passive_gold / rules.passive_gold_interval)
+	if auto_waves and not clock_paused:
+		_wave_timer -= seconds
+		if _wave_timer <= 0.0:
+			_wave_timer = WAVE_INTERVAL - fposmod(-_wave_timer, WAVE_INTERVAL)
+			_send_range_wave()
+
+
+## Elapsed match time in minutes and seconds.
+func clock_text() -> String:
+	var elapsed := floori(Game.match_time)
+	return "%02d:%02d" % [floori(elapsed / 60.0), elapsed % 60]
+
+
+## Put one normal outer turret just beyond each pad, or clear both.
+func set_practice_turrets(on: bool) -> void:
+	practice_turrets = on
+	for team in Game.teams():
+		var existing := false
+		for u in Game.units.duplicate():
+			if is_instance_valid(u) and u is RangeTower and u.team == team and u.alive:
+				if not on:
+					_remove_range_unit(u)
+				existing = true
+		if on and not existing:
+			var turret := RangeTower.new()
+			turret.configure(team)
+			var home: Vector3 = map_info[team].fountain
+			var direction := Vector3.RIGHT if team == Game.TEAM_BLUE else Vector3.LEFT
+			turret.position = home + direction * (Champion.FOUNTAIN_RADIUS + Tower.WALK_RADIUS)
+			add_child(turret)
+
+
+## Refill a turret on a lethal hit instead of paying a destruction reward.
+func set_turrets_never_die(on: bool) -> void:
+	turrets_never_die = on
+
+
+func _reset_world() -> void:
+	set_auto_waves(false)
+	wave_side = 0
+	wave_kind = 0
+	set_freeze_minions(false)
+	set_minions_ignore_you(false)
+	set_clock_paused(false)
+	set_turrets_never_die(false)
+	set_practice_turrets(false)
+	kill_all_minions()
+	_wave_count = 0
+	_wave_timer = RANGE_WAVE_DELAY
+	Game.match_time = 0.0
