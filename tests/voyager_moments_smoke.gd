@@ -138,6 +138,20 @@ func _test_channels() -> void:
 	_check(broken.is_empty(), "every Voyager's own channel builds and shows (broken %s)" % [broken])
 	_check(flat.is_empty(), "each grows as the recall charges (flat %s)" % [flat])
 	_check(stuck.is_empty(), "each hides when the channel stops (stuck %s)" % [stuck])
+	# A stopped pulse channel sends no new sonar rings while it fades out.
+	var pr := VoyagerMoments.Rite.new()
+	holder = Node3D.new()
+	Game.world.add_child(holder)
+	holder.add_child(pr)
+	pr.build("pulse", FxCatalog.recipe("passive:keel"), Color(0.3, 0.55, 1.0), 1.0, "dot")
+	pr.set_running(true)
+	pr.draw(0.5, 1.0, 0.016)
+	var rings := pr.get_child_count()
+	pr.set_running(false)
+	for i in 30:
+		pr.draw(0.5, 0.5, 0.05)
+	_check(rings >= 1 and pr.get_child_count() <= rings, "a stopped pulse channel sends no new rings while it fades (%d -> %d)" % [rings, pr.get_child_count()])
+	holder.queue_free()
 	# In a match: the player's RecallFx uses its Voyager's channel.
 	var p: Champion = Game.player
 	var rfx: RecallFx = p.get_node("RecallFx")
@@ -179,6 +193,12 @@ func _test_departs() -> void:
 		var rec := FxCatalog.recipe("passive:" + id)
 		var root := AbilityFx.spawn_root(Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)), 1.6)
 		VoyagerMoments.depart(root, f, rec, Color(1.0, 0.32, 0.28), 1.0, VoyagerMoments.style(id, rec).glyph)
+		if f in ["sink", "bloom"]:
+			# These two throw their glyphs from a ring, not a point.
+			var ringed := root.find_children("*", "CPUParticles3D", true, false).filter(
+				func(e): return e.get_parent() == root and e.emission_shape == CPUParticles3D.EMISSION_SHAPE_RING)
+			if ringed.is_empty():
+				empty.append(f + " (no ring)")
 		await _frames(2)
 		if _content(root) < 2:
 			empty.append(f)

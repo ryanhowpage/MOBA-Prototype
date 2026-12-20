@@ -367,6 +367,8 @@ class Rite extends Node3D:
 	var _shell: MeshInstance3D
 	var _beat := 0.0
 	var _arc_left := 0.0
+	## False once the channel ends: what's showing fades out, nothing new starts.
+	var _running := false
 
 	func build(f: String, r: Dictionary, tc: Color, s: float, g: String) -> void:
 		form = f
@@ -474,9 +476,11 @@ class Rite extends Node3D:
 
 	## Starts or stops what keeps emitting.
 	func set_running(on: bool) -> void:
+		_running = on
 		for e in _emit:
 			e.emitting = on
-		_beat = 0.0
+		if on:
+			_beat = 0.0
 
 	func draw(p: float, fade: float, delta: float) -> void:
 		visible = fade > 0.0
@@ -520,7 +524,7 @@ class Rite extends Node3D:
 					_mats[i].set_shader_parameter("radius", 0.9 - 0.06 * sin(_t * 5.0 + i))
 			"pulse":
 				_beat -= delta
-				if _beat <= 0.0:
+				if _running and _beat <= 0.0:
 					_beat = lerpf(0.9, 0.3, p)
 					_send_pulse()
 			"cage":
@@ -617,6 +621,7 @@ static func depart(root: Node3D, out: String, rec: Dictionary, team_col: Color, 
 			var s := _glyph_spec(rec, glyph, "burst", sc)
 			s.merge({"ring": [0.3 * sc, 0.7 * sc], "pos": Vector3(0, 2.0 * sc, 0), "dir": Vector3.DOWN, "spread": 6.0,
 				"speed": 7.0 * sc, "gravity": Vector3(0, -10.0, 0), "amount": 22, "life": 0.4}, true)
+			s.erase("sphere")
 			AbilityFx.particles(root, s)
 			AbilityFx.collapse_ring(root, Vector3.ZERO, rec.accent, 1.4 * sc, 0.45)
 		"launch":
@@ -637,6 +642,7 @@ static func depart(root: Node3D, out: String, rec: Dictionary, team_col: Color, 
 			var s := _glyph_spec(rec, glyph, "burst", sc)
 			s.merge({"ring": [0.3 * sc, 0.35 * sc], "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 2.0,
 				"speed": 0.3, "radial": 18.0, "damping": 9.0, "gravity": Vector3.ZERO, "amount": 24, "life": 0.7}, true)
+			s.erase("sphere")
 			AbilityFx.particles(root, s)
 			AbilityFx.wings(root, rec, sc)
 			AbilityFx.shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.5)

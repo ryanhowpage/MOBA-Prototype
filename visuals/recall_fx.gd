@@ -160,6 +160,8 @@ func _process(delta: float) -> void:
 		_on = false
 		_tele = ""
 		_stop_sound()
+		if _rite != null:
+			_rite.set_running(false)
 		if not _departed:
 			_end_left = GRACE
 	if _end_left >= 0.0:
