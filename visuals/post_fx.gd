@@ -13,7 +13,7 @@ extends RefCounted
 ## step the match already runs, so it costs nothing and is on at every level.
 ##
 ## Pure presentation: nothing here touches the simulation, and a headless
-## server never builds any of it.
+## server never builds any of it (core/main.gd checks Game.presentation).
 
 ## Grade per map (MatchSetup.MAP_*; "" is the practice range and anything
 ## else). Values work on the final sRGB picture:

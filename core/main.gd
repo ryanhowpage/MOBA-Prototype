@@ -348,7 +348,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		map = MatchSetup.MAP_DELTA
 	Game.map_id = MatchSetup.checked_map(map, size)
 	Game.team_count = MatchSetup.teams_on(Game.map_id)
-	if _env != null:
+	if _env != null and Game.presentation:
 		PostFx.apply_grade(_env, Game.map_id)
 	if Game.map_id != MatchSetup.MAP_SPIRE:
 		if Game.map_id == MatchSetup.MAP_DELTA:
@@ -565,14 +565,20 @@ func _build_environment() -> void:
 	MapLook.apply_environment(env, sun)
 	add_child(MapLook.fill_light())
 	_env = env
-	# Post-processing (visuals/post_fx.gd): the map's color grade (set again
-	# once the map is known, in _build_map), ambient occlusion and the ink
-	# outline pass at the player's Post-Processing level.
-	PostFx.apply_grade(env, Game.map_id)
-	_post_outline = PostFx.outline_pass(self)
-	PostFx.sync(env, _post_outline, Display.post_quality)
-	if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
-		Display.post_quality_changed.connect(_on_post_quality_changed)
+	# Post-processing (visuals/post_fx.gd): ambient occlusion and the ink
+	# outline pass at the player's Post-Processing level, and the map's color
+	# grade (set in _build_map once the map is known; the practice range,
+	# which builds no map, gets its grade here). A headless server builds none
+	# of it.
+	if Game.presentation:
+		if Game.practice == self:
+			PostFx.apply_grade(env, "")
+		_post_outline = PostFx.outline_pass(self)
+		PostFx.sync(env, _post_outline, Display.post_quality)
+		if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
+			Display.post_quality_changed.connect(_on_post_quality_changed)
+	else:
+		env.ssao_enabled = false
 	if not Display.brightness_changed.is_connected(_on_brightness_changed):
 		Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
@@ -587,3 +593,12 @@ func _on_brightness_changed(v: float) -> void:
 
 func _on_post_quality_changed(level: int) -> void:
 	PostFx.sync(_env, _post_outline, level)
+
+
+## Leaving the match: stop following the Display settings at once, so a
+## change in the frame before this node is freed doesn't reach it.
+func _exit_tree() -> void:
+	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
+		Display.post_quality_changed.disconnect(_on_post_quality_changed)
+	if Display.brightness_changed.is_connected(_on_brightness_changed):
+		Display.brightness_changed.disconnect(_on_brightness_changed)

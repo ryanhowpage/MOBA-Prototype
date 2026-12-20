@@ -85,6 +85,24 @@ func _run() -> void:
 	_check(Display.post_quality == Display.POST_HIGH, "an old Ambient Occlusion on setting becomes Post-Processing High")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Display.settings_path))
 
+	# A headless server builds no post-processing.
+	Game.presentation = false
+	PostFx._luts.clear()
+	var sm: Node3D = load("res://net/server_main.gd").new()
+	sm.set_meta("no_boot", true)
+	add_child(sm)
+	Game.reset()
+	Game.world = sm
+	sm._build_environment()
+	sm._build_map(1, false, MatchSetup.MAP_SPIRE)
+	_check(sm.find_children("PostOutline", "", true, false).is_empty(), "a server builds no outline pass")
+	_check(PostFx._luts.is_empty(), "a server builds no color lookup tables")
+	_check(not Display.post_quality_changed.is_connected(sm._on_post_quality_changed), "a server doesn't follow the Post-Processing setting")
+	sm.queue_free()
+	await _frames(2)
+	Game.reset()
+	Game.presentation = true
+
 	# A running match.
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
@@ -96,6 +114,7 @@ func _run() -> void:
 	if not envs.is_empty():
 		var env: Environment = envs[0].environment
 		_check(env.adjustment_enabled and env.adjustment_color_correction == PostFx.lut(Game.map_id), "the match uses its map's grade (%s)" % Game.map_id)
+		_check(PostFx._luts.size() == 1, "a match builds only its own map's lookup table")
 		var outlines := get_tree().root.find_children("PostOutline", "MeshInstance3D", true, false)
 		_check(outlines.size() == 1, "the match has one outline pass")
 		if outlines.size() == 1:
@@ -121,6 +140,10 @@ func _run() -> void:
 		pick.item_selected.emit(1)
 		_check(Display.post_quality == Display.POST_LOW, "picking Low in Settings sets it")
 	panel.queue_free()
+	var main := get_tree().current_scene
+	main.queue_free()
+	await _frames(2)
+	_check(not Display.post_quality_changed.get_connections().any(func(c): return c.callable.get_object() == main), "a closed match stops following the Post-Processing setting")
 	Display.set_post_quality(saved_level)
 	Display.settings_path = saved_path
 	Display.set_post_quality(saved_level)
