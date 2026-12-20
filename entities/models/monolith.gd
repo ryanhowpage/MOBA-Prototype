@@ -68,7 +68,7 @@ func _pose(delta: float) -> void:
 	_legs[1].rotation.x = leg_b.x
 	_core_mat.emission_energy_multiplier = 2.2 + windup_blend * 1.5 + cast_pulse * 5.0
 	# The core flares as it dips to gather mass (its idle flourish).
-	_core_mat.emission_energy_multiplier += 1.8 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	_core_mat.emission_energy_multiplier += 1.8 * flourish()
 	_orbit += delta * (0.5 + cast_pulse * 3.0)
 	# Each spell has its own pose over the cast pulse (t runs 0 to 1 across
 	# about 0.45 s); `reach` is how far out the debris orbits (1 = resting).

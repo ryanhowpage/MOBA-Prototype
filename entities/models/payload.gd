@@ -143,7 +143,7 @@ func _pose(delta: float) -> void:
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var mast_tilt := 0.15 + 0.1 * sin(time * 0.7)
 	# Her scan flourish: the mast leans out over the sweep and back.
-	mast_tilt += 0.18 * sin(PI * (motion.fidget_t(time) if motion != null else 0.0)) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	mast_tilt += 0.18 * sin(PI * flourish_t()) * flourish()
 	if cycle < 1.4:
 		var k := sin(PI * cycle / 1.4) * idle_w
 		_arm(arm_l, Vector3(-1.5, 0.0, 0.9), k)

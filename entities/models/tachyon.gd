@@ -107,7 +107,7 @@ func _pose(delta: float) -> void:
 	var spin_rate := -0.6 - (5.0 if looping else 0.0)
 	# The halo races ahead while she taps her foot (her idle flourish), as
 	# an offset so the spin comes back to where it was.
-	var fw := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var fw := flourish()
 	_dial.rotation.z = time * 3.0
 	_ticks.scale = Vector3.ONE
 	_ticks.visible = true

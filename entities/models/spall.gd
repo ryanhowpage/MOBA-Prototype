@@ -84,7 +84,7 @@ func _pose(_delta: float) -> void:
 	_gun.position = GUN_REST + Vector3(0, 0, -attack_kick * 0.12)
 	_gun.rotation = Vector3(-attack_kick * 0.15, 0, 0)
 	# The muzzle dips while he glances back (his idle flourish).
-	_gun.rotation.x += 0.1 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	_gun.rotation.x += 0.1 * flourish()
 	# Right hand on the pistol grip, left hand under the barrel.
 	arm_r.rotation = Vector3.ZERO
 	arm_l.rotation = Vector3.ZERO

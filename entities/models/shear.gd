@@ -77,7 +77,7 @@ func _pose(delta: float) -> void:
 	pose_humanoid()
 	_track_breach(delta)
 	# Her hunch flourish flips the welding mask up to peer ahead.
-	_mask.rotation = Vector3(-0.9 * ease01((motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0)) * 2.0), 0.0, 0.0)
+	_mask.rotation = Vector3(-0.9 * ease01(flourish() * 2.0), 0.0, 0.0)
 	_edge.visible = true
 	var own := cast_pulse > 0.0 and (cast_key == "Q" or cast_key == "W" or cast_key == "E")
 	var lunge := 0.0 if own else ease01(cast_pulse * 1.5) * (1.0 - _ram)

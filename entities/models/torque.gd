@@ -134,7 +134,7 @@ func _pose(delta: float) -> void:
 	_spin += delta * (2.0 + 10.0 * share + (14.0 if red else 0.0))
 	# The flywheel surges as he settles into his stance (idle flourish), as
 	# an offset so the spin comes back to where it was.
-	_wheel.rotation.x = _spin + 1.2 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	_wheel.rotation.x = _spin + 1.2 * flourish()
 	var col := AMBER.lerp(REDLINE, 1.0 if red else 0.0)
 	_rim_mat.emission = col
 	_rim_mat.albedo_color = col

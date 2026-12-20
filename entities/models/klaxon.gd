@@ -112,8 +112,8 @@ func _pose(delta: float) -> void:
 	# Idle: the horns tick back and forth, scanning.
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	# Its twitch flourish jerks the horns round with the head.
-	var fw := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
-	var jerk := roundf(sin(TAU * 5.0 * (motion.fidget_t(time) if motion != null else 0.0)) * 1.5) / 1.5
+	var fw := flourish()
+	var jerk := roundf(sin(TAU * 5.0 * flourish_t()) * 1.5) / 1.5
 	for i in _horns.size():
 		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * jerk * fw
 	# Attack: a short hammer-fist punch with the right.
