@@ -21,6 +21,8 @@ const COL_LANE := DarkRelay.HULL
 const SWEEP_SECONDS := 4.0
 ## How long the ring marking a minimap move order stays (seconds).
 const MOVE_MARK_SECONDS := 0.6
+## How much of the fog shade (ui/minimap_fog.gd) goes over the painted art.
+const ART_FOG := 0.8
 
 var champ = null
 ## Emitted with the world point under a left-click (used to pick a base
@@ -38,6 +40,8 @@ var _dragging_camera := false
 var _steering := false
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
+## Painted art of the map in play (ui/minimap_art.gd); null draws the map.
+var _art: Texture2D = null
 ## Shading over the ground the viewer's team can't see (ui/minimap_fog.gd).
 var _fog := MinimapFog.new()
 var _fog_on := false
@@ -47,6 +51,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
 	world_half = Game.map_half + MARGIN
+	_art = MinimapArt.for_current_map(world_half)
+	# The art is bigger than the minimap: sample its mipmaps so it stays smooth.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(delta: float) -> void:
@@ -176,8 +183,19 @@ static func pit_markers(pits: Dictionary) -> Dictionary:
 
 func _draw() -> void:
 	var scale_x := size.x / (world_half.x * 2.0)
-	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var pits: Dictionary = Game.map_info.get("pits", {})
+	if _art != null:
+		# The painted map already shows the deck, river, lanes, rocks and walls.
+		draw_texture_rect(_art, Rect2(Vector2.ZERO, size), false)
+	else:
+		_draw_ground(scale_x)
+	_draw_marks(scale_x, pits)
+
+
+## The drawn map, when there is no painted art: flat ground, the deck or
+## river, lanes, rocks and walls.
+func _draw_ground(scale_x: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), COL_GROUND)
 	var layout_in_play = Game.map_info.get("layout")
 	# Triangle (3v3v3): the deck's outline instead of a river.
 	if layout_in_play is TriangleLayout:
@@ -219,6 +237,10 @@ func _draw() -> void:
 		var ww := maxf(1.5, Game.walls.half * 2.0 * scale_x)
 		for w in Game.walls.segments:
 			draw_line(to_map(Vector3(w.x, 0, w.y)), to_map(Vector3(w.z, 0, w.w)), Color("5A6488"), ww)
+
+
+## Everything over the ground: pits, camps, fog, units, pings, the camera box.
+func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Objective pits.
 	var markers := pit_markers(pits)
 	for spot in markers:
@@ -233,7 +255,8 @@ func _draw() -> void:
 		CampIcons.draw(self, to_map(camp.global_position), camp)
 	# Fog of war: unseen ground is shaded, under every mark.
 	if _fog_on and _fog.texture != null:
-		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false)
+		# A lighter shade over the painted art, so unseen ground still shows it.
+		draw_texture_rect(_fog.texture, Rect2(Vector2.ZERO, size), false, Color(1, 1, 1, ART_FOG if _art != null else 1.0))
 	for jammer in Game.jammers:
 		if Game.match_time < Jammer.RULES.active_at - Jammer.RULES.warning_seconds:
 			continue
