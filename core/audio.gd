@@ -1566,7 +1566,11 @@ func play_death_moment(u, pos: Vector3) -> bool:
 	var p := play_at(fall, pos, 0.0, "champion_death")
 	if p != null:
 		p.pitch_scale *= pitch
+	# Skipped if the match was left or reloaded before the body vanished.
+	var world = Game.world
 	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
+		if Game.world != world or (world != null and not is_instance_valid(world)):
+			return
 		var p2 := play_at(gone, pos, 0.0, "death_vanish")
 		if p2 != null:
 			p2.pitch_scale *= pitch)
