@@ -250,6 +250,15 @@ func _run() -> void:
 	await _frames(3)
 	var min_w: float = (screen.get_node("Margin") as Control).get_combined_minimum_size().x
 	_check(min_w <= 1280.0, "the layout needs at most 1280 px wide (%d)" % min_w)
+	# Every item's details fit the details column at 1280x720 (long restore
+	# and ward lines wrap instead of widening it).
+	var wide := []
+	for it in Shop.all_items():
+		screen.select_item(it)
+		if (screen.get_node("Margin") as Control).get_combined_minimum_size().x > 1280.0:
+			wide.append(it.id)
+	_check(wide.is_empty(), "no item's details widen the screen past 1280 px (%s)" % ", ".join(wide))
+	screen.select_item(swap)
 	screen._active_row = -1
 	screen._refresh_build()
 	screen._name.text = "Test build"

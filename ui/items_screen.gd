@@ -43,6 +43,8 @@ const COL_FLEX := Color(1.0, 0.7, 0.42)
 const COL_IN_BUILD := Color("2F6A55")
 const RELICS_DIR := "res://data/relics/"
 const SORTS := ["Sort: Cost", "Sort: Name"]
+## A stat line longer than this goes in a wrapped label, not a one-line chip.
+const CHIP_MAX_CHARS := 26
 
 var selected: ItemData = null
 
@@ -68,6 +70,8 @@ var _d_name: Label
 var _d_cost: Label
 var _d_info: Label
 var _d_stats: HFlowContainer
+## Stat lines too long for a chip (consumable restores, ward effects).
+var _d_stats_text: Label
 var _d_active: Label
 var _d_desc: Label
 var _d_flavor: Label
@@ -519,8 +523,9 @@ func _build_details() -> Control:
 	row.add_child(_d_icon)
 
 	var scroll := ScrollContainer.new()
-	# SHOW_NEVER, not DISABLED: a long stat chip must not widen the screen.
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	# DISABLED keeps the column exactly as wide as the scroll; long stat
+	# lines go in _d_stats_text (wrapped) so they never widen it.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size.x = 120
 	row.add_child(scroll)
@@ -548,6 +553,8 @@ func _build_details() -> Control:
 	_d_stats.add_theme_constant_override("h_separation", 6)
 	_d_stats.add_theme_constant_override("v_separation", 4)
 	main.add_child(_d_stats)
+	_d_stats_text = _wrapped(DarkRelay.FS_SMALL, COL_OK)
+	main.add_child(_d_stats_text)
 	_d_active = _wrapped(DarkRelay.FS_SMALL, COL_FLEX)
 	main.add_child(_d_active)
 	_d_desc = _wrapped(DarkRelay.FS_BODY)
@@ -810,12 +817,10 @@ func select_item(it: ItemData) -> void:
 func _show_details() -> void:
 	for id in _tiles:
 		(_tiles[id] as Button).set_pressed_no_signal(selected != null and selected.id == id)
-	for c in _d_recipe.get_children():
-		c.queue_free()
-	for c in _d_into.get_children():
-		c.queue_free()
-	for c in _d_stats.get_children():
-		c.queue_free()
+	for box: Control in [_d_recipe, _d_into, _d_stats]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
 	if selected == null:
 		return
 	_d_icon.texture = selected.icon
@@ -838,9 +843,15 @@ func _show_details() -> void:
 		info.append("shop tabs: " + ("all classes" if classes.size() == Shop.CLASSES.size() else ", ".join(classes)))
 	_d_info.text = " · ".join(info)
 	var stats := selected.stat_text() if not selected.is_consumable() else selected.restore_text()
+	var long_lines := PackedStringArray()
 	if stats != "":
 		for part in stats.split(", "):
-			_d_stats.add_child(_chip(part, COL_OK))
+			if part.length() > CHIP_MAX_CHARS:
+				long_lines.append(part)
+			else:
+				_d_stats.add_child(_chip(part, COL_OK))
+	_d_stats_text.text = "\n".join(long_lines)
+	_d_stats_text.visible = not long_lines.is_empty()
 	_d_active.visible = selected.active != null
 	if selected.active != null:
 		var a: AbilityData = selected.active
