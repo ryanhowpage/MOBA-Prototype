@@ -220,6 +220,35 @@ func _run_offline() -> void:
 	await _tap(KEY_ENTER)
 	_check(not box.is_open(), "an empty Enter just closes")
 
+	# Open, the box counts as HUD: clicks on it never become world orders or pings.
+	await _tap(KEY_ENTER)
+	get_viewport().warp_mouse(box.line.get_global_rect().get_center())
+	Input.warp_mouse(box.line.get_global_rect().get_center())
+	await _frames(1)
+	var over_mouse := get_viewport().get_mouse_position()
+	_check(not box.get_global_rect().has_point(over_mouse) or hud.mouse_over_ui(), "the open chat box counts as HUD under the mouse")
+	await _tap(KEY_ENTER)
+
+	# Shift+Enter in the shop search stays in the search box.
+	hud._shop.show()
+	var search: LineEdit = hud._shop._search
+	search.grab_focus()
+	await _frames(1)
+	await _tap(KEY_ENTER, true)
+	_check(not box.is_open(), "Shift+Enter in the shop search doesn't open chat")
+	search.release_focus()
+	hud._shop.hide()
+
+	# After the match: chat sits over the results and R types instead of restarting.
+	Game.end_match(Game.TEAM_BLUE)
+	await _frames(3)
+	_check(hud._post_game != null and box.get_index() > hud._post_game.get_index(), "the chat box draws over the post-game screen")
+	await _tap(KEY_ENTER)
+	_check(box.is_open(), "chat opens after the match")
+	await _type("rr")
+	_check(box.line.text == "rr" and get_tree().current_scene == main, "R types into post-game chat, no restart (%s)" % box.line.text)
+	await _tap(KEY_ENTER)
+
 
 func _run_online(port: int) -> void:
 	print("\n== Online")

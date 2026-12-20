@@ -1055,6 +1055,9 @@ func mouse_over_ui() -> bool:
 			return true
 	if _quick_buy != null and _quick_buy.mouse_over(m):
 		return true
+	# The open chat box (closed, its log lets clicks through).
+	if _chat != null and _chat.is_open() and _chat.get_global_rect().has_point(m):
+		return true
 	# The corner buttons (Send Note, Controls, Menu).
 	for c in [_note_button, _controls_button, _menu_button]:
 		if c != null and c.is_visible_in_tree() and c.get_global_rect().has_point(m):
@@ -1160,6 +1163,12 @@ func _show_post_game(winner_team: int) -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
 	add_child(_post_game)
+	# Post-game chat ("gg") stays usable: the chat box, then the note box,
+	# go back on top of the results.
+	if _chat != null:
+		move_child(_chat, get_child_count() - 1)
+	if _note != null:
+		move_child(_note, get_child_count() - 1)
 	var h := _post_game.height()
 	_anchor(_post_game, 0.5, 0.5, 0.5, 0.5, -PostGameScreen.WIDTH / 2.0, -h / 2.0, PostGameScreen.WIDTH / 2.0, h / 2.0)
 	_post_game.visibility_changed.connect(func() -> void:

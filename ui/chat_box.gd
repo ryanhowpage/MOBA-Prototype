@@ -255,6 +255,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _open:
 		get_viewport().set_input_as_handled()
 		return
+	# Another text box (the shop search) keeps its keys, Shift+Enter included.
+	var f := get_viewport().gui_get_focus_owner()
+	if f is LineEdit or f is TextEdit:
+		return
 	if Keybinds.pressed(event, "chat_all"):
 		get_viewport().set_input_as_handled()
 		open(Chat.ALL)

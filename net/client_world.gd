@@ -248,7 +248,8 @@ func _physics_process(_delta: float) -> void:
 
 func _input(event: InputEvent) -> void:
 	# R restarts an offline match; online the server starts the next one.
-	if Game.game_over and Keybinds.pressed(event, "restart"):
+	# Not while typing (post-game chat): the R must reach the text box.
+	if Game.game_over and Keybinds.pressed(event, "restart") and not (get_viewport().gui_get_focus_owner() is LineEdit):
 		get_viewport().set_input_as_handled()
 
 
