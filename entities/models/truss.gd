@@ -33,6 +33,17 @@ func _build() -> void:
 	shadow.albedo_color.a = 0.3
 	part(torus(0.28, 0.42, 24), shadow, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
 	_body = pivot(Vector3(0, HOVER, 0))
+	# Motion: a sturdy, dented work drone, slow even thrum and a heavy glide
+	# that pitches and waddles on its thrusters; now and then it wobbles like a
+	# loose bolt. The driver kicks it back; every spell is a little hop.
+	motion_body = _body
+	motion_style({
+		"breath_rate": 1.9, "breath": 1.0, "sway_rate": 1.0, "sway": 0.8,
+		"fidget": "wobble", "fidget_every": 9.5, "fidget_len": 1.8,
+		"bounce": 0.5, "hip_roll": 0.2, "swagger": 1.3, "nod": 0.5, "crouch": 0.4, "tilt": 0.5,
+		"atk_lean": 0.2, "atk_twist": 0.3, "atk_recoil": 0.6, "atk_follow": 3.8,
+		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 0.8,
+	})
 	_hull = pivot(Vector3.ZERO, _body)
 	# The sphere hull, with a band of plates that lock outward as Dug In stacks.
 	part(sphere(0.42, 18), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.92, 1), _hull)
@@ -89,6 +100,13 @@ func _pose(delta: float) -> void:
 	_driver.rotation.z = 0.0
 	_frame.rotation = Vector3.ZERO
 	_frame.position.y = 0.15
+	# Idle flourish (wobble): the folding frame rattles on its clamp and the
+	# welding claw snaps twice, checking itself over.
+	var fw := flourish()
+	if fw > 0.0:
+		var ft := flourish_t()
+		_frame.rotation.z += 0.1 * sin(TAU * 5.0 * ft) * fw
+		_claw.rotation.x -= 0.4 * maxf(0.0, sin(TAU * 2.0 * ft)) * fw
 	_lens.rotation.x = 0.0
 	_hull.scale = Vector3.ONE
 	for p in _plates:
