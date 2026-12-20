@@ -190,7 +190,7 @@ func _pose(delta: float) -> void:
 	_core_mat.emission_energy_multiplier = core + sin(time * 2.0) * 0.3
 	_seam_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.0 + env * 2.0
 	# Settling into his stance, the magnet sags back and the core glows.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
 		_magnet.rotation.x += 0.16 * f
 		_core_mat.emission_energy_multiplier += 1.2 * f
@@ -200,15 +200,6 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 5.0) * 0.1
 	else:
 		head.rotation.z = 0.0
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Rest spot of chest plate `i` (torso space).

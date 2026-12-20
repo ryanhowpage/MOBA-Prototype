@@ -147,7 +147,7 @@ func _pose(delta: float) -> void:
 	# The halo stands upright and turns; Heat Shield lays it down flat.
 	_halo_spin = fmod(_halo_spin + delta * (2.0 + 10.0 * cast_pulse), TAU)
 	# Chest out, proud: the vents puff and the heat halo spreads.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
 		halo_s += 0.18 * f
 		vent += 2.0 * f
@@ -159,15 +159,6 @@ func _pose(delta: float) -> void:
 		fl.scale = Vector3(1.0, maxf(jet, 0.05) * (1.0 + sin(time * 37.0) * 0.12), 1.0)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg

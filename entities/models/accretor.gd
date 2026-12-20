@@ -172,24 +172,15 @@ func _pose(delta: float) -> void:
 			_tilt.position.y = 1.2 + 0.25 * up * w
 			_core_mat.emission_energy_multiplier += 3.0 * down * w
 	# Rocking heel to toe, he lets the rubble disk see-saw on its tilt.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
-		_tilt.rotation.x += 0.14 * sin(TAU * 2.0 * motion.fidget_t(time)) * f
+		_tilt.rotation.x += 0.14 * sin(TAU * 2.0 * flourish_t()) * f
 	_disk.rotation.y += delta * spin
 	_disk.scale = Vector3(g, thick, g)
 	for i in _rocks.size():
 		_rocks[i].position.y = ((i % 2) * 0.05 - 0.02) + sin(time * 2.0 + i) * 0.03 * thick
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

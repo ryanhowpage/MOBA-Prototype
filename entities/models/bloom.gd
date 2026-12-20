@@ -156,7 +156,7 @@ func _pose(_delta: float) -> void:
 			bob = lerpf(bob, 0.04, ring * w)
 			grow = 1.0 + 0.8 * ring * w
 	# Nodding at its plants, the spores drift in close round the dome.
-	var f := _flourish()
+	var f := flourish()
 	height += 0.12 * f
 	spread -= 0.2 * f
 	for i in _spores.size():
@@ -173,15 +173,6 @@ func _pose(_delta: float) -> void:
 		_plants[i].scale = Vector3(1.0, grow + 0.15 * sin(time * 2.0 + i) * (grow - 1.0), 1.0)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

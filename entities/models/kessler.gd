@@ -74,19 +74,10 @@ func _pose(delta: float) -> void:
 	if cast_pulse > 0.0:
 		_cast_pose()
 	# Cocking her head, the scrap ring tips with it.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
 		_ring.rotation.z += 0.3 * f
 		_ring.position.y += 0.04 * f
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## The ability poses, over the walk and idle. The ring hangs off the model

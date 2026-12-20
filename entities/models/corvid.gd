@@ -146,9 +146,9 @@ func _pose(_delta: float) -> void:
 			lift = 0.2 * strike * w
 			eye += 6.0 * w
 	# The drones reporting in: her shells flick out with each twitch.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
-		lift += 0.07 * absf(roundf(sin(TAU * 4.0 * motion.fidget_t(time)) * 1.5) / 1.5) * f
+		lift += 0.07 * absf(roundf(sin(TAU * 4.0 * flourish_t()) * 1.5) / 1.5) * f
 		eye += 1.5 * f
 	for b in _blades:
 		b.scale = Vector3(1, blade_len, 1)
@@ -162,15 +162,6 @@ func _pose(_delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## The shells drift off her one by one as she spins down, and the forearm

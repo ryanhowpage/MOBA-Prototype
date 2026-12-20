@@ -174,9 +174,9 @@ func _pose(delta: float) -> void:
 				vortex = 1.0 + 0.8 * slam * w
 	_spin += delta * spin_rate
 	# Rolling her head, the storm rings precess round her with it.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
-		var ft := TAU * motion.fidget_t(time)
+		var ft := TAU * flourish_t()
 		tilt += Vector3(0.14 * sin(ft), 0.0, 0.14 * cos(ft)) * f
 	_rings.rotation = tilt
 	_rings.position = ring_pos
@@ -197,15 +197,6 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Death: the storm breaks up. The rings wobble off their axis and close in

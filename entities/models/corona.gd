@@ -137,22 +137,13 @@ func _pose(delta: float) -> void:
 			_arcs.scale = Vector3.ONE * (1.0 + 1.8 * burst * w)
 			flare += 2.4 * burst * w
 	# Rolling her neck, she circles the lantern with it and the sun brightens.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
-		_lantern.rotation.z += 0.18 * sin(TAU * motion.fidget_t(time)) * f
+		_lantern.rotation.z += 0.18 * sin(TAU * flourish_t()) * f
 		flare += 0.25 * f
 	_sun.scale = Vector3.ONE * flare
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

@@ -140,21 +140,12 @@ func _pose(_delta: float) -> void:
 				vent += 8.0 * w
 				rings += 6.0 * w
 	# Hunched in, peering ahead: the ram comes up and the vent smoulders.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
 		_ram.rotation.x -= 0.18 * f
 		vent += 1.8 * f
 	_vent_mat.emission_energy_multiplier = vent
 	_ring_mat.emission_energy_multiplier = rings
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Death: the ram arm drops dead, the ram slipping off the forearm, and its

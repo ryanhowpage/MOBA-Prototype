@@ -158,9 +158,9 @@ func _pose(delta: float) -> void:
 				glare += 3.0 * crash * w
 		_plant_feet()
 	# Rocking on its feet, the cockpit light pulses with each rock.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
-		glare += 0.9 * maxf(0.0, sin(TAU * 2.0 * motion.fidget_t(time))) * f
+		glare += 0.9 * maxf(0.0, sin(TAU * 2.0 * flourish_t())) * f
 	for sp in _spools:
 		sp.rotation.x += delta * spool_spin
 	_cockpit_mat.emission_energy_multiplier = 1.6 + glare
@@ -168,15 +168,6 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.1
 	else:
 		head.rotation.z = 0.0
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Death: the cable spools pop off its back and drop away, and the cockpit

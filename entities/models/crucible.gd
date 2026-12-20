@@ -143,21 +143,12 @@ func _pose(delta: float) -> void:
 			_ring.scale = Vector3(1.0 + 0.9 * drop * w, 1.0, 1.0 + 0.9 * drop * w)
 			_grill_mat.emission_energy_multiplier += 3.0 * slam * w
 	# Shifting onto one hip, the shard ring tips the same way and drops a touch.
-	var f := _flourish()
+	var f := flourish()
 	if f > 0.0:
 		_ring.rotation.z -= 0.14 * f
 		_ring.position.y -= 0.04 * f
 	if cast_pulse > 0.0:
 		_feet_on_floor()
-
-
-## Strength of the motion style's idle flourish right now: 0 while moving,
-## winding up, attacking or casting, or with no style.
-func _flourish() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that
