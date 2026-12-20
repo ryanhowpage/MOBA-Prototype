@@ -30,6 +30,9 @@ const WILD_HULL := Color("221B36")
 # materials but instantiates fresh transforms, particles and animation scripts.
 # Rig's runtime references aren't serialized, so record paths to the parts.
 static var _models := {}
+## Off keeps every part a node of its own (tools/npc_meshes exports models
+## part by part).
+static var batching := true
 
 
 static func _remember(key: Array, rig: Rig) -> void:
@@ -82,6 +85,7 @@ static func lane_creep(kind: String, team_color: Color) -> Node3D:
 			_:
 				m = _bulwark(team_color)
 		NpcLook.restyle(m, NpcLook.MINION, team_color)
+		NpcSculpt.apply(m, "minion_" + kind, NpcLook.MINION)
 		_remember(key, m)
 	NpcFx.add_idle(m, kind, team_color)
 	# Wind-up, strike, walk and death poses (visuals/creep_anim.gd).
@@ -224,6 +228,7 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 				m = _shardback(leader)
 		if model_id not in ["salvage_hauler", "relay_beast"]:  # those restyle themselves
 			NpcLook.restyle(m, NpcLook.wild(model_id))
+			NpcSculpt.apply(m, sculpt_id(model_id, leader), NpcLook.wild(model_id))
 		_remember(key, m)
 	if model_id != "relay_beast":  # relay_beast() adds its own idle glow
 		NpcFx.add_idle(m, model_id, DarkRelay.NEBULA)
@@ -236,6 +241,15 @@ static func jungle(model_id: String, leader := false) -> Node3D:
 		m.add_child(anim)
 	anim.model_id = model_id
 	return m
+
+
+## The sculpted mesh set (NpcSculpt, tools/npc_meshes) for jungle model
+## `model_id`: leaders of the minor camps, the scouts and the Raiders carry
+## more armor, so they have their own set.
+static func sculpt_id(model_id: String, leader: bool) -> String:
+	if leader and model_id in ["minor_a", "minor_b", "minor_c", "scrap_scout", "raider"]:
+		return model_id + "_leader"
+	return model_id
 
 
 ## Minor A: a flat crab-like crawler with glowing crystal shards on its back.
@@ -500,6 +514,7 @@ static func salvage_hauler(accent: Color, eye := Color("FF4A3D")) -> Node3D:
 	anim.model_id = "salvage_hauler"
 	rig.add_child(anim)
 	NpcLook.restyle(rig, NpcLook.SALVAGE, accent)
+	NpcSculpt.apply(rig, "salvage_hauler", NpcLook.SALVAGE)
 	return rig
 
 
@@ -510,6 +525,7 @@ static func salvage_drone(is_last := false) -> Node3D:
 	if rig == null:
 		rig = _drone(is_last, accent)
 		NpcLook.restyle(rig, NpcLook.SALVAGE, accent)
+		NpcSculpt.apply(rig, "salvage_drone_last" if is_last else "salvage_drone", NpcLook.SALVAGE)
 		_remember(key, rig)
 	NpcFx.add_idle(rig, "salvage_last" if is_last else "salvage", accent)
 	return rig
@@ -601,6 +617,7 @@ static func relay_gate() -> Node3D:
 	rig.anim(heart, "pulse", 0.25, 2.5)
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
+	NpcSculpt.apply(rig, "relay_gate", NpcLook.RELAY_GATE)
 	return rig
 
 
@@ -658,6 +675,7 @@ static func relay_beast() -> Node3D:
 	anim.model_id = "relay_beast"
 	rig.add_child(anim)
 	NpcLook.restyle(rig, NpcLook.wild("relay_beast"))
+	NpcSculpt.apply(rig, "relay_beast", NpcLook.wild("relay_beast"))
 	return rig
 
 
@@ -685,6 +703,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 				lamp.name = "Core"
 		NpcFx.add_idle(rig, "tower_recaptured", team_color)
 		NpcLook.restyle(rig, NpcLook.STRUCTURE, team_color)
+		NpcSculpt.apply(rig, "ruin_recaptured", NpcLook.STRUCTURE)
 		return rig
 	# Destroyed: cracked pad in two tilted halves.
 	var scorched := _hull(DarkRelay.HULL.darkened(0.35), DarkRelay.HULL_EDGE, 0.04, 1.0)
@@ -712,6 +731,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 		_mi(body, _sph(0.05), ember, Vector3(-0.9 + i * 0.6, 0.12, 1.4 - i * 0.7))
 	NpcFx.add_idle(rig, "tower", team_color)
 	NpcLook.restyle(rig, NpcLook.RUIN)
+	NpcSculpt.apply(rig, "ruin_destroyed", NpcLook.RUIN)
 	return rig
 
 
@@ -720,7 +740,7 @@ static func tower_ruin(state: String, team_color := DarkRelay.SIGNAL) -> Node3D:
 ## Merges the parts of a model that move together, so a creep costs a few
 ## draw calls instead of one per part. Animated pivots keep moving.
 static func _batch(model: Node3D) -> void:
-	if model is Rig:
+	if model is Rig and batching:
 		var moving: Array = model._anims.map(func(a): return a[0])
 		for part in model.parts.values():
 			if not moving.has(part):
