@@ -1062,6 +1062,10 @@ func _setup_input() -> void:
 	_add_key("pause_match", KEY_F9)
 	_add_key("surrender", KEY_F, true)
 	_add_key("surrender_no", KEY_F, true, false, true)
+	# Text chat (ui/chat_box.gd): Enter for team, Shift+Enter for all.
+	_add_key("chat_team", KEY_ENTER)
+	_add_key("chat_team", KEY_KP_ENTER)
+	_add_key("chat_all", KEY_ENTER, false, false, true)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("practice_panel", KEY_F4)
 	_add_key("toggle_fullscreen", KEY_F11)
