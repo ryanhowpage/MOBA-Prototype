@@ -16,6 +16,9 @@ signal team_eliminated(team, by_team)
 ## `info` carries details, e.g. {"ability": AbilityData} for "cast". The
 ## simulation only reports; it never waits on presentation. See emit_fx().
 signal fx(kind: String, unit, pos: Vector3, info: Dictionary)
+## A Reactor Module triggered (offline and online; FxDirector emits it): the
+## HUD starts the Module's cooldown sweep.
+signal reactor_cue(unit, module_id: String)
 
 const TEAM_BLUE := 0
 const TEAM_RED := 1

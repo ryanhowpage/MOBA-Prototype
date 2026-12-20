@@ -64,13 +64,15 @@ static func _throttled(u, id: String) -> bool:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last.get(key, -100.0)) < REPEAT_GAP:
 		return true
-	_last[key] = now
-	if _last.size() > 256:
+	if _last.size() >= 256:
 		_last.clear()
+	_last[key] = now
 	return false
 
 
 static func play(ev: Dictionary) -> void:
+	if not AbilityFx.enabled():
+		return
 	var u = ev.get("unit")
 	if not AbilityFx._ok(u) or not AbilityFx.viewer_sees(u):
 		return

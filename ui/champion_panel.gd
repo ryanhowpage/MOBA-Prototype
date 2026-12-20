@@ -73,15 +73,15 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# A non-empty tooltip turns tooltips on; _get_tooltip picks the text.
 	tooltip_text = " "
-	Game.fx.connect(_on_fx)
+	Game.reactor_cue.connect(_on_reactor_cue)
 
 
 ## A Module trigger cue for this champion starts its HUD cooldown sweep.
-func _on_fx(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
-	if kind != "reactor" or not _has_champ() or unit != champ:
+func _on_reactor_cue(unit, module_id: String) -> void:
+	if not _has_champ() or unit != champ:
 		return
 	var m := _module()
-	if m != null and String(info.get("id", "")) == m.id and m.cooldown > 0.0:
+	if m != null and module_id == m.id and m.cooldown > 0.0:
 		_module_ready_at = Game.match_time + m.cooldown
 
 

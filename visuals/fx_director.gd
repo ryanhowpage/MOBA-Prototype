@@ -417,6 +417,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		"relic":
 			RelicFx.play(ev)
 		"reactor":
+			Game.reactor_cue.emit(ev.get("unit"), str(ev.get("mid", "")))
 			ReactorFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
