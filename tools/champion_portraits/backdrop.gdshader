@@ -44,8 +44,9 @@ void fragment() {
 	float halo = exp(-r * r * 3.2);
 	float core = exp(-r * r * 18.0);
 	// Rays fanning out from the glow, broken up so they read as light, not spokes.
-	float ang = atan(d.y, d.x);
-	float rays = pow(noise(vec2(ang * 7.0, seed)) * 0.6 + noise(vec2(ang * 23.0, seed + 3.0)) * 0.4, 3.0);
+	// Sampled on the unit circle (not by atan angle), so there is no seam where the angle wraps.
+	vec2 dir = d / max(r, 1e-4);
+	float rays = pow(noise(dir * 7.0 + vec2(seed, 0.0)) * 0.6 + noise(dir * 23.0 + vec2(0.0, seed + 3.0)) * 0.4, 3.0);
 	rays *= smoothstep(0.05, 0.25, r) * exp(-r * 1.6);
 	// Nebula cloud drifting across in tint, a hint of the faction accent away from the glow.
 	float cloud = fbm(uv * vec2(aspect, 1.0) * 2.6 + vec2(seed, -seed));

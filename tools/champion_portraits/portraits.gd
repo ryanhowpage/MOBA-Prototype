@@ -221,12 +221,14 @@ func _frame_splash(m: ChampionModel, aspect: float) -> void:
 	var top := box.end.y
 	var floor_y := maxf(box.position.y, 0.0)
 	var wide := m.get("portrait_span") != null
-	# Frame from the head, so a tall spear or antenna runs out of the top of
-	# the frame instead of shrinking the Voyager.
+	# Frame from the head, with room above it for raised weapons, tanks and
+	# gear up to about a quarter of the body's height; anything taller (a
+	# long spear) runs out of the top instead of shrinking the Voyager.
 	if m.head != null and not wide:
 		var head_box := _bounds(m.head, m.head.global_transform)
 		if head_box.size.y > 0.05:
-			top = minf(top, head_box.end.y + head_box.size.y * 0.25)
+			var head_top := head_box.end.y
+			top = minf(top, head_top + head_box.size.y * 0.25 + (head_top - floor_y) * 0.3)
 	var height := maxf(top - floor_y, 0.6)
 	var low := floor_y + height * 0.32
 	if wide:
@@ -268,6 +270,7 @@ func _frame(m: ChampionModel) -> void:
 		var d := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) + span * 0.35
 		_cam.position = focus + Vector3(0, d * 0.45, d)
 		_cam.look_at(focus)
+		_key.directional_shadow_max_distance = d + 4.0
 		return
 	if head_box.size.y > 0.05:
 		var hs := maxf(head_box.size.y, maxf(head_box.size.x, head_box.size.z))
