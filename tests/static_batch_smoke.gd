@@ -22,6 +22,11 @@ func _look(m: Node3D, look: Array, team := Color(0, 0, 0, 0)) -> Node3D:
 	return m
 
 
+## Vertex colors are stored as 8-bit, so compare loosely.
+func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
@@ -90,6 +95,30 @@ func _run() -> void:
 	_check(replaced == 3, "only the 3 unscaled rim boxes merge (%d replaced)" % replaced)
 	_check(root.get_node_or_null("Core") != null, "a named mesh is left alone")
 	root.free()
+
+	# Vertex colors (baked shading on sculpted pieces) survive a merge.
+	var tinted := Node3D.new()
+	var vmat := StandardMaterial3D.new()
+	vmat.vertex_color_use_as_albedo = true
+	vmat.vertex_color_is_srgb = true
+	for i in 2:
+		var arrays: Array = NpcModels._box(1, 1, 1).get_mesh_arrays()
+		var cols := PackedColorArray()
+		cols.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		cols.fill(Color(0.5, 0.25, 0.75))
+		arrays[Mesh.ARRAY_COLOR] = cols
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		NpcModels._mi(tinted, am, vmat, Vector3(i * 2, 0, 0))
+	_check(StaticBatch.merge(tinted) == 2, "two vertex-colored pieces merge")
+	var kept_colors := false
+	for mi in tinted.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m != null and m.get_surface_count() > 0:
+			var c = m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			kept_colors = c != null and (c as PackedColorArray).size() > 0 and _near((c as PackedColorArray)[0], Color(0.5, 0.25, 0.75))
+	_check(kept_colors, "merged mesh keeps its vertex colors")
+	tinted.free()
 
 	# Terrain: build the 5v5 map's terrain and count what is left.
 	var layout = load("res://data/map/three_lane.tres") as MapLayout
