@@ -29,7 +29,15 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 
 ## Allied Voyager `ally` killed enemy Voyager `victim` (called for every other living ally of the killer).
 static func on_ally_takedown(champ, ally, victim) -> void:
-	pass
+	if not ReactorPage.has(champ, "supply_line") or not _living(champ):
+		return
+	if not _ally(champ, ally) or not (victim is Champion) or victim.team == champ.team:
+		return
+	if Game.flat_dist(champ.global_position, ally.global_position) <= ReactorPage.value(champ, "supply_line", "radius"):
+		var gold := ReactorPage.value(champ, "supply_line", "gold")
+		Game.award_gold(champ, gold, false)
+		Game.award_gold(ally, gold, false)
+		_cue(champ, "supply_line")
 
 
 ## Your team killed an epic monster and you took part (relic-gate rules for credit).
@@ -74,16 +82,55 @@ static func on_respawn(champ) -> void:
 
 ## Server sim, every 0.25 s for each living Voyager with a page.
 static func tick(champ, delta: float) -> void:
-	pass
+	if not _living(champ):
+		return
+	if ReactorPage.has(champ, "escort_link"):
+		var partner := _nearest(champ, "escort_link")
+		var state := ReactorPage.state(champ)
+		if partner != null and partner != state.get("escort_partner"):
+			_cue(champ, "escort_link")
+		state.escort_partner = partner
+	elif ReactorPage.has(champ, "perimeter"):
+		_perimeter(champ)
+	elif ReactorPage.has(champ, "signal_boost"):
+		_support(champ, "signal_boost", delta)
+	elif ReactorPage.has(champ, "power_share"):
+		_support(champ, "power_share", delta)
 
 
 ## Multiplier on damage `src` deals to `target` (before resists).
 static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool) -> float:
-	return 1.0
+	if not _living(src):
+		return 1.0
+	var mult := 1.0
+	var escort := _escort(src)
+	if escort != null:
+		mult += ReactorPage.value(escort, "escort_link", "bonus_pct")
+	if target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
+		var marks: Dictionary = ReactorPage.state(target).get("perimeter", {})
+		for owner in marks:
+			if is_instance_valid(owner) and owner != src and owner.team == src.team and marks[owner] > Game.match_time:
+				mult *= 1.0 + ReactorPage.value(owner, "perimeter", "bonus_pct")
+				break
+	return mult
 
 
 ## Multiplier on damage `champ` takes from `source` (before resists).
 static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
+	# Match Unit's guard/split path. Redirected hits cannot redirect again.
+	if amount <= 0.0 or not _living(champ) or champ._taking_redirect:
+		return 1.0
+	for guard in Game.units:
+		if not _ally(champ, guard) or not ReactorPage.has(guard, "bodyguard"):
+			continue
+		if guard._taking_redirect or guard.in_stasis() or _nearest(guard, "bodyguard") != champ:
+			continue
+		var share := ReactorPage.value(guard, "bodyguard", "share")
+		guard._taking_redirect = true
+		guard.take_damage(amount * share, source, kind)
+		guard._taking_redirect = false
+		_cue(guard, "bodyguard")
+		return 1.0 - share
 	return 1.0
 
 
@@ -99,6 +146,10 @@ static func gold_mult(champ, source_kind: String) -> float:
 
 ## Flat gold added to a reward (e.g. "assist").
 static func bonus_gold(champ, source_kind: String, victim) -> float:
+	if source_kind == "assist" and ReactorPage.has(champ, "escort_link") and not champ.puppet:
+		if victim is Champion and victim.team != champ.team:
+			_cue(champ, "escort_link")
+			return ReactorPage.value(champ, "escort_link", "assist_gold")
 	return 0.0
 
 
@@ -129,4 +180,76 @@ static func displacement_mult(champ) -> float:
 
 ## Flat move speed added right now (conditional speed: off-lane, chasing, fading boosts).
 static func move_speed_bonus(champ) -> float:
-	return 0.0
+	var escort := _escort(champ) if _living(champ) else null
+	return ReactorPage.value(escort, "escort_link", "move_speed") if escort != null else 0.0
+
+
+static func _living(u) -> bool:
+	return is_instance_valid(u) and u is Champion and u.alive and not u.puppet
+
+
+static func _ally(champ, other) -> bool:
+	return _living(other) and other != champ and other.team == champ.team
+
+
+static func _cue(champ, id: String) -> void:
+	Game.emit_fx("reactor", champ, null, {"id": id})
+
+
+## Resolve at hit time so moving or dying between aura ticks breaks a link.
+static func _nearest(champ, id: String) -> Champion:
+	var best: Champion = null
+	var limit := ReactorPage.value(champ, id, "range")
+	for u in Game.units:
+		if not _ally(champ, u):
+			continue
+		var distance := Game.flat_dist(champ.global_position, u.global_position)
+		if distance < limit or (best == null and distance == limit):
+			best = u
+			limit = distance
+	return best
+
+
+## Both ends benefit once even when multiple holders link the same ally.
+static func _escort(champ) -> Champion:
+	if ReactorPage.has(champ, "escort_link") and _nearest(champ, "escort_link") != null:
+		return champ
+	for u in Game.units:
+		if _ally(champ, u) and ReactorPage.has(u, "escort_link") and _nearest(u, "escort_link") == champ:
+			return u
+	return null
+
+
+static func _perimeter(champ) -> void:
+	var radius := ReactorPage.value(champ, "perimeter", "radius")
+	var duration := ReactorPage.value(champ, "perimeter", "reveal")
+	for u in Game.units:
+		if not _living(u) or u.team == champ.team or Game.flat_dist(champ.global_position, u.global_position) > radius:
+			continue
+		var state := ReactorPage.state(u)
+		if not state.has("perimeter"):
+			state.perimeter = {}
+		if state.perimeter.get(champ, -1.0) <= Game.match_time:
+			_cue(champ, "perimeter")
+		state.perimeter[champ] = Game.match_time + duration
+		u.reveal_to(champ.team, duration)
+
+
+static func _support(champ, id: String, delta: float) -> void:
+	var radius := ReactorPage.value(champ, id, "radius")
+	var triggered := false
+	for u in Game.units:
+		if not _ally(champ, u) or Game.flat_dist(champ.global_position, u.global_position) > radius:
+			continue
+		if id == "signal_boost":
+			# Overlap one tick to avoid stat churn due to simulation order.
+			if u.timed_stats.has(id):
+				u.timed_stats[id].until = Game.match_time + 2.0 * delta
+			else:
+				u.add_timed_stats(id, {"ability_haste": ReactorPage.value(champ, id, "haste")}, 2.0 * delta)
+				triggered = true
+		elif u.uses_mana() and u.mana < u.max_mana:
+			u.mana = minf(u.max_mana, u.mana + u.max_mana * ReactorPage.value(champ, id, "mana_pct") * delta)
+			triggered = true
+	if triggered:
+		_cue(champ, id)
