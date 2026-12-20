@@ -15,6 +15,7 @@ const PORTRAIT_DIR := "res://art/portraits/"
 const BROADCAST_DIR := "res://art/portraits_broadcast/"
 const SPLASH_DIR := "res://art/splash/"
 const RELIC_DIR := "res://art/relics/"
+const REACTOR_DIR := "res://art/reactor/"
 ## Side of the generated badges, in pixels.
 const BADGE := 48
 
@@ -100,6 +101,18 @@ static func relic(r: RelicData) -> Texture2D:
 	if not _cache.has(key):
 		var path := RELIC_DIR + r.id + ".png"
 		_cache[key] = load(path) if r.id != "" and ResourceLoader.exists(path) else _badge(r.color, true)
+	return _cache[key]
+
+
+## Icon of a Reactor page option (core/reactor_page.gd): art/reactor/<id>.png,
+## else a badge in its tree's or class's color (a diamond for Modules).
+static func reactor(o: ReactorPageOption) -> Texture2D:
+	if o == null:
+		return null
+	var key := "reactor:" + o.id
+	if not _cache.has(key):
+		var path := REACTOR_DIR + o.id + ".png"
+		_cache[key] = load(path) if o.id != "" and ResourceLoader.exists(path) else _badge(ReactorPanel.option_color(o), o.is_module())
 	return _cache[key]
 
 
