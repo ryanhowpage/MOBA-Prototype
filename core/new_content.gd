@@ -103,6 +103,10 @@ static func tag_item(text: String, it) -> String:
 	return tag(text, is_new_item(it))
 
 
+static func tag_voyager(text: String, data) -> String:
+	return tag(text, is_new_voyager(data))
+
+
 static func tag_feature(text: String, key: String) -> String:
 	return tag(text, is_new("feature", key))
 

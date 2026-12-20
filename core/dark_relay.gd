@@ -56,12 +56,20 @@ const FS_HERO := 44     ## Victory / defeat, the logo line.
 const SP_1 := 4
 const SP_2 := 8
 const SP_3 := 12
+const SP_4 := 16
 const SP_5 := 24
+const SP_6 := 32
+const SP_7 := 48
 
 ## Chamfer sizes (corner_detail 1, so corners are cut, not rounded).
 const R_CHIP := 3
 const R_CTL := 6
 const R_PANEL := 10
+
+## Control heights.
+const H_SM := 28
+const H_MD := 36
+const H_LG := 48
 
 static var _fonts := {}
 
