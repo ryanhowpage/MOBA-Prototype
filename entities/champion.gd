@@ -3764,14 +3764,22 @@ func _relic_bonuses(lasting: Dictionary) -> Dictionary:
 	return rs
 
 
-## Include the relic stats gained or lost when a purchase changes the adaptive choice.
+## Relics and Reactor pages both choose their adaptive stat from the same
+## lasting build. Neither source should influence the other's choice.
 func add_relic_preview_change(change: Dictionary) -> void:
-	if relic == null or relic_tier <= 0 or not relic.stats.has(RelicData.ADAPTIVE):
+	if not change.has("attack_damage") and not change.has("ability_power"):
+		return
+	var adaptive_relic: bool = relic != null and relic_tier > 0 and relic.stats.has(RelicData.ADAPTIVE)
+	if not adaptive_relic and reactor_page.is_empty():
 		return
 	var lasting := _lasting_bonuses(_build_bonuses())
-	var before := _relic_bonuses(lasting)
+	var before := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(before, _relic_bonuses(lasting))
 	_add_bonuses(lasting, change)
-	var after := _relic_bonuses(lasting)
+	var after := ReactorPage.stat_bonuses(self, lasting)
+	if adaptive_relic:
+		_add_bonuses(after, _relic_bonuses(lasting))
 	for field in ["attack_damage", "ability_power"]:
 		var delta := float(after.get(field, 0.0)) - float(before.get(field, 0.0))
 		if delta != 0.0:

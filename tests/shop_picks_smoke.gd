@@ -253,11 +253,14 @@ func _run() -> void:
 		var label := "KIN" if field == "attack_damage" else "NRG"
 		var now: float = float(me.get(field))
 		var lines := shop.preview_lines(target)
-		var want := "%s %d → %d" % [label, roundi(now), roundi(now + target.stat(field))]
+		# A completed item can flip Power Coil as well as add its own stats.
+		_check(me.order_buy(target.id), "bought the previewed item")
+		var want := "%s %d → %d" % [label, roundi(now), roundi(me.get(field))]
 		_check(lines.has(want), "preview shows %s (%s)" % [want, lines])
+		_clear(me)
+		me.gold = 9000
 		me.order_buy(part.id)
 		await _frames(2)
-		now = float(me.get(field))
 		var change := shop.stat_change(target)
 		_check(is_equal_approx(float(change.get(field, 0.0)), target.stat(field) - part.stat(field)),
 				"owned parts are subtracted (%s +%s)" % [label, change.get(field, 0.0)])
@@ -304,20 +307,25 @@ func _run() -> void:
 	var cutter_price: Label = shop._tiles[cutter.id]["price"]
 	_check(cutter_price.text == "Sell 0", "owned tile shows the personal refund on a pool-funded purchase")
 
-	_clear(me)
-	me.gold = 9000
-	me.relic = load("res://data/relics/phase_drive.tres")
-	me.relic_tier = 1
-	me.recalculate_stats()
+	# Glass's Recommended Power Coil flips with Flux Cell, independently of
+	# Phase Drive. Compare both preview lines with actual post-purchase stats.
+	_check(ReactorPage.has(me, "power_coil"), "Power Coil is active during the shop preview")
 	var cell := Shop.get_item("amplifying_shard")
-	var kin := roundi(me.attack_damage)
-	var nrg := roundi(me.ability_power)
-	var preview := shop.preview_lines(cell)
-	_check(me.order_buy(cell.id), "bought Flux Cell with Phase Drive equipped")
-	_check(me.attack_damage < kin and preview.has("KIN %d \u2192 %d" % [kin, roundi(me.attack_damage)]),
-			"preview includes KIN lost to the relic flip")
-	_check(preview.has("NRG %d \u2192 %d" % [nrg, roundi(me.ability_power)]),
-			"preview includes NRG gained from both the item and the relic")
+	for with_relic in [false, true]:
+		_clear(me)
+		me.gold = 9000
+		me.relic = load("res://data/relics/phase_drive.tres") if with_relic else null
+		me.relic_tier = 1 if with_relic else 0
+		me.recalculate_stats()
+		var label := "with Phase Drive" if with_relic else "without a relic"
+		var kin := roundi(me.attack_damage)
+		var nrg := roundi(me.ability_power)
+		var preview := shop.preview_lines(cell)
+		_check(me.order_buy(cell.id), "bought Flux Cell " + label)
+		_check(me.attack_damage < kin and preview.has("KIN %d \u2192 %d" % [kin, roundi(me.attack_damage)]),
+				"preview includes adaptive KIN lost " + label)
+		_check(preview.has("NRG %d \u2192 %d" % [nrg, roundi(me.ability_power)]),
+				"preview includes item and adaptive NRG " + label)
 
 	print("\n== 5. Drag to resize")
 	var w3 := shop.size.x
