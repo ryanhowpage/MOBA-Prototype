@@ -81,7 +81,7 @@ func _map(map: String) -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.process_mode = Node.PROCESS_MODE_DISABLED
 	if map == "prime":
-		_check_block_face(map, Vector2(-24.82851, 18.78058), Vector2(-25.72997, 15.91922))
+		_check_block_face(map, Vector2(-50.39626, 0.10841), Vector2(-47.98374, 1.89159))
 	elif map == "delta":
 		_check_block_face(map, Vector2(-41.22232, 26.70184), Vector2(-43.09064, 29.04905))
 	var bases := _bases(map)
