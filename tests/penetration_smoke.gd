@@ -131,6 +131,11 @@ func _check_match() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
+	# These checks use exact base numbers: no Reactor page.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 
 	print("\n== In a match")
 	var glass = _champ(Game.TEAM_BLUE, "glass.tres")

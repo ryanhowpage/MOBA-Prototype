@@ -414,6 +414,7 @@ func set_reactor_page(team: int, seat: int, page: Dictionary) -> String:
 	var entry: Dictionary = seats[team][seat]
 	if page.is_empty():
 		entry.reactor_page = {}
+		changed.emit()
 		return ""
 	if not page.get("nodes") is Dictionary or not page.get("module", "") is String or not page.get("strain", "") is String:
 		return "Invalid Reactor page."
@@ -425,6 +426,7 @@ func set_reactor_page(team: int, seat: int, page: Dictionary) -> String:
 	var why := ReactorPage.problem(page, entry.pick if entry.pick != null else entry.hover)
 	if why == "":
 		entry.reactor_page = ReactorPage.normalized(page)
+		changed.emit()
 	return why
 
 

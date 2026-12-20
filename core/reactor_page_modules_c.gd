@@ -31,7 +31,7 @@ static func on_takedown(champ, victim, assist: bool) -> void:
 static func on_ally_takedown(champ, ally, victim) -> void:
 	if not ReactorPage.has(champ, "supply_line") or not _living(champ):
 		return
-	if not _ally(champ, ally) or not (victim is Champion) or victim.team == champ.team:
+	if not _ally(champ, ally) or not is_instance_valid(victim) or not (victim is Champion) or victim.team == champ.team:
 		return
 	if Game.flat_dist(champ.global_position, ally.global_position) <= ReactorPage.value(champ, "supply_line", "radius"):
 		var gold := ReactorPage.value(champ, "supply_line", "gold")
@@ -106,7 +106,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 	var escort := _escort(src)
 	if escort != null:
 		mult += ReactorPage.value(escort, "escort_link", "bonus_pct")
-	if target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
+	if is_instance_valid(target) and target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
 		var marks: Dictionary = ReactorPage.state(target).get("perimeter", {})
 		for owner in marks:
 			if is_instance_valid(owner) and owner != src and owner.team == src.team and marks[owner] > Game.match_time:
@@ -147,7 +147,7 @@ static func gold_mult(champ, source_kind: String) -> float:
 ## Flat gold added to a reward (e.g. "assist").
 static func bonus_gold(champ, source_kind: String, victim) -> float:
 	if source_kind == "assist" and ReactorPage.has(champ, "escort_link") and not champ.puppet:
-		if victim is Champion and victim.team != champ.team:
+		if is_instance_valid(victim) and victim is Champion and victim.team != champ.team:
 			_cue(champ, "escort_link")
 			return ReactorPage.value(champ, "escort_link", "assist_gold")
 	return 0.0

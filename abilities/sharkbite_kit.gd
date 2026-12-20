@@ -85,7 +85,9 @@ func tick(c, delta: float) -> void:
 		dive_left -= delta
 		if dive_left <= 0.0:
 			if dashes_over_walls(c):
+				var from: Vector3 = c.global_position
 				c.land_long_jump_at(dive_point)
+				ReactorPage.on_self_moved(c, Game.flat_dist(from, c.global_position))
 			else:
 				ReactorPage.move_self(c, dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
