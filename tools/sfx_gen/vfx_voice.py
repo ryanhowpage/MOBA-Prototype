@@ -342,4 +342,15 @@ def voice(x, recipe, ult=False, key="", level=0.7):
     y = layer(recipe, len(x), ult, salt)
     px = np.max(np.abs(x)) or 1.0
     py = np.max(np.abs(y)) or 1.0
-    return mix(x, y * (px / py) * level)
+    # Every sound is peak-normalized when written, so keep the mix's
+    # loudness (RMS over peak, first half second) within +2.5 dB of the dry
+    # cast: the layer adds character, not volume.
+    head = int(SR * 0.5)
+    ratio = lambda z: np.sqrt(np.mean(z[:head] ** 2)) / (np.max(np.abs(z)) or 1.0)
+    dry = ratio(x)
+    for _ in range(6):
+        out = mix(x, y * (px / py) * level)
+        if ratio(out) <= dry * 1.33:
+            break
+        level *= 0.75
+    return out
