@@ -362,6 +362,10 @@ func _build_map(size: int, systems := true, map := "") -> void:
 			Game.team_systems = ts
 	else:
 		map_info = LaneMap.build(self)
+	# Dust, light shafts, ripples and creatures (presentation only; skipped
+	# on a headless server).
+	MapAtmosphere.attach(self, Game.map_id, map_info,
+		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 
 
 func _team_size() -> int:
