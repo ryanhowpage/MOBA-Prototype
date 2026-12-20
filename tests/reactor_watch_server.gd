@@ -5,8 +5,8 @@ extends "res://net/server_main.gd"
 ## Delta's Reactor) opens 4 s into the match instead of minutes in.
 
 
-func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "") -> void:
-	super.start_drafted_match(per_team, picks, spells, map)
+func start_drafted_match(per_team: int, picks: Array, spells: Array = [], map := "", pages: Array = []) -> void:
+	super.start_drafted_match(per_team, picks, spells, map, pages)
 	_open_soon.call_deferred()
 
 
