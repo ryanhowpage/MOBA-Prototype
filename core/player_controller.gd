@@ -21,7 +21,11 @@ extends Node
 ## 5: use your relic's active (Relay gate relics)
 ## V (hold) or Alt + left-click (hold and drag): ping wheel at the cursor,
 ##        on the ground or the minimap; let go on a slice to ping it, or tap
-##        for a quick "Look here" ping. Right-click or Esc cancels.
+##        for a quick "Look here" ping. Right-click or Esc cancels. A ping
+##        started with the cursor on a visible enemy follows that enemy.
+## Alt + left-click on a HUD ability, spell, item or objective timer: tell
+##        your team about it ("Jump Drive ready in 40s", core/smart_pings.gd)
+## Ctrl + left-drag on the minimap: draw for your team (ui/minimap.gd)
 ## Only enemies your team can see (fog of war) can be clicked.
 ## These are the default keys: every one can be remapped in Settings > Key
 ## bindings (core/keybinds.gd), so input is checked with Keybinds.pressed.
@@ -47,6 +51,8 @@ var _ping_hold := ""
 var _ping_screen := Vector2.ZERO
 var _ping_world := Vector3.ZERO
 var _ping_time := 0.0
+## The enemy under the cursor when the ping started (it follows them), or null.
+var _ping_target = null
 ## Where the mouse is (screen), from the newest mouse event.
 var _mouse_pos = null
 ## Outlines the unit under the cursor; made on the first frame.
@@ -107,6 +113,11 @@ func _ping_input(event: InputEvent) -> bool:
 		return _start_ping("key")
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
 			and event.alt_pressed and not teleport_picking:
+		if hud != null:
+			var box := hud.announce_under(_mouse())
+			if not box.is_empty():
+				announce(box.kind, box.index, box.label)
+				return true
 		return _start_ping("mouse")
 	return false
 
@@ -121,6 +132,9 @@ func _start_ping(how: String) -> bool:
 	_ping_hold = how
 	_ping_screen = m
 	_ping_world = on_map if on_map != null else _ground_at(m)
+	_ping_target = null
+	if on_map == null and cam != null:
+		_ping_target = _enemy_at(_ping_world, cam.mouse_ray_lean())
 	_ping_time = Time.get_ticks_msec() / 1000.0
 	_awaiting_attack_move = false
 	return true
@@ -138,12 +152,14 @@ func _ping_motion() -> void:
 
 func _finish_ping() -> void:
 	var type := PingWheel.choice(_ping_screen, _mouse())
+	var target = _ping_target
 	_cancel_ping()
-	ping(type, _ping_world)
+	ping(type, _ping_world, target)
 
 
 func _cancel_ping() -> void:
 	_ping_hold = ""
+	_ping_target = null
 	if hud != null:
 		hud.close_ping_wheel()
 
@@ -182,12 +198,20 @@ func _ground_at(m: Vector2) -> Vector3:
 
 
 ## Places ping `type` at `p` for your team, or says why not.
-func ping(type: int, p: Vector3) -> void:
-	var why := Pings.ensure().request(champ, type, p)
+## `target`: an enemy the ping follows (null for a ground ping).
+func ping(type: int, p: Vector3, target = null) -> void:
+	var why := Pings.ensure().request(champ, type, p, "", target)
 	if why != "":
 		if hud != null:
 			hud.notice(why, Color(1.0, 0.8, 0.6))
 		Game.emit_fx("order_failed", champ)
+
+
+## Alt + left-click on a HUD box: announces it to your team (SmartPings).
+func announce(kind: int, index: int, label := "") -> void:
+	var why := Pings.ensure().announce(champ, kind, index, label)
+	if why != "" and hud != null:
+		hud.notice(why, Color(1.0, 0.8, 0.6))
 
 
 func _unhandled_input(event: InputEvent) -> void:

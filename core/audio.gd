@@ -112,6 +112,14 @@ const MIX := {
 	"ping_alert": [-7.0, 0.0, 2], "ping_danger": [-6.0, 0.0, 2],
 	"ping_on_my_way": [-8.0, 0.0, 2], "ping_missing": [-7.0, 0.0, 2],
 	"ping_assist": [-7.0, 0.0, 2], "ping_objective": [-7.0, 0.0, 2],
+	# World and menu sounds (tools/sfx_gen/world.py): each map's quiet ambient
+	# loop (play_loop), structure rubble, the 3D menu's gate hum and Voyager
+	# swap, and Voyager select's pedestal reveal.
+	"world/atmo_prime": [-19.0, 0.0, 1], "world/atmo_delta": [-19.0, 0.0, 1],
+	"world/atmo_spire": [-19.0, 0.0, 1],
+	"world/rubble_crumble": [-4.0, 0.05, 3], "world/rubble_settle": [-8.0, 0.06, 3],
+	"world/menu_gate_hum": [-24.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
+	"world/pedestal_reveal": [-13.0, 0.03, 2],
 }
 ## Mix rows for the Relay Prime jungle monsters' own sounds
 ## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per
@@ -1485,3 +1493,79 @@ func play_announcer(line: String) -> void:
 		add_child(_announcer)
 	_announcer.stream = load(path)
 	_announcer.play()
+
+
+# ------------------------------------------------------------ looping beds
+
+## Looping beds without a position (a map's ambience, the menu's gate hum),
+## one player per slot name. They stay out of the voice count and the MIX
+## polyphony: one slot holds one bed.
+var _loops := {}
+
+
+## Starts `sound` (a looping file: its .wav.import has loop_mode=2) in
+## `slot` on `bus`, fading in over `fade` seconds at its MIX volume, for
+## `owner` (the node that asked; stop_loop with the same owner stops it). A
+## slot already playing `sound` keeps going and passes to the new owner; one
+## playing something else fades out first. Returns the player, or null with
+## no sound (headless, missing file).
+func play_loop(slot: String, sound: String, bus := "SFX", fade := 1.5, owner: Object = null) -> AudioStreamPlayer:
+	if not enabled:
+		return null
+	var cur = _loops.get(slot)
+	if is_instance_valid(cur) and cur.get_meta("loop_sound", "") == sound and not cur.has_meta("stopping"):
+		cur.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
+		return cur
+	stop_loop(slot, fade * 0.5)
+	var stream := _sfx(sound)
+	if stream == null:
+		return null
+	var target := float(MIX.get(sound, [0.0])[0])
+	var p := AudioStreamPlayer.new()
+	p.name = "Loop_" + slot
+	p.stream = stream
+	p.bus = bus
+	p.set_meta("loop_sound", sound)
+	p.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
+	p.volume_db = -60.0 if fade > 0.0 else target
+	add_child(p)
+	p.play()
+	if fade > 0.0:
+		# On the player, so freeing it ends the fade (stop_loop kills it first).
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", target, fade)
+		p.set_meta("fade_tween", tw)
+	_loops[slot] = p
+	played.emit(sound)
+	return p
+
+
+## Fades out and frees whatever `slot` is looping. With `owner`, stops it
+## only while `owner` still owns the slot (a map or menu leaving after the
+## next one took over the same bed must not stop it).
+func stop_loop(slot: String, fade := 0.8, owner: Object = null) -> void:
+	var p = _loops.get(slot)
+	if not is_instance_valid(p):
+		_loops.erase(slot)
+		return
+	if owner != null and p.get_meta("loop_owner", 0) != owner.get_instance_id():
+		return
+	_loops.erase(slot)
+	if p.has_meta("stopping"):
+		return
+	p.set_meta("stopping", true)
+	var old = p.get_meta("fade_tween", null)
+	if old is Tween and old.is_valid():
+		old.kill()
+	if fade <= 0.0 or not p.is_inside_tree():
+		p.queue_free()
+		return
+	var tw: Tween = p.create_tween()
+	tw.tween_property(p, "volume_db", -60.0, fade)
+	tw.tween_callback(p.queue_free)
+
+
+## The sound `slot` is looping, or "" (tests).
+func loop_sound(slot: String) -> String:
+	var p = _loops.get(slot)
+	return p.get_meta("loop_sound", "") if is_instance_valid(p) else ""
