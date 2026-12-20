@@ -187,6 +187,7 @@ func _ready() -> void:
 	frame_log.set_pressed_no_signal(FrameLog.active)
 	frame_log.toggled.connect(FrameLog.set_enabled)
 	video.add_child(frame_log)
+	_add_cursor_rows(video)
 
 	gameplay.add_child(_heading("Combat Text"))
 	_damage_numbers = CheckBox.new()
@@ -319,6 +320,43 @@ func _page(tab_name: String) -> VBoxContainer:
 	page.add_theme_constant_override("separation", 8)
 	margin.add_child(page)
 	return page
+
+
+## Settings > Video > Custom Cursor and Cursor Size (core/game_cursor.gd).
+## They refresh themselves whenever the panel shows, since GameCursor may load
+## after this panel is built.
+func _add_cursor_rows(video: VBoxContainer) -> void:
+	var on := CheckBox.new()
+	on.text = "Custom Cursor"
+	on.tooltip_text = NewContent.tag_feature("The game's own cursors: a blade on enemies, a shield on allies, a reticle while aiming.\nTurn off to use your system's cursor.", "custom_cursor")
+	on.set_pressed_no_signal(GameCursor.enabled)
+	on.toggled.connect(GameCursor.set_enabled)
+	video.add_child(on)
+	var row := _labeled_row(video, "Cursor Size")
+	var s := HSlider.new()
+	s.min_value = GameCursor.SCALE_MIN
+	s.max_value = GameCursor.SCALE_MAX
+	s.step = 5
+	s.value = GameCursor.scale_pct
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = NewContent.tag_feature("How big the custom cursor is. 100% is 32 px at 1080p and 64 px at 4K.", "custom_cursor")
+	row.add_child(s)
+	var readout := Label.new()
+	readout.custom_minimum_size.x = 48
+	readout.text = "%d%%" % GameCursor.scale_pct
+	row.add_child(readout)
+	s.value_changed.connect(func(v: float) -> void:
+		readout.text = "%d%%" % roundi(v)
+		GameCursor.set_scale_pct(roundi(v)))
+	var sync := func() -> void:
+		on.set_pressed_no_signal(GameCursor.enabled)
+		s.set_value_no_signal(GameCursor.scale_pct)
+		readout.text = "%d%%" % GameCursor.scale_pct
+		s.editable = GameCursor.enabled
+	on.toggled.connect(func(_on: bool) -> void: sync.call())
+	sync.call()
+	on.visibility_changed.connect(sync)
 
 
 func _labeled_row(parent: VBoxContainer, title: String) -> HBoxContainer:
