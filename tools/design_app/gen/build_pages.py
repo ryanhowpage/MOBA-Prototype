@@ -104,20 +104,26 @@ def art_uri(*names, size=128):
     return ""
 
 
-def fill_voyager_art(card, portrait_size=128):
+def fill_voyager_art(card, portrait_size=128, replace=True):
     """Portrait, passive and ability icons from the DEV art folders.
 
-    Always replaces the embedded copy when DEV has the file, so redrawn art (the
-    Lit Hull portraits and icons) reaches the pages; keeps the old copy otherwise."""
+    replace=True swaps in DEV's file even over an embedded copy, so redrawn art
+    (the Lit Hull portraits and icons) reaches the DEV pages; replace=False only
+    fills pictures a card lacks (LIVE codex copies keep their own art). A picture
+    with no DEV file keeps its embedded copy either way."""
     ident = card["id"]
-    card["por"] = art_uri(f"portraits/{ident}", f"portraits_broadcast/{ident}", size=portrait_size) or card.get("por", "")
+
+    def pick(old, *names, size):
+        return old if old and not replace else (art_uri(*names, size=size) or old or "")
+
+    card["por"] = pick(card.get("por"), f"portraits/{ident}", f"portraits_broadcast/{ident}", size=portrait_size)
     if card.get("pas"):
-        card["pas"]["icon"] = art_uri(f"abilities/{ident}_passive", size=ABILITY_SIZE) or card["pas"].get("icon", "")
+        card["pas"]["icon"] = pick(card["pas"].get("icon"), f"abilities/{ident}_passive", size=ABILITY_SIZE)
     for ability in card.get("ab", []):
         key = str(ability.get("key", "")).lower()
         if key:
-            ability["icon"] = art_uri(f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1",
-                                      size=ABILITY_SIZE) or ability.get("icon", "")
+            ability["icon"] = pick(ability.get("icon"), f"abilities/{ident}_{key}", f"abilities/{ident}_{key}1",
+                                   size=ABILITY_SIZE)
 
 
 def page_data(path):
@@ -144,17 +150,23 @@ def refresh_art(out):
         for card in data[key]:
             fill_voyager_art(card, PORTRAIT_SIZE[page])
         if "icons" in data:
-            refresh_item_icons(data["icons"])
+            refresh_item_icons(data["icons"], data.get("items", []))
         save_page_data(path, source, start, end, data)
     path = out / "item-codex" / "index.html"
     source, start, end, data = page_data(path)
-    refresh_item_icons(data["icons"])
+    refresh_item_icons(data["icons"], data.get("items", []))
     save_page_data(path, source, start, end, data)
 
 
-def refresh_item_icons(icons):
-    for ident in list(icons):
-        icons[ident] = art_uri(f"items/{ident}", size=ITEM_SIZE) or icons[ident]
+def refresh_item_icons(icons, items=(), replace=True):
+    """Item icons from DEV art/items/ for every icon key and every listed item
+    (items added from a snapshot get one too). replace=False only fills gaps."""
+    for ident in dict.fromkeys([*icons, *(item["id"] for item in items)]):
+        if icons.get(ident) and not replace:
+            continue
+        uri = art_uri(f"items/{ident}", size=ITEM_SIZE)
+        if uri:
+            icons[ident] = uri
 
 
 def refresh_item_voyagers(items, voyagers):
@@ -194,6 +206,7 @@ def refresh_codex(path, group, dev, live):
                 merge_voyager(card, row)
                 if not card.get("bl") and row.get("bl"):
                     card["bl"] = row["bl"]
+                fill_voyager_art(card, replace=False)
             else:
                 card.update(row)
                 card.setdefault("c", card.pop("category"))
@@ -204,6 +217,7 @@ def refresh_codex(path, group, dev, live):
                     card["st"].append([value, label, colors.get(label, "u")])
         page["dev"] = dev["commit"]
         if group == "items":
+            refresh_item_icons(page.setdefault("icons", {}), cards, replace=False)
             refresh_item_voyagers(cards, dev["voyagers"])
             page["dev_count"] = len(rows)
             by_id = {card["id"]: card for card in cards}
