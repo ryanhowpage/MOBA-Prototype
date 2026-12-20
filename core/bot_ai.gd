@@ -3699,7 +3699,7 @@ func _try_revive() -> void:
 		champ.use_spell(i, champ.spawn_point)
 
 
-## Relay Transit from the fountain to the allied tower or ward nearest its
+## Relay Transit from the fountain to the allied tower, minion or ward nearest its
 ## hold spot, when that saves a long walk. Returns true if the channel started.
 func _try_transit() -> bool:
 	var i := _spell_slot("transit")

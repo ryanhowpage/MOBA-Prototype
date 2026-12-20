@@ -97,7 +97,7 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		return "Can't transit while carrying a relay cell"
 	var dest = transit_destination(caster, point)
 	if dest == null:
-		return "No allied tower or ward to transit to"
+		return "No allied tower, minion or ward to transit to"
 	# Held weakly: a ward can expire during the channel, and a lambda that
 	# captured it directly logs an engine error when it runs.
 	var dest_ref: WeakRef = weakref(dest)
@@ -176,15 +176,16 @@ static func claw_target(caster, point: Vector3, reach: float):
 	return best
 
 
-## Relay Transit's destination: the allied tower (recaptured ruins hold one)
-## or allied ward nearest `point`, or null.
+## Relay Transit's destination: the allied tower (recaptured ruins hold one),
+## lane minion or ward nearest `point`, or null. A minion keeps walking during
+## the channel; the caster lands beside wherever it is at the end.
 static func transit_destination(caster, point: Vector3):
 	var best = null
 	var best_d := INF
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.team == caster.team):
 			continue
-		if not (u is Tower or u.is_ward) or u is SupplyPod:
+		if not (u is Tower or u.is_ward or u is Minion) or u is SupplyPod or u is AlliedHauler:
 			continue
 		var d: float = Game.flat_dist(point, u.global_position)
 		if d < best_d:

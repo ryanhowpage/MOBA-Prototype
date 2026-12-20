@@ -115,11 +115,16 @@ func _run() -> void:
 	for r in ruins:
 		r._finish_recapture(blue)
 	_check(ruins.all(func(r): return r.holder == Game.TEAM_BLUE), "blue holds a ruin on each of its lanes")
+	_check(ts.teleport_destinations(Game.TEAM_BLUE).is_empty(), "by default neither ruins nor towers are teleport destinations")
+	ts.rules.teleport_to_towers = true
+	ts.rules.teleport_to_ruins = true
 	var dests := ts.teleport_destinations(Game.TEAM_BLUE)
 	var reach_both := ruins.all(func(r): return dests.any(func(d): return d.label == "Ruin" and Game.flat_dist(d.pos, r.global_position) < 4.0))
 	_check(reach_both, "blue's teleport reaches both ruins (%d destinations)" % dests.size())
 	var tower_dests := dests.filter(func(d): return d.label.ends_with("tower"))
 	_check(tower_dests.size() == 2, "blue's teleport also reaches a tower on each of its two lanes (%d)" % tower_dests.size())
+	ts.rules.teleport_to_towers = false
+	ts.rules.teleport_to_ruins = false
 
 	print("\n== Relay cells")
 	var camps: Array = Game.map_info["camps"]
