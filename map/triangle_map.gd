@@ -235,10 +235,11 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 	for i in n:
 		var o := (ins[(i - 1 + n) % n] + ins[i]).normalized()
 		loop.append(Vector2(c[i].x, c[i].z) + o * 0.5 / maxf(o.dot(ins[i]), 0.35))
-	var frames: Array = []
-	for i in n:
-		frames.append(Transform3D.IDENTITY)
-	var wall_meshes := MapSculpt.ring_meshes(loop, 0.7, 0.8, frames)
+	var wall_meshes := MapSculpt.ring_meshes(loop, 0.7, 0.8, [])
+	var pylon := MapSculpt.pylon(0.45, 0.28, 1.4)
+	var tip_mesh := SphereMesh.new()
+	tip_mesh.radius = 0.16
+	tip_mesh.height = 0.32
 	for i in n:
 		var a := c[i]
 		var b := c[(i + 1) % n]
@@ -253,15 +254,12 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 		for k in steps:
 			var p := a.lerp(b, float(k) / steps) + inward * 0.5
 			var pyl := MeshInstance3D.new()
-			pyl.mesh = MapSculpt.pylon(0.45, 0.28, 1.4)
+			pyl.mesh = pylon
 			pyl.material_override = pylon_mat
 			pyl.position = p + Vector3(0, 0.7, 0)
 			root.add_child(pyl)
 			var tip := MeshInstance3D.new()
-			var tm := SphereMesh.new()
-			tm.radius = 0.16
-			tm.height = 0.32
-			tip.mesh = tm
+			tip.mesh = tip_mesh
 			tip.material_override = tip_mat
 			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tip.position = p + Vector3(0, 1.5, 0)

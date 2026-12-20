@@ -65,6 +65,10 @@ func _run() -> void:
 	var m := a.duplicate()
 	m[9] = 37
 	_check(D._changed_mask(m, a) == 256, "a mana change sets the ninth mask bit")
+	var combined := D._changed_mask(a, b, m)
+	var separate := D._changed_mask(a, b) | D._changed_mask(a, m)
+	_check(combined == (1 | 8 | 256) and D._pack_row(a, combined) == D._pack_row(a, separate),
+		"one pass preserves the exact row bytes for changes against either baseline")
 	var r3: Array = D.unpack_rows(D._pack_row(m, 256), cache)[0]
 	_check(D._pack_row(m, 256).size() == 7 and r3[9] == 37 and r3[8] == 18, "a mana-only row is 7 bytes and keeps the rest")
 

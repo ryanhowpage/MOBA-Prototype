@@ -36,9 +36,6 @@ const RESIDUE_MAX := 6
 const RESIDUE_GLOW_AT := 2
 ## Crystallize's delay from shell to shatter.
 const SHELL_DELAY := 0.5
-## Seconds Wick's thread holds, and the range it snaps at.
-const WICK_TIME := 2.0
-const WICK_BREAK := 7.0
 
 
 # ------------------------------------------------------------- passive events
@@ -333,7 +330,7 @@ static func owned_fields(u, reach := 15.0) -> Array:
 # ---------------------------------------------------------------- Condensed
 
 ## Wick: a thin glowing dust thread from Zerus to `t` for `secs`; a bead runs
-## down it to Zerus on each 0.5 s tick. Snaps (with a puff) past WICK_BREAK.
+## down it to Zerus on each 0.5 s tick. Snaps with a puff when the tether breaks.
 static func wick(u, t) -> WickThread:
 	if not AbilityFx.enabled():
 		return null

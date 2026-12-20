@@ -134,7 +134,7 @@ static func block_props(root: Node3D, tops: Array, seed_value: int) -> void:
 	for top in tops:
 		var poly: PackedVector2Array = top[0]
 		var h: float = top[1]
-		var area := absf(_area(poly))
+		var area := absf(LaneWalls.signed_area(poly))
 		if area < 6.0:
 			continue
 		# About one cluster per 22 square meters of top, at most six.
@@ -310,13 +310,6 @@ void fragment() {
 	EMISSION = glow * glow_energy * on * (1.0 - fog * 0.85);
 }
 """
-
-
-static func _area(poly: PackedVector2Array) -> float:
-	var a := 0.0
-	for i in poly.size():
-		a += poly[i].cross(poly[(i + 1) % poly.size()])
-	return a * 0.5
 
 
 static func _edge_dist(poly: PackedVector2Array, p: Vector2) -> float:
