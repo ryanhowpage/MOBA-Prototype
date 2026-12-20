@@ -1800,9 +1800,10 @@ func _apply_fog() -> bool:
 	return visible
 
 
-## Whether this unit would be drawn if it were in sight (dead champions aren't).
+## Whether this unit would be drawn if it were in sight (dead champions aren't;
+## a destroyed structure isn't either: its rubble, StructureDebris, stands in).
 func _shown_when_seen() -> bool:
-	return true
+	return alive if is_structure else true
 
 
 static func make_mat(c: Color) -> StandardMaterial3D:
