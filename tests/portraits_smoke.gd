@@ -2,16 +2,18 @@ extends Node
 ## Headless test: every Voyager has both headshot portraits, the 128 px one
 ## the game's cards and HUD use (art/portraits/) and the 256 px broadcast one
 ## the stream draft overlay shows on pick and ban cards
-## (art/portraits_broadcast/), each a square image of the right size. Run from
-## the project folder:
+## (art/portraits_broadcast/), each a square image of the right size, and its
+## 1024 x 576 splash art for the loading screen (art/splash/<id>.jpg). Run
+## from the project folder:
 ##   godot --headless --path . res://tests/portraits_smoke.tscn
-## A new Voyager fails here until its portraits are drawn with
-## tools/champion_portraits (see that script's header for both commands).
+## A new Voyager fails here until its portraits and splash are drawn with
+## tools/champion_portraits (`-- all` draws every set; see its header).
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const SETS := [
-	["res://art/portraits/", 128],
-	["res://art/portraits_broadcast/", 256],
+	["res://art/portraits/", ".png", Vector2i(128, 128)],
+	["res://art/portraits_broadcast/", ".png", Vector2i(256, 256)],
+	["res://art/splash/", ".jpg", Vector2i(1024, 576)],
 ]
 
 var _failures := 0
@@ -23,14 +25,17 @@ func _ready() -> void:
 	for d: ChampionData in all:
 		var id := d.resource_path.get_file().get_basename()
 		for s in SETS:
-			var path: String = s[0] + id + ".png"
-			var size: int = s[1]
+			var path: String = s[0] + id + s[1]
+			var size: Vector2i = s[2]
 			if not ResourceLoader.exists(path):
 				_check(false, "%s has a portrait at %s" % [d.display_name, path])
 				continue
 			var tex: Texture2D = load(path)
-			_check(tex != null and tex.get_width() == size and tex.get_height() == size,
-				"%s's portrait %s is %d x %d px" % [d.display_name, path, size, size])
+			_check(tex != null and tex.get_width() == size.x and tex.get_height() == size.y,
+				"%s's portrait %s is %d x %d px" % [d.display_name, path, size.x, size.y])
+		var splash := AbilityIcons.splash(d)
+		_check(splash != null and splash.get_width() == 1024,
+			"%s's loading card shows its splash art" % d.display_name)
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 

@@ -13,6 +13,7 @@ extends RefCounted
 const DIR := "res://art/abilities/"
 const PORTRAIT_DIR := "res://art/portraits/"
 const BROADCAST_DIR := "res://art/portraits_broadcast/"
+const SPLASH_DIR := "res://art/splash/"
 const RELIC_DIR := "res://art/relics/"
 ## Side of the generated badges, in pixels.
 const BADGE := 48
@@ -72,6 +73,21 @@ static func broadcast_portrait(d: ChampionData) -> Texture2D:
 	if not _cache.has(key):
 		var path := BROADCAST_DIR + id + ".png"
 		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else portrait(d)
+	return _cache[key]
+
+
+## Voyager `d`'s splash art (art/splash/<champion file>.jpg, 1024 x 576, the
+## Voyager lit from the knees up, made by tools/champion_portraits with
+## `-- splash`), for the loading screen cards; the broadcast headshot when
+## there is none.
+static func splash(d: ChampionData) -> Texture2D:
+	if d == null:
+		return null
+	var id := d.resource_path.get_file().get_basename()
+	var key := "splash:" + id
+	if not _cache.has(key):
+		var path := SPLASH_DIR + id + ".jpg"
+		_cache[key] = load(path) if id != "" and ResourceLoader.exists(path) else broadcast_portrait(d)
 	return _cache[key]
 
 
