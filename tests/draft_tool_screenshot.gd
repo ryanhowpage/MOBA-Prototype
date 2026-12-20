@@ -1,5 +1,5 @@
 extends Node
-## Screenshots of the Draft Tool's three tabs (ui/draft_tool.gd). Needs a display:
+## Screenshots of the Draft Tool's three tabs and a finished Watch AI Vs AI draft (ui/draft_tool.gd). Needs a display:
 ##   godot --path . res://tests/draft_tool_screenshot.tscn -- /tmp/shots
 ## Saves draft_tool_<w>x<h>_<tab>.png at 1280x720 and 1920x1080.
 
@@ -75,5 +75,15 @@ func _begin() -> void:
 		tool.show_tab(2)
 		tool._ai_wait = 9999.0
 		await _shot(sz, "3_mock")
+	# Watch AI Vs AI, finished, with Play This Draft.
+	tool.set_watching(true)
+	tool.set_watch_list(0, list)
+	tool.set_watch_style(1, "counter")
+	while tool.mock_step < tool.mock.steps.size():
+		tool.ai_lock()
+	for sz in SIZES:
+		get_window().size = sz
+		await _frames(10)
+		await _shot(sz, "4_watch_done")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://draft_tool_screenshot.json"))
 	tree.quit(0)
