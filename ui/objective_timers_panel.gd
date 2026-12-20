@@ -28,6 +28,18 @@ func entries() -> Array:
 	return list.filter(func(e): return float(e.get("at", 0.0)) > Game.match_time).slice(0, MAX_ROWS)
 
 
+## The text of the timer row under panel point `at` (what a smart ping
+## announces, SmartPings.OBJECTIVE), or "".
+func label_at(at: Vector2) -> String:
+	if at.x < 0.0 or at.x > WIDTH:
+		return ""
+	var list := entries()
+	var i := floori((at.y - 22.0) / ROW_H)
+	if at.y < 22.0 or i < 0 or i >= list.size():
+		return ""
+	return ObjectiveTimers.label(list[i], champ.team)
+
+
 func _draw() -> void:
 	var list := entries()
 	if list.is_empty():

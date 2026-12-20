@@ -27,6 +27,10 @@ const PULSE_TIME := 0.7
 const REVEAL_FRAMES := 2
 const REVEAL_FADE := 0.25
 
+## Fewest milliseconds between two reveal sounds (_play_reveal).
+const REVEAL_SOUND_GAP_MS := 220
+static var _last_reveal_ms := -100000
+
 ## Team color for the model's glowing team strips.
 var team_color := Color(0.3, 0.55, 1.0)
 
@@ -278,7 +282,19 @@ func show_voyager(data: ChampionData, accent := DarkRelay.UI_LINE) -> void:
 	_pulse_t = 0.0
 	_pulse.visible = true
 	_model.on_cast("")
+	_play_reveal()
 	_model.update_state(0.0, 0.0, 1.0, false, false)
+
+
+## A soft chime and thump as a Voyager arrives on a pedestal on screen. At
+## most one every REVEAL_SOUND_GAP_MS across all pedestals, so hovering along
+## The Spire's options doesn't chatter.
+func _play_reveal() -> void:
+	var now := Time.get_ticks_msec()
+	if not is_visible_in_tree() or now - _last_reveal_ms < REVEAL_SOUND_GAP_MS:
+		return
+	_last_reveal_ms = now
+	Audio.play_ui("world/pedestal_reveal")
 
 
 ## The Voyager on the pedestal (null when empty).
