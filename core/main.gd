@@ -41,6 +41,8 @@ var _map_size := 0
 var _started := false
 var _leave: LeavePrompt = null
 var _env: Environment = null
+## The post-processing outline and vignette pass (PostFx.outline_pass).
+var _post_outline: MeshInstance3D = null
 var _match_hud: Hud = null
 ## Offline surrender (core/surrender_vote.gd): the player is the only voter,
 ## so a vote passes as soon as the rules allow one.
@@ -346,6 +348,8 @@ func _build_map(size: int, systems := true, map := "") -> void:
 		map = MatchSetup.MAP_DELTA
 	Game.map_id = MatchSetup.checked_map(map, size)
 	Game.team_count = MatchSetup.teams_on(Game.map_id)
+	if _env != null:
+		PostFx.apply_grade(_env, Game.map_id)
 	if Game.map_id != MatchSetup.MAP_SPIRE:
 		if Game.map_id == MatchSetup.MAP_DELTA:
 			map_info = TriangleMap.build(self, TRIANGLE)
@@ -525,10 +529,12 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 
 
 ## Lit Hull lighting (map/map_look.gd): near-black space, a warm key light
-## with a faint cool fill, AgX tone mapping, ambient occlusion (Settings >
-## Ambient Occlusion turns it off) and glow, so anything self-lit (team edges,
-## reactors, shots) blooms. The player's Brightness setting (Display,
-## Settings > Brightness) scales the whole picture on top.
+## with a faint cool fill, AgX tone mapping, ambient occlusion and glow, so
+## anything self-lit (team edges, reactors, shots) blooms. Post-processing
+## (visuals/post_fx.gd) adds the map's color grade and, at Settings >
+## Post-Processing Low or High, ambient occlusion and the ink outline pass.
+## The player's Brightness setting (Display, Settings > Brightness) scales
+## the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
@@ -559,8 +565,14 @@ func _build_environment() -> void:
 	MapLook.apply_environment(env, sun)
 	add_child(MapLook.fill_light())
 	_env = env
-	if not Display.ambient_occlusion_changed.is_connected(_on_ambient_occlusion_changed):
-		Display.ambient_occlusion_changed.connect(_on_ambient_occlusion_changed)
+	# Post-processing (visuals/post_fx.gd): the map's color grade (set again
+	# once the map is known, in _build_map), ambient occlusion and the ink
+	# outline pass at the player's Post-Processing level.
+	PostFx.apply_grade(env, Game.map_id)
+	_post_outline = PostFx.outline_pass(self)
+	PostFx.sync(env, _post_outline, Display.post_quality)
+	if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
+		Display.post_quality_changed.connect(_on_post_quality_changed)
 	if not Display.brightness_changed.is_connected(_on_brightness_changed):
 		Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
@@ -573,6 +585,5 @@ func _on_brightness_changed(v: float) -> void:
 		_env.adjustment_brightness = v
 
 
-func _on_ambient_occlusion_changed(on: bool) -> void:
-	if _env:
-		_env.ssao_enabled = on
+func _on_post_quality_changed(level: int) -> void:
+	PostFx.sync(_env, _post_outline, level)

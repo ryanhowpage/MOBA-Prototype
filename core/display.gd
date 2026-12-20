@@ -11,6 +11,7 @@ extends Node
 
 signal shadows_enabled_changed(on: bool)
 signal ambient_occlusion_changed(on: bool)
+signal post_quality_changed(level: int)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -45,14 +46,24 @@ const UI_SCALE_AUTO := 0
 const UI_SCALES := [UI_SCALE_AUTO, 90, 100, 115, 130, 150, 175, 200]
 const SHADOW_NAMES := ["Off", "Low", "High"]
 const SHADOW_HIGH := 2
+## Settings (F10) > Post-Processing: Off, Low or High (visuals/post_fx.gd).
+## Off runs no ambient occlusion and no outline pass; Low runs a fast
+## half-size ambient occlusion and the ink outline pass; High the full
+## ambient occlusion and the outline pass. Every level keeps the map's color
+## grade, which costs nothing.
+const POST_OFF := 0
+const POST_LOW := 1
+const POST_HIGH := 2
+const POST_NAMES := ["Off", "Low", "High"]
 
 var fps_cap := 0
 var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
-## Settings (F10) > Ambient Occlusion: soft contact shadows (SSAO) where
-## units, walls and props meet the deck. On by default; turning it off saves
-## GPU time on slower cards (core/main.gd applies it to the match).
+var post_quality := POST_HIGH
+## Soft contact shadows (SSAO) where units, walls and props meet the deck:
+## true at Post-Processing Low and High. Kept in step with post_quality;
+## set it through set_post_quality (or set_ambient_occlusion).
 var ambient_occlusion := true
 var ui_scale := UI_SCALE_AUTO
 
@@ -207,10 +218,21 @@ func set_shadow_quality(level: int) -> void:
 	save_settings()
 
 
-func set_ambient_occlusion(on: bool) -> void:
-	ambient_occlusion = on
-	ambient_occlusion_changed.emit(on)
+## Picks the Post-Processing level, tells any open match and saves it.
+func set_post_quality(level: int) -> void:
+	level = clampi(level, POST_OFF, POST_HIGH)
+	var was_ao := ambient_occlusion
+	post_quality = level
+	ambient_occlusion = level != POST_OFF
 	save_settings()
+	post_quality_changed.emit(level)
+	if was_ao != ambient_occlusion:
+		ambient_occlusion_changed.emit(ambient_occlusion)
+
+
+## Ambient occlusion on (Post-Processing High) or off (Off).
+func set_ambient_occlusion(on: bool) -> void:
+	set_post_quality(POST_HIGH if on else POST_OFF)
 
 
 func _apply_shadow_quality() -> void:
@@ -314,7 +336,11 @@ func load_settings() -> void:
 	vsync = bool(cfg.get_value("display", "vsync", true))
 	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
 	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
-	ambient_occlusion = bool(cfg.get_value("display", "ambient_occlusion", true))
+	# Before Post-Processing there was only an Ambient Occlusion checkbox:
+	# off becomes Off, on becomes High.
+	var old_ao := bool(cfg.get_value("display", "ambient_occlusion", true))
+	post_quality = clampi(int(cfg.get_value("display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
+	ambient_occlusion = post_quality != POST_OFF
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
@@ -340,6 +366,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
 	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
+	cfg.set_value("display", "post_quality", post_quality)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
