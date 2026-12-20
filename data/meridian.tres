@@ -66,6 +66,7 @@ script = ExtResource("2_abil")
 key = "R"
 display_name = "Prime Meridian"
 kind = "meridian_line"
+bonus_ad_ratio = 0.3
 cooldown = 105.0
 mana_cost = 100.0
 damage = 130.0

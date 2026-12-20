@@ -11,6 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Lightless Bolt"
 kind = "skillshot"
+bonus_ad_ratio = 0.2
 cooldown = 6.0
 mana_cost = 50.0
 damage = 70.0

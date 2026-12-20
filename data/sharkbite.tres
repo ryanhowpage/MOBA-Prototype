@@ -11,6 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Chomp"
 kind = "chomp"
+bonus_ad_ratio = 0.25
 damage = 70
 damage_per_rank = 30
 ap_ratio = 0.6

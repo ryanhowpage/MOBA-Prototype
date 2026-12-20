@@ -11,6 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Fling Shard"
 kind = "skillshot"
+bonus_ad_ratio = 0.25
 cooldown = 8.0
 mana_cost = 50.0
 damage = 80.0

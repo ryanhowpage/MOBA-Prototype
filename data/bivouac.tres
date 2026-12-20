@@ -11,6 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Burst Seal"
 kind = "skillshot"
+bonus_ad_ratio = 0.2
 cooldown = 9
 mana_cost = 45
 damage = 60

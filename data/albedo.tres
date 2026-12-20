@@ -11,6 +11,7 @@ script = ExtResource("2_abil")
 key = "Q"
 display_name = "Flash"
 kind = "cone"
+bonus_ad_ratio = 0.2
 cooldown = 9.0
 mana_cost = 45.0
 damage = 60.0

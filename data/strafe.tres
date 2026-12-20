@@ -39,6 +39,7 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Pin Down"
 kind = "pin_down"
+ap_ratio = 0.3
 cooldown = 13
 cooldown_per_rank = -1
 mana_cost = 50

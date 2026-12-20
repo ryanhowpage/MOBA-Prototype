@@ -29,6 +29,7 @@ script = ExtResource("ability")
 key = "W"
 display_name = "Wind Up"
 kind = "area"
+bonus_ad_ratio = 0.25
 cooldown = 12
 cooldown_per_rank = -0.5
 mana_cost = 65

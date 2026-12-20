@@ -35,6 +35,7 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Seismic Charge"
 kind = "area"
+bonus_ad_ratio = 0.2
 cooldown = 8.0
 mana_cost = 35.0
 damage = 50.0
