@@ -296,8 +296,8 @@ func _attack_damage_against(t) -> float:
 	return attack_damage
 
 
-## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
+## The fall itself (burst, crumble, rubble) is drawn by StructureDebris from
+## Game.unit_died (visuals/structure_debris.gd), offline and online alike.
 func _on_death(killer) -> void:
 	Game.invalidate_walk_obstacles()
-	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
 	super(killer)

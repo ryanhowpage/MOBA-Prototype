@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-20","title":"Towers, gates and cores crumble into rubble","notes":[
+			"Destroyed towers, lane gates and cores now crumble: the structure shudders, tilts and sinks into a cloud of dust while chunks break off and tumble down around its base. The rubble, a broken stump and a scorch mark stay on the map for the rest of the match (visual only, nothing blocks movement). On Relay Prime and The Delta the tower's ruin rises out of the dust, and a recaptured tower clears the rubble around it. Works the same online."
+		]},
 		{"date":"2026-12-19","title":"New models for every Voyager; new look for Comet; recolors for 32 Voyagers; real weapons for 10; Fusion Lattice and Chrono Spindle buffs","notes":[
 			"New models for every Voyager: all 78 are rebuilt as one smooth sculpted body each, instead of stacked blocks, with the same silhouettes, colors, props and abilities. Knees bend as they walk and crouch, elbows relax when the arms hang, coats, robes and aprons swing with the legs, and held weapons, staffs and tools stay in hand through every animation. A few examples: Astronaut has a padded EVA suit with a bubble helmet, accordion joints and a life-support pack; Keel is a bearded captain in a long greatcoat with brass buttons and a grav anchor with spade flukes; Bivouac wears a quilted survival suit with an open helmet, gold visor and harness; Epoch has a long ivory frock coat with brass trim under a clock halo; Rover is a six-wheeled buggy with a solar deck, dish and drill. Glowing parts, effects and team markings work as before.",
 			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
