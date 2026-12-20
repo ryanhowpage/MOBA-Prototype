@@ -38,7 +38,8 @@ const FIDGETS := [
 	"sway",     # loose side-to-side sway, easy and relaxed
 ]
 ## Idle flourishes for bodies without humanoid joints (drones, hover masts,
-## crawlers); they move the model's `motion_body`.
+## crawlers); they move the model's `motion_body`, which such a model must
+## set. Humanoid bodies use FIDGETS only.
 const BODY_FIDGETS := ["bob", "spin", "tilt", "wobble", "dip", "scan", "rock", "pulse"]
 ## Body beats played at the start of every cast, on top of the cast pose.
 const ACCENTS := [
@@ -54,7 +55,8 @@ const ACCENTS := [
 ]
 
 # ------------------------------------------------------------------ idle
-## Breathing speed (radians a second) and depth (1 = the old shared breath).
+## Breathing speed (radians a second) and depth (1 = the old shared breath;
+## deeper swells the chest more, the hips never bob more than at 1).
 var breath_rate := 2.2
 var breath := 1.0
 ## Slow standing weight shift: speed and amount.
@@ -67,7 +69,8 @@ var fidget_every := 8.0
 var fidget_len := 1.6
 
 # ------------------------------------------------------------------ walk
-## Dip of the hips just after each footfall (0 smooth .. 1 heavy, ~3.5 cm).
+## Weight landing on each footfall (0 smooth .. 1 heavy): the torso drops
+## onto the step (the hips sink a few millimeters at most).
 var bounce := 0.0
 ## Hips roll side to side with each step (0..1), shoulders rolling against.
 var hip_roll := 0.0
@@ -75,7 +78,7 @@ var hip_roll := 0.0
 var swagger := 1.0
 ## Head nods with each step (+) or is held level against the bob (-).
 var nod := 0.0
-## Sinks low while moving, knees bent, leaning in (0..1, ~8 cm).
+## Hunches low and forward while moving (0..1).
 var crouch := 0.0
 ## The whole upper body rocks side to side with the steps, a waddle (0..1).
 var tilt := 0.0
