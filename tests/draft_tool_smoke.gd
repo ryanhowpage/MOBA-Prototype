@@ -237,6 +237,85 @@ func _run() -> void:
 	tool.mock.voyager_activated.emit(used)
 	_check(tool.mock_step == before_step and tool.mock.hover == free2[0], "double-clicking a banned Voyager doesn't lock the hovered one")
 
+	# --- Watch AI Vs AI: both sides are Draft AIs with their own lists
+	tool.set_mock_format("t5")
+	tool.set_watching(true)
+	_check(tool.watching and tool.player_team == -1 and tool._watch_pause.visible and not tool._mock_list.visible and tool._watch_lists[1].visible and not tool._watch_lists[2].visible, "Watch AI Vs AI shows per-side AI settings")
+	_check(tool._mock_side.selected == tool._mock_side.item_count - 1 and tool._mock_side.get_item_text(tool._mock_side.selected) == "Watch AI Vs AI", "the side picker shows Watch AI Vs AI")
+	tool.set_watch_list(0, mine)
+	tool.set_watch_list(1, DraftToolStore.SIM_LIST)
+	tool.set_watch_style(0, "follow")
+	tool.set_watch_style(1, "counter")
+	tool.team_ai[0].jitter = 0.0
+	_check(tool.mock.team_titles[0] == mine and tool.mock.team_subs[1].contains("Counter-Pick"), "each side's column names its tier list and style")
+	_check(tool._watch_lists[0].get_item_text(tool._watch_lists[0].selected) == mine, "the Blue list picker shows the list set")
+	_check(tool.list_of(0) == mine and tool.list_of(1) == DraftToolStore.SIM_LIST and tool.ai_of(0) != tool.ai_of(1), "each side drafts with its own list and AI")
+	tool._watch_speed = 2
+	_check(not tool._mock_timers.visible, "Timers hide while watching")
+	tool.show_tab(1)
+	tool.open_tier_list(mine)
+	tool.tier_rename(mine + " Renamed")
+	_check(tool.team_list[0] == mine + " Renamed", "renaming a list keeps it on the side that uses it")
+	tool.tier_rename(mine)
+	_check(tool.team_list[0] == mine, "and back")
+	# Editing Red's list on the Tier Lists tab re-ranks its pick on return.
+	tool.show_tab(1)
+	tool.show_tab(2)
+	_check(tool._ai_cache_step == -1 or tool._ai_cache_step == tool.mock_step, "coming back to Mock Draft re-ranks the AI's pick")
+	tool._watch_pause.button_pressed = true
+	var paused_at := tool.mock_step
+	for i in 30:
+		tool._process(0.1)
+	_check(tool.mock_step == paused_at, "Pause stops the AIs")
+	tool._watch_pause.button_pressed = false
+	guard = 0
+	while tool.mock_step < tool.mock.steps.size() and guard < 400:
+		guard += 1
+		tool._process(0.1)
+	_check(tool.mock_step == 20 and tool.mock.fill.count("") == 0, "the AIs finish a 5v5 draft on their own")
+	_check(tool._mock_state.text.contains("Sim Data Favors"), "the finished draft says which side the sim data favors (%s)" % tool._mock_state.text)
+	_check(tool.draft_scores().size() == 2, "a score for each side")
+	_check(tool._play_button.visible and tool._play_as.item_count == 10, "Play This Draft and Play As show when the draft is done")
+	var blue_picks := tool.mock.picks_of(0)
+	var red_picks := tool.mock.picks_of(1)
+	var m := tool.draft_match()
+	_check(not m.is_empty() and m.map == MatchSetup.MAP_PRIME and m.size == 5 and DraftToolStore.id_of(m.lineups[0][0]) == blue_picks[0], "the match plays on Relay Prime as Blue's first pick")
+	var red_row := 7
+	var want: String = tool._play_rows[red_row][1]
+	m = tool.draft_match(red_row)
+	var ids0: Array = m.lineups[0].map(func(d): return DraftToolStore.id_of(d))
+	var ids1: Array = m.lineups[1].map(func(d): return DraftToolStore.id_of(d))
+	_check(tool._play_rows[red_row][0] == 1 and ids0[0] == want and ids0.size() == 5 and red_picks.all(func(i): return ids0.has(i)) and blue_picks.all(func(i): return ids1.has(i)), "playing a Red pick puts Red's draft on your side")
+	Game.picked_relics = ["x", "y", "z"]
+	Game.picked_spells = ["a", "b"]
+	tool._play_as.select(red_row)
+	_check(tool.play_draft(false) and Game.picked_champion != null and DraftToolStore.id_of(Game.picked_champion) == want and Game.picked_bot_champions[0][0] == null and Game.picked_team_size == 5, "Play This Draft sets up the bot game")
+	var lineups: Array = load("res://data/match_setup.tres").match_lineups([0, 1], Game.picked_champion, 5, Game.picked_bot_champions, ChampionSelect.find_champions(), false)
+	_check(lineups[0].map(func(d): return DraftToolStore.id_of(d)) == ids0 and lineups[1].map(func(d): return DraftToolStore.id_of(d)) == ids1, "the match lineups are exactly the draft")
+	_check(Game.picked_relics.is_empty() and Game.picked_spells.is_empty() and Game.has_meta(DraftTool.DRAFT_BOTS_META), "Play This Draft uses class-default relics and spells and marks the drafted bot seats")
+	Game.picked_champion = null
+	Game.picked_bot_champions = [[], [], []]
+	Game.remove_meta(DraftTool.DRAFT_BOTS_META)
+	tool.swap_mock_sides()
+	_check(tool.list_of(1) == mine and tool.list_of(0) == DraftToolStore.SIM_LIST and tool.ai_of(1).style == "follow", "Swap Sides trades the AIs' lists and styles")
+	tool.set_mock_format("delta")
+	_check(tool.watching and tool._watch_lists[2].visible and tool._mock_side.item_count == 4, "3v3v3 watch has three AI sides")
+	guard = 0
+	while tool.mock_step < tool.mock.steps.size() and guard < 400:
+		guard += 1
+		tool._process(0.3)
+	_check(tool.mock.picks_of(2).size() == 3 and tool.draft_scores().size() == 3, "a 3v3v3 watch draft finishes with three scores")
+	var dm := tool.draft_match()
+	_check(dm.three and dm.map == MatchSetup.MAP_DELTA and dm.lineups.size() == 3 and dm.lineups.all(func(r): return r.size() == 3), "a 3v3v3 draft plays on The Delta")
+	_check(tool.play_draft(false) and load("res://data/match_setup.tres").mode == MatchSetup.Mode.THREE_TEAMS, "Play This Draft picks the 3v3v3 mode")
+	load("res://data/match_setup.tres").mode = MatchSetup.Mode.CLASSIC
+	Game.picked_champion = null
+	Game.picked_bot_champions = [[], [], []]
+	tool.set_mock_format("t5")
+	tool.set_watching(false)
+	_check(not tool.watching and tool.player_team == 0 and tool._mock_list.visible and not tool._watch_lists[0].visible and tool.mock.team_titles[0] == "You", "leaving watch puts you back on Blue")
+	_check(not tool._play_button.visible and not tool.play_draft(false), "Play This Draft waits for a finished draft")
+
 	# --- fits at both sizes
 	for sz in SIZES:
 		await _set_window(sz)

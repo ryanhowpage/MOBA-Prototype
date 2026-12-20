@@ -77,7 +77,7 @@ Every Voyager on DEV: class, faction, level 1 stats, passive, abilities and tale
 | [Strafe](#strafe) | The Double Tap | Marksman | Drifter | Twin Rhythm + Tally | Overclock |
 | [Summit](#summit) | The Highpoint Surveyor | Engage | Home | Second Wind | Peak Drop |
 | [Tachyon](#tachyon) | The Early Shot | Marksman | Kestrel | Pre-Fire | Causality Loop |
-| [The Drone Druid](#drone-druid) | Keeper of the Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
+| [Thrum](#drone-druid) | Keeper of the Swarm | Enchanter / Mage | Drifter | Hive Tending | Sprout |
 | [Torque](#torque) | The Drill Rig | Fighter / Tank | Kestrel | Flywheel | Redline |
 | [Truss](#truss) | Field engineer | Mage | Halcyon | Dug In | Keystone |
 | [Umbra](#umbra) | The Eclipse | Warden | Drifter | Penumbra | Full Eclipse |
@@ -1818,7 +1818,7 @@ Level 1 stats: HP 590, Mana 320, KIN 55, Attack speed 0.7, Range 5.2, K.Res 23, 
 
 <a id="drone-druid"></a>
 
-## The Drone Druid
+## Thrum
 
 _Keeper of the Swarm._ **Enchanter / Mage**. Faction: Drifter. Data: `data/drone_druid.tres`.
 

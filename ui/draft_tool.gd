@@ -15,6 +15,9 @@ extends Control
 ##   three choices and why show beside its picks unless Show AI Reasons is
 ##   off. Timers are optional; when yours runs out your hover locks, or the
 ##   AI fills a pick for you (a ban is skipped).
+##   You: Watch AI Vs AI makes every side a Draft AI with its own tier list
+##   and style (Speed, Pause), and the finished draft says which side the
+##   bots' sim data favors.
 ##
 ## Series (both the planner and the mock draft): Single Game, Bo3 or Bo5,
 ## with Fearless on by default for Bo3 and Bo5. Fearless is team-only, as in
@@ -29,6 +32,11 @@ signal closed
 
 const TABS := ["Pick/Ban Planner", "Tier Lists", "Mock Draft"]
 const AI_DELAY := 1.1
+## Game meta set by Play This Draft: the next Voyager select starts its bot
+## seats on Auto instead of the drafted teams.
+const DRAFT_BOTS_META := "draft_tool_bots"
+const WATCH_SPEEDS := ["Slow", "Normal", "Fast"]
+const WATCH_DELAYS := [2.0, 1.1, 0.25]
 const NEW_PLAN := "New Plan"
 const SERIES := [1, 3, 5]
 const SERIES_LABELS := ["Single Game", "Bo3", "Bo5"]
@@ -98,6 +106,23 @@ var _mock_game := 0
 var _mock_series_pick: OptionButton
 var _mock_fearless_box: CheckButton
 var _next_game: Button
+## Watch mode: every team is a Draft AI with its own tier list and style.
+var watching := false
+var team_ai: Array = []
+var team_list: Array = []
+## Setup-bar controls shown only when watching / only when you draft.
+var _watch_box: Array = []
+var _watch_lists: Array = []
+var _watch_styles: Array = []
+var _watch_labels: Array = []
+var _solo_box: Array = []
+var _watch_speed := 1
+var _watch_pause: CheckButton
+var _undo: Button
+var _play_as: OptionButton
+var _play_button: Button
+## [team, id] for each entry of Play As.
+var _play_rows: Array = []
 
 
 func _init(tool_store: DraftToolStore = null) -> void:
@@ -110,6 +135,9 @@ func _ready() -> void:
 	if store == null:
 		store = DraftToolStore.new()
 	ai = DraftAI.new()
+	for t in 3:
+		team_ai.append(DraftAI.new())
+		team_list.append("")
 	_build()
 	show_tab(0)
 	_layout.call_deferred()
@@ -241,7 +269,11 @@ func show_tab(i: int) -> void:
 	elif i == 2:
 		_refresh_mock_lists()
 		mock.refresh_badge_lists()
-		mock.refresh()
+		# Tier lists may have changed on the Tier Lists tab: re-rank and
+		# re-title.
+		_ai_cache_step = -1
+		_title_teams()
+		_think_refresh()
 
 
 func _button(text: String, cb: Callable) -> Button:
@@ -967,6 +999,9 @@ func tier_rename(t: String) -> void:
 		return
 	var n := store.rename_list(_tier_list, t)
 	if n != _tier_list:
+		for k in team_list.size():
+			if team_list[k] == _tier_list:
+				team_list[k] = n
 		_tier_list = n
 		_refresh_tiers.call_deferred()
 
@@ -1005,35 +1040,70 @@ func _build_mock() -> Array:
 	_mock_format.name = "MockFormat"
 	right.add_child(_mock_format)
 	right.add_child(_caption("You"))
-	_mock_side = _options(["Blue", "Red"], func(i: int) -> void:
-		player_team = i
-		restart_mock())
+	_mock_side = _options(["Blue", "Red", "Watch AI Vs AI"], func(i: int) -> void:
+		set_mock_side(i))
 	_mock_side.name = "MockSide"
+	_mock_side.tooltip_text = "Draft As One Side, Or Watch The Draft AIs Draft Against Each Other"
 	right.add_child(_mock_side)
-	right.add_child(_caption("Draft AI List"))
+	var solo_cap := _caption("Draft AI List")
+	right.add_child(solo_cap)
 	_mock_list = _options([], func(i: int) -> void:
 		store.ai_list = _mock_list.get_item_text(i)
 		store.save()
 		if not mock.badge_chosen:
 			mock.badge_list = store.ai_list
 			mock.refresh_badge_lists()
+		_ai_cache_step = -1
 		_think_refresh())
 	_mock_list.name = "MockList"
 	right.add_child(_mock_list)
-	right.add_child(_caption("AI Style"))
+	var style_cap := _caption("AI Style")
+	right.add_child(style_cap)
 	var styles: Array = DraftAI.STYLES.map(func(s): return DraftAI.STYLE_LABELS[s])
 	_mock_style = _options(styles, func(i: int) -> void:
 		ai.style = DraftAI.STYLES[i]
+		_ai_cache_step = -1
 		_think_refresh())
 	_mock_style.name = "MockStyle"
 	_mock_style.select(DraftAI.STYLES.find(ai.style))
 	right.add_child(_mock_style)
+	_solo_box = [solo_cap, _mock_list, style_cap, _mock_style]
+	for t in 3:
+		var team := t
+		var cap := _caption(DraftBoard.TEAM_NAMES[t])
+		cap.add_theme_color_override("font_color", Game.team_color(t))
+		right.add_child(cap)
+		var lo := _options([], func(i: int) -> void:
+			set_watch_list(team, _watch_lists[team].get_item_text(i)))
+		lo.name = "WatchList%d" % t
+		lo.tooltip_text = "The Tier List This Side's Draft AI Follows"
+		right.add_child(lo)
+		var so := _options(styles, func(i: int) -> void:
+			set_watch_style(team, DraftAI.STYLES[i]))
+		so.name = "WatchStyle%d" % t
+		right.add_child(so)
+		_watch_labels.append(cap)
+		_watch_lists.append(lo)
+		_watch_styles.append(so)
+	var speed_cap := _caption("Speed")
+	right.add_child(speed_cap)
+	var sp := _options(WATCH_SPEEDS, func(i: int) -> void: _watch_speed = i)
+	sp.name = "WatchSpeed"
+	sp.select(_watch_speed)
+	right.add_child(sp)
+	_watch_pause = CheckButton.new()
+	_watch_pause.name = "WatchPause"
+	_watch_pause.text = "Pause"
+	_watch_pause.focus_mode = Control.FOCUS_NONE
+	right.add_child(_watch_pause)
+	_watch_box = [speed_cap, sp, _watch_pause]
 	_mock_timers = CheckButton.new()
 	_mock_timers.text = "Timers"
 	_mock_timers.focus_mode = Control.FOCUS_NONE
 	_mock_timers.button_pressed = true
 	_mock_timers.toggled.connect(func(_on: bool) -> void: _reset_clock())
 	right.add_child(_mock_timers)
+	_solo_box.append(_mock_timers)
 	_mock_reasons = CheckButton.new()
 	_mock_reasons.text = "Show AI Reasons"
 	_mock_reasons.focus_mode = Control.FOCUS_NONE
@@ -1086,23 +1156,32 @@ func _build_mock() -> Array:
 	_next_game.visible = false
 	DarkRelay.make_primary(_next_game)
 	bar.add_child(_next_game)
-	var undo := _button("Undo", mock_undo)
-	undo.tooltip_text = "Undo My Last Ban Or Pick"
-	bar.add_child(undo)
+	_undo = _button("Undo", mock_undo)
+	_undo.tooltip_text = "Undo My Last Ban Or Pick"
+	bar.add_child(_undo)
 	bar.add_child(_button("Restart", restart_game))
-	bar.add_child(_button("Swap Sides", func() -> void:
-		player_team = (player_team + 1) % DraftToolStore.format_teams(mock.format)
-		restart_mock()))
+	bar.add_child(_button("Swap Sides", swap_mock_sides))
 	bar.add_child(_button("Save As Plan", func() -> void:
 		set_plan_format(mock.format)
 		planner.fill = mock.fill.duplicate()
 		planner.cursor = planner.fill.find("")
-		_our_team = player_team
+		_our_team = maxi(0, player_team)
 		_set_plan_titles()
 		_plan_name.text = ""
 		_plan_notes.text = ""
 		show_tab(0)
 		set_status("Name The Plan, Then Save It")))
+	_play_as = _options([], func(_i: int) -> void: pass)
+	_play_as.name = "PlayAs"
+	_play_as.tooltip_text = "The Voyager You Play; Bots Play The Rest Of The Draft"
+	_play_as.visible = false
+	bar.add_child(_play_as)
+	_play_button = _button("Play This Draft", func() -> void: play_draft())
+	_play_button.name = "PlayDraft"
+	_play_button.tooltip_text = "Start A Bot Game With These Teams"
+	_play_button.visible = false
+	DarkRelay.make_primary(_play_button)
+	bar.add_child(_play_button)
 	_lock_button = _button("Lock In", lock_in)
 	_lock_button.name = "LockIn"
 	DarkRelay.make_primary(_lock_button)
@@ -1110,7 +1189,7 @@ func _build_mock() -> Array:
 	mock.ready.connect(func() -> void:
 		mock.badge_list = store.ai_list
 		mock.refresh_badge_lists()
-		restart_mock(), CONNECT_ONE_SHOT)
+		set_mock_format(mock.format), CONNECT_ONE_SHOT)
 	return [right, page]
 
 
@@ -1118,10 +1197,20 @@ func _refresh_mock_lists() -> void:
 	if _mock_list == null:
 		return
 	_mock_list.clear()
-	for n in store.list_names():
+	var names := store.list_names()
+	for n in names:
 		_mock_list.add_item(n)
 		if n == store.ai_list:
 			_mock_list.select(_mock_list.item_count - 1)
+	for t in _watch_lists.size():
+		if not names.has(team_list[t]):
+			team_list[t] = store.ai_list
+		var o: OptionButton = _watch_lists[t]
+		o.clear()
+		for n in names:
+			o.add_item(n)
+			if n == team_list[t]:
+				o.select(o.item_count - 1)
 
 
 func set_mock_format(fmt: String) -> void:
@@ -1131,9 +1220,94 @@ func set_mock_format(fmt: String) -> void:
 	_mock_side.clear()
 	for t in teams:
 		_mock_side.add_item(DraftBoard.TEAM_NAMES[t])
-	player_team = mini(player_team, teams - 1)
-	_mock_side.select(player_team)
+	_mock_side.add_item("Watch AI Vs AI")
+	if not watching:
+		player_team = mini(player_team, teams - 1)
+	_show_watch_controls()
 	restart_mock()
+
+
+func _show_watch_controls() -> void:
+	var teams := DraftToolStore.format_teams(mock.format)
+	for c in _solo_box:
+		c.visible = not watching
+	for c in _watch_box:
+		c.visible = watching
+	for t in _watch_labels.size():
+		_watch_labels[t].visible = watching and t < teams
+		_watch_lists[t].visible = watching and t < teams
+		_watch_styles[t].visible = watching and t < teams
+	if _undo != null:
+		_undo.visible = not watching
+		_lock_button.visible = not watching
+
+
+## Picks the side you draft as; the last entry, past the teams, watches the
+## Draft AIs draft against each other.
+func set_mock_side(i: int) -> void:
+	var teams := DraftToolStore.format_teams(mock.format)
+	watching = i >= teams
+	player_team = -1 if watching else i
+	_show_watch_controls()
+	if watching:
+		_refresh_mock_lists()
+		for t in 3:
+			_watch_styles[t].select(DraftAI.STYLES.find(team_ai[t].style))
+	restart_mock()
+
+
+## Turns Watch AI Vs AI on or off (from code and tests).
+func set_watching(on: bool) -> void:
+	set_mock_side(DraftToolStore.format_teams(mock.format) if on else 0)
+
+
+func set_watch_list(team: int, list_name: String) -> void:
+	team_list[team] = list_name
+	var o: OptionButton = _watch_lists[team]
+	for i in o.item_count:
+		if o.get_item_text(i) == list_name:
+			o.select(i)
+	if watching and team < mock.team_titles.size():
+		_title_teams()
+	_ai_cache_step = -1
+	_think_refresh()
+
+
+func set_watch_style(team: int, style: String) -> void:
+	team_ai[team].style = style
+	_watch_styles[team].select(DraftAI.STYLES.find(style))
+	if watching:
+		_title_teams()
+	_ai_cache_step = -1
+	_think_refresh()
+
+
+## Swap Sides: you move to the next team; when watching, the Draft AIs
+## trade tier lists and styles instead.
+func swap_mock_sides() -> void:
+	var teams := DraftToolStore.format_teams(mock.format)
+	if watching:
+		var lists: Array = team_list.slice(0, teams)
+		var styles: Array = team_ai.slice(0, teams).map(func(a): return a.style)
+		for t in teams:
+			team_list[t] = lists[(t + teams - 1) % teams]
+			team_ai[t].style = styles[(t + teams - 1) % teams]
+		set_mock_side(teams)
+		return
+	player_team = (player_team + 1) % teams
+	restart_mock()
+
+
+func _title_teams() -> void:
+	for t in 3:
+		var first := " · First Pick" if t == mock.first_pick_team() else ""
+		if watching:
+			mock.team_titles[t] = team_list[t]
+			mock.team_subs[t] = "%s%s · %s" % [DraftBoard.TEAM_NAMES[t], first, DraftAI.STYLE_LABELS[team_ai[t].style]]
+		else:
+			mock.team_titles[t] = "You" if t == player_team else "Draft AI"
+			mock.team_subs[t] = DraftBoard.TEAM_NAMES[t] + first
+	mock.refresh()
 
 
 func set_mock_series(n: int) -> void:
@@ -1170,11 +1344,8 @@ func restart_game() -> void:
 	mock_step = 0
 	mock.hover = ""
 	_mock_history.clear()
-	_mock_side.select(player_team)
-	for t in 3:
-		var you := t == player_team
-		mock.team_titles[t] = "You" if you else "Draft AI"
-		mock.team_subs[t] = DraftBoard.TEAM_NAMES[t] + (" · First Pick" if t == mock.first_pick_team() else "")
+	_mock_side.select(DraftToolStore.format_teams(mock.format) if watching else player_team)
+	_title_teams()
 	mock.extra_team = -1
 	_begin_step()
 
@@ -1185,9 +1356,13 @@ func _begin_step() -> void:
 	mock.cursor = mock_step if mock_step < mock.steps.size() else -1
 	_reset_clock()
 	_next_game.visible = false
+	_fill_play_as()
 	if mock_step >= mock.steps.size():
 		var more := _mock_game + 1 < _mock_series
 		_mock_state.text = "Game %d Draft Complete" % (_mock_game + 1) if _mock_series > 1 else "Draft Complete"
+		var verdict := draft_verdict() if watching else ""
+		if verdict != "":
+			_mock_state.text += " · " + verdict
 		_next_game.visible = more
 		_mock_clock.text = ""
 		_lock_button.disabled = true
@@ -1196,7 +1371,7 @@ func _begin_step() -> void:
 		return
 	var s: Dictionary = mock.steps[mock_step]
 	var yours: bool = s.team == player_team
-	_ai_wait = 0.0 if yours else AI_DELAY
+	_ai_wait = 0.0 if yours else (WATCH_DELAYS[_watch_speed] if watching else AI_DELAY)
 	_lock_button.disabled = not yours
 	var who := "You Are" if yours else "%s Is" % DraftBoard.TEAM_NAMES[s.team]
 	var game := "Game %d Of %d · " % [_mock_game + 1, _mock_series] if _mock_series > 1 else ""
@@ -1227,7 +1402,152 @@ func _ai_choices(team: int, ban: bool) -> Array:
 	for t in DraftToolStore.format_teams(mock.format):
 		if t != team:
 			theirs.append_array(mock.picks_of(t))
-	return ai.rank(mock.free_ids(team, not ban), mine, theirs, store.get_list(store.ai_list), store.by_id, store.learned(), ban)
+	return ai_of(team).rank(mock.free_ids(team, not ban), mine, theirs, store.get_list(list_of(team)), store.by_id, store.learned(), ban)
+
+
+## The Draft AI that drafts for `team`: its own one when watching.
+func ai_of(team: int) -> DraftAI:
+	return team_ai[team] if watching else ai
+
+
+## The tier list `team`'s Draft AI follows.
+func list_of(team: int) -> String:
+	return team_list[team] if watching and team_list[team] != "" else store.ai_list
+
+
+## Which finished draft the bots' sim data likes best: each team's mean
+## Voyager strength plus mean synergy inside the team and counters into the
+## other teams' picks (the same numbers the AI drafted with).
+func draft_scores() -> Array:
+	var learned := store.learned()
+	var teams := DraftToolStore.format_teams(mock.format)
+	var out: Array = []
+	for t in teams:
+		var mine := mock.picks_of(t)
+		var theirs: Array = []
+		for o in teams:
+			if o != t:
+				theirs.append_array(mock.picks_of(o))
+		var total := 0.0
+		if learned != null and not mine.is_empty():
+			for id in mine:
+				var key := str(id)
+				var syn: Array = []
+				for m in mine:
+					if m != id:
+						syn.append(DraftAI._syn(learned, key, str(m)))
+				var ctr: Array = theirs.map(func(e): return learned.counter.get(key + "|" + str(e), 0.0))
+				total += float(learned.strength.get(key, 0.0)) + DraftAI._mean(syn) + DraftAI._mean(ctr)
+			total /= mine.size()
+		out.append(total)
+	return out
+
+
+## Fills Play As once the draft is done: every drafted Voyager, your side's
+## first pick selected (Blue's when watching).
+func _fill_play_as() -> void:
+	var done := mock_step >= mock.steps.size()
+	_play_as.visible = done
+	_play_button.visible = done
+	_play_as.clear()
+	_play_rows.clear()
+	if not done:
+		return
+	var mine := maxi(0, player_team)
+	for t in DraftToolStore.format_teams(mock.format):
+		for id in mock.picks_of(t):
+			if not store.by_id.has(id):
+				continue
+			_play_rows.append([t, id])
+			_play_as.add_item("%s · %s" % [DraftBoard.TEAM_NAMES[t], store.by_id[id].display_name])
+			if t == mine and _play_as.selected < 0:
+				_play_as.select(_play_as.item_count - 1)
+	if _play_as.selected < 0 and _play_as.item_count > 0:
+		_play_as.select(0)
+
+
+## The match a finished draft starts: {"lineups": [team][slot] ChampionData,
+## "size", "map", "three"}. The side you play goes first (offline you are
+## always slot 0 of the first team), so playing Red swaps the teams and in
+## 3v3v3 the teams rotate; your Voyager takes slot 0. {} until the draft is
+## finished and every pick is a known Voyager.
+func draft_match(row := -1) -> Dictionary:
+	if mock == null or mock_step < mock.steps.size() or _play_rows.is_empty():
+		return {}
+	var at: Array = _play_rows[clampi(row if row >= 0 else _play_as.selected, 0, _play_rows.size() - 1)]
+	var teams := DraftToolStore.format_teams(mock.format)
+	var size := int(DraftToolStore.FORMATS[mock.format].size)
+	var lineups: Array = []
+	for k in teams:
+		var t: int = (int(at[0]) + k) % teams
+		var ids: Array = mock.picks_of(t)
+		if k == 0:
+			ids.erase(at[1])
+			ids.push_front(at[1])
+		var row_data: Array = []
+		for id in ids:
+			if not store.by_id.has(id):
+				return {}
+			row_data.append(store.by_id[id])
+		if row_data.size() != size:
+			return {}
+		lineups.append(row_data)
+	var three := teams == 3
+	var map := MatchSetup.MAP_DELTA if three else (MatchSetup.MAP_PRIME if size >= MatchSetup.THREE_LANE_SIZE else MatchSetup.MAP_SPIRE)
+	return {"lineups": lineups, "size": size, "map": map, "three": three}
+
+
+## Play This Draft: starts an offline bot game with the drafted teams, you
+## as the Voyager picked in Play As. Returns false when the draft can't be
+## played (not finished).
+func play_draft(start := true) -> bool:
+	var m := draft_match()
+	if m.is_empty():
+		set_status("Finish The Draft First")
+		return false
+	var lineups: Array = m.lineups
+	var setup: MatchSetup = load("res://data/match_setup.tres")
+	setup.mode = MatchSetup.Mode.THREE_TEAMS if m.three else MatchSetup.Mode.CLASSIC
+	Game.picked_spire_lineup = []
+	Game.picked_champion = lineups[0][0]
+	Game.picked_team_size = m.size
+	Game.picked_map = "" if m.three else m.map
+	Game.picked_match_setup = {}
+	Game.picked_random_bots = false
+	var bots: Array = [[], [], []]
+	for t in lineups.size():
+		bots[t] = lineups[t].duplicate()
+	bots[0][0] = null
+	Game.picked_bot_champions = bots
+	Game.picked_bot_lanes = [[], [], []]
+	# Class-default relics and spells for the drafted Voyager, not the ones
+	# from an earlier match.
+	Game.picked_relics = []
+	Game.picked_spells = []
+	Game.picked_enemy_cooldowns = false
+	# Voyager select clears the drafted bot seats next time (ui/main_menu.gd).
+	Game.set_meta(DRAFT_BOTS_META, true)
+	if not start:
+		return true
+	var host: Node = get_tree().current_scene if get_tree().current_scene != null else self
+	MatchLoading.change(host, "res://main.tscn", "Starting Your Draft", func(msg: String) -> void: set_status(msg))
+	return true
+
+
+func draft_verdict() -> String:
+	var sc := draft_scores()
+	if sc.is_empty() or store.learned() == null:
+		return ""
+	var best := 0
+	for t in sc.size():
+		if sc[t] > sc[best]:
+			best = t
+	var parts: Array = []
+	for t in sc.size():
+		parts.append("%s %+.2f" % [DraftBoard.TEAM_NAMES[t], sc[t]])
+	if sc.count(sc[best]) > 1:
+		return "Sim Data Calls It Even (%s)" % ", ".join(parts)
+	return "Sim Data Favors %s (%s)" % [DraftBoard.TEAM_NAMES[best], ", ".join(parts)]
 
 
 func _think_refresh() -> void:
@@ -1239,7 +1559,7 @@ func _think_refresh() -> void:
 	mock.extra_team = mock.steps[mock_step].team if active and _mock_reasons.button_pressed else -1
 	if mock.extra_team >= 0:
 		var s: Dictionary = mock.steps[mock_step]
-		var list := store.get_list(store.ai_list)
+		var list := store.get_list(list_of(s.team))
 		for r in _ai_step_choices().slice(0, 3):
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", DarkRelay.SP_2)
@@ -1268,7 +1588,8 @@ func _process(delta: float) -> void:
 	if s.team != player_team:
 		_mock_clock.text = ""
 		_mock_clock.visible = false
-		_ai_wait -= delta
+		if not (watching and _watch_pause.button_pressed):
+			_ai_wait -= delta
 		if _ai_wait <= 0.0:
 			ai_lock()
 		return

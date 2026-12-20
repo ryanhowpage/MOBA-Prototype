@@ -301,7 +301,7 @@ func _run() -> void:
 	_check(rows[0][1] == ["80", "100", "120", "140"], "the table reads Void Edge's damage by rank (%s)" % [rows[0]])
 	_check(rows.any(func(r) -> bool: return r[0] == "Cooldown" and r[1] == ["8 s", "7.5 s", "7 s", "6.5 s"]), "the table has Void Edge's cooldowns")
 	_check("Silencing Edge" in br.shown_talent_names() and "Hungering Edge" in br.shown_talent_names(), "the talents that change Void Edge are listed under it")
-	_check("[color=" in br._ability_body.text and "80 / 100 / 120 / 140 (+40% KIN)" in br._ability_body.get_parsed_text(), "rank numbers are colored")
+	_check("[color=" in br._ability_body.text and "80 / 100 / 120 / 140 (+40% KIN +20% NRG)" in br._ability_body.get_parsed_text(), "rank numbers are colored")
 	_check(ChampionBrowser.rank_rows("Slows by 20 / 25 / 30 / 35% for 2 s.", "")[0][1] == ["20%", "25%", "30%", "35%"], "a % written once applies to every rank")
 	var tight := ChampionBrowser.rank_rows("Deals 80/120/160/200 (+40% NRG) energy damage.", "")
 	_check(tight.size() == 1 and tight[0][1] == ["80", "120", "160", "200"], "unspaced rank lists still make a table (%s)" % [tight])
