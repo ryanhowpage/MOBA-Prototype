@@ -913,11 +913,11 @@ func _motion() -> void:
 func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
 	# Walk: heel-strike dip, hip roll (the legs kept plumb), waddle, nod, crouch.
 	hips.position.y -= s.bounce * 0.035 * strike
-	var r := s.hip_roll * 0.08 * roll
+	var r := s.hip_roll * 0.1 * roll
 	hips.rotation.z += r
 	leg_l.rotation.z -= r
 	leg_r.rotation.z -= r
-	torso.rotation.z += -s.hip_roll * 0.07 * roll + s.tilt * 0.1 * roll
+	torso.rotation.z += -s.hip_roll * 0.08 * roll + s.tilt * 0.12 * roll
 	hips.position.y -= s.crouch * 0.08 * move_blend
 	torso.rotation.x += s.crouch * 0.14 * move_blend
 	if head != null:
