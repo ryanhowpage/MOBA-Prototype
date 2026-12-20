@@ -1080,12 +1080,18 @@ func _begin_busy_frame() -> void:
 		_busy_start_us = Time.get_ticks_usec()
 
 
+## Buy times and gold by minute for the match result file (MatchEconomyLog).
+var _economy := MatchEconomyLog.new()
+
+
 func _process(delta: float) -> void:
 	if not is_server:
 		_flush()
 		return
 	var t0 := Time.get_ticks_usec()
 	_server_tick(delta)
+	if phase == PHASE_MATCH and world != null and not Game.game_over:
+		_economy.tick(Game.units, Game.match_time)
 	if _decisions != null:
 		_decisions.tick()
 	_flush()
@@ -3768,7 +3774,9 @@ func _on_match_ended(team: int) -> void:
 	var series_line := comp.on_match_won(team, _match_picks)
 	if series_line != "":
 		_notice_everyone(series_line, Game.team_color(team))
-	var result := _result_info(team, rows)
+	var result_rows := rows.duplicate(true)
+	_economy.annotate(result_rows, Game.units)
+	var result := _result_info(team, result_rows)
 	if _referee_result:
 		result.decided_by = "referee"
 	elif _surrender_result:

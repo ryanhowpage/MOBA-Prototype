@@ -1,7 +1,7 @@
 class_name MainMenu
 extends Control
 ## Play opens bot matches, Online and Practice Range. Collection opens the
-## Voyager browser and Items And Builds. Patch Notes, Settings, Feedback
+## Voyager browser, Items And Builds and the Draft Tool. Patch Notes, Settings, Feedback
 ## and Quit are available directly. BuildInfo appears in the lower left.
 ##
 ## Play Vs Bots opens the map dropdown and remembers the choice in
@@ -298,6 +298,10 @@ func _build() -> void:
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
 	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
+	var draft_tool := _button("Draft Tool", open_draft_tool)
+	draft_tool.name = "DraftToolButton"
+	_collection_box.add_child(_feature_tip(draft_tool,
+		"Plan Picks And Bans, Make Tier Lists And Run Mock Drafts Against A Draft AI", "draft_tool"))
 	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
 		"Every Change To The Game, Newest First", "patch_notes"))
@@ -845,6 +849,11 @@ func open_champions() -> void:
 	_menu_center.visible = false
 	# The browser is opaque: stop drawing the 3D scene behind it.
 	_art.visible = false
+
+
+## Opens the Draft Tool (ui/draft_tool.gd) over the menu.
+func open_draft_tool() -> void:
+	_cover_with(DraftTool.new())
 
 
 ## Closes the champion browser and shows the menu buttons again.
