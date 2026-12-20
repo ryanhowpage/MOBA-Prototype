@@ -22,7 +22,11 @@ Rules the layer keeps:
   signature) is unchanged: no rebuild needed.
 - Moves hips, torso, head and legs of a humanoid() body, never the arms
   (models pose arms to hold props). For other bodies it moves
-  `motion_body` (set it in `_build()`, default the model itself).
+  `motion_body`, which such a model must set in `_build()` (its main hull
+  or core node; never the model root, which others move).
+- Walk `bounce`/`crouch` show mostly in the torso: the hips sink at most
+  `ChampionModel.WALK_SINK` (6 mm) while walking, because sculpted knees
+  can't fold fast enough between steps to keep boots above the floor.
 - Undone each frame, so model scripts that use `+=` stay correct.
 
 Before/after clips (left without the style, right with it):
