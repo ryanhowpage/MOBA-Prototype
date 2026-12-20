@@ -31,7 +31,11 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	var tc := Color(0.3, 0.55, 1.0)
 	# The plain builds get the same Lit Hull restyle (NpcLook) as the
-	# cached ones, so only batching differs between the two.
+	# cached ones, so only batching differs between the two. Both are the
+	# box-part models (sculpted sets off): this checks batching, and
+	# tests/npc_sculpt_smoke checks the sculpts.
+	NpcSculpt.enabled = false
+	NpcModels._models.clear()
 	var cases := [
 		["melee", NpcModels.lane_creep("melee", tc), _look(NpcModels._bulwark(tc), NpcLook.MINION, tc)],
 		["caster", NpcModels.lane_creep("caster", tc), _look(NpcModels._lancet(tc), NpcLook.MINION, tc)],
@@ -41,6 +45,8 @@ func _run() -> void:
 		["minor_c", NpcModels.jungle("minor_c"), _look(NpcModels._scrap_hound(false), NpcLook.wild("minor_c"))],
 		["major", NpcModels.jungle("major"), _look(NpcModels._hollow_warden(), NpcLook.wild("major"))],
 	]
+	NpcSculpt.enabled = true
+	NpcModels._models.clear()
 	var before_total := 0
 	var after_total := 0
 	for c in cases:
@@ -106,8 +112,10 @@ func _stats(root: Node3D) -> Dictionary:
 	var box := AABB()
 	var first := true
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		meshes += 1
 		var m: Mesh = mi.mesh
+		if m == null:
+			continue
+		meshes += 1
 		for s in m.get_surface_count():
 			var arr: Array = m.surface_get_arrays(s)
 			var idx = arr[Mesh.ARRAY_INDEX]
