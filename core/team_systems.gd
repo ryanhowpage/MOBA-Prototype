@@ -155,7 +155,6 @@ func _tick_jammers(delta: float) -> void:
 			for champ in _team_champions(team):
 				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
 			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
-			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
 		j.update_visual()
 
 func _ready() -> void:

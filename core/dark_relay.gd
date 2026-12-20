@@ -56,20 +56,12 @@ const FS_HERO := 44     ## Victory / defeat, the logo line.
 const SP_1 := 4
 const SP_2 := 8
 const SP_3 := 12
-const SP_4 := 16
 const SP_5 := 24
-const SP_6 := 32
-const SP_7 := 48
 
 ## Chamfer sizes (corner_detail 1, so corners are cut, not rounded).
 const R_CHIP := 3
 const R_CTL := 6
 const R_PANEL := 10
-
-## Control heights.
-const H_SM := 28
-const H_MD := 36
-const H_LG := 48
 
 static var _fonts := {}
 
@@ -143,16 +135,6 @@ static func make_primary(b: Button) -> void:
 	_style_button(b, Color("4FC3F7"), Color("9BE2FF"), Color("7FD6FF"), Color("3BA9E0"), Color("06121E"))
 
 
-## Makes `b` a destructive action (Surrender, Leave Match): dark red.
-static func make_danger(b: Button) -> void:
-	_style_button(b, Color("2A1418"), Color("6B2A2E"), Color("3A1A20"), Color("1E0E11"), Color("FFB3AE"))
-
-
-## Makes `b` a ghost button: text only until hovered.
-static func make_ghost(b: Button) -> void:
-	_style_button(b, Color(0, 0, 0, 0), Color(0, 0, 0, 0), BUTTON_HOVER, BUTTON_PRESSED, TEXT_2)
-
-
 static func _style_button(b: Button, fill: Color, border: Color, hover: Color, pressed: Color, text: Color) -> void:
 	b.add_theme_stylebox_override("normal", _button_box(fill, border))
 	b.add_theme_stylebox_override("hover", _button_box(hover, Color(UI_LINE, 0.8) if fill.a < 0.1 else border.lightened(0.2)))
@@ -164,20 +146,10 @@ static func _style_button(b: Button, fill: Color, border: Color, hover: Color, p
 ## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
 ## deck and lane plating so units, towers and ability circles read clearly for
 ## spectators, with darker jungle blocks and walls for contrast.
-const LIGHT_SPACE := Color("2B3550")      ## Background and the nebula below the deck.
-const LIGHT_HAZE := Color("6A5A9E")       ## Nebula haze below the deck.
 const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
-const LIGHT_DECK_SEAM := Color("3A4560")
-const LIGHT_LANE := Color("5C6884")       ## Lane plating.
-const LIGHT_LANE_SEAM := Color("48536E")
-const LIGHT_BLOCK := Color("2A3554")      ## Jungle blocks.
-const LIGHT_BLOCK_SEAM := Color("1A2238")
-const LIGHT_WALL := Color("3E4C70")       ## Rim and lane walls.
-const LIGHT_WALL_SEAM := Color("262F48")
 const LIGHT_RIVER := Color("5A4C92")      ## River depth.
 const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
 const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
-const LIGHT_AMBIENT_ENERGY := 0.95
 
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.

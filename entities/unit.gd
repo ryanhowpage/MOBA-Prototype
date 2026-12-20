@@ -644,6 +644,12 @@ static func mitigate(amount: float, resist: float, pen: float = 0.0, flat: float
 	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen) - flat))
 
 
+static func resolve_damage_type(damage_type: String, ad_ratio: float, ap_ratio: float) -> int:
+	if damage_type == "auto":
+		return DMG_ENERGY if ap_ratio > ad_ratio else DMG_KINETIC
+	return damage_type_from(damage_type)
+
+
 ## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
 ## "true"). Anything else counts as kinetic.
 static func damage_type_from(type_name: String) -> int:

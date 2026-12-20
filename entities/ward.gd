@@ -248,24 +248,6 @@ func _shape_ring() -> void:
 	SightCue.edge_motes(_ring, poly, o, col, 6)
 
 
-## A thin flat band along `poly` (ground points), in local space around `o`,
-## for sight shapes on the ground.
-static func outline_mesh(poly: PackedVector2Array, o: Vector2, width: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := poly.size()
-	for i in n:
-		var a := poly[i] - o
-		var b := poly[(i + 1) % n] - o
-		var na := a.normalized() * width * 0.5
-		var nb := b.normalized() * width * 0.5
-		var q := [a - na, a + na, b + nb, b - nb]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(q[k].x, 0.0, q[k].y))
-	return st.commit()
-
-
 ## Visual only: the sensor head sweeps and its lens flashes once every
 ## PING_EVERY seconds.
 func _process(delta: float) -> void:

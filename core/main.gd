@@ -7,11 +7,10 @@ extends Node3D
 ## Esc goes back to the main menu (menu.tscn).
 
 const SETUP: MatchSetup = preload("res://data/match_setup.tres")
-## The three-lane map (Relay Prime). Single player uses it for 5v5 (see
-## FIVE_V_FIVE_SIZE) and the single lane for smaller matches; online, the
-## server's map choice decides (see _build_map).
+## The three-lane map (Relay Prime). Single player uses it for 5v5
+## and the single lane for smaller matches. Online, the server chooses
+## the map (see _build_map).
 const THREE_LANE: MapLayout = preload("res://data/map/three_lane.tres")
-const FIVE_V_FIVE_SIZE := 5
 ## The 3v3v3 triangle map. Used when data/match_setup.tres sets mode to
 ## THREE_TEAMS: three teams of MatchSetup.THREE_TEAM_SIZE.
 const TRIANGLE: TriangleLayout = preload("res://data/map/triangle.tres")

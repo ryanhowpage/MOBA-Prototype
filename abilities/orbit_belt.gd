@@ -46,7 +46,6 @@ var _shards: Array = []
 var _big_shards: Array = []
 var _ring: MeshInstance3D
 var _col := Color(0.66, 0.85, 1.0)
-var _accent := Color.WHITE
 
 
 func _ready() -> void:
@@ -289,7 +288,6 @@ func _build_visual() -> void:
 		return
 	var rec := FxCatalog.recipe(fx_style)
 	_col = rec.color
-	_accent = rec.accent
 	_root = Node3D.new()
 	_root.name = "OrbitBeltShards"
 	var world = Game.world

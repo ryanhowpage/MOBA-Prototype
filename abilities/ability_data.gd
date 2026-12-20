@@ -1271,9 +1271,7 @@ func is_ultimate() -> bool:
 
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for this ability's damage.
 func damage_type_id() -> int:
-	if damage_type == "auto":
-		return Unit.DMG_ENERGY if ap_ratio > ad_ratio else Unit.DMG_KINETIC
-	return Unit.damage_type_from(damage_type)
+	return Unit.resolve_damage_type(damage_type, ad_ratio, ap_ratio)
 
 
 ## True for kinds that damage enemies (when damage or a ratio is above 0).
