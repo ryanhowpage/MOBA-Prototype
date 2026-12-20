@@ -40,6 +40,7 @@ static func merge(root: Node3D, moving: Array = [], cell := 0.0, world_space_sha
 		mi.material_override = first.material_override
 		mi.cast_shadow = first.cast_shadow
 		mi.layers = first.layers
+		mi.lod_bias = first.lod_bias
 		anchor.add_child(mi)
 		for it in items:
 			var old: MeshInstance3D = it[0]
@@ -64,7 +65,7 @@ static func _collect(node: Node, anchor: Node3D, xf: Transform3D, moving: Array,
 		var cxf := xf * n.transform
 		if n is MeshInstance3D:
 			if _mergeable(n, cxf, shaders):
-				var key := [anchor.get_instance_id(), _signature(n.material_override), n.cast_shadow, n.layers]
+				var key := [anchor.get_instance_id(), _signature(n.material_override), n.cast_shadow, n.layers, n.lod_bias]
 				if cell > 0.0:
 					key.append(floori(cxf.origin.x / cell))
 					key.append(floori(cxf.origin.z / cell))
