@@ -125,6 +125,17 @@ func _build() -> void:
 	humanoid({"hip": 0.92, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.46, "torso_h": 0.55, "torso_d": 0.3, "head_r": 0.0, "arm_w": 0.125, "arm_len": 0.6})
 	stride = 0.5
 	arm_swing = 0.32
+	# Motion: a climber's low, steady carriage, breathing deep like at
+	# altitude; at rest she rolls her neck loose between pitches. The axe
+	# chop throws her weight in and follows through, and every spell leans
+	# her whole body into it.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.3, "sway_rate": 1.0, "sway": 1.2,
+		"fidget": "stretch", "fidget_every": 9.0, "fidget_len": 2.0,
+		"bounce": 0.25, "hip_roll": 0.3, "swagger": 0.9, "nod": 0.2, "crouch": 0.15,
+		"atk_lean": 0.6, "atk_twist": 0.5, "atk_follow": 3.2,
+		"cast_snap": 2.3, "cast_accent": "lean",
+	})
 	lean = 0.12
 	for n in torso.get_children() + arm_l.get_children() + arm_r.get_children():
 		if n is MeshInstance3D:

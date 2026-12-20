@@ -100,6 +100,18 @@ func _build() -> void:
 	foot_lift = 0.1
 	arm_swing = 0.32
 	lean = 0.12
+	# Motion: the inflated suit breathes with its own 2.4 s cycle and
+	# waddles a little on the springy walk, padded arms rocking the body;
+	# now and then a big sigh puffs it up and lets it sag. The mallet thump
+	# leans the whole suit in and follows through slow; every spell sinks
+	# into the padding first.
+	motion_style({
+		"breath_rate": 2.62, "breath": 1.6, "sway_rate": 0.9, "sway": 1.4,
+		"fidget": "sigh", "fidget_every": 8.5, "fidget_len": 2.4,
+		"bounce": 0.4, "hip_roll": 0.5, "swagger": 0.6, "nod": 0.3, "tilt": 0.6,
+		"atk_lean": 0.4, "atk_twist": 0.4, "atk_follow": 3.0,
+		"cast_snap": 1.9, "cast_accent": "dip", "cast_amp": 1.2,
+	})
 	var h := hip_height
 	var torso_w := 0.6
 	var top := 0.74
