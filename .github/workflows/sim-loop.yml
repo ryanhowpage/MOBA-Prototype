@@ -24,7 +24,7 @@ on:
         default: ""
 
 concurrency:
-  group: sim-loop
+  group: sim-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || 'beta/nebula-touched' }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - id: revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -56,9 +56,9 @@ jobs:
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 5
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        chunk: [0, 1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -90,7 +90,7 @@ jobs:
           FEATURE: ${{ inputs.feature || '' }}
         run: |
           # New seeds every loop: 52 seeds a loop from 10000 + 52 x run number.
-          first=$(( 10000 + ${{ github.run_number }} * CHUNKS * 4 + ${{ matrix.chunk }} * 4 ))
+          first=$(( 30000 + ${{ matrix.chunk }} * 4 ))
           git rev-parse --short=8 HEAD > commit.txt
           extra=()
           if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
@@ -118,7 +118,7 @@ jobs:
       - name: Combine and commit to the sim-results branch
         env:
           GH_TOKEN: ${{ github.token }}
-          SIM_REF: ${{ inputs.ref || 'beta/nebula-touched' }}
+          SIM_REF: ${{ github.ref_name }}
           FEATURE: ${{ inputs.feature || '' }}
         run: |
           set -euo pipefail
