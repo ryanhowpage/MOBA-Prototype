@@ -78,6 +78,13 @@ func _begin() -> void:
 			lower.append(w)
 	_check(lower.is_empty(), "the caption is Title Case (%s)" % ", ".join(lower))
 	_check(scene._flanks.size() == 2, "two more Voyagers stand behind it")
+	var quit := menu.find_child("QuitButton", true, false) as Button
+	_check(quit != null and quit.text == "Quit", "the menu has a Quit button")
+	if quit != null:
+		var box := quit.get_theme_stylebox("normal") as StyleBoxFlat
+		_check(box != null and box.bg_color.a > 0.5 and box.border_color.a > 0.5,
+			"Quit has the same filled, framed box as the other menu buttons")
+		_check(quit.pressed.get_connections().size() > 0, "pressing Quit is wired to quit the game")
 	await get_tree().create_timer(2.5).timeout
 	await _shot("menu_3d")
 	if DisplayServer.get_name() != "headless":
