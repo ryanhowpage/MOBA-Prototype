@@ -150,7 +150,7 @@ func _pose(_delta: float) -> void:
 	# Swaying at rest: she strums a few bars to herself, the strings humming.
 	var hum := (motion.fidget_env(time) if motion else 0.0) * idle_weight() * (1.0 - minf(cast, 1.0))
 	if hum > 0.0:
-		arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.0, 0.0, -0.55 + 0.45 * sin(TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0))), hum)
+		arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.05, 0.0, 0.3 + 0.3 * sin(TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0))), hum)
 		tremble += 2.0 * hum
 	for i in _strings.size():
 		_strings[i].position.z = sin(time * 40.0 + i * 1.7) * 0.008 * tremble
