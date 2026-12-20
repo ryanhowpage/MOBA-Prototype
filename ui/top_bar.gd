@@ -38,6 +38,13 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+func _clock_text() -> String:
+	if is_instance_valid(Game.practice):
+		return Game.practice.clock_text()
+	var t := int(Game.match_time)
+	return "%02d:%02d" % [floori(t / 60.0), t % 60]
+
+
 func _draw() -> void:
 	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
@@ -60,8 +67,7 @@ func _draw() -> void:
 		_draw_three(font, kills, towers, gold)
 		return
 
-	var t := int(Game.match_time)
-	var clock := "%02d:%02d" % [floori(t / 60.0), t % 60]
+	var clock := _clock_text()
 	var cx := size.x / 2.0
 	# Clock and kill counts in the display font (design system: glance numbers).
 	var dfont := DarkRelay.display_font(true)
@@ -108,8 +114,7 @@ func _draw_gold_lead(font: Font, cx: float, gold: Array) -> void:
 ## next-richest team) on the top row, then one column per team with its kill
 ## count and tower pips: blue left, green middle, red right.
 func _draw_three(font: Font, kills: Array, towers: Array, gold: Array) -> void:
-	var t := int(Game.match_time)
-	var clock := "%02d:%02d" % [floori(t / 60.0), t % 60]
+	var clock := _clock_text()
 	var cx := size.x / 2.0
 	_outlined(DarkRelay.display_font(true), Vector2(cx - 60, 24), clock, 22, Color(1, 1, 1), 120, HORIZONTAL_ALIGNMENT_CENTER)
 	var lead := Scoreboard.gold_leader(gold)
