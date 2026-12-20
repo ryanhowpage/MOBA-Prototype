@@ -127,7 +127,7 @@ func _run() -> void:
 		if d.display_name in ["Shear", "Rivet", "Summit"] and d.attack_style() != "Melee":
 			problems.append("expected Melee")
 		if d.resource_path == "res://data/strafe.tres":
-			_check(br._bonds.text.contains("Her Ride (with Parsec)") and br._bonds.text.contains("Never Stop (with Redshift)"), "Strafe's card lists both bonds and their partners")
+			_check(br.bonds_text().contains("Her Ride (with Parsec)") and br.bonds_text().contains("Never Stop (with Redshift)"), "Strafe's card lists both bonds and their partners")
 		if br._name.text != d.display_name.to_upper():
 			problems.append("name")
 		if not ident.contains(d.champion_class) or not ident.contains(d.faction) or not ident.contains(ChampionBrowser.damage_profile(d) + " Damage"):
@@ -165,7 +165,7 @@ func _run() -> void:
 					_check(br._keys.get_child(slot).text == label and br._ability_title.text.begins_with(label + "  "), entry.display_name + " shows the form hotkey")
 					_check(br._ability_cost.text.begins_with("Cooldown") and "Mana" not in br._ability_cost.text, entry.display_name + " omits mana")
 					if entry.kind == "thrash":
-						_check("Thrash Harder" in br._ability_body.text, "Jarvis W still lists its CW talent")
+						_check("Thrash Harder" in br.shown_talent_names(), "Jarvis W still lists its CW talent")
 		if d.resource_path == "res://data/drone_druid.tres":
 			var hover := ChampionHoverCard.new()
 			add_child(hover)
@@ -187,8 +187,6 @@ func _run() -> void:
 			hover.queue_free()
 		if n != want or br._keys.get_child_count() != n:
 			problems.append("ability keys %d/%d" % [br._keys.get_child_count(), want])
-		if br._overview.get_child_count() != want:
-			problems.append("overview %d/%d" % [br._overview.get_child_count(), want])
 		if br._ability_title.text == "" or br._ability_body.text == "":
 			problems.append("ability text")
 		var want_talents := 0
@@ -219,7 +217,7 @@ func _run() -> void:
 	await _key(KEY_LEFT)
 	await _key(KEY_LEFT)
 	_check(br.shown_entry() == br._entries()[n0 - 1], "Left wraps around to the ultimate (%s)" % br._ability_title.text)
-	_check(br._ability_title.text.contains("(ultimate)"), "the R ability is marked as the ultimate")
+	_check(br._ability_title.text.contains("(Ultimate)"), "the R ability is marked as the ultimate")
 	await _wheel(true)
 	_check(br.shown_entry() == br._entries()[0], "Shift + wheel down steps forward and wraps")
 	await _wheel(false)
@@ -297,6 +295,25 @@ func _run() -> void:
 	_check(not br._preview.visible and br._art_toggle.text == "3D Model", "Splash Art hides the model")
 	br._art_toggle.toggled.emit(false)
 	_check(br._preview.visible and br._art_toggle.text == "Splash Art", "3D Model brings it back")
+
+	# Kit tabs and the rank table.
+	for i in all.size():
+		if all[i].display_name == "Null":
+			br.select(i)
+	br._show_slot(br._entries().find(br.champion().abilities[1]))
+	await get_tree().process_frame
+	var rows := ChampionBrowser.rank_rows(AbilityText.effect(br.shown_entry()), AbilityText.cost_text(br.shown_entry()))
+	_check(br._ranks.visible and br._ranks.columns == 5 and rows.size() >= 3, "Void Edge shows a 4-rank table (%d rows)" % rows.size())
+	_check(rows[0][1] == ["80", "100", "120", "140"], "the table reads Void Edge's damage by rank (%s)" % [rows[0]])
+	_check(rows.any(func(r) -> bool: return r[0] == "Cooldown" and r[1] == ["8 s", "7.5 s", "7 s", "6.5 s"]), "the table has Void Edge's cooldowns")
+	_check("Silencing Edge" in br.shown_talent_names() and "Hungering Edge" in br.shown_talent_names(), "the talents that change Void Edge are listed under it")
+	_check("[color=" in br._ability_body.text and "80 / 100 / 120 / 140 (+40% KIN)" in br._ability_body.get_parsed_text(), "rank numbers are colored")
+	for t in ChampionBrowser.TABS:
+		br._tab_buttons[t].pressed.emit()
+		await get_tree().process_frame
+		_check(br.current_tab() == t and br._tab_buttons.keys().filter(func(k) -> bool: return br._tab_buttons[k].button_pressed) == [t] and br._tab_pages[t].visible and br._tab_pages.keys().filter(func(k) -> bool: return br._tab_pages[k].visible).size() == 1, "the %s tab shows only its page" % t)
+	await _key(KEY_RIGHT)
+	_check(br.current_tab() == "Abilities", "stepping abilities goes back to the Abilities tab")
 
 	# Fits the window.
 	for size in SIZES:

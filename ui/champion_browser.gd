@@ -36,6 +36,11 @@ const TILE_MIN := 64.0
 const RANGES := ["Melee", "Ranged"]
 const DAMAGES := ["Kinetic", "Energy", "Mixed"]
 const FACTIONS := ["Halcyon", "Kestrel", "Drifter", "Home"]
+const TABS := ["Abilities", "Talents", "Bonds", "Lore"]
+## Width of the ability key column and the icon size in it.
+const KEY_COL_W := 128.0
+const KEY_ICON := 52
+const KEY_ICON_SMALL := 40
 
 var _champions: Array = []
 ## Indices into _champions of the tiles the filters show, in grid order.
@@ -68,21 +73,28 @@ var _tags: HFlowContainer
 var _stats: HFlowContainer
 var _text_scroll: ScrollContainer
 var _all_bonds: Array
-var _bonds: Label
+var _bonds: VBoxContainer
 var _lore: Label
 var _backstory: Label
 var _blurb: Label
-var _keys: HFlowContainer
+var _keys: VBoxContainer
 var _ability_panel: PanelContainer
 var _ability_title: Label
-var _ability_icon: TextureRect
-var _ability_body: Label
+var _ability_body: RichTextLabel
 var _ability_cost: Label
 var _hint: Label
-## Every ability at a glance, one short line each, under the one on show.
-var _overview: VBoxContainer
-## The Voyager's talent tiers, two options each.
-var _talents: VBoxContainer
+## The ability on show's numbers by rank.
+var _ranks: GridContainer
+var _ability_talent_head: Label
+## Cards for the talents that change the ability on show.
+var _ability_talents: HFlowContainer
+## The Talents tab: one row per talent level, its options side by side.
+var _talents: GridContainer
+var _tab := "Abilities"
+## Key column icon size for the window (KEY_ICON, or KEY_ICON_SMALL under 900 px tall).
+var _key_icon := KEY_ICON
+var _tab_buttons := {}
+var _tab_pages := {}
 var _back: Button
 
 
@@ -428,53 +440,146 @@ func _build_detail(parent: Control) -> void:
 	_build_kit(text)
 
 
-## The kit area under the hero banner.
+## The kit area under the hero banner: Abilities, Talents, Bonds and Lore
+## tabs. Abilities shows one ability at a time, large: the key column on the
+## left, then its name, cost, text, a table of its numbers by rank and the
+## talents that change it.
 func _build_kit(text: VBoxContainer) -> void:
-	text.add_child(_heading("How It Plays"))
-	_blurb = _wrapped(DarkRelay.FS_BODY, COL_DIM)
-	text.add_child(_blurb)
-	text.add_child(_heading("Abilities"))
-	_keys = HFlowContainer.new()
-	_keys.add_theme_constant_override("h_separation", 6)
-	text.add_child(_keys)
+	var tabs := HBoxContainer.new()
+	tabs.name = "Tabs"
+	tabs.add_theme_constant_override("separation", DarkRelay.SP_5)
+	text.add_child(tabs)
+	for t in TABS:
+		var b := Button.new()
+		b.text = t
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+		b.add_theme_font_override("font", DarkRelay.ui_font(600))
+		var off := StyleBoxFlat.new()
+		off.bg_color = Color(0, 0, 0, 0)
+		off.content_margin_top = DarkRelay.SP_2
+		off.content_margin_bottom = DarkRelay.SP_2
+		var on := off.duplicate()
+		on.border_color = DarkRelay.UI_LINE
+		on.border_width_bottom = 2
+		for s in ["normal", "hover", "focus"]:
+			b.add_theme_stylebox_override(s, off)
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
+		b.add_theme_color_override("font_color", COL_KEY_OFF)
+		b.add_theme_color_override("font_hover_color", COL_DIM)
+		for c in ["font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(c, DarkRelay.SIGNAL)
+		b.pressed.connect(show_tab.bind(t))
+		tabs.add_child(b)
+		_tab_buttons[t] = b
+	var rule := ColorRect.new()
+	rule.color = DarkRelay.HULL_EDGE
+	rule.custom_minimum_size.y = 1
+	text.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = DarkRelay.SP_3
+	text.add_child(gap)
+
+	# Abilities.
+	var abilities := HBoxContainer.new()
+	abilities.add_theme_constant_override("separation", DarkRelay.SP_5)
+	text.add_child(abilities)
+	_tab_pages["Abilities"] = abilities
+	var key_col := VBoxContainer.new()
+	key_col.add_theme_constant_override("separation", DarkRelay.SP_2)
+	abilities.add_child(key_col)
+	_keys = VBoxContainer.new()
+	_keys.add_theme_constant_override("separation", DarkRelay.SP_2)
+	key_col.add_child(_keys)
+	_hint = _label("Left / Right or\nShift + scroll", DarkRelay.FS_SMALL, COL_KEY_OFF)
+	key_col.add_child(_hint)
 	_ability_panel = PanelContainer.new()
-	text.add_child(_ability_panel)
+	_ability_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	abilities.add_child(_ability_panel)
 	var ab := VBoxContainer.new()
-	ab.add_theme_constant_override("separation", 6)
+	ab.add_theme_constant_override("separation", DarkRelay.SP_3)
 	_ability_panel.add_child(ab)
-	var ability_head := HBoxContainer.new()
-	ability_head.add_theme_constant_override("separation", 12)
+	var ability_head := HFlowContainer.new()
+	ability_head.add_theme_constant_override("h_separation", DarkRelay.SP_4)
 	ab.add_child(ability_head)
-	_ability_icon = AbilityIcons.rect(null, 64)
-	ability_head.add_child(_ability_icon)
-	_ability_title = _label("", 20)
-	_ability_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ability_title = DarkRelay.title_label("", DarkRelay.FS_DISPLAY, DarkRelay.SIGNAL)
 	ability_head.add_child(_ability_title)
-	_ability_body = _wrapped(DarkRelay.FS_BODY)
-	_ability_body.custom_minimum_size.y = 64
+	_ability_cost = _label("", DarkRelay.FS_BODY, COL_DIM)
+	_ability_cost.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ability_head.add_child(_ability_cost)
+	_ability_body = RichTextLabel.new()
+	_ability_body.bbcode_enabled = true
+	_ability_body.fit_content = true
+	_ability_body.scroll_active = false
+	_ability_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ability_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ability_body.add_theme_font_size_override("normal_font_size", 17)
+	_ability_body.add_theme_font_size_override("bold_font_size", 17)
+	_ability_body.add_theme_font_override("bold_font", DarkRelay.ui_font(650))
+	_ability_body.add_theme_color_override("default_color", DarkRelay.SIGNAL)
+	_ability_body.add_theme_constant_override("line_separation", 4)
 	ab.add_child(_ability_body)
-	_ability_cost = _label("", 14, COL_DIM)
-	ab.add_child(_ability_cost)
-	_hint = _label("Left / Right or Shift + scroll to see each ability.", 12, COL_KEY_OFF)
-	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_child(_hint)
-	text.add_child(_heading("All Abilities"))
-	_overview = VBoxContainer.new()
-	_overview.add_theme_constant_override("separation", 6)
-	text.add_child(_overview)
-	text.add_child(_heading("Talents"))
-	_talents = VBoxContainer.new()
-	_talents.add_theme_constant_override("separation", 6)
+	_ranks = GridContainer.new()
+	_ranks.name = "Ranks"
+	_ranks.add_theme_constant_override("h_separation", 3)
+	_ranks.add_theme_constant_override("v_separation", 3)
+	ab.add_child(_ranks)
+	_ability_talent_head = _heading("")
+	ab.add_child(_ability_talent_head)
+	_ability_talents = HFlowContainer.new()
+	_ability_talents.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+	_ability_talents.add_theme_constant_override("v_separation", DarkRelay.SP_2)
+	ab.add_child(_ability_talents)
+
+	# Talents: one row per talent level, its options side by side.
+	_talents = GridContainer.new()
+	_talents.columns = 3
+	_talents.add_theme_constant_override("h_separation", DarkRelay.SP_2)
+	_talents.add_theme_constant_override("v_separation", DarkRelay.SP_2)
 	text.add_child(_talents)
-	text.add_child(_heading("Bonds"))
-	_bonds = _wrapped(DarkRelay.FS_BODY, COL_DIM)
+	_tab_pages["Talents"] = _talents
+
+	# Bonds.
+	_bonds = VBoxContainer.new()
+	_bonds.add_theme_constant_override("separation", DarkRelay.SP_3)
 	text.add_child(_bonds)
-	text.add_child(_heading("Lore"))
+	_tab_pages["Bonds"] = _bonds
+
+	# Lore.
+	var lore := VBoxContainer.new()
+	lore.add_theme_constant_override("separation", 6)
+	text.add_child(lore)
+	_tab_pages["Lore"] = lore
+	lore.add_child(_heading("How It Plays"))
+	_blurb = _wrapped(DarkRelay.FS_BODY, COL_DIM)
+	lore.add_child(_blurb)
+	lore.add_child(_heading("Lore"))
 	_lore = _wrapped(DarkRelay.FS_BODY)
-	text.add_child(_lore)
-	text.add_child(_heading("Backstory"))
+	lore.add_child(_lore)
+	lore.add_child(_heading("Backstory"))
 	_backstory = _wrapped(DarkRelay.FS_BODY, COL_DIM)
-	text.add_child(_backstory)
+	lore.add_child(_backstory)
+	show_tab("Abilities")
+
+
+## Shows one kit tab ("Abilities", "Talents", "Bonds" or "Lore").
+func show_tab(tab: String) -> void:
+	if not _tab_pages.has(tab):
+		return
+	_tab = tab
+	for t in _tab_pages:
+		_tab_pages[t].visible = t == tab
+	for t in _tab_buttons:
+		_tab_buttons[t].set_pressed_no_signal(t == tab)
+	if _text_scroll != null:
+		_text_scroll.scroll_vertical = 0
+
+
+## The kit tab on show.
+func current_tab() -> String:
+	return _tab
 
 
 ## A full-size gradient overlay in the void color: `alphas` at `offsets`
@@ -565,7 +670,11 @@ func _layout() -> void:
 	var side := floorf((inner - DarkRelay.SP_2 * (cols - 1)) / cols)
 	for t in _rows:
 		t.get_node("Stack/Art").custom_minimum_size = Vector2(side, side)
-	_hero.custom_minimum_size.y = clampf(win.y * 0.42, 280.0, 520.0)
+	_hero.custom_minimum_size.y = clampf(win.y * 0.42, 260.0, 520.0)
+	var icon := KEY_ICON if win.y >= 900.0 else KEY_ICON_SMALL
+	if icon != _key_icon:
+		_key_icon = icon
+		_draw_ability()
 	_name.add_theme_font_size_override("font_size", 44 if win.y < 900.0 else 60)
 	_stats.add_theme_constant_override("h_separation", DarkRelay.SP_4 if win.x < 1600.0 else DarkRelay.SP_5)
 
@@ -690,13 +799,6 @@ func select(i: int) -> void:
 	_lore.text = d.lore if d.lore != "" else "No records on file."
 	_backstory.text = d.backstory if d.backstory != "" else "No records on file."
 	_blurb.text = d.description
-	var lines := PackedStringArray()
-	for bond in _all_bonds:
-		if SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
-			var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
-			lines.append("%s (with %s)" % [bond.display_name, partner.display_name])
-	lines.sort()
-	_bonds.text = "\n".join(lines) if not lines.is_empty() else "None yet"
 	_fill_stats(d)
 	var sb := DarkRelay.window_style()
 	sb.border_color = Color(d.color_tint, 0.55)
@@ -791,7 +893,7 @@ func step_champion(step: int) -> void:
 
 # ------------------------------------------------------------ abilities
 
-## The passive (when the champion has one) then the abilities in key order.
+## The passive (when the Voyager has one) then the abilities in key order.
 func _entries() -> Array:
 	var d := champion()
 	return d.inspection_entries() if d != null else []
@@ -803,6 +905,8 @@ func cycle(step: int) -> void:
 	if n == 0:
 		return
 	_slot = wrapi(_slot + step, 0, n)
+	if _tab != "Abilities":
+		show_tab("Abilities")
 	_draw_ability()
 
 
@@ -817,11 +921,17 @@ func _show_slot(i: int) -> void:
 	_draw_ability()
 
 
+func _free_children(box: Node) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+
+
 func _draw_ability() -> void:
 	var entries := _entries()
-	for c in _keys.get_children():
-		_keys.remove_child(c)
-		c.queue_free()
+	_free_children(_keys)
+	_free_children(_ranks)
+	_free_children(_ability_talents)
 	if entries.is_empty():
 		_ability_title.text = ""
 		_ability_body.text = ""
@@ -836,45 +946,67 @@ func _draw_ability() -> void:
 		b.toggle_mode = true
 		b.button_pressed = i == _slot
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(44 if entries[i] is AbilityData else 82, 34)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(KEY_COL_W, _key_icon + 8)
 		var icon := AbilityIcons.champion(d, entries[i])
 		if icon != null:
-			# Icon above the key.
 			b.icon = icon
 			b.expand_icon = true
-			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			b.custom_minimum_size = Vector2(64, 74)
+			b.add_theme_constant_override("icon_max_width", _key_icon)
+		b.add_theme_constant_override("h_separation", DarkRelay.SP_3)
 		b.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
-		b.add_theme_color_override("font_pressed_color", tint)
+		b.add_theme_font_override("font", DarkRelay.ui_font(700))
 		b.add_theme_color_override("font_color", COL_KEY_OFF)
+		b.add_theme_color_override("font_hover_color", COL_DIM)
+		b.add_theme_color_override("font_pressed_color", tint)
+		b.add_theme_color_override("font_hover_pressed_color", tint)
+		b.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.55))
+		b.add_theme_color_override("icon_hover_color", Color(1, 1, 1, 0.85))
+		var off := _chip_box(Color(0, 0, 0, 0), Color(0, 0, 0, 0))
+		off.set_content_margin_all(4)
+		var on := _chip_box(Color(tint, 0.14), tint)
+		on.set_border_width_all(2)
+		on.set_content_margin_all(4)
+		on.set_corner_radius_all(DarkRelay.R_CTL)
+		b.add_theme_stylebox_override("normal", off)
+		b.add_theme_stylebox_override("hover", _chip_box(Color(DarkRelay.BUTTON_HOVER, 0.6), Color(0, 0, 0, 0)))
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
 		b.tooltip_text = entries[i].display_name
 		b.pressed.connect(_show_slot.bind(i))
 		_keys.add_child(b)
 	var e = entries[_slot]
-	_ability_icon.texture = AbilityIcons.champion(d, e)
-	_ability_icon.visible = _ability_icon.texture != null
+	var body := ""
+	var talent_key := ""
 	if e is AbilityData:
 		var a: AbilityData = e
-		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (ultimate)" if a.key == "R" else ""]
-		_ability_body.text = AbilityText.effect(a)
-		for line in _talent_lines_for(_talent_key(a)):
-			_ability_body.text += "\n" + line
-		_ability_cost.text = AbilityText.cost_text(a, 0, d.resource_kind == "mana" and d.max_mana > 0.0)
+		_ability_title.text = "%s  %s%s" % [_key_of(a), a.display_name, "  (Ultimate)" if a.key == "R" else ""]
+		body = AbilityText.effect(a)
+		var uses_mana := d.resource_kind == "mana" and d.max_mana > 0.0
+		_ability_cost.text = AbilityText.cost_text(a, 0, uses_mana).replace("    ", "  ·  ")
+		_fill_ranks(rank_rows(body, AbilityText.cost_text(a, 0, uses_mana)), tint)
+		talent_key = _talent_key(a)
 	else:
 		_ability_title.text = "Passive  %s" % e.display_name
 		var dmg_line := AbilityText.passive_damage_line(e)
-		_ability_body.text = AbilityText.passive_text(e) + ("\n" + dmg_line if dmg_line != "" else "")
+		body = AbilityText.passive_text(e) + ("\n" + dmg_line if dmg_line != "" else "")
 		_ability_cost.text = "Cooldown %s s" % AbilityText._n(e.cooldown) if e.cooldown > 0.0 else ""
+		_fill_ranks(rank_rows(body, ""), tint)
+		talent_key = "P"
+	_ability_body.text = colored_numbers(body)
 	_ability_title.add_theme_color_override("font_color", tint)
-	var sb := DarkRelay.panel_style(Color(tint, 0.5), 1, 6)
-	sb.set_content_margin_all(12)
+	var sb := StyleBoxEmpty.new()
 	_ability_panel.add_theme_stylebox_override("panel", sb)
-	_fill_overview(entries, tint)
+	var changes := _talents_for(talent_key)
+	_ability_talent_head.text = ("Talents That Change " + e.display_name).to_upper()
+	_ability_talent_head.visible = not changes.is_empty()
+	for pair in changes:
+		_ability_talents.add_child(_talent_card(pair[0], pair[1], tint, true))
 	_fill_talents(tint)
+	_fill_bonds(d)
 
 
-## The champion's talent tiers (its own, or the default tree in
+## The talent tiers (the Voyager's own, or the default tree in
 ## data/leveling.tres), lowest level first.
 func talent_tiers() -> Array:
 	var d := champion()
@@ -883,56 +1015,258 @@ func talent_tiers() -> Array:
 	return d.talents if not d.talents.is_empty() else LevelingRules.get_rules().default_talents
 
 
-## "Talent (level 10) Name: what it does" for each talent that changes `key`.
-func _talent_lines_for(key: String) -> PackedStringArray:
-	var out := PackedStringArray()
+## [level, option] for each talent that changes the ability with `key`.
+func _talents_for(key: String) -> Array:
+	var out := []
 	for t in talent_tiers():
 		for opt in t.options:
 			if key in opt.ability_keys():
-				out.append("Talent (level %d) %s: %s" % [t.level, opt.display_name, opt.text()])
+				out.append([t.level, opt])
 	return out
 
 
-## One block per talent level: the level, then each option's name and text.
+## "Name: what it does" for each talent that changes `key` (also read by
+## tests and the hover card's wording checks).
+func _talent_lines_for(key: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for pair in _talents_for(key):
+		out.append("Talent (level %d) %s: %s" % [pair[0], pair[1].display_name, pair[1].text()])
+	return out
+
+
+## The names of the talents listed under the ability on show.
+func shown_talent_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	for card in _ability_talents.get_children():
+		out.append(String(card.get_meta("talent", "")))
+	return out
+
+
+## A talent card: name, level (when `with_level`), what it does and, on the
+## Talents tab, which ability it changes.
+func _talent_card(level: int, opt, tint: Color, with_level: bool) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.set_meta("talent", opt.display_name)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size.x = 240
+	var sb := DarkRelay.inset_style()
+	sb.set_content_margin_all(DarkRelay.SP_3)
+	card.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	card.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", DarkRelay.SP_2)
+	v.add_child(head)
+	var nm := _label(opt.display_name, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+	nm.add_theme_font_override("font", DarkRelay.ui_font(700))
+	head.add_child(nm)
+	var meta := PackedStringArray()
+	if with_level:
+		meta.append("Level %d" % level)
+	else:
+		var keys: Array = opt.ability_keys()
+		if not keys.is_empty():
+			meta.append("Changes " + ", ".join(keys.map(func(k): return "Passive" if k == "P" else String(k))))
+	if not meta.is_empty():
+		head.add_child(_label("·  " + "  ·  ".join(meta), DarkRelay.FS_SMALL, tint if not with_level else COL_KEY_OFF))
+	var body := _wrapped(DarkRelay.FS_SMALL, COL_DIM)
+	body.text = opt.text() if opt.has_method("text") else opt.description
+	v.add_child(body)
+	return card
+
+
+## One row per talent level: the level, then each option's card.
 func _fill_talents(tint: Color) -> void:
-	for c in _talents.get_children():
-		_talents.remove_child(c)
-		c.queue_free()
-	for t in talent_tiers():
-		_talents.add_child(_label("Level %d: pick one" % t.level, 14, tint))
-		for opt in t.options:
-			var line := _wrapped(13, COL_DIM)
-			line.text = "%s.  %s" % [opt.display_name, opt.description] if opt.description != "" else opt.display_name
-			_talents.add_child(line)
+	_free_children(_talents)
+	var tiers := talent_tiers()
+	var most := 1
+	for t in tiers:
+		most = maxi(most, t.options.size())
+	_talents.columns = 1 + most
+	for t in tiers:
+		var lv := DarkRelay.title_label("Level %d" % t.level, DarkRelay.FS_SUB, tint)
+		lv.custom_minimum_size.x = 90
+		lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_talents.add_child(lv)
+		for i in most:
+			if i < t.options.size():
+				_talents.add_child(_talent_card(t.level, t.options[i], tint, false))
+			else:
+				_talents.add_child(Control.new())
 
 
-## One line per ability: key, name and the short effect (no rank lists).
-## The one on show is highlighted; clicking a line shows it.
-func _fill_overview(entries: Array, tint: Color) -> void:
-	for c in _overview.get_children():
-		_overview.remove_child(c)
-		c.queue_free()
-	for i in entries.size():
-		var e = entries[i]
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		line.mouse_filter = Control.MOUSE_FILTER_STOP
-		line.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		line.gui_input.connect(func(ev: InputEvent) -> void:
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				_show_slot(i))
-		var key := _label(_key_of(e), 14, tint if i == _slot else COL_KEY_OFF)
-		key.custom_minimum_size.x = 64
-		key.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		line.add_child(key)
-		var icon := AbilityIcons.champion(champion(), e)
-		if icon != null:
-			line.add_child(AbilityIcons.rect(icon, 32))
-		var what := _wrapped(13, DarkRelay.SIGNAL if i == _slot else COL_DIM)
-		var short: String = AbilityText.effect(e, 0, true) if e is AbilityData else e.description
-		what.text = "%s.  %s" % [e.display_name, short]
-		line.add_child(what)
-		_overview.add_child(line)
+## Each bond: the partner's portrait, the bond's name and partner, and what it does.
+func _fill_bonds(d: ChampionData) -> void:
+	_free_children(_bonds)
+	var rows := []
+	for bond in _all_bonds:
+		if SynergyData._same(d, bond.champion_a) or SynergyData._same(d, bond.champion_b):
+			rows.append(bond)
+	rows.sort_custom(func(x, y) -> bool: return x.display_name < y.display_name)
+	if rows.is_empty():
+		_bonds.add_child(_label("No bonds yet.", DarkRelay.FS_BODY, COL_DIM))
+		return
+	for bond in rows:
+		var partner: ChampionData = bond.champion_b if SynergyData._same(d, bond.champion_a) else bond.champion_a
+		var row := HBoxContainer.new()
+		row.set_meta("bond", "%s (with %s)" % [bond.display_name, partner.display_name])
+		row.add_theme_constant_override("separation", DarkRelay.SP_3)
+		var pic := AbilityIcons.rect(AbilityIcons.portrait(partner), 56)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(pic)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 2)
+		row.add_child(v)
+		var nm := _label("%s  ·  With %s" % [bond.display_name, partner.display_name], DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+		nm.add_theme_font_override("font", DarkRelay.ui_font(700))
+		v.add_child(nm)
+		var what := _wrapped(DarkRelay.FS_SMALL, COL_DIM)
+		what.text = bond.description
+		v.add_child(what)
+		_bonds.add_child(row)
+
+
+## "Name (with Partner)" for every bond listed, for tests.
+func bonds_text() -> String:
+	var out := PackedStringArray()
+	for r in _bonds.get_children():
+		if r.has_meta("bond"):
+			out.append(r.get_meta("bond"))
+	return "\n".join(out)
+
+
+## Rank lists in ability text ("50 / 70 / 90 / 110 (+50% KIN) kinetic
+## damage") turned into table rows: [label, values], plus the cost line's
+## Mana and Cooldown. Rows with one value on a multi-rank table repeat it.
+static func rank_rows(body: String, cost: String) -> Array:
+	var rows := []
+	var re := RegEx.new()
+	re.compile("(\\d+(?:\\.\\d+)?%?(?: / \\d+(?:\\.\\d+)?%?)+)( (?:s|m)\\b)?(?: \\(([^)]*)\\))?((?: [a-z]+){0,4})")
+	var used := {}
+	for m in re.search_all(body):
+		var values := m.get_string(1).split(" / ")
+		var unit := m.get_string(2).strip_edges()
+		var label := _rank_label(body, m.get_start(), m.get_string(4), unit)
+		var ratio := m.get_string(3)
+		if ratio.begins_with("+"):
+			label += " (" + ratio + ")"
+		var n := 2
+		var base := label
+		while used.has(label):
+			label = "%s %d" % [base, n]
+			n += 1
+		used[label] = true
+		if unit != "":
+			for i in values.size():
+				values[i] += " " + unit
+		rows.append([label, Array(values)])
+	for part in cost.split("    ", false):
+		var words := part.strip_edges().split(" ", false, 1)
+		if words.size() < 2:
+			continue
+		var vals: String = words[1]
+		var unit := ""
+		if vals.ends_with(" s"):
+			vals = vals.trim_suffix(" s")
+			unit = " s"
+		var list := Array(vals.split(" / "))
+		for i in list.size():
+			list[i] = String(list[i]) + unit
+		rows.append([words[0], list])
+	var most := 1
+	for r in rows:
+		most = maxi(most, r[1].size())
+	if most < 2:
+		return []
+	for r in rows:
+		if r[1].size() == 1:
+			var one = r[1][0]
+			r[1] = []
+			for i in most:
+				r[1].append(one)
+	return rows
+
+
+const _STOP := ["and", "to", "for", "the", "of", "a", "an", "in", "on", "at", "by", "or", "if", "while", "as", "per", "that", "each", "with", "every", "from", "into", "after", "then", "its", "your", "you", "them", "it", "is", "are", "be", "this"]
+
+
+## A row label from the words after a rank list ("bonus kinetic damage"),
+## else the unit ("Duration" for s, "Distance" for m), else the word before it.
+static func _rank_label(body: String, at: int, after: String, unit: String) -> String:
+	var words := PackedStringArray()
+	for w in after.strip_edges().split(" ", false):
+		if w in _STOP:
+			break
+		words.append(w)
+	if not words.is_empty():
+		return _title_case(" ".join(words))
+	if unit == "s":
+		return "Duration"
+	if unit == "m":
+		return "Distance"
+	var before := body.substr(0, at).strip_edges().split(" ", false)
+	for i in range(before.size() - 1, -1, -1):
+		var w := before[i].to_lower().trim_suffix(",")
+		if w not in _STOP and w.is_valid_identifier():
+			return _title_case(w)
+	return "Value"
+
+
+## The rank table: a header row (Rank 1 ...), then each row's label and values.
+func _fill_ranks(rows: Array, tint: Color) -> void:
+	_free_children(_ranks)
+	_ranks.visible = not rows.is_empty()
+	if rows.is_empty():
+		return
+	var n: int = rows[0][1].size()
+	_ranks.columns = 1 + n
+	_ranks.add_child(Control.new())
+	for i in n:
+		var h := DarkRelay.caps_label("Rank %d" % (i + 1))
+		h.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_ranks.add_child(h)
+	for r in rows:
+		var l := _label(r[0], DarkRelay.FS_SMALL, COL_DIM)
+		l.custom_minimum_size.x = 150
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_ranks.add_child(l)
+		for v in r[1]:
+			var cell := PanelContainer.new()
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var sb := DarkRelay.inset_style(DarkRelay.R_CHIP)
+			sb.content_margin_top = 4
+			sb.content_margin_bottom = 4
+			cell.add_theme_stylebox_override("panel", sb)
+			var t := _label(String(v), DarkRelay.FS_BODY, DarkRelay.SIGNAL)
+			t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cell.add_child(t)
+			_ranks.add_child(cell)
+
+
+## Ability text as BBCode with rank lists and their ratios colored by what
+## they scale with (KIN orange, NRG violet) and true damage in white.
+static func colored_numbers(text: String) -> String:
+	var safe := text.replace("[", "[lb]")
+	var re := RegEx.new()
+	re.compile("\\d+(?:\\.\\d+)?%?(?: / \\d+(?:\\.\\d+)?%?)*(?: \\(\\+[^)]*\\))")
+	var out := ""
+	var last := 0
+	for m in re.search_all(safe):
+		var s := m.get_string()
+		var col := DarkRelay.SIGNAL
+		if "KIN" in s:
+			col = DarkRelay.KINETIC_TEXT
+		elif "NRG" in s:
+			col = DarkRelay.ENERGY_TEXT
+		var tail := safe.substr(m.get_end(), 14)
+		if tail.begins_with(" true damage"):
+			col = DarkRelay.TRUE_TEXT
+		out += safe.substr(last, m.get_start() - last) + "[b][color=#%s]%s[/color][/b]" % [col.to_html(false), s]
+		last = m.get_end()
+	return out + safe.substr(last)
 
 
 func _talent_key(a: AbilityData) -> String:
