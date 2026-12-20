@@ -158,9 +158,9 @@ func _run() -> void:
 	me.inventory.add(ward_item)
 
 	# 4. A ward aimed inside a jungle block lands outside it.
-	var blk_pt := Vector3(-34.0, 0, 12.5)
+	var blk_pt := Vector3(-45.0, 0, -2.0)
 	var inside: bool = Game.walls != null and Game.walls.block_at(Vector2(blk_pt.x, blk_pt.z)) >= 0
-	_put(me, Vector3(-38.5, 0, 12.5))
+	_put(me, Vector3(-49.5, 0, -2.0))
 	me.inventory.ward_charges = 2
 	me.order_place_ward(blk_pt)
 	await _frames(1)
@@ -248,12 +248,13 @@ func _run() -> void:
 			return img.get_pixel(clampi(int((p.x + half.x) / (half.x * 2.0) * w), 0, w - 1), clampi(int((p.z + half.y) / (half.y * 2.0) * h), 0, h - 1))
 		_check(px.call(me.global_position).a < 0.1, "ground around my Voyager is clear on the minimap")
 		_check(px.call(Vector3(30, 0, -10)).a > 0.4, "unseen ground across the map is shaded")
-		var behind := Vector3(-28.5, 0, 12.5)
-		_put(me, Vector3(-38.5, 0, 12.5))
+		# A wall block sits between here and `behind` on the line along x.
+		var behind := Vector3(-27.0, 0, 12.5)
+		_put(me, Vector3(-37.0, 0, 12.5))
 		await _frames(2)
 		fog.update(1.0, half)
 		img = fog.texture.get_image()
-		_check(px.call(Vector3(-38.5, 0, 14)).a < 0.1 and px.call(behind).a > 0.4, "a block shadows the minimap fog too")
+		_check(px.call(me.global_position).a < 0.1 and px.call(behind).a > 0.4, "a block shadows the minimap fog too")
 
 	# 10. The Spire's brush.
 	await _load_match(MatchSetup.Mode.CLASSIC, 1)

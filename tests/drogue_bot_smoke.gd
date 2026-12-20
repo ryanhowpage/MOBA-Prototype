@@ -95,7 +95,7 @@ func _run() -> void:
 
 	kite.hp = kite.max_hp * 0.25
 	_check(bot._drop_worth(drop, dist, 1.0), "drops on a low, lone enemy Voyager 12 m away")
-	_put(ballast, spot + Vector3(2.0, 0, 1.0))
+	_put(ballast, spot + Vector3(-1.5, 0, 1.5))  # inside Drogue's sight, so the bot counts it
 	_put(coil, spot + Vector3(-2.0, 0, -1.0))
 	await _frames(1)
 	_check(not bot._drop_worth(drop, dist, 1.0), "not into two enemies guarding the target with no ally near it")
@@ -129,7 +129,7 @@ func _run() -> void:
 	_check(not bot._ripcord_dive_ok(spot, 0.45), "not at 45% health")
 	_put(vesper, far + Vector3(1, 0, 1))
 	_put(units["monolith"], far + Vector3(2, 0, 2))
-	_put(ballast, spot + Vector3(2.0, 0, 1.0))
+	_put(ballast, spot + Vector3(-1.5, 0, 1.5))  # inside Drogue's sight, so the bot counts it
 	_put(coil, spot + Vector3(-2.0, 0, -1.0))
 	await _frames(1)
 	_check(not bot._ripcord_dive_ok(spot, 1.0), "not into two guards with no ally near")

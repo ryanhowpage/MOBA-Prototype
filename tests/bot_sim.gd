@@ -55,6 +55,7 @@ var _winner := -1
 var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0], "monster": [0, 0, 0], "other": [0, 0, 0]}
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
+var _cs_near := {}
 var _koi_log: Array = []
 var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
@@ -308,6 +309,11 @@ func _log_minute() -> void:
 
 
 func _on_unit_died(u, killer) -> void:
+	if u is Minion:
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
+				if Game.flat_dist(c.global_position, u.global_position) <= Game.XP_SHARE_RADIUS:
+					_cs_near[c] = _cs_near.get(c, 0) + 1
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
@@ -881,7 +887,7 @@ func _inventories() -> Array:
 			for _n in int(held[id]):
 				ids.append(id)
 		var row := {"voyager": u.data.resource_path.get_file().get_basename(), "items": ids,
-			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs}
+			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs, "cs_near": _cs_near.get(u, 0)}
 		var st = u.stats
 		if st != null:
 			row["gold"] = int(st.gold_earned)
