@@ -1,0 +1,272 @@
+extends Node
+## Headless test for the main menu's Draft Tool (ui/draft_tool.gd):
+##   godot --headless --path . res://tests/draft_tool_smoke.tscn
+## Opens it from Collection, checks the planner follows the tournament draft
+## order and fills steps in turn, saves and reloads a plan, builds and edits
+## tier lists (move, reorder, unrank, share code round trip, read-only Sim
+## Strength), has the Draft AI follow a tier list, plays a full mock draft
+## with the AI, plays a Bo3 with team fearless locks, checks both window
+## sizes fit and closes with Esc. Uses its own save file.
+## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080)]
+const SAVE := "user://draft_tool_smoke.json"
+
+var _failures := 0
+
+
+func _ready() -> void:
+	_begin.call_deferred()
+
+
+func _begin() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	tree.create_timer(90.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	tree.change_scene_to_file("res://menu.tscn")
+	_run()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func _finish() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	print("\nALL PASSED: 0 failure(s)" if _failures == 0 else "\n%d FAILURE(S)" % _failures)
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+func _set_window(size: Vector2i) -> void:
+	get_tree().root.size = size
+	get_tree().root.content_scale_size = Vector2i.ZERO
+	for i in 4:
+		await get_tree().process_frame
+
+
+func _run() -> void:
+	await _wait(0.5)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	var menu = get_tree().current_scene
+	_check(menu is MainMenu, "the game opens on the main menu")
+	if not menu is MainMenu:
+		_finish()
+		return
+	_check(menu.get_node_or_null("%DraftToolButton") != null or _find(menu, "DraftToolButton") != null, "Collection has a Draft Tool button")
+	_steps_check()
+	_ai_check()
+
+	var store := DraftToolStore.new(SAVE)
+	var tool := DraftTool.new(store)
+	menu._cover_with(tool)
+	await _wait(0.3)
+	_check(tool.is_visible_in_tree() and not menu._art.visible, "Draft Tool opens over the menu")
+	_check(tool.planner.steps.size() == 20, "the 5v5 planner has 20 steps (%d)" % tool.planner.steps.size())
+
+	# --- planner
+	var ids: Array = store.champions.map(func(c): return DraftToolStore.id_of(c))
+	tool.plan_place(ids[0])
+	tool.plan_place(ids[1])
+	_check(tool.planner.fill[0] == ids[0] and tool.planner.fill[1] == ids[1] and tool.planner.cursor == 2, "clicking Voyagers fills steps in order")
+	tool.planner.step_clicked.emit(0)
+	tool.plan_place(ids[2])
+	_check(tool.planner.fill[0] == ids[2] and tool.planner.cursor == 2, "clicking a step goes back and changes it")
+	tool.plan_place(ids[1])
+	_check(tool.planner.fill.count(ids[1]) == 1 and tool.planner.fill[2] == ids[1], "a Voyager used elsewhere moves instead of doubling")
+	tool.plan_undo()
+	_check(tool.planner.fill[1] == ids[1] and tool.planner.fill[2] == "", "Undo puts it back")
+	for i in range(2, 8):
+		tool.plan_place(ids[i + 2])
+	_check(tool.planner.picks_of(0).size() == 1 and tool.planner.picks_of(1).size() == 1, "picks land in the right team columns")
+	tool._plan_name.text = "Smoke Plan"
+	tool._plan_notes.text = "Ban the engage first"
+	tool.save_plan()
+	var saved := tool.planner.fill.duplicate()
+	tool.plan_reset()
+	_check(tool.planner.fill.count("") == 20, "Reset clears the plan")
+	var reloaded := DraftToolStore.new(SAVE)
+	_check(reloaded.plan_names() == ["Smoke Plan"], "the plan is saved on this PC")
+	tool.load_plan("Smoke Plan")
+	_check(tool.planner.fill == saved and tool._plan_notes.text == "Ban the engage first", "loading the plan brings back its steps and notes")
+
+	# --- planner series
+	tool.set_plan_series(3)
+	_check(tool._plan_games.size() == 3 and tool.planner.fill == saved, "Bo3 keeps game 1 and adds games 2 and 3")
+	tool.set_plan_game(1)
+	var blue_pick: String = saved[6]
+	tool.planner.cursor = 6
+	tool.plan_place(blue_pick)
+	_check(tool.planner.fill[6] == "" and tool.planner.locks[0].has(blue_pick), "fearless stops Blue picking its game 1 Voyager in game 2")
+	tool.planner.cursor = 7
+	tool.plan_place(blue_pick)
+	_check(tool.planner.fill[7] == blue_pick, "Red can still pick it (team fearless)")
+	tool._plan_fearless_box.button_pressed = false
+	tool.planner.cursor = 6
+	tool.planner.fill[7] = ""
+	tool.plan_place(blue_pick)
+	_check(tool.planner.fill[6] == blue_pick, "with Fearless off it is free again")
+	tool.set_plan_series(5)
+	_check(tool._plan_games.size() == 5, "Bo5 has five games")
+	tool.set_plan_series(1)
+
+	# --- tier lists
+	tool.show_tab(1)
+	await get_tree().process_frame
+	_check(tool.open_list_name() == DraftToolStore.SIM_LIST and store.is_read_only(DraftToolStore.SIM_LIST), "Tier Lists opens on the read-only Sim Strength list")
+	_check(not store.place(DraftToolStore.SIM_LIST, ids[0], 0), "Sim Strength can't be edited")
+	tool.tier_new()
+	var mine := tool.open_list_name()
+	var l := store.get_list(mine)
+	_check(mine != DraftToolStore.SIM_LIST and l.rows.size() == 5, "New List starts with S to D rows")
+	var mover: String = l.rows[4].ids[0] if not l.rows[4].ids.is_empty() else ids[0]
+	tool.tier_place(mover, 0, 0)
+	_check(DraftToolStore.tier_of(l, mover) == Vector2i(0, 0), "dropping a Voyager first in S puts it at the top")
+	var second: String = l.rows[0].ids[1]
+	tool.tier_place(mover, 0, 2)
+	_check(DraftToolStore.tier_of(l, mover) == Vector2i(0, 1) and l.rows[0].ids[0] == second, "dragging inside a row reorders it")
+	tool.tier_place(mover, -1)
+	_check(DraftToolStore.tier_of(l, mover).x == -1 and store.unranked(l).has(mover), "dropping on Unranked takes it out of the rows")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(tool._unranked.get_child_count() == store.unranked(l).size(), "the Unranked panel lists it")
+	var code := store.share_code(mine)
+	var imported := store.import_code(code)
+	_check(imported != "" and store.get_list(imported).rows == l.rows, "a share code makes an identical copy")
+	_check(store.import_code("not a code") == "", "a bad code is refused")
+	tool.tier_place(mover, 0, 0)
+	tool.tier_use_for_ai()
+	_check(store.ai_list == mine and DraftToolStore.new(SAVE).ai_list == mine, "Use For Draft AI is saved")
+
+	# --- mock draft against the AI
+	tool.show_tab(2)
+	tool.set_mock_format("t5")
+	tool._mock_timers.button_pressed = false
+	var guard := 0
+	while tool.mock_step < tool.mock.steps.size() and guard < 200:
+		guard += 1
+		var s: Dictionary = tool.mock.steps[tool.mock_step]
+		if s.team == tool.player_team:
+			var free := tool.mock.free_ids(s.team, not s.ban)
+			tool.mock_hover(free[free.size() - 1])
+			tool.lock_in()
+		else:
+			tool.ai_lock()
+	_check(tool.mock_step == 20 and tool.mock.fill.count("") == 0, "a full 5v5 mock draft finishes")
+	var red_bans := tool.mock.bans_of(1)
+	_check(red_bans.has(mover) or tool.mock.picks_of(1).has(mover), "the Draft AI goes for the top of its tier list first (%s)" % mover)
+	var seen := {}
+	var dupes := 0
+	for id in tool.mock.fill:
+		if seen.has(id):
+			dupes += 1
+		seen[id] = true
+	_check(dupes == 0, "no Voyager is in the draft twice")
+
+	# Bo3 fearless mock
+	tool.set_mock_series(3)
+	_check(not tool._next_game.visible, "Next Game waits for a finished draft")
+	for game in 3:
+		guard = 0
+		while tool.mock_step < tool.mock.steps.size() and guard < 200:
+			guard += 1
+			tool.ai_lock()
+		if game < 2:
+			_check(tool._next_game.visible, "Next Game shows after game %d" % (game + 1))
+			tool.next_mock_game()
+	var g1: Array = tool._mock_games[0]
+	var ok := true
+	for t in 2:
+		var before := {}
+		for g in 2:
+			var f: Array = tool._mock_games[g] if g < tool._mock_games.size() else tool.mock.fill
+			for i in f.size():
+				if tool.mock.steps[i].team == t and not tool.mock.steps[i].ban:
+					if before.has(f[i]):
+						ok = false
+					before[f[i]] = true
+		for i in tool.mock.fill.size():
+			var s2: Dictionary = tool.mock.steps[i]
+			if s2.team == t and not s2.ban and before.has(tool.mock.fill[i]):
+				ok = false
+	_check(ok and g1.size() == 20 and tool._mock_game == 2, "in a Bo3 no team picks a Voyager twice (team fearless)")
+	_check(tool.mock_step == 20 and not tool._next_game.visible, "the series ends after game 3")
+	tool.set_mock_series(1)
+
+	# --- 3v3v3 formats
+	tool.set_mock_format("delta")
+	guard = 0
+	while tool.mock_step < tool.mock.steps.size() and guard < 200:
+		guard += 1
+		tool.ai_lock()
+	_check(tool.mock.steps.size() == DraftToolStore.steps_for("delta", store.champions).size() and tool.mock.picks_of(2).size() == 3, "a 3v3v3 mock draft fills all three teams")
+
+	# --- fits at both sizes
+	for sz in SIZES:
+		await _set_window(sz)
+		for t in 3:
+			tool.show_tab(t)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var page: Control = tool._pages[t]
+			var r := page.get_global_rect()
+			_check(Rect2(Vector2.ZERO, Vector2(sz)).grow(0.5).encloses(r), "tab %d fits %dx%d (%s)" % [t, sz.x, sz.y, r])
+
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_ESCAPE
+	ev.physical_keycode = KEY_ESCAPE
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	var up := ev.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _wait(0.2)
+	_check(not is_instance_valid(tool) or not tool.is_inside_tree(), "Esc closes the Draft Tool")
+	await get_tree().process_frame
+	_check(menu._art.visible, "the menu background comes back")
+	_finish()
+
+
+func _find(n: Node, nm: String) -> Node:
+	if n.name == nm:
+		return n
+	for c in n.get_children():
+		var f := _find(c, nm)
+		if f != null:
+			return f
+	return null
+
+
+func _steps_check() -> void:
+	var champs := ChampionSelect.find_champions()
+	var steps := DraftToolStore.steps_for("t5", champs)
+	var kinds := ""
+	for s in steps:
+		kinds += ("b" if s.ban else "p") + str(s.team)
+	_check(kinds == "b0b1b0b1b0b1p0p1p1p0p0p1b1b0b1b0p1p0p0p1", "5v5 follows the tournament order (%s)" % kinds)
+	var d := DraftToolStore.steps_for("delta", champs)
+	_check(d.filter(func(s): return not s.ban).size() == 9, "3v3v3 has 9 picks")
+
+
+func _ai_check() -> void:
+	var store := DraftToolStore.new("user://draft_tool_smoke_ai.json")
+	var ids: Array = store.champions.map(func(c): return DraftToolStore.id_of(c))
+	var list := {"name": "T", "rows": [{"label": "S", "color": "FF5A52", "ids": [ids[5], ids[3]]}, {"label": "A", "color": "FF8F3F", "ids": [ids[7]]}]}
+	var ai := DraftAI.new(7)
+	ai.style = "follow"
+	ai.jitter = 0.0
+	_check(ai.choose(ids, [], [], list, store.by_id, store.learned()) == ids[5], "Follow Tier List takes the first Voyager of the top row")
+	_check(ai.choose(ids.filter(func(i): return i != ids[5]), [], [], list, store.by_id, store.learned()) == ids[3], "then the next one in that row")
+	ai.style = "balanced"
+	var r := ai.rank(ids, [ids[0]], [ids[1]], list, store.by_id, store.learned())
+	_check(r.size() == ids.size() and r.all(func(x): return str(x.reason) != ""), "every AI choice has a reason")
+	_check(DraftAI.tier_score(list, ids[5]) > DraftAI.tier_score(list, ids[3]) and DraftAI.tier_score(list, ids[3]) > DraftAI.tier_score(list, ids[7]) and DraftAI.tier_score(list, ids[9]) == 0.0, "tier scores fall row by row and left to right")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://draft_tool_smoke_ai.json"))
