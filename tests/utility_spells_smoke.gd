@@ -76,8 +76,10 @@ func _start_match(spells: Array, keep_bots := false) -> void:
 
 func _put(c, p: Vector3) -> void:
 	c.global_position = Vector3(p.x, c.global_position.y, p.z)
-	c._last_pos = c.global_position
-	c.stop()
+	if "_last_pos" in c:
+		c._last_pos = c.global_position
+	if c.has_method("stop"):
+		c.stop()
 	if c.has_method("cancel_recall"):
 		c.cancel_recall()
 
@@ -416,6 +418,35 @@ func _run() -> void:
 	await _frames(2)
 	var ward = SpellRunner.transit_destination(me, base + Vector3(3, 0, 3))
 	_check(ward != null and ward.is_ward, "an allied ward is a destination")
+	# So are allied lane minions; you land beside wherever it walked to.
+	var mpt := base + Vector3(-6, 0, -6)
+	var minion = null
+	for u in Game.units:
+		if u is Minion and not (u is AlliedHauler) and u.alive and u.team == blue:
+			minion = u
+			break
+	if minion == null:
+		print("SKIP  no allied minion on the map yet")
+	else:
+		_put(minion, mpt)
+		_check(SpellRunner.transit_destination(me, mpt) == minion, "an allied minion is a destination")
+		_fresh(me)
+		_put(me, me.spawn_point)
+		var marked: Vector3 = SpellRunner.arrival_spot(me, minion)
+		_check(me.use_spell(0, mpt), "Relay Transit starts toward the minion")
+		await _seconds(4.3)
+		if is_instance_valid(minion) and minion.alive:
+			var d_m := Game.flat_dist(me.global_position, marked)
+			_check(d_m < 0.5, "lands at the marker, where the minion stood when it began (%.1f m)" % d_m)
+	var enemy_minion = null
+	for u in Game.units:
+		if u is Minion and u.alive and u.team != blue:
+			enemy_minion = u
+			break
+	if enemy_minion != null:
+		_put(enemy_minion, base + Vector3(20, 0, 20))
+		var got = SpellRunner.transit_destination(me, enemy_minion.global_position)
+		_check(got == null or got.team == blue, "an enemy minion is never a destination")
 
 	print("\n== Revive")
 	_fresh(me)

@@ -402,10 +402,6 @@ func _run() -> void:
 	await _test_recall(me)
 	if int(_net.lobby.get("team_size", 1)) >= 5:
 		await _test_base_teleport(me)
-	if AbilityFx.enabled() and int(_net.lobby.get("team_size", 1)) >= 5:
-		# 5v5: bots take the opening base teleport to far lanes; their markers
-		# and channels come from the server's events.
-		_check(_teleport_markers > 0, "bots' base teleports are drawn from the server's events (%d markers)" % _teleport_markers)
 
 	await _test_predicted_windup(me)
 	await _test_move_after_dash(me)
@@ -494,7 +490,11 @@ func _test_recall(me) -> void:
 ## effects).
 func _test_base_teleport(me) -> void:
 	await _wait(0.5)
-	_check(me.teleport_dests.size() >= 3, "the server sends our base teleport destinations (%d)" % me.teleport_dests.size())
+	if me.teleport_dests.is_empty():
+		# Only planted Signal Cell beacons are destinations now, and there are
+		# none this early: the server says so.
+		_check(me.teleport_why != "", "no beacon yet: the server says why T can't teleport (%s)" % me.teleport_why)
+		return
 	if me.teleport_why != "":
 		print("SKIP  base teleport closed right now (%s)" % me.teleport_why)
 		return

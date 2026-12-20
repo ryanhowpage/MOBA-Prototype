@@ -186,3 +186,9 @@ extends Resource
 @export var teleport_opening_window := 90.0
 ## How long the arrival marker (visible to the enemy) shows before you land.
 @export var teleport_marker_seconds := 3.0
+## Whether the base teleport can land at your furthest tower on each lane.
+## Off since 12/20: free trips to lane took away the choice between pushing a
+## wave and rotating, so only Signal Cell beacons are destinations.
+@export var teleport_to_towers := false
+## Whether the base teleport can land at ruins your team has recaptured.
+@export var teleport_to_ruins := false

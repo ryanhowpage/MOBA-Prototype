@@ -445,12 +445,13 @@ func teleport_available() -> bool:
 	return Game.match_time < rules.teleport_opening_window or second_pack_passed()
 
 
-## Where `team` can teleport to: the furthest standing allied tower on each
-## lane, and every ruin the team holds. Each is {"pos", "label"}.
+## Where `team` can teleport to: every Signal Cell beacon it has planted,
+## plus (when the rules allow) the furthest standing allied tower on each lane
+## and every ruin the team holds. Each is {"pos", "target", "label"}.
 func teleport_destinations(team: int) -> Array:
 	var out := []
 	var fountain: Vector3 = Game.map_info[team]["fountain"]
-	for l in Game.lanes:
+	for l in (Game.lanes if rules.teleport_to_towers else []):
 		var best = null
 		var best_s := -INF
 		for u in l.structures[team]:
@@ -461,7 +462,7 @@ func teleport_destinations(team: int) -> Array:
 					best = u
 		if best != null:
 			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
-	for r in held_ruins(team):
+	for r in (held_ruins(team) if rules.teleport_to_ruins else []):
 		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
 		out.append({"pos": _arrival_point(b.global_position, fountain), "target": b, "label": "Beacon"})
@@ -497,7 +498,7 @@ func why_cannot_teleport(champ) -> String:
 	if champ.carried_cell != null:
 		return "Can't teleport while carrying a relay cell"
 	if teleport_destinations(champ.team).is_empty():
-		return "No teleport destination"
+		return "No beacon to teleport to: plant a Signal Cell" if not (rules.teleport_to_towers or rules.teleport_to_ruins) else "No teleport destination"
 	return ""
 
 

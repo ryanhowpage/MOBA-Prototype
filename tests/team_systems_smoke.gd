@@ -291,8 +291,18 @@ func _run() -> void:
 	_check(not ts.teleport_available(), "closed after the opening until the second drone pack")
 	ts.drone_packs_spawned = 2
 	_check(ts.teleport_available(), "open for good once the second pack has spawned")
+	_check(ts.teleport_destinations(Game.TEAM_BLUE).is_empty(), "by default towers aren't destinations: no beacon, no teleport")
+	var at_home: Vector3 = me.global_position
+	_teleport(me, me.spawn_point)
+	await _frames()
+	_check(ts.why_cannot_teleport(me).contains("beacon"), "the fountain says to plant a beacon (%s)" % ts.why_cannot_teleport(me))
+	_teleport(me, at_home)
+	await _frames()
+	# The channel itself is the same for every destination: test it on towers.
+	rules.teleport_to_towers = true
+	rules.teleport_to_ruins = true
 	var dests: Array = ts.teleport_destinations(Game.TEAM_BLUE)
-	_check(dests.size() >= 3, "a destination per lane (%d destinations)" % dests.size())
+	_check(dests.size() >= 3, "with towers on: a destination per lane (%d destinations)" % dests.size())
 	_teleport(me, me.spawn_point + Vector3(8, 0, -8))
 	await _frames()
 	_check(ts.start_teleport(me, dests[1]["pos"]) != "", "can't teleport from outside the fountain")
@@ -327,6 +337,9 @@ func _run() -> void:
 		blue_ruin = r0
 	var has_ruin: bool = ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Ruin" and Game.flat_dist(d["pos"], blue_ruin.global_position) < 4.0)
 	_check(has_ruin, "a ruin your team holds is a teleport destination")
+	rules.teleport_to_ruins = false
+	_check(not ts.teleport_destinations(Game.TEAM_BLUE).any(func(d): return d["label"] == "Ruin"), "with ruins off, held ruins aren't destinations")
+	rules.teleport_to_towers = false
 
 	print("\n== Relay cells")
 	var camps: Array = Game.map_info["camps"]
