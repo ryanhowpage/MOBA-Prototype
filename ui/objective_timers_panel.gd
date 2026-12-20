@@ -12,7 +12,11 @@ const MAX_ROWS := 6
 var champ = null
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -46,7 +50,7 @@ func _draw() -> void:
 		return
 	var font := get_theme_default_font()
 	var h := 22.0 + list.size() * ROW_H + 4.0
-	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(0, 0, WIDTH, h))
+	draw_style_box(_panel, Rect2(0, 0, WIDTH, h))
 	_text(font, Vector2(10, 16), "Objective respawns", 12, Color(DarkRelay.SIGNAL, 0.8), HORIZONTAL_ALIGNMENT_LEFT)
 	for i in list.size():
 		var e: Dictionary = list[i]

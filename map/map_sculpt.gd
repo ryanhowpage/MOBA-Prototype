@@ -206,12 +206,12 @@ static func sweep(st: SurfaceTool, sts: Array, profile: Array, closed: bool) -> 
 		if closed and i == count - 1:
 			sb_s = sa[3] + (sa[0] as Vector2).distance_to(sb[0])
 		for m in np - 1:
-			var quad := []
-			for corner in [[sa, sa[3], m, 0], [sb, sb_s, m, 0], [sb, sb_s, m + 1, 1], [sa, sa[3], m + 1, 1]]:
-				var stn: Array = corner[0]
-				var pi: int = corner[2]
-				quad.append(_vertex(stn, corner[1], profile[pi], normals[m][corner[3]]))
-			_quad(st, quad)
+			_quad(st, [
+				_vertex(sa, sa[3], profile[m], normals[m][0]),
+				_vertex(sb, sb_s, profile[m], normals[m][0]),
+				_vertex(sb, sb_s, profile[m + 1], normals[m][1]),
+				_vertex(sa, sa[3], profile[m + 1], normals[m][1]),
+			])
 
 
 ## End cap for an open wall run: the right half of `profile` turned half a

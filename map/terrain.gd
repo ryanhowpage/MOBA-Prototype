@@ -412,9 +412,15 @@ void fragment() {
 """
 
 
+static var _shaders := {}
+
+
 static func _shader(code: String) -> Shader:
+	if _shaders.has(code):
+		return _shaders[code]
 	var s := Shader.new()
 	s.code = MapLook.shader_code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL))
+	_shaders[code] = s
 	return s
 
 
@@ -423,6 +429,32 @@ static func _shader(code: String) -> Shader:
 ## Game.walls with the walls.
 static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4Array()) -> void:
 	FogOverlay.tinted.clear()
+	var rocks := _mirrored_rocks(layout)
+	Game.obstacles = rocks
+	var walls := _mirrored_walls(layout)
+	var blocks := mirrored_blocks(layout)
+	var has_walls := not walls.is_empty() or not blocks.is_empty() or not base_walls.is_empty()
+	if has_walls:
+		# One LaneWalls for every wall on the map (the last assignment wins):
+		# the jungle walls, then the base walls (map/base_walls.gd).
+		var all := walls.duplicate()
+		all.append_array(base_walls)
+		Game.walls = LaneWalls.new(all, layout.wall_thickness, rocks, Game.map_half.x, blocks)
+
+	var clouds: Array[PackedVector2Array] = []
+	for poly in layout.clouds:
+		clouds.append_array(_mirrored_polygons(poly))
+	for poly in layout.river_clouds:
+		clouds.append(poly)
+		var red := PackedVector2Array()
+		for v in poly:
+			red.append(-v)
+		clouds.append(red)
+	Game.clouds = clouds
+
+	if not Game.presentation:
+		return
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = layout.terrain_seed
 	var root := Node3D.new()
@@ -437,39 +469,13 @@ static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4
 	var meshes: Array = []
 	for i in 5:
 		meshes.append(_asteroid_mesh(rng, 0.35))
-	var obstacles := PackedVector3Array()
-	var rocks := _mirrored_rocks(layout)
 	for i in rocks.size():
 		var r: Vector3 = rocks[i]
-		obstacles.append(r)
 		_rock(root, rng, meshes, rock_mat, crystal_mat, Vector3(r.x, 0, r.y), r.z, i)
-	Game.obstacles = obstacles
 
-	var walls := _mirrored_walls(layout)
-	var blocks := mirrored_blocks(layout)
-	if not walls.is_empty() or not blocks.is_empty() or not base_walls.is_empty():
-		# One LaneWalls for every wall on the map (the last assignment wins):
-		# the jungle walls, then the base walls (map/base_walls.gd).
-		var all := walls.duplicate()
-		all.append_array(base_walls)
-		Game.walls = LaneWalls.new(all, layout.wall_thickness, obstacles, Game.map_half.x, blocks)
+	if has_walls:
 		_walls(root, layout, walls)
 		_blocks(root, layout, blocks)
-
-	var clouds: Array[PackedVector2Array] = []
-	for poly in layout.clouds:
-		for k in 4:
-			var q := PackedVector2Array()
-			for v in poly:
-				q.append(_quadrants(v)[k])
-			clouds.append(q)
-	for poly in layout.river_clouds:
-		clouds.append(poly)
-		var red := PackedVector2Array()
-		for v in poly:
-			red.append(-v)
-		clouds.append(red)
-	Game.clouds = clouds
 
 	_scrap(root, rng, layout, rocks, meshes, rock_mat)
 	_outer_asteroids(root, rng, layout, meshes)
@@ -506,10 +512,7 @@ static func _mirrored_walls(layout: MapLayout) -> PackedVector4Array:
 static func mirrored_blocks(layout: MapLayout) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for poly in layout.blocks:
-		for qi in 4:
-			var img := PackedVector2Array()
-			for v in poly:
-				img.append(_quadrants(v)[qi])
+		for img in _mirrored_polygons(poly):
 			if not Geometry2D.is_polygon_clockwise(img):
 				img.reverse()
 			out.append(img)
@@ -598,6 +601,15 @@ static func _cloud_mesh(poly: PackedVector2Array) -> ArrayMesh:
 
 
 ## The four images of a point in blue's west quadrant.
+static func _mirrored_polygons(poly: PackedVector2Array) -> Array[PackedVector2Array]:
+	var images: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+	for v in poly:
+		var points := _quadrants(v)
+		for i in 4:
+			images[i].append(points[i])
+	return images
+
+
 static func _quadrants(p: Vector2) -> Array:
 	return [p, Vector2(-p.y, -p.x), Vector2(-p.x, -p.y), Vector2(p.y, p.x)]
 

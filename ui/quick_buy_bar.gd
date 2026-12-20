@@ -70,17 +70,19 @@ func _process(_delta: float) -> void:
 		return
 	var champ = shop.champ
 	var qb: QuickBuy = shop.quick_buy
-	var next := shop.suggested_next()
+	var can_shop: bool = champ.can_shop()
+	var next := shop.suggested_next() if can_shop and not Game.game_over else null
 	var step := Shop.next_step_toward(champ, next) if next != null else null
-	_next.visible = champ.can_shop() and step != null and not Game.game_over
+	_next.visible = step != null
 	if _next.visible:
-		_next.text = "Buy Next: %s %d" % [step.display_name, Shop.buy_price(champ, step)]
-		_next.tooltip_text = "Buys %s for %d gold%s." % [step.display_name, Shop.buy_price(champ, step),
+		var price := Shop.buy_price(champ, step)
+		_next.text = "Buy Next: %s %d" % [step.display_name, price]
+		_next.tooltip_text = "Buys %s for %d gold%s." % [step.display_name, price,
 				"" if step == next else " toward %s" % next.display_name]
 	var items := qb.items()
 	(_label.get_parent() as Control).visible = not items.is_empty()
-	_label.text = "Quick Buy (Paused)" if qb.paused() and champ.can_shop() else "Quick Buy"
-	var working := qb.active_target() if champ.can_shop() else null
+	_label.text = "Quick Buy (Paused)" if qb.paused() and can_shop else "Quick Buy"
+	var working := qb.active_target() if can_shop else null
 	for i in _pins.size():
 		var b: Button = _pins[i]
 		b.visible = i < items.size()

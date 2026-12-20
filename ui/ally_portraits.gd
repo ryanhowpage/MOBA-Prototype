@@ -48,8 +48,18 @@ func _allies() -> Array:
 	return w.allies().slice(0, MAX_ALLIES) if w != null else []
 
 
+func _has_ally() -> bool:
+	var w := _watch()
+	if w == null or not is_instance_valid(w.champ):
+		return false
+	for u in Game.units:
+		if is_instance_valid(u) and u != w.champ and u is Champion and u.team == w.champ.team:
+			return true
+	return false
+
+
 func _process(_delta: float) -> void:
-	var on := (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()) and not _allies().is_empty()
+	var on := (Display.camera_option("ally_portraits") or AllyPortraits.distress_call()) and _has_ally()
 	if visible != on:
 		visible = on
 		if not on:

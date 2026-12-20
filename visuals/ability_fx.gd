@@ -3459,7 +3459,7 @@ class EventHorizon extends Node3D:
 			_clear()
 			queue_free()
 			return
-		for e in _inside.keys():
+		for e in _inside:
 			_inside[e] += delta
 		_scan -= delta
 		if _scan > 0.0:

@@ -63,16 +63,20 @@ func _process(delta: float) -> void:
 		_track[id] = tr
 	for g in ghosts:
 		g.left -= delta
-	ghosts = ghosts.filter(func(g): return g.left > 0.0 and is_instance_valid(g.unit))
+	if not ghosts.is_empty():
+		ghosts = ghosts.filter(func(g): return g.left > 0.0 and is_instance_valid(g.unit))
 	_draw_marks()
 
 
 ## Forgets any ghost of `u` (seen again, or dead).
 func _drop(u) -> void:
-	ghosts = ghosts.filter(func(g): return g.unit != u)
+	if not ghosts.is_empty():
+		ghosts = ghosts.filter(func(g): return g.unit != u)
 
 
 func _draw_marks() -> void:
+	if ghosts.is_empty() and _marks.is_empty():
+		return
 	var live := {}
 	for g in ghosts:
 		var key: int = g.unit.get_instance_id()

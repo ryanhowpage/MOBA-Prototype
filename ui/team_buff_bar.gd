@@ -20,7 +20,11 @@ static func icon_for(id: String) -> Texture2D:
 	return _icons[id]
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8)
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -59,7 +63,7 @@ func _draw() -> void:
 	if st.is_empty():
 		return
 	var font := get_theme_default_font()
-	draw_style_box(DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.45), 1, 8), Rect2(Vector2.ZERO, size))
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	_text(font, Vector2(8, 16), "Ordnance", 14, DarkRelay.SIGNAL)
 	draw_string(font, Vector2(0, 16), "Pool %s g" % Scoreboard.fmt_gold(st.get("pool", Game.pool.available(champ.team) if Game.pool != null else 0)), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 8, 12, Scoreboard.COL_GOLD)
 	for i in st.rows.size():
