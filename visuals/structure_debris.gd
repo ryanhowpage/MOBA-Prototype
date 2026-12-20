@@ -148,6 +148,7 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 		var copy := MeshInstance3D.new()
 		copy.mesh = mi.mesh
 		copy.material_override = mi.material_override
+		copy.lod_bias = mi.lod_bias
 		for s in mi.get_surface_override_material_count():
 			copy.set_surface_override_material(s, mi.get_surface_override_material(s))
 		copy.transform = inv * mi.global_transform
