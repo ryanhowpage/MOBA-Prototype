@@ -588,6 +588,8 @@ var _snap_rows := {}
 ## descriptions by net id.
 var _rows_now := {}
 var _team_view := {}
+var _visible_ids := {}
+var _private_by_team := {}
 var _caps_by_team := {}
 var _pack_cache := {}
 var _describe_cache := {}
@@ -2261,6 +2263,10 @@ func _build_tick_view() -> void:
 	_broods_by_team.clear()
 	_buffs_by_team.clear()
 	_team_view.clear()
+	# Replace each team's sets instead of clearing them in place. Peers retain
+	# previous ticks for spawn/gone comparisons and private delta recovery.
+	_visible_ids.clear()
+	_private_by_team.clear()
 	var teams_wanted := {}
 	for peer_id in _peers:
 		var c = _peers[peer_id].champ
@@ -2276,6 +2282,7 @@ func _build_tick_view() -> void:
 		return
 	for t in teams_wanted:
 		_team_view[t] = []
+		_visible_ids[t] = {}
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.has_meta("net_id"):
 			continue
@@ -2288,6 +2295,7 @@ func _build_tick_view() -> void:
 				row = _quantize_row(id, u)
 				_rows_now[id] = row
 			_team_view[t].append(u)
+			_visible_ids[t][id] = true
 	if _orders != null:
 		_orders.sample_visibility(_team_view, _units_by_id)
 
@@ -2320,14 +2328,13 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 	var packets: Array[PackedByteArray] = []
 	var buf := PackedByteArray()
 	var full := _tick % FULL_EVERY == 0
-	var now_known := {}
+	var now_known: Dictionary = _visible_ids.get(team, {})
 	var spawns := []
 	var known: Dictionary = p.known
 	var last_rows: Dictionary = p.last
 	var last2_rows: Dictionary = p.last2
 	for u in _team_view.get(team, []):
 		var id: int = u.get_meta("net_id")
-		now_known[id] = true
 		if not known.has(id):
 			spawns.append(_describe_once(id, u))
 		var row: Array = _rows_now[id]
@@ -2338,7 +2345,7 @@ func _send_units(peer_id: int, p: Dictionary, team: int, effects: Array) -> void
 			# A field goes out on the tick it changes and the two after, so
 			# one lost packet can't leave the client with a stale value
 			# until the next full row.
-			mask = _changed_mask(row, last) | _changed_mask(row, last2)
+			mask = _changed_mask(row, last, last2)
 		if mask != 0:
 			var bytes := _packed_row(row, mask)
 			if buf.size() + bytes.size() > SNAPSHOT_BYTES:
@@ -2475,7 +2482,8 @@ func _effects_for(peer_id: int, team: int, effects: Array, known := {}) -> Array
 ## Sends `peer_id` the keys of its private state that changed since the last
 ## send, or all of it every PRIVATE_FULL_EVERY sends (marked "_whole").
 func _send_private(peer_id: int, p: Dictionary, champ) -> void:
-	var state := _private_state(champ, _tick_sight_caps(champ.team))
+	var team: int = champ.team
+	var state := _private_state(champ, _tick_sight_caps(team), _tick_team_kit_state(team))
 	state["charge_ack"] = p.get("charge_ack", 0)
 	if state.has("druid_brood"):
 		state["druid_shift_ack"] = p.get("druid_shift_ack", 0)
@@ -2547,11 +2555,12 @@ static func _mana_byte(u) -> int:
 	return clampi(roundi(u.mana / u.max_mana * 255.0), 0, 255)
 
 
-## Bit i set when field i + 1 of `row` differs from `last`.
-static func _changed_mask(row: Array, last: Array) -> int:
+## Include fields that differ from either retained snapshot in one pass.
+static func _changed_mask(row: Array, last: Array, last2: Array = []) -> int:
 	var mask := 0
+	var two := not last2.is_empty()
 	for i in range(1, ROW_SIZE):
-		if row[i] != last[i]:
+		if row[i] != last[i] or (two and row[i] != last2[i]):
 			mask |= 1 << (i - 1)
 	return mask
 
@@ -2803,7 +2812,25 @@ func _wave_collision_teams(c) -> int:
 	return mask
 
 
-func _private_state(c, caps: Variant = null) -> Dictionary:
+func _tick_team_kit_state(team: int) -> Dictionary:
+	if not _private_by_team.has(team):
+		_private_by_team[team] = _team_kit_state(team)
+	return _private_by_team[team]
+
+
+# Only team-filtered data belongs here. Viewer-dependent fields such as
+# Zerus must still be computed separately for each recipient.
+func _team_kit_state(team: int) -> Dictionary:
+	return {
+		"sharkbite": _sharkbite_state(team), "coupler": _coupler_state(team),
+		"geyser": _geyser_state(team), "hawser": _hawser_state(team),
+		"breach_surges": _breach_surges(team),
+	}
+
+
+func _private_state(c, caps: Variant = null, shared: Dictionary = {}) -> Dictionary:
+	if shared.is_empty():
+		shared = _team_kit_state(c.team)
 	var inv: Inventory = c.inventory
 	var burst := {}
 	for key in c._burst_until:
@@ -2812,7 +2839,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 	var state := {
 		"burst": burst, "stealthed": c.stealthed, "collision_teams": _wave_collision_teams(c),
 		"gold": c.gold, "level": c.level, "xp": c.xp, "mana": c.mana, "max_mana": c.max_mana,
-		"sharkbite": _sharkbite_state(c.team), "coupler": _coupler_state(c.team), "geyser": _geyser_state(c.team), "hawser": _hawser_state(c.team), "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
+		"sharkbite": shared.sharkbite, "coupler": shared.coupler, "geyser": shared.geyser, "hawser": shared.hawser, "broods": _brood_state(c.team), "status_buffs": _status_buff_state(c.team), "zerus": _zerus_state(c.team, c), "inactive_cooldowns": c.inactive_cooldowns.duplicate(),
 		"cooldowns": c.cooldowns.duplicate(), "charges": c.charges.duplicate(), "respawn_left": c.respawn_left,
 		"recall_left": c.recall_left, "kills": c.kills, "deaths": c.deaths, "assists": c.assists, "cs": c.cs,
 		"items": _item_ids(c), "ranks": c.ranks.duplicate(), "skill_points": c.skill_points,
@@ -2835,7 +2862,7 @@ func _private_state(c, caps: Variant = null) -> Dictionary:
 		"pool_unlocked": Game.pool != null and Game.pool.items_unlocked[c.team],
 		"teleport": _teleport_state(c),
 		"samples": c.samples_collected,
-		"breach_surges": _breach_surges(c.team),
+		"breach_surges": shared.breach_surges,
 		"rush": [c.sample_rush_stacks, snappedf(c.sample_rush_left, 0.1)],
 		"chord": c.passive_alternate,
 		"crate": c.supply_next,
