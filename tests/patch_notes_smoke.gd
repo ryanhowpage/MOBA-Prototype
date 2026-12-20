@@ -162,6 +162,23 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 	screen.step_day(-1)
 	await get_tree().process_frame
 	_check(screen.shown[0].header.button_pressed and screen._open_card == screen.shown[0], "Up steps to the newer day")
+	for action in ["ui_down", "ui_down", "ui_up"]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = true
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+		var up := InputEventAction.new()
+		up.action = action
+		up.pressed = false
+		Input.parse_input_event(up)
+		await get_tree().process_frame
+	_check(screen._open_card == screen.shown[1], "Real Down / Down / Up keys step the days (open %d)" % screen.shown.find(screen._open_card))
+	var focus := get_viewport().gui_get_focus_owner()
+	_check(focus == null or screen.is_ancestor_of(focus), "Arrow keys don't move focus to menu buttons behind the screen")
+	for c in screen._hero_faces.get_children():
+		_check(not c.is_queued_for_deletion(), "Switching days leaves only the new day's faces")
+		break
 
 
 func _check_sections(screen: PatchNotesScreen) -> void:

@@ -20,6 +20,8 @@ const NAV_WIDTH := 340
 const HERO_H := 236.0
 const SUBJECT_ICON := 40.0
 const HERO_FACES := 14
+const FACE := 36.0
+const FACE_GAP := 4
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July",
 	"August", "September", "October", "November", "December"]
 const COL_DIM := DarkRelay.TEXT_2
@@ -70,10 +72,16 @@ func _ready() -> void:
 	if beta.is_empty() and main.is_empty():
 		_list.add_child(DarkRelay.label("No patch notes in this build.", DarkRelay.FS_SUB, COL_DIM))
 		_hero_title.text = "Patch Notes"
-	_back.grab_focus.call_deferred()
+	# The menu behind stays focusable: drop its focus so arrow keys and Enter
+	# never move to or press a hidden menu button.
+	get_viewport().gui_release_focus.call_deferred()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Handled before GUI focus navigation, so Up / Down change the day and Esc
+## closes even while a menu button behind this screen had focus.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
 	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close()
@@ -189,6 +197,7 @@ func _build_rail(parent: Control) -> void:
 	_back.text = "Back"
 	_back.tooltip_text = "Back to the menu (Esc)"
 	_back.custom_minimum_size = Vector2(86, DarkRelay.H_MD)
+	_back.focus_mode = Control.FOCUS_NONE
 	_back.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_back.pressed.connect(close)
 	head.add_child(_back)
@@ -264,19 +273,15 @@ func _build_reader(parent: Control) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = DarkRelay.SP_1
 	ident.add_child(gap)
-	var strip := HBoxContainer.new()
-	strip.add_theme_constant_override("separation", DarkRelay.SP_4)
-	ident.add_child(strip)
+	# Counts on one row, the changed Voyagers' faces on the next (capped to
+	# what fits the banner's width, then "+N").
 	_hero_counts = HBoxContainer.new()
 	_hero_counts.add_theme_constant_override("separation", 6)
-	_hero_counts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	strip.add_child(_hero_counts)
+	ident.add_child(_hero_counts)
 	_hero_faces = HBoxContainer.new()
 	_hero_faces.name = "Faces"
-	_hero_faces.add_theme_constant_override("separation", 4)
-	_hero_faces.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hero_faces.alignment = BoxContainer.ALIGNMENT_END
-	strip.add_child(_hero_faces)
+	_hero_faces.add_theme_constant_override("separation", FACE_GAP)
+	ident.add_child(_hero_faces)
 
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
@@ -592,6 +597,7 @@ func _show_hero(card: Dictionary) -> void:
 				titles.append(t)
 	_hero_sub.text = ((nice_date(card.date) + " · ") if patch != "" else "") + joiner.join(titles)
 	for c in _hero_counts.get_children():
+		_hero_counts.remove_child(c)
 		c.queue_free()
 	for group in ["New", "Voyagers", "Items", "Systems"]:
 		var n := 0
@@ -600,14 +606,29 @@ func _show_hero(card: Dictionary) -> void:
 		if n > 0:
 			_hero_counts.add_child(_count_chip("%s %d" % [group, n], group == "New"))
 	for c in _hero_faces.get_children():
+		_hero_faces.remove_child(c)
 		c.queue_free()
-	for i in mini(faces.size(), HERO_FACES):
-		var face := AbilityIcons.rect(AbilityIcons.portrait(faces[i]), 36)
+	var cap := _face_cap(faces.size())
+	for i in mini(faces.size(), cap):
+		var face := AbilityIcons.rect(AbilityIcons.portrait(faces[i]), FACE)
 		face.mouse_filter = Control.MOUSE_FILTER_PASS
 		face.tooltip_text = faces[i].display_name
 		_hero_faces.add_child(face)
-	if faces.size() > HERO_FACES:
-		_hero_faces.add_child(DarkRelay.label("+%d" % (faces.size() - HERO_FACES), DarkRelay.FS_SMALL, COL_DIM))
+	if faces.size() > cap:
+		var more := DarkRelay.label("+%d" % (faces.size() - cap), DarkRelay.FS_SMALL, COL_DIM)
+		more.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_hero_faces.add_child(more)
+
+
+## How many faces fit the banner row (room kept for a "+N" label when some
+## are left out), at most HERO_FACES.
+func _face_cap(count: int) -> int:
+	var hero := _splash.get_parent() as Control
+	var width := hero.size.x - 2.0 * DarkRelay.SP_6 if hero != null and hero.size.x > 0.0 else 800.0
+	var fits := int((width + FACE_GAP) / (FACE + FACE_GAP))
+	if count > fits:
+		fits -= 1  # the "+N" label
+	return clampi(fits, 1, HERO_FACES)
 
 
 ## The first Voyager a day's notes name (for the banner art of days with no
