@@ -14,7 +14,12 @@ extends Control
 ##
 ## The scene renders in the menu's own viewport (no extra render target), uses
 ## one shadowed light (off when Settings > Video > Shadow Quality is Off) and
-## no screen-space effects, so it stays cheap. Settings > Video > Menu
+## no screen-space effects, so it stays cheap. The deck, the light column and
+## the dust cast no shadows (nothing under them would show one), the two back
+## Voyagers and the drones drop to
+## lighter mesh detail sooner (FAR_LOD_BIAS), and the sky computes its haze
+## at half resolution with the stars drawn sharp on top. The menu hides the
+## scene while an opaque screen (Voyager browser, Patch Notes, Items) covers it. Settings > Video > Menu
 ## Background can swap it for the older fight clips (ui/menu_key_art.gd).
 ## Presentation only: nothing here touches a match. None of it moves a button
 ## or a label.
@@ -34,6 +39,10 @@ const GATE_SCALE := 1.35
 ## Camera rest position, relative to the point it looks at.
 const CAM_OFFSET := Vector3(0.8, 1.2, 8.6)
 const CAM_FOV := 36.0
+## Mesh detail bias for the small far models (the two back Voyagers and the
+## drones): lower switches to lighter levels of detail sooner. The same
+## setting the sculpted minions use in a match (NpcSculpt.LOD_BIAS).
+const FAR_LOD_BIAS := 0.35
 
 ## The menu column; the featured Voyager stands centered in the space to its right.
 var column: Control = null
@@ -210,6 +219,7 @@ func _build_world() -> void:
 	deck_mat.set_shader_parameter("seam", DarkRelay.UI_LINE)
 	deck_mat.set_shader_parameter("center", Vector2(HERO_POS.x, HERO_POS.z))
 	deck.material_override = deck_mat
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(deck)
 
 	var gate := NpcModels.relay_gate()
@@ -219,6 +229,7 @@ func _build_world() -> void:
 	for i in 2:
 		var drone := NpcModels.salvage_drone(i == 1)
 		drone.scale = Vector3.ONE * 0.55
+		set_geometry(drone, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
 		_world.add_child(drone)
 		_drones.append(drone)
 
@@ -230,6 +241,7 @@ func _build_world() -> void:
 	beam.position.y += 0.1
 	_beam_mat = beam.material_override
 	_beam_mat.set_shader_parameter("strength", 0.16)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(beam)
 	_hero_pivot.position = HERO_POS + Vector3(0, 0.42, 0)
 	_world.add_child(_hero_pivot)
@@ -256,6 +268,7 @@ func _add_flank(i: int) -> void:
 	m.position = FLANK_POS[i] + Vector3(0, 0.34, 0)
 	# Turned a little toward the featured Voyager.
 	m.rotation_degrees.y = 28.0 if i == 0 else -32.0
+	set_geometry(m, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
 	_world.add_child(m)
 	m.update_state(0.0, 0.0, 1.0, false, false)
 	_flanks.append(m)
@@ -264,6 +277,7 @@ func _add_flank(i: int) -> void:
 ## Drifting dust in the light: a few hundred tiny additive specks.
 func _dust() -> GPUParticles3D:
 	var p := GPUParticles3D.new()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.amount = 160
 	p.lifetime = 10.0
 	p.preprocess = 10.0
@@ -324,6 +338,22 @@ func _set_hero(d: ChampionData) -> void:
 	_caption.text = caption_for(d)
 	_flourish = 1.2
 	_flourish_count = 0
+
+
+## Sets shadow casting (and, if given, the mesh detail bias) on every mesh
+## and particle node under `root`. Pieces that already cast no shadow (glows,
+## see-through layers) stay off.
+static func set_geometry(root: Node, shadows: GeometryInstance3D.ShadowCastingSetting, lod_bias := -1.0) -> void:
+	for g in root.find_children("*", "GeometryInstance3D", true, false):
+		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			g.cast_shadow = shadows
+		if lod_bias > 0.0:
+			g.lod_bias = lod_bias
+	if root is GeometryInstance3D:
+		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			root.cast_shadow = shadows
+		if lod_bias > 0.0:
+			root.lod_bias = lod_bias
 
 
 ## "Featured Voyager · Name, Title · Class", every word capitalized (the
@@ -464,6 +494,9 @@ func _beam(delta: float) -> void:
 
 const SKY_SHADER := """
 shader_type sky;
+// The haze is soft, so it renders at half resolution; the stars are drawn
+// sharp on top in the full-resolution pass.
+render_mode use_half_res_pass;
 uniform vec4 base : source_color;
 uniform vec4 haze : source_color;
 uniform vec4 haze2 : source_color;
@@ -492,19 +525,32 @@ float fbm(vec3 p) {
 }
 void sky() {
 	vec3 d = normalize(EYEDIR);
-	float n = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
-	float n2 = fbm(d * 4.5 + vec3(9.0, 2.0, 5.0));
-	// Haze sits low along the horizon band and thins out overhead.
-	float band = 1.0 - smoothstep(0.0, 0.75, abs(d.y - 0.12));
-	vec3 col = base.rgb * 0.9;
-	col = mix(col, haze.rgb * 0.55, smoothstep(0.42, 0.8, n) * band * 0.85);
-	col += haze2.rgb * pow(smoothstep(0.5, 0.85, n2), 2.0) * band * 0.22;
-	// Stars: one chance per cell on the sphere, dimmer behind the haze.
-	vec3 cell = floor(d * 260.0);
-	float s = hash(cell);
-	float star = step(0.9965, s) * (0.4 + 0.6 * hash(cell + 7.0));
-	col += vec3(0.85, 0.9, 1.0) * star * (1.0 - smoothstep(0.5, 0.8, n) * 0.6);
-	COLOR = col;
+	vec3 col;
+	float n;
+	if (AT_HALF_RES_PASS || AT_CUBEMAP_PASS) {
+		n = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
+		float n2 = fbm(d * 4.5 + vec3(9.0, 2.0, 5.0));
+		// Haze sits low along the horizon band and thins out overhead.
+		float band = 1.0 - smoothstep(0.0, 0.75, abs(d.y - 0.12));
+		col = base.rgb * 0.9;
+		col = mix(col, haze.rgb * 0.55, smoothstep(0.42, 0.8, n) * band * 0.85);
+		col += haze2.rgb * pow(smoothstep(0.5, 0.85, n2), 2.0) * band * 0.22;
+	} else {
+		col = HALF_RES_COLOR.rgb;
+		n = HALF_RES_COLOR.a;
+	}
+	if (AT_HALF_RES_PASS) {
+		// The haze density rides along in alpha so the stars can dim behind it.
+		COLOR = col;
+		ALPHA = n;
+	} else {
+		// Stars: one chance per cell on the sphere, dimmer behind the haze.
+		vec3 cell = floor(d * 260.0);
+		float s = hash(cell);
+		float star = step(0.9965, s) * (0.4 + 0.6 * hash(cell + 7.0));
+		col += vec3(0.85, 0.9, 1.0) * star * (1.0 - smoothstep(0.5, 0.8, n) * 0.6);
+		COLOR = col;
+	}
 }
 """
 

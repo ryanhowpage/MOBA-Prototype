@@ -296,7 +296,7 @@ func _build() -> void:
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
 	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
@@ -805,6 +805,30 @@ func _on_menu_background_changed(_choice: int) -> void:
 	move_child(_art, at)
 
 
+## Adds an opaque full-window screen (Patch Notes, Items) over the menu and
+## stops drawing the background behind it until it closes.
+func _cover_with(screen: Control) -> void:
+	add_child(screen)
+	_art.visible = false
+	screen.tree_exited.connect(_uncover)
+
+
+## Shows the background again once nothing opaque covers it.
+func _uncover() -> void:
+	if not is_inside_tree() or not is_instance_valid(_art):
+		return
+	if _browser != null and _browser.visible:
+		return
+	for n in ["PatchNotes"]:
+		var other := get_node_or_null(n)
+		if other != null and not other.is_queued_for_deletion():
+			return
+	for c in get_children():
+		if c is ItemsScreen and not c.is_queued_for_deletion():
+			return
+	_art.visible = true
+
+
 func open_champions() -> void:
 	if _browser == null:
 		_browser = ChampionBrowser.new()
@@ -833,7 +857,7 @@ func open_patch_notes() -> void:
 	if get_node_or_null("PatchNotes") == null:
 		var screen := PatchNotesScreen.new()
 		screen.name = "PatchNotes"
-		add_child(screen)
+		_cover_with(screen)
 
 
 ## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.

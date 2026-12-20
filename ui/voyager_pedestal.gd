@@ -166,6 +166,12 @@ static func build_plinth(accent: Color, radius := 1.0, accent_mats: Array[Standa
 		rib.material_override = m
 		rib.position = Vector3(cos(a) * 1.15, 0.25, sin(a) * 1.15) * radius
 		root.add_child(rib)
+	# The thin glowing seams and ribs are too small to cast a visible shadow.
+	for c in root.get_children():
+		if c is MeshInstance3D and c.material_override in accent_mats:
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# One mesh per material: the plinth never moves apart, so fewer draw calls.
+	StaticBatch.merge(root)
 	return root
 
 
