@@ -122,3 +122,22 @@ func run() -> void:
 	await get_tree().process_frame
 	check(select._reactor_panel == null, "Done closes it")
 	select.queue_free()
+	await get_tree().process_frame
+
+	# Items And Builds: the Reactor button opens the panel for its Voyager.
+	var items := ItemsScreen.new()
+	items.reactor_saves = false
+	add_child(items)
+	await get_tree().process_frame
+	check(items.find_child("ReactorButton", true, false) != null, "Items And Builds has a Reactor button")
+	items.open_reactor()
+	await get_tree().process_frame
+	check(items._reactor != null and items._reactor.voyager == items.current_champion(), "Reactor opens for the shown Voyager")
+	items._reactor.close()
+	await get_tree().process_frame
+	check(items._reactor == null, "Items And Builds panel closes")
+	items.queue_free()
+
+	# Scoreboard hover text lists the page.
+	var txt := Scoreboard.reactor_text(ReactorPage.recommended("Tank"), "Bot")
+	check(txt.contains("Module: ") and txt.contains("Hull"), "scoreboard page text")

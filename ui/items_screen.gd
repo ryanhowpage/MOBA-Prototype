@@ -87,6 +87,10 @@ var _d_replace: Button
 var _champions: Array = []
 var _relics: Array = []
 var _champ_index := -1
+## The open Reactor panel, or null.
+var _reactor: ReactorPanel = null
+## Off in tests: the Reactor panel reads and writes no saved pages.
+var reactor_saves := true
 var _left: Control
 var _title: Label
 var _right: Control
@@ -146,12 +150,27 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _reactor != null:
+		return
 	if event.is_action_pressed("main_menu") or event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _picker != null and _picker.visible:
 			_picker.visible = false
 		else:
 			close()
+
+
+## Opens the Reactor panel for the Voyager on the card.
+func open_reactor() -> void:
+	if _reactor != null:
+		return
+	_reactor = ReactorPanel.new()
+	_reactor.name = "ReactorPanel"
+	_reactor.voyager = current_champion()
+	_reactor.save_enabled = reactor_saves
+	_reactor.done.connect(func(_p: Dictionary, _s: int) -> void: _reactor = null)
+	add_child(_reactor)
+	_reactor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func close() -> void:
@@ -305,7 +324,18 @@ func _build_left() -> Control:
 	change.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	change.custom_minimum_size.y = DarkRelay.H_SM + 4
 	change.pressed.connect(open_picker)
-	stack.add_child(change)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", DarkRelay.SP_2)
+	buttons.add_child(change)
+	# Reactor pages (ui/reactor_panel.gd) for this Voyager.
+	var reactor := _button("Reactor")
+	reactor.name = "ReactorButton"
+	reactor.tooltip_text = "Edit your Reactor pages. The page you leave on is the one this Voyager uses."
+	reactor.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reactor.custom_minimum_size.y = DarkRelay.H_SM + 4
+	reactor.pressed.connect(open_reactor)
+	buttons.add_child(reactor)
+	stack.add_child(buttons)
 
 	col.add_child(DarkRelay.caps_label("Start From", DarkRelay.UI_LINE))
 	var scroll := ScrollContainer.new()
