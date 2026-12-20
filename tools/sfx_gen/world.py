@@ -11,7 +11,7 @@ Needs numpy. Writes audio/sfx/world/<name>.wav:
   whale call.
 - rubble_crumble, rubble_settle: a structure breaking up and sinking
   (visuals/structure_debris.gd), then its chunks clattering to rest.
-- menu_gate_hum (loop), menu_swap, pedestal_reveal: the 3D main menu's
+- menu_gate_hum (loop: a soft sine drone, no buzz), menu_swap, pedestal_reveal: the 3D main menu's
   Relay gate hum and Voyager swap (ui/menu_scene_3d.gd) and Voyager
   select's pedestal reveal (ui/voyager_pedestal.gd).
 
@@ -261,13 +261,14 @@ H = 8.0
 
 @loop(H)
 def menu_gate_hum():
-    """The Relay gate idling behind the menu: a low mains hum with soft
-    beating, a gentle swell, and a faint electric fizz."""
-    hum = tone(50, H) * 0.5 + tone(100, H) * 0.3 + tone(100.5, H) * 0.25 + tone(150, H, "tri") * 0.06
-    hum = hum * lfo(1 / 4, H, 0.7, 1.0)
-    shimmer = (tone(400, H) + tone(401, H) * 0.8 + tone(600, H) * 0.4) * lfo(1 / 8, H, 0.0, 0.06, 1.0)
-    fizz = wrap_tail(bandpass(noise(H + 2), 3000, 8000), H, 1.0) * lfo(1 / 2, H, 0.01, 0.05)
-    return mix(hum, shimmer, fizz)
+    """The Relay gate idling behind the menu: a soft, warm drone (pure sines,
+    no mains-style 50/100 Hz hum, no harmonics or fizz, which read as a
+    buzz under the title music), a slow swell and a faint airy breath."""
+    drone = tone(55, H) * 0.5 + tone(82.5, H) * 0.18 + tone(110, H) * 0.12
+    drone = drone * lfo(1 / 4, H, 0.75, 1.0)
+    glow = (tone(220, H) + tone(330, H) * 0.6) * lfo(1 / 8, H, 0.0, 0.03, 1.0)
+    air = wrap_tail(bandpass(noise(H + 2), 150, 700), H, 1.0) * lfo(1 / 2, H, 0.02, 0.05)
+    return mix(drone, glow, air)
 
 
 @sfx
