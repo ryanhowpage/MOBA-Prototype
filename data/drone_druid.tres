@@ -270,7 +270,7 @@ options = [SubResource("option_6"), SubResource("option_7")]
 
 [resource]
 script = ExtResource("1_champ")
-display_name = "The Drone Druid"
+display_name = "Thrum"
 title = "Keeper of the Swarm"
 champion_class = "Enchanter"
 secondary_class = "Mage"
@@ -278,7 +278,7 @@ faction = "Drifter"
 color_mark = "solid"
 description = "Raise a brood of lane minions, strengthen the wave and command it to focus an enemy Voyager."
 lore = "A gardener-monk from the Drifter grove-barges tends the war's minion drones."
-backstory = "Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.\n\nSoldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it."
+backstory = "Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.\n\nSoldiers call him Thrum, for the low hum his swarm makes before it arrives. He calls the minions his garden, and he does not like it when anyone steps on it."
 max_hp = 560
 hp_per_level = 85
 hp_regen = 1.4
