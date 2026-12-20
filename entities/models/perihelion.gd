@@ -37,6 +37,17 @@ func _build() -> void:
 	foot_lift = 0.09
 	arm_swing = 0.5
 	lean = 0.24
+	# Motion: a fighter's quick breath, light on her feet, bouncing like a
+	# boxer between rounds while the gauntlets pulse hotter. A long, driving
+	# stride with the shoulders rolling; hooks whip through and every spell
+	# snaps her head and shoulders in.
+	motion_style({
+		"breath_rate": 3.0, "breath": 1.1, "sway_rate": 1.8, "sway": 1.3,
+		"fidget": "bounce", "fidget_every": 5.0, "fidget_len": 1.4, "bounce": 0.4,
+		"hip_roll": 0.3, "swagger": 1.6, "nod": 0.2, "crouch": 0.3, "tilt": 0.1,
+		"atk_lean": 0.7, "atk_twist": 0.7, "atk_follow": 5.5, "cast_snap": 3.4,
+		"cast_accent": "snap", "cast_amp": 1.2,
+	})
 	_hot = DarkRelay.glow_mat(tint, 2.0)
 	_vent = DarkRelay.glow_mat(tint.lerp(Color("FFF0C8"), 0.5), 1.2)
 	# Cracked visor across the face.
@@ -72,6 +83,8 @@ func _pose(delta: float) -> void:
 	var locked: bool = c != null and c.get("lock_time") != null and c.lock_time > 0.0
 	var heat := windup_blend * 3.0 + cast_pulse * 4.0 + (2.5 if flaring else 0.0) + (1.5 if locked else 0.0)
 	_hot.emission_energy_multiplier = 2.0 + heat + sin(time * 5.0) * 0.3
+	# The gauntlets flare on each bounce of her idle flourish.
+	_hot.emission_energy_multiplier += 1.5 * absf(sin(TAU * 3.0 * motion.fidget_t(time))) * motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	_vent.emission_energy_multiplier = 1.2 + (3.0 if flaring else 0.0) + sin(time * 9.0) * (0.6 if flaring else 0.1)
 	# The halo spins while she burns and locks into a full ring on Orbit Lock.
 	_halo.rotation.z += delta * (6.0 if flaring else 0.4)

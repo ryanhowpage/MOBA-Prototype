@@ -34,6 +34,17 @@ func _build() -> void:
 	arm_swing = 0.2
 	lean = 0.1
 	foot_lift = 0.08
+	# Motion: a deep, slow engine breath and a heavy stomp that rocks the rig
+	# side to side; now and then he settles low into his stance and the
+	# flywheel revs. Blows lean in and follow through long; every spell coils
+	# and unwinds through the hips.
+	motion_style({
+		"breath_rate": 1.5, "breath": 1.6, "sway_rate": 0.6, "sway": 0.9,
+		"fidget": "settle", "fidget_every": 9.0, "fidget_len": 2.4, "bounce": 0.8,
+		"hip_roll": 0.4, "swagger": 0.7, "tilt": 0.7, "crouch": 0.1, "atk_lean": 0.9,
+		"atk_twist": 0.2, "atk_follow": 2.4, "cast_snap": 1.9, "cast_accent": "twist",
+		"cast_amp": 1.3,
+	})
 	_rim_mat = DarkRelay.glow_mat(AMBER, 1.6)
 	_lamp_mat = DarkRelay.glow_mat(AMBER.lightened(0.2), 2.0)
 	var steel := DarkRelay.hull_mat(Color(0.5, 0.5, 0.53))
@@ -121,7 +132,9 @@ func _pose(delta: float) -> void:
 		glow += _cast_pose()
 	# The flywheel idles, and spins faster as spin builds (much faster in Redline).
 	_spin += delta * (2.0 + 10.0 * share + (14.0 if red else 0.0))
-	_wheel.rotation.x = _spin
+	# The flywheel surges as he settles into his stance (idle flourish), as
+	# an offset so the spin comes back to where it was.
+	_wheel.rotation.x = _spin + 1.2 * motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var col := AMBER.lerp(REDLINE, 1.0 if red else 0.0)
 	_rim_mat.emission = col
 	_rim_mat.albedo_color = col

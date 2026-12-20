@@ -34,6 +34,16 @@ func _build() -> void:
 	livery(["thighs", "shins", "bands"])
 	stride = 0.6
 	arm_swing = 0.3
+	# Motion: a gunner a beat ahead of herself: quick breaths, a light quick
+	# step, and an impatient foot tap while the clock halo races. Shots snap
+	# back fast; every spell snaps her head and shoulders in.
+	motion_style({
+		"breath_rate": 3.3, "breath": 0.7, "sway_rate": 1.9, "sway": 0.9,
+		"fidget": "tap", "fidget_every": 5.5, "fidget_len": 1.2, "bounce": 0.15,
+		"hip_roll": 0.5, "swagger": 1.3, "nod": -0.1, "tilt": 0.2, "atk_lean": 0.2,
+		"atk_twist": -0.4, "atk_recoil": 0.5, "atk_follow": 6.4, "cast_snap": 3.7,
+		"cast_accent": "snap", "cast_amp": 0.8,
+	})
 	# Flight coat: shoulder plates, a high collar and two tails split at the back.
 	for s in [-1.0, 1.0]:
 		part(box(0.16, 0.06, 0.24), mat_trim, Vector3(0.22 * s, 0.62, 0), Vector3(0, 0, -14 * s), Vector3.ONE, torso)
@@ -95,6 +105,9 @@ func _pose(delta: float) -> void:
 	var c = get_parent()
 	var looping: bool = c != null and c.get("loop_time") != null and float(c.loop_time) > 0.0
 	var spin_rate := -0.6 - (5.0 if looping else 0.0)
+	# The halo races ahead while she taps her foot (her idle flourish), as
+	# an offset so the spin comes back to where it was.
+	var fw := motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	_dial.rotation.z = time * 3.0
 	_ticks.scale = Vector3.ONE
 	_ticks.visible = true
@@ -181,13 +194,16 @@ func _pose(delta: float) -> void:
 				_flashes[0].visible = t < 0.14
 				_flashes[1].visible = t < 0.14
 	_spin += delta * spin_rate
-	_ticks.rotation.z = _spin
+	_ticks.rotation.z = _spin - 1.0 * fw
 	_tick_mat.emission_energy_multiplier = tick_glow
 	for i in _coat.size():
 		_coat[i].rotation.x = tails + sin(time * 7.0 + i) * 0.05 * move_blend
 	_ghost_mat.albedo_color.a = clampf(g_alpha, 0.0, 0.5)
 	_ghost.position = Vector3(0, hips.position.y - hip_height, g_z)
-	_ghost.rotation.x = lerpf(_ghost.rotation.x, hips.rotation.x + torso.rotation.x, minf(delta * 6.0, 1.0))
+	# It follows her lean, not her breathing (which her motion style sets),
+	# so the lag carries nothing of the style over once it changes.
+	var breath := sin(time * motion.breath_rate) * idle_weight() * motion.breath * 0.015
+	_ghost.rotation.x = lerpf(_ghost.rotation.x, hips.rotation.x + torso.rotation.x - breath, minf(delta * 6.0, 1.0))
 	_ghost.rotation.y = hips.rotation.y
 
 

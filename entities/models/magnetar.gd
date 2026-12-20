@@ -27,6 +27,16 @@ func _build() -> void:
 	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.52, "torso_d": 0.27, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.62})
 	stride = 0.45
 	arm_swing = 0.3
+	# Motion: the star in the suit hums fast and deep, the core held level
+	# over a smooth, gliding walk; now and then the core rolls round its
+	# collar and the field rings wobble with it. Every spell sinks her down
+	# into it.
+	motion_style({
+		"breath_rate": 2.6, "breath": 1.7, "sway_rate": 1.4, "sway": 1.2,
+		"fidget": "stretch", "fidget_every": 10.0, "fidget_len": 2.4, "hip_roll": 0.2,
+		"swagger": 0.8, "nod": -0.6, "atk_lean": 0.3, "atk_recoil": 0.2,
+		"atk_follow": 4.5, "cast_snap": 2.2, "cast_accent": "dip", "cast_amp": 0.9,
+	})
 	# Containment collar and its team ring.
 	part(cyl(0.2, 0.25, 0.12, 14), mat_trim, Vector3(0, 0.7, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(cyl(0.255, 0.255, 0.03, 14), mat_team, Vector3(0, 0.67, 0), Vector3.ZERO, Vector3.ONE, torso)
@@ -74,12 +84,15 @@ func _pose(delta: float) -> void:
 	var glow := 5.0
 	var core_size := 1.0
 	var coat_flare := 0.0
+	var fw := motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	head.position = Vector3(0, 0.98 + sin(time * 2.0) * 0.03, 0)
 	arm_l.rotation = Vector3(-0.5 - windup_blend * 0.8, 0, 0.45)
 	arm_r.rotation = Vector3(-0.5 - windup_blend * 0.8 - attack_kick * 0.4, 0, -0.45)
 	_emit_mat.emission_energy_multiplier = 1.2 + windup_blend * 4.0 + attack_kick * 5.0
 	for i in _field_tilts.size():
 		_field_tilts[i].rotation = Vector3(0.5 + i * 1.0, i * 2.1, 0)
+		# The rings wobble round with the core's stretch flourish.
+		_field_tilts[i].rotation.x += 0.3 * sin(TAU * motion.fidget_t(time) + i * 2.1) * fw
 		_field_tilts[i].scale = Vector3.ONE
 	if cast_pulse > 0.0:
 		var t := cast_t()
