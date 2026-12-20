@@ -111,6 +111,20 @@ func _get_tooltip(at_position: Vector2) -> String:
 	return ""
 
 
+## The box under panel point `at` for a smart ping (SmartPings): {kind,
+## index} for an ability or utility spell box, else {}.
+func announce_at(at: Vector2) -> Dictionary:
+	if not _has_champ():
+		return {}
+	for i in champ.spells.size():
+		if _spell_rect(i).has_point(at):
+			return {"kind": SmartPings.SPELL, "index": i}
+	for i in champ.ability_order.size():
+		if _ability_rect(i).grow_individual(0, 6, 0, 0).has_point(at):
+			return {"kind": SmartPings.ABILITY, "index": i}
+	return {}
+
+
 ## The ability whose icon the mouse is over, or null (the HUD draws its
 ## range on the ground: AbilityRangePreview).
 func hovered_ability() -> AbilityData:

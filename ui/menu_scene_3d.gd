@@ -44,6 +44,9 @@ const CAM_FOV := 36.0
 ## drones): lower switches to lighter levels of detail sooner. The same
 ## setting the sculpted minions use in a match (NpcSculpt.LOD_BIAS).
 const FAR_LOD_BIAS := 0.35
+## Audio.play_loop slot for the gate's hum (tools/sfx_gen/world.py), which
+## plays while the scene shows; each swap plays "world/menu_swap".
+const HUM_SLOT := "menu_gate_hum"
 ## Frames the 3D world draws under the veil before it fades in, and the
 ## fade's length in seconds.
 const REVEAL_FRAMES := 2
@@ -128,6 +131,11 @@ func _ready() -> void:
 func _sync_world() -> void:
 	var on := _revealed and is_visible_in_tree()
 	_world.visible = on
+	# The gate's low hum plays while the scene shows (Audio.play_loop).
+	if on:
+		Audio.play_loop(HUM_SLOT, "world/menu_gate_hum", "UI", 1.2, self)
+	else:
+		Audio.stop_loop(HUM_SLOT, 0.4, self)
 	if _cam.is_inside_tree():
 		# clear_current(false): don't hand the viewport to another camera
 		# (a match still tearing down after Leave Match keeps its rig).
@@ -158,6 +166,7 @@ func _reveal() -> void:
 
 
 func _exit_tree() -> void:
+	Audio.stop_loop(HUM_SLOT, 0.4, self)
 	if Display.shadows_enabled_changed.is_connected(_sun.set_shadow):
 		Display.shadows_enabled_changed.disconnect(_sun.set_shadow)
 
@@ -431,6 +440,8 @@ func hero() -> ChampionData:
 func next_hero() -> void:
 	_hero_left = HERO_SECONDS
 	_beam_t = 0.0
+	if _revealed and is_visible_in_tree():
+		Audio.play_ui("world/menu_swap")
 
 
 ## A soft shade along the bottom edge so the caption reads.
