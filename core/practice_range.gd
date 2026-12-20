@@ -130,6 +130,7 @@ func _prepare_targets() -> void:
 
 
 func _prepare_session(hud: Hud) -> void:
+	_restore_dummies(hud)
 	last_pick = Game.picked_champion
 	# Put back what the last reload carried.
 	_raise_to(player, level)
@@ -249,6 +250,7 @@ func leave_note() -> String:
 ## Settings > Leave Match: back to the main menu. Bots and items stay
 ## behind; the next visit starts fresh with the last Voyager.
 func leave_match() -> void:
+	_clear_dummy_visit()
 	carried_items = []
 	carried_bots = []
 	_clear_voyager_toggles()
@@ -372,6 +374,7 @@ func voyagers_in_play() -> Array:
 
 
 func _carry_over() -> void:
+	_carry_dummies()
 	carried_items = []
 	if player != null and is_instance_valid(player) and player.inventory != null:
 		for it in player.inventory.slots:
@@ -526,3 +529,143 @@ func reset_everything() -> void:
 	if has_method("_reset_dummies_to_default"):
 		call("_reset_dummies_to_default")
 	_reload_match()
+
+
+# ----- C: Placeable training dummies
+
+const MAX_DUMMIES := 16
+const DUMMY_BASE := {
+	"kind": TrainingDummy.Kind.STATIONARY, "team": Game.TEAM_RED, "level": 1,
+	"hp": TrainingDummy.BASE_HP, "k_res": 0.0, "e_res": 0.0,
+	"move_speed": TrainingDummy.STRAFE, "casts": false, "walks": false,
+}
+static var dummy_defaults := DUMMY_BASE.duplicate()
+static var carried_dummies: Array = []
+# An empty layout is a valid choice, distinct from the first visit.
+static var _has_dummy_layout := false
+var _dummy_hud: Hud
+
+
+## Places one target at the nearest walkable deck point, up to the range cap.
+func place_dummy(settings: Dictionary, point: Vector3) -> TrainingDummy:
+	if dummies.size() >= MAX_DUMMIES:
+		return null
+	var config := dummy_defaults.duplicate()
+	config.merge(settings, true)
+	if config.kind == TrainingDummy.Kind.MOVING and not settings.has("walks"):
+		config.walks = true
+	var d := TrainingDummy.make_with(config)
+	var at := Game.push_out_of_rocks(Game.clamp_near(PLAYER_HOME, point), d.radius)
+	d.home = at
+	d.spawn_point = at
+	add_child(d)
+	d.global_position = at
+	d._last_pos = at
+	d.face_point(PLAYER_HOME if d.team == Game.TEAM_RED else ENEMY_HOME)
+	dummies.append(d)
+	_sync_dummy_hud()
+	return d
+
+
+## Gets a detached settings dictionary, or an empty one for a stale selection.
+func dummy_settings(d) -> Dictionary:
+	return d.settings() if is_instance_valid(d) and dummies.has(d) else {}
+
+
+## Edits a selected target in place and refills its health.
+func set_dummy_settings(d, settings: Dictionary) -> void:
+	if is_instance_valid(d) and dummies.has(d):
+		d.apply_settings(settings)
+
+
+## Unregisters the target immediately, without awarding a takedown.
+func remove_dummy(d) -> void:
+	if not is_instance_valid(d) or not dummies.has(d):
+		return
+	dummies.erase(d)
+	_sync_dummy_hud()
+	d.alive = false
+	d.targetable = false
+	remove_child(d)
+	d.queue_free()
+
+
+## Clears the deck of dummies, leaving the player and bots alone.
+func remove_all_dummies() -> void:
+	for d in dummies.duplicate():
+		remove_dummy(d)
+
+
+## Recreates the original five targets at their original spacing.
+func restore_default_row() -> void:
+	remove_all_dummies()
+	_prepare_targets()
+	_sync_dummy_hud()
+
+
+## Copies the adjustable stats and behavior, preserving each kind and team.
+func copy_settings_to_all(settings: Dictionary) -> void:
+	var changes := settings.duplicate()
+	changes.erase("kind")
+	changes.erase("team")
+	for d in dummies:
+		d.apply_settings(changes)
+
+
+## Restores health without clearing effects or moving the target.
+func refill_dummy(d) -> void:
+	if is_instance_valid(d) and dummies.has(d):
+		d.hp = d.max_hp
+
+
+## Picks the nearest dummy on the ground, breaking ties in placement order.
+func dummy_near(point: Vector3, radius := 1.5) -> TrainingDummy:
+	var best: TrainingDummy = null
+	for d in dummies:
+		var distance := Game.flat_dist(point, d.global_position)
+		if distance <= radius and (best == null or distance < radius):
+			best = d
+			radius = distance
+	return best
+
+
+func _sync_dummy_hud() -> void:
+	if is_instance_valid(_dummy_hud):
+		_dummy_hud.enemy = dummies[0] if not dummies.is_empty() else null
+
+
+func _carry_dummies() -> void:
+	carried_dummies = []
+	_has_dummy_layout = true
+	for d in dummies:
+		carried_dummies.append({"settings": d.settings(), "position": d.global_position, "home": d.home})
+
+
+func _restore_dummies(hud: Hud) -> void:
+	_dummy_hud = hud
+	if not _has_dummy_layout and carried_dummies.is_empty():
+		return
+	# The original row seeds the HUD before this hook, even for an empty reload.
+	remove_all_dummies()
+	for saved in carried_dummies:
+		var d := place_dummy(saved.settings, saved.home)
+		if d != null:
+			d.global_position = d.walk_destination(saved.position)
+			d._last_pos = d.global_position
+	carried_dummies = []
+	_has_dummy_layout = false
+
+
+func _clear_dummy_visit() -> void:
+	carried_dummies = []
+	_has_dummy_layout = false
+	dummy_defaults = DUMMY_BASE.duplicate()
+	dummy_resist = 0.0
+	dummy_hp_mult = 1.0
+	dummies_cast = false
+
+
+## Resets placement defaults and the global cast override, then restores the row.
+func _reset_dummies_to_default() -> void:
+	_clear_dummy_visit()
+	restore_default_row()
