@@ -29,6 +29,15 @@ func _build() -> void:
 	death_style = "kneel"
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
 	stride = 0.45
+	# Cold to the bone: slow, huge frosty breaths, rocking on his heels to keep
+	# warm, a stiff side-to-side trudge, and he sinks into his casts.
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.9, "sway_rate": 0.55, "sway": 1.1,
+		"fidget": "rock", "fidget_every": 9.5, "fidget_len": 2.0,
+		"bounce": 0.6, "hip_roll": 0.9, "swagger": 0.9, "nod": 0.1, "tilt": 0.8,
+		"atk_lean": 0.6, "atk_twist": 0.3, "atk_recoil": 0.4, "atk_follow": 2.5,
+		"cast_snap": 1.8, "cast_accent": "dip", "cast_amp": 1.2,
+	})
 	# Own palette (ArtDirection.OWN): a frost-teal quilted survival suit under
 	# white cryo-pod shell plates, slate frames and hazard-orange markings.
 	var shell := paint2()

@@ -34,6 +34,15 @@ func _build() -> void:
 	death_style = "crumple"
 	humanoid({"hip": 1.0, "hip_w": 0.09, "leg_w": 0.1, "torso_w": 0.38, "torso_h": 0.52, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1})
 	stride = 0.42
+	# She drifts rather than walks: a slow, loose sway of the hips under the robe,
+	# the lantern hand leading, and every spell leans gently in after it.
+	motion_style({
+		"breath_rate": 1.9, "breath": 1.3, "sway_rate": 0.9, "sway": 1.6,
+		"fidget": "sway", "fidget_every": 7.5, "fidget_len": 2.4,
+		"bounce": 0.15, "hip_roll": 0.7, "swagger": 0.8, "nod": -0.2, "tilt": 0.2,
+		"atk_lean": 0.25, "atk_twist": -0.3, "atk_recoil": 0.1, "atk_follow": 3.2,
+		"cast_snap": 2.2, "cast_accent": "lean", "cast_amp": 1.1,
+	})
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.32, 0.26))
 	DarkRelay.add_rim(sand, team_color, 0.04, 2.0)
 	var gold := DarkRelay.glow_mat(Color(1.0, 0.82, 0.5), 1.2)
@@ -82,6 +91,8 @@ func _pose(_delta: float) -> void:
 	_robe.rotation.x = -move_blend * 0.08
 	_lantern.position = LANTERN_REST
 	_lantern.rotation = Vector3.ZERO
+	# Idle flourish: the lantern swings on its handle as she sways.
+	_lantern.rotation.z = 0.35 * sin(TAU * _ft()) * _fw()
 	var spread := 0.75
 	var lift := 0.0
 	var ghost_a := 0.22
@@ -211,3 +222,17 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+## Idle flourish weight (0 with no motion style, and while moving, winding
+## up, attacking or casting, like the layer's own flourish) and how far
+## through it the model is; for the bespoke touch in _pose().
+func _fw() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+
+
+func _ft() -> float:
+	return motion.fidget_t(time) if motion != null else 0.0

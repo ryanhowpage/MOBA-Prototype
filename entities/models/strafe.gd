@@ -63,6 +63,16 @@ func _build() -> void:
 	stride = 0.6
 	arm_swing = 0.2
 	lean = 0.24
+	# A cocky gunner: easy breathing, a foot tapping to the beat, a loose jog with
+	# the guns out, and the bursts kick her shoulders back. (Planted-sole check:
+	# bounce stays <= 0.4, no crouch.)
+	motion_style({
+		"breath_rate": 2.7, "breath": 0.7, "sway_rate": 1.3, "sway": 1.0,
+		"fidget": "tap", "fidget_every": 6.5, "fidget_len": 1.6,
+		"bounce": 0.3, "hip_roll": 0.5, "swagger": 1.3, "nod": -0.1, "tilt": 0.1,
+		"atk_lean": 0.15, "atk_twist": -0.4, "atk_recoil": 0.8, "atk_follow": 5.2,
+		"cast_snap": 3.0, "cast_accent": "recoil", "cast_amp": 1.0,
+	})
 	var jacket := DarkRelay.hull_mat(tint.darkened(0.25))
 	DarkRelay.add_rim(jacket, team_color, 0.03, 1.6)
 	_stripe_mat = DarkRelay.glow_mat(tint, 1.4)

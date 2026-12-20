@@ -23,6 +23,15 @@ func _build() -> void:
 	humanoid({"hip": 0.75, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.56, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.52})
 	livery(["shoulders", "shins"])
 	stride = 0.45
+	# Short, stocky and planted: a rolling dockhand waddle under the winch drum,
+	# a foot tapping on the deck while he waits, and he braces wide for every cast.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.6, "sway_rate": 1.0, "sway": 1.4,
+		"fidget": "tap", "fidget_every": 7.0, "fidget_len": 1.8,
+		"bounce": 0.5, "hip_roll": 1.0, "swagger": 0.4, "nod": 0.6, "crouch": 0.2, "tilt": 0.9,
+		"atk_lean": 0.5, "atk_twist": 1.0, "atk_recoil": 0.1, "atk_follow": 3.0,
+		"cast_snap": 2.0, "cast_accent": "brace", "cast_amp": 1.7,
+	})
 	# Fishbowl helmet with a brass arc and a small head inside.
 	part(sphere(0.14, 8), mat_trim, Vector3(0, -0.03, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(sphere(0.25, 14), glass_mat(tint.lerp(DarkRelay.SIGNAL, 0.6), 0.1, 0.15), Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, head)
