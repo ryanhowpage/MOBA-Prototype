@@ -121,27 +121,32 @@ func _run() -> void:
 		await get_tree().process_frame
 		var d: ChampionData = all[i]
 		var problems := []
-		if d.attack_style() not in ["Melee", "Ranged"] or not br._class.text.contains(d.attack_style()):
+		var ident := br.identity_text()
+		if d.attack_style() not in ["Melee", "Ranged"] or not ident.contains(d.attack_style()):
 			problems.append("attack style")
 		if d.display_name in ["Shear", "Rivet", "Summit"] and d.attack_style() != "Melee":
 			problems.append("expected Melee")
 		if d.resource_path == "res://data/strafe.tres":
 			_check(br._bonds.text.contains("Her Ride (with Parsec)") and br._bonds.text.contains("Never Stop (with Redshift)"), "Strafe's card lists both bonds and their partners")
-		if br._name.text != d.display_name:
+		if br._name.text != d.display_name.to_upper():
 			problems.append("name")
-		if not br._class.text.contains(d.champion_class) or not br._class.text.contains(d.faction):
+		if not ident.contains(d.champion_class) or not ident.contains(d.faction) or not ident.contains(ChampionBrowser.damage_profile(d) + " Damage"):
 			problems.append("class")
 		if d.lore != "" and br._lore.text != d.lore:
 			problems.append("lore")
 		if br._backstory.text != d.backstory:
 			problems.append("backstory")
-		if d.story_role != "" and not br._class.text.contains(d.story_role):
+		if d.story_role != "" and not ident.to_lower().contains(d.story_role.to_lower()):
 			problems.append("story role")
 		if br._blurb.text != d.description:
 			problems.append("description")
-		if br._stats.get_child_count() != 16:
+		if br._stats.get_child_count() != 8:
 			problems.append("stats")
-		if br._preview.champion() != d:
+		if br._preview.voyager() != d:
+			problems.append("model")
+		if br._splash.texture == null or br._splash.texture != AbilityIcons.splash(d):
+			problems.append("splash art")
+		if not br._rows[i].visible or br._rows[i].get_node("Stack/Art").get_child(0).texture != AbilityIcons.portrait(d):
 			problems.append("model")
 		var n := br._entries().size()
 		var want := (1 if d.passive != null else 0) + d.abilities.size()
@@ -230,23 +235,68 @@ func _run() -> void:
 	await _key(KEY_UP)
 	_check(br.champion() == all[all.size() - 1], "Up wraps to the last Voyager")
 
-	# Class filter.
+	# Filters: chips in a row are "any of", rows combine, search matches
+	# names, titles, factions and ability names.
 	var cls: String = all[0].champion_class
-	var idx := -1
-	for i in br._filter.item_count:
-		if br._filter.get_item_text(i) == cls:
-			idx = i
-	br._filter.select(idx)
-	br._filter.item_selected.emit(idx)
+	br.set_chip("class", cls, true)
 	await get_tree().process_frame
-	var expect := all.filter(func(d) -> bool: return d.champion_class == cls).size()
+	var expect := all.filter(func(d) -> bool: return d.champion_class == cls or d.secondary_class == cls).size()
 	var shown_rows := br._rows.filter(func(r) -> bool: return r.visible).size()
-	_check(shown_rows == expect and br.champion().champion_class == cls, "the class filter shows only %s Voyagers (%d)" % [cls, shown_rows])
+	_check(shown_rows == expect and br.champion().champion_class == cls, "the class chip shows only %s Voyagers (%d)" % [cls, shown_rows])
 	_check(br._count.text.begins_with(str(expect)), "the count follows the filter (%s)" % br._count.text)
-	br._filter.select(0)
-	br._filter.item_selected.emit(0)
+	_check(not br._clear.disabled, "Clear Filters turns on with a filter on")
+	br.set_chip("class", "Mage", true)
 	await get_tree().process_frame
-	_check(br._rows.filter(func(r) -> bool: return r.visible).size() == all.size(), "All classes lists everyone again")
+	expect = all.filter(func(d) -> bool: return d.champion_class in [cls, "Mage"] or d.secondary_class in [cls, "Mage"]).size()
+	_check(br._shown.size() == expect, "two class chips show either class (%d)" % br._shown.size())
+	br.set_chip("range", "Melee", true)
+	await get_tree().process_frame
+	expect = all.filter(func(d) -> bool: return (d.champion_class in [cls, "Mage"] or d.secondary_class in [cls, "Mage"]) and d.attack_style() == "Melee").size()
+	_check(br._shown.size() == expect, "range combines with class (%d)" % br._shown.size())
+	br.clear_filters()
+	await get_tree().process_frame
+	_check(br._rows.filter(func(r) -> bool: return r.visible).size() == all.size() and br._clear.disabled, "Clear Filters lists everyone again")
+	br.set_chip("damage", "Energy", true)
+	await get_tree().process_frame
+	expect = all.filter(func(d) -> bool: return ChampionBrowser.damage_profile(d) == "Energy").size()
+	_check(br._shown.size() == expect and expect > 0, "the Energy chip shows energy Voyagers (%d)" % expect)
+	br.clear_filters()
+	br.set_chip("faction", "Kestrel", true)
+	await get_tree().process_frame
+	expect = all.filter(func(d) -> bool: return d.faction == "Kestrel").size()
+	_check(br._shown.size() == expect and expect > 0, "the Kestrel chip shows Kestrel Voyagers (%d)" % expect)
+	br.clear_filters()
+	br.set_chip("new", "", true)
+	await get_tree().process_frame
+	expect = all.filter(func(d) -> bool: return NewContent.is_new_voyager(d)).size()
+	_check(br._shown.size() == expect, "the New chip shows new Voyagers only (%d)" % expect)
+	br.clear_filters()
+	br._search.text = "corona"
+	br._search.text_changed.emit("corona")
+	await get_tree().process_frame
+	_check(br._shown.size() == 1 and br.champion().display_name == "Corona", "searching a name finds that Voyager")
+	var ability_name: String = all[3].abilities[0].display_name
+	br._search.text = ability_name.to_lower()
+	br._search.text_changed.emit(br._search.text)
+	await get_tree().process_frame
+	_check(br._shown.has(3), "searching an ability name finds its Voyager (%s)" % ability_name)
+	br._search.text = "zzzz no such voyager"
+	br._search.text_changed.emit(br._search.text)
+	await get_tree().process_frame
+	_check(br._shown.is_empty() and br._empty.visible, "a search with no match says so")
+	br._search.grab_focus()
+	await _key(KEY_ESCAPE)
+	_check(br.visible and br._search.text == "" and not br._search.has_focus(), "Esc in the search box clears it, not the screen")
+	_check(br._shown.size() == all.size(), "everyone is listed again")
+	await _key(KEY_SLASH)
+	_check(br._search.has_focus(), "/ jumps to the search box")
+	br._search.release_focus()
+
+	# Splash art toggle.
+	br.show_splash(true)
+	_check(not br._preview.visible and br._art_toggle.text == "3D Model", "Splash Art hides the model")
+	br._art_toggle.toggled.emit(false)
+	_check(br._preview.visible and br._art_toggle.text == "Splash Art", "3D Model brings it back")
 
 	# Fits the window.
 	for size in SIZES:
@@ -256,7 +306,7 @@ func _run() -> void:
 		_check(get_viewport().get_visible_rect().size == Vector2(size), "%s: the window is that size" % tag)
 		_check(br.get_global_rect().is_equal_approx(win), "%s: the browser fills the window (%s)" % [tag, br.get_global_rect()])
 		_check(br._detail_panel.get_global_rect().end.x > size.x - 30.0 and br._detail_panel.get_global_rect().end.y > size.y - 30.0, "%s: the detail panel reaches the bottom right corner" % tag)
-		var parts := {"Back": br._back, "filter": br._filter, "list": br._list_scroll, "detail panel": br._detail_panel,
+		var parts := {"Back": br._back, "search": br._search, "grid": br._grid_scroll, "Clear Filters": br._clear, "detail panel": br._detail_panel,
 			"model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll}
 		var outside := []
 		for k in parts:
