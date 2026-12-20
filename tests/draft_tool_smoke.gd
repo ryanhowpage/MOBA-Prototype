@@ -142,6 +142,10 @@ func _run() -> void:
 	var imported := store.import_code(code)
 	_check(imported != "" and store.get_list(imported).rows == l.rows, "a share code makes an identical copy")
 	_check(store.import_code("not a code") == "", "a bad code is refused")
+	var bad := "RT1:" + Marshalls.utf8_to_base64(JSON.stringify({"name": "Bad", "rows": [{"label": "S", "ids": null}, {"label": "A", "ids": "kite"}]}))
+	var bad_name := store.import_code(bad)
+	_check(bad_name != "" and store.get_list(bad_name).rows.all(func(r): return r.ids.is_empty()), "a code with broken rows imports empty rows instead of crashing")
+	store.delete_list(bad_name)
 	tool.tier_place(mover, 0, 0)
 	tool.tier_use_for_ai()
 	_check(store.ai_list == mine and DraftToolStore.new(SAVE).ai_list == mine, "Use For Draft AI is saved")
@@ -208,6 +212,30 @@ func _run() -> void:
 		guard += 1
 		tool.ai_lock()
 	_check(tool.mock.steps.size() == DraftToolStore.steps_for("delta", store.champions).size() and tool.mock.picks_of(2).size() == 3, "a 3v3v3 mock draft fills all three teams")
+
+	_check(tool.mock.team_subs[1].contains("First Pick") and not tool.mock.team_subs[0].contains("First Pick"), "3v3v3 marks Red as first pick")
+	# Switching format while Green's AI is thinking keeps the shortlist panel.
+	tool.restart_mock()
+	while tool.mock_step < tool.mock.steps.size() and tool.mock.steps[tool.mock_step].team != 2:
+		tool.ai_lock()
+	tool._mock_reasons.button_pressed = true
+	tool._think_refresh()
+	_check(tool.mock.extra_team == 2, "the shortlist shows in Green's column on its turn")
+	tool.set_mock_format("t5")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_instance_valid(tool.mock.extra_panel), "switching to 5v5 mid-turn keeps the shortlist panel")
+	# Double-clicking a used Voyager never locks the one hovered before.
+	tool.ai_lock()
+	while tool.mock.steps[tool.mock_step].team != tool.player_team:
+		tool.ai_lock()
+	var free2 := tool.mock.free_ids(tool.player_team, true)
+	tool.mock_hover(free2[0])
+	var used: String = tool.mock.fill[0]
+	_check(used != "", "a Voyager is already banned for the double-click check")
+	var before_step := tool.mock_step
+	tool.mock.voyager_activated.emit(used)
+	_check(tool.mock_step == before_step and tool.mock.hover == free2[0], "double-clicking a banned Voyager doesn't lock the hovered one")
 
 	# --- fits at both sizes
 	for sz in SIZES:

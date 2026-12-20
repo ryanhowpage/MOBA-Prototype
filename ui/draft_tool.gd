@@ -89,6 +89,8 @@ var mock_step := 0
 var _mock_time := 0.0
 var _ai_wait := 0.0
 var _mock_history: Array = []
+var _ai_cache: Array = []
+var _ai_cache_step := -1
 var _mock_series := 1
 var _mock_fearless := true
 var _mock_games: Array = []
@@ -138,6 +140,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func close() -> void:
 	closed.emit()
 	queue_free()
+
+
+func _exit_tree() -> void:
+	# The AI shortlist panel is out of the tree whenever it isn't the AI's
+	# turn; free it with the screen.
+	if mock != null and is_instance_valid(mock.extra_panel) and mock.extra_panel.get_parent() == null:
+		mock.extra_panel.free()
 
 
 func _layout() -> void:
@@ -405,7 +414,7 @@ func _set_plan_titles() -> void:
 	var teams := DraftToolStore.format_teams(planner.format)
 	for t in 3:
 		planner.team_titles[t] = DraftBoard.TEAM_NAMES[t] + " Team"
-		var first := " · First Pick" if t == 0 else ""
+		var first := " · First Pick" if t == planner.first_pick_team() else ""
 		planner.team_subs[t] = ("Our Side" if t == _our_team else "Expected Enemy Picks") + first if t < teams else ""
 
 
@@ -831,6 +840,9 @@ func _refresh_tiers() -> void:
 
 func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
 	var row: Dictionary = list.rows[r]
+	# Bound now: clicking another list frees this row, and the focus-exit
+	# commit below must still go to this list.
+	var list_name: String = list.name
 	var h := HBoxContainer.new()
 	h.name = "Row%d" % r
 	h.add_theme_constant_override("separation", DarkRelay.SP_3)
@@ -858,16 +870,16 @@ func _make_tier_row(list: Dictionary, r: int, ro: bool) -> Control:
 	name_edit.add_theme_color_override("font_color", DarkRelay.VOID)
 	name_edit.add_theme_color_override("font_uneditable_color", DarkRelay.VOID)
 	name_edit.text_submitted.connect(func(t: String) -> void:
-		store.rename_row(_tier_list, r, t)
+		store.rename_row(list_name, r, t)
 		_refresh_tiers.call_deferred())
 	name_edit.focus_exited.connect(func() -> void:
 		if name_edit.text != str(row.label):
-			store.rename_row(_tier_list, r, name_edit.text)
+			store.rename_row(list_name, r, name_edit.text)
 			_refresh_tiers.call_deferred())
 	lv.add_child(name_edit)
 	if not ro and list.rows.size() > 1:
 		var rm := _small("Remove", func() -> void:
-			store.remove_row(_tier_list, r)
+			store.remove_row(list_name, r)
 			_refresh_tiers.call_deferred())
 		rm.tooltip_text = "Remove This Row (Its Voyagers Become Unranked)"
 		rm.flat = true
@@ -1037,8 +1049,8 @@ func _build_mock() -> Array:
 	page.add_child(mock)
 	mock.voyager_clicked.connect(mock_hover)
 	mock.voyager_activated.connect(func(id: String) -> void:
-		mock_hover(id)
-		lock_in())
+		if mock_hover(id):
+			lock_in())
 	_think = VBoxContainer.new()
 	_think.name = "AIThinking"
 	_think.add_theme_constant_override("separation", DarkRelay.SP_2)
@@ -1162,12 +1174,13 @@ func restart_game() -> void:
 	for t in 3:
 		var you := t == player_team
 		mock.team_titles[t] = "You" if you else "Draft AI"
-		mock.team_subs[t] = DraftBoard.TEAM_NAMES[t] + (" · First Pick" if t == 0 else "")
+		mock.team_subs[t] = DraftBoard.TEAM_NAMES[t] + (" · First Pick" if t == mock.first_pick_team() else "")
 	mock.extra_team = -1
 	_begin_step()
 
 
 func _begin_step() -> void:
+	_ai_cache_step = -1
 	mock.hover = ""
 	mock.cursor = mock_step if mock_step < mock.steps.size() else -1
 	_reset_clock()
@@ -1198,6 +1211,16 @@ func _reset_clock() -> void:
 	_mock_time = (rules.ban_time if mock.steps[mock_step].ban else rules.pick_time) if rules != null else 30.0
 
 
+## The AI's ranked choices for the current step, computed once per step so
+## the shortlist on screen and the pick it locks agree.
+func _ai_step_choices() -> Array:
+	if _ai_cache_step != mock_step or _ai_cache.is_empty():
+		var s: Dictionary = mock.steps[mock_step]
+		_ai_cache = _ai_choices(s.team, s.ban)
+		_ai_cache_step = mock_step
+	return _ai_cache
+
+
 func _ai_choices(team: int, ban: bool) -> Array:
 	var mine := mock.picks_of(team)
 	var theirs: Array = []
@@ -1217,7 +1240,7 @@ func _think_refresh() -> void:
 	if mock.extra_team >= 0:
 		var s: Dictionary = mock.steps[mock_step]
 		var list := store.get_list(store.ai_list)
-		for r in _ai_choices(s.team, s.ban).slice(0, 3):
+		for r in _ai_step_choices().slice(0, 3):
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", DarkRelay.SP_2)
 			row.add_child(AbilityIcons.rect(AbilityIcons.portrait(store.by_id[r.id]), 36))
@@ -1243,6 +1266,8 @@ func _process(delta: float) -> void:
 		return
 	var s: Dictionary = mock.steps[mock_step]
 	if s.team != player_team:
+		_mock_clock.text = ""
+		_mock_clock.visible = false
 		_ai_wait -= delta
 		if _ai_wait <= 0.0:
 			ai_lock()
@@ -1269,15 +1294,17 @@ func _time_up() -> void:
 		_commit(r[0].id if not r.is_empty() else "")
 
 
-## Hovers `id` for the player's step (shown faintly in the step).
-func mock_hover(id: String) -> void:
+## Hovers `id` for the player's step (shown faintly in the step). Returns
+## false when it can't be taken (not your turn, used, or fearless-locked).
+func mock_hover(id: String) -> bool:
 	if mock_step >= mock.steps.size() or mock.steps[mock_step].team != player_team or mock.fill.has(id):
-		return
+		return false
 	if not mock.allowed(mock_step, id):
 		set_status("You Already Played %s This Series" % store.by_id[id].display_name)
-		return
+		return false
 	mock.hover = id
 	mock.refresh()
+	return true
 
 
 ## Locks the player's hovered Voyager.
@@ -1294,17 +1321,12 @@ func lock_in() -> void:
 func ai_lock() -> void:
 	if mock_step >= mock.steps.size():
 		return
-	var s: Dictionary = mock.steps[mock_step]
-	var list := store.get_list(store.ai_list)
-	var mine := mock.picks_of(s.team)
-	var theirs: Array = []
-	for t in DraftToolStore.format_teams(mock.format):
-		if t != s.team:
-			theirs.append_array(mock.picks_of(t))
-	_commit(ai.choose(mock.free_ids(s.team, not s.ban), mine, theirs, list, store.by_id, store.learned(), s.ban))
+	var r := _ai_step_choices()
+	_commit(r[0].id if not r.is_empty() else "")
 
 
 func _commit(id: String) -> void:
+	_ai_cache_step = -1
 	if mock.steps[mock_step].team == player_team:
 		_mock_history.append(mock_step)
 	mock.fill[mock_step] = id

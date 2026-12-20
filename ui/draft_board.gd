@@ -329,6 +329,10 @@ func set_format(fmt: String) -> void:
 		box.add_child(row)
 		for i in range(g.from, g.to + 1):
 			row.add_child(_make_step(i))
+	# The owner's extra panel lives in a team column: take it out first so
+	# freeing the old columns doesn't free it too.
+	if extra_panel != null and extra_panel.get_parent() != null:
+		extra_panel.get_parent().remove_child(extra_panel)
 	for c in _left.get_children() + _right.get_children():
 		c.queue_free()
 	_cols.clear()
@@ -544,6 +548,14 @@ func used_as(id: String) -> String:
 ## The step holding `id`, or -1.
 func step_of(id: String) -> int:
 	return fill.find(id)
+
+
+## The team with the first pick in this format (Red in 3v3v3).
+func first_pick_team() -> int:
+	for st in steps:
+		if not st.ban:
+			return st.team
+	return 0
 
 
 ## Ids picked by team `t`, in seat order.

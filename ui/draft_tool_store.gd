@@ -302,6 +302,28 @@ func unranked(list: Dictionary) -> Array:
 	return out
 
 
+## `l` with only well-formed rows and known, unrepeated Voyager ids (a
+## Voyager removed or renamed since the list was saved drops out).
+func _clean_list(l: Dictionary) -> Dictionary:
+	var out := {"name": str(l.name), "rows": []}
+	var seen := {}
+	for r in l.rows:
+		if not (r is Dictionary):
+			continue
+		var ids: Array = []
+		var raw = r.get("ids", [])
+		for id in (raw if raw is Array else []):
+			var k := str(id)
+			if by_id.has(k) and not seen.has(k):
+				seen[k] = true
+				ids.append(k)
+		var col := str(r.get("color", "A7B1C6"))
+		out.rows.append({"label": str(r.get("label", "?")).substr(0, 12), "color": col if col.is_valid_html_color() else "A7B1C6", "ids": ids})
+	if out.rows.is_empty():
+		out.rows.append({"label": "S", "color": "FF5A52", "ids": []})
+	return out
+
+
 ## A share code for `name`: "RT1:" + base64 of its JSON.
 func share_code(name: String) -> String:
 	var l := get_list(name)
@@ -328,7 +350,10 @@ func import_code(code: String) -> String:
 		if not (r is Dictionary) or l.rows.size() >= 12:
 			continue
 		var ids: Array = []
-		for id in r.get("ids", []):
+		var raw_ids = r.get("ids", [])
+		if not (raw_ids is Array):
+			raw_ids = []
+		for id in raw_ids:
 			var s := str(id)
 			if by_id.has(s) and not seen.has(s):
 				seen[s] = true
@@ -404,7 +429,7 @@ func load_all() -> void:
 		return
 	for l in data.get("lists", []):
 		if l is Dictionary and l.get("rows") is Array and str(l.get("name", "")) not in ["", SIM_LIST]:
-			lists.append(l)
+			lists.append(_clean_list(l))
 	for p in data.get("plans", []):
 		if p is Dictionary and str(p.get("name", "")) != "" and p.get("steps") is Array:
 			plans.append(p)
