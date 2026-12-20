@@ -145,12 +145,16 @@ func _prepare_session(_hud: Hud) -> void:
 
 
 ## The deck: the Spire's nebula floor and center strip, a docking pad at
-## each end (no turrets), one lane for the bots, and the Spire's rim wall.
+## each end (no turrets), a firing line and range rulers by the dummies,
+## one lane for the bots, and the Spire's rim wall.
 func _build_arena() -> void:
 	LaneMap._ground(self)
 	LaneMap.edge(self)
 	_pad(PLAYER_HOME, Game.TEAM_BLUE)
 	_pad(ENEMY_HOME, Game.TEAM_RED)
+	# Firing line under the dummy row and range rulers down both sides.
+	var row_half := (TrainingDummy.NAMES.size() - 1) * 0.5 * DUMMY_SPACING
+	PracticeDeck.markings(self, DUMMY_X, row_half, signf(PLAYER_HOME.x - DUMMY_X))
 	var lane := Lane.new("Range", PackedVector3Array([PLAYER_HOME, ENEMY_HOME]), 7.0)
 	map_info = {
 		Game.TEAM_BLUE: {"fountain": PLAYER_HOME, "minion_spawn": PLAYER_HOME, "minion_spawns": [PLAYER_HOME], "lanes": [0]},
@@ -164,27 +168,9 @@ func _build_arena() -> void:
 	Game.map_info = map_info
 
 
+## A Lit Hull docking pad (visuals/practice_deck.gd), no turret.
 func _pad(pos: Vector3, t: int) -> void:
-	var col := Game.team_color(t)
-	var disc := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = Champion.FOUNTAIN_RADIUS
-	cyl.bottom_radius = Champion.FOUNTAIN_RADIUS
-	cyl.height = 0.04
-	disc.mesh = cyl
-	disc.position = pos + Vector3(0, 0.03, 0)
-	disc.material_override = Unit.make_ground_mat(Color(col, 0.08))
-	add_child(disc)
-	var rim := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = Champion.FOUNTAIN_RADIUS - 0.1
-	ring.outer_radius = Champion.FOUNTAIN_RADIUS + 0.05
-	rim.mesh = ring
-	rim.position = pos + Vector3(0, 0.05, 0)
-	rim.scale.y = 0.3
-	rim.material_override = DarkRelay.glow_mat(col, 2.0)
-	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(rim)
+	PracticeDeck.pad(self, pos, t)
 
 
 func _spawn_dummy(k: int, z: float) -> TrainingDummy:

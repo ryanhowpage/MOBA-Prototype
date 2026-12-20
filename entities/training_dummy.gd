@@ -214,22 +214,8 @@ func _fight() -> void:
 
 
 func _build_visual() -> void:
-	# Lit Hull look (visuals/prop_look.gd): a painted training post (the
-	# station ceramic leaning toward the kind's color) on a trim base plate,
-	# two lit target bands in the kind's color and the team ring on the
-	# ground. Ink outlines, no glowing edge.
-	var tint: Color = TINTS[kind]
-	var look: Array = PropLook.GEAR
-	var paint := PropLook.body(look[0].lerp(tint, 0.25).darkened(0.1), look[3])
-	var trim := PropLook.trim(look[1], look[3])
-	PropLook.part(self, PropLook.cyl(0.75, 0.85, 0.2, 8), trim, Vector3(0, 0.1, 0)).set_meta("sharp", true)
-	PropLook.part(self, PropLook.cyl(0.38, 0.48, 1.7), paint, Vector3(0, 1.05, 0))
-	PropLook.part(self, PropLook.ball(0.36), paint, Vector3(0, 2.15, 0))
-	PropLook.part(self, PropLook.cyl(0.3, 0.36, 0.16), trim, Vector3(0, 1.94, 0))
-	var band := PropLook.light(tint)
-	for y in [0.8, 1.4]:
-		var r := lerpf(0.48, 0.38, (y - 0.2) / 1.7) + 0.025
-		PropLook.part(self, PropLook.cyl(r, r, 0.12), band, Vector3(0, y, 0), Vector3.ZERO, false)
+	# Lit Hull training mannequin for its kind (visuals/practice_deck.gd):
+	# kind-colored target, visor and lights, the team ring on the ground.
+	PracticeDeck.dummy(self, kind, TINTS[kind])
 	add_child(ArtDirection.team_ring(team, team_color, 0.95))
-	PropLook.soften(self, look[2])
 	_build_overlays()
