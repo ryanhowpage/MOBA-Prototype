@@ -922,6 +922,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		self.red_light_absorbed += prevented
 		dmg -= prevented
 	dmg = ItemPassivesC.incoming(self, src, dmg)
+	if Game.practice != null and self == Game.practice.player and Game.practice.invulnerable: dmg = 0.0
 	var dealt := dmg
 	var typed_before := _kind_shield(kind)
 	var shield_before := shield
