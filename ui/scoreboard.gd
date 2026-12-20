@@ -26,6 +26,10 @@ const COL_DIM := Color(0.72, 0.74, 0.8)
 ## Level and CS are centered on their x, gold is right-aligned to GOLD_RIGHT.
 const COLS := [16.0, 270.0, 310.0, 410.0, 440.0, 536.0, 650.0]
 const GOLD_RIGHT := 512.0
+## Voyager portrait at the start of each row (AbilityIcons.portrait), and
+## where the name starts after it.
+const PORTRAIT := 30.0
+const NAME_X := 52.0
 ## A lead smaller than this reads as "Even".
 const EVEN_GOLD := 100
 
@@ -266,17 +270,21 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	if me:
 		draw_rect(Rect2(6, y, size.x - 12, ROW_H), Color(1, 1, 1, 0.07))
 	var base := y + 22
-	draw_circle(Vector2(COLS[0] + 8, y + ROW_H / 2.0), 7.0, col)
+	_draw_portrait(font, c, Rect2(COLS[0] - 4, y + 2, PORTRAIT, PORTRAIT), col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
-	draw_string(font, Vector2(COLS[0] + 24, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
-	var sub_x: float = COLS[0] + 24 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
-	if c.bond_badges:
-		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
+	# A long name next to a bounty badge steps down a size so it never runs under the badge.
+	var name_size := 16
+	if NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > sub_end:
+		name_size = 13
+	draw_string(font, Vector2(NAME_X, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(1, 1, 1) if c.alive else COL_DIM)
+	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	var sub_x: float = NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 10
+	if c.bond_badges:
+		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	# Skip the class (or respawn timer) when the bounty badge leaves no room.
 	if sub_x + font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= sub_end:
 		draw_string(font, Vector2(sub_x, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
@@ -286,6 +294,21 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	draw_string(font, Vector2(GOLD_RIGHT - 80, base), fmt_gold(net_worth(c)), HORIZONTAL_ALIGNMENT_RIGHT, 80, 16, COL_GOLD)
 	_draw_spells(font, c, Vector2(COLS[5], y + 5))
 	_draw_items(font, c, Vector2(COLS[6], y + 5))
+
+
+## The Voyager's portrait with a 3 px team edge on its left (design system:
+## team color only as an edge). Grayed while dead, with the respawn countdown
+## on it.
+func _draw_portrait(font: Font, c, r: Rect2, col: Color) -> void:
+	draw_rect(r, DarkRelay.HULL)
+	var tex: Texture2D = AbilityIcons.portrait(c.data) if c.data != null else null
+	if tex != null:
+		draw_texture_rect(tex, r, false, Color(1, 1, 1) if c.alive else Color(0.35, 0.35, 0.4))
+	draw_rect(r, Color(DarkRelay.UI_LINE, 0.35), false, 1.0)
+	draw_rect(Rect2(r.position, Vector2(3, r.size.y)), col)
+	if not c.alive and c.respawn_left > 0.0 and not Game.is_eliminated(c.team):
+		draw_string(font, Vector2(r.position.x, r.get_center().y + 6), str(int(ceilf(c.respawn_left))),
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 15, Color(1, 1, 1))
 
 
 ## A gold badge at the right end of the champion column: the kill streak

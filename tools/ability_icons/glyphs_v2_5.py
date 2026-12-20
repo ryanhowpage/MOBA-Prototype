@@ -34,6 +34,13 @@ def _b5_flame(x, y, s=1.0, mat="url(#P)"):
             + glow(f'<path d="M{p(0, -2)} Q{p(-5, -2)} {p(-5, -8)} Q{p(-4, -14)} {p(0, -18)} Q{p(5, -12)} {p(5, -8)} Q{p(5, -2)} {p(0, -2)} Z" fill="url(#E)"/>'))
 
 
+def _b5_streak(d, w=6, o=1.0):
+    """A painted (not glowing) speed streak: ink under an accent stroke with a pale core."""
+    return (f'<g opacity="{o}"><path d="{d}" fill="none" stroke="{INK}" stroke-width="{w + 3.4}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="ACC" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{max(1.2, w * 0.28):.1f}" stroke-linecap="round" opacity="0.5"/></g>')
+
+
 def _b5_kestrel(x=64, y=64, r=0, s=1.0):
     """Perihelion's sun-grazer: a swept steel dart with painted wings, nose up before T()."""
     body = (ink('<path d="M64,24 L36,74 L54,66 L64,82 L74,66 L92,74 Z"/>', "url(#P)", 3)
@@ -88,16 +95,18 @@ V2["perihelion_e"] = (
     + glow('<path d="M87,28 L91,28 L91,35 L98,35 L98,39 L91,39 L91,46 L87,46 L87,39 L80,39 L80,35 L87,35 Z" fill="url(#E)"/>'))
 
 V2["perihelion_r"] = (
-    # Orbit Lock: a target ball caught in her heavy orbit ring, padlocked shut.
-    _b5_band("M18,62 A46,15 0 0 1 110,62", 7, "url(#Md)")
-    + _b5_sphere(64, 56, 22)
-    + _b5_band("M110,62 A46,15 0 0 1 18,62", 7, "url(#Pe)")
-    + ink('<path d="M56,74 L56,66 Q56,58 64,58 Q72,58 72,66 L72,74" fill="none"/>', "none", 7)
-    + '<path d="M56,74 L56,66 Q56,58 64,58 Q72,58 72,66 L72,74" fill="none" stroke="#B7C1D3" stroke-width="3.4"/>'
-    + two_tone("M50,72 L78,72 L78,94 L50,94 Z", "url(#M)", 3, 64)
-    + spec("M53,75 L75,75", 1.4, 0.7) + lamp(64, 83, 3.2)
-    + _b5_kestrel(20, 54, -100, 0.45)
-    + zap("M26,46 Q40,30 52,38", 1.6, 4))
+    # Orbit Lock: a big padlock snapped shut, its dart circling the shackle on a tight orbit.
+    zap("M14,40 A42,14 0 0 1 98,40", 2, 5).replace('<g ', '<g opacity="0.7" ')
+    + _b5_band("M38,60 L38,40 Q38,18 56,18 Q74,18 74,40 L74,60", 9, "url(#M)")
+    + spec("M38,46 L38,40 Q38,22 52,20", 2, 0.8)
+    + two_tone("M26,56 L86,56 Q90,56 90,60 L90,100 Q90,104 86,104 L26,104 Q22,104 22,100 L22,60 Q22,56 26,56 Z", "url(#P)", 3.6, 66)
+    + ink('<rect x="22" y="64" width="68" height="8" rx="2"/>', "url(#Pd)", 2.4)
+    + spec("M26,59 L86,59", 1.8, 0.7) + rim("M87,78 L87,100", 1.8, 0.55)
+    + rivets([(30, 68), (82, 68)], 2.2)
+    + ink('<path d="M50,80 A8,8 0 1 1 62,80 L64,96 L48,96 Z"/>', "#0A0E18", 2.4)
+    + glow('<path d="M52,82 A5,5 0 1 1 60,82 L61,93 L51,93 Z" fill="url(#E)"/>')
+    + zap("M98,40 A42,14 0 0 1 14,40", 2.4, 6)
+    + _b5_kestrel(98, 42, 100, 0.42))
 
 
 # ---------------------------------------------------------------- Photon (mirror marksman, yellow)
@@ -196,16 +205,24 @@ V2["quasar_e"] = (
     + _b5_sphere(28, 62, 14)
     + lamp(28, 62, 4))
 
+def _b5_pol(cx, cy, r, deg):
+    import math
+    a = math.radians(deg)
+    return f"{cx + r * math.cos(a):.1f},{cy + r * math.sin(a):.1f}"
+
+
 V2["quasar_r"] = (
-    # Quasar: her star core in its accretion disc fires a beam that sweeps across the fight (ghost beams show the sweep).
-    zap("M64,60 L14,42", 1.4, 4).replace('<g ', '<g opacity="0.45" ')
-    + zap("M64,60 L24,24", 1.6, 5).replace('<g ', '<g opacity="0.7" ')
-    + zap("M64,60 L48,14", 3.4, 11)
-    + _b5_band("M20,62 A44,13 0 0 1 108,62", 6, "url(#Md)")
-    + _b5_sphere(64, 60, 19, "url(#P)")
-    + glow('<circle cx="64" cy="60" r="7" fill="url(#E)"/>')
-    + _b5_band("M108,62 A44,13 0 0 1 20,62", 6, "url(#Pe)")
-    + zap("M68,80 L76,100", 2.2, 6))
+    # Quasar: from her star core low in the corner, one huge beam sweeps across the fight
+    # (a painted sweep fan, fading ghost beams behind, a heavy arrow showing which way it turns).
+    ink(f'<path d="M30,94 L{_b5_pol(30, 94, 80, -100)} A80,80 0 0 1 {_b5_pol(30, 94, 80, -22)} Z"/>', "url(#Pd)", 3).replace('<g ', '<g opacity="0.75" ')
+    + spec(f"M{_b5_pol(30, 94, 76, -98)} A76,76 0 0 1 {_b5_pol(30, 94, 76, -70)}", 1.6, 0.45)
+    + zap(f"M30,94 L{_b5_pol(30, 94, 76, -92)}", 1.6, 5).replace('<g ', '<g opacity="0.4" ')
+    + zap(f"M30,94 L{_b5_pol(30, 94, 76, -66)}", 2, 7).replace('<g ', '<g opacity="0.65" ')
+    + zap(f"M30,94 L{_b5_pol(30, 94, 80, -36)}", 4.2, 13)
+    + _b5_band(f"M{_b5_pol(30, 94, 54, -96)} A54,54 0 0 1 {_b5_pol(30, 94, 54, -54)}", 6, "url(#Pe)")
+    + ink(f'<path d="M{_b5_pol(30, 94, 44, -52)} L{_b5_pol(30, 94, 64, -52)} L{_b5_pol(30, 94, 54, -38)} Z"/>', "url(#Pe)", 2.6)
+    + _b5_sphere(30, 94, 15, "url(#P)")
+    + lamp(30, 94, 5))
 
 
 # ---------------------------------------------------------------- Redshift (afterimage assassin, red)
@@ -248,10 +265,10 @@ V2["redshift_q"] = (
 
 V2["redshift_w"] = (
     # Blur: a dash boot outruns its own red-shifted ghosts.
-    T(boot("light", 0), -34, 4, 0, 0.55).replace('<g fill="url(#P)"', '<g opacity="0.35" fill="url(#P)"')
-    + T(boot("light", 0), -18, 2, 0, 0.6).replace('<g fill="url(#P)"', '<g opacity="0.6" fill="url(#P)"')
-    + T(boot("light", 0), 6, 0, 0, 0.7)
-    + zap("M14,46 L32,46 M10,58 L26,58 M16,94 L36,94", 1.8, 5))
+    # One big leaning boot, three long red-shifted streaks stretched out behind it.
+    _b5_streak("M14,34 L54,34", 6, 0.55) + _b5_streak("M18,54 L50,54", 7, 0.8) + _b5_streak("M14,76 L52,76", 8, 1.0)
+    + T(boot("wing", 1), 10, -8, -6, 0.8)
+    + sym("chev", 22, 100, 0.6) + sym("chev", 38, 100, 0.6))
 
 V2["redshift_e"] = (
     # Recall Image: she swaps places with her afterimage, a looped arrow between the two.
@@ -466,14 +483,24 @@ V2["roche_passive"] = (
     + spec("M32,86 Q36,98 54,102", 1.8, 0.7))
 
 V2["roche_q"] = (
-    # Fracture Line: a glowing crack splits the ground forward and shards burst up at its end.
-    ink('<path d="M10,96 L58,60 L106,70 L70,110 Z"/>', "url(#Md)", 3)
-    + spec("M16,94 L57,63", 1.4, 0.4)
-    + zap("M20,98 L32,88 L30,82 L46,74 L44,66 L60,62", 2.4, 6)
-    + _b5_rock("M54,60 L60,28 L70,56 Z", "", "url(#P)", 62, 2.6)
-    + _b5_rock("M64,62 L80,34 L82,64 Z", "", "url(#P)", 76, 2.6)
-    + _b5_rock("M44,62 L40,42 L54,58 Z", "", "url(#P)", 48, 2.4)
-    + _b5_rock("M88,30 L96,24 L98,34 Z", "", "url(#P)", 94, 2.2) + _b5_rock("M34,30 L42,26 L40,36 Z", "", "url(#P)", 38, 2.2))
+    # Fracture Line: a thick ground slab splits along a glowing crack and big shards heave up where it ends.
+    # left slab half (lit) and right slab half (shade), pulled apart along the crack
+    ink('<path d="M14,104 L14,96 L52,62 L58,62 L50,70 L54,76 L40,86 L44,92 L34,104 Z"/>', "url(#P)", 3.2)
+    + ink('<path d="M14,104 L34,104 L34,110 L14,110 Z"/>', "url(#Pd)", 2.6)
+    + ink('<path d="M44,104 L54,92 L50,86 L64,76 L60,70 L70,62 L112,62 L84,100 L84,104 Z"/>', "url(#Pd)", 3.2)
+    + ink('<path d="M44,104 L84,104 L84,110 L44,110 Z"/>', "#10131F", 2.6)
+    + spec("M18,96 L52,65", 2, 0.75) + spec("M72,65 L108,65", 1.6, 0.5) + rim("M84,100 L110,66", 1.8, 0.55)
+    # the glowing fissure between the halves
+    + ink('<path d="M34,104 L44,92 L40,86 L54,76 L50,70 L58,62 L70,62 L60,70 L64,76 L50,86 L54,92 L44,104 Z"/>', "#05070D", 2)
+    + zap("M39,104 L48,92 L45,86 L58,76 L55,70 L64,62", 2.6, 7)
+    # shards bursting up at the far end of the line
+    + two_tone("M50,64 L44,34 L54,40 Z", "url(#Pe)", 3, 49)
+    + two_tone("M56,64 L64,12 L78,64 Z", "url(#Pe)", 3.2, 66)
+    + two_tone("M74,64 L92,30 L90,64 Z", "url(#Pe)", 3, 86)
+    + spec("M59,60 L64,22", 1.8, 0.85) + spec("M77,60 L89,38", 1.4, 0.7)
+    + glow('<path d="M62,58 L65,30 L70,58 Z" fill="url(#E)" opacity="0.75"/>')
+    + _b5_rock("M30,40 L38,32 L42,42 L34,46 Z", "", "url(#Pe)", 37, 2.4)
+    + _b5_rock("M98,22 L108,20 L106,30 L98,30 Z", "", "url(#Pe)", 103, 2.4))
 
 V2["roche_w"] = (
     # Turn the Tide: a wave of stolen healing curls over and becomes a shield.
@@ -586,11 +613,26 @@ def _b5_kunai(x, y, r=0, s=1.0):
     return T(k, x - 64, y - 64, r, s)
 
 
+def _b5_moonchip(x, y, r=12, rot=0, mat="url(#P)", lit=False):
+    """A solid crescent token (a Sable mark), concave side turned by rot (0 = facing right)."""
+    a, h = r * 0.4, r * 0.917
+    d = f"M{a:.1f},-{h:.1f} A{r},{r} 0 1 0 {a:.1f},{h:.1f} A{r * 0.95:.1f},{r * 0.95:.1f} 0 0 1 {a:.1f},-{h:.1f} Z"
+    out = ink(f'<path d="{d}"/>', mat, 3) + spec(f"M-{r * 0.55:.1f},-{r * 0.6:.1f} A{r * 0.8:.1f},{r * 0.8:.1f} 0 0 0 -{r * 0.8:.1f},{r * 0.2:.1f}", 1.6, 0.7)
+    if lit:
+        out = glow(f'<path d="{d}" fill="ACC" opacity="0.6" transform="scale(1.3)"/>') + ink(f'<path d="{d}"/>', "url(#E)", 3)
+    return f'<g transform="translate({x},{y}) rotate({rot})">{out}</g>'
+
+
 V2["sable_passive"] = (
-    # Mark: three night marks stack on a target; the third sets off a detonation.
-    _b5_figure(64, 110, 0.86, "url(#Md)")
-    + _b5_crescent(30, 40, 9) + _b5_crescent(98, 40, 9, 0)
-    + ink(f'<path d="{_b5_burst(64, 32, 18, 8, 8)}"/>', "url(#Pe)", 2.4) + _b5_crescent(64, 32, 8))
+    # Mark: three crescent marks stack up in a row; the third is lit and sets off the detonation under them.
+    ink(f'<path d="{_b5_burst(60, 84, 28, 12, 8, 22)}"/>', "url(#Pe)", 3)
+    + spec("M40,76 L48,77 M55,60 L57,70", 1.6, 0.7)
+    + ink('<circle cx="60" cy="84" r="10"/>', "#0A0E18", 2.4)
+    + glow('<circle cx="60" cy="84" r="7" fill="url(#E)"/>')
+    + _b5_moonchip(30, 38, 15, -15, "url(#W)")
+    + _b5_moonchip(62, 34, 15, -15, "url(#W)")
+    + _b5_moonchip(96, 38, 16, -15, "", True)
+    + zap("M92,56 L80,64", 2.2, 6))
 
 V2["sable_q"] = (
     # Cut: a curved night blade sweeps a wide arc in front of her.
@@ -614,11 +656,14 @@ V2["sable_e"] = (
     + zap("M34,70 L46,62 M30,56 L42,50", 1.8, 4.5))
 
 V2["sable_r"] = (
-    # Dead of Night: a black moon rises and every marked enemy around her bursts at once.
-    _b5_sphere(64, 40, 22, "url(#Pd)")
-    + _b5_crescent(64, 40, 14)
-    + ''.join(_b5_figure(x, y, 0.5, "url(#Md)") + ink(f'<path d="{_b5_burst(x, y - 24, 11, 5, 7)}"/>', "#FFFFFF", 1.8)
-              for x, y in ((22, 104), (50, 110), (78, 102))))
+    # Dead of Night: a huge black moon rises over a ground ring and every marked enemy on it bursts at once.
+    _b5_ground(60, 94, 46, 12, "url(#Pd)")
+    + glow('<circle cx="62" cy="40" r="28" fill="none" stroke="ACC" stroke-width="7" opacity="0.4"/>')
+    + _b5_sphere(62, 40, 26, "#14182A", 3.4)
+    + glow('<path d="M44,24 A26,26 0 0 0 62,66 A22,22 0 0 1 44,24 Z" fill="url(#E)"/>')
+    + ''.join(_b5_figure(x, y, 0.46, "url(#Md)", True, 2.6) + ink(f'<path d="{_b5_burst(x, y - 22, 12, 5, 7)}"/>', "#FFFFFF", 2)
+              + glow(f'<circle cx="{x}" cy="{y - 22}" r="4" fill="ACC"/>')
+              for x, y in ((22, 96), (58, 106), (90, 88))))
 
 
 # ---------------------------------------------------------------- Salvor (tow-line salvage engage)
@@ -718,15 +763,23 @@ V2["shear_q"] = (
     + zap("M22,46 Q24,30 38,22 M102,66 Q100,82 86,90", 2.2, 6)
     + zap("M62,22 Q84,22 96,36", 1.6, 4))
 
+def _b5_shear_half(flip=False):
+    """One half of Shear's hydraulic cutters: a hooked steel jaw above the pivot, a painted handle below."""
+    h = (two_tone("M57,68 L52,26 Q56,14 68,14 Q72,16 70,22 Q64,26 66,34 L71,68 Z", "url(#M)", 3.2, 61)
+         + spec("M55,60 L53,30 Q56,20 64,18", 1.6, 0.8)
+         + ink('<path d="M55,66 L73,66 L74,94 Q66,100 58,94 Z"/>', "url(#P)", 3.2)
+         + lines("M58,78 L72,78 M58,86 L72,86", 1.8, 0.7))
+    return G(h, "translate(128,0) scale(-1,1)") if flip else h
+
+
 V2["shear_w"] = (
-    # Finishing Cut: heavy hydraulic shears snap shut, a spark and a stun flash at the bite.
-    T(two_tone("M58,64 L52,18 Q62,14 70,20 L70,64 Z", "url(#M)", 3, 61)
-      + ink('<path d="M54,62 L74,62 L82,104 L64,108 Z"/>', "url(#P)", 3), 0, 0, -22)
-    + T(two_tone("M58,64 L52,18 Q62,14 70,20 L70,64 Z", "url(#M)", 3, 61)
-        + ink('<path d="M54,62 L74,62 L82,104 L64,108 Z"/>', "url(#P)", 3), 0, 0, 22).replace('Z"/>', 'Z" transform="translate(128,0) scale(-1,1)"/>', 0)
-    + ink('<circle cx="64" cy="64" r="8"/>', "url(#Md)", 2.6) + lamp(64, 64, 3)
-    + ink(f'<path d="{_b5_burst(64, 26, 14, 6, 8)}"/>', "#FFFFFF", 2)
-    + sym("star", 28, 30, 0.45) + sym("star", 100, 30, 0.45))
+    # Finishing Cut: heavy hydraulic cutters snap shut on a hot spark; the stun stars ring the bite.
+    T(G(_b5_shear_half(), "rotate(-18 64 66)") + G(_b5_shear_half(True), "rotate(18 64 66)")
+      + ink('<circle cx="64" cy="66" r="9"/>', "url(#Md)", 2.8) + lamp(64, 66, 3.4),
+      -6, 4, 40, 1.0)
+    + ink(f'<path d="{_b5_burst(84, 32, 15, 6, 8, 10)}"/>', "#FFFFFF", 2.2)
+    + glow('<circle cx="84" cy="32" r="5" fill="url(#E)"/>')
+    + sym("star", 108, 20, 0.42) + sym("star", 108, 52, 0.42) + sym("star", 60, 16, 0.42))
 
 V2["shear_e"] = (
     # Cutting Torch Dash: she rides her cutting torch forward, its jet slicing the way open.

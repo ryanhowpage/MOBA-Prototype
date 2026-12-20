@@ -28,14 +28,56 @@ def _b2_helm(x, y, s=1.0, mat="url(#Md)"):
     return f'<g transform="translate({x},{y}) scale({s})">{out}</g>'
 
 
+def _p1_boot():
+    """A sleek sprint boot facing right around (64, 64): tapered shin, pointed toe, a heel thruster firing back."""
+    out = glow('<path d="M30,62 L2,52 L10,68 L0,82 L30,76 Z" fill="url(#E)"/>')
+    out += ink('<path d="M26,58 L40,56 L40,80 L26,78 Z"/>', "url(#M)", 3)
+    out += ink('<path d="M44,36 L30,22 L52,30 Z"/>', "url(#Pd)", 3)
+    out += two_tone("M50,26 L72,26 Q76,26 76,32 L76,48 Q84,56 100,58 L116,62 Q126,66 124,78 L42,80 Q38,80 38,74 L44,32 Q44,26 50,26 Z", "url(#P)", 3.4, 72)
+    out += ink('<path d="M36,78 L126,76 Q126,90 114,90 L42,90 Q34,90 36,78 Z"/>', "url(#Md)", 3)
+    out += ink('<rect x="42" y="24" width="38" height="9" rx="3"/>', "url(#M)", 2.6)
+    out += zap("M52,40 L58,68 L112,70", 2, 5)
+    out += spec("M47,36 L44,72", 2, 0.7) + spec("M42,82 L112,82", 1.4, 0.45) + rim("M118,66 Q123,70 121,75", 1.8, 0.6)
+    return out
+
+
+def _p1_drawbar():
+    """A rail drawbar lying along x through (64, 64): a heavy steel bar, round eyes at both ends with glowing pins."""
+    out = two_tone("M26,54 L102,54 L102,74 L26,74 Z", "url(#M)", 3.6, 64, True)
+    out += ink('<rect x="54" y="50" width="20" height="28" rx="3"/>', "url(#P)", 3)
+    out += lines("M58,56 L70,72 M58,64 L66,74 M62,54 L70,64", 2, 0.5)
+    for x in (18, 110):
+        out += two_tone(f"M{x},46 A18,18 0 1 1 {x - 0.1},46 Z", "url(#M)", 3.4, 64 + 0, True).replace(f"M{x},46 A18,18 0 1 1 {x - 0.1},46 Z", f"M{x},46 A18,18 0 1 1 {x - 0.1},46 Z")
+        out += ink(f'<circle cx="{x}" cy="64" r="8"/>', "#0A0E18", 2.4) + lamp(x, 64, 4.4)
+    out += spec("M28,57.5 L100,57.5", 2.2, 0.8) + spec("M5,58 A14,14 0 0 1 14,48", 2, 0.75) + spec("M97,58 A14,14 0 0 1 106,48", 2, 0.75)
+    return out
+
+
+def _p1_sun(x, y, r):
+    """A small sun: painted flame tongues all round a painted disc with a white-hot face and one dark spot."""
+    out = ""
+    for i in range(10):
+        a_ = i * 36
+        out += (f'<g transform="rotate({a_} {x} {y})">'
+                + ink(f'<path d="M{x - r * 0.42},{y - r * 0.82} Q{x - r * 0.3},{y - r * 1.35} {x + r * 0.08},{y - r * 1.62} Q{x + r * 0.02},{y - r * 1.3} {x + r * 0.42},{y - r * 0.82} Z"/>', "url(#P)", 2.6)
+                + '</g>')
+    out += ink(f'<circle cx="{x}" cy="{y}" r="{r}"/>', "url(#P)", 3.2)
+    out += glow(f'<circle cx="{x}" cy="{y}" r="{r * 0.68}" fill="url(#E)"/>')
+    out += ink(f'<path d="M{x + r * 0.05},{y + r * 0.28} Q{x + r * 0.1},{y + r * 0.08} {x + r * 0.32},{y + r * 0.1} Q{x + r * 0.52},{y + r * 0.16} {x + r * 0.46},{y + r * 0.36} Q{x + r * 0.36},{y + r * 0.52} {x + r * 0.16},{y + r * 0.46} Q{x},{y + r * 0.42} {x + r * 0.05},{y + r * 0.28} Z"/>', "url(#Pd)", 2)
+    out += ink(f'<circle cx="{x - r * 0.3}" cy="{y + r * 0.42}" r="{r * 0.09}"/>', "url(#Pd)", 1.6)
+    out += spec(f"M{x - r * 0.82},{y - r * 0.2} A{r * 0.85},{r * 0.85} 0 0 1 {x - r * 0.2},{y - r * 0.82}", 2.2, 0.75)
+    out += rim(f"M{x + r * 0.86},{y + r * 0.3} A{r * 0.9},{r * 0.9} 0 0 1 {x + r * 0.2},{y + r * 0.88}", 2, 0.55)
+    return out
+
+
 # ---------------------------------------------------------------- Cinder (re-entry burn assassin)
 V2["cinder_passive"] = (
-    # Afterburn: a courier's thruster boot dashing up-right, the ground strip behind it still burning.
-    ink('<path d="M12,100 Q12,90 24,86 L66,66 Q76,62 78,70 Q80,78 70,82 L28,102 Q16,108 12,100 Z"/>', "url(#Md)", 3)
-    + lines("M22,96 L68,74", 2.4, 0.6)
-    + _b2_flame(30, 96, 0.62) + _b2_flame(56, 82, 0.5)
-    + T(boot("std", 0), 24, -17, 0, 0.6)
-    + zap("M54,34 L38,34 M52,46 L32,46 M54,58 L40,58", 2, 5))
+    # Afterburn: a sleek thruster boot dashes up-right on its heel jet, the ground strip behind it still burning.
+    ink('<path d="M12,102 Q10,92 22,88 L62,70 Q72,66 75,73 Q78,80 68,84 L28,104 Q16,110 12,102 Z"/>', "url(#Md)", 3)
+    + lines("M22,98 L64,78", 2.4, 0.6)
+    + _b2_flame(28, 98, 0.62) + _b2_flame(52, 86, 0.5)
+    + T(_p1_boot(), 14, -12, -18, 0.66)
+    + zap("M22,40 L36,36 M20,54 L36,52", 2, 5))
 
 V2["cinder_q"] = (
     # Ember Slash: a wide burning cone-cut licking with flame, a curved knife finishing the swing.
@@ -275,13 +317,11 @@ V2["corona_passive"] = T(
     + zap("M98,48 L110,40 L106,50 L116,46", 1.6, 4) + zap("M30,78 L18,86 L22,76 L12,80", 1.6, 4), -6, -4, 0, 0.94)
 
 V2["corona_q"] = (
-    # Sunspot: a spotted miniature sun hangs over a scorched ground zone that burns and slows.
-    _b2_ground(64, 92, 48, 14, "url(#Pd)")
-    + glow('<ellipse cx="64" cy="92" rx="38" ry="10" fill="ACC" opacity="0.35"/>')
-    + zap("M44,86 L40,76 M64,88 L64,78 M84,86 L88,76", 1.6, 4)
-    + glow('<circle cx="64" cy="48" r="29" fill="none" stroke="ACC" stroke-width="4" opacity="0.35"/>')
-    + _b2_sun(64, 48, 26)
-    + zap("M30,22 L36,28 M98,22 L92,28 M20,48 L28,48 M108,48 L100,48", 2, 5))
+    # Sunspot: a small sun ringed in flame tongues, a dark spot on its white-hot face, burning a zone on the ground.
+    _b2_ground(62, 94, 46, 13, "url(#Pd)")
+    + glow('<ellipse cx="62" cy="94" rx="36" ry="9" fill="ACC" opacity="0.35"/>')
+    + zap("M38,90 L34,80 M62,92 L62,82 M86,90 L90,80", 1.8, 4.5)
+    + _p1_sun(62, 50, 20))
 
 def _b2_loop(d):
     """A thick painted arch (a solar prominence loop) with an energy core line."""
@@ -317,52 +357,64 @@ V2["corona_r"] = (
 
 
 # ---------------------------------------------------------------- Corvid (drone-swarm assassin)
-def _b2_crow(x, y, s=1.0, r=0):
-    """A crow drone seen from above, flying up (r turns it: 90 = flying right): painted body, dark feathered wings, glowing eye."""
-    wl = "M56,52 Q34,40 10,52 L20,58 L12,64 L24,67 L18,74 L56,72 Z"
-    wr = "M72,52 Q94,40 118,52 L108,58 L116,64 L104,67 L110,74 L72,72 Z"
-    out = ink(f'<path d="{wl}"/><path d="{wr}"/>', "url(#Md)", 3)
-    out += ink('<path d="M58,82 L50,102 L64,96 L78,102 L70,82 Z"/>', "url(#Md)", 3)
-    out += two_tone("M64,26 Q75,30 75,48 L73,80 L64,90 L55,80 L53,48 Q53,30 64,26 Z", "url(#P)", 3.2, 66)
-    out += ink('<path d="M60,24 L64,12 L68,24 Z"/>', "url(#M)", 2.2)
-    out += spec("M16,52 Q34,44 54,54", 1.6, 0.6) + spec("M58,36 L57,70", 1.8, 0.7)
-    out += glow('<circle cx="64" cy="38" r="4" fill="url(#E)"/>')
+def _p1_crow(x, y, s=1.0, r=0, glide=False):
+    """A chunky crow drone seen from above, flying up around (64, 64), about 124 wide at s=1:
+    broad painted wings with three fingered tips, a slim body, fan tail, steel beak and a glowing eye.
+    r turns it (90 = flying right); glide sweeps the wings back for a dive."""
+    k = min(3.2 / s, 7.5)  # keep the ink line chunky after scaling down
+    wl = "M58,44 Q36,26 2,22 L12,36 L0,42 L14,50 L4,58 L20,62 L14,72 Q40,66 58,70 Z"
+    sp = "M6,25 Q36,28 54,44"
+    if glide:
+        wl = "M58,44 Q36,44 14,72 L28,72 L18,86 L34,84 L30,98 L42,90 Q50,80 58,70 Z"
+        sp = "M18,68 Q36,48 54,46"
+    wr = re.sub(r"(-?\d+(?:\.\d+)?),", lambda m: f"{128 - float(m.group(1)):g},", wl)
+    out = ink('<path d="M58,80 L46,106 Q64,114 82,106 L70,80 Z"/>', "url(#Pd)", k)
+    out += ink(f'<path d="{wl}"/>', "url(#P)", k) + ink(f'<path d="{wr}"/>', "url(#Pd)", k)
+    out += two_tone("M64,30 Q76,34 75,54 L72,84 Q64,92 56,84 L53,54 Q52,34 64,30 Z", "url(#P)", k, 66)
+    out += ink('<path d="M57,24 L64,2 L71,24 Z"/>', "url(#M)", k * 0.8)
+    out += ink('<circle cx="64" cy="30" r="12"/>', "url(#Pd)", k)
+    out += spec(sp, 2.6, 0.75) + spec("M58,46 L57,74", 2.4, 0.6)
+    out += glow('<circle cx="64" cy="29" r="8" fill="ACC" opacity="0.5"/><circle cx="64" cy="29" r="5" fill="url(#E)"/>')
     return T(out, x - 64, y - 64, r, s)
 
 
 V2["corvid_passive"] = (
-    # Flock Mark: three crow drones dive onto an enemy Voyager to latch on; the third arms the pop.
-    _b2_helm(64, 76, 1.4)
-    + glow('<circle cx="64" cy="76" r="30" fill="none" stroke="ACC" stroke-width="2.6" stroke-dasharray="8 6" opacity="0.8"/>')
-    + _b2_crow(32, 40, 0.36, 135) + _b2_crow(96, 40, 0.36, 225) + _b2_crow(64, 30, 0.36, 180))
+    # Flock Mark: a crow drone latches onto an enemy Voyager's helmet; three lit pips count the marks, the third arms the pop.
+    _b2_helm(64, 86, 1.75)
+    + _p1_crow(62, 44, 0.62, -16)
+    + lamp(22, 92, 4.4) + lamp(22, 76, 4.4) + lamp(22, 60, 4.4))
 
 V2["corvid_q"] = (
-    # Peck Swarm: three crow drones shot out in a fan, streaking right.
-    _b2_crow(76, 32, 0.44, 74) + _b2_crow(82, 62, 0.48, 90) + _b2_crow(70, 90, 0.4, 106)
-    + zap("M16,40 L40,36 M14,64 L44,64 M18,86 L40,92", 1.8, 4.5))
+    # Peck Swarm: three chunky crow drones shot out in a fan to the right, speed streaks behind.
+    zap("M14,36 L28,40 M12,64 L26,64 M14,92 L28,88", 2, 5)
+    + _p1_crow(58, 30, 0.44, 70, True)
+    + _p1_crow(56, 96, 0.44, 110, True)
+    + _p1_crow(76, 62, 0.56, 90, True))
 
 V2["corvid_w"] = (
-    # Scatter: Corvid breaks apart: drones burst outward in every direction from where she stood.
-    glow('<circle cx="64" cy="64" r="8" fill="ACC" opacity="0.45"/><circle cx="64" cy="64" r="4" fill="url(#E)"/>')
-    + zap("M64,52 L64,44 M54,70 L48,76 M74,70 L80,76 M54,58 L48,54 M74,58 L80,54", 1.6, 4)
-    + _b2_crow(64, 28, 0.34, 0) + _b2_crow(30, 44, 0.34, -60) + _b2_crow(98, 44, 0.34, 60)
-    + _b2_crow(30, 86, 0.34, 240) + _b2_crow(64, 100, 0.34, 180))
+    # Scatter: Corvid bursts apart: crow drones fly off in every direction from a flash where she stood.
+    glow('<circle cx="62" cy="64" r="14" fill="ACC" opacity="0.45"/><circle cx="62" cy="64" r="7.5" fill="url(#E)"/>')
+    + zap("M62,44 L62,36 M45,74 L39,78 M79,74 L85,78", 2, 5)
+    + _p1_crow(30, 38, 0.42, -60)
+    + _p1_crow(96, 38, 0.42, 60)
+    + _p1_crow(62, 96, 0.42, 180))
 
 V2["corvid_e"] = (
-    # Reform: the scattered drones stream along an arc and snap back together beside a marked target.
-    glow('<path d="M16,108 Q18,60 62,48" fill="none" stroke="ACC" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round" opacity="0.9"/>')
-    + _b2_crow(18, 96, 0.22, 10) + _b2_crow(24, 72, 0.26, 40)
-    + _b2_helm(100, 56, 0.86)
-    + glow('<circle cx="100" cy="56" r="17" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="5 4"/>')
-    + _b2_crow(60, 50, 0.48, 80))
+    # Reform: the drones snap back into one crow that blinks along a dashed arc onto a marked target.
+    glow('<path d="M14,108 Q14,64 40,48" fill="none" stroke="ACC" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round" opacity="0.9"/>')
+    + _b2_helm(96, 78, 1.15)
+    + glow('<circle cx="96" cy="76" r="22" fill="none" stroke="ACC" stroke-width="4" opacity="0.5"/><circle cx="96" cy="76" r="22" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="7 5"/>')
+    + _p1_crow(56, 42, 0.58, 125, True))
 
 V2["corvid_r"] = (
-    # Flock Strike: the whole flock dives on one target in three passing strikes.
-    _b2_ground(56, 94, 36, 10)
-    + _b2_helm(56, 82, 1.0)
-    + _b2_crow(24, 38, 0.38, 140) + _b2_crow(90, 36, 0.38, 220) + _b2_crow(56, 30, 0.36, 180)
-    + zap("M34,54 L44,66 M78,52 L68,64 M56,50 L56,62", 2, 5)
-    + sym("cross", 56, 70, 0.45))
+    # Flock Strike: the whole flock wheels round one target, diving in pass after pass.
+    _b2_ground(60, 92, 42, 12)
+    + _b2_helm(60, 78, 1.2)
+    + glow('<path d="M22,70 A40,40 0 0 1 100,64" fill="none" stroke="ACC" stroke-width="3" opacity="0.7" stroke-dasharray="4 7"/>')
+    + _p1_crow(26, 46, 0.34, 135)
+    + _p1_crow(96, 44, 0.34, 225)
+    + _p1_crow(60, 30, 0.36, 180)
+    + sym("cross", 60, 60, 0.45))
 
 
 # ---------------------------------------------------------------- Coupler (freight-link tank)
@@ -419,13 +471,9 @@ V2["coupler_w"] = (
     + rivets([(23, 48), (23, 84)]))
 
 V2["coupler_e"] = (
-    # Drawbar: a rigid drawbar hooks two linked enemies and hauls them into each other.
-    T(ink('<rect x="40" y="57" width="48" height="14" rx="4"/>', "url(#M)", 3)
-      + spec("M44,60.5 L84,60.5", 1.6, 0.7)
-      + _b2_knuckle(42, 64, 0.5, 180) + _b2_knuckle(86, 64, 0.5, 0)
-      + lamp(64, 64, 4), 0, 0, -30, 0.95)
-    + _b2_helm(24, 86, 0.86) + _b2_helm(104, 40, 0.86)
-    + T(sym("chev", 64, 64, 0.6), -28, -10, -30, 1) + T(sym("chev", 64, 64, 0.6), 28, 12, 150, 1))
+    # Drawbar: a massive rigid drawbar pinned between two linked enemies hauls both ends in toward the middle.
+    T(_p1_drawbar(), 0, -2, -30, 1.0)
+    + T(sym("chev", 64, 64, 0.75), -26, -26, -30, 1) + T(sym("chev", 64, 64, 0.75), 26, 6, 150, 1))
 
 V2["coupler_r"] = (
     # Runaway Train: a freight locomotive charging right at full throttle, headlamp blazing.
@@ -481,14 +529,15 @@ V2["crucible_w"] = (
     + zap("M20,38 Q14,52 22,66 M108,38 Q114,52 106,66", 2, 5))
 
 V2["crucible_e"] = (
-    # Quench: a quench nozzle blasts a slug of coolant; steam rolls off it, and dashers it hits freeze up.
-    ink('<path d="M12,52 L34,48 L34,76 L12,72 Z"/>', "url(#M)", 3)
-    + ink('<rect x="32" y="54" width="12" height="16" rx="2"/>', "url(#Md)", 2.6)
-    + ink('<path d="M44,56 Q56,44 70,54 Q82,64 94,52 Q102,44 112,50 L112,62 Q102,58 94,68 Q82,82 68,70 Q56,60 44,72 Z"/>', "url(#Gl)", 3.2)
-    + spec("M48,56 Q58,48 68,56", 2, 0.75)
-    + zap("M48,64 Q58,56 70,62 Q82,72 96,60 L108,56", 1.6, 4)
-    + _b2_puff(56, 36, 0.38) + _b2_puff(82, 32, 0.44) + _b2_puff(66, 90, 0.34)
-    + sym("snow", 100, 32, 0.6))
+    # Quench: a quench nozzle fires one heavy slug of coolant; steam peels off it and a dasher it hits locks up.
+    ink('<path d="M12,48 L32,44 L32,80 L12,76 Z"/>', "url(#M)", 3)
+    + ink('<rect x="30" y="52" width="12" height="20" rx="2"/>', "url(#Md)", 2.6)
+    + spec("M15,51 L29,48", 1.6, 0.7)
+    + ink('<path d="M40,62 Q62,40 88,40 Q110,40 110,62 Q110,84 88,84 Q62,84 40,62 Z"/>', "url(#Gl)", 3.4)
+    + glow('<path d="M56,62 Q72,50 88,50 Q100,50 100,62 Q100,74 88,74 Q72,74 56,62 Z" fill="url(#L)" opacity="0.85"/>')
+    + spec("M50,56 Q66,44 88,45", 2.4, 0.8) + rim("M106,70 Q100,82 86,81", 2, 0.6)
+    + sym("snow", 88, 62, 0.72)
+    + _b2_puff(54, 30, 0.4) + _b2_puff(52, 96, 0.36))
 
 V2["crucible_r"] = (
     # Crucible: a great crucible of molten metal set down in a ringed zone where nobody can dash or blink.
