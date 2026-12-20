@@ -26,6 +26,18 @@ func _build() -> void:
 		part(box(0.28, 0.08, 0.44), mat_trim, Vector3(0, -0.46, 0.06), Vector3.ZERO, Vector3.ONE, leg)
 		_legs.append(leg)
 	_frame = pivot(Vector3(0, 0.5, 0))
+	motion_body = _frame
+	# Motion: a blast door on legs: slow, deep engine breaths, a rolling
+	# waddle from side to side and a heavy shove into every swing; at rest it
+	# rocks on its feet while the sensor bar sweeps. Casts squash it down onto
+	# its legs. (Bounce kept low and no crouch: its soles stay planted.)
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.6, "sway_rate": 0.5, "sway": 0.6,
+		"fidget": "rock", "fidget_every": 11.0, "fidget_len": 2.8,
+		"bounce": 0.4, "hip_roll": 0.1, "swagger": 0.4, "nod": 0.3, "tilt": 0.6,
+		"atk_lean": 0.8, "atk_follow": 2.2,
+		"cast_snap": 1.8, "cast_accent": "brace", "cast_amp": 1.4,
+	})
 	part(box(0.9, 1.5, 0.4), mat_hull, Vector3(0, 0.75, 0), Vector3.ZERO, Vector3.ONE, _frame)
 	part(box(0.94, 0.06, 0.42), mat_team, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3.ONE, _frame)
 	# Door slats, on their own panel so a cast can push or swing them.
@@ -79,6 +91,8 @@ func _pose(_delta: float) -> void:
 	_slats.scale = Vector3.ONE
 	_sensor.position = Vector3(0, 1.5, 0.1)
 	_sensor.rotation = Vector3.ZERO
+	# Rocking at rest: the sensor bar sweeps the field side to side.
+	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * _flourish()
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
@@ -168,3 +182,14 @@ func _death_extra(d: float) -> void:
 		_arms[i].rotation.x = -0.9 * ease01(d / 0.5)
 		_arms[i].rotation.y = (-0.5 if i == 0 else 0.5) * ease01(d / 0.5)
 	_slat_mat.emission_energy_multiplier = 0.9 * (1.0 - snap) + 2.0 * snap * absf(sin(d * 30.0))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

@@ -41,6 +41,17 @@ func _build() -> void:
 	death_style = "power_down"
 	humanoid({"hip": 0.86, "hip_w": 0.18, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.5, "torso_d": 0.38, "head_r": 0.15, "arm_w": 0.15})
 	lean = 0.08
+	# Motion: a station-keeper holding its point: steady measured breaths,
+	# a squat rolling plod and a slow drift like a body in orbit; at rest it
+	# settles lower and the gyro steadies level. Swings follow through long;
+	# every spell sinks it onto its anchor.
+	motion_style({
+		"breath_rate": 1.7, "breath": 0.8, "sway_rate": 0.75, "sway": 1.4,
+		"fidget": "settle", "fidget_every": 10.5, "fidget_len": 2.0,
+		"bounce": 0.55, "hip_roll": 0.3, "swagger": 0.5, "crouch": 0.15, "tilt": 0.3,
+		"atk_lean": 0.5, "atk_twist": 0.2, "atk_follow": 2.9,
+		"cast_snap": 2.0, "cast_accent": "dip", "cast_amp": 1.2,
+	})
 	_lamp_mat = DarkRelay.glow_mat(AMBER, 2.6)
 	_gyro_mat = DarkRelay.glow_mat(tint, 2.4)
 	# Wide visor band and a low crest.
@@ -99,6 +110,10 @@ func _pose(delta: float) -> void:
 	_gyro.rotation.y = _spin
 	_gyro.rotation.x = sin(time * 0.9) * 0.12 + (0.5 if jumping else 0.0)
 	_gyro_mat.emission_energy_multiplier = 2.4 + cast_pulse * 2.5 + (3.0 if winding or jumping else 0.0)
+	# Settling at rest: the gyro steadies level and glows brighter.
+	var steady := ease01(_flourish() * 2.0)
+	_gyro.rotation.x *= 1.0 - steady
+	_gyro_mat.emission_energy_multiplier += 1.2 * steady
 	# Fins open for the jump and its wind-up.
 	var open := 1.0 if (winding or jumping) else cast_pulse * 0.4
 	for i in _fins.size():
@@ -233,3 +248,14 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

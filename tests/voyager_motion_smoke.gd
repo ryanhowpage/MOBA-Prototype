@@ -19,17 +19,7 @@ extends Node
 ## their names as they land; one name per line so batches merge cleanly).
 ## Empty once every Voyager has one.
 const PENDING := [
-	"albedo",
-	"bulkhead",
-	"cadence",
-	"cordon",
-	"coupler",
-	"equinox",
-	"hawser",
-	"hush",
 	"klaxon",
-	"lagrange",
-	"lodestar",
 	"magnetar",
 	"monolith",
 	"payload",
