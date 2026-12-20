@@ -34,6 +34,16 @@ func _build() -> void:
 	foot_lift = 0.05
 	arm_swing = 0.25
 	lean = 0.08
+	# Motion: a careful gardener, light quick breaths behind the respirator,
+	# small steps with the head bobbing to keep the dome level; idle, it nods
+	# at its plants. Every spell sways the dome off to the side.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.3, "sway": 0.7,
+		"fidget": "nod", "fidget_every": 6.0, "fidget_len": 1.6, "bounce": 0.1,
+		"hip_roll": 0.2, "swagger": 0.5, "nod": 0.3, "crouch": 0.15, "tilt": 0.1,
+		"atk_lean": 0.3, "atk_twist": -0.3, "atk_follow": 3.2, "cast_snap": 2.2,
+		"cast_accent": "sway", "cast_amp": 0.8,
+	})
 	# Own palette (ArtDirection.OWN): a linen robe under a terracotta work
 	# coat, walnut leather straps and pink blossoms, on a linen-weave surface.
 	var coat := paint2()
@@ -145,6 +155,10 @@ func _pose(_delta: float) -> void:
 			height = lerpf(height, 0.18, ring * w)
 			bob = lerpf(bob, 0.04, ring * w)
 			grow = 1.0 + 0.8 * ring * w
+	# Nodding at its plants, the spores drift in close round the dome.
+	var f := _flourish()
+	height += 0.12 * f
+	spread -= 0.2 * f
 	for i in _spores.size():
 		var a := time * 0.7 + TAU * i / _spores.size()
 		_spores[i].position = Vector3(cos(a) * spread, height + sin(time * 1.3 + i * 1.7) * bob, sin(a) * spread)
@@ -159,6 +173,15 @@ func _pose(_delta: float) -> void:
 		_plants[i].scale = Vector3(1.0, grow + 0.15 * sin(time * 2.0 + i) * (grow - 1.0), 1.0)
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+
+
+## Strength of the motion style's idle flourish right now: 0 while moving,
+## winding up, attacking or casting, or with no style.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

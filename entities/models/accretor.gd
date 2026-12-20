@@ -36,6 +36,16 @@ func _build() -> void:
 	step_scale = 1.25
 	lean = 0.1
 	arm_swing = 0.3
+	# Motion: a slow, heavy hauler, breathing deep through the core; he rolls
+	# side to side under the disk's weight and rocks heel to toe while he waits.
+	# The scoop swing coils and leans into it; every spell lifts him tall.
+	motion_style({
+		"breath_rate": 1.3, "breath": 1.7, "sway_rate": 0.6, "sway": 1.2,
+		"fidget": "rock", "fidget_every": 10.0, "fidget_len": 2.4, "bounce": 0.6,
+		"hip_roll": 0.3, "swagger": 0.6, "nod": -0.2, "tilt": 0.6, "atk_lean": 0.7,
+		"atk_twist": 0.5, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "rise",
+		"cast_amp": 1.2,
+	})
 	# A low, armored head sunk between the shoulders with a slit visor.
 	part(box(0.3, 0.2, 0.28), mat_hull, Vector3(0, -0.02, 0.02), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.22, 0.035, 0.03), mat_core, Vector3(0, 0.0, 0.17), Vector3.ZERO, Vector3.ONE, head)
@@ -161,12 +171,25 @@ func _pose(delta: float) -> void:
 			spin = 0.9 + 11.0 * w
 			_tilt.position.y = 1.2 + 0.25 * up * w
 			_core_mat.emission_energy_multiplier += 3.0 * down * w
+	# Rocking heel to toe, he lets the rubble disk see-saw on its tilt.
+	var f := _flourish()
+	if f > 0.0:
+		_tilt.rotation.x += 0.14 * sin(TAU * 2.0 * motion.fidget_t(time)) * f
 	_disk.rotation.y += delta * spin
 	_disk.scale = Vector3(g, thick, g)
 	for i in _rocks.size():
 		_rocks[i].position.y = ((i % 2) * 0.05 - 0.02) + sin(time * 2.0 + i) * 0.03 * thick
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+
+
+## Strength of the motion style's idle flourish right now: 0 while moving,
+## winding up, attacking or casting, or with no style.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

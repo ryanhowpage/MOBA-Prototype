@@ -35,6 +35,16 @@ func _build() -> void:
 	death_style = "crumple"
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.25
+	# Motion: unhurried and upright, the coat rolling at the hips and the
+	# head held level over the lantern; idle, she rolls her neck. Attacks
+	# push her back off the flare; every spell lifts her tall.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.1, "sway_rate": 0.9, "sway": 1.3,
+		"fidget": "stretch", "fidget_every": 8.0, "fidget_len": 2.8, "hip_roll": 0.6,
+		"swagger": 1.1, "nod": -0.6, "tilt": 0.2, "atk_twist": 0.3,
+		"atk_recoil": 0.5, "atk_follow": 4.5, "cast_snap": 2.8,
+		"cast_accent": "rise", "cast_amp": 1.1,
+	})
 	# Long flared coat, gold lining at the hem.
 	# (On a hip pivot, so the coat follows the legs and keeps them inside.)
 	_robe = pivot(Vector3.ZERO, hips)
@@ -126,9 +136,23 @@ func _pose(delta: float) -> void:
 			_coat.scale = _coat.scale.lerp(Vector3(1.45, 0.96, 1.45), burst * w)
 			_arcs.scale = Vector3.ONE * (1.0 + 1.8 * burst * w)
 			flare += 2.4 * burst * w
+	# Rolling her neck, she circles the lantern with it and the sun brightens.
+	var f := _flourish()
+	if f > 0.0:
+		_lantern.rotation.z += 0.18 * sin(TAU * motion.fidget_t(time)) * f
+		flare += 0.25 * f
 	_sun.scale = Vector3.ONE * flare
 	if cast_pulse > 0.0:
 		_feet_on_floor()
+
+
+## Strength of the motion style's idle flourish right now: 0 while moving,
+## winding up, attacking or casting, or with no style.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Keeps the soles on the floor when a cast pose sinks the hips: a leg that

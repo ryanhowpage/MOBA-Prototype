@@ -21,6 +21,16 @@ func _build() -> void:
 	livery(["thighs", "shins"])
 	stride = 0.45
 	lean = 0.3
+	# Motion: a hunched juggernaut, slow heavy breaths, each step thudding
+	# down low with the head bobbing; idle, he hunches in and peers ahead.
+	# The ram swing (left arm) drives his whole weight; spells brace him wide.
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.9, "sway_rate": 0.5, "sway": 0.6,
+		"fidget": "hunch", "fidget_every": 11.0, "fidget_len": 2.0, "bounce": 0.7,
+		"hip_roll": 0.5, "swagger": 0.4, "nod": 0.5, "crouch": 0.3, "tilt": 0.2,
+		"atk_lean": 0.9, "atk_twist": -0.7, "atk_recoil": 0.2, "atk_follow": 2.2,
+		"cast_snap": 1.8, "cast_accent": "brace", "cast_amp": 1.3,
+	})
 	head.position += Vector3(0, -0.14, 0.18)
 	# T-shaped visor.
 	part(box(0.2, 0.035, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
@@ -129,8 +139,22 @@ func _pose(_delta: float) -> void:
 				_ram.position = _ram.position.lerp(Vector3(0.0, -0.25 - 0.3 * hammer, 0.0), fly * w)
 				vent += 8.0 * w
 				rings += 6.0 * w
+	# Hunched in, peering ahead: the ram comes up and the vent smoulders.
+	var f := _flourish()
+	if f > 0.0:
+		_ram.rotation.x -= 0.18 * f
+		vent += 1.8 * f
 	_vent_mat.emission_energy_multiplier = vent
 	_ring_mat.emission_energy_multiplier = rings
+
+
+## Strength of the motion style's idle flourish right now: 0 while moving,
+## winding up, attacking or casting, or with no style.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 
 
 ## Death: the ram arm drops dead, the ram slipping off the forearm, and its
