@@ -863,6 +863,11 @@ static func damage_profile(d: ChampionData) -> String:
 	return "Mixed"
 
 
+## The portrait on tile `i` (for tests).
+func _tile_portrait(i: int) -> TextureRect:
+	return _rows[i].get_node("Stack/Art").get_child(0)
+
+
 ## The hero's subtitle and tag texts in one string, for tests.
 func identity_text() -> String:
 	var parts := [_title.text]
