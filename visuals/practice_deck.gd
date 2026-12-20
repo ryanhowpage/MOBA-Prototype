@@ -35,7 +35,7 @@ static func markings(parent: Node3D, row_x: float, row_half: float, toward := -1
 	parent.add_child(root)
 	_firing_line(root, row_x, row_half)
 	# Clear of the Moving dummy's strafe at either end of the row.
-	var side := minf(row_half + TrainingDummy.STRAFE + 1.2, Game.map_half.y - 1.6)
+	var side := minf(row_half + TrainingDummy.STRAFE_DISTANCE + 1.2, Game.map_half.y - 1.6)
 	for z in [-side, side]:
 		_ruler(root, row_x, z, toward)
 

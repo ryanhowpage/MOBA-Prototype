@@ -121,6 +121,10 @@ var _build_screen: MatchLoading
 
 
 func _boot() -> void:
+	# A world replaced or freed before this deferred call (a quick leave or a
+	# superseded load under load) has no tree to boot into.
+	if not is_inside_tree():
+		return
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):

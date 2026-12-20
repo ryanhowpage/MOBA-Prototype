@@ -1077,6 +1077,12 @@ func _setup_input() -> void:
 	_add_key("chat_all", KEY_ENTER, false, false, true)
 	_add_key("playtest_note", KEY_F3)
 	_add_key("practice_panel", KEY_F4)
+	# Practice Range only (ui/practice_panel.gd): F5-F8 are free in a match.
+	_add_key("practice_meter", KEY_F4, false, false, true)
+	_add_key("practice_refill", KEY_F5)
+	_add_key("practice_teleport", KEY_F6)
+	_add_key("practice_place_dummy", KEY_F7)
+	_add_key("practice_spawn_wave", KEY_F8)
 	_add_key("toggle_fullscreen", KEY_F11)
 	_add_key("toggle_fullscreen", KEY_ENTER, false, true)
 	# Spectate mode (its own Settings section; the defaults are the keys it
