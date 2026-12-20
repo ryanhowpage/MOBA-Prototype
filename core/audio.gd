@@ -123,6 +123,11 @@ const MONSTER_MIX := {
 	"monster_scatter": [-6.0, 0.06, 2], "monster_overclock": [-3.0, 0.0, 1],
 	"monster_frenzy": [-6.0, 0.04, 2],
 }
+## Mix rows for the Voyager moment sounds (tools/sfx_gen/moments.py) that
+## don't borrow an older row: a ranged basic attack's head landing, and beat
+## two of a Voyager's death (its body vanishing). Kept out of MIX, whose
+## every key is a file.
+const MOMENT_MIX := {"attack_spark": [-16.0, 0.06, 4], "death_vanish": [-4.0, 0.0, 3]}
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
 	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
@@ -375,12 +380,12 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 func _can_start(sound: String) -> bool:
 	if not enabled or _voices >= MAX_VOICES:
 		return false
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
 	return _playing.get(sound, 0) < int(m[2])
 
 
 func _configure(p, sound: String, volume_db: float) -> void:
-	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, [0.0, 0.0, 3]))
+	var m: Array = MIX.get(sound, MONSTER_MIX.get(sound, MOMENT_MIX.get(sound, [0.0, 0.0, 3])))
 	p.volume_db = float(m[0]) + volume_db
 	p.pitch_scale = 1.0 + randf_range(-m[1], m[1])
 	_playing[sound] = _playing.get(sound, 0) + 1
@@ -659,7 +664,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 		"recall_start", "channel_start":
 			if _heard(unit) and unit != null:
 				_stop_channel(unit)
-				var p := play_at("recall_start", pos)
+				var p := play_recall(unit, "chan", pos, "recall_start")
 				if p != null:
 					var id: int = unit.get_instance_id()
 					_channel_players[id] = p
@@ -683,7 +688,7 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			if unit != null:
 				_stop_channel(unit)
 			if _heard(unit):
-				play_at("recall_depart", pos)
+				play_recall(unit, "out", pos, "recall_depart")
 		"recall_done":
 			if unit != null:
 				_stop_channel(unit)
@@ -937,6 +942,9 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		var hand := {"L": "attack_left", "both": "attack_both"}.get(gun, "") as String
 		if hand != "" and champion_sound(unit, hand) != "":
 			own = champion_sound(unit, hand)
+		var look := voyager_attack_sound(unit)
+		if look != "":
+			own = look
 		play_at(own if own != "" else generic, pos, 2.0 if empowered else 0.0, generic)
 
 
@@ -1216,7 +1224,7 @@ func _on_unit_died(u, killer) -> void:
 	var mine := _is_me(killer)
 	if u.is_champion:
 		var own := champion_sound(u, "death")
-		if _heard(u):
+		if _heard(u) and not play_death_moment(u, pos):
 			play_at(own if own != "" else "champion_death", pos, 0.0, "champion_death")
 		play_voice_for(u, "death")
 		if killer != null and is_instance_valid(killer) and killer.is_champion:
@@ -1485,3 +1493,89 @@ func play_announcer(line: String) -> void:
 		add_child(_announcer)
 	_announcer.stream = load(path)
 	_announcer.play()
+
+
+# ------------------------------------------ Voyager moments (moments.py)
+# Basic attacks, recall and deaths that match the Lit Hull visuals
+# (visuals/attack_fx.gd, visuals/voyager_moments.gd). Picked on the client
+# from the Voyager's data file, so they work the same online with no new
+# messages. Each falls back to the older sound when its file is missing.
+
+## Attack sounds a Voyager may switch between (forms, guns): such Voyagers
+## keep their own champions/ files so every shot of theirs still matches.
+const ATTACK_VARIANTS := ["attack_condensed", "attack_jarvis", "attack_left"]
+
+
+## `unit`'s basic attack sound from its attack look (attacks/<id>), or "".
+func voyager_attack_sound(unit) -> String:
+	var id := voice_id(unit)
+	if id == "" or not unit.get("is_champion"):
+		return ""
+	for v in ATTACK_VARIANTS:
+		if champion_sound(unit, v) != "":
+			return ""
+	var name := "attacks/" + id
+	return name if _sfx(name) != null else ""
+
+
+## A Voyager's ranged attack head landing on `target` (Projectile, with the
+## look `rec` from AttackFx.look): a small spark in the head's shape.
+func play_attack_hit(target, rec: Dictionary) -> void:
+	if not enabled or rec.is_empty() or target == null or not is_instance_valid(target) or not _heard(target):
+		return
+	var p := play_at("attacks/hit_" + str(rec.get("shape", "")), target.global_position, 0.0, "attack_spark")
+	if p != null:
+		p.pitch_scale *= _moment_pitch(str(rec.get("key", "")))
+
+
+## The sound for `part` of `unit`'s recall in its own style
+## (VoyagerMoments.of): "chan" (its channel) or "out" (its departure), or "".
+func recall_moment(unit, part: String) -> String:
+	if unit == null or not is_instance_valid(unit) or not unit.get("is_champion") or voice_id(unit) == "":
+		return ""
+	var st := VoyagerMoments.of(unit)
+	var name := "moments/%s_%s" % [part, st.chan if part == "chan" else st.out]
+	return name if _sfx(name) != null else ""
+
+
+## Plays `part` of `unit`'s recall at `pos` (RecallFx calls this online),
+## or `fallback` (recall_start, recall_depart) when it has none. `fallback`
+## is also its MIX row.
+func play_recall(unit, part: String, pos: Vector3, fallback: String) -> AudioStreamPlayer3D:
+	var own := recall_moment(unit, part)
+	if own == "":
+		return play_at(fallback, pos)
+	var p := play_at(own, pos, 0.0, fallback)
+	if p != null:
+		p.pitch_scale *= _moment_pitch(voice_id(unit))
+	return p
+
+
+## Champion `u`'s own two-beat death (VoyagerMoments): beat one now, beat
+## two as its body vanishes (VoyagerMoments.BODY_GONE). False when its files
+## are missing, so the caller plays the older death sound.
+func play_death_moment(u, pos: Vector3) -> bool:
+	if voice_id(u) == "":
+		return false
+	var form: String = VoyagerMoments.of(u).death
+	var fall := "moments/death_%s_fall" % form
+	var gone := "moments/death_%s_gone" % form
+	if _sfx(fall) == null or _sfx(gone) == null:
+		return false
+	var pitch := _moment_pitch(voice_id(u))
+	var p := play_at(fall, pos, 0.0, "champion_death")
+	if p != null:
+		p.pitch_scale *= pitch
+	get_tree().create_timer(VoyagerMoments.BODY_GONE, false).timeout.connect(func() -> void:
+		var p2 := play_at(gone, pos, 0.0, "death_vanish")
+		if p2 != null:
+			p2.pitch_scale *= pitch)
+	return true
+
+
+## A small stable pitch offset per Voyager (within about 7%), so Voyagers
+## that share a recall or death form still sound like themselves.
+static func _moment_pitch(id: String) -> float:
+	if id == "":
+		return 1.0
+	return 1.0 + float(absi(hash(id)) % 11 - 5) * 0.014
