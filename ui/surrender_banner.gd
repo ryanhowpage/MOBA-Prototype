@@ -156,6 +156,6 @@ func _process(delta: float) -> void:
 		lines.append("%s: yes   %s: no" % [Keybinds.label("surrender"), Keybinds.label("surrender_no")])
 	else:
 		lines.append("You voted %s (you can change it)" % mine)
-	_sub.text = "\n".join(lines)
+	_sub.text = KillFeed.title_case("\n".join(lines))
 	_yes.disabled = mine == "yes"
 	_no.disabled = mine == "no"

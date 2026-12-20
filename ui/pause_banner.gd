@@ -113,9 +113,9 @@ func _process(delta: float) -> void:
 	var team: int = int(c.get("paused_team", -1))
 	if _resume >= 0.0:
 		_resume = maxf(0.0, _resume - delta)
-		_title.text = "Resuming in %d" % ceili(_resume)
+		_title.text = KillFeed.title_case("Resuming in %d") % ceili(_resume)
 		_title.add_theme_color_override("font_color", Color(0.55, 0.95, 0.6))
-		_sub.text = "Get ready."
+		_sub.text = "Get Ready."
 		return
 	_elapsed += delta
 	if team >= 0:
@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 	else:
 		var wait := maxf(0.0, float(c.get("pause_min", 0.0)) - _elapsed)
 		lines.append(("Resume from the Menu (or %s)" % key) if wait <= 0.0 else "Your team can resume in %d s (Menu or %s)" % [ceili(wait), key])
-	_sub.text = "\n".join(lines)
+	_sub.text = KillFeed.title_case("\n".join(lines))
 
 
 static func _clock(seconds: float) -> String:

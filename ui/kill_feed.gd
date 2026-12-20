@@ -42,7 +42,7 @@ var _overtime_shown := false
 
 
 func _ready() -> void:
-	Game.bond_feed.connect(func(label, team): add_line(label, _team_col(team)))
+	Game.bond_feed.connect(func(label, team): add_line(title_case(label), _team_col(team), true))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override("separation", SEPARATION)
@@ -57,7 +57,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _overtime_shown and Game.in_overtime():
 		_overtime_shown = true
-		add_line(title_case("Overtime: super minions, structures take more damage"), DarkRelay.CRIT_ATTACK)
+		add_line(title_case("Overtime: super minions, structures take more damage"), DarkRelay.CRIT_ATTACK, true)
 	for i in range(_lines.size() - 1, -1, -1):
 		var e: Dictionary = _lines[i]
 		e["age"] += delta
@@ -86,12 +86,14 @@ static func title_case(text: String) -> String:
 			continue
 		var core := w.lstrip("(\"'+")
 		var lead := w.substr(0, w.length() - core.length())
-		if core != "" and not core.begins_with("%") and core[0] == core[0].to_lower() and core[0] != core[0].to_upper():
+		# Paths, file names and links ("user://notes/a.png") keep their case.
+		var path_like := core.contains("/") or core.contains("\\") or core.contains("_")
+		if core != "" and not path_like and not core.begins_with("%") and core[0] == core[0].to_lower() and core[0] != core[0].to_upper():
 			var bare := core.rstrip(",.:;!?)\"'").to_lower()
 			if start or not SMALL_WORDS.has(bare):
 				core = core[0].to_upper() + core.substr(1)
 		words[i] = lead + core
-		start = w.ends_with(":")
+		start = w.ends_with(":") or w.ends_with(".") or w.ends_with("?") or w.ends_with("!")
 	return " ".join(words)
 
 
@@ -116,13 +118,13 @@ func _on_unit_died(u, killer) -> void:
 			if killer != null and is_instance_valid(killer) and killer.is_champion:
 				text = title_case("%s shut down %s") % [short_name(killer.unit_name), victim]
 			text += title_case("  (+%d bounty)") % shutdown
-		add_line(text, _team_col(Game.destroyer_team(u, killer)))
+		add_line(text, _team_col(Game.destroyer_team(u, killer)), true)
 	elif u is Tower:
 		var by := Game.destroyer_team(u, killer)
 		var text := title_case("%s tower destroyed") % Game.team_name(u.team)
 		if Game.team_count > 2 and Game.is_team(by):
 			text += " by %s" % Game.team_name(by)
-		add_line(text, _team_col(by))
+		add_line(text, _team_col(by), true)
 
 
 ## Last team standing: a core fell and its team is out.
@@ -130,12 +132,15 @@ func _on_team_eliminated(t: int, by_team: int) -> void:
 	var text := title_case("%s team is out") % Game.team_name(t)
 	if Game.is_team(by_team):
 		text += title_case(", core destroyed by %s") % Game.team_name(by_team)
-	add_line(text, _team_col(by_team))
+	add_line(text, _team_col(by_team), true)
 
 
-func add_line(text: String, col: Color) -> void:
+## Every line is an in-game announcement, so it is shown in Title Case
+## (writing-style rule). Pass `cased` when `text` was already cased from its
+## template, so player names put into it keep the case they were typed in.
+func add_line(text: String, col: Color, cased := false) -> void:
 	var l := Label.new()
-	l.text = text
+	l.text = text if cased else title_case(text)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centered else HORIZONTAL_ALIGNMENT_RIGHT
 	# Never wider than the feed: a line too long for it ends in "…" instead
 	# of pushing the feed off the right edge of the screen.
