@@ -17,7 +17,14 @@ func _ready() -> void:
 
 func _start() -> void:
 	reparent(get_tree().root)
+	# Settings saved during the run go to a scratch file, so the run never
+	# changes the real display_settings.cfg.
+	var old_path := Display.settings_path
+	var scratch := "user://brightness-smoke-%d.cfg" % Time.get_ticks_usec()
+	Display.settings_path = scratch
 	await _run()
+	Display.settings_path = old_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
