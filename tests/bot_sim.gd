@@ -56,6 +56,9 @@ var _deaths_by := {"voyager": [0, 0, 0], "tower": [0, 0, 0], "minion": [0, 0, 0]
 var _stray_credited := [0, 0, 0]
 var _kills := [0, 0, 0]
 var _cs_near := {}
+# Per observing team, then five-minute bucket. Include teams with zero kills.
+var _lane_minions_died := [[], [], []]
+var _lane_minions_unattended := [[], [], []]
 var _koi_log: Array = []
 var _first_camp := -1.0
 var _fights: Array = []          # {start, end, pos, most (champions), team_fight, objective}
@@ -310,10 +313,22 @@ func _log_minute() -> void:
 
 func _on_unit_died(u, killer) -> void:
 	if u is Minion:
+		var nearby := {}
 		for c in Game.units:
 			if is_instance_valid(c) and c.is_champion and c.alive and c.team != u.team:
 				if Game.flat_dist(c.global_position, u.global_position) <= Game.XP_SHARE_RADIUS:
 					_cs_near[c] = _cs_near.get(c, 0) + 1
+					nearby[c.team] = true
+		if BotTeamPlan.is_lane_minion(u):
+			var bucket := int(Game.match_time / 300.0)
+			for t in _teams():
+				while _lane_minions_died[t].size() <= bucket:
+					_lane_minions_died[t].append(0)
+					_lane_minions_unattended[t].append(0)
+				if t != u.team:
+					_lane_minions_died[t][bucket] += 1
+					if not nearby.has(t):
+						_lane_minions_unattended[t][bucket] += 1
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
@@ -644,6 +659,8 @@ func _report(wall_s: float) -> String:
 		"avg_level": _avg_by_team("level"),
 		"avg_gold_earned": _avg_by_team("gold_earned"),
 		"avg_cs": _avg_by_team("cs"),
+		"lane_minions_died": _lane_minions_died.slice(0, Game.team_count),
+		"lane_minions_unattended": _lane_minions_unattended.slice(0, Game.team_count),
 		"game_minutes": snappedf(minutes, 0.01),
 		"calldowns": Game.team_systems.calldown_usage.slice(0, Game.team_count) if Game.team_systems != null else [],
 		"wall_seconds": snappedf(wall_s, 0.1),
