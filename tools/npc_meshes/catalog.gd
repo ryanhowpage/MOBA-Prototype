@@ -14,11 +14,12 @@ const BLUE := Color(0.3, 0.55, 1.0)
 
 
 ## [model, NpcLook look] for `id`, built in blue. `sculpted` false gives the
-## old parts (what export_rig reads); true what the game draws now.
+## old parts (what export_rig reads); true what the game draws now (before
+## StaticBatch merges its parts).
 static func build(id: String, sculpted := false) -> Array:
 	var was := NpcSculpt.enabled
 	NpcSculpt.enabled = sculpted
-	NpcModels.batching = sculpted
+	NpcModels.batching = false
 	NpcModels._models.clear()
 	var out := _build(id)
 	NpcSculpt.enabled = was
