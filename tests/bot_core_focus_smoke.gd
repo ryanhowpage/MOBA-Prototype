@@ -58,6 +58,10 @@ func _run() -> void:
 	var units := {}
 	for u in Game.units:
 		if u.is_champion and u.data != null:
+			# Compare the same base fight odds with and without a recall.
+			# Recommended pages change the health and DPS used by _wants_fight.
+			u.reactor_page = {}
+			u.recalculate_stats()
 			units[u.data.resource_path.get_file().get_basename() + ("" if u.team == Game.player.team else "_foe")] = u
 	for need in ["glass", "monolith", "kite"]:
 		_check(brains.has(need), "a %s bot is in the match" % need)
