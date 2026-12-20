@@ -74,8 +74,9 @@ var post_quality := POST_HIGH
 ## true at Post-Processing Low and High. Kept in step with post_quality;
 ## set it through set_post_quality (or set_ambient_occlusion).
 var ambient_occlusion := true
-## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples
-## and ambient creatures on each map (visuals/map_atmosphere.gd). On by
+## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
+## ambient creatures and the ambient sound bed on each map
+## (visuals/map_atmosphere.gd). On by
 ## default; turning it off saves a little GPU time on slower cards.
 var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO

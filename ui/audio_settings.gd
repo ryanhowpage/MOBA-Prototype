@@ -135,7 +135,7 @@ func _ready() -> void:
 	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
 	_map_atmosphere = CheckBox.new()
 	_map_atmosphere.text = "Map Atmosphere"
-	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples and ambient creatures on each map. Turn off for more frames on slower graphics cards."
+	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
 	_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	_map_atmosphere.toggled.connect(Display.set_map_atmosphere)
 	video.add_child(_map_atmosphere)

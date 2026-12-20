@@ -22,19 +22,30 @@ extends Node3D
 ## zone. Wakes only follow units the viewer can see, so they give nothing away
 ## through the fog of war; drips and creatures are random.
 ##
+## Each map also has a quiet ambient sound bed (THEMES sound): a hull drone
+## with the river trickling on Relay Prime, furnace machinery and crackling
+## embers on The Delta, gusting wind and a far sky whale on The Spire. It is
+## one looping player with no position (Audio.play_loop), so it costs no
+## per-frame work here.
+##
 ## Pure presentation: no collision, pathing, vision or simulation changes.
 ## Skipped on a headless or dedicated server and wherever Game.presentation
 ## is off. Settings (F10) > Map Atmosphere
-## (Display.map_atmosphere) turns it all off.
+## (Display.map_atmosphere) turns it all off, the sound bed included.
 
 ## Tests build it headless when this is true.
 static var force := false
 
+## Audio.play_loop slot for the map's ambient sound bed.
+const AMBIENCE_SLOT := "map_ambience"
+
 ## Per-map looks. dust: mote color, count, size, drift velocity (m/s), rise;
 ## shaft: tint, count, strength; ripple: tint (alpha = strength) or none;
-## creature: which kind flies or swims here.
+## creature: which kind flies or swims here; sound: the map's quiet ambient
+## loop (tools/sfx_gen/world.py), one non-positional player in Audio.
 const THEMES := {
 	MatchSetup.MAP_PRIME: {
+		"sound": "world/atmo_prime",
 		"dust": Color(0.78, 0.7, 1.0, 0.75), "dust_count": 240, "dust_size": 0.1,
 		"wind": Vector3(0.12, 0.09, -0.08),
 		"streaks": 0,
@@ -44,6 +55,7 @@ const THEMES := {
 		"seed": 11,
 	},
 	MatchSetup.MAP_DELTA: {
+		"sound": "world/atmo_delta",
 		"dust": Color(1.0, 0.66, 0.36, 0.8), "dust_count": 200, "dust_size": 0.085,
 		"wind": Vector3(0.22, 0.16, 0.1),
 		"streaks": 0,
@@ -53,6 +65,7 @@ const THEMES := {
 		"seed": 23,
 	},
 	MatchSetup.MAP_SPIRE: {
+		"sound": "world/atmo_spire",
 		"dust": Color(0.85, 0.94, 1.0, 0.75), "dust_count": 220, "dust_size": 0.08,
 		"wind": Vector3(1.6, -0.05, 0.55),
 		"streaks": 36,
@@ -255,6 +268,8 @@ var _drip_t := 0.0
 ## Creature flocks: {mm: MultiMesh, rows: [ {center, radius, speed, phase, y, ...} ]}
 var _flocks: Array = []
 var _time := 0.0
+## This map's ambient sound bed (Audio.play_loop), or null.
+var _bed: AudioStreamPlayer = null
 
 
 ## Builds the current map's atmosphere under `parent` and returns it (null on
@@ -287,10 +302,17 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Display.map_atmosphere_changed.is_connected(_set_on):
 		Display.map_atmosphere_changed.disconnect(_set_on)
+	if is_instance_valid(_bed):
+		Audio.stop_loop(AMBIENCE_SLOT, 0.8, _bed)
 
 
 func _set_on(on: bool) -> void:
 	visible = on
+	if on:
+		_bed = Audio.play_loop(AMBIENCE_SLOT, _theme.get("sound", ""), "SFX", 3.0)
+	elif is_instance_valid(_bed):
+		Audio.stop_loop(AMBIENCE_SLOT, 0.8, _bed)
+		_bed = null
 	set_process(on)
 	if _dust:
 		_dust.emitting = on

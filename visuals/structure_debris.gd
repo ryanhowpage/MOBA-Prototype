@@ -2,6 +2,8 @@ class_name StructureDebris
 extends Node3D
 ## A destroyed tower, lane gate or core crumbling into rubble that stays on
 ## the map. Visual only: no collision, no walk circles, no simulation state.
+## Sounds (tools/sfx_gen/world.py): a crumble as it breaks up and sinks,
+## then a clatter as the first chunks hit the ground and roll to rest.
 ##
 ## When a structure dies (Game.unit_died, offline and on online clients
 ## alike, see FxDirector), crumble() copies the structure's own meshes into a
@@ -43,6 +45,8 @@ var _mm: MultiMesh
 ## Per moving chunk: [index, pos, vel, basis, spin_axis, spin_speed, size, rest_y, bounced].
 var _flying: Array = []
 var _smoke: Node3D
+## True once the first chunk hit the ground (the settle clatter played).
+var _landed := false
 
 static var _chunk_mesh: Mesh
 static var _chunk_mat: StandardMaterial3D
@@ -92,6 +96,7 @@ static func crumble(world: Node, u) -> StructureDebris:
 	# snapshot drops it; a core is only hidden).
 	u.visible = false
 	NpcFx.death(world, pos, "tower", u.team_color, 1.0 if k != "core" else 1.6)
+	Audio.play_at("world/rubble_crumble", pos, 3.0 if k == "core" else 0.0)
 	return d
 
 
@@ -319,6 +324,9 @@ func _process(delta: float) -> void:
 			pos.y = rest
 			if not c[8]:
 				c[8] = true
+				if not _landed:
+					_landed = true
+					Audio.play_at("world/rubble_settle", global_position)
 				vel = Vector3(vel.x * 0.35, -vel.y * 0.25, vel.z * 0.35)
 				c[5] = float(c[5]) * 0.3
 			else:
