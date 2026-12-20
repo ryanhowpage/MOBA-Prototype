@@ -125,7 +125,7 @@ func _process(_delta: float) -> void:
 			if d.length() > 0.01:
 				_shape.rotation.y = atan2(d.x, d.z)
 			if _area_disc != null:
-				_area_disc.position.z = clampf(d.length(), 0.0, _reach) if _reach > 0.0 else d.length()
+				_area_disc.position.z = clampf(d.length(), 0.0, _reach) if _reach > 0.0 else 0.0
 		else:
 			_shape.rotation.y = champ.rotation.y
 
@@ -141,7 +141,9 @@ func _build() -> void:
 	_reach = reach
 	var key := FxCatalog.key_for(champ, a)
 	_col = FxCatalog.recipe(key).color if key != "" else COL_DEFAULT
-	if reach > 0.0 and not a.kind in SELF_KINDS:
+	# A field with a cast range is placed on the ground like an area.
+	var placed_field := a.kind == "field" and reach > 0.0
+	if reach > 0.0 and (not a.kind in SELF_KINDS or placed_field):
 		_range_ring(self, reach)
 	_shape = Node3D.new()
 	add_child(_shape)
@@ -154,7 +156,7 @@ func _build() -> void:
 		var strip := _plane(Vector2(w, reach))
 		strip.position = Vector3(0, 0, reach * 0.5)
 		_shape.add_child(strip)
-	elif a.kind == "area":
+	elif a.kind == "area" or placed_field:
 		var disc := _disc(a.radius)
 		disc.position = Vector3(0, 0, reach)
 		_shape.add_child(disc)

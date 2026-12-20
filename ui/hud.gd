@@ -125,7 +125,7 @@ func _ready() -> void:
 	_portraits = AllyPortraits.new()
 	add_child(_portraits)
 	Display.portrait_place_changed.connect(func(_p: String) -> void:
-		_place_portraits()
+		_place_minimap()
 		_place_feed())
 
 	_panel = ChampionPanel.new()
@@ -570,7 +570,12 @@ func _place_minimap() -> void:
 		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
 	# Pickers sit bottom left above the item bar line; over a left minimap
 	# they go above it instead.
-	var picker_bottom := maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0) if left else PICKER_BOTTOM
+	var picker_bottom := PICKER_BOTTOM
+	if left:
+		picker_bottom = maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0)
+		# Ally portraits in a row above a left minimap: the pickers go above them.
+		if Display.portrait_place == "minimap" and _portraits != null:
+			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
 	if _talents != null:
 		var ts := TalentPicker.SIZE
 		_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ts.y, 16 + ts.x, -picker_bottom)

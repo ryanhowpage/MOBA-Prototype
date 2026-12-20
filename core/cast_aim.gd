@@ -36,7 +36,19 @@ static func wants_aim(c, k: String) -> bool:
 		return false
 	if float(c._recast_until.get(k, 0.0)) > Game.match_time:
 		return false
-	if a.kind in NO_AIM_KINDS or a.kind in AbilityRangePreview.SELF_KINDS:
+	# Sharkbite surfacing casts its other form's ability: cast at once.
+	if c.get("shark") != null and c.shark.ready_to_surface(c):
+		return false
+	return aims(a, DrogueKit.cast_range(c, k, a))
+
+
+## True when ability `a`, with cast range `reach`, has a direction or point
+## to aim: never with no cast range (centered on the Voyager) or for the
+## self-centered kinds; a field with a range is placed on the ground.
+static func aims(a: AbilityData, reach: float) -> bool:
+	if a == null or reach <= 0.0:
+		return false
+	if a.kind in NO_AIM_KINDS or (a.kind in AbilityRangePreview.SELF_KINDS and a.kind != "field"):
 		return false
 	if DroneDruidKit.is_spawn(a) or OrbitKit.is_global(a):
 		return false

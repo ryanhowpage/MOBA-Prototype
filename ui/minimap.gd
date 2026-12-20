@@ -406,9 +406,10 @@ func champ_team() -> int:
 
 func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
-	if c is Champion and is_instance_valid(c.carried_cell):
-		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	var tex: Texture2D = _portrait_of(c) if Display.minimap_portraits else null
+	# A carried Relay Cell: a ring in its color just outside the mark.
+	if c is Champion and is_instance_valid(c.carried_cell):
+		draw_arc(p, PORTRAIT_RADIUS + 4.5 if tex != null else 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
 	if tex != null:
 		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
 		# team-colored ring (white ring for you).

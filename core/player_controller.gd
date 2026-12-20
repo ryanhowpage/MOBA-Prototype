@@ -79,6 +79,7 @@ const PING_WHEEL_MOVE := 14.0
 func _input(event: InputEvent) -> void:
 	if Audio.settings_open():
 		_ping_hold = ""
+		_cancel_aim()
 		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		_ping_hold = ""
@@ -135,7 +136,8 @@ func _aim_input(event: InputEvent) -> bool:
 		_cast_aim.cancel()
 		return false
 	if _cast_aim.mode == Display.CAST_NORMAL and event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT and not event.alt_pressed:
+			and event.button_index == MOUSE_BUTTON_LEFT and not event.alt_pressed \
+			and not teleport_picking and aimed_calldown < 0 and _ping_hold == "":
 		var m := _mouse()
 		if hud != null and hud.minimap_point(m) == null and hud.mouse_over_ui():
 			return false
@@ -197,6 +199,7 @@ func _start_ping(how: String) -> bool:
 	var on_map = hud.minimap_point(m) if hud != null else null
 	if on_map == null and hud != null and hud.mouse_over_ui():
 		return false
+	_cancel_aim()
 	_ping_hold = how
 	_ping_screen = m
 	_ping_world = on_map if on_map != null else _ground_at(m)
@@ -364,6 +367,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		use_slot(_slot_key(event))
 	elif Keybinds.pressed(event, "place_ward"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		var wi = champ.inventory.ward_item() if champ.inventory != null else null
 		if wi == null or champ.inventory.ward_charges <= 0 or Game.world == null:
 			champ.order_place_ward(cam.mouse_ground_point())
@@ -392,6 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		champ.stop()
 	elif Keybinds.pressed(event, "recall"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		if is_instance_valid(champ.carried_cell):
 			if hud != null:
 				hud.notice("Cannot recall while carrying a Relay Cell")
@@ -399,6 +404,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			champ.start_recall()
 	elif Keybinds.pressed(event, "base_teleport"):
 		_awaiting_attack_move = false
+		_cancel_aim()
 		# 5v5: T, then left-click near a destination on the map or minimap.
 		# Online the server sends why it can't start (NetChampion.teleport_why).
 		if Game.team_systems != null or champ.has_method("order_base_teleport"):
@@ -622,6 +628,7 @@ func cancel_calldown() -> void:
 
 
 func start_team_buff(index: int) -> void:
+	_cancel_aim()
 	if Game.team_systems == null and not champ is NetChampion:
 		return
 	cancel_calldown()

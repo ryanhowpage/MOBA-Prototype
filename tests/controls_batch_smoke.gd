@@ -173,6 +173,39 @@ func _run() -> void:
 		Display.set_cast_mode(self_key, Display.CAST_NORMAL)
 		_check(not CastAim.wants_aim(me, self_key), "an ability with nothing to aim (%s) is never aimed" % self_key)
 		Display.set_cast_mode(self_key, Display.CAST_QUICK)
+	# Every Voyager: no cast range is never aimed; a placed field is.
+	var zero_aimed := []
+	var fields := 0
+	var fields_aimed := 0
+	var dir := DirAccess.open("res://data")
+	for f in dir.get_files():
+		var path := "res://data/" + f.trim_suffix(".remap")
+		if not path.ends_with(".tres"):
+			continue
+		var d = load(path)
+		if not d is ChampionData:
+			continue
+		for ab in d.abilities:
+			if not ab is AbilityData:
+				continue
+			if ab.cast_range <= 0.0 and CastAim.aims(ab, ab.cast_range):
+				zero_aimed.append(ab.display_name)
+			if ab.kind == "field" and ab.cast_range > 0.0:
+				fields += 1
+				if CastAim.aims(ab, ab.cast_range):
+					fields_aimed += 1
+	_check(zero_aimed.is_empty(), "no ability without a cast range is aimed %s" % str(zero_aimed))
+	_check(fields > 0 and fields_aimed == fields, "ranged fields are aimed (%d/%d)" % [fields_aimed, fields])
+	# A Normal aim never takes the click that picks a teleport destination.
+	if aim_key != "":
+		_ready_ability(me, aim_key)
+		Display.set_cast_mode(aim_key, Display.CAST_NORMAL)
+		pc._ability_key(aim_key)
+		pc.teleport_picking = true
+		_check(not pc._aim_input(_click(MOUSE_BUTTON_LEFT, Vector2(5, 5))), "a teleport pick's click is not taken by the aim")
+		pc.teleport_picking = false
+		pc._cancel_aim()
+		Display.set_cast_mode(aim_key, Display.CAST_QUICK)
 	_ready_ability(me, "Q")
 	me.cooldowns["Q"] = 5.0
 	_check(not CastAim.wants_aim(me, "Q"), "an ability on cooldown casts (and says why) instead of aiming")
@@ -225,6 +258,8 @@ func _run() -> void:
 	await _frames(2)
 	_check(hud._minimap.anchor_left == 0.0 and hud._minimap.offset_left >= 0.0, "it moves to the bottom left")
 	_check(hud._talents.offset_bottom <= hud._minimap.offset_top, "talent choices sit above a left minimap")
+	if Display.portrait_place == "minimap":
+		_check(hud._talents.offset_bottom <= hud._portraits.offset_top, "and above the ally portraits over it")
 	Display.set_minimap_side("right")
 	Display.set_minimap_scale(100)
 	await _frames(2)
