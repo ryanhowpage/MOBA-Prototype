@@ -23,13 +23,14 @@ func _build() -> void:
 	lean = 0.3
 	# Motion: a hunched juggernaut, slow heavy breaths, each step thudding
 	# down low with the head bobbing; idle, he hunches in and peers ahead.
-	# The ram swing (left arm) drives his whole weight; spells brace him wide.
+	# The ram swing (left arm) drives his whole weight; every spell coils
+	# and unwinds his bulk through the hips.
 	motion_style({
 		"breath_rate": 1.2, "breath": 1.9, "sway_rate": 0.5, "sway": 0.6,
 		"fidget": "hunch", "fidget_every": 11.0, "fidget_len": 2.0, "bounce": 0.7,
 		"hip_roll": 0.5, "swagger": 0.4, "nod": 0.5, "crouch": 0.3, "tilt": 0.2,
 		"atk_lean": 0.9, "atk_twist": -0.7, "atk_recoil": 0.2, "atk_follow": 2.2,
-		"cast_snap": 1.8, "cast_accent": "brace", "cast_amp": 1.3,
+		"cast_snap": 1.8, "cast_accent": "twist", "cast_amp": 1.3,
 	})
 	head.position += Vector3(0, -0.14, 0.18)
 	# T-shaped visor.
