@@ -88,15 +88,6 @@ static func all_links() -> Array:
 	return out
 
 
-static func _aim_dir(ev: Dictionary, u) -> Vector3:
-	var o: Vector3 = u.global_position
-	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
-	if d.length() < 0.05:
-		d = -u.global_basis.z
-		d.y = 0.0
-	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
-
-
 # ------------------------------------------------------------------ casts
 
 ## Draws coupler:W and coupler:R. Returns true when it handled the cast.
@@ -107,7 +98,7 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 			return true
 		"coupler:R":
 			var drive := float(ev.get("rng", 0.0))
-			runaway_train(u, _aim_dir(ev, u), rec, drive if drive > 0.0 else TRAIN_DRIVE)
+			runaway_train(u, AbilityFx.aim_dir(ev, u), rec, drive if drive > 0.0 else TRAIN_DRIVE)
 			return true
 	return false
 

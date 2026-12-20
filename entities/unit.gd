@@ -644,6 +644,12 @@ static func mitigate(amount: float, resist: float, pen: float = 0.0, flat: float
 	return amount * 100.0 / (100.0 + maxf(0.0, resist * (1.0 - pen) - flat))
 
 
+static func resolve_damage_type(damage_type: String, ad_ratio: float, ap_ratio: float) -> int:
+	if damage_type == "auto":
+		return DMG_ENERGY if ap_ratio > ad_ratio else DMG_KINETIC
+	return damage_type_from(damage_type)
+
+
 ## DMG_KINETIC, DMG_ENERGY or DMG_TRUE for a data name ("kinetic", "energy",
 ## "true"). Anything else counts as kinetic.
 static func damage_type_from(type_name: String) -> int:
@@ -1755,22 +1761,27 @@ func _build_bar() -> void:
 	_bar_root.add_child(_shield_fill)
 
 
+func _bar_fill_ratio(health_ratio: float) -> float:
+	return health_ratio
+
+
 func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
 		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
-	var r := clampf(hp / max_hp, 0.0, 1.0)
+	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
+	var r := _bar_fill_ratio(health_ratio)
 	_bar_fill.scale.x = maxf(r, 0.001)
 	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
 	if shield > 0.0:
-		var s := clampf(shield / max_hp, 0.0, 1.0 - r)
+		var s := clampf(shield / max_hp, 0.0, 1.0 - health_ratio)
 		_shield_fill.visible = s > 0.0
 		_shield_fill.scale.x = maxf(s, 0.001)
-		_shield_fill.position.x = -bar_width * 0.5 + bar_width * r + bar_width * s * 0.5
+		_shield_fill.position.x = -bar_width * 0.5 + bar_width * health_ratio + bar_width * s * 0.5
 	else:
 		_shield_fill.visible = false
 

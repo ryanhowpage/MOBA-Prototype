@@ -804,9 +804,9 @@ func _process(_delta: float) -> void:
 	_respawn.visible = not champ.alive and not Game.game_over
 	if _respawn.visible:
 		if Game.is_eliminated(champ.team):
-			_respawn.text = "Your team is out. Watch the last two teams fight it out."
+			_respawn.text = KillFeed.title_case("Your team is out. Watch the last two teams fight it out.")
 		else:
-			_respawn.text = "Respawning in %d" % int(ceilf(champ.respawn_left))
+			_respawn.text = KillFeed.title_case("Respawning in %d") % int(ceilf(champ.respawn_left))
 	_objective_status.text = champ.channel_label if champ.is_channeling() else ""
 	if is_instance_valid(champ.carried_cell):
 		var cell = champ.carried_cell
@@ -879,7 +879,7 @@ func _on_minimap_clicked(p: Vector3) -> void:
 func _on_bond_callout(id: String, kind: String, label: String, unit, partner) -> void:
 	if kind == "callout":
 		_panel.cue_callout(id, unit, partner)
-	_bond_banner.text = label
+	_bond_banner.text = KillFeed.title_case(label)
 	var tint: Color = BondBar.TEMPLATE_COLORS.get(kind, BondBar.GOLD)
 	_bond_banner.add_theme_color_override("font_color", tint)
 	_bond_banner.show()

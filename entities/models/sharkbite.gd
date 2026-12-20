@@ -30,7 +30,6 @@ extends ChampionModel
 ## Cast keys: Q/W/E/R on foot, CQ/CW/CE/CR riding (a plain key cast while
 ## riding plays the riding move too).
 
-const TEAL := Color(0.06, 0.37, 0.45)
 const CHROME := Color(0.52, 0.6, 0.64)
 const GUNMETAL := Color(0.2, 0.22, 0.25)  ## Jarvis armor.
 const STEEL := Color(0.5, 0.54, 0.58)  ## Jarvis collars, pistons, bolts.

@@ -28,7 +28,6 @@ var _t := 0.0
 var _down := 0.0
 
 var _dish: Node3D
-var _emitter: MeshInstance3D
 var _emitter_mat: StandardMaterial3D
 var _halo: MeshInstance3D
 var _vent_mats: Array[StandardMaterial3D] = []
@@ -121,7 +120,7 @@ func _assemble() -> void:
 	NpcModels._mi(tilt, NpcModels._cyl(0.015, 0.015, 0.5), dark, Vector3(0, 0, 0.35), Vector3(90, 0, 0))
 	# Emitter: the jamming core on top, with a soft halo.
 	_emitter_mat = DarkRelay.glow_mat(JAM, 4.0)
-	_emitter = NpcModels._mi(body, NpcModels._sph(0.2), _emitter_mat, Vector3(0, 3.95, 0))
+	NpcModels._mi(body, NpcModels._sph(0.2), _emitter_mat, Vector3(0, 3.95, 0))
 	var hm := DarkRelay.glow_mat(JAM, 1.5)
 	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

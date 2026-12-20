@@ -124,12 +124,12 @@ func _run_banner() -> void:
 	net._surrender_state({"active": true, "by": "Ana", "yes": 2, "no": 1, "needed": 4, "voters": 5, "left": 42.0, "mine": ""})
 	await get_tree().process_frame
 	var text: String = box._sub.text
-	_check(panel.visible and box._title.text.contains("42") and text.contains("Ana") and text.contains("2 yes") and text.contains("4 of 5"),
+	_check(panel.visible and box._title.text.contains("42") and text.contains("Ana") and text.to_lower().contains("2 yes") and text.contains("4 of 5"),
 		"shows the vote: %s / %s" % [box._title.text, text.replace("\n", " | ")])
 	_check(text.contains(Keybinds.label("surrender")) and not box._yes.disabled and not box._no.disabled, "names the keys and both buttons work before voting")
 	net._surrender_state({"active": true, "by": "Ana", "yes": 3, "no": 1, "needed": 4, "voters": 5, "left": 40.0, "mine": "yes"})
 	await get_tree().process_frame
-	_check(box._yes.disabled and not box._no.disabled and box._sub.text.contains("You voted yes"), "after voting yes: Vote Yes grays out, Vote No stays")
+	_check(box._yes.disabled and not box._no.disabled and box._sub.text.to_lower().contains("you voted yes"), "after voting yes: Vote Yes grays out, Vote No stays")
 	var was_place: String = Display.portrait_place
 	Display.portrait_place = "right"
 	await get_tree().process_frame

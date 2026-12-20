@@ -1089,10 +1089,16 @@ func _pick_enemy():
 	var best = null
 	var best_score := INF
 	var allies := []
+	var towers := []
 	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+		if not is_instance_valid(u) or not u.alive:
+			continue
+		if u is Tower and u.targetable and u.team != champ.team:
+			towers.append(u)
+		if u.is_champion and u.team == champ.team and u != champ \
 				and Game.flat_dist(u.global_position, champ.global_position) <= awareness_range:
 			allies.append(u)
+	var weak_team := -2 # Uncomputed. A tie returns -1.
 	for e in _visible_enemies():
 		if not e.is_champion and not (e is Decoy):
 			continue
@@ -1109,7 +1115,7 @@ func _pick_enemy():
 		for u in allies:
 			if u.attack_target == e:
 				score -= tune.target_focus_bonus
-		if _in_enemy_tower_range(e.global_position, 0.5):
+		if _in_tower_range(towers, e.global_position, 0.5):
 			score += tune.target_tower_penalty
 		if e.attack_target == champ:
 			score -= 1.0
@@ -1122,7 +1128,9 @@ func _pick_enemy():
 			score -= 1.0
 		score -= _dive_peel_bonus(e, d, reach, allies)
 		# 3v3v3: lean on the weaker of the two enemy teams.
-		if e.team == _weaker_enemy_team():
+		if weak_team == -2:
+			weak_team = _weaker_enemy_team()
+		if e.team == weak_team:
 			score -= 2.0
 		if score < best_score:
 			best_score = score
@@ -1530,7 +1538,11 @@ func _tower_attack_safe(e, hp_ratio: float) -> bool:
 
 
 func _in_enemy_tower_range(p: Vector3, margin: float) -> bool:
-	for t in Game.enemies_of(champ.team):
+	return _in_tower_range(Game.enemies_of(champ.team), p, margin)
+
+
+func _in_tower_range(candidates: Array, p: Vector3, margin: float) -> bool:
+	for t in candidates:
 		if t is Tower and Game.flat_dist(p, t.global_position) <= t.attack_range + t.radius + margin:
 			return true
 	return false
