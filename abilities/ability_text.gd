@@ -722,8 +722,7 @@ static func passive_damage_line(p) -> String:
 static func _sharkbite_text(a: AbilityData, rank: int, learned: AbilityData, refill_jarvis: bool) -> String:
 	var spec := learned if learned != null else a
 	var effect := ""
-	var kin_part := (" (+%s%% bonus KIN)" % _n(a.bonus_ad_ratio * 100)) if a.bonus_ad_ratio > 0.0 else ""
-	var damage := "%s (+%s%% NRG)%s energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.ap_ratio * 100), kin_part]
+	var damage := "%s (+%s%% NRG) energy damage" % [_ranked(a, "damage", "damage_per_rank", rank), _n(a.ap_ratio * 100)]
 	match a.kind:
 		"javelin_of_jarvis":
 			effect = "Throw up to %s m, apply %s Bite Mark%s, and stick for %s s. Recast to dash to the javelin and apply one more mark if you reach an impaled Voyager." % [_n(spec.cast_range), _n(spec.residue_gain), "" if spec.residue_gain == 1 else "s", _n(spec.duration)]

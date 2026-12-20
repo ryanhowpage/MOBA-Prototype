@@ -39,7 +39,6 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Recoil"
 kind = "blink"
-bonus_ad_ratio = 0.2
 cooldown = 10.5
 mana_cost = 55.0
 damage = 60.0

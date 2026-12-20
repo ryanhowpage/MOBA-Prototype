@@ -43,7 +43,6 @@ script = ExtResource("2_abil")
 key = "E"
 display_name = "Anchor Drop"
 kind = "area"
-bonus_ad_ratio = 0.2
 cooldown = 14.0
 mana_cost = 50.0
 damage = 80.0
