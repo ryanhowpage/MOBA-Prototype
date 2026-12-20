@@ -50,6 +50,8 @@ signal settings_changed
 var enabled := true
 ## Settings > Video > Cursor Size, percent.
 var scale_pct := 100
+## Where the settings are saved (tests point it at a scratch file).
+var settings_path := SETTINGS_PATH
 ## The look on the arrow shape right now ("" before the first frame).
 var look := ""
 ## Size in pixels the images are built at.
@@ -181,6 +183,9 @@ func _pick_look() -> String:
 	var pc = _controller
 	if pc == null or not is_instance_valid(pc) or not pc.is_inside_tree():
 		return "default"
+	# Combat looks never show over Settings or the post-game screen.
+	if Audio.settings_open() or Game.game_over:
+		return "default"
 	return look_for_controller(pc)
 
 
@@ -193,7 +198,7 @@ static func look_for_controller(pc) -> String:
 		return "attack_move"
 	var hover = pc.get("_hover")
 	var champ = pc.get("champ")
-	if hover == null or champ == null or not is_instance_valid(champ):
+	if hover == null or not is_instance_valid(hover) or champ == null or not is_instance_valid(champ):
 		return "default"
 	var t = hover.get("target")
 	if t == null or not is_instance_valid(t):
@@ -205,7 +210,8 @@ static func _aiming(pc) -> bool:
 	var cast_aim = pc.get("_cast_aim")
 	if cast_aim != null and is_instance_valid(cast_aim) and cast_aim.has_method("is_aiming") and cast_aim.is_aiming():
 		return true
-	if pc.get("_ward_preview") != null or pc.get("teleport_picking") == true:
+	var ward = pc.get("_ward_preview")
+	if (ward != null and is_instance_valid(ward)) or pc.get("teleport_picking") == true:
 		return true
 	var calldown = pc.get("aimed_calldown")
 	if calldown != null and int(calldown) >= 0:
@@ -228,7 +234,7 @@ static func _clickable(c: Control) -> bool:
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) != OK:
+	if cfg.load(settings_path) != OK:
 		return
 	enabled = bool(cfg.get_value("cursor", "enabled", true))
 	scale_pct = clampi(int(cfg.get_value("cursor", "scale", 100)), SCALE_MIN, SCALE_MAX)
@@ -238,4 +244,4 @@ func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("cursor", "enabled", enabled)
 	cfg.set_value("cursor", "scale", scale_pct)
-	cfg.save(SETTINGS_PATH)
+	cfg.save(settings_path)

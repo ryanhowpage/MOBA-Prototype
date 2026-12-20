@@ -75,6 +75,15 @@ func _run() -> void:
 	_check(GameCursor.look_for_controller(pc) == "target", "reticle while charging an ability")
 	champ.charging = false
 	_check(GameCursor.look_for_controller(pc) == "default", "back to default")
+	var ward := WardPreview.new()
+	pc._ward_preview = ward
+	_check(GameCursor.look_for_controller(pc) == "target", "reticle while a ward is aimed")
+	ward.free()
+	_check(GameCursor.look_for_controller(pc) == "default", "a freed ward preview doesn't keep the reticle")
+	pc._ward_preview = null
+	pc._hover.free()
+	_check(GameCursor.look_for_controller(pc) == "default", "a freed hover outline is skipped")
+	pc._hover = null
 
 	var b := Button.new()
 	_check(GameCursor._clickable(b), "an enabled button is clickable")
@@ -89,14 +98,18 @@ func _run() -> void:
 
 	var was_on := GameCursor.enabled
 	var was_scale := GameCursor.scale_pct
+	var was_path := GameCursor.settings_path
+	GameCursor.settings_path = "user://game_cursor_smoke_settings.cfg"
 	GameCursor.set_scale_pct(999)
 	_check(GameCursor.scale_pct == GameCursor.SCALE_MAX, "scale clamps to the max")
 	GameCursor.set_enabled(false)
 	GameCursor.enabled = true
 	GameCursor._load_settings()
 	_check(not GameCursor.enabled and GameCursor.scale_pct == GameCursor.SCALE_MAX, "settings save and load")
-	GameCursor.set_enabled(was_on)
-	GameCursor.set_scale_pct(was_scale)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameCursor.settings_path))
+	GameCursor.settings_path = was_path
+	GameCursor.enabled = was_on
+	GameCursor.scale_pct = was_scale
 
 	print("game_cursor_smoke: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
