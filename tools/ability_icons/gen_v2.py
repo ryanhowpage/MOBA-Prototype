@@ -51,7 +51,7 @@ def defs(a):
 <linearGradient id="L" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{mix(a, '#FFFFFF', 0.45)}"/><stop offset="0.35" stop-color="{a}"/><stop offset="1" stop-color="{mix(a, VOID, 0.55)}"/></linearGradient>
 <radialGradient id="core"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="{a}" stop-opacity="0.9"/><stop offset="1" stop-color="{a}" stop-opacity="0"/></radialGradient>
 <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="2.4" flood-color="#000" flood-opacity="0.75"/></filter>
-<filter id="gl" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="gl" filterUnits="userSpaceOnUse" x="-20" y="-20" width="168" height="168"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="bv" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/><feSpecularLighting in="b" surfaceScale="2.4" specularConstant="0.75" specularExponent="16" lighting-color="#FFFFFF" result="s"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting><feComposite in="s" in2="SourceAlpha" operator="in" result="sp"/><feComposite in="SourceGraphic" in2="sp" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/></filter>'''
 
 
@@ -145,7 +145,10 @@ if os.path.exists(_v2):
     exec(open(_v2).read())
 for _f in sorted(os.listdir(_here)):
     if _f.startswith("glyphs_v2_") and _f.endswith(".py"):
-        exec(open(os.path.join(_here, _f)).read())
+        try:
+            exec(open(os.path.join(_here, _f)).read())
+        except Exception as _e:  # one broken batch file must not stop the others
+            print(f"WARNING: {_f} failed: {_e!r}", file=sys.stderr)
 
 
 def svg(slot, a, glyph, dtype=""):

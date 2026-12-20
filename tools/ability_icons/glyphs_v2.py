@@ -1,4 +1,4 @@
-# Hand-drawn v2 (Lit Hull) ability glyphs. Exec'd by gen_v2.py after glyphs.py and the item
+# Hand-drawn v2 (Lit Hull) ability glyphs: Truss here, every other Voyager in glyphs_v2_1..6.py (by name).
 # motif kit (tools/item_icons/motifs_v2.py), so every helper of both is in scope.
 # Put entries in V2["<champion file>_<slot>"]; they win over the glyphs.py drawing.
 #
