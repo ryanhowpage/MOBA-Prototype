@@ -46,17 +46,18 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	_body = pivot(Vector3(0, 0.58, 0))
-	# Motion: the chassis hums on its engine, rolls and dips nose-down over
-	# the ground as it drives; parked, the whole rover swivels to scan the
-	# field. Its rams jolt it back, and every spell rocks it back on its
-	# springs.
+	# Motion: the chassis only ever turns about its upright axis (its own
+	# pose keeps all six wheels on the deck, and any pitch, roll or dip from
+	# here would sink them): it weaves a little with the drive, parked it
+	# swivels round to look about, its rams twist into the hit, and every
+	# spell winds the hull and lets it spring back.
 	motion_body = _body
 	motion_style({
-		"breath_rate": 4.5, "breath": 0.5, "sway_rate": 1.0, "sway": 0.6,
-		"fidget": "scan", "fidget_every": 7.5, "fidget_len": 2.2,
-		"bounce": 0.3, "hip_roll": 0.3, "crouch": 0.4,
-		"atk_lean": 0.2, "atk_recoil": 0.5, "atk_follow": 3.5,
-		"cast_snap": 2.2, "cast_accent": "recoil",
+		"breath": 0.0, "sway": 0.0,
+		"fidget": "spin", "fidget_every": 7.5, "fidget_len": 2.2,
+		"swagger": 1.6,
+		"atk_twist": 0.45, "atk_follow": 3.5,
+		"cast_snap": 2.2, "cast_accent": "twist",
 	})
 	# Chassis: a dark hull with a team band and a sand-colored deck.
 	part(box(0.92, 0.34, 1.24), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _body)
