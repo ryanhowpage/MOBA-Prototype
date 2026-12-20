@@ -111,6 +111,8 @@ func setup(heading: String, voyagers: Array, taken: Array, current: int, auto_na
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or is_queued_for_deletion():
+		return
 	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE):
 		get_viewport().set_input_as_handled()
 		_cancel()

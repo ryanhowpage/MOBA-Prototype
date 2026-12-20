@@ -110,12 +110,15 @@ func _run() -> void:
 	_check(_minions(blue).size() == 6, "First automatic wave after three seconds")
 	r.set_clock_paused(true)
 	var time := Game.match_time
+	var frozen := r.clock_text()
+	r.player.add_timed_stats("pause_fixture", {"armor": 5.0}, 0.2)
 	var delay := r._wave_timer
 	ally = _minions(blue)[0]
 	spot = ally.global_position
 	r.player.spell_cooldowns[0] = 3.0
 	await _seconds(0.5)
-	_check(Game.match_time == time and delay == r._wave_timer and spot == ally.global_position, "Pause stops clock, timer and minions")
+	_check(Game.match_time > time and frozen == r.clock_text() and delay == r._wave_timer and spot == ally.global_position, "Pause stops clock, timer and minions")
+	_check(not r.player.timed_stats.has("pause_fixture"), "timed buffs expire during pause")
 	_check(r.player.spell_cooldowns[0] < 3.0, "Player continues during pause")
 	r.set_clock_paused(false)
 	r.fast_forward(30.0)
@@ -183,8 +186,9 @@ func _run() -> void:
 	r = _range()
 	_check(PracticeRange.turrets_never_die and _towers(red).size() == 1 and _towers(blue).size() == 1, "Turrets restored")
 	time = Game.match_time
+	frozen = r.clock_text()
 	await _seconds(0.5)
-	_check(PracticeRange.clock_paused and Game.match_time == time, "Clock stays paused after reload")
+	_check(PracticeRange.clock_paused and Game.match_time > time and frozen == r.clock_text(), "Clock stays paused after reload")
 	_check(PracticeRange.freeze_minions and PracticeRange.minions_ignore_you, "Minion settings restored")
 	r.set_clock_paused(false)
 	await _seconds(3.3)
