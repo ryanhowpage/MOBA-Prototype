@@ -36,7 +36,8 @@ const TILE_MIN := 64.0
 const RANGES := ["Melee", "Ranged"]
 const DAMAGES := ["Kinetic", "Energy", "Mixed"]
 const FACTIONS := ["Halcyon", "Kestrel", "Drifter", "Home"]
-const TABS := ["Abilities", "Talents", "Bonds", "Lore"]
+## Lore tab left out until every Voyager's lore is fleshed out (Ryan 12/20).
+const TABS := ["Abilities", "Talents", "Bonds"]
 ## Width of the ability key column and the icon size in it.
 const KEY_COL_W := 128.0
 const KEY_ICON := 52
@@ -74,9 +75,6 @@ var _stats: HFlowContainer
 var _text_scroll: ScrollContainer
 var _all_bonds: Array
 var _bonds: VBoxContainer
-var _lore: Label
-var _backstory: Label
-var _blurb: Label
 var _keys: VBoxContainer
 var _ability_panel: PanelContainer
 var _ability_title: Label
@@ -440,7 +438,7 @@ func _build_detail(parent: Control) -> void:
 	_build_kit(text)
 
 
-## The kit area under the hero banner: Abilities, Talents, Bonds and Lore
+## The kit area under the hero banner: Abilities, Talents and Bonds
 ## tabs. Abilities shows one ability at a time, large: the key column on the
 ## left, then its name, cost, text, a table of its numbers by rank and the
 ## talents that change it.
@@ -547,24 +545,10 @@ func _build_kit(text: VBoxContainer) -> void:
 	text.add_child(_bonds)
 	_tab_pages["Bonds"] = _bonds
 
-	# Lore.
-	var lore := VBoxContainer.new()
-	lore.add_theme_constant_override("separation", 6)
-	text.add_child(lore)
-	_tab_pages["Lore"] = lore
-	lore.add_child(_heading("How It Plays"))
-	_blurb = _wrapped(DarkRelay.FS_BODY, COL_DIM)
-	lore.add_child(_blurb)
-	lore.add_child(_heading("Lore"))
-	_lore = _wrapped(DarkRelay.FS_BODY)
-	lore.add_child(_lore)
-	lore.add_child(_heading("Backstory"))
-	_backstory = _wrapped(DarkRelay.FS_BODY, COL_DIM)
-	lore.add_child(_backstory)
 	show_tab("Abilities")
 
 
-## Shows one kit tab ("Abilities", "Talents", "Bonds" or "Lore").
+## Shows one kit tab ("Abilities", "Talents" or "Bonds").
 func show_tab(tab: String) -> void:
 	if not _tab_pages.has(tab):
 		return
@@ -796,9 +780,6 @@ func select(i: int) -> void:
 	_tags.add_child(_tag(d.faction, ChampionSelect.FACTION_COLORS.get(d.faction, DarkRelay.HULL_EDGE)))
 	if NewContent.is_new_voyager(d):
 		_tags.add_child(NewContent.badge(DarkRelay.FS_SMALL))
-	_lore.text = d.lore if d.lore != "" else "No records on file."
-	_backstory.text = d.backstory if d.backstory != "" else "No records on file."
-	_blurb.text = d.description
 	_fill_stats(d)
 	var sb := DarkRelay.window_style()
 	sb.border_color = Color(d.color_tint, 0.55)
