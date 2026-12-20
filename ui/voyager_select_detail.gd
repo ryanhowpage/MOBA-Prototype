@@ -1,11 +1,15 @@
 extends PanelContainer
 ## Selected Voyager strip under the grid, shared by offline selection and the
-## online draft: a 64 px portrait in a class-colored frame, then "Name, title
-## · Class · Faction", the blurb and the Q W E R names, centered.
+## online draft: the picked Voyager standing on a 3D pedestal in its idle
+## animation (ui/voyager_pedestal.gd, lit in its class color), then "Name,
+## title · Class · Faction", the blurb and the Q W E R names, centered.
 
-var portrait := TextureRect.new()
+## Size of the pedestal stage, in Voyager select's layout units. Kept short so
+## the card grid above still shows nine full rows at 1280 x 720.
+const STAGE_SIZE := Vector2(200, 136)
+
+var pedestal := VoyagerPedestal.new()
 var summary := RichTextLabel.new()
-var _frame := PanelContainer.new()
 
 
 func _init() -> void:
@@ -20,24 +24,16 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	center.add_child(row)
-	var ring := StyleBoxFlat.new()
-	ring.bg_color = VoyagerSelectLayout.BG
-	ring.set_border_width_all(2)
-	ring.set_corner_radius_all(DarkRelay.R_CTL)
-	ring.corner_detail = 1
-	_frame.add_theme_stylebox_override("panel", ring)
-	_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_frame)
-	portrait.custom_minimum_size = Vector2(60, 60)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_frame.add_child(portrait)
+	pedestal.name = "Pedestal"
+	pedestal.custom_minimum_size = STAGE_SIZE
+	pedestal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(pedestal)
 	summary.bbcode_enabled = true
 	summary.fit_content = true
 	summary.scroll_active = false
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	summary.custom_minimum_size = Vector2(760, 0)
+	summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	summary.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	summary.add_theme_font_size_override("bold_font_size", DarkRelay.FS_BODY)
 	summary.add_theme_color_override("default_color", VoyagerSelectLayout.SOFT)
@@ -46,18 +42,18 @@ func _init() -> void:
 
 ## Caps the text column so the strip fits the middle column.
 func fit_width(width: float) -> void:
-	summary.custom_minimum_size.x = clampf(width - 100.0, 300.0, 980.0)
+	summary.custom_minimum_size.x = clampf(width - STAGE_SIZE.x - 40.0, 300.0, 980.0)
 
 
 func display(voyager: ChampionData, hint := "") -> void:
-	portrait.texture = AbilityIcons.portrait(voyager)
-	_frame.visible = voyager != null
+	pedestal.visible = voyager != null
 	if voyager == null:
+		pedestal.show_voyager(null)
 		summary.text = "[center][color=#%s]%s[/color][/center]" % [VoyagerSelectLayout.DIM.to_html(false), hint]
 		summary.tooltip_text = ""
 		return
 	var col := VoyagerSelectLayout.class_color(voyager)
-	(_frame.get_theme_stylebox("panel") as StyleBoxFlat).border_color = col
+	pedestal.show_voyager(voyager, col)
 	var abilities := PackedStringArray()
 	for ability in voyager.abilities:
 		if ability != null:

@@ -1,0 +1,156 @@
+extends Node
+## Smoke test for the 3D main menu and the Voyager select pedestal:
+##   godot --headless --path . res://tests/menu_scene_3d_smoke.tscn
+## With a display and a folder after "--" (xvfb-run, add --resolution WxH
+## before --), also saves menu_3d_<W>x<H>.png, menu_3d_next_<W>x<H>.png and
+## pedestal_<W>x<H>.png there.
+## Checks: the menu's default background is the live 3D scene (no fight clips
+## load), a featured Voyager stands on it with a Title Case caption, it swaps
+## to a different Voyager, the background follows Settings > Video > Menu
+## Background both ways without moving the menu, the scene stops drawing
+## behind the Voyager browser, and the select pedestal shows, recolors and
+## clears a Voyager. Prints PASS/FAIL lines and exits with code 1 if anything
+## failed.
+
+var _failures := 0
+var _dir := ""
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0 and DisplayServer.get_name() != "headless":
+		_dir = args[0]
+		DirAccess.make_dir_recursive_absolute(_dir)
+	_begin.call_deferred()
+
+
+func _check(ok: bool, what: String) -> void:
+	print(("PASS  " if ok else "FAIL  ") + what)
+	if not ok:
+		_failures += 1
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _shot(file: String) -> void:
+	if _dir == "":
+		return
+	await RenderingServer.frame_post_draw
+	var sz := get_viewport().get_visible_rect().size
+	get_viewport().get_texture().get_image().save_png(_dir.path_join("%s_%dx%d.png" % [file, sz.x, sz.y]))
+
+
+func _begin() -> void:
+	var tree := get_tree()
+	get_parent().remove_child(self)
+	tree.root.add_child(self)
+	tree.create_timer(90.0).timeout.connect(func() -> void:
+		_check(false, "finished in time")
+		_finish())
+	Display.menu_background = Display.MENU_BG_3D
+	MenuSpaceFX.intro_played = true
+	tree.change_scene_to_file("res://menu.tscn")
+	await _frames(4)
+	var menu: MainMenu = tree.current_scene as MainMenu
+	_check(menu != null, "the menu opens")
+	if menu == null:
+		_finish()
+		return
+	var scene := menu.get_node_or_null("MenuScene") as MenuScene3D
+	_check(scene != null, "the menu's default background is the live 3D scene")
+	_check(menu.get_node_or_null("KeyArt") == null, "no fight clips load behind the 3D scene")
+	if scene == null:
+		_finish()
+		return
+	_check(scene.mouse_filter == Control.MOUSE_FILTER_IGNORE, "the 3D scene ignores the mouse")
+	_check(scene.get_index() < menu._menu_center.get_index(), "the 3D scene sits under the menu")
+	var first := scene.hero()
+	_check(first != null and scene._hero != null, "a featured Voyager stands on the pedestal")
+	var caption := scene._caption.text
+	_check(caption.begins_with("Featured Voyager") and first != null and first.display_name in caption,
+		"the caption names the featured Voyager (%s)" % caption)
+	var lower := PackedStringArray()
+	for w in caption.split(" "):
+		if w != "" and w[0] != w[0].to_upper():
+			lower.append(w)
+	_check(lower.is_empty(), "the caption is Title Case (%s)" % ", ".join(lower))
+	_check(scene._flanks.size() == 2, "two more Voyagers stand behind it")
+	await get_tree().create_timer(2.5).timeout
+	await _shot("menu_3d")
+	if DisplayServer.get_name() != "headless":
+		# The scene's cost per frame, for comparing with a match.
+		var calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		var objects := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
+		var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+		print("INFO  menu frame: %d draw calls, %d objects, %d primitives" % [calls, objects, prims])
+		_check(calls < 3000, "the 3D menu stays under 3000 draw calls a frame (%d)" % calls)
+	scene.next_hero()
+	await get_tree().create_timer(MenuScene3D.BEAM_TIME * 2.0 + 0.6).timeout
+	_check(scene.hero() != null and scene.hero() != first, "the featured Voyager swaps to another one (%s -> %s)" % [
+		first.display_name if first else "none", scene.hero().display_name if scene.hero() else "none"])
+	_check(scene._hero_pivot.scale.is_equal_approx(Vector3.ONE), "the new Voyager ends at full size")
+	await _shot("menu_3d_next")
+
+	# Settings > Video > Menu Background swaps it live, and the menu stays put.
+	var play := menu._play_button
+	var before := play.get_global_rect()
+	Display.set_menu_background(Display.MENU_BG_CLIPS)
+	await _frames(3)
+	_check(menu.get_node_or_null("KeyArt") is MenuKeyArt, "Fight Clips swaps in the clip background")
+	_check(not is_instance_valid(scene) or scene.is_queued_for_deletion(), "the 3D scene is freed")
+	Display.set_menu_background(Display.MENU_BG_3D)
+	await _frames(3)
+	scene = menu.get_node_or_null("MenuScene") as MenuScene3D
+	_check(scene != null and menu.get_node_or_null("KeyArt") == null, "Live 3D Scene swaps it back")
+	_check(play.get_global_rect() == before, "swapping the background never moves the menu")
+	if scene != null:
+		_check(scene.get_index() < menu._menu_center.get_index(), "the swapped background sits under the menu")
+		menu.open_champions()
+		await _frames(2)
+		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		# Switching the background while the browser is open starts it hidden.
+		Display.set_menu_background(Display.MENU_BG_CLIPS)
+		await _frames(2)
+		Display.set_menu_background(Display.MENU_BG_3D)
+		await _frames(2)
+		scene = menu.get_node_or_null("MenuScene") as MenuScene3D
+		_check(scene != null and not scene._world.visible, "a 3D scene swapped in behind the browser starts hidden")
+		menu.close_champions()
+		await _frames(2)
+		_check(scene != null and scene._world.visible, "it draws again when the browser closes")
+
+	# The Voyager select pedestal.
+	var pedestal := VoyagerPedestal.new()
+	pedestal.custom_minimum_size = Vector2(240, 200)
+	pedestal.size = Vector2(240, 200)
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	layer.add_child(pedestal)
+	var voyagers := ChampionSelect.find_champions()
+	_check(voyagers.size() > 2, "found Voyagers")
+	var a: ChampionData = voyagers[0]
+	var b: ChampionData = voyagers[1]
+	pedestal.show_voyager(a, Color.ORANGE)
+	await _frames(2)
+	_check(pedestal.voyager() == a and pedestal.model() != null, "the pedestal stands %s on it" % a.display_name)
+	_check(is_equal_approx(pedestal._plinth.scale.y, 1.0), "the pedestal widens but keeps its top under the Voyager's feet")
+	_check(pedestal._accent_mats.size() > 0 and pedestal._accent_mats[0].emission == Color.ORANGE, "the pedestal lights up in the class color")
+	var old_model := pedestal.model()
+	pedestal.show_voyager(b, Color.CYAN)
+	await _frames(2)
+	_check(pedestal.voyager() == b and pedestal.model() != old_model, "a new pick swaps the model")
+	_check(pedestal._accent_mats[0].emission == Color.CYAN, "and relights the pedestal")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("pedestal")
+	pedestal.show_voyager(null)
+	_check(pedestal.voyager() == null and pedestal.model() == null, "clearing the pick empties the pedestal")
+	_finish()
+
+
+func _finish() -> void:
+	print("menu_scene_3d_smoke: %s" % ("FAIL (%d)" % _failures if _failures > 0 else "PASS"))
+	get_tree().quit(1 if _failures > 0 else 0)
