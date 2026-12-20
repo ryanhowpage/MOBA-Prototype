@@ -32,6 +32,9 @@ signal closed
 
 const TABS := ["Pick/Ban Planner", "Tier Lists", "Mock Draft"]
 const AI_DELAY := 1.1
+## Game meta set by Play This Draft: the next Voyager select starts its bot
+## seats on Auto instead of the drafted teams.
+const DRAFT_BOTS_META := "draft_tool_bots"
 const WATCH_SPEEDS := ["Slow", "Normal", "Fast"]
 const WATCH_DELAYS := [2.0, 1.1, 0.25]
 const NEW_PLAN := "New Plan"
@@ -266,7 +269,11 @@ func show_tab(i: int) -> void:
 	elif i == 2:
 		_refresh_mock_lists()
 		mock.refresh_badge_lists()
-		mock.refresh()
+		# Tier lists may have changed on the Tier Lists tab: re-rank and
+		# re-title.
+		_ai_cache_step = -1
+		_title_teams()
+		_think_refresh()
 
 
 func _button(text: String, cb: Callable) -> Button:
@@ -992,6 +999,9 @@ func tier_rename(t: String) -> void:
 		return
 	var n := store.rename_list(_tier_list, t)
 	if n != _tier_list:
+		for k in team_list.size():
+			if team_list[k] == _tier_list:
+				team_list[k] = n
 		_tier_list = n
 		_refresh_tiers.call_deferred()
 
@@ -1093,6 +1103,7 @@ func _build_mock() -> Array:
 	_mock_timers.button_pressed = true
 	_mock_timers.toggled.connect(func(_on: bool) -> void: _reset_clock())
 	right.add_child(_mock_timers)
+	_solo_box.append(_mock_timers)
 	_mock_reasons = CheckButton.new()
 	_mock_reasons.text = "Show AI Reasons"
 	_mock_reasons.focus_mode = Control.FOCUS_NONE
@@ -1349,8 +1360,9 @@ func _begin_step() -> void:
 	if mock_step >= mock.steps.size():
 		var more := _mock_game + 1 < _mock_series
 		_mock_state.text = "Game %d Draft Complete" % (_mock_game + 1) if _mock_series > 1 else "Draft Complete"
-		if watching:
-			_mock_state.text += " · " + draft_verdict()
+		var verdict := draft_verdict() if watching else ""
+		if verdict != "":
+			_mock_state.text += " · " + verdict
 		_next_game.visible = more
 		_mock_clock.text = ""
 		_lock_button.disabled = true
@@ -1508,6 +1520,13 @@ func play_draft(start := true) -> bool:
 	bots[0][0] = null
 	Game.picked_bot_champions = bots
 	Game.picked_bot_lanes = [[], [], []]
+	# Class-default relics and spells for the drafted Voyager, not the ones
+	# from an earlier match.
+	Game.picked_relics = []
+	Game.picked_spells = []
+	Game.picked_enemy_cooldowns = false
+	# Voyager select clears the drafted bot seats next time (ui/main_menu.gd).
+	Game.set_meta(DRAFT_BOTS_META, true)
 	if not start:
 		return true
 	var host: Node = get_tree().current_scene if get_tree().current_scene != null else self
@@ -1517,7 +1536,7 @@ func play_draft(start := true) -> bool:
 
 func draft_verdict() -> String:
 	var sc := draft_scores()
-	if sc.is_empty():
+	if sc.is_empty() or store.learned() == null:
 		return ""
 	var best := 0
 	for t in sc.size():
@@ -1526,6 +1545,8 @@ func draft_verdict() -> String:
 	var parts: Array = []
 	for t in sc.size():
 		parts.append("%s %+.2f" % [DraftBoard.TEAM_NAMES[t], sc[t]])
+	if sc.count(sc[best]) > 1:
+		return "Sim Data Calls It Even (%s)" % ", ".join(parts)
 	return "Sim Data Favors %s (%s)" % [DraftBoard.TEAM_NAMES[best], ", ".join(parts)]
 
 

@@ -746,6 +746,10 @@ func _on_three_teams() -> void:
 ## change it.
 func _open_offline(id: String) -> void:
 	Game.picked_spire_lineup = []
+	# Bot seats filled by the Draft Tool's Play This Draft go back to Auto.
+	if Game.has_meta(DraftTool.DRAFT_BOTS_META):
+		Game.remove_meta(DraftTool.DRAFT_BOTS_META)
+		Game.picked_bot_champions = [[], [], []]
 	var setup: MatchSetup = SETUP
 	setup.mode = MatchSetup.Mode.THREE_TEAMS if id == MatchSetup.MAP_DELTA else MatchSetup.Mode.CLASSIC
 	if id == MatchSetup.MAP_PRIME:
