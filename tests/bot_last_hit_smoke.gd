@@ -159,19 +159,54 @@ func _run() -> void:
 	c._attack_cooldown = 0.0
 	tower._windup_left = 0.02
 	check(bot._last_hit_target() == m, "finish after the prep hit and imminent tower shot")
-	tower.attack_target = null
+	var team_plan := BotTeamPlan.for_team(c.team)
+	team_plan._next_update = INF
+	team_plan.split_structure = tower
+	team_plan.split_answerers = [c]
+	team_plan.minion_siege = true
+	bot.tune.split_answer = true
+	m.hp = m.max_hp
+	tower._windup_left = 0.6
+	check(bot._try_answer_split(1.0) and bot.note == "answer_siege_last_hit" and c.attack_target == m, "siege answer preps the tower caster")
+	m.hp -= bot._own_hit_damage(m)
+	check(bot._try_answer_split(1.0) and bot.note == "answer_siege_last_hit_wait" and c.attack_target == null, "siege waits after prep")
+	tower._windup_left = 0.02
+	check(bot._try_answer_split(1.0) and bot.note == "answer_siege_last_hit" and c.attack_target == m, "siege finishes the prepped caster")
+	c.stop()
 	m.hp = 1.0
+	check(bot._try_answer_split(1.0) and c.attack_target == other, "siege skips the caster the tower will kill")
+	c.stop()
+	tower.attack_target = null
+	m.hp = m.max_hp
+	check(bot._try_answer_split(1.0) and bot.note == "answer_siege_minions" and c.attack_target == other, "under tower prefer the healthiest minion in reach")
+	c.stop()
+	check(bot._shove_target() == other and bot._push_target() == other, "shove and push prefer the healthier minion")
+	check(bot._shove_target({other: true}) == m and bot._push_target({other: true}) == m, "shove and push honor skips")
+	m.hp = bot._own_hit_damage(m) + 5.0
+	bot.tune.last_hit_window = 0.1
+	ally.attack_target = m
+	ally._windup_left = 0.9
+	bot.tune.shove_when_free = true
+	c.order_attack(other)
+	check(bot._pending_last_hit() == null and bot._pushing(1.0), "outside normal wait but free to shove")
+	bot._think_lane(1.0)
+	check(bot.note == "last_hit_wait" and c.attack_target == null, "reserve the attack for a last hit inside one period")
+	ally.attack_target = null
+	bot.tune.last_hit_window = 1.6
 	m.hp = bot._own_hit_damage(m) + 5.0
 	c.bonus_next_attack = 10.0
 	check(bot._attack_can_secure(m) and bot._last_hit_target() == m, "an empowered basic attack counts for both checks")
 	c.bonus_next_attack = 0.0
 	m.hp = 1.0
-	bot._last_hit_misses.clear()
 	bot.miss_last_hit_chance = 1.0
-	check(bot._last_hit_target() == null, "miss the first opportunity")
+	var plan := BotAI.LastHitPlan.new()
+	check(bot._last_hit_target(plan) == null and plan.skip.is_empty(), "a miss only costs this decision")
 	var state := bot._rng.state
 	bot.miss_last_hit_chance = 0.0
-	bot._think_lane(1.0)
-	check(c.attack_target != m and bot._last_hit_target() == null and bot._rng.state == state, "one roll per minion, no push fallback")
+	check(bot._last_hit_target() == m and bot._rng.state != state, "roll again on the next decision")
+	c.order_attack(m)
+	state = bot._rng.state
+	bot.miss_last_hit_chance = 1.0
+	check(bot._last_hit_target() == m and bot._rng.state == state, "do not roll again for the current order")
 	print("Bot last hits: %d failure(s)" % failures)
 	get_tree().quit(1 if failures else 0)

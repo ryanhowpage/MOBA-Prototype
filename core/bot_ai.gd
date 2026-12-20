@@ -694,6 +694,11 @@ func _think_lane(hp_ratio: float) -> void:
 	if _try_siege(hp_ratio):
 		note = "siege"
 		return
+	# Spending an auto on a shove can lose a last hit even beyond the
+	# usual wait window. This extra reserve never suppresses a trade.
+	if plan.push_wait != null:
+		_wait_for_last_hit(plan.push_wait, false)
+		return
 	# 3v3v3: when it is free to (see _pushing), shove the wave instead of
 	# only last-hitting, so lanes don't stall in the middle forever.
 	if _pushing(hp_ratio):
@@ -1869,26 +1874,19 @@ func _try_ability_last_hit() -> bool:
 
 ## One lane decision shares the forecast between securing, waiting and trading.
 class LastHitPlan:
+	var structure = null
+	var outnumbered := false
+	var push_wait: Minion
+	var push_delay := INF
 	var pending: Minion
 	var wait := INF
 	var skip := {}
 
 
-var _last_hit_misses := {}
-var _next_miss_cleanup := 0.0
-
-
-func _miss_last_hit(m: Minion) -> bool:
-	if Game.match_time >= _next_miss_cleanup:
-		_next_miss_cleanup = Game.match_time + 30.0
-		for id in _last_hit_misses.keys():
-			var unit = instance_from_id(id)
-			if not is_instance_valid(unit) or not unit.alive:
-				_last_hit_misses.erase(id)
-	var key := m.get_instance_id()
-	if not _last_hit_misses.has(key):
-		_last_hit_misses[key] = _rng.randf() < miss_last_hit_chance
-	return _last_hit_misses[key]
+func _safe_siege_minion(m: Minion, structure, outnumbered: bool) -> bool:
+	if Game.flat_dist(m.global_position, structure.global_position) >= 12.0 or _in_enemy_tower_range(m.global_position, 1.0):
+		return false
+	return not outnumbered or (structure is Tower and _tower_covers(structure, m.global_position, 0.0))
 
 
 func _own_hit_damage(m: Minion) -> float:
@@ -1931,12 +1929,15 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 	var prep: Minion
 	var best_rank := -1
 	var best_death := INF
+	var push_window := maxf(tune.last_hit_window, 1.0 / maxf(champ.current_attack_speed(), 0.1) + 0.3)
 	for m in _visible_enemies():
 		if not m is Minion:
 			continue
 		var gap: float = Game.flat_dist(champ.global_position, m.global_position) - champ.attack_range - champ.radius - m.radius
 		var reach := maxf(1.5, tune.last_hit_walk) if tune.last_hit_lookahead else 1.5
 		if gap > reach or not _tower_safe(m.global_position, 0.5):
+			continue
+		if plan.structure != null and not _safe_siege_minion(m, plan.structure, plan.outnumbered):
 			continue
 		var walk := 0.0 if champ.in_attack_range(m) else gap / maxf(champ.current_move_speed(), 0.01)
 		var start := maxf(walk, champ._attack_cooldown)
@@ -1950,9 +1951,6 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 		var ready := start <= tune.last_hit_commit
 		var rank := 2 if m.kind == "cannon" else (1 if m.kind == "melee" else 0)
 		if left <= damage and ready:
-			if _miss_last_hit(m):
-				plan.skip[m] = true
-				continue
 			var death := _threshold_time(m, hits, 0.0)
 			if rank > best_rank or (rank == best_rank and death < best_death):
 				best = m
@@ -1960,24 +1958,26 @@ func _last_hit_target(plan := LastHitPlan.new()) -> Minion:
 				best_death = death
 			continue
 		if ready and tune.last_hit_tower_prep and _can_prep(m, hits, landing, damage):
-			if not _miss_last_hit(m):
-				prep = m
-			else:
-				plan.skip[m] = true
+			prep = m
 			continue
-		var threshold := _threshold_time(m, hits, damage, landing + tune.last_hit_window)
+		var threshold := _threshold_time(m, hits, damage, landing + push_window)
 		if threshold == INF:
 			continue
 		# A single lethal allied hit can jump straight past the secure window.
 		if threshold > landing and _predicted_hp(m, threshold, hits) <= 0.0:
 			continue
 		var wait := start + maxf(0.0, threshold - landing)
-		if _miss_last_hit(m):
-			plan.skip[m] = true
-		elif wait < plan.wait:
+		if threshold <= landing + tune.last_hit_window and wait < plan.wait:
 			plan.pending = m
 			plan.wait = wait
-	return best if best != null else prep
+		elif wait < plan.push_delay:
+			plan.push_wait = m
+			plan.push_delay = wait
+	var chosen := best if best != null else prep
+	# Roll once after ranking, never while waiting or continuing an order.
+	if chosen != null and chosen != current and _rng.randf() < miss_last_hit_chance:
+		return null
+	return chosen
 
 
 func _can_prep(m: Minion, hits: Array, landing: float, damage: float) -> bool:
@@ -2293,26 +2293,26 @@ func _threshold_time(m: Minion, hits: Array, threshold: float, limit := INF) -> 
 	return INF
 
 
-## The lowest-health enemy minion it can reach in a step or two, outside
+## The highest-health enemy minion it can reach in a step or two, outside
 ## enemy tower range.
 func _shove_target(skip := {}):
 	var best = null
-	var best_hp := INF
+	var best_hp := -INF
 	for e in _visible_enemies():
 		if e is Minion and not skip.has(e) and Game.flat_dist(champ.global_position, e.global_position) <= champ.attack_range + champ.radius + e.radius + 3.0 \
-				and not _in_enemy_tower_range(e.global_position, 0.5) and e.hp < best_hp:
+				and not _in_enemy_tower_range(e.global_position, 0.5) and e.hp > best_hp:
 			best = e
 			best_hp = e.hp
 	return best
 
 
-## With nothing better to do, slowly push: hit the lowest-health minion in range.
+## With nothing better to do, slowly push: hit the highest-health minion in range.
 func _push_target(skip := {}):
 	var best = null
-	var best_hp := INF
+	var best_hp := -INF
 	for e in _visible_enemies():
 		if e is Minion and not skip.has(e) and champ.in_attack_range(e) and _tower_safe(e.global_position, 0.5):
-			if e.hp < best_hp:
+			if e.hp > best_hp:
 				best = e
 				best_hp = e.hp
 	return best
@@ -5417,19 +5417,36 @@ func _try_answer_split(hp_ratio: float) -> bool:
 	if _try_wave_clear():
 		note = answer + "_wave_clear"
 		return true
-	var m = null
-	var m_d := 12.0
+	# Keep the same structure radius and wave safety gate for last hits,
+	# setup swings and the fallback attack.
+	var farm := LastHitPlan.new()
+	farm.structure = s
+	farm.outnumbered = _allied_minions_near(sp, 12.0) + 1 < _enemy_minions_near(sp, 12.0)
+	var target := _last_hit_target(farm)
+	if target != null:
+		note = answer + "_last_hit"
+		champ.order_attack(target)
+		return true
+	var pending := _pending_last_hit(farm)
+	if pending != null:
+		_wait_for_last_hit(pending, false)
+		note = answer + "_last_hit_wait"
+		return true
+	var m: Minion
+	var closest := INF
+	var covered: Minion
 	for e in _visible_enemies():
-		if e is Minion and e.alive and not _in_enemy_tower_range(e.global_position, 1.0):
-			var d: float = Game.flat_dist(e.global_position, sp)
-			if d < m_d:
-				m_d = d
-				m = e
-	# Alone against a wave the minions turn on it: only trade hits with them
-	# while its tower covers them or its own minions there keep up.
-	if m != null and not ((s is Tower and _tower_covers(s, m.global_position, 0.0)) \
-			or _allied_minions_near(sp, 12.0) + 1 >= _enemy_minions_near(sp, 12.0)):
-		m = null
+		if not e is Minion or not e.alive or farm.skip.has(e) or not _safe_siege_minion(e, s, farm.outnumbered):
+			continue
+		var d := Game.flat_dist(e.global_position, sp)
+		if d < closest:
+			closest = d
+			m = e
+		if s is Tower and _tower_covers(s, e.global_position, 0.0) and champ.in_attack_range(e):
+			if covered == null or e.hp > covered.hp:
+				covered = e
+	if covered != null:
+		m = covered
 	if m != null:
 		note = answer + "_minions"
 		if champ.attack_target != m:
