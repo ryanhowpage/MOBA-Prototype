@@ -299,6 +299,36 @@
 			"kind": "feature",
 			"name": "website",
 			"added": "2026-11-30"
+		},
+		{
+			"kind": "feature",
+			"name": "cast_modes",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "attack_move_on_press",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "edge_pan_speed",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_size",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_side",
+			"added": "2026-12-20"
+		},
+		{
+			"kind": "feature",
+			"name": "minimap_portraits",
+			"added": "2026-12-20"
 		}
 	]
 }

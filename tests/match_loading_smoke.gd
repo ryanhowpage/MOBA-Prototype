@@ -159,4 +159,50 @@ func _run() -> void:
 		print("WORLD_DRAW_MS ", (Time.get_ticks_usec() - start) / 1000.0)
 	_check(world._started and Game.map_id == MatchSetup.MAP_PRIME, "Relay Prime starts")
 	_check(Game.player != null and Game.player.can_process(), "Gameplay resumes after loading")
+	_match_start_warm(pick)
 	get_tree().quit(1 if failures else 0)
+
+
+## What the loading screen builds so the first match seconds draw nothing
+## new: minions and jungle monsters with their match materials, the base
+## teleport marker, a Voyager's teleport channel and its x-ray look.
+func _match_start_warm(pick: ChampionData) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	MatchLoading._warm_npcs(root)
+	var creeps := root.get_children().filter(func(n): return n.get_node_or_null("CreepAnim") != null)
+	_check(creeps.size() == 3 * Game.teams().size(), "Warm-up builds every minion kind for each team")
+	_check(root.get_child_count() > creeps.size() + 1, "Warm-up builds this map's jungle monsters")
+	_check(root.get_children().any(func(n): return n is TeleportMarker), "Warm-up shows a base teleport marker")
+	var unmarked := 0
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.find_parent("TeleportMarker") != null:
+			continue
+		var mats := [mi.material_override]
+		if mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				mats.append(mi.get_surface_override_material(i))
+		for m in mats:
+			if m is StandardMaterial3D and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED \
+					and m.stencil_mode != BaseMaterial3D.STENCIL_MODE_CUSTOM:
+				unmarked += 1
+	_check(unmarked == 0, "Warm-up minions and monsters write the x-ray stencil like match units")
+	root.free()
+	var stage := Node3D.new()
+	add_child(stage)
+	MatchLoading._warm_channel(stage, Game.player.data)
+	var channel := stage.get_node_or_null("RecallFx") as RecallFx
+	_check(channel != null and channel.showing() and channel.teleporting(), "Warm-up shows the Voyager's teleport channel")
+	var model := ChampionModel.create(pick, Color.WHITE)
+	stage.add_child(model)
+	MatchLoading._warm_xray(model)
+	var meshes := model.find_children("*", "MeshInstance3D", true, false).filter(func(mi): return mi.layers != 0)
+	_check(not meshes.is_empty() and meshes.all(func(mi): return mi.material_overlay is ShaderMaterial),
+		"Warm-up Voyager wears the see-through-walls overlay")
+	# The headless dummy renderer reports null materials when these go in
+	# one batch or with the overlay still on (the real renderer doesn't).
+	for mi in meshes:
+		mi.material_overlay = null
+	channel.free()
+	model.free()
+	stage.free()
