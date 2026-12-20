@@ -83,6 +83,7 @@ func rebuild() -> void:
 	for t in pos.size():
 		_src[t] = {"grid": grids[t], "pos": pos[t], "sight": sight[t], "size": size[t],
 			"true_sight": true_sight[t], "flat": flat[t], "scloud": scloud[t], "max_sight": max_sight[t]}
+	var active_teams := Game.teams()
 	var seen: Array = [{}, {}, {}]
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive:
@@ -91,11 +92,11 @@ func rebuild() -> void:
 		var cloud := -1
 		if has_clouds and not u.is_structure and u.cloud_exposed_until <= Game.match_time:
 			cloud = blk.cloud_at(p)
-		for t in Game.teams():
+		for t in active_teams:
 			if t == u.team:
 				continue
 			if (not u.stealthed and cloud == -1 and PrismKoiCamp.beacon_sees(t, p)) or u.is_structure or u.is_revealed_to(t) or _swept(u, t) \
-					or _spotted(u, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
+					or _spotted(u.radius, u.stealthed, u.reveal_radius, p, cloud, grids[t], pos[t], sight[t], size[t], true_sight[t], flat[t], scloud[t], max_sight[t]):
 				seen[t][u.get_instance_id()] = true
 	# Mirage's Oasis: allies inside are hidden from enemies outside it.
 	VisionDome.filter_seen(seen, _src)
@@ -116,14 +117,11 @@ func _swept(u, t: int) -> bool:
 ## cloud `cloud` or -1): within the source's sight_radius plus u's radius (or
 ## for a stealthed unit within its reveal_radius unless the source has true
 ## sight), and see_from says the line and the clouds allow it.
-func _spotted(u, p: Vector2, cloud: int, grid: Dictionary, pos: PackedVector2Array, sight: PackedFloat32Array,
+func _spotted(radius: float, stealthed: bool, reveal: float, p: Vector2, cloud: int, grid: Dictionary, pos: PackedVector2Array, sight: PackedFloat32Array,
 		size: PackedFloat32Array, true_sight: PackedByteArray, flat: PackedByteArray, scloud: PackedInt32Array,
 		max_sight: float) -> bool:
 	if pos.is_empty():
 		return false
-	var radius: float = u.radius
-	var stealthed: bool = u.stealthed
-	var reveal: float = u.reveal_radius
 	var r := ceili((max_sight + radius) / CELL)
 	var cx := floori(p.x / CELL)
 	var cz := floori(p.y / CELL)
@@ -188,8 +186,7 @@ func point_seen(team: int, p: Vector2, radius := 0.0) -> bool:
 	var cloud := _blk.cloud_at(p) if _blk != null and not _blk.clouds.is_empty() else -1
 	if cloud == -1 and PrismKoiCamp.beacon_sees(team, p):
 		return true
-	var probe := {"radius": radius, "stealthed": false, "reveal_radius": 0.0}
-	return _spotted(probe, p, cloud, src.grid, src.pos, src.sight, src.size, src.true_sight,
+	return _spotted(radius, false, 0.0, p, cloud, src.grid, src.pos, src.sight, src.size, src.true_sight,
 		src.flat, src.scloud, src.max_sight)
 
 

@@ -296,8 +296,7 @@ func _build_visual() -> void:
 		world.add_child.call_deferred(_root)
 	else:
 		add_child(_root)
-	for i in count:
-		_shards.append(_make_shard(1.0))
+	_add_shards(_shards, count, 1.0)
 	_rebuild_big()
 	_ring = MeshInstance3D.new()
 	var tm := TorusMesh.new()
@@ -316,40 +315,42 @@ func _build_visual() -> void:
 func _rebuild_big() -> void:
 	if _root == null:
 		return
-	while _big_shards.size() < _big_count:
-		_big_shards.append(_make_shard(0.8))
+	_add_shards(_big_shards, _big_count - _big_shards.size(), 0.8)
 
 
-## One drifting ice shard: a long crystal with a bright core and a small
-## team-colored chip, so allies and enemies read whose belt it is.
-func _make_shard(size: float) -> Node3D:
-	var s := Node3D.new()
-	_root.add_child(s)
+## Each size shares its meshes and materials. Only the nodes animate.
+func _add_shards(shards: Array, amount: int, size: float) -> void:
+	if amount <= 0:
+		return
 	var ice := DarkRelay.glow_mat(_col, 1.6)
 	ice.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ice.albedo_color.a = 0.8
-	var body := MeshInstance3D.new()
 	var pm := PrismMesh.new()
 	pm.size = Vector3(0.22, 0.42, 0.16) * size
-	body.mesh = pm
-	body.material_override = ice
-	s.add_child(body)
-	var tip := MeshInstance3D.new()
 	var pm2 := PrismMesh.new()
 	pm2.size = Vector3(0.2, 0.3, 0.14) * size
-	tip.mesh = pm2
-	tip.material_override = ice
-	tip.rotation.z = PI
-	tip.position.y = -0.34 * size
-	s.add_child(tip)
-	var chip := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.06, 0.06, 0.06) * size
-	chip.mesh = bm
-	chip.material_override = DarkRelay.glow_mat(Game.team_color(team), 3.0)
-	chip.position = Vector3(0, -0.12 * size, 0.08 * size)
-	s.add_child(chip)
-	return s
+	var chip_mat := DarkRelay.glow_mat(Game.team_color(team), 3.0)
+	for i in amount:
+		var s := Node3D.new()
+		_root.add_child(s)
+		var body := MeshInstance3D.new()
+		body.mesh = pm
+		body.material_override = ice
+		s.add_child(body)
+		var tip := MeshInstance3D.new()
+		tip.mesh = pm2
+		tip.material_override = ice
+		tip.rotation.z = PI
+		tip.position.y = -0.34 * size
+		s.add_child(tip)
+		var chip := MeshInstance3D.new()
+		chip.mesh = bm
+		chip.material_override = chip_mat
+		chip.position = Vector3(0, -0.12 * size, 0.08 * size)
+		s.add_child(chip)
+		shards.append(s)
 
 
 func _spark(at: Vector3) -> void:

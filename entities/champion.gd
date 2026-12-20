@@ -395,10 +395,18 @@ var bond_badges := 0:
 			bond_badges = value
 			_sync_bond_plates()
 var _name_label: Label3D
+var _plate_player := ""
+var _plate_unit := ""
+var _plate_level := -1
+var _plate_status := ""
 ## Mana bar under the health bar (hidden for champions without mana).
 var _mana_root: Node3D
 var _mana_fill: MeshInstance3D
 var _cd_label: Label3D
+var _cd_names := PackedStringArray()
+var _cd_seconds := PackedFloat64Array()
+var _cd_parts := PackedStringArray()
+var _cd_text := ""
 var _range_ring: MeshInstance3D
 ## The lit team ring on the ground (ArtDirection.team_ring); follows the
 ## model's visibility (hidden inside a Stow, while dead).
@@ -1065,10 +1073,19 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if _name_label != null:
 		_name_label.visible = alive and not hidden_in_peak_drop()
-		_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, _status_text()]
+		# Stacking reads label bounds even before the next visibility update.
+		var status := _status_text()
+		if _plate_level != level or _plate_status != status or _plate_player != player_name or _plate_unit != unit_name or _name_label.text.is_empty():
+			_plate_player = player_name
+			_plate_unit = unit_name
+			_plate_level = level
+			_plate_status = status
+			_name_label.text = "%s  Lv %d%s" % [overhead_name(), level, status]
 	if _cd_label != null:
 		_cd_label.visible = alive and not hidden_in_peak_drop()
-		_cd_label.text = _seen_cooldown_text()
+		var line := _seen_cooldown_text()
+		if _cd_label.text != line:
+			_cd_label.text = line
 	if model != null and alive and StowawayKit.owns(self) and (stow_left > 0.0) == model.visible:
 		# Inside a minion (Stow): the carrier's shimmer shows instead.
 		model.visible = stow_left <= 0.0
@@ -1219,18 +1236,44 @@ func _seen_cooldown_text() -> String:
 	var p = Game.player
 	if p == null or not is_instance_valid(p) or p.team == team:
 		return ""
-	var parts := PackedStringArray()
+	var count := 0
+	var changed := false
 	for k in ability_order:
 		if not seen_abilities.has(k) or ranks.get(k, 0) <= 0:
 			continue
-		var left: float = cooldowns[k]
-		parts.append("%s %s" % [k, ("ready" if left <= 0.0 else "%.0f" % ceilf(left))])
+		if _update_cd_part(count, k, cooldowns[k]):
+			changed = true
+		count += 1
 	for i in spells.size():
 		if not seen_spells.has(i) or spells[i] == null:
 			continue
-		var cd := spell_cooldown(i)
-		parts.append("%s %s" % [spells[i].short_name, ("ready" if cd <= 0.0 else "%.0f" % ceilf(cd))])
-	return "   ".join(parts)
+		if _update_cd_part(count, spells[i].short_name, spell_cooldown(i)):
+			changed = true
+		count += 1
+	if count != _cd_parts.size():
+		_cd_names.resize(count)
+		_cd_seconds.resize(count)
+		_cd_parts.resize(count)
+		changed = true
+	if changed:
+		_cd_text = "   ".join(_cd_parts)
+	return _cd_text
+
+
+## The displayed order can change as spells are revealed or replaced.
+func _update_cd_part(index: int, key: String, left: float) -> bool:
+	var seconds := 0.0 if left <= 0.0 else ceilf(left)
+	if index == _cd_parts.size():
+		_cd_names.append(key)
+		_cd_seconds.append(seconds)
+		_cd_parts.append("")
+	elif _cd_names[index] == key and _cd_seconds[index] == seconds:
+		return false
+	else:
+		_cd_names[index] = key
+		_cd_seconds[index] = seconds
+	_cd_parts[index] = "%s %s" % [key, ("ready" if seconds == 0.0 else "%.0f" % seconds)]
+	return true
 
 
 ## Base and item income share a remainder. Only whole gold enters the wallet and stats.
@@ -1254,7 +1297,7 @@ func _simulate(delta: float) -> void:
 	for i in spell_cooldowns.size():
 		spell_cooldowns[i] = maxf(0.0, spell_cooldowns[i] - delta)
 	# Ability cooldowns and charges keep running while dead, like spells and items.
-	for k in cooldowns.keys():
+	for k in cooldowns:
 		cooldowns[k] = maxf(0.0, cooldowns[k] - delta)
 	for k in inactive_cooldowns:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
@@ -2043,7 +2086,7 @@ func charges_ready(key: String) -> int:
 ## Abilities with several charges: a finished cooldown adds a charge, and
 ## the next one starts while any are missing.
 func _tick_charges() -> void:
-	for k in charges.keys():
+	for k in charges:
 		var a: AbilityData = abilities.get(k)
 		if a == null or a.charges <= 1:
 			continue

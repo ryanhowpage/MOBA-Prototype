@@ -203,7 +203,7 @@ func _bind_mask(blk: SightBlockers) -> void:
 
 ## Every sight source of `team` as the shader takes them: (x, z, radius,
 ## flags). Also used by the minimap's fog.
-static func collect_sources(team: int, blk: SightBlockers) -> PackedVector4Array:
+static func collect_sources(team: int, blk: SightBlockers, sources = null) -> PackedVector4Array:
 	var pts := PackedVector4Array()
 	if Game.vision == null:
 		return pts
@@ -211,7 +211,9 @@ static func collect_sources(team: int, blk: SightBlockers) -> PackedVector4Array
 	var reactor = Game.reactor()
 	if reactor != null and reactor.rules != null and reactor.state == "reforming" and reactor.last_captor == team and reactor.rules.reveal_radius > 0.0:
 		pts.append(Vector4(reactor.global_position.x, reactor.global_position.z, reactor.rules.reveal_radius, 512.0))
-	for u in Game.vision.sight_sources(team):
+	if sources == null:
+		sources = Game.vision.sight_sources(team)
+	for u in sources:
 		pts.append(Vector4(u.global_position.x, u.global_position.z, u.effective_sight(), source_flags(u, blk)))
 	return pts
 
@@ -257,7 +259,8 @@ func _process(_delta: float) -> void:
 	var blk := SightBlockers.current()
 	if blk != _mask_for:
 		_bind_mask(blk)
-	var discs := VisionDome.hidden_discs(vt)
+	var sources: Array = Game.vision.sight_sources(vt)
+	var discs := VisionDome.hidden_discs(vt, sources)
 	var count_discs := mini(32, discs.size())
 	discs.resize(32)
 	var koi_reach := Vector2.ZERO
@@ -271,7 +274,7 @@ func _process(_delta: float) -> void:
 			material.set_shader_parameter("fog_dome_count", count_discs)
 			material.set_shader_parameter("fog_swept", swept)
 			material.set_shader_parameter("koi_reach", koi_reach)
-	var pts := FogOverlay.collect_sources(vt, blk)
+	var pts := FogOverlay.collect_sources(vt, blk, sources)
 	if pts.size() > MAX_SOURCES:
 		pts = _nearest_sources(pts, _view_center())
 	var count := pts.size()
