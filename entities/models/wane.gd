@@ -75,7 +75,7 @@ func _pose(_delta: float) -> void:
 		glow += _cast_pose()
 	# Idle flourish (tilt): she cocks her head to listen and the halo slides
 	# off true with it, flaring.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	_halo.rotation.z += 0.3 * fw
 	glow += 0.6 * fw
 	_halo_mat.emission_energy_multiplier = glow

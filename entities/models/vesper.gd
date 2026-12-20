@@ -87,9 +87,9 @@ func _pose(_delta: float) -> void:
 	_charge_mat.emission_energy_multiplier = 0.8 + windup_blend * 4.0 + attack_kick * 3.0
 	# Idle flourish (nod): each nod as she checks the sight ticks the charge
 	# line and dips the cannon a hair.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	if fw > 0.0:
-		var tick := maxf(0.0, sin(TAU * 2.0 * motion.fidget_t(time))) * fw
+		var tick := maxf(0.0, sin(TAU * 2.0 * flourish_t())) * fw
 		_charge_mat.emission_energy_multiplier += 2.5 * tick
 		_gun.rotation.x += 0.05 * tick
 	_mine.position = Vector3(0.35, 0.04, 0.3)

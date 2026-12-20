@@ -178,7 +178,7 @@ func _pose(delta: float) -> void:
 				moon_glow += 5.0 * open * w
 	# Idle flourish (sigh): with her long breath day and night trade a little
 	# height, the sun dipping as the moon lifts.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	sun_pos.y -= 0.12 * fw
 	moon_pos.y += 0.12 * fw
 	_sun.position = sun_pos

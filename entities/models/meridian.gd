@@ -166,9 +166,9 @@ func _pose(_delta: float) -> void:
 	_needle.rotation.z = sin(time * 0.9) * 0.3 + (sin(time * 12.0) * 0.8 if stunned else 0.0)
 	# Idle flourish (scan): the compass needle swings to follow her gaze and
 	# the lamp brightens as she surveys.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	if fw > 0.0:
-		_needle.rotation.z += 0.9 * cos(PI * motion.fidget_t(time)) * fw
+		_needle.rotation.z += 0.9 * cos(PI * flourish_t()) * fw
 		_lamp_mat.emission_energy_multiplier = glow + 2.5 * fw
 
 

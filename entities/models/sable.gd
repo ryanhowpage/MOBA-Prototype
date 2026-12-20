@@ -123,7 +123,7 @@ func _pose(_delta: float) -> void:
 				eye += 5.0 * env
 	# Idle flourish (hunch): as she leans in the crescent tips forward and
 	# its edge brightens, ready to cut.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	_blade.rotation.x -= 0.35 * fw
 	edge += 2.0 * fw
 	_edge.emission_energy_multiplier = edge

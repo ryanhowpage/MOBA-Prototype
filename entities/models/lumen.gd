@@ -114,7 +114,7 @@ func _pose(delta: float) -> void:
 	var tilt := 0.0
 	# Idle flourish (bob): a self check, the eye blinking bright and the motes
 	# swinging out wide.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	spread *= 1.0 + 0.5 * fw
 	_eye_mat.emission_energy_multiplier += 1.8 * fw
 	# Each ability has its own pose over the cast pulse.

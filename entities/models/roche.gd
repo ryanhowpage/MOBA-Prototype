@@ -155,9 +155,9 @@ func _pose(delta: float) -> void:
 			tilt_z = lerpf(tilt_z, 0.0, slap * w)
 	# Idle flourish (sway): the debris ring tips and swings after her like a
 	# tide pulled by the moon.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	if fw > 0.0:
-		tilt_z += 0.3 * sin(TAU * motion.fidget_t(time)) * fw
+		tilt_z += 0.3 * sin(TAU * flourish_t()) * fw
 		ring_y += 0.06 * fw
 	_ring.position = Vector3(0, ring_y, 0)
 	_ring.basis = Basis.from_euler(Vector3(tilt_x, 0, tilt_z)) * Basis(Vector3.UP, _spin) * Basis.from_scale(Vector3(wide, 1, wide))

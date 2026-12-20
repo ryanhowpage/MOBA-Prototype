@@ -152,7 +152,7 @@ func _pose(_delta: float) -> void:
 		arm_r.scale = Vector3.ONE
 	# Idle flourish (settle): sinking into her guard she brings the shield up
 	# a hand's width and the cracks smolder (not over her own fist flex).
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - flex)
+	var fw := flourish() * (1.0 - flex)
 	_shield.position.y += 0.06 * fw
 	_shield.rotation.y -= 0.25 * fw
 	cracks += 0.8 * fw

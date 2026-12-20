@@ -102,9 +102,9 @@ func _pose(delta: float) -> void:
 	_frame.position.y = 0.15
 	# Idle flourish (wobble): the folding frame rattles on its clamp and the
 	# welding claw snaps twice, checking itself over.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	if fw > 0.0:
-		var ft := motion.fidget_t(time)
+		var ft := flourish_t()
 		_frame.rotation.z += 0.1 * sin(TAU * 5.0 * ft) * fw
 		_claw.rotation.x -= 0.4 * maxf(0.0, sin(TAU * 2.0 * ft)) * fw
 	_lens.rotation.x = 0.0

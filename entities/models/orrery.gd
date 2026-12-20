@@ -121,7 +121,7 @@ func _pose(delta: float) -> void:
 				sun += 5.0 * env
 	# Idle flourish (tilt): the gear halo tips with her head and the planets
 	# lift on their arms.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	_gear.rotation.x += 0.35 * fw
 	_gear.rotation.z = time * 0.7 * speed
 	for i in _planets.size():

@@ -78,7 +78,7 @@ func _pose(_delta: float) -> void:
 	var spread := clampf(0.25 + move_blend * 0.45 + (0.35 if ready else 0.0) + cast_pulse * 0.3, 0.0, 1.0)
 	# Idle flourish (chest): she squares up and the sails swell open wide
 	# behind her, catching a gust.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	spread = minf(spread + 0.45 * fw, 1.0)
 	for i in _sails.size():
 		var side := -1.0 if i == 0 else 1.0

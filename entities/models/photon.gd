@@ -100,7 +100,7 @@ func _pose(delta: float) -> void:
 	_visor_mat.emission_energy_multiplier = 2.2
 	# Idle flourish (look): a lighthouse sweep, the visor flaring and the
 	# mirrors tipping to catch the light.
-	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	var fw := flourish()
 	_visor_mat.emission_energy_multiplier += 2.5 * fw
 	_cape.rotation.x = 0.15 + move_blend * 0.35 + sin(time * 2.0) * 0.04
 	var mirror_r := 0.55
