@@ -210,6 +210,7 @@ func _physics_process(_delta: float) -> void:
 func _process(_delta: float) -> void:
 	if not _started or player == null or not is_instance_valid(player):
 		return
+	_tick_voyager()
 	if no_cooldowns:
 		for k in player.cooldowns.keys():
 			player.cooldowns[k] = 0.0
@@ -250,6 +251,7 @@ func leave_note() -> String:
 func leave_match() -> void:
 	carried_items = []
 	carried_bots = []
+	_clear_voyager_toggles()
 	super.leave_match()
 
 
@@ -390,3 +392,137 @@ func _restore_items() -> void:
 		player.order_buy(id)
 	player.gold = had
 	carried_items = []
+
+
+# ----- A: Voyager tools
+
+static var invulnerable := false
+static var lock_health := false
+
+
+func _clear_voyager_toggles() -> void:
+	invulnerable = false
+	lock_health = false
+
+
+func _tick_voyager() -> void:
+	if lock_health and player.alive:
+		player.hp = player.max_hp
+
+
+## Block damage to the player while keeping hit events and crowd control.
+func set_invulnerable(on: bool) -> void:
+	invulnerable = on
+
+
+## Refill health each frame without preventing damage or death.
+func set_lock_health(on: bool) -> void:
+	lock_health = on
+
+
+## Restore health and mana and cleanse crowd control.
+func refill() -> void:
+	if player.alive:
+		player.cleanse(0.0)
+		player.hp = player.max_hp
+		player.mana = player.max_mana
+
+
+## Cancel the current action and move to a walkable spot on the deck.
+func teleport_to(point: Vector3) -> void:
+	if not player.alive:
+		return
+	player.cancel_recall()
+	player.cancel_charge()
+	player.end_beam_channel()
+	player.cancel_dash()
+	player.knocked = false
+	player.stop()
+	player.teleport_to(Game.clamp_near(player.global_position, point))
+	player._last_pos = player.global_position
+
+
+## Respawn immediately at the home pad if dead.
+func revive() -> void:
+	player.revive_now()
+
+
+## Die with the normal respawn timer and no kill credit.
+func kill_self() -> void:
+	if player.alive:
+		player.last_hit_by = null
+		player.hp = 0.0
+		player.die(null)
+
+
+## Refund all skill, talent and stat picks at the current level.
+func reset_skills() -> void:
+	player.talent_picks.clear()
+	player.stat_point_picks.clear()
+	player.skill_points = player.level
+	for key in player.ranks:
+		player.ranks[key] = 0
+		player._refresh_ability(key)
+	player.recalculate_stats()
+
+
+## Add to the actual wallet, including earnings and purchases since the last edit.
+func add_gold(amount: int) -> void:
+	if not free_items:
+		set_gold(player.gold + amount)
+
+
+## Zero the wallet restored when Free Items is switched off.
+func reset_gold() -> void:
+	set_gold(0)
+
+
+## Return this Voyager's saved builds in reverse creation order.
+func saved_build_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for path in SavedBuilds.paths_for(player.data):
+		names.append(path.name)
+	names.reverse()
+	return names
+
+
+## Equip the newest matching build's completed items for free, anywhere.
+func load_build(build_name: String) -> bool:
+	var paths := SavedBuilds.paths_for(player.data)
+	paths.reverse()
+	for path in paths:
+		if path.name != build_name:
+			continue
+		clear_items()
+		var was_free := free_items
+		free_items = true
+		for id in ChampionBuilds.path_items(path):
+			var item := Shop.get_item(id)
+			if item != null and item.tier == "completed":
+				carried_items.append(id)
+		_restore_items()
+		free_items = was_free
+		# A practice load must not be refundable for real gold.
+		player.inventory._undo.clear()
+		return true
+	return false
+
+
+## Start a clean session with the current Voyager.
+func reset_everything() -> void:
+	_clear_voyager_toggles()
+	no_cooldowns = false
+	infinite_mana = false
+	free_items = false
+	dummies_cast = false
+	dummy_resist = 0.0
+	dummy_hp_mult = 1.0
+	level = 1
+	reset_gold()
+	carried_items = []
+	carried_bots = []
+	if has_method("_reset_world"):
+		call("_reset_world")
+	if has_method("_reset_dummies_to_default"):
+		call("_reset_dummies_to_default")
+	_reload_match()
