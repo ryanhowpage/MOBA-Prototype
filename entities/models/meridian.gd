@@ -38,6 +38,16 @@ func _build() -> void:
 	DarkRelay.add_rim(plate, team_color, 0.04, 2.0)
 	mat_hull = plate
 	humanoid({"hip": 1.02, "hip_w": 0.13, "leg_w": 0.15, "torso_w": 0.48, "torso_h": 0.58, "torso_d": 0.29, "head_r": 0.15, "arm_w": 0.12, "arm_len": 0.66})
+	# Motion: a surveyor's measured pace, head held level as if sighting a
+	# line, slow even breath; now and then she scans the field end to end.
+	# Staff blows lean in and follow through long; every spell leans into it.
+	motion_style({
+		"breath_rate": 1.8, "breath": 1.1, "sway_rate": 0.9, "sway": 0.6,
+		"fidget": "scan", "fidget_every": 10.0, "fidget_len": 3.0,
+		"bounce": 0.2, "hip_roll": 0.2, "swagger": 0.8, "nod": -0.6,
+		"atk_lean": 0.6, "atk_twist": 0.2, "atk_follow": 3.0,
+		"cast_snap": 1.9, "cast_accent": "lean", "cast_amp": 1.1,
+	})
 	stride = 0.45
 	arm_swing = 0.3
 	# Visor and the compass needle on the brow.
@@ -154,6 +164,12 @@ func _pose(_delta: float) -> void:
 	_lamp.scale = Vector3.ONE * (1.0 + sin(time * 3.0) * 0.08 + cast * 0.8)
 	# The compass needle hunts gently, swinging hard when stunned.
 	_needle.rotation.z = sin(time * 0.9) * 0.3 + (sin(time * 12.0) * 0.8 if stunned else 0.0)
+	# Idle flourish (scan): the compass needle swings to follow her gaze and
+	# the lamp brightens as she surveys.
+	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	if fw > 0.0:
+		_needle.rotation.z += 0.9 * cos(PI * motion.fidget_t(time)) * fw
+		_lamp_mat.emission_energy_multiplier = glow + 2.5 * fw
 
 
 ## The staff topples out of her hand, the globe-grid drops to the floor and

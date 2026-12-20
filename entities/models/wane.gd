@@ -27,6 +27,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.6})
+	# Motion: a drifting navigator, slow deep breath and long easy sways, as if
+	# riding a current; now and then she cocks her head to listen and the halo
+	# slides off true. Every spell sways her with the current.
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.3, "sway_rate": 0.55, "sway": 1.9,
+		"fidget": "tilt", "fidget_every": 9.0, "fidget_len": 2.8,
+		"hip_roll": 0.5, "swagger": 0.7, "nod": -0.2, "tilt": 0.3,
+		"atk_lean": 0.3, "atk_twist": 0.1, "atk_recoil": 0.2, "atk_follow": 3.4,
+		"cast_snap": 1.7, "cast_accent": "sway",
+	})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["chest", "shoulders", "bands"])
 	stride = 0.35
@@ -63,6 +73,11 @@ func _pose(_delta: float) -> void:
 	var glow := 1.0 + windup_blend * 1.0
 	if cast_pulse > 0.0:
 		glow += _cast_pose()
+	# Idle flourish (tilt): she cocks her head to listen and the halo slides
+	# off true with it, flaring.
+	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	_halo.rotation.z += 0.3 * fw
+	glow += 0.6 * fw
 	_halo_mat.emission_energy_multiplier = glow
 	var spin := 1.2 + windup_blend * 3.0 + cast_pulse * 2.0
 	for i in _motes.size():

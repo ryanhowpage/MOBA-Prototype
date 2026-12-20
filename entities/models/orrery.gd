@@ -24,6 +24,16 @@ func _build() -> void:
 	DarkRelay.add_rim(plate, team_color, 0.04, 2.0)
 	mat_hull = plate
 	humanoid({"hip": 0.97, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.52, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.09})
+	# Motion: clockwork poise, a quick shallow tick of a breath and a stately
+	# rolling step; now and then she cocks her head, gear halo tipping, to check
+	# her own alignment. Every spell winds her up through the hips.
+	motion_style({
+		"breath_rate": 2.8, "breath": 0.6, "sway_rate": 1.4, "sway": 0.5,
+		"fidget": "tilt", "fidget_every": 7.5, "fidget_len": 1.5,
+		"bounce": 0.1, "hip_roll": 0.5, "swagger": 0.6, "nod": 0.4, "tilt": 0.3,
+		"atk_lean": 0.2, "atk_twist": 0.3, "atk_recoil": 0.1, "atk_follow": 4.5,
+		"cast_snap": 2.3, "cast_accent": "twist", "cast_amp": 1.3,
+	})
 	stride = 0.46
 	arm_swing = 0.28
 	var brass := DarkRelay.hull_mat(Color(0.62, 0.48, 0.22))
@@ -109,6 +119,10 @@ func _pose(delta: float) -> void:
 				hips.position.y += 0.05 * env
 				speed = 3.0
 				sun += 5.0 * env
+	# Idle flourish (tilt): the gear halo tips with her head and the planets
+	# lift on their arms.
+	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	_gear.rotation.x += 0.35 * fw
 	_gear.rotation.z = time * 0.7 * speed
 	for i in _planets.size():
 		_phase[i] += delta * (1.3 - i * 0.35) * speed
@@ -119,7 +133,7 @@ func _pose(delta: float) -> void:
 		if i == 0:
 			stretch += reach
 		_planets[i].scale = Vector3(1, 1, stretch)
-		_planets[i].position.y = 1.15 + i * 0.22
+		_planets[i].position.y = 1.15 + i * 0.22 + 0.06 * (i + 1) * fw
 	_sun_mat.emission_energy_multiplier = sun + sin(time * 1.5) * 0.4
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12

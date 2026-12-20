@@ -33,6 +33,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.88, "hip_w": 0.12, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.155, "arm_w": 0.09, "arm_len": 0.55})
+	# Motion: a light, gliding step, hips rolling like a tide; slow wide sways
+	# at rest, and now and then a loose side-to-side drift with the debris ring
+	# swinging after her. Every spell sways her off her line.
+	motion_style({
+		"breath_rate": 2.0, "breath": 0.9, "sway_rate": 0.6, "sway": 1.6,
+		"fidget": "sway", "fidget_every": 8.5, "fidget_len": 2.4,
+		"hip_roll": 0.6, "swagger": 1.2, "nod": -0.1, "tilt": 0.2,
+		"atk_lean": 0.3, "atk_twist": 0.25, "atk_follow": 3.6,
+		"cast_snap": 2.2, "cast_accent": "sway", "cast_amp": 1.4,
+	})
 	# A light, gliding step: low feet, a soft arm swing, barely leaning.
 	stride = 0.5
 	foot_lift = 0.05
@@ -143,6 +153,12 @@ func _pose(delta: float) -> void:
 			wide = 1.0 + (0.2 * slap + 1.2 * rise) * w
 			tilt_x = lerpf(tilt_x, 0.0, slap * w)
 			tilt_z = lerpf(tilt_z, 0.0, slap * w)
+	# Idle flourish (sway): the debris ring tips and swings after her like a
+	# tide pulled by the moon.
+	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	if fw > 0.0:
+		tilt_z += 0.3 * sin(TAU * motion.fidget_t(time)) * fw
+		ring_y += 0.06 * fw
 	_ring.position = Vector3(0, ring_y, 0)
 	_ring.basis = Basis.from_euler(Vector3(tilt_x, 0, tilt_z)) * Basis(Vector3.UP, _spin) * Basis.from_scale(Vector3(wide, 1, wide))
 	if cast_pulse > 0.0:

@@ -28,6 +28,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.86, "hip_w": 0.11, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.2, "head_r": 0.14, "arm_w": 0.085, "arm_len": 0.54})
+	# Motion: a sailor's springy, rolling step, quick to turn; now and then she
+	# squares up proud and lets the sails swell open behind her. The rifle kicks
+	# her back; every spell rocks her back with it.
+	motion_style({
+		"breath_rate": 2.6, "breath": 1.0, "sway_rate": 1.3, "sway": 1.3,
+		"fidget": "chest", "fidget_every": 7.0, "fidget_len": 1.8,
+		"bounce": 0.4, "hip_roll": 0.4, "nod": 0.2, "crouch": 0.1, "tilt": 0.1,
+		"atk_twist": -0.1, "atk_recoil": 0.6, "atk_follow": 5.2,
+		"cast_snap": 2.7, "cast_accent": "recoil", "cast_amp": 1.2,
+	})
 	# Navigator's cap with a short brim, goggles pushed up on it.
 	part(cyl(0.15, 0.15, 0.07, 14), mat_trim, Vector3(0, 0.1, 0), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.22, 0.02, 0.1), mat_trim, Vector3(0, 0.07, 0.13), Vector3(-8, 0, 0), Vector3.ONE, head)
@@ -66,6 +76,10 @@ func _pose(_delta: float) -> void:
 			and (champ.timed_stats.has("solar_sail") or champ.vela_remote_solar)
 	# Sails open with speed; fully spread when Full Sail is ready.
 	var spread := clampf(0.25 + move_blend * 0.45 + (0.35 if ready else 0.0) + cast_pulse * 0.3, 0.0, 1.0)
+	# Idle flourish (chest): she squares up and the sails swell open wide
+	# behind her, catching a gust.
+	var fw := 0.0 if motion == null or cast_pulse > 0.0 else motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend)
+	spread = minf(spread + 0.45 * fw, 1.0)
 	for i in _sails.size():
 		var side := -1.0 if i == 0 else 1.0
 		_sails[i].rotation = Vector3(-0.15 - move_blend * 0.25, 0.35 * side * spread, -0.5 * side * spread + sin(time * 2.2 + i) * 0.03)
