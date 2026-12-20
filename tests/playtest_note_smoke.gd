@@ -75,7 +75,7 @@ func _key(k: Key, unicode := 0) -> void:
 
 func _feed_has(hud: Hud, part: String) -> bool:
 	for e in hud._feed._lines:
-		if part in (e["label"] as Label).text:
+		if part.to_lower() in (e["label"] as Label).text.to_lower():
 			return true
 	return false
 
