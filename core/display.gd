@@ -21,6 +21,9 @@ signal camera_option_changed(key: String, on: bool)
 signal portrait_place_changed(place: String)
 ## Settings > Video > Menu Background changed (MENU_BG_3D or MENU_BG_CLIPS).
 signal menu_background_changed(choice: int)
+## Settings > Gameplay > Minimap size, side or icons changed (ui/hud.gd
+## re-lays the minimap, ui/minimap.gd redraws).
+signal minimap_layout_changed
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -64,6 +67,26 @@ const POST_OFF := 0
 const POST_LOW := 1
 const POST_HIGH := 2
 const POST_NAMES := ["Off", "Low", "High"]
+## Settings > Controls > Casting, per ability key (core/player_controller.gd,
+## core/cast_aim.gd): Quick casts the moment the key goes down, at the
+## cursor; Quick With Indicator shows the ability's shape at the cursor while
+## the key is held and casts when it is let go; Normal shows the shape on
+## the first press and casts on a left-click (right-click, Esc or the same
+## key again cancels).
+const CAST_QUICK := 0
+const CAST_INDICATOR := 1
+const CAST_NORMAL := 2
+const CAST_MODE_NAMES := ["Quick Cast", "Quick Cast With Indicator", "Normal Cast"]
+const CAST_KEYS := ["Q", "W", "E", "R"]
+## Settings > Gameplay > Minimap size (percent of the default) and side.
+const MINIMAP_SCALE_MIN := 75
+const MINIMAP_SCALE_MAX := 150
+const MINIMAP_SIDES := ["right", "left"]
+const MINIMAP_SIDE_NAMES := ["Bottom Right", "Bottom Left"]
+## Settings > Gameplay > Camera > Edge Pan Speed: a multiplier on the
+## unlocked camera's screen-edge and arrow-key pan speed.
+const EDGE_PAN_MIN := 0.5
+const EDGE_PAN_MAX := 2.5
 
 var fps_cap := 0
 var vsync := true
@@ -116,6 +139,18 @@ var brightness := 1.0
 var antialiasing := AA_DEFAULT
 ## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
 var camera_options := {}
+## Settings > Controls > Casting: ability key -> CAST_QUICK / CAST_INDICATOR / CAST_NORMAL.
+var cast_modes := {"Q": CAST_QUICK, "W": CAST_QUICK, "E": CAST_QUICK, "R": CAST_QUICK}
+## Settings > Controls > Attack-Move On Key Press: the attack-move key acts at
+## the cursor at once instead of waiting for a left-click.
+var attack_move_on_press := false
+## Settings > Gameplay > Minimap: size in percent, side (MINIMAP_SIDES) and
+## Voyager portraits (instead of letter dots) on it.
+var minimap_scale := 100
+var minimap_side := "right"
+var minimap_portraits := true
+## Settings > Gameplay > Camera > Edge Pan Speed (1.0 is the old speed).
+var edge_pan_speed := 1.0
 ## False on a headless server or in --headless tests (no window to change).
 var enabled := true
 
@@ -256,6 +291,48 @@ func set_ambient_occlusion(on: bool) -> void:
 	set_post_quality(POST_HIGH if on else POST_OFF)
 
 
+## Ability key `key`'s cast mode (CAST_QUICK when unknown).
+func cast_mode(key: String) -> int:
+	return int(cast_modes.get(key, CAST_QUICK))
+
+
+func set_cast_mode(key: String, m: int) -> void:
+	if not key in CAST_KEYS:
+		return
+	cast_modes[key] = clampi(m, CAST_QUICK, CAST_NORMAL)
+	save_settings()
+
+
+func set_attack_move_on_press(on: bool) -> void:
+	attack_move_on_press = on
+	save_settings()
+
+
+func set_minimap_scale(percent: int) -> void:
+	minimap_scale = clampi(percent, MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_minimap_side(side: String) -> void:
+	if not side in MINIMAP_SIDES:
+		return
+	minimap_side = side
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_minimap_portraits(on: bool) -> void:
+	minimap_portraits = on
+	save_settings()
+	minimap_layout_changed.emit()
+
+
+func set_edge_pan_speed(v: float) -> void:
+	edge_pan_speed = clampf(v, EDGE_PAN_MIN, EDGE_PAN_MAX)
+	save_settings()
+
+
 func set_map_atmosphere(on: bool) -> void:
 	map_atmosphere = on
 	map_atmosphere_changed.emit(on)
@@ -356,6 +433,13 @@ func load_settings() -> void:
 	for row in CAMERA_OPTIONS:
 		camera_options[row[0]] = row[3]
 	portrait_place = "minimap"
+	for k in CAST_KEYS:
+		cast_modes[k] = CAST_QUICK
+	attack_move_on_press = false
+	minimap_scale = 100
+	minimap_side = "right"
+	minimap_portraits = true
+	edge_pan_speed = 1.0
 	var loaded := cfg.load(settings_path) == OK
 	fps_cap = int(cfg.get_value("display", "fps_cap", 0))
 	if fps_cap not in FPS_CAPS:
@@ -386,6 +470,14 @@ func load_settings() -> void:
 		gold_popups = bool(cfg.get_value("combat_text", "gold_popups", true))
 		brightness = clampf(float(cfg.get_value("display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 		antialiasing = clampi(int(cfg.get_value("display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
+		for k in CAST_KEYS:
+			cast_modes[k] = clampi(int(cfg.get_value("controls", "cast_" + k.to_lower(), CAST_QUICK)), CAST_QUICK, CAST_NORMAL)
+		attack_move_on_press = bool(cfg.get_value("controls", "attack_move_on_press", false))
+		minimap_scale = clampi(int(cfg.get_value("minimap", "scale", 100)), MINIMAP_SCALE_MIN, MINIMAP_SCALE_MAX)
+		var side := str(cfg.get_value("minimap", "side", "right"))
+		minimap_side = side if side in MINIMAP_SIDES else "right"
+		minimap_portraits = bool(cfg.get_value("minimap", "portraits", true))
+		edge_pan_speed = clampf(float(cfg.get_value("camera", "edge_pan_speed", 1.0)), EDGE_PAN_MIN, EDGE_PAN_MAX)
 
 
 func save_settings() -> void:
@@ -407,4 +499,11 @@ func save_settings() -> void:
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
 	cfg.set_value("camera", "portrait_place", portrait_place)
+	cfg.set_value("camera", "edge_pan_speed", edge_pan_speed)
+	for k in CAST_KEYS:
+		cfg.set_value("controls", "cast_" + k.to_lower(), cast_mode(k))
+	cfg.set_value("controls", "attack_move_on_press", attack_move_on_press)
+	cfg.set_value("minimap", "scale", minimap_scale)
+	cfg.set_value("minimap", "side", minimap_side)
+	cfg.set_value("minimap", "portraits", minimap_portraits)
 	cfg.save(settings_path)

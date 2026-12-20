@@ -13,6 +13,11 @@ extends Node3D
 ## slowly, inward chevrons, motes circling the rim); shapes get a faint fill
 ## that brightens toward a crisp ink-edged rim, and strips and fans carry
 ## chevrons flowing outward, the way the ability travels.
+##
+## Aiming (core/cast_aim.gd, Quick Cast With Indicator or Normal Cast): with
+## `aim` set to a ground point, the shape points at it instead of the way
+## the Voyager faces, and a ground area's circle sits on it, kept inside the
+## cast range.
 
 ## Used when the ability has no recipe (shouldn't happen).
 const COL_DEFAULT := Color("C9D3E0")
@@ -80,6 +85,11 @@ const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter
 var champ = null
 var ability: AbilityData = null
 var _shape: Node3D
+## Ground point the shape points at (cursor while aiming), or null to point
+## the way the Voyager faces.
+var aim = null
+## A ground area's circle (moves to the aim point inside the cast range).
+var _area_disc: MeshInstance3D = null
 var _reach := 0.0
 ## The ability's spell color.
 var _col := COL_DEFAULT
@@ -110,10 +120,18 @@ func _process(_delta: float) -> void:
 	var p: Vector3 = champ.global_position
 	global_position = Vector3(p.x, 0.04, p.z)
 	if _shape != null:
-		_shape.rotation.y = champ.rotation.y
+		if aim is Vector3:
+			var d := Vector3(aim.x - p.x, 0.0, aim.z - p.z)
+			if d.length() > 0.01:
+				_shape.rotation.y = atan2(d.x, d.z)
+			if _area_disc != null:
+				_area_disc.position.z = clampf(d.length(), 0.0, _reach) if _reach > 0.0 else d.length()
+		else:
+			_shape.rotation.y = champ.rotation.y
 
 
 func _build() -> void:
+	_area_disc = null
 	var a := ability
 	if a == null:
 		return
@@ -140,6 +158,7 @@ func _build() -> void:
 		var disc := _disc(a.radius)
 		disc.position = Vector3(0, 0, reach)
 		_shape.add_child(disc)
+		_area_disc = disc
 	elif a.kind == "transfer_orbit":
 		_mooring_rings()
 		_shape.add_child(_disc(a.radius))

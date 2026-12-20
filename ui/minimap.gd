@@ -10,6 +10,10 @@ extends Control
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
 ## Ctrl + left-drag: draw a stroke your team sees for a few seconds
 ## (Pings.draw_stroke; data/ping_rules.tres sets how long and how many).
+## While an attack-move or a Normal Cast aim waits, a left-click aims there
+## instead (core/player_controller.gd takes it before the minimap sees it).
+## Settings > Gameplay > Minimap sets its size and side (ui/hud.gd) and
+## whether Voyagers show as portraits or letter dots.
 ## Right-click (hold and drag to steer): move your champion there. The minimap
 ## only emits move_ordered; the player controller turns it into an order, which
 ## online goes to the server like any other move.
@@ -404,10 +408,50 @@ func _champ_mark(c, is_me: bool) -> void:
 	var p := to_map(c.global_position)
 	if c is Champion and is_instance_valid(c.carried_cell):
 		draw_arc(p, 8.5, 0.0, TAU, 16, c.carried_cell.color(), 2.0)
+	var tex: Texture2D = _portrait_of(c) if Display.minimap_portraits else null
+	if tex != null:
+		# Settings > Gameplay > Minimap Portraits: the Voyager's face in a
+		# team-colored ring (white ring for you).
+		draw_circle(p, PORTRAIT_RADIUS + 2.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
+		draw_circle(p, PORTRAIT_RADIUS + 1.5, _team_color(c.team))
+		draw_colored_polygon(_circle_points(p, PORTRAIT_RADIUS), Color(1, 1, 1), _circle_uvs(), tex)
+		return
 	draw_circle(p, 6.5, Color(1, 1, 1) if is_me else Color(0, 0, 0))
 	draw_circle(p, 5.0, _team_color(c.team))
 	var font := get_theme_default_font()
 	draw_string(font, p + Vector2(-6, 4), c.unit_name.substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 12, 10, Color(1, 1, 1))
+
+
+## Radius (px) of a Voyager portrait on the minimap.
+const PORTRAIT_RADIUS := 8.0
+const _CIRCLE_SIDES := 18
+static var _uvs := PackedVector2Array()
+
+
+## Voyager `c`'s small portrait (AbilityIcons.portrait), or null. Decoys show
+## the face of the Voyager they copy.
+func _portrait_of(c) -> Texture2D:
+	var d = c.get("data")
+	if d == null and c.get("source") != null and is_instance_valid(c.source):
+		d = c.source.get("data")
+	return AbilityIcons.portrait(d) if d is ChampionData else null
+
+
+func _circle_points(center: Vector2, r: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in _CIRCLE_SIDES:
+		var a := TAU * i / _CIRCLE_SIDES
+		pts.append(center + Vector2(cos(a), sin(a)) * r)
+	return pts
+
+
+static func _circle_uvs() -> PackedVector2Array:
+	if _uvs.is_empty():
+		for i in _CIRCLE_SIDES:
+			var a := TAU * i / _CIRCLE_SIDES
+			# A little zoomed in, so the face fills the circle.
+			_uvs.append(Vector2(0.5, 0.45) + Vector2(cos(a), sin(a)) * 0.42)
+	return _uvs
 
 
 func _diamond(p: Vector2, r: float, col: Color) -> void:
