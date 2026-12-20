@@ -40,13 +40,13 @@ func _build() -> void:
 	lean = 0.12
 	# Motion: a spotter's quick, shallow breath and a low, careful walk with
 	# her eyes held level on the target; now and then she sweeps the field,
-	# the mast following. The designator kicks her back; every spell sets
-	# her feet.
+	# the mast following. The designator kicks her back; every spell snaps
+	# her head and shoulders onto it.
 	motion_style({
 		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.2, "sway": 0.7,
 		"fidget": "scan", "fidget_every": 7.5, "fidget_len": 2.0, "bounce": 0.2,
 		"hip_roll": 0.1, "swagger": 0.6, "nod": -0.5, "crouch": 0.3, "atk_lean": 0.1,
-		"atk_recoil": 0.6, "atk_follow": 4.8, "cast_snap": 2.6, "cast_accent": "brace",
+		"atk_recoil": 0.6, "atk_follow": 4.8, "cast_snap": 2.6, "cast_accent": "snap",
 		"cast_amp": 1.0,
 	})
 	var pad := paint2()

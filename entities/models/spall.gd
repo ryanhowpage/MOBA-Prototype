@@ -47,12 +47,13 @@ func _build() -> void:
 	stride = 0.6
 	# Motion: a slow miner's breath and a long, loping walk, head bobbing;
 	# now and then he glances back over his shoulder, muzzle dipping. The
-	# rifle kicks him back hard; every spell sinks him into it.
+	# rifle kicks him back hard; every spell sways him
+	# off to the side.
 	motion_style({
 		"breath_rate": 1.8, "breath": 1.0, "sway_rate": 0.7, "sway": 1.1,
 		"fidget": "glance", "fidget_every": 10.0, "fidget_len": 2.2, "bounce": 0.3,
 		"hip_roll": 0.4, "swagger": 0.9, "nod": 0.3, "tilt": 0.4, "atk_recoil": 0.9,
-		"atk_follow": 3.4, "cast_snap": 2.3, "cast_accent": "dip", "cast_amp": 1.0,
+		"atk_follow": 3.4, "cast_snap": 2.3, "cast_accent": "sway", "cast_amp": 1.0,
 	})
 	# Helmet visor fogged violet.
 	part(sphere(0.12, 10), glass_mat(DarkRelay.NEBULA, 0.75, 1.3), Vector3(0, 0, 0.09), Vector3.ZERO, Vector3(1.1, 0.8, 0.6), head)

@@ -36,12 +36,12 @@ func _build() -> void:
 	# Motion: a slow, heavy machine breath and a rolling, waddling stomp; now
 	# and then a jittery sensor twitch of the head and horns, like an alarm
 	# about to trip. Punches lean in and follow through long; every spell
-	# plants its feet wide.
+	# throws its bulk forward.
 	motion_style({
 		"breath_rate": 1.4, "breath": 1.3, "sway_rate": 0.6, "sway": 0.6,
 		"fidget": "twitch", "fidget_every": 6.0, "fidget_len": 1.4, "bounce": 0.6,
 		"hip_roll": 0.5, "swagger": 0.6, "nod": -0.2, "tilt": 0.5, "atk_lean": 0.6,
-		"atk_twist": 0.4, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "brace",
+		"atk_twist": 0.4, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "lean",
 		"cast_amp": 1.3,
 	})
 	_beacon_mat = DarkRelay.glow_mat(ALARM, 2.2)

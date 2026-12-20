@@ -23,12 +23,12 @@ func _build() -> void:
 	# Motion: a big, slow dockworker's breath and a swaggering, rolling walk,
 	# head nodding with each step; now and then he nods to himself and the
 	# driver's piston light pulses. Swings lean in and follow through long;
-	# every spell plants him.
+	# every spell he throws his weight into.
 	motion_style({
 		"breath_rate": 1.9, "breath": 1.4, "sway_rate": 0.9, "sway": 1.4,
 		"fidget": "nod", "fidget_every": 6.5, "fidget_len": 1.6, "bounce": 0.5,
 		"hip_roll": 0.6, "swagger": 1.5, "nod": 0.4, "tilt": 0.3, "atk_lean": 0.8,
-		"atk_twist": 0.5, "atk_follow": 3.2, "cast_snap": 2.1, "cast_accent": "brace",
+		"atk_twist": 0.5, "atk_follow": 3.2, "cast_snap": 2.1, "cast_accent": "lean",
 		"cast_amp": 1.1,
 	})
 	head.position += Vector3(0, -0.03, 0.04)
