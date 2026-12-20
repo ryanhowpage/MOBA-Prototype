@@ -1,33 +1,48 @@
 extends Node
-## Draws a square head-and-shoulders portrait of every champion from its
-## in-game model into art/portraits/<champion file>.png (data/flashpoint.tres
-## gives flashpoint.png), over a backdrop in the Voyager's own color. Used by
-## the cards and bot dropdowns on champion select, the HUD ally portraits and
-## the off-screen arrows. Re-run after adding a champion
-## or changing a model. Needs a display, not --headless:
-##   godot --path . res://tools/champion_portraits/portraits.tscn
-## then `godot --headless --path . --import` so Godot picks up new files.
-## Add `-- only=epoch,lagrange` to redraw just those champions.
-## A champion without a portrait still works: ChampionIcons draws a badge.
-## PORTRAITS_ONLY=bivouac,flashpoint (data file names) redraws just those.
-## Broadcast headshots (the larger copies the stream draft overlay shows on
-## pick and ban cards) come from the same camera at 256 px:
-##   godot --path . res://tools/champion_portraits/portraits.tscn -- broadcast
-## which writes art/portraits_broadcast/<champion file>.png. Every Voyager
-## needs both; tests/portraits_smoke.gd fails when one is missing.
+## Renders every Voyager's portrait art from its in-game model (the sculpted
+## mesh when it has one) in a lit studio: a warm key light with soft shadows,
+## two rim lights in the Voyager's own color, and a backdrop glowing in that
+## color behind it (backdrop.gdshader). Three sets, all named after the data
+## file (data/flashpoint.tres gives flashpoint.png):
+##   art/portraits/<id>.png            128 px headshot: Voyager select cards,
+##                                     bot dropdowns, HUD ally portraits,
+##                                     off-screen arrows, scoreboards
+##   art/portraits_broadcast/<id>.png  256 px headshot: stream draft overlay
+##   art/splash/<id>.jpg               1024 x 576 hero shot from the knees up:
+##                                     loading screen cards
+## Needs a display, not --headless, e.g. under xvfb:
+##   xvfb-run -s "-screen 0 1280x720x24" godot --path . res://tools/champion_portraits/portraits.tscn
+## draws the 128 px set; add `-- broadcast` for the 256 px set, `-- splash`
+## for splash art (any mix, e.g. `-- broadcast splash`), or `-- all`. Then run
+## `godot --headless --path . --import` so Godot picks up new files.
+## `-- only=epoch,lagrange` (or PORTRAITS_ONLY=epoch,lagrange) redraws just
+## those; `-- out=/tmp/dir` writes somewhere else (for trying a look).
+## Re-run after adding a Voyager or changing a model. Every Voyager needs all
+## three; tests/portraits_smoke.gd fails when one is missing.
 
 const OUT_DIR := "res://art/portraits/"
 const SIZE := 128
 const BROADCAST_DIR := "res://art/portraits_broadcast/"
 const BROADCAST_SIZE := 256
-
-var _out_dir := OUT_DIR
-var _size := SIZE
-## Neutral rim color, so a portrait reads the same on any team's row.
+const SPLASH_DIR := "res://art/splash/"
+const SPLASH_SIZE := Vector2i(1024, 576)
+## Rendered this many times larger, then scaled down (cleaner edges than MSAA alone).
+const SUPERSAMPLE := 2
+## Neutral team color for the glowing team strips, so a portrait reads the
+## same on any team's row.
 const RIM := Color(0.62, 0.66, 0.78)
+## How far the model turns from facing the camera (degrees).
+const YAW := 24.0
+const SPLASH_YAW := 16.0
 
 var _vp: SubViewport
 var _cam: Camera3D
+var _backdrop: MeshInstance3D
+var _back_mat: ShaderMaterial
+var _rims: Array[DirectionalLight3D] = []
+var _key: DirectionalLight3D
+var _out_override := ""
+var _yaw_override := NAN
 
 
 func _ready() -> void:
@@ -35,80 +50,206 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	if OS.get_cmdline_user_args().has("broadcast"):
-		_out_dir = BROADCAST_DIR
-		_size = BROADCAST_SIZE
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
+	var args := OS.get_cmdline_user_args()
+	var sets: Array = []
+	for which in ["portrait", "broadcast", "splash"]:
+		if args.has(which) or args.has("all"):
+			sets.append(which)
+	if sets.is_empty():
+		sets = ["portrait"]
+	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
+	for arg in args:
+		if arg.begins_with("only="):
+			only = arg.substr(5).split(",", false)
+		elif arg.begins_with("out="):
+			_out_override = arg.substr(4)
+		elif arg.begins_with("yaw="):
+			_yaw_override = float(arg.substr(4))
+	_build_studio()
+	var voyagers: Array = []
+	for d in ChampionSelect.find_champions():
+		if only.is_empty() or only.has(d.resource_path.get_file().get_basename()):
+			voyagers.append(d)
+	for which in sets:
+		var count := 0
+		for d in voyagers:
+			if await _shoot(d, which):
+				count += 1
+		print("%d %s image(s)" % [count, which])
+	get_tree().quit()
+
+
+func _build_studio() -> void:
 	_vp = SubViewport.new()
-	_vp.size = Vector2i(_size * 2, _size * 2)
 	_vp.own_world_3d = true
-	_vp.transparent_bg = true
 	_vp.msaa_3d = Viewport.MSAA_4X
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = DarkRelay.HULL.darkened(0.25)
+	env.background_color = DarkRelay.HULL.darkened(0.5)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.55, 0.85)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.5, 0.52, 0.75)
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.05
+	env.ssao_enabled = true
+	env.ssao_radius = 0.35
+	env.ssao_intensity = 1.6
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
+	env.glow_intensity = 0.65
+	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vp.add_child(we)
-	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-35, -30, 0)
-	key.light_color = Color(0.85, 0.88, 1.0)
-	_vp.add_child(key)
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-15, 150, 0)
-	rim.light_color = DarkRelay.NEBULA.lightened(0.3)
-	rim.light_energy = 0.9
-	_vp.add_child(rim)
+	# Key: warm, high on the camera's left, casting soft shadows.
+	_key = DirectionalLight3D.new()
+	_key.rotation_degrees = Vector3(-38, -38, 0)
+	_key.light_color = Color(1.0, 0.95, 0.88)
+	_key.light_energy = 1.35
+	_key.shadow_enabled = true
+	_key.shadow_blur = 1.5
+	_key.directional_shadow_max_distance = 12.0
+	_vp.add_child(_key)
+	# Fill: cool and low from the right, so the shadow side keeps its paint.
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-8, 40, 0)
+	fill.light_color = Color(0.6, 0.66, 0.95)
+	fill.light_energy = 0.4
+	_vp.add_child(fill)
+	# Two rims from behind, left and right, recolored to the Voyager's tint.
+	for yaw in [150.0, -150.0]:
+		var rim := DirectionalLight3D.new()
+		rim.rotation_degrees = Vector3(-18, yaw, 0)
+		rim.light_energy = 1.9
+		_vp.add_child(rim)
+		_rims.append(rim)
 	_cam = Camera3D.new()
 	_cam.fov = 30.0
+	_cam.far = 60.0
 	_vp.add_child(_cam)
 	_cam.current = true
+	_back_mat = ShaderMaterial.new()
+	_back_mat.shader = load("res://tools/champion_portraits/backdrop.gdshader")
+	_backdrop = MeshInstance3D.new()
+	_backdrop.mesh = QuadMesh.new()
+	_backdrop.material_override = _back_mat
+	_backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cam.add_child(_backdrop)
 
-	var only := OS.get_environment("PORTRAITS_ONLY").split(",", false)
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("only="):
-			only = arg.substr(5).split(",")
-	var count := 0
-	for d in ChampionSelect.find_champions():
-		if not only.is_empty() and not only.has(d.resource_path.get_file().get_basename()):
-			continue
-		var m: ChampionModel = ChampionModel.create(d, RIM)
-		if m == null:
-			print("skip ", d.display_name, " (no model)")
-			continue
-		_vp.add_child(m)
-		m.rotation_degrees.y = 24.0
-		m.update_state(0.0, 0.0, 1.0, false, false)
+
+## Renders one image of Voyager `d` for set `which`. Returns false when it has no model.
+func _shoot(d: ChampionData, which: String) -> bool:
+	var id := d.resource_path.get_file().get_basename()
+	var splash := which == "splash"
+	var out_size := SPLASH_SIZE if splash else Vector2i.ONE * (BROADCAST_SIZE if which == "broadcast" else SIZE)
+	_vp.size = out_size * SUPERSAMPLE * (1 if splash else 2)
+	var m: ChampionModel = ChampionModel.create(d, RIM)
+	if m == null:
+		print("skip ", d.display_name, " (no model)")
+		return false
+	_vp.add_child(m)
+	m.rotation_degrees.y = SPLASH_YAW if splash else YAW
+	if not is_nan(_yaw_override):
+		m.rotation_degrees.y = _yaw_override
+	_settle(m, splash)
+	var aspect := float(out_size.x) / float(out_size.y)
+	_cam.keep_aspect = Camera3D.KEEP_HEIGHT
+	if splash:
+		_frame_splash(m, aspect)
+	else:
 		_frame(m)
-		for f in 4:
-			await RenderingServer.frame_post_draw
-		var shot := _vp.get_texture().get_image()
-		shot.convert(Image.FORMAT_RGBA8)
-		var img := _backdrop(d.color_tint, shot.get_width())
-		img.blend_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i.ZERO)
-		img.resize(_size, _size, Image.INTERPOLATE_LANCZOS)
-		var file: String = d.resource_path.get_file().get_basename() + ".png"
-		img.save_png(ProjectSettings.globalize_path(_out_dir + file))
-		print("saved ", file)
-		count += 1
-		m.queue_free()
-		await get_tree().process_frame
-	print("%d portrait(s)" % count)
-	get_tree().quit()
+	_light(d, id, aspect, splash)
+	for f in 4:
+		await RenderingServer.frame_post_draw
+	var img := _vp.get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	img.resize(out_size.x, out_size.y, Image.INTERPOLATE_LANCZOS)
+	var dir := _out_override if _out_override != "" else ProjectSettings.globalize_path(
+			SPLASH_DIR if splash else (BROADCAST_DIR if which == "broadcast" else OUT_DIR))
+	if _out_override != "":
+		dir = dir.path_join(which)
+	DirAccess.make_dir_recursive_absolute(dir)
+	if splash:
+		img.save_jpg(dir.path_join(id + ".jpg"), 0.9)
+	else:
+		_border(img, d.color_tint.darkened(0.2), maxi(1, out_size.x / 64))
+		img.save_png(dir.path_join(id + ".png"))
+	print("saved ", which, " ", id)
+	m.queue_free()
+	await get_tree().process_frame
+	return true
 
 
-## Points the camera at the model's head and shoulders. Models with a head
-## pivot frame about three head-heights around it; models without one (orbs,
-## walkers) frame the top half of the body.
+## Runs the model's clock so it breathes into its idle stance.
+func _settle(m: ChampionModel, _splash: bool) -> void:
+	for f in 30:
+		m.update_state(1.0 / 60.0, 0.0, 1.0, false, false)
+
+
+## Lights and backdrop in `d`'s colors.
+func _light(d: ChampionData, id: String, aspect: float, splash: bool) -> void:
+	var tint := d.color_tint
+	var rim_col := tint.lerp(Color.WHITE, 0.25)
+	for r in _rims:
+		r.light_color = rim_col
+	_back_mat.set_shader_parameter("tint", tint)
+	_back_mat.set_shader_parameter("accent", ArtDirection.accent(id))
+	_back_mat.set_shader_parameter("base", DarkRelay.HULL.darkened(0.55))
+	_back_mat.set_shader_parameter("aspect", aspect)
+	_back_mat.set_shader_parameter("seed", float(id.hash() % 997) * 0.37)
+	_back_mat.set_shader_parameter("center", Vector2(0.5, 0.34) if splash else Vector2(0.42, 0.32))
+	# Pale Voyagers get a dimmer glow so a white body still stands off its backdrop.
+	var pale := (1.0 - smoothstep(0.12, 0.35, tint.s)) * smoothstep(0.6, 0.9, tint.v)
+	_back_mat.set_shader_parameter("glow", (1.0 if splash else 0.85) * lerpf(1.0, 0.5, pale))
+	# The backdrop fills the frame from well behind the model.
+	var dist := 30.0
+	var h := 2.0 * dist * tan(deg_to_rad(_cam.fov * 0.5))
+	(_backdrop.mesh as QuadMesh).size = Vector2(h * aspect * 1.02, h * 1.02)
+	_backdrop.position = Vector3(0, 0, -dist)
+	_backdrop.rotation = Vector3.ZERO
+
+
+## Splash framing: the Voyager from about the knees up, centered, with head
+## room for the glow. Wide, low bodies (portrait_span) are framed whole.
+func _frame_splash(m: ChampionModel, aspect: float) -> void:
+	var box := _bounds(m, m.transform)
+	var top := box.end.y
+	var floor_y := maxf(box.position.y, 0.0)
+	var wide := m.get("portrait_span") != null
+	# Frame from the head, so a tall spear or antenna runs out of the top of
+	# the frame instead of shrinking the Voyager.
+	if m.head != null and not wide:
+		var head_box := _bounds(m.head, m.head.global_transform)
+		if head_box.size.y > 0.05:
+			top = minf(top, head_box.end.y + head_box.size.y * 0.25)
+	var height := maxf(top - floor_y, 0.6)
+	var low := floor_y + height * 0.32
+	if wide:
+		low = floor_y - height * 0.05
+	var high := top + height * 0.1
+	var span := high - low
+	# Wide shells stay in frame side to side.
+	if wide:
+		span = maxf(span, box.size.x * 1.1 / aspect)
+	var cx := box.get_center()
+	var focus := Vector3(cx.x, (high + low) * 0.5, cx.z)
+	if span > high - low:
+		focus.y = high - span * 0.5
+	var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5))
+	# A touch below eye level, looking slightly up: a hero angle.
+	_cam.position = focus + Vector3(0, -dist * 0.04, dist + maxf(box.size.z, 0.5) * 0.5)
+	_cam.look_at(focus)
+	_key.directional_shadow_max_distance = dist + 6.0
+
+
+## Headshot framing: the camera on the model's head and shoulders. Models
+## with a head pivot frame about three head-heights around it; models
+## without one (orbs, walkers) frame the top half of the body.
 func _frame(m: ChampionModel) -> void:
 	var box := _bounds(m, m.transform)
 	var top := box.end.y
@@ -139,31 +280,25 @@ func _frame(m: ChampionModel) -> void:
 		focus = Vector3(box.get_center().x, top - span * 0.46, box.get_center().z)
 	# Distance from the face, not from the far side of a long weapon or shield.
 	var dist := span * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)) + span * 0.35
-	_cam.position = focus + Vector3(0, dist * 0.1, dist)
+	_cam.position = focus + Vector3(0, dist * 0.06, dist)
 	_cam.look_at(focus)
+	_key.directional_shadow_max_distance = dist + 4.0
 
 
-## A dark backdrop lit from the upper left in `tint`, with a thin frame.
-func _backdrop(tint: Color, n: int) -> Image:
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var base := DarkRelay.HULL.darkened(0.35)
-	var glow := tint.darkened(0.35)
-	var c := Vector2(n * 0.38, n * 0.3)
-	for y in n:
-		for x in n:
-			var t := clampf(1.0 - Vector2(x, y).distance_to(c) / (n * 0.85), 0.0, 1.0)
-			var px := base.lerp(glow, t * t * 0.75)
-			if x < 2 or y < 2 or x >= n - 2 or y >= n - 2:
-				px = tint.darkened(0.2)
-			img.set_pixel(x, y, px)
-	return img
+## A thin frame in the Voyager's color.
+func _border(img: Image, col: Color, w: int) -> void:
+	var n := img.get_width()
+	img.fill_rect(Rect2i(0, 0, n, w), col)
+	img.fill_rect(Rect2i(0, n - w, n, w), col)
+	img.fill_rect(Rect2i(0, 0, w, n), col)
+	img.fill_rect(Rect2i(n - w, 0, w, n), col)
 
 
 func _bounds(node: Node, xf: Transform3D) -> AABB:
 	var out := AABB()
 	var first := true
 	for c in node.get_children():
-		if not (c is Node3D):
+		if not (c is Node3D) or not (c as Node3D).visible:
 			continue
 		var cxf: Transform3D = xf * (c as Node3D).transform
 		var b := _bounds(c, cxf)
