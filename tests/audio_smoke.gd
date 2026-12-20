@@ -179,7 +179,8 @@ func _run() -> void:
 	var lane: Array = _heard.duplicate()
 	Engine.time_scale = 1.0
 	Audio.cull_distance = Audio.MAX_DISTANCE
-	var own_attacks := lane.filter(func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack"))
+	var own_attacks := lane.filter(func(x): return (String(x).begins_with("champions/") and String(x).ends_with("_attack")) \
+		or (String(x).begins_with("attacks/") and not String(x).begins_with("attacks/hit_")))
 	_check(own_attacks.size() > 0, "Voyagers attack with their own sounds (%d)" % own_attacks.size())
 	for s in ["attack_melee", "attack_ranged", "hit", "minion_death", "cast_skillshot"]:
 		_check(lane.has(s), "a 50 s match makes '%s' (%d sounds in all)" % [s, lane.size()])
@@ -245,6 +246,8 @@ func _run() -> void:
 	heard = await _listen(func():
 		me.start_recall())
 	_check(heard.has("recall_start"), "recall plays recall_start")
+	var chan := "moments/chan_%s" % VoyagerMoments.of(me).chan
+	_check(heard.has(chan), "recall plays the Voyager's own channel sound (%s)" % chan)
 	var ch: int = Audio._channel_players.size()
 	me.cancel_recall()
 	await _frames(2)
@@ -269,7 +272,12 @@ func _run() -> void:
 	await _frames(3)
 	heard = await _listen(func():
 		red.take_damage(99999.0, me))
-	_check(heard.has("champions/%s_death" % Audio.voice_id(red)), "%s dies with its own death sound" % red.data.display_name)
+	var fall := "moments/death_%s_fall" % VoyagerMoments.of(red).death
+	_check(heard.has(fall), "%s dies with its own death sound (%s)" % [red.data.display_name, fall])
+	_heard.clear()
+	await get_tree().create_timer(VoyagerMoments.BODY_GONE + 0.2).timeout
+	var gone := "moments/death_%s_gone" % VoyagerMoments.of(red).death
+	_check(_heard.has(gone) and _heard.has("death_vanish"), "its second death beat plays as the body vanishes (%s)" % [_heard])
 	_check(heard.has("champion_death") and heard.has("kill_enemy") and heard.has("gold_big"), "killing an enemy Voyager plays death, kill alert and gold %s" % [heard])
 	_check(heard.has("hit_champion"), "hitting a Voyager plays hit_champion")
 

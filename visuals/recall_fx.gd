@@ -192,7 +192,7 @@ func _start() -> void:
 		_rite.set_running(true)
 	_motes.emitting = true
 	if online and champ.visible:
-		_sound = Audio.play_at("recall_start", champ.global_position)
+		_sound = Audio.play_recall(champ, "chan", champ.global_position, "recall_start")
 
 
 func _build() -> void:
@@ -410,7 +410,7 @@ static func depart(ev: Dictionary) -> void:
 	AbilityFx.shock_ring(root, Vector3.ZERO, team_col, 2.6 * sc, 0.5)
 	AbilityFx.burst(root, chest, rec, 1.0 * sc)
 	if is_online:
-		Audio.play_at("recall_depart", pos)
+		Audio.play_recall(u, "out", pos, "recall_depart")
 
 
 ## A recall or teleport landing: a beam slamming down from above,
