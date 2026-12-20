@@ -2186,6 +2186,10 @@ func _test_leveling(d: ChampionData) -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var p = game.player
+	# Health stat points and Reactor health percentages add to the same base.
+	# Isolate this leveling fixture so its first point starts from unmodified HP.
+	p.reactor_page = {}
+	p.recalculate_stats()
 	var rules := LevelingRules.get_rules()
 	_check(Champion.max_level() == rules.max_level and rules.max_level >= 20, "level cap %d" % Champion.max_level())
 	for i in 40:
