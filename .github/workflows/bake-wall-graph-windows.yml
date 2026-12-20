@@ -1,0 +1,67 @@
+# Bakes the Windows copy of the cached wall waypoint graphs (data/walls/*.res)
+# whenever a map's walls change on a branch, and commits it back to that
+# branch. The graph's hash differs between Linux and Windows builds, so both
+# bakes must ship (see map/lane_wall_graph.gd and tests/wall_graph_smoke.gd);
+# the Linux bake is made by whoever edits the map. Without the Windows file
+# a Windows client still works, but rebuilds the graph at match load (~5 s).
+# Runs on pushes that touch map data or the wall code, or by hand.
+name: Bake wall graph (Windows)
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "data/map/**"
+      - "map/lane_walls.gd"
+      - "map/lane_wall_graph.gd"
+      - "map/terrain.gd"
+      - ".github/workflows/bake-wall-graph-windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: bake-wall-graph-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  bake:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        run: |
+          mkdir -p ~/godot
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "$base/Godot_v${GODOT_VERSION}-stable_win64.exe.zip"
+          7z e -y -o"$(cygpath -w ~/godot)" "$RUNNER_TEMP/godot.zip" > /dev/null
+          test -f ~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+
+      - name: Bake
+        run: |
+          godot=~/godot/Godot_v${GODOT_VERSION}-stable_win64_console.exe
+          "$godot" --headless --path . --import > import.log 2>&1 || true
+          "$godot" --headless --path . res://tests/wall_graph_smoke.tscn -- --bake 2>&1 | tee bake.log
+          grep -q "^PASS prime" bake.log
+
+      - name: Commit new Windows bakes
+        run: |
+          git add data/walls/*.res
+          if git diff --cached --quiet; then
+            echo "Windows bakes already up to date."
+            exit 0
+          fi
+          git status --short data/walls
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Windows wall graph bake for $(git rev-parse --short HEAD)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
