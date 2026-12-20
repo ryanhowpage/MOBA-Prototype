@@ -110,6 +110,12 @@ func _ground_under(ctrl: PlayerController, m: Vector2) -> Vector3:
 	return ctrl._ground_at(m)
 
 
+## Our own pings, not bot teammates' replies (bots near the fountain may
+## answer with On my way while the test runs).
+func _mine(pings: Pings, me) -> Array:
+	return pings.for_team(me.team).filter(func(p): return not p.from_bot)
+
+
 func _fresh_bucket(pings: Pings, who) -> void:
 	pings._buckets.erase(who.get_instance_id())
 	pings._buckets.erase("%ds" % who.get_instance_id())
@@ -169,7 +175,7 @@ func _run_offline() -> void:
 	_key(KEY_V, false)
 	await _frames(2)
 	_check(not hud.ping_wheel_open(), "letting go closes the wheel")
-	var last: Dictionary = pings.for_team(me.team).back()
+	var last: Dictionary = _mine(pings, me).back()
 	_check(last.type == Pings.WHEEL[0], "moving up picks the top slice (%s)" % Pings.type_info(Pings.WHEEL[0]).text)
 	_check(Game.flat_dist(last.pos, _ground_under(ctrl, mid)) < 0.5, "the wheel pings where it was opened, not where the mouse ended")
 	# Each slice: right = On my way ... (clockwise).
@@ -181,7 +187,7 @@ func _run_offline() -> void:
 	_check(all_ok and PingWheel.choice(Vector2.ZERO, Vector2(5, 5)) == Pings.ALERT, "every wheel slice maps to its ping, the middle to Look here")
 
 	# Right-click cancels.
-	var count := pings.active.size()
+	var count := _mine(pings, me).size()
 	_key(KEY_V, true)
 	await _wait(0.2)
 	_mouse(mid, MOUSE_BUTTON_RIGHT, true)
@@ -189,7 +195,7 @@ func _run_offline() -> void:
 	_mouse(mid, MOUSE_BUTTON_RIGHT, false)
 	_key(KEY_V, false)
 	await _frames(2)
-	_check(pings.active.size() == count and not hud.ping_wheel_open(), "right-click cancels the wheel")
+	_check(_mine(pings, me).size() == count and not hud.ping_wheel_open(), "right-click cancels the wheel")
 
 	# Alt + left-click on the minimap: ping that spot, the camera stays.
 	_fresh_bucket(pings, me)
@@ -203,7 +209,7 @@ func _run_offline() -> void:
 	await _frames(1)
 	_mouse(px, MOUSE_BUTTON_LEFT, false, true)
 	await _frames(2)
-	last = pings.for_team(me.team).back()
+	last = _mine(pings, me).back()
 	_check(last.type == Pings.ALERT and Game.flat_dist(last.pos, want) < 1.0, "Alt + left-click on the minimap pings that spot")
 	_check(Game.flat_dist(Game.camera._focus, focus_before) < 0.5 and not hud.minimap_busy(), "a minimap ping doesn't move the camera")
 
