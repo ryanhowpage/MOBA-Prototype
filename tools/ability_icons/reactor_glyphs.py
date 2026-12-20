@@ -133,14 +133,15 @@ RG["finisher"] = (
     + zap("M26,90 L102,20", 3, 7))
 
 RG["siege_rounds"] = (
-    # Siege Rounds: a shell slamming into a tower's crown, stone chips flying.
-    ink('<path d="M34,112 L94,112 L88,58 L40,58 Z"/>', "url(#W)", 3.2)
-    + ink('<path d="M32,44 L44,44 L44,36 L56,36 L56,44 L72,44 L72,36 L84,36 L84,44 L96,44 L96,60 L32,60 Z"/>', "url(#W)", 3)
-    + lines("M44,74 L84,74 M42,90 L86,90 M60,60 L60,74 M70,74 L70,90 M54,90 L54,112", 1.8, 0.6)
-    + ink('<rect x="58" y="94" width="12" height="18" rx="5"/>', "#0A0E18", 2)
-    + _bullet(92, 30, 225, 0.55)
-    + zap("M70,44 L60,30 M78,40 L78,24 M86,48 L100,52", 2, 5)
-    + F('<path d="M64,26 L68,20 L72,26 Z M96,58 L104,56 L100,64 Z"/>', "ACC"))
+    # Siege Rounds: a heavy shell slamming into a tower's crown, stone chips flying.
+    ink('<path d="M26,112 L86,112 L80,62 L32,62 Z"/>', "url(#W)", 3.2)
+    + ink('<path d="M24,48 L36,48 L36,40 L48,40 L48,48 L64,48 L64,40 L76,40 L76,48 L88,48 L88,64 L24,64 Z"/>', "url(#W)", 3)
+    + lines("M36,78 L76,78 M34,94 L78,94 M52,64 L52,78 M62,78 L62,94 M46,94 L46,112", 1.8, 0.6)
+    + ink('<rect x="50" y="98" width="12" height="14" rx="5"/>', "#0A0E18", 2)
+    + _bullet(92, 34, 225, 0.95)
+    + glow('<circle cx="74" cy="50" r="12" fill="ACC" opacity="0.45"/>')
+    + zap("M72,46 L60,30 M80,54 L96,64 M66,52 L54,58", 2.2, 5)
+    + F('<path d="M56,24 L62,18 L64,28 Z M100,66 L108,64 L104,72 Z M44,56 L50,52 L50,60 Z"/>', "ACC"))
 
 RG["siphon_rounds"] = (
     # Siphon Rounds: a round with a glowing drop core, a draining droplet trail.
@@ -182,14 +183,15 @@ RG["repair_drone"] = (
     + glow('<circle cx="64" cy="98" r="5" fill="ACC" opacity="0.8"/>'))
 
 RG["tenacity_brace"] = (
-    # Tenacity Brace: a clamp bracing a beam, shaking loose the chains on it.
+    # Tenacity Brace: a braced I-beam snapping the chain wrapped around it.
     two_tone("M20,54 L108,54 L108,74 L20,74 Z", "url(#M)", 3.2, 64, True)
     + ink('<path d="M34,36 L52,36 L52,92 L34,92 Z M76,36 L94,36 L94,92 L76,92 Z"/>', "url(#P)", 3.2)
     + ink('<rect x="30" y="30" width="26" height="8" rx="2"/><rect x="30" y="90" width="26" height="8" rx="2"/><rect x="72" y="30" width="26" height="8" rx="2"/><rect x="72" y="90" width="26" height="8" rx="2"/>', "url(#Md)", 2.4)
     + rivets([(43, 46), (43, 82), (85, 46), (85, 82)], 2)
     + spec("M37,40 L37,88 M79,40 L79,88", 1.4, 0.7)
-    + ink('<path d="M14,22 Q20,16 26,22 Q32,28 26,32 Z M114,104 Q108,110 102,104 Q96,98 102,94 Z"/>', "none", 3)
-    + zap("M12,30 L22,40 M116,96 L106,86", 2, 4.5))
+    + ''.join(f'<g transform="translate({x},{y}) rotate({r})"><rect x="-8" y="-5" width="16" height="10" rx="5" fill="none" stroke="{INK}" stroke-width="7"/><rect x="-8" y="-5" width="16" height="10" rx="5" fill="none" stroke="url(#M)" stroke-width="3.5"/></g>'
+              for x, y, r in ((22, 26, -35), (106, 102, -35), (110, 24, 50), (18, 104, 50)))
+    + zap("M58,24 L64,16 L70,24 M58,104 L64,112 L70,104", 2.2, 5))
 
 RG["med_bay"] = (
     # Med Bay: a ceramic med panel with a glowing cross and a heal ring around it.
@@ -244,10 +246,14 @@ RG["fuel_cell"] = (
     cell(64, 66, 46, 76, sy="drop"))
 
 RG["thrusters"] = (
-    # Thrusters: a pair of thrusters firing, speed lines trailing back.
-    _jet(46, 58, 0, 0.66) + _jet(84, 58, 0, 0.66)
-    + ink('<rect x="34" y="28" width="62" height="10" rx="4"/>', "url(#Md)", 2.6)
-    + zap("M18,26 L18,54 M110,26 L110,54", 1.8, 4))
+    # Thrusters: two thruster pods on a strut, both firing long exhaust plumes.
+    ink('<rect x="24" y="22" width="80" height="12" rx="4"/>', "url(#Md)", 2.8)
+    + ''.join(two_tone(f"M{x - 14},30 L{x + 14},30 L{x + 14},56 L{x + 20},72 L{x - 20},72 L{x - 14},56 Z", "url(#P)", 3.2, x + 4)
+              + ink(f'<rect x="{x - 22}" y="70" width="44" height="7" rx="2"/>', "url(#M)", 2.4)
+              + spec(f"M{x - 10},34 L{x - 10},56", 1.6, 0.7)
+              + glow(f'<path d="M{x - 18},78 Q{x},128 {x + 18},78 Z" fill="ACC" opacity="0.55"/><path d="M{x - 10},78 Q{x},112 {x + 10},78 Z" fill="url(#E)"/>')
+              for x in (42, 86))
+    + lines("M14,84 L14,110 M114,84 L114,110", 2.4, 0.7, "#FFFFFF"))
 
 RG["fast_recall"] = (
     # Fast Recall: a home beacon with a fast-forward arrow sweeping into it.
@@ -283,11 +289,14 @@ RG["prospector"] = (
     + F('<path d="M100,46 L104,54 L112,56 L104,60 L100,68 L96,60 L88,56 L96,54 Z"/>', "ACC"))
 
 RG["pathfinder"] = (
-    # Pathfinder: a winding dotted trail through jungle fronds to a glowing waypoint.
-    ink('<path d="M14,60 Q22,40 40,42 Q28,48 26,62 Z M114,90 Q106,72 90,74 Q102,80 102,94 Z M100,36 Q108,22 120,26 Q110,30 108,42 Z"/>', "url(#P)", 2.6)
-    + glow('<path d="M22,108 Q40,82 64,86 Q92,90 84,62 Q78,40 92,28" fill="none" stroke="ACC" stroke-width="6" opacity="0.4" stroke-linecap="round"/>'
-           '<path d="M22,108 Q40,82 64,86 Q92,90 84,62 Q78,40 92,28" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>')
-    + T(buoy(), 28, -36, 0, 0.38))
+    # Pathfinder: a dotted trail winding between jungle leaves to a glowing waypoint pin.
+    ''.join(ink(f'<path d="M0,0 Q14,-16 34,-6 Q16,8 0,0 Z" transform="translate({x},{y}) rotate({r})"/>', "url(#P)", 2.6)
+            + f'<path d="M2,0 Q16,-6 30,-6" transform="translate({x},{y}) rotate({r})" fill="none" stroke="{INK}" stroke-width="1.6" opacity="0.7"/>'
+            for x, y, r in ((14, 58, -20), (20, 76, 10), (112, 96, 200), (108, 78, 170), (62, 26, 160)))
+    + glow('<path d="M24,110 Q46,86 64,92 Q90,98 84,70 Q78,48 92,40" fill="none" stroke="ACC" stroke-width="7" opacity="0.4" stroke-linecap="round"/>'
+           '<path d="M24,110 Q46,86 64,92 Q90,98 84,70 Q78,48 92,40" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-dasharray="2 9" stroke-linecap="round"/>')
+    + two_tone("M92,40 Q78,28 78,18 Q78,6 92,6 Q106,6 106,18 Q106,28 92,40 Z", "url(#M)", 3, 92)
+    + lamp(92, 18, 4.5))
 
 RG["night_watch"] = (
     # Night Watch: a spyglass under a crescent moon, a ward spotted in its lens.
@@ -298,20 +307,22 @@ RG["night_watch"] = (
     + sym("moon", 28, 30, 1.2))
 
 RG["shortcut"] = (
-    # Shortcut: a path bent around a corner, a straight arrow cutting across it.
+    # Shortcut: the long way round a corner, a bright arrow cutting straight across it.
     ink('<path d="M18,104 L18,28 L104,28" fill="none"/>', "none", 14) + '<path d="M18,104 L18,28 L104,28" fill="none" stroke="url(#Md)" stroke-width="8"/>'
     + lines("M18,96 L18,36 L96,28", 2, 0.4, "#FFFFFF")
-    + zap("M28,98 L94,40", 3.4, 8)
-    + F('<path d="M82,30 L108,26 L102,52 Z"/>', "ACC")
-    + T(boot("light"), 34, 34, 0, 0.36))
+    + zap("M30,100 L94,40", 3.6, 9)
+    + F('<path d="M82,30 L110,24 L104,52 Z"/>', "ACC")
+    + sym("chev", 50, 82, 0.8).replace("scale(0.8)", "rotate(-43) scale(0.8)")
+    + sym("chev", 70, 62, 0.8).replace("scale(0.8)", "rotate(-43) scale(0.8)"))
 
 # ================================================================== Modules: Assassin
 
 RG["afterburner"] = (
-    # Afterburner: a blade riding a dash's afterburn streak.
-    zap("M14,104 Q40,86 54,70", 3, 9)
-    + glow('<path d="M12,112 Q36,100 52,80 L60,88 Q42,104 12,112 Z" fill="ACC" opacity="0.45"/>')
-    + T(blade("dagger"), 10, -6, 40, 0.78))
+    # Afterburner: a blade at the end of a dash, a burning afterburn plume trailing it.
+    glow('<path d="M8,116 Q30,96 50,80 L62,92 Q40,104 8,116 Z" fill="ACC" opacity="0.5"/>'
+         '<path d="M18,112 Q36,98 52,86 L58,92 Q40,102 18,112 Z" fill="url(#E)"/>')
+    + zap("M10,96 L36,78 M30,118 L50,100", 2, 5)
+    + T(blade("dagger"), 14, -10, 40, 0.74))
 
 RG["clean_exit"] = (
     # Clean Exit: a marked skull, a heal cross lifting away from it.
@@ -389,15 +400,17 @@ RG["mana_furnace"] = (
 
 RG["kite_jets"] = (
     # Kite Jets: a boot with a heel jet kicking backward, a fired shot going forward.
-    T(boot(), 8, 2, 0, 0.8)
-    + glow('<path d="M30,82 Q8,84 6,94 Q12,98 30,92 Z" fill="ACC" opacity="0.6"/><path d="M30,84 Q16,86 14,90 Q20,92 30,90 Z" fill="url(#E)"/>')
-    + zap("M70,26 L112,26", 2.6, 6) + F('<path d="M110,20 L120,26 L110,32 Z"/>', "ACC"))
+    glow('<path d="M36,80 Q6,78 2,92 Q10,100 36,94 Z" fill="ACC" opacity="0.6"/><path d="M36,82 Q16,84 12,90 Q20,94 36,92 Z" fill="url(#E)"/>')
+    + T(boot(), 10, 4, 0, 0.8)
+    + zap("M64,22 L110,22", 2.8, 6.5) + F('<path d="M108,14 L122,22 L108,30 Z"/>', "ACC"))
 
 RG["belt_feed"] = (
-    # Belt Feed: an ammo belt feeding rounds, each one glowing hotter.
-    ''.join(_bullet(x, y, -20, 0.42) for x, y in ((24, 74), (44, 66), (64, 60), (84, 56), (104, 54)))
-    + f'<path d="M12,96 Q40,82 64,80 Q90,78 116,76" fill="none" stroke="{INK}" stroke-width="12"/><path d="M12,96 Q40,82 64,80 Q90,78 116,76" fill="none" stroke="url(#Pd)" stroke-width="7"/>'
-    + glow(''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="ACC"/>' for x, y, r in ((64, 104, 2.5), (80, 104, 3.2), (96, 104, 4)))))
+    # Belt Feed: rounds clipped into an ammo belt, the lamps under them lighting one by one.
+    f'<path d="M10,90 Q40,76 64,74 Q90,72 118,72" fill="none" stroke="{INK}" stroke-width="16"/><path d="M10,90 Q40,76 64,74 Q90,72 118,72" fill="none" stroke="url(#Pd)" stroke-width="10"/>'
+    + ''.join(_bullet(x, y, r, 0.46) for x, y, r in ((24, 64, -14), (44, 56, -8), (64, 52, -3), (84, 51, 0), (104, 51, 0)))
+    + ''.join(ink(f'<rect x="{x - 7}" y="{y}" width="14" height="10" rx="2"/>', "url(#M)", 2) for x, y in ((24, 78), (44, 72), (64, 69), (84, 68), (104, 68)))
+    + glow(''.join(f'<circle cx="{x}" cy="104" r="{r}" fill="ACC"/>' for x, r in ((48, 2.5), (64, 3.2), (80, 4))))
+    + glow('<circle cx="96" cy="104" r="5" fill="#FFFFFF"/>'))
 
 RG["sweet_spot"] = (
     # Sweet Spot: an attack range ring with its outer edge lit, a target sitting right on it.
@@ -433,12 +446,13 @@ RG["salvage_armor"] = (
     + spec("M32,76 L88,61", 1.4, 0.6))
 
 RG["decoy_beacon"] = (
-    # Decoy Beacon: a beacon pulsing, a ghost outline of the holder beside it drawing fire.
-    T(buoy(), -20, 6, 0, 0.7)
-    + _waves(44, 36, 2, 10, 14, -60, 30)
-    + f'<g opacity="0.85"><g stroke-dasharray="5 4">{ink("<circle cx=\"90\" cy=\"48\" r=\"12\"/><path d=\"M68,104 Q68,70 90,68 Q112,70 112,104 Z\"/>", "none", 3)}</g></g>'
-    + glow('<circle cx="90" cy="48" r="12" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="5 4"/><path d="M68,104 Q68,70 90,68 Q112,70 112,104" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="5 4"/>')
-    + F('<path d="M100,24 L104,32 L112,34 L104,38 L100,46 L96,38 L88,34 L96,32 Z"/>', "WHT"))
+    # Decoy Beacon: a beacon pulsing, a glowing hologram of the holder beside it drawing fire.
+    T(buoy(), -22, 6, 0, 0.7)
+    + _waves(42, 36, 2, 10, 14, -60, 30)
+    + glow('<circle cx="90" cy="50" r="12" fill="ACC" opacity="0.25"/><path d="M68,104 Q68,72 90,70 Q112,72 112,104 Z" fill="ACC" opacity="0.25"/>'
+           '<circle cx="90" cy="50" r="12" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M68,104 Q68,72 90,70 Q112,72 112,104 Z" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-dasharray="5 4"/>')
+    + lines("M70,62 L110,62 M70,84 L110,84", 1.4, 0.5, "#FFFFFF")
+    + F('<path d="M106,18 L110,26 L118,28 L110,32 L106,40 L102,32 L94,28 L102,26 Z"/>', "WHT"))
 
 # ================================================================== Modules: Engage
 
@@ -457,12 +471,12 @@ RG["closing_speed"] = (
     + lines("M12,40 L28,40 M8,88 L24,88", 2.4, 0.7, "#FFFFFF"))
 
 RG["go_signal"] = (
-    # Go Signal: a raised flare pistol firing a burst over the fight.
-    T(gun("pistol"), -6, 22, -30, 0.76)
-    + glow('<circle cx="84" cy="30" r="20" fill="ACC" opacity="0.35"/>')
-    + F('<path d="M84,12 L88,24 L100,22 L92,30 L100,40 L88,36 L84,48 L80,36 L68,40 L76,30 L68,22 L80,24 Z"/>', "ACC")
-    + DOT(84, 30, 4)
-    + zap("M70,46 Q74,40 78,36", 2, 4.5))
+    # Go Signal: a raised flare pistol firing a starburst over the fight.
+    T(gun("pistol"), -10, 26, -35, 0.95)
+    + glow('<circle cx="86" cy="28" r="22" fill="ACC" opacity="0.35"/>')
+    + F('<path d="M86,8 L90,22 L104,20 L94,28 L104,38 L90,34 L86,48 L82,34 L68,38 L78,28 L68,20 L82,22 Z"/>', "ACC")
+    + DOT(86, 28, 4.5)
+    + zap("M66,52 Q72,44 78,38", 2.2, 5))
 
 # ================================================================== Modules: Warden
 
@@ -535,10 +549,11 @@ RG["loud_engine"] = (
     + spec("M36,54 L36,86", 1.4, 0.6))
 
 RG["slow_spool"] = (
-    # Slow Spool: a cable spool jammed with a tangle, a stopwatch hand dragging behind.
-    T(clock(), 18, -14, 0, 0.5)
-    + ink('<ellipse cx="50" cy="76" rx="30" ry="30"/>', "url(#Md)", 3.2)
-    + ink('<ellipse cx="50" cy="76" rx="20" ry="20"/>', "url(#C)", 2.8)
-    + lines("M34,68 Q50,60 66,70 Q52,84 36,82 Q48,72 62,84", 2.2, 0.85)
-    + ink('<circle cx="50" cy="76" r="6"/>', "url(#M)", 2.2)
-    + spec("M26,66 A26,26 0 0 1 42,50", 1.8, 0.7))
+    # Slow Spool: a cable reel jammed by a knot, a stopwatch hand dragging behind it.
+    ink('<rect x="26" y="44" width="14" height="64" rx="4"/><rect x="74" y="44" width="14" height="64" rx="4"/>', "url(#M)", 3)
+    + ink('<rect x="38" y="54" width="38" height="44" rx="3"/>', "url(#C)", 2.8)
+    + lines("M38,62 L76,62 M38,70 L76,70 M38,78 L76,78 M38,86 L76,86 M38,94 L76,94", 1.8, 0.7)
+    + spec("M29,48 L29,104", 1.6, 0.7)
+    + f'<path d="M76,74 Q92,66 96,80 Q100,96 86,92 Q78,86 92,80 Q104,76 110,96" fill="none" stroke="{INK}" stroke-width="7"/><path d="M76,74 Q92,66 96,80 Q100,96 86,92 Q78,86 92,80 Q104,76 110,96" fill="none" stroke="url(#C)" stroke-width="3.4"/>'
+    + T(clock(), 26, -34, 0, 0.42)
+    + zap("M30,28 A26,26 0 0 1 60,16", 2, 4.5) + F('<path d="M28,20 L26,34 L38,28 Z"/>', "ACC"))
