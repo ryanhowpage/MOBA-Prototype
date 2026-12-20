@@ -221,8 +221,17 @@ func _smooth_check(id: String, m: ChampionModel) -> void:
 	for kind in ["q", "w", "e", "r"]:
 		for t in 60:
 			plan.append(["idle", kind if t == 0 else ""])
+	# The idle window checks breathing alone: a motion style's idle
+	# flourish (MotionStyle) may bend the knees on purpose (settle, hunch),
+	# so it is off until the walk starts; pops are still checked after.
+	var fidget := ""
+	if m.motion != null:
+		fidget = m.motion.fidget
+		m.motion.fidget = ""
 	for f in plan.size():
 		var step: Array = plan[f]
+		if f == 240 and m.motion != null:
+			m.motion.fidget = fidget
 		if step[1] != "":
 			m.on_cast(step[1])
 		var speed := 3.8 if step[0] == "walk" else 0.0
