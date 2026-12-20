@@ -22,6 +22,11 @@ func _look(m: Node3D, look: Array, team := Color(0, 0, 0, 0)) -> Node3D:
 	return m
 
 
+## Vertex colors are stored as 8-bit, so compare loosely.
+func _near(a: Color, b: Color) -> bool:
+	return absf(a.r - b.r) < 0.01 and absf(a.g - b.g) < 0.01 and absf(a.b - b.b) < 0.01
+
+
 func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
@@ -31,7 +36,11 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	var tc := Color(0.3, 0.55, 1.0)
 	# The plain builds get the same Lit Hull restyle (NpcLook) as the
-	# cached ones, so only batching differs between the two.
+	# cached ones, so only batching differs between the two. Both are the
+	# box-part models (sculpted sets off): this checks batching, and
+	# tests/npc_sculpt_smoke checks the sculpts.
+	NpcSculpt.enabled = false
+	NpcModels._models.clear()
 	var cases := [
 		["melee", NpcModels.lane_creep("melee", tc), _look(NpcModels._bulwark(tc), NpcLook.MINION, tc)],
 		["caster", NpcModels.lane_creep("caster", tc), _look(NpcModels._lancet(tc), NpcLook.MINION, tc)],
@@ -41,6 +50,8 @@ func _run() -> void:
 		["minor_c", NpcModels.jungle("minor_c"), _look(NpcModels._scrap_hound(false), NpcLook.wild("minor_c"))],
 		["major", NpcModels.jungle("major"), _look(NpcModels._hollow_warden(), NpcLook.wild("major"))],
 	]
+	NpcSculpt.enabled = true
+	NpcModels._models.clear()
 	var before_total := 0
 	var after_total := 0
 	for c in cases:
@@ -85,6 +96,30 @@ func _run() -> void:
 	_check(root.get_node_or_null("Core") != null, "a named mesh is left alone")
 	root.free()
 
+	# Vertex colors (baked shading on sculpted pieces) survive a merge.
+	var tinted := Node3D.new()
+	var vmat := StandardMaterial3D.new()
+	vmat.vertex_color_use_as_albedo = true
+	vmat.vertex_color_is_srgb = true
+	for i in 2:
+		var arrays: Array = NpcModels._box(1, 1, 1).get_mesh_arrays()
+		var cols := PackedColorArray()
+		cols.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		cols.fill(Color(0.5, 0.25, 0.75))
+		arrays[Mesh.ARRAY_COLOR] = cols
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		NpcModels._mi(tinted, am, vmat, Vector3(i * 2, 0, 0))
+	_check(StaticBatch.merge(tinted) == 2, "two vertex-colored pieces merge")
+	var kept_colors := false
+	for mi in tinted.find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		if m != null and m.get_surface_count() > 0:
+			var c = m.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			kept_colors = c != null and (c as PackedColorArray).size() > 0 and _near((c as PackedColorArray)[0], Color(0.5, 0.25, 0.75))
+	_check(kept_colors, "merged mesh keeps its vertex colors")
+	tinted.free()
+
 	# Terrain: build the 5v5 map's terrain and count what is left.
 	var layout = load("res://data/map/three_lane.tres") as MapLayout
 	if layout != null:
@@ -106,8 +141,10 @@ func _stats(root: Node3D) -> Dictionary:
 	var box := AABB()
 	var first := true
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		meshes += 1
 		var m: Mesh = mi.mesh
+		if m == null:
+			continue
+		meshes += 1
 		for s in m.get_surface_count():
 			var arr: Array = m.surface_get_arrays(s)
 			var idx = arr[Mesh.ARRAY_INDEX]
