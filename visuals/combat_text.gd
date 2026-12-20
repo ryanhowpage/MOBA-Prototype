@@ -191,7 +191,7 @@ func show_event(kind: int, unit, pos: Vector3, amount: float, dmg_type := 0, cri
 	_open[key] = p
 	_bump(p)
 	while _popups.size() > MAX_POPUPS:
-		_drop(_popups[0])
+		_drop(_popups[0], 0)
 
 
 func _process(_delta: float) -> void:
@@ -209,7 +209,7 @@ func _process(_delta: float) -> void:
 		var age: float = now - float(p.merged)
 		var life: float = p.life
 		if age >= life:
-			_drop(p)
+			_drop(p, i)
 			continue
 		var t: float = age / life
 		l.position.y = float(p.y0) + (1.0 - pow(1.0 - t, 2.0)) * (1.6 if p.kind == KIND_GOLD else 1.2)
@@ -267,8 +267,11 @@ func _bump(p: Dictionary) -> void:
 	tw.tween_property(l, "scale", Vector3.ONE, 0.08)
 
 
-func _drop(p: Dictionary) -> void:
-	_popups.erase(p)
+func _drop(p: Dictionary, index := -1) -> void:
+	if index >= 0:
+		_popups.remove_at(index)
+	else:
+		_popups.erase(p)
 	if _open.get(p.key) == p:
 		_open.erase(p.key)
 	if is_instance_valid(p.label):

@@ -17,7 +17,6 @@ extends RefCounted
 ##                      ring, knockup (position = the event's x/z; keys dur, r, n)
 
 const ICE := Color(0.56, 0.91, 1.0)
-const DEEP := Color(0.16, 0.55, 0.75)
 const STEAM := Color(0.93, 0.97, 1.0)
 ## Numbers from the design, used when an event leaves one out.
 const CRACK_R := 1.5

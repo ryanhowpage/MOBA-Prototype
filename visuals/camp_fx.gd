@@ -16,6 +16,8 @@ const KINDS := ["monster_spawn", "monster_aggro", "sentinel_pulse", "scout_scatt
 ## Online: at most one hit effect per monster this often (seconds).
 const HIT_GAP := 0.12
 
+var _monsters: Array[Monster] = []
+var _roster_dirty := true
 var _hp := {}  # monster instance id -> last health seen
 var _next_hit := {}  # monster instance id -> ticks msec when the next hit may show
 
@@ -64,14 +66,37 @@ static func forward(u) -> Vector3:
 	return Vector3(sin(ry), 0.0, cos(ry))
 
 
+func _ready() -> void:
+	get_tree().node_added.connect(_membership_changed)
+	get_tree().node_removed.connect(_membership_changed)
+
+
+func _membership_changed(node: Node) -> void:
+	if node is Monster:
+		_roster_dirty = true
+
+
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
-	var seen := {}
-	for u in Game.units:
-		if not (u is Monster) or not is_instance_valid(u) or not u.alive:
-			continue
+	if _roster_dirty:
+		# Rebuild after registration, preserving Game.units order for simultaneous hits.
+		_roster_dirty = false
+		_monsters.clear()
+		var present := {}
+		for unit in Game.units:
+			if is_instance_valid(unit) and unit is Monster:
+				_monsters.append(unit)
+				present[unit.get_instance_id()] = true
+		for id in _hp.keys():
+			if not present.has(id):
+				_hp.erase(id)
+				_next_hit.erase(id)
+	for u in _monsters:
 		var key: int = u.get_instance_id()
-		seen[key] = true
+		if not u.alive:
+			_hp.erase(key)
+			_next_hit.erase(key)
+			continue
 		var last = _hp.get(key)
 		_hp[key] = u.hp
 		if last == null or u.hp >= float(last) - 0.5:
@@ -85,7 +110,3 @@ func _process(_delta: float) -> void:
 		NpcFx.hit(u.get_parent(), u.global_position, DarkRelay.NEBULA, u.radius, id)
 		if Audio != null and Audio.monster_sound(u, "hit") != "":
 			Audio.play_monster(u, "hit", u.global_position)
-	for key in _hp.keys():
-		if not seen.has(key):
-			_hp.erase(key)
-			_next_hit.erase(key)

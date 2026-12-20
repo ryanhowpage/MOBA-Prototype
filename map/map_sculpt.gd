@@ -206,12 +206,12 @@ static func sweep(st: SurfaceTool, sts: Array, profile: Array, closed: bool) -> 
 		if closed and i == count - 1:
 			sb_s = sa[3] + (sa[0] as Vector2).distance_to(sb[0])
 		for m in np - 1:
-			var quad := []
-			for corner in [[sa, sa[3], m, 0], [sb, sb_s, m, 0], [sb, sb_s, m + 1, 1], [sa, sa[3], m + 1, 1]]:
-				var stn: Array = corner[0]
-				var pi: int = corner[2]
-				quad.append(_vertex(stn, corner[1], profile[pi], normals[m][corner[3]]))
-			_quad(st, quad)
+			_quad(st, [
+				_vertex(sa, sa[3], profile[m], normals[m][0]),
+				_vertex(sb, sb_s, profile[m], normals[m][0]),
+				_vertex(sb, sb_s, profile[m + 1], normals[m][1]),
+				_vertex(sa, sa[3], profile[m + 1], normals[m][1]),
+			])
 
 
 ## End cap for an open wall run: the right half of `profile` turned half a
@@ -454,7 +454,7 @@ static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset:
 			continue
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
+		var out_sign := -1.0 if LaneWalls.signed_area(poly) > 0.0 else 1.0
 		var sts := stations(trim_convex(poly, OUTLINE_GAP), true, out_sign)
 		sweep(st, sts, profile, true)
 		# The lid: the outline inset to where the rounded edge starts (less a
@@ -467,7 +467,7 @@ static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset:
 		if plateaus.is_empty():
 			tops.append([poly, h])
 		for pl in plateaus:
-			var psign := -1.0 if _area(pl) > 0.0 else 1.0
+			var psign := -1.0 if LaneWalls.signed_area(pl) > 0.0 else 1.0
 			var pprof := edge_profile(h - 0.02, h + PLATEAU_H, PLATEAU_BEV, 0.0, false)
 			var psts := stations(pl, true, psign, false)
 			sweep(st, psts, pprof, true)
@@ -490,7 +490,7 @@ static func trim_convex(poly: PackedVector2Array, gap: float) -> PackedVector2Ar
 	var n := poly.size()
 	if n < 5:
 		return poly
-	var o := 1.0 if _area(poly) > 0.0 else -1.0
+	var o := 1.0 if LaneWalls.signed_area(poly) > 0.0 else -1.0
 	var out := PackedVector2Array([poly[0]])
 	for i in range(1, n):
 		var v := poly[i]
@@ -525,7 +525,7 @@ static func _plateaus(poly: PackedVector2Array) -> Array[PackedVector2Array]:
 	var big := Transform2D.IDENTITY.scaled(Vector2.ONE * sc) * poly
 	for p in Geometry2D.offset_polygon(big, -PLATEAU_IN * sc, Geometry2D.JOIN_ROUND):
 		var q := Transform2D.IDENTITY.scaled(Vector2.ONE / sc) * p
-		var area := absf(_area(q))
+		var area := absf(LaneWalls.signed_area(q))
 		if area >= PLATEAU_MIN_AREA and 2.0 * area / _perimeter(q) >= PLATEAU_MIN_WIDTH:
 			out.append(_simplify(q, 0.25))
 	return out
@@ -547,13 +547,6 @@ static func _perimeter(poly: PackedVector2Array) -> float:
 	for i in poly.size():
 		p += poly[i].distance_to(poly[(i + 1) % poly.size()])
 	return maxf(p, 0.001)
-
-
-static func _area(poly: PackedVector2Array) -> float:
-	var a := 0.0
-	for i in poly.size():
-		a += poly[i].cross(poly[(i + 1) % poly.size()])
-	return a * 0.5
 
 
 static func _commit(st: SurfaceTool, frame := Transform3D.IDENTITY) -> Mesh:
@@ -713,7 +706,7 @@ static func _billow_xforms(poly: PackedVector2Array) -> Array[Transform3D]:
 		return xforms
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(poly)
-	var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
+	var out_sign := -1.0 if LaneWalls.signed_area(poly) > 0.0 else 1.0
 	var n := poly.size()
 	var carry := 0.0
 	for i in n:

@@ -40,7 +40,12 @@ var champ = null
 var _item_boxes: Array = []
 
 
+var _panel: StyleBoxFlat
+
+
 func _ready() -> void:
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.94
 	# Passes clicks through, but takes hovers so items (yours and the
 	# enemy's) show what they do.
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -104,29 +109,34 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
-func _teams() -> Array:
-	var out := [[], [], []]
+func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	var teams := [[], [], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			out[u.team].append(u)
-	return out
+		if not is_instance_valid(u) or not Game.is_team(u.team):
+			continue
+		if u.is_champion:
+			teams[u.team].append(u)
+			gold[u.team] += net_worth(u)
+		elif u is Tower and u.alive:
+			towers[u.team] += 1
+	return teams
 
 
 func _height() -> float:
-	var t := _teams()
 	var rows := 0
-	for team in Game.teams():
-		rows += t[team].size()
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
+			rows += 1
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
 	_item_boxes.clear()
-	var box := DarkRelay.window_style()
-	box.bg_color.a = 0.94
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var teams := _teams()
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	var teams := _teams(gold, towers)
 	# Title, and the map in play top right.
 	draw_string(DarkRelay.display_font(), Vector2(16, 22), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
@@ -142,9 +152,6 @@ func _draw() -> void:
 				else:
 					draw_string(font, Vector2(x, 21), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
 				x += 21.0
-	var gold := [0, 0, 0]
-	for t in Game.teams():
-		gold[t] = team_gold(t)
 	if Game.team_count > 2:
 		_draw_summary_three(font, TITLE_H, gold)
 	else:
@@ -160,7 +167,7 @@ func _draw() -> void:
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
 		var title := Game.team_name(t) + " team"
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
-		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
+		var detail := "%d kills   %d towers left" % [kills, towers[t]]
 		draw_string(font, Vector2(120, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 		# The team's total, in the gold column so it lines up with the rows.
 		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
@@ -249,14 +256,6 @@ func _draw_headers(font: Font, y: float) -> void:
 	draw_string(font, Vector2(GOLD_RIGHT - 80, base), "Gold", HORIZONTAL_ALIGNMENT_RIGHT, 80, 13, COL_DIM)
 	draw_string(font, Vector2(COLS[5], base), "Spells", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	draw_string(font, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
-
-
-func _towers_left(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and u.team == t:
-			n += 1
-	return n
 
 
 static func respawn_label(team: int, seconds: float, unit := "") -> String:
