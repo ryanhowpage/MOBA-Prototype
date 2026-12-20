@@ -58,7 +58,14 @@ static func _build(id: String) -> Array:
 			StructureModels.finish(m, id, BLUE)
 			return [m, NpcLook.STRUCTURE]
 		"jammer":
-			return [JammerModel.build(BLUE, Jammer.RULES.ring_radius), NpcLook.STRUCTURE]
+			# The capture ring is built after the sculpt (its size follows
+			# the rules), so it isn't part of the sculpted model. It is only
+			# taken out of the tree: the model still animates it.
+			var jm := JammerModel.build(BLUE, Jammer.RULES.ring_radius)
+			var ring := jm.get_node_or_null("CaptureRing")
+			if ring != null:
+				jm.remove_child(ring)
+			return [jm, NpcLook.STRUCTURE]
 	var leader := id.ends_with("_leader")
 	var mid := id.trim_suffix("_leader")
 	return [NpcModels.jungle(mid, leader), NpcLook.wild(mid)]
