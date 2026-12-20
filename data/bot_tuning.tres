@@ -4,6 +4,10 @@
 
 [resource]
 script = ExtResource("1_tuning")
+last_hit_commit = 0.25
+last_hit_window = 1.6
+last_hit_hold_trades = true
+last_hit_tower_prep = true
 ability_last_hits = true
 ability_last_hit_max_cd = 10.0
 ability_last_hit_mana = 0.5
