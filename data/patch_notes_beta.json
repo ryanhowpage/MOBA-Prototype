@@ -1,6 +1,9 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-20","title":"New ability icons","notes":[
+			"New ability icons for every Voyager and utility spell, in the same style as the new item icons: each ability's subject is now a solid painted or metal object lit from the top left, with a dark outline and a soft shadow, and only its energy (beams, sparks, cores) glows. They match the new spell colors, read better at HUD size, and Truss's five abilities get new drawings. Slot frames (passive, Q/W/E, ultimate, utility spell) and the kinetic and energy damage marks are unchanged."
+		]},
 		{"date":"2026-12-19","title":"New models for every Voyager; new look for Comet; recolors for 32 Voyagers; real weapons for 10; Fusion Lattice and Chrono Spindle buffs","notes":[
 			"New models for every Voyager: all 78 are rebuilt as one smooth sculpted body each, instead of stacked blocks, with the same silhouettes, colors, props and abilities. Knees bend as they walk and crouch, elbows relax when the arms hang, coats, robes and aprons swing with the legs, and held weapons, staffs and tools stay in hand through every animation. A few examples: Astronaut has a padded EVA suit with a bubble helmet, accordion joints and a life-support pack; Keel is a bearded captain in a long greatcoat with brass buttons and a grav anchor with spade flukes; Bivouac wears a quilted survival suit with an open helmet, gold visor and harness; Epoch has a long ivory frock coat with brass trim under a clock halo; Rover is a six-wheeled buggy with a solar deck, dish and drill. Glowing parts, effects and team markings work as before.",
 			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
