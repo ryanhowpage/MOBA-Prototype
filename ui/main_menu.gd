@@ -309,8 +309,10 @@ func _build() -> void:
 	# The website square on the left balances the Discord square on the right,
 	# so Quit's text sits on the same center line as the buttons above.
 	last_row.add_child(_website_button())
+	# Quit keeps the same filled box as the buttons above so it reads as a
+	# button over the live 3D scene, not loose text.
 	var quit := _button("Quit", func() -> void: get_tree().quit())
-	DarkRelay.make_ghost(quit)
+	quit.name = "QuitButton"
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	last_row.add_child(quit)
