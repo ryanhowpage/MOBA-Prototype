@@ -13,7 +13,7 @@ extends TextureRect
 ## while visible. Presentation only: the model lives in the stage's own 3D
 ## world and never touches a match.
 ##
-## build_plinth() is also used by the main menu's 3D scene (ui/menu_stage_3d.gd).
+## build_plinth() is also used by the main menu's 3D scene (ui/menu_scene_3d.gd).
 
 ## Degrees the model turns to either side of facing the camera.
 const SWAY_DEGREES := 18.0
@@ -23,6 +23,9 @@ const SWAY_PERIOD := 9.0
 const FLOURISH_EVERY := 6.5
 ## Seconds the arrival ring pulse takes.
 const PULSE_TIME := 0.7
+## Frames the stage draws before it fades in, and the fade's length in seconds.
+const REVEAL_FRAMES := 2
+const REVEAL_FADE := 0.25
 
 ## Team color for the model's glowing team strips.
 var team_color := Color(0.3, 0.55, 1.0)
@@ -41,6 +44,7 @@ var _accent := DarkRelay.UI_LINE
 var _time := 0.0
 var _flourish := 0.0
 var _flourish_count := 0
+var _revealed := false
 
 
 func _init() -> void:
@@ -51,13 +55,40 @@ func _init() -> void:
 	_viewport.transparent_bg = true
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.size = Vector2i(200, 170)
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	# Starts off: _ready turns it on after the screen's first frame (see _reveal).
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	self_modulate.a = 0.0
 	add_child(_viewport)
 	_viewport.add_child(_stage)
 	_build_stage()
 	texture = _viewport.get_texture()
 	resized.connect(_fit_viewport)
 	item_rect_changed.connect(_fit_viewport)
+
+
+func _enter_tree() -> void:
+	# Again if the strip moved the stage before it finished fading in.
+	if not _revealed:
+		_reveal()
+
+
+## Voyager select draws its first frame without the stage; the stage starts
+## rendering a frame later (its first frame compiles the stage's shaders,
+## which can take a moment on a cold shader cache) and fades in once drawn,
+## so opening Voyager select never looks hung.
+func _reveal() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
+	for i in REVEAL_FRAMES:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	if _revealed:
+		return
+	_revealed = true
+	create_tween().tween_property(self, "self_modulate:a", 1.0, REVEAL_FADE)
 
 
 func _build_stage() -> void:

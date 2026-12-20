@@ -14,7 +14,8 @@ extends Control
 ##
 ## The scene renders in the menu's own viewport (no extra render target), uses
 ## one shadowed light (off when Settings > Video > Shadow Quality is Off) and
-## no screen-space effects, so it stays cheap. The deck, the light column and
+## no screen-space effects, so it stays cheap. It starts behind a dark veil
+## and fades in once its first frames have drawn (_reveal). The deck, the light column and
 ## the dust cast no shadows (nothing under them would show one), the two back
 ## Voyagers and the drones drop to
 ## lighter mesh detail sooner (FAR_LOD_BIAS), and the sky computes its haze
@@ -43,6 +44,10 @@ const CAM_FOV := 36.0
 ## drones): lower switches to lighter levels of detail sooner. The same
 ## setting the sculpted minions use in a match (NpcSculpt.LOD_BIAS).
 const FAR_LOD_BIAS := 0.35
+## Frames the 3D world draws under the veil before it fades in, and the
+## fade's length in seconds.
+const REVEAL_FRAMES := 2
+const REVEAL_FADE := 0.45
 
 ## The menu column; the featured Voyager stands centered in the space to its right.
 var column: Control = null
@@ -71,6 +76,9 @@ var _swapped := false
 var _time := 0.0
 var _look := Vector2.ZERO
 var _aim_yaw := 0.0
+var _revealed := false
+## Covers the 3D world until its first frames have drawn (_reveal).
+var _veil := ColorRect.new()
 
 
 func _ready() -> void:
@@ -81,6 +89,11 @@ func _ready() -> void:
 	_order.shuffle()
 	add_child(_world)
 	_build_world()
+	_veil.name = "Veil"
+	_veil.color = DarkRelay.VOID
+	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_veil)
 	_add_shade()
 	_caption = Label.new()
 	_caption.name = "Caption"
@@ -94,6 +107,8 @@ func _ready() -> void:
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_caption.position = Vector2(-24, -40)
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Fades in with the scene, so it never names a Voyager you can't see yet.
+	_caption.modulate.a = 0.0
 	add_child(_caption)
 	var first: ChampionData = Game.picked_champion
 	if first == null or not ResourceLoader.exists(MODEL_DIR + first.resource_path.get_file().get_basename() + ".gd"):
@@ -103,8 +118,43 @@ func _ready() -> void:
 		_add_flank(i)
 	# The menu can add this while hidden (behind the Voyager browser), when
 	# visibility_changed won't fire, so start from the current state.
-	_world.visible = is_visible_in_tree()
-	visibility_changed.connect(func() -> void: _world.visible = is_visible_in_tree())
+	_sync_world()
+	visibility_changed.connect(_sync_world)
+	_reveal()
+
+
+## Draws the 3D world only while the scene is shown and revealed. With its
+## camera off too, the viewport skips 3D entirely (no sky, glow or fog pass).
+func _sync_world() -> void:
+	var on := _revealed and is_visible_in_tree()
+	_world.visible = on
+	if _cam.is_inside_tree():
+		# clear_current(false): don't hand the viewport to another camera
+		# (a match still tearing down after Leave Match keeps its rig).
+		if on:
+			_cam.make_current()
+		else:
+			_cam.clear_current(false)
+
+
+## The menu's 2D buttons draw first, over the dark veil. One frame later the
+## 3D world starts drawing (its first frame compiles the scene's shaders,
+## which can take a moment on a cold shader cache), and once it has drawn
+## the veil fades away, so the menu never sits on a blank window.
+func _reveal() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	_revealed = true
+	_sync_world()
+	for i in REVEAL_FRAMES:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	var tw := create_tween()
+	tw.tween_property(_veil, "color:a", 0.0, REVEAL_FADE)
+	tw.parallel().tween_property(_caption, "modulate:a", 1.0, REVEAL_FADE)
+	tw.tween_callback(_veil.hide)
 
 
 func _exit_tree() -> void:
@@ -251,7 +301,7 @@ func _build_world() -> void:
 	_cam.near = 0.2
 	_cam.far = 120.0
 	_world.add_child(_cam)
-	_cam.current = true
+	# _sync_world makes it current once the scene is revealed and shown.
 
 
 func _add_flank(i: int) -> void:

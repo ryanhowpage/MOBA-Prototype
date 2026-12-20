@@ -136,9 +136,15 @@ func _run() -> void:
 	print("BENCH menu built (load + ready): %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	await RenderingServer.frame_post_draw
 	print("BENCH menu first open: %.0f ms to first drawn frame" % ((Time.get_ticks_usec() - t0) / 1000.0))
-	await _frames(30)
 	var menu := tree.current_scene as MainMenu
 	var scene := menu.get_node_or_null("MenuScene") if menu else null
+	await _shot("menu_first_frame")
+	var veil = scene.get("_veil") if scene != null else null
+	if veil != null:
+		while veil.visible and veil.color.a > 0.99:
+			await RenderingServer.frame_post_draw
+		print("BENCH menu 3D scene starts fading in: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	await _frames(30)
 	await _info("menu")
 	if "probe" in OS.get_cmdline_user_args() and scene != null:
 		await _probe(scene)
@@ -159,15 +165,20 @@ func _run() -> void:
 	Game.picked_champion = null
 	t0 = Time.get_ticks_usec()
 	tree.change_scene_to_file("res://main.tscn")
-	await _frames(2)
-	print("BENCH select first open: %.0f ms to first drawn frame" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	var found := []
-	for i in 200:
-		await _frames(1)
+	for i in 400:
+		await RenderingServer.frame_post_draw
 		found = tree.root.find_children("*", "ChampionSelect", true, false)
 		if not found.is_empty():
 			break
-	print("BENCH select shown after %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	print("BENCH select first drawn: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
+	if not found.is_empty():
+		var ped0: VoyagerPedestal = found[0]._detail.pedestal
+		for i in 400:
+			if ped0.self_modulate.a > 0.0:
+				break
+			await RenderingServer.frame_post_draw
+		print("BENCH select pedestal starts fading in: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	await _frames(20)
 	if found.is_empty():
 		print("BENCH select: not found")
