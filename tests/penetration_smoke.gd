@@ -89,8 +89,10 @@ func _check_data() -> void:
 	_check(Shop.get_item("sabot_greaves").unique_group == "boots" and Shop.get_item("overcharge_greaves").unique_group == "boots", "both pen boots are boots")
 	_check(Shop.get_item("armor_breaker").recipe.has("tungsten_slug") and Shop.get_item("fracture_emitter").recipe.has("phase_lens"), "Hull Piercer and Fracture Emitter build from the new components")
 	_check(Shop.get_item("armor_breaker").stat_text().contains("35% kinetic pen") and Shop.get_item("fracture_emitter").stat_text().contains("35% energy pen"), "percent pen reads as a percent")
-	var filters := ItemsScreen.STAT_FILTERS.map(func(f): return f[1])
-	_check(filters.has("armor_pen") and filters.has("flat_armor_pen") and filters.has("energy_pen") and filters.has("flat_energy_pen"), "the item browser filters by all four pen stats")
+	var filters := []
+	for tab in ShopPanel.STAT_TABS:
+		filters.append_array(tab[2])
+	_check(filters.has("armor_pen") and filters.has("flat_armor_pen") and filters.has("energy_pen") and filters.has("flat_energy_pen"), "the shop and item browser stat rail covers all four pen stats")
 
 	print("\n== Builds")
 	var r := Shop.rules()
