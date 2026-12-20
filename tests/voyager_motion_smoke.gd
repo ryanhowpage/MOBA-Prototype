@@ -143,7 +143,9 @@ func _spawn(n: String) -> ChampionModel:
 
 func _check_names(n: String, m: ChampionModel) -> void:
 	var s := m.motion
-	var fidgets: Array = MotionStyle.FIDGETS + MotionStyle.BODY_FIDGETS if m.hips != null else MotionStyle.BODY_FIDGETS
+	var fidgets: Array = MotionStyle.FIDGETS if m.hips != null else MotionStyle.BODY_FIDGETS
+	if m.hips == null:
+		_check(m.motion_body != null, "%s has no humanoid joints, so it names the node its style moves (motion_body)" % n)
 	_check(s.fidget in fidgets, "%s's idle flourish \"%s\" fits its body" % [n, s.fidget])
 	_check(s.cast_accent in MotionStyle.ACCENTS, "%s's cast beat \"%s\" is a known beat" % [n, s.cast_accent])
 	_check(s.fidget_every >= 5.0 and s.fidget_len <= s.fidget_every * 0.5, "%s's flourish comes round every %.1f s and lasts %.1f s" % [n, s.fidget_every, s.fidget_len])

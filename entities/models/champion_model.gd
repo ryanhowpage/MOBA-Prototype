@@ -67,8 +67,12 @@ var custom_casts: Array = []
 ## _build() with motion_style(); null keeps the old shared motion.
 var motion: MotionStyle
 ## For a model without humanoid() joints: the node the motion style moves
-## (a hover mast, a drone hull). Defaults to the model itself.
+## (a hover mast, a drone hull). Required for such a model: the model's own
+## root is moved by the champion, afterimages and tests, so the style never
+## touches it (no style plays without this).
 var motion_body: Node3D
+## Most the hips sink (m) for a style's walk bounce and crouch.
+const WALK_SINK := 0.006
 ## What _motion() last wrote on each node it moved, and what the node held
 ## before, so the next frame starts from the model script's own pose.
 var _motion_nodes: Array[Node3D] = []
@@ -538,7 +542,9 @@ func pose_humanoid() -> void:
 	var r := leg_pose(PI)
 	# Feet stay on the ground: the hips ride over the planted foot, lowest
 	# with the legs spread and highest as a leg passes under the body.
-	hips.position.y = gait_hip() + breath * 0.012
+	# A deep breather swells the chest more, but the hips bob no more than
+	# the old breath (a sculpted knee would bend to keep the boots down).
+	hips.position.y = gait_hip() + breath / maxf(br, 1.0) * 0.012
 	# Weight shifts over the planted foot.
 	hips.position.x = cos(gait_phase) * 0.02 * minf(stride_scale, 1.0)
 	hips.position.z = 0.0
@@ -866,6 +872,7 @@ func _motion_undo() -> void:
 		var n := _motion_nodes[i]
 		if is_instance_valid(n) and n.transform.is_equal_approx(_motion_written[i]):
 			n.transform = _motion_base[i]
+	_motion_nodes.clear()
 
 
 ## Plays the motion style over the pose the model script set this frame:
@@ -881,8 +888,10 @@ func _motion() -> void:
 		nodes = [hips, torso, leg_l, leg_r]
 		if head != null:
 			nodes.append(head)
+	elif motion_body != null:
+		nodes = [motion_body]
 	else:
-		nodes = [motion_body if motion_body != null else self]
+		return
 	_motion_nodes = nodes
 	_motion_base.resize(nodes.size())
 	_motion_written.resize(nodes.size())
@@ -912,14 +921,18 @@ func _motion() -> void:
 
 func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float, roll: float, wind: float, kick: float, t: float, e: float) -> void:
 	# Walk: heel-strike dip, hip roll (the legs kept plumb), waddle, nod, crouch.
-	hips.position.y -= s.bounce * 0.035 * strike
+	# The hips may only sink a few millimeters while walking (a sculpted knee
+	# can't fold fast enough between steps to keep the boot above the floor),
+	# so weight and crouch show in the torso: it drops onto each footfall and
+	# hunches forward.
+	hips.position.y -= minf(WALK_SINK * (s.bounce * strike + s.crouch * move_blend), WALK_SINK)
+	torso.rotation.x += s.bounce * 0.07 * strike
 	var r := s.hip_roll * 0.1 * roll
 	hips.rotation.z += r
 	leg_l.rotation.z -= r
 	leg_r.rotation.z -= r
 	torso.rotation.z += -s.hip_roll * 0.08 * roll + s.tilt * 0.12 * roll
-	hips.position.y -= s.crouch * 0.08 * move_blend
-	torso.rotation.x += s.crouch * 0.14 * move_blend
+	torso.rotation.x += s.crouch * 0.2 * move_blend
 	if head != null:
 		head.rotation.x += s.nod * (0.07 * strike + 0.15 * move_blend)
 	# Attack: lean in, coil and whip through, recoil.
@@ -1040,8 +1053,6 @@ func _motion_rig(s: MotionStyle, fe: float, ft: float, sc: float, strike: float,
 			torso.rotation.z -= 0.06 * sin(TAU * ft) * fa
 			if head != null:
 				head.rotation.z += 0.05 * sin(TAU * ft) * fa
-		_:
-			_motion_body_fidget(hips, s.fidget, fa, ft)
 
 
 ## The motion style on a body without humanoid joints: `n` bobs, leans,
