@@ -37,7 +37,7 @@ func _test(r: PracticeRange) -> bool:
 	AbilityRunner.hit(fighter, p, 40.0, fighter.abilities[TrainingDummy.BOLT.key])
 	var taken := m.view_rows("taken")
 	_check(not taken.is_empty() and taken[0][0] == fighter.unit_name + " - Training Bolt"
-		and taken[0][1].energy > 0.0 and m.view_target("taken") == p.unit_name,
+		and taken[0][1].energy > 0.0 and m.view_target("taken") == fighter.unit_name,
 		"real Training Bolt records source, type and target")
 	_check(m.view_total("session") == 20.0, "incoming damage stays separate")
 	m.reset()

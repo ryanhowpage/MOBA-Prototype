@@ -135,7 +135,9 @@ func note_taken(src, target, amount: float, kind: int) -> void:
 			label += " - " + Unit.pending_source.display_name
 		elif src is Champion:
 			label += " - " + _source_label(src)
-	_record(label, target, amount, "damage", kind, true)
+	# For incoming damage the "target" column names who hit us, so the
+	# meter legend reads "From: <attacker>".
+	_record(label, src, amount, "damage", kind, true)
 
 
 ## Record effective healing by the player or their pet.
@@ -239,6 +241,8 @@ func view_series(view: String, buckets: int) -> PackedFloat32Array:
 		return series
 	series.resize(buckets)
 	var data := _summary(view)
+	if data.first < 0.0 or data.damage <= 0.0:
+		return series
 	var width := view_seconds(view) / buckets
 	var retained := 0.0
 	for e in _events:

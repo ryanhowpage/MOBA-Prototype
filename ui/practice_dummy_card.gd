@@ -112,6 +112,9 @@ func _process(delta: float) -> void:
 func close() -> void:
 	if is_queued_for_deletion():
 		return
+	# An edit still waiting out the settle delay is applied, not dropped.
+	if _pending >= 0.0 and dummy != null and is_instance_valid(dummy) and not dummy.is_queued_for_deletion():
+		_apply_now()
 	closed.emit()
 	queue_free()
 

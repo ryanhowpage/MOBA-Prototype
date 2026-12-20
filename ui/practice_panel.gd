@@ -141,8 +141,12 @@ func mouse_over() -> bool:
 # ------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
+	if Audio.settings_open():
+		return
 	# A pending pick (place a dummy, teleport) takes the next click on the deck.
-	if picking != "" and event is InputEventMouseButton and event.pressed:
+	# The wheel still zooms; only a left or right click ends the pick.
+	if picking != "" and event is InputEventMouseButton and event.pressed \
+			and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		get_viewport().set_input_as_handled()
 		if event.button_index == MOUSE_BUTTON_LEFT and not _over_ui():
 			_finish_pick(_ground())
@@ -934,6 +938,8 @@ func set_meter_shown(on: bool) -> void:
 		meter_view.visible = on
 	if _checks.has("meter"):
 		_checks["meter"].set_pressed_no_signal(on)
+	if _card != null and is_instance_valid(_card):
+		_card._place()
 
 
 func _fill_builds() -> void:
@@ -1001,7 +1007,7 @@ func open_dummy_card(d) -> void:
 	if d == null or not is_instance_valid(d):
 		return
 	if _card != null and is_instance_valid(_card):
-		_card.queue_free()
+		_card.close()
 	_card = PracticeDummyCard.new()
 	_card.practice = practice
 	_card.dummy = d
@@ -1017,7 +1023,8 @@ func _update_dummy_list() -> void:
 	var live: Array = practice.dummies.filter(func(x): return is_instance_valid(x))
 	var sig := "%d|" % live.size()
 	for d in live:
-		sig += "%d:%d:%d:%d:%d;" % [d.get_instance_id(), d.kind, d.team, d.level, roundi(d.max_hp)]
+		sig += "%d:%d:%d:%d:%d:%d:%d;" % [d.get_instance_id(), d.kind, d.team, d.level, roundi(d.max_hp),
+			roundi(d.armor), roundi(d.energy_resist)]
 	if sig != _dummy_sig:
 		_dummy_sig = sig
 		_rebuild_dummy_list(live)
