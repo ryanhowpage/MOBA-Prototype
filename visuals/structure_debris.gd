@@ -84,7 +84,9 @@ static func crumble(world: Node, u) -> StructureDebris:
 			pillars.append(Vector3(c.x - pos.x, 0.0, c.y - pos.z))
 	if pillars.is_empty():
 		pillars.append(Vector3.ZERO)
-	var ruin_follows := k == "tower" and Game.map_id != MatchSetup.MAP_SPIRE
+	# Only maps with team systems leave a TowerRuin (the tutorial and
+	# practice range have no map id and no ruins).
+	var ruin_follows := k == "tower" and Game.map_id in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA]
 	d._build(u, pillars, ruin_follows, u.team_color)
 	# The copy takes its place (online the puppet lingers until the next
 	# snapshot drops it; a core is only hidden).
@@ -110,8 +112,16 @@ static func show_near(tree: SceneTree, pos: Vector3, shown: bool, within := 1.0)
 	if tree == null:
 		return
 	for d in tree.get_nodes_in_group("structure_debris"):
-		if d is StructureDebris and d.settled and Game.flat_dist(d.global_position, pos) < within:
-			d.visible = shown
+		if not (d is StructureDebris) or Game.flat_dist(d.global_position, pos) >= within:
+			continue
+		if shown:
+			if d.settled:
+				d.visible = true
+		else:
+			# A fast recapture can beat the settle: finish it now, hidden.
+			if not d.settled:
+				d._finish()
+			d.visible = false
 
 
 func _ready() -> void:
@@ -133,7 +143,7 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 	var top := 0.0
 	var reach := 0.0
 	for mi in u.find_children("*", "MeshInstance3D", true, false):
-		if not _solid_part(mi, skip):
+		if not _solid_part(mi, skip, u):
 			continue
 		var copy := MeshInstance3D.new()
 		copy.mesh = mi.mesh
@@ -221,9 +231,17 @@ func _build(u: Node3D, pillars: Array, ruin_follows: bool, team_color: Color) ->
 
 
 ## Whether `mi` is a solid body part of the structure worth copying.
-static func _solid_part(mi: MeshInstance3D, skip) -> bool:
-	if mi.mesh == null or not mi.is_visible_in_tree():
+static func _solid_part(mi: MeshInstance3D, skip, root: Node) -> bool:
+	if mi.mesh == null:
 		return false
+	# Hidden parts (a shield, a range ring) are skipped, but not because the
+	# structure itself is already hidden (online its death snapshot can land
+	# before the death message).
+	var n: Node = mi
+	while n != null and n != root:
+		if n is Node3D and not n.visible:
+			return false
+		n = n.get_parent()
 	if skip is Node and is_instance_valid(skip) and (mi == skip or skip.is_ancestor_of(mi)):
 		return false
 	if mi.get_aabb().size.y < 0.15:
@@ -332,8 +350,6 @@ func _finish() -> void:
 	if _smoke != null:
 		var sm := _smoke
 		_smoke = null
-		get_tree().create_timer(10.0).timeout.connect(func():
-			if is_instance_valid(sm):
-				sm.queue_free())
+		get_tree().create_timer(10.0, false).timeout.connect(sm.queue_free)
 	settled = true
 	set_process(false)

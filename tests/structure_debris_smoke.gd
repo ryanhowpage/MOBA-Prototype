@@ -8,7 +8,8 @@ extends Node3D
 ## a tower on a ruin map leaves no stump (its TowerRuin draws one), on The
 ## Spire it does; a second fall on the same spot replaces the old rubble;
 ## show_near hides and shows settled rubble; busy_near is true only while
-## crumbling; and an FxDirector turns Game.unit_died into debris.
+## crumbling; fast recaptures hide unsettled rubble; a puppet hidden early
+## still leaves a full shell; destroyed structures stay hidden; and an FxDirector turns Game.unit_died into debris.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 var _failures := 0
@@ -102,6 +103,37 @@ func _run() -> void:
 		inner = minf(inner, Vector2(o.x, o.z).length())
 	_check(inner > 1.2, "chunks clear the ruin's stump (closest %.2f m)" % inner)
 	tw3.free()
+
+	# A fast recapture (before the rubble settles) still hides it.
+	var tw5 := _tower(Vector3(-40, 0, 0))
+	var d5 := StructureDebris.crumble(self, tw5)
+	d5._process(0.5)
+	StructureDebris.show_near(get_tree(), Vector3(-40, 0, 0), false)
+	_check(not d5.visible and d5.settled and not d5.is_processing(), "hiding unsettled rubble settles it hidden")
+	tw5.free()
+
+	# Online the death snapshot can hide the puppet first: the shell still copies it.
+	var tw6 := _tower(Vector3(-60, 0, 0))
+	tw6.visible = false
+	var d6 := StructureDebris.crumble(self, tw6)
+	_check(d6.get_node("Shell").get_child_count() > 0, "a structure already hidden still leaves a full shell")
+	tw6.free()
+
+	# Destroyed structures stay hidden in fog updates (rubble stands in).
+	var tw7 := _tower(Vector3(-80, 0, 0))
+	tw7.alive = false
+	_check(not tw7._shown_when_seen(), "a destroyed structure isn't drawn when seen")
+	tw7.alive = true
+	_check(tw7._shown_when_seen(), "a standing one is")
+	tw7.free()
+
+	# Tutorial / practice (no map id, no ruins): the stump stays.
+	Game.map_id = ""
+	var tw8 := _tower(Vector3(-100, 0, 0))
+	var d8 := StructureDebris.crumble(self, tw8)
+	_settle(d8)
+	_check(d8.pieces.size() == 16 + 5, "no map id: the tower leaves its stump")
+	tw8.free()
 
 	# Gate and core.
 	var gate := LaneGate.new()
