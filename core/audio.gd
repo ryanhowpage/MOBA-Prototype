@@ -219,6 +219,8 @@ var music_track := ""
 var _streams := {}
 var _intro_streams: Array[AudioStream] = []
 var _missing := {}
+## Reactor Module stings: last time per "<unit id>:<module id>" (play_reactor).
+var _reactor_last := {}
 var _playing := {}  # sound name -> count
 var _voices := 0
 var _listener: AudioListener3D
@@ -630,6 +632,8 @@ func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
 			play_status(kind, unit, pos)
 		"relic":
 			play_relic(str(info.get("cue", "")), unit, pos)
+		"reactor":
+			play_reactor(str(info.get("id", "")), unit, pos)
 		"parried", "landed":
 			play_duel_event(kind, unit, pos)
 		"buffed", "healed", "shielded":
@@ -905,6 +909,28 @@ func play_relic(cue: String, unit, pos: Vector3) -> void:
 			play_at("passive_proc", pos)
 
 
+## A Reactor page Module's trigger (visuals/reactor_fx.gd): each Module has
+## its own sting in audio/sfx/reactor/<id>.wav (tools/sfx_gen/reactor.py).
+## Modules that fire often are quieter and share ReactorFx's repeat gap.
+func play_reactor(id: String, unit, pos: Vector3) -> void:
+	if id == "" or not _heard(unit):
+		return
+	var key := "reactor/" + id
+	var vol := -5.0 if id in ReactorFx.FREQUENT else 0.0
+	if id in ReactorFx.FREQUENT and is_instance_valid(unit):
+		var gate := "%d:%s" % [unit.get_instance_id(), id]
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(_reactor_last.get(gate, -100.0)) < ReactorFx.REPEAT_GAP:
+			return
+		_reactor_last[gate] = now
+		if _reactor_last.size() > 256:
+			_reactor_last.clear()
+	if _sfx(key) != null:
+		play_at(key, pos, vol, key)
+	else:
+		play_at("passive_proc", pos)
+
+
 func play_status(kind: String, unit, pos: Vector3) -> void:
 	if not _heard(unit):
 		return
@@ -1044,6 +1070,10 @@ func play_net_event(ev: Dictionary) -> void:
 	if ev.get("e") == "relic":
 		if _heard_at(ev.get("unit"), event_pos):
 			play_relic(str(ev.get("rk", "")), ev.get("unit"), event_pos)
+		return
+	if ev.get("e") == "reactor":
+		if _heard_at(ev.get("unit"), event_pos):
+			play_reactor(str(ev.get("mid", "")), ev.get("unit"), event_pos)
 		return
 	if ev.get("e") in ["truss_bolt", "truss_mine_blast"]:
 		play_truss(str(ev.e), ev.get("unit"), event_pos)
