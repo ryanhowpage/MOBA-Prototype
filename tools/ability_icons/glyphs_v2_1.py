@@ -161,6 +161,56 @@ def _b1_mirror(cx, cy, r, rot=0, sy=1.0):
             + spec(f"M{cx - r * 0.15},{cy + r * 0.2 * sy} L{cx + r * 0.05},{cy - r * 0.2 * sy}", 1.6, 0.6))
 
 
+def _p1_arc(cx, cy, r, a):
+    """An arc of radius r round (cx, cy), from -a to +a degrees about the +x axis."""
+    c, s_ = _b1_math.cos(_b1_math.radians(a)), _b1_math.sin(_b1_math.radians(a))
+    return f"M{cx + r * c:.1f},{cy - r * s_:.1f} A{r},{r} 0 0 1 {cx + r * c:.1f},{cy + r * s_:.1f}"
+
+
+def _p1_band(cx, cy, r, t, a, jag=False):
+    """A thick painted sound ring segment, opening right; jag gives its outer edge distortion teeth."""
+    ro, ri = r + t / 2, r - t / 2
+    rad = _b1_math.radians
+    if jag:
+        pts = []
+        n = 9
+        for i in range(n + 1):
+            ang = rad(-a + 2 * a * i / n)
+            rr = ro + (5 if i % 2 else 0)
+            pts.append(f"{cx + rr * _b1_math.cos(ang):.1f},{cy + rr * _b1_math.sin(ang):.1f}")
+        outer = "M" + " L".join(pts)
+    else:
+        outer = (f"M{cx + ro * _b1_math.cos(rad(-a)):.1f},{cy + ro * _b1_math.sin(rad(-a)):.1f} "
+                 f"A{ro},{ro} 0 0 1 {cx + ro * _b1_math.cos(rad(a)):.1f},{cy + ro * _b1_math.sin(rad(a)):.1f}")
+    d = (outer + f" L{cx + ri * _b1_math.cos(rad(a)):.1f},{cy + ri * _b1_math.sin(rad(a)):.1f} "
+         f"A{ri},{ri} 0 0 0 {cx + ri * _b1_math.cos(rad(-a)):.1f},{cy + ri * _b1_math.sin(rad(-a)):.1f} Z")
+    return (two_tone(d, "url(#P)", 3.2, cy + 2, True)
+            + spec(f"M{cx + ri * _b1_math.cos(rad(-a + 6)) + 2:.1f},{cy + ri * _b1_math.sin(rad(-a + 6)):.1f} "
+                   f"A{ri},{ri} 0 0 1 {cx + ri + 2:.1f},{cy - 4:.1f}", 1.8, 0.7))
+
+
+def _p1_hook():
+    """A crane hook upright on (64, 10): chain, swivel eye, shank and a thick tapered bowl, its point up on the left."""
+    out = ink('<rect x="60" y="-6" width="8" height="12" rx="3"/><rect x="58" y="4" width="12" height="7" rx="3"/>', "url(#Md)", 2.4)
+    out += f'<circle cx="64" cy="20" r="9" fill="none" stroke="{INK}" stroke-width="10"/><circle cx="64" cy="20" r="9" fill="none" stroke="url(#M)" stroke-width="5"/>'
+    out += two_tone("M54,30 L74,30 L72,52 L56,52 Z", "url(#P)", 3.2, 66)
+    out += rivets([(64, 41)], 2.4)
+    out += two_tone("M57,52 L71,52 L72,58 Q96,66 94,88 Q92,112 64,112 Q38,112 34,90 L32,68 L44,58 L48,76 Q50,96 64,96 Q78,96 78,86 Q78,74 64,70 L57,68 Z", "url(#M)", 3.4, 70)
+    out += spec("M60,56 L60,66", 1.8, 0.8) + spec("M38,90 Q42,106 60,108", 2, 0.7) + spec("M35,86 L34,70", 1.8, 0.7)
+    out += rim("M90,82 Q90,100 76,106", 2, 0.55)
+    return out
+
+
+def _b1_round(x, y, r=0, s=1.0, case="url(#C)"):
+    """A rifle round lying along +x: brass case, steel tip, centred on (x, y)."""
+    el = (ink('<path d="M34,52 L74,52 L74,76 L34,76 Z"/>', case, 3)
+          + ink('<path d="M74,52 L84,52 Q104,56 106,64 Q104,72 84,76 L74,76 Z"/>', "url(#M)", 3)
+          + ink('<rect x="28" y="50" width="8" height="28" rx="2"/>', case, 2.6)
+          + spec("M38,56 L72,56", 1.8, 0.75) + spec("M78,56 L90,57", 1.6, 0.8)
+          + lines("M40,72 L72,72", 2, 0.4))
+    return T(el, x - 64, y - 64, r, s)
+
+
 # ---------------------------------------------------------------- Albedo (mirror-plated tank)
 V2["albedo_passive"] = (
     # Albedo: an energy bolt strikes the mirror plate and bounces straight back at its source.
@@ -181,17 +231,19 @@ V2["albedo_q"] = (
     + zap("M80,40 L92,36 M84,64 L100,64 M80,80 L90,84", 2, 4.5))
 
 V2["albedo_w"] = (
-    # Mirror Plate: a round mirror shield bats an incoming slug back where it came from.
-    ink('<circle cx="46" cy="66" r="34"/>', "url(#M)", 3.4)
-    + ink('<circle cx="46" cy="66" r="25"/>', "url(#Gl)", 2.4)
-    + '<circle cx="46" cy="66" r="25" fill="#FFFFFF" opacity="0.16"/>'
-    + rivets([(46, 36), (76, 66), (46, 96), (16, 66)], 2.2)
-    + spec("M30,62 A17,17 0 0 1 42,49", 2.6, 0.85) + spec("M18,56 A30,30 0 0 1 36,36", 1.6, 0.6)
-    + rim("M76,72 A30,30 0 0 1 54,96", 2, 0.6)
-    + zap("M72,60 L90,50", 1.8, 4.5) + zap("M112,86 L80,66", 1.4, 3.5).replace('stroke="#FFFFFF"', 'stroke="#FFFFFF" stroke-dasharray="4 4"')
-    + T(ink('<path d="M46,56 L70,56 Q84,64 70,72 L46,72 Z"/>', "url(#M)", 2.8) + ink('<rect x="50" y="56" width="7" height="16"/>', "url(#C)", 2)
-        + spec("M50,59.5 L70,59.5", 1.4, 0.8), 38, -22, -28, 0.9)
-    + _b1_burst(71, 64, 8, 3.5, 6))
+    # Mirror Plate: a tall mirror plate stands up and throws an incoming slug straight back at its owner.
+    zap("M16,74 L50,74", 1.4, 3.5).replace('stroke="#FFFFFF"', 'stroke="#FFFFFF" stroke-dasharray="4 5"')
+    + glow('<path d="M70,44 Q54,20 34,30" fill="none" stroke="ACC" stroke-width="5" opacity="0.5" stroke-linecap="round"/>'
+           '<path d="M70,44 Q54,20 34,30" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>'
+           '<path d="M42,22 L32,30 L44,36" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>')
+    + two_tone("M70,14 L104,22 L104,86 L70,98 Z", "url(#M)", 3.4, 96)
+    + ink('<path d="M76,23 L98,28 L98,80 L76,88 Z"/>', "url(#Gl)", 2.4)
+    + '<path d="M76,23 L98,28 L98,80 L76,88 Z" fill="#FFFFFF" opacity="0.14"/>'
+    + spec("M80,52 L94,34 M80,70 L94,52", 2.6, 0.8) + spec("M73,20 L73,92", 1.6, 0.55)
+    + rivets([(87, 19), (87, 92)], 2.2)
+    + _b1_burst(72, 72, 9, 4, 6)
+    + _b1_round(38, 54, 180, 0.6, "url(#P)")
+    + _b1_streak(58, 54, 68, 5))
 
 V2["albedo_e"] = (
     # Step In: Albedo's plate rushes in front of an ally's helmet, a shield bubble closing round them.
@@ -233,13 +285,13 @@ V2["ansible_passive"] = (
     + zap("M50,64 L58,56 L66,68 L78,58", 2, 5))
 
 V2["ansible_q"] = (
-    # Ping: a dish fires a pulse that marks its target.
-    T(dish(), -16, 12, 0, 0.78)
-    + zap("M74,46 A10,10 0 0 1 66,56 M82,40 A18,18 0 0 1 70,62", 2, 4.5)
-    + _b1_zarrow(66, 52, 92, 34, 8)
-    + glow('<circle cx="100" cy="28" r="11" fill="none" stroke="ACC" stroke-width="5" opacity="0.5"/>'
-           '<circle cx="100" cy="28" r="11" fill="none" stroke="#FFFFFF" stroke-width="2"/>'
-           '<circle cx="100" cy="28" r="3.5" fill="#FFFFFF"/>'))
+    # Ping: a dish fires one pulse down a straight beam; where it lands, the target is lit up and seen.
+    T(dish(), -18, 10, 0, 0.84)
+    + zap("M62,48 L90,32", 2.2, 6)
+    + lamp(74, 41, 5)
+    + ink('<circle cx="98" cy="28" r="15"/>', "url(#Md)", 3)
+    + glow('<circle cx="98" cy="28" r="15" fill="none" stroke="ACC" stroke-width="5" opacity="0.5"/>')
+    + sym("eye", 98, 28, 0.78))
 
 V2["ansible_w"] = (
     # Split Shield: one shield cracked into two halves, a half for each of the pair.
@@ -359,16 +411,13 @@ def _b1_weight(x, y, s=1.0, mat="url(#P)"):
 
 
 V2["ballast_passive"] = (
-    # Second Haul: the cargo hook swings round in a wide sweep; every fourth swing cleaves.
-    glow('<path d="M22,66 Q22,100 56,110" fill="none" stroke="ACC" stroke-width="8" opacity="0.4"/>'
-         '<path d="M22,66 Q22,100 56,110" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>')
-    + ''.join(f'<circle cx="{x}" cy="{y}" r="5.5" fill="url(#Md)" stroke="{INK}" stroke-width="2"/>' for x, y in ((18, 52), (20, 40), (27, 29)))
-    + lamp(38, 21, 4.5)
-    + _b1_rot(ink('<rect x="58" y="10" width="12" height="16" rx="2"/>', "url(#M)", 2.6)
-              + two_tone("M44,24 L84,24 L82,46 L46,46 Z", "url(#P)", 3.2, 70)
-              + rivets([(54, 35), (74, 35)], 2)
-              + ink('<path d="M57,46 L71,46 L71,60 Q90,64 90,82 Q88,102 66,102 Q44,102 42,84 L54,82 Q56,90 66,90 Q78,90 78,82 Q78,72 64,70 L57,70 Z"/>', "url(#M)", 3.2)
-              + spec("M60,50 L60,66", 1.6, 0.8) + spec("M46,86 Q50,98 64,98", 1.4, 0.6), -20, 64, 18).replace('<g transform="rotate(-20 64 18)">', '<g transform="translate(-4,8) rotate(-20 64 18) translate(64,18) scale(0.9) translate(-64,-18)">'))
+    # Second Haul: a heavy crane hook on its swivel swings in a wide arc; every fourth swing cleaves the crowd and heals.
+    glow('<path d="M20,52 Q18,98 62,112 Q92,116 108,98" fill="none" stroke="ACC" stroke-width="9" opacity="0.4" stroke-linecap="round"/>'
+         '<path d="M20,52 Q18,98 62,112 Q92,116 108,98" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>')
+    + T(_b1_rot(_p1_hook(), 14, 64, 10), -2, 4, 0, 0.84)
+    + ''.join(f'<circle cx="{x}" cy="{y}" r="4.5" fill="url(#Md)" stroke="{INK}" stroke-width="2"/>' for x, y in ((96, 30), (106, 40), (112, 52)))
+    + lamp(112, 66, 4.6)
+    + sym("plus", 28, 32, 0.62))
 
 V2["ballast_q"] = (
     # Heave: Ballast hurls itself forward like a dropped weight, dust trailing behind.
@@ -403,16 +452,6 @@ V2["ballast_r"] = (
 
 
 # ---------------------------------------------------------------- Beepis (courier marksman)
-def _b1_round(x, y, r=0, s=1.0, case="url(#C)"):
-    """A rifle round lying along +x: brass case, steel tip, centred on (x, y)."""
-    el = (ink('<path d="M34,52 L74,52 L74,76 L34,76 Z"/>', case, 3)
-          + ink('<path d="M74,52 L84,52 Q104,56 106,64 Q104,72 84,76 L74,76 Z"/>', "url(#M)", 3)
-          + ink('<rect x="28" y="50" width="8" height="28" rx="2"/>', case, 2.6)
-          + spec("M38,56 L72,56", 1.8, 0.75) + spec("M78,56 L90,57", 1.6, 0.8)
-          + lines("M40,72 L72,72", 2, 0.4))
-    return T(el, x - 64, y - 64, r, s)
-
-
 V2["beepis_passive"] = (
     # Courier's Rhythm: two rounds in quick succession, the second hard on the first's heels.
     _b1_streak(14, 40, 28, 5) + _b1_streak(14, 80, 28, 5)
@@ -442,11 +481,17 @@ V2["beepis_w"] = (
     + _b1_streak(14, 24, 32, 4) + _b1_streak(14, 104, 32, 4))
 
 V2["beepis_e"] = (
-    # Charged Slug: a fat slug round sits in copper coils, crackling with stored charge.
-    _b1_round(60, 62, 0, 0.95)
-    + ''.join(ink(f'<rect x="{x}" y="38" width="8" height="48" rx="4"/>', "url(#C)", 2.4) + spec(f"M{x + 2.5},42 L{x + 2.5},60", 1.2, 0.7) for x in (36, 50, 64))
-    + zap("M30,24 L38,34 L32,36 L42,46 M86,100 L82,90 L88,88 L82,80", 1.8, 4.5)
-    + lamp(98, 30, 4))
+    # Charged Slug: one fat slug round, a glowing charge cell set into its case, crackling with stored power.
+    zap("M18,58 L30,52 L28,62 L40,56 M58,104 L60,92 L68,96 L70,84", 2, 5)
+    + T(ink('<rect x="14" y="44" width="12" height="40" rx="3"/>', "url(#C)", 3.2)
+        + two_tone("M24,46 L80,46 L80,82 L24,82 Z", "url(#C)", 3.4, 64, True)
+        + ink('<path d="M80,46 L88,46 Q114,52 116,64 Q114,76 88,82 L80,82 Z"/>', "url(#M)", 3.4)
+        + ink('<rect x="32" y="52" width="40" height="24" rx="4"/>', "#0A0E18", 2.6)
+        + glow('<rect x="35" y="55" width="34" height="18" rx="3" fill="url(#L)"/>')
+        + sym("bolt", 52, 64, 0.62).replace("translate(52,64)", "translate(52,64) rotate(90)")
+        + spec("M28,49.5 L78,49.5", 2, 0.75) + spec("M86,50 Q104,54 110,60", 1.8, 0.85)
+        + rim("M84,79 Q104,76 112,68", 2, 0.55), -4, -6, -32, 0.86)
+    + lamp(100, 22, 4.2))
 
 V2["beepis_r"] = (
     # Long Haul: the long rail rifle lines up a shot on a target far down range.
@@ -865,13 +910,13 @@ V2["chorus_w"] = (
     + sym("plus", 96, 76, 0.75))
 
 V2["chorus_e"] = (
-    # Feedback: a solid screeching sound wave flies out and drags its target down.
-    _b1_streak(14, 52, 26, 4) + _b1_streak(14, 76, 26, 4)
-    + ink('<path d="M24,58 Q32,40 42,58 Q52,76 62,58 Q72,40 82,58 L96,52 L110,64 L94,78 L86,70 Q74,88 62,70 Q52,54 42,70 Q32,88 24,70 Z"/>', "url(#P)", 3.2)
-    + spec("M28,58 Q34,46 40,56 M64,56 Q72,44 80,56", 1.6, 0.7)
-    + zap("M30,64 Q36,54 42,64 Q52,78 62,64 Q72,50 82,64 L98,64", 1.6, 4)
-    + sym("chev", 56, 94, 0.7).replace("translate(56,94)", "translate(56,94) rotate(180)")
-    + sym("chev", 76, 94, 0.7).replace("translate(76,94)", "translate(76,94) rotate(180)"))
+    # Feedback: a screeching sound blast flies out in three heavy rings, the front one jagged with distortion.
+    _b1_streak(12, 46, 24, 5) + _b1_streak(10, 62, 24, 6) + _b1_streak(12, 78, 24, 5)
+    + _p1_band(22, 60, 22, 9, 46)
+    + _p1_band(22, 60, 40, 12, 46)
+    + _p1_band(22, 60, 60, 16, 42, True)
+    + zap(_p1_arc(22, 60, 60, 36), 2, 5)
+    + sym("chev", 102, 30, 0.55).replace("translate(102,30)", "translate(102,30) rotate(90)"))
 
 V2["chorus_r"] = (
     # Broadcast: signal bars max out and send a healing chord to every ally.

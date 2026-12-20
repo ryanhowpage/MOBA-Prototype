@@ -60,6 +60,14 @@ static func attach(world: Node, is_online := false) -> FxDirector:
 func _ready() -> void:
 	if not online:
 		Game.fx.connect(_on_fx)
+	# Destroyed towers, gates and cores crumble into rubble that stays. Online
+	# clients get Game.unit_died from the server's death message too.
+	Game.unit_died.connect(_on_unit_died)
+
+
+func _on_unit_died(u, _killer) -> void:
+	if Game.presentation and is_instance_valid(u) and u.is_structure:
+		StructureDebris.crumble(get_parent(), u)
 
 
 func _process(delta: float) -> void:
