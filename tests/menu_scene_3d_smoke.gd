@@ -128,6 +128,33 @@ func _begin() -> void:
 		menu.close_champions()
 		await _frames(2)
 		_check(scene != null and scene._world.visible, "it draws again when the browser closes")
+		# Patch Notes and Items are opaque too.
+		menu.open_patch_notes()
+		await _frames(2)
+		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind Patch Notes")
+		(menu.get_node("PatchNotes") as PatchNotesScreen).close()
+		await _frames(2)
+		_check(scene != null and scene._world.visible, "it draws again when Patch Notes closes")
+		menu._cover_with(ItemsScreen.new())
+		await _frames(2)
+		_check(scene != null and not scene._world.visible, "the 3D scene stops drawing behind Items")
+		for c in menu.get_children():
+			if c is ItemsScreen:
+				c.close()
+		await _frames(2)
+		_check(scene != null and scene._world.visible, "it draws again when Items closes")
+		# The deck, light column and dust cast no shadows; the far models use lighter detail.
+		var casters := PackedStringArray()
+		for g in scene._world.get_children():
+			if (g is GPUParticles3D or (g is MeshInstance3D and (g.mesh is PlaneMesh or g.material_override is ShaderMaterial))) \
+					and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				casters.append(g.name)
+		_check(casters.is_empty(), "the deck, light column and dust cast no shadows (%s)" % ", ".join(casters))
+		var far_ok := true
+		for m in scene._flanks:
+			for g in m.find_children("*", "GeometryInstance3D", true, false):
+				far_ok = far_ok and is_equal_approx(g.lod_bias, MenuScene3D.FAR_LOD_BIAS)
+		_check(far_ok, "the two back Voyagers use lighter mesh detail")
 
 	# The Voyager select pedestal.
 	var pedestal := VoyagerPedestal.new()
