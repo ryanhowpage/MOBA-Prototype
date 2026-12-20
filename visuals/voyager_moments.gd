@@ -155,10 +155,30 @@ static func of(c) -> Dictionary:
 
 ## A billboard sprite of `kind` under `parent` that fades with its color's
 ## alpha (AbilityFx.sprite, kept under the mote size cap).
-static func _spr(parent: Node3D, col: Color, size: float, kind: String, pos := Vector3.ZERO) -> MeshInstance3D:
-	var mi := AbilityFx.sprite(col, minf(size, AbilityFx.MAX_MOTE), kind, pos)
+## With `ink`, a dark copy is drawn first just behind it (the Lit Hull ink
+## edge), so the glow still reads on pale decks; set_alpha() fades both.
+static func _spr(parent: Node3D, col: Color, size: float, kind: String, pos := Vector3.ZERO, ink := true) -> MeshInstance3D:
+	var sz := minf(size, AbilityFx.MAX_MOTE)
+	var mi := AbilityFx.sprite(col, sz, kind, pos)
 	parent.add_child(mi)
+	if ink:
+		var back := AbilityFx.sprite(Color(ArtDirection.INK, 0.55), sz * 1.18, kind, Vector3.ZERO)
+		var bm := back.material_override as StandardMaterial3D
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		bm.albedo_color = Color(ArtDirection.INK, 0.55)
+		bm.render_priority = -1
+		back.name = "Ink"
+		mi.add_child(back)
 	return mi
+
+
+## Sets sprite `mi`'s glow to `col` at alpha `a` (and its ink, if any).
+static func set_alpha(mi: MeshInstance3D, col: Color, a: float) -> void:
+	a = clampf(a, 0.0, 1.0)
+	(mi.material_override as StandardMaterial3D).albedo_color = Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, a * 0.9)
+	var back := mi.get_node_or_null("Ink") as MeshInstance3D
+	if back != null:
+		(back.material_override as StandardMaterial3D).albedo_color = Color(ArtDirection.INK, a * 0.55)
 
 
 ## A flat sprite lying on the ground plane (halos, glyph seals), not a
@@ -203,6 +223,42 @@ static func _rod(parent: Node3D, col: Color, width: float) -> MeshInstance3D:
 	mi.material_override = m
 	parent.add_child(mi)
 	return mi
+
+
+## A bar of light: a solid colored core (mixed, so it reads on pale decks)
+## inside a glowing sheath. Point it with _aim(); fade it with bar_alpha().
+static func _bar(parent: Node3D, col: Color, width: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = width * 0.45
+	cyl.bottom_radius = width * 0.45
+	cyl.height = 1.0
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	mi.mesh = cyl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col.lightened(0.2)
+	mi.material_override = m
+	parent.add_child(mi)
+	var glow := _rod(mi, col, width / 0.45 * 0.45)
+	glow.name = "Glow"
+	(glow.mesh as CylinderMesh).top_radius = width
+	(glow.mesh as CylinderMesh).bottom_radius = width
+	return mi
+
+
+## Fades bar `mi` (from _bar()) to alpha `a`.
+static func bar_alpha(mi: MeshInstance3D, a: float) -> void:
+	var m := mi.material_override as StandardMaterial3D
+	m.albedo_color.a = clampf(a, 0.0, 1.0)
+	var glow := mi.get_node_or_null("Glow") as MeshInstance3D
+	if glow != null:
+		(glow.material_override as ShaderMaterial).set_shader_parameter("alpha", a)
 
 
 ## Points rod `mi` from `a` to `b`.
@@ -282,7 +338,7 @@ static func _glyph_spec(rec: Dictionary, glyph: String, mode: String, sc: float,
 		s["col"] = rec.color
 	# Moments are a Voyager's signature: draw its glyphs a size up from its
 	# ability motes so the shape reads at game zoom (still under the cap).
-	s["size"] = clampf(float(s["size"]) * 1.7, 0.2 * sc, AbilityFx.MAX_MOTE)
+	s["size"] = clampf(float(s["size"]) * 1.8, 0.26 * sc, AbilityFx.MAX_MOTE)
 	return s
 
 
@@ -307,6 +363,7 @@ class Rite extends Node3D:
 	var _rods: Array[MeshInstance3D] = []
 	var _emit: Array[CPUParticles3D] = []
 	var _spin: Node3D
+	var _crown: Node3D
 	var _shell: MeshInstance3D
 	var _beat := 0.0
 	var _arc_left := 0.0
@@ -336,9 +393,14 @@ class Rite extends Node3D:
 			"rain":
 				# The Voyager's particles falling onto the pad from above.
 				var s1 := VoyagerMoments._glyph_spec(rec, glyph, "aura", sc)
-				s1.merge({"ring": [0.2 * sc, 1.0 * sc], "pos": Vector3(0, 4.2 * sc, 0), "dir": Vector3.DOWN,
-					"spread": 4.0, "speed": 3.0 * sc, "gravity": Vector3(0, -5.0, 0), "amount": 32, "life": 0.85}, true)
+				s1.merge({"ring": [0.2 * sc, 1.0 * sc], "pos": Vector3(0, 3.2 * sc, 0), "dir": Vector3.DOWN,
+					"spread": 4.0, "speed": 2.6 * sc, "gravity": Vector3(0, -4.0, 0), "amount": 36, "life": 0.85,
+					"size": AbilityFx.MAX_MOTE * 0.85}, true)
 				_emit.append(AbilityFx.particles(self, s1))
+				# Splashes where it lands.
+				_emit.append(AbilityFx.particles(self, {"tex": "spark", "col": rec.accent, "amount": 18, "life": 0.35,
+					"ring": [0.3 * sc, 1.0 * sc], "pos": Vector3(0, 0.1, 0), "dir": Vector3.UP, "spread": 50.0,
+					"speed": 2.2, "gravity": Vector3(0, -9.0, 0), "size": 0.12, "add": true}))
 			"stack":
 				# Rings lighting one by one up the body, like a loading bar.
 				for i in 4:
@@ -359,8 +421,10 @@ class Rite extends Node3D:
 			"cage":
 				# Bars of light rising around the body and leaning in.
 				for i in 6:
-					_rods.append(VoyagerMoments._rod(self, rec.accent if i % 2 == 0 else rec.color, 0.06 * sc))
-				_mats.append(VoyagerMoments._ring(self, rec.accent, 0.95 * sc, Vector3(0, 0.05, 0), 0.06))
+					_rods.append(VoyagerMoments._bar(self, rec.color if i % 2 == 0 else rec.accent, 0.09 * sc))
+				_mats.append(VoyagerMoments._ring(self, rec.color, 0.95 * sc, Vector3(0, 0.05, 0), 0.12))
+				_mats.append(VoyagerMoments._ring(self, rec.accent, 0.7 * sc, Vector3(0, 2.0 * sc, 0), 0.12))
+				_crown = get_child(get_child_count() - 1)
 			"halo":
 				# A large glyph seal turning over the head, with motes around it.
 				_spin = Node3D.new()
@@ -380,16 +444,28 @@ class Rite extends Node3D:
 			"shell":
 				# A shell closing around the body.
 				_shell = VoyagerMoments._shell(self, rec.color, 1.15 * sc, Vector3(0, 1.0 * sc, 0), 1.0)
+				# Two inked rings, one flat and one upright, turning on the shell.
+				_spin = Node3D.new()
+				add_child(_spin)
+				_spin.position = Vector3(0, 1.0 * sc, 0)
+				_mats.append(VoyagerMoments._ring(_spin, rec.accent, 1.0 * sc, Vector3.ZERO, 0.1))
+				_mats.append(VoyagerMoments._ring(_spin, rec.color, 1.0 * sc, Vector3.ZERO, 0.1))
+				(_spin.get_child(1) as Node3D).rotation.x = PI * 0.5
 			"fountain":
 				# A jet of the Voyager's particles thrown up from the pad.
 				var s3 := VoyagerMoments._glyph_spec(rec, glyph, "aura", sc)
 				s3.merge({"sphere": 0.15 * sc, "pos": Vector3(0, 0.2, 0), "dir": Vector3.UP, "spread": 14.0,
-					"speed": 5.2 * sc, "gravity": Vector3(0, -9.0, 0), "amount": 36, "life": 1.1, "damping": 0.0}, true)
+					"speed": 5.2 * sc, "gravity": Vector3(0, -9.0, 0), "amount": 40, "life": 1.1, "damping": 0.0,
+					"size": AbilityFx.MAX_MOTE * 0.8}, true)
 				_emit.append(AbilityFx.particles(self, s3))
+				_rods.append(VoyagerMoments._bar(self, rec.accent, 0.12 * sc))
 			"arcs":
 				# Arcs jumping from the pad's edge to the body.
-				for i in 4:
-					_rods.append(VoyagerMoments._rod(self, rec.accent if i % 2 == 0 else rec.color, 0.045 * sc))
+				for i in 5:
+					_rods.append(VoyagerMoments._bar(self, rec.accent if i % 2 == 0 else rec.color, 0.08 * sc))
+				_emit.append(AbilityFx.particles(self, {"tex": "spark", "col": rec.accent, "amount": 16, "life": 0.25,
+					"sphere": 0.5 * sc, "pos": Vector3(0, 1.0 * sc, 0), "dir": Vector3.UP, "spread": 180.0,
+					"speed": 3.0, "size": 0.12, "add": true}))
 		draw(0.0, 0.0, 0.0)
 
 	func _add_sprite(col: Color, size: float) -> void:
@@ -432,6 +508,11 @@ class Rite extends Node3D:
 			"rain", "vortex", "fountain":
 				for e in _emit:
 					e.speed_scale = 0.8 + 1.4 * p
+				for r in _rods:
+					# The fountain's jet, pulsing taller as it charges.
+					var top := (0.8 + 1.6 * p + 0.2 * sin(_t * 11.0)) * sc
+					VoyagerMoments._aim(r, Vector3(0, 0.05, 0), Vector3(0, top, 0))
+					VoyagerMoments.bar_alpha(r, k)
 			"stack":
 				for i in _mats.size():
 					var on := clampf((p - i / 4.0) * 4.0 + 0.35, 0.0, 1.0)
@@ -449,8 +530,14 @@ class Rite extends Node3D:
 					var foot := Vector3(sin(a), 0.05, cos(a)) * 0.95 * sc
 					var top := Vector3(sin(a), 0.0, cos(a)) * (0.95 - 0.35 * p) * sc + Vector3(0, hgt, 0)
 					VoyagerMoments._aim(_rods[i], foot, top)
-					(_rods[i].material_override as ShaderMaterial).set_shader_parameter("alpha", k)
-				_mats[0].set_shader_parameter("alpha", fade * 0.8)
+					VoyagerMoments.bar_alpha(_rods[i], k)
+				_mats[0].set_shader_parameter("alpha", fade * 0.9)
+				# A crown ring rides the tops of the bars.
+				var crown := _mats[1]
+				crown.set_shader_parameter("alpha", k)
+				var rr := (0.95 - 0.35 * p) * sc
+				_crown.position.y = hgt
+				_crown.scale = Vector3(rr, 1.0, rr)
 			"halo":
 				_spin.rotation.y += delta * (1.0 + 3.0 * p)
 				_spin.scale = Vector3.ONE * (0.6 + 0.4 * p)
@@ -460,6 +547,10 @@ class Rite extends Node3D:
 				var m := _shell.material_override as ShaderMaterial
 				m.set_shader_parameter("alpha", fade * (0.35 + 0.65 * p) * (1.0 + 0.15 * sin(_t * 9.0)))
 				_shell.scale = Vector3.ONE * (1.15 - 0.3 * p) * sc
+				_spin.scale = _shell.scale
+				_spin.rotation.y += delta * (1.5 + 3.0 * p)
+				for rm in _mats:
+					rm.set_shader_parameter("alpha", k)
 			"arcs":
 				_arc_left -= delta
 				if _arc_left <= 0.0:
@@ -474,12 +565,10 @@ class Rite extends Node3D:
 							var to := Vector3(sin(b) * 0.25 * sc, _rng.randf_range(0.5, 1.8) * sc, cos(b) * 0.25 * sc)
 							VoyagerMoments._aim(_rods[i], from, to)
 				for r in _rods:
-					(r.material_override as ShaderMaterial).set_shader_parameter("alpha", k)
+					VoyagerMoments.bar_alpha(r, k)
 
 	func _alpha(i: int, a: float) -> void:
-		var m := _sprites[i].material_override as StandardMaterial3D
-		var c := _cols[i]
-		m.albedo_color = Color(c.r * 1.4, c.g * 1.4, c.b * 1.4, clampf(a, 0.0, 1.0) * 0.9)
+		VoyagerMoments.set_alpha(_sprites[i], _cols[i], a)
 
 	func _send_pulse() -> void:
 		var n := Node3D.new()
@@ -830,7 +919,7 @@ class Jitter extends Node3D:
 		for i in count:
 			var col: Color = rec.accent if i % 2 == 0 else rec.color
 			if k == "arcs":
-				j._parts.append(VoyagerMoments._rod(j, col, 0.045 * s))
+				j._parts.append(VoyagerMoments._bar(j, col, 0.06 * s))
 			else:
 				j._parts.append(VoyagerMoments._spr(j, Color(col, 0.9), 0.42 * s, "frame" if i % 2 == 0 else glyph))
 		return j

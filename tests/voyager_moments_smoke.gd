@@ -156,9 +156,18 @@ func _rec_for(form_kind: String, form: String) -> String:
 func _content(root: Node) -> int:
 	var n := 0
 	for c in root.find_children("*", "GeometryInstance3D", true, false):
-		if (c is CPUParticles3D or c is MeshInstance3D) and not c.get_parent() is VoyagerMoments.Jitter:
+		if (c is CPUParticles3D or c is MeshInstance3D) and not _in_jitter(c, root):
 			n += 1
 	return n
+
+
+func _in_jitter(n: Node, root: Node) -> bool:
+	var p := n.get_parent()
+	while p != null and p != root:
+		if p is VoyagerMoments.Jitter:
+			return true
+		p = p.get_parent()
+	return false
 
 
 func _test_departs() -> void:
