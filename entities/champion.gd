@@ -210,6 +210,9 @@ var relic_ready_at := 0.0
 ## True after a first win until the player picks from their loadout.
 var relic_choice_pending := false
 var relic_choice_until := 0.0
+## Reactor page in use (core/reactor_page.gd): {"nodes", "module", "strain"}.
+## Empty = no page (old tests, tutorial). Set it with ReactorPage.assign.
+var reactor_page := {}
 ## Relic bookkeeping: Railcharge's attack count, Momentum Core's stack.
 var relic_counter := 0
 var relic_stack := 0.0
@@ -3629,9 +3632,13 @@ func recalculate_stats() -> void:
 	# bonds, forge, stat points), not timed buffs, so a fight buff such as
 	# Momentum Core's KIN can't flip it mid-fight.
 	var rs := _relic_bonuses(_lasting_bonuses(b)) if relic != null and relic_tier > 0 else {}
+	# Reactor page stats (plain nodes, Strain, Module stacks); adaptive
+	# points follow the lasting build like relics.
+	var reactor_stats := ReactorPage.stat_bonuses(self, _lasting_bonuses(b)) if not reactor_page.is_empty() else {}
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	_add_bonuses(b, rs)
+	_add_bonuses(b, reactor_stats)
 	ForgeRules.get_rules().add_bonuses(self, b)
 	var pct := {}
 	var sp_rules := StatPointRules.get_rules()

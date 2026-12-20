@@ -1,0 +1,646 @@
+[gd_resource type="Resource" script_class="ReactorPageRules" load_steps=59 format=3]
+
+[ext_resource type="Script" path="res://data/reactor_page_rules.gd" id="1_rules"]
+[ext_resource type="Script" path="res://data/reactor_page_option.gd" id="2_opt"]
+
+[sub_resource type="Resource" id="o_power_coil"]
+script = ExtResource("2_opt")
+id = "power_coil"
+kind = "node"
+display_name = "Power Coil"
+description = "+2 NRG or +1.2 KIN per point, whichever your build favors."
+tree = "weapons"
+row = 0
+max_points = 4
+stats = {"adaptive": 2.0}
+icon_hint = "bolt"
+
+[sub_resource type="Resource" id="o_fire_control"]
+script = ExtResource("2_opt")
+id = "fire_control"
+kind = "node"
+display_name = "Fire Control"
+description = "+1.5% attack speed per point."
+tree = "weapons"
+row = 0
+max_points = 4
+stats = {"attack_speed_pct": 0.015}
+icon_hint = "ring"
+
+[sub_resource type="Resource" id="o_brawler"]
+script = ExtResource("2_opt")
+id = "brawler"
+kind = "node"
+display_name = "Brawler"
+description = "+4% damage to targets within 3 m of you."
+tree = "weapons"
+row = 1
+max_points = 1
+values = {"bonus_pct": 0.04, "range": 3.0}
+icon_hint = "fist"
+
+[sub_resource type="Resource" id="o_breaker_bit"]
+script = ExtResource("2_opt")
+id = "breaker_bit"
+kind = "node"
+display_name = "Breaker Bit"
+description = "+5 kinetic pen and +5 energy pen."
+tree = "weapons"
+row = 1
+max_points = 1
+stats = {"flat_armor_pen": 5.0, "flat_energy_pen": 5.0}
+icon_hint = "drill"
+
+[sub_resource type="Resource" id="o_tracer"]
+script = ExtResource("2_opt")
+id = "tracer"
+kind = "node"
+display_name = "Tracer"
+description = "Hitting an enemy Voyager with an ability shows it to your team for 2 s."
+tree = "weapons"
+row = 1
+max_points = 1
+values = {"reveal": 2.0}
+icon_hint = "eye"
+
+[sub_resource type="Resource" id="o_finisher"]
+script = ExtResource("2_opt")
+id = "finisher"
+kind = "node"
+display_name = "Finisher"
+description = "+1.5% damage per point to enemy Voyagers below 35% health."
+tree = "weapons"
+row = 2
+max_points = 4
+values = {"bonus_pct": 0.015, "hp_below": 0.35}
+icon_hint = "skull"
+
+[sub_resource type="Resource" id="o_siege_rounds"]
+script = ExtResource("2_opt")
+id = "siege_rounds"
+kind = "node"
+display_name = "Siege Rounds"
+description = "+3% damage per point to towers, gates, cores and epic monsters."
+tree = "weapons"
+row = 2
+max_points = 4
+values = {"bonus_pct": 0.03}
+icon_hint = "tower"
+
+[sub_resource type="Resource" id="o_siphon_rounds"]
+script = ExtResource("2_opt")
+id = "siphon_rounds"
+kind = "node"
+display_name = "Siphon Rounds"
+description = "+3% lifesteal and +3% spell drain."
+tree = "weapons"
+row = 3
+max_points = 1
+stats = {"lifesteal": 0.03, "spell_drain": 0.03}
+icon_hint = "drop"
+
+[sub_resource type="Resource" id="o_hot_barrel"]
+script = ExtResource("2_opt")
+id = "hot_barrel"
+kind = "node"
+display_name = "Hot Barrel"
+description = "After a takedown on an enemy Voyager, +15% attack speed and +5 ability haste for 6 s."
+tree = "weapons"
+row = 3
+max_points = 1
+values = {"attack_speed_pct": 0.15, "haste": 5.0, "duration": 6.0}
+icon_hint = "flame"
+
+[sub_resource type="Resource" id="o_plating"]
+script = ExtResource("2_opt")
+id = "plating"
+kind = "node"
+display_name = "Plating"
+description = "+20 health per point."
+tree = "hull"
+row = 0
+max_points = 4
+stats = {"max_hp": 20.0}
+icon_hint = "plate"
+
+[sub_resource type="Resource" id="o_insulation"]
+script = ExtResource("2_opt")
+id = "insulation"
+kind = "node"
+display_name = "Insulation"
+description = "+2 Kinetic Resist and +2 Energy Resist per point."
+tree = "hull"
+row = 0
+max_points = 4
+stats = {"armor": 2.0, "energy_resist": 2.0}
+icon_hint = "layers"
+
+[sub_resource type="Resource" id="o_repair_drone"]
+script = ExtResource("2_opt")
+id = "repair_drone"
+kind = "node"
+display_name = "Repair Drone"
+description = "+1.5 health regen per second, doubled while out of combat."
+tree = "hull"
+row = 1
+max_points = 1
+stats = {"hp_regen": 1.5}
+values = {"out_of_combat_mult": 2.0}
+icon_hint = "drone"
+
+[sub_resource type="Resource" id="o_tenacity_brace"]
+script = ExtResource("2_opt")
+id = "tenacity_brace"
+kind = "node"
+display_name = "Tenacity Brace"
+description = "+12% tenacity."
+tree = "hull"
+row = 1
+max_points = 1
+stats = {"tenacity": 0.12}
+icon_hint = "brace"
+
+[sub_resource type="Resource" id="o_med_bay"]
+script = ExtResource("2_opt")
+id = "med_bay"
+kind = "node"
+display_name = "Med Bay"
+description = "Heals and shields on you are 6% stronger."
+tree = "hull"
+row = 1
+max_points = 1
+values = {"bonus_pct": 0.06}
+icon_hint = "plus"
+
+[sub_resource type="Resource" id="o_reinforced_frame"]
+script = ExtResource("2_opt")
+id = "reinforced_frame"
+kind = "node"
+display_name = "Reinforced Frame"
+description = "+1% max health per point."
+tree = "hull"
+row = 2
+max_points = 4
+stats = {"max_hp_pct": 0.01}
+icon_hint = "frame"
+
+[sub_resource type="Resource" id="o_shock_dampers"]
+script = ExtResource("2_opt")
+id = "shock_dampers"
+kind = "node"
+display_name = "Shock Dampers"
+description = "Towers, minions and monsters deal 2% less damage to you per point."
+tree = "hull"
+row = 2
+max_points = 4
+values = {"cut_pct": 0.02}
+icon_hint = "wave"
+
+[sub_resource type="Resource" id="o_second_wind"]
+script = ExtResource("2_opt")
+id = "second_wind"
+kind = "node"
+display_name = "Second Wind"
+description = "Your respawn timer is 10% shorter."
+tree = "hull"
+row = 3
+max_points = 1
+values = {"respawn_cut": 0.1}
+icon_hint = "heart"
+
+[sub_resource type="Resource" id="o_grounded"]
+script = ExtResource("2_opt")
+id = "grounded"
+kind = "node"
+display_name = "Grounded"
+description = "Knock-ups and knockbacks move you 20% less far."
+tree = "hull"
+row = 3
+max_points = 1
+values = {"displacement_cut": 0.2}
+icon_hint = "anchor"
+
+[sub_resource type="Resource" id="o_tempo_chip"]
+script = ExtResource("2_opt")
+id = "tempo_chip"
+kind = "node"
+display_name = "Tempo Chip"
+description = "+1.5 ability haste per point."
+tree = "systems"
+row = 0
+max_points = 4
+stats = {"ability_haste": 1.5}
+icon_hint = "clock"
+
+[sub_resource type="Resource" id="o_fuel_cell"]
+script = ExtResource("2_opt")
+id = "fuel_cell"
+kind = "node"
+display_name = "Fuel Cell"
+description = "+15 max mana and +0.15 mana regen per second per point."
+tree = "systems"
+row = 0
+max_points = 4
+stats = {"max_mana": 15.0, "mana_regen": 0.15}
+icon_hint = "cell"
+
+[sub_resource type="Resource" id="o_thrusters"]
+script = ExtResource("2_opt")
+id = "thrusters"
+kind = "node"
+display_name = "Thrusters"
+description = "+0.12 move speed."
+tree = "systems"
+row = 1
+max_points = 1
+stats = {"move_speed": 0.12}
+icon_hint = "jet"
+
+[sub_resource type="Resource" id="o_fast_recall"]
+script = ExtResource("2_opt")
+id = "fast_recall"
+kind = "node"
+display_name = "Fast Recall"
+description = "Your recall channel is 1.5 s shorter."
+tree = "systems"
+row = 1
+max_points = 1
+values = {"recall_cut": 1.5}
+icon_hint = "home"
+
+[sub_resource type="Resource" id="o_ward_runner"]
+script = ExtResource("2_opt")
+id = "ward_runner"
+kind = "node"
+display_name = "Ward Runner"
+description = "Your wards last 30 s longer."
+tree = "systems"
+row = 1
+max_points = 1
+values = {"ward_life": 30.0}
+icon_hint = "ward"
+
+[sub_resource type="Resource" id="o_spell_battery"]
+script = ExtResource("2_opt")
+id = "spell_battery"
+kind = "node"
+display_name = "Spell Battery"
+description = "Your utility spell cooldowns are 2.5% shorter per point."
+tree = "systems"
+row = 2
+max_points = 4
+values = {"spell_cd_cut": 0.025}
+icon_hint = "batt"
+
+[sub_resource type="Resource" id="o_prospector"]
+script = ExtResource("2_opt")
+id = "prospector"
+kind = "node"
+display_name = "Prospector"
+description = "Jungle camps and Salvage drones give you 3% more gold per point."
+tree = "systems"
+row = 2
+max_points = 4
+values = {"gold_pct": 0.03}
+icon_hint = "coin"
+
+[sub_resource type="Resource" id="o_pathfinder"]
+script = ExtResource("2_opt")
+id = "pathfinder"
+kind = "node"
+display_name = "Pathfinder"
+description = "+0.2 move speed off the lanes (jungle and river)."
+tree = "systems"
+row = 3
+max_points = 1
+values = {"move_speed": 0.2}
+icon_hint = "path"
+
+[sub_resource type="Resource" id="o_night_watch"]
+script = ExtResource("2_opt")
+id = "night_watch"
+kind = "node"
+display_name = "Night Watch"
+description = "You see enemy wards within 3 m of you."
+tree = "systems"
+row = 3
+max_points = 1
+values = {"ward_sight": 3.0}
+icon_hint = "scope"
+
+[sub_resource type="Resource" id="o_shortcut"]
+script = ExtResource("2_opt")
+id = "shortcut"
+kind = "node"
+display_name = "Shortcut"
+description = "+20% move speed for 6 s after you recall."
+tree = "systems"
+row = 3
+max_points = 1
+values = {"move_speed_pct": 0.2, "duration": 6.0}
+icon_hint = "arrow"
+
+[sub_resource type="Resource" id="o_afterburner"]
+script = ExtResource("2_opt")
+id = "afterburner"
+kind = "module"
+display_name = "Afterburner"
+description = "After one of your abilities or spells moves you 2 m or more, your next hit on an enemy Voyager within 4 s deals 40 (+8 per level) bonus damage. Once every 8 s."
+group = "Assassin"
+cooldown = 8.0
+values = {"min_move": 2.0, "window": 4.0, "damage": 40.0, "per_level": 8.0}
+icon_hint = "jet"
+
+[sub_resource type="Resource" id="o_clean_exit"]
+script = ExtResource("2_opt")
+id = "clean_exit"
+kind = "module"
+display_name = "Clean Exit"
+description = "Damaging an enemy Voyager below 50% health marks it for 4 s. If it dies while marked, you heal 10% of your max health and gain 30% move speed for 3 s."
+group = "Assassin"
+cooldown = 0.0
+values = {"hp_below": 0.5, "mark": 4.0, "heal_pct": 0.1, "move_speed_pct": 0.3, "duration": 3.0}
+icon_hint = "skull"
+
+[sub_resource type="Resource" id="o_lone_signal"]
+script = ExtResource("2_opt")
+id = "lone_signal"
+kind = "module"
+display_name = "Lone Signal"
+description = "+8% damage to enemy Voyagers that have no other enemy Voyager within 6 m of them."
+group = "Assassin"
+cooldown = 0.0
+values = {"bonus_pct": 0.08, "radius": 6.0}
+icon_hint = "eye"
+
+[sub_resource type="Resource" id="o_scavenger"]
+script = ExtResource("2_opt")
+id = "scavenger"
+kind = "module"
+display_name = "Scavenger"
+description = "Each takedown on an enemy Voyager or epic monster gives +3 NRG or +1.8 KIN (whichever your build favors), up to 10 times. You keep them when you die."
+group = "Fighter"
+cooldown = 0.0
+values = {"adaptive": 3.0, "max_stacks": 10.0}
+icon_hint = "coin"
+
+[sub_resource type="Resource" id="o_grinder"]
+script = ExtResource("2_opt")
+id = "grinder"
+kind = "module"
+display_name = "Grinder"
+description = "Each attack or ability hit on an enemy Voyager makes your damage to it 2% higher for 4 s, up to 10%."
+group = "Fighter"
+cooldown = 0.0
+values = {"per_hit": 0.02, "max_pct": 0.1, "duration": 4.0}
+icon_hint = "fist"
+
+[sub_resource type="Resource" id="o_field_welder"]
+script = ExtResource("2_opt")
+id = "field_welder"
+kind = "module"
+display_name = "Field Welder"
+description = "Every 8 s while fighting enemy Voyagers, heal 4% of your max health over 1 s."
+group = "Fighter"
+cooldown = 8.0
+values = {"every": 8.0, "heal_pct": 0.04, "over": 1.0}
+icon_hint = "plus"
+
+[sub_resource type="Resource" id="o_overload"]
+script = ExtResource("2_opt")
+id = "overload"
+kind = "module"
+display_name = "Overload"
+description = "Hitting one enemy Voyager with 3 separate attacks or abilities within 3 s deals 30 (+9 per level) bonus damage. Once every 20 s per target."
+group = "Mage"
+cooldown = 0.0
+values = {"hits": 3.0, "window": 3.0, "damage": 30.0, "per_level": 9.0, "per_target_cd": 20.0}
+icon_hint = "bolt"
+
+[sub_resource type="Resource" id="o_long_fuse"]
+script = ExtResource("2_opt")
+id = "long_fuse"
+kind = "module"
+display_name = "Long Fuse"
+description = "Your abilities deal 7% more damage to enemy Voyagers more than 7 m away from you."
+group = "Mage"
+cooldown = 0.0
+values = {"bonus_pct": 0.07, "range": 7.0}
+icon_hint = "scope"
+
+[sub_resource type="Resource" id="o_mana_furnace"]
+script = ExtResource("2_opt")
+id = "mana_furnace"
+kind = "module"
+display_name = "Mana Furnace"
+description = "Every 200 mana you spend charges your next ability on an enemy Voyager to deal bonus damage equal to 5% of your max mana. Only for Voyagers that use mana."
+group = "Mage"
+cooldown = 0.0
+values = {"mana_per_charge": 200.0, "max_mana_pct": 0.05}
+icon_hint = "flame"
+
+[sub_resource type="Resource" id="o_kite_jets"]
+script = ExtResource("2_opt")
+id = "kite_jets"
+kind = "module"
+display_name = "Kite Jets"
+description = "Hitting an enemy Voyager with an attack gives +0.4 move speed that fades over 1.5 s."
+group = "Marksman"
+cooldown = 0.0
+values = {"move_speed": 0.4, "fade": 1.5}
+icon_hint = "jet"
+
+[sub_resource type="Resource" id="o_belt_feed"]
+script = ExtResource("2_opt")
+id = "belt_feed"
+kind = "module"
+display_name = "Belt Feed"
+description = "Each attack on the same target gives +6% attack speed, up to 36%. It resets after 3 s without attacking."
+group = "Marksman"
+cooldown = 0.0
+values = {"per_attack": 0.06, "max_pct": 0.36, "reset": 3.0}
+icon_hint = "ring"
+
+[sub_resource type="Resource" id="o_sweet_spot"]
+script = ExtResource("2_opt")
+id = "sweet_spot"
+kind = "module"
+display_name = "Sweet Spot"
+description = "Attacks from the outer 1 m of your attack range deal 8% more damage."
+group = "Marksman"
+cooldown = 0.0
+values = {"band": 1.0, "bonus_pct": 0.08}
+icon_hint = "scope"
+
+[sub_resource type="Resource" id="o_bulkhead_seal"]
+script = ExtResource("2_opt")
+id = "bulkhead_seal"
+kind = "module"
+display_name = "Bulkhead Seal"
+description = "When a hit drops you below 35% health, gain 20% tenacity and take 12% less damage for 4 s. Once every 60 s."
+group = "Tank"
+cooldown = 60.0
+values = {"hp_below": 0.35, "tenacity": 0.2, "cut_pct": 0.12, "duration": 4.0}
+icon_hint = "plate"
+
+[sub_resource type="Resource" id="o_salvage_armor"]
+script = ExtResource("2_opt")
+id = "salvage_armor"
+kind = "module"
+display_name = "Salvage Armor"
+description = "Each takedown on an enemy Voyager or epic monster gives +25 health and +2 Kinetic Resist and Energy Resist, up to 10 times. You keep them when you die."
+group = "Tank"
+cooldown = 0.0
+values = {"max_hp": 25.0, "resist": 2.0, "max_stacks": 10.0}
+icon_hint = "layers"
+
+[sub_resource type="Resource" id="o_decoy_beacon"]
+script = ExtResource("2_opt")
+id = "decoy_beacon"
+kind = "module"
+display_name = "Decoy Beacon"
+description = "Enemy Voyagers that attack you deal 6% less damage to your allies for 3 s."
+group = "Tank"
+cooldown = 0.0
+values = {"cut_pct": 0.06, "duration": 3.0}
+icon_hint = "ward"
+
+[sub_resource type="Resource" id="o_ablative_entry"]
+script = ExtResource("2_opt")
+id = "ablative_entry"
+kind = "module"
+display_name = "Ablative Entry"
+description = "After one of your abilities moves you 3 m or more, gain a 60 (+12 per level) shield for 3 s. Once every 10 s."
+group = "Engage"
+cooldown = 10.0
+values = {"min_move": 3.0, "shield": 60.0, "per_level": 12.0, "duration": 3.0}
+icon_hint = "plate"
+
+[sub_resource type="Resource" id="o_closing_speed"]
+script = ExtResource("2_opt")
+id = "closing_speed"
+kind = "module"
+display_name = "Closing Speed"
+description = "+0.3 move speed while moving toward a visible enemy Voyager within 10 m."
+group = "Engage"
+cooldown = 0.0
+values = {"move_speed": 0.3, "range": 10.0}
+icon_hint = "arrow"
+
+[sub_resource type="Resource" id="o_go_signal"]
+script = ExtResource("2_opt")
+id = "go_signal"
+kind = "module"
+display_name = "Go Signal"
+description = "When you damage an enemy Voyager first in a fight (your team hasn't damaged one in the last 6 s), allies within 10 m gain 25% move speed for 3 s."
+group = "Engage"
+cooldown = 0.0
+values = {"window": 6.0, "radius": 10.0, "move_speed_pct": 0.25, "duration": 3.0}
+icon_hint = "flame"
+
+[sub_resource type="Resource" id="o_escort_link"]
+script = ExtResource("2_opt")
+id = "escort_link"
+kind = "module"
+display_name = "Escort Link"
+description = "You and the nearest allied Voyager within 7 m deal 5% more damage and move 0.15 faster. Assists on enemy Voyagers give you 25 more gold."
+group = "Warden"
+cooldown = 0.0
+values = {"range": 7.0, "bonus_pct": 0.05, "move_speed": 0.15, "assist_gold": 25.0}
+icon_hint = "drone"
+
+[sub_resource type="Resource" id="o_bodyguard"]
+script = ExtResource("2_opt")
+id = "bodyguard"
+kind = "module"
+display_name = "Bodyguard"
+description = "15% of the damage dealt to the nearest allied Voyager within 4 m is dealt to you instead."
+group = "Warden"
+cooldown = 0.0
+values = {"share": 0.15, "range": 4.0}
+icon_hint = "plate"
+
+[sub_resource type="Resource" id="o_perimeter"]
+script = ExtResource("2_opt")
+id = "perimeter"
+kind = "module"
+display_name = "Perimeter"
+description = "Enemy Voyagers that come within 6 m of you are shown to your team for 3 s and take 5% more damage from your allies."
+group = "Warden"
+cooldown = 0.0
+values = {"radius": 6.0, "reveal": 3.0, "bonus_pct": 0.05}
+icon_hint = "eye"
+
+[sub_resource type="Resource" id="o_signal_boost"]
+script = ExtResource("2_opt")
+id = "signal_boost"
+kind = "module"
+display_name = "Signal Boost"
+description = "Allied Voyagers within 8 m of you gain +6 ability haste."
+group = "Enchanter"
+cooldown = 0.0
+values = {"radius": 8.0, "haste": 6.0}
+icon_hint = "wave"
+
+[sub_resource type="Resource" id="o_supply_line"]
+script = ExtResource("2_opt")
+id = "supply_line"
+kind = "module"
+display_name = "Supply Line"
+description = "When an allied Voyager within 10 m of you takes down an enemy Voyager, you and that ally each gain 15 gold."
+group = "Enchanter"
+cooldown = 0.0
+values = {"radius": 10.0, "gold": 15.0}
+icon_hint = "coin"
+
+[sub_resource type="Resource" id="o_power_share"]
+script = ExtResource("2_opt")
+id = "power_share"
+kind = "module"
+display_name = "Power Share"
+description = "Allied Voyagers within 8 m of you regain 0.5% of their max mana per second."
+group = "Enchanter"
+cooldown = 0.0
+values = {"radius": 8.0, "mana_pct": 0.005}
+icon_hint = "cell"
+
+[sub_resource type="Resource" id="o_thin_hull"]
+script = ExtResource("2_opt")
+id = "thin_hull"
+kind = "strain"
+display_name = "Thin Hull"
+description = "-5% max health."
+stats = {"max_hp_pct": -0.05}
+icon_hint = "frame"
+
+[sub_resource type="Resource" id="o_leaky_tank"]
+script = ExtResource("2_opt")
+id = "leaky_tank"
+kind = "strain"
+display_name = "Leaky Tank"
+description = "-20% mana regen. Only for Voyagers that use mana."
+values = {"mana_regen_cut": 0.2}
+icon_hint = "drop"
+
+[sub_resource type="Resource" id="o_loud_engine"]
+script = ExtResource("2_opt")
+id = "loud_engine"
+kind = "strain"
+display_name = "Loud Engine"
+description = "Enemies see you on their minimap for 2 s after you use a utility spell."
+values = {"reveal": 2.0}
+icon_hint = "wave"
+
+[sub_resource type="Resource" id="o_slow_spool"]
+script = ExtResource("2_opt")
+id = "slow_spool"
+kind = "strain"
+display_name = "Slow Spool"
+description = "Your utility spell cooldowns are 10% longer."
+values = {"spell_cd_add": 0.1}
+icon_hint = "clock"
+
+[resource]
+script = ExtResource("1_rules")
+options = [SubResource("o_power_coil"), SubResource("o_fire_control"), SubResource("o_brawler"), SubResource("o_breaker_bit"), SubResource("o_tracer"), SubResource("o_finisher"), SubResource("o_siege_rounds"), SubResource("o_siphon_rounds"), SubResource("o_hot_barrel"), SubResource("o_plating"), SubResource("o_insulation"), SubResource("o_repair_drone"), SubResource("o_tenacity_brace"), SubResource("o_med_bay"), SubResource("o_reinforced_frame"), SubResource("o_shock_dampers"), SubResource("o_second_wind"), SubResource("o_grounded"), SubResource("o_tempo_chip"), SubResource("o_fuel_cell"), SubResource("o_thrusters"), SubResource("o_fast_recall"), SubResource("o_ward_runner"), SubResource("o_spell_battery"), SubResource("o_prospector"), SubResource("o_pathfinder"), SubResource("o_night_watch"), SubResource("o_shortcut"), SubResource("o_afterburner"), SubResource("o_clean_exit"), SubResource("o_lone_signal"), SubResource("o_scavenger"), SubResource("o_grinder"), SubResource("o_field_welder"), SubResource("o_overload"), SubResource("o_long_fuse"), SubResource("o_mana_furnace"), SubResource("o_kite_jets"), SubResource("o_belt_feed"), SubResource("o_sweet_spot"), SubResource("o_bulkhead_seal"), SubResource("o_salvage_armor"), SubResource("o_decoy_beacon"), SubResource("o_ablative_entry"), SubResource("o_closing_speed"), SubResource("o_go_signal"), SubResource("o_escort_link"), SubResource("o_bodyguard"), SubResource("o_perimeter"), SubResource("o_signal_boost"), SubResource("o_supply_line"), SubResource("o_power_share"), SubResource("o_thin_hull"), SubResource("o_leaky_tank"), SubResource("o_loud_engine"), SubResource("o_slow_spool")]
+recommended = {"Assassin": {"module": "afterburner", "nodes": {"power_coil": 4, "breaker_bit": 1, "finisher": 4, "hot_barrel": 1, "tempo_chip": 4, "thrusters": 1, "spell_battery": 4, "night_watch": 1}, "strain": ""}, "Fighter": {"module": "scavenger", "nodes": {"power_coil": 4, "brawler": 1, "finisher": 4, "siphon_rounds": 1, "plating": 4, "tenacity_brace": 1, "reinforced_frame": 4, "grounded": 1}, "strain": ""}, "Mage": {"module": "overload", "nodes": {"power_coil": 4, "breaker_bit": 1, "finisher": 4, "siphon_rounds": 1, "fuel_cell": 2, "tempo_chip": 2, "thrusters": 1, "spell_battery": 4, "night_watch": 1}, "strain": ""}, "Marksman": {"module": "kite_jets", "nodes": {"fire_control": 4, "breaker_bit": 1, "finisher": 4, "siphon_rounds": 1, "plating": 4, "tenacity_brace": 1, "reinforced_frame": 4, "second_wind": 1}, "strain": ""}, "Tank": {"module": "bulkhead_seal", "nodes": {"plating": 2, "insulation": 2, "repair_drone": 1, "reinforced_frame": 4, "grounded": 1, "tempo_chip": 4, "thrusters": 1, "spell_battery": 4, "shortcut": 1}, "strain": ""}, "Engage": {"module": "ablative_entry", "nodes": {"plating": 2, "insulation": 2, "tenacity_brace": 1, "reinforced_frame": 4, "grounded": 1, "tempo_chip": 4, "thrusters": 1, "spell_battery": 4, "shortcut": 1}, "strain": ""}, "Warden": {"module": "escort_link", "nodes": {"plating": 2, "insulation": 2, "med_bay": 1, "reinforced_frame": 4, "second_wind": 1, "tempo_chip": 4, "ward_runner": 1, "spell_battery": 4, "night_watch": 1}, "strain": ""}, "Enchanter": {"module": "signal_boost", "nodes": {"fuel_cell": 2, "tempo_chip": 2, "ward_runner": 1, "spell_battery": 4, "night_watch": 1, "plating": 4, "med_bay": 1, "reinforced_frame": 4, "second_wind": 1}, "strain": ""}}
