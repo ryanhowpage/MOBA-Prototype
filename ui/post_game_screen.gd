@@ -279,9 +279,9 @@ func _draw_mvp(font: Font, y: float) -> void:
 	var tcol := team_color(int(r.team))
 	draw_string(font, card.position + Vector2(18, 26), "MVP", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COL_GOLD)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	draw_circle(card.position + Vector2(26, 54), 8.0, tcol)
-	draw_string(font, card.position + Vector2(42, 62), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1))
-	var nx := card.position.x + 42 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 12
+	_draw_portrait(r, Rect2(card.position + Vector2(18, 32), Vector2(40, 40)), tcol)
+	draw_string(font, card.position + Vector2(68, 62), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1))
+	var nx := card.position.x + 68 + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 12
 	draw_string(font, Vector2(nx, card.position.y + 62), "%s   %s" % [r.get("class", ""), team_name(int(r.team))], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 	# Line: K/D/A, score, then the top reasons.
 	var right := card.position.x + 470.0
@@ -336,6 +336,18 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
+## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
+## "champion" resource path) with a 3 px team edge on its left.
+func _draw_portrait(r: Dictionary, rect: Rect2, col: Color) -> void:
+	draw_rect(rect, DarkRelay.HULL)
+	var path: String = r.get("champion", "")
+	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
+	if d is ChampionData:
+		draw_texture_rect(AbilityIcons.portrait(d), rect, false)
+	draw_rect(rect, Color(DarkRelay.UI_LINE, 0.35), false, 1.0)
+	draw_rect(Rect2(rect.position, Vector2(3, rect.size.y)), col)
+
+
 func _draw_row(font: Font, r: Dictionary, y: float, col: Color) -> void:
 	var rect := Rect2(6, y, size.x - 12, ROW_H)
 	_row_rects.append([rect, r])
@@ -345,14 +357,14 @@ func _draw_row(font: Font, r: Dictionary, y: float, col: Color) -> void:
 		draw_rect(rect, Color(COL_GOLD, 0.08))
 	var base := y + 21
 	var c0: Array = COLUMNS[0]
-	draw_circle(Vector2(c0[1] + 7, y + ROW_H / 2.0), 6.0, col)
+	_draw_portrait(r, Rect2(c0[1] - 4, y + 3, ROW_H - 6, ROW_H - 6), col)
 	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
-	draw_string(font, Vector2(c0[1] + 20, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, c0[2] - 20, 15, Color(1, 1, 1))
+	draw_string(font, Vector2(c0[1] + 28, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, c0[2] - 28, 15, Color(1, 1, 1))
 	if r.get("mvp", false) or r.get("ace", false):
-		var nw := minf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, c0[2] - 60)
+		var nw := minf(font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, c0[2] - 68)
 		var badge := "MVP" if r.get("mvp", false) else "ACE"
 		var bcol := COL_GOLD if r.get("mvp", false) else COL_ACE
-		draw_string(font, Vector2(c0[1] + 26 + nw, base), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bcol)
+		draw_string(font, Vector2(c0[1] + 34 + nw, base), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bcol)
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
 	_cell(font, 3, base, "%.1f" % column_value(r, "kda"), "kda", r)
