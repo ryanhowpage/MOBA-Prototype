@@ -95,8 +95,8 @@ func _run() -> void:
 		return
 	menu._collection_button.pressed.emit()
 	var buttons: Array = menu._collection_box.get_children()
-	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Back"],
-		"Collection opens the Voyager and item browsers")
+	_check(menu._collection_box.visible and buttons.map(func(b): return b.text) == ["Voyagers", "Items And Builds", "Draft Tool", "Back"],
+		"Collection opens the Voyager and item browsers and the Draft Tool")
 	buttons[0].pressed.emit()
 	await _wait(0.2)
 	var br: ChampionBrowser = menu.get_node_or_null("ChampionBrowser")
@@ -114,7 +114,7 @@ func _run() -> void:
 			visible_rows += 1
 	_check(visible_rows == all.size(), "every Voyager has a row in the list")
 
-	# Every champion: name, class, lore, stats, model, passive and Q/W/E/R.
+	# Every champion: name, class, stats, model, passive and Q/W/E/R.
 	var bad := []
 	for i in all.size():
 		br.select(i)
@@ -132,14 +132,8 @@ func _run() -> void:
 			problems.append("name")
 		if not ident.contains(d.champion_class) or not ident.contains(d.faction) or not ident.contains(ChampionBrowser.damage_profile(d) + " Damage"):
 			problems.append("class")
-		if d.lore != "" and br._lore.text != d.lore:
-			problems.append("lore")
-		if br._backstory.text != d.backstory:
-			problems.append("backstory")
 		if d.story_role != "" and not ident.to_lower().contains(d.story_role.to_lower()):
 			problems.append("story role")
-		if br._blurb.text != d.description:
-			problems.append("description")
 		if br._stats.get_child_count() != 8:
 			problems.append("stats")
 		if br._preview.voyager() != d:
@@ -196,7 +190,7 @@ func _run() -> void:
 			problems.append("talents %d/%d" % [br._talents.get_child_count(), want_talents])
 		if not problems.is_empty():
 			bad.append("%s (%s)" % [d.display_name, ", ".join(problems)])
-	_check(bad.is_empty(), "each Voyager shows name, class, lore, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
+	_check(bad.is_empty(), "each Voyager shows name, class, stats, model, abilities and talents%s" % ("" if bad.is_empty() else ": " + "; ".join(bad)))
 	var with_lore := all.filter(func(d) -> bool: return d.lore != "").size()
 	_check(with_lore == all.size(), "every Voyager has lore on file (%d of %d)" % [with_lore, all.size()])
 	var with_story := all.filter(func(d) -> bool: return d.backstory.length() > 200).size()
@@ -316,6 +310,7 @@ func _run() -> void:
 	if not druid.is_empty():
 		var brood_shift = druid[0].abilities[0]
 		_check(ChampionBrowser.rank_rows(AbilityText.effect(brood_shift), AbilityText.cost_text(brood_shift)).size() > 0, "%s gets a rank table" % brood_shift.display_name)
+	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 3, "no Lore tab until the lore is fleshed out")
 	for t in ChampionBrowser.TABS:
 		br._tab_buttons[t].pressed.emit()
 		await get_tree().process_frame

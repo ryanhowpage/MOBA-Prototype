@@ -23,9 +23,6 @@ extends Node3D
 ## that never applies anything and is removed by those events (on_event).
 
 const TICK := 0.1
-## Debris and crates within this many meters of each other merge their looks
-## a little apart so a pile still reads as several pieces.
-const SPREAD := 0.45
 const KINDS := ["crate_heal", "crate_shield", "crate_speed", "debris"]
 
 ## Every pickup in the world right now, server and client: _key() -> Pickup.

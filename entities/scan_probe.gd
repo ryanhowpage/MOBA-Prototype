@@ -153,9 +153,7 @@ func _process(delta: float) -> void:
 
 
 ## The bar shows time left.
-func _update_bar() -> void:
-	super._update_bar()
-	if _bar_fill != null and max_life > 0.0:
-		var r := clampf(life / max_life, 0.0, 1.0)
-		_bar_fill.scale.x = maxf(r, 0.001)
-		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+func _bar_fill_ratio(health_ratio: float) -> float:
+	if max_life > 0.0:
+		return clampf(life / max_life, 0.0, 1.0)
+	return health_ratio

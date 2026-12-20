@@ -155,7 +155,6 @@ func _tick_jammers(delta: float) -> void:
 			for champ in _team_champions(team):
 				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
 			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
-			print("Jammer captured: team=%d time=%.2f" % [team, Game.match_time])
 		j.update_visual()
 
 func _ready() -> void:
@@ -206,12 +205,14 @@ func _process(delta: float) -> void:
 		if not Game.pool.items_unlocked[t] and Game.match_time >= _unlock_at[t]:
 			Game.pool.items_unlocked[t] = true
 			pool_items_unlocked.emit(t)
-	if calldowns_enabled():
-		for t in Game.teams():
-			if unlocked_teams[t]:
-				for u in _team_champions(1 - t):
-					if u.alive and Game.can_see(t, u):
-						calldown_last_seen[t][u] = Game.match_time
+	if calldowns_enabled() and unlocked_teams.has(true):
+		var observers := Game.teams()
+		for u in Game.units:
+			if not is_instance_valid(u) or not u.is_champion or not u.alive:
+				continue
+			var observer: int = 1 - u.team
+			if observer in observers and unlocked_teams[observer] and Game.can_see(observer, u):
+				calldown_last_seen[observer][u] = Game.match_time
 	_tick_calldowns(delta)
 	_tick_relay_gate()
 	_tick_hauler()

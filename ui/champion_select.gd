@@ -38,8 +38,6 @@ const MIN_SCALE := 0.8
 const GRID_COLUMNS := 8
 ## Rows of cards the champion window shows before it scrolls.
 const GRID_VISIBLE_ROWS := 2
-## Windows shorter than this get tighter gaps between sections.
-const SHORT_WINDOW_H := 800.0
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
@@ -49,7 +47,6 @@ const MODE_DELTA := -3
 ## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
 const MODE_SPIRE_FIVE := -4
 const COL_BG := DarkRelay.VOID
-const COL_CARD := Color(DarkRelay.HULL, 0.95)
 const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_BLUE := Color(0.3, 0.55, 1.0)
 const COL_RED := Color(1.0, 0.32, 0.28)

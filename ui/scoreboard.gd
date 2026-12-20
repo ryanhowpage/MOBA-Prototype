@@ -38,9 +38,16 @@ var champ = null
 
 ## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
 var _item_boxes: Array = []
+## [Rect2, SpellData, champion] per utility spell icon drawn this frame (tooltips).
+var _spell_boxes: Array = []
+
+
+var _panel: StyleBoxFlat
 
 
 func _ready() -> void:
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.94
 	# Passes clicks through, but takes hovers so items (yours and the
 	# enemy's) show what they do.
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -104,29 +111,35 @@ static func display_teams() -> Array:
 	return order.filter(func(t) -> bool: return Game.teams().has(t))
 
 
-func _teams() -> Array:
-	var out := [[], [], []]
+func _teams(gold := [0, 0, 0], towers := [0, 0, 0]) -> Array:
+	var teams := [[], [], []]
 	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
-			out[u.team].append(u)
-	return out
+		if not is_instance_valid(u) or not Game.is_team(u.team):
+			continue
+		if u.is_champion:
+			teams[u.team].append(u)
+			gold[u.team] += net_worth(u)
+		elif u is Tower and u.alive:
+			towers[u.team] += 1
+	return teams
 
 
 func _height() -> float:
-	var t := _teams()
 	var rows := 0
-	for team in Game.teams():
-		rows += t[team].size()
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and Game.is_team(u.team):
+			rows += 1
 	return TITLE_H + SUMMARY_H + HEADER_H + Game.team_count * TEAM_H + rows * ROW_H + FOOT_H + 6.0
 
 
 func _draw() -> void:
 	_item_boxes.clear()
-	var box := DarkRelay.window_style()
-	box.bg_color.a = 0.94
-	draw_style_box(box, Rect2(Vector2.ZERO, size))
+	_spell_boxes.clear()
+	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
-	var teams := _teams()
+	var gold := [0, 0, 0]
+	var towers := [0, 0, 0]
+	var teams := _teams(gold, towers)
 	# Title, and the map in play top right.
 	draw_string(DarkRelay.display_font(), Vector2(16, 22), "Scoreboard", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
 	draw_string(font, Vector2(0, 21), Game.map_name(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 16, 13, DarkRelay.UI_LINE)
@@ -142,9 +155,6 @@ func _draw() -> void:
 				else:
 					draw_string(font, Vector2(x, 21), TeamBuffBar.GLYPHS[id], HORIZONTAL_ALIGNMENT_LEFT, 18, 14, COL_DIM)
 				x += 21.0
-	var gold := [0, 0, 0]
-	for t in Game.teams():
-		gold[t] = team_gold(t)
 	if Game.team_count > 2:
 		_draw_summary_three(font, TITLE_H, gold)
 	else:
@@ -160,7 +170,7 @@ func _draw() -> void:
 		draw_rect(Rect2(6, y + 2, size.x - 12, TEAM_H - 4), Color(col, 0.22))
 		var title := Game.team_name(t) + " team"
 		draw_string(font, Vector2(16, y + 21), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, col.lightened(0.3))
-		var detail := "%d kills   %d towers left" % [kills, _towers_left(t)]
+		var detail := "%d kills   %d towers left" % [kills, towers[t]]
 		draw_string(font, Vector2(120, y + 21), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 		# The team's total, in the gold column so it lines up with the rows.
 		draw_string(font, Vector2(GOLD_RIGHT - 80, y + 21), fmt_gold(gold[t]), HORIZONTAL_ALIGNMENT_RIGHT, 80, 15, COL_GOLD)
@@ -251,14 +261,6 @@ func _draw_headers(font: Font, y: float) -> void:
 	draw_string(font, Vector2(COLS[6], base), "Items", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, COL_DIM)
 
 
-func _towers_left(t: int) -> int:
-	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u is Tower and u.alive and u.team == t:
-			n += 1
-	return n
-
-
 static func respawn_label(team: int, seconds: float, unit := "") -> String:
 	if Game.is_eliminated(team):
 		return "Eliminated"
@@ -327,21 +329,26 @@ func _draw_bounty(font: Font, bounty: int, y: float) -> float:
 	return r.position.x
 
 
-## The champion's two utility spells. A spell's cooldown shows once it has
-## been used (your own always), as with abilities under the health bar.
+## The champion's two utility spells as their icons. A spell's cooldown shows
+## (dimmed icon and a countdown) once it has been used (your own always), as
+## with abilities under the health bar. Hovering an icon names the spell.
 func _draw_spells(font: Font, c, at: Vector2) -> void:
-	var w := 52.0
+	var side := ROW_H - 10.0
 	for i in c.spells.size():
 		var sp: SpellData = c.spells[i]
-		var r := Rect2(at.x + i * (w + 4), at.y, w, ROW_H - 10)
-		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.15))
+		var r := Rect2(at.x + i * (side + 4), at.y, side, side)
+		_spell_boxes.append([r, sp, c])
+		draw_rect(r, DarkRelay.INSET)
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r.grow(-1.0), false)
+		else:
+			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name.substr(0, 3), HORIZONTAL_ALIGNMENT_CENTER, side, 11, sp.color.lightened(0.3))
 		var left: float = c.spell_cooldown(i) if (c == champ or c.seen_spells.has(i)) else 0.0
 		if left > 0.0:
-			draw_rect(r, Color(0, 0, 0, 0.55))
-			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, w, 13, COL_DIM)
-		else:
-			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name, HORIZONTAL_ALIGNMENT_CENTER, w, 11, sp.color.lightened(0.3))
-		draw_rect(r, Color(sp.color, 0.6), false, 1.0)
+			draw_rect(r, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
+		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
 
 
 ## One small box per item slot (six, then the ward slot) with a short name.
@@ -379,6 +386,14 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if _is_enemy(b[2]):
 				owner += ", enemy"
 			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
+	for b in _spell_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			var sp: SpellData = b[1]
+			var i: int = b[2].spells.find(sp)
+			var seen: bool = b[2] == champ or b[2].seen_spells.has(i)
+			var left: float = b[2].spell_cooldown(i) if seen else 0.0
+			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
+			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
 	return ""
 
 
@@ -397,6 +412,10 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	for b in _item_boxes:
 		if NewContent.strip(for_text).begins_with((b[1] as ItemData).display_name + "  ("):
 			icon = (b[1] as ItemData).icon
+			break
+	for b in _spell_boxes:
+		if icon == null and for_text.begins_with((b[1] as SpellData).display_name + "  ("):
+			icon = AbilityIcons.spell(b[1])
 			break
 	return DarkRelay.tooltip(for_text, icon)
 

@@ -46,7 +46,6 @@ const DESIGN_SIZE := Vector2(1600, 900)
 const MIN_SCALE := 0.8
 const COL_DIM := Color(0.72, 0.74, 0.8)
 const COL_GOOD := Color(0.55, 0.95, 0.6)
-const COL_WARN := Color(1.0, 0.8, 0.6)
 const TEAM_NAMES := ["Blue", "Red", "Green"]
 
 var net: DedicatedServer

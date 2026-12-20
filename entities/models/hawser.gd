@@ -12,7 +12,6 @@ extends ChampionModel
 ## turn. Death: the cable goes slack and she sinks to one knee.
 
 const CYAN := Color(0.37, 0.83, 1.0)
-const NAVY := Color(0.11, 0.19, 0.34)
 
 var _glow_mat: StandardMaterial3D
 var _visor_mat: StandardMaterial3D

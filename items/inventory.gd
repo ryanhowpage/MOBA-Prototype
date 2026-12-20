@@ -435,7 +435,7 @@ func tick(delta: float) -> void:
 	_tick_starless(delta)
 	if resist_stacks > 0 and not champ.timed_stats.has(STACKING_RESIST_KEY):
 		resist_stacks = 0
-	for id in active_cooldowns.keys():
+	for id in active_cooldowns:
 		active_cooldowns[id] = maxf(0.0, active_cooldowns[id] - delta)
 	_tick_restores(delta)
 	_tick_ward_charges(delta)

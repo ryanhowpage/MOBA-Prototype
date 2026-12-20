@@ -138,9 +138,6 @@ var foot_lift := 0.07
 ## 1 so they take heavy, unhurried steps instead of frantic little ones (the
 ## feet slip a touch, which reads better than a blur of legs).
 var step_scale := 1.0
-## Unused since steps follow the distance walked; kept so older model
-## scripts that still set it keep compiling.
-var step_rate := 11.0
 var arm_swing := 0.4
 var lean := 0.16
 ## Current walk phase, -1..1 scaled by stride_scale (set by pose_humanoid()).
