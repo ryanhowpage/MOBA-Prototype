@@ -30,6 +30,16 @@ func _build() -> void:
 	death_style = "spin"
 	humanoid({"hip": 0.82, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.5, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.18, "arm_w": 0.16, "arm_len": 0.5})
 	stride = 0.45
+	# Motion: a bulky suit that waddles with its steps, breathing quick and
+	# hot; idle, she puffs her chest out. Plasma shots shove her back; every
+	# spell lifts her up behind the swelling ball.
+	motion_style({
+		"breath_rate": 2.6, "breath": 1.3, "sway_rate": 1.0, "sway": 1.0,
+		"fidget": "chest", "fidget_every": 7.5, "fidget_len": 1.8, "bounce": 0.4,
+		"hip_roll": 0.4, "swagger": 0.9, "nod": -0.3, "tilt": 0.7, "atk_lean": 0.4,
+		"atk_recoil": 0.8, "atk_follow": 4.0, "cast_snap": 2.6,
+		"cast_accent": "rise", "cast_amp": 1.0,
+	})
 	# Padded, rounded body over the box torso.
 	part(sphere(0.38, 14), mat_hull, Vector3(0, 0.48, 0), Vector3.ZERO, Vector3(1.05, 1.0, 0.85), torso)
 	part(torus(0.34, 0.39, 18), mat_team, Vector3(0, 0.25, 0), Vector3.ZERO, Vector3(1.05, 0.4, 0.85), torso)
@@ -136,6 +146,11 @@ func _pose(delta: float) -> void:
 	_ball_mat.emission_energy_multiplier = 2.5 + windup_blend * 2.0 + attack_kick * 2.0 + cast_pulse * 3.0
 	# The halo stands upright and turns; Heat Shield lays it down flat.
 	_halo_spin = fmod(_halo_spin + delta * (2.0 + 10.0 * cast_pulse), TAU)
+	# Chest out, proud: the vents puff and the heat halo spreads.
+	var f := flourish()
+	if f > 0.0:
+		halo_s += 0.18 * f
+		vent += 2.0 * f
 	_halo.rotation = Vector3(PI * 0.5 * (1.0 - flat), _halo_spin, 0.0)
 	_halo.scale = Vector3.ONE * halo_s
 	_vent_mat.emission_energy_multiplier = vent

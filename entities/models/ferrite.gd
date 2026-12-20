@@ -36,6 +36,16 @@ func _build() -> void:
 	stride = 0.42
 	arm_swing = 0.25
 	lean = 0.1
+	# Motion: ore on legs, deep slow breaths, a low heavy walk that nods the
+	# head with each thud; idle, he sinks into his stance and back up.
+	# Hooks lean in and hold; every spell knocks him back a touch.
+	motion_style({
+		"breath_rate": 1.1, "breath": 1.6, "sway_rate": 0.6, "sway": 0.9,
+		"fidget": "settle", "fidget_every": 8.5, "fidget_len": 2.6, "bounce": 0.65,
+		"hip_roll": 0.2, "swagger": 0.5, "nod": 0.4, "crouch": 0.2, "tilt": 0.5,
+		"atk_lean": 0.8, "atk_twist": 0.3, "atk_recoil": 0.3, "atk_follow": 2.5,
+		"cast_snap": 2.0, "cast_accent": "recoil", "cast_amp": 1.4,
+	})
 	_seam_mat = DarkRelay.glow_mat(tint.lerp(Color(1.0, 0.5, 0.2), 0.5), 1.6)
 	# Ore plates over the chest and back, the core showing through the seams.
 	for i in 6:
@@ -179,6 +189,11 @@ func _pose(delta: float) -> void:
 		_plates[i].position.z += lift * (1.0 + float(i % 2))
 	_core_mat.emission_energy_multiplier = core + sin(time * 2.0) * 0.3
 	_seam_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.0 + env * 2.0
+	# Settling into his stance, the magnet sags back and the core glows.
+	var f := flourish()
+	if f > 0.0:
+		_magnet.rotation.x += 0.16 * f
+		_core_mat.emission_energy_multiplier += 1.2 * f
 	for m in _pole_mats:
 		m.emission_energy_multiplier = 2.4 + env * 2.0
 	if stunned:
