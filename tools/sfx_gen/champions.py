@@ -28,6 +28,21 @@ SLOTS = ["q", "w", "e", "r", "attack", "death"]
 VOICED_SLOTS = {"q", "w", "e", "r", "cq", "cw", "ce", "cr"}
 
 
+def cast_key(cid, name):
+    """The (fx_catalog recipe key, SLOTS slot) of a bespoke sound that is an
+    ability cast, or None for attacks, deaths and passives. Covers the plain
+    and second-form slots, the Drone Druid's per-brood casts (r1..e3, own
+    recipes) and Zerus's two Phase Change casts (r_condense / r_release, which
+    core/audio.gd plays in place of zerus_r)."""
+    if name in VOICED_SLOTS:
+        return f"{cid}:{name.upper()}", name[-1]
+    if len(name) == 2 and name[0] in "qwer" and name[1] in "123":
+        return f"{cid}:{name.upper()}", name[0]
+    if cid == "zerus" and name in ("r_condense", "r_release"):
+        return "zerus:R", "r"
+    return None
+
+
 # ------------------------------------------------------------------ motifs
 # Each takes the profile and a strength (0.5 for attacks, 1 for casts, 1.5
 # for ultimates and deaths) and returns a short layer.
@@ -3822,10 +3837,13 @@ def main():
         P = BESPOKE_PROFILES[cid]
         for name, fn in sounds.items():
             # Extra sounds (r_pop, passive_off...) count as "passive" for SLOTS.
-            if want(name) or (name not in SLOTS and want("passive")):
+            # A cast also runs for its base slot (SLOTS=q covers cq, r covers
+            # r1 and r_condense); only non-casts count as "passive".
+            ck = cast_key(cid, name)
+            if want(name) or (ck and want(ck[1])) or (not ck and name not in SLOTS and want("passive")):
                 x = fn(P)
-                if name in VOICED_SLOTS:
-                    x = vfx_voice.voice(x, recipes.get(f"{cid}:{name.upper()}"), name.endswith("r"), f"{cid}:{name.upper()}")
+                if ck:
+                    x = vfx_voice.voice(x, recipes.get(ck[0]), ck[1] == "r", ck[0])
                 write(os.path.join(out, f"{cid}_{name}.wav"), x, QUIET.get(f"{cid}_{name}", 0.89))
         print("wrote", cid, "(bespoke)", ", ".join(sounds))
     # Voyagers whose casts were made outside this script (Truss): their dry
