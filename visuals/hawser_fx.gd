@@ -41,28 +41,19 @@ static func _reach(ev: Dictionary, u, key: String, fallback: float) -> float:
 	return fallback
 
 
-static func _aim_dir(ev: Dictionary, u) -> Vector3:
-	var o: Vector3 = u.global_position
-	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
-	if d.length() < 0.05:
-		d = -u.global_basis.z
-		d.y = 0.0
-	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
-
-
 # ------------------------------------------------------------------ casts
 
 ## Draws hawser:Q/E/R. Returns true when it handled the cast.
 static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 	match str(ev.get("st", "")):
 		"hawser:Q":
-			whipcrack(u, _aim_dir(ev, u), rec, _reach(ev, u, "Q", WHIP_REACH))
+			whipcrack(u, AbilityFx.aim_dir(ev, u), rec, _reach(ev, u, "Q", WHIP_REACH))
 			return true
 		"hawser:E":
 			belay(u, rec, float(ev.get("dur", 3.0)))
 			return true
 		"hawser:R":
-			hard_over(u, _aim_dir(ev, u), rec, _reach(ev, u, "R", HARD_OVER_REACH))
+			hard_over(u, AbilityFx.aim_dir(ev, u), rec, _reach(ev, u, "R", HARD_OVER_REACH))
 			return true
 	return false
 

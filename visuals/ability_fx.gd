@@ -3082,6 +3082,15 @@ static func _box(size: Vector3) -> BoxMesh:
 	return b
 
 
+static func aim_dir(ev: Dictionary, u) -> Vector3:
+	var o: Vector3 = u.global_position
+	var d := Vector3(float(ev.get("px", o.x)) - o.x, 0.0, float(ev.get("pz", o.z)) - o.z)
+	if d.length() < 0.05:
+		d = -u.global_basis.z
+		d.y = 0.0
+	return d.normalized() if d.length() > 0.001 else Vector3.FORWARD
+
+
 ## A basis whose Y axis points along `dir` (for cylinders drawn as beams).
 static func _basis_along(dir: Vector3) -> Basis:
 	var y := dir.normalized()

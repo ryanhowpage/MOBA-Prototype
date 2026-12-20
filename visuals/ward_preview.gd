@@ -17,7 +17,6 @@ var _last := Vector2(INF, INF)
 var _last_in := Vector4(INF, INF, INF, INF)
 var _mat: ShaderMaterial
 var _motes: CPUParticles3D
-var _spot: MeshInstance3D
 
 
 func setup(champ, item: ItemData, cam) -> void:
@@ -30,7 +29,7 @@ func _ready() -> void:
 	var tc: Color = _champ.team_color if _champ != null and is_instance_valid(_champ) else DarkRelay.SIGNAL
 	_mat = SightCue.material(Color(tc, 0.85), 0.1, 0.26)
 	material_override = _mat
-	_spot = NpcCue.marker(self, 0.45, Color(tc, 0.9), 0, 0.02, 0.2)
+	NpcCue.marker(self, 0.45, Color(tc, 0.9), 0, 0.02, 0.2)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_update()
 
