@@ -399,9 +399,11 @@ static func wall_meshes(segments: PackedVector4Array, h: float, t: float) -> Arr
 ## A closed ring of wall round `loop` (its center line), cut into one mesh
 ## per edge so each side can be its own node: mesh i runs from loop[i] to
 ## loop[i + 1], mitred at both corners, in the frame `frames[i]`.
-static func ring_meshes(loop: PackedVector2Array, h: float, t: float, frames: Array) -> Array[Mesh]:
+## The map's edge walls are long and mostly far from the action, so they
+## skip the ribbed panels (`panels` false): far fewer triangles, same profile.
+static func ring_meshes(loop: PackedVector2Array, h: float, t: float, frames: Array, panels := false) -> Array[Mesh]:
 	var profile := wall_profile(h, t)
-	var sts := stations(loop, true)
+	var sts := stations(loop, true, 1.0, panels)
 	var out: Array[Mesh] = []
 	var n := loop.size()
 	# Station index where each corner starts.
