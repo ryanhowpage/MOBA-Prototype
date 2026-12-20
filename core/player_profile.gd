@@ -95,3 +95,51 @@ static func finish_tutorial(voyager: String) -> void:
 	cfg.set_value("profile", "tutorial_last_voyager", voyager)
 	if cfg.save(CONFIG_PATH) != OK:
 		push_warning("Could not save tutorial completion")
+
+
+const REACTOR_SLOTS := 10
+
+
+static func _page_slots(pages: Array) -> Array:
+	var result := []
+	for entry in pages.slice(0, REACTOR_SLOTS):
+		if entry is Dictionary and entry.get("name") is String and entry.get("page") is Dictionary:
+			result.append({"name": entry.name, "page": entry.page.duplicate(true)})
+	return result
+
+
+static func reactor_pages() -> Array:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	var pages = cfg.get_value("reactor", "pages", [])
+	return _page_slots(pages) if pages is Array else []
+
+
+static func save_reactor_pages(pages: Array) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	var saved := _page_slots(pages)
+	cfg.set_value("reactor", "pages", saved)
+	if cfg.has_section("reactor_slots"):
+		for id in cfg.get_section_keys("reactor_slots"):
+			if int(cfg.get_value("reactor_slots", id)) >= saved.size():
+				cfg.erase_section_key("reactor_slots", id)
+	return cfg.save(CONFIG_PATH) == OK
+
+
+static func reactor_page_for(voyager_id: String) -> int:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	var slot = cfg.get_value("reactor_slots", voyager_id, -1)
+	var pages = cfg.get_value("reactor", "pages", [])
+	return slot if slot is int and pages is Array and slot >= 0 and slot < mini(pages.size(), REACTOR_SLOTS) else -1
+
+
+static func set_reactor_page_for(voyager_id: String, slot: int) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	var pages = cfg.get_value("reactor", "pages", [])
+	if slot < -1 or slot >= REACTOR_SLOTS or (slot >= 0 and (not pages is Array or slot >= pages.size())):
+		return false
+	cfg.set_value("reactor_slots", voyager_id, slot)
+	return cfg.save(CONFIG_PATH) == OK

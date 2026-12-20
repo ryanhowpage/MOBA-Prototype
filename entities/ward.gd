@@ -28,7 +28,7 @@ func configure(t: int, placer, item: ItemData) -> void:
 	owner_champ = placer
 	unit_name = "Ward"
 	is_ward = true
-	max_life = item.param("duration", 90.0)
+	max_life = item.param("duration", 90.0) + ReactorPage.ward_life_bonus(placer)
 	life = max_life
 	sight_radius = item.param("sight_radius", 9.0)
 	stealthed = true

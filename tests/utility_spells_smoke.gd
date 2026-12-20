@@ -66,6 +66,8 @@ func _start_match(spells: Array, keep_bots := false) -> void:
 	Game.picked_champion = setup.blue_team[0]
 	Game.picked_team_size = 5
 	Game.picked_spells = spells
+	# Measure the spell alone, without spell drain from the recommended page.
+	Game.picked_reactor_page = ReactorPage.empty_page()
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	if not keep_bots:

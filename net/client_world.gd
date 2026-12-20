@@ -1397,6 +1397,13 @@ func _apply_roster(rows: Array) -> void:
 		if r.size() > 14:
 			c.player_name = str(r[14])
 		c.bond_badges = int(r[15]) if r.size() > 15 else 0
+		if r.size() > 16 and c.reactor_page != r[16]:
+			c.reactor_page = r[16].duplicate(true)
+			var old_hp: float = c.hp
+			var old_max: float = c.max_hp
+			c.recalculate_stats()
+			c.max_hp = old_max
+			c.hp = old_hp
 		if r.size() > 11:
 			_set_spells(c, r[10])
 			# Spells that have been used: everyone sees their cooldown.

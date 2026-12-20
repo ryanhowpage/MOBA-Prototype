@@ -298,7 +298,8 @@ signal disconnected
 ## 130: in-match text chat (rpc_chat / _chat: team and all chat, quick lines).
 ## 131: pings tied to an enemy unit, smart-ping announcements (rpc_announce /
 ##      _announce) and minimap strokes (rpc_draw_stroke / _stroke).
-const PROTOCOL_VERSION := 131
+## 132: draft Reactor pages and public roster pages (field 16).
+const PROTOCOL_VERSION := 132
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -515,6 +516,7 @@ var _surrender_sync_left := 0.0
 var _surrender_shown := {}
 var _match_picks: Array = []
 var _match_spells: Array = []
+var _match_reactor_pages: Array = []
 ## Seconds left to wait for clients to load the match, or -1 once started.
 var _load_left := -1.0
 var _load_round := 0
@@ -2128,6 +2130,7 @@ func _on_draft_finished() -> void:
 	_match_jammers = {0: draft.jammer_spots[0], 1: draft.jammer_spots[1]} if draft.jammer_enabled else {}
 	_match_picks = draft.picks()
 	_match_spells = draft.spells()
+	_match_reactor_pages = draft.reactor_pages()
 	_match_draft = _draft_summary(draft)
 	draft = null
 	_begin_drafted_match()
@@ -2171,7 +2174,7 @@ func _begin_drafted_match() -> void:
 	Game.picked_match_setup = {"jammer_spot": _match_jammers.duplicate()}
 	_match_jammers.clear()
 	_load_left = draft_rules.load_timeout if _human_count() > 0 else -1.0
-	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map())
+	_scene.start_drafted_match(seats_per_team(), _match_picks, _match_spells, current_map(), _match_reactor_pages)
 	print("DedicatedServer: match built in %d ms" % (Time.get_ticks_msec() - built_at))
 	if _human_count() > 0:
 		# Hold the world still until every player has loaded the match.
@@ -3324,7 +3327,7 @@ func _roster_rows() -> Array:
 			out.append([u.get_meta("net_id"), u.team, u.data.resource_path if u.data != null else "",
 				u.level, u.kills, u.deaths, u.cs, u.gold, _item_ids(u),
 				Vector2(u.spawn_point.x, u.spawn_point.z), Spells.ids_of(u.spells), seen_cd, u.assists, u.bounty,
-				u.player_name, u.bond_badges])
+				u.player_name, u.bond_badges, u.reactor_page])
 	return out
 
 
@@ -4574,6 +4577,18 @@ func rpc_draft_jammer_ping(spot: int) -> void:
 			_draft.rpc_id(peer, state)
 
 
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draft_reactor_page(page: Dictionary) -> void:
+	var peer_id := _lobby_sender()
+	if peer_id == 0 or phase != PHASE_DRAFT or draft == null:
+		return
+	var why := draft.set_reactor_page(_peers[peer_id].team, _peers[peer_id].seat, page)
+	if why != "":
+		_notice.rpc_id(peer_id, why, Color(1.0, 0.8, 0.6))
+	else:
+		_draft_dirty = true
+
+
 ## Our two utility spells (ids, D then F), any time until the draft ends.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_draft_spells(ids: Array) -> void:
@@ -5110,6 +5125,7 @@ func send_jammer_ping(spot: int) -> void: rpc_draft_jammer_ping.rpc_id(1, spot)
 func send_hover(champion_path: String) -> void: rpc_draft_hover.rpc_id(1, champion_path)
 func send_lock(champion_path: String) -> void: rpc_draft_lock.rpc_id(1, champion_path)
 func send_spells(ids: Array) -> void: rpc_draft_spells.rpc_id(1, ids)
+func send_reactor_page(page: Dictionary) -> void: rpc_draft_reactor_page.rpc_id(1, page)
 func send_loaded() -> void: rpc_loaded.rpc_id(1)
 func send_move(p: Vector3) -> void: rpc_move.rpc_id(1, Vector2(p.x, p.z))
 func send_attack(target_id: int) -> void: rpc_attack.rpc_id(1, target_id)

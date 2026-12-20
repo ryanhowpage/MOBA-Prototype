@@ -240,7 +240,7 @@ static func leave(c, stunned: bool) -> void:
 			out = to.normalized()
 	var r: float = (m.radius if is_instance_valid(m) else 0.45) + c.radius
 	var dest: Vector3 = Game.push_out_of_rocks(Vector3(at.x, 0.0, at.z) + out * r, c.radius)
-	c.teleport_to(Vector3(dest.x, c.global_position.y, dest.z))
+	ReactorPage.move_self(c, Vector3(dest.x, c.global_position.y, dest.z))
 	c._last_pos = c.global_position
 	c.reset_model_motion()
 	c.stow_crit_until = Game.match_time + c.data.passive.exit_crit_window if owns(c) else 0.0
@@ -371,7 +371,7 @@ static func burst(c, a: AbilityData) -> bool:
 		leave(c, false)
 	c.note_dash()
 	var at: Vector3 = m.global_position
-	c.teleport_to(Vector3(at.x, c.global_position.y, at.z))
+	ReactorPage.move_self(c, Vector3(at.x, c.global_position.y, at.z))
 	c._last_pos = c.global_position
 	Game.emit_fx("passive", c, null, {"target": m, "effect": "burst"})
 	AbilityRunner.dash_to_unit(c, t, 24.0, _burst_landed.bind(weakref(c), weakref(t), a))

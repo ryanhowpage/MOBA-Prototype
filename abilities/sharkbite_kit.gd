@@ -87,7 +87,7 @@ func tick(c, delta: float) -> void:
 			if dashes_over_walls(c):
 				c.land_long_jump_at(dive_point)
 			else:
-				c.teleport_to(dive_point)
+				ReactorPage.move_self(c, dive_point)
 			for u in nearby(c, c.global_position, dive_a.radius):
 				cash_hit(c, u, dive_a)
 	if bite_left > 0.0:

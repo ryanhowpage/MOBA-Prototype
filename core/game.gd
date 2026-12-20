@@ -110,6 +110,7 @@ var picked_relics: Array = []
 ## Utility spells chosen on champion select: two spell ids (data/spells/), D
 ## then F. Empty means the pair for the champion's class (Spells.default_ids).
 var picked_spells: Array = []
+var picked_reactor_page: Dictionary = {}
 ## Practice option from champion select: show enemy cooldowns over their heads.
 ## Off by default. It only takes effect in 1v1 single player (see
 ## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
@@ -603,9 +604,10 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 ## for older call sites) adds no pool bonus (objective rewards, refunds,
 ## passive income). Fractions carry over so small gains aren't rounded away.
 ## Returns what `champ` kept.
-func award_gold(champ, amount: float, skim := true) -> float:
+func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null) -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
+	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
 	var keep := amount
 	if skim and pool != null and is_team(champ.team):
 		pool.add(champ.team, amount * rules.pool_bonus)
@@ -622,7 +624,14 @@ func award_gold(champ, amount: float, skim := true) -> float:
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
 ## visuals/combat_text.gd). Returns what `champ` kept.
 func award_last_hit(champ, victim, amount: float, skim := true) -> float:
-	var kept := award_gold(champ, amount, skim)
+	var kind := "other"
+	if victim is SalvageDrone:
+		kind = "drone"
+	elif victim is Monster and victim.camp != null:
+		kind = "camp"
+	elif victim is Minion:
+		kind = "minion"
+	var kept := award_gold(champ, amount, skim, kind, victim)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
@@ -918,7 +927,7 @@ func _on_unit_died(u, killer) -> void:
 		# The killer's kill gold and any bounty show as one "+N gold".
 		var killer_paid := 0.0
 		if killer_champ != null:
-			killer_paid += award_gold(killer_champ, econ.kill_gold)
+			killer_paid += award_gold(killer_champ, econ.kill_gold, true, "champion", u)
 			var xp_gain: float = kill_xp
 			if enemy_kill:
 				xp_gain += kill_xp * comeback_share(killer_champ, u)
@@ -934,7 +943,7 @@ func _on_unit_died(u, killer) -> void:
 			for c in helpers:
 				c.assists += 1
 				c.on_assist(u)
-				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size())
+				award_gold(c, (econ.kill_gold * econ.assist_gold_share + bounty * bounty_rules.assist_share) / helpers.size(), true, "assist", u)
 				var bonus: float = kill_xp * comeback_share(c, u)
 				if bonus > 0.0:
 					c.gain_xp(bonus)
@@ -951,6 +960,8 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
+			if u is SalvageDrone or (u is Monster and u.camp != null):
+				ReactorPage.on_camp_cleared(killer_champ, u)
 		var finisher = killer_champ
 		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
 			var actor = TeamSystems._gate_actor(killer)
@@ -958,6 +969,7 @@ func _on_unit_died(u, killer) -> void:
 				finisher = actor if actor.is_champion else null
 				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
+					ReactorPage.on_epic_kill(c, u)
 		if finisher != null:
 			finisher.stats.monsters += 1
 		return
