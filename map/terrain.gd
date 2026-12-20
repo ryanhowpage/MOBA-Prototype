@@ -277,9 +277,11 @@ void fragment() {
 """
 
 
-## Lane wall: a run of hull plates with seams, bolts and a recessed band,
-## a lighter top with a violet glow line along each edge, darkening under
-## the fog of war like the rocks.
+## Wall (lane, base and rim walls, swept by MapSculpt): hull plates
+## between solid ribs, recessed panels a touch darker, a band and bolts, a
+## lighter top with a glow line along each rounded top edge and a glowing lip
+## under it. UV is (distance along, height); COLOR is (top, recess, top edge).
+## Darkens under the fog of war like the rocks.
 const WALL_SHADER := """
 shader_type spatial;
 
@@ -287,9 +289,9 @@ uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
 uniform float height = 1.0;
-uniform float half_thick = 0.4;
+// Height of the glowing lip under the rounded top edge (MapSculpt.lip_y).
+uniform float lip_y = 0.8;
 varying vec3 world_pos;
-varying vec3 local_pos;
 varying vec3 wnormal;
 #NOISE
 #AA
@@ -298,48 +300,52 @@ varying vec3 wnormal;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	local_pos = VERTEX;
 	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 
 void fragment() {
-	float y = local_pos.y + height * 0.5;
-	float top = step(0.5, wnormal.y);
-	// Plates 2.4 m long along the wall, in world space so runs line up.
-	float along = dot(world_pos.xz, normalize((MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xz));
+	float y = UV.y;
+	float top = step(0.5, COLOR.r);
+	float recess = COLOR.g;
+	// Plates 2.4 m long, their seams down the middle of each rib.
+	float along = UV.x - 0.18;
 	float f = fract(along / 2.4);
 	float plate_id = floor(along / 2.4);
 	float seam = aa_soft_line(0.008, 0.02, min(f, 1.0 - f)) * (1.0 - top);
 	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 3.1)));
 	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
-	// Recessed band low on the side, and bolts above it.
+	// Recessed panels darker, with a band low across them; bolts on the ribs.
+	col *= 1.0 - 0.24 * recess;
 	float band = aa_soft_line(0.05, 0.07, abs(y - height * 0.32)) * (1.0 - top);
-	col *= 1.0 - 0.45 * band;
+	col *= 1.0 - 0.4 * band * recess;
 	float fb = abs(f - 0.5) * 2.4;
-	float bolt = aa_soft_line(0.035, 0.05, length(vec2(fb - 1.05, y - height * 0.62))) * (1.0 - top);
+	float bolt = aa_soft_line(0.035, 0.05, length(vec2(fb - 1.12, y - height * 0.62))) * (1.0 - top) * (1.0 - recess);
 	col = mix(col, hull_col * 2.0, bolt);
 	col = mix(col, seam_col, seam * 0.85);
-	// Lighter top plate with a glowing line along each edge.
+	// The rounded top edge catches the light; lighter top plate.
+	float bevel = (1.0 - top) * smoothstep(lip_y + 0.01, lip_y + 0.08, y);
+	col = mix(col, hull_col * 1.8, bevel * 0.55);
 	col = mix(col, hull_col * 1.45, top);
 	// Triplanar detail (MapLook) and grime where the wall meets the deck.
 	vec3 dt = ml_detail(world_pos * 1.4, wnormal);
 	col *= dt.x;
 	col = mix(col, hull_col * 2.2, dt.y * 0.3);
 	col *= mix(0.62, 1.0, smoothstep(0.0, 0.45, y) * (1.0 - top) + top);
-	float edge = top * (1.0 - aa_smooth(0.03, 0.07, half_thick - abs(local_pos.z)));
-	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - (height - 0.1)));
+	float edge = smoothstep(0.55, 1.0, COLOR.b);
+	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
 	ROUGHNESS = 0.6 + dt.z;
 	METALLIC = 0.45;
-	EMISSION = glow_col * (edge * 1.6 + lip * 0.7) * (1.0 - fog * 0.9);
+	EMISSION = glow_col * (edge * 1.4 + lip * 0.7) * (1.0 - fog * 0.9);
 }
 """
 
-## Jungle block: a solid hull mass. Sides are plated (UV.x runs along the
-## perimeter, UV.y up the side) with seams, a recessed band and a glowing
-## lip under the top edge; the top is a darker, worn deck. Darkens under the
-## fog of war like the rocks.
+## Jungle block: a solid hull mass (swept by MapSculpt). Sides are plated
+## (UV.x runs along the perimeter, UV.y up the side) with seams on the ribs,
+## darker recessed panels (COLOR.g) with a band across them and a glowing lip
+## under the rounded top edge; the top (COLOR.r) is a darker, worn deck.
+## Darkens under the fog of war like the rocks.
 const BLOCK_SHADER := """
 shader_type spatial;
 // Drawn from both sides: Godot flips the normal on the far side, so the
@@ -350,6 +356,8 @@ uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
 uniform float height = 1.6;
+// Height of the glowing lip under the rounded top edge (MapSculpt.lip_y).
+uniform float lip_y = 1.3;
 // Top face brightness: base + noise. The light palette uses darker tops.
 uniform vec2 top_tone = vec2(0.7, 0.35);
 varying vec3 world_pos;
@@ -368,14 +376,21 @@ void fragment() {
 	// The top face is flagged in the vertex color (red = 1).
 	float top = step(0.5, COLOR.r);
 	float y = UV.y;
-	float f = fract(UV.x / 2.4);
-	float plate_id = floor(UV.x / 2.4);
+	float recess = COLOR.g;
+	// Plates 2.4 m long, their seams down the middle of each rib (MapSculpt).
+	float along = UV.x - 0.18;
+	float f = fract(along / 2.4);
+	float plate_id = floor(along / 2.4);
 	float seam = aa_soft_line(0.008, 0.02, min(f, 1.0 - f)) * (1.0 - top);
 	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 5.3)));
 	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
+	col *= 1.0 - 0.24 * recess;
 	float band = aa_soft_line(0.05, 0.07, abs(y - height * 0.3)) * (1.0 - top);
-	col *= 1.0 - 0.45 * band;
+	col *= 1.0 - 0.45 * band * recess;
 	col = mix(col, seam_col, seam * 0.85);
+	// The rounded top edge (and a plateau's) catches the light.
+	float bevel = (1.0 - top) * smoothstep(lip_y + 0.01, lip_y + 0.08, y);
+	col = mix(col, hull_col * 1.8, bevel * 0.55);
 	// Top: darker worn plating with faint grid seams.
 	vec2 g = fract(world_pos.xz / 3.0);
 	float gseam = aa_soft_line(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
@@ -387,7 +402,7 @@ void fragment() {
 	col *= dt.x;
 	col = mix(col, hull_col * 2.0, dt.y * 0.3);
 	col *= mix(0.62, 1.0, smoothstep(0.0, 0.5, y) * (1.0 - top) + top);
-	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - (height - 0.08)));
+	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(col, fog_col, fog * 0.85);
 	ROUGHNESS = 0.62 + dt.z;
@@ -549,6 +564,8 @@ static func _clouds(root: Node3D, clouds: Array[PackedVector2Array]) -> void:
 		m.set_shader_parameter("strength", l[1])
 		_register_fog(m)
 		mats.append(m)
+	# Low billows along the inside of each edge give the brush a body.
+	MapSculpt.billows(root, clouds, _shader(MapSculpt.BILLOW_SHADER), _register_fog)
 	for poly in clouds:
 		var mesh := _cloud_mesh(poly)
 		for i in layers.size():
@@ -773,42 +790,45 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 	var rim := Node3D.new()
 	rim.name = "RimWall"
 	root.add_child(rim)
-	var m := ShaderMaterial.new()
-	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", hull)
-	m.set_shader_parameter("seam_col", seam)
-	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
-	m.set_shader_parameter("height", RIM_HEIGHT)
-	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
-	_register_fog(m)
+	var m := wall_material(hull, seam, DarkRelay.UI_LINE, RIM_HEIGHT, RIM_THICK)
 	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
-	var pyl_mesh := CylinderMesh.new()
-	pyl_mesh.radial_segments = 6
-	pyl_mesh.top_radius = 0.42
-	pyl_mesh.bottom_radius = 0.62
-	pyl_mesh.height = RIM_HEIGHT + 0.9
+	var pyl_mesh := MapSculpt.pylon(0.62, 0.42, RIM_HEIGHT + 0.9)
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.2
 	tip_mesh.height = 0.4
 	var n := inner.size()
+	# The wall's center line: the inner face pushed out half the thickness,
+	# mitred at the corners so the sides meet without overlapping.
+	var outs: Array[Vector2] = []
+	for i in n:
+		var d := inner[(i + 1) % n] - inner[i]
+		outs.append(Vector2(d.y, -d.x).normalized())
+	var center := PackedVector2Array()
+	for i in n:
+		var o := (outs[(i - 1 + n) % n] + outs[i]).normalized()
+		center.append(inner[i] + o * RIM_THICK * 0.5 / maxf(o.dot(outs[i]), 0.35))
+	var frames: Array = []
 	for i in n:
 		var a := inner[i]
 		var b := inner[(i + 1) % n]
 		var d := b - a
-		var out := Vector2(d.y, -d.x).normalized()
+		var c := (a + b) * 0.5 + outs[i] * RIM_THICK * 0.5
+		frames.append(Transform3D(Basis(Vector3.UP, atan2(-d.y, d.x)), Vector3(c.x, RIM_HEIGHT * 0.5, c.y)))
+	var meshes := MapSculpt.ring_meshes(center, RIM_HEIGHT, RIM_THICK, frames)
+	var pylons := 0
+	for i in n:
+		var a := inner[i]
+		var b := inner[(i + 1) % n]
+		var d := b - a
+		var out := outs[i]
 		var rot := atan2(-d.y, d.x)
 		var w := MeshInstance3D.new()
 		w.name = "Wall%d" % i
-		var bm := BoxMesh.new()
-		# Long enough to close the corner with the neighboring walls.
-		bm.size = Vector3(d.length() + RIM_THICK * 2.0, RIM_HEIGHT, RIM_THICK)
-		w.mesh = bm
+		w.mesh = meshes[i]
 		w.material_override = m
-		var c := (a + b) * 0.5 + out * RIM_THICK * 0.5
-		w.position = Vector3(c.x, RIM_HEIGHT * 0.5, c.y)
-		w.rotation.y = rot
+		w.transform = frames[i]
 		rim.add_child(w)
 		var l := MeshInstance3D.new()
 		l.name = "EdgeLine%d" % i
@@ -827,6 +847,8 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 		for k in steps:
 			var p := a.lerp(b, float(k) / steps) + out * RIM_THICK * 0.5
 			var pyl := MeshInstance3D.new()
+			pyl.name = "Pylon%d" % pylons
+			pylons += 1
 			pyl.mesh = pyl_mesh
 			pyl.material_override = pylon_mat
 			pyl.position = Vector3(p.x, (RIM_HEIGHT + 0.9) * 0.5, p.y)
@@ -838,6 +860,20 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 			tip.position = Vector3(p.x, RIM_HEIGHT + 1.1, p.y)
 			rim.add_child(tip)
 	return rim
+
+
+## The material for a sculpted wall (MapSculpt.wall_profile) `h` high and
+## `t` thick: WALL_SHADER in `hull`, `seam` and `glow`, darkening under fog.
+static func wall_material(hull: Color, seam: Color, glow: Color, h: float, t: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _shader(WALL_SHADER)
+	m.set_shader_parameter("hull_col", hull)
+	m.set_shader_parameter("seam_col", seam)
+	m.set_shader_parameter("glow_col", glow)
+	m.set_shader_parameter("height", h)
+	m.set_shader_parameter("lip_y", MapSculpt.lip_y(h, MapSculpt.wall_bevel(t)))
+	_register_fog(m)
+	return m
 
 
 ## Game.map_bounds for a rim_wall round the box of half-extents `half` (x, z):
@@ -861,16 +897,19 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 	var rim := Node3D.new()
 	rim.name = "RimWall"
 	root.add_child(rim)
-	var m := ShaderMaterial.new()
-	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", MapLook.WALL)
-	m.set_shader_parameter("seam_col", MapLook.WALL_SEAM)
-	m.set_shader_parameter("glow_col", DarkRelay.UI_LINE)
-	m.set_shader_parameter("height", RIM_HEIGHT)
-	m.set_shader_parameter("half_thick", RIM_THICK * 0.5)
-	_register_fog(m)
+	var m := wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.UI_LINE, RIM_HEIGHT, RIM_THICK)
 	# How far the walls' centers stand off the origin along x and along z.
 	var mid := half + Vector2.ONE * (RIM_INSET + RIM_THICK * 0.5)
+	# The center line round all four sides (side 0 at +z, then +x, -z, -x),
+	# swept as one ring and cut per side so the corners meet mitred.
+	var loop := PackedVector2Array([Vector2(-mid.x, mid.y), Vector2(mid.x, mid.y), Vector2(mid.x, -mid.y), Vector2(-mid.x, -mid.y)])
+	var frames: Array = []
+	for side in 4:
+		var a := side * PI * 0.5
+		var out := Vector3(sin(a), 0, cos(a))
+		var off := mid.y if side % 2 == 0 else mid.x
+		frames.append(Transform3D(Basis(Vector3.UP, a), out * off + Vector3(0, RIM_HEIGHT * 0.5, 0)))
+	var meshes := MapSculpt.ring_meshes(loop, RIM_HEIGHT, RIM_THICK, frames)
 	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
 	for side in 4:
 		var a := side * PI * 0.5
@@ -881,12 +920,9 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 		var off := mid.y if along_x else mid.x
 		var w := MeshInstance3D.new()
 		w.name = "Wall%d" % side
-		var b := BoxMesh.new()
-		b.size = Vector3((run + RIM_INSET + RIM_THICK) * 2.0, RIM_HEIGHT, RIM_THICK)
-		w.mesh = b
+		w.mesh = meshes[side]
 		w.material_override = m
-		w.rotation.y = a
-		w.position = out * off + Vector3(0, RIM_HEIGHT * 0.5, 0)
+		w.transform = frames[side]
 		rim.add_child(w)
 		# The glowing line on the deck at the wall's foot.
 		var l := MeshInstance3D.new()
@@ -901,11 +937,7 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 		rim.add_child(l)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
-	var pyl_mesh := CylinderMesh.new()
-	pyl_mesh.radial_segments = 6
-	pyl_mesh.top_radius = 0.42
-	pyl_mesh.bottom_radius = 0.62
-	pyl_mesh.height = RIM_HEIGHT + 0.9
+	var pyl_mesh := MapSculpt.pylon(0.62, 0.42, RIM_HEIGHT + 0.9)
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.2
 	tip_mesh.height = 0.4
@@ -923,8 +955,10 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 		var t := -mid.y + i * mid.y * 2.0 / nz
 		spots.append(Vector3(-mid.x, 0, t))
 		spots.append(Vector3(mid.x, 0, t))
-	for p in spots:
+	for i in spots.size():
+		var p := spots[i]
 		var pyl := MeshInstance3D.new()
+		pyl.name = "Pylon%d" % i
 		pyl.mesh = pyl_mesh
 		pyl.material_override = pylon_mat
 		pyl.position = p + Vector3(0, (RIM_HEIGHT + 0.9) * 0.5, 0)
@@ -938,42 +972,28 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 	return rim
 
 
-## The lane walls: a plated hull run per segment, with a pylon at each end
-## whose tip glows, so every entryway is marked by a pair of lights.
+## The lane walls: sculpted hull runs (MapSculpt.wall_mesh) along the
+## segments, with a pylon at each end whose tip glows, so every entryway is
+## marked by a pair of lights.
 static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -> void:
+	if walls.is_empty():
+		return
 	var h := layout.wall_height
 	var t := layout.wall_thickness
-	var m := ShaderMaterial.new()
-	m.shader = _shader(WALL_SHADER)
-	m.set_shader_parameter("hull_col", MapLook.WALL)
-	m.set_shader_parameter("seam_col", MapLook.WALL_SEAM)
-	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
-	m.set_shader_parameter("height", h)
-	m.set_shader_parameter("half_thick", t * 0.5)
-	_register_fog(m)
+	var m := wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.NEBULA, h, t)
 	var post_mat := _prop_material(DarkRelay.HULL_EDGE)
 	var tip_mat := _prop_material(DarkRelay.NEBULA.darkened(0.3), DarkRelay.NEBULA, 3.0)
-	var post_mesh := CylinderMesh.new()
-	post_mesh.radial_segments = 6
-	post_mesh.top_radius = t * 0.5 + 0.02
-	post_mesh.bottom_radius = t * 0.5 + 0.12
-	post_mesh.height = h + 0.5
+	var post_mesh := MapSculpt.pylon(t * 0.5 + 0.12, t * 0.5 + 0.02, h + 0.5)
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.14
 	tip_mesh.height = 0.28
+	var seg := MeshInstance3D.new()
+	seg.name = "LaneWalls"
+	seg.mesh = MapSculpt.wall_mesh(walls, h, t)
+	seg.material_override = m
+	root.add_child(seg)
 	for w in walls:
-		var a := Vector3(w.x, 0, w.y)
-		var b := Vector3(w.z, 0, w.w)
-		var d := b - a
-		var seg := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(d.length(), h, t)
-		seg.mesh = box
-		seg.material_override = m
-		seg.position = (a + b) * 0.5 + Vector3(0, h * 0.5, 0)
-		seg.rotation.y = atan2(-d.z, d.x)
-		root.add_child(seg)
-		for e in [a, b]:
+		for e in [Vector3(w.x, 0, w.y), Vector3(w.z, 0, w.w)]:
 			var post := MeshInstance3D.new()
 			post.mesh = post_mesh
 			post.material_override = post_mat
@@ -987,16 +1007,23 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 			root.add_child(tip)
 
 
-## The jungle blocks: each polygon extruded into a solid plated mass.
-## Walking keeps Game.walls.half (half a wall's thickness) plus the unit's
-## radius from every block edge (map/lane_walls.gd), so each mass is drawn
-## grown by that much, rounded at the corners like the walking shape: a
-## Voyager's body then stops right at the face it sees, not 0.4 m short.
+## The jungle blocks: each polygon a sculpted hull mass (MapSculpt.block_mesh:
+## a foot, a leaning paneled face, a rounded top edge, a raised plateau where
+## the top has room). Walking keeps Game.walls.half (half a wall's
+## thickness) plus the unit's radius from every block edge (map/lane_walls.gd),
+## so each mass is drawn on its outline grown by that much, rounded at the
+## corners like the walking shape: a Voyager's body then stops right at the
+## face it sees. Faces only lean and step inward from that outline.
 static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array]) -> void:
 	if blocks.is_empty():
 		return
-	blocks = drawn_blocks(blocks, Game.walls.half if Game.walls != null else 0.0)
+	var pad: float = Game.walls.half if Game.walls != null else 0.0
+	var count := blocks.size()
+	blocks = drawn_blocks(blocks, pad)
 	var h := layout.block_height
+	# The rounded edge stays inside the drawn outline's round corners.
+	var max_inset: float = pad * 0.85 if pad > 0.0 else 0.34
+	var built := MapSculpt.block_mesh(blocks, h, max_inset)
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
 	m.set_shader_parameter("hull_col", MapLook.BLOCK)
@@ -1004,19 +1031,15 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	m.set_shader_parameter("top_tone", MapLook.BLOCK_TOP_TONE)
 	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
 	m.set_shader_parameter("height", h)
+	m.set_shader_parameter("lip_y", MapSculpt.lip_y(h, MapSculpt.block_bevel(max_inset)))
 	_register_fog(m)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for poly in blocks:
-		_extrude(st, poly, h)
-	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "JungleBlocks"
-	mi.mesh = st.commit()
+	mi.mesh = built[0]
 	mi.material_override = m
 	root.add_child(mi)
-	# Small props on the block tops (visual only; nothing walks there).
-	MapLook.block_props(root, blocks, h, blocks.size() * 7919 + int(h * 100.0))
+	# Small props on the block tops and plateaus (visual only; nothing walks there).
+	MapLook.block_props(root, built[1], count * 7919 + int(h * 100.0))
 
 
 ## Clipper rounds corners to a fixed 0.25-unit tolerance, too coarse in
@@ -1067,17 +1090,29 @@ static func _extrude(st: SurfaceTool, poly: PackedVector2Array, h: float) -> voi
 		run += len
 
 
-## A lumpy, faceted asteroid of radius about 1, flattened on the bottom.
+## A lumpy asteroid of radius about 1, flattened on the bottom: broad
+## lumps, sharper ridges and a few shallow craters, so the outer field and
+## the jungle pebbles read as sculpted rock, not dented balls.
 static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> ArrayMesh:
 	var noise := FastNoiseLite.new()
 	noise.seed = rng.randi()
 	noise.frequency = 0.9
 	noise.fractal_octaves = 3
+	var ridge := FastNoiseLite.new()
+	ridge.seed = noise.seed + 17
+	ridge.frequency = 1.7
+	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	ridge.fractal_octaves = 2
+	var craters := FastNoiseLite.new()
+	craters.seed = noise.seed + 31
+	craters.noise_type = FastNoiseLite.TYPE_CELLULAR
+	craters.frequency = 1.4
+	craters.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 14
-	sphere.rings = 8
+	sphere.radial_segments = 22
+	sphere.rings = 12
 	var arrays := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -1088,13 +1123,18 @@ static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> Arra
 	for i in verts.size():
 		var v := verts[i]
 		var d := 1.0 + noise.get_noise_3dv(v * 1.3) * roughness * 2.0
+		d += (ridge.get_noise_3dv(v) * 0.5 + 0.5) * roughness * 0.35
+		# Bowl-shaped dents where a crater cell's center is near.
+		var c := craters.get_noise_3dv(v * 1.1)
+		d -= (1.0 - smoothstep(0.0, 0.35, c + 1.0)) * roughness * 0.4
 		var w := v * d
 		w.y = maxf(w.y, -0.25)
 		moved[i] = w
 	for i in idx:
 		st.add_vertex(moved[i])
+	st.index()
 	st.generate_normals()
-	return st.commit()
+	return ArtDirection.lod_mesh(st.commit_to_arrays())
 
 
 static func _rock(root: Node3D, rng: RandomNumberGenerator, meshes: Array, mat: ShaderMaterial, crystal_mat: ShaderMaterial, pos: Vector3, r: float, i: int) -> void:
@@ -1218,17 +1258,15 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 
 	var pebble_mesh: Mesh = meshes[0]
 	_multimesh(root, kinds["pebble"], pebble_mesh, rock_mat, Vector3(0.28, 0.18, 0.25), 0.0)
-	var plate := BoxMesh.new()
-	plate.size = Vector3(1.3, 0.05, 0.8)
+	var plate := ArtDirection.rounded_box(Vector3(1.3, 0.05, 0.8), 0.9)
 	_multimesh(root, kinds["plate"], plate, _prop_material(DarkRelay.HULL_EDGE), Vector3.ONE, 0.03)
-	var crate := BoxMesh.new()
-	crate.size = Vector3(0.6, 0.4, 0.6)
+	var crate := ArtDirection.rounded_box(Vector3(0.6, 0.4, 0.6), 0.45)
 	_multimesh(root, kinds["crate"], crate, _prop_material(DarkRelay.HULL, Color.BLACK, 0.0, 1.0), Vector3.ONE, 0.2)
 	var pipe := CylinderMesh.new()
 	pipe.top_radius = 0.1
 	pipe.bottom_radius = 0.1
 	pipe.height = 1.6
-	pipe.radial_segments = 8
+	pipe.radial_segments = 14
 	var pipe_mat := _prop_material(Color("3A4560"), DarkRelay.UI_LINE, 0.0)
 	var lying := Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 0.1, 0))
 	var pipes: Array = []

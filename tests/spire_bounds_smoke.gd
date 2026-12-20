@@ -142,7 +142,7 @@ func _rim_nodes(where: String) -> void:
 	for c in rim.get_children():
 		if c.name.begins_with("Wall"):
 			walls += 1
-			var box := (c as MeshInstance3D).mesh as BoxMesh
+			var box := (c as MeshInstance3D).mesh.get_aabb()
 			# Walls at +-z run along x; walls at +-x run along z.
 			var along_x := absf(c.position.z) > absf(c.position.x)
 			var h := hz if along_x else hx
@@ -156,7 +156,7 @@ func _rim_nodes(where: String) -> void:
 				print("  %s: inner face %.2f, length %.1f, height %.1f (clamp line %.1f)" % [c.name, inner, box.size.x, box.size.y, h])
 		elif c.name.begins_with("EdgeLine"):
 			lines += 1
-		elif (c as MeshInstance3D).mesh is CylinderMesh:
+		elif c.name.begins_with("Pylon"):
 			pylons += 1
 	_check(walls == 4, "%s: four wall runs round the deck (%d)" % [where, walls])
 	_check(faces_ok, "%s: each wall's inner face stands 0 to 0.8 m outside the clamp line, at least 1.2 m tall, corner to corner" % where)

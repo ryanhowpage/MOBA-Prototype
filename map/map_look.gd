@@ -121,15 +121,19 @@ const PROP_REACH := 1.4
 ## The props on jungle block tops: small crate stacks, cable coils, vent
 ## boxes, antenna masts with a blinking tip, and hydroponic planters. One
 ## MultiMesh per part, seeded so every client builds the same set.
-## `blocks` are the drawn block polygons (ground plane, x/z), `h` their height.
-static func block_props(root: Node3D, blocks: Array[PackedVector2Array], h: float, seed_value: int) -> void:
+## `tops` are where props may stand: [[polygon (ground plane, x/z), height],
+## ...], each block's plateau or, without one, its whole top
+## (MapSculpt.block_mesh).
+static func block_props(root: Node3D, tops: Array, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var parts := {
 		"crate": [], "crate_small": [], "coil": [], "vent": [], "mast": [], "dish": [], "tip": [],
 		"planter": [], "leaf": [],
 	}
-	for poly in blocks:
+	for top in tops:
+		var poly: PackedVector2Array = top[0]
+		var h: float = top[1]
 		var area := absf(_area(poly))
 		if area < 6.0:
 			continue
@@ -159,19 +163,19 @@ static func block_props(root: Node3D, blocks: Array[PackedVector2Array], h: floa
 	coil.inner_radius = 0.22
 	coil.outer_radius = 0.38
 	coil.rings = 12
-	coil.ring_segments = 6
+	coil.ring_segments = 10
 	_mm(root, parts["coil"], coil, _prop_mat(Color("1E2228")))
 	var mast := CylinderMesh.new()
 	mast.top_radius = 0.035
 	mast.bottom_radius = 0.07
 	mast.height = 1.6
-	mast.radial_segments = 6
+	mast.radial_segments = 10
 	_mm(root, parts["mast"], mast, _prop_mat(Color("59606A")))
 	var dish := CylinderMesh.new()
 	dish.top_radius = 0.32
 	dish.bottom_radius = 0.06
 	dish.height = 0.14
-	dish.radial_segments = 10
+	dish.radial_segments = 16
 	_mm(root, parts["dish"], dish, _prop_mat(Color("8A8F96")))
 	var tip := SphereMesh.new()
 	tip.radius = 0.06
@@ -223,10 +227,9 @@ static func _cluster(parts: Dictionary, rng: RandomNumberGenerator, p: Vector3, 
 			parts["leaf"].append(Transform3D(lean.scaled(Vector3(s, s, s)), p + b * off + Vector3(0, 0.28 + 0.21 * s, 0)))
 
 
-static func _box(size: Vector3) -> BoxMesh:
-	var m := BoxMesh.new()
-	m.size = size
-	return m
+## A box with softly rounded edges (ArtDirection.rounded_box).
+static func _box(size: Vector3) -> Mesh:
+	return ArtDirection.rounded_box(size, 0.45)
 
 
 static func _mm(root: Node3D, xforms: Array, mesh: Mesh, mat: Material) -> void:

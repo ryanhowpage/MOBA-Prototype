@@ -102,29 +102,25 @@ static func for_layout(layout: MapLayout, lanes: Array, teams: Array, outline: P
 	return out
 
 
-## Draws `segments` as plated hull walls with a team-colored glow along the
-## top, and a lit post at each end of a run (the edges of the openings).
-## `team_of` maps a segment's midpoint to its team's color.
+## Draws `segments` as sculpted hull walls (MapSculpt.wall_mesh: runs
+## joined where chords meet, rounded at their open ends like the walking
+## capsule) with a team-colored glow along the top rail, and a lit pylon at
+## each end of a run (the edges of the openings). `team_of` maps a
+## segment's midpoint to its team's color.
 static func build(root: Node3D, segments: PackedVector4Array, team_of: Callable) -> void:
 	if segments.is_empty():
 		return
 	var node := Node3D.new()
 	node.name = "BaseWalls"
 	root.add_child(node)
-	var m := ShaderMaterial.new()
-	m.shader = Terrain._shader(Terrain.WALL_SHADER)
-	m.set_shader_parameter("hull_col", MapLook.WALL)
-	m.set_shader_parameter("seam_col", MapLook.WALL_SEAM)
-	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
-	m.set_shader_parameter("height", HEIGHT)
-	m.set_shader_parameter("half_thick", THICKNESS * 0.5)
-	Terrain._register_fog(m)
+	var m := Terrain.wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.NEBULA, HEIGHT, THICKNESS)
+	var body := MeshInstance3D.new()
+	body.name = "WallBody"
+	body.mesh = MapSculpt.wall_mesh(segments, HEIGHT, THICKNESS)
+	body.material_override = m
+	node.add_child(body)
 	var post_mat := Terrain._prop_material(DarkRelay.HULL_EDGE)
-	var post_mesh := CylinderMesh.new()
-	post_mesh.radial_segments = 6
-	post_mesh.top_radius = THICKNESS * 0.5 + 0.05
-	post_mesh.bottom_radius = THICKNESS * 0.5 + 0.15
-	post_mesh.height = HEIGHT + 0.6
+	var post_mesh := MapSculpt.pylon(THICKNESS * 0.5 + 0.15, THICKNESS * 0.5 + 0.05, HEIGHT + 0.6)
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.2
 	tip_mesh.height = 0.4
@@ -141,24 +137,16 @@ static func build(root: Node3D, segments: PackedVector4Array, team_of: Callable)
 		var col: Color = team_of.call((a + b) * 0.5)
 		if not glow_mats.has(col):
 			glow_mats[col] = DarkRelay.glow_mat(col, 1.8)
-		var seg := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		# A little longer than the chord so neighboring pieces overlap at
-		# the joints instead of leaving a notch.
-		box.size = Vector3(d.length() + THICKNESS * 0.5, HEIGHT, THICKNESS)
-		seg.mesh = box
-		seg.material_override = m
-		seg.position = (a + b) * 0.5 + Vector3(0, HEIGHT * 0.5, 0)
-		seg.rotation.y = atan2(-d.z, d.x)
-		node.add_child(seg)
+		# The team glow along the rail, a little longer than the chord so
+		# neighboring pieces meet at the joints.
 		var top := MeshInstance3D.new()
 		var tb := BoxMesh.new()
-		tb.size = Vector3(d.length() + THICKNESS * 0.5, 0.05, 0.22)
+		tb.size = Vector3(d.length() + THICKNESS * 0.25, 0.03, 0.14)
 		top.mesh = tb
 		top.material_override = glow_mats[col]
 		top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		top.position = (a + b) * 0.5 + Vector3(0, HEIGHT + 0.03, 0)
-		top.rotation.y = seg.rotation.y
+		top.position = (a + b) * 0.5 + Vector3(0, HEIGHT + MapSculpt.RAIL_H + 0.005, 0)
+		top.rotation.y = atan2(-d.z, d.x)
 		node.add_child(top)
 		# Posts only where a run of wall ends (not at the joints between chords).
 		for e in [a, b]:
