@@ -78,6 +78,11 @@ func _team_col(t: int) -> Color:
 ## capitals already in them are left as they are, so run it on a line's
 ## template before player names go in ("%s killed %s" -> "%s Killed %s").
 static func title_case(text: String) -> String:
+	if text.contains("\n"):
+		var out := PackedStringArray()
+		for line in text.split("\n"):
+			out.append(title_case(line))
+		return "\n".join(out)
 	var words := text.split(" ")
 	var start := true
 	for i in words.size():

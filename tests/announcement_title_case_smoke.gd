@@ -75,6 +75,8 @@ func _run() -> void:
 	var l2: Label = feed.get_child(feed.get_child_count() - 1)
 	_check(KillFeed.title_case("Saved in /home/user/a_b.png in 5 s") == "Saved in /home/user/a_b.png in 5 s",
 			"paths and seconds keep their case")
+	_check(KillFeed.title_case("hello\nthe world") == "Hello\nThe World", "each line of a multi-line text is cased on its own")
+	_check(Chat.command("/mute bob").contains("bob") and Chat.command("/unmute bob").contains("bob"), "chat commands keep the typed player name")
 	feed.add_line("mixedCase bob", Color.WHITE, true)
 	l2 = feed.get_child(feed.get_child_count() - 1)
 	_check(l2.text == "mixedCase bob", "already-cased lines are left as given (player names)")

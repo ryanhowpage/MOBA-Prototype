@@ -125,22 +125,22 @@ func _process(delta: float) -> void:
 	var by := str(c.get("paused_by", ""))
 	var lines: Array = []
 	if c.get("official", false):
-		lines.append("%s paused (%s). Official match: no time limit" % [by, _clock(_elapsed)])
+		lines.append(KillFeed.title_case("%s paused (%s). Official match: no time limit") % [by, _clock(_elapsed)])
 	elif team >= 0:
-		lines.append("%s (%s) paused  ·  %s  ·  %s of %s's pause time left" % [by, Game.team_name(team), _clock(_elapsed), _clock(_left), Game.team_name(team)])
+		lines.append(KillFeed.title_case("%s (%s) paused  ·  %s  ·  %s of %s's pause time left") % [by, Game.team_name(team), _clock(_elapsed), _clock(_left), Game.team_name(team)])
 	else:
-		lines.append("Referee %s paused  ·  %s" % [by, _clock(_elapsed)])
+		lines.append(KillFeed.title_case("Referee %s paused  ·  %s") % [by, _clock(_elapsed)])
 	var key := Keybinds.label("pause_match")
 	if team < 0:
-		lines.append("Only a referee can resume.")
+		lines.append(KillFeed.title_case("Only a referee can resume."))
 	elif net != null and net.my_team == team:
-		lines.append("Resume from the Menu (or %s)" % key)
+		lines.append(KillFeed.title_case("Resume from the Menu (or %s)") % key)
 	elif c.get("official", false):
-		lines.append("Only the pausing team or a referee can resume.")
+		lines.append(KillFeed.title_case("Only the pausing team or a referee can resume."))
 	else:
 		var wait := maxf(0.0, float(c.get("pause_min", 0.0)) - _elapsed)
-		lines.append(("Resume from the Menu (or %s)" % key) if wait <= 0.0 else "Your team can resume in %d s (Menu or %s)" % [ceili(wait), key])
-	_sub.text = KillFeed.title_case("\n".join(lines))
+		lines.append((KillFeed.title_case("Resume from the Menu (or %s)") % key) if wait <= 0.0 else KillFeed.title_case("Your team can resume in %d s (Menu or %s)") % [ceili(wait), key])
+	_sub.text = "\n".join(lines)
 
 
 static func _clock(seconds: float) -> String:

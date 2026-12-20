@@ -173,7 +173,7 @@ func _submit() -> void:
 		return
 	var answer := Chat.command(t)
 	if answer != "":
-		add_system(answer)
+		add_system(answer, true)  # Chat.command cases its own templates
 		return
 	send.emit(s, t, -1)
 
