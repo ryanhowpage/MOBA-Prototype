@@ -39,7 +39,7 @@ static func on_attack_landed(champ, target, dealt: float) -> void:
 			"team": target.team, "cut": ReactorPage.value(target, "decoy_beacon", "cut_pct"),
 			"until": Game.match_time + ReactorPage.value(target, "decoy_beacon", "duration"),
 		}
-		_cue(target, "decoy_beacon")
+		_cue(target, "decoy_beacon", {"target": champ})
 	_note_combat(champ, target, dealt)
 
 
@@ -52,7 +52,7 @@ static func on_damaged(champ, amount: float, source) -> void:
 	if champ.hp < threshold and champ.hp + amount >= threshold and _start_cooldown_if_ready(champ, "bulkhead_seal"):
 		champ.add_timed_stats("bulkhead_seal", {"tenacity": ReactorPage.value(champ, "bulkhead_seal", "tenacity")},
 			ReactorPage.value(champ, "bulkhead_seal", "duration"))
-		_cue(champ, "bulkhead_seal")
+		_cue(champ, "bulkhead_seal", {"d": ReactorPage.value(champ, "bulkhead_seal", "duration")})
 
 
 ## You killed (assist false) or helped kill (assist true) enemy Voyager `victim`.
@@ -135,7 +135,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		var distance := Game.flat_dist(src.global_position, target.global_position)
 		if distance >= reach - ReactorPage.value(src, "sweet_spot", "band") and distance <= reach:
 			mult += ReactorPage.value(src, "sweet_spot", "bonus_pct")
-			_cue(src, "sweet_spot")
+			_cue(src, "sweet_spot", {"target": target})
 	var state := ReactorPage.state(src)
 	if not state.has("decoy_marks"):
 		return mult
@@ -213,9 +213,11 @@ static func move_speed_bonus(champ) -> float:
 	return 0.0
 
 
-static func _cue(champ, id: String) -> void:
+static func _cue(champ, id: String, extra := {}) -> void:
 	if not champ.puppet:
-		Game.emit_fx("reactor", champ, champ.global_position, {"id": id})
+		var info := {"id": id}
+		info.merge(extra)
+		Game.emit_fx("reactor", champ, champ.global_position, info)
 
 
 ## Cooldowns are option fields, separate from the per-effect values.
@@ -290,4 +292,4 @@ static func _note_combat(src, target, dealt: float) -> void:
 	var duration := ReactorPage.value(src, "go_signal", "duration")
 	for ally in allies:
 		ally.add_timed_stats("go_signal", {"move_speed_pct": bonus}, duration)
-	_cue(src, "go_signal")
+	_cue(src, "go_signal", {"r": radius})

@@ -37,7 +37,7 @@ static func on_ally_takedown(champ, ally, victim) -> void:
 		var gold := ReactorPage.value(champ, "supply_line", "gold")
 		Game.award_gold(champ, gold, false)
 		Game.award_gold(ally, gold, false)
-		_cue(champ, "supply_line")
+		_cue(champ, "supply_line", {"target": ally})
 
 
 ## Your team killed an epic monster and you took part (relic-gate rules for credit).
@@ -88,7 +88,7 @@ static func tick(champ, delta: float) -> void:
 		var partner := _nearest(champ, "escort_link")
 		var state := ReactorPage.state(champ)
 		if partner != null and partner != state.get("escort_partner"):
-			_cue(champ, "escort_link")
+			_cue(champ, "escort_link", {"target": partner})
 		state.escort_partner = partner
 	elif ReactorPage.has(champ, "perimeter"):
 		_perimeter(champ)
@@ -129,7 +129,7 @@ static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 		guard._taking_redirect = true
 		guard.take_damage(amount * share, source, kind)
 		guard._taking_redirect = false
-		_cue(guard, "bodyguard")
+		_cue(guard, "bodyguard", {"target": champ})
 		return 1.0 - share
 	return 1.0
 
@@ -192,8 +192,10 @@ static func _ally(champ, other) -> bool:
 	return _living(other) and other != champ and other.team == champ.team
 
 
-static func _cue(champ, id: String) -> void:
-	Game.emit_fx("reactor", champ, null, {"id": id})
+static func _cue(champ, id: String, extra := {}) -> void:
+	var info := {"id": id}
+	info.merge(extra)
+	Game.emit_fx("reactor", champ, null, info)
 
 
 ## Resolve at hit time so moving or dying between aura ticks breaks a link.
@@ -230,7 +232,7 @@ static func _perimeter(champ) -> void:
 		if not state.has("perimeter"):
 			state.perimeter = {}
 		if state.perimeter.get(champ, -1.0) <= Game.match_time:
-			_cue(champ, "perimeter")
+			_cue(champ, "perimeter", {"target": u})
 		state.perimeter[champ] = Game.match_time + duration
 		u.reveal_to(champ.team, duration)
 
@@ -252,4 +254,4 @@ static func _support(champ, id: String, delta: float) -> void:
 			u.mana = minf(u.max_mana, u.mana + u.max_mana * ReactorPage.value(champ, id, "mana_pct") * delta)
 			triggered = true
 	if triggered:
-		_cue(champ, id)
+		_cue(champ, id, {"r": radius})
