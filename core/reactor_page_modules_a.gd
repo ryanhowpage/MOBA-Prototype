@@ -32,15 +32,19 @@ static func _hit(champ, target, dealt: float, ability: bool, a: AbilityData = nu
 		return
 	if ReactorPage.has(champ, "field_welder"):
 		_combat(champ)
+	# The original hit has already resolved. It still counts as combat,
+	# but cannot spend bonus damage on a corpse or a target in stasis.
+	if not target.alive or target.in_stasis():
+		return
 	if ReactorPage.has(champ, "afterburner"):
 		var s := ReactorPage.state(champ)
 		if Game.match_time < s.get("afterburner_until", -INF):
 			s.erase("afterburner_until")
 			s.afterburner = Game.match_time + ReactorPage.module_of(champ).cooldown
 			_bonus(champ, target, "afterburner")
-	elif target.alive and ReactorPage.has(champ, "clean_exit"):
+	elif ReactorPage.has(champ, "clean_exit"):
 		_mark(champ, target)
-	elif target.alive and ReactorPage.has(champ, "grinder"):
+	elif ReactorPage.has(champ, "grinder"):
 		var rows := _targets(champ, "grinder")
 		var key: int = target.get_instance_id()
 		var row: Dictionary = rows.get(key, {})

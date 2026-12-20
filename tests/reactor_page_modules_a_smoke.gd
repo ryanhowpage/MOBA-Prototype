@@ -226,3 +226,42 @@ func _run() -> void:
 	check(cues.size() == 9, "All nine modules emit Reactor cues")
 	check(targets == {"afterburner": a, "clean_exit": a, "lone_signal": a, "grinder": a,
 			"overload": a, "long_fuse": b, "mana_furnace": b}, "Only targeted cues carry their victim")
+	for stasis in [false, true]:
+		_check_invalid_hit(c, a, b, q, stasis)
+
+
+func _check_invalid_hit(c: Champion, a: Champion, b: Champion, q: AbilityData, stasis: bool) -> void:
+	var condition := "stasis" if stasis else "dead"
+	cues.clear()
+	b.hp = b.max_hp
+	_equip(c, "overload")
+	for i in 2:
+		ReactorPage.on_attack_landed(c, a, 10.0)
+	a.alive = stasis
+	a.stasis_time = 1.0 if stasis else 0.0
+	ReactorPage.on_attack_landed(c, a, 10.0)
+	var row: Dictionary = ReactorPage.state(c).overload[a.get_instance_id()]
+	check(not cues.has("overload") and row.ready == -INF, "No Overload cooldown or cue on " + condition)
+
+	_equip(c, "afterburner")
+	ReactorPage.on_self_moved(c, 2.0)
+	ReactorPage.on_attack_landed(c, a, 10.0)
+	check(not cues.has("afterburner") and not ReactorPage.state(c).has("afterburner"), "No Afterburner spend on " + condition)
+	var hp := b.hp
+	ReactorPage.on_attack_landed(c, b, 10.0)
+	check(b.hp < hp, "Afterburner stays armed after " + condition)
+
+	_equip(c, "mana_furnace")
+	ReactorPage.on_mana_spent(c, 200.0)
+	ReactorPage.on_ability_cast(c, q)
+	ReactorPage.on_ability_hit(c, a, q, 10.0)
+	check(not cues.has("mana_furnace") and ReactorPage.state(c).furnace_mana == 200.0, "No Furnace spend on " + condition)
+	hp = b.hp
+	ReactorPage.on_ability_hit(c, b, q, 10.0)
+	check(b.hp < hp, "Same cast can spend Furnace on a living target after " + condition)
+
+	_equip(c, "field_welder")
+	ReactorPage.on_attack_landed(c, a, 10.0)
+	check(ReactorPage.state(c).get("welder_last") == Game.match_time, "Welder still records combat on " + condition)
+	a.alive = true
+	a.stasis_time = 0.0
