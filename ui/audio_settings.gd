@@ -36,6 +36,7 @@ var _tabs: TabContainer
 var _fps: OptionButton
 var _vsync: CheckBox
 var _ambient_occlusion: CheckBox
+var _map_atmosphere: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
 var _menu_background: OptionButton
@@ -136,6 +137,12 @@ func _ready() -> void:
 	video.add_child(_ambient_occlusion)
 	_menu_background = _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
 	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
+	_map_atmosphere = CheckBox.new()
+	_map_atmosphere.text = "Map Atmosphere"
+	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples and ambient creatures on each map. Turn off for more frames on slower graphics cards."
+	_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+	_map_atmosphere.toggled.connect(Display.set_map_atmosphere)
+	video.add_child(_map_atmosphere)
 	var scale_names := []
 	for value in Display.UI_SCALES:
 		scale_names.append("Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
@@ -506,6 +513,7 @@ func set_open(open: bool) -> void:
 		_shadows.select(Display.shadow_quality)
 		_menu_background.select(Display.menu_background)
 		_ambient_occlusion.set_pressed_no_signal(Display.ambient_occlusion)
+		_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:

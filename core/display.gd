@@ -11,6 +11,7 @@ extends Node
 
 signal shadows_enabled_changed(on: bool)
 signal ambient_occlusion_changed(on: bool)
+signal map_atmosphere_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -62,6 +63,10 @@ var shadow_quality := SHADOW_HIGH
 ## units, walls and props meet the deck. On by default; turning it off saves
 ## GPU time on slower cards (core/main.gd applies it to the match).
 var ambient_occlusion := true
+## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples
+## and ambient creatures on each map (visuals/map_atmosphere.gd). On by
+## default; turning it off saves a little GPU time on slower cards.
+var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
 var menu_background := MENU_BG_3D
 
@@ -228,6 +233,12 @@ func set_ambient_occlusion(on: bool) -> void:
 	save_settings()
 
 
+func set_map_atmosphere(on: bool) -> void:
+	map_atmosphere = on
+	map_atmosphere_changed.emit(on)
+	save_settings()
+
+
 func _apply_shadow_quality() -> void:
 	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
@@ -331,6 +342,7 @@ func load_settings() -> void:
 	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
 	ambient_occlusion = bool(cfg.get_value("display", "ambient_occlusion", true))
 	menu_background = clampi(int(cfg.get_value("display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
+	map_atmosphere = bool(cfg.get_value("display", "map_atmosphere", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
@@ -357,6 +369,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "shadow_quality", shadow_quality)
 	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
 	cfg.set_value("display", "menu_background", menu_background)
+	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
