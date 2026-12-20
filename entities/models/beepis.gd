@@ -98,6 +98,19 @@ func _build() -> void:
 	_arm_l = pivot(ARM_L_AT, _torso)
 	part(box(0.1, ARM_L_LEN, 0.1), mat_hull, Vector3(0, -ARM_L_LEN * 0.5, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
 	part(box(0.12, 0.09, 0.12), mat_trim, Vector3(0, -ARM_L_LEN, 0), Vector3.ZERO, Vector3.ONE, _arm_l)
+	# A courier sniper: small quick breaths, the torso leaning into the run
+	# and swinging a little against the long gun, rocking on her heels when
+	# she waits. The railgun shove knocks her well back; spells kick too.
+	# Her own rig (no humanoid()), so the style moves the torso and leaves
+	# the legs planted.
+	motion_body = _torso
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.7, "sway_rate": 1.0, "sway": 0.5,
+		"fidget": "rock", "fidget_every": 7.5, "fidget_len": 1.2,
+		"bounce": 0.3, "swagger": 1.2, "crouch": 0.3, "tilt": 0.1,
+		"atk_recoil": 0.9, "atk_follow": 3.0,
+		"cast_snap": 2.6, "cast_accent": "recoil", "cast_amp": 1.0,
+	})
 	_hold_gun()
 
 
@@ -226,6 +239,11 @@ func _pose(_delta: float) -> void:
 		var need := maxf(_leg_drop(_leg_l), _leg_drop(_leg_r))
 		if _hips.position.y < need:
 			_hips.position.y = lerpf(_hips.position.y, need, env)
+	# Rock flourish: rocking on her heels she checks the charge, the muzzle
+	# tipping up to sight along the rail as it pulses twice.
+	var check := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_gun.rotation.x -= 0.18 * check
+	_rail_mat.emission_energy_multiplier += 2.5 * absf(sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * check
 	_hold_gun()
 
 
