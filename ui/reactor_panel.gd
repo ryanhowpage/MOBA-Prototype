@@ -305,16 +305,20 @@ func _build() -> void:
 	_name_edit.text_submitted.connect(func(_t: String) -> void: _finish_rename())
 	_name_edit.focus_exited.connect(_finish_rename)
 	head.add_child(_name_edit)
-	_new = _button("New Page", "A new page from Recommended.")
+	_new = _button("New Page")
+	_new.tooltip_text = "A new page from Recommended."
 	_new.pressed.connect(_new_page)
 	head.add_child(_new)
-	_copy = _button("Copy", "A new page from this one.")
+	_copy = _button("Copy")
+	_copy.tooltip_text = "A new page from this one."
 	_copy.pressed.connect(_copy_page)
 	head.add_child(_copy)
-	_rename = _button("Rename", "Rename this page.")
+	_rename = _button("Rename")
+	_rename.tooltip_text = "Rename this page."
 	_rename.pressed.connect(_start_rename)
 	head.add_child(_rename)
-	_delete = _button("Delete", "Delete this page.")
+	_delete = _button("Delete")
+	_delete.tooltip_text = "Delete this page."
 	_delete.pressed.connect(_delete_page)
 	head.add_child(_delete)
 	var grow := Control.new()
@@ -410,7 +414,8 @@ func _build() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", DarkRelay.SP_2)
 	col.add_child(foot)
-	var reset := _button("Reset To Recommended", "Put this page back to the Recommended page for %s." % champion_class)
+	var reset := _button("Reset To Recommended")
+	reset.tooltip_text = "Put this page back to the Recommended page for %s." % champion_class
 	reset.pressed.connect(_reset)
 	foot.add_child(reset)
 	var help := DarkRelay.label("Left-click adds a point. Right-click takes one off.", DarkRelay.FS_SMALL, DarkRelay.TEXT_3)
@@ -418,7 +423,8 @@ func _build() -> void:
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(help)
-	var ok := _button("Done", "Close the Reactor.")
+	var ok := _button("Done")
+	ok.tooltip_text = "Close the Reactor."
 	ok.custom_minimum_size = Vector2(140, DarkRelay.H_MD)
 	DarkRelay.make_primary(ok)
 	ok.pressed.connect(close)
@@ -447,10 +453,9 @@ func _option(width: float, tip: String) -> OptionButton:
 	return b
 
 
-func _button(text: String, tip: String) -> Button:
+func _button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, DarkRelay.H_SM)
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)

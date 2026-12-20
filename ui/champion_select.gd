@@ -360,15 +360,12 @@ func _build() -> void:
 	_reactor_tile.name = "ReactorTile"
 	_reactor_tile.focus_mode = Control.FOCUS_NONE
 	_reactor_tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_reactor_tile.custom_minimum_size = Vector2(210, 0)
+	_reactor_tile.custom_minimum_size = Vector2(150, 0)
 	_reactor_tile.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_reactor_tile.clip_text = true
 	_reactor_tile.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_reactor_tile.add_theme_constant_override("icon_max_width", ICON + 4)
 	_reactor_tile.pressed.connect(open_reactor)
-	var reactor_label := DarkRelay.label("Reactor", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM)
-	reactor_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	options.add_child(reactor_label)
 	options.add_child(_reactor_tile)
 
 	_lineup = RichTextLabel.new()
@@ -1080,7 +1077,7 @@ func _show_reactor_tile(page_name: String) -> void:
 	var trees := PackedStringArray()
 	for t in ReactorPageRules.TREES:
 		trees.append(str(ReactorPage.tree_points(reactor_page, t)))
-	_reactor_tile.text = "%s  ·  %s" % [page_name, "/".join(trees)]
+	_reactor_tile.text = "Reactor  %s" % "/".join(trees)
 	_reactor_tile.tooltip_text = "Reactor: %s\n%s\nWeapons / Hull / Systems points. Click to edit." % [page_name, ReactorPage.summary(reactor_page)]
 
 

@@ -113,7 +113,7 @@ func run() -> void:
 	add_child(select)
 	await get_tree().process_frame
 	var tile: Button = select.find_child("ReactorTile", true, false)
-	check(tile != null and tile.text.begins_with("Recommended"), "Reactor tile shows Recommended")
+	check(tile != null and tile.text.begins_with("Reactor") and tile.tooltip_text.contains("Recommended"), "Reactor tile shows Recommended")
 	check(ReactorPage.problem(select.reactor_page) == "" and ReactorPage.spent(select.reactor_page) == r.base_points, "select has a legal page")
 	select.open_reactor()
 	await get_tree().process_frame
