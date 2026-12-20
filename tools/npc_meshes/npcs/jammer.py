@@ -49,4 +49,3 @@ def build(b):
     b.add(cylinder(0.07, 0.07, 0.12, segs=12, bevel=0.015), "trim", dish, at="Dish", local=tr(0, -0.12, 0))
     b.keep_part(p + "/24")   # emitter (the station flickers and fades it)
     b.keep_part(p + "/25")   # halo
-    b.keep_part("CaptureRing")

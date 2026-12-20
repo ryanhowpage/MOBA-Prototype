@@ -106,6 +106,13 @@ func _stale() -> void:
 	var ok := NpcSculpt.apply(m, "minion_melee", NpcLook.MINION)
 	_check(not ok and not m.has_meta("npc_sculpt"), "a changed model skips its stale set")
 	m.free()
+	# A Jammer with a different capture radius still gets its sculpt.
+	if NpcSculpt.has_mesh("jammer"):
+		var j := JammerModel.build(Color(0.3, 0.55, 1.0), 7.0)
+		add_child(j)
+		_check(j.has_meta("npc_sculpt") and j.get_node_or_null("CaptureRing") != null,
+			"jammer: a wider capture ring keeps the sculpt")
+		j.free()
 
 
 ## The game's own copies (cached, instanced, batched) draw the sculpt, in
