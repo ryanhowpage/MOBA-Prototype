@@ -130,6 +130,7 @@ func _assemble() -> void:
 	_build_ring()
 	_build_particles()
 	NpcLook.restyle(self, NpcLook.STRUCTURE, owner_color)
+	NpcSculpt.apply(self, "jammer", NpcLook.STRUCTURE)
 
 
 func _build_ring() -> void:
