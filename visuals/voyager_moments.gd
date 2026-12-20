@@ -325,6 +325,9 @@ static func _fade_out(mi: MeshInstance3D, secs: float, delay := 0.0) -> void:
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	tw.tween_property(m, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN)
+	var back := mi.get_node_or_null("Ink") as MeshInstance3D
+	if back != null:
+		tw.parallel().tween_property(back.material_override, "albedo_color:a", 0.0, secs).set_ease(Tween.EASE_IN)
 
 
 ## A motif spec (AbilityFx.motif_spec) drawn with sprite `glyph`.
@@ -450,8 +453,9 @@ class Rite extends Node3D:
 				_spin = Node3D.new()
 				add_child(_spin)
 				_spin.position = Vector3(0, 1.0 * sc, 0)
-				_mats.append(VoyagerMoments._ring(_spin, rec.accent, 1.0 * sc, Vector3.ZERO, 0.1))
-				_mats.append(VoyagerMoments._ring(_spin, rec.color, 1.0 * sc, Vector3.ZERO, 0.1))
+				# Unit rings: _spin takes the shell's scale (sc included).
+				_mats.append(VoyagerMoments._ring(_spin, rec.accent, 1.0, Vector3.ZERO, 0.1))
+				_mats.append(VoyagerMoments._ring(_spin, rec.color, 1.0, Vector3.ZERO, 0.1))
 				(_spin.get_child(1) as Node3D).rotation.x = PI * 0.5
 			"fountain":
 				# A jet of the Voyager's particles thrown up from the pad.

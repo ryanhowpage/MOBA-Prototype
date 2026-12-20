@@ -237,6 +237,13 @@ func _test_deaths() -> void:
 	_check(no_beat.is_empty(), "every death's second beat lands as the body vanishes (missing %s)" % [no_beat])
 	await _wait(1.8)
 	_check(roots.all(func(r): return not is_instance_valid(r)), "and cleans itself up")
+	# A fading glyph fades its ink backing with it (no dark ghost left behind).
+	var fr := AbilityFx.spawn_root(Vector3.ZERO, 1.0)
+	var g := VoyagerMoments._spr(fr, Color.WHITE, 0.4, "star")
+	VoyagerMoments._fade_out(g, 0.2)
+	await _wait(0.35)
+	var ink := g.get_node("Ink") as MeshInstance3D
+	_check((ink.material_override as StandardMaterial3D).albedo_color.a < 0.05, "a faded glyph's ink fades too")
 	# A real death in a match plays the Voyager's own form.
 	var p: Champion = Game.player
 	p.take_damage(99999.0, null)
