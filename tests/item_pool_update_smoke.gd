@@ -148,6 +148,11 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames(1)
+	# Measure the items without Recommended page bonuses to damage, tenacity or healing.
+	for u in Game.units:
+		if u is Champion:
+			u.reactor_page = {}
+			u.recalculate_stats()
 	var me: Champion = Game.player
 	var blue := Game.TEAM_BLUE
 	var allies: Array = Game.units.filter(func(u): return u.is_champion and u.team == blue and u != me)
