@@ -41,7 +41,9 @@ material role.
   `"knee_fl"`, `"jaw"`) or a raw path (`b.bone("0/4")`). Joints in the JSON
   list every name. **Pieces are rigid**: pass a bone index as the weight,
   never `split`/`blend` (the importer files each triangle under its first
-  vertex's bone). Build each piece in its node's space with `at=` the same
+  vertex's bone). A piece may hang on any node, an unnamed mesh part too
+  (that part then stays as an empty pivot), and `at=` may differ from the
+  bone (place in a tilted part's space, follow its pivot). Build each piece in its node's space with `at=` the same
   node and place it with `local=`.
 - Roles: `paint`, `paint2`, `trim` (the model's NpcLook body paints, lightest
   first), `part:<name or path>` (the material of that part: glow, team light,
