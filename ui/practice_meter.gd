@@ -55,16 +55,16 @@ func _ready() -> void:
 	head.add_child(_button("Reset", func() -> void:
 		if practice != null:
 			practice.meter.reset()
-		_refresh = 0.0, "Clear the meter"))
+		_refresh = 0.0))
 	_compact_button = _button("Compact", func() -> void:
 		compact = not compact
-		_apply_compact(), "Hide the rows and the graph")
+		_apply_compact())
 	head.add_child(_compact_button)
 	head.add_child(_button("X", func() -> void:
 		if panel != null:
 			panel.set_meter_shown(false)
 		else:
-			visible = false, "Hide the meter. Key: %s" % Keybinds.labels("practice_meter")))
+			visible = false))
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", DarkRelay.SP_1)
@@ -137,11 +137,15 @@ func _apply_compact() -> void:
 	reset_size()
 
 
-func _button(text: String, cb: Callable, tip := "") -> Button:
+func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = tip
+	b.tooltip_text = {
+		"Reset": "Clear the meter",
+		"Compact": "Hide the rows and the graph",
+		"X": "Hide the meter. Key: %s" % Keybinds.labels("practice_meter"),
+	}.get(text, "")
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.pressed.connect(cb)

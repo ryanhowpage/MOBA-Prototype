@@ -350,12 +350,12 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 	col.add_child(_section("Level And Gold"))
 	var lv := _row()
 	lv.add_child(_fixed_label("Level"))
-	lv.add_child(_small_button("-", func() -> void: _step_level(-1), "One level down (the range reloads at it)"))
+	lv.add_child(_small_button("-", func() -> void: _step_level(-1)))
 	_level_num = DarkRelay.title_label("1", DarkRelay.FS_SUB, DarkRelay.SIGNAL)
 	_level_num.custom_minimum_size.x = 40
 	_level_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lv.add_child(_level_num)
-	lv.add_child(_small_button("+", func() -> void: _step_level(1), "One level up (skill points to spend as usual)"))
+	lv.add_child(_small_button("+", func() -> void: _step_level(1)))
 	lv.add_child(_spacer())
 	lv.add_child(_small_button("Level 1", func() -> void: _set_level(1)))
 	_max_button = _small_button("Max (%d)" % Champion.max_level(), func() -> void: _set_level(Champion.max_level()))
@@ -370,7 +370,7 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 	gold.add_child(_spacer())
 	gold.add_child(_small_button("+1,000", func() -> void: _act("add_gold", [1000])))
 	gold.add_child(_small_button("+5,000", func() -> void: _act("add_gold", [5000])))
-	gold.add_child(_small_button("Reset", func() -> void: _act("reset_gold"), "Gold back to 0"))
+	gold.add_child(_small_button("Reset", func() -> void: _act("reset_gold")))
 	col.add_child(gold)
 
 	var build := _row()
@@ -405,18 +405,18 @@ func _build_voyager_page(col: VBoxContainer) -> void:
 
 	col.add_child(_section("Actions"))
 	var acts := _grid(3)
-	acts.add_child(_wide_button("Refill", func() -> void: _act("refill"), "Full health and mana. Key: %s" % Keybinds.labels("practice_refill")))
-	acts.add_child(_wide_button("Teleport", func() -> void: start_pick("teleport"), "Click the deck to jump there. Key (to the cursor): %s" % Keybinds.labels("practice_teleport")))
-	acts.add_child(_wide_button("Revive", func() -> void: _act("revive"), "Come back to life at once"))
-	acts.add_child(_wide_button("Reset Skills", func() -> void: _act("reset_skills"), "Refunds every skill point so you can level your abilities in a new order"))
-	acts.add_child(_wide_button("Reset Cooldowns", _reset_cooldowns, "Everything ready again, once"))
-	acts.add_child(_wide_button("Kill Self", func() -> void: _act("kill_self"), "Die now (to practice respawns and revives)"))
+	acts.add_child(_wide_button("Refill", func() -> void: _act("refill")))
+	acts.add_child(_wide_button("Teleport", func() -> void: start_pick("teleport")))
+	acts.add_child(_wide_button("Revive", func() -> void: _act("revive")))
+	acts.add_child(_wide_button("Reset Skills", func() -> void: _act("reset_skills")))
+	acts.add_child(_wide_button("Reset Cooldowns", _reset_cooldowns))
+	acts.add_child(_wide_button("Kill Self", func() -> void: _act("kill_self")))
 	col.add_child(acts)
 
 	col.add_child(_section("Range"))
 	var range_row := _grid(2)
-	range_row.add_child(_wide_button("Restart Range", func() -> void: practice.restart(), "Reloads the range and keeps your Voyager, level, items, bots, dummies and settings"))
-	var reset := _wide_button("Reset Everything", func() -> void: _act("reset_everything"), "Level 1, no items, gold, bots or extra dummies, every cheat off")
+	range_row.add_child(_wide_button("Restart Range", func() -> void: practice.restart()))
+	var reset := _wide_button("Reset Everything", func() -> void: _act("reset_everything"))
 	reset.add_theme_color_override("font_color", Color("FFB0AB"))
 	range_row.add_child(reset)
 	col.add_child(range_row)
@@ -429,10 +429,10 @@ func _build_game_page(col: VBoxContainer) -> void:
 	_clock.custom_minimum_size.x = 96
 	clock_row.add_child(_clock)
 	clock_row.add_child(_spacer())
-	var pause := _small_button("Pause", _toggle_pause, "Stops the clock, the waves and the minions. You, dummies and bots keep going")
+	var pause := _small_button("Pause", _toggle_pause)
 	_pause_buttons.append(pause)
 	clock_row.add_child(pause)
-	clock_row.add_child(_small_button("+30 s", func() -> void: _act("fast_forward", [30.0])))
+	clock_row.add_child(_small_button("+0:30", func() -> void: _act("fast_forward", [30.0])))
 	clock_row.add_child(_small_button("+1:00", func() -> void: _act("fast_forward", [60.0])))
 	clock_row.add_child(_small_button("+5:00", func() -> void: _act("fast_forward", [300.0])))
 	col.add_child(clock_row)
@@ -440,7 +440,7 @@ func _build_game_page(col: VBoxContainer) -> void:
 
 	col.add_child(_section("Minion Waves"))
 	var grid := _grid(2)
-	grid.add_child(_check("auto_waves", "Auto Waves (30 s)", func(on: bool) -> void: _act("set_auto_waves", [on]),
+	grid.add_child(_check("auto_waves", "Auto Waves", func(on: bool) -> void: _act("set_auto_waves", [on]),
 		"A wave leaves each end every 30 seconds of game time"))
 	grid.add_child(_check("freeze_minions", "Freeze Minions", func(on: bool) -> void: _act("set_freeze_minions", [on]),
 		"Minions stand still and stop attacking, for last-hit practice"))
@@ -450,7 +450,7 @@ func _build_game_page(col: VBoxContainer) -> void:
 	col.add_child(_chip_row("Spawn", SIDES, "wave_side", func(i: int) -> void: practice.set("wave_side", i)))
 	col.add_child(_chip_row("Wave", WAVE_KINDS, "wave_kind", func(i: int) -> void: practice.set("wave_kind", i)))
 	var wave_row := _grid(2)
-	var now := _wide_button("Spawn Wave Now", func() -> void: _act("spawn_wave_now"), "Key: %s" % Keybinds.labels("practice_spawn_wave"))
+	var now := _wide_button("Spawn Wave Now", func() -> void: _act("spawn_wave_now"))
 	DarkRelay.make_primary(now)
 	wave_row.add_child(now)
 	wave_row.add_child(_wide_button("Kill All Minions", func() -> void: _act("kill_all_minions")))
@@ -502,7 +502,7 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 		team_row.add_child(chip)
 		_team_chips.append(chip)
 	team_row.add_child(_spacer())
-	var place := _small_button("Place At Cursor", func() -> void: start_pick("dummy"), "Then click the deck. Key (at the cursor): %s" % Keybinds.labels("practice_place_dummy"))
+	var place := _small_button("Place At Cursor", func() -> void: start_pick("dummy"))
 	place.name = "PracticePlaceDummy"
 	DarkRelay.make_primary(place)
 	team_row.add_child(place)
@@ -536,10 +536,10 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 	_dummy_list.add_theme_constant_override("separation", DarkRelay.SP_1)
 	col.add_child(_dummy_list)
 	var buttons := _grid(3)
-	buttons.add_child(_wide_button("Reset", func() -> void: practice.reset_dummies(), "Every dummy back home at full health"))
+	buttons.add_child(_wide_button("Reset Dummies", func() -> void: practice.reset_dummies()))
 	buttons.add_child(_wide_button("Default Row", func() -> void:
 		_act("restore_default_row")
-		_dummy_sig = "?", "Back to one dummy of each kind in a row"))
+		_dummy_sig = "?"))
 	var remove := _wide_button("Remove All", func() -> void:
 		_act("remove_all_dummies")
 		_dummy_sig = "?")
@@ -572,13 +572,13 @@ func _build_timebar() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_1)
 	_timebar.add_child(row)
-	var pause := _small_button("Pause", _toggle_pause, "Pause the clock, waves and minions")
+	var pause := _small_button("Pause", _toggle_pause)
 	_pause_buttons.append(pause)
 	row.add_child(pause)
-	row.add_child(_small_button("+30 s", func() -> void: _act("fast_forward", [30.0]), "Fast-forward the game clock 30 seconds"))
-	row.add_child(_small_button("+1:00", func() -> void: _act("fast_forward", [60.0]), "Fast-forward the game clock a minute"))
-	row.add_child(_small_button("Spawn Wave", func() -> void: _act("spawn_wave_now"), "Key: %s" % Keybinds.labels("practice_spawn_wave")))
-	row.add_child(_small_button("Restart", func() -> void: practice.restart(), "Restart the range, keeping everything you set"))
+	row.add_child(_small_button("+0:30", func() -> void: _act("fast_forward", [30.0])))
+	row.add_child(_small_button("+1:00", func() -> void: _act("fast_forward", [60.0])))
+	row.add_child(_small_button("Spawn Wave", func() -> void: _act("spawn_wave_now")))
+	row.add_child(_small_button("Restart", func() -> void: practice.restart()))
 	_place_timebar()
 	get_viewport().size_changed.connect(_place_timebar)
 
@@ -642,19 +642,51 @@ func _spacer() -> Control:
 	return c
 
 
-func _small_button(text: String, cb: Callable, tip := "") -> Button:
+
+## Tooltips of the tool's buttons, by label (kept out of the button calls,
+## where the Title Case check reads every string as a label).
+func _tips() -> Dictionary:
+	return {
+		"-": "One level down (the range reloads at it)",
+		"+": "One level up (skill points to spend as usual)",
+		"Reset": "Gold back to 0",
+		"Refill": "Full health and mana. Key: %s" % Keybinds.labels("practice_refill"),
+		"Teleport": "Click the deck to jump there. Key (to the cursor): %s" % Keybinds.labels("practice_teleport"),
+		"Revive": "Come back to life at once",
+		"Reset Skills": "Refunds every skill point so you can level your abilities in a new order",
+		"Reset Cooldowns": "Everything ready again, once",
+		"Kill Self": "Die now (to practice respawns and revives)",
+		"Restart Range": "Reloads the range and keeps your Voyager, level, items, bots, dummies and settings",
+		"Reset Everything": "Level 1, no items, gold, bots or extra dummies, every cheat off",
+		"Pause": "Stops the clock, the waves and the minions. You, dummies and bots keep going",
+		"Spawn Wave Now": "Key: %s" % Keybinds.labels("practice_spawn_wave"),
+		"Place At Cursor": "Then click the deck. Key (at the cursor): %s" % Keybinds.labels("practice_place_dummy"),
+		"Reset Dummies": "Every dummy back home at full health",
+		"Default Row": "Back to one dummy of each kind in a row",
+		"+0:30": "Fast-forward the game clock 30 seconds",
+		"+1:00": "Fast-forward the game clock a minute",
+		"+5:00": "Fast-forward the game clock five minutes",
+		"Spawn Wave": "Key: %s" % Keybinds.labels("practice_spawn_wave"),
+		"Restart": "Restart the range, keeping everything you set",
+		"X": "Remove this dummy",
+		"Level 1": "Back to level 1 (the range reloads at it)",
+		"Clear Items": "Sells nothing back: just empties your item slots",
+		"Hide": "Fold the Practice Tool to a small tab. Key: %s" % Keybinds.labels("practice_panel"),
+	}
+
+func _small_button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = tip
+	b.tooltip_text = _tips().get(text, "")
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	b.pressed.connect(cb)
 	return b
 
 
-func _wide_button(text: String, cb: Callable, tip := "") -> Button:
-	var b := _small_button(text, cb, tip)
+func _wide_button(text: String, cb: Callable) -> Button:
+	var b := _small_button(text, cb)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return b
 
@@ -757,7 +789,8 @@ func _voyager_card(button_text: String, tip: String, cb: Callable) -> Dictionary
 	var info := DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	info.clip_text = true
 	text.add_child(info)
-	var b := _small_button(button_text, cb, tip)
+	var b := _small_button(button_text, cb)
+	b.tooltip_text = tip
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.custom_minimum_size = Vector2(76, DarkRelay.H_SM)
 	DarkRelay.make_primary(b)
@@ -1033,7 +1066,7 @@ func _rebuild_dummy_list(live: Array) -> void:
 		row.add_child(res)
 		var x := _small_button("X", func() -> void:
 			_act("remove_dummy", [d])
-			_dummy_sig = "?", "Remove this dummy")
+			_dummy_sig = "?")
 		row.add_child(x)
 		_dummy_list.add_child(row)
 		_dummy_rows.append({"dummy": d, "bar": bar})

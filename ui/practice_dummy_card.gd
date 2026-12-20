@@ -52,7 +52,7 @@ func _ready() -> void:
 	names.add_child(_title)
 	_sub = DarkRelay.label("", DarkRelay.FS_SMALL, DarkRelay.TEXT_2)
 	names.add_child(_sub)
-	var x := _button("X", close, "Close")
+	var x := _button("X", close)
 	x.size_flags_horizontal = Control.SIZE_SHRINK_END
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(x)
@@ -77,10 +77,10 @@ func _ready() -> void:
 	buttons.columns = 3
 	buttons.add_theme_constant_override("h_separation", DarkRelay.SP_1)
 	col.add_child(buttons)
-	buttons.add_child(_button("Refill", func() -> void: _call("refill_dummy", [dummy]), "Full health and shield again"))
+	buttons.add_child(_button("Refill", func() -> void: _call("refill_dummy", [dummy])))
 	buttons.add_child(_button("Copy To All", func() -> void:
 		_apply_now()
-		_call("copy_settings_to_all", [_settings()]), "Every dummy on the deck gets this level, health, resists and walk settings"))
+		_call("copy_settings_to_all", [_settings()])))
 	var remove := _button("Remove", func() -> void:
 		_call("remove_dummy", [dummy])
 		close())
@@ -161,11 +161,21 @@ func _check(text: String, on: bool, tip: String) -> CheckBox:
 	return c
 
 
-func _button(text: String, cb: Callable, tip := "") -> Button:
+## Tooltips by button label (kept out of the button calls, where the Title
+## Case check reads every string as a label).
+const TIPS := {
+	"X": "Close",
+	"Refill": "Full health and shield again",
+	"Copy To All": "Every dummy on the deck gets this level, health, resists and walk settings",
+	"Remove": "Take this dummy off the deck",
+}
+
+
+func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = tip
+	b.tooltip_text = TIPS.get(text, "")
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size.y = DarkRelay.H_SM
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
