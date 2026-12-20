@@ -169,6 +169,7 @@ func _ready() -> void:
 	_minimap.champ = champ
 	add_child(_minimap)
 	_minimap.move_ordered.connect(func(p, fresh): minimap_move.emit(p, fresh))
+	_minimap.draw_refused.connect(func(why: String): notice(why, Color(1.0, 0.8, 0.6)))
 	# 270 px wide so it clears the champion panel at 1280 x 720.
 	if Game.lanes.size() > 1:
 		# Square map: a square minimap.
@@ -304,6 +305,8 @@ func _ready() -> void:
 	_ping_wheel = PingWheel.new()
 	add_child(_ping_wheel)
 	Pings.ensure().shown.connect(_on_ping_shown)
+	Pings.ensure().announced.connect(func(sender: String, text: String):
+		notice(SmartPings.feed_text(sender, text), SmartPings.COLOR))
 
 	# Text chat, bottom left above the quick-buy strip. Before the note box so
 	# the note still gets the keyboard first while it is open.
@@ -449,8 +452,9 @@ func _refresh_help_text() -> void:
 		"%s (Hold) Or Ally Portrait: Look At An Ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (Hold): Newest Alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
-		"Minimap: Left-Click / Drag To Look   Right-Click To Move",
-		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)" % _k("ping"),
+		"Minimap: Left-Click / Drag To Look   Right-Click To Move   Ctrl + Drag: Draw For Your Team",
+		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)   Ping On An Enemy: Track It" % _k("ping"),
+		"Alt + Left-Click An Ability, Spell, Item Or Objective Timer: Tell Your Team Its Cooldown",
 		"%s: Team Chat   %s: All Chat   Click A Name In Chat: Mute" % [_k("chat_team"), _k("chat_all")],
 		"Menu Or %s: Settings And Key Bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
 		"%s: Surrender Vote / Vote Yes   %s: Vote No" % [_k("surrender"), _k("surrender_no")],
@@ -890,6 +894,26 @@ func minimap_point(m: Vector2):
 	if _minimap == null or not _minimap.visible or not _minimap.get_global_rect().has_point(m):
 		return null
 	return _minimap.from_map(m - _minimap.get_global_rect().position)
+
+
+## The HUD box under screen point `m` that a smart ping can announce
+## (SmartPings): {kind, index, label}, or {} for none. Ability and spell
+## boxes, item slots and objective timer rows.
+func announce_under(m: Vector2) -> Dictionary:
+	if _panel != null and _panel.is_visible_in_tree() and _panel.get_global_rect().has_point(m):
+		var hit := _panel.announce_at(m - _panel.get_global_rect().position)
+		if not hit.is_empty():
+			hit["label"] = ""
+			return hit
+	if _items != null and _items.is_visible_in_tree():
+		var slot := _items.slot_at(m)
+		if slot >= 0:
+			return {"kind": SmartPings.ITEM, "index": slot, "label": ""}
+	if _objectives != null and _objectives.is_visible_in_tree():
+		var label := _objectives.label_at(m - _objectives.get_global_rect().position)
+		if label != "":
+			return {"kind": SmartPings.OBJECTIVE, "index": 0, "label": label}
+	return {}
 
 
 func _on_ping_shown(ping: Dictionary) -> void:

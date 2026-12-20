@@ -100,7 +100,12 @@ signal props_received(props: Dictionary)
 ## A line for the HUD feed (team system events, or why G did nothing).
 signal notice_received(text: String, color: Color)
 ## A teammate's ping (core/pings.gd). Only your own team's pings arrive.
-signal ping_received(type: int, pos: Vector3, sender: String, label: String)
+## `target_id`: the enemy unit it follows (0 for none).
+signal ping_received(type: int, pos: Vector3, sender: String, label: String, target_id: int)
+## A teammate's smart ping (core/smart_pings.gd): "Jump Drive ready in 40s".
+signal announce_received(sender: String, text: String)
+## A teammate's minimap stroke (world x/z points).
+signal stroke_received(points: PackedVector2Array, sender: String)
 signal match_over(winner_team: int)
 ## Client: this team's surrender vote changed (see surrender_state).
 signal surrender_received(state: Dictionary)
@@ -291,7 +296,9 @@ signal disconnected
 ## 127: Stowaway/Torque/Klaxon state and effect events.
 ## 128: Red Alert ring outcomes and spectator Flywheel capacity.
 ## 130: in-match text chat (rpc_chat / _chat: team and all chat, quick lines).
-const PROTOCOL_VERSION := 130
+## 131: pings tied to an enemy unit, smart-ping announcements (rpc_announce /
+##      _announce) and minimap strokes (rpc_draw_stroke / _stroke).
+const PROTOCOL_VERSION := 131
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -916,6 +923,7 @@ func attach_world(w) -> void:
 	_combat_text.clear()
 	w.child_entered_tree.connect(_on_world_child)
 	Pings.ensure().pinged.connect(_on_ping_placed)
+	Pings.ensure().stroked.connect(_on_stroke_placed)
 	var reactor := Game.reactor()
 	if reactor != null:
 		reactor.opened.connect(func(): _notice_all(CaptureReactor.open_notice(reactor.rules), ThreeLaneMap.PIT_GLOW))
@@ -3165,7 +3173,27 @@ func _on_ping_placed(ping: Dictionary) -> void:
 		var c = _peers[peer_id].champ
 		if peer_id == ping.get("peer", 0) or c == null or not is_instance_valid(c) or c.team != ping.team:
 			continue
-		_ping.rpc_id(peer_id, ping.type, pos, ping.sender, ping.label)
+		_ping.rpc_id(peer_id, ping.type, pos, ping.sender, ping.label, _id_of(ping.get("target")))
+
+
+## A minimap stroke was drawn on the server: send it to that team's other
+## players (the drawer drew it already).
+func _on_stroke_placed(stroke: Dictionary) -> void:
+	if not is_server:
+		return
+	for peer_id in _team_peers(stroke.team):
+		if peer_id != stroke.get("peer", 0):
+			_stroke.rpc_id(peer_id, stroke.points, stroke.sender)
+
+
+## Peers whose Voyager is on `team`.
+func _team_peers(team: int) -> Array:
+	var out := []
+	for peer_id in _peers:
+		var c = _peers[peer_id].champ
+		if c != null and is_instance_valid(c) and c.team == team:
+			out.append(peer_id)
+	return out
 
 
 ## `props` for one peer, plus the field samples only its team can see
@@ -5076,7 +5104,9 @@ func send_use_consumable(item_id: String) -> void: rpc_use_consumable.rpc_id(1, 
 func send_swap_slots(a: int, b: int) -> void: rpc_swap_slots.rpc_id(1, a, b)
 
 
-func send_ping(type: int, p: Vector3) -> void: rpc_ping.rpc_id(1, type, Vector2(p.x, p.z))
+func send_ping(type: int, p: Vector3, target_id := 0) -> void: rpc_ping.rpc_id(1, type, Vector2(p.x, p.z), target_id)
+func send_announce(kind: int, index: int, label: String) -> void: rpc_announce.rpc_id(1, kind, index, label)
+func send_stroke(points: PackedVector2Array) -> void: rpc_draw_stroke.rpc_id(1, points)
 func send_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) -> void:
 	rpc_playtest_note.rpc_id(1, text, jpg, details)
 
@@ -5130,11 +5160,12 @@ func rpc_playtest_note(text: String, jpg: PackedByteArray, details: Dictionary) 
 
 ## V / Alt + click: a ping for the sender's team. It has its own spam limit
 ## (data/ping_rules.tres), not the order budget, and is passed on to that
-## team only (_on_ping_placed). Dead players can ping too.
+## team only (_on_ping_placed). Dead players can ping too. `target_id`: an
+## enemy unit the ping follows (0 for none; dropped unless the team sees it).
 @rpc("any_peer", "call_remote", "reliable")
-func rpc_ping(type: int, pos: Vector2) -> void:
+func rpc_ping(type: int, pos: Vector2, target_id := 0) -> void:
 	if _orders != null:
-		_log_player_order("ping", {"type": type, "pos": pos})
+		_log_player_order("ping", {"type": type, "pos": pos, "target_id": target_id})
 	if not is_server or phase != PHASE_MATCH or Game.game_over:
 		return
 	var peer_id := multiplayer.get_remote_sender_id()
@@ -5146,7 +5177,48 @@ func rpc_ping(type: int, pos: Vector2) -> void:
 	var pings := Pings.ensure()
 	if not pings.take_token(c, pings.rules.server_slack):
 		return
-	pings.place(c.team, type, _ground(pos), c.unit_name, false, c, peer_id)
+	pings.place(c.team, type, _ground(pos), c.unit_name, false, c, peer_id, _units_by_id.get(target_id) if target_id > 0 else null)
+
+
+## Alt + left-click on a HUD box (core/smart_pings.gd): the server words the
+## announcement from its own Champion and sends it to the whole team, the
+## sender included. Shares the ping spam limit.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_announce(kind: int, index: int, label: String) -> void:
+	if _orders != null:
+		_log_player_order("announce", {"kind": kind, "index": index})
+	if not is_server or phase != PHASE_MATCH or Game.game_over:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id) or not SmartPings.valid_kind(kind) or label.length() > 64:
+		return
+	var c = _peers[peer_id].champ
+	if c == null or not is_instance_valid(c):
+		return
+	var text := SmartPings.describe(c, kind, index, label)
+	if text == "" or not Pings.ensure().take_token(c, Pings.ensure().rules.server_slack):
+		return
+	for p in _team_peers(c.team):
+		_announce.rpc_id(p, c.unit_name, text)
+
+
+## Ctrl + left-drag on the minimap: a stroke for the sender's team, with its
+## own spam bucket (data/ping_rules.tres), passed on by _on_stroke_placed.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_draw_stroke(points: PackedVector2Array) -> void:
+	if not is_server or phase != PHASE_MATCH or Game.game_over:
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	var pings := Pings.ensure()
+	if not _peers.has(peer_id) or points.size() < 2 or points.size() > pings.rules.stroke_max_points:
+		return
+	var c = _peers[peer_id].champ
+	if c == null or not is_instance_valid(c):
+		return
+	points = Pings.clean_stroke(points, pings.rules.stroke_max_points)
+	if points.size() < 2 or not pings.take_token(c, pings.rules.server_slack, true):
+		return
+	pings.place_stroke(c.team, points, c.unit_name, peer_id)
 
 
 ## D / F: utility spell `index` (0 or 1). Revive works while dead. The
@@ -5413,10 +5485,20 @@ func _surrender_state(state: Dictionary) -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func _ping(type: int, pos: Vector2, sender: String, label: String) -> void:
+func _ping(type: int, pos: Vector2, sender: String, label: String, target_id := 0) -> void:
 	if _awaiting_world:
-		_remember_world_event(&"ping", [type, Vector3(pos.x, 0.0, pos.y), sender, label])
-	ping_received.emit(type, Vector3(pos.x, 0.0, pos.y), sender, label)
+		_remember_world_event(&"ping", [type, Vector3(pos.x, 0.0, pos.y), sender, label, target_id])
+	ping_received.emit(type, Vector3(pos.x, 0.0, pos.y), sender, label, target_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _announce(sender: String, text: String) -> void:
+	announce_received.emit(sender, text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _stroke(points: PackedVector2Array, sender: String) -> void:
+	stroke_received.emit(points, sender)
 
 
 @rpc("authority", "call_remote", "reliable")
