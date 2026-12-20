@@ -98,6 +98,12 @@ func _run() -> void:
 	_check(not PracticeRange.no_cooldowns and not PracticeRange.infinite_mana
 		and not PracticeRange.invulnerable and not PracticeRange.lock_health
 		and not PracticeRange.free_items, "all cheats off")
+	r = await _swap_named(r, "Zerus")
+	p = r.player
+	_check(p.ability_rank("R") == 1 and p.order_level_ability("Q"), "Zerus starts with a free ultimate")
+	r.reset_skills()
+	_check(p.ability_rank("R") == 1 and p.ability_rank("Q") == 0 and p.skill_points == 1,
+		"Zerus keeps Phase Change and gets the spent point back")
 
 
 func _build_fixture(r: PracticeRange) -> void:

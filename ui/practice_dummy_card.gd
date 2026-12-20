@@ -16,7 +16,7 @@ const SLIDERS := [
 	["hp", "Health", 3000.0, 100.0, 20000.0, 100.0],
 	["k_res", "K.Res", 0.0, 0.0, 300.0, 5.0],
 	["e_res", "E.Res", 0.0, 0.0, 300.0, 5.0],
-	["move_speed", "Walk", 5.0, 1.0, 8.0, 0.5],
+	["move_speed", "Walk", TrainingDummy.STRAFE, 1.0, 8.0, 0.1],
 ]
 const WIDTH := 300.0
 const SETTLE := 0.35

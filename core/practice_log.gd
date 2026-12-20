@@ -47,9 +47,6 @@ class Summary:
 	var top := ""
 
 	func add(e: Event) -> void:
-		if first < 0.0:
-			first = e.time
-		last = e.time
 		if not rows.has(e.label):
 			rows[e.label] = {"damage": 0.0, "kinetic": 0.0, "energy": 0.0, "true": 0.0,
 				"hits": 0, "crits": 0, "heal": 0.0, "shield": 0.0, "biggest": 0.0}
@@ -58,6 +55,9 @@ class Summary:
 		if e.stat != "damage":
 			support += e.amount
 			return
+		if first < 0.0:
+			first = e.time
+		last = e.time
 		damage += e.amount
 		row.hits += 1
 		row.crits += int(e.crit)
@@ -213,7 +213,7 @@ func view_total(view: String) -> float:
 	return _summary(view).damage
 
 
-## Time between first and last events, with a one-second minimum.
+## Time between first and last damage events, with a one-second minimum.
 func view_seconds(view: String) -> float:
 	var data := _summary(view)
 	return maxf(1.0, data.last - data.first)
@@ -241,12 +241,14 @@ func view_series(view: String, buckets: int) -> PackedFloat32Array:
 		return series
 	series.resize(buckets)
 	var data := _summary(view)
-	if data.first < 0.0 or data.damage <= 0.0:
+	if data.damage <= 0.0 or data.first < 0.0:
 		return series
 	var width := view_seconds(view) / buckets
 	var retained := 0.0
 	for e in _events:
-		if e.taken != (view == "taken") or e.stat != "damage" or e.time < data.first:
+		if e.taken != (view == "taken") or e.stat != "damage":
+			continue
+		if e.time < data.first or e.time > data.last + TIME_EPSILON:
 			continue
 		var index := mini(int((e.time - data.first + TIME_EPSILON) / width), buckets - 1)
 		series[index] += e.amount / width

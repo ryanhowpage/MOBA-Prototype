@@ -32,6 +32,8 @@ func _run() -> void:
 	await _frames(6)
 	var r := get_tree().current_scene as PracticeRange
 	_check(r.dummies.size() == 5 and r.dummies[1].walks, "first visit has the original row")
+	_check(is_equal_approx(r.dummies[1].move_speed, 2.6)
+		and is_equal_approx(PracticeRange.dummy_defaults.move_speed, 2.6), "original strafe speed on row and placements")
 	var at := Vector3(13, 0, 3)
 	var config := {"kind": TrainingDummy.Kind.FIGHTER, "level": 9, "hp": 4100.0,
 		"k_res": 70.0, "e_res": 45.0}
@@ -60,7 +62,7 @@ func _run() -> void:
 	_check(recipient == ally and ally.hp > ally.max_hp - 400 and ally.shield > 0, "friendly heal and shield")
 	r.set_dummy_settings(ally, {"kind": TrainingDummy.Kind.MOVING, "team": Game.TEAM_RED,
 		"hp": 2250.0, "casts": true, "move_speed": 3.0})
-	_check(ally.hp == 2250 and ally.walks and ally.casts and ally.team == Game.TEAM_RED
+	_check(ally.hp == 2250 and ally.walks and ally.move_speed == 3.0 and ally.casts and ally.team == Game.TEAM_RED
 		and ally.overhead_name() == "Dummy: Moving", "live edit refills and switches team and kind")
 	var start := ally.global_position
 	await get_tree().create_timer(0.5).timeout

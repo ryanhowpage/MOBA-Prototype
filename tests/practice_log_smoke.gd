@@ -81,6 +81,28 @@ func _test(r: PracticeRange) -> bool:
 	Game.match_time = start + 13.0
 	_check(m.view_heal_shield("recent") == 1.0, "old heals and shields expire")
 	m.reset()
+	Game.match_time = start + 14.0
+	m.note_heal(p, p, 10.0)
+	Game.match_time = start + 26.0
+	m.note_shield(p, p, 20.0)
+	Game.match_time = start + 34.0
+	m.note_damage(p, dummy, 200.0, Unit.DMG_TRUE)
+	_check(m.view_dps("session") == m.dps_total() and m.view_seconds("session") == 1.0
+		and m.view_heal_shield("session") == 30.0, "pre-hit healing stays outside session DPS")
+	_check(m.view_dps("recent") == 200.0 and m.view_heal_shield("recent") == 20.0
+		and m.view_series("recent", 2) == PackedFloat32Array([400, 0]), "pre-hit shield does not stretch graph")
+	Game.match_time += 2.5
+	m.note_heal(p, p, 7.0)
+	_check(m.view_dps("combo") == 200.0 and m.view_heal_shield("combo") == 7.0,
+		"post-hit healing does not extend combo DPS")
+	Game.match_time += 9.0
+	var empty := PackedFloat32Array([0, 0, 0, 0, 0])
+	_check(m.view_series("recent", 5) == empty and m.view_heal_shield("recent") == 7.0,
+		"support-only recent graph has no stale damage")
+	Game.match_time += 2.0
+	_check(m.view_total("recent") == 0.0 and m.view_series("recent", 5) == empty,
+		"expired recent graph stays empty")
+	m.reset()
 	for i in PracticeLog.MAX_EVENTS + 1:
 		m.note_damage(p, dummy, 1.0, Unit.DMG_KINETIC)
 	_check(m._events.size() == 4000 and m.view_total("session") == 4001.0

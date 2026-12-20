@@ -34,7 +34,8 @@ const NAMES := ["Stationary", "Moving", "Shielded", "Healing", "Fights back"]
 const TINTS := [Color("8A93A8"), Color("3FE0C8"), Color("BFE6FF"), Color("B8F05A"), Color("FFB23F")]
 const BASE_HP := 3000.0
 const RESET_AFTER := 4.0
-const STRAFE := 5.0
+const STRAFE := 2.6  # Default walking speed in meters per second.
+const STRAFE_DISTANCE := 5.0  # Meters to either side of home.
 const SHIELD_AMOUNT := 600.0
 const SHIELD_REFRESH := 2.0
 const HEAL_PCT := 0.03
@@ -91,7 +92,7 @@ func apply_settings(settings: Dictionary) -> void:
 	_strafe_speed = maxf(0.0, float(settings.get("move_speed", _strafe_speed)))
 	casts = bool(settings.get("casts", casts))
 	walks = bool(settings.get("walks", kind == Kind.MOVING if old_kind != kind else walks))
-	data.move_speed = _strafe_speed if walks else 2.6
+	data.move_speed = _strafe_speed if walks else STRAFE
 	data.move_speed_per_level = 0.0
 	recalculate_stats()
 	hp = max_hp
@@ -104,8 +105,10 @@ func apply_settings(settings: Dictionary) -> void:
 			shield = 0.0
 			shield_time = 0.0
 	if (old_kind != kind or old_team != team) and is_instance_valid(_dummy_model):
-		_dummy_model.free()
+		remove_child(_dummy_model)
+		_dummy_model.queue_free()
 		_build_dummy_model()
+		_xray_checked = false
 
 
 ## Returns a fresh copy of the configured base values, without temporary buffs.
@@ -137,7 +140,7 @@ static func dummy_data(k: Kind, resist: float, hp_mult := 1.0) -> ChampionData:
 	cd.attack_speed = 0.8
 	cd.attack_range = 1.6
 	cd.projectile_speed = 0.0
-	cd.move_speed = 2.6
+	cd.move_speed = STRAFE
 	cd.abilities = [BOLT]
 	cd.passive = null
 	cd.pet = null
@@ -206,10 +209,10 @@ func _simulate(delta: float) -> void:
 	if kind == Kind.FIGHTER:
 		_fight()
 	if walks and attack_target == null:
-		var goal := walk_destination(home + Vector3(0, 0, STRAFE * _strafe_dir))
+		var goal := walk_destination(home + Vector3(0, 0, STRAFE_DISTANCE * _strafe_dir))
 		if Game.flat_dist(global_position, goal) < 0.4:
 			_strafe_dir = -_strafe_dir
-			goal = walk_destination(home + Vector3(0, 0, STRAFE * _strafe_dir))
+			goal = walk_destination(home + Vector3(0, 0, STRAFE_DISTANCE * _strafe_dir))
 		if move_target == null or Game.flat_dist(move_target, goal) > 0.1:
 			order_move(goal)
 	match kind:

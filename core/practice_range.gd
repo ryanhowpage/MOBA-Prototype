@@ -467,7 +467,7 @@ func reset_skills() -> void:
 	player.stat_point_picks.clear()
 	player.skill_points = player.level
 	for key in player.ranks:
-		player.ranks[key] = 0
+		player.ranks[key] = 1 if key == "R" and player.data.free_ult_rank else 0
 		player._refresh_ability(key)
 	player.recalculate_stats()
 
@@ -612,7 +612,8 @@ func copy_settings_to_all(settings: Dictionary) -> void:
 	changes.erase("kind")
 	changes.erase("team")
 	for d in dummies:
-		d.apply_settings(changes)
+		if is_instance_valid(d):
+			d.apply_settings(changes)
 
 
 ## Restores health without clearing effects or moving the target.
@@ -625,6 +626,8 @@ func refill_dummy(d) -> void:
 func dummy_near(point: Vector3, radius := 1.5) -> TrainingDummy:
 	var best: TrainingDummy = null
 	for d in dummies:
+		if not is_instance_valid(d):
+			continue
 		var distance := Game.flat_dist(point, d.global_position)
 		if distance <= radius and (best == null or distance < radius):
 			best = d
@@ -641,6 +644,8 @@ func _carry_dummies() -> void:
 	carried_dummies = []
 	_has_dummy_layout = true
 	for d in dummies:
+		if not is_instance_valid(d):
+			continue
 		carried_dummies.append({"settings": d.settings(), "position": d.global_position, "home": d.home})
 
 
@@ -768,7 +773,7 @@ func _send_range_wave() -> void:
 	# Practice uses the default mode's three melee, three casters and
 	# every third wave's cannon. Super uses the same multipliers as a gate.
 	var kinds := ["melee", "melee", "melee"]
-	if wave_kind != 0 or (_wave_count > 0 and _wave_count % CANNON_EVERY == 0):
+	if wave_kind != 0 or _wave_count % CANNON_EVERY == 0:
 		kinds.append("cannon")
 	kinds.append_array(["caster", "caster", "caster"])
 	for team in Game.teams():
@@ -832,16 +837,20 @@ func fast_forward(seconds: float) -> void:
 	if not is_finite(seconds) or seconds <= 0.0:
 		return
 	Game.match_time += seconds
-	_wave_count += floori(seconds / WAVE_INTERVAL)
-	if not free_items:
+	if not free_items and is_instance_valid(player):
 		var rules := Shop.rules()
 		if rules.passive_gold > 0.0 and rules.passive_gold_interval > 0.0:
 			player.accrue_passive_gold(seconds * rules.passive_gold / rules.passive_gold_interval)
-	if auto_waves and not clock_paused:
-		_wave_timer -= seconds
-		if _wave_timer <= 0.0:
-			_wave_timer = WAVE_INTERVAL - fposmod(-_wave_timer, WAVE_INTERVAL)
-			_send_range_wave()
+	if not auto_waves or clock_paused:
+		_wave_count += floori(seconds / WAVE_INTERVAL)
+		return
+	# A short skip can still cross the next scheduled wave. Count that
+	# first boundary, then all full intervals beyond it.
+	_wave_timer -= seconds
+	if _wave_timer <= 0.0:
+		_wave_count += 1 + floori(-_wave_timer / WAVE_INTERVAL)
+		_wave_timer = WAVE_INTERVAL - fposmod(-_wave_timer, WAVE_INTERVAL)
+		_send_range_wave()
 
 
 ## Elapsed match time in minutes and seconds.
