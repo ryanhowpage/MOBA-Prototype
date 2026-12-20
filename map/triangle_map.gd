@@ -221,34 +221,39 @@ static func _rim(root: Node3D, layout: TriangleLayout) -> void:
 	DarkRelay.add_rim(body, DarkRelay.NEBULA.darkened(0.2), 0.03, 1.2)
 	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
 	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
-	var center := Vector3.ZERO
-	for i in c.size():
+	# The wall: a sculpted hull ring (MapSculpt) 0.5 m inside the edge, on the deck.
+	var n := c.size()
+	var ins: Array[Vector2] = []
+	for i in n:
+		var d := c[(i + 1) % n] - c[i]
+		var inn := Vector2(-d.z, d.x).normalized()
+		var mid := (c[i] + c[(i + 1) % n]) * 0.5
+		if inn.dot(Vector2(-mid.x, -mid.z)) < 0.0:
+			inn = -inn
+		ins.append(inn)
+	var loop := PackedVector2Array()
+	for i in n:
+		var o := (ins[(i - 1 + n) % n] + ins[i]).normalized()
+		loop.append(Vector2(c[i].x, c[i].z) + o * 0.5 / maxf(o.dot(ins[i]), 0.35))
+	var frames: Array = []
+	for i in n:
+		frames.append(Transform3D.IDENTITY)
+	var wall_meshes := MapSculpt.ring_meshes(loop, 0.7, 0.8, frames)
+	for i in n:
 		var a := c[i]
-		var b := c[(i + 1) % c.size()]
+		var b := c[(i + 1) % n]
 		var d := b - a
-		# Set the wall just inside the edge, on the deck.
-		var mid := (a + b) * 0.5
-		var inward := (center - mid)
-		inward.y = 0.0
-		inward = inward.normalized()
+		var inward := Vector3(ins[i].x, 0.0, ins[i].y)
 		var w := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(d.length(), 0.7, 0.8)
-		w.mesh = box
+		w.name = "DeckRim%d" % i
+		w.mesh = wall_meshes[i]
 		w.material_override = body
-		w.position = mid + inward * 0.5 + Vector3(0, 0.35, 0)
-		w.rotation.y = atan2(-d.z, d.x)
 		root.add_child(w)
 		var steps := maxi(1, int(d.length() / 14.0))
 		for k in steps:
 			var p := a.lerp(b, float(k) / steps) + inward * 0.5
 			var pyl := MeshInstance3D.new()
-			var cyl := CylinderMesh.new()
-			cyl.radial_segments = 6
-			cyl.top_radius = 0.28
-			cyl.bottom_radius = 0.45
-			cyl.height = 1.4
-			pyl.mesh = cyl
+			pyl.mesh = MapSculpt.pylon(0.45, 0.28, 1.4)
 			pyl.material_override = pylon_mat
 			pyl.position = p + Vector3(0, 0.7, 0)
 			root.add_child(pyl)
