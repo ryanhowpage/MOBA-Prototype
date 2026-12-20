@@ -129,7 +129,12 @@ func _sync_world() -> void:
 	var on := _revealed and is_visible_in_tree()
 	_world.visible = on
 	if _cam.is_inside_tree():
-		_cam.current = on
+		# clear_current(false): don't hand the viewport to another camera
+		# (a match still tearing down after Leave Match keeps its rig).
+		if on:
+			_cam.make_current()
+		else:
+			_cam.clear_current(false)
 
 
 ## The menu's 2D buttons draw first, over the dark veil. One frame later the
@@ -296,7 +301,7 @@ func _build_world() -> void:
 	_cam.near = 0.2
 	_cam.far = 120.0
 	_world.add_child(_cam)
-	_cam.current = true
+	# _sync_world makes it current once the scene is revealed and shown.
 
 
 func _add_flank(i: int) -> void:

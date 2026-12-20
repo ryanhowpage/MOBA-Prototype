@@ -52,6 +52,12 @@ func _begin() -> void:
 		_finish())
 	Display.menu_background = Display.MENU_BG_3D
 	MenuSpaceFX.intro_played = true
+	# A camera left in the tree that isn't current, like a match's rig still
+	# tearing down after Leave Match: the menu must never hand the view to it.
+	var stray := Camera3D.new()
+	stray.name = "StrayCamera"
+	tree.root.add_child(stray)
+	stray.clear_current(false)
 	tree.change_scene_to_file("res://menu.tscn")
 	await _frames(4)
 	var menu: MainMenu = tree.current_scene as MainMenu
@@ -88,6 +94,7 @@ func _begin() -> void:
 	_check(scene._veil.visible, "the 3D scene starts behind a dark veil while its first frames draw")
 	await get_tree().create_timer(2.5).timeout
 	_check(not scene._veil.visible and scene._world.visible, "the veil fades away and the 3D scene shows")
+	_check(get_viewport().get_camera_3d() == scene._cam, "the menu's own camera draws the scene")
 	await _shot("menu_3d")
 	if DisplayServer.get_name() != "headless":
 		# The scene's cost per frame, for comparing with a match.
@@ -120,6 +127,7 @@ func _begin() -> void:
 		menu.open_champions()
 		await _frames(2)
 		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		_check(get_viewport().get_camera_3d() == null, "no 3D camera draws behind the browser, not even a leftover one")
 		# Switching the background while the browser is open starts it hidden.
 		Display.set_menu_background(Display.MENU_BG_CLIPS)
 		await _frames(2)
