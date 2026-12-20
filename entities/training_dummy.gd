@@ -280,4 +280,5 @@ func _build_dummy_model() -> void:
 	# kind-colored target, visor and lights, the team ring on the ground.
 	# Rebuilt when the panel changes the dummy's kind or team.
 	_dummy_model = PracticeDeck.dummy(self, kind, TINTS[kind])
-	_dummy_model.add_child(ArtDirection.team_ring(team, team_color, 0.95))
+	# Radius 1.2 clears the Stationary clamps and the Moving sled's skids.
+	_dummy_model.add_child(ArtDirection.team_ring(team, team_color, 1.2))

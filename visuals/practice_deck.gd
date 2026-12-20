@@ -64,7 +64,10 @@ static func pad(parent: Node3D, pos: Vector3, t: int) -> Node3D:
 			Vector3(sin(a), 0.06, cos(a)) * Vector3(r + 0.42, 1, r + 0.42), Vector3(0, rad_to_deg(a), 0), false)
 	var hex := PropLook.part(root, PropLook.cyl(0.9, 1.0, 0.07, 6), PropLook.trim(look[1].lightened(0.15), look[3]), Vector3(0, 0.04, 0), Vector3.ZERO, false)
 	hex.set_meta("sharp", true)
-	root.add_child(ArtDirection.team_ring(t, col, r + 0.15))
+	# Above the rim's top face (y 0.05) so the team color isn't buried in it.
+	var ring := ArtDirection.team_ring(t, col, r + 0.15)
+	ring.position.y = 0.065
+	root.add_child(ring)
 	return root
 
 
@@ -92,8 +95,9 @@ static func _ruler(parent: Node3D, x0: float, z: float, toward: float) -> void:
 		var big := m % 5 == 0
 		var depth := 0.9 if big else 0.4
 		var x := x0 + toward * m
-		PropLook.part(parent, PropLook.box(Vector3(0.07 if big else 0.05, 0.02, depth)), major if big else minor,
-			Vector3(x, 0.02, z + out * (0.45 - depth * 0.5)), Vector3.ZERO, false)
+		# Ticks stand a hair above the rail so their tops don't z-fight it.
+		PropLook.part(parent, PropLook.box(Vector3(0.07 if big else 0.05, 0.026, depth)), major if big else minor,
+			Vector3(x, 0.023, z + out * (0.45 - depth * 0.5)), Vector3.ZERO, false)
 		if big and m > 0:
 			var lbl := Label3D.new()
 			lbl.text = "%d m" % m
