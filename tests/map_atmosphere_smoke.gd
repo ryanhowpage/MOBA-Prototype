@@ -10,6 +10,8 @@ extends Node
 ## puddles) and grow ripples; The Spire has none and gets wind streaks instead.
 ## Wakes: a visible unit walking through the river leaves rings, a unit the
 ## viewer can't see leaves none. Settings > Map Atmosphere hides it all.
+## The run saves settings to a scratch file, never the real
+## display_settings.cfg.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
 
 const PRIME: MapLayout = preload("res://data/map/three_lane.tres")
@@ -32,9 +34,19 @@ func _start() -> void:
 	reparent(get_tree().root)
 	MapAtmosphere.force = true
 	var saved := Display.map_atmosphere
+	# Settings saved during the run go to a scratch file, so the run never
+	# changes the real display_settings.cfg.
+	var old_path := Display.settings_path
+	var real_time := FileAccess.get_modified_time(old_path) if FileAccess.file_exists(old_path) else -1
+	var scratch := "user://map-atmosphere-smoke-%d.cfg" % Time.get_ticks_usec()
+	Display.settings_path = scratch
 	for map in [MatchSetup.MAP_PRIME, MatchSetup.MAP_DELTA, MatchSetup.MAP_SPIRE]:
 		await _map(map)
 	Display.map_atmosphere = saved
+	Display.settings_path = old_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(scratch))
+	var now_time := FileAccess.get_modified_time(old_path) if FileAccess.file_exists(old_path) else -1
+	_check(now_time == real_time, "the real display settings file is left untouched")
 	MapAtmosphere.force = false
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
