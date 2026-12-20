@@ -83,12 +83,24 @@ V2["equinox_w"] = (
     + glow('<path d="M106,62 L94,62 L102,72 Z" fill="#FFFFFF" stroke="ACC" stroke-width="2" stroke-linejoin="round"/>')
     + F('<path d="M58,48 L61,57 L70,58 L62,62 L64,71 L57,64 L49,67 L53,59 L47,52 L55,54 Z"/>'))
 
+
+# Polish pass helpers: equinox_e
+_B3_STEP = "M34,22 L58,18 L68,56 L94,62 Q110,66 108,80 L42,80 Q38,60 34,22 Z"
+_B3_SOLE = "M38,78 L110,78 Q112,88 104,90 L42,90 Q36,86 38,78 Z"
+
+
 V2["equinox_e"] = (
-    # Step: a quick duelist's step forward, an afterimage of the boot left behind.
-    '<g opacity="0.3">' + T(boot("std", 0), -24, -6, 0, 0.6) + '</g>'
-    + _b3_disc(64, 82, 34, 7)
-    + T(boot("std", 0), 8, -8, 0, 0.74)
-    + zap("M14,40 L32,40 M16,54 L38,54 M14,68 L30,68", 2.0, 4.5))
+    # Step: a duelist's lunging step forward, two afterimages of the boot peeling off behind it.
+    ''.join(G(f'<path d="{_B3_STEP}" fill="ACC" stroke="ACC" stroke-width="3" stroke-linejoin="round" opacity="{o}"/>'
+              f'<path d="{_B3_SOLE}" fill="ACC" stroke="ACC" stroke-width="3" stroke-linejoin="round" opacity="{o}"/>',
+              f"translate({dx},6) rotate(-10 72 80) scale(0.78)") for dx, o in ((-6, 0.2), (8, 0.42)))
+    + G(two_tone(_B3_STEP, "url(#P)", 3.6, 66)
+        + ink(f'<path d="{_B3_SOLE}"/>', "url(#Md)", 3.2)
+        + ink('<path d="M32,16 L60,12 L62,24 L34,28 Z"/>', "url(#M)", 3)
+        + spec("M38,30 Q41,56 44,74", 2, 0.7) + spec("M70,60 L92,65", 1.6, 0.6)
+        + rim("M60,30 L67,54", 2, 0.55)
+        + zap("M44,52 L54,50", 2.2, 5) + lamp(56, 70, 3.4), "translate(30,2) rotate(-10 72 80) scale(0.78)")
+    + _b3_streak(14, 40, 16, 6) + _b3_streak(14, 56, 10, 6) + _b3_streak(14, 72, 16, 6))
 
 V2["equinox_r"] = (
     # Even Scales: a tall upright scale held dead level, two equal weights in its pans.
@@ -162,12 +174,20 @@ V2["ferrite_e"] = (
     + sym("ring", 102, 22, 0.55))
 
 V2["ferrite_r"] = (
-    # Slam: an iron gauntlet driven into the ground, a shock ring cracking out around it.
-    _b3_disc(58, 84, 42, 10)
-    + lines("M30,86 L40,84 L46,90 M74,88 L84,84 L92,86 M58,92 L60,86", 2, 0.8)
-    + zap("M18,84 A40,9 0 0 0 98,84", 2, 5)
-    + T(gauntlet(), -6, -6, 180, 0.7)
-    + zap("M24,24 L24,44 M96,24 L96,44 M18,56 L28,64 M100,56 L90,64", 2, 4.5))
+    # Slam: an iron fist driven knuckles-first into the deck, cracks and a shock ring bursting out.
+    _b3_disc(60, 92, 44, 11)
+    + lines("M22,92 L32,90 L38,96 M86,96 L94,90 L102,90 M60,102 L58,96", 2.4, 0.85)
+    + zap("M18,92 A42,10 0 0 0 102,92", 2.2, 6)
+    + ink('<rect x="40" y="12" width="44" height="14" rx="3"/>', "url(#Md)", 3)
+    + rivets([(46, 19), (62, 19), (78, 19)], 1.8)
+    + two_tone("M36,26 L88,26 L92,64 L32,64 Z", "url(#P)", 3.4, 62)
+    + ink('<path d="M34,36 Q18,44 22,64 L34,70 L38,56 Z"/>', "url(#P)", 3)
+    + ''.join(ink(f'<rect x="{x}" y="60" width="14" height="28" rx="5"/>', "url(#M)", 2.8) + spec(f"M{x + 4},64 L{x + 4},80", 1.4, 0.7)
+              for x in (33, 47, 61, 75))
+    + spec("M40,30 L84,30", 1.8, 0.75) + spec("M24,62 Q22,48 32,40", 1.6, 0.6)
+    + rim("M88,32 L91,60", 2, 0.55)
+    + zap("M16,22 L16,46 M108,22 L108,46", 2, 5)
+    + lamp(62, 44, 4))
 
 
 # ---------------------------------------------------------------- Flashpoint (reactor technician)
@@ -418,13 +438,32 @@ V2["gyre_q"] = (
     + ink('<path d="M100,66 L112,64 L114,76 L104,80 Z"/>', "url(#Md)", 2.6)
     + zap("M102,30 L114,26 M108,52 L116,50", 1.6, 4))
 
+
+# Polish pass helpers: gyre_w
+def _b3_comma(cx, cy, r, a0, a1, th, n=14):
+    """A tapered storm band along a circle from a0 (thin tail) to a1 (thick rounded head), degrees."""
+    out, inn = [], []
+    for i in range(n + 1):
+        t = i / n
+        a = _b3_math.radians(a0 + (a1 - a0) * t)
+        h = th * (0.12 + 0.88 * t ** 0.8) / 2
+        out.append(f"{cx + (r + h) * _b3_math.cos(a):.1f},{cy + (r + h) * _b3_math.sin(a):.1f}")
+        inn.append(f"{cx + (r - h) * _b3_math.cos(a):.1f},{cy + (r - h) * _b3_math.sin(a):.1f}")
+    a = _b3_math.radians(a1)
+    tip = f"{cx + r * _b3_math.cos(a) - th * 0.5 * _b3_math.sin(a) * (1 if a1 > a0 else -1):.1f},{cy + r * _b3_math.sin(a) + th * 0.5 * _b3_math.cos(a) * (1 if a1 > a0 else -1):.1f}"
+    return "M" + " L".join(out) + f" Q{tip} " + " L".join(reversed(inn)) + " Z"
+
+
 V2["gyre_w"] = (
-    # Storm Wall: a column of storm bands wound round an ally's shield, shoving enemies out.
-    _b3_disc(62, 92, 40, 9)
-    + ''.join(f'<g transform="rotate({t} 62 {y})">' + _b3_band(f"M{62 - rx},{y} A{rx},{rx * 0.28} 0 0 1 {62 + rx},{y}", 5, "ACC", 0.55) + '</g>' for rx, y, t in ((36, 82, -8), (46, 60, 7), (38, 36, -9)))
-    + T(plate("heater", "url(#M)"), -2, -2, 0, 0.5)
-    + ''.join(f'<g transform="rotate({t} 62 {y})">' + _b3_band(f"M{62 - rx},{y} A{rx},{rx * 0.28} 0 0 0 {62 + rx},{y}", 7, "url(#Pe)") + '</g>' for rx, y, t in ((36, 82, -8), (46, 60, 7), (38, 36, -9)))
-    + zap("M14,58 L20,48 M108,72 L114,62", 1.6, 4))
+    # Storm Wall: a ring of storm bands whirling round an ally, shoving enemies back out of it.
+    ''.join(two_tone(_b3_comma(62, 62, 38, a, a + 74, 13), "url(#P)", 3, 80) for a in (-150, -60, 30, 120))
+    + ''.join(spec(f"M{62 + 41 * _b3_math.cos(_b3_math.radians(a + 40)):.1f},{62 + 41 * _b3_math.sin(_b3_math.radians(a + 40)):.1f} "
+                   f"A41,41 0 0 1 {62 + 41 * _b3_math.cos(_b3_math.radians(a + 66)):.1f},{62 + 41 * _b3_math.sin(_b3_math.radians(a + 66)):.1f}", 1.6, 0.7)
+              for a in (-150, -60))
+    + two_tone("M42,84 Q42,62 56,60 L68,60 Q82,62 82,84 Z", "url(#M)", 3, 66)
+    + ink('<circle cx="62" cy="46" r="11"/>', "url(#M)", 3)
+    + spec("M54,44 A8,8 0 0 1 60,37", 1.6, 0.8) + spec("M46,80 Q46,66 56,63", 1.4, 0.6)
+    + zap("M14,40 L22,46 M110,40 L102,46 M62,10 L62,18", 2, 5))
 
 V2["gyre_e"] = (
     # Eye of the Storm: Gyre whips across to an ally and wraps you both in one shield, the storm's eye on it.
@@ -480,14 +519,14 @@ V2["hawser_q"] = (
     + zap("M106,22 L112,14 M112,32 L116,30", 1.8, 4.5))
 
 V2["hawser_w"] = (
-    # Snag: a grapnel flung down a line, its cable snaking behind it, ready to reel the target in.
-    _b3_rope("M14,96 Q26,80 38,86 Q52,92 56,70 Q60,52 66,46", 5)
-    + T(_b3_rod("M64,40 L64,86", 5)
-        + ink('<path d="M64,84 Q44,84 40,64 L46,62 Q50,76 64,76 Q78,76 82,62 L88,64 Q84,84 64,84 Z"/>', "url(#M)", 2.8)
-        + ink('<path d="M36,66 L42,54 L50,64 Z"/><path d="M92,66 L86,54 L78,64 Z"/>', "url(#M)", 2.4)
-        + ink('<circle cx="64" cy="38" r="6"/>', "url(#P)", 2.6)
-        + spec("M45,68 Q50,80 60,81", 1.4, 0.8), 24, -10, -70, 0.9)
-    + zap("M22,34 L42,34 M16,48 L36,48 M24,62 L40,62", 1.8, 4.5))
+    # Snag: a barbed cargo hook flung out on its cable, bitten in, the line snapping taut to haul the target back.
+    _b3_rope("M14,110 Q24,84 50,70", 6)
+    + G('<circle cx="64" cy="20" r="9" fill="none" stroke="#05070D" stroke-width="10"/><circle cx="64" cy="20" r="9" fill="none" stroke="url(#M)" stroke-width="4.5"/>'
+        + two_tone("M56,28 L72,28 L73,70 Q73,100 50,100 Q28,100 27,76 L28,56 L18,58 L34,42 L42,58 L42,74 Q44,84 51,84 Q57,84 57,70 Z", "url(#M)", 3.2, 64)
+        + ink('<rect x="54" y="36" width="20" height="11" rx="2"/>', "url(#P)", 2.6)
+        + spec("M60,50 L60,70", 1.6, 0.75) + spec("M31,78 Q34,94 48,96", 1.4, 0.6),
+        "translate(51,67) rotate(-135) scale(0.86) translate(-64,-30)")
+    + zap("M100,10 L106,18 M112,26 L104,28 M90,10 L92,16", 2, 5))
 
 V2["hawser_e"] = (
     # Belay: a mooring bollard bolted to the ground, the hawser wrapped round it in a figure eight.
@@ -579,14 +618,16 @@ V2["ion_q"] = (
     + glow('<circle cx="100" cy="62" r="12" fill="ACC" opacity="0.5"/><circle cx="100" cy="62" r="8" fill="url(#E)"/>'))
 
 V2["ion_w"] = (
-    # Static Field: three spark posts staked round a patch of ground, static arcing between them.
-    _b3_disc(62, 80, 48, 16)
-    + zap("M30,58 L50,74 L46,62 L64,72 M64,40 L72,54 L80,48 L94,60 M30,58 L48,52 L62,44", 1.8, 4.5)
-    + ''.join(ink(f'<path d="M{x - 4},{y} L{x - 4},{y - 22} L{x + 4},{y - 22} L{x + 4},{y} Z"/>', "url(#M)", 2.6)
-              + ink(f'<circle cx="{x}" cy="{y - 26}" r="6"/>', "url(#C)", 2.4)
-              + ink(f'<ellipse cx="{x}" cy="{y}" rx="8" ry="3"/>', "url(#Md)", 2)
-              for x, y in ((30, 84), (64, 66), (94, 86)))
-    + lamp(30, 58, 2.6) + lamp(64, 40, 2.6) + lamp(94, 60, 2.6))
+    # Static Field: a dome of static clamped over a patch of ground, bolts crackling inside it.
+    ink('<ellipse cx="62" cy="86" rx="50" ry="15"/>', "url(#Pd)", 3.2)
+    + '<ellipse cx="62" cy="86" rx="44" ry="11.5" fill="none" stroke="ACC" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round" opacity="0.9"/>'
+    + ink('<path d="M14,86 Q14,24 62,22 Q110,24 110,86 Q62,100 14,86 Z"/>', "url(#Gl)", 3.4).replace('<g ', '<g opacity="0.6" ', 1)
+    + '<path d="M14,86 Q14,24 62,22 Q110,24 110,86" fill="none" stroke="#05070D" stroke-width="3.4"/>'
+    + spec("M22,70 Q22,34 52,28", 2.4, 0.75) + rim("M104,52 Q106,68 104,80", 2, 0.55)
+    + zap("M62,74 L46,54 L56,52 L36,36 M62,74 L78,52 L70,48 L88,34", 2.6, 6.5)
+    + ink('<ellipse cx="62" cy="80" rx="14" ry="5"/>', "url(#M)", 2.6)
+    + ink('<rect x="56" y="70" width="12" height="10" rx="2"/>', "url(#C)", 2.4)
+    + lamp(62, 70, 3.8))
 
 V2["ion_e"] = (
     # Static Fan: a 60-degree fan of static thrown up from Ion's open palm, arcs crackling inside it.

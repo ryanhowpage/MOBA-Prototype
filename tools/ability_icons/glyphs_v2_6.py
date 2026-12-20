@@ -143,12 +143,29 @@ V2["spall_q"] = (
     + glow('<path d="M64,60 L86,60 L94,66 L86,72 L64,72 Z" fill="url(#E)" opacity="0.6"/>')
     + _b6_shard(100, 36, 0.8, 30) + _b6_shard(112, 46, 0.6, 80) + _b6_shard(90, 26, 0.6, -20))
 
+def _b6_rifle():
+    """Spall's long rifle facing right across the whole tile: stock, receiver, scope, long barrel, mag, raked grip."""
+    out = ink('<path d="M14,48 L36,46 L42,54 L40,62 L18,70 L14,66 Z"/>', "url(#P)", 3)
+    out += ink('<rect x="74" y="49" width="38" height="7" rx="2"/>', "url(#Md)", 2.8)
+    out += ink('<rect x="104" y="47" width="8" height="11" rx="2"/>', "url(#M)", 2.4)
+    out += ink('<path d="M52,58 L62,58 L64,76 L54,78 Z"/>', "url(#C)", 2.8)
+    out += ink('<path d="M40,58 L48,58 L44,74 L35,72 Z"/>', "url(#Pd)", 2.8)
+    out += two_tone("M34,44 L76,44 L80,50 L80,60 L34,60 Z", "url(#M)", 3.2, 52, True)
+    out += ink('<path d="M66,46 L84,46 L84,58 L66,58 Z"/>', "url(#P)", 2.6)
+    out += ink('<rect x="40" y="30" width="30" height="9" rx="4"/>', "url(#Md)", 2.8) + ink('<rect x="44" y="38" width="5" height="6"/><rect x="61" y="38" width="5" height="6"/>', "url(#M)", 2)
+    out += glow('<circle cx="70" cy="34.5" r="3" fill="url(#E)"/>')
+    out += spec("M36,47 L75,47", 1.6, 0.8) + spec("M16,52 L34,49", 1.4, 0.6) + spec("M76,51.5 L102,51.5", 1.2, 0.6)
+    out += lines("M68,58 L68,46 M74,58 L74,46", 1.4, 0.5)
+    return out
+
+
 V2["spall_w"] = (
-    # Kickback: the rifle fires forward and the recoil throws him back: muzzle blast right, a heavy arrow left.
-    T(gun("carbine", scope=True), -2, -14, 0, 0.82)
-    + glow(f'<path d="{_b6_pts(106, 44, 12, 5, 6)}" fill="ACC" opacity="0.6"/><path d="{_b6_pts(106, 44, 7, 3, 6)}" fill="#FFFFFF"/>')
-    + _b6_arrow(86, 88, 18, 18)
-    + _b6_streak("M70,104 L88,104", 3.6) + _b6_streak("M74,74 L88,74", 3.6))
+    # Kickback: his long rifle fires right and the recoil throws him back left (a heavy arrow under it).
+    G(_b6_rifle()
+      + glow(f'<path d="{_b6_pts(116, 52, 12, 5, 6)}" fill="ACC" opacity="0.6"/><path d="{_b6_pts(116, 52, 7, 3, 6)}" fill="#FFFFFF"/>'),
+      "translate(-2,0) rotate(-10 64 56)")
+    + _b6_arrow(84, 92, 18, 20)
+    + _b6_streak("M64,108 L84,108", 3.6) + _b6_streak("M70,76 L86,76", 3.6))
 
 V2["spall_e"] = (
     # Hot Seam: a broken chunk of ore glowing along a molten seam, the heat speeding him up.
@@ -317,10 +334,23 @@ V2["stowaway_passive"] = (
     + spec("M26,61 L102,61", 1.6, 0.7) + rivets([(32, 75), (96, 75), (34, 96), (94, 96)], 1.8)
     + sym("plus", 100, 32, 0.6))
 
+def _b6_guthook(x, y, s=1.0, r=0):
+    """A gut-hook skinning knife pointing right: broad belly, a hooked notch on the spine, wrapped grip."""
+    out = two_tone("M0,-9 L42,-9 Q46,4 58,1 Q66,-4 54,-17 L68,-17 L92,-14 Q86,8 62,12 Q36,16 0,12 Z", "url(#M)", 3.2, 2, True)
+    out += spec("M4,-6 L42,-6", 1.6, 0.8) + spec("M66,-12 L86,-11", 1.4, 0.7)
+    out += _b6_zap("M8,9 Q40,12 62,8 Q80,3 86,-8", 1.4, 3.5)
+    out += ink('<path d="M-6,-16 L4,-16 L4,18 L-6,18 Z"/>', "url(#Md)", 2.8)
+    out += ink('<path d="M-40,-8 L-6,-9 L-6,11 L-40,10 Q-46,1 -40,-8 Z"/>', "url(#P)", 3)
+    out += lines("M-30,-8 L-28,10 M-20,-8 L-18,10 M-12,-9 L-10,11", 2, 0.7)
+    out += spec("M-38,-5 L-8,-6", 1.4, 0.6)
+    return f'<g transform="translate({x},{y}) rotate({r}) scale({s})">{out}</g>'
+
+
 V2["stowaway_q"] = (
-    # Gut Hook: a hooked knife ripping through two quick crescent slashes.
-    T(blade("hooked", "url(#M)", "bar", "url(#Pd)", True, None, 1.2), -8, 4, 38, 0.82)
-    + _b6_zap("M66,22 Q98,26 104,58", 2.4, 6) + _b6_zap("M58,38 Q84,44 88,70", 2, 5))
+    # Gut Hook: a broad skinning knife with its hooked spine, ripping two quick slashes.
+    _b6_zap("M18,62 Q18,32 46,20", 2.6, 7) + _b6_zap("M30,70 Q32,46 56,34", 2, 5)
+    + _b6_guthook(36, 84, 0.9, -38)
+    + _b6_zap("M100,62 L108,70 M94,72 L100,82", 1.8, 4.5))
 
 V2["stowaway_w"] = (
     # Stow: she drops into the hatch of a lane minion, the lid swinging shut over her.
@@ -365,13 +395,27 @@ def _b6_smg(x, y, s=1.0, r=0, mag="url(#P)", flip=False):
     return f'<g transform="translate({x},{y}) rotate({r}) scale({sx},{s})">{out}</g>'
 
 
+def _b6_mpistol(x, y, s=1.0, mag="url(#P)"):
+    """A machine pistol facing right: slide over frame, one raked grip with a long mag out of its base, a trigger guard."""
+    out = ink('<rect x="22" y="-8" width="16" height="7" rx="2"/>', "url(#Md)", 2.6)
+    out += ink('<path d="M-22,2 L-6,2 L-12,30 L-28,28 Z"/>', "url(#Pd)", 2.8)
+    out += ink('<path d="M-26,24 L-12,26 L-15,42 L-31,39 Z"/>', mag, 2.8) + spec("M-25,27 L-28,37", 1.2, 0.6)
+    out += f'<path d="M-6,3 Q-4,14 6,10 L6,3" fill="none" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/>'
+    out += '<path d="M-6,3 Q-4,14 6,10 L6,3" fill="none" stroke="#7A849C" stroke-width="2" stroke-linejoin="round"/>'
+    out += two_tone("M-30,-14 L18,-14 L24,-8 L24,4 L-30,4 Z", "url(#M)", 3.2, -4, True)
+    out += ink('<rect x="-26" y="-19" width="8" height="5" rx="1"/><rect x="10" y="-19" width="6" height="5" rx="1"/>', "url(#Md)", 2)
+    out += spec("M-28,-11 L17,-11", 1.4, 0.8) + lines("M-14,-14 L-14,4 M-8,-14 L-8,4", 1.4, 0.45)
+    return f'<g transform="translate({x},{y}) scale({s})">{out}</g>'
+
+
 V2["strafe_passive"] = (
-    # Twin Rhythm + Tally: two machine pistols, Right then Left, each spitting its burst; a tally plate of kills.
-    _b6_smg(62, 30, 0.82) + _b6_zap("M100,25 L105,26 M108,26 L113,27", 2.2, 5)
-    + _b6_smg(52, 60, 0.82, 0, "url(#C)") + _b6_zap("M90,55 L95,56 M99,56 L104,57", 2.2, 5)
-    + two_tone("M34,88 L80,88 L80,110 L34,110 Z", "url(#Md)", 3, 57)
-    + lines("M42,92 L42,106 M48,92 L48,106 M54,92 L54,106 M60,92 L60,106 M38,104 L66,94", 2.2, 0.95, "#E6EAF2")
-    + spec("M37,91 L77,91", 1.2, 0.6) + lamp(72, 99, 3))
+    # Twin Rhythm + Tally: two machine pistols firing Right then Left, each muzzle flashing; a tally plate of kills.
+    _b6_mpistol(44, 30, 0.86) + glow(f'<path d="{_b6_pts(80, 26, 9, 3.5, 5, 0)}" fill="ACC" opacity="0.6"/><path d="{_b6_pts(80, 26, 5, 2, 5, 0)}" fill="#FFFFFF"/>')
+    + _b6_zap("M90,20 L100,16 M92,28 L104,28", 2, 5)
+    + _b6_mpistol(76, 62, 0.86, "url(#C)") + glow(f'<path d="{_b6_pts(110, 58, 8, 3, 5, 0)}" fill="ACC" opacity="0.6"/><path d="{_b6_pts(110, 58, 4.5, 1.8, 5, 0)}" fill="#FFFFFF"/>')
+    + two_tone("M14,84 L46,84 L46,106 L14,106 Z", "url(#Md)", 3, 30).replace("M14,84", "M16,84")
+    + lines("M20,88 L20,102 M26,88 L26,102 M32,88 L32,102 M38,88 L38,102 M17,99 L42,90", 2.2, 0.95, "#E6EAF2")
+    + spec("M18,87 L43,87", 1.2, 0.6))
 
 V2["strafe_q"] = (
     # Slide Step: she slides in low, two fresh mags slapping home on the way.
@@ -708,11 +752,17 @@ V2["vela_w"] = (
     + _b6_zap("M14,48 Q10,64 16,80 M114,48 Q118,64 112,80", 1.6, 4))
 
 V2["vela_e"] = (
-    # Tack: the little sail cuts a zig-zag course, wake trailing from each turn.
-    _b6_streak("M16,102 L36,82 L26,66 L52,56", 5)
-    + G(_b6_mast(0, -34, 6) + _b6_sail(0, 2, 36, 30, "url(#Pe)") + ink('<path d="M-14,4 L22,4 L16,12 L-10,12 Z"/>', "url(#Md)", 2.6), "translate(74,64) rotate(10) scale(1.15)")
-    + _b6_zap("M36,82 L26,66", 1.6, 4)
-    + sym("chev", 102, 24, 0.55).replace("translate(102,24)", "translate(102,24) rotate(-40)"))
+    # Tack: a big sail boat comes about at the end of a sharp zig-zag wake, a glint at each turn.
+    _b6_streak("M14,110 L40,102 L16,88 L44,78", 7.5)
+    + lamp(40, 102, 3.2) + lamp(16, 88, 3.2)
+    + _b6_mast(66, 14, 72)
+    + two_tone("M70,16 Q96,36 110,68 L70,68 Z", "url(#Pe)", 3.2, 92)
+    + lines("M70,32 Q88,46 98,66 M70,48 Q80,56 86,66", 2.2, 0.9, "#E2B04A")
+    + spec("M74,22 Q94,38 104,60", 1.8, 0.7)
+    + ink('<path d="M62,24 L40,66 L62,66 Z"/>', "url(#P)", 3)
+    + spec("M59,32 L45,61", 1.6, 0.6)
+    + two_tone("M34,70 L112,70 L100,86 L46,86 Z", "url(#Md)", 3.2, 78, True)
+    + spec("M40,73 L108,73", 1.4, 0.65) + lamp(92, 78, 2.4))
 
 V2["vela_r"] = (
     # Solar Sail: a great square sail panel spread to the sun, a gold range ring under her.
@@ -848,13 +898,17 @@ def _b6_fog(x, y, s=1.0, mat="url(#Pd)"):
 
 
 V2["wane_passive"] = (
-    # Dark Adaptation: from inside her fog, a strike lands on the one who can't see her, and reveals them.
-    _b6_fog(58, 90, 1.0) + _b6_fog(72, 68, 0.8, "url(#Md)")
-    + ink('<path d="M52,74 L82,26 L88,30 L60,78 Z"/>', "url(#M)", 2.6)
-    + ink('<path d="M82,26 L96,14 L90,32 Z"/>', "url(#M)", 2.4)
-    + spec("M55,72 L82,29", 1.2, 0.8)
-    + glow(f'<path d="{_b6_pts(96, 18, 10, 3.4, 4)}" fill="#FFFFFF"/>')
-    + sym("eye", 30, 40, 0.9))
+    # Dark Adaptation: an enemy lost in her fog is struck from it (a hit flashing on its chest) and revealed (an eye over it).
+    ink('<path d="M38,100 L42,62 Q44,50 58,48 Q72,50 74,62 L78,100 Z"/>', "url(#Md)", 3.2)
+    + ink('<circle cx="58" cy="36" r="12"/>', "url(#Md)", 3.2)
+    + ink('<path d="M49,36 L67,36 L66,41 L50,41 Z"/>', "#05070D", 1.6)
+    + spec("M45,64 Q46,54 56,52 M49,30 A10,10 0 0 1 58,25", 1.6, 0.6) + rim("M72,66 L75,94", 1.8, 0.55)
+    + glow('<circle cx="58" cy="36" r="17" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.9"/>')
+    + ink(f'<path d="{_b6_pts(68, 66, 21, 8, 7, -80)}"/>', "#FFFFFF", 2.6)
+    + glow('<circle cx="68" cy="66" r="7" fill="url(#E)"/>')
+    + _b6_streak("M108,30 L86,52", 6) + _b6_streak("M112,50 L94,60", 4)
+    + _b6_fog(48, 96, 0.95) + _b6_fog(86, 86, 0.55, "url(#Md)")
+    + sym("eye", 30, 30, 0.85))
 
 V2["wane_q"] = (
     # Lightless Bolt: a black-glass bolt head with one burning edge, fog shredding off its tail.
@@ -974,15 +1028,15 @@ V2["zerus_cq"] = (
     + glow('<circle cx="100" cy="32" r="17" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="3 4" opacity="0.8"/>'))
 
 V2["zerus_cw"] = (
-    # Seep: he runs as a streak of dust from one of his fields to the next.
-    _b6_disc(28, 94, 18, 6, "url(#Md)", 2.4) + glow('<ellipse cx="28" cy="94" rx="11" ry="3.4" fill="none" stroke="ACC" stroke-width="2.4"/>')
-    + _b6_disc(92, 44, 18, 6, "url(#Md)", 2.4) + glow('<ellipse cx="92" cy="44" rx="11" ry="3.4" fill="none" stroke="ACC" stroke-width="2.4"/>')
-    + _b6_streak("M30,90 Q50,70 84,46", 5)
-    + G(_b6_puff(0, 0, 0.36, "url(#Pd)"), "translate(42,80)").replace("<g ", '<g opacity="0.7" ', 1)
-    + _b6_puff(60, 66, 0.46)
-    + _b6_puff(84, 40, 0.56)
-    + _b6_grain(48, 98, 3) + _b6_grain(70, 82, 2.8) + _b6_grain(40, 64, 2.6)
-    + lamp(86, 38, 3))
+    # Seep: he pours as a stream of dust out of one dust field and arcs over into the next.
+    _b6_disc(32, 94, 24, 9, "url(#Pd)", 3) + glow('<ellipse cx="32" cy="94" rx="15" ry="5" fill="none" stroke="ACC" stroke-width="2.6"/>')
+    + _b6_disc(88, 76, 24, 9, "url(#Pd)", 3) + glow('<ellipse cx="88" cy="76" rx="15" ry="5" fill="none" stroke="ACC" stroke-width="2.6"/>')
+    + _b6_grain(20, 92, 3.2, "url(#P)") + _b6_grain(44, 94, 2.8, "url(#P)") + _b6_grain(76, 74, 3.2, "url(#P)") + _b6_grain(100, 76, 2.8, "url(#P)")
+    + _b6_streak("M32,88 Q36,30 66,28 Q88,28 88,62", 7)
+    + ink('<path d="M78,58 L98,58 L88,71 Z"/>', "url(#P)", 2.8)
+    + _b6_grain(40, 52, 3.4) + _b6_grain(52, 38, 3) + _b6_grain(78, 40, 3) + _b6_grain(28, 64, 2.6)
+    + _b6_puff(60, 30, 0.42)
+    + lamp(66, 28, 3))
 
 V2["zerus_ce"] = (
     # Crystallize: his black-glass body cracks open, shards flying off.
