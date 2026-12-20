@@ -8,6 +8,8 @@ extends Control
 ##
 ## Left-click or drag: move the camera there (CameraRig.peek_at).
 ## Alt + left-click (or V over it): ping that spot (core/player_controller.gd).
+## Ctrl + left-drag: draw a stroke your team sees for a few seconds
+## (Pings.draw_stroke; data/ping_rules.tres sets how long and how many).
 ## Right-click (hold and drag to steer): move your champion there. The minimap
 ## only emits move_ordered; the player controller turns it into an order, which
 ## online goes to the server like any other move.
@@ -31,6 +33,8 @@ signal world_clicked(p)
 ## Emitted with the world point under a right-click, and again as the mouse
 ## moves while the right button is held (`fresh` is false for those).
 signal move_ordered(p, fresh)
+## A stroke the player drew was refused (spam limit): why, for the HUD feed.
+signal draw_refused(why: String)
 ## Set while the player is picking a teleport destination: lights them up.
 var show_teleports := false
 var calldown_click := Callable()
@@ -38,6 +42,9 @@ var calldown_click := Callable()
 var world_half := Vector2(52.0, 15.0)
 var _dragging_camera := false
 var _steering := false
+## Ctrl + left-drag: the stroke being drawn (world x/z points), while drawing.
+var _drawing := false
+var _stroke := PackedVector2Array()
 var _move_mark := Vector2.ZERO
 var _move_mark_left := 0.0
 ## Painted art of the map in play (ui/minimap_art.gd); null draws the map.
@@ -64,6 +71,8 @@ func _process(delta: float) -> void:
 		_end_camera_drag()
 	if _steering and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		_steering = false
+	if _drawing and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_end_stroke()
 	queue_redraw()
 
 
@@ -72,6 +81,15 @@ func _gui_input(event: InputEvent) -> void:
 		var p := from_map(_inside(event.position))
 		if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and calldown_click.is_valid():
 			calldown_click.call(Game.clamp_to_map(p), event.button_index == MOUSE_BUTTON_RIGHT)
+			accept_event()
+			return
+		if event.button_index == MOUSE_BUTTON_LEFT and (_drawing or (event.pressed and event.ctrl_pressed \
+				and not show_teleports and champ != null)):
+			if event.pressed:
+				_drawing = true
+				_stroke = PackedVector2Array([Vector2(p.x, p.z)])
+			else:
+				_end_stroke()
 			accept_event()
 			return
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -92,6 +110,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		# Godot keeps sending motion here while a button pressed on the minimap
 		# is held, even past its edge; points are clamped to the map.
+		if _drawing:
+			_extend_stroke(from_map(_inside(event.position)))
+			accept_event()
+			return
 		if _dragging_camera:
 			_peek(from_map(_inside(event.position)))
 		if _steering:
@@ -100,7 +122,30 @@ func _gui_input(event: InputEvent) -> void:
 
 ## A left or right press that started on the minimap is still held.
 func is_busy() -> bool:
-	return _dragging_camera or _steering
+	return _dragging_camera or _steering or _drawing
+
+
+## Adds world point `p` to the stroke being drawn once the cursor has moved
+## far enough; a stroke that reaches the point cap is sent.
+func _extend_stroke(p: Vector3) -> void:
+	var rules := PingRules.get_rules()
+	var q := Vector2(p.x, p.z)
+	if _stroke.is_empty() or _stroke[_stroke.size() - 1].distance_to(q) >= rules.stroke_min_step:
+		_stroke.append(q)
+	if _stroke.size() >= rules.stroke_max_points:
+		_end_stroke()
+
+
+## Sends the stroke being drawn to the team (a click with no drag draws nothing).
+func _end_stroke() -> void:
+	_drawing = false
+	var pts := _stroke
+	_stroke = PackedVector2Array()
+	if pts.size() < 2 or champ == null or not is_instance_valid(champ):
+		return
+	var why := Pings.ensure().draw_stroke(champ, pts)
+	if why != "":
+		draw_refused.emit(why)
 
 
 ## `m` (minimap pixels) pulled inside the minimap.
@@ -341,6 +386,7 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 		for d in dests:
 			draw_arc(to_map(d["pos"]), 6.0, 0.0, TAU, 16, Color(1, 1, 1, 0.9), 2.0)
 	_draw_pings()
+	_draw_strokes()
 	_draw_camera_box()
 	if _move_mark_left > 0.0:
 		var f := _move_mark_left / MOVE_MARK_SECONDS
@@ -389,6 +435,26 @@ func _draw_pings() -> void:
 		var letter: String = "!" if ping.type == Pings.DANGER else "?" if ping.type == Pings.MISSING \
 			else Pings.type_info(ping.type).text.substr(0, 1)
 		draw_string(font, p + Vector2(-5, 4), letter, HORIZONTAL_ALIGNMENT_CENTER, 10, 9, Color(0, 0, 0, fade))
+
+
+## Your team's minimap strokes (Pings.strokes), each in its drawer's color
+## over a dark edge, fading out over their last second, and the one being
+## drawn.
+func _draw_strokes() -> void:
+	var pings = Game.pings
+	if pings != null and is_instance_valid(pings):
+		for st in pings.strokes:
+			_stroke_line(st.points, st.color, clampf(st.left, 0.0, 1.0))
+	if _drawing and _stroke.size() >= 2:
+		_stroke_line(_stroke, Pings.stroke_color(champ.unit_name if champ != null and is_instance_valid(champ) else ""), 1.0)
+
+
+func _stroke_line(points: PackedVector2Array, col: Color, alpha: float) -> void:
+	var pts := PackedVector2Array()
+	for q in points:
+		pts.append(to_map(Vector3(q.x, 0.0, q.y)))
+	draw_polyline(pts, Color(0, 0, 0, 0.75 * alpha), 4.5, true)
+	draw_polyline(pts, Color(col, alpha), 2.5, true)
 
 
 ## Outline of the ground the camera can see.

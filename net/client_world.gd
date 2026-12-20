@@ -191,6 +191,12 @@ func _boot() -> void:
 	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
+	net.announce_received.connect(func(sender: String, text: String):
+		var me = Game.player
+		if me != null and is_instance_valid(me):
+			Pings.ensure().show_announce(me.team, sender, text))
+	net.stroke_received.connect(func(points: PackedVector2Array, sender: String):
+		Pings.ensure().show_remote_stroke(points, sender))
 	net.match_over.connect(_on_match_over)
 
 	# Catch up on what arrived before this scene started. Our own champion
@@ -1818,8 +1824,8 @@ func _on_effects(effects: Array) -> void:
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
 ## classes. Their logic runs on the server; here they only show where they are.
 ## A teammate's ping from the server (core/pings.gd draws it).
-func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
-	Pings.ensure().show_remote(type, pos, sender, label)
+func _on_ping_received(type: int, pos: Vector3, sender: String, label: String, target_id := 0) -> void:
+	Pings.ensure().show_remote(type, pos, sender, label, target_id)
 
 
 var _buffed := {}

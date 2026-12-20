@@ -537,6 +537,16 @@ func _on_slot_input(event: InputEvent, slot: int) -> void:
 		slot_right_clicked.emit(slot)
 
 
+## The item slot (0-5, or Inventory.WARD_SLOT) whose button is under
+## screen point `m`, or -1 (the relic slot counts as none).
+func slot_at(m: Vector2) -> int:
+	for i in _slots.size():
+		var b: Control = _slots[i].button
+		if b != null and b.is_visible_in_tree() and b.get_global_rect().has_point(m):
+			return i
+	return -1
+
+
 ## What pressing a consumable's key does, for its tooltip: potions are
 ## drunk, a Null Buoy is placed and a Sweep Flare is fired.
 static func consumable_verb(it: ItemData) -> String:
