@@ -29,6 +29,7 @@ Game="*res://core/game.gd"
 Audio="*res://core/audio.gd"
 Display="*res://core/display.gd"
 FrameLog="*res://core/frame_log.gd"
+GameCursor="*res://core/game_cursor.gd"
 
 [display]
 
