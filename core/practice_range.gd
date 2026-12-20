@@ -11,7 +11,7 @@ extends "res://core/main.gd"
 ##
 ## Everything still runs through the normal simulation (Champion, BotAI,
 ## AbilityRunner); the cheats only top up cooldowns, mana and gold each frame.
-## Swapping Voyager or lowering the level reloads the scene; the settings,
+## Swapping Voyager reloads the scene; the settings,
 ## items and bots carry over in the static vars below.
 
 ## Where things stand on the deck (the lane runs along X).
@@ -22,7 +22,7 @@ const DUMMY_SPACING := 4.5
 ## Gold that Free items keeps you at.
 const FREE_GOLD := 99999
 
-## Settings that outlive a reload (Voyager swap, level down, restart).
+## Settings that outlive a reload (Voyager swap, restart).
 static var no_cooldowns := false
 static var infinite_mana := false
 ## Every dummy (not just the fighter) fires Training Bolt at you in range.
@@ -283,15 +283,45 @@ func restart() -> void:
 	_reload_match()
 
 
-## Raises the player to `lv`; a lower level reloads the range at it.
+## Change the live Voyager's level without rebuilding the range.
 func set_level(lv: int) -> void:
-	lv = clampi(lv, 1, Champion.max_level())
-	if lv < player.level:
-		level = lv
-		restart()
-		return
-	level = lv
-	_raise_to(player, lv)
+	level = clampi(lv, 1, Champion.max_level())
+	if level < player.level:
+		_lower_to(player, level)
+	else:
+		_raise_to(player, level)
+
+
+## Keep eligible talents and learned ranks, preferring earlier unlocks when
+## several skills qualify but the new level cannot pay for all of them.
+static func _lower_to(c: Champion, lv: int) -> void:
+	c.level = lv
+	c.xp = 0.0
+	for tier in c.talent_picks.keys():
+		if tier > lv:
+			c.talent_picks.erase(tier)
+	c.skill_points = lv - c.talent_picks.size()
+	var learned := c.ranks.duplicate()
+	for key in c.ability_order:
+		c.ranks[key] = 1 if key == "R" and c.data.free_ult_rank else 0
+	for unlock in range(1, lv + 1):
+		for key in c.ability_order:
+			while c.skill_points > 0 and c.ranks[key] < learned[key] and c.next_rank_level(key) == unlock:
+				c.ranks[key] += 1
+				c.skill_points -= 1
+	# Stat picks are only legal after all available ranks and talents.
+	for id in c.stat_point_picks.keys():
+		var keep := mini(c.stat_point_picks[id], c.skill_points) if c.has_leftover_point() else 0
+		if keep > 0:
+			c.stat_point_picks[id] = keep
+			c.skill_points -= keep
+		else:
+			c.stat_point_picks.erase(id)
+	for key in c.ability_order:
+		c._refresh_ability(key)
+	c.recalculate_stats()
+	c.hp = c.max_hp if c.alive else 0.0
+	c.mana = c.max_mana
 
 
 ## Levels `c` up to `lv` (skill points to spend as usual).

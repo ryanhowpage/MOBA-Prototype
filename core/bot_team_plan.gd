@@ -40,6 +40,9 @@ var _push_since := -INF
 var _push_called_at := -INF
 ## Champions sent to the objective.
 var squad: Array = []
+var side_farmer = null
+var side_wave: Array = []
+var _regular_push := false
 ## Visible enemy champions near the objective at the last update.
 var enemies_there := 0
 ## Until when its side stays away after losing the fight there.
@@ -85,7 +88,11 @@ func update(bots: Array) -> void:
 	_remember_visible_economy()
 	var tune := BotTuning.for_team(team)
 	var was := objective
+	_regular_push = false
 	_pick_objective(tune)
+	if not _regular_push or not tune.push_side_farmer:
+		side_farmer = null
+		side_wave.clear()
 	if objective == "":
 		squad.clear()
 	else:
@@ -93,6 +100,13 @@ func update(bots: Array) -> void:
 		for e in Game.visible_enemies_of(team):
 			if e.is_champion and e.alive and Game.flat_dist(e.global_position, pos) <= 16.0:
 				enemies_there += 1
+		if side_farmer != null:
+			side_wave = side_wave.filter(func(m): return is_instance_valid(m) and m.alive and m.lane != push_lane)
+			if side_wave.is_empty() or not _can_farm(side_farmer) or enemies_there > 0:
+				if _can_farm(side_farmer) and not squad.has(side_farmer):
+					squad.append(side_farmer)
+				side_farmer = null
+				side_wave.clear()
 		if objective != was or now >= _next_select:
 			_next_select = now + RESELECT_EVERY
 			_select_squad(bots, tune)
@@ -427,6 +441,7 @@ func _pick_push(tune: BotTuning) -> bool:
 		push_lane = best[0]
 		target_structure = best[1]
 	pos = target_structure.global_position
+	_regular_push = true
 	return true
 
 
@@ -538,13 +553,15 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 	var cands := []
 	for b in bots:
 		var c = b.champ
-		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c):
+		if c == null or not is_instance_valid(c) or squad.has(c) or not c.alive or answers_split(c) or c == side_farmer:
 			continue
 		if c.hp < c.max_hp * tune.squad_min_hp or c.carried_cell != null:
 			continue
 		if _jungler_stays(b, tune):
 			continue
 		var score: float = Game.flat_dist(c.global_position, pos)
+		if objective != "push" and not objective.begins_with("defend_") and has_wave(c, 12.0):
+			score += tune.squad_wave_bias
 		# Early on the jungle bot keeps farming unless it is the one closest by far.
 		if b is JungleAI and not late and objective != "push":
 			score += tune.jungler_farm_bias
@@ -554,6 +571,68 @@ func _select_squad(bots: Array, tune: BotTuning) -> void:
 		if squad.size() >= size:
 			break
 		squad.append(x[1])
+	if _regular_push and tune.push_side_farmer and squad.size() == 5 and side_farmer == null \
+			and Game.match_time >= tune.group_push_minute * 60.0:
+		_pick_side_farmer()
+
+
+## Special vehicles inherit Minion but are not lane farm.
+static func is_lane_minion(u) -> bool:
+	return u is Minion and not (u is AlliedHauler or u is SiegeWalker)
+
+
+func has_wave(c, radius: float) -> bool:
+	var count := 0
+	for m in Game.visible_enemies_of(team):
+		if is_lane_minion(m) and m.alive and Game.flat_dist(c.global_position, m.global_position) <= radius:
+			count += 1
+			if count >= 3:
+				return true
+	return false
+
+
+func _can_farm(c) -> bool:
+	return is_instance_valid(c) and c.alive and c.carried_cell == null and c.hp >= c.max_hp * 0.5
+
+
+## Keep the assignment until the last minion falls, even below four.
+func _pick_side_farmer() -> void:
+	var waves := {}
+	for u in Game.visible_enemies_of(team):
+		if u.is_champion and Game.flat_dist(pos, u.global_position) <= 20.0:
+			return
+		if not is_lane_minion(u) or not u.alive or u.lane == null or u.lane == push_lane or not _own_side(u.global_position):
+			continue
+		if not waves.has(u.lane):
+			waves[u.lane] = []
+		waves[u.lane].append(u)
+	var closest := INF
+	for l in waves:
+		var wave: Array = waves[l]
+		if wave.size() < 4:
+			continue
+		# Two scattered pairs on the same lane do not make a wave.
+		for m in wave:
+			var group := wave.filter(func(other): return Game.flat_dist(m.global_position, other.global_position) <= 12.0)
+			if group.size() < 4:
+				continue
+			for c in squad:
+				if not _can_farm(c):
+					continue
+				var d := Game.flat_dist(c.global_position, m.global_position)
+				if d < closest and not _under_tower(c.global_position, c.radius) and not _under_tower(m.global_position, c.radius):
+					closest = d
+					side_farmer = c
+					side_wave = group
+	if side_farmer != null:
+		squad.erase(side_farmer)
+
+
+func _under_tower(p: Vector3, radius: float) -> bool:
+	for tower in Game.enemies_of(team):
+		if tower is Tower and Game.flat_dist(p, tower.global_position) <= tower.attack_range + tower.radius + radius:
+			return true
+	return false
 
 
 ## True if bot `b` is the jungle bot and this call is one it sits out to

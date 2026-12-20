@@ -3809,15 +3809,25 @@ func adaptive_is_energy(b: Dictionary) -> bool:
 	var kin := float(b.get("attack_damage", 0.0))
 	if not is_equal_approx(nrg, kin):
 		return nrg > kin
-	var ap := 0.0
-	var ad := 0.0
-	for k in abilities:
-		ap += float(abilities[k].get("ap_ratio"))
-		ad += float(abilities[k].get("ad_ratio"))
-	if is_equal_approx(ap, ad):
-		# Kits that scale through other ratios (the Drone Druid's broods).
-		return data != null and data.champion_class in ["Mage", "Enchanter"]
-	return ap > ad
+	return kit_is_energy(abilities, data != null and data.champion_class in ["Mage", "Enchanter"])
+
+
+## A hybrid hit still uses its declared resistance. For automatic and true
+## damage, compare the scaling contributions without assigning a resist.
+static func kit_is_energy(kit: Dictionary, energy_on_tie := false) -> bool:
+	var kin := 0.0
+	var nrg := 0.0
+	for key in kit:
+		var a: AbilityData = kit[key]
+		var attack := a.ad_ratio + a.bonus_ad_ratio
+		if a.damage_type == "kinetic":
+			kin += attack + a.ap_ratio
+		elif a.damage_type == "energy":
+			nrg += attack + a.ap_ratio
+		else:
+			kin += attack
+			nrg += a.ap_ratio
+	return energy_on_tie if is_equal_approx(kin, nrg) else nrg > kin
 
 
 func _add_bonuses(into: Dictionary, extra: Dictionary) -> void:

@@ -87,6 +87,10 @@ var _danger_pos := Vector3.ZERO
 var _careful_until := -1.0
 ## While following a push call: how far along its lane the target structure stands.
 var _push_s := -INF
+var _shop_since := INF
+var _squad_since := INF
+var _squad_call := ""
+var _playing_wave := false
 var _recovering := false
 var _outnumbered_until := -INF
 var _slipped_at := -INF
@@ -142,6 +146,8 @@ func _physics_process(delta: float) -> void:
 		_poke_until = -INF
 		_slipped_at = -INF
 		_started_recall = false
+		_shop_since = INF
+		_squad_call = ""
 		_outnumbered_until = -INF
 		_recall_opponent = null
 		_try_revive()
@@ -239,6 +245,7 @@ func _think_common() -> bool:
 			champ.beam_aim = _predict(0.35)
 		return true
 	if champ.at_fountain():
+		_shop_since = INF
 		_shop()
 	var hp_ratio: float = champ.hp / champ.max_hp
 	if champ.is_burst_recast("R") and champ.can_cast("R") and _try_burst_followup(hp_ratio):
@@ -298,12 +305,7 @@ func _think_common() -> bool:
 		return true
 
 	# Go shopping once the next item on the build is affordable and it is safe.
-	if not champ.at_fountain() and _wants_to_shop():
-		note = "recall_shop"
-		if _minions_on_recall():
-			_back_off()
-		else:
-			_recall_when_clear()
+	if _try_shop_recall(hp_ratio):
 		return true
 
 	# An enemy ward its team can see (a sweep found it): break it when no
@@ -343,7 +345,8 @@ func _think_common() -> bool:
 		return true
 	note = ""
 	if _try_objective(hp_ratio):
-		note = "objective" if note == "" else "push_" + note
+		if not _playing_wave:
+			note = "objective" if note == "" else "push_" + note
 		return true
 
 	if not is_instance_valid(champ.carried_cell) and hp_ratio > tune.retreat_hp + 0.1 and _rotate_jammer():
@@ -838,12 +841,7 @@ func _pick_talent(tier: TalentTier) -> int:
 			weighted.append(i)
 	if not weighted.is_empty():
 		return weighted[randi() % weighted.size()]
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8, "spell_crit_chance": 0.7, "spell_crit_damage": 0.5} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8, "crit_chance": 0.8, "crit_damage": 0.6}
+	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8, "spell_crit_chance": 0.7, "spell_crit_damage": 0.5} if _forge_caster() else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8, "crit_chance": 0.8, "crit_damage": 0.6}
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
 		weights = {"max_hp": 1.0, "armor": 1.0, "energy_resist": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
 	var best := 0
@@ -942,12 +940,7 @@ func _forge_fit(o: ForgeOption) -> float:
 
 ## True if its abilities lean on Energy rather than Kinetic ratios.
 func _forge_caster() -> bool:
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	return ap > ad
+	return Champion.kit_is_energy(champ.base_abilities)
 
 
 ## 0 for spell casters, 1 for attackers, 2 for classes that start fights or
@@ -955,12 +948,7 @@ func _forge_caster() -> bool:
 func _forge_kit() -> int:
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
 		return 2
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	return 0 if ap > ad else 1
+	return 0 if _forge_caster() else 1
 
 
 ## After the laning phase, with gold left over and a slot to spare, picks
@@ -1095,6 +1083,22 @@ func _wants_to_shop() -> bool:
 	if Shop.spendable_gold(champ) < price or not fits:
 		return false
 	return not _enemy_valid() or Game.flat_dist(champ.global_position, enemy.global_position) > 10.0
+
+
+func _try_shop_recall(hp_ratio: float) -> bool:
+	if champ.at_fountain() or not _wants_to_shop():
+		_shop_since = INF
+		return false
+	_shop_since = minf(_shop_since, Game.match_time)
+	note = "recall_shop"
+	if not _minions_on_recall():
+		_recall_when_clear()
+	elif hp_ratio >= 0.5 and Game.match_time - _shop_since < tune.shop_wave_wait \
+			and _enemy_champion_count_near(champ.global_position, 10.0) == 0:
+		_think_lane(hp_ratio)
+	else:
+		_back_off()
+	return true
 
 
 ## The enemy champion to focus: the one it kills fastest, close by, that
@@ -5062,7 +5066,9 @@ func _burst(e, seconds: float) -> float:
 		if champ.can_cast(k):
 			var a: AbilityData = champ.abilities[k]
 			if a.damage > 0.0:
-				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC) * (Crits.expected_attack_mult(champ) if a.attack_crit else spell_mult)
+				var raw: float = a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power
+				raw += a.bonus_ad_ratio * champ.bonus_attack_damage()
+				dmg += champ.damage_after_resist(raw, e, a.damage_type_id()) * (Crits.expected_attack_mult(champ) if a.attack_crit else spell_mult)
 	return dmg
 
 
@@ -5273,11 +5279,62 @@ func _team_bots() -> Array:
 	return out
 
 
+func _opens_in(plan: BotTeamPlan) -> float:
+	var ts = Game.team_systems
+	match plan.objective:
+		"drones":
+			if ts.drones_alive() == 0 and not is_instance_valid(ts.drop):
+				return maxf(ts.drone_timer, 0.0)
+		"gate":
+			if ts.gate_state == "closed":
+				return maxf(0.0, TeamSystems.GATE_FIRST_SPAWN - Game.match_time)
+		"reactor":
+			var reactor := Game.reactor()
+			if reactor != null:
+				return reactor.opens_in()
+	return 0.0
+
+
+func _finish_wave(plan: BotTeamPlan, hp_ratio: float, d: float, opens: float) -> bool:
+	if hp_ratio < 0.5 or Game.match_time - _squad_since >= tune.objective_wave_seconds \
+			or plan.objective in ["defend_major", "defend_structure", "hauler_defend"]:
+		return false
+	if opens <= 0.0 and d > 14.0 and plan.members_near(14.0) == tune.start_drones_with - 1:
+		return false
+	return plan.has_wave(champ, 10.0) and not _in_enemy_tower_range(champ.global_position, champ.radius)
+
+
+func _farm_side_wave(plan: BotTeamPlan, hp_ratio: float) -> bool:
+	var nearest = null
+	var distance := INF
+	for m in plan.side_wave:
+		if not is_instance_valid(m) or not m.alive or not Game.can_see(champ.team, m):
+			continue
+		var d := Game.flat_dist(champ.global_position, m.global_position)
+		if d < distance and not _in_enemy_tower_range(m.global_position, champ.radius):
+			nearest = m
+			distance = d
+	if nearest == null:
+		return false
+	_playing_wave = true
+	var home_lane = lane
+	lane = nearest.lane
+	if distance > 10.0 and not _enemy_valid():
+		note = "side_wave"
+		if not champ.is_winding_up():
+			champ.order_move(nearest.global_position)
+	else:
+		_think_lane(hp_ratio)
+	lane = home_lane
+	return true
+
+
 ## Plays its part in the team's objective call (BotTeamPlan): walks to the
 ## Salvage pit, Relay gate or a major camp under attack, fights the enemy
 ## team there while the odds allow (its team backs off when they don't),
 ## and otherwise takes the objective. Returns true while it is busy with it.
 func _try_objective(hp_ratio: float) -> bool:
+	_playing_wave = false
 	# The Spire has no team systems but its bots still group (BotTeamPlan):
 	# for its Beacon, to defend and to push.
 	if (Game.team_systems == null and (Game.lanes.size() > 1 or Game.practice != null)) or champ.carried_cell != null:
@@ -5285,7 +5342,13 @@ func _try_objective(hp_ratio: float) -> bool:
 	var plan := BotTeamPlan.for_team(champ.team)
 	plan.update(_team_bots())
 	if not plan.has(champ):
+		_squad_call = ""
+		if plan.side_farmer == champ and hp_ratio >= 0.5 and plan.enemies_there == 0:
+			return _farm_side_wave(plan, hp_ratio)
 		return false
+	if plan.objective != _squad_call:
+		_squad_call = plan.objective
+		_squad_since = Game.match_time
 	# Low with an objective monster on it: get out before it finishes it,
 	# even while the enemy team is there too.
 	if _leave_attacking_monster():
@@ -5299,6 +5362,14 @@ func _try_objective(hp_ratio: float) -> bool:
 	if self is JungleAI and plan.objective == "drones" and ts.drones_alive() == 0 and plan.enemies_there == 0 \
 			and ts.drone_timer > d / maxf(champ.move_speed, 1.0) + 5.0:
 		return false
+	if plan.enemies_there == 0:
+		var opens := _opens_in(plan)
+		if opens > d / maxf(champ.current_move_speed(), 0.01) + tune.objective_leave_margin:
+			return false
+		if _finish_wave(plan, hp_ratio, d, opens):
+			_playing_wave = true
+			_think_lane(hp_ratio)
+			return true
 	# Too hurt to walk a long way into a fight: heal first.
 	if hp_ratio < tune.squad_min_hp and d > 25.0 and not champ.at_fountain():
 		_recall_when_clear()

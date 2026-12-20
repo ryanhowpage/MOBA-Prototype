@@ -101,13 +101,30 @@ func _run() -> void:
 
 	# 2. Voyager tab.
 	p._show_tab(0)
-	var lv: int = r.player.level
-	_press(_find(p._pages[0], "+"))
+	var plus := _find(p._pages[0], "+")
+	var maximum := Champion.max_level()
+	p._refresh = PracticePanel.REFRESH
+	for lv in range(2, maximum + 1):
+		r.player.gain_xp(0.9 * r.player.xp_to_next())
+		_press(plus)
+		_check(r.player.level == lv and r.player.xp == 0.0 and p._level_num.text == str(lv),
+			"+ with 90%% XP immediately shows level %d" % lv)
+	_press(_find(p._pages[0], "Level 1"))
+	await _frames(8)
+	_check(_range() == r and r.player.level == 1, "Level 1 stays in the same session")
+	_press(plus)
+	_check(r.player.level == 2 and p._level_num.text == "2", "Max to Level 1 to +")
+	r.set_clock_paused(true)
+	r.fast_forward(300)
+	_press(plus)
+	_check(r.player.level == 3 and p._level_num.text == "3", "paused clock and fast forward step once")
+	r.set_clock_paused(false)
+	r.player.gain_xp(r.player.xp_to_next())
 	await _frames(2)
-	_check(r.player.level == lv + 1, "+ raises the level")
-	_press(_find(p._pages[0], "Max (%d)" % Champion.max_level()))
+	_check(p._level_num.text == "4", "real XP updates the stepper immediately")
+	_press(_find(p._pages[0], "Max (%d)" % maximum))
 	await _frames(2)
-	_check(r.player.level == Champion.max_level(), "Max raises to max level")
+	_check(r.player.level == maximum, "Max raises to max level")
 	var g: int = r.player.gold
 	_press(_find(p._pages[0], "+1,000"))
 	_check(r.player.gold == g + 1000, "+1,000 adds gold (%d -> %d)" % [g, r.player.gold])

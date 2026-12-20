@@ -346,6 +346,16 @@ static var _by_team := {}
 ## Bots start grouping at the Salvage pit this many seconds before the
 ## drones spawn.
 @export var rally_lead := 25.0
+## Seconds to arrive before an uncontested objective opens.
+@export var objective_leave_margin := 4.0
+## Maximum seconds to finish a nearby wave after joining a squad.
+@export var objective_wave_seconds := 10.0
+## Extra meters in squad selection for a bot already farming a wave.
+@export var squad_wave_bias := 25.0
+## Let one healthy bot cover a side wave during a quiet five-bot push.
+@export var push_side_farmer := true
+## Maximum seconds to farm nearby minions before backing off to shop.
+@export var shop_wave_wait := 15.0
 ## How many bots a team sends to an objective before `full_group_minute`,
 ## and from then on (the whole team).
 @export var squad_early := 3

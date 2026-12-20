@@ -66,6 +66,22 @@ func _run() -> void:
 	r.reset_skills()
 	_check(p.skill_points == p.level and p.talent_picks.is_empty() and p.stat_point_picks.is_empty(),
 		"talent and stat picks refunded")
+	r.set_level(10)
+	_check(p.order_pick_talent(0), "pick a level 10 talent")
+	for key in ["Q", "Q", "Q", "Q", "W", "W", "E", "E", "R"]:
+		_check(p.order_level_ability(key), "spend a point on " + key)
+	p.gain_xp(0.9 * p.xp_to_next())
+	r.set_level(4)
+	await _frames(8)
+	_check(_range() == r and r.player == p and p.level == 4 and p.xp == 0, "10 to 4 in place")
+	_check(p.ranks.Q <= 2 and p.ranks.W <= 2 and p.ranks.E <= 2 and p.ranks.R == 0
+		and p.ranks.Q + p.ranks.W + p.ranks.E == 4 and p.skill_points == 0
+		and p.talent_picks.is_empty() and p.stat_point_picks.is_empty(), "level 4 rank caps and budget")
+	r.restart()
+	await _frames(8)
+	r = _range()
+	p = r.player
+	_check(p.level == 4 and PracticeRange.level == 4, "restart retains level 4")
 	r.set_gold(20)
 	p.gold += 5
 	r.add_gold(75)
@@ -100,6 +116,9 @@ func _run() -> void:
 		and not PracticeRange.free_items, "all cheats off")
 	r = await _swap_named(r, "Zerus")
 	p = r.player
+	r.set_level(9)
+	r.set_level(1)
+	_check(p.skill_points == 1 and p.ability_rank("R") == 1, "level down preserves the free ultimate")
 	_check(p.ability_rank("R") == 1 and p.order_level_ability("Q"), "Zerus starts with a free ultimate")
 	r.reset_skills()
 	_check(p.ability_rank("R") == 1 and p.ability_rank("Q") == 0 and p.skill_points == 1,
