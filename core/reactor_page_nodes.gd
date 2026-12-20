@@ -136,9 +136,10 @@ static func tick(champ, delta: float) -> void:
 	if ReactorPage.has(champ, "night_watch"):
 		var sight := ReactorPage.value(champ, "night_watch", "ward_sight")
 		for u in Game.units:
-			if is_instance_valid(u) and u.alive and u.is_ward and u.team != champ.team \
+			if is_instance_valid(u) and u.alive and u.is_ward and u.stealthed and u.team != champ.team \
 					and Game.flat_dist(champ.global_position, u.global_position) <= sight:
-				u.reveal_to(champ.team, delta)
+				# Overlap the next tick so the ward does not flicker.
+				u.reveal_to(champ.team, delta + 0.3)
 
 
 ## Multiplier on damage `src` deals to `target` (before resists).
@@ -164,7 +165,8 @@ static func _siege_target(target) -> bool:
 
 ## Multiplier on damage `champ` takes from `source` (before resists).
 static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
-	if ReactorPage.has(champ, "shock_dampers") and (source is Tower or source is Minion or source is Monster):
+	if ReactorPage.has(champ, "shock_dampers") and is_instance_valid(source) \
+			and (source is Tower or source is Minion or source is Monster):
 		return 1.0 - ReactorPage.value(champ, "shock_dampers", "cut_pct")
 	return 1.0
 

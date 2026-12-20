@@ -117,12 +117,13 @@ func _run() -> bool:
 	var ward := Ward.new()
 	ward.team = enemy.team
 	ward.is_ward = true
+	ward.stealthed = true
 	ward.position = c.position + Vector3.RIGHT * 3.0
 	add_child(ward)
 	ReactorPage.tick(c, 0.25)
 	check(ward.is_revealed_to(c.team) and not ward.is_revealed_to(Game.TEAM_GREEN), "Night Watch in range")
 	c.position = Vector3.ZERO
-	Game.match_time += 0.25
+	Game.match_time += 0.6
 	ReactorPage.tick(c, 0.25)
 	check(not ward.is_revealed_to(c.team), "Night Watch stops out of range")
 	c.reactor_page.strain = "leaky_tank"
