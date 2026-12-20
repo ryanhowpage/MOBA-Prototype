@@ -26,6 +26,16 @@ func _build() -> void:
 		part(box(0.36, 0.1, 0.46), mat_trim, Vector3(0, -0.4, 0.05), Vector3.ZERO, Vector3.ONE, leg)
 		_legs.append(leg)
 	_slab = pivot(Vector3(0, 0.45, 0))
+	# Motion: barely breathes, a slab that settles on its stubby legs; now and
+	# then it dips low, core flaring, as if gathering mass. It leans its whole
+	# weight into a slam and every spell rocks it back on its heels.
+	motion_body = _slab
+	motion_style({
+		"breath_rate": 1.1, "breath": 0.6, "sway_rate": 0.55, "sway": 0.5,
+		"fidget": "dip", "fidget_every": 11.0, "fidget_len": 2.8, "bounce": 0.4,
+		"hip_roll": 0.3, "swagger": 0.9, "tilt": 0.2, "atk_lean": 0.8, "atk_follow": 2.2,
+		"cast_snap": 1.8, "cast_accent": "recoil", "cast_amp": 0.8,
+	})
 	part(box(1.0, 2.0, 0.55), mat_hull, Vector3(0, 1.0, 0), Vector3.ZERO, Vector3.ONE, _slab)
 	part(box(1.02, 0.06, 0.57), mat_team, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3.ONE, _slab)
 	# Core window in the chest.
@@ -57,6 +67,8 @@ func _pose(delta: float) -> void:
 	_legs[0].rotation.x = leg_a.x
 	_legs[1].rotation.x = leg_b.x
 	_core_mat.emission_energy_multiplier = 2.2 + windup_blend * 1.5 + cast_pulse * 5.0
+	# The core flares as it dips to gather mass (its idle flourish).
+	_core_mat.emission_energy_multiplier += 1.8 * flourish()
 	_orbit += delta * (0.5 + cast_pulse * 3.0)
 	# Each spell has its own pose over the cast pulse (t runs 0 to 1 across
 	# about 0.45 s); `reach` is how far out the debris orbits (1 = resting).

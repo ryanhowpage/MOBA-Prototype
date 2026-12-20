@@ -33,6 +33,17 @@ func _build() -> void:
 	arm_swing = 0.25
 	lean = 0.06
 	foot_lift = 0.07
+	# Motion: a slow, heavy machine breath and a rolling, waddling stomp; now
+	# and then a jittery sensor twitch of the head and horns, like an alarm
+	# about to trip. Punches lean in and follow through long; every spell
+	# throws its bulk forward.
+	motion_style({
+		"breath_rate": 1.4, "breath": 1.3, "sway_rate": 0.6, "sway": 0.6,
+		"fidget": "twitch", "fidget_every": 6.0, "fidget_len": 1.4, "bounce": 0.6,
+		"hip_roll": 0.5, "swagger": 0.6, "nod": -0.2, "tilt": 0.5, "atk_lean": 0.6,
+		"atk_twist": 0.4, "atk_follow": 2.6, "cast_snap": 1.9, "cast_accent": "lean",
+		"cast_amp": 1.3,
+	})
 	_beacon_mat = DarkRelay.glow_mat(ALARM, 2.2)
 	_strobe_mat = DarkRelay.glow_mat(STROBE, 2.5)
 	_horn_mat = DarkRelay.glow_mat(ALARM.lightened(0.15), 1.4)
@@ -100,8 +111,11 @@ func _pose(delta: float) -> void:
 	arm_r.rotation = Vector3(-0.2 + gait_wave() * 0.25 * run, 0.0, -0.18)
 	# Idle: the horns tick back and forth, scanning.
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	# Its twitch flourish jerks the horns round with the head.
+	var fw := flourish()
+	var jerk := roundf(sin(TAU * 5.0 * flourish_t()) * 1.5) / 1.5
 	for i in _horns.size():
-		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w
+		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w + 0.22 * jerk * fw
 	# Attack: a short hammer-fist punch with the right.
 	_arm(arm_r, Vector3(-2.2, 0.0, -0.3), windup_blend)
 	if attack_kick > 0.0:

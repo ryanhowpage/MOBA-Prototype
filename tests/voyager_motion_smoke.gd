@@ -19,17 +19,6 @@ extends Node
 ## their names as they land; one name per line so batches merge cleanly).
 ## Empty once every Voyager has one.
 const PENDING := [
-	"klaxon",
-	"magnetar",
-	"monolith",
-	"payload",
-	"perihelion",
-	"regolith",
-	"rivet",
-	"shear",
-	"spall",
-	"tachyon",
-	"torque",
 ]
 ## Smallest allowed distance between two Voyagers' style numbers
 ## (MotionStyle.vector(), each field scaled to about 0..1).
