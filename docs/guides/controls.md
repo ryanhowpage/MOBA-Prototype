@@ -10,7 +10,9 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | Right-click enemy | Attack it |
 | A, then left-click | Attack-move: attacks the enemy under the cursor (or the nearest one within 4 m of the click); on open ground, walks there and attacks enemies that come into range on the way |
 | S | Stop |
-| Q / W / E / R | Cast at the cursor (R is your ultimate) |
+| Q / W / E / R | Cast using the mode selected for each key (R is your ultimate) |
+| Hold the grave accent key (left of 1 on US keyboards) | Target Voyagers only with right-clicks, attack-moves and hover outlines |
+| Arrow keys or middle-mouse drag | Pan the camera. A locked camera returns when you release the controls. |
 | Ctrl + Q / W / E / R | Spend a skill point on that ability (or click its gold +) |
 | Ctrl + 1 / Ctrl + 2 | Take the left or right talent when one is open |
 | Ctrl + 1-4 | Buy a stat with a leftover skill point |
@@ -29,12 +31,15 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | Alt + 1-4 (hold) or hold left-click on an ally portrait | Look at that ally (portraits sit above the minimap or on a screen edge: Settings > Camera > Portrait Position; let go to look back) |
 | Backspace (hold) | Look at the newest alert: a team ping or an ally in trouble (Jump To Alert, off by default) |
 | Settings (F10) > Camera | Switch each camera extra on or off: Ally Camera Keys, Ally Portraits, Jump To Alert (off), Smooth Camera Return (off: the camera glides back after a teleport, respawn or look elsewhere), Off-Screen Ally Arrows (edge arrows to allies under 35% health taking damage) and Teleport Landing Preview (the camera shows where your base teleport or Relay Transit lands). Test: `godot --headless --path . res://tests/camera_controls_smoke.tscn` |
-| V (tap) or Alt + left-click | Quick ping "Look here" at the cursor, on the ground or the minimap |
+| Enter / Shift + Enter | Open Team / All chat |
+| V (tap) or Alt + left-click | Ping Look Here on the ground or minimap, or Focus on a visible enemy |
+| Alt + left-click a HUD slot or objective timer | Tell your team the current ability, utility spell, item or objective status |
+| Ctrl + left-drag on the minimap | Draw a line for your team. It fades after 4 seconds. |
 | V (hold) or Alt + left-click and drag | Ping wheel: move toward Need help, On my way, Objective, Danger or Enemy missing and let go (right-click or Esc cancels) |
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
-| G / T (5v5) | Interact (ruins, salvage and relay cells) / base teleport from your fountain |
+| G / T (5v5) | Interact (ruins, salvage and relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
 | F5 to F8 (5v5) | Team buffs: Overcharge, Shield Lattice, Relay Sweep, Reinforced Wave |
 | 8 (5v5) | Use your relic's active (Gravity Anchor) |
 | F1 | Back to Voyager select (restarts the match) |
@@ -56,11 +61,53 @@ Every Voyager has a thin mana bar under its health bar (Voyagers without mana ha
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 Enemy cooldowns don't show over their heads. In 1v1 single player you can turn on **Show enemy cooldowns** on Voyager select (off by default) to practice cooldown trading: an enemy's ability and spell cooldowns then appear under its health bar once you've seen them used. Test: `godot --headless --path . res://tests/enemy_cooldowns_smoke.tscn`.
 
+### Casting and minimap controls
+
+Choose a mode for each ability under **Settings > Controls > Casting**. Abilities that need no target still cast immediately.
+
+| Mode | How to cast |
+| --- | --- |
+| Quick Cast | Press the key. |
+| Quick Cast With Indicator | Hold to preview the shape, then release to cast. |
+| Normal Cast | Press to preview, then left-click to cast. Press the same key again to cancel. |
+
+Right-click or press Esc to cancel either preview. Aim over the minimap to send a skillshot in that direction or place a ground effect within reach. A left-click on the minimap confirms Normal Cast or a pending attack-move. Turn on **Attack-Move On Key Press** under **Settings > Controls** to skip the confirmation click for attack-move.
+
+Under **Settings > Gameplay**, open **Minimap** to change its size, move it to either bottom corner or switch between portraits and letter markers. Open **Camera** to adjust Edge Pan Speed. Rebind panning under **Key Bindings > Camera**.
+
+### Cursor cues
+
+The steel arrow changes to a red blade over an attackable target, a green shield arrow over an ally and a cyan arrow with a gold spark over interactive controls. A cyan reticle means you are aiming an ability, ward, teleport or calldown. Red brackets mean attack-move is waiting for a click.
+
+Under **Settings > Video**, adjust **Cursor Size** or turn off **Custom Cursor** to use the system pointer. Hover **Settings** on the main menu to see its current shortcut.
+
+### Match chat
+
+Press **Enter** for Team or **Shift + Enter** for All. All reaches every player, including all three teams on The Delta. With chat open, press **Tab** to switch channels, **Enter** to send or **Esc** to cancel. Quick chat buttons send preset lines. Rebind Team Chat and All Chat under **Settings > Key Bindings**.
+
+Click a name in chat to toggle mute, or use `/mute Name`, `/unmute Name` or `/mute all`. Mutes last until you close the game. You can still chat while dead and on the results screen. Spectators and replays do not receive match chat.
+
 ### Reading pings and ability previews
 
 You can identify a team ping by its badge. Look Here uses an eye, Danger an exclamation mark, On My Way arrows, Enemy Missing a question mark, Need Help a plus sign and Objective a crosshair. Danger is orange, On My Way teal and Look Here cyan on the wheel, map and minimap.
 
 Hover an ability icon to see its range and shape in the ability's color. The dashed boundary shows reach. Chevrons show the direction of travel, and the preview follows the way your Voyager faces.
+
+For **base teleport**, press T in the fountain and click a lit beacon on the map or minimap. If your team has no beacon, T tells you. The [Relay Transit utility spell](../design/utility-spells.md) has different targets. Aim near an allied tower, ward or lane minion. For a moving minion, the marker stays where the minion stood when you started casting.
+
+## Practice Range
+
+Open **Play > Practice Range**. Change the defaults in **Settings > Key Bindings > Practice Range**. Close Settings or the Voyager picker before using practice shortcuts. Opening the Shop hides the Practice Tool until you close the Shop.
+
+| Input | Action |
+| --- | --- |
+| F4 | Show or hide the [Practice Tool](../design/maps-and-modes.md#practice-range) |
+| Shift + F4 | Show or hide the damage meter |
+| F5 | Refill health and mana |
+| F6 | Teleport to the cursor |
+| F7 | Place the selected dummy at the cursor |
+| Alt + click a dummy | Edit that dummy |
+| F8 | Spawn a minion wave |
 
 ## Playtest notes (F3)
 

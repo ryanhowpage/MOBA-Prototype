@@ -211,3 +211,19 @@ fountain so a dash stays outside fountain regeneration range.
 `tests/restart_smoke.tscn` with `tests/quick_end_server.tscn` checks the end of
 a match (the post-game screen gets the server's stats), the return to the
 lobby and the next draft.
+
+## Snapshot visibility
+
+For each server tick, `net/dedicated_server.gd` can reuse a team's visible unit IDs and team-filtered state across recipients. Viewer-specific fields are still calculated for each player. Each connection retains its own earlier snapshots to identify units entering or leaving sight and recover changes to private state.
+
+After changing snapshot packing or visibility, run `godot --headless --path . res://tests/snapshot_pack_smoke.tscn` and `godot --headless --path . res://tests/snapshot_sight_caps.tscn`.
+
+## Match result economy fields
+
+The dedicated server adds these fields to each matched player row in the result JSON. `net/match_economy_log.gd` matches the row to the Voyager by network ID.
+
+| Field | Meaning |
+| --- | --- |
+| `buys` | Pairs of match seconds and item ID. The server samples inventory once per second, so several additions can share a time. Completed recipes count when the result appears. Sales and consumed components have no separate entries. |
+| `gold_by_minute` | Cumulative gold earned at each whole minute, starting at minute one. Subtract adjacent values to get earnings during a minute. |
+| `played_by_person` | True if a person controlled the Voyager during the match, even if a bot later took over. |
