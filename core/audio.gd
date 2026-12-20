@@ -118,7 +118,7 @@ const MIX := {
 	"world/atmo_prime": [-19.0, 0.0, 1], "world/atmo_delta": [-19.0, 0.0, 1],
 	"world/atmo_spire": [-19.0, 0.0, 1],
 	"world/rubble_crumble": [-4.0, 0.05, 3], "world/rubble_settle": [-8.0, 0.06, 3],
-	"world/menu_gate_hum": [-24.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
+	"world/menu_gate_hum": [-27.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
 	"world/pedestal_reveal": [-13.0, 0.03, 2],
 }
 ## Mix rows for the Relay Prime jungle monsters' own sounds
