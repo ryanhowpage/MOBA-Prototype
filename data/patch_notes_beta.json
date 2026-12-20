@@ -1,6 +1,10 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-20","title":"Painted minimap art; Voyager portraits on the scoreboard","notes":[
+			"Minimap: painted map art. Relay Prime, The Spire and The Delta each have a painted top-down picture of their own new-look map (lanes, river, jungle walls and bases) under the minimap marks, in place of the flat drawn shapes. Unseen ground is shaded a little lighter so the art still shows through the fog.",
+			"Scoreboard: every row starts with the Voyager's portrait, edged in its team color. A dead Voyager's portrait goes gray with its respawn countdown on it. The end-of-match stats rows and the MVP card show portraits too."
+		]},
 		{"date":"2026-12-19","title":"New models for every Voyager; new look for Comet; recolors for 32 Voyagers; real weapons for 10; Fusion Lattice and Chrono Spindle buffs","notes":[
 			"New models for every Voyager: all 78 are rebuilt as one smooth sculpted body each, instead of stacked blocks, with the same silhouettes, colors, props and abilities. Knees bend as they walk and crouch, elbows relax when the arms hang, coats, robes and aprons swing with the legs, and held weapons, staffs and tools stay in hand through every animation. A few examples: Astronaut has a padded EVA suit with a bubble helmet, accordion joints and a life-support pack; Keel is a bearded captain in a long greatcoat with brass buttons and a grav anchor with spade flukes; Bivouac wears a quilted survival suit with an open helmet, gold visor and harness; Epoch has a long ivory frock coat with brass trim under a clock halo; Rover is a six-wheeled buggy with a solar deck, dish and drill. Glowing parts, effects and team markings work as before.",
 			"Comet: new model. Comet is now the comet itself, no body: a floating nucleus of dark rock-ice with a frost crust and glowing cracks, a soft glowing coma and a long tail of ice chunks and light streamers, with two orbiting ice shards that do the punching. Every ability has its own move on the new model.",
