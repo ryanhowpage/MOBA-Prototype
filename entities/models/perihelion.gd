@@ -84,7 +84,7 @@ func _pose(delta: float) -> void:
 	var heat := windup_blend * 3.0 + cast_pulse * 4.0 + (2.5 if flaring else 0.0) + (1.5 if locked else 0.0)
 	_hot.emission_energy_multiplier = 2.0 + heat + sin(time * 5.0) * 0.3
 	# The gauntlets flare on each bounce of her idle flourish.
-	_hot.emission_energy_multiplier += 1.5 * absf(sin(TAU * 3.0 * motion.fidget_t(time))) * motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	_hot.emission_energy_multiplier += 1.5 * absf(sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	_vent.emission_energy_multiplier = 1.2 + (3.0 if flaring else 0.0) + sin(time * 9.0) * (0.6 if flaring else 0.1)
 	# The halo spins while she burns and locks into a full ring on Orbit Lock.
 	_halo.rotation.z += delta * (6.0 if flaring else 0.4)

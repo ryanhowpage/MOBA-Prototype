@@ -61,7 +61,7 @@ func _pose(_delta: float) -> void:
 	torso.rotation.x += attack_kick * 0.12
 	var piston := 1.2 + windup_blend * 2.5
 	# The piston light pulses with each nod of his idle flourish.
-	piston += 2.0 * maxf(0.0, sin(TAU * 2.0 * motion.fidget_t(time))) * motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	piston += 2.0 * maxf(0.0, sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	# Idle: every 5.5 s he bounces the driver on his shoulder and pushes the
 	# hard hat back with his free hand.
 	var still := idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0))

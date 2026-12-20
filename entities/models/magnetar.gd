@@ -84,7 +84,7 @@ func _pose(delta: float) -> void:
 	var glow := 5.0
 	var core_size := 1.0
 	var coat_flare := 0.0
-	var fw := motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var fw := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	head.position = Vector3(0, 0.98 + sin(time * 2.0) * 0.03, 0)
 	arm_l.rotation = Vector3(-0.5 - windup_blend * 0.8, 0, 0.45)
 	arm_r.rotation = Vector3(-0.5 - windup_blend * 0.8 - attack_kick * 0.4, 0, -0.45)
@@ -92,7 +92,7 @@ func _pose(delta: float) -> void:
 	for i in _field_tilts.size():
 		_field_tilts[i].rotation = Vector3(0.5 + i * 1.0, i * 2.1, 0)
 		# The rings wobble round with the core's stretch flourish.
-		_field_tilts[i].rotation.x += 0.3 * sin(TAU * motion.fidget_t(time) + i * 2.1) * fw
+		_field_tilts[i].rotation.x += 0.3 * sin(TAU * (motion.fidget_t(time) if motion != null else 0.0) + i * 2.1) * fw
 		_field_tilts[i].scale = Vector3.ONE
 	if cast_pulse > 0.0:
 		var t := cast_t()

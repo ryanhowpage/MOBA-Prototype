@@ -101,7 +101,7 @@ func _pose(delta: float) -> void:
 	_drill.rotation.z += delta * (3.0 + windup_blend * 30.0 + attack_kick * 20.0)
 	# The drill surges with the wobble flourish: an offset added and taken
 	# back, so the spin comes back to where it was.
-	var rev := 1.5 * motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var rev := 1.5 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	_drill.rotation.z += rev - _rev
 	_rev = rev
 	_drill_arm.position.z = 0.05 + windup_blend * -0.1 + attack_kick * 0.45

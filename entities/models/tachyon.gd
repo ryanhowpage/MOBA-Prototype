@@ -107,7 +107,7 @@ func _pose(delta: float) -> void:
 	var spin_rate := -0.6 - (5.0 if looping else 0.0)
 	# The halo races ahead while she taps her foot (her idle flourish), as
 	# an offset so the spin comes back to where it was.
-	var fw := motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	var fw := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - windup_blend) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	_dial.rotation.z = time * 3.0
 	_ticks.scale = Vector3.ONE
 	_ticks.visible = true
@@ -202,7 +202,7 @@ func _pose(delta: float) -> void:
 	_ghost.position = Vector3(0, hips.position.y - hip_height, g_z)
 	# It follows her lean, not her breathing (which her motion style sets),
 	# so the lag carries nothing of the style over once it changes.
-	var breath := sin(time * motion.breath_rate) * idle_weight() * motion.breath * 0.015
+	var breath := sin(time * (motion.breath_rate if motion != null else 2.2)) * idle_weight() * (motion.breath if motion != null else 1.0) * 0.015
 	_ghost.rotation.x = lerpf(_ghost.rotation.x, hips.rotation.x + torso.rotation.x - breath, minf(delta * 6.0, 1.0))
 	_ghost.rotation.y = hips.rotation.y
 
