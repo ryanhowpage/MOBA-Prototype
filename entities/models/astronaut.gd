@@ -25,7 +25,6 @@ var _glove_mat: StandardMaterial3D
 var _vent_mat: StandardMaterial3D
 var _spool: Node3D
 var _vents: Array = []
-var _glove: MeshInstance3D
 var _antenna: Node3D
 
 
@@ -53,7 +52,7 @@ func _build() -> void:
 		part(box(0.19, 0.03, 0.2), mat_tint, Vector3(0, -0.76, 0.02), Vector3.ZERO, Vector3.ONE, leg)
 	part(sphere(0.09, 8), mat_trim, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_l)
 	_glove_mat = DarkRelay.glow_mat(tint, 1.0)
-	_glove = part(sphere(0.1, 8), _glove_mat, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_r)
+	part(sphere(0.1, 8), _glove_mat, Vector3(0, -0.04, 0), Vector3.ZERO, Vector3.ONE, hand_r)
 	# Cream suit seams down the arms and legs.
 	for arm in [arm_l, arm_r]:
 		part(box(0.135, 0.03, 0.135), mat_tint, Vector3(0, -0.3, 0), Vector3.ZERO, Vector3.ONE, arm)

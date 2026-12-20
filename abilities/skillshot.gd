@@ -105,22 +105,22 @@ func _process(delta: float) -> void:
 		step = minf(step, _pin_left)
 	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
-	if not visual_only:
+	# Pinned travel checks contacts later, after shields and barriers.
+	var sweep := hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
+	if not visual_only and (_pinned == null or sweep):
 		candidates = Game.enemies_of(team)
 		# Sail Shot (Vela): falloff goes by order along the shot, so enemies
 		# touched in the same frame are taken nearest first.
 		if ability != null and ability.pierce_falloff > 0.0 and candidates.size() > 1:
 			var from := before
 			var d := dir
-			candidates = candidates.duplicate()
 			candidates.sort_custom(func(a, b): return (a.global_position - from).dot(d) < (b.global_position - from).dot(d))
 		if fetching:
-			candidates = candidates.duplicate()
 			candidates.append(fetch_ally)
 		if shark_shot:
 			var origin := before - dir * _traveled
 			candidates = candidates.filter(func(u): return Game.flat_dist(origin, u.global_position) <= max_range)
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot:
+		if sweep:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch or ability.kind == "blood_trail", pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
@@ -166,7 +166,7 @@ func _process(delta: float) -> void:
 				_done()
 				return
 			continue
-		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot or touched:
+		if sweep or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue

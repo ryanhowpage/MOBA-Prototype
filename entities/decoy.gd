@@ -37,7 +37,6 @@ var maker = null
 var feedback := 0.0
 var feedback_interval := 0.5
 var _feedback_due := {}
-var _arm_ability: AbilityData = null
 
 
 ## Makes a decoy of `src` (a Voyager) for `team`, `offset` meters from it.
@@ -99,7 +98,6 @@ func arm(by, a: AbilityData) -> void:
 	if a == null or by == null or not is_instance_valid(by):
 		return
 	maker = by
-	_arm_ability = a
 	if a.feedback_damage > 0.0:
 		feedback = a.feedback_damage + a.feedback_ap_ratio * float(by.get("ability_power") if by.get("ability_power") != null else 0.0)
 		feedback_interval = maxf(a.feedback_interval, 0.1)

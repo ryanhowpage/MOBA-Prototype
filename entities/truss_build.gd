@@ -23,7 +23,6 @@ var _build_left := 0.0
 var _fire_left := 0.0
 var _field_left := 0.0
 var _look: Node3D = null
-var _spin: Node3D = null
 
 
 func configure(side: int, kind: String, health: float, seconds := INF) -> void:
