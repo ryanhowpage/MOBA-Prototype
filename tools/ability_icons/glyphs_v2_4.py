@@ -141,17 +141,29 @@ V2["klaxon_w"] = (
     + rivets([(38, 25), (64, 25), (90, 25)], 1.8)
     + zap("M16,46 L24,50 M16,62 L25,62 M112,46 L104,50 M112,62 L103,62", 1.6, 4))
 
+
+# Polish pass helpers: klaxon_e
+def _b4_limb(d, w=12):
+    """A chunky painted limb along a bent path: ink edge, paint, a lit stripe."""
+    return (f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w + 6}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="url(#P)" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{w * 0.18:.1f}" stroke-linecap="round" stroke-linejoin="round" opacity="0.45" transform="translate(-{w * 0.22:.1f},-{w * 0.22:.1f})"/>')
+
+
 V2["klaxon_e"] = (
-    # All Hands: Klaxon's armoured shoulder slamming forward into a locked target.
-    _b4_streaks([(14, 46, 30, 46), (16, 62, 28, 62), (14, 78, 30, 78)])
-    + two_tone("M36,36 Q52,24 76,30 Q90,36 90,62 Q90,88 76,94 Q52,100 36,88 Q44,62 36,36 Z", "url(#P)", 3.4, 70)
-    + ink('<path d="M44,42 Q58,36 74,40 Q82,46 82,62 Q82,78 74,84 Q58,88 44,82 Q50,62 44,42 Z" fill="none"/>', "none", 2)
-    + ink('<rect x="50" y="52" width="20" height="20" rx="4"/>', "url(#M)", 2.6)
-    + lamp(60, 62, 4)
-    + spec("M40,38 Q54,28 72,32", 2, 0.75) + rim("M88,50 Q90,62 86,80", 2, 0.55)
-    + rivets([(48, 44), (48, 80), (78, 44), (78, 80)], 1.8)
-    + zap("M96,44 A20,20 0 0 1 112,62 M112,66 A20,20 0 0 1 96,84", 2, 5)
-    + glow('<path d="M100,56 L106,62 L100,68" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>'))
+    # All Hands: Klaxon as the alarm-sign runner, bowling shoulder-first into a charge, a taunt blaring ahead.
+    _b4_streaks([(14, 40, 30, 40), (14, 56, 24, 56), (18, 72, 30, 72)])
+    + _b4_limb("M52,68 L36,82 L20,82", 13)
+    + _b4_limb("M70,44 L56,62 L36,56", 11)
+    + _b4_limb("M52,68 L70,46", 20)
+    + _b4_limb("M54,70 L70,84 L66,104", 13)
+    + _b4_limb("M74,46 L88,60 L98,50", 11)
+    + _b4_sphere(84, 28, 11, "url(#P)", 3)
+    + two_tone("M62,36 Q74,26 88,40 L84,52 Q72,46 64,52 Z", "url(#M)", 3, 76)
+    + spec("M66,36 Q74,30 84,38", 1.6, 0.8)
+    + zap("M100,30 L106,36 M104,50 L114,50 M100,66 L108,72", 2.2, 5.5)
+    + glow('<path d="M105,8 L115,8 L112,26 L108,26 Z" fill="#FFFFFF" stroke="ACC" stroke-width="2" stroke-linejoin="round"/>'
+           '<circle cx="110" cy="33" r="3" fill="#FFFFFF" stroke="ACC" stroke-width="2"/>'))
 
 V2["klaxon_r"] = (
     # Red Alert: a spinning alarm beacon on the deck, red sweeps throwing a ring across the ground.
@@ -694,13 +706,25 @@ V2["null_w"] = (
     + glow('<circle cx="98" cy="22" r="3" fill="#FFFFFF"/><circle cx="108" cy="38" r="2" fill="#FFFFFF"/><circle cx="84" cy="14" r="2" fill="#FFFFFF"/>')
     + sym("cross", 28, 30, 0.6))
 
+
+# Polish pass helpers: null_e
+def _b4_slash(x0, y0, x1, y1, bulge, th):
+    """A tapered crescent slash from (x0,y0) to (x1,y1), bowed by bulge, th thick at its middle."""
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    dx, dy = x1 - x0, y1 - y0
+    ln = (dx * dx + dy * dy) ** 0.5
+    nx, ny = -dy / ln, dx / ln
+    o = (mx + nx * bulge, my + ny * bulge)
+    i = (mx + nx * (bulge - th * 2), my + ny * (bulge - th * 2))
+    return f"M{x0},{y0} Q{o[0]:.1f},{o[1]:.1f} {x1},{y1} Q{i[0]:.1f},{i[1]:.1f} {x0},{y0} Z"
+
+
 V2["null_e"] = (
-    # Void Cut: a narrow cone torn out in front of Null, three void claw slashes ripping through it.
-    two_tone("M18,70 L108,34 Q118,62 108,90 Z", "url(#P)", 3.2, 64, True)
-    + ink('<path d="M34,68 L100,44 Q106,62 100,80 Z"/>', "#0A0E18", 2.4)
-    + spec("M22,68 L104,37", 1.6, 0.7)
-    + zap("M50,58 Q74,48 94,50 M48,66 Q74,62 98,64 M50,74 Q74,76 94,80", 2.4, 6)
-    + T(crystal("url(#Gl)", core=True, shape="diamond"), -46, 6, 90, 0.26))
+    # Void Cut: three void blades raked out in a cone in front of Null, cutting down whoever follows.
+    ink('<path d="M20,66 L104,22 Q124,60 90,102 Z"/>', "url(#Pd)", 3).replace('<g ', '<g opacity="0.75" ', 1)
+    + ''.join(two_tone(_b4_slash(*s), "url(#P)", 3, 64, True) for s in ((30, 60, 102, 26, -12, 7.5), (32, 66, 110, 64, -11, 8), (30, 72, 88, 102, -10, 7.5)))
+    + zap("M42,54 Q70,34 98,28 M44,65 Q78,58 104,64 M42,77 Q66,86 84,98", 1.8, 4.5)
+    + T(crystal("url(#Gl)", core=True, shape="diamond"), -44, 2, 90, 0.28))
 
 V2["null_r"] = (
     # Event Void: a rip torn in space, three void shards circling it, Null diving through.
@@ -753,18 +777,15 @@ V2["oort_e"] = (
     + _b4_streaks([(14, 48, 22, 48), (14, 62, 18, 62)], 3.5, 0.75)
     + sym("snow", 44, 100, 0.45))
 
-def _b4_ring_shards(angs):
-    return ''.join(_b4_shard(64 + 47 * _b4_m.cos(_b4_m.radians(a)), 66 + 20 * _b4_m.sin(_b4_m.radians(a)), 0.82 + 0.14 * _b4_m.sin(_b4_m.radians(a)), 0)
-                   for a in angs)
-
-
 V2["oort_r"] = (
-    # Heliopause: the belt grown wide, eight ice shards standing round the whole team.
-    _b4_ground(64, 78, 50, 22, "url(#P)")
-    + zap("M14,78 A50,22 0 0 0 114,78", 1.6, 4)
-    + _b4_ring_shards((-90, -135, -45, 180, 0))
-    + _b4_sphere(64, 66, 13, "url(#M)", 3) + lamp(64, 66, 3.6)
-    + _b4_ring_shards((135, 45, 90)))
+    # Heliopause: the belt flung wide, eight ice shards bristling outward on a ring round Oort.
+    glow('<circle cx="62" cy="62" r="33" fill="none" stroke="ACC" stroke-width="5" opacity="0.4"/>'
+         '<circle cx="62" cy="62" r="33" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 5"/>')
+    + ''.join(_b4_shard(62 + 37 * _b4_m.cos(_b4_m.radians(a)), 62 + 37 * _b4_m.sin(_b4_m.radians(a)), 1.0, a + 90)
+              for a in (-67.5, -22.5, 22.5, 67.5, 112.5, 157.5, 202.5, 247.5))
+    + _b4_sphere(62, 62, 14, "url(#P)", 3.2)
+    + ink('<rect x="50" y="58.5" width="24" height="7" rx="3"/>', "url(#M)", 2.2)
+    + lamp(62, 62, 3))
 
 
 # ---------------------------------------------------------------- Orrery (Halcyon enchanter, the wound model)
@@ -830,16 +851,14 @@ V2["orrery_e"] = (
     + _b4_streaks([(76, 14, 86, 16), (112, 66, 112.5, 76)], 3, 0.7))
 
 V2["orrery_r"] = (
-    # Grand Orrery: the full armillary sky, three brass rings round a sun, worlds on every ring.
-    _b4_brass("M18,64 A46,18 0 0 1 110,64", 5)
-    + _b4_brass("M30,34 A46,14 35 0 1 98,94", 4.5)
-    + _b4_sphere(64, 64, 15, "url(#C)", 3)
-    + glow('<circle cx="64" cy="64" r="8" fill="url(#E)"/>')
-    + _b4_brass("M110,64 A46,18 0 0 1 18,64", 5)
-    + _b4_brass("M98,34 A46,14 -35 0 1 30,94", 4.5)
-    + _b4_sphere(18, 64, 8, "url(#P)", 2.6) + _b4_sphere(100, 34, 7, "url(#Pe)", 2.4)
-    + _b4_sphere(78, 80, 7, "url(#P)", 2.4) + _b4_sphere(36, 40, 6, "url(#Pe)", 2.2)
-    + _b4_sphere(52, 96, 6, "url(#P)", 2.2) + _b4_sphere(96, 52, 6, "url(#P)", 2.2))
+    # Grand Orrery: the full armillary sky, heavy brass rings round a sun, a world on every ring.
+    _b4_brass("M18,62 A44,15 -12 0 1 104,44", 7)
+    + _b4_brass("M62,18 A44,44 0 1 1 61.9,18", 7.5)
+    + _b4_sphere(62, 62, 15, "url(#C)", 3)
+    + glow('<circle cx="62" cy="62" r="8.5" fill="url(#E)"/>')
+    + _b4_brass("M104,44 A44,15 -12 0 1 18,62", 7)
+    + _b4_sphere(104, 44, 10, "url(#P)", 2.8) + _b4_sphere(30, 28, 9, "url(#Pe)", 2.8)
+    + _b4_sphere(22, 84, 8, "url(#P)", 2.6) + _b4_sphere(38, 68, 7, "url(#Pe)", 2.4))
 
 
 # ---------------------------------------------------------------- Parsec (Drifter long-haul jumper)
@@ -923,10 +942,11 @@ V2["payload_passive"] = (
     + _b4_zap("M110,16 L110,46", 2, 5.5))
 
 V2["payload_q"] = (
-    # Paint: three strike points painted on the ground, a strike shell dropping onto each.
-    _b4_mark(30, 90, 20, 9) + _b4_mark(96, 72, 17, 8) + _b4_mark(62, 56, 17, 8)
-    + _b4_zap("M30,48 L30,66 M62,14 L62,32 M96,30 L96,48", 2.4, 6)
-    + _b4_bullet(30, 74, 180, 0.7) + _b4_bullet(62, 40, 180, 0.6) + _b4_bullet(96, 56, 180, 0.6))
+    # Paint: three big strike targets painted on the ground, a strike arrow dropping onto each.
+    _b4_mark(58, 44, 22, 9) + _b4_mark(96, 74, 18, 8) + _b4_mark(34, 90, 24, 10)
+    + ''.join(f'<path d="M{x},{y0} L{x},{y1}" fill="none" stroke="#05070D" stroke-width="7" stroke-linecap="round"/>'
+              f'<path d="M{x},{y0} L{x},{y1}" fill="none" stroke="ACC" stroke-width="3.6" stroke-linecap="round"/>' for x, y0, y1 in ((58, 14, 24), (96, 42, 54), (34, 56, 68)))
+    + _b4_chev(58, 28, 90, 0.8, "url(#P)") + _b4_chev(96, 58, 90, 0.7, "url(#P)") + _b4_chev(34, 72, 90, 0.85, "url(#P)"))
 
 V2["payload_w"] = (
     # Overwatch: an uplink dish locked on the sky, fire-rate signal pulsing up to orbit.
