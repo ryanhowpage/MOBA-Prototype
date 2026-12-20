@@ -54,6 +54,13 @@ func _in(c, src) -> float:
 func run() -> void:
 	Game.match_time = 0.0
 	Game.fx.connect(_fx)
+	var dummy := TrainingDummy.make_with({"hp": 2400.0})
+	check(dummy.reactor_page.is_empty() and dummy.max_hp == 2400.0, "Practice targets start without Reactor bonuses")
+	dummy.reactor_page = ReactorPage.empty_page()
+	dummy.reactor_page.nodes["plating"] = 1
+	dummy.recalculate_stats()
+	check(dummy.max_hp == 2400.0 + ReactorPage.rules().find("plating").stats.max_hp, "Explicit dummy pages grant their full stats")
+	dummy.free()
 	var c := _voyager(Game.TEAM_BLUE, 0)
 	var ally := _voyager(Game.TEAM_BLUE, 5)
 	var enemy := _voyager(Game.TEAM_RED, 4)

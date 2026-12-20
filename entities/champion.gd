@@ -3660,10 +3660,6 @@ func recalculate_stats() -> void:
 	# Reactor page stats (plain nodes, Strain, Module stacks); adaptive
 	# points follow the lasting build like relics.
 	var reactor_stats := ReactorPage.stat_bonuses(self, _lasting_bonuses(b)) if not reactor_page.is_empty() else {}
-	if self is TrainingDummy:
-		# The Practice Tool specifies final target values for these controls.
-		for key in ["max_hp", "max_hp_pct", "armor", "energy_resist", "move_speed"]:
-			reactor_stats.erase(key)
 	for k in timed_stats:
 		_add_bonuses(b, timed_stats[k]["stats"])
 	_add_bonuses(b, rs)
