@@ -85,12 +85,6 @@ static func note_key(dir: String, rec: Dictionary) -> String:
 	return (ProjectSettings.globalize_path(dir) + "/" + str(rec.get("file", ""))).md5_text()
 
 
-static func is_sent(key: String) -> bool:
-	var cfg := ConfigFile.new()
-	cfg.load(_sent_path())
-	return cfg.has_section_key("sent", key)
-
-
 static func mark_sent(key: String) -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(_sent_path())

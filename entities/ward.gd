@@ -248,24 +248,6 @@ func _shape_ring() -> void:
 	SightCue.edge_motes(_ring, poly, o, col, 6)
 
 
-## A thin flat band along `poly` (ground points), in local space around `o`,
-## for sight shapes on the ground.
-static func outline_mesh(poly: PackedVector2Array, o: Vector2, width: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := poly.size()
-	for i in n:
-		var a := poly[i] - o
-		var b := poly[(i + 1) % n] - o
-		var na := a.normalized() * width * 0.5
-		var nb := b.normalized() * width * 0.5
-		var q := [a - na, a + na, b + nb, b - nb]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(q[k].x, 0.0, q[k].y))
-	return st.commit()
-
-
 ## Visual only: the sensor head sweeps and its lens flashes once every
 ## PING_EVERY seconds.
 func _process(delta: float) -> void:
@@ -280,9 +262,7 @@ func _process(delta: float) -> void:
 
 
 ## The health bar shows time left instead of hits left, since hits are few.
-func _update_bar() -> void:
-	super._update_bar()
-	if _bar_fill != null and max_life > 0.0 and max_life < INF:
-		var r := clampf(life / max_life, 0.0, 1.0)
-		_bar_fill.scale.x = maxf(r, 0.001)
-		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+func _bar_fill_ratio(health_ratio: float) -> float:
+	if max_life > 0.0 and max_life < INF:
+		return clampf(life / max_life, 0.0, 1.0)
+	return health_ratio

@@ -118,8 +118,8 @@ func _tick() -> void:
 ## Enemy units standing on the trail now.
 func enemies_on() -> Array:
 	var out := []
-	for e in Game.enemies_of(team):
-		if not is_instance_valid(e) or not e.alive or e.is_structure or e.is_ward or not e.targetable:
+	for e in Game.units:
+		if not is_instance_valid(e) or not e.alive or not e.targetable or e.team == team or e.is_structure or e.is_ward:
 			continue
 		if covers(e.global_position, e.radius):
 			out.append(e)
@@ -230,14 +230,16 @@ func _build_visual() -> void:
 	strip.position.y = 0.03
 	_root.add_child(strip)
 	# Team edges down both sides.
+	var em := BoxMesh.new()
+	em.size = Vector3(0.06, 0.05, length + width * 0.5)
+	var edge_mat := DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
 	for s in [-1.0, 1.0]:
 		var edge := MeshInstance3D.new()
-		var em := BoxMesh.new()
-		em.size = Vector3(0.06, 0.05, length + width * 0.5)
 		edge.mesh = em
-		edge.material_override = DarkRelay.glow_mat(tc, 1.4 if AbilityFx.is_hostile(team) else 0.8)
+		edge.material_override = edge_mat
 		edge.position = Vector3(s * width * 0.45, 0.04, 0)
 		_root.add_child(edge)
+	var accent_mat := DarkRelay.glow_mat(_accent, 1.8 if look == "frost" else 2.6)
 	var n := maxi(2, int(length / 0.7) + 1)
 	for i in n:
 		var z := -length * 0.5 + length * float(i) / float(n - 1)
@@ -248,7 +250,6 @@ func _build_visual() -> void:
 			var pm := PrismMesh.new()
 			pm.size = Vector3(0.16, 0.35 + randf() * 0.25, 0.16)
 			m.mesh = pm
-			m.material_override = DarkRelay.glow_mat(_accent, 1.8)
 			m.position = Vector3(x, pm.size.y * 0.5, z)
 			m.rotation.z = (randf() - 0.5) * 0.6
 		else:
@@ -256,8 +257,8 @@ func _build_visual() -> void:
 			var pm2 := PrismMesh.new()
 			pm2.size = Vector3(0.12, 0.25 + randf() * 0.3, 0.12)
 			m.mesh = pm2
-			m.material_override = DarkRelay.glow_mat(_accent, 2.6)
 			m.position = Vector3(x, pm2.size.y * 0.5, z)
+		m.material_override = accent_mat
 		_root.add_child(m)
 
 

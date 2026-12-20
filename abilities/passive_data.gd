@@ -480,16 +480,9 @@ func amount_for(champ) -> float:
 		+ amount_per_sample * (float(samples) if samples != null else 0.0)
 
 
-## reflect_damage: the share of energy damage sent back at `champ`'s level.
-func reflect_for(champ) -> float:
-	return reflect_share + reflect_share_per_level * (champ.level - 1)
-
-
 ## Unit.DMG_KINETIC, DMG_ENERGY or DMG_TRUE for bonus_damage.
 func damage_type_id() -> int:
-	if damage_type == "auto":
-		return Unit.DMG_ENERGY if ap_ratio > ad_ratio else Unit.DMG_KINETIC
-	return Unit.damage_type_from(damage_type)
+	return Unit.resolve_damage_type(damage_type, ad_ratio, ap_ratio)
 
 
 ## Stat bonuses at `level` (effect "stats" only).
