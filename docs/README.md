@@ -9,7 +9,8 @@ Last sorted 2026-12-15. Project files outside the repo follow the same types; th
 | Doc | What it covers |
 | --- | --- |
 | [Running And Testing](guides/running-and-testing.md) | Opening the project, running it, every optional test and check |
-| [Controls](guides/controls.md) | Keys and mouse, F3 playtest notes, the feedback form |
+| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists and practice a series |
+| [Controls](guides/controls.md) | Keys and mouse, chat, pings, minimap drawing, F3 playtest notes and feedback |
 
 ## Design (gameplay, maps, Voyagers, items)
 
@@ -66,7 +67,7 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 129 (2026-12-19), so check the code or the Kit and Item References for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 131 (2026-12-20), so check the code or the Kit and Item References for anything newer |
 
 ## Contributor Rules
 

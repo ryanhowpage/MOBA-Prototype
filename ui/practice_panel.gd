@@ -111,6 +111,16 @@ func _ready() -> void:
 	_box.visible = open
 	_tab.visible = not open
 	_show_tab(tab)
+	if is_instance_valid(hud) and is_instance_valid(hud._shop):
+		hud._shop.visibility_changed.connect(_sync_shop)
+		_sync_shop()
+
+
+func _sync_shop() -> void:
+	visible = not hud._shop.visible
+	if not visible:
+		_close_picker()
+		_end_pick()
 
 
 func show_panel() -> void:
@@ -128,6 +138,8 @@ func toggle() -> void:
 ## True when the mouse is over the tool, the time bar, the meter, a dummy
 ## card or the picker (the HUD asks, so a click here never moves your Voyager).
 func mouse_over() -> bool:
+	if not visible:
+		return false
 	var m := _box.get_viewport().get_mouse_position()
 	if _picker != null:
 		return true
@@ -140,7 +152,7 @@ func mouse_over() -> bool:
 # ------------------------------------------------------------ input
 
 func _input(event: InputEvent) -> void:
-	if Audio.settings_open():
+	if not visible or Audio.settings_open() or is_instance_valid(_picker):
 		return
 	# A pending pick (place a dummy, teleport) takes the next click on the deck.
 	# The wheel still zooms; only a left or right click ends the pick.
@@ -166,6 +178,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not visible or Audio.settings_open() or is_instance_valid(_picker):
+		return
 	if Keybinds.pressed(event, "practice_meter"):
 		get_viewport().set_input_as_handled()
 		set_meter_shown(not PracticeMeter.shown)
@@ -919,17 +933,7 @@ func _set_level(lv: int) -> void:
 
 
 func _reset_cooldowns() -> void:
-	var p = practice.player if practice != null else null
-	if p == null or not is_instance_valid(p):
-		return
-	for k in p.cooldowns.keys():
-		p.cooldowns[k] = 0.0
-		var a = p.abilities.get(k)
-		if a != null and a.charges > 1:
-			p.charges[k] = a.charges
-	p.spell_cooldowns.fill(0.0)
-	if p.inventory != null:
-		p.inventory.active_cooldowns.clear()
+	_act("reset_cooldowns")
 
 
 func _toggle_pause() -> void:
@@ -998,6 +1002,10 @@ func _set_default(key: String, value) -> void:
 ## The settings for the next placed dummy: the defaults with the chosen
 ## kind and team.
 func new_dummy_settings() -> Dictionary:
+	for key in _pending.keys():
+		if key.begins_with("new_"):
+			_pending.erase(key)
+			_apply(key)
 	var s := _defaults().duplicate()
 	s["kind"] = place_kind
 	s["team"] = place_team
@@ -1100,9 +1108,8 @@ func _update_clock() -> void:
 	var paused := _flag("clock_paused")
 	for b in _pause_buttons:
 		b.text = "Resume" if paused else "Pause"
-	if _clock != null:
-		var t := int(Game.match_time)
-		_clock.text = "%02d:%02d" % [t / 60, t % 60]
+	if _clock != null and practice != null:
+		_clock.text = practice.clock_text()
 
 
 ## A dummy kind's name in Title Case ("Fights Back"), for buttons and titles.

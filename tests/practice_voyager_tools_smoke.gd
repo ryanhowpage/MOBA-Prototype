@@ -47,6 +47,9 @@ func _run() -> void:
 	p.last_hit_at = Game.match_time
 	r.kill_self()
 	_check(not p.alive and p.respawn_left > 0 and not p.last_kill_credited, "normal death without credit")
+	var dead_mana := p.mana
+	r.set_level(3)
+	_check(p.hp == 0 and p.mana == dead_mana and not p.alive, "level up does not refill a dead Voyager")
 	r.revive()
 	_check(p.alive and p.global_position == PracticeRange.PLAYER_HOME and p.hp == p.max_hp
 		and p.mana == p.max_mana and p.respawn_left == 0, "instant respawn at home")
@@ -95,6 +98,26 @@ func _run() -> void:
 	r.set_gold(123)
 	r.teleport_to(point)
 	_build_fixture(r)
+	var pet_bot := r.add_bot(Game.TEAM_RED, load("res://data/goobler.tres"))
+	await _frames(2)
+	var pet = pet_bot.pet
+	_check(is_instance_valid(pet) and Game.units.has(pet), "pet registered")
+	r.clear_bots()
+	_check(not Game.units.has(pet_bot) and not Game.units.has(pet), "bot and pet unregister immediately")
+	await _frames(2)
+	_check(not is_instance_valid(pet_bot) and not is_instance_valid(pet), "bot and pet freed")
+	p.gain_xp(p.xp_to_next())
+	p.gold = 456
+	r.restart()
+	await _frames(8)
+	r = _range()
+	p = r.player
+	_check(p.level == 5 and p.gold == 456 and not p.inventory.can_undo(), "XP level and live wallet restored without Undo")
+	r.set_free_items(true)
+	await _frames(2)
+	_check(p.order_buy("arcguard_blade"), "free purchase")
+	r.set_free_items(false)
+	_check(not p.inventory.can_undo() and p.gold == 456, "free purchase cannot be refunded")
 	r.add_bot(Game.TEAM_RED, ChampionSelect.find_champions()[0])
 	PracticeRange.no_cooldowns = true
 	PracticeRange.infinite_mana = true
@@ -116,6 +139,13 @@ func _run() -> void:
 		and not PracticeRange.free_items, "all cheats off")
 	r = await _swap_named(r, "Zerus")
 	p = r.player
+	p.inactive_cooldowns["Q"] = 5.0
+	r.panel._reset_cooldowns()
+	_check(p.inactive_cooldowns.Q == 0.0, "reset covers alternate form")
+	p.inactive_cooldowns.Q = 5.0
+	PracticeRange.no_cooldowns = true
+	await _frames(2)
+	_check(p.inactive_cooldowns.Q == 0.0, "no cooldowns covers alternate form")
 	r.set_level(9)
 	r.set_level(1)
 	_check(p.skill_points == 1 and p.ability_rank("R") == 1, "level down preserves the free ultimate")
@@ -123,6 +153,14 @@ func _run() -> void:
 	r.reset_skills()
 	_check(p.ability_rank("R") == 1 and p.ability_rank("Q") == 0 and p.skill_points == 1,
 		"Zerus keeps Phase Change and gets the spent point back")
+	r.set_level(8)
+	r.set_gold(789)
+	r.set_free_items(true)
+	PracticeRange.infinite_mana = true
+	r.leave_match()
+	await _frames(8)
+	_check(PracticeRange.level == 1 and PracticeRange.gold == 0 and not PracticeRange.free_items
+		and not PracticeRange.infinite_mana and not PracticeRange.no_cooldowns, "Leave Match clears the visit")
 
 
 func _build_fixture(r: PracticeRange) -> void:

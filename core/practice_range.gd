@@ -204,14 +204,7 @@ func _process(_delta: float) -> void:
 	_tick_voyager()
 	_tick_world(_delta)
 	if no_cooldowns:
-		for k in player.cooldowns.keys():
-			player.cooldowns[k] = 0.0
-			var a = player.abilities.get(k)
-			if a != null and a.charges > 1:
-				player.charges[k] = a.charges
-		player.spell_cooldowns.fill(0.0)
-		if player.inventory != null:
-			player.inventory.active_cooldowns.clear()
+		reset_cooldowns()
 	if infinite_mana:
 		player.mana = player.max_mana
 	if free_items:
@@ -238,15 +231,25 @@ func leave_note() -> String:
 	return "Back to the main menu."
 
 
-## Settings > Leave Match: back to the main menu. Bots and items stay
-## behind; the next visit starts fresh with the last Voyager.
-func leave_match() -> void:
+## Both Settings and the leave prompt return through this method.
+func _to_main_menu() -> bool:
+	if not super._to_main_menu():
+		return false
+	_clear_visit()
+	return true
+
+
+func _clear_visit() -> void:
 	_clear_dummy_visit()
 	carried_items = []
 	carried_bots = []
 	_clear_voyager_toggles()
+	no_cooldowns = false
+	infinite_mana = false
+	free_items = false
+	level = 1
+	gold = 0
 	_reset_world()
-	super.leave_match()
 
 
 # ----------------------------------------------------- panel actions
@@ -257,9 +260,15 @@ func shop_anywhere() -> bool:
 
 
 func set_free_items(on: bool) -> void:
+	if free_items == on:
+		return
+	if is_instance_valid(player):
+		if on:
+			gold = player.gold
+		else:
+			player.gold = gold
+			player.inventory._undo.clear()
 	free_items = on
-	if not on and player != null:
-		player.gold = gold
 
 
 func set_gold(amount: int) -> void:
@@ -320,8 +329,9 @@ static func _lower_to(c: Champion, lv: int) -> void:
 	for key in c.ability_order:
 		c._refresh_ability(key)
 	c.recalculate_stats()
-	c.hp = c.max_hp if c.alive else 0.0
-	c.mana = c.max_mana
+	if c.alive:
+		c.hp = c.max_hp
+		c.mana = c.max_mana
 
 
 ## Levels `c` up to `lv` (skill points to spend as usual).
@@ -329,8 +339,9 @@ static func _raise_to(c, lv: int) -> void:
 	while c.level < mini(lv, Champion.max_level()):
 		c._level_up()
 	c.xp = 0.0
-	c.hp = c.max_hp
-	c.mana = c.max_mana
+	if c.alive:
+		c.hp = c.max_hp
+		c.mana = c.max_mana
 
 
 ## Clears every item but the ward.
@@ -378,9 +389,16 @@ func add_bot(team: int, d: ChampionData) -> Champion:
 
 func clear_bots() -> void:
 	for b in bots:
-		for n in b:
-			if is_instance_valid(n):
-				n.queue_free()
+		var bot: Champion = b[0]
+		if is_instance_valid(bot):
+			if is_instance_valid(bot.pet):
+				_remove_range_unit(bot.pet)
+			# Detach now so _exit_tree unregisters the bot before the
+			# bond rebuild and a deferred _spawn_pet sees no parent.
+			bot.queue_free()
+			remove_child(bot)
+		if is_instance_valid(b[1]):
+			b[1].queue_free()
 	bots.clear()
 	if synergies != null:
 		synergies.rebuild()
@@ -397,6 +415,10 @@ func voyagers_in_play() -> Array:
 
 func _carry_over() -> void:
 	_carry_dummies()
+	if is_instance_valid(player):
+		level = player.level
+		if not free_items:
+			gold = player.gold
 	carried_items = []
 	if player != null and is_instance_valid(player) and player.inventory != null:
 		for it in player.inventory.slots:
@@ -416,6 +438,7 @@ func _restore_items() -> void:
 		player.gold = FREE_GOLD
 		player.order_buy(id)
 	player.gold = had
+	player.inventory._undo.clear()
 	carried_items = []
 
 
@@ -535,22 +558,22 @@ func load_build(build_name: String) -> bool:
 
 ## Start a clean session with the current Voyager.
 func reset_everything() -> void:
-	_clear_voyager_toggles()
-	no_cooldowns = false
-	infinite_mana = false
-	free_items = false
-	dummies_cast = false
-	dummy_resist = 0.0
-	dummy_hp_mult = 1.0
-	level = 1
-	reset_gold()
-	carried_items = []
-	carried_bots = []
-	if has_method("_reset_world"):
-		call("_reset_world")
-	if has_method("_reset_dummies_to_default"):
-		call("_reset_dummies_to_default")
+	_clear_visit()
 	_reload_match()
+
+
+## Reset active and alternate form abilities, spells and item actives.
+func reset_cooldowns() -> void:
+	for key in player.inactive_cooldowns:
+		player.inactive_cooldowns[key] = 0.0
+	for key in player.cooldowns:
+		player.cooldowns[key] = 0.0
+		var a = player.abilities.get(key)
+		if a != null and a.charges > 1:
+			player.charges[key] = a.charges
+	player.spell_cooldowns.fill(0.0)
+	if player.inventory != null:
+		player.inventory.active_cooldowns.clear()
 
 
 # ----- C: Placeable training dummies
@@ -639,6 +662,10 @@ func copy_settings_to_all(settings: Dictionary) -> void:
 func refill_dummy(d) -> void:
 	if is_instance_valid(d) and dummies.has(d):
 		d.hp = d.max_hp
+		if d.kind == TrainingDummy.Kind.SHIELDED:
+			d.shield = TrainingDummy.SHIELD_AMOUNT
+			d.shield_time = 9999.0
+			d._no_shield_for = 0.0
 
 
 ## Picks the nearest dummy on the ground, breaking ties in placement order.
@@ -745,22 +772,13 @@ class RangeTower extends Tower:
 		return true
 
 
-var _owns_clock := false
-var _clock_was_running := true
-
-
-func _notification(what: int) -> void:
-	# MatchLoading disables a retiring scene, then frees it over several
-	# frames. Release the clock before a replacement range can take it.
-	if _owns_clock and (what == NOTIFICATION_DISABLED or what == NOTIFICATION_EXIT_TREE):
-		_owns_clock = false
-		Game.set_process(_clock_was_running)
+# Only the range display freezes. Combat timestamps always use Game.match_time.
+var _paused_at := 0.0
+var _paused_seconds := 0.0
 
 
 func _restore_world() -> void:
-	_clock_was_running = Game.is_processing()
-	_owns_clock = true
-	set_clock_paused(clock_paused)
+	_paused_at = Game.match_time
 	_wave_timer = RANGE_WAVE_DELAY
 	if practice_turrets:
 		set_practice_turrets(true)
@@ -844,10 +862,15 @@ func set_minions_ignore_you(on: bool) -> void:
 				u.attack_target = null
 
 
-## Pause the match clock and minions while Voyagers and dummies keep acting.
+## Pause the range clock, waves and minions while combat keeps running.
 func set_clock_paused(on: bool) -> void:
+	if clock_paused == on:
+		return
+	if on:
+		_paused_at = Game.match_time
+	else:
+		_paused_seconds += Game.match_time - _paused_at
 	clock_paused = on
-	Game.set_process(not on)
 
 
 ## Skip elapsed waves without flooding the deck. Only the most recent
@@ -856,6 +879,8 @@ func fast_forward(seconds: float) -> void:
 	if not is_finite(seconds) or seconds <= 0.0:
 		return
 	Game.match_time += seconds
+	if clock_paused:
+		_paused_at += seconds
 	if not free_items and is_instance_valid(player):
 		var rules := Shop.rules()
 		if rules.passive_gold > 0.0 and rules.passive_gold_interval > 0.0:
@@ -874,7 +899,7 @@ func fast_forward(seconds: float) -> void:
 
 ## Elapsed match time in minutes and seconds.
 func clock_text() -> String:
-	var elapsed := floori(Game.match_time)
+	var elapsed := floori((_paused_at if clock_paused else Game.match_time) - _paused_seconds)
 	return "%02d:%02d" % [floori(elapsed / 60.0), elapsed % 60]
 
 
@@ -914,4 +939,6 @@ func _reset_world() -> void:
 	kill_all_minions()
 	_wave_count = 0
 	_wave_timer = RANGE_WAVE_DELAY
+	_paused_seconds = 0.0
+	_paused_at = 0.0
 	Game.match_time = 0.0

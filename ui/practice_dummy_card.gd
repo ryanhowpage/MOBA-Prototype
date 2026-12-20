@@ -70,6 +70,9 @@ func _ready() -> void:
 	flags.add_theme_constant_override("h_separation", DarkRelay.SP_2)
 	col.add_child(flags)
 	_casts = _check("Casts At You", bool(s.get("casts", false)), "Fires its Training Bolt at enemy Voyagers in range")
+	if dummy.kind == TrainingDummy.Kind.FIGHTER:
+		_casts.set_pressed_no_signal(true)
+		_casts.disabled = true
 	flags.add_child(_casts)
 	_walks = _check("Walks", bool(s.get("walks", false)), "Strafes side to side")
 	flags.add_child(_walks)
@@ -142,7 +145,8 @@ func _apply_now() -> void:
 	var s := _settings()
 	for key in _rows:
 		s[key] = int(_rows[key].slider.value) if key == "level" else _rows[key].slider.value
-	s["casts"] = _casts.button_pressed
+	if not _casts.disabled:
+		s["casts"] = _casts.button_pressed
 	s["walks"] = _walks.button_pressed
 	_call("set_dummy_settings", [dummy, s])
 	_show_head()

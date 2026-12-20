@@ -147,11 +147,17 @@ func _run() -> void:
 	await _frames(1)
 	p._update_clock()
 	var t := Game.match_time
-	await get_tree().create_timer(0.5).timeout
-	_check(PracticeRange.clock_paused and is_equal_approx(Game.match_time, t), "Pause stops the clock")
+	var frozen := p._clock.text
+	await get_tree().create_timer(1.1).timeout
+	p._update_clock()
+	_check(PracticeRange.clock_paused and Game.match_time > t and p._clock.text == frozen, "Pause freezes only the time bar")
+	_check(p.hud._top._clock_text() == frozen, "HUD clock stays paused with the time bar")
 	_check(pause.text == "Resume", "Pause button reads Resume")
 	_press(pause)
 	_check(not PracticeRange.clock_paused, "Resume starts the clock")
+	await get_tree().create_timer(1.1).timeout
+	p._update_clock()
+	_check(p.hud._top._clock_text() == p._clock.text and p._clock.text != frozen, "both clocks resume together")
 	_press(_find(p._pages[1], "Spawn Wave Now"))
 	await get_tree().create_timer(5.0).timeout
 	_check(_count_minions() >= 6, "Spawn Wave Now brings minions (%d)" % _count_minions())
@@ -175,7 +181,7 @@ func _run() -> void:
 	PracticePanel.place_kind = TrainingDummy.Kind.SHIELDED
 	PracticePanel.place_team = Game.TEAM_BLUE
 	p._new_sliders["k_res"].slider.value = 70.0
-	p._apply("new_k_res")
+	# Place immediately, before the slider settles.
 	var before := r.dummies.size()
 	p._place_dummy_at(Vector3(-4, 0, 3))
 	await _frames(2)
@@ -190,6 +196,26 @@ func _run() -> void:
 	await _frames(2)
 	var card: PracticeDummyCard = p._card
 	_check(card != null and card.visible, "dummy card opens")
+	p.open_bot_picker()
+	var picker: BotVoyagerPicker = p._picker
+	var cancelled := []
+	picker.cancelled.connect(func(): cancelled.append(true))
+	p.hud._shop.toggle()
+	_check(p._picker == null and picker.is_queued_for_deletion(), "Shop dismisses the open picker")
+	_check(not p.visible and not p.mouse_over() and not card.is_visible_in_tree()
+		and not p.meter_view.is_visible_in_tree() and not p._timebar.is_visible_in_tree(), "shop owns the clicks")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	picker._unhandled_input(esc)
+	_check(cancelled.is_empty(), "hidden picker ignores Escape before deletion")
+	get_viewport().push_input(esc)
+	_check(not p.hud._shop.visible, "first Escape closes the Shop")
+	_check(p.visible and card.is_visible_in_tree() and p.meter_view.is_visible_in_tree(), "shop close restores practice controls")
+	placed.shield = 0
+	r.refill_dummy(placed)
+	_check(placed.shield == TrainingDummy.SHIELD_AMOUNT and placed.shield_time > 0, "refill restores the shield")
 	card._rows["level"].slider.value = 9.0
 	card._rows["k_res"].slider.value = 120.0
 	card._apply_now()
@@ -204,6 +230,33 @@ func _run() -> void:
 	_press(_find(p._pages[2], "Default Row"))
 	await _frames(2)
 	_check(r.dummies.size() == TrainingDummy.NAMES.size(), "Default Row brings five back")
+
+	for dummy in r.dummies:
+		if dummy.kind == TrainingDummy.Kind.FIGHTER:
+			p.open_dummy_card(dummy)
+			_check(p._card._casts.disabled and p._card._casts.button_pressed, "fighter casting is mandatory")
+			p._card.close()
+			break
+	var key := InputEventAction.new()
+	key.action = "practice_panel"
+	key.pressed = true
+	p.open_bot_picker()
+	p._unhandled_input(key)
+	_check(p._box.visible, "picker blocks practice shortcuts")
+	p._close_picker()
+	var old_settings = Audio._settings_panel
+	var settings := AudioSettings.new()
+	add_child(settings)
+	Audio._settings_panel = settings
+	settings.set_open(true)
+	p._unhandled_input(key)
+	_check(Audio.settings_open() and p._box.visible, "settings block practice shortcuts")
+	settings.set_open(false)
+	Audio._settings_panel = old_settings
+	settings.queue_free()
+	p._unhandled_input(key)
+	_check(not p._box.visible, "shortcut works again after closing settings")
+	p.show_panel()
 
 	# 5. Meter.
 	var m: PracticeMeter = p.meter_view
@@ -231,5 +284,13 @@ func _run() -> void:
 	_check(not m.visible and not PracticeMeter.shown, "meter hides")
 	p.set_meter_shown(true)
 	_check(m.visible, "meter shows again")
-	r.leave_match()
-	await _frames(4)
+	r.set_level(7)
+	r.set_gold(321)
+	PracticeRange.infinite_mana = true
+	PracticeRange.no_cooldowns = true
+	r.set_free_items(true)
+	r.open_leave_prompt()
+	r._leave.confirmed.emit()
+	await _frames(8)
+	_check(PracticeRange.gold == 0 and PracticeRange.level == 1 and not PracticeRange.infinite_mana
+		and not PracticeRange.no_cooldowns and not PracticeRange.free_items, "leave prompt clears the visit")

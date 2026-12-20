@@ -115,6 +115,8 @@ Ally abilities go to the allied Voyager nearest your cursor (within range), or t
 
 **Bots** play on both teams. They focus the closest, most hurt enemy Voyager they can see, trade when the fight odds around that enemy look good for their side (their allies and towers count, see [Bots as a team](maps-and-modes.md#5v5-mode-map-and-team-systems)), go all in on a kill they expect to land, heal and shield hurt allies, and back off when the odds turn. Bots prefer a safe basic attack for a last hit. If they would miss it, they can finish a minion with a damaging basic ability while saving enough mana for a full rotation. They never spend an ultimate on a last hit. A bot holding Salvager's Kit leaves last hits to a nearby ally (the pouch pays it for those), unless that ally holds a Kit too, so a shared lane still gets farmed.
 
+**Team communication.** A ping started on a visible enemy follows the target while your team has vision. The feed identifies the target and shows health. A quick tap calls Focus. Smart pings on HUD slots report current availability, cooldowns or missing mana. Objective rows share their timers. These share the normal ping limit. Each player's minimap drawings use a distinct color and a separate rate limit. See [Controls](../guides/controls.md) for chat, muting and drawing.
+
 **Pings:** tap V (or Alt + left-click) to ping "Look here" under the cursor, on the ground or on the minimap. Hold V (or hold Alt + left-click) and a wheel opens: move toward Need help, On my way, Objective, Danger or Enemy missing and let go. Only your team sees and hears your pings: a beam with the ping's word on the ground, a pulsing mark on the minimap, a line in the feed ("Beepis  Danger: Regolith" when it lands on a unit) and a sound for each kind. You get 4 quick pings, then one more every 1.6 s (data/ping_rules.tres). Bots listen: the two nearest healthy bots answer Need help and Objective with On my way and go fight there, bots near a Danger ping back off unless they are clearly winning, and Enemy missing makes nearby bots play safe for a few seconds. Online the server checks the spam limit too and passes pings to your team only. (Test: `godot --headless --path . res://tests/ping_smoke.tscn`; online add `-- --port=N` with a 2v2 server running.)
 
 **Fog of war:** your team sees what its Voyagers, minions, towers and wards see. Everything else is darkened, and enemies in it disappear and can't be clicked. Skillshots and circles still hit what you can't see. Towers and cores are always visible.
@@ -153,6 +155,12 @@ Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyag
 - **Blades.** Null wears a broad forearm blade with hooks along the back. Shear's plasma blade has a sawtooth spine, while Redshift carries a wide light blade with a hilt. Hush fights with two guarded daggers. Equinox carries pointed swords with pommels.
 - **Firearms.** Look for the rails and charge coils on Beepis's railgun, the scope and heavy barrel on Photon's rifle, and the slides and trigger guards on Tachyon's pistols. Spall and Vesper carry rifles with muzzle brakes and magazines.
 - **Grip animations.** Beepis keeps one hand on the grip and the other ahead of the coils as the railgun moves. Spall keeps both hands on his rifle throughout each pose.
+
+## Finding a Voyager
+
+Open **Collection > Voyagers**. Press Ctrl + F or / to search by name, title, faction or ability. Esc clears the search first. Filters within a row match any selected option. Different rows narrow the list together. For example, select Assassin and Mage under Class, then Melee under Range to find melee Voyagers of either class.
+
+Select a portrait to see the model and base stats. **Splash Art** hides the model. In **Abilities**, click an icon or press Left or Right to compare costs, scaling, rank values and related talents. **Talents** pairs the choices at each level. **Bonds** shows partners and effects. The Lore tab is hidden until the stories are complete.
 
 ## Sharkbite in the Voyager browser
 
