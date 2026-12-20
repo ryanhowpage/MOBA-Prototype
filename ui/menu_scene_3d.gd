@@ -87,12 +87,20 @@ func _ready() -> void:
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
 	var first: ChampionData = Game.picked_champion
-	if first == null or ChampionModel.create(first, Color.WHITE) == null:
+	if first == null or not ResourceLoader.exists(MODEL_DIR + first.resource_path.get_file().get_basename() + ".gd"):
 		first = _next_voyager()
 	_set_hero(first)
 	for i in FLANK_POS.size():
 		_add_flank(i)
+	# The menu can add this while hidden (behind the Voyager browser), when
+	# visibility_changed won't fire, so start from the current state.
+	_world.visible = is_visible_in_tree()
 	visibility_changed.connect(func() -> void: _world.visible = is_visible_in_tree())
+
+
+func _exit_tree() -> void:
+	if Display.shadows_enabled_changed.is_connected(_sun.set_shadow):
+		Display.shadows_enabled_changed.disconnect(_sun.set_shadow)
 
 
 ## res:// paths of every Voyager data file (exported builds list ".remap").
@@ -370,7 +378,7 @@ func _add_shade() -> void:
 ## pages open, and the window can resize).
 func _aim() -> void:
 	var vp := get_viewport_rect().size
-	if vp.x <= 0.0:
+	if vp.x <= 0.0 or vp.y <= 0.0:
 		return
 	var left := 0.0
 	if column != null and is_instance_valid(column):

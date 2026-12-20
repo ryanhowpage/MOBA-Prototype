@@ -264,7 +264,9 @@ func _frame_model() -> void:
 	var half_x := maxf(absf(box.position.x), absf(box.end.x))
 	var half_z := maxf(absf(box.position.z), absf(box.end.z))
 	var radius := clampf(maxf(half_x, half_z * 0.55), 0.6, 1.6)
-	_plinth.scale = Vector3.ONE * clampf(radius * 1.2, 0.85, 1.25)
+	# Wider, never taller: the top stays at y = 0.4 under the model's feet.
+	var w := clampf(radius * 1.2, 0.85, 1.25)
+	_plinth.scale = Vector3(w, 1.0, w)
 	_pulse.scale = _plinth.scale
 	var aspect := float(_viewport.size.x) / maxf(_viewport.size.y, 1.0)
 	# Frame from just under the pedestal's top edge to above the head.
@@ -312,7 +314,8 @@ func _process(delta: float) -> void:
 	if _pulse_t < 1.0:
 		_pulse_t = minf(1.0, _pulse_t + delta / PULSE_TIME)
 		var e := 1.0 - pow(1.0 - _pulse_t, 3.0)
-		_pulse.scale = _plinth.scale * (1.0 + e * 0.7)
+		var grow := _plinth.scale.x * (1.0 + e * 0.7)
+		_pulse.scale = Vector3(grow, 1.0, grow)
 		(_pulse.material_override as StandardMaterial3D).albedo_color.a = 1.0 - _pulse_t
 		_pulse.visible = _pulse_t < 1.0
 	if _model == null:

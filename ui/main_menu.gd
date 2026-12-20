@@ -774,6 +774,11 @@ func open_tutorial() -> void:
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
+func _exit_tree() -> void:
+	if Display.menu_background_changed.is_connected(_on_menu_background_changed):
+		Display.menu_background_changed.disconnect(_on_menu_background_changed)
+
+
 ## The menu's background for Settings > Video > Menu Background.
 func _make_background() -> Control:
 	if Display.menu_background == Display.MENU_BG_CLIPS:

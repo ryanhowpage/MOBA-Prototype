@@ -111,9 +111,16 @@ func _begin() -> void:
 		menu.open_champions()
 		await _frames(2)
 		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		# Switching the background while the browser is open starts it hidden.
+		Display.set_menu_background(Display.MENU_BG_CLIPS)
+		await _frames(2)
+		Display.set_menu_background(Display.MENU_BG_3D)
+		await _frames(2)
+		scene = menu.get_node_or_null("MenuScene") as MenuScene3D
+		_check(scene != null and not scene._world.visible, "a 3D scene swapped in behind the browser starts hidden")
 		menu.close_champions()
 		await _frames(2)
-		_check(scene._world.visible, "it draws again when the browser closes")
+		_check(scene != null and scene._world.visible, "it draws again when the browser closes")
 
 	# The Voyager select pedestal.
 	var pedestal := VoyagerPedestal.new()
@@ -130,6 +137,7 @@ func _begin() -> void:
 	pedestal.show_voyager(a, Color.ORANGE)
 	await _frames(2)
 	_check(pedestal.voyager() == a and pedestal.model() != null, "the pedestal stands %s on it" % a.display_name)
+	_check(is_equal_approx(pedestal._plinth.scale.y, 1.0), "the pedestal widens but keeps its top under the Voyager's feet")
 	_check(pedestal._accent_mats.size() > 0 and pedestal._accent_mats[0].emission == Color.ORANGE, "the pedestal lights up in the class color")
 	var old_model := pedestal.model()
 	pedestal.show_voyager(b, Color.CYAN)
