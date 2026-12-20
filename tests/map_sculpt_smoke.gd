@@ -8,7 +8,8 @@ extends Node
 ## the drawn (walking) outline; the block faces still reach that outline (no
 ## gap between what is seen and what blocks); every wall vertex above the
 ## foot is within the wall's half thickness of its segments; plateaus and the
-## props' tops sit on the block tops. Prints PASS/FAIL lines; exits 1 on any
+## props' tops sit on the block tops; the flat lids start inside the rounded
+## top edge. Prints PASS/FAIL lines; exits 1 on any
 ## failure.
 
 const TOL := 0.01
@@ -110,6 +111,22 @@ func _blocks(map: String) -> void:
 			if best > MapSculpt.OUTLINE_GAP + 0.02:
 				far += 1
 	_check(far == 0, "%s: block faces stand on their walking outline (%d outline points with no face near)" % [map, far])
+	# The flat lid starts where the rounded top edge ends: nothing at the
+	# block's full height sits out on the outline (a lid there would overhang
+	# the rounded edge).
+	var h: float = Game.map_info.get("layout", MapLayout.new()).block_height
+	var lid := 0
+	var near := 0
+	var closest := INF
+	for v in verts:
+		if absf(v.y - h) > 0.002:
+			continue
+		lid += 1
+		var d := _inside(Vector2(v.x, v.z), drawn)
+		closest = minf(closest, d)
+		if d < MapSculpt.BATTER + 0.04:
+			near += 1
+	_check(lid > 0 and near == 0, "%s: block lids sit inside the rounded edge (%d of %d top vertices near the outline, closest %.3f m)" % [map, near, lid, closest])
 	# Plateaus never cover the rounded top edge.
 	var top_y := 0.0
 	for v in verts:
@@ -127,6 +144,18 @@ func _outside(q: Vector2, polys: Array) -> float:
 		for i in poly.size():
 			best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()])))
 	return best
+
+
+## How far `q` is inside the polygon of `polys` that holds it (0 when in none).
+func _inside(q: Vector2, polys: Array) -> float:
+	for poly in polys:
+		if not Geometry2D.is_point_in_polygon(q, poly):
+			continue
+		var best := INF
+		for i in poly.size():
+			best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()])))
+		return best
+	return 0.0
 
 
 func _walls(map: String) -> void:

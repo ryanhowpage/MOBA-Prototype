@@ -382,6 +382,8 @@ static func _key(p: Vector2) -> Vector2i:
 ## ends capped round.
 static func wall_meshes(segments: PackedVector4Array, h: float, t: float) -> Array[Mesh]:
 	var out: Array[Mesh] = []
+	if not Game.presentation:
+		return out  # The dedicated server draws nothing.
 	var profile := wall_profile(h, t)
 	for line in runs(segments):
 		var st := SurfaceTool.new()
@@ -402,9 +404,13 @@ static func wall_meshes(segments: PackedVector4Array, h: float, t: float) -> Arr
 ## The map's edge walls are long and mostly far from the action, so they
 ## skip the ribbed panels (`panels` false): far fewer triangles, same profile.
 static func ring_meshes(loop: PackedVector2Array, h: float, t: float, frames: Array, panels := false) -> Array[Mesh]:
+	var out: Array[Mesh] = []
+	if not Game.presentation:
+		for i in loop.size():
+			out.append(ArrayMesh.new())  # The dedicated server draws nothing.
+		return out
 	var profile := wall_profile(h, t)
 	var sts := stations(loop, true, 1.0, panels)
-	var out: Array[Mesh] = []
 	var n := loop.size()
 	# Station index where each corner starts.
 	var corner_at: Array[int] = []
@@ -437,6 +443,8 @@ static func ring_meshes(loop: PackedVector2Array, h: float, t: float, frames: Ar
 ## stand (each plateau, or the whole top of a block without one).
 static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset: float) -> Array:
 	var meshes: Array[Mesh] = []
+	if not Game.presentation:
+		return [meshes, []]  # The dedicated server draws nothing.
 	var bev := block_bevel(max_inset)
 	var profile := edge_profile(0.0, h, bev, BATTER, true)
 	var top_in: float = -profile[0][0]
@@ -449,11 +457,12 @@ static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset:
 		var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
 		var sts := stations(trim_convex(poly, OUTLINE_GAP), true, out_sign)
 		sweep(st, sts, profile, true)
-		var inner := PackedVector2Array()
-		for s in sts:
-			inner.append((s[0] as Vector2) + (s[1] as Vector2) * (-top_in) * float(s[2]))
-		if not top_cap(st, inner, h):
-			top_cap(st, poly, h)
+		# The lid: the outline inset to where the rounded edge starts (less a
+		# few cm, so it laps onto the edge's flat start and leaves no gap). A
+		# Clipper offset, not the stations moved in: those fold over at sharp
+		# inner corners.
+		for lid in inset(poly, top_in - LID_LAP):
+			top_cap(st, lid, h)
 		var plateaus := _plateaus(poly)
 		if plateaus.is_empty():
 			tops.append([poly, h])
@@ -462,11 +471,8 @@ static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset:
 			var pprof := edge_profile(h - 0.02, h + PLATEAU_H, PLATEAU_BEV, 0.0, false)
 			var psts := stations(pl, true, psign, false)
 			sweep(st, psts, pprof, true)
-			var pin := PackedVector2Array()
-			for s in psts:
-				pin.append((s[0] as Vector2) - (s[1] as Vector2) * PLATEAU_BEV * float(s[2]))
-			if not top_cap(st, pin, h + PLATEAU_H):
-				top_cap(st, pl, h + PLATEAU_H)
+			for lid in inset(pl, PLATEAU_BEV - LID_LAP):
+				top_cap(st, lid, h + PLATEAU_H)
 			tops.append([pl, h + PLATEAU_H])
 		meshes.append(_commit(st))
 	return [meshes, tops]
@@ -495,6 +501,20 @@ static func trim_convex(poly: PackedVector2Array, gap: float) -> PackedVector2Ar
 			continue
 		out.append(v)
 	return out if out.size() >= 3 else poly
+
+
+## How far a lid laps past the start of the rounded edge it sits on.
+const LID_LAP := 0.04
+
+
+## `poly` inset by `d` meters (mitred corners), as one or more polygons.
+static func inset(poly: PackedVector2Array, d: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	var sc := 20.0
+	var big := Transform2D.IDENTITY.scaled(Vector2.ONE * sc) * poly
+	for p in Geometry2D.offset_polygon(big, -d * sc, Geometry2D.JOIN_MITER):
+		out.append(Transform2D.IDENTITY.scaled(Vector2.ONE / sc) * p)
+	return out
 
 
 ## The plateau outlines on a block top: the outline inset PLATEAU_IN, kept
@@ -651,6 +671,8 @@ const BILLOW_INSET := 0.6
 ## Adds the billows for `clouds` under `root`: one MultiMesh per cloud, so
 ## clouds off screen are culled.
 static func billows(root: Node3D, clouds: Array[PackedVector2Array], shader: Shader, register: Callable) -> void:
+	if not Game.presentation:
+		return
 	var m: ShaderMaterial = null
 	var mesh: Mesh = null
 	for poly in clouds:
