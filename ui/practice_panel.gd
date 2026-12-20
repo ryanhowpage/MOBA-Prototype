@@ -243,7 +243,7 @@ func _process(delta: float) -> void:
 	if _pick_hint.visible:
 		_pick_hint.position = get_viewport().get_mouse_position() + Vector2(18, 18)
 	# Show levels earned from XP before the next stepper click.
-	if _box.visible and is_instance_valid(practice.player) and _level_num.text != str(practice.player.level):
+	if _box.visible and practice != null and is_instance_valid(practice.player) and _level_num.text != str(practice.player.level):
 		_level_num.text = str(practice.player.level)
 	_refresh -= delta
 	if _refresh > 0.0:
