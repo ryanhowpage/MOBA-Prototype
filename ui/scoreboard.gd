@@ -272,15 +272,19 @@ func _draw_row(font: Font, c, y: float, col: Color) -> void:
 	var base := y + 22
 	_draw_portrait(font, c, Rect2(COLS[0] - 4, y + 2, PORTRAIT, PORTRAIT), col)
 	var name_text: String = c.unit_name + ("  (you)" if me else "")
-	draw_string(font, Vector2(NAME_X, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1) if c.alive else COL_DIM)
-	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
-	var sub_x: float = NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 10
-	if c.bond_badges:
-		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	var sub_end := COLS[1] - 34.0
 	var bounty: int = c.bounty
 	if bounty > 0:
 		sub_end = _draw_bounty(font, bounty, y) - 6.0
+	# A long name next to a bounty badge steps down a size so it never runs under the badge.
+	var name_size := 16
+	if NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > sub_end:
+		name_size = 13
+	draw_string(font, Vector2(NAME_X, base), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, Color(1, 1, 1) if c.alive else COL_DIM)
+	var sub: String = c.data.class_and_style() if c.alive else respawn_label(c.team, c.respawn_left)
+	var sub_x: float = NAME_X + font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x + 10
+	if c.bond_badges:
+		sub_x = Champion.BOND_ICONS.draw_badges(self, c.bond_badges, Vector2(sub_x, base - 5.0)) + 2
 	# Skip the class (or respawn timer) when the bounty badge leaves no room.
 	if sub_x + font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= sub_end:
 		draw_string(font, Vector2(sub_x, base), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COL_DIM)
