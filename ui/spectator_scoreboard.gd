@@ -242,7 +242,7 @@ func _portrait(font: Font, c, r: Rect2, col: Color) -> void:
 	draw_string(font, Vector2(lv.position.x, lv.end.y - 2), str(c.level), HORIZONTAL_ALIGNMENT_CENTER, lv.size.x, 10, Color(1, 1, 1))
 
 
-## The two utility spells as small stacked squares; one darkens with its
+## The two utility spells as small stacked icons; one darkens with its
 ## cooldown once it has been seen used.
 func _spells(font: Font, c, at: Vector2) -> void:
 	if not ("spells" in c):
@@ -253,11 +253,15 @@ func _spells(font: Font, c, at: Vector2) -> void:
 			continue
 		var r := Rect2(at.x, at.y + i * 17.0, 16, 16)
 		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.35))
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r, false)
 		var left: float = c.spell_cooldown(i) if c.seen_spells.has(i) else 0.0
 		if left > 0.0:
 			draw_rect(r, Color(0, 0, 0, 0.6))
-		draw_string(font, Vector2(r.position.x, r.position.y + 12), sp.short_name.left(1), HORIZONTAL_ALIGNMENT_CENTER, 16, 10,
-			sp.color.lightened(0.4) if left <= 0.0 else COL_DIM)
+		if icon == null:
+			draw_string(font, Vector2(r.position.x, r.position.y + 12), sp.short_name.left(1), HORIZONTAL_ALIGNMENT_CENTER, 16, 10,
+				sp.color.lightened(0.4) if left <= 0.0 else COL_DIM)
 		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
 
 

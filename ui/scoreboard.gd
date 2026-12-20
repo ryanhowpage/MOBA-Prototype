@@ -38,6 +38,8 @@ var champ = null
 
 ## Item boxes drawn this frame: [Rect2, ItemData, owner], for hover tooltips.
 var _item_boxes: Array = []
+## [Rect2, SpellData, champion] per utility spell icon drawn this frame (tooltips).
+var _spell_boxes: Array = []
 
 
 var _panel: StyleBoxFlat
@@ -132,6 +134,7 @@ func _height() -> float:
 
 func _draw() -> void:
 	_item_boxes.clear()
+	_spell_boxes.clear()
 	draw_style_box(_panel, Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	var gold := [0, 0, 0]
@@ -326,21 +329,26 @@ func _draw_bounty(font: Font, bounty: int, y: float) -> float:
 	return r.position.x
 
 
-## The champion's two utility spells. A spell's cooldown shows once it has
-## been used (your own always), as with abilities under the health bar.
+## The champion's two utility spells as their icons. A spell's cooldown shows
+## (dimmed icon and a countdown) once it has been used (your own always), as
+## with abilities under the health bar. Hovering an icon names the spell.
 func _draw_spells(font: Font, c, at: Vector2) -> void:
-	var w := 52.0
+	var side := ROW_H - 10.0
 	for i in c.spells.size():
 		var sp: SpellData = c.spells[i]
-		var r := Rect2(at.x + i * (w + 4), at.y, w, ROW_H - 10)
-		draw_rect(r, DarkRelay.HULL.lerp(sp.color, 0.15))
+		var r := Rect2(at.x + i * (side + 4), at.y, side, side)
+		_spell_boxes.append([r, sp, c])
+		draw_rect(r, DarkRelay.INSET)
+		var icon := AbilityIcons.spell(sp)
+		if icon != null:
+			draw_texture_rect(icon, r.grow(-1.0), false)
+		else:
+			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name.substr(0, 3), HORIZONTAL_ALIGNMENT_CENTER, side, 11, sp.color.lightened(0.3))
 		var left: float = c.spell_cooldown(i) if (c == champ or c.seen_spells.has(i)) else 0.0
 		if left > 0.0:
-			draw_rect(r, Color(0, 0, 0, 0.55))
-			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, w, 13, COL_DIM)
-		else:
-			draw_string(font, Vector2(r.position.x, r.position.y + 16), sp.short_name, HORIZONTAL_ALIGNMENT_CENTER, w, 11, sp.color.lightened(0.3))
-		draw_rect(r, Color(sp.color, 0.6), false, 1.0)
+			draw_rect(r, Color(0, 0, 0, 0.6))
+			draw_string(font, Vector2(r.position.x, r.position.y + 17), str(int(ceilf(left))), HORIZONTAL_ALIGNMENT_CENTER, side, 13, DarkRelay.SIGNAL)
+		draw_rect(r, Color(sp.color, 0.7), false, 1.0)
 
 
 ## One small box per item slot (six, then the ward slot) with a short name.
@@ -378,6 +386,14 @@ func _get_tooltip(at_position: Vector2) -> String:
 			if _is_enemy(b[2]):
 				owner += ", enemy"
 			return NewContent.tag_item(TooltipFormat.item_text(it, owner), it)
+	for b in _spell_boxes:
+		if (b[0] as Rect2).has_point(at_position):
+			var sp: SpellData = b[1]
+			var i: int = b[2].spells.find(sp)
+			var seen: bool = b[2] == champ or b[2].seen_spells.has(i)
+			var left: float = b[2].spell_cooldown(i) if seen else 0.0
+			var state := ("Ready in %d s" % int(ceilf(left))) if left > 0.0 else ("Ready" if seen else "Not seen yet")
+			return "%s  (%s)\n%s" % [sp.display_name, b[2].unit_name, state]
 	return ""
 
 
@@ -396,6 +412,10 @@ func _make_custom_tooltip(for_text: String) -> Object:
 	for b in _item_boxes:
 		if NewContent.strip(for_text).begins_with((b[1] as ItemData).display_name + "  ("):
 			icon = (b[1] as ItemData).icon
+			break
+	for b in _spell_boxes:
+		if icon == null and for_text.begins_with((b[1] as SpellData).display_name + "  ("):
+			icon = AbilityIcons.spell(b[1])
 			break
 	return DarkRelay.tooltip(for_text, icon)
 
