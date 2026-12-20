@@ -13,8 +13,7 @@ extends Node
 ##    cooldowns stay at 0, mana stays full, and the meter shows ability rows.
 ## 5. Free items: the shop opens away from the fountain, gold stays topped
 ##    up, and turning it off puts back the gold slider's amount.
-## 6. Level up applies at once; a level down reloads the range at that
-##    level with the items kept.
+## 6. Level up applies at once; a level down keeps the range and items.
 ## 7. Bots: an ally and an enemy bot join with the bot AI and fight for a
 ##    few seconds; swapping Voyager reloads with the new one and keeps the
 ##    bots and items; Remove bots clears them.
@@ -268,25 +267,18 @@ func _run() -> void:
 	_check(p.gold == 1234 and not p.can_shop(), "free items off: gold slider amount, shop at the fountain only")
 	Shop.rules().passive_gold = passive_gold
 	var held := p.inventory.slots.filter(func(x): return x != null).size()
-	_check(held >= 1, "holding an item before the reload")
+	_check(held >= 1, "holding an item before level down")
 
 	# 6. Level.
 	r.set_level(14)
 	_check(p.level == 14, "level up applies at once (%d)" % p.level)
 	var old_range := r
 	r.set_level(5)
-	# Reloads retire the old range over several frames behind the exit screen.
-	var reload_deadline := Time.get_ticks_msec() + 10000
-	while Time.get_ticks_msec() < reload_deadline:
-		await get_tree().process_frame
-		r = _range()
-		if r != null and r != old_range and r.player != null:
-			break
-	await _frames(2)
+	await _frames(8)
 	r = _range()
-	_check(r != null and r.player.level == 5, "level down reloads at that level")
-	_check(r.player.inventory.slots.filter(func(x): return x != null).size() == held, "items kept through the reload")
-	_check(r.player.gold == 1234, "gold slider amount kept through the reload")
+	_check(r == old_range and r.player == p and p.level == 5, "level down keeps the live Voyager")
+	_check(p.inventory.slots.filter(func(x): return x != null).size() == held, "items kept through level down")
+	_check(p.gold == 1234, "gold slider amount kept through level down")
 
 	# 7. Bots and swap.
 	var all := ChampionSelect.find_champions()

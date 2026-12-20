@@ -45,8 +45,7 @@ const TABS := ["Voyager", "Game", "Dummies", "Bots"]
 const SIDES := ["Both Sides", "Ally Only", "Enemy Only"]
 const WAVE_KINDS := ["Normal", "With Cannon", "Super"]
 const LABEL_W := 64.0
-## Waits this long after the last slider move before applying it (a level
-## drop reloads the range, so not on every step of a drag).
+## Waits this long after the last slider move before applying it.
 const SETTLE := 0.45
 
 var practice = null
@@ -243,6 +242,9 @@ func _process(delta: float) -> void:
 			_apply(k)
 	if _pick_hint.visible:
 		_pick_hint.position = get_viewport().get_mouse_position() + Vector2(18, 18)
+	# Show levels earned from XP before the next stepper click.
+	if _box.visible and is_instance_valid(practice.player) and _level_num.text != str(practice.player.level):
+		_level_num.text = str(practice.player.level)
 	_refresh -= delta
 	if _refresh > 0.0:
 		return
@@ -651,7 +653,7 @@ func _spacer() -> Control:
 ## where the Title Case check reads every string as a label).
 func _tips() -> Dictionary:
 	return {
-		"-": "One level down (the range reloads at it)",
+		"-": "One level down",
 		"+": "One level up (skill points to spend as usual)",
 		"Reset": "Gold back to 0",
 		"Refill": "Full health and mana. Key: %s" % Keybinds.labels("practice_refill"),
@@ -673,7 +675,7 @@ func _tips() -> Dictionary:
 		"Spawn Wave": "Key: %s" % Keybinds.labels("practice_spawn_wave"),
 		"Restart": "Restart the range, keeping everything you set",
 		"X": "Remove this dummy",
-		"Level 1": "Back to level 1 (the range reloads at it)",
+		"Level 1": "Back to level 1",
 		"Clear Items": "Sells nothing back: just empties your item slots",
 		"Hide": "Fold the Practice Tool to a small tab. Key: %s" % Keybinds.labels("practice_panel"),
 	}
@@ -912,6 +914,8 @@ func _step_level(by: int) -> void:
 func _set_level(lv: int) -> void:
 	if practice != null and practice.player != null and lv != practice.player.level:
 		practice.set_level(lv)
+		# Rapid presses can fit inside one periodic label refresh.
+		_level_num.text = str(practice.player.level)
 
 
 func _reset_cooldowns() -> void:
