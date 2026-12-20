@@ -987,11 +987,12 @@ static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.14
 	tip_mesh.height = 0.28
-	var seg := MeshInstance3D.new()
-	seg.name = "LaneWalls"
-	seg.mesh = MapSculpt.wall_mesh(walls, h, t)
-	seg.material_override = m
-	root.add_child(seg)
+	for mesh in MapSculpt.wall_meshes(walls, h, t):
+		var seg := MeshInstance3D.new()
+		seg.name = "LaneWall"
+		seg.mesh = mesh
+		seg.material_override = m
+		root.add_child(seg)
 	for w in walls:
 		for e in [Vector3(w.x, 0, w.y), Vector3(w.z, 0, w.w)]:
 			var post := MeshInstance3D.new()
@@ -1023,7 +1024,7 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	var h := layout.block_height
 	# The rounded edge stays inside the drawn outline's round corners.
 	var max_inset: float = pad * 0.85 if pad > 0.0 else 0.34
-	var built := MapSculpt.block_mesh(blocks, h, max_inset)
+	var built := MapSculpt.block_meshes(blocks, h, max_inset)
 	var m := ShaderMaterial.new()
 	m.shader = _shader(BLOCK_SHADER)
 	m.set_shader_parameter("hull_col", MapLook.BLOCK)
@@ -1033,11 +1034,15 @@ static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2
 	m.set_shader_parameter("height", h)
 	m.set_shader_parameter("lip_y", MapSculpt.lip_y(h, MapSculpt.block_bevel(max_inset)))
 	_register_fog(m)
-	var mi := MeshInstance3D.new()
-	mi.name = "JungleBlocks"
-	mi.mesh = built[0]
-	mi.material_override = m
-	root.add_child(mi)
+	var group := Node3D.new()
+	group.name = "JungleBlocks"
+	root.add_child(group)
+	for i in built[0].size():
+		var mi := MeshInstance3D.new()
+		mi.name = "Block%d" % i
+		mi.mesh = built[0][i]
+		mi.material_override = m
+		group.add_child(mi)
 	# Small props on the block tops and plateaus (visual only; nothing walks there).
 	MapLook.block_props(root, built[1], count * 7919 + int(h * 100.0))
 
@@ -1111,8 +1116,8 @@ static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> Arra
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
-	sphere.radial_segments = 22
-	sphere.rings = 12
+	sphere.radial_segments = 18
+	sphere.rings = 10
 	var arrays := sphere.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
@@ -1258,7 +1263,8 @@ static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, 
 
 	var pebble_mesh: Mesh = meshes[0]
 	_multimesh(root, kinds["pebble"], pebble_mesh, rock_mat, Vector3(0.28, 0.18, 0.25), 0.0)
-	var plate := ArtDirection.rounded_box(Vector3(1.3, 0.05, 0.8), 0.9)
+	var plate := BoxMesh.new()
+	plate.size = Vector3(1.3, 0.05, 0.8)
 	_multimesh(root, kinds["plate"], plate, _prop_material(DarkRelay.HULL_EDGE), Vector3.ONE, 0.03)
 	var crate := ArtDirection.rounded_box(Vector3(0.6, 0.4, 0.6), 0.45)
 	_multimesh(root, kinds["crate"], crate, _prop_material(DarkRelay.HULL, Color.BLACK, 0.0, 1.0), Vector3.ONE, 0.2)

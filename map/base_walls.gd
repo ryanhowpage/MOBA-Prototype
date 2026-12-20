@@ -114,11 +114,15 @@ static func build(root: Node3D, segments: PackedVector4Array, team_of: Callable)
 	node.name = "BaseWalls"
 	root.add_child(node)
 	var m := Terrain.wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.NEBULA, HEIGHT, THICKNESS)
-	var body := MeshInstance3D.new()
+	var body := Node3D.new()
 	body.name = "WallBody"
-	body.mesh = MapSculpt.wall_mesh(segments, HEIGHT, THICKNESS)
-	body.material_override = m
 	node.add_child(body)
+	for mesh in MapSculpt.wall_meshes(segments, HEIGHT, THICKNESS):
+		var run := MeshInstance3D.new()
+		run.name = "Run"
+		run.mesh = mesh
+		run.material_override = m
+		body.add_child(run)
 	var post_mat := Terrain._prop_material(DarkRelay.HULL_EDGE)
 	var post_mesh := MapSculpt.pylon(THICKNESS * 0.5 + 0.15, THICKNESS * 0.5 + 0.05, HEIGHT + 0.6)
 	var tip_mesh := SphereMesh.new()

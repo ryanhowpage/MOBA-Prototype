@@ -56,19 +56,24 @@ func _map(map: String) -> void:
 		await get_tree().process_frame
 
 
-func _verts(mi: MeshInstance3D) -> PackedVector3Array:
+## Every vertex of every mesh under `node` (or of `node` itself), in world space.
+func _verts(node: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
-	var mesh := mi.mesh
-	for s in mesh.get_surface_count():
-		var arr := mesh.surface_get_arrays(s)
-		for v in arr[Mesh.ARRAY_VERTEX] as PackedVector3Array:
-			out.append(mi.global_transform * v)
+	var list: Array = node.find_children("*", "MeshInstance3D", true, false)
+	if node is MeshInstance3D:
+		list.append(node)
+	for mi in list:
+		var mesh: Mesh = mi.mesh
+		for s in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(s)
+			for v in arr[Mesh.ARRAY_VERTEX] as PackedVector3Array:
+				out.append(mi.global_transform * v)
 	return out
 
 
 func _blocks(map: String) -> void:
 	var drawn: Array[PackedVector2Array] = Terrain.drawn_blocks(Game.walls.blocks, Game.walls.half)
-	var mi := get_tree().root.find_child("JungleBlocks", true, false) as MeshInstance3D
+	var mi := get_tree().root.find_child("JungleBlocks", true, false) as Node3D
 	_check(mi != null or drawn.is_empty(), "%s: the blocks are drawn" % map)
 	if mi == null:
 		return
@@ -102,7 +107,7 @@ func _blocks(map: String) -> void:
 				for dz in range(-1, 2):
 					for k in knee.get(c + Vector2i(dx, dz), []):
 						best = minf(best, p.distance_to(k))
-			if best > MapSculpt.PANEL_DEPTH + 0.02:
+			if best > MapSculpt.OUTLINE_GAP + 0.02:
 				far += 1
 	_check(far == 0, "%s: block faces stand on their walking outline (%d outline points with no face near)" % [map, far])
 	# Plateaus never cover the rounded top edge.
@@ -129,8 +134,8 @@ func _walls(map: String) -> void:
 	_check(node != null, "%s: the base walls are drawn" % map)
 	if node == null:
 		return
-	var body := node.get_node_or_null("WallBody") as MeshInstance3D
-	_check(body != null and body.mesh.get_surface_count() > 0, "%s: the base walls are one sculpted mesh" % map)
+	var body := node.get_node_or_null("WallBody") as Node3D
+	_check(body != null and body.get_child_count() > 0, "%s: the base walls are sculpted runs" % map)
 	if body == null:
 		return
 	var segs: PackedVector4Array = Game.walls.segments

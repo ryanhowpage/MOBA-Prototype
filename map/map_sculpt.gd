@@ -28,7 +28,7 @@ const RIB_EVERY := 2.4
 const RIB_W := 0.36
 const CORNER_KEEP := 0.25
 ## Longest stretch between two stations along a straight edge.
-const STEP := 1.2
+const STEP := 6.0
 ## Segments in a rounded top edge.
 const ARC := 3
 ## The raised rail along a wall's top.
@@ -377,20 +377,23 @@ static func _key(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
 
 
-## One mesh for every wall in `segments`, `h` high and `t` thick, in world
-## space: runs swept with wall_profile, free ends capped round.
-static func wall_mesh(segments: PackedVector4Array, h: float, t: float) -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+## The walls in `segments`, `h` high and `t` thick, in world space: one mesh
+## per run (so runs off screen are culled), swept with wall_profile, free
+## ends capped round.
+static func wall_meshes(segments: PackedVector4Array, h: float, t: float) -> Array[Mesh]:
+	var out: Array[Mesh] = []
 	var profile := wall_profile(h, t)
 	for line in runs(segments):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var sts := stations(line, false)
 		sweep(st, sts, profile, false)
 		var first: Array = sts[0]
 		var last: Array = sts[sts.size() - 1]
 		cap(st, first, (line[0] - line[1]).normalized(), profile, 0.0)
 		cap(st, last, (line[line.size() - 1] - line[line.size() - 2]).normalized(), profile, last[3])
-	return _commit(st)
+		out.append(_commit(st))
+	return out
 
 
 ## A closed ring of wall round `loop` (its center line), cut into one mesh
@@ -426,12 +429,12 @@ static func ring_meshes(loop: PackedVector2Array, h: float, t: float, frames: Ar
 ## Sculpted jungle/cover blocks: each drawn outline swept with a foot, a
 ## leaning paneled face and a rounded top edge (inset up to `max_inset` so
 ## the round corners of the drawn outline never fold over), capped flat at
-## `h`, with a raised plateau where the top has room.
-## Returns [mesh, tops]: tops is [[polygon, height], ...], where props can
+## `h`, with a raised plateau where the top has room. One mesh per block, so
+## blocks off screen are culled and far ones drop to their LODs.
+## Returns [meshes, tops]: tops is [[polygon, height], ...], where props can
 ## stand (each plateau, or the whole top of a block without one).
-static func block_mesh(blocks: Array[PackedVector2Array], h: float, max_inset: float) -> Array:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+static func block_meshes(blocks: Array[PackedVector2Array], h: float, max_inset: float) -> Array:
+	var meshes: Array[Mesh] = []
 	var bev := block_bevel(max_inset)
 	var profile := edge_profile(0.0, h, bev, BATTER, true)
 	var top_in: float = -profile[0][0]
@@ -439,8 +442,10 @@ static func block_mesh(blocks: Array[PackedVector2Array], h: float, max_inset: f
 	for poly in blocks:
 		if poly.size() < 3:
 			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
-		var sts := stations(poly, true, out_sign)
+		var sts := stations(trim_convex(poly, OUTLINE_GAP), true, out_sign)
 		sweep(st, sts, profile, true)
 		var inner := PackedVector2Array()
 		for s in sts:
@@ -461,7 +466,33 @@ static func block_mesh(blocks: Array[PackedVector2Array], h: float, max_inset: f
 			if not top_cap(st, pin, h + PLATEAU_H):
 				top_cap(st, pl, h + PLATEAU_H)
 			tops.append([pl, h + PLATEAU_H])
-	return [_commit(st), tops]
+		meshes.append(_commit(st))
+	return [meshes, tops]
+
+
+## Outline points closer than this along a rounded corner are merged.
+const OUTLINE_GAP := 0.25
+
+
+## `poly` with convex points closer than `gap` to the last kept point
+## dropped: the round corners of a drawn block (offset in 5 cm steps) keep a
+## few segments instead of dozens. Only convex points go, so every dropped
+## stretch is replaced by a chord INSIDE the outline, never outside it.
+static func trim_convex(poly: PackedVector2Array, gap: float) -> PackedVector2Array:
+	var n := poly.size()
+	if n < 5:
+		return poly
+	var o := 1.0 if _area(poly) > 0.0 else -1.0
+	var out := PackedVector2Array([poly[0]])
+	for i in range(1, n):
+		var v := poly[i]
+		var nxt := poly[(i + 1) % n]
+		var last := out[out.size() - 1]
+		var convex := (v - last).cross(nxt - v) * o > 0.0
+		if convex and last.distance_to(v) < gap and i < n - 1:
+			continue
+		out.append(v)
+	return out if out.size() >= 3 else poly
 
 
 ## The plateau outlines on a block top: the outline inset PLATEAU_IN, kept
@@ -611,60 +642,71 @@ void fragment() {
 }
 """
 
-const BILLOW_SPACING := 1.0
-const BILLOW_INSET := 0.5
+const BILLOW_SPACING := 1.3
+const BILLOW_INSET := 0.6
 
 
-## Adds one MultiMesh of billows for every cloud in `clouds` under `root`.
+## Adds the billows for `clouds` under `root`: one MultiMesh per cloud, so
+## clouds off screen are culled.
 static func billows(root: Node3D, clouds: Array[PackedVector2Array], shader: Shader, register: Callable) -> void:
-	var xforms: Array[Transform3D] = []
+	var m: ShaderMaterial = null
+	var mesh: Mesh = null
 	for poly in clouds:
-		if poly.size() < 3:
+		var xforms := _billow_xforms(poly)
+		if xforms.is_empty():
 			continue
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(poly)
-		var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
-		var n := poly.size()
-		var carry := 0.0
-		for i in n:
-			var a := poly[i]
-			var b := poly[(i + 1) % n]
-			var d := b - a
-			var len := d.length()
-			if len < 0.001:
-				continue
-			var inward := Vector2(-d.y, d.x).normalized() * -out_sign
-			var t := carry
-			while t < len:
-				var p := a + d * (t / len) + inward * BILLOW_INSET * rng.randf_range(0.8, 1.6)
-				if Geometry2D.is_point_in_polygon(p, poly):
-					var r := rng.randf_range(0.45, 0.75)
-					var b3 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(r, r * rng.randf_range(0.5, 0.7), r * rng.randf_range(0.8, 1.1)))
-					xforms.append(Transform3D(b3, Vector3(p.x, 0.02, p.y)))
-				t += BILLOW_SPACING * rng.randf_range(0.8, 1.2)
-			carry = t - len
-	if xforms.is_empty():
-		return
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 20
-	ball.rings = 8
-	ball.is_hemisphere = true
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = ArtDirection.lod_primitive(ball)
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-	var m := ShaderMaterial.new()
-	m.shader = shader
-	m.set_shader_parameter("cloud_col", DarkRelay.STATIC_CLOUD.darkened(0.2))
-	m.set_shader_parameter("edge_col", DarkRelay.STATIC_CLOUD.lightened(0.4))
-	register.call(m)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "BrushBillows"
-	mmi.multimesh = mm
-	mmi.material_override = m
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mmi)
+		if m == null:
+			var ball := SphereMesh.new()
+			ball.radius = 1.0
+			ball.height = 2.0
+			ball.radial_segments = 12
+			ball.rings = 4
+			ball.is_hemisphere = true
+			mesh = ArtDirection.lod_primitive(ball)
+			m = ShaderMaterial.new()
+			m.shader = shader
+			m.set_shader_parameter("cloud_col", DarkRelay.STATIC_CLOUD.darkened(0.2))
+			m.set_shader_parameter("edge_col", DarkRelay.STATIC_CLOUD.lightened(0.4))
+			register.call(m)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = xforms.size()
+		for i in xforms.size():
+			mm.set_instance_transform(i, xforms[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "BrushBillows"
+		mmi.multimesh = mm
+		mmi.material_override = m
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mmi)
+
+
+## Puffs along the inside of one cloud's outline, seeded by the outline.
+static func _billow_xforms(poly: PackedVector2Array) -> Array[Transform3D]:
+	var xforms: Array[Transform3D] = []
+	if poly.size() < 3:
+		return xforms
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(poly)
+	var out_sign := -1.0 if _area(poly) > 0.0 else 1.0
+	var n := poly.size()
+	var carry := 0.0
+	for i in n:
+		var a := poly[i]
+		var b := poly[(i + 1) % n]
+		var d := b - a
+		var len := d.length()
+		if len < 0.001:
+			continue
+		var inward := Vector2(-d.y, d.x).normalized() * -out_sign
+		var t := carry
+		while t < len:
+			var p := a + d * (t / len) + inward * BILLOW_INSET * rng.randf_range(0.9, 1.6)
+			if Geometry2D.is_point_in_polygon(p, poly):
+				var r := rng.randf_range(0.55, 0.85)
+				var b3 := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(r, r * rng.randf_range(0.5, 0.65), r * rng.randf_range(0.8, 1.1)))
+				xforms.append(Transform3D(b3, Vector3(p.x, 0.02, p.y)))
+			t += BILLOW_SPACING * rng.randf_range(0.8, 1.2)
+		carry = t - len
+	return xforms
