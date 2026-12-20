@@ -77,7 +77,7 @@ var _timebar: PanelContainer
 var _dummy_list: VBoxContainer
 var _dummy_head: Label
 var _dummy_rows: Array = []
-var _dummy_sig := ""
+var _dummy_sig := "?"
 var _place_chips: Array = []
 var _team_chips: Array = []
 var _new_sliders := {}
@@ -226,7 +226,7 @@ func _place_dummy_at(p: Vector3) -> void:
 	var d = practice.place_dummy(s, p)
 	if d == null:
 		_notice("The deck holds 16 dummies at most. Remove one first.")
-	_dummy_sig = ""
+	_dummy_sig = "?"
 
 
 # ------------------------------------------------------------ per frame
@@ -335,7 +335,7 @@ func _show_tab(i: int) -> void:
 	if tab == 0:
 		_fill_builds()
 	if tab == 2:
-		_dummy_sig = ""
+		_dummy_sig = "?"
 		_update_dummy_list()
 	_fit_height.call_deferred()
 
@@ -539,10 +539,10 @@ func _build_dummies_page(col: VBoxContainer) -> void:
 	buttons.add_child(_wide_button("Reset", func() -> void: practice.reset_dummies(), "Every dummy back home at full health"))
 	buttons.add_child(_wide_button("Default Row", func() -> void:
 		_act("restore_default_row")
-		_dummy_sig = "", "Back to one dummy of each kind in a row"))
+		_dummy_sig = "?", "Back to one dummy of each kind in a row"))
 	var remove := _wide_button("Remove All", func() -> void:
 		_act("remove_all_dummies")
-		_dummy_sig = "")
+		_dummy_sig = "?")
 	remove.add_theme_color_override("font_color", Color("FFB0AB"))
 	buttons.add_child(remove)
 	col.add_child(buttons)
@@ -974,7 +974,7 @@ func open_dummy_card(d) -> void:
 	_card.dummy = d
 	_card.closed.connect(func() -> void:
 		_card = null
-		_dummy_sig = "")
+		_dummy_sig = "?")
 	add_child(_card)
 
 
@@ -982,7 +982,7 @@ func _update_dummy_list() -> void:
 	if practice == null or _dummy_list == null:
 		return
 	var live: Array = practice.dummies.filter(func(x): return is_instance_valid(x))
-	var sig := ""
+	var sig := "%d|" % live.size()
 	for d in live:
 		sig += "%d:%d:%d:%d:%d;" % [d.get_instance_id(), d.kind, d.team, d.level, roundi(d.max_hp)]
 	if sig != _dummy_sig:
@@ -1033,7 +1033,7 @@ func _rebuild_dummy_list(live: Array) -> void:
 		row.add_child(res)
 		var x := _small_button("X", func() -> void:
 			_act("remove_dummy", [d])
-			_dummy_sig = "", "Remove this dummy")
+			_dummy_sig = "?", "Remove this dummy")
 		row.add_child(x)
 		_dummy_list.add_child(row)
 		_dummy_rows.append({"dummy": d, "bar": bar})
