@@ -17,6 +17,8 @@ signal antialiasing_changed(level: int)
 ## A Settings > Camera option was switched (key, on).
 signal camera_option_changed(key: String, on: bool)
 signal portrait_place_changed(place: String)
+## Settings > Video > Menu Background changed (MENU_BG_3D or MENU_BG_CLIPS).
+signal menu_background_changed(choice: int)
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -45,6 +47,12 @@ const UI_SCALE_AUTO := 0
 const UI_SCALES := [UI_SCALE_AUTO, 90, 100, 115, 130, 150, 175, 200]
 const SHADOW_NAMES := ["Off", "Low", "High"]
 const SHADOW_HIGH := 2
+## Settings > Video > Menu Background: the live 3D scene (ui/menu_scene_3d.gd,
+## the default) or the older looping fight clips (ui/menu_key_art.gd), which
+## cost less on slow graphics cards.
+const MENU_BG_3D := 0
+const MENU_BG_CLIPS := 1
+const MENU_BG_NAMES := ["Live 3D Scene", "Fight Clips"]
 
 var fps_cap := 0
 var vsync := true
@@ -55,6 +63,7 @@ var shadow_quality := SHADOW_HIGH
 ## GPU time on slower cards (core/main.gd applies it to the match).
 var ambient_occlusion := true
 var ui_scale := UI_SCALE_AUTO
+var menu_background := MENU_BG_3D
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
@@ -207,6 +216,12 @@ func set_shadow_quality(level: int) -> void:
 	save_settings()
 
 
+func set_menu_background(choice: int) -> void:
+	menu_background = clampi(choice, MENU_BG_3D, MENU_BG_CLIPS)
+	menu_background_changed.emit(menu_background)
+	save_settings()
+
+
 func set_ambient_occlusion(on: bool) -> void:
 	ambient_occlusion = on
 	ambient_occlusion_changed.emit(on)
@@ -315,6 +330,7 @@ func load_settings() -> void:
 	render_scale = clampi(int(cfg.get_value("display", "render_scale", 100)), 50, 100)
 	shadow_quality = clampi(int(cfg.get_value("display", "shadow_quality", SHADOW_HIGH)), 0, SHADOW_HIGH)
 	ambient_occlusion = bool(cfg.get_value("display", "ambient_occlusion", true))
+	menu_background = clampi(int(cfg.get_value("display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
@@ -340,6 +356,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
 	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
+	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)

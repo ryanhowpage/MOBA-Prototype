@@ -38,6 +38,7 @@ var _vsync: CheckBox
 var _ambient_occlusion: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
+var _menu_background: OptionButton
 var _ui_scale: OptionButton
 ## Controls tab: every key binding by group, read-only (Edit Key Bindings
 ## opens ui/keybind_menu.gd to change them).
@@ -133,6 +134,8 @@ func _ready() -> void:
 	_ambient_occlusion.set_pressed_no_signal(Display.ambient_occlusion)
 	_ambient_occlusion.toggled.connect(Display.set_ambient_occlusion)
 	video.add_child(_ambient_occlusion)
+	_menu_background = _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
+	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
 	var scale_names := []
 	for value in Display.UI_SCALES:
 		scale_names.append("Auto (%d%%)" % roundi(Display.auto_ui_scale_factor() * 100.0) if value == Display.UI_SCALE_AUTO else "%d%%" % value)
@@ -501,6 +504,7 @@ func set_open(open: bool) -> void:
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
+		_menu_background.select(Display.menu_background)
 		_ambient_occlusion.set_pressed_no_signal(Display.ambient_occlusion)
 		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))

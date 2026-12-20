@@ -152,8 +152,12 @@ func _run() -> void:
 
 	# The main menu's Discord button.
 	NewContent.now_override = discord_at + 3600.0
+	# The clip loading check needs the Fight Clips background.
+	var old_bg := Display.menu_background
+	Display.menu_background = Display.MENU_BG_CLIPS
 	var menu = load("res://menu.tscn").instantiate()
 	add_child(menu)
+	Display.menu_background = old_bg
 	_check(menu._art.clip_count() == 1, "only the first clip joins the rotation during menu setup")
 	await get_tree().process_frame
 	var discord: Button = menu.find_child("DiscordButton", true, false)
