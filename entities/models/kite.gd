@@ -22,6 +22,16 @@ func _build() -> void:
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.82, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.48, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.09, "arm_len": 0.52})
+	# Small and quick: fast breaths and a busy sway, a skater's low lean
+	# into the run, looking about while her drones circle. Shots barely move
+	# her; every spell starts with a little hop.
+	motion_style({
+		"breath_rate": 3.3, "breath": 1.3, "sway_rate": 2.0, "sway": 1.0,
+		"fidget": "look", "fidget_every": 6.0, "fidget_len": 1.6,
+		"bounce": 0.7, "swagger": 0.9, "nod": 0.2, "crouch": 0.4, "tilt": 0.1,
+		"atk_lean": 0.1, "atk_twist": -0.3, "atk_recoil": 0.1, "atk_follow": 5.2,
+		"cast_snap": 3.4, "cast_accent": "hop", "cast_amp": 1.0,
+	})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["chest", "shoulders", "shins"])
 	part(box(0.18, 0.04, 0.05), mat_core, Vector3(0, 0.02, 0.12), Vector3.ZERO, Vector3.ONE, head)
@@ -63,6 +73,12 @@ func _pose(delta: float) -> void:
 			# The attacking drone dives toward the front.
 			d.rotation.y = lerp_angle(d.rotation.y, -PI * 0.5, attack_kick)
 			d.scale = Vector3.ONE * (1.0 + attack_kick * 0.8)
+	# Look flourish: the steering hand turns with her gaze and the drones
+	# climb to follow it.
+	var steer := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	arm_l.rotation.y += 0.4 * sin(TAU * (motion.fidget_t(time) if motion != null else 0.0)) * steer
+	for d in _drones:
+		d.position.y += 0.12 * steer
 	if cast_pulse > 0.0:
 		burn = maxf(burn, _cast_pose())
 	for s in _streaks:

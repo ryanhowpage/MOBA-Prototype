@@ -70,6 +70,16 @@ func _build() -> void:
 	stride = 0.42
 	arm_swing = 0.18
 	lean = 0.1
+	# A gardener-monk: slow, even breaths, a calm robed glide with no
+	# bounce and the hood bowing gently with each step, nodding to his brood
+	# now and then. The staff flick follows through long; spells lift him.
+	motion_style({
+		"breath_rate": 1.4, "breath": 1.0, "sway_rate": 0.6, "sway": 1.6,
+		"fidget": "nod", "fidget_every": 11.0, "fidget_len": 2.4,
+		"swagger": 0.4, "nod": 0.5, "tilt": 0.25,
+		"atk_lean": 0.3, "atk_twist": 0.2, "atk_follow": 2.4,
+		"cast_snap": 1.6, "cast_accent": "rise", "cast_amp": 0.8,
+	})
 	foot_lift = 0.05
 	# Long robe: a flared skirt over the legs (on the hips, so it doesn't swing
 	# with each leg), with a brass hem and a team-colored sash.
@@ -267,6 +277,10 @@ func _pose(delta: float) -> void:
 	_lantern.rotation.z = 0.25 * sin(time * 2.1) * (0.3 + run) - 0.3 * run
 	_lantern.rotation.x = 0.15 * sin(time * 1.7)
 	_lantern_mat.emission_energy_multiplier = 2.4 + 2.0 * cast_pulse + 3.0 * _morph
+	# Nod flourish: the lantern bobs forward with each nod and glows warmer.
+	var tend := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_lantern.rotation.x += 0.3 * maxf(0.0, sin(TAU * 2.0 * (motion.fidget_t(time) if motion != null else 0.0))) * tend
+	_lantern_mat.emission_energy_multiplier += 1.5 * tend
 	_pose_drones(delta)
 
 

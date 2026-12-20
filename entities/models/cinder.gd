@@ -41,6 +41,16 @@ func _build() -> void:
 	lean = 0.3
 	stride = 0.7
 	arm_swing = 0.5
+	# Never cools down: fast shallow breaths, a low hunting run with the
+	# head held level, springing on her toes while she waits. Slashes whip
+	# through and snap straight back; every spell throws her body into it.
+	motion_style({
+		"breath_rate": 3.4, "breath": 1.1, "sway_rate": 1.9, "sway": 0.7,
+		"fidget": "bounce", "fidget_every": 8.2, "fidget_len": 1.0,
+		"bounce": 0.3, "hip_roll": 0.2, "swagger": 1.5, "nod": -0.6, "crouch": 0.3,
+		"atk_lean": 0.5, "atk_twist": 0.4, "atk_follow": 6.2,
+		"cast_snap": 3.6, "cast_accent": "lean", "cast_amp": 1.1,
+	})
 	_seam_mat = DarkRelay.glow_mat(Color(1.0, 0.5, 0.2), 2.0)
 	_blade_mat = DarkRelay.glow_mat(Color(1.0, 0.45, 0.15), 2.2)
 	_heel_mat = DarkRelay.glow_mat(Color(1.0, 0.65, 0.3), 1.0)
@@ -162,6 +172,8 @@ func _pose(_delta: float) -> void:
 	for i in _fin.size():
 		_fin[i].position = Vector3(0, 0.66 - i * 0.1, -0.13 - i * 0.025)
 		_fin[i].rotation = Vector3(sin(time * 6.0 + i) * 0.05 + move_blend * 0.25 + fin_x, 0.0, fin_z * (i - 2.0) * 0.5)
+	# Bounce flourish: the heel thrusters puff on every spring.
+	heel += 3.0 * absf(sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	_seam_mat.emission_energy_multiplier = seam
 	_blade_mat.emission_energy_multiplier = blade
 	_heel_mat.emission_energy_multiplier = heel
