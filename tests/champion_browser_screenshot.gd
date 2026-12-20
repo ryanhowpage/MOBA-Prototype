@@ -49,7 +49,7 @@ func _run() -> void:
 		await _shot("browser_%s_menu.png" % tag)
 		menu.open_champions()
 		var br: ChampionBrowser = menu.get_node("ChampionBrowser")
-		var picks := [["Beepis", 1], ["Ballast", 0], ["Corona", 5]]
+		var picks := [["Beepis", 1], ["Ballast", 0], ["Corona", 5], ["Null", 2]]
 		for p in picks:
 			for i in br.champions().size():
 				if br.champions()[i].display_name == p[0]:
@@ -57,4 +57,9 @@ func _run() -> void:
 			br._show_slot(p[1])
 			await _wait(1.2)
 			await _shot("browser_%s_%s.png" % [tag, p[0].to_lower()])
+		for tab in ["Talents", "Bonds", "Lore"]:
+			br.show_tab(tab)
+			await _wait(0.3)
+			await _shot("browser_%s_tab_%s.png" % [tag, tab.to_lower()])
+		br.show_tab("Abilities")
 	get_tree().quit(0)

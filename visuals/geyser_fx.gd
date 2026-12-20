@@ -118,9 +118,12 @@ static func steam_mantle(u, rec: Dictionary, secs: float) -> void:
 	var swirl := {"tex": "smoke", "col": Color(STEAM, 0.35), "add": false, "amount": 18, "life": 1.1,
 		"speed": 0.5, "ring": [0.7, 1.0], "dir": Vector3.UP, "spread": 30.0, "size": 0.5, "grow": 1.8,
 		"gravity": Vector3(0, 0.6, 0), "pos": Vector3(0, 0.4, 0)}
-	var p := AbilityFx.particles(root, swirl)
+	# A weak ref: the swirl can be freed (a match ending) before the timer
+	# fires, and a lambda that captured a freed node logs an error.
+	var p_ref: WeakRef = weakref(AbilityFx.particles(root, swirl))
 	root.get_tree().create_timer(maxf(secs - 0.3, 0.1), false).timeout.connect(func() -> void:
-		if is_instance_valid(p):
+		var p = p_ref.get_ref()
+		if p != null:
 			p.emitting = false)
 
 

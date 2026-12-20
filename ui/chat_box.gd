@@ -141,9 +141,10 @@ func add_message(msg_scope: int, team: int, sender: String, voyager: String, tex
 	_add(bb)
 
 
-## A line only we see (command answers, mute changes).
-func add_system(text: String) -> void:
-	_add("[color=#%s]%s[/color]" % [DarkRelay.TEXT_2.to_html(false), Chat.escape(text)])
+## A line only we see (command answers, mute changes), in Title Case like
+## every in-game announcement. `cased`: already cased from its template.
+func add_system(text: String, cased := false) -> void:
+	_add("[color=#%s]%s[/color]" % [DarkRelay.TEXT_2.to_html(false), Chat.escape(text if cased else KillFeed.title_case(text))])
 
 
 ## Plain text of every line in the log, oldest first (for tests).
@@ -172,7 +173,7 @@ func _submit() -> void:
 		return
 	var answer := Chat.command(t)
 	if answer != "":
-		add_system(answer)
+		add_system(answer, true)  # Chat.command cases its own templates
 		return
 	send.emit(s, t, -1)
 
@@ -187,7 +188,7 @@ func _on_name_clicked(meta) -> void:
 		return
 	var on := not Chat.muted.has(sender)
 	Chat.set_muted(sender, on)
-	add_system(("%s is muted. Click the name again to unmute." if on else "%s is unmuted.") % sender)
+	add_system(KillFeed.title_case("%s is muted. Click the name again to unmute." if on else "%s is unmuted.") % sender, true)
 
 
 func _scope_color(s: int) -> Color:

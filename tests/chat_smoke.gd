@@ -193,7 +193,7 @@ func _run_offline() -> void:
 	await _tap(KEY_ENTER)
 	await _type("/help")
 	await _tap(KEY_ENTER)
-	_check(box.log_text().contains("Tab switches"), "/help answers in the log")
+	_check(box.log_text().to_lower().contains("tab switches"), "/help answers in the log")
 	box.add_message(Chat.ALL, Game.TEAM_RED, "Rude", "Ember", "first")
 	_check(box.log_text().contains("Rude (Ember)") and box.log_text().contains("first"), "an enemy's all chat shows with name and Voyager")
 	box._on_name_clicked("n%d" % box._names.find("Rude"))
