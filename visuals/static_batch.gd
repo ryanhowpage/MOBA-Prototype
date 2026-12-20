@@ -123,7 +123,7 @@ static func _signature(m: Material) -> String:
 	var parts := [sm.albedo_color, sm.albedo_texture, sm.roughness, sm.metallic, sm.emission_enabled,
 		sm.emission, sm.emission_energy_multiplier, sm.emission_texture, sm.cull_mode, sm.shading_mode,
 		sm.transparency, sm.grow, sm.grow_amount, sm.no_depth_test, sm.disable_receive_shadows,
-		sm.vertex_color_use_as_albedo, sm.normal_enabled, sm.rim_enabled, sm.render_priority,
+		sm.vertex_color_use_as_albedo, sm.vertex_color_is_srgb, sm.normal_enabled, sm.rim_enabled, sm.render_priority,
 		sm.uv1_triplanar, sm.uv1_scale, sm.uv1_offset, sm.uv1_triplanar_sharpness]
 	var sig := "std:" + str(parts)
 	if sm.next_pass != null:
@@ -137,8 +137,12 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var tangents := PackedFloat32Array()
 	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
 	var indices := PackedInt32Array()
 	var with_tangents := true
+	# Vertex colors (sculpted pieces carry baked shading in them) are kept
+	# when any part has them; parts without get white, which draws unchanged.
+	var with_colors := false
 	for it in items:
 		var mesh: Mesh = it[0].mesh
 		for s in mesh.get_surface_count():
@@ -147,6 +151,8 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 				return null
 			if a[Mesh.ARRAY_TANGENT] == null or (a[Mesh.ARRAY_TANGENT] as PackedFloat32Array).is_empty():
 				with_tangents = false
+			if a[Mesh.ARRAY_COLOR] != null and not (a[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty():
+				with_colors = true
 	for it in items:
 		var mesh: Mesh = it[0].mesh
 		var xf: Transform3D = it[1]
@@ -165,6 +171,13 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 			else:
 				for i in v.size():
 					uvs.append(Vector2.ZERO)
+			if with_colors:
+				var c = a[Mesh.ARRAY_COLOR]
+				if c != null and (c as PackedColorArray).size() == v.size():
+					colors.append_array(c)
+				else:
+					for i in v.size():
+						colors.append(Color.WHITE)
 			if with_tangents:
 				var t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
 				for i in v.size():
@@ -184,6 +197,8 @@ static func _merged_mesh(items: Array) -> ArrayMesh:
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	if with_tangents:
 		arrays[Mesh.ARRAY_TANGENT] = tangents
+	if with_colors:
+		arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	# With distance LODs: merged models are mostly seen from far above.
 	return ArtDirection.lod_mesh(arrays)
