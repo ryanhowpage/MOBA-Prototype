@@ -86,6 +86,9 @@ var _feature: PackedStringArray = PackedStringArray()
 var _feature_solo := false
 ## Monsters each champion killed (works without post-game stats).
 var _monsters := {}
+## Per Voyager: enemy lane minions that died within XP range of it while it
+## was alive (its last-hit chances; cs / cs_near is its conversion).
+var _cs_near := {}
 var _first_drone_contest := -1.0
 ## Jungle bots' time by activity (samples), for tuning.
 var _jungle_time := {}
@@ -311,6 +314,10 @@ func _on_unit_died(u, killer) -> void:
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
+	if u is Minion:
+		for c in _champs():
+			if c.team != u.team and Game.flat_dist(c.global_position, u.global_position) <= Game.XP_SHARE_RADIUS:
+				_cs_near[c] = int(_cs_near.get(c, 0)) + 1
 	if u.is_structure and u.team >= 0 and u.team < 3:
 		if u is Tower:
 			_towers_lost[u.team] += 1
@@ -881,7 +888,8 @@ func _inventories() -> Array:
 			for _n in int(held[id]):
 				ids.append(id)
 		var row := {"voyager": u.data.resource_path.get_file().get_basename(), "items": ids,
-			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs}
+			"level": u.level, "kills": u.kills, "deaths": u.deaths, "assists": u.assists, "cs": u.cs,
+			"cs_near": int(_cs_near.get(u, 0))}
 		var st = u.stats
 		if st != null:
 			row["gold"] = int(st.gold_earned)
