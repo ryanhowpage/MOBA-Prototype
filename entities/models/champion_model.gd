@@ -865,6 +865,21 @@ func motion_style(o: Dictionary) -> void:
 	motion = MotionStyle.from(o)
 
 
+## 0..1 weight of this Voyager's idle flourish right now (0 while moving,
+## winding up, attacking or casting, and with no style), for a model's own
+## prop or arm touch tied to the flourish in _pose().
+func flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+
+
+## 0..1 progress through the current idle flourish (0 with no style).
+func flourish_t() -> float:
+	return 0.0 if motion == null else motion.fidget_t(time)
+
+
 ## Puts every node _motion() moved last frame back where the model script
 ## left it, unless the script has set it again since.
 func _motion_undo() -> void:
@@ -900,8 +915,7 @@ func _motion() -> void:
 	var s := motion
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	# Flourishes only while standing calm: no walking, wind-up, attack or cast.
-	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
-	var fe := s.fidget_env(time) * calm
+	var fe := flourish()
 	var ft := s.fidget_t(time)
 	var sc := minf(stride_scale, 1.0)
 	# Peaks just after each footfall (the feet land at sin(gait_phase) = +-1).
