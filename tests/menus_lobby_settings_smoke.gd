@@ -197,7 +197,7 @@ func _browser_bonds() -> void:
 		_check(copy != bond.champion_a, "the copy is a different object")
 		browser._champions[i] = copy
 		browser.select(i)
-		_check(bond.display_name in browser._bonds.text, "bond '%s' shows for the copy (%s)" % [bond.display_name, browser._bonds.text])
+		_check(bond.display_name in browser.bonds_text(), "bond '%s' shows for the copy (%s)" % [bond.display_name, browser.bonds_text()])
 	browser.queue_free()
 	await _frames(1)
 

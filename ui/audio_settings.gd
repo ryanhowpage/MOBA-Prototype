@@ -33,6 +33,10 @@ var _antialiasing: OptionButton
 var _damage_numbers: CheckBox
 var _gold_popups: CheckBox
 var _tabs: TabContainer
+## Calls that put each control back in step with its saved setting when the
+## panel opens. The panel is built before Display loads the saved settings
+## (Audio autoloads first), so controls built from Display must refresh here.
+var _refreshers: Array[Callable] = []
 var _fps: OptionButton
 var _vsync: CheckBox
 var _post_quality: OptionButton
@@ -216,6 +220,7 @@ func _ready() -> void:
 		cb.tooltip_text = NewContent.tag_feature(row[2], "camera_" + key)
 		cb.button_pressed = Display.camera_option(key)
 		cb.toggled.connect(func(on: bool) -> void: Display.set_camera_option(key, on))
+		_refreshers.append(func() -> void: cb.set_pressed_no_signal(Display.camera_option(key)))
 		cam_grid.add_child(cb)
 		_camera_boxes[key] = cb
 	var place_row := HBoxContainer.new()
@@ -233,6 +238,29 @@ func _ready() -> void:
 	_portrait_place.tooltip_text = NewContent.tag_feature("Where the ally portraits sit: in a row above the minimap, or in a column on the left or right edge of the screen.", "camera_portrait_place")
 	_portrait_place.item_selected.connect(func(i: int) -> void: Display.set_portrait_place(Display.PORTRAIT_PLACES[i]))
 	place_row.add_child(_portrait_place)
+	_refreshers.append(func() -> void: _portrait_place.select(maxi(Display.PORTRAIT_PLACES.find(Display.portrait_place), 0)))
+	var pan_speed := _slider_row(gameplay, "Edge Pan Speed", Display.EDGE_PAN_MIN, Display.EDGE_PAN_MAX, 0.1, Display.edge_pan_speed,
+		func(v: float) -> String: return "%d%%" % roundi(v * 100.0), func(v: float) -> void: Display.set_edge_pan_speed(v),
+		NewContent.tag_feature("How fast the unlocked camera pans at the screen edge and with the arrow keys.", "edge_pan_speed"))
+	_refreshers.append(func() -> void: pan_speed.value = Display.edge_pan_speed)
+
+	# Minimap (ui/hud.gd places it, ui/minimap.gd draws it).
+	gameplay.add_child(_heading("Minimap"))
+	var map_size := _slider_row(gameplay, "Minimap Size", Display.MINIMAP_SCALE_MIN, Display.MINIMAP_SCALE_MAX, 5, Display.minimap_scale,
+		func(v: float) -> String: return "%d%%" % roundi(v), func(v: float) -> void: Display.set_minimap_scale(roundi(v)),
+		NewContent.tag_feature("How big the minimap is. It never grows past the item bar.", "minimap_size"))
+	_refreshers.append(func() -> void: map_size.value = Display.minimap_scale)
+	var side := _picker(gameplay, "Minimap Side", Display.MINIMAP_SIDE_NAMES, maxi(Display.MINIMAP_SIDES.find(Display.minimap_side), 0),
+		func(i: int) -> void: Display.set_minimap_side(Display.MINIMAP_SIDES[i]))
+	side.tooltip_text = NewContent.tag_feature("Which bottom corner the minimap sits in.", "minimap_side")
+	_refreshers.append(func() -> void: side.select(maxi(Display.MINIMAP_SIDES.find(Display.minimap_side), 0)))
+	var faces := CheckBox.new()
+	faces.text = "Voyager Portraits On The Minimap"
+	faces.tooltip_text = NewContent.tag_feature("Show each Voyager on the minimap as their portrait in a team-colored ring, instead of a dot with their first letter.", "minimap_portraits")
+	faces.set_pressed_no_signal(Display.minimap_portraits)
+	faces.toggled.connect(Display.set_minimap_portraits)
+	_refreshers.append(func() -> void: faces.set_pressed_no_signal(Display.minimap_portraits))
+	gameplay.add_child(faces)
 
 
 	# Same label column, full-width sliders and percent readouts as the
@@ -262,6 +290,22 @@ func _ready() -> void:
 	_mute.button_pressed = Audio.muted
 	_mute.toggled.connect(func(on): Audio.set_muted(on))
 	audio.add_child(_mute)
+
+	# Casting modes per ability key (core/cast_aim.gd).
+	controls.add_child(_heading("Casting"))
+	for k in Display.CAST_KEYS:
+		var pick := _picker(controls, "Ability %s" % k, Display.CAST_MODE_NAMES, Display.cast_mode(k),
+			func(i: int) -> void: Display.set_cast_mode(k, i))
+		_refreshers.append(func() -> void: pick.select(Display.cast_mode(k)))
+		pick.tooltip_text = NewContent.tag_feature("Quick Cast: casts the moment the key goes down, at the cursor.\nQuick Cast With Indicator: shows the ability's shape at the cursor while the key is held; casts when you let go.\nNormal Cast: shows the shape; left-click to cast (the minimap works too), right-click, Esc or the key again to cancel.", "cast_modes")
+	var am := CheckBox.new()
+	am.text = "Attack-Move On Key Press"
+	am.tooltip_text = NewContent.tag_feature("The attack-move key acts at the cursor at once, without a left-click after it.", "attack_move_on_press")
+	am.set_pressed_no_signal(Display.attack_move_on_press)
+	am.toggled.connect(Display.set_attack_move_on_press)
+	_refreshers.append(func() -> void: am.set_pressed_no_signal(Display.attack_move_on_press))
+	controls.add_child(am)
+	controls.add_child(_heading("Key Bindings"))
 
 	var keys := Button.new()
 	keys.text = "Edit Key Bindings"
@@ -380,6 +424,29 @@ func _picker(parent: VBoxContainer, title: String, names: Array, index: int, sel
 	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(pick)
 	return pick
+
+
+## A labeled slider with a readout (`fmt` turns the value into its text).
+func _slider_row(parent: VBoxContainer, title: String, lo: float, hi: float, step: float, value: float,
+		fmt: Callable, changed: Callable, tip := "") -> HSlider:
+	var row := _labeled_row(parent, title)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = value
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.tooltip_text = tip
+	row.add_child(s)
+	var readout := Label.new()
+	readout.custom_minimum_size.x = 48
+	readout.text = fmt.call(value)
+	row.add_child(readout)
+	s.value_changed.connect(func(v: float) -> void:
+		changed.call(v)
+		readout.text = fmt.call(v))
+	return s
 
 
 func _heading(text: String) -> Label:
@@ -548,6 +615,8 @@ func set_open(open: bool) -> void:
 		_menu_background.select(Display.menu_background)
 		_post_quality.select(Display.post_quality)
 		_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
+		for refresh in _refreshers:
+			refresh.call()
 		_refresh_auto_scale_label()
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		if scene != null:
