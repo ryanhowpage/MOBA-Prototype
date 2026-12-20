@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic", "bond"]
+	"npc_move", "npc_impact", "relic", "bond", "reactor"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -173,6 +173,15 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		ev["tgt"] = info.get("target")
 		ev["r"] = float(info.get("r", 0.0))
 		ev["d"] = float(info.get("d", 0.0))
+	if kind == "reactor":
+		# Reactor page Module triggers (visuals/reactor_fx.gd): option id,
+		# other unit, radius, duration.
+		ev["mid"] = str(info.get("id", ""))
+		ev["tgt"] = info.get("target")
+		if info.has("r"):
+			ev["r"] = float(info.r)
+		if info.has("d"):
+			ev["d"] = float(info.d)
 	if kind == "npc_move" or kind == "npc_impact":
 		# The Leviathan's and Haulers' moves (visuals/npc_move_fx.gd): which
 		# move, its wind-up, and its warning shape's size and facing.
@@ -407,6 +416,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
 		"relic":
 			RelicFx.play(ev)
+		"reactor":
+			ReactorFx.play(ev)
 		"truss_bolt":
 			var tu = ev.get("unit")
 			var tt = ev.get("tgt")
