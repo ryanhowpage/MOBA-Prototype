@@ -4,7 +4,7 @@ _Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. M
 
 ## Maps and modes
 
-Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. Props on top of the blocks are decorative and leave movement and vision unchanged. **Settings > Video > Ambient Occlusion** controls contact shadows. Turn it off to improve performance on slower hardware.
+Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
 
 A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
 
