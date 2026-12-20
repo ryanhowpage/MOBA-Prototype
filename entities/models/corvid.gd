@@ -34,6 +34,16 @@ func _build() -> void:
 	humanoid({"hip": 0.9, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.38, "torso_h": 0.5, "torso_d": 0.26, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.58})
 	stride = 0.55
 	arm_swing = 0.45
+	# Motion: wired and quick, shallow fast breaths, stalking low with a big
+	# shoulder swing; idle, her head twitches as the drones report in.
+	# Strikes whip through and snap back; spells kick her back off the swarm.
+	motion_style({
+		"breath_rate": 3.2, "breath": 0.6, "sway_rate": 1.8, "sway": 0.5,
+		"fidget": "twitch", "fidget_every": 5.5, "fidget_len": 1.2, "bounce": 0.2,
+		"hip_roll": 0.1, "swagger": 1.6, "nod": -0.2, "crouch": 0.6, "atk_lean": 0.8,
+		"atk_twist": 0.9, "atk_follow": 6.5, "cast_snap": 3.8,
+		"cast_accent": "recoil", "cast_amp": 0.9,
+	})
 	# Overlapping drone-shell plates down the torso and thighs, each with an eye.
 	var rows := [[0.5, 3], [0.32, 3], [0.14, 2]]
 	for r in rows:
@@ -135,6 +145,11 @@ func _pose(_delta: float) -> void:
 			blade_len += 0.8 * strike * w
 			lift = 0.2 * strike * w
 			eye += 6.0 * w
+	# The drones reporting in: her shells flick out with each twitch.
+	var f := flourish()
+	if f > 0.0:
+		lift += 0.07 * absf(roundf(sin(TAU * 4.0 * flourish_t()) * 1.5) / 1.5) * f
+		eye += 1.5 * f
 	for b in _blades:
 		b.scale = Vector3(1, blade_len, 1)
 	for i in _shells.size():

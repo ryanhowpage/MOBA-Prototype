@@ -22,6 +22,16 @@ func _build() -> void:
 	livery(["shoulders", "shins"])
 	stride = 0.4
 	lean = 0.2
+	# Hauls the load everywhere: slow, deep breaths, a heavy waddle with
+	# the head nodding into each footfall, long sighs under the weight. The
+	# shove leans his whole mass in and follows through; spells plant him.
+	motion_style({
+		"breath_rate": 1.2, "breath": 1.5, "sway_rate": 0.6, "sway": 1.2,
+		"fidget": "sigh", "fidget_every": 10.0, "fidget_len": 2.8,
+		"bounce": 0.8, "hip_roll": 0.5, "swagger": 0.5, "nod": 0.3, "crouch": 0.1, "tilt": 0.6,
+		"atk_lean": 0.6, "atk_twist": 0.3, "atk_follow": 2.6,
+		"cast_snap": 1.8, "cast_accent": "brace", "cast_amp": 1.3,
+	})
 	head.position += Vector3(0, -0.08, 0.06)
 	part(box(0.16, 0.04, 0.06), mat_core, Vector3(0, 0.0, 0.12), Vector3.ZERO, Vector3.ONE, head)
 	# Hydraulic struts down the outside of each leg.
@@ -66,6 +76,12 @@ func _pose(_delta: float) -> void:
 		arm_l.rotation.x -= 0.35 * k
 		arm_r.rotation.x -= 0.35 * k
 		hips.position.y += 0.02 * k
+	# Sigh flourish: as he breathes out under the weight the container sinks
+	# a touch and the load lights dim, then both come back up.
+	var sigh := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	var out := sin(PI * clampf(((motion.fidget_t(time) if motion != null else 0.0) - 0.5) / 0.5, 0.0, 1.0))
+	_crate.position.y -= 0.035 * out * sigh
+	lights -= 0.6 * out * sigh
 	if cast_pulse > 0.0:
 		lights = _cast_pose()
 	_load_mat.emission_energy_multiplier = lights

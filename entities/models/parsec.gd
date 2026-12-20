@@ -22,6 +22,15 @@ func _build() -> void:
 	death_style = "forward"
 	humanoid({"hip": 0.96, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.15, "arm_w": 0.12})
 	lean = 0.3
+	# A jump trooper who can't stand still: springs on his knees between fights,
+	# a punchy jogging bounce, and a thruster hop into every spell.
+	motion_style({
+		"breath_rate": 2.6, "breath": 1.1, "sway_rate": 1.4, "sway": 0.7,
+		"fidget": "bounce", "fidget_every": 5.5, "fidget_len": 1.5,
+		"bounce": 0.9, "hip_roll": 0.2, "swagger": 1.1, "nod": 0.4, "crouch": 0.3, "tilt": 0.1,
+		"atk_lean": 0.6, "atk_twist": 0.4, "atk_recoil": 0.3, "atk_follow": 4.5,
+		"cast_snap": 2.8, "cast_accent": "hop", "cast_amp": 1.5,
+	})
 	# Corsa racing livery (ArtDirection.OWN): bone-white suit, magenta armor,
 	# graphite frames and gold trim, on a carbon-weave surface.
 	var armor := paint2()
@@ -74,6 +83,9 @@ func _pose(_delta: float) -> void:
 	_pack.rotation = Vector3.ZERO
 	if cast_pulse > 0.0:
 		f = maxf(f, _cast_pose())
+	# Idle flourish: the thrusters puff with each knee spring.
+	var fw := flourish()
+	f = maxf(f, 0.5 * absf(sin(TAU * 3.0 * flourish_t())) * fw)
 	f *= 0.85 + sin(time * 31.0) * 0.15
 	if jumping:
 		f = 1.6 + sin(time * 40.0) * 0.2
@@ -160,3 +172,4 @@ func _death_extra(d: float) -> void:
 	var slide := ease01((d - 0.2) / 0.5)
 	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
 	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)
+

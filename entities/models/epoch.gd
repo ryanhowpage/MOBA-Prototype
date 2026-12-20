@@ -76,6 +76,18 @@ func _build() -> void:
 	lean = 0.08
 	arm_swing = 0.28
 	stride = 0.5
+	# Motion: upright and metronomic, breathing on a slow two-second beat,
+	# head held level, shoulders barely turning as she walks; now and then
+	# she rocks heel to toe like a pendulum, once a second in time with the
+	# core. The flick snaps back at once, and every spell winds and unwinds
+	# her through the hips like a spring.
+	motion_style({
+		"breath_rate": 3.14, "breath": 0.6, "sway_rate": 0.8, "sway": 0.5,
+		"fidget": "rock", "fidget_every": 10.0, "fidget_len": 2.0,
+		"bounce": 0.1, "swagger": 0.5, "nod": -0.5,
+		"atk_lean": 0.1, "atk_twist": 0.2, "atk_follow": 6.0,
+		"cast_snap": 3.5, "cast_accent": "twist", "cast_amp": 0.8,
+	})
 	_ivory = DarkRelay.hull_mat(IVORY.darkened(0.18))
 	_ivory.metallic = 0.1
 	_ivory.roughness = 0.4

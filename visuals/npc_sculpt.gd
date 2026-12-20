@@ -36,6 +36,11 @@ extends RefCounted
 const DIR := "res://art/npc_meshes/"
 ## Off draws every model from its parts again (comparisons, tests, export).
 static var enabled := true
+## Sculpted pieces drop to their lighter LODs sooner than default meshes.
+## At the game camera the 5-11k triangle sculpts looked the same at 0.35
+## (Dec 20 perf pass: about 20% fewer triangles drawn, GPU frame -7% on
+## The Spire with all its minions on screen).
+const LOD_BIAS := 0.35
 static var _sets := {}
 
 
@@ -99,6 +104,7 @@ static func apply(model: Node3D, id: String, look: Array = []) -> bool:
 		var mi := MeshInstance3D.new()
 		mi.mesh = pieces[i][2]
 		mi.material_override = mats[str(pieces[i][1])]
+		mi.lod_bias = LOD_BIAS
 		anchors[i].add_child(mi)
 	var referenced := _referenced(model)
 	for n in anchors:

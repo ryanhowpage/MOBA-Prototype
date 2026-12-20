@@ -77,6 +77,16 @@ func _build() -> void:
 	stride = 0.6
 	arm_swing = 0.25
 	lean = 0.2
+	# Drifting in his own dust: a wide, slow float side to side, looking about
+	# the haze, a gliding walk with no footfall and the head steady, leaning into
+	# each spell.
+	motion_style({
+		"breath_rate": 2.1, "breath": 1.2, "sway_rate": 1.5, "sway": 1.9,
+		"fidget": "look", "fidget_every": 9.0, "fidget_len": 2.0,
+		"hip_roll": 0.8, "swagger": 0.6, "nod": -0.9, "crouch": 0.1, "tilt": 0.7,
+		"atk_lean": 0.2, "atk_twist": 0.6, "atk_recoil": 0.5, "atk_follow": 4.0,
+		"cast_snap": 2.6, "cast_accent": "lean", "cast_amp": 0.7,
+	})
 	_haze_mat = glass_mat(tint.lightened(0.1), 0.42, 1.4)
 	_haze_soft = glass_mat(tint.lerp(LILAC, 0.35), 0.22, 0.9)
 	_seam_mat = DarkRelay.glow_mat(tint.lerp(LILAC, 0.3), 2.2)

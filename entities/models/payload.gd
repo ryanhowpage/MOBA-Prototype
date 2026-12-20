@@ -38,6 +38,17 @@ func _build() -> void:
 	stride = 0.52
 	arm_swing = 0.18
 	lean = 0.12
+	# Motion: a spotter's quick, shallow breath and a low, careful walk with
+	# her eyes held level on the target; now and then she sweeps the field,
+	# the mast following. The designator kicks her back; every spell snaps
+	# her head and shoulders onto it.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.9, "sway_rate": 1.2, "sway": 0.7,
+		"fidget": "scan", "fidget_every": 7.5, "fidget_len": 2.0, "bounce": 0.2,
+		"hip_roll": 0.1, "swagger": 0.6, "nod": -0.5, "crouch": 0.3, "atk_lean": 0.1,
+		"atk_recoil": 0.6, "atk_follow": 4.8, "cast_snap": 2.6, "cast_accent": "snap",
+		"cast_amp": 1.0,
+	})
 	var pad := paint2()
 	var sand := DarkRelay.hull_mat(Color(0.42, 0.38, 0.28))
 	# Padded vest with quilted ribs and a sand chest panel.
@@ -131,6 +142,8 @@ func _pose(delta: float) -> void:
 	var cycle := fmod(time, 5.0)
 	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
 	var mast_tilt := 0.15 + 0.1 * sin(time * 0.7)
+	# Her scan flourish: the mast leans out over the sweep and back.
+	mast_tilt += 0.18 * sin(PI * flourish_t()) * flourish()
 	if cycle < 1.4:
 		var k := sin(PI * cycle / 1.4) * idle_w
 		_arm(arm_l, Vector3(-1.5, 0.0, 0.9), k)

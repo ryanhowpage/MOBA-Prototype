@@ -31,6 +31,16 @@ func _build() -> void:
 	mat_hull = _suit
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.55, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.16, "arm_len": 0.6})
 	stride = 0.5
+	# A scuffed wrangler in a big suit: deep, puffing breaths, a wide
+	# waddling stomp with the head bobbing, shifting his weight while he
+	# waits. The launcher kicks him back; every spell starts with a hop.
+	motion_style({
+		"breath_rate": 2.3, "breath": 1.6, "sway_rate": 1.2, "sway": 1.7,
+		"fidget": "shift", "fidget_every": 8.0, "fidget_len": 2.0,
+		"bounce": 0.8, "hip_roll": 0.7, "swagger": 1.3, "nod": 0.6, "tilt": 0.7,
+		"atk_lean": 0.4, "atk_twist": 0.2, "atk_recoil": 0.5, "atk_follow": 3.8,
+		"cast_snap": 2.4, "cast_accent": "hop", "cast_amp": 1.2,
+	})
 	arm_swing = 0.35
 	# Heavy mag boots (soles resting on the floor) and ribbed joints in the
 	# dark undersuit.
@@ -167,6 +177,10 @@ func _pose(delta: float) -> void:
 				crack += (3.0 + 4.0 * build) * w
 				crack_color = Color(1.0, 0.3, 0.2)
 				jet_glow += 5.0 * w
+	# Shift flourish: the back jets give a trim puff to steady him.
+	var trim := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	jet += 0.8 * trim
+	jet_glow += 2.0 * trim
 	for j in _jets:
 		j.scale = Vector3(1.0, jet, 1.0)
 	_jet_mat.albedo_color = jet_color

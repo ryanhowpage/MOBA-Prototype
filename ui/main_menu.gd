@@ -19,8 +19,11 @@ extends Control
 ## floats over your champion in matches and names you in the lobby. It's
 ## checked as you type and saved when valid.
 ##
-## Behind it all, looping teamfight clips (ui/menu_key_art.gd), with the
-## moving space layer over it (ui/menu_space_fx.gd: drifting stars, nebula
+## Behind it all, a live 3D scene (ui/menu_scene_3d.gd): a featured Voyager on
+## a lit pedestal in front of a Relay gate, swapping every few seconds. Settings
+## > Video > Menu Background can swap it for looping teamfight clips
+## (ui/menu_key_art.gd). Over either sits the moving space layer
+## (ui/menu_space_fx.gd: drifting stars, nebula
 ## haze, pulsing relay beacons). On the first menu of a launch the logo fades
 ## in while a relay ring sweeps out from behind it; a light glint crosses the
 ## logo now and then. None of it moves a button or a label: the motion is all
@@ -133,7 +136,9 @@ var _menu_center: ScrollContainer
 ## The Online panel's scroll area (name, match directory, Direct Connect).
 var _join_scroll: ScrollContainer
 var _browser: ChampionBrowser = null
-var _art: MenuKeyArt
+## The background: MenuScene3D, or MenuKeyArt with Menu Background on Fight Clips.
+var _art: Control
+var _column: Control
 var _space: MenuSpaceFX
 var _title: TextureRect
 ## The small "DEV BUILD" tag under the logo (BETA client only), else null.
@@ -188,9 +193,9 @@ func _setup_net() -> void:
 
 
 func _build() -> void:
-	_art = MenuKeyArt.new()
-	_art.name = "KeyArt"
+	_art = _make_background()
 	add_child(_art)
+	Display.menu_background_changed.connect(_on_menu_background_changed)
 	var first_menu := not MenuSpaceFX.intro_played
 	_space = MenuSpaceFX.new()
 	add_child(_space)
@@ -218,7 +223,8 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 18)
 	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	middle.add_child(col)
-	_art.column = col
+	_art.set("column", col)
+	_column = col
 
 	# The logo (RelayLogo, direction C), drawn from SVG at twice its size so
 	# it stays sharp on big windows.
@@ -290,7 +296,7 @@ func _build() -> void:
 	_play_box.add_child(_button("Back", _show_main))
 	_collection_box.add_child(_feature_tip(_button("Voyagers", open_champions),
 		"Every Voyager's Kit, Talents And Backstory", "voyager_backstories"))
-	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: add_child(ItemsScreen.new())),
+	_collection_box.add_child(_feature_tip(_button("Items And Builds", func() -> void: _cover_with(ItemsScreen.new())),
 		"Browse Every Item And Make Your Own Builds", "items_and_builds"))
 	_collection_box.add_child(_button("Back", _show_main))
 	_main_box.add_child(_feature_tip(_button("Patch Notes", open_patch_notes),
@@ -303,8 +309,10 @@ func _build() -> void:
 	# The website square on the left balances the Discord square on the right,
 	# so Quit's text sits on the same center line as the buttons above.
 	last_row.add_child(_website_button())
+	# Quit keeps the same filled box as the buttons above so it reads as a
+	# button over the live 3D scene, not loose text.
 	var quit := _button("Quit", func() -> void: get_tree().quit())
-	DarkRelay.make_ghost(quit)
+	quit.name = "QuitButton"
 	quit.custom_minimum_size.x = 0
 	quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	last_row.add_child(quit)
@@ -768,6 +776,61 @@ func open_tutorial() -> void:
 
 
 ## Opens the champion browser over the menu; Back or Esc closes it.
+func _exit_tree() -> void:
+	if Display.menu_background_changed.is_connected(_on_menu_background_changed):
+		Display.menu_background_changed.disconnect(_on_menu_background_changed)
+
+
+## The menu's background for Settings > Video > Menu Background.
+func _make_background() -> Control:
+	if Display.menu_background == Display.MENU_BG_CLIPS:
+		var clips := MenuKeyArt.new()
+		clips.name = "KeyArt"
+		return clips
+	var scene := MenuScene3D.new()
+	scene.name = "MenuScene"
+	return scene
+
+
+## Swaps the background live when the setting changes (Settings opens over the menu).
+func _on_menu_background_changed(_choice: int) -> void:
+	if _art == null or not is_instance_valid(_art):
+		return
+	var at := _art.get_index()
+	var visible_now := _art.visible
+	remove_child(_art)
+	_art.queue_free()
+	_art = _make_background()
+	_art.set("column", _column)
+	_art.visible = visible_now
+	add_child(_art)
+	move_child(_art, at)
+
+
+## Adds an opaque full-window screen (Patch Notes, Items) over the menu and
+## stops drawing the background behind it until it closes.
+func _cover_with(screen: Control) -> void:
+	add_child(screen)
+	_art.visible = false
+	screen.tree_exited.connect(_uncover)
+
+
+## Shows the background again once nothing opaque covers it.
+func _uncover() -> void:
+	if not is_inside_tree() or not is_instance_valid(_art):
+		return
+	if _browser != null and _browser.visible:
+		return
+	for n in ["PatchNotes"]:
+		var other := get_node_or_null(n)
+		if other != null and not other.is_queued_for_deletion():
+			return
+	for c in get_children():
+		if c is ItemsScreen and not c.is_queued_for_deletion():
+			return
+	_art.visible = true
+
+
 func open_champions() -> void:
 	if _browser == null:
 		_browser = ChampionBrowser.new()
@@ -776,12 +839,15 @@ func open_champions() -> void:
 		add_child(_browser)
 	_browser.visible = true
 	_menu_center.visible = false
+	# The browser is opaque: stop drawing the 3D scene behind it.
+	_art.visible = false
 
 
 ## Closes the champion browser and shows the menu buttons again.
 func close_champions() -> void:
 	if _browser != null:
 		_browser.visible = false
+	_art.visible = true
 	_menu_center.visible = true
 	if _collection_box.visible:
 		_collection_box.get_child(0).grab_focus()
@@ -793,7 +859,7 @@ func open_patch_notes() -> void:
 	if get_node_or_null("PatchNotes") == null:
 		var screen := PatchNotesScreen.new()
 		screen.name = "PatchNotes"
-		add_child(screen)
+		_cover_with(screen)
 
 
 ## The Feedback / Report bug form (ui/feedback_form.gd), on top of the menu.

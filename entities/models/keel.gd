@@ -27,6 +27,17 @@ func _build() -> void:
 	humanoid({"hip": 0.95, "hip_w": 0.14, "torso_w": 0.48, "torso_h": 0.58, "torso_d": 0.3, "head_r": 0.15, "arm_len": 0.6})
 	arm_swing = 0.2
 	stride = 0.45
+	# Motion: a sailor's rolling gait, hips and shoulders swaying like a
+	# deck underfoot, a slow captain's breath; now and then he scans the
+	# horizon. The anchor swing turns his whole body and follows through
+	# long; every spell sinks him into it.
+	motion_style({
+		"breath_rate": 1.5, "breath": 1.2, "sway_rate": 0.7, "sway": 1.8,
+		"fidget": "scan", "fidget_every": 9.0, "fidget_len": 2.6,
+		"bounce": 0.3, "hip_roll": 0.8, "swagger": 1.3, "tilt": 0.4,
+		"atk_lean": 0.5, "atk_twist": 0.6, "atk_follow": 2.8,
+		"cast_snap": 2.0, "cast_accent": "dip",
+	})
 	# Long coat with a teal stripe.
 	part(cyl(0.25, 0.36, 0.75, 8), mat_hull, Vector3(0, -0.2, 0), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.05, 1.3, 0.02), mat_tint, Vector3(0.08, 0.1, 0.25), Vector3.ZERO, Vector3.ONE, torso)

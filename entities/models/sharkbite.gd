@@ -98,6 +98,15 @@ func _build() -> void:
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.22
+	# A predator robot: shallow mechanical breaths, jittery head twitches like a
+	# shark tasting the water, a low prowling swagger, and casts that coil and unwind.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.5, "sway_rate": 0.8, "sway": 0.5,
+		"fidget": "twitch", "fidget_every": 5.0, "fidget_len": 1.2,
+		"bounce": 0.35, "hip_roll": 0.6, "swagger": 1.8, "nod": -0.5, "crouch": 0.3, "tilt": 0.2,
+		"atk_lean": 0.9, "atk_twist": 0.5, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "twist", "cast_amp": 1.4,
+	})
 	_build_robot()
 	_build_jarvis()
 	# Ground splash for breach and dive.

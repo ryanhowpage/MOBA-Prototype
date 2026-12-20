@@ -30,6 +30,16 @@ func _build() -> void:
 	death_style = "side"
 	humanoid({"hip": 1.0, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.26,
 		"head_r": 0.0, "arm_w": 0.1, "arm_len": 0.64})
+	# Motion: a lighthouse keeper's watch, light on her feet with her head held
+	# steady; now and then she looks round like a sweeping beam, visor flaring.
+	# The rifle kicks her back; every spell knocks her back a touch.
+	motion_style({
+		"breath_rate": 2.4, "breath": 0.8, "sway_rate": 1.2, "sway": 0.7,
+		"fidget": "look", "fidget_every": 6.0, "fidget_len": 2.0,
+		"bounce": 0.3, "hip_roll": 0.1, "swagger": 1.1, "nod": -0.2, "crouch": 0.2,
+		"atk_lean": 0.1, "atk_recoil": 0.8, "atk_follow": 4.8,
+		"cast_snap": 2.8, "cast_accent": "recoil", "cast_amp": 0.9,
+	})
 	stride = 0.55
 	var white := DarkRelay.hull_mat(Color(0.86, 0.86, 0.8))
 	DarkRelay.add_rim(white, team_color, 0.04, 2.0)
@@ -88,6 +98,10 @@ func _pose(delta: float) -> void:
 	_lamp_mat.emission_energy_multiplier = glow
 	_barrel_mat.emission_energy_multiplier = 1.6 + windup_blend * 1.5 + attack_kick * 3.0
 	_visor_mat.emission_energy_multiplier = 2.2
+	# Idle flourish (look): a lighthouse sweep, the visor flaring and the
+	# mirrors tipping to catch the light.
+	var fw := flourish()
+	_visor_mat.emission_energy_multiplier += 2.5 * fw
 	_cape.rotation.x = 0.15 + move_blend * 0.35 + sin(time * 2.0) * 0.04
 	var mirror_r := 0.55
 	var mirror_y := 0.95 + sin(time * 2.0) * 0.04
@@ -97,6 +111,8 @@ func _pose(delta: float) -> void:
 		m.position = Vector3(sin(ang) * mirror_r, mirror_y + sin(time * 2.6 + i) * 0.03, cos(ang) * mirror_r * 0.6 - 0.05)
 		m.rotation = Vector3(0.0, ang + _spin * 2.0, 0.0)
 		m.scale = Vector3.ONE
+	for m in _mirrors:
+		m.rotation.x += 0.6 * fw
 	if cast_pulse > 0.0:
 		_cast_pose()
 	_mirror_mat.emission_energy_multiplier = 1.3 + cast_pulse * 2.0

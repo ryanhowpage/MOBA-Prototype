@@ -36,6 +36,15 @@ func _build() -> void:
 	humanoid({"hip": 0.98, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.56, "torso_d": 0.26, "head_r": 0.0, "arm_w": 0.1})
 	stride = 0.42
 	arm_swing = 0.2
+	# Calm and upright under the weight of the core: long, deep breaths, a smooth
+	# glide with the head held level, and every shot kicks her back on her heels.
+	motion_style({
+		"breath_rate": 1.7, "breath": 1.7, "sway_rate": 1.2, "sway": 0.9,
+		"fidget": "stretch", "fidget_every": 8.5, "fidget_len": 2.2,
+		"hip_roll": 0.3, "swagger": 0.6, "nod": -0.8, "tilt": 0.3,
+		"atk_lean": 0.1, "atk_twist": 0.2, "atk_recoil": 0.9, "atk_follow": 3.0,
+		"cast_snap": 1.7, "cast_accent": "recoil", "cast_amp": 1.6,
+	})
 	# Robe to the floor (sways a little behind the walk).
 	_robe = pivot(Vector3(0, 0.05, 0), hips)
 	robe = _robe
@@ -90,10 +99,12 @@ func _pose(delta: float) -> void:
 		if c.get("data") != null and c.data.passive != null:
 			full = maxi(c.data.passive.count, 1)
 	var fed := float(stacks) / float(full)
+	# Idle flourish: the rings whirl round once while she rolls her neck.
+	var fw := flourish()
 	_spin += delta * (0.8 + fed * 0.8 + (6.0 if channel else 0.0) + cast_pulse * 3.0)
 	for k in _rings.size():
 		_rings[k].position = RING_AT
-		_rings[k].rotation = Vector3(deg_to_rad(80 + k * 20), _spin if k == 0 else -_spin * 0.7, deg_to_rad(-12 + k * 24))
+		_rings[k].rotation = Vector3(deg_to_rad(80 + k * 20), (_spin + 1.6 * fw) if k == 0 else -(_spin + 1.6 * fw) * 0.7, deg_to_rad(-12 + k * 24))
 		_rings[k].scale = Vector3.ONE
 	_jets.position = RING_AT
 	_jets.rotation = Vector3.ZERO
@@ -200,3 +211,4 @@ func _death_extra(d: float) -> void:
 		_rings[k].position = RING_AT + Vector3(0.0, -0.3 * slip, -0.08 * slip)
 		_rings[k].rotation.z += (0.7 if k == 0 else -0.6) * slip
 		_rings[k].scale = Vector3.ONE * (1.0 + 0.2 * slip)
+
