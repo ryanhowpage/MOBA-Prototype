@@ -85,7 +85,9 @@ func _begin() -> void:
 		_check(box != null and box.bg_color.a > 0.5 and box.border_color.a > 0.5,
 			"Quit has the same filled, framed box as the other menu buttons")
 		_check(quit.pressed.get_connections().size() > 0, "pressing Quit is wired to quit the game")
+	_check(scene._veil.visible, "the 3D scene starts behind a dark veil while its first frames draw")
 	await get_tree().create_timer(2.5).timeout
+	_check(not scene._veil.visible and scene._world.visible, "the veil fades away and the 3D scene shows")
 	await _shot("menu_3d")
 	if DisplayServer.get_name() != "headless":
 		# The scene's cost per frame, for comparing with a match.
@@ -171,6 +173,9 @@ func _begin() -> void:
 	pedestal.show_voyager(a, Color.ORANGE)
 	await _frames(2)
 	_check(pedestal.voyager() == a and pedestal.model() != null, "the pedestal stands %s on it" % a.display_name)
+	await get_tree().create_timer(VoyagerPedestal.REVEAL_FADE + 0.3).timeout
+	_check(pedestal.self_modulate.a == 1.0 and pedestal._viewport.render_target_update_mode == SubViewport.UPDATE_WHEN_PARENT_VISIBLE,
+		"the pedestal starts rendering after the first frame and fades in")
 	_check(is_equal_approx(pedestal._plinth.scale.y, 1.0), "the pedestal widens but keeps its top under the Voyager's feet")
 	_check(pedestal._accent_mats.size() > 0 and pedestal._accent_mats[0].emission == Color.ORANGE, "the pedestal lights up in the class color")
 	var old_model := pedestal.model()
