@@ -185,6 +185,8 @@ func place(team: int, type: int, pos: Vector3, sender: String, from_bot := false
 	_serial += 1
 	if not can_target(team, target):
 		target = null
+	if target != null:
+		pos = Game.clamp_to_map(Vector3(target.global_position.x, 0.0, target.global_position.z))
 	var ping := {
 		"serial": _serial, "type": type, "team": team, "pos": pos, "sender": sender,
 		"from_bot": from_bot, "label": target_label(target) if target != null else label_near(team, pos, by),

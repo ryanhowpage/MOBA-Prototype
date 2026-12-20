@@ -102,11 +102,14 @@ static func _item(champ, index: int) -> String:
 
 
 ## Objective rows are matched by their shown text (ObjectiveTimers.label),
-## among the timers `champ`'s team knows.
+## among the timers `champ`'s team knows: the server's list on an online
+## client (NetChampion.objective_timers, as the HUD panel reads it), else
+## worked out here (offline, and on the server, which decides).
 static func _objective(champ, label: String) -> String:
 	if label == "":
 		return ""
-	for e in ObjectiveTimers.known(champ.team):
+	var list: Array = champ.objective_timers if "objective_timers" in champ else ObjectiveTimers.known(champ.team)
+	for e in list:
 		if ObjectiveTimers.label(e, champ.team) != label:
 			continue
 		var left := float(e.get("at", 0.0)) - Game.match_time

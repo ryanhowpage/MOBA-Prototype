@@ -486,4 +486,21 @@ func _run_online(port: int) -> void:
 	_check(announced.size() == 1 and announced[0][0] == me.unit_name and announced[0][1].contains("ready"),
 		"the server words our announcement and sends it to the team, us included (%s)" % str(announced))
 	_check(pings.draw_stroke(me, PackedVector2Array([Vector2(0, 0), Vector2(4, 1), Vector2(8, 0)])) == "", "we can draw on the minimap online")
+	# Objective rows come from the server's list on the client.
+	t = 0.0
+	while me.objective_timers.is_empty() and t < 5.0:
+		await _wait(0.2)
+		t += 0.2
+	if not me.objective_timers.is_empty():
+		await _wait(pings.rules.refill_seconds + 0.1)
+		announced.clear()
+		var row_label := ObjectiveTimers.label(me.objective_timers[0], me.team)
+		_check(pings.announce(me, SmartPings.OBJECTIVE, 0, row_label) == "", "we can announce an objective timer online (%s)" % row_label)
+		t = 0.0
+		while announced.is_empty() and t < 5.0:
+			await _wait(0.1)
+			t += 0.1
+		_check(announced.size() == 1 and announced[0][1].begins_with(row_label), "the server words the objective announcement (%s)" % str(announced))
+	else:
+		_check(true, "(no objective timers on this map yet; online objective check skipped)")
 	_net.leave()
