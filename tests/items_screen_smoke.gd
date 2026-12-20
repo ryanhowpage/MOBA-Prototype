@@ -237,8 +237,29 @@ func _run() -> void:
 		_check(screen._roles[dragged] == "core" and screen.build_ids.find(dragged) == before.find(core_ids[0]), "dropping a Flex row on a Core row makes it Core there")
 		screen.set_role(dragged, "flex")
 		_check(screen._roles[dragged] == "flex", "set_role puts it back in Flex")
+	# Removing the clicked row clears the Replace Slot target.
+	screen._active_row = 0
+	screen._remove(screen.build_ids.size() - 1)
+	_check(screen._active_row == -1, "removing a row clears the Replace Slot target")
+	screen.add_item(pick)
+	# The whole screen fits 1280x720, even with Replace Slot showing.
+	screen._active_row = 0
+	screen.select_item(swap)
+	screen.size = Vector2(1280, 720)
+	screen._apply_layout()
+	await _frames(3)
+	var min_w: float = (screen.get_node("Margin") as Control).get_combined_minimum_size().x
+	_check(min_w <= 1280.0, "the layout needs at most 1280 px wide (%d)" % min_w)
+	screen._active_row = -1
+	screen._refresh_build()
 	screen._name.text = "Test build"
 	screen.save_build()
+	var lit := []
+	for i in screen._start_cards.size():
+		var sb := (screen._start_cards[i] as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+		if sb.border_color == DarkRelay.UI_LINE:
+			lit.append(i)
+	_check(lit == [screen._start_index] and screen._start_sources[screen._start_index].kind == "saved", "after saving, only the saved build's card is highlighted (%s)" % str(lit))
 	var saved := SavedBuilds.paths_for(data)
 	_check(saved.size() == 1 and saved[0].get("name") == "Test build" and saved[0].get("custom", false), "build saved for %s" % data.display_name)
 	var want: Array = screen.build_ids.duplicate()
@@ -255,6 +276,25 @@ func _run() -> void:
 			var fits := _on_screen(screen._save) and _on_screen(screen._d_add) and _on_screen(screen._search)
 			_check(fits, "Save, Add to build and search fit at %dx%d" % [size.x, size.y])
 			get_viewport().get_texture().get_image().save_png(_shots.path_join("items_%dx%d.png" % [size.x, size.y]))
+
+	# Dropping a tile on the empty build list adds it.
+	var empty_at := screen._start_sources.find({"kind": "empty", "index": -1})
+	screen._on_start_picked(empty_at)
+	var drop_item: ItemData = Shop.items_by_tier("completed")[0]
+	_check(screen._can_drop_new(Vector2.ZERO, {"item": drop_item.id}), "the empty build list accepts a dragged tile")
+	screen._drop_new(Vector2.ZERO, {"item": drop_item.id})
+	_check(screen.build_ids == [drop_item.id], "dropping it adds the item")
+	_check(not screen._can_drop_new(Vector2.ZERO, {"item": drop_item.id}), "the same item can't be dropped twice")
+
+	# A saved build that names a removed item still loads, without it.
+	var stale := {"name": "Stale", "custom": true, "start": [["iron_buckler", ""]], "core": [["no_such_item", ""], ["iron_edge", ""]], "flex": []}
+	var stale_cfg := ConfigFile.new()
+	stale_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), [stale])
+	stale_cfg.save(TEST_FILE)
+	SavedBuilds.reload_builds()
+	screen._on_champion_picked(0)
+	await _frames(2)
+	_check(not screen.build_ids.has("no_such_item") and screen.build_ids.has("iron_edge"), "a removed item in a saved build is skipped")
 
 	# Load the pre-dropdown file shape directly, then extend it through the editor.
 	var legacy := {"name": "Legacy", "custom": true, "start": ["iron_buckler", ""], "core": [["iron_edge", ""]], "flex": [["ruby_shard", ""]]}

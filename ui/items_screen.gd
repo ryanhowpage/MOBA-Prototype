@@ -84,6 +84,7 @@ var _champions: Array = []
 var _relics: Array = []
 var _champ_index := -1
 var _left: Control
+var _title: Label
 var _right: Control
 var _v_splash: TextureRect
 var _v_portrait: TextureRect
@@ -188,6 +189,7 @@ func _apply_layout() -> void:
 	_right.custom_minimum_size.x = 372 if compact else 460
 	_details.custom_minimum_size.y = 214 if compact else 262
 	_d_side.custom_minimum_size.x = 210 if compact else 300
+	_title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if compact else DarkRelay.FS_TITLE + 4)
 	_d_icon.custom_minimum_size = Vector2.ONE * (60 if compact else DETAIL_ICON)
 	for b: Button in _class_buttons.values():
 		b.add_theme_font_size_override("font_size", 13 if compact else DarkRelay.FS_BODY)
@@ -219,7 +221,11 @@ func _build_left() -> Control:
 	back.custom_minimum_size = Vector2(72, DarkRelay.H_MD)
 	back.pressed.connect(close)
 	header.add_child(back)
-	header.add_child(DarkRelay.title_label("Items And Builds", DarkRelay.FS_TITLE + 4))
+	_title = DarkRelay.title_label("Items And Builds", DarkRelay.FS_TITLE + 4)
+	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_title.custom_minimum_size.x = 60
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_title)
 
 	# The Voyager card: splash behind, portrait, name, title and chips.
 	var card := PanelContainer.new()
@@ -513,8 +519,10 @@ func _build_details() -> Control:
 	row.add_child(_d_icon)
 
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# SHOW_NEVER, not DISABLED: a long stat chip must not widen the screen.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size.x = 120
 	row.add_child(scroll)
 	var main := VBoxContainer.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -551,7 +559,7 @@ func _build_details() -> Control:
 	_d_side.add_theme_constant_override("separation", 4)
 	row.add_child(_d_side)
 	var side_scroll := ScrollContainer.new()
-	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_d_side.add_child(side_scroll)
 	var side := VBoxContainer.new()
@@ -620,6 +628,10 @@ func _build_creator() -> Control:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 4)
 	inner.add_child(_rows)
+	# Dropping an item tile anywhere in the list (not on a row) adds it.
+	for target: Control in [scroll, inner, _rows]:
+		target.mouse_filter = Control.MOUSE_FILTER_PASS
+		target.set_drag_forwarding(Callable(), _can_drop_new, _drop_new)
 
 	# Relic card.
 	var relic := PanelContainer.new()
@@ -1201,6 +1213,17 @@ func add_item(it: ItemData) -> void:
 	_refresh_build()
 
 
+func _can_drop_new(_at: Vector2, data: Variant) -> bool:
+	if not (data is Dictionary and data.has("item")):
+		return false
+	var it := Shop.get_item(data.item)
+	return it != null and _why_cannot_add(it) == ""
+
+
+func _drop_new(_at: Vector2, data: Variant) -> void:
+	add_item(Shop.get_item(data.item))
+
+
 ## Puts `it` in place of the item at `index`, keeping that row's group.
 func replace_item(index: int, it: ItemData) -> void:
 	if it == null or index < 0 or index >= build_ids.size() or _why_cannot_add(it) != "":
@@ -1216,8 +1239,7 @@ func replace_item(index: int, it: ItemData) -> void:
 func _remove(index: int) -> void:
 	_roles.erase(build_ids[index])
 	build_ids.remove_at(index)
-	if _active_row >= build_ids.size():
-		_active_row = -1
+	_active_row = -1
 	_refresh_build()
 
 
@@ -1228,6 +1250,7 @@ func _move(index: int, step: int) -> void:
 	var tmp = build_ids[index]
 	build_ids[index] = build_ids[index + step]
 	build_ids[index + step] = tmp
+	_active_row = -1
 	_refresh_build()
 
 
@@ -1247,6 +1270,7 @@ func _drop_row(from: int, to: int) -> void:
 	_roles[id] = _roles.get(build_ids[to], _roles[id])
 	build_ids.remove_at(from)
 	build_ids.insert(to, id)
+	_active_row = -1
 	_refresh_build()
 
 
@@ -1255,6 +1279,7 @@ func set_role(id: String, role: String) -> void:
 	if not build_ids.has(id) or not SavedBuilds.ROLE_LABELS.has(role):
 		return
 	_roles[id] = role
+	_active_row = -1
 	_refresh_build()
 
 
@@ -1264,11 +1289,13 @@ func _group_roles() -> void:
 	var groups := {}
 	var core_count := 0
 	for id in build_ids:
+		# A saved build can name an item that no longer exists: drop it.
+		var item := Shop.get_item(id)
+		if item == null:
+			_roles.erase(id)
+			continue
 		var role = _roles.get(id)
 		if not SavedBuilds.ROLE_LABELS.has(role):
-			var item := Shop.get_item(id)
-			if item == null:
-				continue
 			role = SavedBuilds.default_role(item, core_count)
 			_roles[id] = role
 		if role == "core":
@@ -1555,6 +1582,7 @@ func _select_saved(index: int) -> void:
 	for i in _start_sources.size():
 		if _start_sources[i].kind == "saved" and _start_sources[i].index == index:
 			_start_index = i
+	for i in _start_sources.size():
 		_style_start(i, i == _start_index)
 	_name.text = str(SavedBuilds.paths_for(current_champion())[index].get("name", ""))
 	_refresh_build()
