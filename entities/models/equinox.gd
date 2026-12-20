@@ -93,7 +93,7 @@ func _pose(_delta: float) -> void:
 	_yoke.position = YOKE_REST
 	_yoke.rotation = Vector3(0.0, 0.0, (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + attack_kick * 0.3)
 	# Weight shift at rest: the yoke tips after the hip, then settles level.
-	_yoke.rotation.z += 0.16 * ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
+	_yoke.rotation.z += 0.16 * ease01(_flourish() * 2.0)
 	_blade_r.rotation = Vector3.ZERO
 	_blade_l.rotation = Vector3.ZERO
 	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.
@@ -191,3 +191,14 @@ func _death_extra(d: float) -> void:
 	var tip := ease01((d - 0.05) / 0.5)
 	_yoke.rotation.z = lerpf(_yoke.rotation.z, 1.1, tip)
 	_yoke.position = YOKE_REST + Vector3(0.0, -0.15 * tip, -0.05 * tip)
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

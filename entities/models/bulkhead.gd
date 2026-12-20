@@ -92,7 +92,7 @@ func _pose(_delta: float) -> void:
 	_sensor.position = Vector3(0, 1.5, 0.1)
 	_sensor.rotation = Vector3.ZERO
 	# Rocking at rest: the sensor bar sweeps the field side to side.
-	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * (motion.fidget_env(time) if motion else 0.0) * idle_weight()
+	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * _flourish()
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
@@ -182,3 +182,14 @@ func _death_extra(d: float) -> void:
 		_arms[i].rotation.x = -0.9 * ease01(d / 0.5)
 		_arms[i].rotation.y = (-0.5 if i == 0 else 0.5) * ease01(d / 0.5)
 	_slat_mat.emission_energy_multiplier = 0.9 * (1.0 - snap) + 2.0 * snap * absf(sin(d * 30.0))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

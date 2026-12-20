@@ -101,7 +101,7 @@ func _pose(delta: float) -> void:
 	var orbit := 0.0
 	var flash := 0.0
 	# Chest out at rest: the reflector panels fan proudly wider and gleam.
-	var proud := (motion.fidget_env(time) if motion else 0.0) * idle_weight() * (1.0 - minf(cast_pulse, 1.0))
+	var proud := _flourish()
 	fan += 0.35 * proud
 	flash = 0.4 * proud
 	if cast_pulse > 0.0:
@@ -198,3 +198,14 @@ func _death_extra(d: float) -> void:
 		var p := _panel_nodes[i]
 		p.position = p.position.lerp(Vector3((i - 1.5) * 0.05, -0.05, -0.02 * i), shut)
 		p.rotation_degrees = p.rotation_degrees.lerp(Vector3(-75.0, 0.0, 0.0), shut)
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

@@ -153,7 +153,7 @@ func _pose(delta: float) -> void:
 	_spin += delta * (3.2 * still + 1.0)
 	_line.rotation = Vector3(0.5 * still * sin(_spin), 0.0, 0.5 * still * cos(_spin))
 	# Glancing back at rest, she whirls the head in a wider, faster loop.
-	var whirl := (motion.fidget_env(time) if motion else 0.0) * still
+	var whirl := _flourish()
 	var wa := TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0)
 	_line.rotation += Vector3(0.35 * sin(wa), 0.0, 0.35 * cos(wa)) * whirl
 	_line.rotation.x += 0.35 * gait_wave(0.6) * run
@@ -315,3 +315,14 @@ func _death_extra(d: float) -> void:
 	_anchor.visible = false
 	_glow_mat.emission_energy_multiplier = 1.8 * (1.0 - ease01((d - 0.3) / 0.8))
 	_visor_mat.emission_energy_multiplier = 2.0 * (1.0 - ease01((d - 0.6) / 0.6))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

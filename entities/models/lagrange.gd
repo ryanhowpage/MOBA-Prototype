@@ -111,7 +111,7 @@ func _pose(delta: float) -> void:
 	_gyro.rotation.x = sin(time * 0.9) * 0.12 + (0.5 if jumping else 0.0)
 	_gyro_mat.emission_energy_multiplier = 2.4 + cast_pulse * 2.5 + (3.0 if winding or jumping else 0.0)
 	# Settling at rest: the gyro steadies level and glows brighter.
-	var steady := ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
+	var steady := ease01(_flourish() * 2.0)
 	_gyro.rotation.x *= 1.0 - steady
 	_gyro_mat.emission_energy_multiplier += 1.2 * steady
 	# Fins open for the jump and its wind-up.
@@ -248,3 +248,14 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

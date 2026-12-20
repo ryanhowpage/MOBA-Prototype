@@ -141,7 +141,7 @@ func _pose(delta: float) -> void:
 				spin = 6.0
 				glow += 5.0 * w
 	# Her sigh at rest: the star swells and brightens on the breath.
-	var sigh := (motion.fidget_env(time) if motion else 0.0) * idle_weight()
+	var sigh := _flourish()
 	_star.scale *= 1.0 + 0.15 * sigh
 	glow += 1.5 * sigh
 	_star.rotation.z += delta * spin
@@ -150,3 +150,14 @@ func _pose(delta: float) -> void:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	else:
 		head.rotation.z = 0.0
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

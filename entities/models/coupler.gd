@@ -165,7 +165,7 @@ func _pose(delta: float) -> void:
 	for i in _hang.size():
 		_hang[i].rotation = Vector3(0.18 * sin(time * 1.7 + i * 1.3) * still + 0.4 * gait_wave(0.3 + i) * run, 0.0, 0.1 * sin(time * 1.1 + i) * still)
 	# Rocking at rest: the hanging chains swing out with each rock.
-	var rock := (motion.fidget_env(time) if motion else 0.0) * still
+	var rock := _flourish()
 	for i in _hang.size():
 		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * (motion.fidget_t(time) if motion else 0.0) - 0.6 - i * 0.4) * rock
 	# Attack: the right claw goes up over the shoulder, then slams down and snaps shut.
@@ -318,3 +318,14 @@ func _death_extra(d: float) -> void:
 	_stack_mat.emission_energy_multiplier = 2.5 * fade * sputter
 	_lamp_mat.emission_energy_multiplier = 2.4 * fade * sputter
 	_glow_mat.emission_energy_multiplier = 1.8 * (1.0 - ease01((d - 0.4) / 0.7))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

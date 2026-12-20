@@ -148,7 +148,7 @@ func _pose(_delta: float) -> void:
 				glow += 4.0 * env
 				tremble += 2.0 * env
 	# Swaying at rest: she strums a few bars to herself, the strings humming.
-	var hum := (motion.fidget_env(time) if motion else 0.0) * idle_weight() * (1.0 - minf(cast, 1.0))
+	var hum := _flourish()
 	if hum > 0.0:
 		arm_r.rotation = arm_r.rotation.lerp(Vector3(-1.05, 0.0, 0.3 + 0.3 * sin(TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0))), hum)
 		tremble += 2.0 * hum
@@ -175,3 +175,14 @@ func _death_extra(d: float) -> void:
 		s.scale = Vector3(1, maxf(0.2, 1.0 - d), 1)
 	for w in _waves:
 		w.visible = false
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

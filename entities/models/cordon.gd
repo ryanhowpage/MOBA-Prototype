@@ -72,7 +72,7 @@ func _pose(_delta: float) -> void:
 	var s := 1.0 + cast_pulse * 0.25
 	_light_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
 	# Settling at rest: the shield sinks with it and the hard light firms up.
-	var settle := ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
+	var settle := ease01(_flourish() * 2.0)
 	spos.y -= 0.06 * settle
 	_light_mat.emission_energy_multiplier += 0.8 * settle
 	var t := cast_t()
@@ -166,3 +166,14 @@ func _death_extra(d: float) -> void:
 	var start := body * _shield.transform
 	var rest := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.3, 0.09, 1.05))
 	_shield.transform = body.affine_inverse() * start.interpolate_with(rest, fall)
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm

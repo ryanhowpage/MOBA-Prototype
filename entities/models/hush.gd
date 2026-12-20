@@ -168,7 +168,7 @@ func _pose(_delta: float) -> void:
 			reach = -0.25 * k
 			flicker = 14.0
 	# Twitching at rest: the static spits harder with each jerk of her head.
-	flicker += 10.0 * (motion.fidget_env(time) if motion else 0.0) * idle_weight()
+	flicker += 10.0 * _flourish()
 	for i in _static.size():
 		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
 		_static[i].visible = on
@@ -226,3 +226,14 @@ func _death_extra(d: float) -> void:
 		_static[i].visible = d < 0.6 and fmod(d * (10.0 + 50.0 * d) + i * 0.37, 1.0) < 0.4
 	for g in _ghosts:
 		g.visible = false
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm
