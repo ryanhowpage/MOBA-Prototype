@@ -150,12 +150,12 @@ func _process(delta: float) -> void:
 		_left = maxf(0.0, _left - delta)
 	_title.text = "Surrender?  %d s" % ceili(_left)
 	var mine := str(s.get("mine", ""))
-	var lines := [KillFeed.title_case("%s started a vote") % str(s.get("by", "A teammate")),
+	var lines := [KillFeed.title_case("%s started a vote") % str(s.get("by", "A Teammate")),
 		KillFeed.title_case("%d yes  ·  %d no  ·  %d of %d needed") % [int(s.get("yes", 0)), int(s.get("no", 0)), int(s.get("needed", 0)), int(s.get("voters", 0))]]
 	if mine == "":
-		lines.append("%s: yes   %s: no" % [Keybinds.label("surrender"), Keybinds.label("surrender_no")])
+		lines.append(KillFeed.title_case("%s: yes   %s: no") % [Keybinds.label("surrender"), Keybinds.label("surrender_no")])
 	else:
-		lines.append(KillFeed.title_case("You voted %s (you can change it)") % mine)
+		lines.append(KillFeed.title_case("You voted %s (you can change it)" % mine))
 	_sub.text = "\n".join(lines)
 	_yes.disabled = mine == "yes"
 	_no.disabled = mine == "no"
