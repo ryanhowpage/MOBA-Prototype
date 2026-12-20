@@ -23,7 +23,8 @@ extends Node3D
 ## through the fog of war; drips and creatures are random.
 ##
 ## Pure presentation: no collision, pathing, vision or simulation changes.
-## Skipped on a headless server. Settings (F10) > Map Atmosphere
+## Skipped on a headless or dedicated server and wherever Game.presentation
+## is off. Settings (F10) > Map Atmosphere
 ## (Display.map_atmosphere) turns it all off.
 
 ## Tests build it headless when this is true.
@@ -257,9 +258,10 @@ var _time := 0.0
 
 
 ## Builds the current map's atmosphere under `parent` and returns it (null on
-## a headless server, unless `force`).
+## a headless or dedicated server, or any run without presentation, such as a
+## server started with a window: Game.presentation; unless `force`).
 static func attach(parent: Node3D, map: String, map_info: Dictionary = {}, river_half_width := 0.0) -> MapAtmosphere:
-	if not force and (OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless"):
+	if not force and (not Game.presentation or OS.has_feature("dedicated_server") or DisplayServer.get_name() == "headless"):
 		return null
 	var a := MapAtmosphere.new()
 	a.name = "MapAtmosphere"

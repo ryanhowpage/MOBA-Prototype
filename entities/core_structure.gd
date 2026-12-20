@@ -35,40 +35,12 @@ func configure(t: int) -> void:
 
 
 func _build_visual() -> void:
-	var mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.2
-	cyl.bottom_radius = 2.0
-	cyl.height = 3.0
-	mi.mesh = cyl
-	mi.position.y = 1.5
-	var cage := DarkRelay.hull_mat()
-	DarkRelay.add_rim(cage, team_color, 0.07, 1.8)
-	mi.material_override = cage
-	add_child(mi)
-
-	# The light column inside the cage.
-	var column := MeshInstance3D.new()
-	var col_mesh := CylinderMesh.new()
-	col_mesh.top_radius = 0.35
-	col_mesh.bottom_radius = 0.35
-	col_mesh.height = 3.6
-	column.mesh = col_mesh
-	column.position.y = 1.9
-	column.material_override = DarkRelay.glow_mat(team_color.lightened(0.3), ArtDirection.GLOW_CAP)  # Glow budget.
-	add_child(column)
-
-	var crystal := MeshInstance3D.new()
-	var prism := PrismMesh.new()
-	prism.size = Vector3(1.2, 1.6, 1.2)
-	crystal.mesh = prism
-	crystal.position.y = 3.8
-	_crystal_mat = DarkRelay.glow_mat(team_color, 2.0)
-	crystal.material_override = _crystal_mat
-	add_child(crystal)
-	# Lit Hull: painted cage with an ink edge and a lit collar at its base.
-	add_child(NpcLook.team_band(team_color, 1.95, 0.35))
-	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
+	# A painted cage around a light column, the crystal on top and a lit
+	# collar at its base (visuals/structure_models.gd).
+	var model := StructureModels.core(team_color)
+	add_child(model)
+	_crystal_mat = (model.get_node("Crystal") as MeshInstance3D).material_override as StandardMaterial3D
+	StructureModels.finish(model, "core", team_color)
 	_build_shield()
 
 

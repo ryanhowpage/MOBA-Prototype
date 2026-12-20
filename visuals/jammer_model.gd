@@ -127,9 +127,12 @@ func _assemble() -> void:
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hm.albedo_color = Color(JAM, 0.25)
 	_halo = NpcModels._mi(body, NpcModels._sph(0.42), hm, Vector3(0, 3.95, 0))
-	_build_ring()
 	_build_particles()
 	NpcLook.restyle(self, NpcLook.STRUCTURE, owner_color)
+	NpcSculpt.apply(self, "jammer", NpcLook.STRUCTURE)
+	# After the sculpt, so tuning the capture radius doesn't make the
+	# sculpted meshes stale.
+	_build_ring()
 
 
 func _build_ring() -> void:
