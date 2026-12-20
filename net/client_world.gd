@@ -2027,6 +2027,8 @@ func _on_props(props: Dictionary) -> void:
 		_drop.global_position = Vector3(drop[0], 0.0, drop[1])
 		_drop.time_left = drop[2] + 2.0  # the server removes it; never expire first
 	_sync_cells(props.get("cells", []))
+	var marks = props.get("reactor_marks", [])
+	Game.reactor_minimap_marks = marks if marks is Array else []
 	_sync_repair_nodes(props.get("repair", []), props.get("repair_by_team", []))
 
 

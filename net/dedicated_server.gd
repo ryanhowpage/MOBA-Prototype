@@ -3195,7 +3195,13 @@ func _props_state() -> Dictionary:
 	var repair := []
 	for n in Game.map_info.get("repair_nodes", []):
 		repair.append(n.ready_at if is_instance_valid(n) else 0.0)
-	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair}
+	# Reactor Strain Loud Engine: Voyagers enemies see on their minimap only.
+	var marks := []
+	for u in Game.units:
+		if is_instance_valid(u) and u.is_champion and not u.reactor_page.is_empty() \
+				and ReactorPageNodes.minimap_revealed(u, Game.TEAM_RED if u.team != Game.TEAM_RED else Game.TEAM_BLUE):
+			marks.append([snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1), u.team])
+	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair, "reactor_marks": marks}
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it
@@ -3251,6 +3257,10 @@ func _props_for(peer: Dictionary, props: Dictionary) -> Dictionary:
 		if out == props:
 			out = props.duplicate()
 		out["repair"] = _repair_for(champ.team)
+	if not props.get("reactor_marks", []).is_empty():
+		if out == props:
+			out = props.duplicate()
+		out["reactor_marks"] = props["reactor_marks"].filter(func(m: Array) -> bool: return int(m[2]) != champ.team)
 	var smp := FieldSample.positions_for(champ.team)
 	if smp.is_empty() and not peer.get("had_samples", false):
 		return out

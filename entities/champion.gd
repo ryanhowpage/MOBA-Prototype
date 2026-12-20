@@ -3726,6 +3726,8 @@ func recalculate_stats() -> void:
 	if shark != null:
 		max_mana = 100.0
 		mana_regen = 0.0
+	if not reactor_page.is_empty():
+		mana_regen *= ReactorPageNodes.mana_regen_mult(self)
 	attack_damage *= 1.0 + float(pct.get("attack_damage", 0.0))
 	ability_power = ItemPassivesA.power(self, ability_power, b, pct)
 	armor *= 1.0 + float(pct.get("armor", 0.0))

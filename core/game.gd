@@ -111,6 +111,10 @@ var picked_relics: Array = []
 ## then F. Empty means the pair for the champion's class (Spells.default_ids).
 var picked_spells: Array = []
 var picked_reactor_page: Dictionary = {}
+## Online: enemy Voyagers shown on your minimap only (Reactor Strain Loud
+## Engine), as [x, z, team] rows from the server's props. Offline the
+## minimap reads ReactorPageNodes.minimap_revealed itself.
+var reactor_minimap_marks: Array = []
 ## Practice option from champion select: show enemy cooldowns over their heads.
 ## Off by default. It only takes effect in 1v1 single player (see
 ## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
@@ -281,6 +285,7 @@ func reset() -> void:
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
+	reactor_minimap_marks = []
 	team_count = 2
 	eliminated = []
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)

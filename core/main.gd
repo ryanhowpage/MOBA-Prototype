@@ -79,6 +79,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	Game.picked_relics = ids.duplicate() if ids is Array and ids.size() == 3 else []
 	var spell_ids = select.get("spell_ids")
 	Game.picked_spells = spell_ids.duplicate() if spell_ids is Array else []
+	var reactor = select.get("reactor_page")
+	Game.picked_reactor_page = reactor.duplicate(true) if reactor is Dictionary else {}
 	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
 	select.queue_free()
 	_start_match()

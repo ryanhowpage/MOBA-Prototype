@@ -178,8 +178,8 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 					ids = Game.picked_spells
 				if net == null and not Game.picked_relics.is_empty():
 					relic_ids = Game.picked_relics
-				if net == null and Game.get("picked_reactor_page") is Dictionary and not Game.get("picked_reactor_page").is_empty():
-					reactor = Game.get("picked_reactor_page")
+				if net == null and not Game.picked_reactor_page.is_empty():
+					reactor = Game.picked_reactor_page
 			if card.who.is_empty():
 				card.who = "Bot"
 			if net == null and d:

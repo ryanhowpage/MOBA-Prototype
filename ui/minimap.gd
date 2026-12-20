@@ -201,6 +201,15 @@ func _team_color(t: int) -> Color:
 	return Game.team_color(t)
 
 
+## Offline: an enemy Voyager whose Reactor Strain (Loud Engine) shows it on
+## your minimap for a moment. Never changes world vision.
+func _reactor_revealed(u) -> bool:
+	if champ is NetChampion or not (u is Champion) or u.reactor_page.is_empty():
+		return false
+	var vt: int = champ.team if champ != null and is_instance_valid(champ) else Game.viewer_team()
+	return ReactorPageNodes.minimap_revealed(u, vt)
+
+
 ## Duck-typed so the minimap works with or without the fog of war.
 func _visible(u) -> bool:
 	if u is SiegeWalker or u.has_meta("siege_walker"):
@@ -378,8 +387,17 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 	# Champions on top, the player last with a white ring.
 	for c in champs:
 		if c == champ or not _visible(c):
+			if c != champ and _reactor_revealed(c):
+				_champ_mark(c, false)
 			continue
 		_champ_mark(c, false)
+	# Online: Loud Engine marks the server sent (positions only).
+	if champ is NetChampion:
+		for m in Game.reactor_minimap_marks:
+			if m is Array and m.size() >= 3 and int(m[2]) != champ.team:
+				var mp := to_map(Vector3(float(m[0]), 0.0, float(m[1])))
+				draw_circle(mp, 5.0, Color(0, 0, 0, 0.8))
+				draw_circle(mp, 4.0, _team_color(int(m[2])))
 	if champ != null and is_instance_valid(champ) and champ.alive:
 		_champ_mark(champ, true)
 

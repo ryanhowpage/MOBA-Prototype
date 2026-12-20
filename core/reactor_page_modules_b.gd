@@ -33,7 +33,7 @@ static func on_attack_landed(champ, target, dealt: float) -> void:
 		ReactorPage.state(champ).jets_until = Game.match_time + ReactorPage.value(champ, "kite_jets", "fade")
 		_cue(champ, "kite_jets")
 	# Only attacks mark the attacker. Subsequent abilities are reduced too.
-	if ReactorPage.has(target, "decoy_beacon"):
+	if champ.is_champion and ReactorPage.has(target, "decoy_beacon"):
 		var marks: Dictionary = ReactorPage.state(champ).get_or_add("decoy_marks", {})
 		marks[target.get_instance_id()] = {
 			"team": target.team, "cut": ReactorPage.value(target, "decoy_beacon", "cut_pct"),
@@ -133,7 +133,10 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		# Use the same center distance and effective reach as Unit.in_attack_range.
 		var reach: float = src.attack_range + src.attack_reach_bonus() + src.radius + target.radius
 		var distance := Game.flat_dist(src.global_position, target.global_position)
-		if distance >= reach - ReactorPage.value(src, "sweet_spot", "band") and distance <= reach:
+		# Projectiles land after the target moved: allow one band past the
+		# edge so attacks on kiting or chasing targets still count.
+		var band := ReactorPage.value(src, "sweet_spot", "band")
+		if distance >= reach - band and distance <= reach + band:
 			mult += ReactorPage.value(src, "sweet_spot", "bonus_pct")
 			_cue(src, "sweet_spot", {"target": target})
 	var state := ReactorPage.state(src)
@@ -290,6 +293,8 @@ static func _note_combat(src, target, dealt: float) -> void:
 			allies.append(u)
 	var bonus := ReactorPage.value(src, "go_signal", "move_speed_pct")
 	var duration := ReactorPage.value(src, "go_signal", "duration")
+	if allies.is_empty():
+		return
 	for ally in allies:
 		ally.add_timed_stats("go_signal", {"move_speed_pct": bonus}, duration)
 	_cue(src, "go_signal", {"r": radius})

@@ -89,8 +89,8 @@ func run() -> void:
 	check(is_equal_approx(_out(c, enemy), 1.08) and _out(c, enemy, true) == 1, "outer band boosts attacks only")
 	enemy.global_position.x -= 1.0
 	check(_out(c, enemy) == 1, "close attack uses both radii")
-	enemy.global_position.x += 2.0
-	check(_out(c, enemy) == 1, "beyond maximum range gets no bonus")
+	enemy.global_position.x += 3.0
+	check(_out(c, enemy) == 1, "beyond the edge band gets no bonus")
 
 	enemy.global_position.x = c.attack_range + c.radius + enemy.radius
 	check(c.in_attack_range(enemy) and is_equal_approx(_out(c, enemy), 1.08), "maximum reach is inclusive")
@@ -110,14 +110,16 @@ func run() -> void:
 	check(is_equal_approx(_in(c, enemy), 0.88), "seal ready again after 60 seconds")
 
 	_equip(c, "salvage_armor")
-	var hp := c.max_hp
 	ReactorPage.on_takedown(c, enemy, true)
 	ReactorPage.on_epic_kill(c, null)
 	ReactorPage.on_respawn(c)
-	check(c.max_hp == hp + 50 and c.armor == 4 and c.energy_resist == 4, "assist and epic stats survive respawn")
+	# Read the page's stats: training dummies keep their Practice Tool values.
+	var sb := ReactorPage.stat_bonuses(c, {})
+	check(sb.get("max_hp", 0.0) == 50 and sb.get("armor", 0.0) == 4 and sb.get("energy_resist", 0.0) == 4, "assist and epic stats survive respawn")
 	for i in 10:
 		ReactorPage.on_takedown(c, enemy, false)
-	check(c.max_hp == hp + 250 and c.armor == 20 and c.energy_resist == 20, "salvage caps at ten stacks")
+	sb = ReactorPage.stat_bonuses(c, {})
+	check(sb.get("max_hp", 0.0) == 250 and sb.get("armor", 0.0) == 20 and sb.get("energy_resist", 0.0) == 20, "salvage caps at ten stacks")
 
 	_equip(c, "decoy_beacon")
 	ReactorPage.on_ability_hit(enemy, c, null, 100)
