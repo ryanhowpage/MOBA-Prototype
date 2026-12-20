@@ -174,9 +174,9 @@ func _pose(_delta: float) -> void:
 		_crest[i].position.y = 0.16 + crest_lift * (1.0 + i * 0.3)
 		_crest[i].rotation = Vector3.ZERO
 	# Idle flourish: the frozen chains swing as she shifts her weight.
-	var fw := _fw()
+	var fw := flourish()
 	for i in _chains.size():
-		_chains[i].rotation.z = sin(time * 2.0 + i * 1.7) * 0.15 * (0.4 + move_blend) + 0.3 * sin(TAU * 2.0 * _ft() + i) * fw
+		_chains[i].rotation.z = sin(time * 2.0 + i * 1.7) * 0.15 * (0.4 + move_blend) + 0.3 * sin(TAU * 2.0 * flourish_t() + i) * fw
 	_gauntlet_mat.emission_energy_multiplier = glow
 	_visor_mat.emission_energy_multiplier = visor
 	if stunned:
@@ -197,16 +197,3 @@ func _death_extra(d: float) -> void:
 	for i in _chains.size():
 		_chains[i].rotation.z = sin(d * 14.0 + i * 1.7) * 0.5 * (1.0 - d)
 
-
-## Idle flourish weight (0 with no motion style, and while moving, winding
-## up, attacking or casting, like the layer's own flourish) and how far
-## through it the model is; for the bespoke touch in _pose().
-func _fw() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
-
-
-func _ft() -> float:
-	return motion.fidget_t(time) if motion != null else 0.0

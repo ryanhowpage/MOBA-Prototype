@@ -84,8 +84,8 @@ func _pose(_delta: float) -> void:
 	if cast_pulse > 0.0:
 		f = maxf(f, _cast_pose())
 	# Idle flourish: the thrusters puff with each knee spring.
-	var fw := _fw()
-	f = maxf(f, 0.5 * absf(sin(TAU * 3.0 * _ft())) * fw)
+	var fw := flourish()
+	f = maxf(f, 0.5 * absf(sin(TAU * 3.0 * flourish_t())) * fw)
 	f *= 0.85 + sin(time * 31.0) * 0.15
 	if jumping:
 		f = 1.6 + sin(time * 40.0) * 0.2
@@ -173,16 +173,3 @@ func _death_extra(d: float) -> void:
 	_shield.position = Vector3(0.06 + 0.2 * slide, -0.05 - 0.15 * slide, 0.08 + 0.1 * slide)
 	_shield.rotation = Vector3(0.6 * slide, 0.0, -1.0 * slide)
 
-
-## Idle flourish weight (0 with no motion style, and while moving, winding
-## up, attacking or casting, like the layer's own flourish) and how far
-## through it the model is; for the bespoke touch in _pose().
-func _fw() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
-
-
-func _ft() -> float:
-	return motion.fidget_t(time) if motion != null else 0.0

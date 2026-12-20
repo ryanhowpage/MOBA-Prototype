@@ -92,7 +92,7 @@ func _pose(_delta: float) -> void:
 	_lantern.position = LANTERN_REST
 	_lantern.rotation = Vector3.ZERO
 	# Idle flourish: the lantern swings on its handle as she sways.
-	_lantern.rotation.z = 0.35 * sin(TAU * _ft()) * _fw()
+	_lantern.rotation.z = 0.35 * sin(TAU * flourish_t()) * flourish()
 	var spread := 0.75
 	var lift := 0.0
 	var ghost_a := 0.22
@@ -223,16 +223,3 @@ func _leg_reach(leg: Node3D) -> float:
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
 
-
-## Idle flourish weight (0 with no motion style, and while moving, winding
-## up, attacking or casting, like the layer's own flourish) and how far
-## through it the model is; for the bespoke touch in _pose().
-func _fw() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
-
-
-func _ft() -> float:
-	return motion.fidget_t(time) if motion != null else 0.0

@@ -100,7 +100,7 @@ func _pose(delta: float) -> void:
 			full = maxi(c.data.passive.count, 1)
 	var fed := float(stacks) / float(full)
 	# Idle flourish: the rings whirl round once while she rolls her neck.
-	var fw := _fw()
+	var fw := flourish()
 	_spin += delta * (0.8 + fed * 0.8 + (6.0 if channel else 0.0) + cast_pulse * 3.0)
 	for k in _rings.size():
 		_rings[k].position = RING_AT
@@ -212,16 +212,3 @@ func _death_extra(d: float) -> void:
 		_rings[k].rotation.z += (0.7 if k == 0 else -0.6) * slip
 		_rings[k].scale = Vector3.ONE * (1.0 + 0.2 * slip)
 
-
-## Idle flourish weight (0 with no motion style, and while moving, winding
-## up, attacking or casting, like the layer's own flourish) and how far
-## through it the model is; for the bespoke touch in _pose().
-func _fw() -> float:
-	if motion == null:
-		return 0.0
-	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
-
-
-func _ft() -> float:
-	return motion.fidget_t(time) if motion != null else 0.0
