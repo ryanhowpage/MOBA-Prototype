@@ -39,6 +39,7 @@ var _post_quality: OptionButton
 var _map_atmosphere: CheckBox
 var _render_scale: HSlider
 var _shadows: OptionButton
+var _menu_background: OptionButton
 var _ui_scale: OptionButton
 ## Controls tab: every key binding by group, read-only (Edit Key Bindings
 ## opens ui/keybind_menu.gd to change them).
@@ -130,6 +131,8 @@ func _ready() -> void:
 	_shadows = _picker(video, "Shadow Quality", Display.SHADOW_NAMES, Display.shadow_quality, Display.set_shadow_quality)
 	_post_quality = _picker(video, "Post-Processing", Display.POST_NAMES, Display.post_quality, Display.set_post_quality)
 	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
+	_menu_background = _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
+	_menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
 	_map_atmosphere = CheckBox.new()
 	_map_atmosphere.text = "Map Atmosphere"
 	_map_atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples and ambient creatures on each map. Turn off for more frames on slower graphics cards."
@@ -504,6 +507,7 @@ func set_open(open: bool) -> void:
 		_vsync.set_pressed_no_signal(Display.vsync)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_shadows.select(Display.shadow_quality)
+		_menu_background.select(Display.menu_background)
 		_post_quality.select(Display.post_quality)
 		_map_atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 		_refresh_auto_scale_label()
