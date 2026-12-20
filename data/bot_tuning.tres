@@ -4,6 +4,11 @@
 
 [resource]
 script = ExtResource("1_tuning")
+objective_leave_margin = 4.0
+objective_wave_seconds = 10.0
+squad_wave_bias = 25.0
+push_side_farmer = true
+shop_wave_wait = 15.0
 last_hit_commit = 0.25
 last_hit_window = 1.6
 last_hit_hold_trades = true
