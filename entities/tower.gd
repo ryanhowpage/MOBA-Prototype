@@ -118,51 +118,17 @@ func walk_circles() -> PackedVector3Array:
 
 
 func _build_visual() -> void:
-	var base := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(1.6, 4.2, 1.6)
-	base.mesh = box
-	base.position.y = 2.1
-	var hull := DarkRelay.hull_mat()
-	DarkRelay.add_rim(hull, team_color, 0.06, 2.0)
-	base.material_override = hull
-	add_child(base)
-
-	# Hex pad the turret stands on.
-	var pad := MeshInstance3D.new()
-	var hex := CylinderMesh.new()
-	hex.radial_segments = 6
-	hex.top_radius = 1.5
-	hex.bottom_radius = 1.3
-	hex.height = 0.25
-	pad.mesh = hex
-	pad.position.y = 0.15
-	var pad_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	DarkRelay.add_rim(pad_mat, team_color, 0.05, 1.6)
-	pad.material_override = pad_mat
-	add_child(pad)
-
-	var orb := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 0.5
-	sph.height = 1.0
-	orb.mesh = sph
-	orb.position.y = 4.7
-	orb.material_override = DarkRelay.glow_mat(team_color, ArtDirection.GLOW_CAP)  # Glow budget.
-	add_child(orb)
-
+	# Lit Hull: painted body with an ink edge; the team reads from the orb
+	# and a lit collar near the top (visuals/structure_models.gd).
+	var model := StructureModels.tower(team_color)
+	add_child(model)
+	StructureModels.finish(model, "tower", team_color)
 	# The tower's reach: a dashed edge with inward chevrons (NpcCue), no
 	# motes since it shows all match.
 	_range_ring = NpcCue.marker(self, attack_range + radius, Color(team_color, 0.6), 0, 0.03, 0.05)
 	remove_child(_range_ring)
 	_range_ring.visible = show_range_ring
 	add_child(_range_ring)
-	# Lit Hull: painted body with an ink edge; the team reads from the orb
-	# and a lit collar near the top.
-	var band := NpcLook.team_band(team_color, 1.16, 3.75, 4)
-	band.rotation_degrees.y = 45.0  # square collar around the square body
-	add_child(band)
-	NpcLook.restyle(self, NpcLook.STRUCTURE, team_color)
 
 
 func _think(_delta: float) -> void:
@@ -296,8 +262,8 @@ func _attack_damage_against(t) -> float:
 	return attack_damage
 
 
-## Visual only: smoke and embers as the tower falls (visuals/npc_fx.gd).
+## The fall itself (burst, crumble, rubble) is drawn by StructureDebris from
+## Game.unit_died (visuals/structure_debris.gd), offline and online alike.
 func _on_death(killer) -> void:
 	Game.invalidate_walk_obstacles()
-	NpcFx.death(get_parent(), global_position, "tower", team_color, 1.0)
 	super(killer)
