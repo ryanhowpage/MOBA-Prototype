@@ -412,7 +412,8 @@ func _run() -> void:
 	await _test_attack_move(me)
 
 	if _sound:
-		var is_attack := func(x): return String(x).begins_with("champions/") and String(x).ends_with("_attack")
+		var is_attack := func(x): return (String(x).begins_with("champions/") and String(x).ends_with("_attack")) \
+			or (String(x).begins_with("attacks/") and not String(x).begins_with("attacks/hit_"))
 		var t3 := 0.0
 		# Bots reach the lanes and start trading within a few seconds.
 		while _sounds.filter(is_attack).is_empty() and t3 < 25.0:
