@@ -3,6 +3,7 @@ extends Node3D
 
 var failures := 0
 var cues := {}
+var targets := {}
 
 
 func _ready() -> void:
@@ -18,6 +19,8 @@ func _ready() -> void:
 func _fx(kind: String, _unit, _pos: Vector3, info: Dictionary) -> void:
 	if kind == "reactor":
 		cues[info.id] = int(cues.get(info.id, 0)) + 1
+		if info.has("target"):
+			targets[info.id] = info.target
 
 
 func check(ok: bool, label: String) -> void:
@@ -221,3 +224,5 @@ func _run() -> void:
 	ReactorPage.on_mana_spent(c, 200.0)
 	check(not ReactorPage.state(c).has("furnace_mana"), "Manaless Voyagers cannot charge Furnace")
 	check(cues.size() == 9, "All nine modules emit Reactor cues")
+	check(targets == {"afterburner": a, "clean_exit": a, "lone_signal": a, "grinder": a,
+			"overload": a, "long_fuse": b, "mana_furnace": b}, "Only targeted cues carry their victim")

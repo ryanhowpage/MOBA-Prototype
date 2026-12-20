@@ -14,14 +14,17 @@ static func _enemy(champ, target) -> bool:
 	return is_instance_valid(target) and target.get("is_champion") == true and target.team != champ.team
 
 
-static func _cue(champ, id: String) -> void:
-	Game.emit_fx("reactor", champ, champ.global_position, {"id": id})
+static func _cue(champ, id: String, target = null) -> void:
+	var info := {"id": id}
+	if is_instance_valid(target):
+		info["target"] = target
+	Game.emit_fx("reactor", champ, champ.global_position, info)
 
 
 static func _bonus(champ, target, id: String) -> void:
 	var amount: float = ReactorPage.value(champ, id, "damage") + champ.level * ReactorPage.value(champ, id, "per_level")
 	target.take_damage(amount, champ)
-	_cue(champ, id)
+	_cue(champ, id, target)
 
 
 static func _hit(champ, target, dealt: float, ability: bool, a: AbilityData = null) -> void:
@@ -46,7 +49,7 @@ static func _hit(champ, target, dealt: float, ability: bool, a: AbilityData = nu
 			"pct": minf(pct + ReactorPage.value(champ, "grinder", "per_hit"), ReactorPage.value(champ, "grinder", "max_pct")),
 			"until": Game.match_time + ReactorPage.value(champ, "grinder", "duration")
 		}
-		_cue(champ, "grinder")
+		_cue(champ, "grinder", target)
 	elif ReactorPage.has(champ, "overload"):
 		_overload(champ, target, ability, a)
 	elif ability and ReactorPage.has(champ, "mana_furnace") and champ.uses_mana():
@@ -59,7 +62,7 @@ static func _hit(champ, target, dealt: float, ability: bool, a: AbilityData = nu
 			s.furnace_mana -= cost
 			used[slot] = token
 			target.take_damage(champ.max_mana * ReactorPage.value(champ, "mana_furnace", "max_mana_pct"), champ)
-			_cue(champ, "mana_furnace")
+			_cue(champ, "mana_furnace", target)
 
 
 ## Instance IDs keep simultaneous targets separate without retaining units.
@@ -86,7 +89,7 @@ static func _exit_reward(champ, victim) -> void:
 	champ.heal(champ.max_hp * ReactorPage.value(champ, "clean_exit", "heal_pct"), champ)
 	champ.add_timed_stats("clean_exit", {"move_speed_pct": ReactorPage.value(champ, "clean_exit", "move_speed_pct")},
 			ReactorPage.value(champ, "clean_exit", "duration"))
-	_cue(champ, "clean_exit")
+	_cue(champ, "clean_exit", victim)
 
 
 static func _scavenge(champ) -> void:
@@ -305,7 +308,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 		if Game.match_time < row.get("until", -INF):
 			return 1.0 + float(row.pct)
 	if id != "":
-		_cue(src, id)
+		_cue(src, id, target)
 		return 1.0 + ReactorPage.value(src, id, "bonus_pct")
 	return 1.0
 
