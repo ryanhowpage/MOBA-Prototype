@@ -841,12 +841,7 @@ func _pick_talent(tier: TalentTier) -> int:
 			weighted.append(i)
 	if not weighted.is_empty():
 		return weighted[randi() % weighted.size()]
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8, "spell_crit_chance": 0.7, "spell_crit_damage": 0.5} if ap > ad else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8, "crit_chance": 0.8, "crit_damage": 0.6}
+	var weights := {"ability_power": 1.0, "ability_haste": 0.6, "max_mana": 0.3, "energy_pen": 0.8, "flat_energy_pen": 0.8, "spell_crit_chance": 0.7, "spell_crit_damage": 0.5} if _forge_caster() else {"attack_damage": 1.0, "attack_speed_pct": 1.0, "armor_pen": 0.8, "flat_armor_pen": 0.8, "crit_chance": 0.8, "crit_damage": 0.6}
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
 		weights = {"max_hp": 1.0, "armor": 1.0, "energy_resist": 1.0, "ability_haste": 0.6, "move_speed": 0.5}
 	var best := 0
@@ -945,12 +940,7 @@ func _forge_fit(o: ForgeOption) -> float:
 
 ## True if its abilities lean on Energy rather than Kinetic ratios.
 func _forge_caster() -> bool:
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	return ap > ad
+	return Champion.kit_is_energy(champ.base_abilities)
 
 
 ## 0 for spell casters, 1 for attackers, 2 for classes that start fights or
@@ -958,12 +948,7 @@ func _forge_caster() -> bool:
 func _forge_kit() -> int:
 	if champ.data.champion_class in ["Engage", "Warden", "Tank"]:
 		return 2
-	var ad := 0.0
-	var ap := 0.0
-	for k in champ.ability_order:
-		ad += champ.base_abilities[k].ad_ratio
-		ap += champ.base_abilities[k].ap_ratio
-	return 0 if ap > ad else 1
+	return 0 if _forge_caster() else 1
 
 
 ## After the laning phase, with gold left over and a slot to spare, picks
@@ -5081,7 +5066,9 @@ func _burst(e, seconds: float) -> float:
 		if champ.can_cast(k):
 			var a: AbilityData = champ.abilities[k]
 			if a.damage > 0.0:
-				dmg += champ.damage_after_resist(a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power, e, Unit.DMG_ENERGY if a.ap_ratio > a.ad_ratio else Unit.DMG_KINETIC) * (Crits.expected_attack_mult(champ) if a.attack_crit else spell_mult)
+				var raw: float = a.damage + a.ad_ratio * champ.attack_damage + a.ap_ratio * champ.ability_power
+				raw += a.bonus_ad_ratio * champ.bonus_attack_damage()
+				dmg += champ.damage_after_resist(raw, e, a.damage_type_id()) * (Crits.expected_attack_mult(champ) if a.attack_crit else spell_mult)
 	return dmg
 
 
