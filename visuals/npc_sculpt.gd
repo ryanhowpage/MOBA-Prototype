@@ -101,6 +101,8 @@ static func apply(model: Node3D, id: String, look: Array = []) -> bool:
 		mi.material_override = mats[str(pieces[i][1])]
 		anchors[i].add_child(mi)
 	var referenced := _referenced(model)
+	for n in anchors:
+		referenced[n] = true
 	for mi in old:
 		# Nodes something may look up or move (named "Eye"/"Core", posed by
 		# an animation, parents of other nodes) stay as empty pivots; the

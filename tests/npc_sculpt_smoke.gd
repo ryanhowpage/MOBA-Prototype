@@ -108,26 +108,40 @@ func _stale() -> void:
 	m.free()
 
 
-## The game's own copies (cached, instanced, batched) draw the sculpt.
+## The game's own copies (cached, instanced, batched) draw the sculpt, in
+## about as many draw nodes as the old parts did.
 func _game_copies() -> void:
-	NpcModels._models.clear()
 	for kind in ["melee", "caster", "cannon"]:
 		if not NpcSculpt.has_mesh("minion_" + kind):
 			continue
+		NpcModels._models.clear()
+		NpcSculpt.enabled = false
+		var old := NpcModels.lane_creep(kind, Color(1.0, 0.32, 0.28))
+		NpcSculpt.enabled = true
+		NpcModels._models.clear()
 		var a := NpcModels.lane_creep(kind, Color(1.0, 0.32, 0.28))
 		var b := NpcModels.lane_creep(kind, Color(1.0, 0.32, 0.28))
+		add_child(old)
 		add_child(a)
 		add_child(b)
-		var drawn := 0
-		for mi in b.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh != null:
-				drawn += 1
-		_check(b.has_meta("npc_sculpt") and drawn > 0 and drawn <= 16,
-			"%s minion copy draws its sculpt in %d draw nodes" % [kind, drawn])
+		var drawn := _drawn(b)
+		var was := _drawn(old)
+		_check(b.has_meta("npc_sculpt") and drawn > 0 and drawn <= was + 6,
+			"%s minion copy draws its sculpt in %d draw nodes (old parts: %d)" % [kind, drawn, was])
 		_check(b.get_node_or_null("Body") != null and b.find_child("Eye", true, false) != null,
 			"%s minion copy keeps Body and Eye" % kind)
+		old.free()
 		a.free()
 		b.free()
+	NpcModels._models.clear()
+
+
+func _drawn(m: Node) -> int:
+	var n := 0
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh != null:
+			n += 1
+	return n
 
 
 func _check(ok: bool, what: String) -> void:
