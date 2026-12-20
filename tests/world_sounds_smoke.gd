@@ -5,7 +5,8 @@ extends Node
 ## every file loads and has a MIX row; the four beds import as forward loops;
 ## each map's atmosphere starts its own ambient bed, Settings > Map
 ## Atmosphere stops and restarts it, and freeing the map stops it (an old map
-## leaving never stops the next one's bed); a crumbling tower plays the
+## leaving never stops the next one's bed, same map included); a bed
+## stopped mid fade-in fades out and is freed; a crumbling tower plays the
 ## crumble, then the settle once its first chunk lands; the 3D main menu hums
 ## while it shows, plays the swap whoosh on a swap and goes quiet when hidden
 ## or closed; a Voyager arriving on the select pedestal plays the reveal, at
@@ -128,19 +129,34 @@ func _map(map: String) -> void:
 	_check(Audio.find_children("Loop_*", "AudioStreamPlayer", false, false).is_empty(), "%s: faded-out beds are freed" % map)
 
 
-## The next map's atmosphere attaching before the old one leaves keeps its bed.
+## The next map's atmosphere attaching before the old one leaves keeps its
+## bed, on another map and on the same map (a rematch, where the slot's
+## player is reused).
 func _handover() -> void:
-	var w1 := _build(MatchSetup.MAP_SPIRE)
-	_attach(w1, MatchSetup.MAP_SPIRE)
-	await _frames(1)
-	var w2 := Node3D.new()
-	get_tree().root.add_child(w2)
-	Game.map_id = MatchSetup.MAP_PRIME
-	_attach(w2, MatchSetup.MAP_PRIME)
-	await _frames(1)
-	w1.free()
-	_check(Audio.loop_sound(MapAtmosphere.AMBIENCE_SLOT) == "world/atmo_prime", "an old map leaving doesn't stop the next map's bed")
-	w2.free()
+	for pair in [[MatchSetup.MAP_SPIRE, MatchSetup.MAP_PRIME], [MatchSetup.MAP_PRIME, MatchSetup.MAP_PRIME]]:
+		var w1 := _build(pair[0])
+		_attach(w1, pair[0])
+		await _frames(1)
+		var w2 := Node3D.new()
+		get_tree().root.add_child(w2)
+		Game.map_id = pair[1]
+		_attach(w2, pair[1])
+		await _frames(1)
+		w1.free()
+		var want: String = MapAtmosphere.THEMES[pair[1]].sound
+		_check(Audio.loop_sound(MapAtmosphere.AMBIENCE_SLOT) == want, "%s -> %s: the old map leaving doesn't stop the next map's bed" % pair)
+		w2.free()
+		_check(Audio.loop_sound(MapAtmosphere.AMBIENCE_SLOT) == "", "%s -> %s: the next map leaving stops it" % pair)
+	# A bed stopped while it is still fading in fades out and is freed (the
+	# fade-in doesn't keep raising it).
+	var p := Audio.play_loop("fade_test", "world/atmo_spire", "SFX", 3.0, self)
+	await get_tree().create_timer(0.2).timeout
+	var mid := p.volume_db
+	Audio.stop_loop("fade_test", 0.3, self)
+	await get_tree().create_timer(0.15).timeout
+	_check(is_instance_valid(p) and p.volume_db < mid, "a bed stopped mid fade-in fades down (%.1f -> %.1f dB)" % [mid, p.volume_db if is_instance_valid(p) else -99.0])
+	await get_tree().create_timer(0.4).timeout
+	_check(not is_instance_valid(p), "and is freed")
 
 
 ## CPU cost of a playing bed: decodes and resamples a whole 16 s loop the
@@ -189,7 +205,8 @@ func _pedestal() -> void:
 	_check(_heard.count("world/pedestal_reveal") == 1, "a Voyager arriving on the pedestal plays the reveal")
 	ped.show_voyager(load("res://data/keel.tres"))
 	_check(_heard.count("world/pedestal_reveal") == 1, "a second arrival right after stays quiet (no chatter while hovering)")
-	await get_tree().create_timer(VoyagerPedestal.REVEAL_SOUND_GAP_MS / 1000.0 + 0.05).timeout
+	# Once the gap has passed (set back here so a slow model load can't shift it).
+	VoyagerPedestal._last_reveal_ms = Time.get_ticks_msec() - VoyagerPedestal.REVEAL_SOUND_GAP_MS - 1
 	ped.show_voyager(load("res://data/beepis.tres"))
 	_check(_heard.count("world/pedestal_reveal") == 2, "the next arrival after the gap plays it again")
 	ped.free()
@@ -213,6 +230,13 @@ func _menu() -> void:
 	_check(not "world/menu_swap" in _heard, "no whoosh while the scene is hidden")
 	scene.show()
 	_check(Audio.loop_sound(MenuScene3D.HUM_SLOT) == "world/menu_gate_hum", "the hum comes back with the scene")
+	# A new menu opening before the old one is freed keeps its hum.
+	var scene2 := MenuScene3D.new()
+	get_tree().root.add_child(scene2)
+	await get_tree().create_timer(0.6).timeout
 	scene.queue_free()
+	await _frames(2)
+	_check(Audio.loop_sound(MenuScene3D.HUM_SLOT) == "world/menu_gate_hum", "the old menu closing doesn't stop the new menu's hum")
+	scene2.queue_free()
 	await _frames(2)
 	_check(Audio.loop_sound(MenuScene3D.HUM_SLOT) == "", "closing the menu stops the hum")

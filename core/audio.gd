@@ -1504,14 +1504,17 @@ var _loops := {}
 
 
 ## Starts `sound` (a looping file: its .wav.import has loop_mode=2) in
-## `slot` on `bus`, fading in over `fade` seconds at its MIX volume. A slot
-## already playing `sound` keeps going; one playing something else fades
-## out first. Returns the player, or null with no sound (headless, missing).
-func play_loop(slot: String, sound: String, bus := "SFX", fade := 1.5) -> AudioStreamPlayer:
+## `slot` on `bus`, fading in over `fade` seconds at its MIX volume, for
+## `owner` (the node that asked; stop_loop with the same owner stops it). A
+## slot already playing `sound` keeps going and passes to the new owner; one
+## playing something else fades out first. Returns the player, or null with
+## no sound (headless, missing file).
+func play_loop(slot: String, sound: String, bus := "SFX", fade := 1.5, owner: Object = null) -> AudioStreamPlayer:
 	if not enabled:
 		return null
 	var cur = _loops.get(slot)
 	if is_instance_valid(cur) and cur.get_meta("loop_sound", "") == sound and not cur.has_meta("stopping"):
+		cur.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
 		return cur
 	stop_loop(slot, fade * 0.5)
 	var stream := _sfx(sound)
@@ -1523,31 +1526,41 @@ func play_loop(slot: String, sound: String, bus := "SFX", fade := 1.5) -> AudioS
 	p.stream = stream
 	p.bus = bus
 	p.set_meta("loop_sound", sound)
+	p.set_meta("loop_owner", owner.get_instance_id() if owner != null else 0)
 	p.volume_db = -60.0 if fade > 0.0 else target
 	add_child(p)
 	p.play()
 	if fade > 0.0:
-		create_tween().tween_property(p, "volume_db", target, fade)
+		# On the player, so freeing it ends the fade (stop_loop kills it first).
+		var tw := p.create_tween()
+		tw.tween_property(p, "volume_db", target, fade)
+		p.set_meta("fade_tween", tw)
 	_loops[slot] = p
 	played.emit(sound)
 	return p
 
 
-## Fades out and frees whatever `slot` is looping. With `only`, stops it
-## only if `only` is the slot's player (an old map leaving must not stop the
-## next map's bed).
-func stop_loop(slot: String, fade := 0.8, only: AudioStreamPlayer = null) -> void:
+## Fades out and frees whatever `slot` is looping. With `owner`, stops it
+## only while `owner` still owns the slot (a map or menu leaving after the
+## next one took over the same bed must not stop it).
+func stop_loop(slot: String, fade := 0.8, owner: Object = null) -> void:
 	var p = _loops.get(slot)
-	if only != null and p != only:
+	if not is_instance_valid(p):
+		_loops.erase(slot)
+		return
+	if owner != null and p.get_meta("loop_owner", 0) != owner.get_instance_id():
 		return
 	_loops.erase(slot)
-	if not is_instance_valid(p) or p.has_meta("stopping"):
+	if p.has_meta("stopping"):
 		return
 	p.set_meta("stopping", true)
+	var old = p.get_meta("fade_tween", null)
+	if old is Tween and old.is_valid():
+		old.kill()
 	if fade <= 0.0 or not p.is_inside_tree():
 		p.queue_free()
 		return
-	var tw := create_tween()
+	var tw: Tween = p.create_tween()
 	tw.tween_property(p, "volume_db", -60.0, fade)
 	tw.tween_callback(p.queue_free)
 

@@ -268,8 +268,6 @@ var _drip_t := 0.0
 ## Creature flocks: {mm: MultiMesh, rows: [ {center, radius, speed, phase, y, ...} ]}
 var _flocks: Array = []
 var _time := 0.0
-## This map's ambient sound bed (Audio.play_loop), or null.
-var _bed: AudioStreamPlayer = null
 
 
 ## Builds the current map's atmosphere under `parent` and returns it (null on
@@ -302,17 +300,15 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if Display.map_atmosphere_changed.is_connected(_set_on):
 		Display.map_atmosphere_changed.disconnect(_set_on)
-	if is_instance_valid(_bed):
-		Audio.stop_loop(AMBIENCE_SLOT, 0.8, _bed)
+	Audio.stop_loop(AMBIENCE_SLOT, 0.8, self)
 
 
 func _set_on(on: bool) -> void:
 	visible = on
 	if on:
-		_bed = Audio.play_loop(AMBIENCE_SLOT, _theme.get("sound", ""), "SFX", 3.0)
-	elif is_instance_valid(_bed):
-		Audio.stop_loop(AMBIENCE_SLOT, 0.8, _bed)
-		_bed = null
+		Audio.play_loop(AMBIENCE_SLOT, _theme.get("sound", ""), "SFX", 3.0, self)
+	else:
+		Audio.stop_loop(AMBIENCE_SLOT, 0.8, self)
 	set_process(on)
 	if _dust:
 		_dust.emitting = on

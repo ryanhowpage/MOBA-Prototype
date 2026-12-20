@@ -133,9 +133,9 @@ func _sync_world() -> void:
 	_world.visible = on
 	# The gate's low hum plays while the scene shows (Audio.play_loop).
 	if on:
-		Audio.play_loop(HUM_SLOT, "world/menu_gate_hum", "UI", 1.2)
+		Audio.play_loop(HUM_SLOT, "world/menu_gate_hum", "UI", 1.2, self)
 	else:
-		Audio.stop_loop(HUM_SLOT, 0.4)
+		Audio.stop_loop(HUM_SLOT, 0.4, self)
 	if _cam.is_inside_tree():
 		# clear_current(false): don't hand the viewport to another camera
 		# (a match still tearing down after Leave Match keeps its rig).
@@ -166,7 +166,7 @@ func _reveal() -> void:
 
 
 func _exit_tree() -> void:
-	Audio.stop_loop(HUM_SLOT, 0.4)
+	Audio.stop_loop(HUM_SLOT, 0.4, self)
 	if Display.shadows_enabled_changed.is_connected(_sun.set_shadow):
 		Display.shadows_enabled_changed.disconnect(_sun.set_shadow)
 
