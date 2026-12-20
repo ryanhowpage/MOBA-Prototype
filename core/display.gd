@@ -12,6 +12,7 @@ extends Node
 signal shadows_enabled_changed(on: bool)
 signal ambient_occlusion_changed(on: bool)
 signal post_quality_changed(level: int)
+signal map_atmosphere_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
@@ -65,6 +66,10 @@ var post_quality := POST_HIGH
 ## true at Post-Processing Low and High. Kept in step with post_quality;
 ## set it through set_post_quality (or set_ambient_occlusion).
 var ambient_occlusion := true
+## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples
+## and ambient creatures on each map (visuals/map_atmosphere.gd). On by
+## default; turning it off saves a little GPU time on slower cards.
+var map_atmosphere := true
 var ui_scale := UI_SCALE_AUTO
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
@@ -235,6 +240,12 @@ func set_ambient_occlusion(on: bool) -> void:
 	set_post_quality(POST_HIGH if on else POST_OFF)
 
 
+func set_map_atmosphere(on: bool) -> void:
+	map_atmosphere = on
+	map_atmosphere_changed.emit(on)
+	save_settings()
+
+
 func _apply_shadow_quality() -> void:
 	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
@@ -341,6 +352,7 @@ func load_settings() -> void:
 	var old_ao := bool(cfg.get_value("display", "ambient_occlusion", true))
 	post_quality = clampi(int(cfg.get_value("display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
 	ambient_occlusion = post_quality != POST_OFF
+	map_atmosphere = bool(cfg.get_value("display", "map_atmosphere", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
 	var old_scale := int(cfg.get_value("display", "ui_scale", 100))
@@ -367,6 +379,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "shadow_quality", shadow_quality)
 	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
 	cfg.set_value("display", "post_quality", post_quality)
+	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
