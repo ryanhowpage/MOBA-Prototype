@@ -58,14 +58,16 @@ def build(b):
           local=tr(0, -0.08, 0))
     # Spiked rim plates on a leader.
     if leader:
-        for k in range(10):
-            a = math.pi * (0.12 + 0.76 * k / 9.0)
+        # Six a side, mirrored, each pointing straight out from the rim
+        # (rot Y turns +X to the radial direction; the upward tilt is
+        # applied first, in the spike's own space).
+        for k in range(6):
+            a = math.pi * (0.14 + 0.72 * k / 5.0)
             for s in (-1, 1):
-                if k % 2 and s > 0:
-                    continue
-                x, z = s * math.sin(a) * RX, -math.cos(a) * RZ * 0.9
+                x, z = s * math.sin(a) * RX, -math.cos(a) * RZ
                 b.add(hook([(0, 0, 0), (0.05, 0.04, 0), (0.13, 0.05, 0)], 0.05, segs=5), TRIM, body,
-                      at="Body", local=tr(x, 0.02, z) @ rot(0, -math.degrees(math.atan2(-z, x)), 12))
+                      at="Body", local=tr(x * 0.97, 0.02, z * 0.97) @ rot(0, math.degrees(math.atan2(-z, x)), 0)
+                      @ rot(0, 0, 12))
 
     # Head: a wedge plate with a brow ridge, mouth palps and gem eyes.
     head = loft([(0.48, 0.3, 0.17, 2.6, 0.0, -0.02), (0.66, 0.33, 0.19, 2.6, 0.0, -0.03),
