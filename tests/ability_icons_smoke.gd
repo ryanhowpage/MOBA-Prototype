@@ -68,17 +68,14 @@ func _run() -> void:
 	await _frames(2)
 	var d0: ChampionData = br.champion()
 	var shown = br.shown_entry()
-	_check(br._ability_icon.visible and br._ability_icon.texture == AbilityIcons.champion(d0, shown), "browser shows %s's %s icon" % [d0.display_name, shown.display_name])
+	var shown_key: Button = br._keys.get_child(br._slot)
+	_check(shown_key.button_pressed and shown_key.icon == AbilityIcons.champion(d0, shown), "browser shows %s's %s icon" % [d0.display_name, shown.display_name])
 	var with_icon := 0
 	for b in br._keys.get_children():
 		if b is Button and b.icon != null:
 			with_icon += 1
 	_check(with_icon == br._keys.get_child_count() and with_icon >= 5, "browser key buttons show icons (%d)" % with_icon)
-	var lines_ok := 0
-	for line in br._overview.get_children():
-		if line.find_children("*", "TextureRect", false, false).size() == 1:
-			lines_ok += 1
-	_check(lines_ok == br._overview.get_child_count() and lines_ok >= 5, "browser overview lines show icons (%d)" % lines_ok)
+	_check(br._tile_portrait(0).texture == AbilityIcons.portrait(d0) and br._splash.texture == AbilityIcons.splash(d0), "browser tile and hero show %s's portrait and splash art" % d0.display_name)
 	br.queue_free()
 
 	var card := ChampionHoverCard.new()
