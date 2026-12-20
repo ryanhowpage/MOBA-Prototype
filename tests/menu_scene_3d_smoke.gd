@@ -52,6 +52,12 @@ func _begin() -> void:
 		_finish())
 	Display.menu_background = Display.MENU_BG_3D
 	MenuSpaceFX.intro_played = true
+	# A camera left in the tree that isn't current, like a match's rig still
+	# tearing down after Leave Match: the menu must never hand the view to it.
+	var stray := Camera3D.new()
+	stray.name = "StrayCamera"
+	tree.root.add_child(stray)
+	stray.clear_current(false)
 	tree.change_scene_to_file("res://menu.tscn")
 	await _frames(4)
 	var menu: MainMenu = tree.current_scene as MainMenu
@@ -85,7 +91,10 @@ func _begin() -> void:
 		_check(box != null and box.bg_color.a > 0.5 and box.border_color.a > 0.5,
 			"Quit has the same filled, framed box as the other menu buttons")
 		_check(quit.pressed.get_connections().size() > 0, "pressing Quit is wired to quit the game")
+	_check(scene._veil.visible, "the 3D scene starts behind a dark veil while its first frames draw")
 	await get_tree().create_timer(2.5).timeout
+	_check(not scene._veil.visible and scene._world.visible, "the veil fades away and the 3D scene shows")
+	_check(get_viewport().get_camera_3d() == scene._cam, "the menu's own camera draws the scene")
 	await _shot("menu_3d")
 	if DisplayServer.get_name() != "headless":
 		# The scene's cost per frame, for comparing with a match.
@@ -118,6 +127,7 @@ func _begin() -> void:
 		menu.open_champions()
 		await _frames(2)
 		_check(not scene._world.visible, "the 3D scene stops drawing behind the Voyager browser")
+		_check(get_viewport().get_camera_3d() == null, "no 3D camera draws behind the browser, not even a leftover one")
 		# Switching the background while the browser is open starts it hidden.
 		Display.set_menu_background(Display.MENU_BG_CLIPS)
 		await _frames(2)
@@ -171,6 +181,9 @@ func _begin() -> void:
 	pedestal.show_voyager(a, Color.ORANGE)
 	await _frames(2)
 	_check(pedestal.voyager() == a and pedestal.model() != null, "the pedestal stands %s on it" % a.display_name)
+	await get_tree().create_timer(VoyagerPedestal.REVEAL_FADE + 0.3).timeout
+	_check(pedestal.self_modulate.a == 1.0 and pedestal._viewport.render_target_update_mode == SubViewport.UPDATE_WHEN_PARENT_VISIBLE,
+		"the pedestal starts rendering after the first frame and fades in")
 	_check(is_equal_approx(pedestal._plinth.scale.y, 1.0), "the pedestal widens but keeps its top under the Voyager's feet")
 	_check(pedestal._accent_mats.size() > 0 and pedestal._accent_mats[0].emission == Color.ORANGE, "the pedestal lights up in the class color")
 	var old_model := pedestal.model()
