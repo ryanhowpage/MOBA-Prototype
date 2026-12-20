@@ -125,7 +125,7 @@ func _ready() -> void:
 	_portraits = AllyPortraits.new()
 	add_child(_portraits)
 	Display.portrait_place_changed.connect(func(_p: String) -> void:
-		_place_portraits()
+		_place_minimap()
 		_place_feed())
 
 	_panel = ChampionPanel.new()
@@ -170,13 +170,9 @@ func _ready() -> void:
 	add_child(_minimap)
 	_minimap.move_ordered.connect(func(p, fresh): minimap_move.emit(p, fresh))
 	_minimap.draw_refused.connect(func(why: String): notice(why, Color(1.0, 0.8, 0.6)))
-	# 270 px wide so it clears the champion panel at 1280 x 720.
-	if Game.lanes.size() > 1:
-		# Square map: a square minimap.
-		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -246, -246, -16, -16)
-	else:
-		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -286, -112, -16, -16)
-	_place_portraits()
+	_place_minimap()
+	Display.minimap_layout_changed.connect(_on_minimap_layout_changed)
+	get_viewport().size_changed.connect(_on_minimap_layout_changed)
 
 	_bond_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bond_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -438,7 +434,7 @@ func _refresh_help_text() -> void:
 		_help.text = _keep_hints_whole(["%s: Controls" % _k("toggle_controls")])
 		return
 	_help.text = _keep_hints_whole([
-		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop" % [_k("attack_move"), _k("stop")],
+		"Right-Click: Move / Attack   %s + Left-Click: Attack-Move   %s: Stop   %s (Hold): Voyagers Only" % [_k("attack_move"), _k("stop"), _k("target_champions_only")],
 		"%s: Abilities At Cursor   %s: Learn A Rank" % [_ks(["ability_q", "ability_w", "ability_e", "ability_r"]),
 				_ks(["level_ability_q", "level_ability_w", "level_ability_e", "level_ability_r"])],
 		"%s: Use The Item In That Slot (Drag Items To Rearrange)   %s: Ward" % [_ks(["item_slot_1", "item_slot_2", "item_slot_3", "item_slot_4", "item_slot_5", "item_slot_6"]), _k("place_ward")],
@@ -448,7 +444,8 @@ func _refresh_help_text() -> void:
 		"%s: Recapture / Pick Up / Use Cell   %s: Last-Hit Helper" % [_k("interact"), _k("toggle_last_hit_helper")],
 		"Click The Strip To Buy Ordnance From Pool Gold   %s: Relic" % _k("relic_active"),
 		"%s: Shop (At Your Fountain Or While Dead)   %s (Hold): Scoreboard   %s: Attack Range" % [_k("toggle_shop"), _k("scoreboard"), _k("toggle_range")],
-		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom" % [_k("center_camera"), _k("toggle_camera_lock")],
+		"%s: Center Camera   %s: Camera Lock   Wheel: Zoom   %s / %s (Drag): Pan" % [_k("center_camera"), _k("toggle_camera_lock"),
+				_ks(["camera_pan_up", "camera_pan_down", "camera_pan_left", "camera_pan_right"]), _k("camera_drag")],
 		"%s (Hold) Or Ally Portrait: Look At An Ally%s" % [_ks(["camera_ally_1", "camera_ally_2", "camera_ally_3", "camera_ally_4"]),
 				("   %s (Hold): Newest Alert" % _k("camera_alert")) if Display.camera_option("alert_key") else ""],
 		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
@@ -544,6 +541,57 @@ static func _join_keys(keys: Array) -> String:
 	return " ".join(keys) if keys.size() > 2 else "/".join(keys)
 
 
+## Default minimap sizes (px at 100%): a square for the three-lane and
+## triangle maps, a wide strip for The Spire (it clears the champion panel at
+## 1280 x 720).
+const MINIMAP_SQUARE := Vector2(230, 230)
+const MINIMAP_STRIP := Vector2(270, 96)
+
+
+## Sizes and places the minimap from Settings > Gameplay > Minimap (size
+## percent and side), never wider than the room beside the item grid and
+## ability panel. Talent and stat pickers move above it when it is on the
+## left.
+func _place_minimap() -> void:
+	if _minimap == null:
+		return
+	var base := MINIMAP_SQUARE if Game.lanes.size() > 1 else MINIMAP_STRIP
+	var want := base * (Display.minimap_scale / 100.0)
+	var screen := get_viewport().get_visible_rect().size
+	var left := Display.minimap_side == "left"
+	# Room between the screen edge and the item grid (left) or the panel (right).
+	var room := screen.x / 2.0 + _items.offset_left - 16.0 - 8.0 if left \
+		else screen.x / 2.0 + _panel.offset_left - 16.0 - 8.0
+	if want.x > room and room > 40.0:
+		want *= room / want.x
+	if left:
+		_anchor(_minimap, 0.0, 1.0, 0.0, 1.0, 16, -16 - want.y, 16 + want.x, -16)
+	else:
+		_anchor(_minimap, 1.0, 1.0, 1.0, 1.0, -16 - want.x, -16 - want.y, -16, -16)
+	# Pickers sit bottom left above the item bar line; over a left minimap
+	# they go above it instead.
+	var picker_bottom := PICKER_BOTTOM
+	if left:
+		picker_bottom = maxf(PICKER_BOTTOM, 16.0 + want.y + 8.0)
+		# Ally portraits in a row above a left minimap: the pickers go above them.
+		if Display.portrait_place == "minimap" and _portraits != null:
+			picker_bottom = maxf(picker_bottom, 16.0 + want.y + 6.0 + AllyPortraits.SIZE.y + 8.0)
+	if _talents != null:
+		var ts := TalentPicker.SIZE
+		_anchor(_talents, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ts.y, 16 + ts.x, -picker_bottom)
+	if _stat_points != null:
+		var ss := StatPointPicker.SIZE
+		_anchor(_stat_points, 0.0, 1.0, 0.0, 1.0, 16, -picker_bottom - ss.y, 16 + ss.x, -picker_bottom)
+	_place_portraits()
+
+
+func _on_minimap_layout_changed() -> void:
+	_place_minimap()
+	_place_feed()
+	if _shop != null:
+		_fit_shop()
+
+
 ## Puts the ally portraits where Settings > Camera > Portrait Position says:
 ## a row just above the minimap, or a column on the left edge (below the
 ## team buff and relic panels) or the right edge (between the kill feed and
@@ -562,7 +610,10 @@ func _place_portraits() -> void:
 		_:
 			var s := AllyPortraits.SIZE
 			var top := _minimap.offset_top if _minimap != null else -262.0
-			_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
+			if Display.minimap_side == "left":
+				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, 16, top - 6 - s.y, 16 + s.x, top - 6)
+			else:
+				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -16 - s.x, top - 6 - s.y, -16, top - 6)
 
 
 ## Announcements sit centered across the screen in its upper third (their
@@ -595,8 +646,11 @@ func _place_feed() -> void:
 		limit = minf(limit, _relic_picker.position.y)
 	if _recall != null:
 		limit = minf(limit, screen.y + _recall.offset_top - 8.0)
-	if _minimap != null and _minimap.visible and screen.x / 2.0 + half_width > screen.x + _minimap.offset_left:
-		limit = minf(limit, screen.y + _minimap.offset_top - 8.0)
+	if _minimap != null and _minimap.visible:
+		var map_left := _minimap.offset_left + (screen.x if _minimap.anchor_left > 0.5 else 0.0)
+		var map_right := _minimap.offset_right + (screen.x if _minimap.anchor_right > 0.5 else 0.0)
+		if screen.x / 2.0 + half_width > map_left and screen.x / 2.0 - half_width < map_right:
+			limit = minf(limit, screen.y + _minimap.offset_top - 8.0)
 	if bottom > limit:
 		top = maxf(top_limit, limit - (bottom - top))
 		bottom = maxf(top + 1.0, limit)

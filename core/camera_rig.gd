@@ -2,7 +2,10 @@ class_name CameraRig
 extends Camera3D
 ## Fixed-angle camera. Locked to the player by default (Y toggles; keys are
 ## the defaults, remappable in Settings > Key bindings).
-## When unlocked, move the mouse to a screen edge to pan. Hold Space to
+## When unlocked, move the mouse to a screen edge to pan (Settings > Gameplay >
+## Camera > Edge Pan Speed). The arrow keys and a middle-button drag pan too
+## (Camera keys in Settings > Key bindings); while locked they look away the
+## way the minimap does and the camera comes back when let go. Hold Space to
 ## center on your champion. Mouse wheel zooms (spectators: Ctrl+Shift+wheel
 ## zooms further, see key_pan).
 ## Left-click or drag on the minimap to look somewhere else: while locked the
@@ -49,6 +52,10 @@ var _glide_from := Vector3.ZERO
 var _last_follow_pos = null
 ## The camera looked somewhere else last frame (peek, ally, alert, preview).
 var _looked_away := false
+## Locked camera held away by the pan keys or a drag, or null.
+var _pan_look = null
+## Mouse position at the last frame of a camera drag (middle button), or null.
+var _drag_last = null
 ## Moves the camera to look at ground point `p` (spectator camera jumps).
 func look_at_point(p: Vector3) -> void:
 	_focus = Game.clamp_to_map(p)
@@ -125,6 +132,19 @@ func _process(delta: float) -> void:
 	if _peek != null:
 		_look(_peek, has_follow)
 		return
+	var shift = _player_pan(delta)
+	if locked and has_follow and not key_pan:
+		if shift != null:
+			if _pan_look == null:
+				_pan_look = _focus
+			_pan_look = Game.clamp_to_map(_pan_look + shift)
+		elif not _panning():
+			_pan_look = null
+		if _pan_look != null:
+			_look(_pan_look, has_follow)
+			return
+	else:
+		_pan_look = null
 	var away = look_target()
 	if away != null:
 		_look(away, has_follow)
@@ -164,12 +184,61 @@ func _process(delta: float) -> void:
 			pan.x += float(_held("spectate_pan_right")) - float(_held("spectate_pan_left"))
 			pan.z += float(_held("spectate_pan_down")) - float(_held("spectate_pan_up"))
 			pan = pan.limit_length(1.0)
-		_focus += pan * EDGE_PAN_SPEED * delta
+		var speed := EDGE_PAN_SPEED * (1.0 if key_pan else Display.edge_pan_speed)
+		_focus += pan * speed * delta
+		if shift != null:
+			_focus += shift
 		_focus = Game.clamp_to_map(_focus)
 	_looked_away = false
 	if has_follow:
 		_last_follow_pos = follow.global_position
 	_apply()
+
+
+## A player's (not a spectator's) arrow-key and middle-drag pan this frame,
+## as a ground offset, or null when neither is in use.
+func _player_pan(delta: float):
+	if key_pan or _replay_controls_active():
+		_drag_last = null
+		return null
+	var out := Vector3.ZERO
+	var used := false
+	if not _typing():
+		var keys := Vector3(float(_held("camera_pan_right")) - float(_held("camera_pan_left")), 0.0,
+			float(_held("camera_pan_down")) - float(_held("camera_pan_up")))
+		if keys != Vector3.ZERO:
+			out += keys.limit_length(1.0) * EDGE_PAN_SPEED * Display.edge_pan_speed * delta
+			used = true
+	var m := get_viewport().get_mouse_position()
+	if _held("camera_drag"):
+		if _drag_last is Vector2 and m != _drag_last:
+			# The ground under the cursor stays under it (grab and drag).
+			out += _ground_at(_drag_last) - _ground_at(m)
+		_drag_last = m
+		used = true
+	else:
+		_drag_last = null
+	return out if used else null
+
+
+## True while a pan key or the drag button is held.
+func _panning() -> bool:
+	if _held("camera_drag"):
+		return true
+	for d in ["up", "down", "left", "right"]:
+		if _held("camera_pan_" + d):
+			return true
+	return false
+
+
+## The ground point (y = 0) under screen point `m`.
+func _ground_at(m: Vector2) -> Vector3:
+	var origin := project_ray_origin(m)
+	var dir := project_ray_normal(m)
+	if absf(dir.y) < 0.0001:
+		return _focus
+	var g := origin + dir * (-origin.y / dir.y)
+	return Vector3(g.x, 0.0, g.z)
 
 
 ## Looks at `p` this frame (minimap peek, ally, alert or landing preview).
