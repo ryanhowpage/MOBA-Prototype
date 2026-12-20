@@ -127,6 +127,23 @@ static func save_reactor_pages(pages: Array) -> bool:
 	return cfg.save(CONFIG_PATH) == OK
 
 
+## Saves `pages` after page `index` was removed from them, moving every
+## Voyager's remembered slot along (the removed page's Voyagers go back to
+## Recommended).
+static func delete_reactor_page(index: int, pages: Array) -> bool:
+	var cfg := ConfigFile.new()
+	cfg.load(CONFIG_PATH)
+	if cfg.has_section("reactor_slots"):
+		for id in cfg.get_section_keys("reactor_slots"):
+			var s := int(cfg.get_value("reactor_slots", id))
+			if s == index:
+				cfg.erase_section_key("reactor_slots", id)
+			elif s > index:
+				cfg.set_value("reactor_slots", id, s - 1)
+	cfg.set_value("reactor", "pages", _page_slots(pages))
+	return cfg.save(CONFIG_PATH) == OK
+
+
 static func reactor_page_for(voyager_id: String) -> int:
 	var cfg := ConfigFile.new()
 	cfg.load(CONFIG_PATH)

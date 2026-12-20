@@ -1504,6 +1504,9 @@ func _draw_reactor(seat: Dictionary, d, path: String) -> void:
 		var s := PlayerProfile.reactor_page_for(ReactorPanel.voyager_id(d))
 		if s >= 0 and s < pages.size() and ReactorPage.problem(pages[s].get("page", {}), d) == "":
 			_net_call("send_reactor_page", ReactorPage.normalized(pages[s].page))
+		else:
+			# Recommended for this Voyager: the server's default ({}).
+			_net_call("send_reactor_page", {})
 	var m := ReactorPage.rules().find(String(page.get("module", "")))
 	_reactor_tile.icon = AbilityIcons.reactor(m) if m != null else null
 	var trees := PackedStringArray()
@@ -1526,7 +1529,7 @@ func _open_reactor() -> void:
 	var panel := ReactorPanel.new()
 	panel.name = "ReactorPanel"
 	panel.voyager = _by_path.get(path)
-	panel.changed.connect(func(page: Dictionary, _slot: int) -> void: _net_call("send_reactor_page", page))
+	panel.changed.connect(func(page: Dictionary, slot: int) -> void: _net_call("send_reactor_page", {} if slot < 0 else page))
 	panel.done.connect(func(_p: Dictionary, _s: int) -> void: _reactor_panel = null)
 	_reactor_panel = panel
 	add_child(panel)

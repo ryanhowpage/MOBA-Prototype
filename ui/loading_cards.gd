@@ -171,6 +171,8 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 				card.who = str(entry[14])
 			if entry.size() > 10:
 				ids = entry[10]
+			if entry.size() > 16 and entry[16] is Dictionary and not entry[16].is_empty():
+				reactor = entry[16]
 			if card.mine:
 				if card.who.is_empty():
 					card.who = PlayerProfile.player_name()

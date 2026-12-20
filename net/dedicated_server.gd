@@ -3165,7 +3165,8 @@ static func _props_changed(view: Dictionary, props: Dictionary) -> bool:
 func _props_state() -> Dictionary:
 	var ts = Game.team_systems
 	if ts == null:
-		return {}
+		# No team systems (The Spire): only the Reactor minimap marks.
+		return {"reactor_marks": _reactor_marks()}
 	var ruins := []
 	for r in ts.ruins:
 		if is_instance_valid(r):
@@ -3195,13 +3196,18 @@ func _props_state() -> Dictionary:
 	var repair := []
 	for n in Game.map_info.get("repair_nodes", []):
 		repair.append(n.ready_at if is_instance_valid(n) else 0.0)
-	# Reactor Strain Loud Engine: Voyagers enemies see on their minimap only.
+	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair, "reactor_marks": _reactor_marks()}
+
+
+## Reactor Strain Loud Engine: Voyagers enemies see on their minimap only,
+## as [x, z, team] rows (each peer gets the other teams' rows).
+func _reactor_marks() -> Array:
 	var marks := []
 	for u in Game.units:
 		if is_instance_valid(u) and u.is_champion and not u.reactor_page.is_empty() \
 				and ReactorPageNodes.minimap_revealed(u, Game.TEAM_RED if u.team != Game.TEAM_RED else Game.TEAM_BLUE):
 			marks.append([snappedf(u.global_position.x, 0.1), snappedf(u.global_position.z, 0.1), u.team])
-	return {"ruins": ruins, "drop": drop, "cells": cells, "koi": koi, "repair": repair, "reactor_marks": marks}
+	return marks
 
 
 ## A ping was placed on the server (a player's, or a bot's answer): send it

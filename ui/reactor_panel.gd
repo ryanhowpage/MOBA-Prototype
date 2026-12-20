@@ -466,7 +466,9 @@ func _load_slot(s: int) -> void:
 	else:
 		var saved = pages[slot].get("page", {})
 		if ReactorPage.problem(saved, voyager) != "":
-			_hint_text("This page breaks the rules for this Voyager, so it plays as Recommended.", true)
+			# Never edit over the saved page: show Recommended instead.
+			_hint_text("%s breaks the rules for this Voyager, so it plays as Recommended." % String(pages[slot].get("name", "That page")), true)
+			slot = -1
 			page = ReactorPage.recommended(champion_class)
 		else:
 			page = ReactorPage.normalized(saved)
@@ -509,7 +511,8 @@ func _delete_page() -> void:
 	if slot < 0:
 		return
 	pages.remove_at(slot)
-	_save_pages()
+	if save_enabled:
+		PlayerProfile.delete_reactor_page(slot, pages)
 	_load_slot(-1)
 
 
