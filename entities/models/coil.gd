@@ -31,6 +31,16 @@ func _build() -> void:
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["chest", "thighs", "shins"])
 	lean = 0.22
+	# A brawler: steady boxer's breathing, shoulders rolling hard against
+	# the hips as he stalks in, head nodding with each step, bouncing on his
+	# toes between fights. Punches lean in; spells set his feet wide.
+	motion_style({
+		"breath_rate": 2.0, "breath": 1.4, "sway_rate": 0.9, "sway": 1.4,
+		"fidget": "bounce", "fidget_every": 8.5, "fidget_len": 1.8,
+		"bounce": 0.6, "hip_roll": 0.4, "swagger": 1.6, "nod": 0.4, "crouch": 0.15, "tilt": 0.2,
+		"atk_lean": 0.7, "atk_twist": 0.5, "atk_follow": 3.4,
+		"cast_snap": 2.2, "cast_accent": "brace", "cast_amp": 1.4,
+	})
 	head.position += Vector3(0, -0.04, 0.04)
 	part(box(0.18, 0.04, 0.05), mat_core, Vector3(0, 0.02, 0.12), Vector3.ZERO, Vector3.ONE, head)
 	for s in [-1.0, 1.0]:
@@ -135,6 +145,12 @@ func _pose(_delta: float) -> void:
 		_plant_feet()
 	_arc_mat.emission_energy_multiplier = 1.5 + (6.0 * cast_pulse if cast_key == "R" else 0.0) + windup_blend * 2.0 + cast_pulse * 5.0 + absf(sin(time * 23.0)) * 1.5
 	_coil_mat.emission_energy_multiplier = 1.2 + cast_pulse * 3.0
+	# Bounce flourish: the coil rings jump on the gauntlets and the arc
+	# crackles with every hop.
+	var hop := absf(sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	for i in _rings.size():
+		_rings[i].position.y += 0.025 * hop * (1.0 + i % 3)
+	_arc_mat.emission_energy_multiplier += 2.5 * hop
 	# Stretch the arc between the fists.
 	if not is_inside_tree():
 		return

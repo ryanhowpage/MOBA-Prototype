@@ -37,6 +37,16 @@ func _build() -> void:
 	humanoid({"hip": 0.92, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.5, "torso_h": 0.55, "torso_d": 0.34, "head_r": 0.0, "arm_w": 0.13, "arm_len": 0.6})
 	stride = 0.45
 	arm_swing = 0.3
+	# Motion: heavy-booted and deliberate, breathing slow and deep in the
+	# suit, helmet held level; looks round the field now and then. The glove
+	# shot kicks him back; every spell sets his boots wide.
+	motion_style({
+		"breath_rate": 1.6, "breath": 1.5, "sway_rate": 0.8, "sway": 0.8,
+		"fidget": "look", "fidget_every": 7.0, "fidget_len": 2.2,
+		"bounce": 0.7, "swagger": 0.7, "nod": -0.4,
+		"atk_lean": 0.2, "atk_recoil": 0.7, "atk_follow": 3.5,
+		"cast_snap": 2.0, "cast_accent": "brace",
+	})
 	# Chunky boots with a cream cuff, and gloves.
 	for leg in [leg_l, leg_r]:
 		part(box(0.21, 0.14, 0.3), mat_trim, Vector3(0, -0.85, 0.05), Vector3.ZERO, Vector3.ONE, leg)

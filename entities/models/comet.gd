@@ -41,6 +41,17 @@ func _build() -> void:
 	var accent := ArtDirection.accent(voyager_id)
 	_core = pivot(Vector3(0, HOVER, 0))
 	_spin = pivot(Vector3.ZERO, _core)
+	# A drifting nucleus: slow, deep heaves and a wide lazy roll in the
+	# air, pitching hard into flight, the core pulsing now and then like a
+	# heartbeat. Shard punches rock it back; every spell leans it in.
+	motion_body = _core
+	motion_style({
+		"breath_rate": 1.8, "breath": 2.0, "sway_rate": 0.7, "sway": 1.9,
+		"fidget": "pulse", "fidget_every": 9.5, "fidget_len": 2.0,
+		"hip_roll": 0.1, "crouch": 0.6, "tilt": 0.3,
+		"atk_lean": 0.4, "atk_recoil": 0.3, "atk_follow": 4.8,
+		"cast_snap": 2.0, "cast_accent": "lean", "cast_amp": 1.6,
+	})
 	# The nucleus: lumpy dark rock-ice, frost crust on its leading face.
 	part(sphere(0.36, 18), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1.0, 0.92, 1.05), _spin)
 	part(sphere(0.24, 14), mat_hull, Vector3(0.2, 0.12, -0.12), Vector3.ZERO, Vector3(1.0, 0.85, 1.1), _spin)
@@ -173,6 +184,8 @@ func _pose(delta: float) -> void:
 				sh.position = sh.position.lerp(Vector3(sh.position.x * 0.5, 0.0, -0.2), k2)
 			coma += 0.2 * k2
 			glow += 5.0 * w
+	# Pulse flourish: the cracks beat bright in time with the swelling.
+	glow += 2.5 * maxf(0.0, sin(TAU * 3.0 * (motion.fidget_t(time) if motion != null else 0.0))) * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	if not dying:
 		_coma.visible = true
 		_coma_mat.set_shader_parameter("fade", 1.0)

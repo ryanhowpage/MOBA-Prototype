@@ -33,6 +33,16 @@ func _build() -> void:
 	death_style = "side"
 	death_side = -1.0
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.0, "arm_len": 0.58})
+	# A hooded storm-caller: slow, measured breaths, a gliding step with
+	# the upper body swaying, scanning the field while he waits. The arc
+	# shot knocks him back a little; every spell twists through the hips.
+	motion_style({
+		"breath_rate": 1.7, "breath": 0.9, "sway_rate": 0.8, "sway": 1.1,
+		"fidget": "scan", "fidget_every": 9.0, "fidget_len": 2.9,
+		"hip_roll": 0.25, "swagger": 0.5, "nod": -0.1, "crouch": 0.1, "tilt": 0.35,
+		"atk_lean": 0.25, "atk_twist": 0.15, "atk_recoil": 0.35, "atk_follow": 4.2,
+		"cast_snap": 2.0, "cast_accent": "twist", "cast_amp": 1.5,
+	})
 	arm_swing = 0.2
 	# Deep hood with two eye points.
 	part(cyl(0.05, 0.21, 0.42, 8), mat_hull, Vector3(0, 0.04, -0.02), Vector3(-12, 0, 0), Vector3.ONE, head)
@@ -65,6 +75,10 @@ func _pose(_delta: float) -> void:
 	_dish.rotation = Vector3.ZERO
 	_arc_mat.emission_energy_multiplier = 1.5 + windup_blend * 2.0 + attack_kick * 3.0 + cast_pulse * 4.0 + absf(sin(time * 31.0)) * 1.5
 	_dish_mat.emission_energy_multiplier = 0.9 + cast_pulse * 5.0
+	# Scan flourish: the shoulder dish sweeps the field with his gaze.
+	var sweep := (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
+	_dish.rotation.y -= 0.6 * cos(PI * (motion.fidget_t(time) if motion != null else 0.0)) * sweep
+	_dish_mat.emission_energy_multiplier += 1.5 * sweep
 	var t := cast_t()
 	var w := cast_env()
 	match cast_key if cast_pulse > 0.0 else "":

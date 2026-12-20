@@ -26,6 +26,15 @@ func _build() -> void:
 	lean = 0.3
 	stride = 0.65
 	head.scale = Vector3(1, 1.1, 1.1)
+	# A coiled stalker: shallow quick breaths, almost no sway, sinking low as it
+	# moves, and it hunches in to peer at prey. Strikes whip hard and snap back.
+	motion_style({
+		"breath_rate": 2.9, "breath": 0.6, "sway_rate": 0.6, "sway": 0.4,
+		"fidget": "hunch", "fidget_every": 6.0, "fidget_len": 1.4,
+		"bounce": 0.1, "hip_roll": 0.1, "swagger": 0.5, "nod": -0.6, "crouch": 0.6,
+		"atk_lean": 0.8, "atk_twist": 0.7, "atk_follow": 6.2,
+		"cast_snap": 3.6, "cast_accent": "lean", "cast_amp": 1.2,
+	})
 	# The slit is dark until it attacks.
 	_slit_mat = DarkRelay.glow_mat(tint, 0.0)
 	part(box(0.16, 0.025, 0.04), _slit_mat, Vector3(0, 0.0, 0.14), Vector3.ZERO, Vector3.ONE, head)

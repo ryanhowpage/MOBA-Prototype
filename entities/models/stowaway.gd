@@ -33,6 +33,15 @@ func _build() -> void:
 	arm_swing = 0.3
 	lean = 0.28
 	foot_lift = 0.12
+	# A skittish little scavenger: fast nervous breaths, glancing back over her
+	# shoulder, scurrying low and quick, and every spell snaps forward.
+	motion_style({
+		"breath_rate": 3.4, "breath": 0.9, "sway_rate": 1.9, "sway": 0.3,
+		"fidget": "glance", "fidget_every": 5.2, "fidget_len": 1.3,
+		"bounce": 0.2, "swagger": 0.9, "nod": 0.7, "crouch": 0.8, "tilt": 0.4,
+		"atk_lean": 0.5, "atk_twist": -0.6, "atk_follow": 6.0,
+		"cast_snap": 3.4, "cast_accent": "snap", "cast_amp": 0.8,
+	})
 	_pad_mat = DarkRelay.glow_mat(GLOW, 1.8)
 	_eye_mat = DarkRelay.glow_mat(GLOW.lightened(0.3), 2.4)
 	_thread_mat = DarkRelay.glow_mat(GLOW, 1.0)

@@ -55,6 +55,17 @@ func _build() -> void:
 	_crack_mat = DarkRelay.glow_mat(CYAN, 2.4)
 	_eye_mat = DarkRelay.glow_mat(CYAN.lightened(0.3), 3.0)
 	_body = pivot(Vector3(0, HIP, 0))
+	# A crab from the ice: slow, shallow breaths, the shell yawing and
+	# rolling through its skitter and nodding into each step, squatting low
+	# now and then to vent. The stab pitches the shell in; spells brace it.
+	motion_body = _body
+	motion_style({
+		"breath_rate": 1.1, "breath": 0.6, "sway_rate": 0.5, "sway": 0.4,
+		"fidget": "dip", "fidget_every": 7.0, "fidget_len": 1.9,
+		"bounce": 0.4, "hip_roll": 0.6, "swagger": 1.8, "nod": 0.5,
+		"atk_lean": 0.9, "atk_follow": 3.2,
+		"cast_snap": 2.3, "cast_accent": "brace", "cast_amp": 0.7,
+	})
 	# Belly: a dark flattened hull the legs hang from, with a team band.
 	part(sphere(0.5, 18), under, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3(1.0, 0.36, 1.2), _body)
 	part(torus(0.52, 0.57, 28), mat_team, Vector3(0, 0.03, 0), Vector3.ZERO, Vector3(1.0, 0.5, 1.2), _body)
@@ -245,6 +256,14 @@ func _pose(delta: float) -> void:
 				crack += (2.0 * up + 3.5 * stamp) * w
 				vent_flow = lerpf(vent_flow, 3.0, w)
 				flap_open = lerpf(flap_open, 1.1, w)
+	# Dip flourish: as the shell squats, the legs splay up out of its way
+	# and the vents gush.
+	var squat := ease01(2.0 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend))
+	for i in _legs.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		_legs[i].rotation.z += 0.22 * squat * side
+	flap_open += 0.6 * squat
+	vent_flow += 1.5 * squat
 	if stunned:
 		head.rotation.z = sin(time * 6.0) * 0.12
 	# Vents and their steam puffs.

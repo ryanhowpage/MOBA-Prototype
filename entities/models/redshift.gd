@@ -37,6 +37,15 @@ func _build() -> void:
 	lean = 0.34
 	stride = 0.75
 	arm_swing = 0.55
+	# Never still: quick shallow breaths, an impatient foot tap, a low sprinter's
+	# run with the shoulders driving, and spells that snap in and out fast.
+	motion_style({
+		"breath_rate": 3.2, "breath": 0.8, "sway_rate": 1.7, "sway": 0.6,
+		"fidget": "tap", "fidget_every": 5.0, "fidget_len": 1.0,
+		"bounce": 0.25, "hip_roll": 0.4, "swagger": 1.6, "nod": -0.3, "crouch": 0.4,
+		"atk_lean": 0.7, "atk_twist": 0.9, "atk_follow": 6.5,
+		"cast_snap": 3.8, "cast_accent": "lean", "cast_amp": 0.9,
+	})
 	_stripe_mat = DarkRelay.glow_mat(tint, 1.6)
 	# Suit stripes down the torso and legs.
 	for s in [-1.0, 1.0]:

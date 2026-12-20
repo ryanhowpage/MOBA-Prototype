@@ -30,6 +30,17 @@ func _build() -> void:
 	_shadow = part(torus(0.36, 0.44, 24), disc_mat, Vector3(0, 0.04, 0), Vector3.ZERO, Vector3(1, 0.04, 1))
 
 	_drone = pivot(Vector3(0, HOVER, 0))
+	# Motion: a busy little medic, humming with a quick light pulse and drifting
+	# on its hover; every few seconds it bobs up for a self check, eye blinking
+	# bright and motes swinging wide. Shots nudge it back; every spell lifts it.
+	motion_body = _drone
+	motion_style({
+		"breath_rate": 3.2, "breath": 1.3, "sway_rate": 1.8, "sway": 1.2,
+		"fidget": "bob", "fidget_every": 5.5, "fidget_len": 1.4,
+		"bounce": 0.2, "hip_roll": 0.3, "swagger": 0.8, "nod": 0.3, "crouch": 0.2, "tilt": 0.2,
+		"atk_lean": 0.4, "atk_recoil": 0.3, "atk_follow": 5.5,
+		"cast_snap": 3.2, "cast_accent": "rise", "cast_amp": 1.2,
+	})
 	part(sphere(0.4, 18), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, _drone)
 	# Fins on both sides and a short antenna on top.
 	for side in [-1.0, 1.0]:
@@ -101,6 +112,11 @@ func _pose(delta: float) -> void:
 		_fins[i].rotation = Vector3(0, 0, sin(time * 3.0 + i * PI) * 0.06)
 	var spread := 1.0 - move_blend * 0.15
 	var tilt := 0.0
+	# Idle flourish (bob): a self check, the eye blinking bright and the motes
+	# swinging out wide.
+	var fw := flourish()
+	spread *= 1.0 + 0.5 * fw
+	_eye_mat.emission_energy_multiplier += 1.8 * fw
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()

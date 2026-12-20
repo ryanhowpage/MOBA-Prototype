@@ -31,6 +31,16 @@ func _build() -> void:
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.54, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.58})
 	stride = 0.5
 	arm_swing = 0.35
+	# Motion: never quite still, the storm in her: a quick, wide sway and
+	# hips rolling with the steps; idle, she rolls her head like the bands
+	# turning. Every spell sways her off to the side like a gust.
+	motion_style({
+		"breath_rate": 2.8, "breath": 1.0, "sway_rate": 1.9, "sway": 1.9,
+		"fidget": "stretch", "fidget_every": 5.0, "fidget_len": 1.4, "bounce": 0.5,
+		"hip_roll": 0.7, "swagger": 1.2, "nod": 0.2, "crouch": 0.1, "tilt": 0.3,
+		"atk_lean": 0.5, "atk_twist": 0.6, "atk_recoil": 0.1, "atk_follow": 3.8,
+		"cast_snap": 2.4, "cast_accent": "sway", "cast_amp": 1.3,
+	})
 	var cream := DarkRelay.glow_mat(Color(1.0, 0.9, 0.75), 0.5)
 	var rust := DarkRelay.glow_mat(Color(0.85, 0.45, 0.25), 0.8)
 	# Banded storm head with a great red spot.
@@ -163,6 +173,11 @@ func _pose(delta: float) -> void:
 				spin_rate += 10.0 * w
 				vortex = 1.0 + 0.8 * slam * w
 	_spin += delta * spin_rate
+	# Rolling her head, the storm rings precess round her with it.
+	var f := flourish()
+	if f > 0.0:
+		var ft := TAU * flourish_t()
+		tilt += Vector3(0.14 * sin(ft), 0.0, 0.14 * cos(ft)) * f
 	_rings.rotation = tilt
 	_rings.position = ring_pos
 	_rings.scale = Vector3(swell, 1.0, swell)

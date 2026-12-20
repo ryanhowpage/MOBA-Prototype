@@ -40,6 +40,16 @@ func _build() -> void:
 	humanoid({"hip": 0.95, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1, "arm_len": 0.6})
 	livery(["shoulders", "shins"])
 	lean = 0.25
+	# Motion: quick, shallow breaths and a low, prowling crouch with the head
+	# held level; now and then she hunches and flips the mask up to peer
+	# ahead. Slashes whip through fast; every spell knocks her back a touch.
+	motion_style({
+		"breath_rate": 2.8, "breath": 0.8, "sway_rate": 1.5, "sway": 0.6,
+		"fidget": "hunch", "fidget_every": 7.0, "fidget_len": 1.8, "bounce": 0.1,
+		"hip_roll": 0.2, "swagger": 1.2, "nod": -0.3, "crouch": 0.5, "atk_lean": 0.4,
+		"atk_twist": 0.9, "atk_follow": 6.0, "cast_snap": 3.2, "cast_accent": "recoil",
+		"cast_amp": 0.9,
+	})
 	# Welding mask with a narrow slit.
 	part(box(0.26, 0.3, 0.26), mat_hull, Vector3(0, 0, 0), Vector3.ZERO, Vector3.ONE, head)
 	# The mask plate hangs from a hinge at the brow so it can flip up.
@@ -66,7 +76,8 @@ func _build() -> void:
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	_track_breach(delta)
-	_mask.rotation = Vector3.ZERO
+	# Her hunch flourish flips the welding mask up to peer ahead.
+	_mask.rotation = Vector3(-0.9 * ease01(flourish() * 2.0), 0.0, 0.0)
 	_edge.visible = true
 	var own := cast_pulse > 0.0 and (cast_key == "Q" or cast_key == "W" or cast_key == "E")
 	var lunge := 0.0 if own else ease01(cast_pulse * 1.5) * (1.0 - _ram)

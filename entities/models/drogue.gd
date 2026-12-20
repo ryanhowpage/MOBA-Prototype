@@ -36,6 +36,16 @@ func _build() -> void:
 	arm_swing = 0.35
 	lean = 0.22
 	foot_lift = 0.1
+	# A drop trooper: quick alert breaths, a low springy step with the head
+	# held level, glancing back at his chute pack while he waits. The piton
+	# jab drives in and snaps back; every spell starts with a little hop.
+	motion_style({
+		"breath_rate": 2.9, "breath": 0.9, "sway_rate": 1.5, "sway": 0.9,
+		"fidget": "glance", "fidget_every": 6.5, "fidget_len": 1.5,
+		"bounce": 0.5, "hip_roll": 0.1, "swagger": 1.1, "nod": -0.5, "crouch": 0.2,
+		"atk_lean": 0.8, "atk_twist": 0.35, "atk_follow": 5.6,
+		"cast_snap": 3.0, "cast_accent": "hop", "cast_amp": 1.2,
+	})
 	_seam_mat = DarkRelay.glow_mat(EMBER, 1.6)
 	var scorch := DarkRelay.hull_mat(Color(0.14, 0.12, 0.11))
 	# Ablative chest plates with ember seams.
@@ -144,6 +154,9 @@ func _pose(delta: float) -> void:
 		hips.position.y -= 0.3 * (1.0 - ease01(_chute_t / 0.4))
 	for can in _canisters:
 		can.visible = _chaff <= 0.0 or _chaff > 0.85
+	# Glance flourish: as he looks back over his shoulder at the chute the
+	# seams and visor warm up.
+	glow += 0.9 * (motion.fidget_env(time) if motion != null else 0.0) * idle_weight() * (1.0 - minf(cast_pulse * 3.0, 1.0)) * (1.0 - windup_blend)
 	_seam_mat.emission_energy_multiplier = glow
 	_visor_mat.emission_energy_multiplier = 1.0 + 0.5 * glow
 	if stunned:

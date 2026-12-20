@@ -24,6 +24,17 @@ func _build() -> void:
 	disc_mat.albedo_color.a = 0.35
 	part(torus(0.3, 0.38, 24), disc_mat, Vector3(0, 0.04, 0), Vector3.ZERO, Vector3(1, 0.04, 1))
 	_mast = pivot(Vector3(0, HOVER, 0))
+	# Motion: the mast hums with a quick shallow pulse and drifts on its
+	# hover, bobbing with the stride; now and then it tilts as if listening.
+	# Attacks knock it back a touch; every spell lifts it.
+	motion_body = _mast
+	motion_style({
+		"breath_rate": 3.0, "breath": 1.5, "sway_rate": 1.6, "sway": 1.5,
+		"fidget": "tilt", "fidget_every": 6.5, "fidget_len": 1.8,
+		"bounce": 0.6, "swagger": 1.4, "tilt": 0.5,
+		"atk_lean": 0.3, "atk_recoil": 0.4, "atk_follow": 5.0,
+		"cast_snap": 3.0, "cast_accent": "rise",
+	})
 	part(sphere(0.24, 12), mat_hull, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.7, 1), _mast)
 	part(torus(0.2, 0.25, 16), mat_team, Vector3(0, 0, 0), Vector3.ZERO, Vector3(1, 0.4, 1), _mast)
 	part(cyl(0.05, 0.08, 1.3, 8), mat_hull, Vector3(0, 0.75, 0), Vector3.ZERO, Vector3.ONE, _mast)

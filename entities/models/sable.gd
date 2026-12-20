@@ -34,6 +34,16 @@ func _build() -> void:
 	var black := mat_hull
 	black.roughness = 0.55
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.14, "arm_w": 0.09, "arm_len": 0.6})
+	# Motion: a night stalker, low and coiled, quick shallow breath and a
+	# loose prowling swagger; now and then she hunches to peer ahead, blade
+	# tipping forward. Strikes whip through and snap back; spells snap in.
+	motion_style({
+		"breath_rate": 3.0, "breath": 0.6, "sway_rate": 1.7, "sway": 0.4,
+		"fidget": "hunch", "fidget_every": 6.0, "fidget_len": 1.6,
+		"bounce": 0.1, "hip_roll": 0.3, "swagger": 1.5, "nod": -0.3, "crouch": 0.5,
+		"atk_lean": 0.8, "atk_twist": 0.7, "atk_follow": 6.2,
+		"cast_snap": 3.6, "cast_accent": "snap",
+	})
 	# Two-tone livery in the own palette's second paint (ArtDirection.OWN).
 	livery(["chest", "shins"])
 	lean = 0.3
@@ -111,6 +121,11 @@ func _pose(_delta: float) -> void:
 				# Dead of Night: every edge blazes.
 				edge += 7.0 * env
 				eye += 5.0 * env
+	# Idle flourish (hunch): as she leans in the crescent tips forward and
+	# its edge brightens, ready to cut.
+	var fw := flourish()
+	_blade.rotation.x -= 0.35 * fw
+	edge += 2.0 * fw
 	_edge.emission_energy_multiplier = edge
 	_eye.emission_energy_multiplier = eye
 	_charm_mat.emission_energy_multiplier = 1.4 + sin(time * 2.2) * 0.4 + (3.0 * env if cast_key == "R" else 0.0)

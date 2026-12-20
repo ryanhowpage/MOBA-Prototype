@@ -44,6 +44,17 @@ func _build() -> void:
 	stride = 0.62
 	arm_swing = 0.3
 	lean = 0.14
+	# Motion: a dock rigger's long loping stride, hips rolling and shoulders
+	# swinging wide; at rest she glances back over her shoulder and the
+	# grapnel spins up faster on its line. The lash twists her through the
+	# hips; every spell kicks her back as the line takes the load.
+	motion_style({
+		"breath_rate": 2.4, "breath": 1.1, "sway_rate": 1.3, "sway": 0.9,
+		"fidget": "glance", "fidget_every": 8.5, "fidget_len": 1.8,
+		"bounce": 0.35, "hip_roll": 0.45, "swagger": 1.15, "nod": 0.3, "tilt": 0.1,
+		"atk_lean": 0.3, "atk_twist": 0.7, "atk_recoil": 0.2, "atk_follow": 3.4,
+		"cast_snap": 2.4, "cast_accent": "recoil", "cast_amp": 1.1,
+	})
 	foot_lift = 0.08
 	_glow_mat = DarkRelay.glow_mat(CYAN, 1.8)
 	_visor_mat = DarkRelay.glow_mat(CYAN.lightened(0.25), 2.2)
@@ -141,6 +152,10 @@ func _pose(delta: float) -> void:
 	# Idle: the head spins lazily on its line. Walking: it swings with the stride.
 	_spin += delta * (3.2 * still + 1.0)
 	_line.rotation = Vector3(0.5 * still * sin(_spin), 0.0, 0.5 * still * cos(_spin))
+	# Glancing back at rest, she whirls the head in a wider, faster loop.
+	var whirl := _flourish()
+	var wa := TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0)
+	_line.rotation += Vector3(0.35 * sin(wa), 0.0, 0.35 * cos(wa)) * whirl
 	_line.rotation.x += 0.35 * gait_wave(0.6) * run
 	# Attack: wind back, then lash the line out to full 3 m reach and snap it home.
 	if windup_blend > 0.0:
@@ -300,3 +315,14 @@ func _death_extra(d: float) -> void:
 	_anchor.visible = false
 	_glow_mat.emission_energy_multiplier = 1.8 * (1.0 - ease01((d - 0.3) / 0.8))
 	_visor_mat.emission_energy_multiplier = 2.0 * (1.0 - ease01((d - 0.6) / 0.6))
+
+
+## Strength of the idle flourish for this model's own idle touch: the same
+## calm gate ChampionModel._motion() uses (standing, not winding up,
+## attacking or casting), so the touch never fights an attack or cast pose.
+func _flourish() -> float:
+	if motion == null:
+		return 0.0
+	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
+	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
+	return motion.fidget_env(time) * calm
