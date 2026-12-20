@@ -72,6 +72,8 @@ var _ping_wheel: PingWheel
 var _objectives: ObjectiveTimersPanel
 ## The playtest note box (F3, ui/playtest_note.gd), lower middle.
 var _note: PlaytestNote
+## Text chat (Enter / Shift+Enter, ui/chat_box.gd), bottom left.
+var _chat: ChatBox
 ## Time.get_ticks_msec() of the last note sent (-1: none yet).
 var _last_note_ms := -1
 ## Top-right buttons that replace the old F-key hints: Send Note (DEV
@@ -99,6 +101,8 @@ const SHOP_FLOOR_HEIGHT := 440.0
 var _shop_cols := 0
 var _shop_height := 0.0
 const FEED_WIDTH := 404.0
+## Room the chat box gets (log, quick chat buttons and the text line).
+const CHAT_HEIGHT := 280.0
 ## Narrowest the announcements get to stay clear of the controls reminder.
 const FEED_MIN_WIDTH := 320.0
 ## Where the middle of the announcements sits, as a share of the window's
@@ -301,6 +305,15 @@ func _ready() -> void:
 	add_child(_ping_wheel)
 	Pings.ensure().shown.connect(_on_ping_shown)
 
+	# Text chat, bottom left above the quick-buy strip. Before the note box so
+	# the note still gets the keyboard first while it is open.
+	_chat = ChatBox.new()
+	_chat.my_name = _my_chat_name()
+	add_child(_chat)
+	var chat_bottom := -8.0 - ChampionPanel.PANEL_SIZE.y - 12.0 - QuickBuyBar.HEIGHT
+	_anchor(_chat, 0.0, 1.0, 0.0, 1.0, 16, chat_bottom - CHAT_HEIGHT, 16 + ChatBox.WIDTH, chat_bottom)
+	_chat.send.connect(_on_chat_send)
+
 	# Playtest note box (F3), lower middle above the item bar. Added last so
 	# it gets the keyboard before the rest of the HUD while it is open.
 	_note = PlaytestNote.new()
@@ -438,6 +451,7 @@ func _refresh_help_text() -> void:
 		"Relay Prime 5v5: Hold The Enemy Jammer Ring After 8:30 To Unlock Team Ordnance.",
 		"Minimap: Left-Click / Drag To Look   Right-Click To Move",
 		"%s (Hold) Or Alt + Left-Click (Drag): Ping Wheel   Tap: Quick Ping (Map Or Minimap)" % _k("ping"),
+		"%s: Team Chat   %s: All Chat   Click A Name In Chat: Mute" % [_k("chat_team"), _k("chat_all")],
 		"Menu Or %s: Settings And Key Bindings   %s, Leave Match, Quit To Desktop" % [_k("main_menu"), "Pause" if online else "Change Voyager"],
 		"%s: Surrender Vote / Vote Yes   %s: Vote No" % [_k("surrender"), _k("surrender_no")],
 		"Controls Button: Hide This List",
@@ -711,7 +725,9 @@ func _process(_delta: float) -> void:
 		_river_current.visible = is_instance_valid(champ) and champ.alive and PrismKoiCamp.current_at(champ.team, champ.global_position)
 	_update_range_preview()
 	_items.sell_enabled = _shop.visible and not Game.game_over
-	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open()
+	_scores.visible = Input.is_action_pressed("scoreboard") and not _note.is_open() and not _chat.is_open()
+	# The talent and stat pickers share the chat's corner: the closed log waits.
+	_chat.log_hidden = _talents.visible or _stat_points.visible
 	if _help_keys_version != Keybinds.version:
 		_refresh_help_text()
 	if _post_game != null:
@@ -936,6 +952,41 @@ func open_playtest_note() -> void:
 
 func playtest_note_open() -> bool:
 	return _note != null and _note.is_open()
+
+
+func chat_open() -> bool:
+	return _chat != null and _chat.is_open()
+
+
+## A chat line from the server (net/client_world.gd), ours included.
+func chat_line(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _chat != null:
+		_chat.my_name = _my_chat_name()
+		_chat.add_message(scope, team, sender, voyager, text)
+
+
+## The name the server puts on our chat lines (the name we joined with).
+func _my_chat_name() -> String:
+	if champ != null and is_instance_valid(champ) and champ.player_name != "":
+		return champ.player_name
+	return AccountSession.display_name() if AccountSession.signed_in() else PlayerProfile.player_name()
+
+
+## The chat box sent a line (or quick line `quick`). Online it goes to the
+## server, which sends it back to us with everyone else's copy. Offline only
+## bots are here and they can't read, so it just shows in our log.
+func _on_chat_send(scope: int, text: String, quick: int) -> void:
+	if online:
+		var net := DedicatedServer.instance(get_tree())
+		if net.is_client():
+			net.send_chat(scope, text, quick)
+		else:
+			_chat.add_system("Not connected: your message wasn't sent.")
+		return
+	var line := Chat.quick_line(quick) if quick >= 0 else text
+	var team: int = champ.team if champ != null and is_instance_valid(champ) else Game.TEAM_BLUE
+	var voyager: String = champ.data.display_name if champ != null and is_instance_valid(champ) else ""
+	_chat.add_message(scope, team, _chat.my_name, voyager, line)
 
 
 ## Online the note goes to the server, which adds the player, Voyager, map

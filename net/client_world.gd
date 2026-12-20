@@ -179,7 +179,8 @@ func _boot() -> void:
 	net.units_gone.connect(_on_gone)
 	net.snapshot_received.connect(_on_snapshot)
 	net.roster_received.connect(_apply_roster)
-	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice}
+	var handlers := {&"effects": _on_effects, &"ping": _on_ping_received, &"died": _on_died, &"notice": _show_notice,
+		&"chat": _on_chat}
 	net.effects_received.connect(_on_effects)
 	if combat_text != null:
 		var show_combat_text := func(data: PackedInt32Array) -> void:
@@ -191,6 +192,7 @@ func _boot() -> void:
 	net.notice_received.connect(_show_notice)
 	net.watch_received.connect(_on_watch)
 	net.ping_received.connect(_on_ping_received)
+	net.chat_received.connect(_on_chat)
 	net.match_over.connect(_on_match_over)
 
 	# Catch up on what arrived before this scene started. Our own champion
@@ -1817,6 +1819,13 @@ func _on_effects(effects: Array) -> void:
 
 ## Tower ruins (recapture with G) and the salvage drop, drawn with the offline
 ## classes. Their logic runs on the server; here they only show where they are.
+## A chat line from the server (core/chat.gd) for the HUD's chat box.
+## Spectators have no chat box and the server sends them none.
+func _on_chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _hud != null:
+		_hud.chat_line(scope, team, sender, voyager, text)
+
+
 ## A teammate's ping from the server (core/pings.gd draws it).
 func _on_ping_received(type: int, pos: Vector3, sender: String, label: String) -> void:
 	Pings.ensure().show_remote(type, pos, sender, label)
