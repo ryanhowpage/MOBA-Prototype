@@ -170,30 +170,10 @@ static func rank_learned(c, key: String) -> void:
 		"size": 0.26, "add": true})
 
 
-## Death: team sparks spill and fall, dark hull shards scatter, a puff of
-## ink smoke, and the lit ring under the Voyager collapses inward.
+## Death: the Voyager's own death effect (visuals/voyager_moments.gd), with
+## the team's ring collapsing and team sparks spilling at its feet.
 static func death(c) -> void:
-	if c == null or not is_instance_valid(c) or not c.is_inside_tree() or not AbilityFx.enabled():
-		return
-	var sc := AbilityFx._scale(c)
-	var pos: Vector3 = c.global_position
-	var root := AbilityFx.spawn_root(pos, 2.0)
-	if root == null:
-		return
-	var tc := Game.team_color(c.team)
-	var id := FxCatalog.champion_id(c)
-	var chest := Vector3(0, 1.0 * sc, 0)
-	AbilityFx.collapse_ring(root, Vector3.ZERO, tc, 1.1 * sc, 0.4, 0.1)
-	AbilityFx.particles(root, {"tex": "spark", "col": tc.lightened(0.15), "once": true, "amount": 22, "life": 0.65,
-		"sphere": 0.25 * sc, "pos": chest, "dir": Vector3.UP, "spread": 70.0, "speed": 3.6 * sc,
-		"gravity": Vector3(0, -7.0, 0), "size": 0.12, "add": true})
-	AbilityFx.particles(root, {"tex": "shard", "col": ArtDirection.paint(id, tc).darkened(0.25), "once": true, "amount": 14,
-		"life": 0.95, "sphere": 0.3 * sc, "pos": chest, "dir": Vector3.UP, "spread": 55.0, "speed": 3.0 * sc,
-		"gravity": Vector3(0, -9.0, 0), "size": 0.3 * sc, "add": false})
-	AbilityFx.particles(root, {"tex": "smoke", "col": Color(ArtDirection.INK, 0.55), "once": true, "amount": 6,
-		"life": 1.3, "sphere": 0.35 * sc, "pos": Vector3(0, 0.5 * sc, 0), "dir": Vector3.UP, "spread": 30.0,
-		"speed": 0.6, "grow": 1.6, "size": 0.45, "add": false})
-	AbilityFx.flash(root, chest, tc, 0.6 * sc, 0.18)
+	VoyagerMoments.death(c)
 
 
 ## Respawn: a lit team pad with a crawling dashed edge and inward ticks
