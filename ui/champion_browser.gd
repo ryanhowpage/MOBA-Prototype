@@ -1143,10 +1143,17 @@ func bonds_text() -> String:
 static func rank_rows(body: String, cost: String) -> Array:
 	var rows := []
 	var re := RegEx.new()
-	re.compile("(\\d+(?:\\.\\d+)?%?(?: / \\d+(?:\\.\\d+)?%?)+)( (?:s|m)\\b)?(?: \\(([^)]*)\\))?((?: [a-z]+){0,4})")
+	re.compile("(\\d+(?:\\.\\d+)?%?(?: ?/ ?\\d+(?:\\.\\d+)?%?)+)( (?:s|m)\\b)?(?: \\(([^)]*)\\))?((?: [A-Za-z]+){0,4})")
 	var used := {}
 	for m in re.search_all(body):
-		var values := m.get_string(1).split(" / ")
+		var values := PackedStringArray()
+		for v in m.get_string(1).split("/"):
+			values.append(v.strip_edges())
+		# "20 / 25 / 30 / 35%": the % written once belongs to every rank.
+		if values[-1].ends_with("%"):
+			for i in values.size():
+				if not values[i].ends_with("%"):
+					values[i] += "%"
 		var unit := m.get_string(2).strip_edges()
 		var label := _rank_label(body, m.get_start(), m.get_string(4), unit)
 		var ratio := m.get_string(3)
@@ -1251,7 +1258,7 @@ func _fill_ranks(rows: Array, tint: Color) -> void:
 static func colored_numbers(text: String) -> String:
 	var safe := text.replace("[", "[lb]")
 	var re := RegEx.new()
-	re.compile("\\d+(?:\\.\\d+)?%?(?: / \\d+(?:\\.\\d+)?%?)*(?: \\(\\+[^)]*\\))")
+	re.compile("\\d+(?:\\.\\d+)?%?(?: ?/ ?\\d+(?:\\.\\d+)?%?)*(?: \\(\\+[^)]*\\))")
 	var out := ""
 	var last := 0
 	for m in re.search_all(safe):
@@ -1304,7 +1311,8 @@ func _on_row_input(event: InputEvent, i: int) -> void:
 ## plain wheel scrolls the grid and the text). Esc and the search keys are
 ## read here, before the search box can swallow them.
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	# Settings opens over this screen without hiding it: leave its input alone.
+	if not is_visible_in_tree() or Audio.settings_open():
 		return
 	if event is InputEventMouseButton and event.pressed and event.shift_pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:

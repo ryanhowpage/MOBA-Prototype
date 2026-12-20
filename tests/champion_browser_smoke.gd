@@ -308,6 +308,14 @@ func _run() -> void:
 	_check(rows.any(func(r) -> bool: return r[0] == "Cooldown" and r[1] == ["8 s", "7.5 s", "7 s", "6.5 s"]), "the table has Void Edge's cooldowns")
 	_check("Silencing Edge" in br.shown_talent_names() and "Hungering Edge" in br.shown_talent_names(), "the talents that change Void Edge are listed under it")
 	_check("[color=" in br._ability_body.text and "80 / 100 / 120 / 140 (+40% KIN)" in br._ability_body.get_parsed_text(), "rank numbers are colored")
+	_check(ChampionBrowser.rank_rows("Slows by 20 / 25 / 30 / 35% for 2 s.", "")[0][1] == ["20%", "25%", "30%", "35%"], "a % written once applies to every rank")
+	var tight := ChampionBrowser.rank_rows("Deals 80/120/160/200 (+40% NRG) energy damage.", "")
+	_check(tight.size() == 1 and tight[0][1] == ["80", "120", "160", "200"], "unspaced rank lists still make a table (%s)" % [tight])
+	_check("[color=#%s]8/12/16/20 (+10%% NRG)" % DarkRelay.ENERGY_TEXT.to_html(false) in ChampionBrowser.colored_numbers("Gains 8/12/16/20 (+10% NRG) KIN."), "unspaced rank lists are colored whole")
+	var druid := all.filter(func(d) -> bool: return d.resource_path == "res://data/drone_druid.tres")
+	if not druid.is_empty():
+		var brood_shift = druid[0].abilities[0]
+		_check(ChampionBrowser.rank_rows(AbilityText.effect(brood_shift), AbilityText.cost_text(brood_shift)).size() > 0, "%s gets a rank table" % brood_shift.display_name)
 	for t in ChampionBrowser.TABS:
 		br._tab_buttons[t].pressed.emit()
 		await get_tree().process_frame
