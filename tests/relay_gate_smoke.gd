@@ -59,6 +59,9 @@ func _start_match() -> void:
 	# Bots may have started a base teleport before they were removed.
 	for u in Game.units:
 		if u.is_champion:
+			# Isolate the relic's own heal and shield amounts.
+			u.reactor_page = {}
+			u.recalculate_stats()
 			u.cancel_recall()
 			# Bots can buy income items before their controllers are removed.
 			for slot in Inventory.ITEM_SLOTS:
