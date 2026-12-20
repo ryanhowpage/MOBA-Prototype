@@ -50,6 +50,7 @@ const ACTIONS := [
 	["relic_active", "Relic Active", "Spells And Items", "match"],
 	["attack_move", "Attack-Move", "Movement And Actions", "match"],
 	["stop", "Stop", "Movement And Actions", "match"],
+	["target_champions_only", "Target Voyagers Only (Hold)", "Movement And Actions", "match"],
 	["recall", "Recall", "Movement And Actions", "match"],
 	["base_teleport", "Base Teleport", "Movement And Actions", "match"],
 	["interact", "Recapture / Pick Up / Use", "Movement And Actions", "match"],
@@ -67,6 +68,11 @@ const ACTIONS := [
 	["camera_ally_3", "Look At Ally 3 (Hold)", "Camera", "match"],
 	["camera_ally_4", "Look At Ally 4 (Hold)", "Camera", "match"],
 	["camera_alert", "Look At Newest Alert (Hold)", "Camera", "match"],
+	["camera_pan_up", "Pan Camera Up", "Camera", "match"],
+	["camera_pan_down", "Pan Camera Down", "Camera", "match"],
+	["camera_pan_left", "Pan Camera Left", "Camera", "match"],
+	["camera_pan_right", "Pan Camera Right", "Camera", "match"],
+	["camera_drag", "Drag Camera (Hold And Move The Mouse)", "Camera", "match"],
 	["toggle_shop", "Shop", "Interface", "match"],
 	["scoreboard", "Scoreboard (Hold)", "Interface", "match"],
 	["toggle_controls", "Controls Reminder", "Interface", "match"],
@@ -197,7 +203,7 @@ static func short_label(action: String, fallback := "") -> String:
 	if t == "":
 		return fallback
 	t = t.replace("Ctrl+", "^").replace("Shift+", "⇧").replace("Alt+", "Alt").replace("Meta+", "⌘")
-	return t.replace("Middle mouse", "MM").replace("Mouse ", "M")
+	return t.replace("Middle Mouse", "MM").replace("Mouse ", "M")
 
 
 ## Every binding of `action` joined with " / ", or "unbound".
@@ -229,7 +235,7 @@ static func event_text(ev: InputEvent) -> String:
 	elif ev is InputEventMouseButton:
 		match ev.button_index:
 			MOUSE_BUTTON_MIDDLE:
-				base = "Middle mouse"
+				base = "Middle Mouse"
 			MOUSE_BUTTON_XBUTTON1:
 				base = "Mouse 4"
 			MOUSE_BUTTON_XBUTTON2:

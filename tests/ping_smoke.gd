@@ -156,7 +156,7 @@ func _run_offline() -> void:
 	_check("ping_alert" in _sounds, "the Look here sound plays")
 	_check(not hud.ping_wheel_open(), "a tap never leaves the wheel open")
 	var feed_lines: int = hud._feed.get_child_count()
-	_check(feed_lines >= 1 and hud._feed.get_child(feed_lines - 1).text.contains("Look here"), "the feed says who pinged what")
+	_check(feed_lines >= 1 and hud._feed.get_child(feed_lines - 1).text.to_lower().contains("look here"), "the feed says who pinged what")
 
 	# Hold V and move up: the wheel opens and the top slice (Need help) is picked.
 	_fresh_bucket(pings, me)
@@ -292,7 +292,7 @@ func _smart_pings(main, hud: Hud, ctrl: PlayerController, me, pings: Pings) -> v
 	await _frames(1)
 	_mouse(d_box, MOUSE_BUTTON_LEFT, false, true)
 	await _frames(2)
-	_check(_last_feed(hud).contains(me.unit_name) and _last_feed(hud).contains(spell_name + " ready"),
+	_check(_last_feed(hud).contains(me.unit_name) and _last_feed(hud).to_lower().contains((spell_name + " ready").to_lower()),
 		"Alt + left-click on D announces it is ready (%s)" % _last_feed(hud))
 	_check(not hud.ping_wheel_open(), "announcing opens no ping wheel")
 	_check("ping_alert" in _sounds, "an announcement plays the ping sound")

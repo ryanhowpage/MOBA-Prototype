@@ -11,15 +11,36 @@ ice, Kite's drone rotors, Lumen's medical beeps...). Each ability is the
 recipe for its kind (skillshot, dash, shield...) voiced through that
 profile, with the motif on top, so every champion's kit sounds like a set
 and no two champions sound alike. Ability kinds are read from
-data/<id>.tres, so a kit change only needs a re-run.
+data/<id>.tres, so a kit change only needs a re-run. Every cast also gets a
+layer voiced from its VFX recipe in visuals/fx_catalog.gd (vfx_voice.py), so
+it sounds the way it looks; after a re-run, tools/sfx_gen/distinct.py --max
+0.9 checks that no two ability sounds came out alike.
 """
 import os
 import re
 import sys
 import numpy as np
 from synth import *  # noqa: F401,F403
+import vfx_voice
 
 SLOTS = ["q", "w", "e", "r", "attack", "death"]
+## Ability casts (and the second-form casts cq..cr) that get a VFX-matched layer.
+VOICED_SLOTS = {"q", "w", "e", "r", "cq", "cw", "ce", "cr"}
+
+
+def cast_key(cid, name):
+    """The (fx_catalog recipe key, SLOTS slot) of a bespoke sound that is an
+    ability cast, or None for attacks, deaths and passives. Covers the plain
+    and second-form slots, the Drone Druid's per-brood casts (r1..e3, own
+    recipes) and Zerus's two Phase Change casts (r_condense / r_release, which
+    core/audio.gd plays in place of zerus_r)."""
+    if name in VOICED_SLOTS:
+        return f"{cid}:{name.upper()}", name[-1]
+    if len(name) == 2 and name[0] in "qwer" and name[1] in "123":
+        return f"{cid}:{name.upper()}", name[0]
+    if cid == "zerus" and name in ("r_condense", "r_release"):
+        return "zerus:R", "r"
+    return None
 
 
 # ------------------------------------------------------------------ motifs
@@ -3775,6 +3796,12 @@ BESPOKE["sharkbite"] = {"q": sb_q, "w": sb_w, "e": sb_e, "r": sb_r, "cq": sb_cq,
 QUIET["sharkbite_passive"] = 0.6
 
 
+def read_wav(path):
+    import wave
+    with wave.open(path, "rb") as w:
+        return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])
@@ -3784,13 +3811,18 @@ def main():
     # sound), so a kit change leaves the champion's other sounds untouched.
     slots = set(filter(None, os.environ.get("SLOTS", "").split(",")))
     want = lambda name: not slots or name in slots
+    # Every ability cast also carries a layer voiced from its VFX recipe
+    # (cast flash, projectile head, ground pattern, hue), so it sounds the way
+    # it looks and no two abilities sound alike (tools/sfx_gen/vfx_voice.py).
+    recipes = vfx_voice.load_recipes(root)
     for cid, P in PROFILES.items():
         if only and cid not in only:
             continue
         kit, ranged = read_kit(root, cid)
         for key in "QWER":
             if want(key.lower()):
-                write(os.path.join(out, f"{cid}_{key.lower()}.wav"), ability(P, kit.get(key, "skillshot"), key == "R", OWN_ABILITIES.get(cid, {}).get(key)))
+                x = ability(P, kit.get(key, "skillshot"), key == "R", OWN_ABILITIES.get(cid, {}).get(key))
+                write(os.path.join(out, f"{cid}_{key.lower()}.wav"), vfx_voice.voice(x, recipes.get(f"{cid}:{key}"), key == "R", f"{cid}:{key}"))
         if want("attack"):
             write(os.path.join(out, f"{cid}_attack.wav"), OWN_ATTACK[cid](P) if cid in OWN_ATTACK else attack(P, ranged))
         if want("death"):
@@ -3805,9 +3837,27 @@ def main():
         P = BESPOKE_PROFILES[cid]
         for name, fn in sounds.items():
             # Extra sounds (r_pop, passive_off...) count as "passive" for SLOTS.
-            if want(name) or (name not in SLOTS and want("passive")):
-                write(os.path.join(out, f"{cid}_{name}.wav"), fn(P), QUIET.get(f"{cid}_{name}", 0.89))
+            # A cast also runs for its base slot (SLOTS=q covers cq, r covers
+            # r1 and r_condense); only non-casts count as "passive".
+            ck = cast_key(cid, name)
+            if want(name) or (ck and want(ck[1])) or (not ck and name not in SLOTS and want("passive")):
+                x = fn(P)
+                if ck:
+                    x = vfx_voice.voice(x, recipes.get(ck[0]), ck[1] == "r", ck[0])
+                write(os.path.join(out, f"{cid}_{name}.wav"), x, QUIET.get(f"{cid}_{name}", 0.89))
         print("wrote", cid, "(bespoke)", ", ".join(sounds))
+    # Voyagers whose casts were made outside this script (Truss): their dry
+    # casts live in tools/sfx_gen/source/<id>_<slot>.wav and only get the
+    # VFX layer here, so a re-run never stacks a second layer.
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source")
+    for f in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+        cid, _, slot = f[:-4].rpartition("_")
+        if not f.endswith(".wav") or slot not in VOICED_SLOTS or (only and cid not in only) or not want(slot):
+            continue
+        x = read_wav(os.path.join(src, f))
+        key = f"{cid}:{slot.upper()}"
+        write(os.path.join(out, f), vfx_voice.voice(x, recipes.get(key), slot.endswith("r"), key))
+        print("wrote", cid, slot, "(source + VFX layer)")
 
 
 if __name__ == "__main__":

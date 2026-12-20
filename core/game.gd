@@ -1025,6 +1025,8 @@ func _setup_input() -> void:
 	_add_key("talent_4", KEY_4, true)
 	_add_key("attack_move", KEY_A)
 	_add_key("stop", KEY_S)
+	# Hold: right-clicks and attack-moves only take enemy Voyagers.
+	_add_key("target_champions_only", KEY_QUOTELEFT)
 	_add_key("recall", KEY_B)
 	_add_key("center_camera", KEY_SPACE)
 	_add_key("toggle_camera_lock", KEY_Y)
@@ -1033,6 +1035,13 @@ func _setup_input() -> void:
 	for i in 4:
 		_add_key("camera_ally_%d" % (i + 1), KEY_1 + i, false, true)
 	_add_key("camera_alert", KEY_BACKSPACE)
+	# Pan the camera (core/camera_rig.gd): arrow keys, or drag with the
+	# middle mouse button. Locked, the camera comes back when let go.
+	_add_key("camera_pan_up", KEY_UP)
+	_add_key("camera_pan_down", KEY_DOWN)
+	_add_key("camera_pan_left", KEY_LEFT)
+	_add_key("camera_pan_right", KEY_RIGHT)
+	_add_mouse("camera_drag", MOUSE_BUTTON_MIDDLE)
 	_add_key("toggle_range", KEY_C)
 	_add_key("restart", KEY_R)
 	_add_key("toggle_last_hit_helper", KEY_H)
@@ -1095,6 +1104,18 @@ func _setup_input() -> void:
 	Keybinds.capture_defaults()
 	if DisplayServer.get_name() != "headless":
 		Keybinds.load_saved()
+
+
+## Binds mouse button `button` to `action`, registering the action if it's new.
+func _add_mouse(action: String, button: MouseButton) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action)
+	for old in InputMap.action_get_events(action):
+		if old is InputEventMouseButton and old.button_index == button:
+			return
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	InputMap.action_add_event(action, ev)
 
 
 ## Binds `key` to `action`, registering the action if it's new. Call it again

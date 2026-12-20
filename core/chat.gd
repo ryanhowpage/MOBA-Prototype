@@ -123,15 +123,15 @@ static func command(text: String) -> String:
 	if cmd == "mute" or cmd == "unmute":
 		var on := cmd == "mute"
 		if arg == "":
-			return "Type /%s and a player's name, or /%s all." % [cmd, cmd]
+			return KillFeed.title_case("Type /%s and a player's name, or /%s all.") % [cmd, cmd]
 		if arg.to_lower() == "all":
 			if on:
 				muted["*"] = true
-				return "Chat from every other player is muted. /unmute all turns it back on."
+				return KillFeed.title_case("Chat from every other player is muted. /unmute all turns it back on.")
 			muted.clear()
-			return "Nobody is muted now."
+			return KillFeed.title_case("Nobody is muted now.")
 		set_muted(arg, on)
-		return ("%s is muted. /unmute %s turns them back on." % [arg, arg]) if on else ("%s is unmuted." % arg)
+		return (KillFeed.title_case("%s is muted. /unmute %s turns them back on.") % [arg, arg]) if on else (KillFeed.title_case("%s is unmuted.") % arg)
 	if cmd == "help" or cmd == "?":
-		return "Enter sends. Tab switches Team / All. /mute Name, /unmute Name, /mute all. Click a name to mute or unmute it."
-	return "Unknown command /%s. Type /help for the list." % cmd
+		return KillFeed.title_case("Enter sends. Tab switches Team / All. /mute Name, /unmute Name, /mute all. Click a name to mute or unmute it.")
+	return KillFeed.title_case("Unknown command /%s. Type /help for the list.") % cmd
