@@ -129,7 +129,7 @@ func _prepare_targets() -> void:
 		_spawn_dummy(k, (k - (TrainingDummy.NAMES.size() - 1) * 0.5) * DUMMY_SPACING)
 
 
-func _prepare_session(_hud: Hud) -> void:
+func _prepare_session(hud: Hud) -> void:
 	last_pick = Game.picked_champion
 	# Put back what the last reload carried.
 	_raise_to(player, level)
@@ -141,6 +141,7 @@ func _prepare_session(_hud: Hud) -> void:
 		player.gold = gold
 	panel = PracticePanel.new()
 	panel.practice = self
+	panel.hud = hud
 	add_child(panel)
 
 

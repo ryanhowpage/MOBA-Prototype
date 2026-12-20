@@ -244,7 +244,7 @@ func _run() -> void:
 	_check(ability_rows >= 1, "meter shows ability rows after real casts (%s)" % ", ".join(m.rows.keys()))
 	var iconed := 0
 	for label in m.rows:
-		if String(label).substr(1, 2) == ": " and r.panel._row_icon(label) != null:
+		if String(label).substr(1, 2) == ": " and r.panel.meter_view._icon(label) != null:
 			iconed += 1
 	_check(iconed >= 1, "meter ability rows show their ability icons")
 	PracticeRange.no_cooldowns = false
