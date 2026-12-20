@@ -168,7 +168,7 @@ func _pose(_delta: float) -> void:
 			reach = -0.25 * k
 			flicker = 14.0
 	# Twitching at rest: the static spits harder with each jerk of her head.
-	flicker += 10.0 * motion.fidget_env(time) * idle_weight()
+	flicker += 10.0 * (motion.fidget_env(time) if motion else 0.0) * idle_weight()
 	for i in _static.size():
 		var on := fmod(time * flicker + i * 0.37, 1.0) < 0.45
 		_static[i].visible = on

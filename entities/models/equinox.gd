@@ -93,7 +93,7 @@ func _pose(_delta: float) -> void:
 	_yoke.position = YOKE_REST
 	_yoke.rotation = Vector3(0.0, 0.0, (1.0 - share) * 0.35 + sin(time * 1.1) * 0.08 + attack_kick * 0.3)
 	# Weight shift at rest: the yoke tips after the hip, then settles level.
-	_yoke.rotation.z += 0.16 * ease01(motion.fidget_env(time) * idle_weight() * 2.0)
+	_yoke.rotation.z += 0.16 * ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
 	_blade_r.rotation = Vector3.ZERO
 	_blade_l.rotation = Vector3.ZERO
 	# Basic attack: alternate blades, bright on the wind-up, dark on the follow-through.

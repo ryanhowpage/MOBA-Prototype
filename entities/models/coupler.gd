@@ -165,9 +165,9 @@ func _pose(delta: float) -> void:
 	for i in _hang.size():
 		_hang[i].rotation = Vector3(0.18 * sin(time * 1.7 + i * 1.3) * still + 0.4 * gait_wave(0.3 + i) * run, 0.0, 0.1 * sin(time * 1.1 + i) * still)
 	# Rocking at rest: the hanging chains swing out with each rock.
-	var rock := motion.fidget_env(time) * still
+	var rock := (motion.fidget_env(time) if motion else 0.0) * still
 	for i in _hang.size():
-		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * motion.fidget_t(time) - 0.6 - i * 0.4) * rock
+		_hang[i].rotation.x += 0.3 * sin(TAU * 2.0 * (motion.fidget_t(time) if motion else 0.0) - 0.6 - i * 0.4) * rock
 	# Attack: the right claw goes up over the shoulder, then slams down and snaps shut.
 	if windup_blend > 0.0:
 		_arm(arm_r, Vector3(-2.6, 0.0, -0.25), windup_blend)

@@ -153,8 +153,8 @@ func _pose(delta: float) -> void:
 	_spin += delta * (3.2 * still + 1.0)
 	_line.rotation = Vector3(0.5 * still * sin(_spin), 0.0, 0.5 * still * cos(_spin))
 	# Glancing back at rest, she whirls the head in a wider, faster loop.
-	var whirl := motion.fidget_env(time) * still
-	var wa := TAU * 3.0 * motion.fidget_t(time)
+	var whirl := (motion.fidget_env(time) if motion else 0.0) * still
+	var wa := TAU * 3.0 * (motion.fidget_t(time) if motion else 0.0)
 	_line.rotation += Vector3(0.35 * sin(wa), 0.0, 0.35 * cos(wa)) * whirl
 	_line.rotation.x += 0.35 * gait_wave(0.6) * run
 	# Attack: wind back, then lash the line out to full 3 m reach and snap it home.

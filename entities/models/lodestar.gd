@@ -141,7 +141,7 @@ func _pose(delta: float) -> void:
 				spin = 6.0
 				glow += 5.0 * w
 	# Her sigh at rest: the star swells and brightens on the breath.
-	var sigh := motion.fidget_env(time) * idle_weight()
+	var sigh := (motion.fidget_env(time) if motion else 0.0) * idle_weight()
 	_star.scale *= 1.0 + 0.15 * sigh
 	glow += 1.5 * sigh
 	_star.rotation.z += delta * spin

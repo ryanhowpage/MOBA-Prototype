@@ -101,7 +101,7 @@ func _pose(delta: float) -> void:
 	var orbit := 0.0
 	var flash := 0.0
 	# Chest out at rest: the reflector panels fan proudly wider and gleam.
-	var proud := motion.fidget_env(time) * idle_weight() * (1.0 - minf(cast_pulse, 1.0))
+	var proud := (motion.fidget_env(time) if motion else 0.0) * idle_weight() * (1.0 - minf(cast_pulse, 1.0))
 	fan += 0.35 * proud
 	flash = 0.4 * proud
 	if cast_pulse > 0.0:

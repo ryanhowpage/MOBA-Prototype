@@ -72,7 +72,7 @@ func _pose(_delta: float) -> void:
 	var s := 1.0 + cast_pulse * 0.25
 	_light_mat.emission_energy_multiplier = 1.4 + cast_pulse * 4.0
 	# Settling at rest: the shield sinks with it and the hard light firms up.
-	var settle := ease01(motion.fidget_env(time) * idle_weight() * 2.0)
+	var settle := ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
 	spos.y -= 0.06 * settle
 	_light_mat.emission_energy_multiplier += 0.8 * settle
 	var t := cast_t()

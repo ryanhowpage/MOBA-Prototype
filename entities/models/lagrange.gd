@@ -111,7 +111,7 @@ func _pose(delta: float) -> void:
 	_gyro.rotation.x = sin(time * 0.9) * 0.12 + (0.5 if jumping else 0.0)
 	_gyro_mat.emission_energy_multiplier = 2.4 + cast_pulse * 2.5 + (3.0 if winding or jumping else 0.0)
 	# Settling at rest: the gyro steadies level and glows brighter.
-	var steady := ease01(motion.fidget_env(time) * idle_weight() * 2.0)
+	var steady := ease01((motion.fidget_env(time) if motion else 0.0) * idle_weight() * 2.0)
 	_gyro.rotation.x *= 1.0 - steady
 	_gyro_mat.emission_energy_multiplier += 1.2 * steady
 	# Fins open for the jump and its wind-up.

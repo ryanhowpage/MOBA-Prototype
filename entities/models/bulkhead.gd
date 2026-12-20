@@ -92,7 +92,7 @@ func _pose(_delta: float) -> void:
 	_sensor.position = Vector3(0, 1.5, 0.1)
 	_sensor.rotation = Vector3.ZERO
 	# Rocking at rest: the sensor bar sweeps the field side to side.
-	_sensor.rotation.y = 0.6 * sin(TAU * motion.fidget_t(time)) * motion.fidget_env(time) * idle_weight()
+	_sensor.rotation.y = 0.6 * sin(TAU * (motion.fidget_t(time) if motion else 0.0)) * (motion.fidget_env(time) if motion else 0.0) * idle_weight()
 	# Each ability has its own pose over the cast pulse.
 	var t := cast_t()
 	var env := cast_env()
