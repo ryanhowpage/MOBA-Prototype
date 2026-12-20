@@ -73,6 +73,8 @@ const ACTIONS := [
 	["pause_match", "Pause / Resume (Online Tournament)", "Interface", "match"],
 	["surrender", "Surrender: Start Vote / Vote Yes", "Interface", "match"],
 	["surrender_no", "Surrender: Vote No", "Interface", "match"],
+	["chat_team", "Team Chat", "Interface", "match"],
+	["chat_all", "All Chat", "Interface", "match"],
 	["playtest_note", "Playtest Note (With Screenshot)", "Interface", "match"],
 	["practice_panel", "Practice Range Panel", "Interface", "match"],
 	["audio_settings", "Settings", "Interface", "match"],

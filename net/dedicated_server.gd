@@ -109,6 +109,9 @@ signal stroke_received(points: PackedVector2Array, sender: String)
 signal match_over(winner_team: int)
 ## Client: this team's surrender vote changed (see surrender_state).
 signal surrender_received(state: Dictionary)
+## Client: a chat line (core/chat.gd) for us: scope Chat.TEAM or Chat.ALL,
+## the sender's team, player name and Voyager, and the cleaned text.
+signal chat_received(scope: int, team: int, sender: String, voyager: String, text: String)
 ## Spectators: the match clock and team state (see _watch_state).
 signal watch_received(state: Dictionary)
 signal disconnected
@@ -292,9 +295,10 @@ signal disconnected
 ## Voyager Test: Torque, Klaxon and Stowaway sit one above DEV.
 ## 127: Stowaway/Torque/Klaxon state and effect events.
 ## 128: Red Alert ring outcomes and spectator Flywheel capacity.
-## 130: pings tied to an enemy unit, smart-ping announcements (rpc_announce /
+## 130: in-match text chat (rpc_chat / _chat: team and all chat, quick lines).
+## 131: pings tied to an enemy unit, smart-ping announcements (rpc_announce /
 ##      _announce) and minimap strokes (rpc_draw_stroke / _stroke).
-const PROTOCOL_VERSION := 130
+const PROTOCOL_VERSION := 131
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 var _verified_builds := {}
 ## Ticks between combat text messages (each carries every event since the last).
@@ -5504,3 +5508,51 @@ func _match_over(team: int, stats: Array, results_seconds: float, duration: floa
 	results_time = results_seconds
 	winner_team = team
 	match_over.emit(team)
+
+
+## Enter / Shift+Enter in a match (ui/chat_box.gd): a chat line for the
+## sender's team (Chat.TEAM) or every player (Chat.ALL). `quick` >= 0 sends
+## quick chat line `quick` (Chat.QUICK) and ignores `text`. The server cleans
+## the text, keeps the spam limit (Chat.take_token; a refused line gets a
+## notice), logs it, and passes it to the players Chat.recipients() picks,
+## the sender included. Spectators and the replay never get chat. Works
+## while dead and after the match ends (results too).
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_chat(scope: int, text: String, quick: int) -> void:
+	if not is_server or (phase != PHASE_MATCH and phase != PHASE_RESULTS) or not Chat.valid_scope(scope):
+		return
+	var peer_id := multiplayer.get_remote_sender_id()
+	if not _peers.has(peer_id):
+		return
+	var d: Dictionary = _peers[peer_id]
+	var team := int(d.get("team", -1))
+	if not Game.is_team(team):
+		return
+	var line := Chat.quick_line(quick) if quick >= 0 else Chat.clean_text(text)
+	if line == "":
+		return
+	if not d.has("chat"):
+		d["chat"] = {}
+	# A little slack for lag, like pings.
+	if not Chat.take_token(d.chat, Time.get_ticks_msec() / 1000.0, 0.2):
+		_notice.rpc_id(peer_id, "Slow down: chat is limited to %d quick lines, then one every %.1f s." % [Chat.BURST, Chat.REFILL], Color(1.0, 0.8, 0.6))
+		return
+	var c = d.get("champ")
+	var voyager: String = c.data.display_name if c != null and is_instance_valid(c) else ""
+	var sender := str(d.get("name", "?"))
+	print("DedicatedServer: chat [%s] %s (%s, %s): %s" % [Chat.scope_tag(scope), sender, voyager, Game.team_name(team), line])
+	var teams := {}
+	for id in _peers:
+		teams[id] = int(_peers[id].get("team", -1))
+	for id in Chat.recipients(scope, team, teams):
+		_chat.rpc_id(id, scope, team, sender, voyager, line)
+
+
+func send_chat(scope: int, text: String, quick := -1) -> void: rpc_chat.rpc_id(1, scope, text, quick)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _chat(scope: int, team: int, sender: String, voyager: String, text: String) -> void:
+	if _awaiting_world:
+		_remember_world_event(&"chat", [scope, team, sender, voyager, text])
+	chat_received.emit(scope, team, sender, voyager, text)

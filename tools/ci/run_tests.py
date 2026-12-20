@@ -109,6 +109,7 @@ ONLINE: dict[str, list[dict]] = {
 	"leave_match_online": [srv(SERVER), run(t("leave_match_smoke"))],
 	"minimap_online": [srv(SERVER), run(t("minimap_smoke"))],
 	"ping_online": [srv(SERVER, "--team-size=2"), run(t("ping_smoke"))],
+	"chat_online": [srv(SERVER, "--team-size=2"), run(t("chat_smoke"))],
 	"restart_smoke": [srv(QUICK_END, "--end-after=12"), run(t("restart_smoke"))],
 	"spectator_delay_online": [
 		srv(SERVER, "--admin-password=ref"),
