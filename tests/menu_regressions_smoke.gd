@@ -44,6 +44,7 @@ func _run() -> void:
 	_notices()
 	_maps()
 	_titles()
+	_bad_saves()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -188,3 +189,19 @@ func _titles() -> void:
 	_check(not tool.store.get_list("My Rankings").is_empty(), "Switching lists saves the typed title")
 	tool.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_titles_test.json"))
+
+
+func _bad_saves() -> void:
+	const PATH := "user://menu_plan_damage_test.json"
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"lists": null, "plans": [
+		{"name": "Bad", "steps": [], "games": 5}, {"name": "Good", "steps": []}]}))
+	file.close()
+	var store := DraftToolStore.new(PATH)
+	_check(store.plans.size() == 1 and store.plans[0].name == "Good", "Load good plans alongside corrupt data")
+	file = FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"plans": null, "lists": [{"name": "Good", "rows": []}]}))
+	file.close()
+	store.load_all()
+	_check(store.plans.is_empty() and store.lists.size() == 1, "Load lists with a corrupt plans section")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
