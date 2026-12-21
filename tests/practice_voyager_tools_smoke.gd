@@ -11,6 +11,7 @@ func _hit(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 
 func _run() -> void:
 	Game.picked_champion = load("res://data/flashpoint.tres")
+	Game.last_hit_helper = true
 	var r := await _open()
 	var p := r.player
 	var d := _dummy(r, TrainingDummy.Kind.FIGHTER)
@@ -129,6 +130,8 @@ func _run() -> void:
 	r = _range()
 	_check(PracticeRange.invulnerable and PracticeRange.lock_health and r.bots.size() == 1
 		and r.player.inventory.slots[0] != null, "settings and items survive restart")
+	PracticePanel.place_kind = TrainingDummy.Kind.MOVING
+	PracticePanel.place_team = Game.TEAM_BLUE
 	r.reset_everything()
 	await _frames(8)
 	r = _range()
@@ -137,6 +140,8 @@ func _run() -> void:
 	_check(not PracticeRange.no_cooldowns and not PracticeRange.infinite_mana
 		and not PracticeRange.invulnerable and not PracticeRange.lock_health
 		and not PracticeRange.free_items, "all cheats off")
+	_check(not Game.last_hit_helper and not r.panel._checks["last_hit_helper"].button_pressed, "Reset turns Last-Hit Helper off")
+	_check_placement(r, "Reset")
 	r = await _swap_named(r, "Zerus")
 	p = r.player
 	p.inactive_cooldowns["Q"] = 5.0
@@ -157,10 +162,26 @@ func _run() -> void:
 	r.set_gold(789)
 	r.set_free_items(true)
 	PracticeRange.infinite_mana = true
+	PracticePanel.place_kind = TrainingDummy.Kind.MOVING
+	PracticePanel.place_team = Game.TEAM_BLUE
 	r.leave_match()
 	await _frames(8)
+	_check(Game.last_hit_helper, "Leave restores the normal helper preference after reset and swaps")
 	_check(PracticeRange.level == 1 and PracticeRange.gold == 0 and not PracticeRange.free_items
 		and not PracticeRange.infinite_mana and not PracticeRange.no_cooldowns, "Leave Match clears the visit")
+	Game.last_hit_helper = false
+	r = await _open()
+	_check_placement(r, "Reopening")
+	r.panel._checks["last_hit_helper"].button_pressed = true
+	_check(Game.last_hit_helper, "Practice can enable the helper")
+	r.leave_match()
+	await _frames(8)
+	_check(not Game.last_hit_helper, "The Practice helper does not carry into regular matches")
+
+
+func _check_placement(r: PracticeRange, action: String) -> void:
+	var next: Dictionary = r.panel.new_dummy_settings()
+	_check(next.kind == TrainingDummy.Kind.FIGHTER and next.team == Game.TEAM_RED, action + " restores enemy Fighter placement")
 
 
 func _build_fixture(r: PracticeRange) -> void:

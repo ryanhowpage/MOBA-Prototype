@@ -281,6 +281,11 @@ func clear_world_references() -> void:
 	practice = null
 
 
+## Matches that skip Voyager Select use the chosen Voyager's Recommended page.
+func use_recommended_reactor_page() -> void:
+	picked_reactor_page = {}
+
+
 func reset() -> void:
 	clear_world_references()
 	spectating = false

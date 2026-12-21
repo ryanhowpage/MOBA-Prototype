@@ -1935,13 +1935,19 @@ func _launch_sweep(dest: Vector3, it: ItemData) -> void:
 	probe.global_position = dest
 
 
+## Puppets display the public page without dispatching simulation hooks.
+func recall_duration() -> float:
+	var adjustment := ReactorPageNodes.recall_time_delta(self) if puppet else ReactorPage.recall_time_delta(self)
+	return maxf(0.0, recall_time() + adjustment)
+
+
 func start_recall() -> void:
 	if alert_time > 0.0 or hard_over_winding():
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
 	stop_motion()
-	recall_left = maxf(0.0, recall_time() + ReactorPage.recall_time_delta(self))
+	recall_left = recall_duration()
 	decision_order.emit(&"recall", null)
 	Game.emit_fx("recall_start", self)
 

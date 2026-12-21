@@ -4,6 +4,15 @@
 
 [resource]
 script = ExtResource("1_tuning")
+objective_stall_release = true
+objective_give_ups = 2
+objective_stall_seconds = 60.0
+objective_stall_hp = 0.5
+objective_stall_cooldown = 75.0
+edge_hold_seconds = 8.0
+lane_cover = true
+lane_cover_max = 2
+lane_cover_range = 60.0
 objective_leave_margin = 4.0
 objective_wave_seconds = 10.0
 squad_wave_bias = 25.0

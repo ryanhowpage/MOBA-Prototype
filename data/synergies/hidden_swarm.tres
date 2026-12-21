@@ -8,7 +8,7 @@
 script = ExtResource("1_syn")
 bond_id = "hidden_swarm"
 display_name = "Hidden Swarm"
-description = "The swarm that hides in the shimmer. Mirage casts Heat Fade on the Druid. The Druid's drones turn invisible for a few seconds."
+description = "The swarm that hides in the shimmer. Mirage casts Heat Fade on Thrum. Thrum's drones turn invisible for a few seconds."
 champion_a = ExtResource("2_a")
 champion_b = ExtResource("3_b")
 trigger = "callout"

@@ -90,6 +90,9 @@ var _push_s := -INF
 var _shop_since := INF
 var _squad_since := INF
 var _squad_call := ""
+var _edge_call := -1
+var _edge_since := INF
+var _edge_held := 0.0
 var _playing_wave := false
 var _recovering := false
 var _outnumbered_until := -INF
@@ -147,6 +150,8 @@ func _physics_process(delta: float) -> void:
 		_slipped_at = -INF
 		_started_recall = false
 		_shop_since = INF
+		_edge_since = INF
+		_edge_held = 0.0
 		_squad_call = ""
 		_outnumbered_until = -INF
 		_recall_opponent = null
@@ -164,6 +169,7 @@ func _physics_process(delta: float) -> void:
 	# In the air on a long jump (Drogue's Drop, Summit's leap): the landing is
 	# set, so give no orders (moves, items, casts) until it lands. Checked
 	# here so no bot's decisions (lane or jungle) run first.
+	_end_edge_hold()
 	if champ.jump_time > 0.0:
 		note = "cast"
 		return
@@ -2256,6 +2262,10 @@ func _allied_attacks(e: Minion) -> Array:
 		hits.append({"time": time, "damage": damage, "period": 0.0, "source": shot.source})
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u != champ and u.team == champ.team and not u.is_champion and u.attack_target == e):
+			continue
+		# Minions pick a target before walking into reach. A wind-up already
+		# started still releases if the target moves away (Unit._tick_combat).
+		if u is Minion and not u.is_winding_up() and not u.in_attack_range(e):
 			continue
 		var period: float = 1.0 / maxf(u.attack_speed, 0.1)
 		var first: float = u._windup_left if u.is_winding_up() else maxf(0.0, u._attack_cooldown) + u.windup_fraction * period
@@ -5307,7 +5317,7 @@ func _finish_wave(plan: BotTeamPlan, hp_ratio: float, d: float, opens: float) ->
 func _farm_side_wave(plan: BotTeamPlan, hp_ratio: float) -> bool:
 	var nearest = null
 	var distance := INF
-	for m in plan.side_wave:
+	for m in plan.wave_covers[champ]:
 		if not is_instance_valid(m) or not m.alive or not Game.can_see(champ.team, m):
 			continue
 		var d := Game.flat_dist(champ.global_position, m.global_position)
@@ -5329,6 +5339,30 @@ func _farm_side_wave(plan: BotTeamPlan, hp_ratio: float) -> bool:
 	return true
 
 
+## Accumulate only intervals spent waiting, not time spent fighting or away.
+func _end_edge_hold() -> void:
+	if _edge_since != INF:
+		_edge_held += Game.match_time - _edge_since
+		_edge_since = INF
+
+
+func _edge_timeout(plan: BotTeamPlan) -> bool:
+	if not tune.objective_stall_release:
+		return false
+	if _edge_call != plan.call_id:
+		_edge_call = plan.call_id
+		_edge_held = 0.0
+		_edge_since = INF
+	_end_edge_hold()
+	_edge_since = Game.match_time
+	if _edge_held < tune.edge_hold_seconds or plan.members_near(20.0) < plan.alive_members():
+		return false
+	_edge_since = INF
+	_edge_held = 0.0
+	plan.give_up()
+	return true
+
+
 ## Plays its part in the team's objective call (BotTeamPlan): walks to the
 ## Salvage pit, Relay gate or a major camp under attack, fights the enemy
 ## team there while the odds allow (its team backs off when they don't),
@@ -5343,7 +5377,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	plan.update(_team_bots())
 	if not plan.has(champ):
 		_squad_call = ""
-		if plan.side_farmer == champ and hp_ratio >= 0.5 and plan.enemies_there == 0:
+		if plan.wave_covers.has(champ) and hp_ratio >= 0.5 and plan.enemies_there == 0:
 			return _farm_side_wave(plan, hp_ratio)
 		return false
 	if plan.objective != _squad_call:
@@ -5390,6 +5424,9 @@ func _try_objective(hp_ratio: float) -> bool:
 			_fight(foe, hp_ratio)
 			return true
 		# Not good enough yet: hold back at the edge until help arrives.
+		if _edge_timeout(plan):
+			_retreat()
+			return true
 		champ.order_move(_rally_point(p, 11.0))
 		return true
 	if d > 16.0:

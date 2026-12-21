@@ -66,6 +66,8 @@ var _contested := {}             # objective spawn key -> true
 var _objective_alive_samples := 0
 var _major_kills := [0, 0, 0]
 var _drone_kills := [0, 0, 0]
+var _pack_spawned := -INF
+var _pack_seconds := []
 var _delta := false
 ## --spire: The Spire at _size a side (1 to 5); otherwise 5 a side.
 var _spire := false
@@ -233,6 +235,8 @@ func _start() -> void:
 		Crits.reset(_simulation_seed)
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	if Game.team_systems != null:
+		Game.team_systems.drones_spawned.connect(func(_count): _pack_spawned = Game.match_time)
 	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
@@ -311,7 +315,15 @@ func _log_minute() -> void:
 		str(left), str(alive), str(calls), str(_kills), ts.gate_state if ts != null else "-"])
 
 
+func _record_pack_lifetime() -> void:
+	if _pack_spawned != -INF:
+		_pack_seconds.append(snappedf(Game.match_time - _pack_spawned, 0.01))
+		_pack_spawned = -INF
+
+
 func _on_unit_died(u, killer) -> void:
+	if u is SalvageDrone and Game.team_systems != null and Game.team_systems.drones_alive() == 0:
+		_record_pack_lifetime()
 	if u is Minion:
 		var nearby := {}
 		for c in Game.units:
@@ -649,6 +661,7 @@ func _report(wall_s: float) -> String:
 	for jammer in Game.jammers:
 		if jammer.captured:
 			jammer_capture_seconds[1 - jammer.team] = snappedf(jammer.capture_time, 0.1)
+	_record_pack_lifetime() # Include any pack still alive at the end.
 	var summary := {
 		"bonds": Game.synergies.fire_counts() if is_instance_valid(Game.synergies) else {},
 		"bond_uptime_s": Game.synergies.uptime_seconds() if is_instance_valid(Game.synergies) else {},
@@ -686,6 +699,8 @@ func _report(wall_s: float) -> String:
 		"jungler_cs": jungler_cs,
 		"major_camps_taken": _major_kills.slice(0, nt),
 		"drone_kills": _drone_kills.slice(0, nt),
+		"drone_pack_seconds": _pack_seconds,
+		"objective_stalls": _teams().map(func(t): return BotTeamPlan.for_team(t).objective_stalls),
 		"drone_packs_taken": ts.packs_taken if ts != null else [],
 		"gate_wins": ts.gate_wins if ts != null else [],
 		"drone_packs_spawned": ts.drone_packs_spawned if ts != null else 0,

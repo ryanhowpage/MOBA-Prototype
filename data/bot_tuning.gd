@@ -346,6 +346,24 @@ static var _by_team := {}
 ## Bots start grouping at the Salvage pit this many seconds before the
 ## drones spawn.
 @export var rally_lead := 25.0
+## Release stalled drone and gate calls and stop waiting at the edge when everyone has arrived.
+@export var objective_stall_release := true
+## Number of retreats in one call before the squad disperses.
+@export var objective_give_ups := 2
+## Seconds since the squad reached a live pack before checking for a stall.
+@export var objective_stall_seconds := 60.0
+## Release a long drone call above this fraction of the visible pack's health.
+@export var objective_stall_hp := 0.5
+## Seconds to skip a stalled objective unless there is an opening to contest or finish it.
+@export var objective_stall_cooldown := 75.0
+## Seconds a bot will hold at the edge of a fight before giving up with no help on the way.
+@export var edge_hold_seconds := 8.0
+## Send available bots to unattended waves during quiet calls.
+@export var lane_cover := true
+## Maximum simultaneous wave covers per team.
+@export var lane_cover_max := 2
+## Maximum distance in meters a bot will travel to cover an empty lane.
+@export var lane_cover_range := 60.0
 ## Seconds to arrive before an uncontested objective opens.
 @export var objective_leave_margin := 4.0
 ## Maximum seconds to finish a nearby wave after joining a squad.

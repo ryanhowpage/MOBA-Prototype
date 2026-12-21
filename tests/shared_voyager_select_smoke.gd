@@ -33,9 +33,15 @@ func run() -> void:
 	get_window().size = Vector2i(1280, 720)
 	get_tree().root.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var existing_orphans := Node.get_orphan_node_ids()
 	var select := ChampionSelect.new()
 	select.setup = load("res://data/match_setup.tres")
 	screen.add_child(select)
+	var leaked_label := false
+	for id in Node.get_orphan_node_ids():
+		if not existing_orphans.has(id) and instance_from_id(id) is Label:
+			leaked_label = true
+	check(not leaked_label, "Opening Voyager Select leaves no orphan labels")
 	select._set_team_size(5)
 	await settle()
 	var bounds := get_viewport().get_visible_rect()
