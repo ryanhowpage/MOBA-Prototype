@@ -68,6 +68,12 @@ func _ready() -> void:
 		var mask := DedicatedServer._changed_mask(cleared, active)
 		client._on_snapshot(0, DedicatedServer.unpack_rows(DedicatedServer._pack_row(cleared, mask), cache), {})
 		check(not remote.vela_sail_ready and not remote.vela_remote_solar and remote.roche_bank == 0.0, "appearance delta clears " + champ_id)
+	var quasar := spawn("quasar", 1, Vector3.ZERO)
+	quasar.puppet = true
+	client._remote_beam_pose({"e": "cast", "unit": quasar, "ak": "channel_beam", "dur": 3.0})
+	check(quasar.beam_channel_left > 3.0, "Remote Quasar braces for wind-up and beam")
+	client._remote_beam_pose({"e": "channel_cancel", "unit": quasar})
+	check(quasar.beam_channel_left == 0.0, "Cancelling releases the beam pose")
 	client.net.free()
 	client.free()
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])

@@ -394,6 +394,11 @@ func _process(delta: float) -> void:
 			u.global_position = u.global_position.lerp(t, k)
 		if Game.paused:
 			continue
+		if u is Champion and u.beam_channel_left > 0.0:
+			if not u.alive or u.is_stunned() or u.is_silenced() or u.knocked or u.in_stasis():
+				u.beam_channel_left = 0.0
+			else:
+				u.beam_channel_left = maxf(0.0, u.beam_channel_left - delta)
 		if u is Ward or (u is ScanProbe and u.sight_radius > 0.0):
 			# Puppets don't simulate: count their time bars down here (a probe
 			# only once armed, which the server flags; it keeps its life until).
@@ -1807,6 +1812,8 @@ func _on_effects(effects: Array) -> void:
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
 				if FrameLog.active:
 					FrameLog.note_event(ev)
+				if ev.e in ["cast", "channel_cancel"]:
+					_remote_beam_pose(ev)
 				if ev.e == "red_alert_result":
 					var ring := get_node_or_null("RedAlert%d" % int(ev.ring_id)) as AreaEffect
 					if ring != null:
@@ -2142,6 +2149,18 @@ func _new_sample(team: int) -> FieldSample:
 	return s
 
 
+func _remote_beam_pose(ev: Dictionary) -> void:
+	var caster = ev.get("unit")
+	if not is_instance_valid(caster) or caster == player or not caster is Champion:
+		return
+	if ev.e == "channel_cancel":
+		caster.beam_channel_left = 0.0
+	elif ev.get("ak") == "channel_beam" and caster.alive:
+		var beam: AbilityData = caster.abilities.get("R")
+		if beam != null and beam.kind == "channel_beam":
+			caster.beam_channel_left = beam.delay + float(ev.get("dur", beam.duration))
+
+
 func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 	var victim = _units.get(victim_id)
 	if victim == null or not is_instance_valid(victim):
@@ -2150,6 +2169,7 @@ func _on_died(victim_id: int, killer_id: int, shutdown := 0) -> void:
 		victim.alive = false
 		Game.invalidate_walk_obstacles()
 	if victim.is_champion:
+		victim.beam_channel_left = 0.0
 		victim.last_shutdown = shutdown
 		victim.bounty = 0
 		# The server stops sending dead enemies (they drop out of sight), so
