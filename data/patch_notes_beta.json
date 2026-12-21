@@ -1,8 +1,15 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
-		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for Keel, Rivet, Astronaut, Epoch, Comet, Zerus, two minions and towers; new relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
+			"Astronaut: New model with a jointed pressure suit, a mirrored visor and orange safety trim.",
 			"Ballast: Second Haul now says that nearby enemies take the full damage of the attack. The damage is unchanged.",
+			"Comet: New model, a cracked ice boulder with a crystal mane and a broken tow chain.",
+			"Epoch: New model with a toothed clock halo, a clock face and a split robe.",
+			"Keel: New model with a white officer's cap, a cut coat and a jointed anchor.",
+			"Rivet: New model with a mining helmet, a leather apron and a larger rivet hammer.",
+			"Zerus: New model, a masked pilot wrapped in torn haze who grows black glass armor in Condensed Form.",
+			"Systems: Melee minions, caster minions and towers have new models that show their team's light from every side.",
 			"Systems: Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
 			"Systems: The in-match Controls list no longer breaks words across lines, and punctuation keys show their mark (such as `) instead of a name like QuoteLeft.",
 			"Systems: The health bar no longer shows more health than your maximum, such as 708 / 707.",
