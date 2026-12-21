@@ -40,6 +40,7 @@ func _ready() -> void:
 	_case_10()
 	_case_35()
 	_case_7()
+	_case_11()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -139,3 +140,20 @@ func _case_7() -> void:
 	t.apply_item_burn(10.0, 0.5, c)
 	t._tick_item_burn(0.5)
 	_check(t.hp < t.max_hp and t.parry_time > 0.0 and not c.is_stunned(), "C7 Both burns leave Parry ready")
+
+
+func _case_11() -> void:
+	var c := _hero("lodestar", 0, Vector3(20, 0, 5))
+	var ally := _hero("vesper", 0, c.position)
+	c.heal_shield_power = 0.5
+	var star := Construct.new()
+	star.kind = "star"
+	star.team = c.team
+	star.caster = c
+	star.ability = c.abilities["R"]
+	star.amount = 120.0
+	add_child(star)
+	star.position = c.position
+	star._tick()
+	_check(is_equal_approx(ally.shield, 180.0) and is_equal_approx(c.shield, 120.0), "C11 North Star scales only on allies")
+	star.free()

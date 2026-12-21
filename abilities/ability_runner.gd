@@ -1096,7 +1096,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			star.team = caster.team
 			star.ability = a
 			star.duration = a.duration
-			star.amount = ally_amount(caster, caster, scaled_damage(caster, a))
+			star.amount = scaled_damage(caster, a)
 			Game.world.add_child(star)
 			star.global_position = Game.clamp_to_map(target)
 		"scatter":
