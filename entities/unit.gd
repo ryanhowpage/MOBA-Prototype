@@ -894,7 +894,8 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		amount *= float(get_meta("riveted_multiplier"))
 	amount = _modified_damage(amount, src) * _incoming_kind_mult(kind)
 	if not _taking_redirect:
-		amount *= ReactorPage.damage_dealt_mult(src, self, amount, kind, pending_source is AbilityData)
+		amount *= ReactorPage.damage_dealt_mult(src, self, amount, kind, pending_source is AbilityData,
+			pending_source is String and pending_source == "attack")
 	amount *= ReactorPage.damage_taken_mult(self, src, amount, kind)
 	if _guard_active():
 		var moved := amount * guard_share

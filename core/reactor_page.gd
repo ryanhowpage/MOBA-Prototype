@@ -348,12 +348,12 @@ static func on_epic_kill(champ, monster) -> void:
 
 
 ## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
-static func on_self_moved(champ, distance: float) -> void:
+static func on_self_moved(champ, distance: float, from_spell := false) -> void:
 	if not _dispatch(champ, &"on_self_moved"):
 		return
 	ReactorPageNodes.on_self_moved(champ, distance)
 	ReactorPageModulesA.on_self_moved(champ, distance)
-	ReactorPageModulesB.on_self_moved(champ, distance)
+	ReactorPageModulesB.on_self_moved(champ, distance, from_spell)
 	ReactorPageModulesC.on_self_moved(champ, distance)
 
 
@@ -428,10 +428,10 @@ static func tick(champ, delta: float) -> void:
 
 
 ## Multiplier on damage `src` deals to `target` (before resists).
-static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool) -> float:
+static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool, basic_attack := false) -> float:
 	if not _dispatch(src, &"damage_dealt_mult"):
 		return 1.0
-	return ReactorPageNodes.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesA.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesB.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesC.damage_dealt_mult(src, target, amount, kind, from_ability)
+	return ReactorPageNodes.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesA.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesB.damage_dealt_mult(src, target, amount, kind, basic_attack) * ReactorPageModulesC.damage_dealt_mult(src, target, amount, kind, from_ability)
 
 
 ## Multiplier on damage `champ` takes from `source` (before resists).
@@ -506,8 +506,8 @@ static func move_speed_bonus(champ) -> float:
 
 ## Only for teleports chosen by the caster. Forced swaps, recalls and
 ## respawns use Unit.teleport_to directly.
-static func move_self(caster, destination: Vector3) -> void:
+static func move_self(caster, destination: Vector3, from_spell := false) -> void:
 	var start: Vector3 = caster.global_position
 	caster.teleport_to(destination)
 	if not caster.puppet:
-		on_self_moved(caster, Game.flat_dist(start, caster.global_position))
+		on_self_moved(caster, Game.flat_dist(start, caster.global_position), from_spell)

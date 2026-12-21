@@ -115,7 +115,7 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		# as that minion still stands.
 		var spot: Vector3 = landing if (d == held and d is Minion) else arrival_spot(caster, d)
 		Game.emit_fx("recall_depart", caster)
-		ReactorPage.move_self(caster, Vector3(spot.x, caster.global_position.y, spot.z))
+		ReactorPage.move_self(caster, Vector3(spot.x, caster.global_position.y, spot.z), true)
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)

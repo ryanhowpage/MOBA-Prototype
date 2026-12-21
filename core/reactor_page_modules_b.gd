@@ -14,7 +14,7 @@ static func on_ability_hit(caster, target, a: AbilityData, dealt: float) -> void
 
 ## An attack of yours landed on `target` for `dealt`.
 static func on_attack_landed(champ, target, dealt: float) -> void:
-	if not is_instance_valid(target) or target.team == champ.team:
+	if dealt <= 0.0 or not is_instance_valid(target) or target.team == champ.team:
 		return
 	if ReactorPage.has(champ, "belt_feed"):
 		var state := ReactorPage.state(champ)
@@ -72,8 +72,8 @@ static func on_epic_kill(champ, monster) -> void:
 
 
 ## One of your own abilities or spells moved you `distance` meters (dash, blink, jump; called once when the move ends).
-static func on_self_moved(champ, distance: float) -> void:
-	if not ReactorPage.has(champ, "ablative_entry"):
+static func on_self_moved(champ, distance: float, from_spell: bool) -> void:
+	if from_spell or not ReactorPage.has(champ, "ablative_entry"):
 		return
 	if distance < ReactorPage.value(champ, "ablative_entry", "min_move") or not _start_cooldown_if_ready(champ, "ablative_entry"):
 		return
@@ -125,11 +125,11 @@ static func tick(champ, delta: float) -> void:
 
 
 ## Multiplier on damage `src` deals to `target` (before resists).
-static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool) -> float:
+static func damage_dealt_mult(src, target, amount: float, kind: int, basic_attack: bool) -> float:
 	if not is_instance_valid(target) or src.team == target.team:
 		return 1.0
 	var mult := 1.0
-	if not from_ability and ReactorPage.has(src, "sweet_spot"):
+	if basic_attack and ReactorPage.has(src, "sweet_spot"):
 		# Use the same center distance and effective reach as Unit.in_attack_range.
 		var reach: float = src.attack_range + src.attack_reach_bonus() + src.radius + target.radius
 		var distance := Game.flat_dist(src.global_position, target.global_position)

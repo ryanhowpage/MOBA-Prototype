@@ -1389,7 +1389,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
+			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			if a.display_name == "Blink":
