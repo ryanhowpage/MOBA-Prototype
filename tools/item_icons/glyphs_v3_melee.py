@@ -102,17 +102,16 @@ BLOODGLASS = (
     + drop(98, 101, 11, RED)
 )
 
-# A falling guillotine blade.
-GUILLOTINE = (
-    plate("M16 24H30V108H16ZM98 24H112V108H98Z", "ACC")
-    + edge("M64 26V40", COPPER, 6)
-    + plate("M30 38H98V52H30Z", DARK)
-    + plate("M30 50H98V60L30 98Z", LIGHT)
-    + paint("M34 80L94 48V58L34 91Z", STEEL)
-    + light("M33 96L97 60")
-    + plate("M14 14H114V28H14Z", STEEL)
-    + plate("M14 102H114V114H14Z", STEEL)
-)
+# A broad executioner's sword with a square tip.
+COUP = turn(-38,
+    plate("M56 90H72V126H56Z", DARK)
+    + edge("M58 101H70M58 111H70", "ACC", 4)
+    + plate(disc(64, 126, 8), STEEL)
+    + plate("M44 86V-4H84V86Z", STEEL)
+    + paint("M48 82V0H63V82Z", LIGHT)
+    + plate("M59 18H69V74H59Z", "ACC", 2.5)
+    + plate("M30 80H98L104 88L98 95H30L24 88Z", "ACC")
+    + edge("M34 85H62", WHITE, 3), .85, 1, 1)
 
 # An open straight razor.
 RAZOR = (
@@ -197,17 +196,17 @@ SCYTHE = (
     + light("M100 62Q112 84 92 102L88 92M92 102L103 104")
 )
 
-# A jagged blade splits a repair cross.
+# A great serrated sword and the small repair cross it broke.
 SCRAMBLER = (
-    plate("M14 44H38V20H62V34L34 72H14ZM114 60V88H92V112H66V98L96 60Z", WHITE)
-    + paint("M18 48H42V24H54L36 50L30 68H18Z", "#ffffff")
-    + turn(38,
-           plate("M55 86H73V120H55Z", DARK)
-           + edge("M57 98H71M57 108H71", "ACC", 4)
-           + plate("M52 86V26L66 2L74 22L88 30L75 40L88 48L75 58L88 66L75 76V86Z", STEEL)
-           + paint("M56 82V27L64 12L65 82Z", LIGHT)
-           + edge("M66 14L72 25L82 30L70 40L82 48L70 58L82 66L70 76", "ACC", 4)
-           + plate("M40 82H88V94H40Z", "ACC"), 1.04)
+    turn(42,
+         plate("M56 88H72V124H56Z", DARK)
+         + edge("M58 100H70M58 110H70", "ACC", 4)
+         + plate("M46 88V20L62 -4L76 14L92 24L78 34L92 44L78 54L92 64L78 74V88Z", STEEL)
+         + paint("M50 84V22L61 5V84Z", LIGHT)
+         + edge("M63 6L73 18L84 24L71 34L84 44L71 54L84 64L71 74", "ACC", 4)
+         + plate("M34 82H94V94H34Z", "ACC")
+         + edge("M39 87H60", WHITE, 3), .95, -4, 0)
+    + shine("M84 84H92V76H99L95 90L84 97ZM102 78V84H110V98H102V108H93V97Z", WHITE)
 )
 
 # A dart-toed boot sheds its casing.
@@ -320,16 +319,18 @@ BRAND = (
     + paint("M76 36L82 47L76 58L70 47Z", INK)
 )
 
-# A three-clawed hook leaves its launcher.
-GRAPNEL = turn(45,
-    strap("M64 48V96", COPPER, 6)
-    + plate("M44 88H84L80 130H48Z", "ACC")
-    + edge("M52 96V122", WHITE, 3)
-    + plate("M40 84H88V95H40Z", DARK)
-    + plate("M58 12Q18 14 14 62L32 48Q40 36 58 38ZM70 12Q110 14 114 62L96 48Q88 36 70 38Z", STEEL)
-    + paint("M56 17Q26 20 20 50Q34 28 56 27Z", LIGHT)
-    + plate("M64 -6L78 18V54H50V18Z", STEEL)
-    + paint("M64 1V50H54V20Z", LIGHT), .84, -2, 2)
+# A launcher gun with a three-pronged hook in its muzzle.
+GRAPNEL = turn(-14,
+    plate("M26 66H50L42 104H18Z", DARK)
+    + edge("M32 78H42M29 90H39", STEEL, 4)
+    + edge("M52 70Q54 86 66 84V70", INK, 9) + edge("M52 70Q54 84 66 82V70", STEEL, 3.5)
+    + strap("M66 52H92", COPPER, 6)
+    + plate("M84 46Q88 22 108 20Q100 30 100 46ZM84 58Q88 82 108 84Q100 74 100 58Z", STEEL)
+    + plate("M82 44H102L120 52L102 60H82Z", LIGHT)
+    + plate("M12 40L22 34H64V70H18L12 62Z", "ACC")
+    + edge("M20 42H56", WHITE, 4)
+    + plate("M60 30H76V74H60Z", STEEL)
+    + plate("M28 24H50V35H28Z", DARK), .98, 0, 5)
 
 # A blade held between the poles of a magnet.
 POLARITY = (
@@ -366,15 +367,19 @@ SERVO = (
     + light("M88 50H89")
 )
 
-# A hand of long claws raking down.
-CLAWS = turn(24,
-    plate("M44 4H86V26H44Z", "ACC")
-    + edge("M50 10H78", WHITE, 4)
-    + plate("M98 40Q118 48 112 82Q104 62 90 60Z", STEEL)
-    + "".join(plate(f"M{x} 52H{x + 17}Q{x + 19} {y - 24} {x + 3} {y}Q{x + 5} {y - 28} {x} 52Z", LIGHT)
-              + edge(f"M{x + 15} 60Q{x + 15} {y - 26} {x + 7} {y - 12}", RED, 4) for x, y in ((28, 108), (46, 120), (64, 118), (82, 106)))
-    + plate("M36 24H92L100 40V58H28V40Z", DARK)
-    + plate("M34 42H94V56H34Z", "ACC", 3), .84, 0, 2)
+# An open gauntlet with a claw on every finger.
+CLAWS = (
+    "".join(plate(f"M{x} {y}Q{x - 2} {y - 22} {x + 11} {y - 36}Q{x + 17} {y - 18} {x + 15} {y}Z", LIGHT)
+            + edge(f"M{x + 12} {y - 4}Q{x + 13} {y - 16} {x + 11} {y - 24}", RED, 3.5)
+            + plate(f"M{x - 1} {y - 3}H{x + 16}V70H{x - 1}Z", STEEL) + edge(f"M{x + 2} {y + 7}H{x + 13}", INK, 3)
+            for x, y in ((26, 56), (42, 50), (58, 50), (74, 56)))
+    + plate("M94 56Q94 38 110 26Q116 44 108 62Z", LIGHT)
+    + plate("M84 78L96 54L112 60L104 80L90 92Z", STEEL)
+    + plate("M24 64H92V82L84 96H36L24 82Z", "ACC")
+    + edge("M31 80V71H76", WHITE, 4)
+    + plate("M36 92H84V114H36Z", DARK)
+    + plate("M32 97H88V108H32Z", COPPER, 3)
+)
 
 # Toothed jaws around a live copper dynamo.
 SNARE = (
@@ -411,16 +416,19 @@ SNOW = (
     + plate("M14 114Q22 100 40 106Q52 98 64 108Q76 98 88 106Q106 100 114 114Z", "#ffffff", 3)
 )
 
-# A heavy cutter with a hot edge and a coolant line.
-CUTTER = turn(-24,
-    strap("M30 46Q30 24 52 24H82Q94 24 94 40", ICE, 6)
-    + plate("M4 48H36V70H4Z", "ACC")
-    + edge("M12 50V68M20 50V68", INK, 3)
-    + shine("M42 74H122V84L112 92H42Z", COPPER)
-    + plate("M40 38H108L122 54V78H40Z", STEEL)
-    + paint("M44 42H106L112 49L44 62Z", LIGHT)
-    + edge("M44 80H118", "#fff0b0", 5)
-    + plate("M32 34H44V90H32Z", DARK), .84, 0, 4)
+# A power saw with a hot edge.
+CUTTER = turn(-36,
+    edge("M20 44Q22 26 42 28H56V46", INK, 13) + edge("M20 44Q22 26 42 28H56V46", COPPER, 6)
+    + "".join(plate(f"M{x} 70L{x + 6} 85L{x + 13} 70Z", COPPER, 3) for x in (60, 73, 86, 99))
+    + plate("M54 44H114Q126 46 126 58T114 74H54Z", STEEL)
+    + paint("M58 48H113Q120 49 121 55H58Z", LIGHT)
+    + shine("M58 65H121Q118 73 113 73H58Z", COPPER)
+    + edge("M62 69H113", "#fff0b0", 3)
+    + plate("M2 66L14 60L26 76L16 98L2 92Z", DARK)
+    + plate("M8 42H56L64 50V78L56 86H20L8 74Z", "ACC")
+    + edge("M15 66V49H48", WHITE, 4)
+    + plate("M28 58H50V74H28Z", DARK, 3)
+    + edge("M34 66H44", ICE, 4), .88, 0, 0)
 
 # ---- Tank
 
@@ -457,15 +465,15 @@ FROST = (
     + plate(disc(28, 47, 4), DARK, 2) + plate(disc(64, 35, 4), DARK, 2) + plate(disc(100, 47, 4), DARK, 2)
 )
 
-# A padlock the size of a bulwark, with a gravity well for a keyhole.
+# A heavy shield with a lock plate at its center.
 GRAVLOCK = (
-    strap("M40 56V40A24 22 0 0 1 88 40V56", STEEL, 11)
-    + edge("M38 50V40A26 24 0 0 1 58 18", WHITE, 3)
-    + plate("M20 50H108V96L92 114H36L20 96Z", "ACC")
-    + edge("M27 92V57H98", WHITE, 4)
-    + plate(disc(64, 82, 23), DARK)
-    + shine(disc(64, 82, 17))
-    + paint(disc(64, 77, 7) + "M61 80H67L71 95H57Z", INK)
+    plate("M64 14L108 26V62Q104 94 64 114Q24 94 20 62V26Z", STEEL)
+    + edge("M27 62V32L64 21", LIGHT, 4)
+    + plate("M64 27L97 36V62Q93 86 64 101Q35 86 31 62V36Z", "ACC", 3)
+    + edge("M38 60V42L62 35", WHITE, 3)
+    + plate("M64 36L86 49V74L64 87L42 74V49Z", DARK)
+    + shine(disc(64, 56, 8) + "M60 58H68L72 76H56Z")
+    + paint(disc(64, 56, 4) + "M62 58H66L68 73H60Z", "#ffffff")
 )
 
 # A plated ram at full speed.
@@ -539,12 +547,17 @@ HEART = (
     + paint("M60 52H68V65H81V73H68V86H60V73H47V65H60Z", "#ffffff")
 )
 
-# Mana cells clamped between two hull plates.
+# A chest plate with a mana tank behind a big window.
 RESERVOIR = (
-    plate("M40 18H88V110H40Z", INK)
-    + "".join(shine(f"M42 {y}H86V{y + 19}H42Z", BLUE) + edge(f"M48 {y + 6}H78", "#ffffff", 4) for y in (24, 54, 84))
-    + "".join(f(plate("M44 14L22 26L14 46V82L22 102L44 114V96L36 86V42L44 32Z", "ACC") + plate("M34 44H48V52H34ZM34 76H48V84H34Z", STEEL, 3)) for f in (str, flip))
-    + edge("M37 24L27 31L20 47V74", WHITE, 4)
+    plate("M34 40L46 26L64 32L82 26L94 40V88L78 112H50L34 88Z", DARK)
+    + plate("M15 54L20 30L44 16L52 36L36 60ZM113 54L108 30L84 16L76 36L92 60Z", STEEL)
+    + edge("M23 45L26 34L41 25", LIGHT, 4)
+    + plate("M32 44L46 30L56 40H72L82 30L96 44L93 90L78 110H50L35 90Z", "ACC")
+    + edge("M39 84V47L47 39", WHITE, 4)
+    + plate("M46 50H82V96L76 102H52L46 96Z", INK)
+    + shine("M50 62Q57 56 64 62T78 62V94L74 98H54L50 94Z", BLUE)
+    + edge("M50 62Q57 56 64 62T78 62", "#ffffff", 3)
+    + edge("M56 72V88", "#ffffff", 4)
 )
 
 # A plate being eaten by rust.
@@ -557,13 +570,16 @@ RUSTBLOOM = (
     + shine("M108 78L114 86L106 92L100 84ZM84 90L94 94L90 104L80 100ZM104 102L112 104L108 112L102 110ZM64 106L72 108L69 114L62 113Z", RUST)
 )
 
-# One open bloom with static at its heart.
+# A cape clasped with one charged bloom.
 STATICBLOOM = (
-    f'<g transform="rotate(30 64 64)">{around(6, plate("M64 56Q42 34 64 14Q86 34 64 56Z", STEEL))}</g>'
-    + around(6, plate("M64 60Q32 38 64 13Q96 38 64 60Z", "ACC") + edge("M58 26Q50 36 55 45", WHITE, 3))
-    + plate(disc(64, 64, 22), DARK)
-    + shine("M70 44L50 67H62L57 85L79 60H66Z")
-    + paint("M68 50L55 65H66L61 78L74 62H63Z", "#ffffff")
+    plate("M46 28H82L102 42Q110 72 114 106L94 100L78 112L64 103L50 112L34 100L14 106Q18 72 26 42Z", "ACC")
+    + paint("M80 34L98 45Q106 74 108 98L94 94L84 101Q90 66 80 34Z", DARK)
+    + edge("M42 68L36 92M64 78V96M86 68L92 92", INK, 3.5)
+    + edge("M31 46Q24 70 21 97", WHITE, 4)
+    + plate("M42 17Q64 10 86 17L92 36L64 48L36 36Z", DARK)
+    + f'<g transform="translate(64 50)">{around(6, plate("M0 -4Q-16 -14 0 -28Q16 -14 0 -4Z", WHITE), 0, 0)}</g>'
+    + plate(disc(64, 50, 11), DARK, 3)
+    + shine(disc(64, 50, 6)) + paint(disc(64, 50, 3), "#ffffff")
 )
 
 # A core that breaks the chain around it.
@@ -660,18 +676,16 @@ LANTERN = (
     + glow("M24 46Q14 64 22 82M104 46Q114 64 106 82", BLUE, 5)
 )
 
-# A collared cape clasped at the neck, streaming to one side.
+# A cape blown to one side from its collar.
 SLIPSTREAM = (
-    plate("M32 44H98Q104 66 92 88Q84 84 76 98Q64 92 52 106Q40 98 14 112Q34 90 32 66Z", "ACC")
-    + paint("M84 46H95Q100 66 90 82Q84 80 77 90Q88 68 84 46Z", STEEL)
-    + edge("M52 54Q54 80 34 100M68 56Q70 78 54 98M82 54Q84 72 76 90", INK, 3.5)
-    + edge("M40 58Q42 76 32 90", "#ffffff", 4)
-    + plate("M52 26Q30 26 20 48Q34 56 50 50L60 40ZM76 26Q98 26 108 48Q94 56 78 50L68 40Z", STEEL)
-    + edge("M28 42Q36 32 48 32M80 32Q92 32 99 41", WHITE, 4)
-    + plate("M46 17Q64 9 82 17L78 36Q64 50 50 36Z", DARK)
-    + plate("M52 19Q64 14 76 19Q72 28 64 28T52 19Z", INK, 2)
-    + plate(disc(64, 42, 9), COPPER)
-    + glow("M96 100H114M84 111H106", BLUE, 5)
+    plate("M54 30H92L108 44Q108 76 96 104Q86 92 74 102Q62 112 50 100Q38 92 14 102Q34 76 36 46Z", "ACC")
+    + paint("M90 34L104 46Q104 74 94 96Q88 90 78 96Q94 66 90 34Z", STEEL)
+    + edge("M58 54Q56 78 40 92M74 56Q74 82 62 100", INK, 3.5)
+    + edge("M42 50Q40 74 26 92", "#ffffff", 4)
+    + plate("M50 17Q72 10 94 17L98 38Q72 56 46 38Z", DARK)
+    + plate("M56 20Q72 15 88 20Q84 29 72 29T56 20Z", INK, 2)
+    + plate(disc(72, 43, 8), COPPER)
+    + glow("M14 50H26M14 68H22M76 113H104", BLUE, 5)
 )
 
 # A drone lights up what is hidden below it.
@@ -689,7 +703,7 @@ SURVEY = (
 
 V3 = {
     "armor_breaker": PIERCER, "bailout_harness": HARNESS, "bloodglass_edge": BLOODGLASS,
-    "coup_blade": GUILLOTINE, "cutthroat_edge": RAZOR, "ghost_vane": VANE,
+    "coup_blade": COUP, "cutthroat_edge": RAZOR, "ghost_vane": VANE,
     "hollow_signal": HOLLOW, "nightfall_shard": NIGHTFALL, "phase_blinker": BLINKER,
     "quantum_shiv": SHIV, "reaper_coil": SCYTHE, "rending_edge": SCRAMBLER,
     "sabot_greaves": SABOT, "slipguard_blade": SLIPGUARD,
