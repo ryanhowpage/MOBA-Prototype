@@ -438,7 +438,9 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 static func damage_taken_mult(champ, source, amount: float, kind: int) -> float:
 	if not _dispatch(champ, &"damage_taken_mult"):
 		return 1.0
-	return ReactorPageNodes.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesA.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesB.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesC.damage_taken_mult(champ, source, amount, kind)
+	# Bodyguard splits the amount left after the protected unit's Reactor reductions.
+	var reduced := ReactorPageNodes.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesA.damage_taken_mult(champ, source, amount, kind) * ReactorPageModulesB.damage_taken_mult(champ, source, amount, kind)
+	return reduced * ReactorPageModulesC.damage_taken_mult(champ, source, amount * reduced, kind)
 
 
 ## Multiplier on heals and shields `champ` receives.
