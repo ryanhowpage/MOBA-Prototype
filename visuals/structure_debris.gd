@@ -255,6 +255,8 @@ static func _solid_part(mi: MeshInstance3D, skip, root: Node) -> bool:
 	var m = mi.material_override
 	if m is BaseMaterial3D and m.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return false
+	if m is ShaderMaterial and m.shader == AbilityFx.BUBBLE_SHADER:
+		return false  # an energy shield still fading out
 	return true
 
 

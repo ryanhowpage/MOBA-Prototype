@@ -80,6 +80,7 @@ var _team_size := 2
 ## Offline: the Bonded line (pair synergies your team would have). Online:
 ## the server's match in progress.
 var _lineup: RichTextLabel
+var _filler: Control   ## Takes the lineup's room in the bottom bar while it is hidden.
 var _detail := preload("res://ui/voyager_select_detail.gd").new()
 var _start := Button.new()
 var _grid_scroll: ScrollContainer
@@ -339,7 +340,7 @@ func _build() -> void:
 	_relic_row.add_child(DarkRelay.label("Relics", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for slot in 3:
 		var rp := _dropdown(104.0, "Relic %d of your loadout" % (slot + 1))
-		rp.clip_text = false  # As wide as the relic's name; see _lineup below.
+		rp.clip_text = false  # As wide as the relic's name; see _show_lineup.
 		rp.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 		rp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		for r in Relics.all():
@@ -376,14 +377,11 @@ func _build() -> void:
 	_lineup.custom_minimum_size = Vector2(90, 0)
 	_lineup.add_theme_font_size_override("normal_font_size", DarkRelay.FS_SMALL)
 	options.add_child(_lineup)
-	var filler := Control.new()
-	filler.name = "Filler"
-	filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	options.add_child(filler)
-	_lineup.visibility_changed.connect(func() -> void:
-		filler.visible = not _lineup.visible
-		for rp in _relic_picks:
-			rp.clip_text = _lineup.visible)
+	_filler = Control.new()
+	_filler.name = "Filler"
+	_filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	options.add_child(_filler)
+	_show_lineup(false)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	_start.focus_mode = Control.FOCUS_NONE
@@ -575,6 +573,15 @@ func _input(event: InputEvent) -> void:
 	var r: Rect2 = _cards[_hover].get_global_rect()
 	_hover_card.show_for(_champions[_hover], Rect2(r.position * scale, r.size * scale))
 	get_viewport().set_input_as_handled()
+
+
+## Shows or hides the note in the bottom bar (bonds, or the match being joined).
+## Relic names clip while it shows, so the bar never outgrows the window.
+func _show_lineup(on: bool) -> void:
+	_lineup.visible = on
+	_filler.visible = not on
+	for rp in _relic_picks:
+		rp.clip_text = on
 
 
 ## A compact dropdown in the screen's style (icons up to ICON pixels).
@@ -911,7 +918,7 @@ func _open_spire() -> void:
 		child.hide()
 	_mode_pick.disabled = true
 	_start.hide()
-	_lineup.hide()
+	_show_lineup(false)
 	_board.allies.show()
 	_board.opponents.show()
 	_spire_panel = SpirePanel.new()
@@ -1004,6 +1011,7 @@ func _refresh() -> void:
 		var humans: Array = lobby.get("humans", [0, 0])
 		_lineup.text = "[center]%dv%d on %s: %d blue, %d red. You join the smaller team.[/center]" % [
 			lobby.get("team_size", 0), lobby.get("team_size", 0), MatchSetup.map_name(int(lobby.get("team_size", 0)), str(lobby.get("map", ""))), humans[0], humans[1]]
+		_show_lineup(true)
 		return
 	var spire_mode := _is_spire_mode()
 	_start.disabled = not spire_mode and _filter.empty.visible
@@ -1015,7 +1023,7 @@ func _refresh() -> void:
 	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
 	if spire_mode:
 		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
-		_lineup.visible = true
+		_show_lineup(true)
 		return
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
@@ -1050,7 +1058,7 @@ func _refresh() -> void:
 		names.append(syn.display_name)
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
-	_lineup.visible = not random_bots and not bonds.is_empty()
+	_show_lineup(not random_bots and not bonds.is_empty())
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
