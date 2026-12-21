@@ -99,6 +99,29 @@ float motif(vec2 p, float r, float a, float t) {
 		float v = fract(abs(p.x) * 1.0 + p.y * 2.0 - t * 1.5);
 		return line(v - 0.5, 0.1);
 	}
+	// Keel: a cable eye, winch, paired hulls, anchor and fleet pennants.
+	if (pattern >= 13 && pattern <= 17) {
+		float eye = line(r - 0.23, 0.045);
+		float sweep = line(r - 0.68, 0.04) * smoothstep(-0.4, 0.2, cos(2.0*a - t));
+		if (pattern == 13) {
+			return eye + line(length(vec2(abs(p.x) - 0.31, p.y * 1.45)) - 0.35, 0.06);
+		}
+		if (pattern == 14) {
+			return eye + line(sin(2.0*a + 8.0*r - 3.0*t), 0.34) * smoothstep(0.22, 0.45, r);
+		}
+		if (pattern == 15) {
+			return sweep + line(abs(p.x) + p.y*p.y - 0.48, 0.07) * step(abs(p.y), 0.61);
+		}
+		if (pattern == 16) {
+			float shank = line(p.x, 0.085) * step(abs(p.y - 0.13), 0.5);
+			float stock = line(p.y + 0.23, 0.09) * step(abs(p.x), 0.38);
+			float loop = line(length(p + vec2(0.0, 0.50)) - 0.14, 0.075);
+			float flukes = line(r - 0.63, 0.10) * smoothstep(0.06, 0.16, p.y);
+			float barb = line(abs(p.x) + 0.72*p.y - 0.69, 0.10) * step(0.38, abs(p.x)) * step(0.09, p.y);
+			return max(max(loop, stock), max(shank, max(flukes, barb)));
+		}
+		return eye + sweep + line(r - 0.49 - 0.13*cos(5.0*a + t), 0.055);
+	}
 	return 0.0;
 }
 
@@ -118,6 +141,7 @@ void fragment() {
 	float outer = teamed ? (foe ? 0.8 : 0.88) : 1.0;
 	float body = m * (0.35 + 0.65 * filled) * intensity * step(r, outer) + 0.12 * filled * step(r, outer);
 	float rim = smoothstep(outer - edge_width - 0.02, outer - edge_width, r) * step(r, outer);
+	if (edge_width == 0.0) { rim = 0.0; }
 	float seg = a / 6.2831853 * 24.0;
 	if (rim_style == 1) {
 		// Hazard dashes crawling around the rim.
@@ -132,6 +156,7 @@ void fragment() {
 	vec3 col = color.rgb * body;
 	float alpha = body * 0.85;
 	float ink = smoothstep(outer - edge_width - 0.05, outer - edge_width - 0.02, r) * step(r, outer + 0.0) * (1.0 - rim);
+	if (edge_width == 0.0) { ink = 0.0; }
 	col = mix(col, vec3(0.0), ink * 0.8);
 	alpha = max(alpha, ink * 0.8);
 	col = mix(col, edge_color.rgb * 1.5, rim);

@@ -147,9 +147,10 @@ const MOTIFS := {
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
 const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "cracks": 5, "grid": 6,
-	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12}
+	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12,
+	"escort": 13, "capstan": 14, "bulwark": 15, "anchor": 16, "fleet": 17}
 ## Cast flashes.
-const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown"]
+const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "crest", "seal"]
 ## Projectile heads.
 const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
@@ -645,9 +646,13 @@ static func passive(ev: Dictionary) -> void:
 	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
+	if rec.form == "seal":
+		_crest(root, rec, sc * 0.8)
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
+		"seal":
+			pass
 		"crown":
 			crown(root, rec, sc)
 		"wings":
@@ -1376,10 +1381,11 @@ static func area_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.4)
 	if root == null:
 		return
-	shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
+	shock_ring(root, Vector3.ZERO, rec.color, r if rec.form == "crest" else r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
-	gm.set_shader_parameter("edge_color", rec.accent)
+	if rec.form != "crest":
+		gm.set_shader_parameter("edge_color", rec.accent)
 	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
 	b["pos"] = Vector3(0, 0.4, 0)
 	b["amount"] = clampi(int(r * 14.0), 16, 48)
@@ -2107,10 +2113,66 @@ static func attach_root(u, life: float) -> Node3D:
 	return n
 
 
+# A broken halo rises from the cast stamp. One strip mesh, no emitters.
+# Taper each end so the gaps stay legible from the overhead camera.
+static func _crest(root: Node3D, rec: Dictionary, sc: float) -> void:
+	var family := int((int(GROUNDS[rec.ground]) - 13) / 5.0)
+	var slot := (int(GROUNDS[rec.ground]) - 13) % 5
+	var reach: float = [1.18, 1.35, 1.50, 1.42, 1.85][slot]
+	var count: int = [2, 3, 6][family]
+	var stamp := ground_flash(root, rec, reach * sc, rec.accent)
+	# A cast stamp is decoration, never a second range indicator.
+	stamp.set_shader_parameter("edge_width", 0.0)
+	var enamel := DarkRelay.glow_mat(rec.color, 1.3).duplicate() as StandardMaterial3D
+	enamel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var band := _mesh(root, _crest_mesh(family, count, slot == 4), enamel, Vector3.ZERO, Vector3.ZERO)
+	band.rotation.y = slot * 0.7
+	var size := reach * sc
+	band.scale = Vector3.ONE * size * 0.58
+	var tw := band.create_tween().set_parallel()
+	tw.tween_property(band, "scale", Vector3.ONE * size, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(band, "rotation:y", [0.55, 1.8, -0.48][family], 0.46)
+	tw.tween_property(band, "position:y", sc * (1.15 if slot == 4 else 0.65), 0.46)
+	tw.chain().tween_property(band, "scale", Vector3.ONE * 0.01, 0.13)
+	tw.chain().tween_callback(band.queue_free)
+
+
+static var _crest_meshes := {}
+
+
+static func _crest_mesh(family: int, count: int, ultimate: bool) -> ArrayMesh:
+	var key := family * 2 + int(ultimate)
+	if _crest_meshes.has(key):
+		return _crest_meshes[key]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for arc in count:
+		var prev := Vector3.ZERO
+		var rim := Vector3.ZERO
+		for j in 13:
+			var u := j / 12.0
+			var a := TAU * (arc + 0.83 * u) / count
+			var dir := Vector3(cos(a), 0, sin(a))
+			var crest := sin(PI * u)
+			var height := 0.15 + crest * (0.85 if ultimate else 0.45)
+			var radius := 0.82 + (0.14 * u if family == 1 else 0.08 * crest)
+			var v := dir * radius + Vector3.UP * height
+			var w := v + (dir + Vector3.UP) * (0.015 + 0.09 * crest)
+			if j > 0:
+				for vertex in [prev, rim, v, v, rim, w]:
+					st.add_vertex(vertex)
+			prev = v
+			rim = w
+	_crest_meshes[key] = st.commit()
+	return _crest_meshes[key]
+
+
 ## The cast flash of `rec.form` under `root` (at the caster's feet).
 static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match rec.form:
+		"crest":
+			_crest(root, rec, sc)
 		"ring":
 			shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.45)
 			burst(root, chest, rec, 0.7 * sc)

@@ -415,11 +415,11 @@ const RECIPES := {
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
-	"keel:Q": ["3AD0C2", "E0FFFA", "wake", "", "implode", "claw"],
-	"keel:W": ["4ACFD0", "B38CFF", "wake", "hex", "ring", ""],
-	"keel:E": ["2AAFB0", "8AFFFA", "wake", "rings", "pillar", ""],
-	"keel:R": ["60F0E3", "FFFFFF", "wake", "hex", "pillar", ""],
-	"passive:keel": ["50D0CB", "E0FFFA", "wake", "chevrons", "wings", ""],
+	"keel:Q": ["29E5B6", "FFE78C", "cable", "capstan", "crest", ""],
+	"keel:W": ["8AFBD3", "BDB4FF", "cable", "bulwark", "crest", ""],
+	"keel:E": ["3AE1DB", "F4FFD3", "cable", "anchor", "crest", ""],
+	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "crest", ""],
+	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "seal", ""],
 
 	"kite:Q": ["C2FF6A", "FFD26A", "drones", "", "burst", "swarm"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "chevrons", "wings", ""],
