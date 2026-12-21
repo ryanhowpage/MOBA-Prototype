@@ -22,7 +22,7 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 | 7 (hold, let go) | Preview a ward's sight at the cursor, then place it (uses a charge of your ward-slot item) |
 | D / F | Use your first / second utility spell at the cursor (Revive works while dead) |
 | C | Toggle the dashed ring with tick marks that shows your attack range |
-| H | Last-hit helper on/off (off by default) |
+| H | Last-hit helper on/off (off by default). Reset Everything turns it off in Practice. Leaving restores your usual setting. |
 | Space (hold) | Center camera on your Voyager |
 | Y | Lock / unlock camera (unlocked: pan at screen edges) |
 | Mouse wheel | Zoom |

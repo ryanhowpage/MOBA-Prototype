@@ -4,7 +4,7 @@ _How to open, run and test the project, and every optional check. Moved out of t
 
 ## Reactor page checks
 
-Run the headless scenes in `tests/` for `reactor_page_smoke`, `reactor_page_nodes_smoke`, `reactor_page_modules_a_smoke`, `reactor_page_modules_b_smoke`, `reactor_page_modules_c_smoke`, `reactor_page_wiring_smoke`, `reactor_panel_smoke` and `reactor_fx_smoke`. Use the paired `reactor_page_online` check in the CI runner for draft and network coverage.
+Run the headless scenes in `tests/` for `reactor_page_smoke`, `reactor_page_nodes_smoke`, `reactor_page_modules_a_smoke`, `reactor_page_modules_b_smoke`, `reactor_page_modules_c_smoke`, `reactor_page_wiring_smoke`, `reactor_panel_smoke`, `reactor_fx_smoke` and `reactor_sync_smoke`. Use the paired `reactor_page_online` check in the CI runner for draft and network coverage.
 
 ## Scheduled bot matches
 
