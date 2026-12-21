@@ -4,7 +4,7 @@
 		{"date":"2026-12-21","title":"Patch 0.17 is live. DEV now tracks Patch 0.18. New models for Keel, Rivet, Astronaut, Epoch, Comet, Zerus, two minions and towers; new relic and Team Ordnance icons, a smoother Core shield and portal; spawn, Controls list and health bar fixes","notes":[
 			"Astronaut: New model with a jointed pressure suit, a mirrored visor and orange safety trim.",
 			"Ballast: Second Haul now says that nearby enemies take the full damage of the attack. The damage is unchanged.",
-			"Comet: New model, a cracked ice boulder with a crystal mane and a broken tow chain.",
+			"Comet: New model, a cracked ice boulder with a crystal mane and a broken tow chain. New animations: Comet banks as it flies, stabs further with its ice shard, spins in one smooth turn on E, rolls through R and crashes to the ground when it dies.",
 			"Epoch: New model with a toothed clock halo, a clock face and a split robe.",
 			"Keel: New model with a sealed helmet under a white officer's cap, a cut coat and a jointed anchor.",
 			"Rivet: New model with a sealed work helmet under a hard hat, a leather apron and a larger rivet hammer.",
