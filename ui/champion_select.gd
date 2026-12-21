@@ -101,7 +101,7 @@ var bot_lanes: Array = [[], [], []]
 var _your_name: Label
 var _your_portrait: Control
 var _board := preload("res://ui/voyager_select_layout.gd").new()
-var _mode_status := DarkRelay.label("", DarkRelay.FS_BODY)
+var _mode_status: Label
 var _back := Button.new()
 var _header := preload("res://ui/voyager_select_header.gd").new()
 ## Jammer spots chosen for this match (index into the spots of

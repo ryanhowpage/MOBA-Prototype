@@ -93,8 +93,11 @@ func _run() -> void:
 	Game.picked_champion = null
 
 	# 1. Opens.
+	Game.picked_reactor_page = ReactorPage.empty_page()
+	Game.picked_reactor_page.nodes["power_coil"] = 1
 	var r := await _open()
 	_check(r != null and r.player != null and r.player.is_player, "range opens with a player Voyager")
+	_check(r.player.reactor_page == ReactorPage.recommended(r.player.data.champion_class), "Practice ignores the previous match reactor page")
 	_check(Game.practice == r, "Game.practice is the range")
 	_check(r.dummies.size() == TrainingDummy.NAMES.size(), "five dummies")
 	var kinds := {}
@@ -360,6 +363,7 @@ func _run() -> void:
 
 	# 7b. Passives that need an enemy Voyager work on the dummies.
 	r = await _swap_named(r, "Accretor")
+	_check(r.player.reactor_page == ReactorPage.recommended(r.player.data.champion_class), "Swapping Voyager uses the new class recommendation")
 	_check(r.player.data.display_name == "Accretor", "swapped to Accretor")
 	PracticeRange.dummies_cast = true
 	var hit_dummy: TrainingDummy = _dummy(r, TrainingDummy.Kind.STATIONARY)
