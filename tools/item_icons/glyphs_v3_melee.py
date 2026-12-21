@@ -79,18 +79,6 @@ PIERCER = (
     + light("M96 42L108 30M98 86L108 98")
 )
 
-# Shoulder straps on a pack with one big emergency burn.
-HARNESS = (
-    strap("M44 24Q16 26 18 48Q20 64 42 62M84 24Q112 26 110 48Q108 64 86 62", "ACC", 8)
-    + flame(64, 80, 24, 34)
-    + plate("M46 66H82L90 82H38Z", DARK)
-    + plate("M42 26L50 14H78L86 26V70H42Z", STEEL)
-    + paint("M46 28L52 18H64V66H46Z", LIGHT)
-    + plate("M36 38H92V52H36Z", "ACC", 3)
-    + plate("M54 34H74V56H54Z", DARK, 3)
-    + edge("M61 45H67", COPPER, 6)
-)
-
 # A curved glass blade, part filled with what it drank.
 BLOODGLASS = (
     plate("M38 82L48 94L26 114L15 103Z", DARK)
@@ -209,18 +197,6 @@ SCRAMBLER = (
     + shine("M84 84H92V76H99L95 90L84 97ZM102 78V84H110V98H102V108H93V97Z", WHITE)
 )
 
-# A dart-toed boot sheds its casing.
-SABOT = (
-    plate("M17 28L28 20L32 58L24 64ZM16 74L28 70L36 92L26 100Z", COPPER)
-    + flame(52, 96, 10, 18) + flame(82, 96, 8, 16)
-    + plate("M38 18L76 14L74 50L86 62L114 92L108 98H42L36 78L44 58Z", DARK)
-    + plate("M36 17L78 13L76 32L38 36Z", "ACC")
-    + edge("M42 22L72 19", WHITE, 3)
-    + plate("M66 50L82 56L114 92L108 98H72Z", STEEL)
-    + paint("M71 56L81 61L104 88L75 84Z", LIGHT)
-    + edge("M47 82L62 84M46 46L68 44", "ACC", 5)
-)
-
 # A tanto behind a wide deflector fin.
 SLIPGUARD = (
     turn(24,
@@ -255,19 +231,6 @@ LAMPREY = (
                 + plate("M16 60L20 32L42 14H86L108 32L112 60L98 42Q64 30 30 42Z", c)
                 + edge("M27 36L45 21H78", LIGHT, 4))
               for f, c in ((lambda b: f'<g transform="translate(0 128) scale(1 -1)">{b}</g>', DARK), (str, "ACC")))
-)
-
-# A heavy boot under overlapping plates.
-ARMORED = (
-    flame(44, 98, 11, 17) + flame(92, 98, 11, 17)
-    + plate("M32 18H78V54L108 70L114 100H24V72L32 60Z", DARK)
-    + plate("M22 74L62 60L112 76V98H22Z", STEEL)
-    + paint("M27 77L62 65L82 71L46 92H27Z", LIGHT)
-    + plate("M66 98V80Q90 64 114 80V98Z", "ACC")
-    + plate("M28 42H82L86 60L56 70L26 60Z", "ACC")
-    + plate("M24 16H84L82 38L55 48L28 38Z", STEEL)
-    + paint("M29 20H56V43L32 35Z", LIGHT)
-    + edge("M34 49L56 57L78 49", WHITE, 3)
 )
 
 # A chrome static globe on a copper column.
@@ -354,44 +317,6 @@ PRIMER = (
     + light("M104 32L112 22M107 54H114M107 74H114M104 96L112 106M60 50L52 58H62L54 66")
 )
 
-# A running leg on two servo joints.
-SERVO = (
-    edge("M14 34H30M14 52H38M14 70H26", "ACC", 5)
-    + strap("M52 28L88 50", STEEL, 17)
-    + edge("M54 24L82 41", LIGHT, 5)
-    + strap("M88 50L50 84", DARK, 13)
-    + edge("M78 54L54 76", "ACC", 4)
-    + plate("M40 80L56 74L70 92L102 96L108 110H58Z", STEEL)
-    + plate(disc(88, 50, 17), "ACC") + plate(disc(88, 50, 8), DARK, 3)
-    + plate(disc(48, 28, 14), "ACC") + plate(disc(48, 28, 6), DARK, 3)
-    + light("M88 50H89")
-)
-
-# An open gauntlet with a claw on every finger.
-CLAWS = (
-    "".join(plate(f"M{x} {y}Q{x - 2} {y - 22} {x + 11} {y - 36}Q{x + 17} {y - 18} {x + 15} {y}Z", LIGHT)
-            + edge(f"M{x + 12} {y - 4}Q{x + 13} {y - 16} {x + 11} {y - 24}", RED, 3.5)
-            + plate(f"M{x - 1} {y - 3}H{x + 16}V70H{x - 1}Z", STEEL) + edge(f"M{x + 2} {y + 7}H{x + 13}", INK, 3)
-            for x, y in ((26, 56), (42, 50), (58, 50), (74, 56)))
-    + plate("M94 56Q94 38 110 26Q116 44 108 62Z", LIGHT)
-    + plate("M84 78L96 54L112 60L104 80L90 92Z", STEEL)
-    + plate("M24 64H92V82L84 96H36L24 82Z", "ACC")
-    + edge("M31 80V71H76", WHITE, 4)
-    + plate("M36 92H84V114H36Z", DARK)
-    + plate("M32 97H88V108H32Z", COPPER, 3)
-)
-
-# Toothed jaws around a live copper dynamo.
-SNARE = (
-    "".join(f(plate("M60 96Q12 92 16 26L30 14Q28 70 62 80Z", STEEL)
-              + edge("M22 32Q22 80 52 90", LIGHT, 4)
-              + plate("M27 24L50 33L28 45ZM29 47L53 54L38 68Z", WHITE, 3)) for f in (str, flip))
-    + plate("M44 76H84V104H44Z", COPPER)
-    + edge("M54 78V102M64 78V102M74 78V102", INK, 3.5)
-    + plate("M30 98H98L104 112H24Z", DARK)
-    + light("M68 18L58 40H70L60 66")
-)
-
 # A forearm guard, its fist closed and its plate charged.
 BRACER = turn(30,
     plate("M38 14Q38 4 47 4H82Q91 4 91 14V36L82 46H48L38 36Z", STEEL)
@@ -456,15 +381,6 @@ SHROUD = (
     + light("M20 28L30 38L22 44L32 54M108 28L98 38L106 44L96 54")
 )
 
-# A hull plate hung with ice.
-FROST = (
-    plate("M16 56Q64 32 112 56L106 86L96 66L88 102L78 62L64 114L50 62L40 98L31 66L22 82Z", ICE)
-    + paint("M22 58L30 54L27 72ZM36 54L48 52L40 84ZM56 50H66L63 98Z", "#ffffff")
-    + plate("M14 38Q64 6 114 38V64Q64 36 14 64Z", "ACC")
-    + edge("M20 41Q64 14 108 41", WHITE, 4)
-    + plate(disc(28, 47, 4), DARK, 2) + plate(disc(64, 35, 4), DARK, 2) + plate(disc(100, 47, 4), DARK, 2)
-)
-
 # A heavy shield with a lock plate at its center.
 GRAVLOCK = (
     plate("M64 14L108 26V62Q104 94 64 114Q24 94 20 62V26Z", STEEL)
@@ -518,15 +434,6 @@ QUENCH = turn(-16,
     + plate("M34 38H94V51H34Z", LIGHT)
     + light("M40 62V74M88 62V74"), .92, 0, 0)
 
-# A hull plate bound in razorwire.
-RAZORWIRE = (
-    plate("M34 14H94L108 60L92 114H36L20 60Z", "ACC")
-    + edge("M41 21L28 60L36 90", WHITE, 4)
-    + strap("M16 50Q64 62 112 36M18 88Q64 98 110 78", STEEL, 4)
-    + "".join(plate(f"M{x} {y - 15}L{x + 5} {y - 5}L{x + 15} {y}L{x + 5} {y + 5}L{x} {y + 15}L{x - 5} {y + 5}L{x - 15} {y}L{x - 5} {y - 5}Z", LIGHT, 3)
-              + paint(disc(x, y, 3), RED) for x, y in ((40, 54), (86, 47), (44, 92), (88, 86)))
-)
-
 # Armor bricks, with one going off.
 ABLATIVE = (
     turn(-10,
@@ -560,16 +467,6 @@ RESERVOIR = (
     + edge("M56 72V88", "#ffffff", 4)
 )
 
-# A plate being eaten by rust.
-RUSTBLOOM = (
-    plate("M22 14H100L112 28V54L96 58L100 72L84 70L80 84L66 80L62 98L48 94L44 112H22L14 100V26Z", "ACC")
-    + edge("M21 92V29L27 21H92", WHITE, 4)
-    + strap("M109 52L96 56L99 70L83 68L79 82L65 78L61 96L48 92L43 109", RUST, 9)
-    + paint("M44 34L56 30L64 40L58 52L46 54L36 44ZM80 34L90 32L92 44L82 46ZM30 68L42 66L44 78L32 82Z", RUST)
-    + paint(disc(49, 42, 5), INK)
-    + shine("M108 78L114 86L106 92L100 84ZM84 90L94 94L90 104L80 100ZM104 102L112 104L108 112L102 110ZM64 106L72 108L69 114L62 113Z", RUST)
-)
-
 # A cape clasped with one charged bloom.
 STATICBLOOM = (
     plate("M46 28H82L102 42Q110 72 114 106L94 100L78 112L64 103L50 112L34 100L14 106Q18 72 26 42Z", "ACC")
@@ -582,17 +479,6 @@ STATICBLOOM = (
     + shine(disc(64, 50, 6)) + paint(disc(64, 50, 3), "#ffffff")
 )
 
-# A core that breaks the chain around it.
-UNYIELDING = (
-    "".join(turn(a, strap("M64 100V122", STEEL, 7) + strap("M50 96V92A14 14 0 0 1 60 79M78 96V92A14 14 0 0 0 74 82M50 94A14 16 0 0 0 78 94", STEEL, 7))
-            for a in (45, 225))
-    + turn(0, plate("M64 18L104 41V87L64 110L24 87V41Z", "ACC")
-           + edge("M32 82V46L64 28L90 43", WHITE, 4)
-           + plate(disc(64, 64, 25), DARK)
-           + shine(disc(64, 64, 15)) + paint(disc(64, 64, 9), "#ffffff"), .8)
-    + light("M24 24L34 34M42 14L46 24M14 42L24 46M104 104L94 94M86 114L82 104M114 86L104 82")
-)
-
 # ---- Warden
 
 # Two links that hold, one of them carrying the ally.
@@ -602,18 +488,6 @@ BOND = turn(45,
     + edge("M66 66A21 29 0 0 1 85 95", INK, 18) + edge("M64 66A21 29 0 0 1 85 95", STEEL, 11)
     + edge("M43 95A21 29 0 0 1 50 73M43 35A21 29 0 0 1 56 9", WHITE, 3.5)
     + shine(disc(64, 34, 7), BLUE) + paint(disc(64, 34, 4), "#ffffff"), .92)
-
-# A boot sealed in ceramic insulator rings.
-INSULATED = (
-    flame(44, 100, 9, 14) + flame(92, 100, 9, 14)
-    + plate("M34 16H70V66L100 74Q114 82 113 102H26V74L34 64Z", DARK)
-    + plate("M28 74L70 62L100 74Q114 82 113 102H26Z", STEEL)
-    + paint("M32 78L68 67L84 74L54 96H31Z", LIGHT)
-    + "".join(plate(f"M28 {y}H76Q84 {y + 6} 76 {y + 12}H28Q20 {y + 6} 28 {y}Z", WHITE)
-              + edge(f"M31 {y + 4}H56", "#ffffff", 3) for y in (22, 40, 58))
-    + plate("M32 14H72V23H32Z", COPPER, 3)
-    + glow("M112 16L98 30L110 36L94 54", BLUE, 6)
-)
 
 # A harnessed shield that flies to an ally on two boosters.
 INTERCEPTOR = (
@@ -627,18 +501,6 @@ INTERCEPTOR = (
     + shine(disc(64, 62, 7), BLUE) + paint(disc(64, 62, 4), "#ffffff")
 )
 
-# A nearly empty health cell inside its emergency field.
-FAILSAFE = (
-    f'<g opacity=".3">{paint("M64 14L108 38V90L64 114L20 90V38Z", BLUE)}</g>'
-    + glow("M64 15L107 39V89L64 113L21 89V39Z", BLUE, 7)
-    + plate("M55 28H73V38H55Z", DARK)
-    + plate("M44 36H84V98H44Z", STEEL)
-    + edge("M49 92V41H78", WHITE, 3)
-    + plate("M53 46H75V89H53Z", INK, 3)
-    + shine("M55 74H73V87H55Z", RED)
-    + edge("M64 53V60", RED, 6)
-)
-
 # A fortress tower with a field lattice across it.
 BASTION = (
     plate("M34 46H94V92H34Z", STEEL)
@@ -648,20 +510,6 @@ BASTION = (
     + glow("M38 60L52 73L38 86M52 60L38 73L52 86L64 73L52 60M64 73L76 60L90 73L76 86ZM90 60L76 73L90 86", BLUE, 4)
     + plate("M30 90H98L108 114H20Z", DARK)
     + edge("M35 97H88", STEEL, 4)
-)
-
-# A long-range boot on a wide-open burn.
-DRIFT = (
-    shine("M54 66L54 100Q28 104 14 92Q26 90 30 84Q18 82 14 72Q34 72 54 66Z", BLUE)
-    + paint("M54 76V94Q40 96 30 90Q38 86 38 80Q46 80 54 76Z", "#ffffff")
-    + plate("M44 60L60 56V104L44 100Z", COPPER)
-    + plate("M54 16L90 20L84 60L106 74Q114 82 113 100H56L52 64Z", STEEL)
-    + paint("M59 22L74 23L69 62L80 78H58V62Z", LIGHT)
-    + plate("M52 14L94 18L91 34L51 30Z", DARK)
-    + plate("M80 62L50 58L16 24L46 32L42 18L66 40L82 44Z", "ACC")
-    + edge("M30 32L54 52L72 54", INK, 2.5)
-    + plate("M54 90H114V104H54Z", DARK)
-    + glow("M66 113H106", BLUE, 4)
 )
 
 # A relay lantern that lights the dark.
@@ -702,22 +550,21 @@ SURVEY = (
 )
 
 V3 = {
-    "armor_breaker": PIERCER, "bailout_harness": HARNESS, "bloodglass_edge": BLOODGLASS,
+    "armor_breaker": PIERCER, "bloodglass_edge": BLOODGLASS,
     "coup_blade": COUP, "cutthroat_edge": RAZOR, "ghost_vane": VANE,
     "hollow_signal": HOLLOW, "nightfall_shard": NIGHTFALL, "phase_blinker": BLINKER,
     "quantum_shiv": SHIV, "reaper_coil": SCYTHE, "rending_edge": SCRAMBLER,
-    "sabot_greaves": SABOT, "slipguard_blade": SLIPGUARD,
-    "charge_beacon": RALLY, "leech_core": LAMPREY, "plated_greaves": ARMORED, "static_primer": STATIC,
+    "slipguard_blade": SLIPGUARD,
+    "charge_beacon": RALLY, "leech_core": LAMPREY, "static_primer": STATIC,
     "crimson_reaver": REAVER, "cycle_edge": CYCLE, "fixation_brand": BRAND,
     "grapnel_launcher": GRAPNEL, "polarity_edge": POLARITY, "primer_gauntlet": PRIMER,
-    "pursuit_servos": SERVO, "ravager_gauntlet": CLAWS,
-    "snare_dynamo": SNARE, "surge_bracer": BRACER, "sword_of_snow": SNOW, "thermal_cutter": CUTTER,
-    "colossus_frame": COLOSSUS, "faraday_shroud": SHROUD, "frostbound_hull": FROST,
+    "surge_bracer": BRACER, "sword_of_snow": SNOW, "thermal_cutter": CUTTER,
+    "colossus_frame": COLOSSUS, "faraday_shroud": SHROUD,
     "gravlock_bulwark": GRAVLOCK, "inertia_plating": RAM, "leech_furnace": FURNACE,
-    "mask_of_marples": MASK, "quench_anchor": QUENCH, "razorwire_plating": RAZORWIRE,
+    "mask_of_marples": MASK, "quench_anchor": QUENCH,
     "reactive_ablative": ABLATIVE, "recovery_matrix": HEART, "reservoir_plating": RESERVOIR,
-    "rustbloom_plating": RUSTBLOOM, "staticbloom_mantle": STATICBLOOM, "unyielding_core": UNYIELDING,
-    "anchor_bond": BOND, "insulated_greaves": INSULATED, "interceptor_harness": INTERCEPTOR,
-    "last_stand_aegis": FAILSAFE, "lattice_bastion": BASTION, "roaming_greaves": DRIFT,
+    "staticbloom_mantle": STATICBLOOM,
+    "anchor_bond": BOND, "interceptor_harness": INTERCEPTOR,
+    "lattice_bastion": BASTION,
     "scouts_lantern": LANTERN, "slipstream_mantle": SLIPSTREAM, "survey_drone": SURVEY,
 }
