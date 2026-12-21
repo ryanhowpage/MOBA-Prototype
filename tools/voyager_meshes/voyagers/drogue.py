@@ -249,9 +249,10 @@ def canisters(b, torso):
         cn = "_canisters[%d]" % i
         cb = b.bone(cn)
         lean = tr(0, 0, .024) @ rot(z=10 * s)
-        b.add(vm.lathe([(.022, -.060), (.030, -.054), (.030, .040), (.024, .050), (.024, .058), (.015, .060), (.015, .072)], 12), METAL, cb, at=cn, local=lean, color=c(STEEL))
+        # No ink here: a hidden canister would leave its outline behind as a black dot.
+        b.add(vm.lathe([(.022, -.060), (.030, -.054), (.030, .040), (.024, .050), (.024, .058), (.015, .060), (.015, .072)], 12), "rgb:FFFFFF+metal", cb, at=cn, local=lean, color=c(STEEL))
         b.add(vm.band(-.014, .010, .0325, .0325, 2, .006, 12), SEAM, cb, at=cn, local=lean, ao=False)
-        b.add(vm.torus(.016, .0045, 10, 4), PAINT, cb, at=cn, local=lean @ tr(0, .084, .004) @ rot(x=90), color=c(RUST))
+        b.add(vm.torus(.016, .0045, 10, 4), SMALL, cb, at=cn, local=lean @ tr(0, .084, .004) @ rot(x=90), color=c(RUST))
         # The clip stays on the harness when the canister pops.
         b.add(k.block(.058, .070, .022, .005), PAINT, torso, at="torso", local=tr(.12 * s, .312, .132) @ rot(y=32 * s) @ rot(z=10 * s), color=c(BLACK), flat=True)
 

@@ -113,11 +113,16 @@ func on_cast(kind: String) -> void:
 
 
 func on_revive() -> void:
-	super.on_revive()
+	if not dying:
+		return
+	# Before super: it poses the model and syncs the sculpted mesh.
 	_chute_t = 9.0
 	_chaff = 0.0
 	_chute_open.visible = false
+	_chute_open.position = Vector3.ZERO
+	_chute_open.scale = CHUTE_SIZE * CHUTE_FOLDED
 	visible = true
+	super.on_revive()
 
 
 func _pose(delta: float) -> void:
