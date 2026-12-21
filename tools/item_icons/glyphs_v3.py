@@ -15,6 +15,20 @@ BLADE = (
     + light("M28 45L44 40L46 27L70 24M83 89L97 84L104 69")
 )
 
+# A salvaged cuirass with a recessed collar and overlapping belly plates.
+ARMOR = (
+    plate("M31 39L42 23L64 29L86 23L97 39L90 92L64 108L38 92Z", DARK)
+    + edge("M40 80L64 91L88 80M42 91L64 101L86 91", STEEL, 5)
+    + plate("M19 56L22 34L43 20L50 38L39 59ZM109 56L106 34L85 20L78 38L89 59Z", "ACC")
+    + edge("M24 45L27 36L41 27M90 27L102 36", LIGHT)
+    + plate("M32 44L44 30L54 45H74L84 30L96 44L91 72L64 86L37 72Z", STEEL)
+    + paint("M35 45L44 35L52 49H64V79L41 68Z", LIGHT)
+    + paint("M64 49L78 48L85 36L93 46L87 68L64 80Z", DARK)
+    + plate("M37 51L64 61L91 51L87 64L64 76L41 64Z", "ACC", 3)
+    + light("M57 55H71")
+)
+
 V3 = {
     "arcguard_blade": BLADE,
+    "bulwark_plate": ARMOR,
 }
