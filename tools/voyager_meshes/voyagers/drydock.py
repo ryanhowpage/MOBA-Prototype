@@ -296,31 +296,9 @@ def waist(b):
     p.paint(k.plate([(-.075, -.115), (.075, -.115), (.115, -.040), (.115, .055), (-.115, .055), (-.115, -.040)], .036, .009), HULL, tr(0, -.090, .188))
     p(vm.moved(vm.torus(.032, .012, 12, 5), rot(x=90)), YELLOW, tr(0, -.115, .216), PLAIN)
     p.bolts([(x, -.058, .206) for x in (-.085, .085)], .012)
-
-
-def curtain(b, legs):
-    """The canvas welding curtain: hangs on a rail, leans with the legs."""
-    c = b.bone("_curtain")
-
-    def rule(co):
-        g = vm.smoothstep(-.08, -.36, co[1]) * .45
-        left = vm.smoothstep(-.10, .10, co[0])
-        return {c: 1 - g, legs[0]: g * left, legs[1]: g * (1 - left)}
-    p = Pen(b, "_curtain", rule)
-
-    def at(u, v, off=0.0):
-        return (u * (.215 + .020 * v), -.010 - .355 * v - .012 * math.cos(u * 6) * v, -.020 - .060 * v - .020 * (.3 + v) * math.cos(u * 10.5) + .05 * u * u - off)
-    rows = [[at(lerp(-1, 1, i / 14), j / 4) for j in range(5)] for i in range(15)]
-    out, lining = k.shell(rows, .012)
-    p(out, k.fade("7E3A20", "C0602F", -.36, -.05, 1), None, INKED)
-    p(lining, "6B3420")
-    for v in (.88,):
-        p(vm.tube([at(lerp(-.98, .98, i / 14), v, .004) for i in range(15)], .009, 4), YELLOW)
-    q = Pen(b, "_curtain")
-    q(across(.014, .44, 8, .003), STEEL, tr(0, .002, -.030), METAL)
-    for i in range(5):
-        x = -.18 + i * .09
-        q(k.block(.022, .044, .044, .004), BLACK, tr(x, -.008, -.034), PLAIN, True)
+    # Back plate, flush with the hips.
+    p.paint(k.plate(k.chamfered(.250, .100, .022), .030, .008), HULL, tr(0, -.092, -.182))
+    p.bolts([(x, -.092, -.197) for x in (-.098, .098)], .012)
 
 
 def tags(b):
@@ -394,7 +372,6 @@ def leg(b, name, side):
     for x, z in ((-.145, -.135), (.145, -.135), (.156, .125), (-.156, .125)):
         s(cyl(.020, .020, .026, 6, .003), RUST, tr(x, f + .030, z), PLAIN, True)
         s(cyl(.009, .007, .046, 5), STEEL, tr(x, f + .030, z), METAL)
-    return thigh
 
 
 # ---------------------------------------------------------------- arms
@@ -548,7 +525,8 @@ def cab(b):
 
 
 def build(b: vm.Build):
-    legs = leg(b, "leg_l", 1), leg(b, "leg_r", -1)
+    leg(b, "leg_l", 1)
+    leg(b, "leg_r", -1)
     waist(b)
     gantry(b)
     hull(b)
@@ -562,4 +540,3 @@ def build(b: vm.Build):
     cab(b)
     hook(b)
     tags(b)
-    curtain(b, legs)

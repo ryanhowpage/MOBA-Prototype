@@ -24,11 +24,10 @@ var _weld_mat: StandardMaterial3D
 var _cockpit_mat: StandardMaterial3D
 var _spools: Array[Node3D] = []
 var _window: MeshInstance3D
-## Things that swing: the crane hook, the bundle of tags from ships it has
-## patched, and the canvas welding curtain behind its legs.
+## Things that swing: the crane hook and the bundle of tags from ships it
+## has patched.
 var _hook: Node3D
 var _tags: Node3D
-var _curtain: Node3D
 
 
 func _build() -> void:
@@ -85,7 +84,6 @@ func _build() -> void:
 	part(sphere(0.025, 6), DarkRelay.glow_mat(Color(1.0, 0.6, 0.2), 3.0), Vector3(0.15, 0.36, -0.1), Vector3.ZERO, Vector3.ONE, head)
 	_hook = pivot(Vector3(0, 1.0, -0.5), torso)
 	_tags = pivot(Vector3(0.27, 0.1, 0.29), torso)
-	_curtain = pivot(Vector3(0, -0.07, -0.2), hips)
 
 
 func _pose(delta: float) -> void:
