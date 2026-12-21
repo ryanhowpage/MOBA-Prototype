@@ -6,6 +6,10 @@ _Where balance numbers live and how to change them. Moved out of the top-level R
 
 The [page reference](reactor-pages.md) follows `data/reactor_page.tres` for options, effects and class defaults. `data/reactor_page_rules.gd` defines the budget, row caps, Module gate and saved page limit. `core/reactor_page.gd` checks eligibility and dispatches gameplay events.
 
+## Reading the review sheet
+
+The [Design Tools review sheet](../../tools/design_app/pages/review/index.html) compares simulated win rates. **Today** combines random lineups from several DEV builds. Check its date range before interpreting changes. **Change** compares Today with **Previous Patch** in win-rate points. To compare consecutive GitHub simulation runs, use the earlier GitHub Loops column instead. A difference between runs can reflect several changes, including the addition of Reactor loadouts.
+
 ## Evaluating lane bots
 
 The [lane evaluator](../../tools/rl/README.md#evaluate-a-format-2-export) compares an exported policy against the rule bot and a copy of itself using Payload and Rivet on both sides. It runs separately from training and normal matches.
