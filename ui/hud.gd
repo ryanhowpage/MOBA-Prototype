@@ -87,6 +87,8 @@ var _menu_button: Button
 ## Width of the controls reminder box (top right). Long lines wrap inside it,
 ## only between hints, never in the middle of one.
 const HELP_WIDTH := 430.0
+## Longest hint, in letters, that stays on one line of the Controls list.
+const HINT_WHOLE_MAX := 52
 ## Top of the controls reminder box, under the corner buttons.
 const HELP_TOP := 46.0
 ## Remembers whether the controls reminder is open (F2) between matches.
@@ -467,7 +469,9 @@ static func _keep_hints_whole(lines: Array) -> String:
 	for line in lines:
 		var hints: Array = []
 		for hint in str(line).split("   ", false):
-			hints.append(hint.strip_edges().replace(" ", "\u00a0"))
+			var h := hint.strip_edges()
+			# A hint too long for the box has to wrap at its own spaces.
+			hints.append(h.replace(" ", "\u00a0") if h.length() <= HINT_WHOLE_MAX else h)
 		out.append("   ".join(hints))
 	return "\n".join(out)
 

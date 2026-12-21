@@ -1,6 +1,11 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2026-12-21","title":"Spawn, Controls list and health bar fixes","notes":[
+			"Systems: Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
+			"Systems: The in-match Controls list no longer breaks words across lines, and punctuation keys show their mark (such as `) instead of a name like QuoteLeft.",
+			"Systems: The health bar no longer shows more health than your maximum, such as 708 / 707."
+		]},
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
 			"Sweet Spot now boosts only basic attacks at the edge of attack range.",
 			"Utility spells no longer trigger Ablative Entry or spend its cooldown.",
