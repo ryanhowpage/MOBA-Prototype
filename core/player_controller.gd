@@ -563,6 +563,8 @@ func _process(_delta: float) -> void:
 		_cast_aim.aim_at(cast_point(_cast_aim.key))
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
 		return
+	if Audio.settings_open():
+		return
 	if champ.is_charging() and champ.abilities[champ.charging_key].kind == "ram" and cam != null \
 			and Input.is_action_pressed("ability_" + champ.charging_key.to_lower()):
 		champ.update_charge_aim(cam.mouse_ground_point())

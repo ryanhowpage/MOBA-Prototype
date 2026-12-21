@@ -75,6 +75,21 @@ func _run() -> void:
 	pc._process(0.016)
 	_check(Audio.settings_open() and pc._ping_hold == "" and not hud.ping_wheel_open(), "Settings cancels a held ping and its wheel")
 	Audio.toggle_settings()
+	Audio.toggle_settings()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	Input.parse_input_event(click)
+	await get_tree().process_frame
+	# Exercise steering over the world regardless of the headless pointer position.
+	pc.hud = null
+	me.move_target = null
+	pc._process(0.016)
+	_check(Audio.settings_open() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and me.move_target == null, "Settings blocks held right-click steering")
+	pc.hud = hud
+	click.pressed = false
+	Input.parse_input_event(click)
+	Audio.toggle_settings()
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
