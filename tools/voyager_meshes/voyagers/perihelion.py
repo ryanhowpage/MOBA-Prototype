@@ -98,7 +98,8 @@ def head(b):
     for i in range(3):
         y = -.200 + i * .024
         neck += [(y, .086, .084, 2), (y + .012, .076, .074, 2)]
-    b.add(vm.loft(neck, 14, cap0=None, cap1=None), CHAR, h, at="head")
+    # Its foot stays in the collar when the head tips.
+    b.add(vm.loft(neck, 14, cap0=None, cap1=None), CHAR, vm.split(h, b.bone("torso"), -.165, .07), at="head")
     b.add(vm.loft([(-.146, .080, .086, 2), (-.10, .108, .116, 2), (-.05, .126, .134, 2), (.0, .130, .138, 2), (.05, .120, .130, 2)], 20, cap0=0, cap1=0), CHAR_INK, h, at="head")
 
     # The shell, its rolled edge and a bolted seam.
@@ -239,7 +240,7 @@ def body(b, hips, torso, thighs):
         sun.append((r * math.sin(a), r * math.cos(a)))
     b.add(vm.slab(sun[::-1], .014, .001, 1), GOLD, waist, at="torso", local=tr(0, .152, .188), flat=True)
 
-    # Collar: padded char ring, gold lip, a team light at the nape.
+    # Collar: padded char ring, gold lip.
     b.add(k.sweep([(.108 * math.sin(a), .735 + .022 * (1 - math.cos(a)) / 2, .098 * math.cos(a) - .006) for a in [2 * math.pi * i / 20 for i in range(20)]],
                   (0, 1, 0), k.ring_pts(.030, .020, 7), close=True), CHAR_INK, torso, at="torso")
     b.add(k.sweep([(.106 * math.sin(a), .766 + .022 * (1 - math.cos(a)) / 2, .096 * math.cos(a) - .006) for a in [2 * math.pi * i / 20 for i in range(20)]],
@@ -264,14 +265,15 @@ def foil(b, hips, thighs):
     """Gold foil heat blanket: two torn panels in front, a longer one behind."""
     rng = np.random.default_rng(11)
 
-    def panel(name, a0, a1, length, cols, legs):
+    def panel(name, a0, a1, length, cols, front):
         pv = b.bone(name)
 
         def rule(co):
-            low = smoothstep(.06, -.32, co[1])
             top = smoothstep(.02, .10, co[1])
-            leg = low * .50
-            left = smoothstep(-.09, .09, co[0]) if legs == 2 else float(legs == 0)
+            if front:  # its pivot rides on the thigh
+                return {q: w for q, w in {hips: top, pv: 1 - top}.items() if w > 0}
+            leg = smoothstep(.06, -.32, co[1]) * .50
+            left = smoothstep(-.09, .09, co[0])
             out = {hips: top, pv: (1 - top) * (1 - leg), thighs[0]: (1 - top) * leg * left, thighs[1]: (1 - top) * leg * (1 - left)}
             return {q: w for q, w in out.items() if w > 0}
         rows_n = 7
@@ -301,9 +303,9 @@ def foil(b, hips, thighs):
         b.add(vm.tube(hem, .0095, 4), ASH, rule, at="hips")
         for i in (0, cols - 1):
             b.add(vm.tube([Vector(p) for p in g[i]], .0060, 4), CHAR, rule, at="hips")
-    panel("_foil_l", 11, 62, .43, 8, 0)
-    panel("_foil_r", -62, -11, .37, 8, 1)
-    panel("_foil_b", 180 - 50, 180 + 50, .52, 13, 2)
+    panel("_foil_l", 11, 62, .43, 8, True)
+    panel("_foil_r", -62, -11, .37, 8, True)
+    panel("_foil_b", 180 - 50, 180 + 50, .52, 13, False)
 
 
 def pauldrons(b, torso):
@@ -330,7 +332,7 @@ def pauldrons(b, torso):
                 b.add(tile(c, on(mid, (e0 + e1) / 2)[1], .022, .008), TILE, torso, at="torso", local=m, flat=True, color=lambda co, col=col: col)
         b.add(vm.ellipsoid(.030, .012, .032, 12, 5), GOLD, torso, at="torso", local=m @ tr(0, ry + .006, 0))
         # Gold rim over a team light, all the way round.
-        rim = lambda grow, y: [((rx + grow) * math.sin(a), y, (rz + grow) * math.cos(a)) for a in [2 * math.pi * i / 28 for i in range(24)]]
+        rim = lambda grow, y: [((rx + grow) * math.sin(a), y, (rz + grow) * math.cos(a)) for a in [2 * math.pi * i / 24 for i in range(24)]]
         b.add(k.sweep(rim(.006, .004), (0, 1, 0), k.ring_pts(.011, .009, 5), close=True), FOIL, torso, at="torso", local=m)
         b.add(k.sweep(rim(.002, -.020), (0, 1, 0), k.ring_pts(.014, .014, 5), close=True), "team", torso, at="torso", local=m, ao=False)
 

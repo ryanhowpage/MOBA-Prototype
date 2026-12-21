@@ -26,8 +26,8 @@ var _hot: StandardMaterial3D
 var _vent: StandardMaterial3D
 var _halo: Node3D
 var _plates: Array[Node3D] = []
-## The gold foil heat blanket at her hips hangs from these (front left, front
-## right, back): turn them to swing it. The legs push it aside on their own.
+## The gold foil heat blanket at her hips hangs from these: turn them to swing
+## it. The two front panels ride on the thighs, the back one on the hips.
 var _foil_l: Node3D
 var _foil_r: Node3D
 var _foil_b: Node3D
@@ -79,8 +79,8 @@ func _build() -> void:
 		part(box(0.22, 0.26, 0.22), mat_trim, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, h)
 		part(box(0.24, 0.08, 0.24), _hot, Vector3(0, -0.1, 0), Vector3.ZERO, Vector3.ONE, h)
 	part(box(0.3, 0.3, 0.02), _hot, Vector3(0, 0.46, 0.165), Vector3(0, 0, 45), Vector3(0.6, 0.6, 1), torso)
-	_foil_l = pivot(Vector3(0.12, 0.1, 0.14), hips)
-	_foil_r = pivot(Vector3(-0.12, 0.1, 0.14), hips)
+	_foil_l = pivot(Vector3(-0.03, 0.1, 0.14), leg_l)
+	_foil_r = pivot(Vector3(0.03, 0.1, 0.14), leg_r)
 	_foil_b = pivot(Vector3(0, 0.1, -0.14), hips)
 
 
