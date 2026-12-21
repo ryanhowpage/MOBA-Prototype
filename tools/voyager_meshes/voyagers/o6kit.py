@@ -220,9 +220,186 @@ def fist(side, r=0.03):
 
 
 def place(p, n):
-    """A transform that puts a piece built facing +Z on a surface point."""
-    return vm.tr(*p) @ Vector(n).to_track_quat('Z', 'Y').to_matrix().to_4x4()
+    """A transform that puts a piece built facing +Z on a surface point, its
+    +Y as near up as it can be."""
+    z = Vector(n).normalized()
+    x = Vector((0, 1, 0)).cross(z)
+    x = x.normalized() if x.length > .01 else Vector((1, 0, 0))
+    y = z.cross(x)
+    return vm.tr(*p) @ vm.Matrix(((x.x, y.x, z.x, 0), (x.y, y.y, z.y, 0), (x.z, y.z, z.z, 0), (0, 0, 0, 1)))
 
 
 def ring_pts(rx, ry, n, squash=1.0):
     return [(rx * math.cos(2 * math.pi * i / n), ry * math.sin(2 * math.pi * i / n) * squash) for i in range(n)]
+
+
+# ---------------------------------------------------------------- bodies
+
+class Skin:
+    """A body made of (y, rx, rz) rings (any order), and points on it."""
+
+    def __init__(self, rings, n=2.5):
+        self.rings = sorted(rings, key=lambda r: -r[0])
+        self.n = n
+
+    def mesh(self, segs=28, cap0=0.2, cap1=None):
+        return vm.loft([(r[0], r[1], r[2], self.n) for r in self.rings], segs, cap0=cap0, cap1=cap1)
+
+    def section(self, y):
+        ys = [-r[0] for r in self.rings]
+        return tuple(float(np.interp(-y, ys, [r[i] for r in self.rings])) for i in (1, 2))
+
+    def on(self, x, y, lift=0.0, back=False):
+        """The point at x on the front (or back) at height y, and its normal."""
+        rx, rz = self.section(y)
+        x = max(-rx * .999, min(rx * .999, x))
+        z = rz * max(0.0, 1.0 - abs(x / rx) ** self.n) ** (1.0 / self.n) * (-1 if back else 1)
+        return self._lift(x, y, z, rx, rz, lift)
+
+    def around(self, deg, y, lift=0.0):
+        """The point at an angle round the body (0 front, 90 his left)."""
+        rx, rz = self.section(y)
+        s, c = math.sin(math.radians(deg)), math.cos(math.radians(deg))
+        r = (abs(s / rx) ** self.n + abs(c / rz) ** self.n) ** (-1.0 / self.n)
+        return self._lift(s * r, y, c * r, rx, rz, lift)
+
+    def _lift(self, x, y, z, rx, rz, lift):
+        n = self.n
+        nr = Vector((math.copysign(abs(x / rx) ** (n - 1), x) / rx, 0, math.copysign(abs(z / rz) ** (n - 1), z) / rz)).normalized()
+        return Vector((x, y, z)) + nr * lift, nr
+
+    def sheet(self, deg0, deg1, ys, lift, thick, cols=9, back=False):
+        """A plate or cloth panel lying on the body between two angles (one
+        pair, or one angle pair per y). Returns (outside, inside)."""
+        g = []
+        for i in range(cols):
+            col = []
+            for j, y in enumerate(ys):
+                a = deg0[j] if isinstance(deg0, (list, tuple)) else deg0
+                e = deg1[j] if isinstance(deg1, (list, tuple)) else deg1
+                col.append(self.around(vm.lerp(a, e, i / (cols - 1)), y, lift)[0])
+            g.append(col)
+        return shell(g, thick)
+
+
+# ---------------------------------------------------------------- faces
+
+class Face:
+    """A sculpted human head, painted per vertex. Sculpt axes: x to the side,
+    y back (the face looks along -y), z up, meters at size 1 (chin -0.12, crown
+    0.13). `beard(q)` and `hair(q)` give 0..1 per mirrored point; `extra(d, q)`
+    may add to the shape and `tint(c, q, p)` to the paint."""
+
+    def __init__(self, size=1.3, skin="8C6049", warm="A86A52", lip="8F4A42", dark="5E3A2C", hair_dark="B4B3AE", hair_light="EEECE6",
+                 iris="B8772E", white="E6DFD2", jaw=1.0, nose=1.0, brow=1.0, beard=None, hair=None, extra=None, tint=None, beard_deep=.0115, hair_deep=.0085,
+                 brows=True, lids=True):
+        self.__dict__.update(locals())
+        self.center = (0, 0, -.004)
+
+    def skull(self, p):
+        q = mirror(p)
+        j = self.jaw
+        d = ell(q, (0, .016, .038), (.077, .098, .096))
+        d = su(d, ell(q, (0, -.022, -.052), (.058 * j, .064, .07)), .05)
+        d = su(d, cap(q, (.052 * j, .012, -.052), (.03 * j, -.062, -.098), .016, .014), .045)
+        d = su(d, ell(q, (0, -.076, -.103), (.026 * j, .019, .02)), .03)
+        d = su(d, ell(q, (.047, -.052, -.022), (.022, .024, .017)), .035)
+        d = su(d, ell(q, (.024, -.068, -.058), (.026, .024, .03)), .03)
+        d = ss(d, ell(q, (.033, -.103, .003), (.022, .018, .0135)), .018)
+        return su(d, cap(q, (.012, -.0895, .0215), (.05, -.073, .024), .0095 * self.brow, .0085 * self.brow), .014)
+
+    def shape(self, p):
+        q = mirror(p)
+        n = self.nose
+        d = self.skull(p)
+        d = su(d, cap(q, (0, -.0895, .017), (0, -.119, -.032), .009 * n, .0125 * n), .013)
+        d = su(d, ell(q, (.0125 * n, -.104, -.0395), (.0095 * n, .012, .0095)), .008)
+        d = su(d, ell(q, (.0325, -.0715, .001), (.0165, .0165, .0115)), .004)
+        d = su(d, cap(q, (0, -.099, -.0692), (.018, -.0895, -.0725), .0058, .003), .006)
+        d = su(d, cap(q, (0, -.098, -.0795), (.015, -.0895, -.0775), .0066, .003), .006)
+        if self.beard:
+            b = self.beard(q)
+            chin = step(-.085, -.12, q[:, 2]) * step(-.03, -.07, q[:, 1])
+            d = d - b * (self.beard_deep * (1 + 1.2 * chin) + np.sin(q[:, 0] * 420 + np.sin(q[:, 2] * 60) * 1.5) * .0012)
+        if self.hair:
+            d = d - self.hair(q) * self.hair_deep
+        return self.extra(d, q) if self.extra else d
+
+    def paint(self, p):
+        q = mirror(p)
+        x, y, z = q.T
+        c = np.tile(srgb(self.skin), (len(p), 1))
+        warm, front = srgb(self.warm), y < -.03
+        c = mix(c, warm, .6 * np.exp(-((x - .045) ** 2 + (z + .025) ** 2) / .0005) * front)
+        c = mix(c, warm, .6 * np.exp(-(x ** 2 + (z + .036) ** 2) / .0003) * (y < -.09))
+        c = mix(c, srgb(self.lip), 1.0 * (np.sqrt((x / .021) ** 2 + ((z + .0745) / .0085) ** 2) < 1) * (y < -.075))
+        c = mix(c, srgb(self.dark), .7 * np.exp(-((x - .0325) ** 2 / .0006 + (z - .003) ** 2 / .0002)) * (y < -.05))
+        m = np.zeros(len(p))
+        for f in (self.beard, self.hair):
+            if f:
+                m = np.maximum(m, f(q))
+        shade = .5 + .5 * np.sin(x * 420 + np.sin(z * 60) * 1.5)
+        c = mix(c, np.outer(1 - shade, srgb(self.hair_dark)) + np.outer(shade, srgb(self.hair_light)), np.clip(m * 1.6 - .3, 0, 1))
+        return self.tint(c, q, p) if self.tint else c
+
+    def to_sculpt(self, p):
+        return np.stack([p[:, 0], -p[:, 2], p[:, 1]], -1) / self.size
+
+    def field(self, p):
+        return self.shape(self.to_sculpt(p)) * self.size
+
+    def at(self, x, y, z):
+        """Sculpt coordinates to head space."""
+        return Vector((x, z, -y)) * self.size
+
+    def on(self, yaw, pitch, lift=0.0):
+        """A point on the head and its outward direction (head space)."""
+        a, b = math.radians(yaw), math.radians(pitch)
+        d = np.array([math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)])
+        t = .3
+        for _ in range(90):
+            t -= np.clip(self.field(np.array([np.array(self.center) + d * t]))[0], -.01, .03) * .7
+        return Vector(np.array(self.center) + d * (t + lift)), Vector(d)
+
+    def add(self, b, h, front=34, back=14, pitches=None, ears=True, at="head", local=None):
+        """Adds the head, eyes, lids, brows and ears to Build `b`."""
+        local = local if local is not None else vm.tr()
+        s0 = self.size
+        role = "rgb:FFFFFF+ink"
+        pitches = pitches or [-72, -58, -49, -44, -40, -36.5, -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -3, 0, 3, 6, 9, 13, 20]
+        b.add(sculpt(self.field, self.center, dense_front(front, back), pitches), role, h, at=at, local=local,
+              color=paint(lambda p: self.paint(self.to_sculpt(p))), ao=False)
+        white, ir = srgb(self.white), srgb(self.iris)
+
+        def iris(p):
+            a = np.degrees(np.arccos(np.clip(p[:, 2] / np.linalg.norm(p, axis=1), -1, 1)))
+            return np.where((a < 15)[:, None], srgb("0C0806"), np.where((a < 36)[:, None], ir, white))
+
+        def flat(hexa):
+            c = tuple(srgb(hexa))
+            return lambda co: c
+        for s in (-1.0, 1.0):
+            b.add(vm.moved(vm.ellipsoid(.0145 * s0, .0145 * s0, .0145 * s0, 10, 8), vm.rot(x=90)), role, h, at=at,
+                  local=local @ vm.tr(*self.at(.0325 * s, -.0755, .0005)) @ vm.rot(y=4 * s) @ vm.scl(1, .55, 1), color=paint(iris), ao=False)
+            if self.lids:
+                lid = [self.at(x * s, -y, z) for x, z, y in ((.0185, .0035, .0865), (.026, .0088, .0912), (.036, .0092, .0895), (.047, .0035, .0800))]
+                b.add(vm.tube(lid, .0035, 5, [.002, .0038, .0038, .002]), role, h, at=at, local=local, color=flat(self.dark))
+            if self.brows:
+                w = self.brow
+                brow = [self.at(x * s, -y, z) for x, z, y in ((.011, .0195, .1005), (.024, .0275, .099), (.038, .0290, .0935), (.054, .0190, .077))]
+                b.add(vm.tube(brow, .007, 6, [.005 * w, .0078 * w, .0072 * w, .003 * w]), role, h, at=at, local=local, color=flat(self.hair_dark))
+            if ears:
+                b.add(vm.ellipsoid(.012, .042, .026, 8, 6), role, h, at=at, local=local @ vm.tr(.0815 * s0 * s, -.004, -.018) @ vm.rot(y=-18 * s),
+                      color=flat(self.skin))
+
+
+def boot(b, name, bone, foot_y, role, sole="rgb:17191A+ink", toe=None, w=1.0, length=1.0, top=.33, shaft=1.0, segs=16):
+    """A tall boot on a leg node: `foot_y` is the floor in the leg's space,
+    `top` how high the shaft goes."""
+    f = foot_y
+    rings = [(f + .018, .066 * w, .128 * length, 2.8, 0, .040), (f + .035, .074 * w, .137 * length, 2.8, 0, .040), (f + .075, .073 * w, .122 * length, 2.5, 0, .030),
+             (f + .125, .064 * w * shaft, .084 * shaft, 2.3, 0, .008), (f + .22, .066 * w * shaft, .072 * w * shaft, 2.2, 0, -.004), (f + top, .080 * w * shaft, .084 * w * shaft, 2.2)]
+    b.add(vm.loft(rings, segs, cap0=0, cap1=None), role, bone, at=name)
+    b.add(vm.loft([(f, .074 * w, .140 * length, 3.0, 0, .040), (f + .024, .080 * w, .146 * length, 3.0, 0, .040)], segs, cap0=0, cap1=0), sole, bone, at=name)
+    if toe:
+        b.add(vm.sphere_patch(.076 * w, -88, 88, 3, 80, 10, 5, ry=.055, rz=.090 * length, center=(0, f + .022, .040 + .058 * length)), toe, bone, at=name)
