@@ -101,19 +101,19 @@ textarea{width:100%;min-height:120px;background:var(--panel2);color:var(--ink);b
 @media(max-width:700px){.wrap{grid-template-columns:1fr}.it{grid-template-columns:26px 36px minmax(0,1fr) auto}.it .bt{grid-column:3/-1;justify-content:flex-end}.it img{width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style></head><body>
-<div class="top"><div><h1>Build Creator</h1><p class="sub">Pick a Voyager, start a new named build, add as many items as you like, and mark each one Starting buy, Core or Flex. Builds save in this browser as you go. Uses DEV item and Voyager data.</p></div></div>
+<div class="top"><div><h1>Build Creator</h1><p class="sub">Pick a Voyager, start a new named build, add as many items as you like, and mark each one Starting Buy, Core or Flex. Builds save in this browser as you go. Uses DEV item and Voyager data.</p></div></div>
 <div class="wrap">
 <section class="pn" aria-label="Build">
  <div class="vrow"><img id="vpor" alt=""><div><select id="vsel" aria-label="Voyager" style="width:100%"></select><div class="meta" id="vmeta"></div></div></div>
  <p class="sub" style="margin:0 0 6px;font-weight:600">My builds for this Voyager</p><div class="chipsb" id="mine"></div>
- <div class="row2"><input type="text" id="bname" placeholder="Name this build" aria-label="Build name"><select id="preset" aria-label="Copy a recommended build"><option value="">Copy a recommended build…</option></select></div>
+ <div class="row2"><input type="text" id="bname" placeholder="Name this build" aria-label="Build name"><select id="preset" aria-label="Copy a recommended build"><option value="">Copy A Recommended Build…</option></select></div>
  <input type="text" id="btag" placeholder="How the build plays (one line)" aria-label="Build tagline">
  <h2 style="margin-top:12px">Items <span class="sub" id="cnt" style="margin:0"></span></h2>
  <div class="list" id="list"></div>
- <div class="acts"><button id="copyTxt">Copy as text</button><button id="copyJson">Copy as game data</button><button id="dup">Duplicate</button><button id="clear">Clear items</button><button id="del">Delete build</button></div>
+ <div class="acts"><button id="copyTxt">Copy As Text</button><button id="copyJson">Copy As Game Data</button><button id="dup">Duplicate</button><button id="clear">Clear Items</button><button id="del">Delete Build</button></div>
  
  <textarea id="out" readonly aria-label="Export"></textarea>
- <p class="note">Rows numbered 1 to 6 are your item slots. An item's active, or a consumable stack, uses the number key of its slot (1 to 6). Ward-slot items use key 7 and Forge Cores take no slot, so neither uses up a number. Items past the sixth slot are listed as later swaps. "Copy as game data" gives the champion_builds.tres format: the first Starting buy as start, then the Core and Flex lists.</p>
+ <p class="note">Rows numbered 1 to 6 are your item slots. An item's active, or a consumable stack, uses the number key of its slot (1 to 6). Ward-slot items use key 7 and Forge Cores take no slot, so neither uses up a number. Items past the sixth slot are listed as later swaps. "Copy As Game Data" gives the champion_builds.tres format: the first Starting Buy as start, then the Core and Flex lists.</p>
 </section>
 <section class="pn" aria-label="Totals">
  <h2>Totals</h2>
@@ -127,9 +127,9 @@ textarea{width:100%;min-height:120px;background:var(--panel2);color:var(--ink);b
  <div class="abl" id="abl"></div>
 </section>
 <section class="pn shop" aria-label="Item shop">
- <h2>Add items <span class="sub" id="rc" style="margin:0"></span></h2>
+ <h2>Add Items <span class="sub" id="rc" style="margin:0"></span></h2>
  <input type="search" id="q" placeholder="Search name, class, stat or effect" aria-label="Search items">
- <div class="row2" style="margin-top:8px;margin-bottom:0"><select id="fc" aria-label="Class"><option value="">All classes</option></select><select id="fs" aria-label="Stat"><option value="">All stats</option></select><select id="ft" aria-label="Tier"><option value="">All tiers</option><option value="completed">Completed</option><option value="boots">Boots</option><option value="advanced">Advanced</option><option value="component">Components</option><option value="starter">Starters</option><option value="consumable">Consumables</option></select></div>
+ <div class="row2" style="margin-top:8px;margin-bottom:0"><select id="fc" aria-label="Class"><option value="">All Classes</option></select><select id="fs" aria-label="Stat"><option value="">All Stats</option></select><select id="ft" aria-label="Tier"><option value="">All Tiers</option><option value="completed">Completed</option><option value="boots">Boots</option><option value="advanced">Advanced</option><option value="component">Components</option><option value="starter">Starters</option><option value="consumable">Consumables</option></select></div>
  <div class="res" id="res"></div>
 </section>
 </div>
@@ -141,13 +141,13 @@ const D=JSON.parse(document.getElementById('data').textContent);
 const IT=D.items,VO=D.voy,IC=D.icons,by={},vby={};IT.forEach(i=>by[i.id]=i);VO.forEach(v=>vby[v.id]=v);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SL={attack_damage:['KIN','k',0],attack_speed_pct:['Attack speed','k',1],armor_pen:['Kinetic pen %','k',1],flat_armor_pen:['Kinetic pen','k',0],lifesteal:['Lifesteal','k',1],crit_chance:['Crit chance','k',1],crit_damage:['Crit damage','k',1],ability_power:['NRG','e',0],energy_pen:['Energy pen %','e',1],flat_energy_pen:['Energy pen','e',0],spell_crit_chance:['Spell crit chance','e',1],spell_crit_damage:['Spell crit damage','e',1],spell_drain:['Spell drain','e',1],max_hp:['Health','d',0],max_hp_pct:['Max health %','d',1],armor:['Kinetic Resist','d',0],energy_resist:['Energy Resist','d',0],tenacity:['Tenacity','d',1],hp_regen:['Health regen/s','d',2],heal_shield_power:['Heal & shield power','s',1],mana_regen:['Mana regen/s','s',2],max_mana:['Mana','u',0],ability_haste:['Ability haste','u',0],move_speed:['Move speed','u',3]};
+const SL={attack_damage:['KIN','k',0],attack_speed_pct:['Attack Speed','k',1],armor_pen:['Kinetic Pen %','k',1],flat_armor_pen:['Kinetic Pen','k',0],lifesteal:['Lifesteal','k',1],crit_chance:['Crit Chance','k',1],crit_damage:['Crit Damage','k',1],ability_power:['NRG','e',0],energy_pen:['Energy Pen %','e',1],flat_energy_pen:['Energy Pen','e',0],spell_crit_chance:['Spell Crit Chance','e',1],spell_crit_damage:['Spell Crit Damage','e',1],spell_drain:['Spell Drain','e',1],max_hp:['Health','d',0],max_hp_pct:['Max Health %','d',1],armor:['Kinetic Resist','d',0],energy_resist:['Energy Resist','d',0],tenacity:['Tenacity','d',1],hp_regen:['Health Regen/s','d',2],heal_shield_power:['Heal & Shield Power','s',1],mana_regen:['Mana Regen/s','s',2],max_mana:['Mana','u',0],ability_haste:['Ability Haste','u',0],move_speed:['Move Speed','u',3]};
 const fmt=(v,m)=>m===1?Math.round(v*100)+'%':m===2?v.toFixed(1):m===3?v.toFixed(2):Math.round(v);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let MEM=[];try{MEM=JSON.parse(localStorage.getItem('bc-builds')||'[]').filter(b=>vby[b.v])}catch(e){}
+let MEM=[];try{MEM=JSON.parse(localStorage.getItem('bc-builds')||'[]').filter(b=>vby[b.v]);MEM.forEach(b=>b.items=b.items.filter(r=>by[r.id]))}catch(e){}
 const persist=()=>{try{localStorage.setItem('bc-builds',JSON.stringify(MEM))}catch(e){}};
 const mineFor=v=>MEM.filter(b=>b.v===v);
-function newBuild(v,from){const n=mineFor(v).length+1;const b={uid:uid(),v,name:from?from.name:`${vby[v].n} build ${n}`,tag:from?from.tag:'',items:from?from.items:[]};MEM.push(b);persist();return b}
+function newBuild(v,from){const n=mineFor(v).length+1;const b={uid:uid(),v,name:from?from.name:`${vby[v].n} Build ${n}`,tag:from?from.tag:'',items:from?from.items:[]};MEM.push(b);persist();return b}
 let lastV='';try{lastV=localStorage.getItem('bc-last')||''}catch(e){}
 let st=MEM.find(b=>b.uid===lastV)||MEM[MEM.length-1]||newBuild(VO[0].id);
 const store=()=>{persist();try{localStorage.setItem('bc-last',st.uid)}catch(e){}};
@@ -161,16 +161,16 @@ function abilities(){const v=vby[st.v];$('abh').textContent=`${v.n}'s abilities`
  $('abl').innerHTML=(v.pas?row('P','p',v.pas,[v.pas.dmg,v.pas.cd?`Cooldown ${v.pas.cd} s`:''].filter(Boolean).map(esc).join(' · ')):'')+v.ab.map(a=>row(a.key,a.key==='R'?'r':'',a,esc(`Mana ${a.mana} · Cooldown ${a.cd} s${a.dtype?' · '+a.dtype+' damage':''}`))).join('');}
 function voyager(){
  const v=vby[st.v];$('vsel').value=v.id;$('vpor').src=v.por;$('vmeta').textContent=`${v.cls} · ${v.title} · ${v.prof} damage`;
- $('preset').innerHTML='<option value="">Copy a recommended build…</option>'+v.bl.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
+ $('preset').innerHTML='<option value="">Copy A Recommended Build…</option>'+v.bl.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
  if(!$('fc').dataset.touched)$('fc').value=v.cls;abilities();
 }
 function render(){
  store();if(document.activeElement!==$('bname'))$('bname').value=st.name;
- $('mine').innerHTML=mineFor(st.v).map(b=>`<button data-b="${b.uid}" class="${b.uid===st.uid?'on':''}">${esc(b.name||'Untitled')} · ${b.items.length}</button>`).join('')+'<button class="add" id="newb">+ New build</button>';$('btag').value=st.tag;
+ $('mine').innerHTML=mineFor(st.v).map(b=>`<button data-b="${b.uid}" class="${b.uid===st.uid?'on':''}">${esc(b.name||'Untitled')} · ${b.items.length}</button>`).join('')+'<button class="add" id="newb">+ New Build</button>';$('btag').value=st.tag;
  const L=st.items;
  $('cnt').textContent=L.length?`${L.length} item${L.length>1?'s':''}`:'';
  let sn=0;const SN=L.map(r=>by[r.id].noslot?0:++sn);const firstOver=SN.findIndex(n=>n===7);
- $('list').innerHTML=L.length?L.map((r,i)=>{const it=by[r.id],n=SN[i];return `${i===firstOver?'<div class="over">Later swaps (no slot key)</div>':''}<div data-tip="${r.id}" class="it ${r.role==='Flex'?'flex':r.role==='Start'?'start':''}"><div class="slot">${it.ward?'<b>7</b>ward':it.id==='forge_core'?'<b>–</b>no slot':n&&n<=6?`<b>${n}</b>slot`:'·'}</div><img src="${IC[r.id]}" alt=""><div class="nm">${esc(it.n)}<small>${it.cost}g · ${esc(it.idn)}${it.act?` · <span class="keyh">Active on key ${n&&n<=6?n:'(needs a slot)'}, ${it.act}s</span>`:''}${it.t==='consumable'&&!it.noslot?` · <span class="keyh">Use with key ${n&&n<=6?n:'(needs a slot)'}${it.stack>1?`, stacks to ${it.stack}`:''}</span>`:''}</small></div><select aria-label="Role for ${esc(it.n)}" data-i="${i}"><option value="Start"${r.role==='Start'?' selected':''}>Starting buy</option><option${r.role==='Core'?' selected':''}>Core</option><option${r.role==='Flex'?' selected':''}>Flex</option></select><div class="bt"><button data-up="${i}" aria-label="Move up" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="Move down" ${i<L.length-1?'':'disabled'}>↓</button><button data-rm="${i}" aria-label="Remove">✕</button></div></div>`}).join(''):'<div class="empty">No items yet. Add them from the shop, or load a recommended build.</div>';
+ $('list').innerHTML=L.length?L.map((r,i)=>{const it=by[r.id],n=SN[i];return `${i===firstOver?'<div class="over">Later swaps (no slot key)</div>':''}<div data-tip="${r.id}" class="it ${r.role==='Flex'?'flex':r.role==='Start'?'start':''}"><div class="slot">${it.ward?'<b>7</b>ward':it.id==='forge_core'?'<b>–</b>no slot':n&&n<=6?`<b>${n}</b>slot`:'·'}</div><img src="${IC[r.id]}" alt=""><div class="nm">${esc(it.n)}<small>${it.cost}g · ${esc(it.idn)}${it.act?` · <span class="keyh">Active on key ${n&&n<=6?n:'(needs a slot)'}, ${it.act}s</span>`:''}${it.t==='consumable'&&!it.noslot?` · <span class="keyh">Use with key ${n&&n<=6?n:'(needs a slot)'}${it.stack>1?`, stacks to ${it.stack}`:''}</span>`:''}</small></div><select aria-label="Role for ${esc(it.n)}" data-i="${i}"><option value="Start"${r.role==='Start'?' selected':''}>Starting Buy</option><option${r.role==='Core'?' selected':''}>Core</option><option${r.role==='Flex'?' selected':''}>Flex</option></select><div class="bt"><button data-up="${i}" aria-label="Move up" ${i?'':'disabled'}>↑</button><button data-dn="${i}" aria-label="Move down" ${i<L.length-1?'':'disabled'}>↓</button><button data-rm="${i}" aria-label="Remove">✕</button></div></div>`}).join(''):'<div class="empty">No items yet. Add them from the shop, or load a recommended build.</div>';
  const sum=k=>L.filter(r=>r.role===k).reduce((s,r)=>s+by[r.id].cost,0),start=sum('Start'),core=sum('Core'),flex=sum('Flex');
  $('tcost').textContent=(start+core+flex).toLocaleString()+'g';$('tsplit').textContent=L.length?`Start ${start.toLocaleString()}g · Core ${core.toLocaleString()}g · Flex ${flex.toLocaleString()}g`:'Total cost';
  const inSlots=L.filter((r,i)=>SN[i]&&SN[i]<=6);const tot={};inSlots.forEach(r=>Object.entries(by[r.id].s).forEach(([k,v])=>tot[k]=(tot[k]||0)+v));
@@ -181,7 +181,7 @@ function render(){
  $('vstats').innerHTML=rows.map(r=>`<div class="tl ${r[2]}"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
  const w=[],six=inSlots.map(r=>by[r.id]);
  const dup=six.filter((x,i)=>x.u&&six.indexOf(x)!==i);if(dup.length)w.push(`Unique items held twice: ${[...new Set(dup.map(x=>x.n))].join(', ')}.`);
- const grp={};six.forEach(x=>{if(x.ug){grp[x.ug]=(grp[x.ug]||0)+1}});Object.entries(grp).forEach(([g,n])=>{if(n>1)w.push(`${n} items from the ${g==='starless'?'Nebula-Touched':g} group in your slots; only one can be held.`)});
+ const grp={};six.forEach(x=>{if(x.ug){grp[x.ug]=(grp[x.ug]||0)+1}});Object.entries(grp).forEach(([g,n])=>{if(n>1)w.push(`${n} items from the ${g==='starless'?'Nebula-Touched':g.replace(/_/g,' ')} group in your slots; only one can be held.`)});
  if(six.filter(x=>x.act).length>2)w.push('More than 2 items with an active in your slots; the shop caps actives at 2.');
  $('warns').innerHTML=w.map(t=>`<p class="warn">${esc(t)}</p>`).join('');
  $('lvv').textContent=lv;

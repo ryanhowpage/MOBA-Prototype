@@ -242,35 +242,72 @@ def refresh_codex(path, group, dev, live):
                           "buy": "purchasable", "up": "upgrade", "body": "description",
                           "b": "base stats", "bl": "recommended builds"}
                 card["chg"] = [labels.get(key, key) for key in sorted(after)
-                               if before.get(key) != after[key]] or None
+                               if key != "s" and before.get(key) != after[key]] or None
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     path.write_text(source[:start] + data + source[end:], encoding="utf-8")
 
 
-def refresh_build_creator(path, dev):
-    """Refresh Voyager labels and add new Voyagers from DEV."""
-    source = path.read_text(encoding="utf-8")
-    marker = '<script id="data" type="application/json">'
-    start = source.index(marker) + len(marker)
-    end = source.index("</script>", start)
-    page = json.loads(source[start:end])
+def build_creator_voyager(card, row):
+    """Bring one Build Creator Voyager card up to DEV. Pictures stay; refresh_art() swaps those."""
+    card.update({key: row[key] for key in ("n", "cls", "title", "prof", "b")})
+    card["pas"] = {**(card.get("pas") or {}), **row["pas"]} if row["pas"] else None
+    icons = {a["key"]: a["icon"] for a in card.get("ab", []) if a.get("icon")}
+    card["ab"] = []
+    for ability in row["ab"]:
+        fresh = {key: ability[key] for key in ("key", "name", "text", "cd", "mana", "dtype")}
+        if "alt" in ability:
+            fresh["alt"] = {key: ability["alt"][key] for key in ("name", "text", "cd", "mana")}
+        if ability["key"] in icons:
+            fresh["icon"] = icons[ability["key"]]
+        card["ab"].append(fresh)
+    card["bl"] = [dict(name=build["name"], tag=build["tag"], items=[pick[:2] for pick in build["items"]])
+                  for build in row.get("bl", [])]
+
+
+def build_creator_items(items, rows, live_ids):
+    """Bring the Build Creator's shop up to DEV: new items, stats, costs, text, recipes and class tags."""
+    colors = {label: color for card in items for _, label, color in card["st"]}
+    existing = {card["id"]: card for card in items}
+    items[:] = [existing.get(ident) or dict(id=ident) for ident in rows]
+    for card in items:
+        row = rows[card["id"]]
+        card.update({key: row[key] for key in ("n", "t", "cost", "s", "cls", "u", "ug", "ward", "idn",
+                                               "buy", "stack", "body", "fl", "r")})
+        card["c"] = row["category"]
+        card["st"] = []
+        for value, label in row["st"]:
+            label = label.replace("heal and shield power", "heal & shield power")
+            card["st"].append([value, label, colors.get(label, "u")])
+        card["act"] = row["act"]["cd"] if row["act"] else None
+        card["noslot"] = row["ward"] or card["id"] == "forge_core"
+        card["new"] = live_ids is not None and card["id"] not in live_ids
+        card["into"] = []
+    by_id = {card["id"]: card for card in items}
+    for card in items:
+        for part in dict.fromkeys(card["r"]):
+            if part in by_id:
+                by_id[part]["into"].append(card["id"])
+
+
+def refresh_build_creator(path, dev, live=None):
+    """Rebuild every Voyager kit and shop item on the Build Creator from DEV."""
+    source, start, end, page = page_data(path)
+    if all("s" in row for row in dev["items"].values()):  # Older dumps lack raw stats: keep the snapshot.
+        build_creator_items(page["items"], dev["items"], live and live["items"])
     refresh_item_voyagers(page["items"], dev["voyagers"])
     have = {card["id"]: card for card in page["voy"]}
     for ident, row in sorted(dev["voyagers"].items()):
-        if ident in have:
-            have[ident]["n"] = row["n"]
+        if "b" not in row:  # Older dumps lack base stats: only the name can change.
+            if ident in have:
+                have[ident]["n"] = row["n"]
             continue
-        if "b" not in row:
-            continue
-        card = dict(id=ident, n=row["n"], cls=row["cls"], title=row["title"], prof=row["prof"],
-                    por="", pas=dict(row["pas"]) if row["pas"] else None,
-                    ab=[{k: a[k] for k in ("key", "name", "text", "cd", "mana", "dtype")} for a in row["ab"]],
-                    b=row["b"], bl=[dict(name=b["name"], tag=b["tag"], items=[i[:2] for i in b["items"]])
-                                    for b in row.get("bl", [])])
-        page["voy"].append(card)
+        if ident not in have:
+            have[ident] = dict(id=ident, por="")
+            page["voy"].append(have[ident])
+        build_creator_voyager(have[ident], row)
     page["voy"].sort(key=lambda card: card["n"].lower())
-    data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    path.write_text(source[:start] + data + source[end:], encoding="utf-8")
+    page["dev"] = dev["commit"]
+    save_page_data(path, source, start, end, page)
 
 
 def add_web_shell(out):
@@ -330,7 +367,7 @@ def build(out, live_ref=None, codex_data=None, live_codex_data=None):
             if live is not None:
                 refresh_codex(out / "live" / directory / "index.html", group, live, live)
         if dev is not None:
-            refresh_build_creator(out / "build-creator" / "index.html", dev)
+            refresh_build_creator(out / "build-creator" / "index.html", dev, live)
     refresh_art(out)
     # Rework sheets: after the codex refresh, so they pick up the fresh ability text and item icons.
     subprocess.run([sys.executable, APP / "gen/rework_build_data.py", ROOT,
