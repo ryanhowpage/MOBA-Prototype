@@ -514,7 +514,7 @@ def rope(b):
 
 def foam_gun(b, name, m):
     """The foam gun, nozzle along +Z and grip along -Y in the space of `m`."""
-    p = Pen(b, b.bone(name), name, m, ink=name != "_hip_gun")
+    p = Pen(b, b.bone(name), name, m, ink=False)
     p(k.block(.074, .105, .175, .014), "6B6F73", tr(0, .062, .035), flat=True)
     p.small(k.block(.082, .030, .110, .005), TAPE, tr(0, .050, .040), flat=True)
     p(k.block(.044, .130, .056, .010), DARK, tr(0, -.040, 0) @ rot(x=8), flat=True)
@@ -529,15 +529,20 @@ def foam_gun(b, name, m):
 
 
 def patch_panel(p, m, clip=False, cut=.003):
-    """One hex panel in the XY plane: cream rim, lit face."""
-    p.suit(vm.slab(hexagon(.095), .012, cut, 1), SHELL, m, flat=True)
+    """One hex panel in the XY plane: cream rim, lit face. The hull paint always
+    carries an outline, so a panel that hides gets a painted rim instead."""
+    rim = vm.slab(hexagon(.095), .012, cut, 1)
+    if p.ink:
+        p.suit(rim, SHELL, m, flat=True)
+    else:
+        p.small(rim, CREAM, m, flat=True)
     p.lit(vm.slab(hexagon(.077), .019, 0), "tint", m, flat=True)
     if clip:
         p.small(k.block(.150, .022, .032, .004), TAPE, m, flat=True)
 
 
 def mallet(b):
-    p = Pen(b, b.bone("_mallet"), "_mallet")
+    p = Pen(b, b.bone("_mallet"), "_mallet", ink=False)
     along = rot(x=90)
     p(vm.loft([(-.125, .020, .024, 2), (-.110, .027, .031, 2), (-.04, .022, .026, 2), (.10, .023, .027, 2), (.24, .019, .024, 2), (.43, .024, .030, 2)], 8, cap0=.3, cap1=0), WOOD, along)
     for i in range(5):
