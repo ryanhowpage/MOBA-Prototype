@@ -139,20 +139,23 @@ func _run() -> void:
 	for m in wave:
 		m.set_lane(side)
 		m.global_position = p
-	c.global_position = p + Vector3.RIGHT
+	for b in bots:
+		b.champ.global_position = p + Vector3.RIGHT * 65.0
+	c.global_position = p + Vector3.RIGHT * 30.0
 	c.stop()
 	foe.global_position = plan.pos + Vector3.LEFT * 19.0
 	plan._select_squad(bots, bot.tune)
-	check(plan.squad.size() == 5 and plan.side_farmer == null, "Visible defender keeps the five together")
+	check(plan.squad.size() == 5 and plan.wave_covers.is_empty(), "Visible defender keeps the five together")
 	foe.global_position = foe.spawn_point
 	for i in 2:
 		wave[i].global_position = side.team_point(c.team, side.length() * 0.1)
 	plan._select_squad(bots, bot.tune)
-	check(plan.side_farmer == null, "Scattered groups of two and three are not a wave")
+	check(plan.wave_covers.is_empty(), "Scattered groups of two and three are not a wave")
 	for i in 2:
 		wave[i].global_position = p
 	plan._select_squad(bots, bot.tune)
-	check(plan.squad.size() == 4 and plan.side_farmer == c, "Nearest bot covers the five-minion side wave")
+	check(plan.squad.size() == 4 and plan.wave_covers.has(c), "Nearest bot covers the five-minion side wave")
+	c.global_position = p + Vector3.RIGHT
 	check(bot._try_objective(0.8) and c.attack_target == wave[0] and bot.lane == Game.lanes[1], "Farm the other lane without losing the home lane")
 	Game.team_systems.gate_state = "off"
 	for i in range(1, wave.size()):
@@ -160,10 +163,10 @@ func _run() -> void:
 	plan._next_update = 0.0
 	plan._next_select = 0.0
 	plan.update(bots)
-	check(plan.side_farmer == c and not plan.has(c), "Keep farming the last minion across squad reselection")
+	check(plan.wave_covers.has(c) and not plan.has(c), "Keep farming the last minion across squad reselection")
 	Game.match_time += 1.0
 	foe.global_position = plan.pos
 	plan.update(bots)
-	check(plan.enemies_there > 0 and plan.side_farmer == null and plan.has(c), "Push fight brings the farmer back")
+	check(plan.enemies_there > 0 and plan.wave_covers.is_empty() and plan.has(c), "Push fight brings the farmer back")
 	print("\n%s: %d failure(s)" % ["FAILED" if failures else "ALL PASSED", failures])
 	get_tree().quit(1 if failures else 0)

@@ -11,6 +11,7 @@
 			"The Strain warning now uses the singular when you need to remove one point.",
 			"Shop health previews now include percentage health from your Reactor page.",
 			"Shop mana regeneration previews now include Leaky Tank.",
+			"Systems: Bots no longer stand around the Salvage drones or the gate for minutes: a stalled standoff sends them back to farm for a while, and a bot breaks off to clear an unguarded wave while its team waits at an objective.",
 			"Hidden Swarm and One Garden now name Thrum in their bond descriptions.",
 			"Older patch notes now show Thrum's portrait on entries that use the former name, The Drone Druid.",
 			"Updated Thrum's name and kit link in the guides and corrected the spelling of gray in the shop notes.",
