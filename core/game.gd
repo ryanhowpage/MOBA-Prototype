@@ -807,7 +807,8 @@ func eliminate_team(t: int, by_team: int) -> void:
 			continue
 		# Its buildings, minions and wards go; so do other teams' minions in the
 		# lanes that lead to it, which have nothing left to push.
-		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy)
+		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
+			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
 		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
