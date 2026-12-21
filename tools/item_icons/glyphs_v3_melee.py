@@ -376,20 +376,6 @@ CLAWS = turn(24,
     + plate("M36 24H92L100 40V58H28V40Z", DARK)
     + plate("M34 42H94V56H34Z", "ACC", 3), .84, 0, 2)
 
-# An armored fist raised in front of a riot shield.
-RIOT = (
-    plate("M46 14H98L112 24V94L98 108H46L34 94V24Z", "ACC")
-    + edge("M42 90V28L50 21H94", WHITE, 3)
-    + plate("M54 28H98V42H54Z", INK, 3)
-    + edge("M60 35H84", ICE, 4)
-    + turn(-14,
-           plate("M46 80H82V116H46Z", DARK)
-           + edge("M50 100H78", COPPER, 6)
-           + plate("M32 42H96V78L84 90H44L32 78Z", STEEL)
-           + "".join(plate(f"M{x} 36Q{x} 27 {x + 8} 27T{x + 16} 36V58H{x}Z", LIGHT, 4) for x in (32, 48, 64, 80))
-           + plate("M40 62H78Q88 62 88 70T78 79H40Z", DARK), .78, -14, 8)
-)
-
 # Toothed jaws around a live copper dynamo.
 SNARE = (
     "".join(f(plate("M60 96Q12 92 16 26L30 14Q28 70 62 80Z", STEEL)
@@ -710,7 +696,7 @@ V3 = {
     "charge_beacon": RALLY, "leech_core": LAMPREY, "plated_greaves": ARMORED, "static_primer": STATIC,
     "crimson_reaver": REAVER, "cycle_edge": CYCLE, "fixation_brand": BRAND,
     "grapnel_launcher": GRAPNEL, "polarity_edge": POLARITY, "primer_gauntlet": PRIMER,
-    "pursuit_servos": SERVO, "ravager_gauntlet": CLAWS, "riot_gauntlet": RIOT,
+    "pursuit_servos": SERVO, "ravager_gauntlet": CLAWS,
     "snare_dynamo": SNARE, "surge_bracer": BRACER, "sword_of_snow": SNOW, "thermal_cutter": CUTTER,
     "colossus_frame": COLOSSUS, "faraday_shroud": SHROUD, "frostbound_hull": FROST,
     "gravlock_bulwark": GRAVLOCK, "inertia_plating": RAM, "leech_furnace": FURNACE,

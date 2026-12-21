@@ -622,18 +622,6 @@ RICOCHET = (
         + paint("M83 43Q84 26 90 17V43Z", LIGHT), 38, 90, 48)
 )
 
-# Nebula crystal, cut to splinter, loaded in a dark clip.
-SHARDGLASS = shrink(turn(
-    plate("M22 76L18 44L32 18L46 42L42 76Z", "ACC")
-    + plate("M86 76L82 42L96 18L110 44L106 76Z", "ACC")
-    + plate("M50 76L46 34L64 6L82 34L78 76Z", "ACC")
-    + paint("M27 72L24 45L32 28L33 72ZM56 72L52 36L63 17L62 72ZM91 72L88 44L95 28L96 72Z", WHITE)
-    + paint("M36 72L36 30L41 44L38 72ZM68 72L68 20L76 36L73 72ZM100 72V32L104 45L101 72Z", ROSE)
-    + edge("M52 48L64 42L60 56L74 52", INK, 4)
-    + plate("M14 74H114V92L104 108H24L14 92Z", DARK)
-    + edge("M20 80H106", STEEL, 4)
-    + plate("M26 88H40V99H26ZM57 88H71V99H57ZM88 88H102V99H88Z", COPPER, 3), -10), 0.92, 0, 0)
-
 # Six bores, and they are only getting faster.
 SPINUP = (
     tube("M20 78A46 46 0 0 1 74 19", "ACC", 8) + plate("M70 10L93 26L68 36Z", "ACC")
@@ -702,6 +690,6 @@ V3 = {
     "deadeye_scope": DEADEYE, "dielectric_scope": DIELECTRIC, "fleet_greaves": STRAFE,
     "grinder_rounds": GRINDER, "hairtrigger_carbine": HAIRTRIGGER, "hullbreaker_lance": HULLBREAKER,
     "lifeline_tracer": TRACER, "overclock_rail": OVERCLOCK, "ricochet_coilgun": RICOCHET,
-    "shardglass_repeater": SHARDGLASS, "spin_up_barrel": SPINUP, "storm_bow": REPEATER,
+    "spin_up_barrel": SPINUP, "storm_bow": REPEATER,
     "strider_optics": STRIDER, "ultralight_thrusters": ULTRALIGHT,
 }
