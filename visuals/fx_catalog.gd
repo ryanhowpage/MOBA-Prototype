@@ -32,6 +32,8 @@ const CALLDOWNS := {
 ##   ground         the pattern drawn inside zones and sigils (AbilityFx.GROUNDS).
 ##   form           the cast flash (AbilityFx.FORMS).
 ##   shape          the projectile head, for skillshots and hooks (AbilityFx.SHAPES).
+## A Voyager with its own effects files (visuals/fx_kits/<id>.gd) can also name
+## that kit's own grounds and shapes, with form "kit".
 ## A champion shares one motif across its kit so it reads as one character;
 ## colors, ground, form and shape tell its abilities apart. Each champion also
 ## owns its own spot on the color wheel (Flashpoint orange, Shear welding
@@ -383,11 +385,11 @@ const RECIPES := {
 	"passive:beepis/double_shot": ["6AF9FF", "FFFC6A", "rails", "", "spiral", ""],
 	"passive:beepis/double_shot_fire": ["E8FAFF", "6AF9FF", "rails", "", "burst", "spear"],
 
-	"flashpoint:Q": ["FFA526", "FFF175", "embers", "flare", "crest", ""],
-	"flashpoint:W": ["FFDC46", "FFF5D9", "embers", "plasma", "crest", "plasmoid"],
-	"flashpoint:E": ["FFC759", "F8A1FF", "embers", "jacket", "crest", ""],
-	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "crest", ""],
-	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "seal", ""],
+	"flashpoint:Q": ["FFA526", "FFF175", "embers", "flare", "kit", ""],
+	"flashpoint:W": ["FFDC46", "FFF5D9", "embers", "plasma", "kit", "plasmoid"],
+	"flashpoint:E": ["FFC759", "F8A1FF", "embers", "jacket", "kit", ""],
+	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "kit", ""],
+	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "kit", ""],
 
 	"glass:Q": ["FFE0FA", "FFDF7A", "shards", "", "burst", "knife"],
 	"glass:W": ["FFB0F5", "FFFFFF", "shards", "", "wings", ""],
@@ -415,11 +417,11 @@ const RECIPES := {
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
-	"keel:Q": ["29E5B6", "B8A6FF", "cable", "capstan", "crest", ""],
-	"keel:W": ["8AFBD3", "BDB4FF", "cable", "bulwark", "crest", ""],
-	"keel:E": ["3AE1DB", "F4FFD3", "cable", "anchor", "crest", ""],
-	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "crest", ""],
-	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "seal", ""],
+	"keel:Q": ["29E5B6", "B8A6FF", "cable", "capstan", "kit", ""],
+	"keel:W": ["8AFBD3", "BDB4FF", "cable", "bulwark", "kit", ""],
+	"keel:E": ["3AE1DB", "F4FFD3", "cable", "anchor", "kit", ""],
+	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "kit", ""],
+	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "kit", ""],
 
 	"kite:Q": ["C2FF6A", "FFD26A", "drones", "", "burst", "swarm"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "chevrons", "wings", ""],
@@ -455,11 +457,11 @@ const RECIPES := {
 	"null:R": ["FC2AFF", "A52AFF", "void", "vortex", "nova", ""],
 	"passive:null": ["D56AFF", "FFFFFF", "void", "", "burst", ""],
 
-	"rime:Q": ["43E4F9", "CABEFF", "frost", "ice_lance", "crest", "spindle"],
-	"rime:W": ["86F5EB", "D6C4FF", "frost", "floe", "crest", ""],
-	"rime:E": ["B4A0FF", "86FFF4", "frost", "frost_shell", "crest", ""],
-	"rime:R": ["AC93FF", "C2FAFF", "frost", "whiteout", "crest", ""],
-	"passive:rime": ["76E7F2", "D1FBFF", "frost", "rimebud", "seal", ""],
+	"rime:Q": ["43E4F9", "CABEFF", "frost", "ice_lance", "kit", "spindle"],
+	"rime:W": ["86F5EB", "D6C4FF", "frost", "floe", "kit", ""],
+	"rime:E": ["B4A0FF", "86FFF4", "frost", "frost_shell", "kit", ""],
+	"rime:R": ["AC93FF", "C2FAFF", "frost", "whiteout", "kit", ""],
+	"passive:rime": ["76E7F2", "D1FBFF", "frost", "rimebud", "kit", ""],
 
 	"rivet:Q": ["E0D786", "BEFF8C", "steam", "", "ring", ""],
 	"rivet:W": ["D0C77D", "FFF7A0", "steam", "cracks", "burst", "spear"],
@@ -796,11 +798,10 @@ static func recipe(key: String, kind := "") -> Dictionary:
 static func fallback(key: String, kind := "") -> Dictionary:
 	var h := absi(hash(key))
 	var motifs: Array = AbilityFx.MOTIFS.keys()
-	# Keep the original fallback pools stable. The kit-specific forms require
-	# their matching ground patterns and cannot be chosen independently.
-	var grounds: Array = AbilityFx.GROUNDS.keys().slice(0, AbilityFx.GROUNDS["escort"])
-	var forms: Array = AbilityFx.FORMS.slice(0, AbilityFx.FORMS.find("crest"))
-	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x not in ["front", "plasmoid", "spindle"])
+	var grounds: Array = AbilityFx.GROUNDS.keys()
+	# The last form needs a Voyager kit.
+	var forms: Array = AbilityFx.FORMS.slice(0, AbilityFx.FORMS.find("kit"))
+	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
 		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],

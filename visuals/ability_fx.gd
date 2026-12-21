@@ -145,16 +145,14 @@ const MOTIFS := {
 	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
-## Ground patterns (fx_ground.gdshader `pattern`).
+## Ground patterns (fx_ground.gdshader `pattern`). A Voyager kit adds its own
+## (visuals/fx_kits/), and its own projectile heads.
 const GROUNDS := {"rings": 0, "hex": 1, "spokes": 2, "spiral": 3, "sigil": 4, "cracks": 5, "grid": 6,
-	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12,
-	"escort": 13, "capstan": 14, "bulwark": 15, "anchor": 16, "fleet": 17,
-	"pilot_light": 18, "flare": 19, "plasma": 20, "jacket": 21, "meltdown": 22,
-	"rimebud": 23, "ice_lance": 24, "floe": 25, "frost_shell": 26, "whiteout": 27}
-## Cast flashes.
-const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "crest", "seal"]
+	"dots": 7, "petals": 8, "waves": 9, "reticle": 10, "vortex": 11, "chevrons": 12}
+## Cast flashes. "kit" is the Voyager's own (visuals/fx_kits/).
+const FORMS := ["ring", "pillar", "nova", "spiral", "sigil", "implode", "burst", "wings", "crown", "kit"]
 ## Projectile heads.
-const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity", "plasmoid", "spindle"]
+const SHAPES := ["orb", "lance", "bolt", "knife", "spear", "wave", "claw", "swarm", "disc", "star", "front", "singularity"]
 
 const SPRITES := ["ring", "frame", "square", "hex", "star", "petal", "flake", "bolt", "tri", "plus",
 	"link", "cross", "chevron", "slash", "eye", "hand"]
@@ -460,6 +458,9 @@ static func buff(ev: Dictionary) -> void:
 		shock_ring(root, Vector3(0, 1.2 * sc, 0), Color(1, 1, 1), 1.0 * sc, 0.35, 0.06)
 		particles(root, {"tex": "flake", "col": Color(1, 1, 1, 0.9), "pos": Vector3(0, 1.1 * sc, 0), "amount": 14,
 			"life": 0.6, "speed": 2.2, "spread": 180.0, "size": 0.16 * sc, "once": true})
+	var kit := FxKit.of(rec.key)
+	if kit != null and kit.help(root, rec, sc, u, src):
+		return
 	if ev.get("rb", false):
 		# Bonus Kinetic Resist and Energy Resist (Halo Field, Last Line): hex
 		# plates lock on around the body.
@@ -648,12 +649,12 @@ static func passive(ev: Dictionary) -> void:
 	# flash and the two Phase Change bursts (visuals/zerus_fx.gd).
 	if ev.get("st", "") == "passive:zerus" and ZerusFx.passive(ev, u, pe, rec, sc, root):
 		return
-	if rec.form == "seal":
-		_crest(root, rec, sc * 0.8)
+	if rec.form == "kit":
+		cast_form(root, rec, sc * 0.8)
 	if _passive_variant(ev, u, pe, rec, sc, root):
 		return
 	match rec.form:
-		"seal":
+		"kit":
 			pass
 		"crown":
 			crown(root, rec, sc)
@@ -988,13 +989,13 @@ static func _passive_variant(ev: Dictionary, u, pe: String, rec: Dictionary, sc:
 			_zap(u.global_position + Vector3(0, 1.1 * sc, 0), from, rec)
 			return true
 		"escort_aura":
-			# Full Escort: a wake line from Keel to the ally, who gets swept
+			# Full Escort: a chain from Keel to the ally, who gets swept
 			# wings and a shield shell.
 			if _ok(t):
-				beam(u.global_position + Vector3(0, 1.0, 0), t.global_position + Vector3(0, 1.0, 0), rec.color, 0.45, 0.1)
 				var tr := attach_root(t, 1.4)
 				if tr != null:
 					var tsc := _scale(t)
+					FxKit.of("keel").help(tr, rec, tsc, t, u)
 					wings(tr, rec, tsc)
 					nova(tr, Vector3(0, 1.0 * tsc, 0), rec.accent, 1.0 * tsc, 0.6, 1.0)
 					var ts := motif_spec(rec, "aura", tsc)
@@ -1349,6 +1350,9 @@ static func dress_area(area) -> void:
 		singularity_drag(tel, rec, area.radius, area.delay)
 	elif area.fx_style == "epoch:W":
 		EpochFx.wind_up_dial(tel, area)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.warn(area, tel, rec)
 	var s := motif_spec(rec, "aura", 1.0, true)
 	s["ring"] = [area.radius * 0.85, area.radius]
 	s["radial"] = -area.radius * 2.2
@@ -1383,16 +1387,15 @@ static func area_land(area) -> void:
 	var root := spawn_root(area.global_position, 1.4)
 	if root == null:
 		return
-	if rec.form != "crest":
+	if rec.form != "kit":
 		shock_ring(root, Vector3.ZERO, rec.color, r * 1.15, 0.45, 0.08)
 	var gm := ground_flash(root, rec, r, rec.accent)
 	mark_zone(gm, area.team, area.ability)
-	if rec.form != "crest":
+	if rec.form != "kit":
 		gm.set_shader_parameter("edge_color", rec.accent)
-	elif area.fx_style == "keel:E" and rim_for(area.ability)[1] == 0:
-		# Anchor Drop's outer shockwave only slows.
-		gm.set_shader_parameter("edge_color", SLOW_EDGE)
-		gm.set_shader_parameter("rim_style", 2)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.land(area, root, rec, gm)
 	var b := motif_spec(rec, "burst", clampf(r / 1.6, 0.6, 2.2))
 	b["pos"] = Vector3(0, 0.4, 0)
 	b["amount"] = clampi(int(r * 14.0), 16, 48)
@@ -1435,6 +1438,9 @@ static func dress_field(field) -> void:
 	s["pos"] = Vector3(0, 0.1, 0)
 	s["world"] = false
 	z.motes = particles(z, s)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.fill(field, z, rec)
 	z.motes.emitting = field.ability.delay <= 0.0
 
 
@@ -2120,137 +2126,12 @@ static func attach_root(u, life: float) -> Node3D:
 	return n
 
 
-# One cached strip mesh per cast. Each profile returns the center and
-# half-width of a cross section. Twelve spans cost 24 triangles per strip.
-static func _crest(root: Node3D, rec: Dictionary, sc: float) -> void:
-	var family := int((int(GROUNDS[rec.ground]) - 13) / 5.0)
-	var slot := (int(GROUNDS[rec.ground]) - 13) % 5
-	var reach: float = [1.18, 1.35, 1.50, 1.42, 1.85][slot]
-	var low := family == 0 and slot in [1, 2]
-	var stamp := ground_flash(root, rec, reach * sc, rec.accent)
-	# A cast stamp is decoration, never a second range indicator.
-	stamp.set_shader_parameter("edge_width", 0.0)
-	var enamel := DarkRelay.glow_mat(rec.color, 1.3).duplicate() as StandardMaterial3D
-	enamel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var band := _mesh(root, _crest_mesh(family, slot), enamel, Vector3.ZERO, Vector3.ZERO)
-	var size := reach * sc
-	band.scale = Vector3.ONE * size * 0.58
-	var tw := band.create_tween().set_parallel()
-	tw.tween_property(band, "scale", Vector3.ONE * size, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(band, "rotation:y", [0.0, 0.56, -0.22][family], 0.46)
-	tw.tween_property(band, "position:y", sc * (0.05 if low else 0.48), 0.46)
-	tw.chain().tween_property(band, "scale", Vector3.ONE * 0.01, 0.13)
-	tw.chain().tween_callback(band.queue_free)
-
-
-static var _crest_meshes := {}
-
-
-static func _crest_mesh(family: int, slot: int) -> ArrayMesh:
-	var key := family * 5 + slot
-	if _crest_meshes.has(key):
-		return _crest_meshes[key]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var count: int = [2, 3, 6][family]
-	for arc in count:
-		var prev := Vector3.ZERO
-		var rim := Vector3.ZERO
-		for j in 13:
-			var u := j / 12.0
-			var section: Array[Vector3]
-			match family:
-				0: section = _cable_section(slot, arc, u)
-				1: section = _flame_section(slot, arc, u)
-				_: section = _ice_section(slot, arc, u)
-			var v := section[0] - section[1]
-			var w := section[0] + section[1]
-			if j > 0:
-				for vertex in [prev, rim, v, v, rim, w]:
-					st.add_vertex(vertex)
-			prev = v
-			rim = w
-	_crest_meshes[key] = st.commit()
-	return _crest_meshes[key]
-
-
-static func _cable_section(slot: int, arc: int, u: float) -> Array[Vector3]:
-	var side := 1.0 if arc == 0 else -1.0
-	var bow := sin(PI * u)
-	var a := TAU * u
-	var normal := Vector3(side * cos(a), 0, sin(a))
-	match slot:
-		1: # Two low oval links alongside the tow line.
-			var eye := Vector3(side * (0.71 + 0.34*cos(a)), 0.13, 0.34 + 0.20*sin(a))
-			return [eye, normal * 0.045]
-		2: # Brace closes two broad hull plates at ankle height.
-			var plate := Vector3(side * (0.49 + 0.36*bow), 0.14, 0.86*u + 0.05)
-			return [plate, Vector3(side, 0.24, 0) * (0.018 + 0.105*bow)]
-		3: # Anchor flukes turn back at their tips.
-			var hook := 2.35*u
-			var arm := Vector3(side * 0.88*sin(hook), 0.16 + u*u*0.48, 0.73*cos(hook))
-			return [arm, Vector3(side*sin(hook), 0, cos(hook)) * (0.035 + 0.09*pow(u, 4))]
-		4: # Two large, interlocking links span the escort.
-			var link := Vector3(side * (0.43 + 0.63*cos(a)), 0.36 + side*0.12*sin(a), 0.42*sin(a))
-			return [link, normal * 0.056]
-	return [Vector3(side * (0.58 + 0.28*cos(a)), 0.22, 0.31*sin(a)), normal * 0.04]
-
-
-static func _flame_section(slot: int, arc: int, u: float) -> Array[Vector3]:
-	var bow := sin(PI*u)
-	var a := TAU * arc / 3.0
-	var radial := Vector3(cos(a), 0, sin(a))
-	var tangent := Vector3(-sin(a), 0, cos(a))
-	var flick := 0.12*sin(TAU*u)
-	match slot:
-		1: # Three vents fan out low across the deck.
-			var jet := radial * (0.32 + 0.8*u) + tangent * (0.24*bow + flick)
-			return [jet + Vector3.UP * (0.12 + 0.29*u), tangent * (0.015 + 0.15*bow)]
-		2: # A compact triple helix squeezes down around the bolt.
-			var angle := a + 2.9*u
-			var coil := Vector3(cos(angle), 0, sin(angle))
-			return [coil*(1.0 - 0.65*u) + Vector3.UP*(0.12 + 0.95*u), (coil + Vector3.UP)*0.054]
-		3: # Broad overlapping ceramic heat shields with open vents.
-			var angle := a + 1.82*u
-			var wall := Vector3(cos(angle), 0, sin(angle))
-			return [wall*0.86 + Vector3.UP*(0.38 + 0.16*bow), (wall*0.32 + Vector3.UP)*(0.05 + 0.22*bow)]
-		4: # A tall, split plume rolls inward above each furnace port.
-			var flame := radial*(0.68 + 0.34*bow - 0.22*u) + tangent*(2.0*flick + 0.22*u)
-			return [flame + Vector3.UP*(0.1 + 1.28*u), (tangent + radial*0.4)*(0.015 + 0.21*bow*(1.4 - u))]
-	return [radial*(0.42 + bow*0.22) + Vector3.UP*(0.2 + 0.64*u), tangent*(0.02 + 0.12*bow)]
-
-
-static func _ice_section(slot: int, arc: int, u: float) -> Array[Vector3]:
-	var bow := sin(PI*u)
-	var a := TAU * arc / 6.0
-	var radial := Vector3(cos(a), 0, sin(a))
-	var tangent := Vector3(-sin(a), 0, cos(a))
-	var long_ray := arc % 2 == 0
-	match slot:
-		1: # A pinched bundle of three swept quills on either side.
-			var side := 1.0 if long_ray else -1.0
-			var row := float(arc / 2)
-			var quill := Vector3(side*(0.4 + 0.56*u + 0.09*bow), 0.22 + 0.38*u, 0.34*row - 0.54*u)
-			return [quill, Vector3.BACK * (0.008 + 0.08*bow)]
-		2: # A flat six-leaf snow lily opens under the field.
-			var leaf := radial*(0.65 + 0.4*cos(TAU*u)) + tangent*0.19*sin(TAU*u)
-			return [leaf + Vector3.UP*0.14, (radial*cos(TAU*u) + tangent*sin(TAU*u))*0.036]
-		3: # Frost Shell bends ribs over the shoulders.
-			var rib := radial*(0.56 + 0.36*bow - 0.35*u) + Vector3.UP*(0.1 + 1.12*u)
-			return [rib, tangent*(0.018 + 0.12*bow)]
-		4: # Alternating broad and narrow crystal spires.
-			var height := 1.35 if long_ray else 0.78
-			var spike := radial*(0.48 + 0.55*u + 0.09*bow) + Vector3.UP*(0.1 + height*u)
-			return [spike, (tangent + radial*0.35)*(0.008 + 0.16*bow*(1.35 - u))]
-	return [radial*(0.28 + 0.54*u) + Vector3.UP*(0.12 + 0.2*bow), tangent*(0.01 + 0.08*bow)]
-
-
 ## The cast flash of `rec.form` under `root` (at the caster's feet).
 static func cast_form(root: Node3D, rec: Dictionary, sc := 1.0) -> void:
 	var chest := Vector3(0, 1.0 * sc, 0)
 	match rec.form:
-		"crest":
-			_crest(root, rec, sc)
+		"kit":
+			FxKit.of(rec.key).cast(root, rec, sc)
 		"ring":
 			shock_ring(root, Vector3.ZERO, rec.color, 2.4 * sc, 0.45)
 			burst(root, chest, rec, 0.7 * sc)
@@ -2728,10 +2609,15 @@ static func ground_decal(root: Node3D, pos: Vector3, rec: Dictionary, radius: fl
 	mi.mesh = pm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
-	m.shader = GROUND_SHADER
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and pattern in kit.grounds:
+		m.shader = kit.shader
+		m.set_shader_parameter("pattern", kit.grounds.find(pattern))
+	else:
+		m.shader = GROUND_SHADER
+		m.set_shader_parameter("pattern", GROUNDS.get(pattern, 0))
 	m.set_shader_parameter("color", rec.color)
 	m.set_shader_parameter("edge_color", edge)
-	m.set_shader_parameter("pattern", GROUNDS.get(pattern, 0))
 	mi.material_override = m
 	mi.position = pos + Vector3(0, 0.06, 0)
 	mi.scale = Vector3(radius, 1.0, radius)
@@ -2905,6 +2791,9 @@ static func aura(u, rec: Dictionary, life: float, ak := "") -> void:
 	p2.tangential_accel_max = 5.0
 	if ak == "shield" or ak == "stasis":
 		nova(root, Vector3(0, 1.0 * sc, 0), rec.color, 1.0 * sc, 0.5, 1.0)
+	var kit := FxKit.of(rec.key)
+	if kit != null:
+		kit.aura(root, rec, life, sc)
 	root.add_child(StopAfter.new(life))
 
 
@@ -3077,40 +2966,14 @@ static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 
 ## The projectile head for `rec.shape`, built under `head` (local +Z forward).
 static func _shape(head: Node3D, rec: Dictionary, w: float) -> void:
+	var kit := FxKit.of(rec.get("key", ""))
+	if kit != null and rec.shape in kit.shapes:
+		kit.head(head, rec, w)
+		return
 	var c: Color = rec.color
 	var hot := DarkRelay.glow_mat(c, 2.2)
 	var core := DarkRelay.glow_mat(rec.accent.lerp(Color.WHITE, 0.3), 2.6)
 	match rec.shape:
-		"spindle":
-			# Three arched ice vanes meet at a long needle of light.
-			var ice := SphereMesh.new()
-			ice.radius = w * 0.09
-			ice.height = ice.radius * 2.0
-			ice.radial_segments = 10
-			ice.rings = 5
-			var needle := _mesh(head, ice, core, Vector3.ZERO, Vector3.ZERO)
-			needle.scale.z = 11.0
-			for i in 3:
-				var axis := Vector3.RIGHT.rotated(Vector3.BACK, TAU * i / 3.0)
-				var vane := _mesh(head, ice, hot, axis * w * 0.19 - Vector3.BACK * w * 0.16, Vector3.ZERO)
-				vane.scale.z = 7.5
-				vane.rotate(axis.cross(Vector3.BACK), 0.29)
-		"plasmoid":
-			# A compressed sun with two off-axis magnetic confinement loops.
-			var sun := SphereMesh.new()
-			sun.radius = w * 0.30
-			sun.height = sun.radius * 2.0
-			sun.radial_segments = 16
-			sun.rings = 8
-			_mesh(head, sun, core, Vector3.ZERO, Vector3.ZERO)
-			var orbit := TorusMesh.new()
-			orbit.inner_radius = w * 0.37
-			orbit.outer_radius = w * 0.47
-			orbit.rings = 24
-			orbit.ring_segments = 6
-			for tilt in [-1.0, 1.0]:
-				var loop := _mesh(head, orbit, hot, Vector3.ZERO, Vector3(0, 0, tilt * 38.0))
-				loop.scale.z = 1.55
 		"lance", "spear":
 			var len := 2.0 if rec.shape == "spear" else 1.4
 			_mesh(head, _cyl(w * (0.1 if rec.shape == "spear" else 0.16), len), hot, Vector3.ZERO, Vector3(90, 0, 0))

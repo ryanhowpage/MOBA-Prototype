@@ -130,11 +130,16 @@ func _test_catalog() -> void:
 		if seen.has(sig):
 			dupes.append("%s = %s" % [k, seen[sig]])
 		seen[sig] = k
-		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not AbilityFx.GROUNDS.has(r[3])) \
-				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not r[5] in AbilityFx.SHAPES):
+		var kit := FxKit.of(k)
+		var own_ground: bool = kit != null and r[3] in kit.grounds
+		var own_shape: bool = kit != null and r[5] in kit.shapes
+		if not AbilityFx.MOTIFS.has(r[2]) or (r[3] != "" and not own_ground and not AbilityFx.GROUNDS.has(r[3])) \
+				or not r[4] in AbilityFx.FORMS or (r[5] != "" and not own_shape and not r[5] in AbilityFx.SHAPES) \
+				or (r[4] == "kit" and not own_ground):
 			bad.append(k)
 	_check(dupes.is_empty(), "all %d recipes are different %s" % [FxCatalog.RECIPES.size(), dupes])
 	_check(bad.is_empty(), "every recipe uses a known motif, ground, form and shape %s" % [bad])
+	_test_kits()
 	var used := {}
 	for k in FxCatalog.RECIPES:
 		used[FxCatalog.RECIPES[k][2]] = true
@@ -152,6 +157,62 @@ func _test_catalog() -> void:
 	_check(blank.is_empty(), "every sprite draws a shape on a clear background %s" % [blank])
 	var fb := FxCatalog.recipe("newchamp:Q", "skillshot")
 	_check(fb.shape != "" and fb.motif != "" and fb == FxCatalog.recipe("newchamp:Q", "skillshot"), "an unknown ability gets a stable fallback recipe")
+
+
+## Every Voyager kit (visuals/fx_kits/): a real Voyager, its own shader, names
+## no other kit or the shared tables use, and casts that stand up off the floor.
+func _test_kits() -> void:
+	var ids := []
+	for d in ChampionSelect.find_champions():
+		ids.append(d.resource_path.get_file().get_basename())
+	var names := {}
+	for n in AbilityFx.GROUNDS.keys() + AbilityFx.SHAPES:
+		names[n] = "the shared tables"
+	var bad := []
+	var kits := 0
+	for file in DirAccess.get_files_at("res://visuals/fx_kits"):
+		if file.get_extension() != "gd" or file == "fx_kit.gd":
+			continue
+		kits += 1
+		var id := file.get_basename()
+		var kit := FxKit.of(id)
+		if not id in ids or kit != FxKit.of(id + ":Q") or kit != FxKit.of("passive:" + id + "/x"):
+			bad.append(id + " is not a Voyager's kit")
+			continue
+		if kit.shader == null or kit.shader.resource_path != "res://visuals/fx_kits/%s.gdshader" % id \
+				or not kit.shader.code.contains("fx_ground_frame.gdshaderinc"):
+			bad.append(id + " needs its own ground shader with the shared rim")
+		for n in kit.grounds + kit.shapes:
+			if names.has(n):
+				bad.append("%s's %s is also in %s" % [id, n, names[n]])
+			names[n] = id
+		for k in FxCatalog.RECIPES:
+			if FxCatalog.RECIPES[k][4] != "kit" or FxKit.of(k) != kit:
+				continue
+			var here := Node3D.new()
+			add_child(here)
+			AbilityFx.cast_form(here, FxCatalog.recipe(k))
+			if not _stands(here):
+				bad.append("%s's cast stays flat on the floor" % k)
+			here.free()
+		for sh in kit.shapes:
+			var node := Node3D.new()
+			kit.head(node, {"key": id + ":Q", "color": Color.CYAN, "accent": Color.WHITE, "shape": sh}, 0.6)
+			if node.get_child_count() == 0:
+				bad.append("%s's %s head is empty" % [id, sh])
+			node.free()
+	_check(kits >= 3 and bad.is_empty(), "%d Voyager effect kits are complete %s" % [kits, bad])
+	_check(FxKit.of("item:helios") == null and FxKit.of("") == null, "items and unknown keys have no kit")
+
+
+## Whether anything under `root` stands well above the floor.
+func _stands(root: Node3D) -> bool:
+	for n in root.find_children("*", "VisualInstance3D", true, false):
+		if (n is RiseFx.Pieces or n is FlameFx.Fire) and n.tall > 0.4:
+			return true
+		if n is MeshInstance3D and (n.global_transform * n.get_aabb()).size.y > 0.4:
+			return true
+	return false
 
 
 func _test_headless_off() -> void:
