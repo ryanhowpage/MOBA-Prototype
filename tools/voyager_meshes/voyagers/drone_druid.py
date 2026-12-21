@@ -563,7 +563,6 @@ def hoop(r, w, segs=8):
 def drones(b):
     """Three shapes for each of the four drones; the script shows one. They
     get no outline (a hidden part's outline would leave a dot)."""
-    shape = {}
     for i in range(4):
         glow = "var:_drone_mats[%d]" % i
         for f in range(3):
