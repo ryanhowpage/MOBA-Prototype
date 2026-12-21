@@ -51,8 +51,8 @@ INSULATED = (
 OVERCHARGE = (
     jet(46, 94, 1.25) + jet(72, 94, 1.25) + jet(98, 94, 1.25)
     + boot("ACC", DARK)
-    + plate("M66 10L36 50H54L44 82L82 40H63L76 10Z", WHITE)
-    + edge("M88 14L98 8M92 32L106 28", "ACC", 5)
+    + plate("M64 20L42 50H56L48 74L76 42H62L70 20Z", WHITE)
+    + edge("M90 20L100 14M92 36L106 32", "ACC", 5)
 )
 
 # Plate over plate, toe cap to knee.
@@ -89,7 +89,12 @@ ULTRALIGHT = (
     + edge("M18 33Q32 50 50 54M28 24Q38 38 52 44", STEEL, 4)
 )
 
-V3 = {
+def fit(body):
+    """Clear of the frame on every side."""
+    return turn(body, 0, 0, 1, 0.88)
+
+
+V3 = {k: fit(v) for k, v in {
     "fleet_greaves": STRAFE, "focus_greaves": VECTOR, "insulated_greaves": INSULATED, "overcharge_greaves": OVERCHARGE,
     "plated_greaves": ARMORED, "sabot_greaves": SABOT, "roaming_greaves": DRIFT, "ultralight_thrusters": ULTRALIGHT,
-}
+}.items()}

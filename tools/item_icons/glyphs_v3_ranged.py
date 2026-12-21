@@ -109,22 +109,6 @@ COURIER = (
     + flare(plus(64, 74, 12, 4.5), WHITE)
 )
 
-# A focus chip rides the ankle and steers two sole jets.
-VECTOR = turn(
-    flare("M36 96L44 116L56 96Z") + flare("M80 96L90 115L100 96Z")
-    + paint("M41 96L45 107L51 96ZM85 96L90 106L95 96Z", WHITE)
-    + plate("M38 26H78L77 48Q80 58 98 62Q113 68 111 84H32L30 70L38 56Z", DARK)
-    + plate("M32 14L82 16L80 33L34 31Z", "ACC")
-    + edge("M37 19L76 20", WHITE, 3)
-    + plate("M77 55Q84 62 98 63Q112 68 110 81H72Z", STEEL, 3)
-    + paint("M80 62Q98 64 104 73L84 72Z", LIGHT)
-    + plate("M27 79H113L106 95H33Z", "ACC")
-    + edge("M34 84H100", WHITE, 3)
-    + edge("M31 46H40M31 58H40M72 46H81M72 58H81", COPPER, 5)
-    + plate(bar(38, 37, 36, 32), LIGHT)
-    + paint(bar(43, 42, 26, 22), INK)
-    + light("M48 47L54 53L48 59M58 47L64 53L58 59"), -6)
-
 # The fork rings and an ally's weapon answers.
 CONDUIT = shrink(turn(
     light("M20 32Q10 50 20 68M108 32Q118 50 108 68")
@@ -133,20 +117,6 @@ CONDUIT = shrink(turn(
     + tube("M44 21V48Q44 70 64 70Q84 70 84 48V21", STEEL, 15)
     + edge("M40 20V48Q41 60 49 67", LIGHT, 4)
     + plate("M50 70H78V83H50Z", "ACC"), 8), 0.93)
-
-# Crossed chest straps, a waist belt and a medic buckle.
-LIFELINE = (
-    tube("M27 24L99 98M101 24L29 98", "ACC", 15)
-    + edge("M27 20L52 46M97 24L78 43", WHITE, 4)
-    + edge("M80 74L98 92M46 80L32 94", ROSE, 5)
-    + plate("M16 92H112V109H16Z", DARK)
-    + edge("M22 97H106", STEEL, 3)
-    + plate("M54 88H74V113H54Z", STEEL)
-    + plate("M17 26L30 13L42 25L29 38ZM111 26L98 13L86 25L99 38Z", STEEL)
-    + plate("M53 43H75L81 49V71L75 77H53L47 71V49Z", STEEL)
-    + paint("M55 48H64V72H55L52 69V51Z", LIGHT)
-    + flare(plus(64, 60, 12, 5), "ACC") + paint(plus(64, 60, 10, 3), WHITE)
-)
 
 # A planted stake throws a healing ring around its foot.
 PYLON = (
@@ -157,32 +127,6 @@ PYLON = (
     + plate(plus(64, 38, 24, 9), "ACC")
     + paint("M55 14H64V29H40V38H55Z", WHITE)
     + flare(disc(64, 38, 6), WHITE)
-)
-
-# The cup is full, so the spill hardens into a shield.
-VESSEL = (
-    plate("M56 80H72L75 98H90L96 112H32L38 98H53Z", STEEL)
-    + edge("M42 104H76", LIGHT, 3)
-    + plate("M24 38H104Q104 78 64 86Q24 78 24 38Z", STEEL)
-    + paint("M30 44H48Q46 68 58 82Q30 74 30 44Z", LIGHT)
-    + plate(disc(64, 38, 42, 12), "ACC")
-    + flare(disc(64, 36, 32, 7), WHITE)
-    + plate("M22 38Q14 50 19 72Q24 84 29 72Q30 56 40 48ZM106 38Q114 48 108 62Q103 70 99 62Q99 52 90 48Z", "ACC", 3)
-    + plate("M64 48L81 54Q81 72 64 82Q47 72 47 54Z", "ACC")
-    + paint("M64 53V76Q52 68 52 57Z", WHITE)
-    + plate("M64 11L72 23A9 9 0 1 1 56 23Z", "ACC", 3)
-)
-
-# Locked under the dome, a med cross goes dead.
-QUARANTINE = (
-    plate("M20 86V66A44 48 0 0 1 108 66V86Z", ROSE)
-    + plate(plus(64, 58, 27, 10), LIGHT)
-    + paint("M64 31H74V48H91V68H74V85H64Z", STEEL)
-    + tube("M38 82L90 34", "ACC", 9)
-    + edge("M39 78L84 36", WHITE, 3)
-    + light("M20 80V66A44 48 0 0 1 108 66V80")
-    + plate("M14 86H114L108 109H20Z", DARK)
-    + paint("M26 91H40L34 104H22ZM52 91H66L60 104H46ZM78 91H92L86 104H72ZM103 91H110L107 104H97Z", "ACC")
 )
 
 # A ringing bell pays you back.
@@ -280,19 +224,6 @@ PRISM = (
     + paint("M66 81L74 95A11 11 0 0 1 63 109Q71 97 66 81Z", "ACC")
 )
 
-# A focused crystal finds the fault line in a hull plate.
-FRACTURE = (
-    plate("M14 70H42L56 82L50 96L58 113H14Z", DARK)
-    + plate("M114 70H86L72 82L80 96L70 113H114Z", DARK)
-    + edge("M20 75H40M88 75H108", STEEL, 4)
-    + light("M42 80L30 88L34 100L22 106M88 80L98 90L92 102L106 108M64 90V112")
-    + plate("M46 16H82L94 40L64 100L34 40Z", "ACC")
-    + paint("M50 21H62L58 40H40Z", WHITE)
-    + paint("M41 45H57L62 86Z", WHITE)
-    + paint("M72 45H87L66 90Z", ROSE)
-    + edge("M36 40H92M58 40L64 94L71 40L66 18", INK, 3)
-)
-
 # Shell plates of hard light close around the bright shape inside.
 COCOON = (
     flare("M64 18Q88 62 64 110Q40 62 64 18Z", WHITE)
@@ -326,20 +257,6 @@ VEIL = (
     + flare("M64 76L67 83L74 86L67 89L64 96L61 89L54 86L61 83Z", WHITE)
     + paint(disc(86, 80, 3) + disc(92, 90, 2) + disc(80, 95, 2), WHITE)
 )
-
-# Copper windings push the heel burner past its rating.
-OVERCHARGE = turn(
-    flare("M34 66L10 62L20 74L8 84L22 88L14 102L42 90Z")
-    + paint("M34 72L20 78L30 80L24 90L42 84Z", WHITE)
-    + plate("M52 24H94L90 54L108 72L114 94H40L42 62Z", DARK)
-    + plate("M50 12L100 18L96 34L48 28Z", "ACC")
-    + edge("M55 17L92 22", WHITE, 3)
-    + plate("M88 56L108 73L112 88H78Z", STEEL, 3)
-    + plate("M26 62L50 56V94L26 90Z", STEEL)
-    + edge("M31 66L44 63", LIGHT)
-    + plate("M44 88H117L110 106H50Z", "ACC")
-    + edge("M50 40H88M49 50H86", INK, 9) + edge("M50 40H88M49 50H86", COPPER, 6)
-    + plate("M76 48L56 74H67L60 97L88 68H75L84 48Z", WHITE, 3), 0)
 
 # Twin beams break through a shield ring.
 PULSAR = turn(
@@ -533,19 +450,6 @@ DIELECTRIC = shrink(turn(
     + plate("M36 42H45V84H36ZM54 42H63V84H54ZM72 42H81V84H72Z", WHITE)
     + paint("M41 60H43V82H41ZM59 60H61V82H59ZM77 60H79V82H77Z", "#b4ab8a"), -20), 0.88)
 
-# Side jets on both boots, for fighting on the move.
-STRAFE = mirror(
-    flare("M34 62L10 54L18 66L8 74L18 80L12 92L36 86Z")
-    + paint("M34 67L20 65L26 73L20 80L34 80Z", WHITE)
-    + plate("M35 30H58L59 74Q63 106 45 108Q26 108 31 76Z", DARK)
-    + plate("M31 78Q45 68 59 78Q62 104 45 106Q28 106 31 78Z", STEEL)
-    + paint("M36 81Q42 77 48 78Q46 90 47 99Q34 100 36 81Z", LIGHT)
-    + plate("M30 18H61V36H30Z", "ACC")
-    + edge("M36 24H54", WHITE, 3)
-    + plate("M27 58H42V88H27Z", "ACC", 3)
-    + edge("M47 46H54M47 56H54", "ACC", 4)
-)
-
 # Two rounds with teeth that keep cutting.
 GRINDER = mirror(
     plate("M22 72H56V106H22Z", COPPER)
@@ -662,34 +566,23 @@ STRIDER = shrink(turn(
 
 # ---- Shared
 
-# Everything but the wing has been cut away.
-ULTRALIGHT = shrink(turn(
-    edge("M10 92H26M14 104H34", "ACC", 5)
-    + plate("M52 62L8 24L40 32L22 10L64 34Z", "ACC")
-    + paint("M52 54L22 30L46 38L34 20L60 40Z", WHITE)
-    + plate("M52 22H84L80 56L104 74L112 92H44L46 66Z", STEEL)
-    + paint("M57 27H66L58 60L54 88H49L51 66Z", LIGHT)
-    + paint("M67 40L77 34L74 54L64 58ZM61 68L74 62L86 72L62 84ZM76 84L92 77L100 84Z", INK)
-    + plate("M40 90H114L108 101H46Z", "ACC")
-    + flare("M44 101L30 116L60 104ZM86 101L76 116L102 104Z", WHITE), -8), 0.9, 4, 0)
-
 V3 = {
     "amplifier_array": AMPLIFIER, "chrono_charm": SPINDLE, "clarity_relay": CLARITY,
-    "coolant_halo": COOLANT, "couriers_halo": COURIER, "focus_greaves": VECTOR,
-    "harmonic_conduit": CONDUIT, "lifeline_rig": LIFELINE, "mender_pylon": PYLON,
-    "overflow_vessel": VESSEL, "quarantine_field": QUARANTINE, "resonant_chime": CHIME,
+    "coolant_halo": COOLANT, "couriers_halo": COURIER,
+    "harmonic_conduit": CONDUIT, "mender_pylon": PYLON,
+    "resonant_chime": CHIME,
     "sanctum_lens": SANCTUM, "starlight_censer": CENSER, "stasis_projector": STASIS,
     "arc_cartridge": CARTRIDGE, "blazing_codex": SINGULARITY, "codito_cloak": CODITO,
-    "drain_prism": PRISM, "fracture_emitter": FRACTURE, "hardlight_cocoon": COCOON,
-    "ion_lance": LANCE, "nebula_veil": VEIL, "overcharge_greaves": OVERCHARGE,
+    "drain_prism": PRISM, "hardlight_cocoon": COCOON,
+    "ion_lance": LANCE, "nebula_veil": VEIL,
     "pulsar_focus": PULSAR, "pyre_matrix": PYRE, "scorch_mantle": SCORCH,
     "signal_jammer": JAMMER, "thermite_codex": THERMITE, "umbral_lens": UMBRAL,
     "void_siphon": SIPHON, "wake_coil": WAKE, "wellspring_orb": FUSION,
     "zenith_orb": ZENITH, "zerus_blade": ZERUS,
     "arc_driver": DRIVER, "burst_capacitor": CAPACITOR, "crimson_scope": CRIMSON,
-    "deadeye_scope": DEADEYE, "dielectric_scope": DIELECTRIC, "fleet_greaves": STRAFE,
+    "deadeye_scope": DEADEYE, "dielectric_scope": DIELECTRIC,
     "grinder_rounds": GRINDER, "hairtrigger_carbine": HAIRTRIGGER, "hullbreaker_lance": HULLBREAKER,
     "lifeline_tracer": TRACER, "overclock_rail": OVERCLOCK, "ricochet_coilgun": RICOCHET,
     "spin_up_barrel": SPINUP, "storm_bow": REPEATER,
-    "strider_optics": STRIDER, "ultralight_thrusters": ULTRALIGHT,
+    "strider_optics": STRIDER,
 }
