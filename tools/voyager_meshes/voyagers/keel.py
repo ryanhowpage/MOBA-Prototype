@@ -1,8 +1,8 @@
 """Keel, Warden (Castellan officers): a calm, weathered captain.
 
 Made by Opus 5.6 (Dec 2026) from its own description-only Keel, rebuilt for
-the match: a sculpted face with a white beard, a flared ivory cap with a
-winged badge, a fitted greatcoat with an ivory double-breasted front, teal
+the match: a sealed ivory helmet with a mirrored visor and a chin
+guard cut like a beard, a flared ivory cap with a winged badge, a fitted greatcoat with an ivory double-breasted front, teal
 lining and brass braid, a long skirt in folds that opens over armored boots,
 one steel shoulder and one fringed epaulette. The grav anchor has a ring at
 the top, an eight-sided shaft with a glowing slot, a round housing with a
@@ -27,113 +27,54 @@ WHITE = "rgb:FFFFFF"
 CLOTH = "rgb:DDD6C4"
 GRIP = "rgb:4A3326"
 
-HEAD = 1.3  # sculpt units to head size
 
+# ------------------------------------------------------------------ helmet
 
-# ------------------------------------------------------------------ face
-# Sculpt axes: x to the side, y back (the face looks along -y), z up.
-
-def _skull(p):
-    q = k.mirror(p)
-    d = k.ell(q, (0, .016, .038), (.077, .098, .096))
-    d = k.su(d, k.ell(q, (0, -.022, -.052), (.058, .064, .07)), .05)
-    d = k.su(d, k.cap(q, (.052, .012, -.052), (.03, -.062, -.098), .016, .014), .045)
-    d = k.su(d, k.ell(q, (0, -.076, -.103), (.026, .019, .02)), .03)
-    d = k.su(d, k.ell(q, (.047, -.052, -.022), (.022, .024, .017)), .035)
-    d = k.su(d, k.ell(q, (.024, -.068, -.058), (.026, .024, .03)), .03)
-    d = k.ss(d, k.ell(q, (.033, -.103, .003), (.022, .018, .0135)), .018)
-    return k.su(d, k.cap(q, (.012, -.0895, .0215), (.05, -.073, .024), .0095, .0085), .014)
-
-
-def _beard(p):
-    """How much beard grows here (0..1)."""
-    q = k.mirror(p)
-    x, y, z = q.T
-    m = k.step(-.026, -.046, z + .026 * k.step(.01, -.07, y))
-    m = np.maximum(m, k.step(.043, .032, x) * k.step(-.046, -.055, z + .25 * np.clip(x - .012, 0, 1)) * k.step(-.07, -.085, y))
-    m = np.maximum(m, k.step(.052, .064, x) * k.step(-.05, -.03, y) * k.step(.02, .0, y))
-    lip = np.sqrt((x / .021) ** 2 + ((z + .0765) / .0068) ** 2) + (y > -.05) * 9
-    return m * k.step(.75, 1.2, lip) * k.step(.06, .03, y)
-
-
-def _hair(p):
-    q = k.mirror(p)
-    x, y, z = q.T
-    return k.step(-.018, .0, y) * k.step(-.08, -.055, z + .25 * np.clip(.03 - y, 0, 1))
-
-
-def _head(p):
-    q = k.mirror(p)
-    d = _skull(p)
-    d = k.su(d, k.cap(q, (0, -.0895, .017), (0, -.119, -.032), .009, .0125), .013)
-    d = k.su(d, k.ell(q, (.0125, -.104, -.0395), (.0095, .012, .0095)), .008)
-    d = k.su(d, k.ell(q, (.0325, -.0715, .001), (.0165, .0165, .0115)), .004)  # eyes, lids
-    d = k.su(d, k.cap(q, (0, -.099, -.0692), (.018, -.0895, -.0725), .0058, .003), .006)
-    d = k.su(d, k.cap(q, (0, -.098, -.0795), (.015, -.0895, -.0775), .0066, .003), .006)
-    b = _beard(p)
-    chin = k.step(-.085, -.12, q[:, 2]) * k.step(-.03, -.07, q[:, 1])
-    strand = np.sin(q[:, 0] * 420 + np.sin(q[:, 2] * 60) * 1.5) * .0012
-    d = d - b * (.0115 + .014 * chin + strand)
-    d = k.su(d, k.cap(q, (.003, -.1095, -.0565), (.035, -.087, -.074), .0085, .005), .006)  # mustache
-    return d - _hair(p) * .0085
-
-
-def _head_paint(p):
-    q = k.mirror(p)
-    x, y, z = q.T
-    c = np.tile(k.srgb("8C6049"), (len(p), 1))
-    c = k.mix(c, k.srgb("A86A52"), .6 * np.exp(-((x - .045) ** 2 + (z + .025) ** 2) / .0005) * (y < -.03))
-    c = k.mix(c, k.srgb("A86A52"), .6 * np.exp(-(x ** 2 + (z + .036) ** 2) / .0003) * (y < -.09))
-    c = k.mix(c, k.srgb("8F4A42"), 1.0 * (np.sqrt((x / .021) ** 2 + ((z + .0745) / .0085) ** 2) < 1) * (y < -.075))
-    c = k.mix(c, k.srgb("5E3A2C"), .7 * np.exp(-((x - .0325) ** 2 / .0006 + (z - .003) ** 2 / .0002)) * (y < -.05))
-    shade = .5 + .5 * np.sin(x * 420 + np.sin(z * 60) * 1.5)
-    white = np.outer(1 - shade, k.srgb("B4B3AE")) + np.outer(shade, k.srgb("EEECE6"))
-    m = np.maximum(_beard(p), _hair(p))
-    must = k.cap(q, (.003, -.1095, -.0565), (.035, -.087, -.074), .0085, .005) < .0025
-    m = np.where(must, 1.0, np.clip(m * 1.6 - .3, 0, 1))
-    return k.mix(c, white, m)
-
-
-def _to_sculpt(p):
-    return np.stack([p[:, 0], -p[:, 2], p[:, 1]], -1) / HEAD
-
-
-def on_head(field, yaw, pitch, lift=0.0, center=(0, 0, -.004)):
-    """A point of the sculpted head (head space) and its outward direction."""
-    a, b = math.radians(yaw), math.radians(pitch)
-    d = np.array([math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)])
-    t = .3
-    for _ in range(90):
-        t -= np.clip(field(np.array([np.array(center) + d * t]))[0], -.01, .03) * .7
-    return np.array(center) + d * (t + lift), d
+HELM = k.Skin([(.050, .121, .139), (.022, .131, .148), (-.030, .135, .152), (-.090, .131, .149), (-.135, .116, .134), (-.172, .094, .104)], 2.3)
 
 
 def head(b):
+    """A sealed officer's helmet: ivory shell, one mirrored visor under the
+    cap's peak, and a chin guard cut in the shape of his beard."""
     h = b.bone("head")
-    field = lambda p: _head(_to_sculpt(p)) * HEAD
-    pitches = [-72, -58, -49, -44, -40, -36.5, -33, -30, -27, -24, -21, -18, -15, -12, -9, -6, -3, 0, 3, 6, 9, 13, 20]
-    b.add(k.sculpt(field, (0, 0, -.004), k.dense_front(34, 14), pitches), WHITE + "+ink", h, at="head",
-          color=k.paint(lambda p: _head_paint(_to_sculpt(p))), ao=False)
-    eye = k.srgb("E6DFD2")
-
-    def iris(p):
-        # Local to the eye: it looks along +Z.
-        a = np.degrees(np.arccos(np.clip(p[:, 2] / np.linalg.norm(p, axis=1), -1, 1)))
-        return np.where((a < 15)[:, None], k.srgb("0C0806"), np.where((a < 36)[:, None], k.srgb("B8772E"), eye))
-    for s in (-1.0, 1.0):
-        c = Vector((.0325 * s, .0005, .0755)) * HEAD
-        b.add(vm.moved(vm.ellipsoid(.0145 * HEAD, .0145 * HEAD, .0145 * HEAD, 10, 8), rot(x=90)), WHITE + "+ink", h, at="head",
-              local=tr(*c) @ rot(y=4 * s) @ k.vm.scl(1, .55, 1), color=k.paint(iris), ao=False)
-        # Upper lid, brow, ear.
-        lid = [(x * HEAD * s, z * HEAD, y * HEAD) for x, z, y in ((.0185, .0035, .0865), (.026, .0088, .0912), (.036, .0092, .0895), (.047, .0035, .0800))]
-        b.add(vm.tube(lid, .0035, 5, [.002, .0038, .0038, .002]), "rgb:8C6049+ink", h, at="head")
-        brow = [(x * HEAD * s, z * HEAD, y * HEAD) for x, z, y in ((.011, .0195, .1005), (.024, .0275, .099), (.038, .0290, .0935), (.054, .0190, .077))]
-        b.add(vm.tube(brow, .007, 6, [.005, .0078, .0072, .003]), WHITE + "+ink", h, at="head")
-        b.add(vm.ellipsoid(.012, .042, .026, 8, 6), "rgb:8C6049+ink", h, at="head",
-              local=tr(.0815 * HEAD * s, -.004, -.018) @ rot(y=-18 * s))
-    # Comms piece on the left ear, a small steady light.
-    b.add(vm.cylinder(.02, .017, .016, 12, .003), BLACK, h, at="head", local=tr(.108, .006, -.012) @ rot(z=-90))
-    b.add(vm.cylinder(.01, .008, .006, 10), "core", h, at="head", local=tr(.124, .006, -.012) @ rot(z=-90), ao=False)
+    b.add(HELM.mesh(30, cap0=0, cap1=0), IVORY, h, at="head")
+    # Visor: a dark mirror with a brass frame and two glints.
+    ys, half = (.036, .012, -.018, -.046, -.066), (72, 78, 78, 66, 46)
+    glass, back = HELM.sheet([-a for a in half], list(half), list(ys), .010, .012, 15)
+    b.add(vm.merge(glass, back), "rgb:1D5258+metal+ink", h, at="head", ao=False,
+          color=k.paint(lambda p: k.mix(k.srgb("8FA9B0")[None].repeat(len(p), 0), k.srgb("FFFFFF"), k.step(-.03, .04, p[:, 1]))))
+    edge = [HELM.around(-a, y, .012)[0] for a, y in zip(half, ys)]
+    low = [HELM.around(lerp(-46, 46, t / 6), -.066 - .008 * math.sin(math.pi * t / 6), .012)[0] for t in range(1, 6)]
+    edge += low + [HELM.around(a, y, .012)[0] for a, y in reversed(list(zip(half, ys)))]
+    b.add(vm.tube(edge, .0065, 6), BRASS, h, at="head")
+    for deg, w, ln in ((-34, .010, .052), (-25, .005, .040)):
+        p, n = HELM.around(deg, -.014, .0135)
+        b.add(k.bar(w, ln, .003), "rgb:D8F2EC", h, at="head", local=k.place(p, n) @ rot(z=-24), ao=False)
+    # Breather: a smooth ivory chin guard cut like a trimmed beard, with
+    # five narrow air slots and a brass edge.
+    ys2, half2 = (-.082, -.108, -.136, -.160, -.174), (56, 50, 38, 23, 9)
+    guard, back = HELM.sheet([-a for a in half2], list(half2), list(ys2), .017, .016, 13)
+    b.add(vm.merge(guard, back), IVORY, h, at="head")
+    rim = [HELM.around(-a, y, .018)[0] for a, y in zip(half2, ys2)] + [HELM.around(a, y, .018)[0] for a, y in reversed(list(zip(half2, ys2)))]
+    b.add(vm.tube(rim, .0048, 5), BRASS, h, at="head")
+    for i in range(-2, 3):
+        y = -.114 - .004 * (2 - abs(i))
+        p, n = HELM.around(i * 10.5, y, .0165)
+        b.add(k.bar(.0065, .046 - .009 * abs(i), .006), BLACK, h, at="head", local=k.place(p, n))
+    # Ear housings with a small steady light, a trim line round the back.
+    for s in (-1, 1):
+        e = tr(.130 * s, -.022, -.018) @ rot(z=-90 * s)
+        b.add(vm.cylinder(.040, .036, .018, 16, .005), STEEL, h, at="head", local=e)
+        b.add(vm.torus(.030, .0045, 14, 4), BRASS, h, at="head", local=e @ tr(0, .018, 0))
+        b.add(vm.cylinder(.014, .012, .010, 10, .002), "core", h, at="head", local=e @ tr(0, .016, 0), ao=False)
+    b.add(vm.tube([HELM.around(a, -.030, .002)[0] for a in range(112, 249, 15)], .0055, 5), BRASS, h, at="head")
+    for a in (150, 210):
+        b.add(vm.tube([HELM.around(a, y, .003)[0] for y in (.030, -.030, -.090, -.140)], .0045, 5), BLACK, h, at="head")
+    # Neck lock: a steel ring with four clasps.
+    b.add(vm.band(-.190, -.160, .110, .118, 2.1, .020, 24), STEEL, h, at="head")
+    for a in (45, 135, 225, 315):
+        b.add(k.block(.030, .036, .014, .004), BRASS, h, at="head", flat=True,
+              local=tr(math.sin(math.radians(a)) * .112, -.175, math.cos(math.radians(a)) * .118) @ rot(y=a))
     cap(b, h)
 
 
