@@ -617,7 +617,7 @@ func _draw_bars(font: Font) -> void:
 		draw_rect(Rect2(hp_r.position + Vector2(hp_w, 0), Vector2(sh_w, hp_r.size.y)), COL_SHIELD)
 	_ticks(hp_r, total)
 	draw_rect(hp_r, Color(0, 0, 0, 0.8), false, 1.0)
-	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(champ.max_hp)]
+	var hp_text := "%d / %d" % [int(ceilf(champ.hp)), int(ceilf(champ.max_hp))]
 	if shield > 0.0:
 		hp_text += "  (+%d)" % int(shield)
 	_text(DarkRelay.ui_font(700), Vector2(x0, 96), hp_text, DarkRelay.FS_SMALL, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
