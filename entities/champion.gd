@@ -4933,7 +4933,13 @@ func _after_hit(dealt: float, src, kind: int) -> void:
 	if back < 0.5:
 		return
 	Champion._reflecting = true
+	var was_source = Unit.pending_source
+	var was_crit := Unit.pending_crit
+	Unit.pending_source = null
+	Unit.pending_crit = Crits.NONE
 	src.take_damage(back, self, DMG_ENERGY)
+	Unit.pending_source = was_source
+	Unit.pending_crit = was_crit
 	Champion._reflecting = false
 	if passive_cooldown_left <= 0.0:
 		# A flash at most twice a second, so a burn doesn't strobe.

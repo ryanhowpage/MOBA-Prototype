@@ -42,6 +42,7 @@ func _ready() -> void:
 	_case_7()
 	_case_11()
 	_case_36()
+	_case_38()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -169,3 +170,17 @@ func _case_36() -> void:
 	c.dashing = false
 	c._tick_attack_move()
 	_check(c.move_target == dest and c.attack_move_dest == null, "C36 Latest move runs after dash")
+
+
+func _case_38() -> void:
+	var c := _hero("albedo", 1)
+	var src := _hero("astronaut")
+	c.inventory.add(load("res://data/items/igniter_cell.tres"))
+	var before := src.hp
+	Unit.pending_source = src.abilities["Q"]
+	Unit.pending_crit = Crits.SPELL
+	c._after_hit(200.0, src, Unit.DMG_ENERGY)
+	_check(src.hp < before and src.item_burn_time <= 0.0, "C38 Reflected energy does not ignite")
+	_check(Unit.pending_source == src.abilities["Q"] and Unit.pending_crit == Crits.SPELL, "C38 Restore incoming hit")
+	Unit.pending_source = null
+	Unit.pending_crit = Crits.NONE
