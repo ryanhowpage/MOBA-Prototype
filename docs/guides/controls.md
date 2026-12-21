@@ -4,6 +4,8 @@ _Every key and mouse input, the F3 playtest notes and the feedback form. Moved o
 
 ## Controls
 
+The in-match Controls list shows punctuation keys by their printed symbols. Look for the mark on the key when checking a binding.
+
 | Input | Action |
 | --- | --- |
 | Right-click ground | Move (hold to keep steering) |
