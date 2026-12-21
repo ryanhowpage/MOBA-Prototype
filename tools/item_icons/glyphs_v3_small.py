@@ -20,13 +20,9 @@ IRON_EDGE = turn(
     + light("M38 62V30M94 62V38"), 38)
 
 BREACH_KNIFE = turn(
-    plate("M44 76V22L72 8L86 22V76Z", "#aebdc9")
-    + paint("M48 73V25L72 13L76 17L58 30V73Z", LIGHT)
-    + plate("M84 26L98 33L86 39L98 46L86 52L98 59L84 66Z", DARK, 3)
-    + plate("M36 74H94V87H36Z", "ACC")
-    + plate("M55 87H77V116H55Z", DARK)
-    + edge("M59 95H73M59 105H73", STEEL, 3.5)
-    + heart(66, 80, 0.42, WHITE), -36)
+    plate("M42 82V34L64 4L86 24V82Z", STEEL) + paint("M47 78V36L62 14V78Z", LIGHT)
+    + plate("M86 34L78 40L86 47L78 54L86 61L78 68L86 74V82H92V30Z", DARK, 3)
+    + plate("M36 80H92V92H36Z", "ACC") + plate("M52 92H76V122H52Z", DARK) + plate("M57 98H71V114H57Z", "ACC", 3), 40, 0, 0, 0.98)
 
 TEMPO_KNIFE = (
     edge("M18 46L30 58L18 70M34 40L48 54L34 68", INK, 13) + edge("M18 46L30 58L18 70M34 40L48 54L34 68", "ACC", 7)
@@ -46,11 +42,9 @@ CHARGED_EDGE = turn(
     + paint("M57 93H71V98H57ZM57 102H71V107H57Z", WHITE), 45)
 
 ARC_CUTTER = turn(
-    plate("M48 82L42 54L58 57L48 34L82 12L74 40L90 38L78 82Z", "ACC")
-    + paint("M54 78L49 60L66 64L56 37L74 24L66 48L79 46L66 78Z", WHITE)
-    + plate("M38 80H88L82 92H46Z", STEEL)
-    + plate("M54 92H74V114H54Z", DARK)
-    + edge("M58 99H70M58 106H70", STEEL, 3), 14)
+    plate("M46 84V32L64 2L82 32V84Z", STEEL) + paint("M51 80V34L62 14V80Z", LIGHT)
+    + edge("M72 24L60 42L74 52L60 74", INK, 11) + edge("M72 24L60 42L74 52L60 74", "ACC", 6)
+    + plate("M34 82H94V94H34Z", "ACC") + plate("M54 94H74V122H54Z", DARK), 40, 0, 0, 0.98)
 
 SIPHON = (
     turn(plate("M58 10H70V22H58Z", STEEL, 3) + plate("M46 18H82V28H46Z", DARK)
@@ -61,14 +55,10 @@ SIPHON = (
          + plate("M60 82H68L66 112L64 120L62 112Z", LIGHT, 3), 45, 4, -4)
     + drop(98, 88, 0.95) + drop(74, 105, 0.6))
 
-SLUG = (
-    plate("M70 15L111 24L109 62L96 56L84 42L74 34Z", STEEL)
-    + plate("M80 112L72 98L84 90L92 78L110 78L108 108Z", STEEL)
-    + edge("M17 74L30 64M18 96L36 82M38 112L50 102", "ACC", 5)
-    + turn(plate("M46 98V52Q46 32 64 14Q82 32 82 52V98Z", STEEL)
-           + paint("M51 94V53Q52 38 62 25V94Z", LIGHT)
-           + plate("M44 70H84V84H44Z", "ACC", 3)
-           + plate("M44 92H84V108H44Z", COPPER), 52, 2, 0, 0.92))
+SLUG = turn(
+    plate("M36 58Q36 26 64 4Q92 26 92 58V80H36Z", STEEL) + paint("M41 58Q42 32 62 13V76H41Z", LIGHT)
+    + plate("M32 76H96V92H32Z", "ACC") + plate("M36 90H92V116H36Z", COPPER) + paint("M41 95H54V111H41Z", "#ffd9a8")
+    + edge("M36 103H92", INK, 4), 45, 0, 0, 0.98)
 
 # ---- Repair and tempo.
 CARE_MATRIX = (
@@ -127,10 +117,8 @@ CHARGE_CELL = (
     + edge("M21 41H94", LIGHT, 3))
 
 VITAL_CELL = (
-    plate("M46 14H82V28H46Z", STEEL)
-    + heart(64, 72, 1.25)
-    + plate("M18 58L30 54V84L40 96L32 104L18 88ZM110 58L98 54V84L88 96L96 104L110 88Z", STEEL)
-    + light("M42 68H54L60 56L68 82L74 68H86"))
+    plate("M46 8H82V24H46Z", DARK) + plate("M28 20H100V116H28Z", STEEL) + paint("M33 25H44V111H33Z", LIGHT)
+    + plate("M40 34H92V104H40Z", GLASS, 3) + heart(66, 68, 0.72))
 
 GALVANIC = (
     plate("M60 12L84 34L78 60L92 78L66 116L42 88L48 62L36 42Z", "ACC")
@@ -174,13 +162,10 @@ FILAMENT = (
     + plate("M56 104H72V114H56Z", COPPER, 3))
 
 IGNITER = (
-    plate("M64 12Q70 28 86 36Q96 48 88 66H40Q30 50 44 36Q46 46 53 46Q52 26 64 12Z", COPPER)
-    + paint("M66 30Q68 40 76 46Q80 56 74 66H52Q50 56 58 52Q64 44 66 30Z", WHITE)
-    + plate("M32 64H96V78H32Z", STEEL)
-    + plate("M38 78H90V112H38Z", "ACC")
-    + edge("M39 71H78", LIGHT, 3)
-    + paint("M44 84H54V106H44Z", WHITE)
-    + paint("M62 84H82V106H62Z", DARK))
+    plate("M44 10H84V26H44Z", COPPER) + plate("M26 22H102V114H26Z", STEEL) + paint("M31 27H44V109H31Z", LIGHT)
+    + plate("M46 34H92V104H46Z", GLASS, 3)
+    + plate("M70 36Q72 52 84 62Q92 76 84 90Q78 100 68 100Q54 98 52 84Q52 72 60 66Q62 74 66 74Q64 54 70 36Z", COPPER, 3)
+    + paint("M69 70Q71 78 77 82Q78 94 68 95Q58 93 60 82Q66 84 69 70Z", WHITE))
 
 OVERLOAD = (
     plate("M34 16H72V30H34ZM34 98H72V112H34Z", STEEL)
@@ -215,11 +200,10 @@ DATAPAD = (
     + turn(plate("M58 30H72V92L65 108L58 92Z", "ACC", 3.5) + paint("M61 34H65V90H61Z", WHITE), 32, 32, 16, 0.85))
 
 LEECH_COIL = (
-    plate("M18 28H46V68Q46 84 64 84Q82 84 82 68V28H110V68Q110 114 64 114Q18 114 18 68Z", DARK)
-    + plate("M16 14H48V32H16ZM80 14H112V32H80Z", STEEL)
-    + edge("M17 48H47M17 64L47 62M24 86L48 74M46 106L55 82M82 106L73 82M104 86L80 74M111 64L81 62M111 48H81", INK, 13)
-    + edge("M19 48H45M19 64L45 62M26 85L47 75M47 104L55 84M81 104L73 84M102 85L81 75M109 64L83 62M109 48H83", COPPER, 7)
-    + drop(64, 46, 1.15))
+    plate("M40 8H88V22H40ZM40 104H88V118H40Z", STEEL) + plate("M54 20H74V106H54Z", DARK)
+    + "".join(edge(f"M36 {y + 8}L92 {y}", INK, 17) + edge(f"M36 {y + 8}L92 {y}", COPPER, 10) for y in (30, 48, 66, 84))
+    + edge("M40 34L58 31M40 52L58 49M40 70L58 67M40 88L58 85", "#ffd9a8", 3)
+    + drop(88, 82, 1.5))
 
 # ---- Marksman gear.
 AUTOLOADER = (
@@ -228,27 +212,6 @@ AUTOLOADER = (
          + plate("M24 58H100L96 114H28Z", STEEL) + paint("M29 62H46L45 110H33Z", LIGHT)
          + plate("M56 68H90L88 104H57Z", DARK, 3)
          + edge("M62 88L73 76L84 88M63 100L73 90L83 100", "ACC", 6), 12))
-
-SIGHT_RAIL = (
-    plate("M16 86H112V102H104V110H92V102H82V110H70V102H60V110H48V102H38V110H26V102H16Z", DARK)
-    + edge("M22 91H104", STEEL, 3)
-    + plate("M42 64H58V88H42ZM74 64H90V88H74Z", STEEL)
-    + plate("M14 30H36L46 38H88L96 26H114V74H96L88 64H46L36 70H14Z", STEEL)
-    + paint("M19 34H35L45 42H88V49H19Z", LIGHT)
-    + plate("M58 24H76V38H58Z", "ACC", 3)
-    + plate("M98 31H110V69H98Z", "ACC", 3) + paint("M100 34H104V62H100Z", WHITE))
-
-TRIGGER = (
-    plate("M80 48H112L106 112H72Z", DARK)
-    + edge("M88 66H103M86 80H101M84 94H99", "ACC", 5)
-    + '<path d="M22 50V72Q22 92 44 92H80" fill="none" stroke="#080e17" stroke-width="18"/>'
-    '<path d="M22 50V72Q22 92 44 92H80" fill="none" stroke="#9eafbc" stroke-width="10"/>'
-    + plate("M44 48H66Q61 58 65 66Q68 74 62 82L50 80Q54 72 49 65Q44 58 44 48Z", "ACC")
-    + paint("M49 51H55Q52 58 57 66Q59 71 57 77L54 76Q57 70 53 64Q49 58 49 51Z", WHITE)
-    + plate("M14 18H114V54H14Z", STEEL)
-    + edge("M21 25H106", LIGHT, 4)
-    + plate("M28 33H62V44H28Z", DARK, 3)
-    + disc(88, 38, 8, COPPER, 3))
 
 ROUNDS = (
     "".join(plate(f"M{x} 54Q{x} 28 {x + 17} 14Q{x + 34} 28 {x + 34} 54Z", STEEL) + paint(f"M{x + 5} 51Q{x + 6} 32 {x + 16} 21V51Z", LIGHT)
@@ -378,12 +341,6 @@ SALVAGE = (
     + plate("M52 68H76V84H52Z", STEEL, 3)
     + disc(40, 42, 17, "#f2b926") + disc(40, 42, 9, "#ffe08a", 2.5))
 
-SCOUT_FINS = (
-    plate("M34 98Q16 62 22 18Q48 48 58 90Z", STEEL) + paint("M36 90Q24 62 27 34Q40 56 47 88Z", LIGHT)
-    + plate("M46 96Q46 52 72 16Q80 56 72 96Z", "ACC") + paint("M53 90Q54 56 69 32Q68 60 61 90Z", "#ffffff")
-    + plate("M64 98Q74 62 112 38Q108 78 88 102Z", STEEL) + paint("M72 94Q80 68 102 52Q90 72 82 95Z", LIGHT)
-    + plate("M26 90H96L86 112H38Z", DARK) + disc(61, 101, 6, WHITE, 3))
-
 SWEEPER = (
     edge("M80 80L106 106", INK, 25) + edge("M80 80L106 106", DARK, 16) + edge("M84 80L104 100", STEEL, 5)
     + disc(54, 54, 40, STEEL) + disc(54, 54, 29, "#23405f", 3)
@@ -398,10 +355,10 @@ V3 = {
     "flux_battery": FLUX_BATTERY, "focus_matrix": FOCUS_MATRIX, "reactor_loop": REACTOR_LOOP, "drain_filament": FILAMENT,
     "igniter_cell": IGNITER, "overload_coil": OVERLOAD, "phase_lens": LENS, "plasma_ampoule": AMPOULE,
     "apprentice_tome": DATAPAD, "leech_coil": LEECH_COIL,
-    "autoloader": AUTOLOADER, "sight_rail": SIGHT_RAIL, "trigger_assembly": TRIGGER, "charged_rounds": ROUNDS,
+    "autoloader": AUTOLOADER, "charged_rounds": ROUNDS,
     "quick_gloves": GLOVES, "targeting_lens": TARGETING, "recon_sidearm": SIDEARM, "trim_fins": TRIM_FINS,
     "forge_core": FORGE, "hull_mesh": HULL_MESH, "cloth_vest": FLAK_VEST, "nanogel_injector": INJECTOR,
     "insulated_liner": LINER, "iron_buckler": DISC, "ion_mesh": ION_MESH, "faraday_weave": WEAVE,
-    "null_buoy": NULL_BUOY, "sweep_flare": FLARE, "pathfinders_pouch": SALVAGE, "scout_fins": SCOUT_FINS,
+    "null_buoy": NULL_BUOY, "sweep_flare": FLARE, "pathfinders_pouch": SALVAGE,
     "scout_ward": WARD, "sweeper_lens": SWEEPER,
 }
