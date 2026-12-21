@@ -329,8 +329,8 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		for b in BUSES:
-			volumes[b] = clampf(float(cfg.get_value("volume", b, DEFAULT_VOLUME[b])), 0.0, 1.0)
-		muted = bool(cfg.get_value("volume", "muted", false))
+			volumes[b] = clampf(float(Display.setting(cfg, "volume", b, DEFAULT_VOLUME[b])), 0.0, 1.0)
+		muted = bool(Display.setting(cfg, "volume", "muted", false))
 	_apply_volumes()
 
 

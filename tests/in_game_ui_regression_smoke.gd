@@ -41,6 +41,17 @@ func _run() -> void:
 	for id in ["flux_battery", "apprentice_tome"]:
 		var lines := hud._shop.preview_lines(Shop.get_item(id))
 		_check(not lines.is_empty() and not lines.any(func(line): return line.begins_with("Mana")), "Sharkbite preview omits mana for " + id)
+	var original_path := Display.settings_path
+	Display.settings_path = "user://ui_regression_display.cfg"
+	var display_cfg := ConfigFile.new()
+	display_cfg.set_value("display", "vsync", "true")
+	display_cfg.set_value("display", "render_scale", [])
+	display_cfg.set_value("minimap", "scale", 130)
+	display_cfg.save(Display.settings_path)
+	Display.load_settings()
+	_check(Display.vsync and Display.render_scale == 100 and Display.minimap_scale == 130, "invalid settings fall back individually")
+	Display.settings_path = original_path
+	Display.load_settings()
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
