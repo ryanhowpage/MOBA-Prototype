@@ -455,35 +455,10 @@ static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4
 	if not Game.presentation:
 		return
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = layout.terrain_seed
 	var root := Node3D.new()
 	root.name = "Terrain"
 	parent.add_child(root)
-
-	_deck(root, layout)
-	_rim(root, layout)
-
-	var rock_mat := _rock_material(true)
-	var crystal_mat := _prop_material(CRYSTAL.darkened(0.3), CRYSTAL, 2.4)
-	var meshes: Array = []
-	for i in 5:
-		meshes.append(_asteroid_mesh(rng, 0.35))
-	for i in rocks.size():
-		var r: Vector3 = rocks[i]
-		_rock(root, rng, meshes, rock_mat, crystal_mat, Vector3(r.x, 0, r.y), r.z, i)
-
-	if has_walls:
-		_walls(root, layout, walls)
-		_blocks(root, layout, blocks)
-
-	_scrap(root, rng, layout, rocks, meshes, rock_mat)
-	_outer_asteroids(root, rng, layout, meshes)
-	_lights(root, layout)
-	# Rocks, rims and pylons never move: merge them per material and 32 m tile.
-	StaticBatch.merge(root, [], 32.0, [rock_mat])
-	# Clouds keep their vertex alpha, so they are added after the merge.
-	_clouds(root, clouds)
+	PrimeLook.build(root, layout, blocks, clouds)
 
 
 ## Every rock (x, z, radius) on the map: the layout's quadrant reflected
