@@ -94,6 +94,22 @@ func _run() -> void:
 	check(not bot._try_hunt(1.0) and bot._hunt == null, "a hunt that takes too long ends, with a pause")
 	bot._hunt_again.clear()
 
+	# Ganks: alone and close, a healthy enemy is no gank, a hurt one is.
+	m.alive = false
+	var jungler := JungleAI.new()
+	jungler.champ = c
+	Game.world.add_child(jungler)
+	jungler.set_physics_process(false)
+	jungler.temperament = 1.0
+	jungler._ability_delay = 100.0
+	c.level = 6
+	foe.hp = foe.max_hp
+	c.hp = c.max_hp
+	check(not jungler._try_gank(1.0), "a jungler up close doesn't count itself as its own helper")
+	foe.hp = foe.max_hp * 0.3
+	check(jungler._try_gank(1.0) and jungler.gank_target == foe, "a jungler ganks a hurt enemy alone")
+	jungler._end_gank()
+
 	# Under their tower.
 	var tower: Tower
 	for u in Game.units:
