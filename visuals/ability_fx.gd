@@ -2810,13 +2810,17 @@ static func motif_spec(rec: Dictionary, mode: String, sc := 1.0, accent := false
 static func particles(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var kind: String = s.get("tex", "dot")
 	s = s.duplicate()
-	s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
+	if kind != "ring" or not s.get("reach_ring", false):
+		s["size"] = minf(float(s.get("size", 0.1)), MAX_FLASH if s.get("flash", false) else MAX_MOTE)
 	if s.has("grow"):
 		s["grow"] = minf(float(s["grow"]), MAX_GROW)
 	var p := NpcFx._emit(null, s)
 	if kind in SPRITES:
 		var q := p.mesh as QuadMesh
 		q.material.albedo_texture = tex(kind)
+		if kind == "ring" and s.get("reach_ring", false):
+			q.orientation = PlaneMesh.FACE_Y
+			q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
 	if s.get("spin", false):
 		p.angle_min = 0.0
 		p.angle_max = 360.0

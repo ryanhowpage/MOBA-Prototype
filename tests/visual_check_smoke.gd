@@ -59,5 +59,18 @@ func _run() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(not is_instance_valid(scald) or not scald.visible, "breaking Steam Mantle removes the scald ring")
 	geyser.free()
+	var chorus := Actor.new()
+	chorus.data = load("res://data/chorus.tres")
+	Game.world.add_child(chorus)
+	var status := StatusFx.new()
+	status.unit = chorus
+	chorus.add_child(status)
+	for id in ["dissonant", "broadcasting", "flaring", "drop_marked"]:
+		var effect := status._build(id)
+		var ground := effect.get_child(0) as CPUParticles3D
+		var diameter: float = {"dissonant": 14.0, "broadcasting": 20.0, "flaring": 5.0, "drop_marked": 3.2}[id]
+		_check(ground != null and ground.mesh.orientation == PlaneMesh.FACE_Y and is_equal_approx(ground.mesh.size.x, diameter), id + " warning spans its reach")
+		effect.free()
+	chorus.free()
 	print("Visual regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
