@@ -489,6 +489,7 @@ func _dropdown(width: float) -> OptionButton:
 	o.focus_mode = Control.FOCUS_NONE
 	o.clip_text = true
 	o.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	o.add_theme_constant_override("arrow_margin", DarkRelay.SP_2)
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = VoyagerSelectLayout.SEAT
