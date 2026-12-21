@@ -41,6 +41,7 @@ func _ready() -> void:
 	_case_35()
 	_case_7()
 	_case_11()
+	_case_36()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -157,3 +158,14 @@ func _case_11() -> void:
 	star._tick()
 	_check(is_equal_approx(ally.shield, 180.0) and is_equal_approx(c.shield, 120.0), "C11 North Star scales only on allies")
 	star.free()
+
+
+func _case_36() -> void:
+	var c := _hero("shear")
+	var dest := Vector3(-10, 0, -5)
+	c.dashing = true
+	c.order_attack_move(Vector3.RIGHT)
+	c.order_move(dest)
+	c.dashing = false
+	c._tick_attack_move()
+	_check(c.move_target == dest and c.attack_move_dest == null, "C36 Latest move runs after dash")

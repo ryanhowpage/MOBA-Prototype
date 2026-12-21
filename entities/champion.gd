@@ -1659,7 +1659,7 @@ func order_move(p: Vector3) -> void:
 	if jump_time > 0.0 and DrogueKit.owns(self):
 		return
 	if dashing:
-		_order_after_dash = null  # the newest order wins once the dash ends
+		_order_after_dash = {"kind": "move", "value": p}
 	attack_move_dest = null
 	_attack_move_pick = null
 	if not alive or dashing or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
@@ -1757,6 +1757,8 @@ func _tick_attack_move() -> void:
 		if o.kind == "attack":
 			if is_instance_valid(o.value) and o.value.alive:
 				order_attack(o.value)
+		elif o.kind == "move":
+			order_move(o.value)
 		else:
 			order_attack_move(o.value)
 	if attack_move_dest == null:
