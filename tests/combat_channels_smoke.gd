@@ -48,6 +48,7 @@ func _ready() -> void:
 	_case_41()
 	_case_37()
 	_case_6()
+	_case_5()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -266,3 +267,17 @@ func _case_6() -> void:
 			if p is Projectile and p.source == c:
 				p._process(1.0)
 		_check(c.is_stunned() and t.hp == t.max_hp and not t.is_stunned() and t.slow_time <= 0.0 and c._empower_landing.is_empty(), "C6 Block attack payload from " + id)
+
+
+func _case_5() -> void:
+	var c := _hero("ion")
+	var t := _hero("equinox", 1, Vector3.RIGHT)
+	t.parry_time = 1.0
+	t.parry_stun = 0.5
+	var landed := AbilityRunner.hit(c, t, 80.0, c.abilities["Q"])
+	_check(not landed and c.is_stunned() and t.hp == t.max_hp and not t.is_stunned() and not t.is_slowed(), "C5 Ion cannot stun or slow through Parry")
+	var coil := _hero("coil", 0, Vector3(30, 0, 0))
+	t.position = coil.position + Vector3(3, 0, 0)
+	t.parry_time = 1.0
+	AbilityRunner._repulse(coil, coil.abilities["R"])
+	_check(coil.is_stunned() and not t.knocked and not t.is_stunned(), "C5 Coil cannot displace through Parry")

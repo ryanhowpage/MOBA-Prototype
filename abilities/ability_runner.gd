@@ -53,12 +53,12 @@ static func true_hit(caster, target, amount: float, a: AbilityData) -> void:
 		Game.emit_fx("band_hit", target, null, {"ability": a, "source": caster})
 
 
-## Damages one enemy with an ability hit and applies its stun and slow.
-static func hit(caster, target, base: float, a: AbilityData) -> void:
+## Returns false when a blocked hit must not apply follow-up effects.
+static func hit(caster, target, base: float, a: AbilityData) -> bool:
 	if not is_instance_valid(target):
-		return
+		return false
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
-	if Game.synergies != null and target.is_proc_target(true):
+	if Game.synergies != null and target.is_proc_target(true) and not target.can_parry_hit(src):
 		Game.synergies.on_ability_hit(src, target, a)
 	if a != null and a.display_name in ["Breaching Charge", "Heave"] and not target.in_stasis() and not target.can_parry_hit(src):
 		base = LoreBondsB.hit_bonus(src, target, a, base)
@@ -84,14 +84,12 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	var was_source = Unit.pending_source
 	if a != null:
 		Unit.pending_source = a
-	var parry_before: float = target.parry_time
+	var parry_before: bool = target.can_parry_hit(src)
 	var dealt: float = target.take_damage(amount, src, damage_type_of(a))
 	Unit.pending_source = was_source
 	Unit.pending_crit = Crits.NONE
-	if (control_leap or (a != null and a.kind == "gut_hook")) and parry_before > 0.0 and target.parry_time == 0.0:
-		return
-	if not is_instance_valid(target) or not target.is_proc_target(true):
-		return
+	if parry_before or not is_instance_valid(target) or not target.is_proc_target(true):
+		return false
 	# Strike the Hour already emitted its target-scoped strike visual.
 	if not (src is Champion and src.clocks != null and a == src.clocks.strike_hit):
 		Game.emit_fx("ability_hit", target, null, {"ability": a, "source": src})
@@ -103,7 +101,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
-		if parry_before <= 0.0 and target.cc_immune_time <= 0.0 and not target.in_stasis():
+		if target.cc_immune_time <= 0.0 and not target.in_stasis():
 			LoreBondsA.core_drill_stun(src, target)
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
 		LoreBondsB.beam_heal(src, target, dealt)
@@ -133,6 +131,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	Unit.pending_hit_ability = a
 	notify_hit(src, target)
 	Unit.pending_hit_ability = was_hit_ability
+	return true
 
 
 ## Tells the caster one of its abilities damaged `target` (for passives).
@@ -670,7 +669,8 @@ static func _repulse(caster, a: AbilityData) -> void:
 			continue
 		if Game.flat_dist(c, e.global_position) > a.radius + e.radius:
 			continue
-		hit(caster, e, base, a)
+		if not hit(caster, e, base, a):
+			continue
 		if not e.alive or a.knockback == 0.0:
 			continue
 		var center: Vector3 = pull_to.global_position if is_instance_valid(pull_to) else c
