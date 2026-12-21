@@ -111,7 +111,6 @@ func _build() -> void:
 	part(cyl(0.05, 0.065, 0.09, 10), mat_trim, Vector3(0, -0.04, 0.12), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(torus(0.04, 0.058, 14), mat_core, Vector3(0, -0.04, 0.168), Vector3(90, 0, 0), Vector3.ONE, head)
 	part(box(0.2, 0.045, 0.04), glass_mat(LILAC, 0.7, 1.6), Vector3(0, 0.035, 0.11), Vector3(-6, 0, 0), Vector3.ONE, head)
-	_scarf = pivot(Vector3(-0.08, 0.66, -0.1), torso)
 	for j in [hips, torso, head, arm_l, arm_r, leg_l, leg_r]:
 		_s_roots.append(pivot(Vector3.ZERO, j))
 		_c_roots.append(pivot(Vector3.ZERO, j))
@@ -120,6 +119,7 @@ func _build() -> void:
 	# Burst ring for the form change, on the floor around him.
 	_burst = pivot(Vector3(0, 0.9, 0))
 	_burst_mesh = part(torus(0.5, 0.6, 28), _burst_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.4, 1), _burst)
+	_scarf = pivot(Vector3(-0.08, 0.66, -0.1), torso)
 	_burst_mesh.visible = false
 	# Haze puffs that drift round him in Shroud Form.
 	for i in HAZE_PUFFS:

@@ -1,8 +1,8 @@
 """Rivet, Fighter (Kestrel industry): a broad, top-heavy dockworker.
 
-Made by Opus 5.6 (Dec 2026): a weathered face with a walrus mustache and
-stubble under a battered yellow hard hat with one lamp, goggles and ear
-defenders; a barrel chest in a steel-gray work shirt, a leather apron past the
+Made by Opus 5.6 (Dec 2026): a sealed steel helmet with an amber window
+and a mustache of rust-red breather pipes, under a battered yellow hard hat
+with one lamp and ear defenders; a barrel chest in a steel-gray work shirt, a leather apron past the
 knees, yellow braces and twin air tanks; powered steel gauntlets bigger than
 his head, one patched with Bloom's moss; wide work trousers in steel-toe
 boots. The pneumatic rivet driver is as big as a door: a finned steel body
@@ -34,40 +34,45 @@ BODY = k.Skin([(.715, .165, .115), (.665, .285, .165), (.59, .335, .200), (.47, 
 
 # ------------------------------------------------------------------ head
 
-def _mustache(q):
-    """A walrus mustache that hangs over the lip and down past its corners."""
-    a = k.cap(q, (.003, -.1135, -.056), (.034, -.097, -.069), .0155, .0150)
-    return k.su(a, k.cap(q, (.034, -.097, -.069), (.047, -.080, -.104), .0145, .0075), .008)
-
-
-def _extra(d, q):
-    d = k.su(d, _mustache(q) + np.sin(q[:, 0] * 520) * .0009, .004)
-    # A broken nose: a bump on the bridge.
-    return k.su(d, k.ell(q, (0, -.1045, .002), (.0095, .009, .011)), .008)
-
-
-def _stubble(c, q, p):
-    x, y, z = q.T
-    beard = k.step(-.030, -.055, z + .03 * k.step(.01, -.07, y)) * k.step(.06, .02, y)
-    beard = np.maximum(beard, k.step(.050, .064, x) * k.step(-.05, -.03, y) * k.step(.05, .03, z) * k.step(.03, .01, y))
-    lip = np.sqrt((x / .021) ** 2 + ((z + .0775) / .0085) ** 2) + (y > -.05) * 9
-    c = k.mix(c, k.srgb("6A4A38"), .62 * beard * k.step(.8, 1.2, lip))
-    hair = k.step(-.012, .004, y) * k.step(-.075, -.05, z)
-    c = k.mix(c, k.srgb("5B3524"), hair)
-    # A smear of grease on one cheek and a scar through the brow.
-    c = k.mix(c, k.srgb("3A2A22"), .55 * np.exp(-((p[:, 0] - .05) ** 2 / .00012 + (z + .018) ** 2 / .00003)) * (y < -.04))
-    c = k.mix(c, k.srgb("E3B79A"), .9 * (np.abs(p[:, 0] + .040 - .25 * (z - .02)) < .0022) * (np.abs(z - .018) < .022) * (y < -.05))
-    shade = .5 + .5 * np.sin(x * 520)
-    hair = np.outer(1 - shade, k.srgb("7A3E20")) + np.outer(shade, k.srgb("B4642F"))
-    return k.mix(c, hair, (_mustache(q) < .0045).astype(float))
+HELM = k.Skin([(.062, .138, .154), (.030, .148, .163), (-.040, .154, .168), (-.110, .150, .163), (-.165, .134, .142), (-.205, .108, .110)], 2.4)
+RUST = "rgb:A9552A+metal+ink"
 
 
 def head(b):
+    """A sealed work helmet under the hard hat: a bolted steel shell, one wide
+    amber window, and a pair of swept rust-red breather pipes for a mustache."""
     h = b.bone("head")
-    face = k.Face(size=1.28, skin="CC9168", warm="D07F5E", lip="A85F4E", dark="7A5038", hair_dark="8A4826", hair_light="B4642F", iris="5E8A8C",
-                  jaw=1.13, nose=1.2, brow=1.15, extra=_extra, tint=_stubble)
-    face.add(b, h, ears=False)
-    b.add(vm.loft([(-.21, .098, .092, 2), (-.13, .088, .084, 2), (-.06, .080, .080, 2)], 14, cap0=None, cap1=None), "rgb:B47F5E+ink", h, at="head")
+    b.add(HELM.mesh(30, cap0=0, cap1=0), IRON, h, at="head")
+    ys, half = (.034, .012, -.022, -.052, -.068), (52, 60, 62, 56, 44)
+    glass, back = HELM.sheet([-a for a in half], list(half), list(ys), .010, .014, 15)
+    b.add(vm.merge(glass, back), "rgb:8A5A1C+metal+ink", h, at="head", ao=False,
+          color=k.paint(lambda p: k.mix(k.srgb("7C6A5A")[None].repeat(len(p), 0), k.srgb("FFFFFF"), k.step(-.04, .035, p[:, 1]))))
+    edge = [HELM.around(-a, y, .012)[0] for a, y in zip(half, ys)]
+    edge += [HELM.around(lerp(-44, 44, t / 6), -.070, .012)[0] for t in range(1, 6)]
+    edge += [HELM.around(a, y, .012)[0] for a, y in reversed(list(zip(half, ys)))]
+    b.add(vm.tube(edge, .0125, 6), STEEL, h, at="head")
+    for deg, y in ((-62, -.005), (62, -.005), (-55, -.050), (55, -.050), (-22, -.071), (22, -.071)):
+        p, n = HELM.around(deg, y, .022)
+        b.add(vm.ellipsoid(.0085, .0085, .006, 6, 4), BRASS, h, at="head", local=k.place(p, n))
+    for deg, w, ln in ((-30, .013, .062), (-20, .006, .048)):
+        p, n = HELM.around(deg, -.018, .0145)
+        b.add(k.bar(w, ln, .003), "core", h, at="head", local=k.place(p, n) @ rot(z=-26), ao=False)
+    # The breather: a dark grille with two swept pipes over it.
+    grille, back = HELM.sheet([-40, -38, -28], [40, 38, 28], [-.090, -.130, -.170], .003, .008, 9)
+    b.add(vm.merge(grille, back), BLACK, h, at="head")
+    for y, a in ((-.140, 24), (-.156, 21)):
+        b.add(vm.tube([HELM.around(d, y, .012)[0] for d in (-a, 0, a)], .0060, 5), STEEL, h, at="head")
+    for s in (-1, 1):
+        for deg, y, r in (((3, 20, 38, 50, 54), (-.092, -.094, -.108, -.134, -.166), .0195), ((3, 16, 30, 40, 43), (-.112, -.113, -.124, -.144, -.170), .0150)):
+            pts = [HELM.around(s * d, v, .016)[0] for d, v in zip(deg, y)]
+            b.add(vm.tube(pts, r, 8, [r * .8, r, r, r * .8, r * .35]), RUST, h, at="head")
+    b.add(k.block(.030, .044, .030, .006), STEEL, h, at="head", local=tr(0, -.100, .176), flat=True)
+    # Seam and bolts round the back, and the neck lock.
+    b.add(vm.tube([HELM.around(a, -.060, .002)[0] for a in range(100, 261, 16)], .0065, 5), STEEL, h, at="head")
+    b.add(vm.band(-.222, -.184, .134, .140, 2.2, .030, 24), STEEL, h, at="head")
+    for a in range(30, 360, 60):
+        b.add(k.block(.034, .046, .016, .005), "accent+ink", h, at="head", flat=True,
+              local=tr(math.sin(math.radians(a)) * .136, -.203, math.cos(math.radians(a)) * .142) @ rot(y=a))
     hat = tr(0, .058, .002) @ rot(x=-7)
     # Hard hat: dome, three ridges, rolled brim and a peak.
     n = 26
@@ -92,17 +97,10 @@ def head(b):
     b.add(vm.ellipsoid(.035, .012, .035, 12, 6), "core", h, at="head", local=lamp @ tr(0, .050, 0), ao=False)
     # Ear defenders on a black band.
     for s in (-1, 1):
-        e = tr(.112 * s, -.002, -.012) @ rot(z=-90 * s)
+        e = tr(.150 * s, -.012, -.012) @ rot(z=-90 * s)
         b.add(vm.cylinder(.050, .046, .020, 14, .005), BLACK, h, at="head", local=e @ tr(0, -.010, 0))
         b.add(vm.cylinder(.050, .038, .034, 14, .010), "rgb:D9612B+ink", h, at="head", local=e @ tr(0, .008, 0))
-        b.add(vm.tube([(.140 * s, .03, -.012), (.150 * s, .07, -.012), (.148 * s, .095, -.012)], .009, 6), STEEL, h, at="head")
-    # Goggles pushed up under the peak would hide the lamp, so they hang at his neck.
-    for s in (-1, 1):
-        g = tr(.047 * s, -.205, .122) @ rot(x=58, y=14 * s)
-        b.add(vm.cylinder(.040, .037, .030, 12, .006), BRASS, h, at="head", local=g)
-        b.add(vm.ellipsoid(.029, .008, .029, 10, 5), "rgb:2F5560", h, at="head", local=g @ tr(0, .029, 0), ao=False)
-    b.add(vm.tube([(.076, -.198, .115), (.120, -.175, .04), (.112, -.145, -.06), (0, -.140, -.105), (-.112, -.145, -.06), (-.120, -.175, .04), (-.076, -.198, .115)],
-                  .012, 6), BLACK, h, at="head")
+        b.add(vm.tube([(.176 * s, .02, -.012), (.180 * s, .06, -.012), (.160 * s, .095, -.012)], .009, 6), STEEL, h, at="head")
 
 
 # ------------------------------------------------------------------ body

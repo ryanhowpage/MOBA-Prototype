@@ -67,9 +67,9 @@ func _build() -> void:
 	part(box(0.03, 0.22, 0.04), _crack_mat, Vector3(0.1, -0.06, 0.32), Vector3(0, 0, 18), Vector3.ONE, _spin)
 	part(box(0.18, 0.03, 0.04), _crack_mat, Vector3(-0.15, -0.1, 0.29), Vector3(0, -20, 22), Vector3.ONE, _spin)
 	part(box(0.03, 0.2, 0.04), _crack_mat, Vector3(0.3, 0.06, 0.12), Vector3(0, 70, -10), Vector3.ONE, _spin)
-	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
 	# Team-lit band round the nucleus.
 	part(torus(0.39, 0.42, 32), mat_team, Vector3(0, -0.04, 0), Vector3(8, 0, -6), Vector3(1, 0.6, 1), _spin)
+	_tow = pivot(Vector3(0.29, -0.2, 0.02), _spin)
 	# The coma: a glowing haze cone pouring back off the nucleus, under the
 	# ice tail.
 	_coma_mat = ShaderMaterial.new()
