@@ -1,5 +1,9 @@
 # Gameplay design reference
 
+## Reactor loadouts
+
+[Reactor pages](reactor-pages.md) apply across modes. Each player can spend points in Weapons, Hull and Systems, equip a Module and accept an optional Strain for more points. The reference lists each effect and the Recommended Module for each class.
+
 ## Relay Prime objectives
 
 In 5v5 Voyager Select, the captain has 15 seconds after picks lock to place the team's Jammer at one of five marked sites. Teammates can see the captain's hover. Bot captains and expired timers choose a random site.
