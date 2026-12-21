@@ -207,7 +207,9 @@ func _test_series_and_results() -> void:
 	_check(not c.series_over, "1-0 is not over in a best of 3")
 	var line := c.on_match_won(0)
 	_check(c.series_over and line.begins_with("Comets wins the series"), "2-0 wins it: %s" % line)
+	c.selection_team = 1
 	c.on_draft_start()
+	_check(c.selection_team == 1, "New series honors the lobby's First Selection")
 	_check(c.series_wins[0] == 0 and not c.series_over, "the next draft starts a new series")
 	c.results_dir = "user://test_results"
 	var path := c.write_result({"winner": 0, "teams": []})

@@ -218,7 +218,9 @@ func reset_series() -> void:
 ## A new match is about to be drafted.
 func on_draft_start() -> void:
 	if series_over:
+		var holder := selection_team
 		reset_series()
+		selection_team = holder
 
 
 ## A new match has started: pause counts start over.
