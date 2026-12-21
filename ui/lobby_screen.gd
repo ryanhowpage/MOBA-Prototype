@@ -82,6 +82,7 @@ var _waiting_mode: Label
 var _waiting_hint: Label
 ## The last server notice shown in the status line (kept in the lobby).
 var _notice_text := ""
+var _notice_left := 0.0
 ## The Jammer spot pick (5v5 Relay Prime), in the grid's place during the final phase.
 var _jammer := JammerPickPanel.new()
 ## Our captain has pressed Place Jammer (the spot stays changeable on the server until time runs out).
@@ -165,9 +166,7 @@ func _boot() -> void:
 	net.lobby_received.connect(func(_i: Dictionary) -> void: _refresh())
 	net.draft_received.connect(_on_draft)
 	net.welcomed.connect(func(_c: int, _t: int) -> void: _open_match())
-	net.notice_received.connect(func(text: String, _c: Color) -> void:
-		_notice_text = text
-		_status.text = text)
+	net.notice_received.connect(_on_notice)
 	net.rejected.connect(func(reason: String) -> void: _back_to_menu("The Server Said: " + reason))
 	net.disconnected.connect(func() -> void: _back_to_menu("Lost Connection To The Server."))
 	if net.my_champ_id != 0 or net.watch_ready:
@@ -190,7 +189,17 @@ func _fit_window() -> void:
 		_reactor_panel.size = size
 
 
+func _on_notice(text: String, _color: Color) -> void:
+	_notice_text = text
+	_status.text = text
+	_notice_left = 3.0 if _phase() == DedicatedServer.PHASE_DRAFT else 0.0
+
+
 func _process(delta: float) -> void:
+	if _notice_left > 0.0:
+		_notice_left = maxf(0.0, _notice_left - delta)
+		if _notice_left == 0.0:
+			_update_banner()
 	if _turn_banner != null and _turn_banner.visible:
 		_turn_banner.modulate.a = 0.78 + 0.22 * sin(Time.get_ticks_msec() / 180.0) if _turn_mine else 1.0
 	if _jammer_left > 0.0:
@@ -1614,6 +1623,11 @@ func _update_banner() -> void:
 			if net.spectating and _status.text.begins_with("Press Ready"):
 				_status.text = "You're spectating. The match opens when the players start."
 		DedicatedServer.PHASE_DRAFT:
+			if _notice_left > 0.0:
+				_status.text = _notice_text
+				if _jammer_on():
+					_jammer.set_time_left(_jammer_time())
+				return
 			var st := net.draft_state
 			var secs := ceili(_time_left)
 			if st.get("spire", false):

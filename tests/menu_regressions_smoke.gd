@@ -41,6 +41,7 @@ func _run() -> void:
 	_spells()
 	await _rows()
 	_bot_lanes()
+	_notices()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -126,3 +127,24 @@ func _bot_lanes() -> void:
 				"Only Relay Prime sends bot lanes")
 	setup.mode = previous
 	host.queue_free()
+
+
+class DraftLobby extends LobbyScreen:
+	func _boot() -> void:
+		pass
+
+
+func _notices() -> void:
+	var lobby := DraftLobby.new()
+	add_child(lobby)
+	lobby.net = DedicatedServer.new()
+	lobby.net.lobby = {"phase": DedicatedServer.PHASE_DRAFT}
+	lobby.net.draft_state = {"spire": true, "phase": Draft.PHASE_PICK}
+	lobby._time_left = 12.0
+	lobby._on_notice("Pick refused", Color.WHITE)
+	lobby._process(1.0)
+	_check(lobby._status.text == "Pick refused" and lobby._time_left == 11.0, "Notices survive timer updates")
+	lobby._process(2.1)
+	_check(lobby._status.text != "Pick refused", "Draft hints return after notice")
+	lobby.net.free()
+	lobby.free()
