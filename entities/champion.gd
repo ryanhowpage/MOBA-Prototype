@@ -1951,6 +1951,8 @@ func start_recall() -> void:
 		return
 	if not alive or dashing or recall_left >= 0.0 or carried_cell != null or stow_left > 0.0:
 		return
+	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
+		return
 	stop_motion()
 	recall_left = recall_duration()
 	decision_order.emit(&"recall", null)
