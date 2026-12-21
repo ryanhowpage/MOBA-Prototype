@@ -1319,7 +1319,7 @@ func _on_unit_died(u, killer) -> void:
 func _on_match_ended(winner: int) -> void:
 	if not enabled:
 		return
-	var won: bool = Game.player != null and winner == Game.player.team
+	var won: bool = Game.player == null or winner == Game.player.team
 	play_announcer("victory" if won else "defeat")
 	# The music stinger replaces the short sound effect when it exists.
 	if not play_music("victory" if won else "defeat", 0.5, false):
