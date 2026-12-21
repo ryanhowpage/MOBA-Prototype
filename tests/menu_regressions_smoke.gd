@@ -46,6 +46,9 @@ func _run() -> void:
 	_titles()
 	_bad_saves()
 	_hud_key()
+	_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -229,3 +232,24 @@ func _hud_key() -> void:
 	for event in old:
 		InputMap.action_add_event(action, event)
 	hud.free()
+
+
+func _loading() -> void:
+	var host := SelectionHost.new()
+	add_child(host)
+	Game.reset()
+	var champ := Champion.new()
+	champ.is_champion = true
+	champ.gold = Shop.rules().starting_gold
+	Game.register(champ)
+	var screen := host._show_loading("Test")
+	Game._process(3.0)
+	_check(Game.match_time == 0.0, "Loading frames do not advance the clock")
+	_check(champ.gold == Shop.rules().starting_gold and champ._passive_gold_carry == 0.0,
+			"Loading grants no passive gold or partial income")
+	Game.unregister(champ)
+	champ.free()
+	host._finish_loading(screen)
+	Game._process(0.25)
+	_check(Game.match_time == 0.25, "Match time starts after loading")
+	host.queue_free()

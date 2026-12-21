@@ -194,6 +194,8 @@ func _start_match() -> void:
 
 
 func _show_loading(caption: String) -> MatchLoading:
+	Game.match_time = 0.0
+	Game.offline_loading = true
 	var screen := MatchLoading.new()
 	add_child(screen)
 	screen.title.text = caption
@@ -203,6 +205,7 @@ func _show_loading(caption: String) -> MatchLoading:
 
 
 func _finish_loading(screen: MatchLoading) -> void:
+	Game.offline_loading = false
 	process_mode = int(screen.get_meta("previous_mode"))
 	screen.hide()
 	screen.queue_free()

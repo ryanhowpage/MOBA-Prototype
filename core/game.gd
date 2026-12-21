@@ -75,6 +75,7 @@ var paused := false
 var camera: Camera3D = null
 var world: Node3D = null
 var match_time := 0.0
+var offline_loading := false
 ## Highlights minions your next auto-attack would kill. Off by default (H toggles).
 var last_hit_helper := false
 var game_over := false
@@ -252,13 +253,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not game_over and not paused:
+	if not game_over and not paused and not offline_loading:
 		match_time += delta
 		_tick_passive_gold(delta)
 
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()
 	FogOverlay.tinted.clear()
