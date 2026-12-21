@@ -28,7 +28,19 @@ ARMOR = (
     + light("M57 55H71")
 )
 
+# Outer crystal facets focus into one four-point burst.
+NOVA = (
+    plate("M64 15L86 44L64 64L42 44ZM64 113L42 84L64 64L86 84Z", "ACC")
+    + plate("M15 64L39 45L59 64L39 83ZM113 64L89 45L69 64L89 83Z", DARK)
+    + paint("M64 20V57L47 43ZM64 71L80 84L64 107ZM21 64L39 50L52 64Z", LIGHT)
+    + paint("M75 64H107L89 78ZM21 64H53L39 78Z", "ACC")
+    + edge("M30 30L40 40M98 30L88 40M30 98L40 88M98 98L88 88", STEEL, 4)
+    + plate("M64 33L73 55L94 64L73 73L64 95L55 73L34 64L55 55Z", WHITE, 3)
+    + light("M64 46V82M46 64H82")
+)
+
 V3 = {
     "arcguard_blade": BLADE,
     "bulwark_plate": ARMOR,
+    "nova_lattice": NOVA,
 }
