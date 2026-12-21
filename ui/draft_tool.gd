@@ -859,6 +859,8 @@ func _refresh_tiers() -> void:
 		b.text = n + ("   · " + ", ".join(tags) if not tags.is_empty() else "")
 		b.clip_text = true
 		b.pressed.connect(func() -> void:
+			if _list_title.has_focus():
+				_list_title.release_focus()
 			_tier_list = n
 			_refresh_tiers())
 		_list_box.add_child(b)

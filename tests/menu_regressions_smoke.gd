@@ -43,6 +43,7 @@ func _run() -> void:
 	_bot_lanes()
 	_notices()
 	_maps()
+	_titles()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -174,3 +175,16 @@ func _maps() -> void:
 	_check(lobby.requested == MatchSetup.MAP_DELTA, "Nine humans fit The Delta")
 	lobby.net.free()
 	lobby.free()
+
+
+func _titles() -> void:
+	var tool := DraftTool.new(DraftToolStore.new("user://menu_titles_test.json"))
+	add_child(tool)
+	tool.show_tab(1)
+	tool.tier_new()
+	tool._list_title.grab_focus()
+	tool._list_title.text = "My Rankings"
+	tool._list_box.get_child(0).pressed.emit()
+	_check(not tool.store.get_list("My Rankings").is_empty(), "Switching lists saves the typed title")
+	tool.queue_free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://menu_titles_test.json"))
