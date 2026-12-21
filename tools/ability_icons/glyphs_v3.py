@@ -83,6 +83,18 @@ CHECK = (
     + edge("M96 54L107 43M103 58L114 54", WHITE, 4)
 )
 
+# A governor needle pinned past the yellow zone.
+OVERTIME = (
+    plate("M49 32V19H79V32L98 45L109 69L102 91L82 105H46L26 91L19 69L30 45Z", IRON)
+    + edge("M55 23H73", STEEL, 4)
+    + plate("M27 73A37 37 0 1 1 101 73L95 88H33Z", DARK)
+    + edge("M35 73A29 29 0 0 1 75 43", YELLOW, 9)
+    + edge("M88 53L94 64", "#f16d37", 8)
+    + plate("M45 80L90 41L70 85L56 90Z", WHITE, 3)
+    + light("M56 77L79 55")
+    + edge("M46 96H82", YELLOW, 5)
+)
+
 V3 = {
     "keel_q": TOW,
     "keel_w": BRACE,
@@ -90,4 +102,5 @@ V3 = {
     "keel_r": LAST,
     "rivet_q": SLAM,
     "rivet_w": CHECK,
+    "rivet_e": OVERTIME,
 }
