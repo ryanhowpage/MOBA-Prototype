@@ -759,10 +759,14 @@ func item_matches(it: ItemData) -> bool:
 	if _afford != null and _afford.button_pressed and not can_afford(it):
 		return false
 	var query := _search.text.strip_edges().to_lower() if _search != null else ""
+	return matches_search(it, query, _chips)
+
+
+static func matches_search(it: ItemData, query: String, chips: Array) -> bool:
 	if query == "":
 		return true
 	var hay := "%s %s %s" % [it.display_name, it.identity, it.stat_text()]
-	for chip in _chips:
+	for chip in chips:
 		if _chip_matches(chip, it):
 			hay += " " + chip["label"] + " " + str(CHIP_ALIASES.get(chip["label"], ""))
 	hay = hay.to_lower()

@@ -146,6 +146,17 @@ func _run() -> void:
 	screen._apply_filters()
 	_check((screen._tiles[sample.id] as Button).visible and _visible_tiles(screen) < all, "search finds %s" % sample.display_name)
 	# Stat text is searched too ("NRG" finds Energy items).
+	screen._search.text = "health nrg"
+	screen._apply_filters()
+	var multi := _visible_tiles(screen)
+	var chips := ShopPanel.stat_chips()
+	var expected := Shop.all_items().filter(func(it): return ShopPanel.matches_search(it, "health nrg", chips))
+	_check(multi > 0 and multi == expected.size() and expected.all(func(it): return screen._tiles[it.id].visible),
+			"health nrg shows the same items as the match shop")
+	screen._search.text = "nrg health"
+	screen._apply_filters()
+	_check(_visible_tiles(screen) == multi and expected.all(func(it): return screen._tiles[it.id].visible),
+			"search combines words in either order")
 	screen._search.text = "nrg"
 	screen._apply_filters()
 	var nrg_items := Shop.all_items().filter(func(it): return it.stat("ability_power") != 0.0)

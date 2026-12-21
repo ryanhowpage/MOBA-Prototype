@@ -793,15 +793,13 @@ func clear_filters() -> void:
 
 func _apply_filters() -> void:
 	var query := _search.text.strip_edges().to_lower()
+	var chips := ShopPanel.stat_chips() if query != "" else []
 	var shown := 0
 	var per_tier := {}
 	for it: ItemData in Shop.all_items():
 		var ok := Shop.in_class(it, class_tab) and ShopPanel.stat_tab_matches(stat_tab, it)
 		if ok and query != "":
-			# Stat text too, so "NRG" or "lifesteal" finds the items that give it
-			# (the in-match shop searches it the same way).
-			var hay := ("%s %s %s %s" % [it.display_name, it.identity, it.description, it.stat_text()]).to_lower()
-			ok = hay.contains(query)
+			ok = ShopPanel.matches_search(it, query, chips)
 		(_tiles[it.id] as Button).visible = ok
 		if ok:
 			shown += 1
