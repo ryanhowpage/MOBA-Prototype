@@ -28,6 +28,12 @@ ability_last_hit_mana = 0.5
 ability_last_hit_gap = 4.0
 redshift_recall_trade = true
 melee_poke_backoff = true
+three_team_overrides = {
+"aggression": 1.35,
+"disengage_hp": 0.45,
+"reset_hp": 0.35,
+"retreat_hp": 0.2
+}
 learned_weight = 0.0
 learned_odds_scale = 0.5
 learned_policy_path = "res://data/bot_fight_policy.json"
