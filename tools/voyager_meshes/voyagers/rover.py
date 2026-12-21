@@ -464,9 +464,9 @@ def auger(turns, r0, r1, y0, y1, core=.6, steps=42):
 
 
 def drill(b):
-    p = Pen(b, "_drill_bit")
-    p(vm.lathe([(.050, .36), (.050, .03), (.120, .020), (.120, -.030), (.095, -.045), (.030, -.44), (.004, -.50)], 14), IRON, None, INKED)
-    p(auger(4, .165, .045, -.045, -.43), YELLOW, None, INKED, True)
+    p = Pen(b, "_drill_bit")  # no ink: hidden, the outline would leave a black dot
+    p(vm.lathe([(.050, .36), (.050, .03), (.120, .020), (.120, -.030), (.095, -.045), (.030, -.44), (.004, -.50)], 14), IRON, None, PLAIN)
+    p(auger(4, .165, .045, -.045, -.43), YELLOW, None, PLAIN, True)
     p(vm.merge(*[vm.moved(k.block(.020, .050, .030, .004), rot(y=a) @ tr(.026, -.435, 0) @ rot(z=20)) for a in (0, 120, 240)]), STEEL, None, METAL, True)
 
 
