@@ -342,6 +342,32 @@ static var _by_team := {}
 ## Overclock), so it doesn't waste a refresh.
 @export var buff_camp_hold_seconds := 30.0
 
+@export_group("Three teams")
+## The Delta only: finish hurt enemy Voyagers instead of farming next to them.
+## 0 health share turns it off.
+@export_range(0.0, 0.9) var hunt_enemy_hp := 0.45
+## How far beyond its attack reach it goes after one, in meters.
+@export var hunt_reach := 8.0
+## Minimum health share of its own, and odds (minions left out).
+@export var hunt_min_hp := 0.35
+@export var hunt_odds := 0.9
+## Longest it expects to need for the kill, with allies next to the target.
+@export var hunt_seconds := 6.0
+## Longest hunt before it goes back to its lane.
+@export var hunt_give_up := 8.0
+## Health share it must expect to keep after the tower's shots to follow
+## them under their tower.
+@export var hunt_dive_keep_hp := 0.3
+## The Delta only: how far its jungle bot looks for a gank, the health share
+## under which a lone enemy is worth one, and the pause between ganks.
+@export var gank_reach_three := 42.0
+@export var gank_enemy_hp_three := 0.75
+@export var gank_pause_three := 12.0
+## The Delta only: call a push at a team with fewer Voyagers up, or while
+## empowered waves from a Reactor capture are out.
+@export var push_three := true
+
+
 @export_group("Neutral objectives")
 ## Bots start grouping at the Salvage pit this many seconds before the
 ## drones spawn.

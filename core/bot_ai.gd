@@ -287,6 +287,9 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if _try_hunt(hp_ratio):
+		note = "hunt"
+		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
 	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
@@ -2108,6 +2111,80 @@ func _can_finish(allow_tower := false) -> bool:
 	if d > champ.attack_range + champ.radius + enemy.radius + 4.0 or (not allow_tower and _in_enemy_tower_range(enemy.global_position, 1.0)):
 		return false
 	return _burst(enemy, tune.finish_seconds) >= enemy.hp + enemy.shield
+
+
+var _hunt = null
+var _hunt_until := -INF
+var _hunt_again := {}
+
+
+## Seconds its side needs to kill `e`: its own attacks and ready abilities
+## plus the attacks of allies next to `e`.
+func _hunt_time(e) -> float:
+	var hp: float = e.hp + e.shield
+	var opener := _burst(e, 0.0)
+	var dps: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() * Crits.expected_attack_mult(champ)
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+				and Game.flat_dist(u.global_position, e.global_position) <= 8.0:
+			dps += u.damage_after_resist(u.attack_damage, e, u.attack_damage_type) * u.current_attack_speed() * 0.7
+	return maxf(0.0, hp - opener * 0.6) / maxf(dps, 1.0)
+
+
+func _hunt_ok(e, hp_ratio: float) -> bool:
+	if e == null or not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable or not Game.can_see(champ.team, e):
+		return false
+	var ratio: float = e.hp / e.max_hp
+	if ratio > tune.hunt_enemy_hp or (hp_ratio <= ratio and not _can_finish()):
+		return false
+	if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + tune.hunt_reach:
+		return false
+	var need := _hunt_time(e)
+	if need > tune.hunt_seconds or _odds_at(e.global_position, 12.0, e.team, false, false, false) * temperament < tune.hunt_odds:
+		return false
+	# Under a tower: only while its shots leave enough health for the way out.
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and (_tower_covers(t, e.global_position, 0.0) or _tower_covers(t, champ.global_position, champ.radius)):
+			if need > 3.0:
+				return false
+			var ally = t.attack_target
+			if is_instance_valid(ally) and ally.is_champion and ally.team == champ.team and ally != champ and ally.hp > champ.hp:
+				continue
+			var shot: float = t.damage_after_resist(t.attack_damage * 1.4, champ, t.attack_damage_type)
+			var shots: float = (need + 1.5) * t.current_attack_speed()
+			if champ.hp - shot * shots < champ.max_hp * tune.hunt_dive_keep_hp:
+				return false
+	return true
+
+
+## The Delta: a hurt enemy Voyager it can kill comes before minions,
+## structures and camps. Returns true if it went for one.
+func _try_hunt(hp_ratio: float) -> bool:
+	if Game.team_count < 3 or tune.hunt_enemy_hp <= 0.0 or hp_ratio < tune.hunt_min_hp or careful() \
+			or champ.at_fountain() or champ.carried_cell != null:
+		return false
+	if _hunt != null and (Game.match_time > _hunt_until or not _hunt_ok(_hunt, hp_ratio)):
+		if is_instance_valid(_hunt):
+			_hunt_again[_hunt.get_instance_id()] = Game.match_time + 4.0
+		_hunt = null
+	if _hunt == null:
+		var best_time := INF
+		for e in _visible_enemies():
+			if e.is_champion and Game.match_time >= _hunt_again.get(e.get_instance_id(), -INF) and _hunt_ok(e, hp_ratio):
+				var need := _hunt_time(e)
+				if need < best_time:
+					best_time = need
+					_hunt = e
+		if _hunt == null:
+			return false
+		_hunt_until = Game.match_time + tune.hunt_give_up
+	enemy = _hunt
+	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):
+		_ability_delay = _rng.randf_range(0.3, 0.6)
+		return true
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+	return true
 
 
 ## How far a visible enemy Voyager must be before it recalls when hurt: the

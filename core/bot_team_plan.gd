@@ -492,7 +492,7 @@ func _pick_fight_wave(tune: BotTuning) -> bool:
 ## Two-team matches only: on The Delta, BotAI._group_lane groups the team late on.
 func _pick_push(tune: BotTuning) -> bool:
 	if Game.team_count > 2:
-		return false
+		return tune.push_three and _pick_push_three(tune)
 	var adv := _alive_count(team, tune) - _alive_count(1 - team, tune)
 	var late: bool = Game.match_time >= tune.group_push_minute * 60.0
 	var need := push_need(tune)
@@ -528,6 +528,38 @@ func _pick_push(tune: BotTuning) -> bool:
 	return true
 
 
+## The Delta: push the lane toward a team with fewer Voyagers up, or, with
+## even numbers, one its empowered Reactor waves are running down.
+func _pick_push_three(tune: BotTuning) -> bool:
+	var reactor := Game.reactor()
+	var waves: bool = reactor != null and reactor.waves_left[team] > 0
+	var best = null
+	var best_score := INF
+	for li in Game.map_info[team]["lanes"]:
+		var l = Game.lanes[li]
+		var foe: int = l.enemy_of(team)
+		if Game.is_eliminated(foe):
+			continue
+		var s = _front_structure(l)
+		if s == null:
+			continue
+		var adv := _alive_count(team, tune) - _alive_count(foe, tune)
+		if adv < 0 or (adv == 0 and not waves):
+			continue
+		var score: float = _squad_center_dist(s.global_position) + 30.0 * (s.hp / maxf(s.max_hp, 1.0)) - 15.0 * _wave_progress(l) - 20.0 * adv
+		if l == push_lane:
+			score -= 15.0
+		if score < best_score:
+			best_score = score
+			best = [l, s]
+	if best == null:
+		return false
+	push_lane = best[0]
+	target_structure = best[1]
+	pos = target_structure.global_position
+	return true
+
+
 func _remember_visible_economy() -> void:
 	for u in Game.visible_enemies_of(team):
 		if u.is_champion and u.alive:
@@ -559,7 +591,7 @@ func _level_lead(tune: BotTuning) -> bool:
 ## The enemy's frontmost standing structure on lane `l` it can hit, or (with
 ## that lane's gate down) a core tower or the core.
 func _front_structure(l):
-	var enemy_team := 1 - team
+	var enemy_team: int = l.enemy_of(team) if Game.team_count > 2 else 1 - team
 	for u in l.structures[enemy_team]:
 		if is_instance_valid(u) and u.alive:
 			return u if u.targetable else null

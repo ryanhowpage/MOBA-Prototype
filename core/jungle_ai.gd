@@ -730,11 +730,14 @@ func _try_gank(hp_ratio: float) -> bool:
 		return false
 	var best = null
 	var best_score := INF
+	var three := Game.team_count > 2
+	var reach: float = tune.gank_reach_three if three else gank_range
+	var hurt: float = tune.gank_enemy_hp_three if three else 0.55
 	for e in _visible_enemies():
 		if not e.is_champion:
 			continue
 		var d: float = Game.flat_dist(champ.global_position, e.global_position)
-		if d > gank_range or _in_enemy_tower_range(e.global_position, 3.0):
+		if d > reach or _in_enemy_tower_range(e.global_position, 3.0):
 			continue
 		var ratio: float = e.hp / e.max_hp
 		var foes := 0
@@ -744,7 +747,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		var allies_there := _allies_near(e.global_position, 10.0) - (1 if d > 10.0 else 0)
 		# Worth it if an ally is already on them, or they are hurt and it
 		# has more health left than they do.
-		if allies_there == 0 and (ratio > 0.55 or e.hp > champ.hp * 0.8):
+		if allies_there == 0 and (ratio > hurt or e.hp > champ.hp * 0.8):
 			continue
 		if allies_there + 1 < foes or _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament < tune.trade_odds:
 			continue
@@ -756,7 +759,7 @@ func _try_gank(hp_ratio: float) -> bool:
 		return false
 	gank_target = best
 	camp = null
-	_gank_until = Game.match_time + gank_give_up
+	_gank_until = Game.match_time + gank_give_up + (_travel_time(best.global_position) if Game.team_count > 2 else 0.0)
 	return _try_gank(hp_ratio)
 
 
@@ -767,7 +770,7 @@ func _gank_valid() -> bool:
 
 func _end_gank() -> void:
 	gank_target = null
-	_next_gank_at = Game.match_time + gank_cooldown
+	_next_gank_at = Game.match_time + (tune.gank_pause_three if Game.team_count > 2 else gank_cooldown)
 	champ.stop()
 
 
