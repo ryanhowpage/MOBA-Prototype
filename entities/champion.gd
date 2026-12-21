@@ -1953,6 +1953,8 @@ func start_recall() -> void:
 		return
 	if in_stasis() or is_stunned() or knocked or is_taunted() or is_silenced():
 		return
+	if is_channeling():
+		cancel_recall()
 	stop_motion()
 	recall_left = recall_duration()
 	decision_order.emit(&"recall", null)

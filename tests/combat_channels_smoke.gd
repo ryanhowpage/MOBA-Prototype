@@ -34,6 +34,7 @@ func _ready() -> void:
 	Game.world = self
 	await get_tree().process_frame
 	_case_1()
+	_case_2()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -49,3 +50,24 @@ func _case_1() -> void:
 	_step(c, 25)
 	c.start_recall()
 	_check(c.is_recalling(), "C1 Recall works after recovery")
+
+
+func _case_2() -> void:
+	var c := _hero("shear")
+	var systems := TeamSystems.new()
+	systems.rules = load("res://data/team_rules.tres")
+	var cell := RelayCell.new()
+	cell.rules = systems.rules
+	add_child(cell)
+	c.start_channel(1.0, "Picking up", systems._finish_cell_pickup.bind(c, cell))
+	_step(c, 4)
+	c.start_recall()
+	_step(c, 200)
+	_check(c.global_position == c.spawn_point and c.carried_cell == null and not c.is_channeling(), "C2 Recall cancels pickup")
+	systems._finish_cell_pickup(c, cell)
+	var drop := SalvageDrop.new()
+	drop.rules = systems.rules
+	add_child(drop)
+	drop._finish(c)
+	_check(c.carried_cell == null and not drop._taken, "C2 No distant pickups")
+	systems.free()
