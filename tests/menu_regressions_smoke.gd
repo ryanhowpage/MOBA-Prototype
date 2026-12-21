@@ -37,5 +37,33 @@ func _run() -> void:
 			"Back restores setup controls")
 	select.queue_free()
 	await get_tree().process_frame
+	_spire_page()
 	print("MENU REGRESSIONS: ", failed)
 	get_tree().quit(1 if failed else 0)
+
+
+func _spire_page() -> void:
+	var select := ChampionSelect.new()
+	select.setup = load("res://data/match_setup.tres").duplicate()
+	select.reactor_saves = false
+	add_child(select)
+	select._set_team_size(3)
+	select._confirm()
+	var pick: ChampionData = select._spire.choices(0, 0)[0]
+	for i in select._champions.size():
+		if select._champions[i].champion_class != pick.champion_class:
+			select._selected = i
+			break
+	select._refresh()
+	select._spire.lock(0, 0, pick)
+	select.open_reactor()
+	_check(select._reactor_panel.voyager == pick, "Spire edits the draft pick")
+	var result := []
+	select.confirmed.connect(func(chosen, _size): result.append([chosen, select.reactor_page]))
+	for i in 60:
+		if not result.is_empty():
+			break
+		select._spire.tick(5.0)
+	_check(not result.is_empty() and result[0][1] == ReactorPage.recommended(result[0][0].champion_class),
+			"Spire confirms the drafted class page")
+	select.queue_free()

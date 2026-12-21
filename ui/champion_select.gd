@@ -945,6 +945,7 @@ func _open_spire() -> void:
 		var chosen: ChampionData = picks[0][0]
 		if not _spells_custom:
 			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
 	# Keep the hidden toggle on the select screen while the draft replaces
 	# the team panels. Cancel reuses it and completing the draft frees it.
@@ -954,6 +955,10 @@ func _open_spire() -> void:
 
 func _display_spire() -> void:
 	var state := _spire.state_for_seat(0, 0)
+	var picked: ChampionData = _spire.seats[0][0].pick
+	_reactor_tile.disabled = picked == null
+	if picked != null:
+		_sync_reactor(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
 	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
@@ -977,6 +982,7 @@ func _display_spire() -> void:
 
 func _close_spire() -> void:
 	_spire = null
+	_reactor_tile.disabled = false
 	_spire_panel.queue_free()
 	_spire_panel = null
 	_header.show_time(0, false)
@@ -1110,12 +1116,12 @@ func _show_reactor_tile(page_name: String) -> void:
 
 ## Opens the Reactor panel for the picked Voyager.
 func open_reactor() -> void:
-	if _reactor_panel != null or _champions.is_empty():
+	if _reactor_panel != null or _champions.is_empty() or _reactor_tile.disabled:
 		return
 	_set_hover(-1)
 	var panel := ReactorPanel.new()
 	panel.name = "ReactorPanel"
-	panel.voyager = _champions[_selected]
+	panel.voyager = _spire.seats[0][0].pick if _spire != null else _champions[_selected]
 	panel.save_enabled = reactor_saves
 	if not reactor_saves:
 		panel.slot = -1
