@@ -90,6 +90,19 @@ func _run() -> void:
 	click.pressed = false
 	Input.parse_input_event(click)
 	Audio.toggle_settings()
+	var ward_key = Keybinds.bindings("place_ward")[0].duplicate()
+	ward_key.pressed = true
+	Input.parse_input_event(ward_key)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(pc._ward_preview != null, "holding the ward key starts its preview")
+	Audio.toggle_settings()
+	ward_key.pressed = false
+	Input.parse_input_event(ward_key)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Audio.toggle_settings()
+	_check(pc._ward_preview == null, "Settings drops the preview even when the release is swallowed")
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

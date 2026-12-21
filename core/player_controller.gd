@@ -80,6 +80,7 @@ func _input(event: InputEvent) -> void:
 	if Audio.settings_open():
 		if _ping_hold != "":
 			_cancel_ping()
+		_drop_ward_preview()
 		_cancel_aim()
 		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
@@ -228,6 +229,12 @@ func _finish_ping() -> void:
 	var target = _ping_target
 	_cancel_ping()
 	ping(type, _ping_world, target)
+
+
+func _drop_ward_preview() -> void:
+	if _ward_preview != null:
+		_ward_preview.queue_free()
+		_ward_preview = null
 
 
 func _cancel_ping() -> void:
@@ -549,6 +556,8 @@ func _process(_delta: float) -> void:
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
 		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
+	if _ward_preview != null and Audio.settings_open():
+		_drop_ward_preview()
 	if _ping_hold != "" and (Game.game_over or Audio.settings_open()):
 		_cancel_ping()
 	if hud != null:
