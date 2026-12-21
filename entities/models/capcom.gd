@@ -27,6 +27,11 @@ var _dish: Node3D
 var _dish_arm: Node3D
 var _antenna: Node3D
 var _boom: Node3D
+## Loose pieces for the animators: the flight jacket tied round her waist
+## (hangs behind her) and the ID badge on its lanyard.
+var _jacket: Node3D
+var _badge: Node3D
+var _visor_mat: StandardMaterial3D
 var _cast_age := 9.0
 
 const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
@@ -70,7 +75,8 @@ func _build() -> void:
 	_boom = pivot(Vector3(0.16, -0.03, 0.02), head)
 	part(box(0.02, 0.02, 0.17), mat_trim, Vector3(0, -0.03, 0.08), Vector3(12, -18, 0), Vector3.ONE, _boom)
 	part(sphere(0.028, 6), mat_core, Vector3(-0.03, -0.06, 0.17), Vector3.ZERO, Vector3.ONE, _boom)
-	part(box(0.24, 0.05, 0.05), glass_mat(tint, 0.75, 2.2), Vector3(0, 0.03, 0.14), Vector3.ZERO, Vector3.ONE, head)
+	_visor_mat = glass_mat(tint, 0.18, 0.25)  # clear enough to see her eyes through
+	part(box(0.24, 0.05, 0.05), _visor_mat, Vector3(0, 0.03, 0.14), Vector3.ZERO, Vector3.ONE, head)
 	# Comms pack on the back: a box, a whip antenna and a folding dish.
 	part(box(0.3, 0.32, 0.14), mat_hull, Vector3(0, 0.48, -0.2), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.26, 0.03, 0.02), mat_team, Vector3(0, 0.4, -0.275), Vector3.ZERO, Vector3.ONE, torso)
@@ -107,6 +113,8 @@ func _build() -> void:
 		var a := TAU * (i + 0.5) / 4.0
 		part(cyl(0.012, 0.012, 0.18, 4), mat_trim, Vector3(sin(a) * 0.2, 0.12, cos(a) * 0.2), Vector3(0, 0, 90), Vector3.ONE, _crate_spin).rotation.y = a
 		part(cyl(0.08, 0.08, 0.01, 10), DarkRelay.glow_mat(team_color, 1.4), Vector3(sin(a) * 0.27, 0.15, cos(a) * 0.27), Vector3.ZERO, Vector3.ONE, _crate_spin)
+	_jacket = pivot(Vector3(0, 0.15, -0.15), hips)
+	_badge = pivot(Vector3(0, 0.5, 0.17), torso)
 
 
 func on_cast(kind: String) -> void:
