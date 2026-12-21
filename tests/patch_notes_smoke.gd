@@ -182,6 +182,11 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 
 
 func _check_sections(screen: PatchNotesScreen) -> void:
+	var thrum := screen._subject_icon("Thrum")
+	_check(thrum != null and screen._subject_icon("The Drone Druid") == thrum
+			and screen._subject_icon("Drone Druid") == thrum, "historical headings keep Thrum's portrait")
+	var legacy := screen._day_sections([{"notes": ["Drone Druid: Brood Shift changed."]}], true)
+	_check(legacy.Voyagers.has("Drone Druid"), "older Thrum notes still group under Voyagers")
 	var entries := [
 		{"title": "Build #55", "group": "Systems", "notes": ["Menu opens. (#55)"]},
 		{"title": "Build #54", "group": "Voyagers", "heading": "Umbra", "notes": ["Shield lasts longer."]},

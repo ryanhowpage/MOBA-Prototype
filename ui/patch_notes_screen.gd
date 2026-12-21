@@ -563,6 +563,10 @@ func _index_subjects() -> void:
 		return
 	for d in ChampionSelect.find_champions():
 		_voyager_by_name[d.display_name] = d
+		# Older release notes still use the original headings.
+		if d.resource_path == "res://data/drone_druid.tres":
+			_voyager_by_name["The Drone Druid"] = d
+			_voyager_by_name["Drone Druid"] = d
 	for it in Shop.all_items():
 		_item_by_name[it.display_name] = it
 
@@ -707,8 +711,9 @@ func _day_sections(entries: Array, dev: bool) -> Dictionary:
 
 func _legacy_subject(line: String) -> String:
 	if _subjects.is_empty():
-		for data in ChampionSelect.find_champions():
-			_subjects[data.display_name] = "Voyagers"
+		_index_subjects()
+		for heading in _voyager_by_name:
+			_subjects[heading] = "Voyagers"
 		for item in Shop.all_items():
 			_subjects[item.display_name] = "Items"
 		for name: String in _subjects:

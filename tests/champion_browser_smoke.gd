@@ -126,6 +126,11 @@ func _run() -> void:
 			problems.append("attack style")
 		if d.display_name in ["Shear", "Rivet", "Summit"] and d.attack_style() != "Melee":
 			problems.append("expected Melee")
+		if d.resource_path == "res://data/drone_druid.tres":
+			for id in ["hidden_swarm", "one_garden"]:
+				var bond: SynergyData = load("res://data/synergies/%s.tres" % id)
+				_check(br.bonds_text().contains(bond.display_name) and bond.description.contains(d.display_name)
+						and not bond.description.contains("Druid"), "%s uses Thrum's current name" % bond.display_name)
 		if d.resource_path == "res://data/strafe.tres":
 			_check(br.bonds_text().contains("Her Ride (with Parsec)") and br.bonds_text().contains("Never Stop (with Redshift)"), "Strafe's card lists both bonds and their partners")
 		if br._name.text != d.display_name.to_upper():

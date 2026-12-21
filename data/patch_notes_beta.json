@@ -2,6 +2,9 @@
 	"title": "DEV patch notes",
 	"entries": [
 		{"date":"2026-12-20","title":"The Reactor, a pre-match point page with three trees and 24 Modules; map atmosphere: dust, light shafts, ripples and ambient creatures on every map; new ability icons; new models for minions, jungle monsters, objectives and structures; painted minimap; Voyager portraits on the scoreboard; color grades and clean outlines; towers, gates and cores crumble into rubble; every Voyager recalls and dies its own way; new portraits and splash art for every Voyager; 3D Voyager select pedestal and a live 3D main menu; every Voyager moves its own way; sculpted walls, jungle blocks and brush; in-game text chat; smart pings and minimap drawing; custom in-game cursor; cast modes per ability; aim and attack-move through the minimap; minimap size, side and portraits; target Voyagers only; camera panning with the arrow keys and a middle-mouse drag; every ability's sound matches its new look; a redesigned Voyagers screen with splash art, the 3D pedestal, search, filters and a new kit page; a new Draft Tool with a pick/ban planner, tier lists and mock drafts against a Draft AI, with Bo3 and Bo5 fearless series; a League-style Practice Tool in the Practice Range; a new Relay Prime jungle with three routes per quadrant; a restyled Practice Range deck and training dummies; a redesigned Items And Builds screen; base teleport lands only on Signal Cell beacons; Relay Transit can target allied minions","notes":[
+			"Hidden Swarm and One Garden now name Thrum in their bond descriptions.",
+			"Older patch notes now show Thrum's portrait under his former name.",
+			"Updated Thrum's name and kit link in the guides and corrected the spelling of gray in the shop notes.",
 			"Play This Draft now selects your side's first pick by default, including Red and Green.",
 			"Draft Tool share codes now keep every tier list row, including rows after the twelfth.",
 			"Fearless plans now prevent repeat picks for the same team even when you edit games out of order.",
@@ -174,7 +177,7 @@
 			"Recall and teleport progress rings have a dark outline so they read on the light lanes, and teleport landing spots get a dashed marker with chevrons pointing in.",
 			"New UI look: every menu, the HUD and the shop now use one design system, with the Inter font for text and Chakra Petch for titles and big numbers.",
 			"HUD: the stats grid moves left of the level badge. Ability slots show a cyan ring when ready, a clockwise cooldown sweep, a mana ring when you are short on mana, and a gold notch above a slot that can learn a rank.",
-			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show grey instead of red.",
+			"Shop: class tabs are an underlined tab strip, the stat filters a quiet list, tier headers are small caps, and prices you can't pay yet show gray instead of red.",
 			"Main menu: the menu column moves to the left so the match loop fills the rest of the screen, and Play is now the one highlighted button.",
 			"Settings, Key Bindings, Feedback, the scoreboard and the post-game screen use the new window panels, and Voyager select, Patch Notes and Victory/Defeat use the new title font.",
 			"UI cleanup: the remaining menus, pickers, overlays and tooltips now use the same colors, text sizes and cut corners as the new HUD and menus.",
