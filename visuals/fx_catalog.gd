@@ -385,7 +385,7 @@ const RECIPES := {
 
 	"flashpoint:Q": ["FFA526", "FFF175", "embers", "flare", "crest", ""],
 	"flashpoint:W": ["FFDC46", "FFF5D9", "embers", "plasma", "crest", "plasmoid"],
-	"flashpoint:E": ["FFC759", "FFA624", "embers", "jacket", "crest", ""],
+	"flashpoint:E": ["FFC759", "F8A1FF", "embers", "jacket", "crest", ""],
 	"flashpoint:R": ["FFF152", "E69226", "embers", "meltdown", "crest", ""],
 	"passive:flashpoint": ["FFBA39", "FFEBC3", "embers", "pilot_light", "seal", ""],
 
@@ -415,7 +415,7 @@ const RECIPES := {
 
 	# Keel (BETA rework): Tow Cable reels an ally in on a cable, Last Line
 	# pulls the team's damage onto Keel, Full Escort hands off a wake.
-	"keel:Q": ["29E5B6", "FFE78C", "cable", "capstan", "crest", ""],
+	"keel:Q": ["29E5B6", "B8A6FF", "cable", "capstan", "crest", ""],
 	"keel:W": ["8AFBD3", "BDB4FF", "cable", "bulwark", "crest", ""],
 	"keel:E": ["3AE1DB", "F4FFD3", "cable", "anchor", "crest", ""],
 	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "crest", ""],
@@ -796,9 +796,11 @@ static func recipe(key: String, kind := "") -> Dictionary:
 static func fallback(key: String, kind := "") -> Dictionary:
 	var h := absi(hash(key))
 	var motifs: Array = AbilityFx.MOTIFS.keys()
-	var grounds: Array = AbilityFx.GROUNDS.keys()
-	var forms: Array = AbilityFx.FORMS
-	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x != "front")
+	# Keep the original fallback pools stable. The kit-specific forms require
+	# their matching ground patterns and cannot be chosen independently.
+	var grounds: Array = AbilityFx.GROUNDS.keys().slice(0, AbilityFx.GROUNDS["escort"])
+	var forms: Array = AbilityFx.FORMS.slice(0, AbilityFx.FORMS.find("crest"))
+	var shapes: Array = AbilityFx.SHAPES.filter(func(x: String) -> bool: return x not in ["front", "plasmoid", "spindle"])
 	var c := Color.from_hsv(float(h % 360) / 360.0, 0.6, 1.0)
 	return {"key": key, "color": c, "accent": c.lightened(0.5), "motif": motifs[h % motifs.size()],
 		"ground": grounds[(h / 7) % grounds.size()], "form": forms[(h / 13) % forms.size()],
