@@ -38,6 +38,7 @@ func _ready() -> void:
 	_case_8()
 	_case_9()
 	_case_10()
+	_case_35()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -114,3 +115,14 @@ func _case_10() -> void:
 	foe.alive = false
 	_step(c, 1)
 	_check(not c.is_winding_up() and c._attack_cooldown == 0.0, "C10 Lost target refunds windup")
+
+
+func _case_35() -> void:
+	var c := _hero("cinder")
+	var t := _hero("keel", 1)
+	c.spell_drain = 0.5
+	c.hp = 100.0
+	var before := t.hp
+	t.apply_burn(60.0, 0.5, c)
+	t._tick_burn(0.5)
+	_check(c.hp > 100.0 and is_equal_approx(c.hp - 100.0, (before - t.hp) * 0.5 * Champion.SPELL_DRAIN_AREA_SHARE), "C35 Burn heals at reduced drain rate")

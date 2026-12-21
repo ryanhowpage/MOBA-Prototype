@@ -824,7 +824,10 @@ func _tick_burn(delta: float) -> void:
 		var src = burn_source if (burn_source != null and is_instance_valid(burn_source)) else null
 		var amount := burn_dps * _burn_tick
 		_burn_tick = 0.0
+		var was_source = Unit.pending_source
+		Unit.pending_source = "dot"
 		take_damage(amount, src, burn_damage_type)
+		Unit.pending_source = was_source
 
 
 func _modified_damage(amount: float, src) -> float:
