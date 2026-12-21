@@ -18,7 +18,7 @@ not what's left), damage to Voyagers with a bar split by type (orange
 kinetic, violet energy, white true), damage taken, damage mitigated (what
 Kinetic Resist and Energy Resist stopped), healing, shielding, crowd control (seconds
 of stun and slow on enemy Voyagers), tower and gate takedowns, objective
-takedowns (Relay creature, the salvage drone that drops the reward), wards
+takedowns (Relay Leviathan, the Salvage drone that drops the reward), wards
 (placed plus enemy wards destroyed) and MVP score. The best value in each
 column is gold. The hover breakdown adds kinetic, energy and true damage
 taken, total damage and damage to structures, healing and shielding on allies,

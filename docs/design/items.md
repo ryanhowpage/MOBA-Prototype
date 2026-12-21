@@ -8,11 +8,11 @@ For a hybrid KIN and NRG build, check the [kit reference](kit-reference.md) for 
 
 Mender Pylon applies the caster’s allied healing bonus, including the heal and shield power on the pylon itself. Its healing ticks end when the field expires.
 
-**Full list:** [Item Reference](item-reference.md) has every item and relic on DEV (159 items, 8 relics) with price, recipe, stats and effect, generated from `data/items/` and `data/relics/`. The table below is the hand-kept summary.
+**Full list:** [Item Reference](item-reference.md) has every item and relic on DEV (159 items, 8 relics) with price, recipe, stats and effect, generated from `data/items/` and `data/relics/`.
 
-The DEV shop offers two builds for each December 17 Voyager. Stowaway can use Wave Rider or Crate Burst, Torque can use Deep Core or Spin Bruiser, and Klaxon can use Refinery Guard or Charge Line.
+The shop offers two builds for each of the three newest Voyagers (on DEV; LIVE on Jan 4, 2027). Stowaway can use Wave Rider or Crate Burst, Torque can use Deep Core or Spin Bruiser, and Klaxon can use Refinery Guard or Charge Line.
 
-**NRG fighter items (DEV, Dec 15).** Select the All class tab and the NRG stat filter to find three items for fighters who build NRG: Galvanic Shard (850; +20 NRG, +175 health), Surge Bracer (1500; +35 NRG, +150 health, +30 Kinetic Resist) and Snare Dynamo (1650; +45 NRG, +250 health, +10 ability haste). Snare Dynamo's Drag Field: your energy damage to an enemy Voyager slows them 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s. `tests/nrg_fighter_items_smoke.tscn` checks them. Since Dec 16 the shop guide (`data/items/champion_builds.tres`) suggests Surge Bracer for Breach, Ferrite and Summit and Snare Dynamo for Comet, Geyser, Lagrange, Regolith and Salvor, and the bots' build candidates (`data/bot_build_candidates.json`) follow the same paths.
+**NRG fighter items.** Select the All class tab and the NRG stat filter to find three items for fighters who build NRG: Galvanic Shard (850; +20 NRG, +175 health), Surge Bracer (1500; +35 NRG, +150 health, +30 Kinetic Resist) and Snare Dynamo (1650; +45 NRG, +250 health, +10 ability haste). Snare Dynamo's Drag Field: your energy damage to an enemy Voyager slows them 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s. `tests/nrg_fighter_items_smoke.tscn` checks them. Since Dec 16 the shop guide (`data/items/champion_builds.tres`) suggests Surge Bracer for Breach, Ferrite and Summit and Snare Dynamo for Comet, Geyser, Lagrange, Regolith and Salvor, and the bots' build candidates (`data/bot_build_candidates.json`) follow the same paths.
 
 The Lit Hull icons in `art/items/<id>.png` come from `tools/item_icons/`. A dark outline defines the painted gear and only charged parts glow. Look for the heel nozzle on Ultralight Thrusters, the copper loop around Cycle Edge and the toothed bar on Thermal Cutter. Class colors remain unchanged (Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.
 
@@ -22,84 +22,7 @@ The main menu's background plays looping clips of real bot teamfights (`art/menu
 
 Six item slots plus one ward slot. You can carry one pair of boots (Mag Boots or any Thrusters); upgrading Mag Boots into Thrusters is fine. Recipes use the components you own, so you pay only the difference. Recommended picks show that price in gold when you can afford it and red when you need more gold. A pick you already have shows **Owned**. Hover or select a shop item to preview how buying it would change your stats after the recipe consumes its components. Selling returns 70% of the total cost. Players can buy items from any class. **Suggested next** follows the selected build.
 
-Every class has its own suggested build of a starter, boots and four completed items, which fills all six slots. Bots choose among a Voyager's recommended build paths by each path's `bot_weight`; the weights don't change the options players see.
-
-| Item | Tier | Cost | Built from | Stats | What it's for |
-| --- | --- | --- | --- | --- | --- |
-| Nanogel Injector | Consumable (stacks to 5 in one slot) | 50 | | Restores 120 health over 10 s (10 s cooldown) | Heal over time |
-| Plasma Ampoule | Consumable (stacks to 5 in one slot) | 50 | | Restores 100 mana over 10 s (10 s cooldown) | Mana over time |
-| Arc Cutter | Starter | 450 | | +8 KIN, +60 health, +3% lifesteal | Win early auto-attack trades |
-| Cadet Datapad | Starter | 450 | | +15 NRG, +60 health, +0.8 mana/s | Early spell poke and mana |
-| Deflector Disc | Starter | 450 | | +100 health, +6 Kinetic Resist, +6 Energy Resist, +1.2 health/s | Survive the early lane |
-| Salvager's Kit | Starter (quest) | 400 | | +50 health, +0.5 health/s, +4 passive gold per 10 s | Share a lane, still earn |
-| Sensor Buoy | Starter (ward slot) | 0 | | 2 charges (start with 1, one back every 90 s), 75 s wards, 2 standing at once | Place wards for vision |
-| Vibro Knife | Component | 350 | | +10 KIN | Kinetic |
-| Tungsten Slug | Component | 450 | | +10 KIN, +8 kinetic pen | Kinetic and flat pen |
-| Servo Gloves | Component | 300 | | +12% attack speed | Attack speed |
-| Flux Cell | Component | 400 | | +20 NRG | Energy |
-| Phase Lens | Component | 450 | | +15 NRG, +8 energy pen | Energy and energy pen |
-| Tempo Chip | Component | 300 | | +10 ability haste | Ability haste |
-| Flak Vest | Component | 300 | | +15 Kinetic Resist | Kinetic Resist |
-| Faraday Weave | Component | 300 | | +15 Energy Resist | Energy Resist |
-| Vital Cell | Component | 400 | | +150 health | Health |
-| Mag Boots | Component (boots) | 300 | | +0.4 move speed | Move faster |
-| Charge Cell | Component | 350 | | +250 mana | Mana |
-| Coolant Loop | Component | 300 | | +1.0 mana/s | Mana regen |
-| Siphon Needle | Component | 400 | | +7% lifesteal | Heal from attacks |
-| Targeting Lens | Component | 400 | | +12% crit chance | Attack crit chance |
-| Overload Coil | Component | 450 | | +10% spell crit chance | Spell crit chance |
-| Hull Mesh | Advanced | 800 | Flak Vest, Vital Cell | +175 health, +18 Kinetic Resist | Kinetic Resist and health |
-| Ion Mesh | Advanced | 800 | Faraday Weave, Vital Cell | +175 health, +18 Energy Resist | Energy Resist and health |
-| Breach Knife | Advanced | 850 | Vibro Knife, Vital Cell | +12 KIN, +175 health | Kinetic and health |
-| Tempo Knife | Advanced | 750 | Vibro Knife, Tempo Chip | +12 KIN, +12 ability haste | Kinetic and ability haste |
-| Autoloader | Advanced | 750 | Vibro Knife, Servo Gloves | +12 KIN, +15% attack speed | Kinetic and attack speed |
-| Focus Matrix | Advanced | 800 | Flux Cell, Tempo Chip | +22 NRG, +12 ability haste | Energy and ability haste |
-| Flux Battery | Advanced | 850 | Flux Cell, Charge Cell | +22 NRG, +300 mana | Energy and mana |
-| Charged Edge | Advanced | 800 | Vibro Knife, Charge Cell | +15 KIN, +250 mana | Kinetic and mana |
-| Reactor Loop | Advanced | 800 | Flux Cell, Coolant Loop | +20 NRG, +1.2 mana/s | Energy and mana regen |
-| Pulse Repeater | Completed | 1450 | Autoloader, Servo Gloves | +50% attack speed, +15 KIN | Attack much faster |
-| Hull Piercer | Completed | 1450 | Vibro Knife, Tungsten Slug | +35 KIN, 35% kinetic pen | Pierce through enemy Kinetic Resist |
-| Quantum Shiv | Completed | 1600 | Tempo Knife, Tungsten Slug | +30 KIN, +18 kinetic pen, +10 ability haste | Cut through light Kinetic Resist |
-| Scrambler Blade | Completed | 1300 | Breach Knife | +25 KIN, +150 health; your damage to Voyagers cuts their healing 40% for 3 s | Cut enemy healing |
-| Singularity Core | Completed | 1400 | Flux Cell x2 | +75 NRG | Make spells hit harder |
-| Chrono Spindle | Completed | 1250 | Focus Matrix | +25 ability haste, +30 NRG, +1.0 mana/s | Cast spells more often |
-| Hullplate Armor | Completed | 1500 | Hull Mesh, Flak Vest | +55 Kinetic Resist, +200 health; critical hits deal 30% less damage to you | Shrug off incoming damage |
-| Faraday Shroud | Completed | 1500 | Ion Mesh, Faraday Weave | +55 Energy Resist, +200 health | Shrug off energy damage |
-| Failsafe Barrier | Completed | 1450 | Hull Mesh, Vital Cell | +300 health, +10 Kinetic Resist, +10 Energy Resist; below 30% health gain a 150 (+15/level) shield for 3 s, 60 s cooldown | Shield when nearly dead |
-| Strafe Thrusters | Completed (boots) | 800 | Mag Boots, Servo Gloves | +0.7 move speed, +25% attack speed | Fast feet, fast attacks |
-| Armored Thrusters | Completed (boots) | 800 | Mag Boots, Flak Vest | +0.7 move speed, +20 Kinetic Resist, +15% tenacity | Fast feet, hard to hurt |
-| Insulated Thrusters | Completed (boots) | 800 | Mag Boots, Faraday Weave | +0.7 move speed, +20 Energy Resist, +15% tenacity | Fast feet, shrug off spells |
-| Vector Thrusters | Completed (boots) | 800 | Mag Boots, Tempo Chip | +0.7 move speed, +15 ability haste | Fast feet, faster spells |
-| Sabot Thrusters | Completed (boots) | 850 | Mag Boots, Tungsten Slug | +0.7 move speed, +5 KIN, +12 kinetic pen | Fast feet, piercing hits |
-| Overcharge Thrusters | Completed (boots) | 850 | Mag Boots, Phase Lens | +0.7 move speed, +10 NRG, +12 energy pen | Fast feet, piercing spells |
-| Drift Thrusters | Completed (boots) | 900 | Mag Boots, Vital Cell | +0.6 move speed, +100 health; after 5 s without dealing or taking damage, +0.8 more move speed until you fight | Roam fast out of combat |
-| Nanite Reaver | Completed | 1700 | Siphon Needle, Vibro Knife | +25 KIN, +16% lifesteal | Heal big from attacks |
-| Fusion Lattice | Completed | 1250 | Flux Battery | +450 mana, +2.0 mana/s, +35 NRG | Never run out of mana |
-| Coolant Halo | Completed | 1350 | Reactor Loop, Coolant Loop | +45 NRG, +3.0 mana/s | Spell power, steady mana |
-| Arc Driver | Completed | 1450 | Charged Edge, Tempo Chip | +30 KIN, +350 mana, +15 ability haste | Kinetic casters with deep tanks |
-| Thermal Cutter | Completed | 1400 | Breach Knife, Coolant Loop | +20 KIN, +200 health, +2.0 mana/s | Brawl without running dry |
-| Reservoir Plating | Completed | 1350 | Vital Cell, Charge Cell, Flak Vest | +250 health, +20 Kinetic Resist, +300 mana | Tanky with mana to spare |
-| Cycle Edge | Completed | 1350 | Tempo Knife, Tempo Chip | +30 KIN, +20 ability haste, +1.0 mana/s | Hit hard, cast often |
-| Riot Gauntlet | Completed | 1500 | Breach Knife, Flak Vest | +20 KIN, +30 Kinetic Resist, +150 health | Hit back and hold ground |
-| Polarity Edge | Completed | 1500 | Breach Knife, Faraday Weave | +20 KIN, +30 Energy Resist, +150 health | Hit back against spells |
-| Fracture Emitter | Completed | 1500 | Flux Cell, Phase Lens | +55 NRG, 35% energy pen | Spells pierce Energy Resist |
-| Pulsar Focus | Completed | 1600 | Focus Matrix, Phase Lens | +50 NRG, +18 energy pen, +10 ability haste | Spells punch through shields |
-| Nebula Veil | Completed | 1500 | Flux Cell, Faraday Weave x2 | +45 NRG, +40 Energy Resist | Spell power that resists spells |
-| Signal Jammer | Completed | 1350 | Flux Cell, Vital Cell | +35 NRG, +150 health; your damage to Voyagers cuts their healing 40% for 3 s | Cut healing with spells |
-| Lifeline Rig | Completed | 1250 | Tempo Chip, Vital Cell | +20 ability haste, +200 health, +1.5 mana/s | Cast often, stay sturdy |
-| Overclock Rail | Completed | 1700 | Targeting Lens, Vibro Knife x2 | +40 KIN, +25% crit chance, +35% crit damage | Attacks crit harder |
-| Hairtrigger Carbine | Completed | 1550 | Targeting Lens, Servo Gloves x2 | +30% attack speed, +25% crit chance | Attack faster, crit often |
-| Nova Lattice | Completed | 1750 | Overload Coil, Flux Cell x2 | +60 NRG, +20% spell crit chance, +30% spell crit damage | Spells crit harder |
-| Zenith Orb | Completed | 1550 | Overload Coil, Focus Matrix | +40 NRG, +15 ability haste, +20% spell crit chance | Spells crit, cast faster |
-| Relay Beacon | Quest reward (ward slot) | not sold | Salvager's Kit | +75 health, +1.0 health/s; 3 charges (one back every 60 s), 90 s wards that see farther, 3 standing at once; earns 4 passive gold per 10 s and 2 gold per nearby enemy minion you do not last-hit | More wards, longer vision |
-| Amplifier Array | Completed (active) | 1500 | Focus Matrix, Servo Gloves | +30 NRG, +15 ability haste, +1.0 mana/s, +8% heal and shield power; active: you or an ally within 8 m gets +25% attack speed for 5 s and 20 + 25% of your Energy bonus damage on each attack and ability hit (75 s) | Power up an ally's attacks |
-| Ion Lance | Completed (active) | 1550 | Flux Battery, Flux Cell | +60 NRG, +250 mana; active: a 12 m bolt, 100 + 50% NRG damage and a 35% slow for 1.5 s (60 s) | Spell power with a ranged bolt |
-| Burst Capacitor | Completed (active) | 1550 | Autoloader, Siphon Needle | +20 KIN, +25% attack speed, +5% lifesteal; active: +40% attack speed and +10% move speed for 4 s (75 s) | Attack speed on demand |
-| Survey Drone | Completed (active) | 950 | Vital Cell, Tempo Chip | +150 health, +10 ability haste; active: a probe up to 25 m away reveals an 8 m circle for 4 s after 0.5 s, enemy wards included, and blinds those wards (60 s) | Scout ahead, find wards |
-| Interceptor Harness | Completed (active) | 1400 | Hull Mesh, Tempo Chip | +200 health, +15 Kinetic Resist, +15 Energy Resist, +10 ability haste, +8% heal and shield power; active: dash to an ally within 8 m, then take 40% of their damage for 3 s (75 s) | Dash in and take the hits |
-| Grapnel Launcher | Completed (active) | 1500 | Breach Knife, Tempo Chip | +25 KIN, +150 health, +10 ability haste; active: an 8 m grapple that flies past minions, pulls you to the enemy Voyager it hits and slows them 25% for 1 s; a miss refunds half (80 s) | Grapple onto a target |
-| Hardlight Cocoon | Completed (active) | 1550 | Flux Cell, Flak Vest, Faraday Weave | +45 NRG, +20 Kinetic Resist, +20 Energy Resist; active: stasis on yourself for 2 s (100 s) | Freeze yourself to survive |
-| Stasis Projector | Completed (active) | 1650 | Focus Matrix, Vital Cell | +30 NRG, +15 ability haste, +150 health, +8% heal and shield power; active: stasis on an ally within 7 m for 1.5 s (120 s) | Freeze an ally out of danger |
+Bots choose among a Voyager's recommended build paths by each path's `bot_weight`; the weights don't change the options players see. A Voyager with no paths of its own uses its class build: a starter, boots and four completed items.
 
 **Critical hits:** two separate systems, both from items. *Attack crit* is for basic attacks: crit chance, and a crit deals 150% plus your crit damage. *Spell crit* is for ability damage, item actives included: spell crit chance, and a crit deals 130% plus your spell crit damage. Every Voyager starts at 0% for both (a Voyager's data file has optional starting crit fields, all 0 on the current roster). Attack crit chance caps at 100% and spell crit chance at 50%. The whole attack crits, empowered bonus included; a ranged attack rolls when it fires and the shot keeps its roll. Spells roll per target; a damage zone rolls once when cast and crits for its whole duration or not at all. Crits apply before Kinetic Resist and Energy Resist. Hullplate Armor makes crits deal 30% less damage to its holder (the crit multiplier is scaled by 0.7 and never drops below a normal hit). Heals, shields, utility spells and bonus damage from talents, relics, bonds and Amplifier Array never crit, and spells don't crit structures. A crit pops a floating number with "!" (gold for attacks, cyan for spells, bigger when it's yours), a spark ring and its own sound; only crits get numbers so fights stay readable. The stat panel shows Crit (chance) in the grid and SCrit, Crit xN and SCrit xN below once you have them. Post-game rows count crits landed. Rolls happen only in the simulation (the server online) with one match-seeded generator; clients draw the server's crit events. Bots buy the crit items in the Marksman, Fighter, Assassin and Mage builds and count crits at their average when judging trades and kills. Numbers: `data/crit_rules.tres`. Tests: `godot --headless --path . res://tests/crit_smoke.tscn`, and `res://tests/crit_delta_smoke.tscn` for crits between all three teams in The Delta.
 
@@ -127,4 +50,4 @@ Stat notes: Energy adds to abilities, heals and shields through each ability's `
 
 **Tenacity:** Armored Thrusters and Insulated Thrusters give 15% tenacity: stuns, slows and silences on you last 15% shorter (a slow keeps its strength). Knockbacks and pulls are not shortened, and tenacity is capped at 40% (`Champion.MAX_TENACITY`). No other item has it for now. Test: `godot --headless --path . res://tests/tenacity_smoke.tscn`.
 
-**Damage types:** every hit is kinetic, energy or true. Kinetic damage (Voyager auto-attacks, melee and cannon minions, jungle monsters, Kinetic-scaling abilities, Salvage Claw) is reduced by **Kinetic Resist**; energy damage (Energy-scaling abilities, towers, caster minions, the Relay Beast's slam, bond combos, Thermite Tag) by **Energy Resist**; true damage by neither (for example, Strafe's Tally). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration. **Pen** comes in two kinds for each resist: percent pen ignores a share of it (Hull Piercer 30% kinetic pen, Fracture Emitter 25% energy pen; best against targets that stack resist) and flat pen then ignores a number of points (Tungsten Slug, Quantum Shiv and Sabot Thrusters for Kinetic Resist; Phase Lens, Pulsar Focus and Overcharge Thrusters for Energy Resist; best against squishy targets). Pen never takes a resist below 0, kinetic pen only helps kinetic damage and energy pen only energy damage. Test: `godot --headless --path . res://tests/penetration_smoke.tscn`. Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Voyagers screen and the hover card say which it is. Voyagers start with Energy Resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Beast have Energy Resist too. Bots swap Kinetic Resist items for their Energy Resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.
+**Damage types:** every hit is kinetic, energy or true. Kinetic damage (Voyager auto-attacks, melee and cannon minions, jungle monsters, Kinetic-scaling abilities, Salvage Claw) is reduced by **Kinetic Resist**; energy damage (Energy-scaling abilities, towers, caster minions, the Relay Leviathan's Void Slam, Wing Gust and Abyssal Dive, bond combos, Thermite Tag) by **Energy Resist**; true damage by neither (for example, Strafe's Tally). Both work the same way: with R resist you take 100 / (100 + R) of the damage, after the attacker's penetration. **Pen** comes in two kinds for each resist: percent pen ignores a share of it (Hull Piercer 35% kinetic pen, Fracture Emitter 35% energy pen; best against targets that stack resist) and flat pen then ignores a number of points (Tungsten Slug, Quantum Shiv and Sabot Thrusters for Kinetic Resist; Phase Lens, Pulsar Focus and Overcharge Thrusters for Energy Resist; best against squishy targets). Pen never takes a resist below 0, kinetic pen only helps kinetic damage and energy pen only energy damage. Test: `godot --headless --path . res://tests/penetration_smoke.tscn`. Each ability names its type (`damage_type` in its `AbilityData`; "auto" picks energy when `ap_ratio` is above `ad_ratio`), and tooltips, the Voyagers screen and the hover card say which it is. Voyagers start with Energy Resist by class (Tank 32 +2.0 per level, Engage 32 +1.75, Fighter 32 +1.5, Warden 30 +1.75, Assassin 30 +1.25, Mage and Enchanter 30 +1.0, Marksman 28 +1.0). Towers, cores, gates, cannon minions, camps, drones and the Relay Leviathan have Energy Resist too. Bots swap Kinetic Resist items for their Energy Resist twins (Hullplate Armor to Faraday Shroud, Armored to Insulated Thrusters, Riot Gauntlet to Polarity Edge) when the enemy team deals mostly energy damage, and back when it deals mostly kinetic (`energy_swaps` / `kinetic_swaps` in `shop_rules.tres`). Test: `godot --headless --path . res://tests/damage_types_smoke.tscn`.

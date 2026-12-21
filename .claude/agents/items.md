@@ -12,7 +12,7 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
   `data/items/`. All numbers live there.
 - Item logic under `items/`: applying and removing stats, item effects (on-hit,
   passive, active), build-path recipes, buying, selling and undo, inventory.
-- Shop rules: shop only usable at your own fountain, prices, sell-back value.
+- Shop rules: shop usable at your own fountain or while dead, prices, sell-back value.
 - Item balance and a readable item list for the user (name, cost, stats, identity).
 
 ## You do not own
@@ -26,11 +26,12 @@ built in Godot 4.7 with GDScript. Read `CLAUDE.md` at the repository root first 
 ## Design rules from the design document
 
 - **Six item slots plus one ward slot.** Buying only in your own fountain area
-  (`Champion.at_fountain()`).
+  (`Champion.at_fountain()`) or while dead.
 - **The item pool.** DEV has 159 items in five tiers (consumable, starter,
   component, advanced, completed) plus 8 class relics. The full current list,
-  generated from the data, is `docs/design/item-reference.md`; check it before
-  adding an item so names and identities don't overlap.
+  generated from the data, is `docs/design/item-reference.md`; check it for
+  overlapping names and identities. Ryan's rule since 2026-12-18: don't add new
+  items; strengthen existing ones that underperform.
 - **Every completed item has one clear identity** (anti-heal, kinetic pen,
   shield power, attack speed, ...) rather than a pile of small stats. If you can't
   say what an item is *for* in five words, redesign it.
