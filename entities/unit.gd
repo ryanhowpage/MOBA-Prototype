@@ -885,7 +885,7 @@ func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
-	if can_parry_hit(src):
+	if not (pending_source is String and pending_source == "dot") and can_parry_hit(src):
 		# Parried: the hit is blocked and its source stunned.
 		parry_time = 0.0
 		src.apply_stun(parry_stun)
