@@ -198,6 +198,15 @@ def block(x, y, z, w=0.006, top=(1.0, 1.0)):
     return bevel(bm, w)
 
 
+def bar(x, y, z):
+    """A plain box (full sizes) for small marks: 12 triangles."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * x, v.co.y * y, v.co.z * z))
+    return bm
+
+
 def plate(outline, depth, w=0.006):
     """vm.slab with one bevel, for flat shading."""
     return vm.slab(outline, depth, w, 1)
@@ -403,3 +412,99 @@ def boot(b, name, bone, foot_y, role, sole="rgb:17191A+ink", toe=None, w=1.0, le
     b.add(vm.loft([(f, .074 * w, .140 * length, 3.0, 0, .040), (f + .024, .080 * w, .146 * length, 3.0, 0, .040)], segs, cap0=0, cap1=0), sole, bone, at=name)
     if toe:
         b.add(vm.sphere_patch(.076 * w, -88, 88, 3, 80, 10, 5, ry=.055, rz=.090 * length, center=(0, f + .022, .040 + .058 * length)), toe, bone, at=name)
+
+
+# ---------------------------------------------------------------- clockwork, hands
+
+def gear(outer, inner, teeth, thick, deep=.012, duty=.5):
+    """A toothed ring in the XY plane, facing +Z (z -thick/2..thick/2)."""
+    o, n = [], teeth * 4
+    for i in range(teeth):
+        for f, r in ((0, outer - deep), (duty * .25, outer), (duty * .75, outer), (duty, outer - deep)):
+            a = 2 * math.pi * (i + f) / teeth
+            o.append((math.sin(a), math.cos(a), r))
+    bm = bmesh.new()
+    loops = [[bm.verts.new((x * r, y * r, z)) for x, y, r in [(x, y, q) for x, y, q in o]] for z, r in ((thick / 2, 0), (-thick / 2, 0))]
+    loops += [[bm.verts.new((x * inner, y * inner, z)) for x, y, _ in o] for z in (-thick / 2, thick / 2)]
+    for k in range(4):
+        a, b = loops[k], loops[(k + 1) % 4]
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bm
+
+
+def open_hand(side, curl=1.0, s=1.0):
+    """A relaxed gloved hand hanging down (-Y) from the wrist at the origin,
+    palm toward the body, thumb to the front. side 1 left, -1 right."""
+    parts = [vm.loft([(.015, .021, .026, 2.2), (-.02, .023, .035, 2.4, 0, .002), (-.055, .021, .042, 2.6, 0, .002), (-.078, .016, .040, 2.6, 0, .002)], 10, cap0=.3, cap1=.4)]
+    for i, (z, n) in enumerate(((.032, .068), (.011, .078), (-.010, .073), (-.030, .058))):
+        c = curl * (.8 + .12 * i)
+        p, a = [(0.0, -.072, z)], 0.0
+        for seg in (.40, .33, .27):
+            a += .34 * c
+            q = p[-1]
+            p.append((q[0] - side * math.sin(a) * n * seg, q[1] - math.cos(a) * n * seg, q[2] * .98))
+        parts.append(vm.tube(p, .0105, 6, [.0115, .011, .0098, .007]))
+    parts.append(vm.tube([(-.004 * side, -.018, .026), (-.010 * side, -.044, .050), (-.018 * side, -.075, .054)], .0115, 6, [.013, .012, .008]))
+    return vm.moved(vm.merge(*parts), vm.scl(s, s, s))
+
+
+# ---------------------------------------------------------------- rock and ice
+
+def cut_stone(seed, planes, r, rough=.12, k=.012):
+    """The field of a stone cut by `planes` flat faces, radii r = (x, y, z),
+    its edges rounded over about k meters."""
+    rng = np.random.default_rng(seed)
+    i = np.arange(planes) + .5
+    phi, th = np.arccos(1 - 2 * i / planes), math.pi * (1 + 5 ** .5) * i
+    d = np.stack([np.cos(th) * np.sin(phi), np.cos(phi), np.sin(th) * np.sin(phi)], -1) + rng.normal(0, .16, (planes, 3))
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    r = np.array(r, float)
+    reach = np.linalg.norm(d * r, axis=1) * (1 - rng.uniform(0, rough, planes))
+
+    def field(p):
+        e = (p @ d.T - reach) / k
+        m = e.max(1)
+        return k * (m + np.log(np.exp(e - m[:, None]).sum(1)))
+    return field
+
+
+def turn(cols, rows, top=80):
+    """Even yaws and pitches for sculpt()."""
+    return [360.0 * i / cols for i in range(cols)], [vm.lerp(-top, top, j / (rows - 1)) for j in range(rows)]
+
+
+def on_field(field, center, yaw, pitch, lift=0.0, reach=.6):
+    """Where a ray from `center` meets a field from outside, and its direction."""
+    a, b = math.radians(yaw), math.radians(pitch)
+    d = np.array([math.sin(a) * math.cos(b), math.sin(b), math.cos(a) * math.cos(b)])
+    t = reach
+    for _ in range(120):
+        t -= np.clip(field(np.array([np.array(center) + d * t]))[0], -.01, .03) * .7
+    return Vector(np.array(center) + d * (t + lift)), Vector(d)
+
+
+def crystal(length, r, sides=6, lean=.0, w=.10):
+    """A cut crystal along +Z from the origin, its edges bevelled (use flat)."""
+    bm = bmesh.new()
+    loops = []
+    for z, s in ((0.0, .72), (length * .16, 1.0), (length * .66, .86)):
+        loops.append([bm.verts.new((r * s * math.cos(2 * math.pi * (i + .5) / sides) + lean * z, r * s * math.sin(2 * math.pi * (i + .5) / sides), z)) for i in range(sides)])
+    tip = [bm.verts.new((r * .10 * math.cos(2 * math.pi * (i + .5) / sides) + lean * length, r * .10 * math.sin(2 * math.pi * (i + .5) / sides), length)) for i in range(sides)]
+    loops.append(tip)
+    for a, b in zip(loops, loops[1:]):
+        for i in range(sides):
+            j = (i + 1) % sides
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(loops[0])))
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return bevel(bm, r * w) if w else bm
+
+
+def fade(low, high, z0, z1, axis=2):
+    """A per-vertex color going from hex `low` at z0 to `high` at z1."""
+    a, b = srgb(low), srgb(high)
+    return lambda co: tuple(a + (b - a) * vm.smoothstep(z0, z1, co[axis]))
