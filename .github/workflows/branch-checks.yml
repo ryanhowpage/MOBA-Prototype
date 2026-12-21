@@ -1,0 +1,174 @@
+# Runs the slow game tests for any pushed branch, with no pull request, so
+# nobody has to sit through them on their own machine. Start it with:
+#
+#   gh api -X POST repos/ryanhowpage/MOBA-Prototype/actions/workflows/branch-checks.yml/dispatches \
+#     -f ref=ci/branch-checks -f 'inputs[branch]=<your branch>' -f 'inputs[tests]=models'
+#
+# tests: "models" (every check that covers the Voyager models), "all" (the
+# whole suite, like a pull request), or test names separated by spaces.
+#
+# The outcome is a commit status called "Branch checks" on the tested commit:
+#
+#   gh api repos/ryanhowpage/MOBA-Prototype/commits/<your branch>/status \
+#     -q '.statuses[] | select(.context == "Branch checks") | "\(.state): \(.description) \(.target_url)"'
+#
+# The "Report" job's log lists every failure. Always start it on the
+# ci/branch-checks branch, so the runs don't add marks to DEV's own commits.
+# Keep that branch on the same version of this file as DEV: a push to it also
+# runs the model checks on DEV as a self-test.
+name: Branch checks
+run-name: "Branch checks: ${{ inputs.branch || 'beta/nebula-touched' }} (${{ inputs.tests || 'models' }})"
+
+on:
+  push:
+    branches: [ci/branch-checks]
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Branch or commit to test
+        required: true
+      tests:
+        description: '"models", "all", or test names separated by spaces'
+        required: false
+        default: models
+
+# A newer request for the same branch and tests replaces the older one.
+concurrency:
+  group: branch-checks-${{ inputs.branch || 'self-test' }}-${{ inputs.tests || 'models' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.1"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      only: ${{ steps.plan.outputs.only }}
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ci
+          persist-credentials: false
+
+      - name: Work out what to run
+        id: plan
+        env:
+          TESTS: ${{ inputs.tests || 'models' }}
+        run: python3 tools/ci/branch_checks.py plan "$TESTS"
+
+      - name: Find the commit
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.branch || 'beta/nebula-touched' }}
+        run: |
+          set -euo pipefail
+          ref=$(jq -rn --arg b "$BRANCH" '$b | @uri')
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$sha" --silent \
+            -f context="Branch checks" -f state=pending -f description="Running" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+  tests:
+    name: Tests ${{ matrix.shard }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-editor
+          key: godot-${{ env.GODOT_VERSION }}-editor
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/godot-editor
+          base=https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot-editor/godot
+          chmod +x ~/godot-editor/godot
+
+      - name: Import assets
+        run: timeout 900 ~/godot-editor/godot --headless --path . --import > import.log 2>&1 || (tail -40 import.log; exit 1)
+
+      - name: Run tests
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: |
+          python3 tools/ci/run_tests.py --godot ~/godot-editor/godot \
+            --shard ${{ matrix.shard }}/${{ needs.plan.outputs.count }} --jobs 3 --logs test-logs \
+            --results test-logs/results.json ${ONLY:+--only $ONLY}
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-shard-${{ matrix.shard }}
+          path: test-logs
+          retention-days: 14
+
+  report:
+    name: Report
+    if: always() && needs.plan.outputs.sha != ''
+    needs: [plan, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ci
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: results
+
+      - name: Report the outcome
+        id: outcome
+        run: |
+          mkdir -p results
+          python3 tools/ci/branch_checks.py report results ${{ needs.plan.outputs.count }}
+
+      - name: Mark the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          STATE: ${{ steps.outcome.outputs.state }}
+          DESCRIPTION: ${{ steps.outcome.outputs.description }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" --silent \
+            -f context="Branch checks" -f state="$STATE" -f description="$DESCRIPTION" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          test "$STATE" = success
