@@ -1,11 +1,10 @@
 """Summit, Engage (Home): the Highpoint Surveyor, first up every new peak.
 
-Made by Opus 5.6 (Dec 2026): a wind-burned climber with a dark braid under a
-close cream helmet, the amber glacier visor folded up on its hinges with a
-ridge line mirrored in it; a quilted cream jacket with gold shoulder yokes, a
+Made by Opus 5.6 (Dec 2026): a sealed cream climbing helmet, its amber glacier
+visor mirroring a ridge line, with a breather over the chin; a quilted cream jacket with gold shoulder yokes, a
 fleece collar and the team stripe; a red climbing harness hung with ice screws
 and carabiners; slate trousers, cream gaiters and crampon boots. The alpine
-pack carries the landing beacon on the left, the grapple launcher on the right
+pack carries the landing beacon and a pennant on the left, the grapple launcher on the right
 and the red rope on top; its cream outer shell comes off in Second Wind. The
 ice axe has a red shaft and a curved, toothed steel pick.
 """
@@ -24,7 +23,6 @@ RED = "rgb:C4362B+ink"
 STEEL = "rgb:B9C2CC+metal+ink"
 IRON = "rgb:444A53+metal+ink"
 BLACK = "rgb:1C1D21"
-SKIN = "rgb:FFFFFF"
 PAINT = "rgb:FFFFFF+ink"
 AMBER = "rgb:F2A02A+metal"
 
@@ -56,98 +54,84 @@ def quilt(rings, step, puff, n):
 
 # ------------------------------------------------------------------ head
 
-def _hair(q):
-    x, y, z = q.T
-    return k.step(-.022, -.004, y + .25 * np.clip(z, 0, .1)) * k.step(-.085, -.06, z)
+HELM = k.Skin([(.168, .040, .048), (.148, .086, .102), (.110, .126, .146), (.055, .147, .170), (-.010, .152, .176), (-.070, .146, .168),
+               (-.120, .130, .146), (-.165, .108, .116)], 2.2)
 
 
-def _weather(c, q, p):
-    """Sun-reddened cheeks and nose, a paler band where the visor sits, and a
-    stripe of zinc across the nose."""
-    x, y, z = q.T
-    c = k.mix(c, k.srgb("D8A585"), .45 * np.exp(-((z - .012) ** 2) / .00022) * (y < -.03))
-    lips = np.sqrt((x / .030) ** 2 + ((z + .0745 - .10 * x) / .0085) ** 2)
-    c = k.mix(c, k.srgb("A3614C"), .8 * k.step(1.15, .85, lips) * (y < -.065))
-    c = k.mix(c, k.srgb("6A352B"), .8 * (np.abs(z + .0745 - .12 * x) < .0018) * (x < .027) * (y < -.065))
-    zinc = (np.abs(z + .022 + .10 * x) < .0062) * (x < .040) * (y < -.055)
-    return k.mix(c, k.srgb("F4E7C6"), .92 * zinc)
+def visor(yaw, t, lift):
+    """The faceplate: a wide amber lens with a notch over the breather."""
+    low = -.066 + .030 * math.exp(-(yaw / 17) ** 2)
+    high = .072 - .020 * (yaw / 72) ** 2
+    return HELM.around(yaw, lerp(low, high, t), lift + .010 * math.sin(math.pi * t))[0]
 
 
 def head(b):
+    """A sealed climbing helmet: nobody goes bareheaded out here."""
     h = b.bone("head")
-    face = k.Face(size=1.24, skin="B4805E", warm="C2694C", lip="A3614C", dark="6A4431", hair_dark="2A1B16", hair_light="4A3024", iris="5A7F4C",
-                  jaw=.93, nose=.92, brow=.95, hair=_hair, hair_deep=.007, tint=_weather)
-    first = len(b.pieces)
-    face.add(b, h, front=32, back=9, pitches=[-72, -56, -47, -43, -40, -37.5, -35, -32.5, -30, -27, -24, -20.5, -17, -13.5, -10, -6.5, -3, 0, 3, 7, 13, 20])
-    for p in b.pieces[first:]:  # no ink here: under a small nose it reads as a mustache
-        p["role"] = SKIN
-    b.add(vm.loft([(-.21, .078, .074, 2), (-.13, .068, .066, 2), (-.06, .066, .066, 2)], 12, cap0=None, cap1=None), PAINT, h, at="head", color=flat("A5734F"))
+    b.add(HELM.mesh(26, cap0=.3, cap1=0), CREAM, h, at="head")
 
-    # Close climbing helmet: a shell cut high over the brow, low at the nape.
-    hat = tr(0, .034, -.012)
-    n = 22
-    rows = [(-.030, .135, .150), (.010, .141, .158), (.055, .137, .154), (.095, .116, .133), (.125, .078, .092), (.139, .036, .044)]
-    bm = vm.loft([(y, rx, rz, 2.15) for y, rx, rz in rows], n, cap0=None, cap1=.25)
-    b.add(vm.deform(bm, lambda v: Vector((v.x, v.y + (.052 * smoothstep(-.05, .14, v.z) - .040 * smoothstep(.0, -.14, v.z)) * smoothstep(.09, -.03, v.y), v.z))),
-          CREAM, h, at="head", local=hat)
-    rim = []
-    for i in range(22):
-        a = 2 * math.pi * i / 22
-        z = .152 * math.cos(a)
-        rim.append((.137 * math.sin(a), -.030 + .052 * smoothstep(-.05, .14, z) - .040 * smoothstep(.0, -.14, z), z))
-    b.add(k.sweep(rim, (0, 1, 0), k.ring_pts(.011, .008, 5), close=True), GOLD, h, at="head", local=hat)
-    # A gold keel over the crown and two raised ribs with vents beside them.
-    for x, w, top, deep, role in ((0, .040, .154, .172, GOLD), (-.062, .024, .128, .150, CREAM), (.062, .024, .128, .150, CREAM)):
-        pts = [(x, top * math.cos(a) ** .6 - .004, deep * math.sin(a)) for a in [math.radians(lerp(-72, 50, i / 7)) for i in range(8)]]
-        b.add(k.sweep(pts, (1, 0, 0), k.chamfered(w, .024, .006) if x == 0 else [(-w / 2, -.012), (w / 2, -.012), (w / 2 - .004, .012), (-w / 2 + .004, .012)]), role, h, at="head", local=hat, flat=True)
-    # The glacier visor, folded up: hinges at the temples, a slate frame, a
-    # curved amber lens with the last ridge she crossed mirrored in it.
-    up = hat @ tr(0, .050, .0) @ rot(x=-24)
-
-    def lens(yaw, t, off=0.0):
-        a = math.radians(yaw)
-        return Vector(((.178 + off) * math.sin(a), lerp(-.044, .052, t), (.196 + off) * math.cos(a) - .010 * t))
-    yaws = [lerp(-66, 66, i / 10) for i in range(11)]
-    out, back = k.shell([[lens(y, t) for t in (0, .5, 1)] for y in yaws], .010)
-    b.add(vm.merge(out, back), AMBER, h, at="head", local=up, ao=False, color=k.fade("B9641A", "FFD982", -.04, .05, 1))
-    edge = [lens(y, 0, .013) for y in yaws] + [lens(y, 1, .013) for y in reversed(yaws)]
-    b.add(k.sweep(edge, (0, 0, 1), k.ring_pts(.011, .011, 5), close=True), IRON, h, at="head", local=up)
-    ridge = [(-46, .10), (-38, .34), (-31, .24), (-19, .72), (-10, .42), (-3, .55), (9, .22), (20, .40), (30, .12)]
+    # The glacier visor, the last ridge climbed mirrored in it.
+    yaws = [lerp(-72, 72, i / 16) for i in range(17)]
+    out, _ = k.shell([[visor(y, t, .014) for t in (0, .2, .4, .6, .8, 1)] for y in yaws], .008)
+    b.add(out, AMBER, h, at="head", ao=False, color=k.fade("C2661A", "FFDE8E", -.05, .07, 1))
+    ridge = [(-60, .16), (-50, .34), (-41, .26), (-27, .66), (-16, .40), (-7, .52), (7, .24), (22, .46), (32, .34), (46, .22), (58, .12)]
     bm = vm.bmesh.new()
-    lo = [bm.verts.new(lens(y, .06, .0035)) for y, _ in ridge]
-    hi = [bm.verts.new(lens(y, t, .0035)) for y, t in ridge]
-    for i in range(len(ridge) - 1):
-        bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
-    b.add(bm, AMBER, h, at="head", local=up, ao=False, color=flat("6B3512"))
+    rows = [[bm.verts.new(visor(y, lerp(.0, t, u), .0165)) for y, t in ridge] for u in (0, .5, 1)]
+    for lo, hi in zip(rows, rows[1:]):
+        for i in range(len(ridge) - 1):
+            bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
+    b.add(bm, AMBER, h, at="head", ao=False, color=flat("6E3410"))
+    for y0, y1 in ((38, 46), (49, 52)):
+        bm = vm.bmesh.new()
+        g = [[bm.verts.new(visor(y + 9 * t, t, .0165)) for t in (.50, .70, .90)] for y in (y0, y1)]
+        for i in range(2):
+            bm.faces.new((g[0][i], g[1][i], g[1][i + 1], g[0][i + 1]))
+        b.add(bm, AMBER, h, at="head", ao=False, color=flat("FFF6DC"))
+    edge = [visor(y, 0, .018) for y in yaws] + [visor(y, 1, .018) for y in reversed(yaws)]
+    b.add(k.sweep(edge, (0, 1, 0), k.ring_pts(.012, .012, 6), close=True), IRON, h, at="head")
+
+    # Brow guard in gold, and a keel over the crown.
+    brow = [HELM.around(y, .098 - .020 * (y / 74) ** 2, .010)[0] for y in [lerp(-74, 74, i / 12) for i in range(13)]]
+    b.add(k.sweep(brow, (0, 1, 0), k.chamfered(.026, .030, .007)), GOLD, h, at="head", flat=True)
+    pts = []
+    for i in range(11):
+        a = math.radians(lerp(-52, 78, i / 10))
+        pts.append((0, .168 * math.cos(a) ** .62 + .010, -.178 * math.sin(a)))
+    b.add(k.sweep(pts, (1, 0, 0), k.chamfered(.044, .026, .006)), GOLD, h, at="head", flat=True)
+    # Two vents beside it.
     for s in (-1, 1):
-        hinge = hat @ tr(.140 * s, .030, .030) @ rot(z=-90 * s)
-        b.add(vm.cylinder(.034, .030, .030, 12, .006), IRON, h, at="head", local=hinge)
-        b.add(vm.cylinder(.016, .013, .012, 8, .003), GOLD, h, at="head", local=hinge @ tr(0, .028, 0))
-        b.add(k.sweep([(.158 * s, .030, .030), (.166 * s, .062, .050), (.168 * s, .085, .072)], (0, 0, 1), k.chamfered(.026, .014, .004)), IRON, h, at="head",
-              local=hat, flat=True)
-        # Chin strap.
-        b.add(vm.ribbon([(.128 * s, .010, .020), (.112 * s, -.060, .036), (.084 * s, -.118, .062), (.040 * s, -.146, .094), (0, -.152, .104)],
-                        [(s, 0, 0), (s, -.2, .1), (s, -.6, .4), (.4 * s, -1, .5), (0, -1, .5)], .018, .008), BLACK, h, at="head")
+        for yaw, y in ((28, .128), (40, .118)):
+            p, n = HELM.around(yaw * s, y, .001)
+            b.add(k.block(.030, .012, .010, .002), BLACK, h, at="head", local=k.place(p, n + Vector((0, .5, 0))), flat=True)
 
-    # The braid comes forward over her left shoulder.
-    br = b.bone("_braid")
-    path = [(.0, .0, .0), (.020, -.035, .035), (.030, -.080, .085), (.026, -.140, .124), (.018, -.205, .140), (.012, -.270, .146), (.010, -.330, .146)]
+    # Breather sealed over the chin: a snout, a valve and two filter cans.
+    m = tr(0, -.106, .140) @ rot(x=10)
+    b.add(vm.deform(vm.ellipsoid(.080, .052, .066, 16, 9), lambda v: Vector((v.x * (1 - .25 * smoothstep(.0, .05, v.y)), v.y, v.z))), IRON, h, at="head", local=m)
+    b.add(vm.cylinder(.028, .025, .022, 12, .004), GOLD, h, at="head", local=m @ tr(0, -.004, .054) @ rot(x=90))
+    for i in range(3):
+        b.add(k.bar(.032 - .006 * abs(i - 1), .005, .006), BLACK, h, at="head", local=m @ tr(0, .006 - i * .010, .077))
+    for s in (-1, 1):
+        f = m @ tr(.062 * s, -.012, .026) @ rot(y=50 * s) @ rot(x=90)
+        b.add(vm.cylinder(.034, .031, .034, 12, .005), SLATE, h, at="head", local=f)
+        b.add(vm.cylinder(.022, .019, .010, 10, .002), STEEL, h, at="head", local=f @ tr(0, .032, 0))
+        # Ribbed air hose round the jaw to the ear pod.
+        pts = [(.058, -.122, .176), (.108, -.126, .170), (.146, -.112, .118), (.168, -.080, .056), (.166, -.030, .000), (.158, .0, -.020)]
+        path = []
+        for i in range(16):
+            u = i / 15 * (len(pts) - 1)
+            n = min(int(u), len(pts) - 2)
+            p = Vector(pts[n]).lerp(Vector(pts[n + 1]), u - n)
+            path.append((p.x * s, p.y, p.z))
+        b.add(vm.tube(path, .018, 7, [.0205 if i % 2 else .0155 for i in range(16)]), SLATE, h, at="head")
+        pod = tr(.148 * s, .004, -.022) @ rot(z=-90 * s)
+        b.add(vm.cylinder(.050, .044, .034, 14, .007), IRON, h, at="head", local=pod)
+        b.add(vm.cylinder(.028, .024, .012, 12, .004), GOLD, h, at="head", local=pod @ tr(0, .032, 0))
+        b.add(k.block(.030, .034, .066, .008), IRON, h, at="head", local=tr(.172 * s, .058, .010), flat=True)
+        b.add(k.block(.020, .022, .012, .003), "core", h, at="head", local=tr(.172 * s, .058, .046), ao=False, flat=True)
+    # The gasket and ring that lock the helmet to the suit.
+    b.add(vm.loft([(-.215, .112, .108, 2.1), (-.150, .108, .112, 2.1)], 16, cap0=0, cap1=0), IRON, h, at="head")
+    b.add(vm.band(-.182, -.162, .124, .126, 2.1, .022, 20), GOLD, h, at="head")
 
-    def along(t):
-        f = t * (len(path) - 1)
-        i = min(int(f), len(path) - 2)
-        return Vector(path[i]).lerp(Vector(path[i + 1]), f - i)
-    for i in range(9):
-        t = i / 8
-        p, d = along(t), (along(min(t + .08, 1)) - along(max(t - .08, 0))).normalized()
-        r = lerp(.034, .021, t)
-        m = tr(*p) @ d.to_track_quat('-Y', 'Z').to_matrix().to_4x4()
-        for s in (-1, 1):
-            b.add(vm.ellipsoid(r * .74, r * 1.02, r * .80, 7, 5), PAINT, br, at="_braid", local=m @ tr(r * .40 * s, .010 * s, 0) @ rot(z=30 * s),
-                  color=flat("3A251D" if s > 0 else "4C3226"))
-    end = tr(*path[-1])
-    b.add(vm.cylinder(.020, .020, .028, 8, .004), GOLD, br, at="_braid", local=end @ tr(0, -.036, 0))
-    b.add(vm.loft([(-.034, .015, .015, 2), (-.055, .021, .019, 2), (-.085, .013, .012, 2)], 8, cap0=0, cap1=.8), PAINT, br, at="_braid", local=end, color=flat("3A251D"))
 
 
 # ------------------------------------------------------------------ body
@@ -181,8 +165,8 @@ def body(b, hips, torso, thighs):
     # Fleece collar, open at the throat.
     ring = []
     for i in range(18):
-        a = math.radians(lerp(20, 340, i / 17))
-        ring.append((.128 * math.sin(a), .728 - .030 * math.cos(a), .012 + .122 * math.cos(a)))
+        a = math.radians(lerp(14, 346, i / 17))
+        ring.append((.146 * math.sin(a), .712 - .026 * math.cos(a), .006 + .144 * math.cos(a)))
     b.add(vm.tube(ring, .034, 7, [.024 if i in (0, 17) else .036 + .004 * (i % 2) for i in range(18)]), PAINT, torso, at="torso", color=flat("F5EBD6"))
     b.add(vm.loft([(.66, .178, .142, 2.3), (.70, .150, .130, 2.2), (.725, .135, .120, 2.2)], 16, cap0=None, cap1=None), CREAM, torso, at="torso")
 
@@ -219,18 +203,6 @@ def body(b, hips, torso, thighs):
     b.add(vm.ribbon([BODY.on(x, .405, .034)[0] for x in (-.13, -.065, 0, .065, .13)], [(0, 0, 1)] * 5, .022, .010), RED, torso, at="torso")
     p, m = BODY.on(0, .405, .040)
     b.add(k.block(.050, .036, .018, .005), IRON, torso, at="torso", local=k.place(p, m), flat=True)
-
-    # Breath mask hanging at the throat on its own strap.
-    mk = b.bone("_mask")
-    at = tr(0, -.075, .086) @ rot(x=16)
-    b.add(vm.deform(vm.ellipsoid(.066, .050, .046, 12, 7), lambda v: Vector((v.x * (1 - .22 * smoothstep(0, .05, v.y)), v.y, v.z))), IRON, mk, at="_mask", local=at)
-    b.add(vm.cylinder(.024, .022, .020, 10, .004), GOLD, mk, at="_mask", local=at @ tr(0, -.006, .036) @ rot(x=90))
-    b.add(k.block(.026, .006, .008, 0), BLACK, mk, at="_mask", local=at @ tr(0, -.006, .058))
-    for s in (-1, 1):
-        f = at @ tr(.052 * s, -.014, .020) @ rot(y=48 * s) @ rot(x=90)
-        b.add(vm.cylinder(.027, .025, .026, 10, .005), SLATE, mk, at="_mask", local=f)
-        b.add(vm.cylinder(.017, .015, .008, 8, .002), STEEL, mk, at="_mask", local=f @ tr(0, .024, 0))
-        b.add(vm.tube([(.055 * s, -.065, .085), (.088 * s, -.030, .050), (.118 * s, .010, -.030)], .007, 5), BLACK, mk, at="_mask")
 
     # Harness: a padded red belt, buckle, belay loop, leg loops.
     b.add(vm.band(.090, .152, .242, .182, 2.6, .030, 20), RED, waist, at="torso")
@@ -431,6 +403,18 @@ def pack(b):
         b.add(vm.tube([(.048 * x, .378, .048 * z), (.053 * x, .44, .053 * z), (.048 * x, .504, .048 * z)], .0065, 5), IRON, p, at="_pack", local=m)
     b.add(vm.lathe([(.052, .498), (.058, .506), (.056, .520), (.030, .546), (.012, .552), (.010, .580)], 10), GOLD, p, at="_pack", local=m)
     b.add(vm.band(.352, .372, .061, .061, 2, .008, 12), "team", p, at="_pack", local=m, ao=False)
+
+    # Above it a survey pennant, so the ships can see the wind.
+    b.add(vm.cylinder(.0085, .0065, .215, 6), STEEL, p, at="_pack", local=m @ tr(0, .570, 0))
+    b.add(vm.ellipsoid(.015, .015, .015, 8, 6), GOLD, p, at="_pack", local=m @ tr(0, .790, 0))
+    f = b.bone("_pennant")
+
+    def cloth(u, t):
+        half = lerp(.070, .012, u)
+        return (.150 * u + .022 * math.sin(u * 6.5), lerp(half, -half, t) - .020 * u, -.215 * u + .016 * math.sin(u * 6.5))
+    out, back = k.shell([[cloth(i / 8, j / 4) for j in range(5)] for i in range(9)], .008)
+    stripe = lambda co: tuple(k.srgb("F3E6C8" if abs(co[1] + .020 * co[0] / .16) < .019 else "C4362B"))
+    b.add(vm.merge(out, back), PAINT, f, at="_pennant", color=stripe)
 
     launcher(b)
     coil(b)
