@@ -41,11 +41,15 @@ static func normalized(page) -> Dictionary:
 	var nodes = page.get("nodes", {})
 	if nodes is Dictionary:
 		for k in nodes:
+			if not (k is String or k is StringName) or not (nodes[k] is int or nodes[k] is float):
+				continue
 			var n := int(nodes[k])
 			if n > 0:
 				out.nodes[String(k)] = n
-	out.module = String(page.get("module", ""))
-	out.strain = String(page.get("strain", ""))
+	if page.get("module") is String or page.get("module") is StringName:
+		out.module = String(page.module)
+	if page.get("strain") is String or page.get("strain") is StringName:
+		out.strain = String(page.strain)
 	return out
 
 
@@ -107,6 +111,15 @@ static func row_open(page: Dictionary, tree: String, row: int) -> bool:
 static func problem(page, data = null) -> String:
 	if not (page is Dictionary):
 		return "Not a page."
+	var raw = page.get("nodes", {})
+	if not raw is Dictionary:
+		return "Invalid nodes."
+	for key in raw:
+		if not (key is String or key is StringName) or not (raw[key] is int or raw[key] is float):
+			return "Invalid node points."
+	for key in ["module", "strain"]:
+		if page.has(key) and not (page[key] is String or page[key] is StringName):
+			return "Invalid selection."
 	var p := normalized(page)
 	var r := rules()
 	for id in p.nodes:

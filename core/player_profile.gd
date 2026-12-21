@@ -122,7 +122,8 @@ static func save_reactor_pages(pages: Array) -> bool:
 	cfg.set_value("reactor", "pages", saved)
 	if cfg.has_section("reactor_slots"):
 		for id in cfg.get_section_keys("reactor_slots"):
-			if int(cfg.get_value("reactor_slots", id)) >= saved.size():
+			var s = cfg.get_value("reactor_slots", id)
+			if not s is int or s < -1 or s >= saved.size():
 				cfg.erase_section_key("reactor_slots", id)
 	return cfg.save(CONFIG_PATH) == OK
 
@@ -135,8 +136,8 @@ static func delete_reactor_page(index: int, pages: Array) -> bool:
 	cfg.load(CONFIG_PATH)
 	if cfg.has_section("reactor_slots"):
 		for id in cfg.get_section_keys("reactor_slots"):
-			var s := int(cfg.get_value("reactor_slots", id))
-			if s == index:
+			var s = cfg.get_value("reactor_slots", id)
+			if not s is int or s < -1 or s == index or s > pages.size():
 				cfg.erase_section_key("reactor_slots", id)
 			elif s > index:
 				cfg.set_value("reactor_slots", id, s - 1)
@@ -149,7 +150,7 @@ static func reactor_page_for(voyager_id: String) -> int:
 	cfg.load(CONFIG_PATH)
 	var slot = cfg.get_value("reactor_slots", voyager_id, -1)
 	var pages = cfg.get_value("reactor", "pages", [])
-	return slot if slot is int and pages is Array and slot >= 0 and slot < mini(pages.size(), REACTOR_SLOTS) else -1
+	return slot if slot is int and pages is Array and slot >= 0 and slot < _page_slots(pages).size() else -1
 
 
 static func set_reactor_page_for(voyager_id: String, slot: int) -> bool:

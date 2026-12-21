@@ -40,6 +40,8 @@ var champion_class := "Marksman"
 var pages: Array = []
 ## Page shown: index into `pages`, or -1 for Recommended.
 var slot := -1
+## Keep an invalid selection deletable while the active page falls back to Recommended.
+var _selected_slot := -1
 ## The page being edited (always legal).
 var page := {}
 ## Off in tests and headless runs: nothing is written to the profile.
@@ -235,8 +237,9 @@ static func set_strain(p: Dictionary, id: String, data = null) -> String:
 	var old: String = p.strain
 	p.strain = id
 	if ReactorPage.spent(p) > ReactorPage.budget(p):
+		var excess := ReactorPage.spent(p) - ReactorPage.budget(p)
 		p.strain = old
-		return "Take %d points off first." % (ReactorPage.spent(p) - ReactorPage.budget(p) + ReactorPage.rules().strain_points)
+		return "Take 1 point off first." if excess == 1 else "Take %d points off first." % excess
 	var why := ReactorPage.problem(p, data)
 	if why != "":
 		p.strain = old
@@ -466,6 +469,7 @@ func _button(text: String) -> Button:
 
 func _load_slot(s: int) -> void:
 	slot = s if s >= 0 and s < pages.size() else -1
+	_selected_slot = slot
 	if slot < 0:
 		page = ReactorPage.recommended(champion_class)
 	else:
@@ -513,11 +517,11 @@ func _copy_page() -> void:
 
 
 func _delete_page() -> void:
-	if slot < 0:
+	if _selected_slot < 0:
 		return
-	pages.remove_at(slot)
+	pages.remove_at(_selected_slot)
 	if save_enabled:
-		PlayerProfile.delete_reactor_page(slot, pages)
+		PlayerProfile.delete_reactor_page(_selected_slot, pages)
 	_load_slot(-1)
 
 
@@ -655,12 +659,12 @@ func _refresh() -> void:
 	for i in pages.size():
 		_page_pick.add_item(String(pages[i].get("name", "Page %d" % (i + 1))))
 		_page_pick.set_item_metadata(_page_pick.item_count - 1, i)
-	_page_pick.select(slot + 1)
+	_page_pick.select(_selected_slot + 1)
 	var full := pages.size() >= ReactorPage.rules().page_slots
 	_new.disabled = full
 	_copy.disabled = full
 	_rename.disabled = slot < 0
-	_delete.disabled = slot < 0
+	_delete.disabled = _selected_slot < 0
 	_refresh_controls()
 
 
