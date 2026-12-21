@@ -39,8 +39,26 @@ DROP = (
     + light("M61 28H67M23 93L39 97L33 104L54 102M74 102L85 99")
 )
 
+# Two small hulls shelter under the same projecting barrier.
+LAST = (
+    paint("M18 56L66 31L110 56L99 94H29Z", "#293d3b")
+    + "".join(
+        f'<g transform="translate({x} 0)">'
+        + plate("M0 54L9 76L19 83L18 98L0 90L-18 98L-19 83L-9 76Z", OLIVE)
+        + paint("M0 60V87L-12 91L-13 83Z", STEEL)
+        + edge("M-4 78L0 70L4 78", WHITE, 3)
+        + "</g>" for x in (43, 85)
+    )
+    + plate("M15 70L21 43L54 23L64 29L74 23L107 43L113 70L92 54L64 44L36 54Z", GOLD)
+    + paint("M24 46L52 29L57 35L41 45L22 54ZM104 46L76 29L71 35L87 45L106 54Z", OLIVE)
+    + plate("M49 37L64 21L79 37L64 62Z", STEEL)
+    + paint("M64 26V54L54 37Z", WHITE)
+    + light("M22 61L38 50L50 46M78 46L90 50L106 61")
+)
+
 V3 = {
     "keel_q": TOW,
     "keel_w": BRACE,
     "keel_e": DROP,
+    "keel_r": LAST,
 }
