@@ -44,6 +44,7 @@ func _ready() -> void:
 	_case_36()
 	_case_38()
 	_case_39()
+	_case_40()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -198,3 +199,15 @@ func _case_39() -> void:
 	c.inventory.on_unit_died(pet, null)
 	_check(c.gold == before and c.inventory.quest_gold == 0.0, "C39 Pets do not pay minion rewards")
 	pet.free()
+
+
+func _case_40() -> void:
+	var c := _hero("keel")
+	c.grant_shield(100.0, 1.0)
+	c.apply_stun(1.0)
+	c.apply_slow(0.3, 1.0)
+	c.apply_grounded(1.0)
+	c.enter_stasis(1.5)
+	_step(c, 32)
+	_check(not c.in_stasis() and not c.is_stunned() and not c.is_grounded() and c.slow_time <= 0.0, "C40 Control expires in stasis")
+	_check(c.shield == 100.0, "C40 Preserve stasis shield")

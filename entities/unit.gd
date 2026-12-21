@@ -489,6 +489,17 @@ func _tick_status(delta: float) -> bool:
 		if not alive:
 			return false
 	if stasis_time > 0.0:
+		# Existing control expires, but shields stay frozen in stasis.
+		if slow_time > 0.0:
+			_tick_slows(delta)
+		silence_time = maxf(0.0, silence_time - delta)
+		jam_time = maxf(0.0, jam_time - delta)
+		grounded_time = maxf(0.0, grounded_time - delta)
+		stun_time = maxf(0.0, stun_time - delta)
+		if leash_time > 0.0:
+			leash_time = maxf(0.0, leash_time - delta)
+			if leash_time <= 0.0:
+				leash_by = null
 		stasis_time = maxf(0.0, stasis_time - delta)
 		if stasis_time <= 0.0:
 			targetable = true
