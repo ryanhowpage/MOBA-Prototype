@@ -10,7 +10,6 @@ var failures := 0
 
 
 class RecordingServer extends DedicatedServer:
-	var last_cast_key := ""
 	var aimed_at := 0
 	var last_charge_request := 0
 
@@ -26,8 +25,7 @@ class RecordingServer extends DedicatedServer:
 	func send_recall() -> void:
 		pass
 
-	func send_cast(key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
-		last_cast_key = key
+	func send_cast(_key: String, _point: Vector3, _shift_request := 0, charge_request := 0) -> void:
 		last_charge_request = charge_request
 
 	func send_attack(target_id: int) -> void:
@@ -93,15 +91,6 @@ func _ready() -> void:
 	add_child(creep)
 	creep.position = me.position + Vector3(0.2, 0, 0)
 	var origin := me.position
-	me.stow_left = 1.0
-	me.order_move(Vector3.RIGHT * 5.0)
-	me.order_attack_move(Vector3.RIGHT * 5.0)
-	check(me.predict_target == null, "stowed movement orders do not queue a predicted walk")
-	me.predict_target = Vector3.RIGHT * 5.0
-	client._move_player(1.0 / 60.0)
-	check(not me.can_predict_move() and me.position == origin, "a stowed puppet ignores pending movement and minion push")
-	me.predict_target = null
-	me.stow_left = 0.0
 	me.scatter_time = 1.0
 	client._move_player(1.0 / 60.0)
 	check(me.position == origin, "Scatter passes through minions during prediction")
@@ -125,16 +114,6 @@ func _ready() -> void:
 	check(me.position.x < origin.x, "the server enables the wave's push when it sees the player")
 	me.position = origin
 	creep.free()
-	var rider := NetChampion.new()
-	rider.apply_data(load("res://data/stowaway.tres"), me.team)
-	rider.puppet = true
-	add_child(rider)
-	rider.net = client.net
-	rider.ranks.R = 1
-	rider._recast_until["R"] = Game.match_time + 5.0
-	check(rider.cast("R", Vector3.ZERO) and client.net.last_cast_key == "R", "Breakout sends its recast to the server")
-	check(rider._predicted_fx.is_empty(), "Breakout waits for the server burst before playing its recast cue")
-	rider.free()
 	_test_charge_snapshots(client, client.net)
 	client.net.free()
 	client.free()

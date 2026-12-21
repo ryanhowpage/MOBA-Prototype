@@ -3,8 +3,7 @@ extends Node
 const IDS := ["resupply_run", "still_point", "kill_count", "same_shift", "crack_and_go",
 	"hauled_out", "yard_and_builder", "hook_and_haul", "seal_the_seam", "scholar_and_core",
 	"immovable", "debris_rights", "feeding_ground", "same_wrecks", "apprentices_tail",
-	"found_her", "through_the_storm", "deep_bore", "doors_shut", "everyone_out", "nobody_saw_her", "escort_chain",
-	"sleepers_spring", "the_thaw"]
+	"found_her", "through_the_storm", "escort_chain", "sleepers_spring", "the_thaw"]
 
 var failed := 0
 var events := []
@@ -68,81 +67,6 @@ func run_case(id: String) -> bool:
 	var pair := syn.find_bond(a, id)
 	check(not pair.is_empty(), id + " forms")
 	match id:
-		"everyone_out":
-			a.cooldowns.E = 10.0
-			b.position.x = p.range_m + 1
-			b.hp = b.max_hp * 0.2
-			check(a.cooldowns.E > 0.0 and pair.fires == 0, "distant damage cannot arm the rescue")
-			b.hp = b.max_hp
-			b.position.x = p.range_m
-			b.hp = b.max_hp * p.health_threshold_pct / 100.0
-			check(pair.fires == 0, "Everyone Out needs a crossing below the threshold")
-			b.hp -= 1.0
-			check(a.cooldowns.E == 0.0 and pair.fires == 1, "Everyone Out refreshes All Hands at the range boundary")
-			enemy.position = b.position + Vector3.RIGHT * p.taunt_radius_m
-			var outside := unit(enemy.data, 1)
-			outside.position = enemy.position + Vector3.RIGHT * (outside.radius + 1.0)
-			a.ranks.E = 1
-			a._refresh_ability("E")
-			check(syn.try_rescue(a), "bot can use rescue range beyond ordinary All Hands range")
-			check(not enemy.is_taunted(), "rescue waits for arrival")
-			a._tick_dash(1.0)
-			check(Game.flat_dist(a.position, b.position) < a.radius + b.radius + 0.5 and enemy.taunt_by == a and not outside.is_taunted(), "All Hands arrives beside Torque and taunts around Torque")
-			check(not syn.has_mark(a, "armed:All Hands:everyone_out"), "rescue charge is spent")
-			b.hp = b.max_hp
-			b.hp *= 0.2
-			check(pair.fires == 1 and is_equal_approx(pair.ready_at, Game.match_time + p.cooldown_s), "rescue respects cooldown")
-		"deep_bore":
-			enemy.armor = 0.0
-			var minion := Minion.new()
-			minion.configure("melee", 1)
-			Game.world.add_child(minion)
-			minion.position = enemy.position + Vector3.BACK * 2.0
-			minion.process_mode = Node.PROCESS_MODE_DISABLED
-			AbilityRunner.hit(a, minion, 1, a.abilities.R)
-			check(pair.fires == 0, "Core Drill on a minion does not arm Deep Bore")
-			minion.position = Vector3.BACK * 500.0
-			minion.queue_free()
-			enemy.cc_immune_time = 1.0
-			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
-			check(pair.fires == 0, "Core Drill must actually stun")
-			enemy.cc_immune_time = 0.0
-			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
-			check(pair.fires == 1, "successful Core Drill arms the swing")
-			b.spin = 24.0
-			var damage := AbilityRunner.scaled_damage(b, b.abilities.Q) + b.spin
-			var extra := unit(enemy.data, 1)
-			extra.armor = 0.0
-			extra.position = enemy.position
-			var hp0 := enemy.hp
-			var extra_hp := extra.hp
-			AbilityRunner.execute(b, b.abilities.Q, enemy.position)
-			check(is_equal_approx(hp0 - enemy.hp, damage * (1.0 + p.bonus_damage_pct / 100.0)) and b.spin == 0.0, "Deep Bore amplifies the swing including all stored spin")
-			check(is_equal_approx(extra_hp - extra.hp, damage), "another target in the cone gets the ordinary swing")
-			check(not syn.has_mark(b, "armed:Spanner Swing:deep_bore"), "Deep Bore consumes its follow-up")
-			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
-			check(pair.fires == 1, "Deep Bore respects cooldown")
-			Game.match_time = pair.ready_at
-			AbilityRunner.hit(a, enemy, 1, a.abilities.R)
-			Game.match_time += p.window_s
-			check(LoreBondsA.follow_hit(b, enemy, b.abilities.Q).is_empty(), "Deep Bore expires at its window")
-		"doors_shut":
-			b.cooldowns.W = 10.0
-			b.position.x = p.range_m + 1.0
-			syn.on_ability_cast(a, a.abilities.R)
-			check(pair.fires == 0 and b.cooldowns.W > 0.0, "distant Red Alert cannot refresh Seal Off")
-			b.position.x = p.range_m
-			syn.on_ability_cast(a, a.abilities.Q)
-			check(pair.fires == 0, "Doors Shut requires Red Alert")
-			syn.on_ability_cast(a, a.abilities.R)
-			check(pair.fires == 1 and b.cooldowns.W == 0.0, "Red Alert refreshes Seal Off at the boundary")
-		"nobody_saw_her":
-			var g := b.gold
-			syn.on_takedown(a, enemy, [])
-			check(pair.fires == 0, "unrelated killer cannot earn rival reward")
-			syn.on_takedown(a, b, [])
-			var buff: Dictionary = b.timed_stats.values()[0] if not b.timed_stats.is_empty() else {}
-			check(b.gold == g + p.bonus_gold and not buff.is_empty() and is_equal_approx(buff.stats.move_speed_pct, p.move_speed_pct / 100.0) and is_equal_approx(buff.until, Game.match_time + p.duration_s), "opposing rival earns gold and the timed move speed buff")
 		"resupply_run", "seal_the_seam", "hauled_out", "found_her":
 			var key := "W" if id == "seal_the_seam" else "Q"
 			a.cooldowns[key] = 12.0

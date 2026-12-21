@@ -8,8 +8,6 @@ Mender Pylon applies the caster’s allied healing bonus, including the heal and
 
 **Full list:** [Item Reference](item-reference.md) has every item and relic on DEV (159 items, 8 relics) with price, recipe, stats and effect, generated from `data/items/` and `data/relics/`. The table below is the hand-kept summary.
 
-The DEV shop offers two builds for each December 17 Voyager. Stowaway can use Wave Rider or Crate Burst, Torque can use Deep Core or Spin Bruiser, and Klaxon can use Refinery Guard or Charge Line.
-
 **NRG fighter items (DEV, Dec 15).** Select the All class tab and the NRG stat filter to find three items for fighters who build NRG: Galvanic Shard (850; +20 NRG, +175 health), Surge Bracer (1500; +35 NRG, +150 health, +30 Kinetic Resist) and Snare Dynamo (1650; +45 NRG, +250 health, +10 ability haste). Snare Dynamo's Drag Field: your energy damage to an enemy Voyager slows them 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s. `tests/nrg_fighter_items_smoke.tscn` checks them. Since Dec 16 the shop guide (`data/items/champion_builds.tres`) suggests Surge Bracer for Breach, Ferrite and Summit and Snare Dynamo for Comet, Geyser, Lagrange, Regolith and Salvor, and the bots' build candidates (`data/bot_build_candidates.json`) follow the same paths.
 
 Items use the Ryan's Relay theme. Each has an icon in `art/items/<id>.png`, drawn in code by `tools/item_icons/` (neon nebula style, colored by class theme: Marksman lime, Fighter mint, Assassin violet, Mage magenta, Enchanter pink, Tank green, Engage yellow, Warden silver; Mag Boots, used by everyone, is cream). Dashed frames are starters, thin frames components, glowing corners completed items. Item ids (file names) kept their old names so builds and saves don't change.

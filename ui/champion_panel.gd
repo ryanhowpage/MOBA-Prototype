@@ -146,9 +146,7 @@ func _passive_tooltip() -> String:
 	var body := AbilityText.passive_text(p, champ)
 	if body != "":
 		lines.append(body)
-	if p.effect == "flywheel":
-		lines.append("Stored spin: %d / %d" % [roundi(champ.spin), roundi(TorqueKit.cap(champ))])
-	elif p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
+	if p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
 		lines.append("Now: %s%%" % AbilityText._n(100.0 * champ.passive_value("amount")))
 	elif p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
