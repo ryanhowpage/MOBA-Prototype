@@ -61,5 +61,11 @@ func _run() -> void:
 	_advance(klaxon, 60)
 	for horn in klaxon._horns:
 		_check(horn.scale.is_equal_approx(Vector3.ONE) and is_zero_approx(horn.rotation.x), "horns reset")
+
+	klaxon.on_death()
+	_advance(klaxon, 48)
+	var energy: float = klaxon._beacon_mat.emission_energy_multiplier
+	klaxon._death_extra(klaxon.death_t)
+	_check(is_equal_approx(energy, klaxon._beacon_mat.emission_energy_multiplier), "beacon keeps its custom flicker")
 	print("Model pose regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
