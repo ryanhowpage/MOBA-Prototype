@@ -807,6 +807,8 @@ static func _play_calldown(ev: Dictionary) -> void:
 		"calldown_pod_end":
 			if is_instance_valid(ev.get("unit")):
 				CalldownFx.pod_open(ev.unit)
-			AbilityFx.collapse_ring(Game.world, pos, Color.CYAN, radius)
+			var root := AbilityFx.spawn_root(pos, 0.4)
+			if root != null:
+				AbilityFx.collapse_ring(root, Vector3.ZERO, Color.CYAN, radius)
 		"calldown_walker_drop":
 			CalldownFx.walker_drop(pos, duration, Game.team_color(ev.team))

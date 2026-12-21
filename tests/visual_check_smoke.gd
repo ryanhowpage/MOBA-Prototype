@@ -36,5 +36,14 @@ func _run() -> void:
 	var flash := Game.world.get_child(-1) as Node3D
 	_check(flash != rig and flash.position.z > rig.position.z, "Raider strike is in front of the model")
 	raider.free()
+	FxDirector.play({"e": "calldown_pod_end", "x": 0.0, "z": 0.0})
+	for move in ["hauler_slam", "gust", "dive"]:
+		NpcMoveFx.impact({"mv": move, "x": 0.0, "z": 0.0})
+	await get_tree().create_timer(1.5).timeout
+	var rings := 0
+	for mesh in Game.world.find_children("*", "MeshInstance3D", true, false):
+		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == AbilityFx.RING_SHADER:
+			rings += 1
+	_check(rings == 0, "Pod and monster impact rings expire")
 	print("Visual regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
