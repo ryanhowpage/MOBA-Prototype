@@ -1,18 +1,19 @@
 """Lit Hull shop equipment."""
 
-# A flared blade insulated by three copper windings.
+# A long, single-edged blade above a copper-wound ricasso and flared guard.
 BLADE = (
-    plate("M18 97L44 71L57 84L31 110L19 108Z", DARK)
-    + edge("M25 99L41 83", STEEL, 4)
-    + plate("M38 71L66 36L109 17L96 58L59 89Z", STEEL)
-    + paint("M43 70L69 39L104 22L58 74Z", LIGHT)
-    + paint("M54 78L105 22L92 56L60 83Z", "ACC")
-    + paint("M59 79L95 38L88 53Z", DARK)
-    + plate("M22 57L44 62L66 84L71 106L57 98L30 71Z", "ACC")
-    + edge("M29 62L42 66L61 85", WHITE)
-    + edge("M49 60L68 77M55 52L76 71M62 44L84 65", INK, 8)
-    + edge("M49 60L68 77M55 52L76 71M62 44L84 65", "#f99e46", 4)
-    + light("M28 45L44 40L46 27L70 24M83 89L97 84L104 69")
+    plate("M17 100L39 78L50 89L28 111L17 110Z", DARK)
+    + edge("M24 101L38 87", STEEL, 4)
+    + plate("M32 74L88 21L112 15L103 45L53 94Z", STEEL)
+    + paint("M37 74L90 24L107 19L48 82Z", LIGHT)
+    + paint("M48 82L107 19L100 44L54 89Z", "ACC")
+    + paint("M60 77L100 33L95 44L63 79Z", DARK)
+    + edge("M46 65L64 83M53 59L71 76", INK, 10)
+    + edge("M46 65L64 83M53 59L71 76", "#ff9843", 6)
+    + edge("M47 64L54 71M54 58L61 65", WHITE, 2)
+    + plate("M15 57L32 61L66 95L70 112L53 103L24 74Z", "ACC")
+    + edge("M21 62L32 66L61 95", WHITE)
+    + light("M26 46L41 41L43 30L66 24M84 93L98 86L103 68")
 )
 
 # A salvaged cuirass with a recessed collar and overlapping belly plates.
