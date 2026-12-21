@@ -24,6 +24,8 @@ const LOOT := Color("FFC857")
 const RELAY := Color("8FF3FF")
 ## Hull tint of neutral creatures: the hull pushed toward the nebula.
 const WILD_HULL := Color("221B36")
+## The gate field's swirl.
+const GATE_FIELD := preload("res://visuals/shaders/fx_gate_field.gdshader")
 
 
 # Store the finished geometry, never a live node. PackedScene shares meshes and
@@ -618,7 +620,33 @@ static func relay_gate() -> Node3D:
 	NpcFx.add_idle(rig, "relay_gate", RELAY)
 	NpcLook.restyle(rig, NpcLook.RELAY_GATE, RELAY)
 	NpcSculpt.apply(rig, "relay_gate", NpcLook.RELAY_GATE)
+	_gate_field(field)
 	return rig
+
+
+## Draws the Relay gate's field as one smooth swirl (fx_gate_field shader) in
+## place of the flat rig discs. Runs after the sculpt swap, which matches the
+## rig by its original parts.
+static func _gate_field(field: Node3D) -> void:
+	var first := true
+	for disc in field.get_children():
+		if disc is MeshInstance3D:
+			continue   # The bright heart stays.
+		for mi in disc.find_children("*", "MeshInstance3D", true, false):
+			mi.visible = false
+			if not first:
+				continue
+			first = false
+			var plane := PlaneMesh.new()
+			plane.size = Vector2.ONE * 3.94
+			var mat := ShaderMaterial.new()
+			mat.shader = GATE_FIELD
+			mat.set_shader_parameter("deep", DarkRelay.NEBULA)
+			mat.set_shader_parameter("mid", RELAY)
+			mat.set_shader_parameter("hot", DarkRelay.SIGNAL)
+			mi.mesh = plane
+			mi.material_override = mat
+			mi.visible = true
 
 
 ## The Relay beast: a huge manta-like void leviathan that drifts above its

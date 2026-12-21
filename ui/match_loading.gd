@@ -6,7 +6,8 @@ extends CanvasLayer
 const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
-	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader")]
+	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
+	preload("res://visuals/shaders/fx_gate_field.gdshader")]
 ## Every StandardMaterial3D feature mix that effects, health bars and markers
 ## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).
 ## Godot compiles one shader per mix the first time it is drawn, which made
