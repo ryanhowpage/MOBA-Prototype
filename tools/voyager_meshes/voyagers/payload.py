@@ -1,17 +1,16 @@
 """Payload, Marksman (Kestrel officers): a compact forward spotter.
 
-Made by Opus 5.6 (Dec 2026): a watchful young woman with a dark braid over one
-shoulder, in a padded crew helmet with ear
-cups, a boom mic and its visor pushed up; a khaki field suit under a quilted
-olive vest, a sand scarf, a map panel and a row of marker canisters; an uplink
-on the left wrist. On her back a tall radio pack with a small satellite dish and
+Made by Opus 5.6 (Dec 2026): a closed, padded crew helmet with ear cups, the
+smoked visor down over her face with the lens's red dot in it, a jaw guard with
+a radio grille, and a dark braid over one shoulder; a khaki field suit under a
+quilted olive vest, a sand scarf, a map panel and a row of marker canisters; an
+uplink on the left wrist. On her back a tall radio pack with a small satellite dish and
 the telescoping mast with its pennant. The laser designator is a pale survey
 instrument with a wire stock and a fat dark lens drum: one big red eye.
 """
 
 import math
 
-import numpy as np
 import vm
 from vm import Vector, lerp, rot, smoothstep, tr
 from voyagers import o6kit as k
@@ -55,23 +54,14 @@ VEST = k.Skin(_quilt(), 2.7)
 
 # ------------------------------------------------------------------ head
 
-FACE = tr(0, .045, 0)
+# The closed front, below the dome: (height, half width, depth), round z -.012.
+FRONT = k.Skin([(.160, .108, .116), (.115, .124, .142), (.050, .127, .150), (-.015, .124, .148), (-.065, .110, .134), (-.110, .086, .106)], 2.1)
 
 
-def _hair(q):
-    x, y, z = q.T
-    side = k.step(-.030, -.012, y + .25 * (z - .01)) * k.step(-.070, -.045, z)
-    return np.maximum(side, k.step(.060, .070, z))
-
-
-def _lips(d, q):
-    d = k.su(d, k.ell(q, (.006, -.0965, -.0800), (.013, .008, .0055)), .005)
-    return k.su(d, k.ell(q, (.045, -.062, -.020), (.016, .016, .011)), .02)
-
-
-def _lashes(c, q, p):
-    x, y, z = q.T
-    return k.mix(c, k.srgb("3A241C"), .55 * np.exp(-((x - .034) ** 2 / .00016 + (z + .0085) ** 2 / .000006)) * (y < -.06))
+def front(yaw, y, lift=0.0):
+    """A point on the visor and jaw surface (head space), and its normal."""
+    p, n = FRONT.around(yaw, y, lift)
+    return p + Vector((0, 0, -.012)), n
 
 
 def helm(yaw, pitch, lift=0.0):
@@ -89,13 +79,7 @@ def _low(yaw):
 def head(b):
     h, v = b.bone("head"), b.bone("_visor")
     add = lambda bm, role, bone=h, local=None, **kw: b.add(bm, role, bone, at="head", local=local, **kw)
-    face = k.Face(size=1.15, skin="D9A47C", warm="DD8A6A", lip="B0584E", dark="6A4030", hair_dark="3A241D", hair_light="55382B", iris="6E8C4A",
-                  jaw=.80, nose=.74, brow=.50, hair=_hair, extra=_lips, tint=_lashes, hair_deep=.006)
-    first = len(b.pieces)
-    face.add(b, h, front=28, back=8, local=FACE)
-    for piece in b.pieces[first:]:  # the helmet gives the outline; one here would cover her eyes
-        piece["role"] = MARK
-    add(vm.loft([(-.20, .070, .068, 2), (-.12, .058, .058, 2), (-.03, .056, .058, 2)], 14, cap0=None, cap1=None), PAINT, color=flat("C08C66"))
+    add(vm.loft([(-.20, .070, .068, 2), (-.12, .058, .058, 2), (-.03, .056, .058, 2)], 14, cap0=None, cap1=None), DARK_S)
 
     # Padded crew helmet: a dome, five stuffed rolls over it, a rolled edge.
     cols, rows = 30, 8
@@ -107,29 +91,38 @@ def head(b):
         add(k.sweep(pts, (1, 0, 0), k.ring_pts(.0205, .015, 6)), OLIVE_S)
     edge = [helm(360 * i / 28, _low(360 * i / 28), .002) for i in range(28)]
     add(k.sweep(edge, (0, 1, 0), k.ring_pts(.0105, .0105, 5), close=True), SAND_S)
-    # Visor, pushed up: smoked glass in a dark frame, the lens dot in it.
-    def glass(yaw, pitch, lift=.040):
-        return helm(yaw, pitch, lift)
-    g = [[glass(lerp(-60, 60, i / 12), lerp(27 + 6 * (abs(i - 6) / 6) ** 2, 58, j / 4)) for j in range(5)] for i in range(13)]
-    out, back = k.shell(g, .010)
-    add(vm.merge(out, back), MARK, v, color=k.fade("5E7048", "C9D69A", .135, .235, 1), ao=False)
+    # A dark liner behind the visor closes the front: no face shows.
+    add(vm.loft([(y, x - .008, z - .010, 2.1, 0, -.012) for y, x, z in FRONT.rings], 20, cap0=.1, cap1=.2), BLACK)
+    # Visor, down: smoked glass in a dark frame, two streaks of sky, the red dot.
+    top, low = .120, .014
+    ys = [low + (top - low) * j / 4 for j in range(5)]
+    g = [[front(lerp(-66, 66, i / 14), y, .008)[0] for y in ys] for i in range(15)]
+    add(k.shell(g, .008)[0], MARK, v, color=k.fade("4C5B38", "D3DEA6", .005, .118, 1), ao=False)
     rim = [c[0] for c in g] + g[-1][1:-1] + [c[-1] for c in reversed(g)] + list(reversed(g[0][1:-1]))
     add(k.sweep(rim, (0, 1, 0), k.ring_pts(.0115, .0115, 6), close=True), BLACK, v)
-    for a, w in ((-38, 5), (-28, 2.2)):
-        s = [[glass(a + w * (i - .5) + 9 * (j / 3 - .5), lerp(33, 53, j / 3), .043) for j in range(4)] for i in range(2)]
-        add(k.shell(s, .002)[0], MARK, v, color=flat("F4F7DC"), ao=False)
-    p = Vector(glass(22, 42, .043))
-    add(vm.ellipsoid(.0125, .0125, .007, 10, 6), "var:_lens_mat", v, k.place(p, p - Vector((0, .078, -.012))), ao=False)
+    for yaw, w in ((-42, 8), (-28, 3.5)):
+        rows = [[front(yaw + w * i + 13 * j / 3, lerp(.034, .104, j / 3), .0105)[0] for j in range(4)] for i in range(2)]
+        add(k.shell(rows, .002)[0], MARK, v, color=flat("F4F7DC"), ao=False)
+    p, n = front(24, .070, .010)
+    add(vm.ellipsoid(.0145, .0145, .006, 12, 6), "var:_lens_mat", v, k.place(p, n), ao=False)
+    # Jaw guard with a radio grille.
+    ys = [-.112, -.078, -.034, .002]
+    out, _ = k.shell([[front(lerp(-84, 84, i / 14), y, .010 + .004 * math.sin(math.pi * j / 3))[0] for j, y in enumerate(ys)] for i in range(15)], .012)
+    add(out, OLIVE)
+    p, n = front(0, -.024, .016)
+    f = k.place(p, n)
+    add(k.plate([(-.026, -.022), (.026, -.022), (.040, .002), (.034, .020), (-.034, .020), (-.040, .002)], .022, .004), STEEL, local=f, flat=True)
+    for i in range(3):
+        add(k.bar(.040 - .006 * i, .0065, .026), BLACK, local=f @ tr(0, .010 - .011 * i, 0))
     for s in (-1, 1):
-        # Visor arm, ear cup, chin strap.
-        add(k.sweep([(.146 * s, .028, -.010), (.152 * s, .085, .010), helm(62 * s, 40, .040)], (0, 0, 1), k.chamfered(.022, .010, .003)), STEEL, v, flat=True)
+        p, n = front(46 * s, -.022, .014)
+        add(vm.cylinder(.0165, .0140, .016, 10, .003), STEEL, local=k.place(p, n) @ rot(x=90))
+        # Visor hinge arm and ear cup.
+        add(k.sweep([(.146 * s, .024, -.010), (.150 * s, .034, .024), front(64 * s, .046, .014)[0]], (0, 1, 0), k.chamfered(.024, .010, .003)), STEEL, v, flat=True)
         cup = tr(.112 * s, .024, -.010) @ rot(z=-90 * s)
         add(vm.cylinder(.056, .056, .018, 14, .005), SAND_S, local=cup)
         add(vm.cylinder(.052, .040, .030, 14, .009), DARK, local=cup @ tr(0, .015, 0))
         add(vm.cylinder(.016, .014, .012, 8, .003), STEEL, local=cup @ tr(0, .042, 0))
-        add(k.sweep([(.106 * s, -.015, .010), (.092 * s, -.055, .035), (.055 * s, -.094, .070), (0, -.106, .088)], (0, 0, 1), k.chamfered(.022, .010, .003)), BLACK, flat=True)
-    add(vm.tube([(.138, .004, .020), (.128, -.026, .070), (.092, -.040, .118), (.050, -.044, .142)], .0055, 6), BLACK)
-    add(vm.ellipsoid(.018, .013, .013, 10, 6), BLACK, local=tr(.043, -.044, .143))
     # Strobe on the back of the helmet: team light.
     add(k.block(.060, .034, .022, .006), DARK_S, local=tr(0, .066, -.166), flat=True)
     add(k.block(.044, .020, .014, .004), "team", local=tr(0, .066, -.175), ao=False, flat=True)
@@ -230,7 +223,7 @@ def body(b, hips, torso):
     add(vm.tube(coil, .0050, 3), BLACK, torso)
 
     # Scarf: two soft wraps round the neck, a knot and a striped tail.
-    for y, rx, rz, tilt, ph, fat, role in ((.662, .134, .116, .034, 0, 1.0, SAND), (.694, .116, .102, .042, 1.6, .92, SAND_S)):
+    for y, rx, rz, tilt, ph, fat, role in ((.658, .136, .124, .040, 0, 1.0, SAND), (.688, .120, .114, .056, 1.6, .90, SAND_S)):
         pts, sec = [], []
         for i in range(22):
             a = 2 * math.pi * i / 22
@@ -240,7 +233,7 @@ def body(b, hips, torso):
             sec.append(k.ring_pts(.030 * w, .031 * w, 7))
         add(k.sweep(pts, (0, 1, 0), sec, close=True), role)
     sc = b.bone("_scarf")
-    add(vm.ellipsoid(.034, .028, .026, 9, 6), SAND_S, sc, tr(-.018, .622, .146))
+    add(vm.ellipsoid(.034, .028, .026, 9, 6), SAND_S, sc, tr(-.018, .614, .154))
 
     def tail(u, t):
         y = .620 - .165 * t

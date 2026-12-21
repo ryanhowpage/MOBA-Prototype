@@ -2,7 +2,7 @@ extends ChampionModel
 ## Payload, Marksman (Kestrel): a compact spotter in a padded olive suit with
 ## a tall backpack antenna mast that tilts toward her target, and a bulky
 ## laser designator rifle with a lens drum instead of a barrel (red lens).
-## Helmet with the visor up and a red dot reflected in it. Idle: checks her
+## Closed helmet, the visor down with a red dot in it. Idle: checks her
 ## wrist uplink, then taps the mast. Walk: designator held low, lens covered.
 ## Attack: a rifle kick; the 3rd shot (the paint) flashes the lens red and
 ## twitches the mast. Q Paint shoulders the designator and sweeps it, one beam
