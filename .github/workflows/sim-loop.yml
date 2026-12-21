@@ -58,7 +58,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        chunk: [0, 1, 2, 3, 4, 5]
+        chunk: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -95,7 +95,7 @@ jobs:
           extra=()
           if [ -n "$FEATURE" ]; then extra=(--feature "$FEATURE" --solo); fi
           python3 tools/bot_sim_batch.py --godot ~/godot-editor/godot --seeds 4 --first $first \
-            --jobs 4 --minutes 30 --timeout 4200 --extra "--delta --team-metrics" "${extra[@]}" \
+            --jobs 4 --minutes 30 --timeout 4200 --extra "--delta --team-metrics --tune=aggression=1.35 --tune=retreat_hp=0.2 --tune=reset_hp=0.35 --tune=disengage_hp=0.45" "${extra[@]}" \
             --out sim-${{ matrix.chunk }}.json --label "GitHub sim loop ${{ github.run_number }}"
 
       - uses: actions/upload-artifact@v4
