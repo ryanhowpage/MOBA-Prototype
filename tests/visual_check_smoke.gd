@@ -45,5 +45,19 @@ func _run() -> void:
 		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == AbilityFx.RING_SHADER:
 			rings += 1
 	_check(rings == 0, "Pod and monster impact rings expire")
+	var geyser := Actor.new()
+	geyser.data = load("res://data/geyser.tres")
+	Game.world.add_child(geyser)
+	geyser.shield = 100.0
+	GeyserFx.steam_mantle(geyser, FxCatalog.recipe("geyser:W"), 3.0)
+	var scald: MeshInstance3D
+	for mesh in geyser.find_children("*", "MeshInstance3D", true, false):
+		if mesh.material_override is ShaderMaterial and mesh.material_override.shader == AbilityFx.RING_SHADER and is_equal_approx(mesh.scale.x, 2.0):
+			scald = mesh
+	_check(is_instance_valid(scald), "Steam Mantle has a scald ring")
+	geyser.shield = 0.0
+	await get_tree().create_timer(0.25).timeout
+	_check(not is_instance_valid(scald) or not scald.visible, "breaking Steam Mantle removes the scald ring")
+	geyser.free()
 	print("Visual regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

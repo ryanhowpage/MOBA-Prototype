@@ -107,6 +107,9 @@ static func steam_mantle(u, rec: Dictionary, secs: float) -> void:
 	var root := AbilityFx.attach_root(u, secs + 0.4)
 	if root == null:
 		return
+	var watch := MantleWatch.new()
+	watch.had_shield = u.shield > 0.0
+	root.add_child(watch)
 	AbilityFx.nova(root, Vector3(0, 0.6, 0), STEAM, 1.3, 0.5, 0.0)
 	_steam(root, Vector3(0, 0.8, 0), 1.2, 26)
 	var ring := AbilityFx._still_ring(root, Vector3.ZERO, Color(ICE, 0.55), MANTLE_SCALD_R, 0.04)
@@ -125,6 +128,18 @@ static func steam_mantle(u, rec: Dictionary, secs: float) -> void:
 		var p = p_ref.get_ref()
 		if p != null:
 			p.emitting = false)
+
+
+class MantleWatch extends Node:
+	var had_shield := false
+
+	func _process(_delta: float) -> void:
+		var unit := get_parent().get_parent()
+		# A puppet's cast can arrive before its shield snapshot.
+		if unit.get("shield") > 0.0:
+			had_shield = true
+		elif had_shield or unit.get("puppet") != true:
+			get_parent().queue_free()
 
 
 # --------------------------------------------------------------- passives
