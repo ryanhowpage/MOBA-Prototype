@@ -44,7 +44,7 @@ The shop rules for starters, unique groups and active items still apply. Saved b
 
 Stat notes: Energy adds to abilities, heals and shields through each ability's `ap_ratio` (Beepis's abilities don't use it). Healing reduction from Scrambler Blade also cuts Lumen's heals. Ability haste 25 means cooldowns are divided by 1.25. Kinetic Resist reduces kinetic damage and Energy Resist reduces energy damage (see Damage types below).
 
-**Item tiers:** components (300 to 450) combine into **Advanced** items (750 to 850: two components plus a 50 or 100 gold fee), and most completed items build from an Advanced item plus a component, so every purchase moves you along. Combine fees are kept low (100 to 200 on Thrusters, mostly 250 to 650 on other completed items). The shop lists Advanced items as their own section; the bot buys them on the way to its next completed item. Nanite Reaver kept its old price.
+**Item tiers:** components (300 to 450) combine into **Advanced** items (750 to 850: two components plus a 50 or 100 gold fee), and most completed items build from an Advanced item plus a component, so every purchase moves you along. Combine fees are kept low (100 to 300 on Thrusters, mostly 250 to 650 on other completed items). The shop lists Advanced items as their own section; the bot buys them on the way to its next completed item. Nanite Reaver kept its old price.
 
 **Tenacity:** Armored Thrusters and Insulated Thrusters give 15% tenacity: stuns, slows and silences on you last 15% shorter (a slow keeps its strength). Knockbacks and pulls are not shortened, and tenacity is capped at 40% (`Champion.MAX_TENACITY`). No other item has it for now. Test: `godot --headless --path . res://tests/tenacity_smoke.tscn`.
 

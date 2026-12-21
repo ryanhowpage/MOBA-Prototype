@@ -30,7 +30,7 @@ class VoyagerTagTests(unittest.TestCase):
     def test_build_creator_follows_dev_kits_and_items(self):
         marker = '<script id="data" type="application/json">'
         old_item = {"id": "plate", "n": "Plate", "st": [["+10", "health", "d"]], "s": {"max_hp": 10}, "r": [],
-                    "new": True, "voy": []}
+                    "new": True, "chg": ["cost 1 → 2"], "voy": []}
         old_voyager = {"id": "tank", "n": "Tank", "por": "portrait", "pas": {"name": "Old", "icon": "pic"},
                        "ab": [{"key": "Q", "text": "old", "icon": "q-pic"}], "b": {"max_hp": 1}, "bl": []}
 
@@ -44,15 +44,17 @@ class VoyagerTagTests(unittest.TestCase):
                "voyagers": {"tank": {"n": "Tank", "cls": "Tank", "title": "", "prof": "", "b": {"max_hp": 2}, "ab": [ability],
                                      "pas": {"name": "New", "text": "", "cd": 0, "dmg": ""},
                                      "bl": [{"name": "Path", "tag": "", "items": [["Core", "wall", "Wall", "why"]]}]}}}
-        live = {"items": {"plate": {}}, "voyagers": {}}
+        live = {"items": {"plate": item("plate", cost=90)}, "voyagers": {}}
         with tempfile.TemporaryDirectory() as folder:
             page = Path(folder) / "index.html"
-            page.write_text(marker + json.dumps({"items": [old_item], "voy": [old_voyager]}) + "</script>", encoding="utf8")
+            page.write_text(marker + json.dumps({"items": [old_item], "voy": [old_voyager, {"id": "gone", "n": "Gone"}]}) + "</script>", encoding="utf8")
             refresh_build_creator(page, dev, live)
             data = json.loads(page.read_text(encoding="utf8").removeprefix(marker).removesuffix("</script>"))
         plate, wall = data["items"]
         self.assertEqual((plate["s"], plate["st"], plate["new"], plate["into"]), ({"max_hp": 20.0}, [["+20", "health", "d"]], False, ["wall"]))
         self.assertEqual((wall["new"], wall["act"], wall["voy"]), (True, 30.0, ["Tank"]))
+        self.assertEqual((plate["chg"], wall["chg"]), (["cost"], None))
+        self.assertEqual([card["id"] for card in data["voy"]], ["tank"])
         tank = data["voy"][0]
         self.assertEqual((tank["por"], tank["b"], tank["pas"]["name"], tank["pas"]["icon"]), ("portrait", {"max_hp": 2}, "New", "pic"))
         self.assertEqual(tank["ab"], [{**ability, "icon": "q-pic"}])

@@ -182,6 +182,21 @@ def refresh_item_voyagers(items, voyagers):
         item["voy"] = sorted(names.get(item["id"], ()))
 
 
+CHANGE_LABELS = {"n": "name", "st": "stats", "tal": "talents", "ab": "abilities",
+                 "pas": "passive", "desc": "description", "col": "color", "cls": "class",
+                 "fac": "faction", "prof": "damage profile", "back": "backstory",
+                 "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
+                 "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
+                 "buy": "purchasable", "up": "upgrade", "body": "description",
+                 "b": "base stats", "bl": "recommended builds"}
+
+
+def changed_fields(before, after):
+    """Plain names of the fields that differ between LIVE and DEV, or None."""
+    return [CHANGE_LABELS.get(key, key) for key in sorted(after)
+            if key != "s" and before.get(key) != after[key]] or None
+
+
 def refresh_codex(path, group, dev, live):
     source = path.read_text(encoding="utf-8")
     marker = '<script id="data" type="application/json">'
@@ -233,16 +248,7 @@ def refresh_codex(path, group, dev, live):
             card["new"] = ident not in live[group]
             card["chg"] = None
             if dev is not None and not card["new"]:
-                before, after = live[group][ident], dev[group][ident]
-                labels = {"n": "name", "st": "stats", "tal": "talents", "ab": "abilities",
-                          "pas": "passive", "desc": "description", "col": "color", "cls": "class",
-                          "fac": "faction", "prof": "damage profile", "back": "backstory",
-                          "r": "recipe", "t": "tier", "idn": "identity", "fl": "flavor text",
-                          "act": "active", "eff": "effect", "u": "unique", "ug": "unique group",
-                          "buy": "purchasable", "up": "upgrade", "body": "description",
-                          "b": "base stats", "bl": "recommended builds"}
-                card["chg"] = [labels.get(key, key) for key in sorted(after)
-                               if key != "s" and before.get(key) != after[key]] or None
+                card["chg"] = changed_fields(live[group][ident], dev[group][ident])
     data = json.dumps(page, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     path.write_text(source[:start] + data + source[end:], encoding="utf-8")
 
@@ -264,7 +270,7 @@ def build_creator_voyager(card, row):
                   for build in row.get("bl", [])]
 
 
-def build_creator_items(items, rows, live_ids):
+def build_creator_items(items, rows, live_rows):
     """Bring the Build Creator's shop up to DEV: new items, stats, costs, text, recipes and class tags."""
     colors = {label: color for card in items for _, label, color in card["st"]}
     existing = {card["id"]: card for card in items}
@@ -280,7 +286,9 @@ def build_creator_items(items, rows, live_ids):
             card["st"].append([value, label, colors.get(label, "u")])
         card["act"] = row["act"]["cd"] if row["act"] else None
         card["noslot"] = row["ward"] or card["id"] == "forge_core"
-        card["new"] = live_ids is not None and card["id"] not in live_ids
+        before = None if live_rows is None else live_rows.get(card["id"])
+        card["new"] = live_rows is not None and before is None
+        card["chg"] = changed_fields(before, row) if before else None
         card["into"] = []
     by_id = {card["id"]: card for card in items}
     for card in items:
@@ -295,6 +303,7 @@ def refresh_build_creator(path, dev, live=None):
     if all("s" in row for row in dev["items"].values()):  # Older dumps lack raw stats: keep the snapshot.
         build_creator_items(page["items"], dev["items"], live and live["items"])
     refresh_item_voyagers(page["items"], dev["voyagers"])
+    page["voy"] = [card for card in page["voy"] if card["id"] in dev["voyagers"]]
     have = {card["id"]: card for card in page["voy"]}
     for ident, row in sorted(dev["voyagers"].items()):
         if "b" not in row:  # Older dumps lack base stats: only the name can change.
