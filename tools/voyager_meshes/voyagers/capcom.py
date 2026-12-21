@@ -1,9 +1,10 @@
 """Capcom, Enchanter (Home): mission control on the ground.
 
 Made by Opus 5.6 (Dec 2026): a flight director who walked out of the control
-room with her sleeves rolled up. A sculpted, freckled face behind a clear gold
-visor, auburn hair swept into a top knot with a pencil stuck through it, a big
-headset with a boom mic and a coiled cord down to her pack. A pale quilted
+room with her sleeves rolled up. A solid mirrored gold visor over a navy jaw
+guard hides her whole face; auburn hair swept into a top knot with a pencil
+stuck through it, a big headset with a boom mic and a coiled cord down to her
+pack. A pale quilted
 vest with a gold yoke, pens in the pocket, a mission patch and an ID badge on
 a lanyard; her navy flight jacket tied round her waist by the sleeves. On her
 back, the comms pack with its whip antenna and folding umbrella dish. In her
@@ -27,7 +28,6 @@ GOLD = "F0B23C"
 YELLOW = "F2DA62"
 ORANGE = "D9682F"
 STEEL = "A9B0B8"
-SKIN = "DDA27E"
 HAIR0, HAIR1 = "5A2A1B", "A4552F"
 
 BODY = k.Skin([(.765, .058, .060), (.725, .125, .092), (.675, .192, .124), (.60, .207, .143), (.52, .203, .148), (.43, .188, .138), (.33, .172, .126),
@@ -63,12 +63,10 @@ PART = .024  # the parting, a little to her left
 
 
 def _hair_region(p):
-    """1 where she has hair: a bang swept from the parting down to each temple,
+    """1 where she has hair: from behind the visor's brow bar,
     back past the ears, and down to the nape."""
     x, y, z = p.T
-    away = x - PART
-    line = .071 - .030 * k.step(.0, .078, -away) - .030 * k.step(.0, .046, away)
-    top = k.step(-.007, .007, z - line + .10 * np.clip(y + .075, 0, 1))
+    top = k.step(-.007, .007, z - .055 + .10 * np.clip(y + .075, 0, 1))  # its edge hides behind the brow bar
     side = k.step(-.036, -.020, y + .10 * np.clip(z, -1, .05))
     return np.maximum(top, side) * k.step(-.100, -.080, z + .25 * np.clip(y, -1, .05))
 
@@ -85,31 +83,62 @@ def _strands(p):
 def _bang(p):
     """How much the swept bang stands off the forehead."""
     x, y, z = p.T
-    return k.step(-.02, -.055, y) * k.step(.008, .030, np.abs(x - PART)) * k.step(.118, .085, z)
+    return k.step(-.02, -.055, y) * k.step(.0, .030, np.abs(x - PART)) * k.step(.118, .085, z) * k.step(.052, .072, z)
+
+
+MASK = k.Skin([(.120, .080, .092), (.090, .110, .131), (.050, .116, .141), (.005, .115, .143), (-.040, .106, .138), (-.080, .090, .126), (-.110, .070, .106), (-.128, .046, .080)], 2.2)
+
+
+def visor(b, h):
+    """Mirrored gold from her hairline to below the nose, a navy jaw guard under
+    it. No face shows."""
+    def top(a):
+        return .093 - .012 * (a / 80) ** 2
+
+    def low(a):
+        return -.040 - .016 * math.exp(-(a / 20) ** 2) + .026 * smoothstep(30, 78, abs(a))
+
+    def panel(a0, a1, hi, lo, lift, thick, cols, rows):
+        g = [[MASK.around(a, lerp(hi(a), lo(a), j / rows), lift)[0] for j in range(rows + 1)] for a in [lerp(a0, a1, i / cols) for i in range(cols + 1)]]
+        return k.shell(g, thick)[0]
+
+    def gold(co):
+        """Sky above, a dark horizon, warm ground below: what the mirror sees."""
+        if co.y > .004:
+            c = k.srgb("F0B63A") + (k.srgb("FFE28A") - k.srgb("F0B63A")) * smoothstep(.0, .085, co.y)
+        else:
+            c = k.srgb("8F5517") + (k.srgb("D08F2C") - k.srgb("8F5517")) * smoothstep(-.004, -.05, co.y)
+        return tuple(c)
+    put(b, panel(-78, 78, top, lambda a: .006, .010, .008, 22, 5), gold, h, "head", ao=False)
+    put(b, panel(-78, 78, lambda a: .006, low, .010, .008, 22, 3), lambda co: gold(Vector((co.x, min(co.y, .003), co.z))), h, "head", ao=False)
+    # Two slanted streaks of light across her right side.
+    for a0, a1 in ((-46, -34), (-29, -25)):
+        g = [[MASK.around(a + 15 * j / 5, lerp(.016, .078, j / 5), .0115)[0] for j in range(6)] for a in (a0, (a0 + a1) / 2, a1)]
+        put(b, k.shell(g, .001)[0], "FFF8DF", h, "head", ao=False)
+    # A dark seal all round it, and a gold brow bar.
+    ang = [lerp(-78, 78, i / 20) for i in range(21)]
+    ring = [MASK.around(a, top(a), .010)[0] for a in ang] + [MASK.around(a, low(a), .010)[0] for a in reversed(ang)]
+    put(b, vm.tube(ring + ring[:1], .0065, 5), DEEP, h, "head")
+    put(b, k.sweep([MASK.around(a, top(a) + .010, .015)[0] for a in ang[::2]], (0, 1, 0), k.chamfered(.018, .016, .004)), GOLD, h, "head", flat=True)
+    # Jaw guard: two cheek plates and a grille over the mouth.
+    put(b, panel(-74, 74, lambda a: low(a) - .010, lambda a: -.112 + .040 * smoothstep(25, 74, abs(a)), .008, .012, 18, 4), NAVY, h, "head", ink=True)
+    p, n = MASK.around(0, -.088, .012)
+    f = k.place(p, n)
+    put(b, k.plate([(-.030, -.017), (.030, -.017), (.038, .004), (.030, .017), (-.030, .017), (-.038, .004)], .016, .004), CREAM, h, "head", f, flat=True)
+    for i in range(3):
+        put(b, k.bar(.044, .0045, .010), DEEP, h, "head", f @ tr(0, .009 - i * .009, .005), flat=True)
+    for s in (-1, 1):
+        for i in range(3):
+            p, n = MASK.around((34 + i * 9) * s, -.066 + i * .007, .010)
+            put(b, k.bar(.007, .026, .008), ORANGE if i == 0 else STEEL, h, "head", k.place(p, n) @ rot(z=-14 * s), flat=True)
 
 
 def head(b, torso):
     h = b.bone("head")
 
-    def freckles(c, q, p):
-        x, y, z = q.T
-        spot = np.zeros(len(p))
-        for fx, fz in ((.020, -.010), (.031, -.018), (.041, -.012), (.026, -.024), (.048, -.020), (.036, -.006)):
-            spot = np.maximum(spot, ((x - fx) ** 2 + (z - fz) ** 2 < .0000085) * (y < -.05))
-        return k.mix(c, k.srgb("B06A48"), .7 * spot)
-
-    face = k.Face(size=SIZE, skin=SKIN, warm="DB8468", lip="C06A5E", dark="4A2A20", hair_dark="6A3220", hair_light=HAIR1, iris="2F6B52", white="F1EADD",
-                  jaw=.90, nose=.80, brow=.62, tint=freckles)
-    first = len(b.pieces)
-    face.add(b, h, front=32, back=6, ears=False, local=LIFT,
-             pitches=[-72, -58, -49, -44, -40, -36, -32, -28, -24, -20, -16, -12, -8, -4, 0, 4, 8, 13, 20, 30, 42])
-    for p in b.pieces[first:]:
-        p["role"] = "rgb:FFFFFF"  # ink under a bare nose reads as a mustache
-    b.add(vm.loft([(-.17, .066, .064, 2), (-.10, .058, .060, 2), (-.03, .058, .062, 2)], 14, cap0=None, cap1=None), "rgb:FFFFFF+ink", h, at="head",
-          local=tr(0, 0, -.012), color=paint("CB8F6D"))
-
-    smile = [k.on_field(face.field, face.center, y, -34.8 + (y / 13) ** 2 * 1.6, .0006)[0] for y in (-13, -9, -4.5, 0, 4.5, 9, 13)]
-    put(b, vm.tube(smile, .0020, 4), "7A3A34", h, "head", LIFT, ao=False)
+    face = k.Face(size=SIZE)  # only the skull her hair lies on: the visor covers the rest
+    b.add(MASK.mesh(26, cap0=.3, cap1=.3), "rgb:FFFFFF", h, at="head", color=paint(DEEP))
+    put(b, vm.loft([(-.17, .070, .068, 2), (-.135, .066, .068, 2), (-.10, .070, .074, 2), (-.05, .070, .074, 2)], 14, cap0=None, cap1=None), NAVY, h, "head", tr(0, 0, -.012))
 
     # Hair: a skin over the skull that dives under the face at the hairline.
     def field(p):
@@ -147,28 +176,7 @@ def head(b, torso):
     put(b, disc(.0110, .0110, .016, 8), STEEL, h, "head", pen @ tr(0, .082, 0), metal=True)
     put(b, disc(.0105, .0095, .018, 8, .003), "D8707A", h, "head", pen @ tr(0, .098, 0))
 
-    # Visor: one clear gold lens in a gold brow frame, hinged at the ear cups.
-    lens = []
-
-    def rim(yaw, y, out=0.0):
-        a = math.radians(yaw)
-        return ((.114 + out) * math.sin(a), y, (.137 + out) * math.cos(a) - .004)
-
-    def top(yaw):
-        return .082 - .010 * math.cos(math.radians(yaw * 2.6)) * .5
-
-    def low(yaw):
-        notch = .020 * math.exp(-(yaw / 11.0) ** 2)
-        return .006 + notch + .012 * smoothstep(38, 70, abs(yaw))
-    yaws = [lerp(-70, 70, i / 16) for i in range(17)]
-    lens = vm.bmesh.new()
-    rows = [[lens.verts.new(rim(a, lerp(low(a), top(a), j / 2))) for a in yaws] for j in range(3)]
-    for r0, r1 in zip(rows, rows[1:]):
-        for i in range(16):
-            lens.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
-    b.add(lens, "var:_visor_mat", h, at="head", ao=False)
-    put(b, k.sweep([rim(a, top(a), .001) for a in yaws], (0, 1, 0), k.chamfered(.017, .012, .003)), GOLD, h, "head", flat=True)
-    put(b, vm.tube([rim(a, low(a), .001) for a in yaws], .0035, 4), DEEP, h, "head")
+    visor(b, h)
 
     # Headset: a padded band over the crown and two big ear cups.
     band = [(math.sin(a) * .144, math.cos(a) * .192 + .020, -.004 - .012 * math.cos(a)) for a in [math.radians(lerp(-84, 84, i / 18)) for i in range(19)]]
@@ -181,12 +189,12 @@ def head(b, torso):
         b.add(vm.torus(.042, .0070, 14, 3), "team", h, at="head", local=cup @ tr(0, .050, 0), ao=False)
         put(b, disc(.034, .030, .010, 16, .003), YELLOW, h, "head", cup @ tr(0, .048, 0))
         put(b, k.block(.020, .070, .024, .005), STEEL, h, "head", tr(.149 * s, .088, -.006) @ rot(z=8 * s), metal=True, flat=True)
-    # Boom mic, clear of her mouth even when the arm swings in.
+    # Boom mic, clear of the jaw guard even when the arm swings in.
     m = b.bone("_boom")
     put(b, disc(.018, .018, .016, 10, .003), STEEL, m, "_boom", tr(.006, .010, -.004) @ rot(z=-90), metal=True)
-    put(b, vm.tube([(.010, .010, -.004), (.012, -.016, .040), (-.004, -.036, .094), (-.050, -.046, .140), (-.082, -.046, .154)], .0065, 6), DEEP, m, "_boom")
-    put(b, vm.ellipsoid(.024, .017, .017, 10, 6), "14181F", m, "_boom", tr(-.094, -.046, .158) @ rot(y=20))
-    b.add(vm.torus(.0165, .0045, 10, 3), "core", m, at="_boom", local=tr(-.076, -.046, .152) @ rot(z=90) @ rot(x=-20), ao=False)
+    put(b, vm.tube([(.010, .010, -.004), (.012, -.016, .040), (.000, -.036, .110), (-.040, -.046, .170), (-.074, -.046, .186)], .0065, 6), DEEP, m, "_boom")
+    put(b, vm.ellipsoid(.024, .017, .017, 10, 6), "14181F", m, "_boom", tr(-.086, -.046, .190) @ rot(y=20))
+    b.add(vm.torus(.0165, .0045, 10, 3), "core", m, at="_boom", local=tr(-.068, -.046, .184) @ rot(z=90) @ rot(x=-20), ao=False)
 
     # Coiled cord from the left cup to the pack, held by both ends.
     def slack(co):
@@ -250,7 +258,7 @@ def body(b, hips, torso):
         g.append([(math.sin(a) * r, y - .040 * f, math.cos(a) * r * .98 + z) for r, y, z in ((.096, .728, -.010), (.088, .768, -.012), (.086, .796, -.014))])
     out, lining = k.shell(g, .010)
     put(b, vm.merge(out, lining), NAVY, torso, "torso")
-    b.add(vm.loft([(.70, .085, .080, 2), (.755, .066, .066, 2)], 14, cap0=None, cap1=0), "rgb:FFFFFF", torso, at="torso", color=paint("CB8F6D"))
+    b.add(vm.loft([(.70, .085, .080, 2), (.755, .066, .066, 2)], 14, cap0=None, cap1=0), "rgb:FFFFFF", torso, at="torso", color=paint(NAVY))
 
     # Quilted vest, open in a V, with a gold yoke over the shoulders.
     rows = []

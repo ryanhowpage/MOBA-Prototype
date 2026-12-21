@@ -31,7 +31,6 @@ var _boom: Node3D
 ## (hangs behind her) and the ID badge on its lanyard.
 var _jacket: Node3D
 var _badge: Node3D
-var _visor_mat: StandardMaterial3D
 var _cast_age := 9.0
 
 const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
@@ -75,8 +74,7 @@ func _build() -> void:
 	_boom = pivot(Vector3(0.16, -0.03, 0.02), head)
 	part(box(0.02, 0.02, 0.17), mat_trim, Vector3(0, -0.03, 0.08), Vector3(12, -18, 0), Vector3.ONE, _boom)
 	part(sphere(0.028, 6), mat_core, Vector3(-0.03, -0.06, 0.17), Vector3.ZERO, Vector3.ONE, _boom)
-	_visor_mat = glass_mat(tint, 0.18, 0.25)  # clear enough to see her eyes through
-	part(box(0.24, 0.05, 0.05), _visor_mat, Vector3(0, 0.03, 0.14), Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.24, 0.05, 0.05), glass_mat(tint, 0.75, 2.2), Vector3(0, 0.03, 0.14), Vector3.ZERO, Vector3.ONE, head)
 	# Comms pack on the back: a box, a whip antenna and a folding dish.
 	part(box(0.3, 0.32, 0.14), mat_hull, Vector3(0, 0.48, -0.2), Vector3.ZERO, Vector3.ONE, torso)
 	part(box(0.26, 0.03, 0.02), mat_team, Vector3(0, 0.4, -0.275), Vector3.ZERO, Vector3.ONE, torso)
