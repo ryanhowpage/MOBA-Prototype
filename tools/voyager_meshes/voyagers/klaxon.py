@@ -201,7 +201,7 @@ def exit_board(p, f):
     # Door frame ahead of the figure, and an arrow pointing out.
     marks += [vm.moved(k.bar(w, h, .008), tr(x, y, 0)) for x, y, w, h in ((.066, .044, .054, .010), (.043, .034, .010, .030), (.090, -.008, .010, .106))]
     marks.append(vm.moved(prism([(-.030, -.013), (.004, -.013), (.004, -.034), (.042, 0), (.004, .034), (.004, .013), (-.030, .013)][::1], .004), tr(.190, -.006, 0)))
-    marks += [vm.moved(k.bar(.012, .090, .008), tr(-.160 + d, -.006, 0) @ rot(z=-34)) for d in (-.030, .0, .030)]
+    marks += [vm.moved(k.bar(.012, .090, .008), tr(-.130 + d, -.006, 0) @ rot(z=-34)) for d in (-.030, .0, .030)]
     p(vm.merge(*marks), "274A3C", m, PLAIN, True, False)
 
 
