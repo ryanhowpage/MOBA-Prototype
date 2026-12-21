@@ -43,14 +43,14 @@ const VOYAGERS := {
 	"keel": "officers", "vesper": "officers", "lagrange": "officers", "payload": "officers",
 	"rivet": "industry", "shear": "industry", "drydock": "industry", "regolith": "industry",
 	"breach": "industry", "bulkhead": "industry", "ballast": "industry", "salvor": "industry",
-	"truss": "industry", "klaxon": "industry", "torque": "industry",
+	"truss": "industry",
 	"magnetar": "gravity", "monolith": "gravity", "ferrite": "gravity", "accretor": "gravity",
 	"coil": "gravity", "kessler": "gravity", "roche": "gravity", "quasar": "gravity",
 	"oort": "ice", "comet": "ice", "rime": "ice", "gyre": "ice", "geyser": "ice",
 	"chorus": "signals", "ansible": "signals", "lumen": "signals", "ion": "signals",
 	"kite": "signals", "corvid": "signals",
 	"beepis": "pilots", "redshift": "pilots", "strafe": "pilots", "parsec": "pilots",
-	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots", "stowaway": "pilots",
+	"goobler": "pilots", "pickler": "pilots", "sharkbite": "pilots",
 	"bloom": "robes", "drone_druid": "robes", "mirage": "robes",
 	"wane": "nebula", "hush": "nebula", "null": "nebula", "glass": "nebula", "sable": "nebula",
 	"vigil": "nebula", "spall": "nebula", "zerus": "nebula",
@@ -90,7 +90,6 @@ const OWN := {
 	"umbra": [Color("45414C"), Color("1E1B24"), Color("F6E3A1"), 0.45, Color("C9A45C")],    # eclipse charcoal, corona gold
 	"tachyon": [Color("E2E4E8"), Color("2E2A3A"), Color("F6E3A1"), 0.45, Color("6D4BC8")],  # white, violet streaks
 	# Bodies that used to sit too close to a team color.
-	"klaxon": [Color("43454C"), Color("1C1D21"), Color("FFB347"), 0.2, Color("E0A030")],    # graphite, amber hazard
 	"hawser": [Color("B59B6E"), Color("2A2722"), Color("9FE6E0"), 0.45, Color("2F6B66")],   # rope tan, sea green
 	"sharkbite": [Color("8A949C"), Color("24282C"), Color("FFD166"), 0.45, Color("E4E6E8")], # shark gray, white belly
 	# Kestrel crew (Ryan 12/19): no longer all the same mustard yellow.
@@ -113,7 +112,7 @@ const SURFACE := {
 	"glass": "hex", "hush": "linen", "null": "hex", "sable": "canvas", "spall": "brushed",
 	"vigil": "brushed", "wane": "linen", "beepis": "carbon", "redshift": "carbon", "kite": "canvas",
 	"kessler": "brushed", "payload": "canvas", "coil": "brushed", "equinox": "plates", "umbra": "hex",
-	"tachyon": "carbon", "klaxon": "brushed", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
+	"tachyon": "carbon", "hawser": "canvas", "rivet": "brushed", "shear": "canvas", "drydock": "plates", "regolith": "canvas",
 	"breach": "brushed", "bulkhead": "plates", "ballast": "brushed", "salvor": "brushed", "truss": "carbon",
 	"sharkbite": "scale",
 }

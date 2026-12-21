@@ -9,9 +9,6 @@
 	"entries": [
 		{"kind": "feature", "name": "draft_tool", "added": "2026-12-20"},
 		{"kind": "feature", "name": "custom_cursor", "added": "2026-12-20"},
-		{"kind": "voyager", "name": "Stowaway", "added": "2026-12-17"},
-		{"kind": "voyager", "name": "Torque", "added": "2026-12-17"},
-		{"kind": "voyager", "name": "Klaxon", "added": "2026-12-17"},
 		{"kind": "voyager", "name": "Sharkbite", "added": "2026-12-16"},
 		{"kind": "item", "name": "Galvanic Shard", "added": "2026-12-15"},
 		{"kind": "item", "name": "Surge Bracer", "added": "2026-12-15"},

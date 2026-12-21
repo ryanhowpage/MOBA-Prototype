@@ -10,7 +10,7 @@ Choose a [Reactor page](reactor-pages.md) in Voyager Select or the online draft.
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
-**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE on Jan 4, 2027.
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 75 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV.
 
 When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
 
@@ -56,9 +56,6 @@ When you cast an ability with multiple charges online, such as Photon's Place Mi
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 | Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
 | Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
-| Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts on impact. Parry blocks its taunt and Drawn Fire mark. Red Alert taunts nearby Voyagers and grants resists. |
-| Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him and stuns it on arrival. Parry blocks both effects. Redline releases spin with each attack. |
-| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion within reach of both Stowaway and her target |
 | Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
 | Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
 | Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
@@ -203,4 +200,4 @@ Among the Kestrel crew, look for Rivet's yellow pads on steel, Shear's leather a
 | Beepis, Redshift, Kite | Beepis has teal panels on white, Redshift has burnt orange on charcoal and Kite has green on sand. |
 | Kessler, Payload, Coil | Kessler wears orange pads over gunmetal, Payload wears sand pads over olive and Coil has copper plates over graphite. |
 | Equinox, Umbra, Tachyon | Equinox wears ivory and navy, Umbra has gold trim on dark plum and Tachyon has violet plates on silver. |
-| Klaxon, Hawser, Sharkbite | Klaxon has amber trim on charcoal, Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |
+| Hawser, Sharkbite | Hawser wears tan and teal, and Sharkbite has gray scales and white plates. |

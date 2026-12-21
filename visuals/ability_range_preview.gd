@@ -78,7 +78,7 @@ void fragment() {
 """
 
 ## Kinds drawn as a strip from the Voyager out to cast_range.
-const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac", "siren_pulse", "all_hands"]
+const LINE_KINDS := ["skillshot", "hook", "grapple", "pin_shot", "wave", "corridor", "dash", "engage_dash", "blink", "slide_step", "pin_down", "ram", "pod_spike", "ripcord", "evac"]
 ## Kinds that hit around the Voyager (radius, or ally_radius for team buffs).
 const SELF_KINDS := ["repulse", "field", "team_shield", "guard_allies", "scatter", "burn", "jammer", "reveal", "midnight"]
 
@@ -147,7 +147,7 @@ func _build() -> void:
 		_range_ring(self, reach)
 	_shape = Node3D.new()
 	add_child(_shape)
-	if a.kind in ["cone", "spanner_swing"] and a.rectangle_width <= 0.0:
+	if a.kind == "cone" and a.rectangle_width <= 0.0:
 		_shape.add_child(_fan(reach, a.cone_angle))
 	elif a.kind in LINE_KINDS or a.rectangle_width > 0.0:
 		var w := a.rectangle_width if a.rectangle_width > 0.0 else maxf(a.width, 0.4)

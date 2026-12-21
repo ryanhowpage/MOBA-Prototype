@@ -846,8 +846,6 @@ func _send_range_wave() -> void:
 func kill_all_minions() -> void:
 	for u in Game.units.duplicate():
 		if is_instance_valid(u) and u is Minion:
-			if is_instance_valid(u.stow_rider) and u.stow_rider.stow_carrier == u:
-				StowawayKit.leave(u.stow_rider, false)
 			_remove_range_unit(u)
 
 
