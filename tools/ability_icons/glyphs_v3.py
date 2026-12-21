@@ -5,17 +5,22 @@ GOLD = "#ddc584"
 YELLOW = "#f2b926"
 IRON = "#736e61"
 
-# A hooked towline, under tension toward the upper left.
+# A rescue hook draws the harness ring left along a taut cable.
 TOW = (
-    edge("M22 21L59 50", INK, 17)
-    + edge("M22 21L59 50", STEEL, 10)
-    + edge("M29 23L26 29M39 30L35 37M49 38L45 45", DARK, 4)
-    + plate("M42 54L63 28L81 41L77 51L64 67Z", OLIVE)
-    + paint("M46 53L64 32L70 36L52 58Z", GOLD)
-    + plate("M63 62L77 45Q111 63 91 91Q76 111 48 98L30 84L31 60L51 77Q66 89 76 78Q82 70 63 62Z", STEEL)
-    + paint("M34 81L50 91Q81 107 96 72Q90 105 53 98L33 84Z", DARK)
-    + edge("M68 62L78 51Q93 59 93 69M31 62L30 79L48 89", LIGHT, 4)
-    + light("M56 55L68 41")
+    edge("M18 50H62", INK, 16)
+    + edge("M18 50H62", STEEL, 9)
+    + edge("M24 46L28 54M35 46L39 54", DARK, 3)
+    + plate("M44 36H64L76 49L64 64H44Z", OLIVE)
+    + edge("M49 41V59", GOLD, 5)
+    + plate("M78 83L98 66L111 86L96 106L72 99Z", OLIVE)
+    + edge("M90 92L104 80", GOLD, 5)
+    + edge("M82 60A15 15 0 1 1 81.9 60", INK, 17)
+    + edge("M82 60A15 15 0 1 1 81.9 60", GOLD, 10)
+    + plate("M61 42H79Q101 42 101 60Q100 81 80 81L66 69L82 65Q91 57 78 56H61Z", STEEL)
+    + edge("M64 46H80Q95 46 96 58", LIGHT)
+    + edge("M69 68Q64 77 72 85", GOLD, 8)
+    + paint("M17 85L42 65V77H59V93H42V105Z", "ACC")
+    + light("M26 85H52")
 )
 
 # Interlocked plates catch a frontal hit.
