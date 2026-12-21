@@ -573,6 +573,8 @@
 			"title": "Systems: Bug Fixes",
 			"order": 49,
 			"notes": [
+				"Voyagers no longer start or respawn inside or hidden behind the fountain turret.",
+				"The Controls list no longer breaks words across lines, and the health bar no longer shows more than your maximum.",
 				"Settings > Gameplay now shows your saved Camera and Portrait Position choices instead of the defaults.",
 				"Fast Recall now fills the recall bar over the actual channel time for players and spectators.",
 				"Sight now stops at the drawn edge of jungle blocks.",
