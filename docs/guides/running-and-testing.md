@@ -2,6 +2,10 @@
 
 _How to open, run and test the project, and every optional check. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
 
+## Lane self-play checks
+
+Run `tests/rl_lane_farming_smoke.tscn` headlessly to check last-hit decisions. The [lane evaluator guide](../../tools/rl/README.md) explains the farming report. Run `python -m unittest test_eval_lane` from `tools/rl` for the report calculations.
+
 ## Reactor page checks
 
 Run the headless scenes in `tests/` for `reactor_page_smoke`, `reactor_page_nodes_smoke`, `reactor_page_modules_a_smoke`, `reactor_page_modules_b_smoke`, `reactor_page_modules_c_smoke`, `reactor_page_wiring_smoke`, `reactor_panel_smoke`, `reactor_fx_smoke` and `reactor_sync_smoke`. Use the paired `reactor_page_online` check in the CI runner for draft and network coverage.
