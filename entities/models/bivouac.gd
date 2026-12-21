@@ -1,7 +1,7 @@
 extends ChampionModel
 ## Bivouac, Tank: a broad person in a quilted, inflated cream habitat suit
-## held together with orange seal-tape seams. A rounded helmet with a gold
-## visor shows the face behind it, with a headlamp on the brow. A tall cream
+## held together with orange seal-tape seams. A rounded helmet, its gold visor
+## pushed up, shows the face inside, with a headlamp on the brow. A tall cream
 ## dome canister rides on the back with a red ripcord ring on the left strap,
 ## a stubby foam gun with a teal tank hangs on the right hip, hex patch panels
 ## are clipped to the left forearm and a rubber seam mallet sits in the right
@@ -57,6 +57,12 @@ var _hand_gun: Node3D
 var _mallet: Node3D
 var _hand_panel: Node3D
 var _stack: Node3D
+## Things that hang and swing (turn them; they rest at zero): the camp lantern
+## on the canister's left side, the coil of guy line on the left hip and the
+## canvas skirt under the canister. Nothing in here moves them yet.
+var _lantern: Node3D
+var _rope: Node3D
+var _tarp: Node3D
 
 ## Basic attacks alternate: 0 thump (overhead), 1 backhand.
 var _next_swing := 0
@@ -233,6 +239,9 @@ func _build() -> void:
 	_ring_hand.visible = false
 	_cord = part(cyl(0.008, 0.008, 1.0, 4), mat_red, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, torso)
 	_cord.visible = false
+	_lantern = pivot(Vector3(0.33, 0.84, 0.03), _pack)
+	_rope = pivot(Vector3(0.31, 0.13, -0.1), torso)
+	_tarp = pivot(Vector3(0, 0.07, 0), _pack)
 
 
 ## A stubby foam gun on `p`, pointing down -Y (rotate the pivot to aim it).
