@@ -4,7 +4,7 @@
 uses `champion` in file, class and data names (`entities/champion.gd`,
 `ChampionData`), so player-facing text says Voyager while code says champion.
 
-DEV has 78 Voyagers, 159 items and 8 relics across three maps: Relay Prime (5v5), The Delta (3v3v3) and The Spire (1v1 to 5v5). LIVE (Patch 0.16) has 75 Voyagers; Stowaway, Torque and Klaxon reach it on January 4, 2027. The [Voyager Kit Reference](docs/design/kit-reference.md) lists every kit.
+DEV has 78 Voyagers, 159 items and 8 relics across three maps: Relay Prime (5v5), The Delta (3v3v3) and The Spire (1v1 to 5v5). LIVE (Patch 0.17) has 75 Voyagers; Stowaway, Torque and Klaxon reach it on January 4, 2027. The [Voyager Kit Reference](docs/design/kit-reference.md) lists every kit.
 
 The [gameplay design reference](docs/design/gameplay.md) covers the latest kit, build and objective changes.
 
