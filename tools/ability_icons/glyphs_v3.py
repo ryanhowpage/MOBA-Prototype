@@ -56,9 +56,24 @@ LAST = (
     + light("M22 61L38 50L50 46M78 46L90 50L106 61")
 )
 
+# A heavy diagonal hammer with a striped striking face.
+SLAM = (
+    plate("M24 93L69 48L81 60L36 106L24 105Z", IRON)
+    + edge("M32 94L62 64", STEEL, 5)
+    + plate("M25 41L47 19L65 23L98 56L75 81L39 55Z", YELLOW)
+    + paint("M30 41L48 23L62 26L42 47Z", WHITE)
+    + paint("M42 51L64 28L87 52L66 70Z", IRON)
+    + edge("M51 50L66 35M60 58L75 43", YELLOW, 5)
+    + plate("M65 77L94 48L105 59L76 88Z", STEEL)
+    + edge("M70 76L94 53", LIGHT)
+    + light("M76 96L85 88L89 91L94 82L108 74")
+    + paint("M74 94L71 111L64 98ZM68 91L55 96L60 86Z", YELLOW)
+)
+
 V3 = {
     "keel_q": TOW,
     "keel_w": BRACE,
     "keel_e": DROP,
     "keel_r": LAST,
+    "rivet_q": SLAM,
 }
