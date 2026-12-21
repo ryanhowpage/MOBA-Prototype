@@ -20,6 +20,13 @@ var _claw: Node3D
 var _driver: Node3D
 var _thrust_mat: StandardMaterial3D
 var _plates: Array[Node3D] = []
+## Swing pivots for the sculpted mesh: the welding shade hinged over the lens,
+## the crane hook on the frame's tip, his crew's tool tags and the beacon's
+## turning shield.
+var _shade: Node3D
+var _hook: Node3D
+var _tags: Node3D
+var _beacon: Node3D
 
 
 func _build() -> void:
@@ -84,6 +91,11 @@ func _build() -> void:
 	for i in 3:
 		var a := TAU * i / 3.0
 		part(cyl(0.06, 0.08, 0.06, 8), _thrust_mat, Vector3(sin(a) * 0.2, -0.38, cos(a) * 0.2), Vector3.ZERO, Vector3.ONE, _hull)
+	# Last, so the nodes above keep their numbers.
+	_shade = pivot(Vector3(0, 0.15, 0.13), _lens)
+	_hook = pivot(Vector3(0, 0.665, -0.17), _frame)
+	_tags = pivot(Vector3(-0.485, -0.02, -0.07), _hull)
+	_beacon = pivot(Vector3(0.18, 0.36, -0.15), _hull)
 
 
 func _pose(delta: float) -> void:
