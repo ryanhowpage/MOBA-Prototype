@@ -60,6 +60,14 @@ func _run() -> void:
 	bot._ability_delay = 10.0
 	bot.enemy = null
 	ally.attack_target = m
+	# A target order can be a chase. Only a swing in reach can beat our hit.
+	m.hp = 1.0
+	c._attack_cooldown = 0.2
+	ally._attack_cooldown = 0.0
+	ally.global_position = m.global_position + Vector3.RIGHT * 4.0
+	check(not ally.in_attack_range(m) and bot._last_hit_target() == m, "secure the caster before the allied melee minion walks up")
+	ally.global_position = Vector3.RIGHT * 1.5
+	check(ally.in_attack_range(m) and bot._hp_after_allied_hits(m, bot._attack_lands_in(m)) <= 0.0, "count the same ally once in reach")
 	ally._windup_left = 0.5
 	m.hp = bot._own_hit_damage(m) + 5.0
 	c._attack_cooldown = 1.0

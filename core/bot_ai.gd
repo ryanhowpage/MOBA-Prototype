@@ -2257,6 +2257,10 @@ func _allied_attacks(e: Minion) -> Array:
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u != champ and u.team == champ.team and not u.is_champion and u.attack_target == e):
 			continue
+		# Minions pick a target before walking into reach. A wind-up already
+		# started still releases if the target moves away (Unit._tick_combat).
+		if u is Minion and not u.is_winding_up() and not u.in_attack_range(e):
+			continue
 		var period: float = 1.0 / maxf(u.attack_speed, 0.1)
 		var first: float = u._windup_left if u.is_winding_up() else maxf(0.0, u._attack_cooldown) + u.windup_fraction * period
 		if u.projectile_speed > 0.0:

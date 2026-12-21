@@ -347,7 +347,7 @@ func import_code(code: String) -> String:
 		l.name = free_name("Shared List")
 	var seen := {}
 	for r in data.rows:
-		if not (r is Dictionary) or l.rows.size() >= 12:
+		if not (r is Dictionary):
 			continue
 		var ids: Array = []
 		var raw_ids = r.get("ids", [])
