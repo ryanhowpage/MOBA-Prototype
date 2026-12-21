@@ -676,13 +676,12 @@ func _tick_combat(delta: float) -> void:
 		_windup_left = -1.0
 	if attack_target != null and (not is_instance_valid(attack_target) or not attack_target.alive or not attack_target.targetable or not Game.can_see(team, attack_target)):
 		attack_target = null
-		_windup_left = -1.0
+	if attack_target == null:
+		cancel_attack()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
-		if attack_target == null:
-			_windup_left = -1.0
-		elif _windup_left <= 0.0:
+		if _windup_left <= 0.0:
 			_windup_left = -1.0
 			_release_attack(attack_target)
 		return

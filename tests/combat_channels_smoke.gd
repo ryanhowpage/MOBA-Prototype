@@ -37,6 +37,7 @@ func _ready() -> void:
 	_case_2()
 	_case_8()
 	_case_9()
+	_case_10()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -102,3 +103,14 @@ func _case_9() -> void:
 	other.start_channel(1.0, "Salvage", Callable())
 	other.apply_taunt(k, 1.0)
 	_check(not other.is_channeling(), "C9 Taunt interrupts pickup")
+
+
+func _case_10() -> void:
+	var c := _hero("shear")
+	var foe := _hero("keel", 1, Vector3.RIGHT)
+	c.order_attack(foe)
+	_step(c, 2)
+	_check(c.is_winding_up(), "C10 Started windup")
+	foe.alive = false
+	_step(c, 1)
+	_check(not c.is_winding_up() and c._attack_cooldown == 0.0, "C10 Lost target refunds windup")
