@@ -256,7 +256,7 @@ static func event_text(ev: InputEvent) -> String:
 const PRINTED_KEYS := {
 	KEY_QUOTELEFT: "`", KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
 	KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
-	KEY_EQUAL: "=",
+	KEY_EQUAL: "=", KEY_MINUS: "-",
 }
 
 
