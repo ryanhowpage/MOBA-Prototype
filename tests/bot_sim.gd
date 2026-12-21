@@ -207,6 +207,10 @@ func _start() -> void:
 		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
 		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
+		if _roster_seed >= 0 and not _pick_delta_rosters():
+			print("SIM FAIL: too few eligible Voyagers for the requested seeded roster")
+			get_tree().quit(1)
+			return
 	else:
 		# --spire plays The Spire at any size (MatchSetup.two_team_map);
 		# otherwise below five a side plays it and five plays Relay Prime.
@@ -868,6 +872,28 @@ func _pick_random_rosters() -> bool:
 		b = tmp2
 	Game.picked_champion = a[0]
 	Game.picked_bot_champions = [[null] + a.slice(1), b, []]
+	return true
+
+
+## The Delta with --roster-seed: nine different Voyagers, three a side.
+## --swap-sides turns the teams one seat around the triangle.
+func _pick_delta_rosters() -> bool:
+	var pool: Array = ChampionSelect.find_champions()
+	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
+	if pool.size() < 9:
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _roster_seed
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var teams := [pool.slice(0, 3), pool.slice(3, 6), pool.slice(6, 9)]
+	if _swap_sides:
+		teams.push_front(teams.pop_back())
+	Game.picked_champion = teams[0][0]
+	Game.picked_bot_champions = [[null] + teams[0].slice(1), teams[1], teams[2]]
 	return true
 
 
