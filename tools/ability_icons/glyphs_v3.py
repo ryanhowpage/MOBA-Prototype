@@ -4,6 +4,16 @@ OLIVE = "#72825c"
 GOLD = "#ddc584"
 YELLOW = "#f2b926"
 IRON = "#736e61"
+BRASS = "#d9d18d"
+SHADE = "#877744"
+HIGHLIGHT = "#fff5c2"
+AMBER = "#ffbf26"
+SLATE = "#36404d"
+
+
+def bolt(x, y, r, color):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}" stroke="{INK}" stroke-width="3"/>'
+
 
 # A rescue hook draws the harness ring left along a taut cable.
 TOW = (
@@ -73,29 +83,44 @@ SLAM = (
     + paint("M74 94L71 111L64 98ZM68 91L55 96L60 86Z", YELLOW)
 )
 
-# A single domed pauldron drives its reinforced rim into the impact.
+# Rivet leans in behind one huge shoulder, hard hat lamp lit.
 CHECK = (
-    edge("M18 41H54M16 61H40M19 82H43", YELLOW, 5)
-    + plate("M22 83L34 46Q48 24 74 28L90 39L98 62L85 89L41 103L24 96Z", IRON)
-    + plate("M22 77L34 45Q49 23 74 28L89 39L94 63L80 79L41 91Z", YELLOW, 3)
-    + paint("M27 75L38 46Q49 31 68 32L45 46L36 81Z", WHITE)
-    + paint("M39 86L55 41L68 35L51 82ZM58 80L74 35L82 42L71 76Z", "#383632")
-    + plate("M68 29L84 33L96 46L99 69L84 88L41 103L34 89L73 74L81 61L77 44Z", STEEL, 3)
-    + edge("M75 33L87 42L92 58M41 91L77 77", LIGHT)
-    + paint("M85 61L97 50L98 29L106 47L115 42L109 58L115 72L105 68L100 85L96 69Z", WHITE)
-    + light("M91 61L105 56")
+    edge("M20 42H44M15 59H31M19 78H29", AMBER, 4)
+    + plate("M18 28L27 19L55 30L51 47L23 42Z", STEEL)
+    + plate("M17 94L27 57L53 39L80 48L93 76L67 106L36 104Z", SLATE)
+    + paint("M24 93L32 57L43 54L37 83L63 88L57 102H35Z", SHADE)
+    + edge("M29 94L39 63", BRASS, 6)
+    + plate("M41 40L75 31L76 51L65 62L53 64L43 55Z", "#cc8860")
+    + paint("M45 43L78 37L75 45L55 52Z", INK)
+    + plate("M31 40Q30 21 49 17Q66 13 73 29L81 34L35 47Z", BRASS)
+    + edge("M38 38L67 30", SHADE, 4)
+    + bolt(67, 29, 8, AMBER)
+    + light("M65 29H69")
+    + edge("M52 48L65 44", HIGHLIGHT, 3)
+    + plate("M43 78L60 59L83 45L99 54L103 74L88 89L60 97Z", BRASS)
+    + paint("M48 78L61 59L84 49L89 53L65 66L53 84Z", HIGHLIGHT)
+    + paint("M56 87L77 80L96 59L100 73L85 86L61 94Z", SHADE)
+    + plate("M49 84L70 102L51 111L31 99Z", STEEL, 3)
+    + paint("M90 66L101 55L106 35L109 54L117 50L112 66L116 80L105 74L98 88L99 72Z", HIGHLIGHT)
+    + light("M97 66L109 61")
 )
 
-# A governor needle pinned past the yellow zone.
+# A dock punch clock with its hand past the end of the shift.
 OVERTIME = (
-    plate("M49 32V19H79V32L98 45L109 69L102 91L82 105H46L26 91L19 69L30 45Z", IRON)
-    + edge("M55 23H73", STEEL, 4)
-    + plate("M27 73A37 37 0 1 1 101 73L95 88H33Z", DARK)
-    + edge("M35 73A29 29 0 0 1 75 43", YELLOW, 9)
-    + edge("M88 53L94 64", "#f16d37", 8)
-    + plate("M45 80L90 41L70 85L56 90Z", WHITE, 3)
-    + light("M56 77L79 55")
-    + edge("M46 96H82", YELLOW, 5)
+    plate("M37 32V14H81V38Z", HIGHLIGHT, 3)
+    + edge("M45 20H52M61 20H72", SHADE, 4)
+    + plate("M18 40L27 27H88L99 38V96L90 106H27L18 95Z", BRASS)
+    + paint("M22 88H94V95L86 102H30Z", SHADE)
+    + edge("M32 34H84", INK, 5)
+    + plate("M27 41H89V91H27Z", SLATE, 3)
+    + paint("M58 66V43H87V65Z", AMBER)
+    + edge("M35 65H40M57 81V86M37 49L41 53", HIGHLIGHT, 4)
+    + edge("M44 65H58L76 50", INK, 9)
+    + edge("M44 65H58L76 50", "#ffffff", 5)
+    + bolt(57, 66, 5, HIGHLIGHT)
+    + light("M63 45H81V55")
+    + edge("M71 70L84 84L71 98M93 70L106 84L93 98", INK, 16)
+    + edge("M71 70L84 84L71 98M93 70L106 84L93 98", AMBER, 9)
 )
 
 # Telescoping pneumatic ram, punching through a spark burst.
