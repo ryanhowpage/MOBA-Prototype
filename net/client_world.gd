@@ -977,6 +977,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
 				elif r.size() > 11 and RocheKit.owns(u):
 					u.roche_bank = float(r[11])
+				elif r.size() > 11 and DedicatedServer._shows_stacks(u):
+					u.passive_stacks = int(r[11])
 		# Our own team's units are always drawn while alive; enemies follow the fog.
 		if u.team == net.my_team:
 			u.visible = u.alive or (u.is_champion and u.is_dying())

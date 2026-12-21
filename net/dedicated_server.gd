@@ -2608,12 +2608,18 @@ static func _points(v: float) -> int:
 	return clampi(ceili(v - 0.001), 0, 65535)
 
 
+static func _shows_stacks(u: Champion) -> bool:
+	return FxCatalog.champion_id(u) in ["accretor", "kessler", "quasar"]
+
+
 static func _appearance_byte(u) -> int:
 	if u is Champion:
 		if VelaKit.owns(u):
 			return int(u.vela_sail_ready) | (int(VelaKit.solar_on(u)) << 1)
 		if RocheKit.owns(u):
 			return clampi(roundi(u.roche_bank), 0, 255)
+		if _shows_stacks(u):
+			return clampi(u.passive_stacks, 0, 255)
 	return 0
 
 
