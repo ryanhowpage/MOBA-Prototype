@@ -144,9 +144,23 @@ void fragment() {
 	// And a shade under the lane's raised edge.
 	col *= mix(0.5, 1.0, smoothstep(0.0, 0.55, d.z));
 
+	// How far past the deck's edge (negative inside: the kite folded onto one
+	// quadrant in its diagonal axes, with its two river corners rounded).
+	vec2 k = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70710678;
+	float tip = map_half * 1.41421356;
+	vec2 out_n = normalize(vec2(map_half + corner_pull, map_half));
+	float edge = dot(k - vec2(tip, 0.0), out_n);
+	if (river_corner_round > 0.0) {
+		vec2 radial = k - vec2(tip - river_corner_round / out_n.x, 0.0);
+		if (radial.x * out_n.y >= radial.y * out_n.x) {
+			edge = length(radial) - river_corner_round;
+		}
+	}
 	// River: coping blocks along each bank, then a step down to the current.
 	float side = (p.x - p.y) * 0.70710678;
-	float rd = abs(side) - river_half;
+	// It ends under the side lanes, so nothing of it shows on the strip of deck
+	// between those lanes and the rim wall.
+	float rd = edge > -5.0 ? 99.0 : abs(side) - river_half;
 	float bank = 1.0 - aa_step(1.25, rd);
 	float along = (p.x + p.y) * 0.70710678;
 	float joint = abs(fract(along / 2.4) - 0.5) * 2.4;
@@ -160,18 +174,7 @@ void fragment() {
 	vec2 world_tilt = ax * tilt.x + vec2(-ax.y, ax.x) * tilt.y * (plaza ? -1.0 : 1.0);
 	world_tilt -= across * bank * (1.0 - smoothstep(0.1, 0.55, rd)) * 0.6;
 
-	// Edge of the deck: darker inside the rim wall (the kite folded onto one
-	// quadrant in its diagonal axes, with its two river corners rounded).
-	vec2 k = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70710678;
-	float tip = map_half * 1.41421356;
-	vec2 out_n = normalize(vec2(map_half + corner_pull, map_half));
-	float edge = dot(k - vec2(tip, 0.0), out_n);
-	if (river_corner_round > 0.0) {
-		vec2 radial = k - vec2(tip - river_corner_round / out_n.x, 0.0);
-		if (radial.x * out_n.y >= radial.y * out_n.x) {
-			edge = length(radial) - river_corner_round;
-		}
-	}
+	// Darker inside the rim wall.
 	col *= 1.0 - 0.45 * smoothstep(-2.2, 0.3, edge);
 
 	// Plaza: cleaner and lighter. Team color is light only.
@@ -199,7 +202,8 @@ void fragment() {
 
 ## The lanes: a warm, light roadway. A recessed guide channel down the
 ## middle, two rows of long plates, ribbed shoulders and a dark curb with the
-## team strip. It spans the river as a bridge, with a joint at each bank.
+## team strip. The middle
+## lane spans the river as a bridge, with a joint at each bank.
 const LANE := """
 shader_type spatial;
 render_mode shadows_disabled;
@@ -267,10 +271,11 @@ void fragment() {
 	tilt.y = hand * (sign(0.62 - a) * (1.0 - smoothstep(0.05, 0.2, abs(a - 0.62))) * -0.45
 			+ sign(3.05 - a) * (1.0 - smoothstep(0.05, 0.2, abs(a - 3.05))) * 0.45);
 
-	// Bridge joints where the lane meets each river bank.
+	// Bridge joints where the middle lane meets each river bank (the river
+	// stops at the side lanes, so they have none).
 	float side = (p.x - p.y) * 0.7071;
 	float over = abs(side) - river_half;
-	float joint = 1.0 - aa_step(0.32, abs(over - 0.3));
+	float joint = (1.0 - aa_step(0.32, abs(over - 0.3))) * step(abs(p.x + p.y), 20.0);
 	col = mix(col, seam_col * 1.25, joint * 0.85);
 	col = mix(col, hull_col * 1.25, joint * (1.0 - aa_step(0.09, abs(over - 0.3))));
 

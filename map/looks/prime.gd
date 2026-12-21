@@ -386,7 +386,7 @@ static func _rock_top(st: SurfaceTool, poly: PackedVector2Array, h: float, rng: 
 				var r := rng.randf_range(0.8, 1.35)
 				_boulder(st, at, r, rng)
 				var by := Vector2.from_angle(rng.randf() * TAU) * r * 1.15
-				_boulder(st, at + Vector3(by.x, -0.05, by.y), r * 0.45, rng, ROCK)
+				_boulder(st, at + Vector3(by.x, -0.05, by.y), r * 0.45, rng, ROCK, 0)
 
 
 ## 0 at the rock's edge, 1 well inside it.
@@ -424,12 +424,12 @@ static func _crystals(st: SurfaceTool, at: Vector3, rng: RandomNumberGenerator, 
 			_tri(st, foot + d0 * wide + up * tall * 0.68, foot + d1 * wide + up * tall * 0.68, tip, high, d0 + d1 + up)
 
 
-static var _ico: Array = []
+static var _ico := {}
 
 
 ## A lumpy, faceted stone about `r` across its half width, sunk a little.
-static func _boulder(st: SurfaceTool, at: Vector3, r: float, rng: RandomNumberGenerator, paint := ROCK_LIGHT) -> void:
-	var ball := _icosphere()
+static func _boulder(st: SurfaceTool, at: Vector3, r: float, rng: RandomNumberGenerator, paint := ROCK_LIGHT, splits := 1) -> void:
+	var ball := _icosphere(splits)
 	var pts: PackedVector3Array = ball[0]
 	var turn := Basis(Vector3.UP, rng.randf() * TAU)
 	var squash := Vector3(rng.randf_range(0.8, 1.15), rng.randf_range(0.5, 0.7), rng.randf_range(0.75, 1.0)) * r
@@ -447,10 +447,10 @@ static func _boulder(st: SurfaceTool, at: Vector3, r: float, rng: RandomNumberGe
 		_tri(st, a, b, c, Color(paint.darkened(rng.randf_range(0.0, 0.22)), 0.0), mid - at)
 
 
-## [points, triangle indices] of a once split icosahedron (80 faces).
-static func _icosphere() -> Array:
-	if not _ico.is_empty():
-		return _ico
+## [points, triangle indices] of an icosahedron: 20 faces, or 80 split once.
+static func _icosphere(splits: int) -> Array:
+	if _ico.has(splits):
+		return _ico[splits]
 	var t := (1.0 + sqrt(5.0)) / 2.0
 	var base := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
 		Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
@@ -459,6 +459,9 @@ static func _icosphere() -> Array:
 	var pts := PackedVector3Array()
 	for v in base:
 		pts.append(v.normalized())
+	if splits == 0:
+		_ico[0] = [pts, PackedInt32Array(faces)]
+		return _ico[0]
 	var mids := {}
 	var out := PackedInt32Array()
 	for i in range(0, faces.size(), 3):
@@ -473,8 +476,8 @@ static func _icosphere() -> Array:
 				pts.append(((pts[a] + pts[b]) * 0.5).normalized())
 			m.append(mids[key])
 		out.append_array([tri[0], m[0], m[2], tri[1], m[1], m[0], tri[2], m[2], m[1], m[0], m[1], m[2]])
-	_ico = [pts, out]
-	return _ico
+	_ico[splits] = [pts, out]
+	return _ico[splits]
 
 
 ## Machinery on a hull block's raised roof, lined up with its longest side.
@@ -559,8 +562,8 @@ static func _crates(st: SurfaceTool, at: Transform3D) -> void:
 static func _stones(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, mat: Material) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_boulder(st, Vector3.ZERO, 0.3, rng, ROCK_LIGHT.darkened(0.1))
-	_boulder(st, Vector3(0.38, -0.02, 0.16), 0.17, rng, ROCK)
+	_boulder(st, Vector3.ZERO, 0.3, rng, ROCK_LIGHT.darkened(0.1), 0)
+	_boulder(st, Vector3(0.38, -0.02, 0.16), 0.17, rng, ROCK, 0)
 	var mesh := _solid_mesh(st)
 	var camps := layout.minor_camps + layout.major_camps + layout.extra_camps
 	var xforms: Array = []

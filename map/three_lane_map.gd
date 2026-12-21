@@ -19,6 +19,8 @@ extends RefCounted
 ## Returns map info and fills Game.lanes / Game.map_info.
 
 const PIT_GLOW := Color("9B7BFF")
+## How far the river's surface reaches in under a lane's edge (m).
+const LANE_TUCK := 0.15
 
 
 static func build(parent: Node3D, layout: MapLayout) -> Dictionary:
@@ -188,20 +190,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# River from the top-left corner to the bottom-right corner.
 	var river := MeshInstance3D.new()
 	var rlen := layout.map_half * 2.0 * sqrt(2.0)
-	var river_clip := Game.map_bounds
-	if layout.river_corner_round > 0.0 and Game.lanes.size() == 3:
-		# Relay Prime: the river stops under the middle of the top and bottom
-		# lanes instead of running out past them to the rim wall.
-		var loop := PackedVector2Array()
-		for v in Game.lanes[0].points:
-			loop.append(Vector2(v.x, v.z))
-		var back: PackedVector3Array = Game.lanes[2].points
-		for k in range(back.size() - 1, -1, -1):
-			loop.append(Vector2(back[k].x, back[k].z))
-		var cut := Geometry2D.intersect_polygons(river_clip, loop)
-		if cut.size() == 1:
-			river_clip = cut[0]
-	river.mesh = _river_mesh(rlen, layout.river_width, river_clip)
+	river.mesh = _river_mesh(rlen, layout.river_width, river_water(layout.river_width * 0.5, LANE_TUCK))
 	river.position.y = 0.005
 	river.material_override = PrimeLook.river_material(rlen, layout)
 	river.add_to_group("prime_river")
@@ -209,19 +198,45 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	parent.add_child(river)
 
 
-## The river's strip (corner to corner along z = x), cut off at the rim
-## wall's inner face (`bounds`) so its ends never hang past the wall. UVs as
-## a PlaneMesh of size (rlen, width) laid along the river: UV.x along it,
-## UV.y across.
-static func _river_mesh(rlen: float, width: float, bounds: PackedVector2Array) -> ArrayMesh:
+## The open water of the river (ground plane), `half` meters to each side of its
+## middle: the strip from corner to corner along z = x, inside the loop of the
+## top and bottom lanes, minus the lanes themselves. The mid lane splits it in
+## two. The water runs `tuck` meters in under a lane's edge. Reads the lanes
+## and bounds the match is using (Game.lanes, Game.map_bounds).
+static func river_water(half: float, tuck := 0.0) -> Array[PackedVector2Array]:
+	var u := Vector2(1, 1).normalized() * 400.0
+	var w := Vector2(-1, 1).normalized() * half
+	var water: Array[PackedVector2Array] = [PackedVector2Array([-u - w, u - w, u + w, -u + w])]
+	if Game.map_bounds.size() >= 3:
+		water = _each(water, Game.map_bounds, true)
+	if Game.lanes.size() == 3:
+		# Nothing of it past the side lanes, by the rim wall.
+		var loop := PackedVector2Array()
+		for v in Game.lanes[0].points:
+			loop.append(Vector2(v.x, v.z))
+		var back: PackedVector3Array = Game.lanes[2].points
+		for k in range(back.size() - 1, -1, -1):
+			loop.append(Vector2(back[k].x, back[k].z))
+		water = _each(water, loop, true)
+	for lane in Game.lanes:
+		var path := LaneRibbon.centerline(lane.points, lane.width, 0.0)
+		water = _each(water, LaneRibbon.footprint(path, lane.width * 0.5 - tuck), false)
+	return water
+
+
+## Every polygon of `polys` cut to the part inside `by` (or outside it).
+static func _each(polys: Array[PackedVector2Array], by: PackedVector2Array, inside: bool) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for poly in polys:
+		out.append_array(Geometry2D.intersect_polygons(poly, by) if inside else Geometry2D.clip_polygons(poly, by))
+	return out
+
+
+## The river's surface over the `polys` of river_water. UVs as a PlaneMesh of
+## size (rlen, width) laid along the river: UV.x along it, UV.y across.
+static func _river_mesh(rlen: float, width: float, polys: Array[PackedVector2Array]) -> ArrayMesh:
 	var u := Vector2(1, 1).normalized()
 	var w := Vector2(-1, 1).normalized()
-	var hl := rlen * 0.5
-	var hw := width * 0.5
-	var rect := PackedVector2Array([-u * hl - w * hw, u * hl - w * hw, u * hl + w * hw, -u * hl + w * hw])
-	var polys: Array = [rect]
-	if bounds.size() >= 3:
-		polys = Geometry2D.intersect_polygons(rect, bounds)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for poly in polys:

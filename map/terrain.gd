@@ -18,9 +18,7 @@ extends RefCounted
 ## Rocks, scrap and crystals darken under the fog of war like the ground does
 ## (see FogOverlay.tinted).
 
-const DECK_MARGIN := 3.0
 const NEBULA_DEPTH := -14.0
-const CRYSTAL := Color("9B7BFF")
 
 ## Fog-of-war darkening, shared by every terrain shader above the ground
 ## (fog_amount, fog_col; see FogOverlay.FOG_GLSL).
@@ -199,45 +197,6 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = 0.45;
 	EMISSION = emit;
-}
-"""
-
-## Asteroid rock: dark, strata-banded stone with thin violet veins that
-## breathe slowly and a faint rim of nebula light.
-const ROCK_SHADER := """
-shader_type spatial;
-
-uniform vec3 rock_col : source_color;
-uniform vec3 vein_col : source_color;
-uniform float vein_energy = 1.4;
-varying vec3 world_pos;
-varying vec3 wnormal;
-#NOISE
-#AA
-#FOG
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-void fragment() {
-	vec3 wp = world_pos;
-	float n = noise3(wp * 1.1) * 0.6 + noise3(wp * 3.3) * 0.4;
-	float strata = 0.5 + 0.5 * sin(wp.y * 7.0 + n * 5.0);
-	vec3 col = rock_col * (0.55 + 0.7 * n) * (0.85 + 0.2 * strata);
-	// Pocked craters.
-	float crater = smoothstep(0.62, 0.75, noise3(wp * 2.2 + 5.0));
-	col *= 1.0 - 0.4 * crater;
-	// Dust settles on top faces.
-	col = mix(col, col * 1.35 + vec3(0.02, 0.02, 0.04), clamp(wnormal.y, 0.0, 1.0) * 0.6);
-	float vein = aa_soft_line(0.0, 0.03, abs(noise3(wp * 0.8 + 2.0) - 0.5));
-	float fog = fog_amount(wp.xz);
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = mix(col, fog_col, fog * 0.85);
-	ROUGHNESS = 0.88;
-	METALLIC = 0.12;
-	EMISSION = (vein_col * vein * vein_energy * (0.75 + 0.25 * sin(TIME * 1.2 + n * 9.0)) + vein_col * fres * 0.22) * (1.0 - fog);
 }
 """
 
@@ -594,16 +553,6 @@ static func _register_fog(m: ShaderMaterial) -> void:
 	FogOverlay.tinted.append(m)
 
 
-static func _rock_material(fogged: bool) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = _shader(ROCK_SHADER)
-	m.set_shader_parameter("rock_col", Color("2A2838"))
-	m.set_shader_parameter("vein_col", DarkRelay.NEBULA)
-	if fogged:
-		_register_fog(m)
-	return m
-
-
 static func _prop_material(albedo: Color, glow := Color.BLACK, energy := 0.0, stripe := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _shader(PROP_SHADER)
@@ -613,78 +562,6 @@ static func _prop_material(albedo: Color, glow := Color.BLACK, energy := 0.0, st
 	m.set_shader_parameter("stripe", stripe)
 	_register_fog(m)
 	return m
-
-
-static func _deck(root: Node3D, layout: MapLayout) -> void:
-	# The deck plate: the playable outline (a square, or Relay Prime's kite)
-	# out to the rim wall's outer face, so it runs under the wall and nothing
-	# hangs past it.
-	var outline := deck_outline(layout)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	# A fan from the center (the outline is convex and clockwise on screen).
-	for i in outline.size():
-		for p in [Vector2.ZERO, outline[i], outline[(i + 1) % outline.size()]]:
-			st.set_uv(p * 0.1)
-			st.add_vertex(Vector3(p.x, 0.0, p.y))
-	var deck := MeshInstance3D.new()
-	deck.name = "Deck"
-	deck.mesh = st.commit()
-	deck.position.y = 0.002
-	var m := ShaderMaterial.new()
-	m.shader = _shader(DECK_SHADER)
-	m.set_shader_parameter("hull_col", MapLook.DECK)
-	m.set_shader_parameter("seam_col", MapLook.DECK_SEAM)
-	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
-	m.set_shader_parameter("blue_col", Game.team_color(Game.TEAM_BLUE))
-	m.set_shader_parameter("red_col", Game.team_color(Game.TEAM_RED))
-	# The plaza is the walled base: centered on the base wall, as wide as it.
-	var base := layout.world(layout.base_center(), Game.TEAM_BLUE)
-	m.set_shader_parameter("blue_base", Vector2(base.x, base.z))
-	m.set_shader_parameter("red_base", Vector2(-base.x, -base.z))
-	if layout.base_wall_radius > 0.0:
-		m.set_shader_parameter("plaza_radius", layout.base_wall_radius)
-	m.set_shader_parameter("river_half", layout.river_width * 0.5)
-	m.set_shader_parameter("map_half", layout.map_half + RIM_INSET if layout.base_corner_pull > 0.0 else layout.map_half)
-	m.set_shader_parameter("river_corner_round", layout.river_corner_round)
-	m.set_shader_parameter("corner_pull", layout.base_corner_pull)
-	m.set_shader_parameter("ring_front_only", layout.base_corner_pull > 0.0)
-	deck.material_override = m
-	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(deck)
-
-	# The slab under the deck, so the map reads as a platform over the nebula.
-	var sst := SurfaceTool.new()
-	sst.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_extrude(sst, outline, 4.0)
-	sst.generate_normals()
-	var slab := MeshInstance3D.new()
-	slab.name = "DeckSlab"
-	slab.mesh = sst.commit()
-	slab.position.y = -4.03
-	var slab_mat := DarkRelay.hull_mat(DarkRelay.HULL.darkened(0.45))
-	slab_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	slab.material_override = slab_mat
-	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(slab)
-	# Running lights along the slab's sides.
-	var strip_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.6)
-	for i in outline.size():
-		var a := outline[i]
-		var b := outline[(i + 1) % outline.size()]
-		var d := b - a
-		var n := Vector2(d.y, -d.x).normalized()
-		var s := MeshInstance3D.new()
-		var sb := BoxMesh.new()
-		sb.size = Vector3(d.length() * 0.96, 0.08, 0.04)
-		s.mesh = sb
-		s.material_override = strip_mat
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mid := (a + b) * 0.5 + n * 0.02
-		s.position = Vector3(mid.x, -0.8, mid.y)
-		s.rotation.y = atan2(-d.y, d.x)
-		root.add_child(s)
 
 
 ## The deck's outline: the rim wall's inner face (kite_bounds) grown by the
@@ -754,15 +631,6 @@ const RIM_INSET := 0.5
 ## The rim wall's thickness and height.
 const RIM_THICK := 1.0
 const RIM_HEIGHT := 1.8
-
-
-## The boundary of the playable area: a plated hull wall all round (see
-## rim_wall). Game.map_bounds is set to its inner face in ThreeLaneMap.build.
-static func _rim(root: Node3D, layout: MapLayout) -> void:
-	if layout.base_corner_pull > 0.0:
-		rim_wall_poly(root, kite_bounds(layout), MapLook.WALL, MapLook.WALL_SEAM)
-	else:
-		rim_wall(root, Vector2(layout.map_half, layout.map_half))
 
 
 ## rim_wall round any convex outline (clockwise on screen) given at the
@@ -959,42 +827,6 @@ static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
 	return rim
 
 
-## The lane walls: sculpted hull runs (MapSculpt.wall_mesh) along the
-## segments, with a pylon at each end whose tip glows, so every entryway is
-## marked by a pair of lights.
-static func _walls(root: Node3D, layout: MapLayout, walls: PackedVector4Array) -> void:
-	if walls.is_empty():
-		return
-	var h := layout.wall_height
-	var t := layout.wall_thickness
-	var m := wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.NEBULA, h, t)
-	var post_mat := _prop_material(DarkRelay.HULL_EDGE)
-	var tip_mat := _prop_material(DarkRelay.NEBULA.darkened(0.3), DarkRelay.NEBULA, 3.0)
-	var post_mesh := MapSculpt.pylon(t * 0.5 + 0.12, t * 0.5 + 0.02, h + 0.5)
-	var tip_mesh := SphereMesh.new()
-	tip_mesh.radius = 0.14
-	tip_mesh.height = 0.28
-	for mesh in MapSculpt.wall_meshes(walls, h, t):
-		var seg := MeshInstance3D.new()
-		seg.name = "LaneWall"
-		seg.mesh = mesh
-		seg.material_override = m
-		root.add_child(seg)
-	for w in walls:
-		for e in [Vector3(w.x, 0, w.y), Vector3(w.z, 0, w.w)]:
-			var post := MeshInstance3D.new()
-			post.mesh = post_mesh
-			post.material_override = post_mat
-			post.position = e + Vector3(0, (h + 0.5) * 0.5, 0)
-			root.add_child(post)
-			var tip := MeshInstance3D.new()
-			tip.mesh = tip_mesh
-			tip.material_override = tip_mat
-			tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tip.position = e + Vector3(0, h + 0.6, 0)
-			root.add_child(tip)
-
-
 ## The jungle blocks: each polygon a sculpted hull mass (MapSculpt.block_mesh:
 ## a foot, a leaning paneled face, a rounded top edge, a raised plateau where
 ## the top has room). Walking keeps Game.walls.half (half a wall's
@@ -1055,219 +887,6 @@ static func drawn_blocks(blocks: Array[PackedVector2Array], pad: float) -> Array
 	return out
 
 
-## Adds `poly` to `st` as a prism of height `h`: a flat top (vertex color
-## white) and one quad per edge (black), with no bottom.
-static func _extrude(st: SurfaceTool, poly: PackedVector2Array, h: float) -> void:
-	var n := poly.size()
-	var tris := Geometry2D.triangulate_polygon(poly)
-	for i in range(0, tris.size(), 3):
-		for k in [0, 1, 2]:
-			var v := poly[tris[i + k]]
-			st.set_color(Color.WHITE)
-			st.set_uv(Vector2(0, h))
-			st.add_vertex(Vector3(v.x, h, v.y))
-	var run := 0.0
-	for i in n:
-		var a := poly[i]
-		var b := poly[(i + 1) % n]
-		var len := a.distance_to(b)
-		var quad := [
-			[a, 0.0, run], [b, 0.0, run + len], [b, h, run + len],
-			[a, 0.0, run], [b, h, run + len], [a, h, run],
-		]
-		for q in quad:
-			st.set_color(Color.BLACK)
-			st.set_uv(Vector2(q[2], q[1]))
-			st.add_vertex(Vector3(q[0].x, q[1], q[0].y))
-		run += len
-
-
-## A lumpy asteroid of radius about 1, flattened on the bottom: broad
-## lumps, sharper ridges and a few shallow craters, so the outer field and
-## the jungle pebbles read as sculpted rock, not dented balls.
-static func _asteroid_mesh(rng: RandomNumberGenerator, roughness: float) -> ArrayMesh:
-	var noise := FastNoiseLite.new()
-	noise.seed = rng.randi()
-	noise.frequency = 0.9
-	noise.fractal_octaves = 3
-	var ridge := FastNoiseLite.new()
-	ridge.seed = noise.seed + 17
-	ridge.frequency = 1.7
-	ridge.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	ridge.fractal_octaves = 2
-	var craters := FastNoiseLite.new()
-	craters.seed = noise.seed + 31
-	craters.noise_type = FastNoiseLite.TYPE_CELLULAR
-	craters.frequency = 1.4
-	craters.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 18
-	sphere.rings = 10
-	var arrays := sphere.get_mesh_arrays()
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var moved := PackedVector3Array()
-	moved.resize(verts.size())
-	for i in verts.size():
-		var v := verts[i]
-		var d := 1.0 + noise.get_noise_3dv(v * 1.3) * roughness * 2.0
-		d += (ridge.get_noise_3dv(v) * 0.5 + 0.5) * roughness * 0.35
-		# Bowl-shaped dents where a crater cell's center is near.
-		var c := craters.get_noise_3dv(v * 1.1)
-		d -= (1.0 - smoothstep(0.0, 0.35, c + 1.0)) * roughness * 0.4
-		var w := v * d
-		w.y = maxf(w.y, -0.25)
-		moved[i] = w
-	for i in idx:
-		st.add_vertex(moved[i])
-	st.index()
-	st.generate_normals()
-	return ArtDirection.lod_mesh(st.commit_to_arrays())
-
-
-static func _rock(root: Node3D, rng: RandomNumberGenerator, meshes: Array, mat: ShaderMaterial, crystal_mat: ShaderMaterial, pos: Vector3, r: float, i: int) -> void:
-	var node := Node3D.new()
-	node.position = pos
-	node.rotation.y = rng.randf() * TAU
-	root.add_child(node)
-	# The main body fills the footprint; a couple of smaller boulders sit on its edge.
-	var main := MeshInstance3D.new()
-	main.mesh = meshes[i % meshes.size()]
-	main.material_override = mat
-	main.scale = Vector3(r * 1.05, r * rng.randf_range(0.5, 0.68), r * 1.0)
-	node.add_child(main)
-	for k in rng.randi_range(1, 3):
-		var b := MeshInstance3D.new()
-		b.mesh = meshes[(i + k + 1) % meshes.size()]
-		b.material_override = mat
-		var s := r * rng.randf_range(0.25, 0.4)
-		b.scale = Vector3(s, s * 0.8, s)
-		var a := rng.randf() * TAU
-		b.position = Vector3(cos(a), 0, sin(a)) * r * 0.75
-		b.rotation.y = rng.randf() * TAU
-		node.add_child(b)
-	# Crystals grow out of about half the rocks: the jungle's light accents.
-	if i % 2 == 0:
-		var top := r * 0.45
-		for k in rng.randi_range(2, 4):
-			var c := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.radial_segments = 6
-			cm.rings = 1
-			cm.top_radius = 0.02
-			cm.bottom_radius = rng.randf_range(0.1, 0.2)
-			cm.height = rng.randf_range(0.5, 1.1)
-			c.mesh = cm
-			c.material_override = crystal_mat
-			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var a := rng.randf() * TAU
-			c.position = Vector3(cos(a), 0, sin(a)) * r * rng.randf_range(0.1, 0.45) + Vector3(0, top, 0)
-			c.rotation = Vector3(rng.randf_range(-0.5, 0.5), 0, rng.randf_range(-0.5, 0.5))
-			node.add_child(c)
-
-
-## Loose scrap over the jungle floor: pebbles, hull plates, crates and pipe
-## lengths. Kept clear of lanes, the river, camps and pits, and low enough
-## that it never hides a unit or an ability circle.
-static func _scrap(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, rocks: PackedVector3Array, meshes: Array, rock_mat: ShaderMaterial) -> void:
-	var camps: Array = []
-	for p in layout.minor_camps:
-		camps.append(p)
-	for p in layout.major_camps + layout.extra_camps:
-		camps.append(p)
-	var kinds := {
-		"pebble": [],
-		"plate": [],
-		"crate": [],
-		"pipe": [],
-	}
-	var tries := 0
-	var placed := 0
-	while placed < layout.debris_per_quadrant and tries < layout.debris_per_quadrant * 30:
-		tries += 1
-		var p := Vector2(rng.randf_range(-layout.map_half, 0), rng.randf_range(-layout.map_half, layout.map_half))
-		if not _in_west_jungle(p, layout, 1.0):
-			continue
-		# Not on or against a lane wall.
-		var on_wall := false
-		for w in layout.walls:
-			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, Vector2(w.x, w.y), Vector2(w.z, w.w))) < layout.wall_thickness * 0.5 + 0.9:
-				on_wall = true
-				break
-		var nearest := INF
-		for poly in layout.blocks:
-			if Geometry2D.is_point_in_polygon(p, poly):
-				on_wall = true
-				break
-			for i in poly.size():
-				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()]))
-				nearest = minf(nearest, d)
-				if d < layout.wall_thickness * 0.5 + 0.9:
-					on_wall = true
-					break
-			if on_wall:
-				break
-		if on_wall:
-			continue
-		# Piles along the walls, not litter over the open floor.
-		if layout.debris_wall_hug > 0.0 and nearest > layout.debris_wall_hug:
-			continue
-		var ok := true
-		for c in camps:
-			if p.distance_to(c) < 3.5:
-				ok = false
-				break
-		var near_rock := false
-		for r in layout.rocks:
-			var d := p.distance_to(Vector2(r.x, r.y))
-			if d < r.z + 0.2:
-				ok = false
-				break
-			if d < r.z + 2.0:
-				near_rock = true
-		if not ok:
-			continue
-		var roll := rng.randf()
-		var kind := "pebble"
-		if near_rock or roll < 0.45:
-			kind = "pebble"
-		elif roll < 0.7:
-			kind = "plate"
-		elif roll < 0.88:
-			kind = "crate"
-		else:
-			kind = "pipe"
-		var yaw := rng.randf() * TAU
-		var s := rng.randf_range(0.6, 1.2)
-		for q in _quadrants(p):
-			# Reflections flip handedness; a matching yaw keeps the scrap mirrored.
-			kinds[kind].append(Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.08, 0.08), yaw + q.angle(), 0)).scaled(Vector3(s, s, s)), Vector3(q.x, 0, q.y)))
-		placed += 1
-
-	var pebble_mesh: Mesh = meshes[0]
-	_multimesh(root, kinds["pebble"], pebble_mesh, rock_mat, Vector3(0.28, 0.18, 0.25), 0.0)
-	var plate := BoxMesh.new()
-	plate.size = Vector3(1.3, 0.05, 0.8)
-	_multimesh(root, kinds["plate"], plate, _prop_material(DarkRelay.HULL_EDGE), Vector3.ONE, 0.03)
-	var crate := ArtDirection.rounded_box(Vector3(0.6, 0.4, 0.6), 0.45)
-	_multimesh(root, kinds["crate"], crate, _prop_material(DarkRelay.HULL, Color.BLACK, 0.0, 1.0), Vector3.ONE, 0.2)
-	var pipe := CylinderMesh.new()
-	pipe.top_radius = 0.1
-	pipe.bottom_radius = 0.1
-	pipe.height = 1.6
-	pipe.radial_segments = 14
-	var pipe_mat := _prop_material(Color("3A4560"), DarkRelay.UI_LINE, 0.0)
-	var lying := Transform3D(Basis(Vector3(0, 0, 1), PI * 0.5), Vector3(0, 0.1, 0))
-	var pipes: Array = []
-	for t in kinds["pipe"]:
-		pipes.append(t * lying)
-	_multimesh(root, pipes, pipe, pipe_mat, Vector3.ONE, 0.0)
-
-
 ## True if blue-side point `p` is in the west jungle quadrant, at least
 ## `margin` meters from the lanes and the river.
 static func _in_west_jungle(p: Vector2, layout: MapLayout, margin: float) -> bool:
@@ -1306,29 +925,6 @@ static func _multimesh(root: Node3D, xforms: Array, mesh: Mesh, mat: Material, s
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mmi)
-
-
-## Big asteroids drifting below and around the deck, out of play.
-static func _outer_asteroids(root: Node3D, rng: RandomNumberGenerator, layout: MapLayout, meshes: Array) -> void:
-	var mat := _rock_material(false)
-	mat.set_shader_parameter("vein_energy", 0.6)
-	var inner := layout.map_half + DECK_MARGIN + 4.0
-	var xforms: Array = []
-	for i in 70:
-		var a := rng.randf() * TAU
-		var d := inner + rng.randf_range(0.0, 45.0)
-		var dir := Vector2(cos(a), sin(a))
-		# Push out to the square's edge, not a circle, so corners get some too.
-		var sq := maxf(absf(dir.x), absf(dir.y))
-		var p := dir / sq * d
-		# Not under the pulled-out base corners (Relay Prime's kite).
-		if layout.base_corner_pull > 0.0 and Geometry2D.is_point_in_polygon(p, kite(layout.map_half + DECK_MARGIN + 4.0, layout.base_corner_pull)):
-			continue
-		var s := rng.randf_range(1.0, 5.5)
-		var y := rng.randf_range(-12.0, -3.0) - s * 0.5
-		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3(s, s * rng.randf_range(0.6, 1.0), s))
-		xforms.append(Transform3D(b, Vector3(p.x, y, p.y)))
-	_multimesh(root, xforms, meshes[1], mat, Vector3.ONE, 0.0)
 
 
 ## Warm lamps over the camps and violet light over the objective pits.
