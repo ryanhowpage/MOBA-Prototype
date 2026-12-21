@@ -254,7 +254,7 @@ static func _activity_choice(note: String) -> int:
 	if note != "push_wave":
 		note = note.trim_prefix("push_")
 	match note:
-		"fight", "trade", "press", "all_in", "dive_peel", "gank":
+		"fight", "trade", "press", "all_in", "dive_peel", "gank", "hunt":
 			return Choice.FIGHT
 		"last_hit", "shove", "push_wave", "camp_hit", "camp_walk":
 			return Choice.FARM

@@ -155,6 +155,8 @@ func _physics_process(delta: float) -> void:
 		_squad_call = ""
 		_outnumbered_until = -INF
 		_recall_opponent = null
+		_hunt = null
+		_hunt_again.clear()
 		_try_revive()
 		# Shop while waiting to respawn, like players can.
 		if due:
@@ -286,6 +288,9 @@ func _think_common() -> bool:
 		return true
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
+		return true
+	if _try_hunt(hp_ratio):
+		note = "hunt"
 		return true
 	if champ.coupler != null and _enemy_valid() and _coupler_decision():
 		return true
@@ -1316,7 +1321,6 @@ func _visible_enemies() -> Array:
 	return Game.visible_enemies_of(champ.team)
 
 
-## Allied champions near this bot minus enemy champions near its target.
 ## Living enemy Voyagers this bot can see within `r` meters (plus their size).
 func _enemy_champions_within(r: float) -> int:
 	var n := 0
@@ -1327,17 +1331,26 @@ func _enemy_champions_within(r: float) -> int:
 	return n
 
 
+## Allied champions near this bot minus the enemy champions near its target.
+## With three teams only the larger enemy team there counts: the two enemy
+## teams are not one side.
 func _numbers_advantage() -> int:
-	var n := 0
+	var allies := 0
+	var foes := {}
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.is_champion) or u == champ:
 			continue
-		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
-			n += 1
-		elif u.team != champ.team and u != enemy and _enemy_valid() and Game.can_see(champ.team, u) \
+		if u.team == champ.team:
+			if Game.flat_dist(u.global_position, champ.global_position) <= 10.0:
+				allies += 1
+		elif u != enemy and _enemy_valid() and Game.can_see(champ.team, u) \
 				and Game.flat_dist(u.global_position, enemy.global_position) <= 10.0:
-			n -= 1
-	return n
+			foes[u.team] = int(foes.get(u.team, 0)) + 1
+	# Neither itself nor its target is counted, so a third team gives up one too.
+	var most := 0
+	for t in foes:
+		most = maxi(most, foes[t] - (0 if t == enemy.team else 1))
+	return allies - most
 
 
 ## Nearest living allied champion other than itself, within `max_dist`.
@@ -1399,7 +1412,9 @@ func _try_team_buff(_hp_ratio: float) -> bool:
 					continue
 			"recon_satellite":
 				var unseen := 0
-				for u in ts._team_champions(1 - champ.team):
+				for u in Game.units:
+					if not (is_instance_valid(u) and u.is_champion and u.team != champ.team):
+						continue
 					if u.alive and Game.match_time - float(ts.calldown_last_seen[champ.team].get(u, 0.0)) >= ts.rules.recon_bot_unseen and not Game.can_see(champ.team, u):
 						unseen += 1
 				if unseen < ts.rules.recon_bot_min_unseen and not (ts.gate_state == "fight" or (ts.drone_timer >= 0.0 and ts.drone_timer <= ts.rules.objective_warning_seconds)):
@@ -1407,7 +1422,7 @@ func _try_team_buff(_hp_ratio: float) -> bool:
 			"siege_walker":
 				if fighting:
 					continue
-				lane_index = Game.lanes.find(ts.hauler_lane(champ.team))
+				lane_index = Game.lanes.find(ts.hauler_lane(champ.team) if Game.team_count < 3 else _weakest_lane())
 		if ts.activate_buff(champ, b, point, lane_index) == "":
 			return true
 	return false
@@ -2016,6 +2031,12 @@ func _group_lane():
 	# Once a team is knocked out, the lane toward it is empty: group at once.
 	if Game.team_count < 3 or (Game.match_time < group_after_seconds and Game.eliminated.is_empty()):
 		return null
+	return _weakest_lane()
+
+
+## Three teams: its own lane toward the weaker enemy team, or on a tie the
+## one with the fewest enemy structures left.
+func _weakest_lane():
 	var own: Array = Game.map_info[champ.team]["lanes"]
 	var weak := _weaker_enemy_team()
 	var best = Game.lanes[own[0]]
@@ -2106,6 +2127,91 @@ func _can_finish(allow_tower := false) -> bool:
 	if d > champ.attack_range + champ.radius + enemy.radius + 4.0 or (not allow_tower and _in_enemy_tower_range(enemy.global_position, 1.0)):
 		return false
 	return _burst(enemy, tune.finish_seconds) >= enemy.hp + enemy.shield
+
+
+## The Delta: the hurt enemy Voyager it is going after (_try_hunt) and until
+## when, and enemies it just gave up on -> when it may try again.
+var _hunt = null
+var _hunt_until := -INF
+var _hunt_again := {}
+const HUNT_RETRY := 4.0
+
+
+## Seconds its side needs to kill `e`: its own attacks and ready abilities
+## plus the attacks of allies next to `e`.
+func _hunt_time(e) -> float:
+	var hp: float = e.hp + e.shield
+	var opener := _burst(e, 0.0)
+	var dps: float = champ.damage_after_resist(champ.attack_damage, e, champ.attack_damage_type) * champ.current_attack_speed() * Crits.expected_attack_mult(champ)
+	for u in Game.units:
+		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team and u != champ \
+				and Game.flat_dist(u.global_position, e.global_position) <= 8.0:
+			dps += u.damage_after_resist(u.attack_damage, e, u.attack_damage_type) * u.current_attack_speed() * 0.7
+	return maxf(0.0, hp - opener * 0.6) / maxf(dps, 1.0)
+
+
+func _hunt_ok(e, hp_ratio: float) -> bool:
+	if e == null or not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable or not Game.can_see(champ.team, e):
+		return false
+	var ratio: float = e.hp / e.max_hp
+	if ratio > tune.hunt_enemy_hp:
+		return false
+	if Game.flat_dist(champ.global_position, e.global_position) > champ.attack_range + champ.radius + e.radius + tune.hunt_reach:
+		return false
+	var need := _hunt_time(e)
+	# Lower than its target, it only goes for a kill that is about done.
+	if hp_ratio <= ratio and need > tune.finish_seconds:
+		return false
+	if need > tune.hunt_seconds or _odds_at(e.global_position, 12.0, e.team, false, false, false) * _fight_factor() * temperament < tune.hunt_odds:
+		return false
+	# Under a tower: only while its shots leave enough health for the way out.
+	for t in Game.enemies_of(champ.team):
+		if t is Tower and (_tower_covers(t, e.global_position, 0.0) or _tower_covers(t, champ.global_position, champ.radius)):
+			if need > tune.hunt_dive_seconds:
+				return false
+			var ally = t.attack_target
+			if is_instance_valid(ally) and ally.is_champion and ally.team == champ.team and ally != champ and ally.hp > champ.hp:
+				continue
+			# Its shots until the kill and the 1.5 s way out, ramp included.
+			var taken := 0.0
+			for i in ceili((need + 1.5) * t.current_attack_speed()):
+				taken += t.attack_damage * TowerRules.get_rules().ramp_mult(t.ramp_stage() + i)
+			taken = t.damage_after_resist(taken, champ, t.attack_damage_type)
+			if champ.hp - taken < champ.max_hp * tune.hunt_dive_keep_hp:
+				return false
+	return true
+
+
+## The Delta: a hurt enemy Voyager it can kill comes before minions,
+## structures and camps. Returns true if it went for one.
+func _try_hunt(hp_ratio: float) -> bool:
+	if Game.team_count < 3 or tune.hunt_enemy_hp <= 0.0 or hp_ratio < tune.hunt_min_hp or careful() \
+			or champ.at_fountain() or champ.carried_cell != null:
+		return false
+	if _hunt != null and (Game.match_time > _hunt_until or not _hunt_ok(_hunt, hp_ratio)):
+		if is_instance_valid(_hunt):
+			_hunt_again[_hunt.get_instance_id()] = Game.match_time + HUNT_RETRY
+		_hunt = null
+	if _hunt == null:
+		var best_time := INF
+		for e in _visible_enemies():
+			if e.is_champion and Game.match_time >= _hunt_again.get(e.get_instance_id(), -INF) and _hunt_ok(e, hp_ratio):
+				var need := _hunt_time(e)
+				if need < best_time:
+					best_time = need
+					_hunt = e
+		if _hunt == null:
+			return false
+		_hunt_until = Game.match_time + tune.hunt_give_up
+	enemy = _hunt
+	if champ.is_winding_up() and champ.attack_target == enemy:
+		return true
+	if _ability_delay <= 0.0 and _try_abilities(maxf(hp_ratio, 0.6)):
+		_ability_delay = _rng.randf_range(0.3, 0.6)
+		return true
+	if champ.attack_target != enemy:
+		champ.order_attack(enemy)
+	return true
 
 
 ## How far a visible enemy Voyager must be before it recalls when hurt: the
@@ -4960,14 +5066,19 @@ func _ally_in_trouble_anywhere(min_dist: float, hp_frac := 0.5):
 
 ## Lagrange: allied Voyagers minus enemy Voyagers within 10 m of `p`, with
 ## itself counted as arriving.
+## Its side's champions within 10 m of `p` (itself included) minus those of the
+## larger enemy team it can see there.
 func _numbers_advantage_at(p: Vector3) -> int:
-	var n := 1
+	var allies := 1
+	var foes := {}
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.is_champion and u != champ \
-				and Game.flat_dist(u.global_position, p) <= 10.0 \
-				and (u.team == champ.team or Game.can_see(champ.team, u)):
-			n += 1 if u.team == champ.team else -1
-	return n
+				and Game.flat_dist(u.global_position, p) <= 10.0:
+			if u.team == champ.team:
+				allies += 1
+			elif Game.can_see(champ.team, u):
+				foes[u.team] = int(foes.get(u.team, 0)) + 1
+	return allies - (foes.values().max() if not foes.is_empty() else 0)
 
 
 func _threatened_ally(max_range: float):

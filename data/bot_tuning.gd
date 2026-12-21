@@ -13,6 +13,12 @@ extends Resource
 
 const PATH := "res://data/bot_tuning.tres"
 static var _cached: BotTuning = null
+## _cached with three_team_overrides on top (built once, see get_rules).
+static var _three: BotTuning = null
+## Names set by override(): they win over three_team_overrides.
+static var _forced := {}
+## override_team() values, team -> {name: text}, and the rules built from them.
+static var _team_forced := {}
 static var _by_team := {}
 
 ## Use approved per-Voyager build scores when available. Off by default.
@@ -342,6 +348,36 @@ static var _by_team := {}
 ## Overclock), so it doesn't waste a refresh.
 @export var buff_camp_hold_seconds := 30.0
 
+@export_group("Three teams")
+## Values used instead of the ones in this file while three teams play
+## (The Delta), by name. Anything not listed is shared with the other maps.
+@export var three_team_overrides := {}
+## The Delta only: finish hurt enemy Voyagers instead of farming next to them.
+## 0 health share turns it off.
+@export_range(0.0, 0.9) var hunt_enemy_hp := 0.6
+## How far beyond its attack reach it goes after one, in meters.
+@export var hunt_reach := 8.0
+## Minimum health share of its own, and odds (minions left out).
+@export var hunt_min_hp := 0.35
+@export var hunt_odds := 0.9
+## Longest it expects to need for the kill, with allies next to the target.
+@export var hunt_seconds := 8.0
+## Longest hunt before it goes back to its lane.
+@export var hunt_give_up := 8.0
+## Health share it must expect to keep after the tower's shots to follow
+## them under their tower, and the longest kill it tries there (seconds).
+@export var hunt_dive_keep_hp := 0.2
+@export var hunt_dive_seconds := 3.0
+## The Delta only: how far its jungle bot looks for a gank, the health share
+## under which a lone enemy is worth one, and the pause between ganks.
+@export var gank_reach_three := 42.0
+@export var gank_enemy_hp_three := 0.75
+@export var gank_pause_three := 12.0
+## The Delta only: call a push at a team with fewer Voyagers up, or while
+## empowered waves from a Reactor capture are out.
+@export var push_three := true
+
+
 @export_group("Neutral objectives")
 ## Bots start grouping at the Salvage pit this many seconds before the
 ## drones spawn.
@@ -423,27 +459,51 @@ static var _by_team := {}
 @export_file("*.json") var learned_policy_path := "res://data/bot_fight_policy.json"
 
 
+## The rules for the match being played: the file's values, with
+## `three_team_overrides` on top while three teams play.
 static func get_rules() -> BotTuning:
 	if _cached == null:
 		_cached = load(PATH) as BotTuning if ResourceLoader.exists(PATH) else null
 		if _cached == null:
 			_cached = BotTuning.new()
-	return _cached
+	if Game.team_count < 3 or _cached.three_team_overrides.is_empty():
+		return _cached
+	if _three == null:
+		_three = _cached.duplicate() as BotTuning
+		for key in _cached.three_team_overrides:
+			if not key in _three:
+				push_error("Unknown bot tuning value in three_team_overrides: " + str(key))
+			elif not _forced.has(key):
+				_three.set(key, _cached.three_team_overrides[key])
+	return _three
 
 
 ## Sets a value by name (the sim's --tune=name=value). Returns false if
 ## there is no such value.
 static func override(key: String, value: String) -> bool:
-	return _set_value(get_rules(), key, value)
+	get_rules()  # Loads the file on first use.
+	if not _set_value(_cached, key, value):
+		return false
+	_forced[key] = true
+	_three = null
+	_by_team.clear()
+	return true
 
 
 static func for_team(team: int) -> BotTuning:
-	if _by_team.has(team):
-		return _by_team[team]
-	return get_rules()
+	if not _team_forced.has(team):
+		return get_rules()
+	var three := Game.team_count > 2
+	var id := team + (10 if three else 0)
+	if not _by_team.has(id):
+		var rules := get_rules().duplicate() as BotTuning
+		for key in _team_forced[team]:
+			_set_value(rules, key, _team_forced[team][key])
+		_by_team[id] = rules
+	return _by_team[id]
 
 
-## The sim applies global overrides first, then duplicates the effective resource once per team.
+## One team's value, on top of the global overrides and the three-team ones.
 static func override_team(team: int, key: String, value: String) -> bool:
 	if team < 0 or team > 2:
 		return false
@@ -459,11 +519,12 @@ static func override_team(team: int, key: String, value: String) -> bool:
 			break
 	if not valid:
 		return false
-	if not _by_team.has(team):
-		rules = rules.duplicate() as BotTuning
-	if not _set_value(rules, key, value):
+	if not _set_value(rules.duplicate() as BotTuning, key, value):
 		return false
-	_by_team[team] = rules
+	if not _team_forced.has(team):
+		_team_forced[team] = {}
+	_team_forced[team][key] = value
+	_by_team.clear()
 	return true
 
 
