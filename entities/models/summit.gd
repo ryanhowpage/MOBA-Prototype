@@ -309,13 +309,15 @@ func on_death() -> void:
 func on_revive() -> void:
 	if not dying:
 		return
-	super.on_revive()
+	# Before super, which poses and syncs the body: everything is back at once.
 	_axe.visible = true
 	_ground_axe.visible = false
 	_ground_rope.visible = false
+	_drop_shell.visible = false
 	_coil.visible = true
 	_act = ""
 	_end_peak_drop()
+	super.on_revive()
 
 
 func _end_peak_drop() -> void:

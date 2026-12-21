@@ -344,11 +344,12 @@ def coil(b):
         b.add(k.sweep(pts, (0, 1, 0), k.ring_pts(.030, .030, 6), close=True), PAINT, c, at="_coil", color=twist)
     for s in (-1, 1):
         b.add(k.block(.050, .168, .086, .014), GOLD, c, at="_coil", local=tr(.172 * s, .026, -.035), flat=True)
+    # No ink on the loose end: it hides away from the pack and would leave a dot.
     e = b.bone("_rope_end")
     pts = [(0, .0, .0), (.004, -.030, -.040), (.002, -.090, -.056), (-.006, -.160, -.058), (.004, -.230, -.056), (-.002, -.290, -.056)]
-    b.add(vm.tube(pts, .017, 7), RED, e, at="_rope_end")
-    b.add(vm.ellipsoid(.031, .028, .031, 8, 6), RED, e, at="_rope_end", local=tr(-.002, -.250, -.056))
-    b.add(vm.cylinder(.020, .020, .034, 8, .004), GOLD, e, at="_rope_end", local=tr(-.002, -.318, -.056))
+    b.add(vm.tube(pts, .017, 7), RED[:-4], e, at="_rope_end")
+    b.add(vm.ellipsoid(.031, .028, .031, 8, 6), RED[:-4], e, at="_rope_end", local=tr(-.002, -.250, -.056))
+    b.add(vm.cylinder(.020, .020, .034, 8, .004), GOLD[:-4], e, at="_rope_end", local=tr(-.002, -.318, -.056))
 
 
 def peak_mark(b, bone, name, z, s=1.0, y0=0.0):
