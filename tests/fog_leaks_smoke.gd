@@ -133,7 +133,7 @@ func _run() -> void:
 	var planet: PlanetOrbiter = planets[0] if not planets.is_empty() else null
 	_check(planet != null and not planet.visible, "a planet on the hidden enemy is hidden")
 
-	_put(foe, near + Vector3(3, 0, 0))
+	_put(foe, near + Vector3(0, 0, 2))  # Along the open path beside the jungle block.
 	Game.vision.rebuild()
 	await _frames(3)
 	_check(Game.can_see(Game.TEAM_BLUE, foe) and AbilityFx.viewer_sees(foe), "brought into sight, the enemy is seen")

@@ -185,6 +185,8 @@ func _think() -> void:
 ## fountain, base teleport and healing allies. Returns true if it gave an
 ## order (or should wait), so the caller skips the rest of its turn.
 func _think_common() -> bool:
+	if champ.hard_over_winding():
+		return true
 	if not champ.is_charging() and not champ.is_channeling() and not champ.is_recalling() and _calldown_move():
 		return true
 	if champ.is_charging():
@@ -272,6 +274,13 @@ func _think_common() -> bool:
 	_recall_opponent = null
 	if _try_disengage(hp_ratio):
 		return true
+	if champ.coupler != null and _enemy_valid() and _coupler_decision():
+		return true
+	if champ.geyser != null and _enemy_valid() and enemy.is_champion and _geyser_decision():
+		return true
+	if champ.hawser != null and _enemy_valid() and enemy.is_champion:
+		if _hawser_decision():
+			return true
 	if _try_attack_dome():
 		return true
 	# An allied supply crate (Capcom) lying close by that it can use: grab it.
@@ -314,7 +323,7 @@ func _think_common() -> bool:
 	if champ.at_fountain() and is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power":
 		_use_carried_cell()
 	# Heal up fully before walking back to lane.
-	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		champ.stop()
 		note = "fountain_heal"
 		return true
@@ -359,6 +368,130 @@ func _minion_aggro_risk() -> bool:
 			count += 1
 			if count >= tune.minion_aggro_count:
 				return true
+	return false
+
+
+func _coupler_decision() -> bool:
+	var foes := []
+	var near := 0
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and Game.can_see(champ.team, u):
+			foes.append(u)
+			if CouplerKit.eligible(u) and u.belay_time <= 0.0 and Game.flat_dist(champ.global_position, u.global_position) <= champ.abilities.R.radius:
+				near += 1
+	var crew: Vector3 = champ.spawn_point
+	var best := INF
+	for ally in Game.units:
+		if not is_instance_valid(ally) or ally == champ or not ally.alive or not ally.is_champion or ally.team != champ.team:
+			continue
+		var d := Game.flat_dist(ally.global_position, champ.global_position)
+		if d < best:
+			best = d
+			crew = ally.global_position
+	if near >= 2 and champ.cast("R", crew):
+		return true
+	var links: Array = champ.coupler.linked_near(champ, champ.abilities.E.cast_range)
+	# Buffer (W): when chained, or when hit with an enemy Voyager close (minion
+	# and tower pokes alone used to set it off, ~36 casts a game).
+	var pressed: bool = Game.match_time - champ.last_hit_taken_at <= 1.0 and _enemy_champions_near(champ.global_position, 6.0) > 0
+	if (not champ.coupler.links.is_empty() or pressed) and champ.cast("W", champ.global_position):
+		return true
+	if champ.can_cast("E") and not links.is_empty():
+		links.sort_custom(func(a, b): return Game.flat_dist(a.global_position, crew) < Game.flat_dist(b.global_position, crew))
+		return champ.cast("E", links.front().global_position)
+	if champ.can_cast("Q"):
+		for u in foes:
+			var d := Game.flat_dist(champ.global_position, u.global_position)
+			if d <= champ.abilities.Q.cast_range and foes.any(func(v): return v != u and Game.flat_dist(u.global_position, v.global_position) <= 5.0):
+				return champ.cast("Q", u.global_position + u.velocity * d / champ.abilities.Q.speed)
+		# A lone target makes no chain, so Hitch Chain (Q) is only a poke: throw it
+		# when the fight is ours or the target is low, keeping mana for Buffer (W).
+		if enemy.is_champion and Game.flat_dist(enemy.global_position, champ.global_position) <= champ.abilities.Q.cast_range \
+				and champ.mana >= champ.abilities.Q.mana_cost + champ.abilities.W.mana_cost \
+				and (enemy.hp < enemy.max_hp * 0.5 or _odds_at(enemy.global_position, 10.0, enemy.team) >= 1.15):
+			return champ.cast("Q", enemy.global_position)
+	return false
+func _geyser_decision() -> bool:
+	var origin: Vector3 = champ.global_position
+	var foes := []
+	for u in Game.enemies_of(champ.team):
+		if u.is_champion and u.targetable and Game.can_see(champ.team, u) and Game.flat_dist(origin, u.global_position) <= champ.abilities.R.cast_range:
+			foes.append(u)
+	var cluster := 0
+	var best_score := 0
+	var aim: Vector3 = enemy.global_position
+	var line_hits := 0
+	var line: Vector3 = aim
+	for u in foes:
+		var count := 0
+		var hits := 0
+		var lead: Vector3 = u.global_position + u.velocity * champ.abilities.Q.delay
+		var end := origin + origin.direction_to(lead) * float(champ.abilities.Q.cast_range)
+		for other in foes:
+			if Game.flat_dist(u.global_position, other.global_position) <= champ.abilities.R.radius:
+				count += 1
+			var predicted: Vector3 = other.global_position + other.velocity * champ.abilities.Q.delay
+			if predicted.distance_to(Geometry3D.get_closest_point_to_segment(predicted, origin, end)) <= champ.abilities.Q.width * 0.5:
+				hits += 1
+		var score := count * 2 + int(u.is_slowed() or u.is_stunned())
+		if score > best_score:
+			best_score = score
+			cluster = count
+			aim = u.global_position
+		if hits > line_hits:
+			line_hits = hits
+			line = lead
+	if cluster >= 2 and champ.cast("R", aim):
+		return true
+	if (Game.flat_dist(origin, enemy.global_position) <= 2 or Game.match_time - champ.last_hit_taken_at <= 1.0) and champ.cast("W", origin):
+		return true
+	if champ.can_cast("E"):
+		if _shot_incoming(5):
+			var dir := origin.direction_to(enemy.global_position)
+			return champ.cast("E", origin + Vector3(-dir.z, 0, dir.x) * float(champ.abilities.E.cast_range))
+		if cluster >= 2 and Game.flat_dist(origin, aim) <= champ.abilities.E.cast_range and not _in_enemy_tower_range(aim, champ.radius):
+			return champ.cast("E", aim)
+	return line_hits > 0 and champ.cast("Q", line)
+
+
+func _hawser_decision() -> bool:
+	var kit: HawserKit = champ.hawser
+	var d := HawserKit.distance(champ, enemy)
+	var dir: Vector3 = champ.global_position.direction_to(enemy.global_position)
+	var crew := Vector3.ZERO
+	var allies := 0
+	var nearby := 0
+	for u in Game.units:
+		if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion:
+			continue
+		if u.team == champ.team and Game.flat_dist(u.global_position, champ.global_position) <= 10:
+			crew += u.global_position
+			allies += 1
+		elif u.team != champ.team and Game.can_see(champ.team, u) and HawserKit.distance(champ, u) <= HawserKit.reach(champ, "R"):
+			nearby += 1
+	if nearby >= 2 and champ.can_cast("R"):
+		if allies > 0:
+			return champ.cast("R", crew / allies)
+		for axis in [dir, -dir, Vector3(-dir.z, 0, dir.x), Vector3(dir.z, 0, -dir.x)]:
+			var end: Vector3 = champ.global_position + axis * 5.0
+			if Game.flat_dist(HawserKit.clear_destination(enemy, end), end) > 0.05:
+				return champ.cast("R", end)
+		return champ.cast("R", champ.spawn_point)
+	if is_instance_valid(kit.snagged) and champ.can_cast("W"):
+		var u := kit.snagged
+		if allies > 0 and u.max_hp <= champ.max_hp and kit.used_mode != "yank":
+			return kit.snag_recast(champ, "yank")
+		if not _in_enemy_tower_range(u.global_position, champ.radius) and champ.hp / champ.max_hp > u.hp / u.max_hp and u is Champion and u.velocity.dot(champ.global_position.direction_to(u.global_position)) > 0.3 and kit.used_mode != "reel":
+			return kit.snag_recast(champ, "reel")
+	if champ.can_cast("E") and (nearby >= 2 or (enemy.attack_target == champ and (enemy.dashing or d <= 2.0))):
+		return champ.cast("E", champ.global_position)
+	if HawserKit.tipped(champ, d, HawserKit.reach(champ, "Q")) and champ.cast("Q", enemy.global_position):
+		return true
+	if not is_instance_valid(kit.snagged) and d <= HawserKit.reach(champ, "W") and champ.cast("W", enemy.global_position):
+		return true
+	if Game.match_time - kit.last_attack_at < 0.45 and d < HawserKit.reach(champ, "attack") - 1.0:
+		champ.order_move(enemy.global_position - dir * (HawserKit.reach(champ, "attack") - 0.5 + champ.radius + enemy.radius))
+		return true
 	return false
 
 
@@ -927,7 +1060,7 @@ func _try_consumables() -> bool:
 		var mana_gain := it.param("mana", 0.0)
 		var hurt: bool = hp_gain > 0.0 and champ.hp < champ.max_hp * 0.6 \
 				and champ.max_hp - champ.hp >= hp_gain * 0.8
-		var dry: bool = mana_gain > 0.0 and champ.mana < champ.max_mana * 0.35 \
+		var dry: bool = mana_gain > 0.0 and (champ.shark == null and champ.mana < champ.max_mana * 0.35) \
 				and champ.max_mana - champ.mana >= mana_gain * 0.8
 		if (hurt or dry) and champ.order_use_consumable(it.id):
 			return true
@@ -2242,9 +2375,43 @@ func _try_brood() -> bool:
 	return false
 
 
+func _try_homing_beacon() -> bool:
+	if not CrewPassives.has_effect(champ, "supply_cycle"):
+		return false
+	if not _enemy_valid() or not enemy.is_champion or not champ.can_cast("E"):
+		return false
+	var reach: float = champ.abilities.E.cast_range
+	if Game.flat_dist(champ.global_position, enemy.global_position) > reach + enemy.radius:
+		return false
+	var best = null
+	var lowest := INF
+	for u in Game.units:
+		if not is_instance_valid(u) or u == champ or not u.alive or not u.is_champion or u.team != champ.team:
+			continue
+		if Game.flat_dist(champ.global_position, u.global_position) > reach:
+			continue
+		var score: float = u.hp / u.max_hp
+		if _is_carry(u) or u.data.champion_class == "Diver":
+			score -= tune.carry_priority
+		if score < lowest:
+			lowest = score
+			best = u
+	if best == null:
+		if enemy.attack_target != champ and not _under_fire(champ):
+			return false
+		best = champ
+	if not champ.cast("E", best.global_position):
+		return false
+	if champ.can_cast("Q"):
+		champ.cast("Q", best.global_position)
+	return true
+
+
 func _try_abilities(hp_ratio: float) -> bool:
 	if is_instance_valid(Game.synergies) and Game.synergies.try_rescue(champ):
 		return true
+	if champ.shark != null:
+		return _enemy_valid() and champ.shark.bot_cast(champ, enemy, hp_ratio)
 	if not champ.data.brood_variants.is_empty():
 		return _try_brood()
 	if champ.zerus != null:
@@ -2260,6 +2427,8 @@ func _try_abilities(hp_ratio: float) -> bool:
 		return Game.flat_dist(landing, enemy.global_position) <= reach and not _in_enemy_tower_range(landing, champ.radius) and _wants_fight(enemy, tune.trade_odds) and champ.cast("W", enemy.global_position)
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		return _try_bivouac_combat(hp_ratio)
+	if _try_homing_beacon():
+		return true
 	var cast_order: Array = champ.ability_order
 	var dead_air: AbilityData = champ.abilities.get("W")
 	var marked = null
@@ -2844,6 +3013,24 @@ func _try_abilities(hp_ratio: float) -> bool:
 				# Under attack: leave a copy for them to hit.
 				if enemy.is_champion and enemy.attack_target == champ and hp_ratio < 0.7:
 					return champ.cast(k, champ.global_position)
+			"siren_pulse":
+				if dist <= a.cast_range:
+					return champ.cast(k, enemy.global_position)
+			"red_light":
+				if champ.last_hit_taken_at > Game.match_time - 1.0 or (enemy.is_champion and enemy.taunt_by == champ):
+					return champ.cast(k, champ.global_position)
+			"all_hands":
+				if _ally_champions_near(champ.global_position, 8.0) > 0:
+					var carry = null
+					for e in Game.visible_enemies_of(champ.team):
+						if e.is_champion and e.alive and e.targetable and Game.flat_dist(champ.global_position, e.global_position) <= a.cast_range:
+							if carry == null or e.attack_damage + e.ability_power > carry.attack_damage + carry.ability_power:
+								carry = e
+					if carry != null:
+						return champ.cast(k, carry.global_position)
+			"red_alert":
+				if _enemy_champion_count_near(champ.global_position, a.radius) >= 2 and _ally_champions_near(champ.global_position, 8.0) > 0:
+					return champ.cast(k, champ.global_position)
 			"paint":
 				# Paint lands 1.25 s late: lead the target (recasts fire the
 				# next spots the same way while the window is open).
@@ -2858,6 +3045,23 @@ func _try_abilities(hp_ratio: float) -> bool:
 				if (hp_ratio < 0.4 and dist < 6.0) or (enemy.is_champion and enemy.attack_range <= 2.0 and dist < 3.0):
 					if _leap_away(enemy):
 						return true
+			"spanner_swing":
+				var aim = TorqueKit.swing_aim(champ, a)
+				if aim != null:
+					return champ.cast(k, aim)
+			"clutch":
+				if enemy.is_champion and (dist > 3.0 or champ.is_slowed() or Game.match_time - champ.torque_stunned_until < 1.0):
+					return champ.cast(k, champ.global_position)
+			"lug_wrench":
+				var lowest = null
+				for unit in TorqueKit.targets(champ, champ.global_position, a.cast_range, true):
+					if unit.is_champion and (lowest == null or unit.hp < lowest.hp):
+						lowest = unit
+				if lowest != null:
+					return champ.cast(k, lowest.global_position)
+			"redline":
+				if hp_ratio > 0.4 and _enemy_champion_count_near(champ.global_position, 6.0) >= 2:
+					return champ.cast(k, champ.global_position)
 			"pod_spike":
 				if dist <= _cast_reach(k, a) + enemy.radius - 0.2:
 					return champ.cast(k, enemy.global_position)
@@ -2890,6 +3094,30 @@ func _try_abilities(hp_ratio: float) -> bool:
 						return champ.cast(k, enemy.global_position)
 			"drop":
 				if _drop_worth(a, dist, hp_ratio):
+					return champ.cast(k, enemy.global_position)
+			"gut_hook":
+				if not StowawayKit.stowed(champ) and dist <= a.cast_range + enemy.radius - 0.1:
+					return champ.cast(k, enemy.global_position)
+			"stow":
+				# Ride the wave toward an enemy Voyager; hop to the minion closest
+				# to it. Leaving is Jump Ship's job (or the ride running out).
+				if enemy.is_champion and hp_ratio > 0.3:
+					var ride = StowawayKit.bot_carrier(champ, a, enemy)
+					if ride != null:
+						return champ.cast(k, ride.global_position)
+			"jump_ship":
+				# Pounce from a minion (or on foot when healthy) on an enemy Voyager.
+				if enemy.is_champion and dist <= StowawayKit.leap_range(champ, a) + enemy.radius - 0.2 \
+						and (StowawayKit.stowed(champ) or hp_ratio > 0.45) and not _in_enemy_tower_range(enemy.global_position, 0.0):
+					return champ.cast(k, enemy.global_position)
+			"breakout":
+				# Mark a hurt enemy Voyager near a wave, then burst when a minion is close to it.
+				if StowawayKit.mark_target(champ) != null:
+					var mt = StowawayKit.mark_target(champ)
+					if champ.stow_bursts_left > 0 and StowawayKit.burst_minion(champ, a, mt) != null and hp_ratio > 0.3:
+						return champ.cast(k, mt.global_position)
+				elif enemy.is_champion and dist <= a.cast_range and enemy.hp < enemy.max_hp * 0.6 and hp_ratio > 0.35 \
+						and StowawayKit.burst_minion(champ, a, enemy) != null:
 					return champ.cast(k, enemy.global_position)
 			"delayed_shot":
 				# Lead Shot lands a second late: aim where the enemy will be.
@@ -3655,6 +3883,8 @@ func _try_clear_ward() -> bool:
 
 ## Heals and shields for allies (or itself). Returns true if it cast one.
 func _try_support() -> bool:
+	if _try_homing_beacon():
+		return true
 	if champ.data.passive != null and champ.data.passive.effect == "pressurized":
 		if not champ.can_cast("W"):
 			return false
@@ -4651,6 +4881,8 @@ func _fight_factor() -> float:
 
 ## Whether the bot's adjusted fight odds reach the threshold.
 func _wants_fight(e, need: float) -> bool:
+	if champ.shark != null and champ.mana >= 70.0:
+		return true
 	need *= 1.0 - tune.bounty_nerve * _bounty_weight(e)
 	return _odds_at(e.global_position, 12.0, e.team) * _fight_factor() * temperament >= need
 
@@ -4913,7 +5145,7 @@ func _try_objective(hp_ratio: float) -> bool:
 	if hp_ratio < tune.squad_min_hp and d > 25.0 and not champ.at_fountain():
 		_recall_when_clear()
 		return true
-	if champ.at_fountain() and (hp_ratio < 0.95 or champ.mana < champ.max_mana * 0.6):
+	if champ.at_fountain() and (hp_ratio < 0.95 or (champ.shark == null and champ.mana < champ.max_mana * 0.6)):
 		return false
 	if plan.objective == "push":
 		return _do_push(plan, hp_ratio)
@@ -5059,7 +5291,7 @@ func _try_answer_split(hp_ratio: float) -> bool:
 ## answer, and tune.wave_clear_free_mana anywhere else. Returns true if it
 ## cast.
 func _try_wave_clear() -> bool:
-	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or champ.mana < champ.max_mana * tune.wave_clear_mana:
+	if tune.wave_clear_minions <= 0 or _ability_delay > 0.0 or (champ.shark == null and champ.mana < champ.max_mana * tune.wave_clear_mana):
 		return false
 	if _enemy_champions_near(champ.global_position, 9.0) > 0:
 		if tune.wave_clear_escort_odds <= 0.0 or _odds_at(champ.global_position, 10.0, -1, true, true, false) < tune.wave_clear_escort_odds:
@@ -5095,7 +5327,7 @@ func _try_wave_clear() -> bool:
 			if is_instance_valid(u) and u.alive and u is Minion and u.team == champ.team and Game.flat_dist(u.global_position, p) <= 8.0:
 				ours += 1
 		urgent = best_n >= ours + 3
-	if not urgent and champ.mana < champ.max_mana * tune.wave_clear_free_mana:
+	if not urgent and (champ.shark == null and champ.mana < champ.max_mana * tune.wave_clear_free_mana):
 		return false
 	if _cast_on_wave(best):
 		# Off the urgent cases it spaces casts out, keeping mana for trades.
@@ -5295,7 +5527,7 @@ func _hit_monster(m) -> void:
 	if not Game.can_see(champ.team, m):
 		champ.order_move(m.home)
 		return
-	if _ability_delay <= 0.0 and champ.mana >= champ.max_mana * 0.3:
+	if _ability_delay <= 0.0 and (champ.shark != null or champ.mana >= champ.max_mana * 0.3):
 		var prev = enemy
 		enemy = m
 		var cast := _try_abilities(0.6)
@@ -5352,6 +5584,8 @@ func _nearest_voyager(chasing_only := false) -> Unit:
 func _retreat() -> void:
 	var home: Vector3 = champ.spawn_point
 	var waypoint := _tower_detour(home) if tune.retreat_around_towers else home
+	if champ.shark != null and champ.hp < 0.35 * champ.max_hp and champ.shark.escape_cast(champ, waypoint):
+		return
 	if champ.zerus != null and champ.zerus_form == "shroud":
 		var chaser = _nearest_voyager(true)
 		if chaser != null:

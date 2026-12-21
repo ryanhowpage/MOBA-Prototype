@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SynergyData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/synergy_data.gd" id="1_syn"]
+[ext_resource type="Resource" path="res://data/rime.tres" id="2_a"]
+[ext_resource type="Resource" path="res://data/geyser.tres" id="3_b"]
+
+[resource]
+script = ExtResource("1_syn")
+bond_id = "sleepers_spring"
+display_name = "Sleeper's Spring"
+description = "The sleeper and the ice moon that woke under her vault. A Thin Crust crack erupting inside Rime's Cryo Field deals 25% bonus damage and slows enemies by 15% for 2 s. Cooldown 8 s."
+champion_a = ExtResource("2_a")
+champion_b = ExtResource("3_b")
+trigger = "relay"
+faction = "Nivalis"
+params = {"bonus_damage_pct": 25.0, "slow_pct": 15.0, "slow_time_s": 2.0, "cooldown_s": 8.0}

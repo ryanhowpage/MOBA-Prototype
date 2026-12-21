@@ -11,6 +11,8 @@ signal closed
 const MAIN_FILE := "res://data/patch_notes.json"
 const BETA_FILE := "res://data/patch_notes_beta.json"
 const WIDTH := 860
+const MAX_WIDTH := 1100
+const NAV_WIDTH := 230
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July",
 	"August", "September", "October", "November", "December"]
 const COL_DIM := Color(0.7, 0.72, 0.78)
@@ -24,6 +26,9 @@ var _subjects := {}
 var _names_by_prefix := {}
 var _pr_marker := RegEx.new()
 var _list: VBoxContainer
+## Left column: one button per day, newest first; a click opens that day
+## and scrolls to it.
+var _nav: VBoxContainer
 var _back: Button
 
 
@@ -100,6 +105,17 @@ static func newer(a: Dictionary, b: Dictionary) -> bool:
 	return int(a.get("order", 0)) < int(b.get("order", 0))
 
 
+## A day card's title: "Patch 0.15 · December 14, 2026" when the day's notes carry a patch
+## number (LIVE notes; see docs/ops/patch-numbers.md), else just the date.
+static func day_title(date: String, entries: Array) -> String:
+	var when := nice_date(date) if date != "" else "Undated Changes"
+	for entry in entries:
+		var patch := str((entry as Dictionary).get("patch", "")).strip_edges()
+		if patch != "":
+			return "Patch %s · %s" % [patch, when]
+	return when
+
+
 ## "2026-11-29" -> "November 29, 2026" (anything else comes back unchanged).
 static func nice_date(date: String) -> String:
 	var parts := date.split("-")
@@ -132,7 +148,7 @@ func _build() -> void:
 	var title := DarkRelay.label("Patch Notes", 26)
 	title.add_theme_color_override("font_color", DarkRelay.UI_LINE)
 	header.add_child(title)
-	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.label().replace(" · protocol ", " · Protocol "), 14, COL_DIM)
+	var sub := DarkRelay.label("   Newest first. This build: %s" % BuildInfo.player_label(), 14, COL_DIM)
 	sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(sub)
@@ -143,23 +159,45 @@ func _build() -> void:
 	_back.pressed.connect(close)
 	header.add_child(_back)
 
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 14)
+	root.add_child(body)
+	var nav_scroll := ScrollContainer.new()
+	nav_scroll.name = "Days"
+	nav_scroll.custom_minimum_size = Vector2(NAV_WIDTH, 0)
+	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(nav_scroll)
+	_nav = VBoxContainer.new()
+	_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nav.add_theme_constant_override("separation", 4)
+	nav_scroll.add_child(_nav)
+
 	scroll = ScrollContainer.new()
 	scroll.name = "Scroll"
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
-	# Centered column, at most WIDTH wide.
+	body.add_child(scroll)
+	# Centered column, at least WIDTH and at most MAX_WIDTH wide.
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(center)
 	_list = VBoxContainer.new()
 	_list.name = "List"
 	_list.custom_minimum_size = Vector2(WIDTH, 0)
+	scroll.resized.connect(func() -> void:
+		_list.custom_minimum_size.x = clampf(scroll.size.x - 24.0, minf(WIDTH, scroll.size.x - 24.0), MAX_WIDTH))
 	_list.add_theme_constant_override("separation", 8)
 	center.add_child(_list)
 
 
 func _section(text: String, col: Color) -> void:
+	var tag := DarkRelay.label(text.to_upper(), 13, col)
+	if _nav.get_child_count() > 0:
+		tag.custom_minimum_size.y = 26
+		tag.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_nav.add_child(tag)
 	var l := DarkRelay.label(text.to_upper(), 20, col)
 	if _list.get_child_count() > 0:
 		var gap := Control.new()
@@ -180,7 +218,7 @@ func _add_entries(entries: Array, section: String) -> void:
 		var header := Button.new()
 		header.toggle_mode = true
 		header.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		header.text = nice_date(date) if date != "" else "Undated Changes"
+		header.text = day_title(date, days[date])
 		header.custom_minimum_size.y = 36
 		box.add_child(header)
 		var body := VBoxContainer.new()
@@ -189,8 +227,26 @@ func _add_entries(entries: Array, section: String) -> void:
 		var card := {"section": section, "date": date, "entries": days[date], "header": header, "body": body}
 		header.toggled.connect(_toggle_day.bind(card))
 		shown.append(card)
+		var jump := Button.new()
+		jump.text = day_title(date, days[date])
+		jump.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		jump.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		jump.tooltip_text = jump.text
+		jump.add_theme_font_size_override("font_size", 14)
+		jump.pressed.connect(_jump_to.bind(card))
+		_nav.add_child(jump)
 		if shown.size() == 1:
 			header.button_pressed = true
+
+
+## Opens a day from the left column and scrolls its card to the top.
+func _jump_to(card: Dictionary) -> void:
+	var header: Button = card.header
+	header.button_pressed = true
+	await get_tree().process_frame
+	if is_instance_valid(header):
+		var panel := header.get_parent().get_parent() as Control
+		scroll.scroll_vertical = int(panel.position.y)
 
 
 func _toggle_day(open: bool, card: Dictionary) -> void:

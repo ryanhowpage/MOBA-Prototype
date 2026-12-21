@@ -470,6 +470,13 @@ def m_reentry(P, s):  # Drogue: a scorching re-entry rush with ember crackle and
     return mix(rush, crackle, at(flap, 0.26))
 
 
+def m_cargo(P, s):  # Stowaway: a hollow crate knock and a soft cloth rustle
+    knock = mix(osc(sweep(320, 180, 0.09), shape="sine") * perc(int(SR * 0.09), decay=0.03) * 0.5,
+                bandpass(noise(0.05), 500, 2500) * perc(int(SR * 0.05), decay=0.012) * 0.35)
+    rustle = bandpass(noise(0.18), 2500, 8000) * env(int(SR * 0.18), 0.02, 0.06, 0.4, 0.08) * 0.18
+    return mix(knock, at(rustle, 0.05))
+
+
 def _epoch_bell(f, d, decay):
     """A struck bell at fundamental f: inharmonic partials, the high ones
     dying first, so it rings rather than beeps."""
@@ -606,6 +613,7 @@ PROFILES = {
     "kessler":  dict(pitch=1.0, wave="fm", fmr=2.7, band=(1200, 8000), grit=2, tail=0.25, motif=m_scrap, mg=0.85),
     "payload":  dict(pitch=1.1, wave="fm", fmr=2.4, band=(1800, 8000), grit=2, tail=0.25, motif=m_designator, mg=0.85),
     "drogue":   dict(pitch=0.7, wave="saw", band=(600, 4500), grit=4, tail=0.2, motif=m_reentry, mg=0.85),
+    "stowaway": dict(pitch=1.25, wave="tri", band=(1500, 8000), grit=1, tail=0.18, motif=m_cargo, mg=0.8),
 }
 
 
@@ -1954,12 +1962,113 @@ def d_drogue(P):  # Drogue's death: the harness vents smoke, the chute spills ou
     return space(mix(vent, at(fall, 0.1), at(thud, 0.45), cloth), P["tail"] + 0.15, 1.2)
 
 
+def _slice(g=1.0, f0=5200.0):
+    """A wet knife slice: a bright swish with a short tearing edge."""
+    swish = bandpass(noise(0.09), sweep(f0 * 0.5, f0, 0.09), sweep(f0, f0 * 1.8, 0.09)) * env(int(SR * 0.09), 0.004, 0.03, 0.4, 0.04) * 0.6
+    tear = lp2(noise(0.05), 1800) * perc(int(SR * 0.05), decay=0.015) * 0.45
+    return mix(swish, at(tear, 0.03)) * g
+
+
+def _hatch(g=1.0, pitch=1.0):
+    """A metal hatch slam: a low clang with a ringing edge."""
+    clang = mix(osc(sweep(180 * pitch, 70 * pitch, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.08) * 0.9,
+                osc(np.full(int(SR * 0.35), 610.0 * pitch), shape="tri") * perc(int(SR * 0.35), decay=0.12) * 0.18,
+                bandpass(noise(0.06), 700, 4000) * perc(int(SR * 0.06), decay=0.015) * 0.6)
+    return clang * g
+
+
+def _crate(g=1.0):
+    """A crate bursting open: a cracking crunch and splinters tumbling."""
+    crack = mix(bandpass(noise(0.12), 400, 3500) * perc(int(SR * 0.12), decay=0.03) * 0.9,
+                osc(sweep(200, 60, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.05) * 0.7)
+    splinters = mix(*[at(bandpass(noise(0.02), 1500, 7000) * perc(int(SR * 0.02), decay=0.006) * 0.4, 0.06 + 0.035 * k + 0.011 * (k % 3)) for k in range(7)])
+    return mix(crack, splinters) * g
+
+
+def k_stowaway_gut_hook(P, d):  # Gut Hook: two quick wet slices
+    return mix(_slice(1.0, 5200.0), at(_slice(0.9, 4300.0), 0.2))
+
+
+def k_stowaway_stow(P, d):  # Stow: a quick dive whoosh, then a metal hatch slams shut
+    dive = bandpass(noise(0.18), sweep(1200, 400, 0.18), sweep(5000, 2000, 0.18)) * env(int(SR * 0.18), 0.02, 0.06, 0.5, 0.06) * 0.4
+    return space(mix(dive, at(_hatch(1.0), 0.16)), P["tail"] + 0.1, 0.9)
+
+
+def k_stowaway_jump_ship(P, d):  # Jump Ship: the hatch bursts open and she whooshes out
+    burst = mix(_hatch(0.7, 1.3), bandpass(noise(0.05), 2000, 9000) * perc(int(SR * 0.05), decay=0.01) * 0.5)
+    return mix(burst, at(k_dash(P, 0.3) * 0.9, 0.05))
+
+
+def k_stowaway_breakout(P, d):  # Breakout: a tracking beep lock, then a crate crash as she bursts out
+    beeps = mix(*[at(osc(np.full(int(SR * 0.06), f), shape="sine") * env(int(SR * 0.06), 0.003, 0.02, 0.6, 0.02) * 0.3, t)
+                  for f, t in ((1400.0, 0.0), (1400.0, 0.14), (2100.0, 0.28))])
+    return space(mix(beeps, at(_crate(1.0), 0.45), at(k_dash(P, 0.25) * 0.6, 0.5)), P["tail"] + 0.15, 1.1)
+
+
+def a_stowaway(P):  # Stowaway's knife slash: a light swish and a nick
+    return space(_slice(0.75, 6000.0), P["tail"], 0.6)
+
+
+def d_stowaway(P):  # Stowaway's death: she curls up, cloth rustles, the suit's lights click off one by one
+    rustle = bandpass(noise(0.4), 1500, 6000) * env(int(SR * 0.4), 0.02, 0.15, 0.4, 0.2) * 0.3
+    thud = osc(sweep(140, 50, 0.25), shape="sine") * perc(int(SR * 0.25), decay=0.08) * 0.5
+    clicks = mix(*[at(osc(np.full(int(SR * 0.05), f), shape="sine") * env(int(SR * 0.05), 0.002, 0.02, 0.4, 0.02) * 0.2, 0.45 + 0.18 * k)
+                   for k, f in enumerate((1800.0, 1300.0, 900.0))])
+    return space(mix(rustle, at(thud, 0.2), clicks), P["tail"] + 0.2, 1.2)
+
+
+def p_stowaway_passive(P):  # Free Ride: a soft heartbeat while she rides
+    beat = lambda g: osc(sweep(70, 45, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * g
+    return space(mix(beat(0.6), at(beat(0.4), 0.22)), 0.15, 0.6)
+
+
+def p_stowaway_exit(P):  # leaving a minion: a hatch pops open
+    return space(_hatch(0.55, 1.5), 0.15, 0.6)
+
+
+def p_stowaway_hop(P):  # hopping minion to minion: a soft scuttle and a lighter hatch
+    scuttle = mix(*[at(bandpass(noise(0.03), 1000, 4000) * perc(int(SR * 0.03), decay=0.008) * 0.3, 0.04 * k) for k in range(4)])
+    return space(mix(scuttle, at(_hatch(0.45, 1.2), 0.15)), 0.15, 0.6)
+
+
+def p_stowaway_crit(P):  # Free Ride crit: a bright magenta zing on the hit
+    zing = osc(sweep(2400, 4800, 0.12), shape="tri") * env(int(SR * 0.12), 0.003, 0.04, 0.4, 0.05) * 0.3
+    return space(mix(_slice(0.8, 7000.0), at(zing, 0.01)), 0.15, 0.6)
+
+
+def p_stowaway_mark(P):  # Breakout's mark: a short tracking chirp
+    chirp = osc(sweep(1200, 2200, 0.1), shape="sine") * env(int(SR * 0.1), 0.004, 0.03, 0.5, 0.04) * 0.3
+    return space(mix(chirp, at(chirp * 0.7, 0.13)), 0.15, 0.6)
+
+
+def p_stowaway_burst(P):  # Breakout's burst: the crate crashes open
+    return space(_crate(1.0), 0.25, 0.9)
+
+
 OWN_ABILITIES["payload"] = {"Q": (k_payload_paint, 0.9), "W": (k_payload_overwatch, 0.65), "E": (k_payload_evac, 0.7), "R": (k_payload_danger_close, 2.4)}
 OWN_ABILITIES["drogue"] = {"Q": (k_drogue_pod_spike, 0.4), "W": (k_drogue_radar_blackout, 0.8), "E": (k_drogue_ripcord, 0.45), "R": (k_drogue_drop, 2.4)}
 OWN_ATTACK["payload"] = a_payload
 OWN_ATTACK["drogue"] = a_drogue
 OWN_DEATH["payload"] = d_payload
 OWN_DEATH["drogue"] = d_drogue
+OWN_ABILITIES["stowaway"] = {"Q": (k_stowaway_gut_hook, 0.4), "W": (k_stowaway_stow, 0.6), "E": (k_stowaway_jump_ship, 0.5), "R": (k_stowaway_breakout, 1.3)}
+OWN_ATTACK["stowaway"] = a_stowaway
+OWN_DEATH["stowaway"] = d_stowaway
+
+
+def k_capcom_homing_beacon(P, d):  # Capcom E: three quickening sonar pings climbing to a lock tone
+    pings = []
+    for k, (t, f) in enumerate(((0.0, 880.0), (0.14, 1100.0), (0.24, 1320.0))):
+        n = int(SR * 0.09)
+        pings.append(at(osc(np.full(n, f * P["pitch"]), shape="sine") * perc(n, decay=0.035) * (0.45 + k * 0.08), t))
+    n = int(SR * 0.32)
+    lock = mix(osc(np.full(n, 1760.0 * P["pitch"]), shape="tri") * env(n, 0.01, 0.05, 0.5, 0.2) * 0.32,
+               osc(np.full(n, 1765.0 * P["pitch"]), shape="sine") * env(n, 0.01, 0.05, 0.5, 0.2) * 0.2)
+    sweep_dn = bandpass(noise(0.3), 1500, 4500) * env(int(SR * 0.3), 0.01, 0.06, 0.2, 0.18) * 0.1
+    return mix(mix(*pings), at(lock, 0.34), at(sweep_dn, 0.34))
+
+
+OWN_ABILITIES["capcom"] = {"E": (k_capcom_homing_beacon, 0.7)}
 
 
 def ability(P, kind, ult=False, own=None):
@@ -2508,6 +2617,8 @@ PASSIVES = {
     # after Slide Step and every shot in Overclock).
     "payload": {"passive_paint": p_payload_paint, "passive_strike": p_payload_strike_small},
     "drogue": {"passive_ready": p_drogue_passive},
+    "stowaway": {"passive": p_stowaway_passive, "passive_exit": p_stowaway_exit, "passive_hop": p_stowaway_hop,
+                 "passive_crit": p_stowaway_crit, "passive_mark": p_stowaway_mark, "passive_burst": p_stowaway_burst},
     "strafe": {"attack_left": a_strafe_left, "attack_both": a_strafe_both,
                "passive_tally": p_tally, "passive_true_shot": p_true_shot},
 }
@@ -3034,6 +3145,141 @@ OWN_DEATH["vela"] = d_vela
 PASSIVES.update({"roche": {"passive": p_roche_passive}, "vela": {"passive": p_vela_passive}})
 
 
+# ------------------------------------------------------------------ Torque and Klaxon
+# Torque (Kestrel juggernaut): heavy steel, a flywheel whir that rises with
+# stored spin, ratchets and a giant spanner. Klaxon (Kestrel alarm robot):
+# sirens, horn blasts, relay clicks and heavy metal footfalls. Kept in one
+# block (PROFILES/PASSIVES updated here) so it merges cleanly next to other kits.
+
+def m_flywheel(P, s):  # Torque: a short rising flywheel whir and a ratchet click
+    whir = osc(sweep(90, 160, 0.16), shape="saw") * env(int(SR * 0.16), 0.02, 0.06, 0.5, 0.06) * 0.18
+    click = bandpass(noise(0.02), 1500, 6000) * perc(int(SR * 0.02), decay=0.005) * 0.4
+    return mix(lp2(whir, 1200), at(click, 0.1))
+
+
+def m_siren(P, s):  # Klaxon: a short two-tone siren whoop
+    whoop = osc(sweep(600, 950, 0.14), shape="square") * env(int(SR * 0.14), 0.01, 0.05, 0.6, 0.05) * 0.12
+    return lp2(whoop, 2600)
+
+
+def _clang(g=1.0, f=1.0, d=0.35):
+    """A heavy steel clang: low thud plus inharmonic ring."""
+    n = int(SR * d)
+    body = osc(sweep(150 * f, 60 * f, d), shape="sine") * perc(n, decay=0.1) * 0.9
+    ring = mix(*[osc(np.full(n, 420.0 * f * r), shape="sine") * perc(n, decay=0.18 / r) * (0.22 / r) for r in (1.0, 1.47, 2.09)])
+    hit = bandpass(noise(0.05), 600, 5000) * perc(int(SR * 0.05), decay=0.012) * 0.6
+    return mix(body, ring, hit) * g
+
+
+def _ratchet(g=1.0, clicks=6, rate=0.035, f0=2500.0):
+    return mix(*[at(bandpass(noise(0.015), f0 * 0.6, f0 * 2.0) * perc(int(SR * 0.015), decay=0.004) * 0.45, rate * k) for k in range(clicks)]) * g
+
+
+def _whir(d, f0, f1, g=1.0):
+    n = int(SR * d)
+    return lp2(osc(sweep(f0, f1, d), shape="saw") * env(n, 0.03, d * 0.3, 0.7, d * 0.35), 1500) * 0.25 * g
+
+
+def _horn(d=0.5, f=330.0, g=1.0):
+    """An alarm horn blast: a buzzy chord of square tones."""
+    n = int(SR * d)
+    tone = mix(*[osc(np.full(n, f * r), shape="square") * 0.12 for r in (1.0, 1.26, 1.5)])
+    return lp2(tone * env(n, 0.01, 0.05, 0.85, 0.08), 3200) * g
+
+
+def _siren(d=0.8, lo=520.0, hi=880.0, cycles=2, g=1.0):
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    f = lo + (hi - lo) * (0.5 - 0.5 * np.cos(2 * np.pi * cycles * t / d))
+    return lp2(osc(f, shape="square") * env(n, 0.02, 0.1, 0.8, 0.1) * 0.16, 2800) * g
+
+
+def k_torque_spanner_swing(P, d):  # Spanner Swing: a heavy whoosh, then a clang
+    swoosh = bandpass(noise(0.25), sweep(300, 900, 0.25), sweep(1500, 3500, 0.25)) * env(int(SR * 0.25), 0.05, 0.1, 0.5, 0.08) * 0.45
+    return space(mix(swoosh, at(_clang(1.0, 0.9), 0.2), at(_whir(0.3, 160, 70, 0.6), 0.2)), P["tail"] + 0.1, 1.0)
+
+
+def k_torque_clutch(P, d):  # Clutch: a lever slams and the gears lock with a ratchet
+    lever = _clang(0.7, 1.4, 0.25)
+    lock = mix(_ratchet(0.8, 5, 0.03), at(osc(sweep(90, 60, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.6, 0.15))
+    return space(mix(lever, at(lock, 0.06)), P["tail"] + 0.1, 0.9)
+
+
+def k_torque_lug_wrench(P, d):  # Lug Wrench: the jaw bites with a clank, then a winch hauls back
+    bite = _clang(0.8, 1.2, 0.2)
+    haul = mix(_ratchet(0.7, 8, 0.04, 1800.0), _whir(0.4, 120, 220, 0.6))
+    return space(mix(bite, at(haul, 0.1)), P["tail"] + 0.1, 0.9)
+
+
+def k_torque_redline(P, d):  # Redline: the flywheel screams up to overdrive with a grinding roar
+    spool = _whir(1.0, 80, 520, 1.2)
+    grind = bandpass(noise(1.0), 300, 2400) * env(int(SR * 1.0), 0.2, 0.3, 0.6, 0.3) * 0.25
+    stamp = osc(sweep(110, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.9
+    return space(mix(spool, grind, at(stamp, 0.35), at(_clang(0.5, 0.7), 0.35)), P["tail"] + 0.2, 1.2)
+
+
+def a_torque(P):  # Torque's spanner blow: a short swish and a thick clang
+    return space(mix(bandpass(noise(0.08), 400, 2500) * env(int(SR * 0.08), 0.01, 0.03, 0.4, 0.03) * 0.3, at(_clang(0.65, 1.0, 0.25), 0.05)), P["tail"], 0.8)
+
+
+def d_torque(P):  # Torque's death: the flywheel winds down and he crashes forward
+    wind = _whir(1.0, 200, 30, 1.0)
+    crash = mix(_clang(0.9, 0.6, 0.45), bandpass(noise(0.2), 200, 1800) * perc(int(SR * 0.2), decay=0.06) * 0.6)
+    return space(mix(wind, at(crash, 0.7)), P["tail"] + 0.25, 1.3)
+
+
+def p_torque_passive(P):  # Flywheel: a ratcheting wind-up as spin is stored
+    return space(mix(_ratchet(0.6, 4, 0.05, 2000.0), _whir(0.25, 100, 180, 0.5)), 0.15, 0.6)
+
+
+def k_klaxon_siren_pulse(P, d):  # Siren Pulse: a hard horn blast down the line
+    return space(mix(_horn(0.45, 300.0, 1.0), at(_horn(0.2, 360.0, 0.5), 0.3)), P["tail"] + 0.15, 1.1)
+
+
+def k_klaxon_red_light(P, d):  # Red Light: relays click and a low steady warning tone braces
+    clicks = mix(*[at(bandpass(noise(0.012), 2000, 7000) * perc(int(SR * 0.012), decay=0.003) * 0.5, 0.05 * k) for k in range(3)])
+    tone = lp2(osc(np.full(int(SR * 0.6), 220.0), shape="square") * env(int(SR * 0.6), 0.03, 0.1, 0.7, 0.2) * 0.14, 1400)
+    return space(mix(clicks, at(tone, 0.12), at(_clang(0.4, 1.3, 0.2), 0.12)), P["tail"] + 0.1, 0.9)
+
+
+def k_klaxon_all_hands(P, d):  # All Hands: heavy charging footfalls under a rising whoop
+    steps = mix(*[at(osc(sweep(120, 50, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.6, 0.12 * k) for k in range(4)])
+    return space(mix(steps, _siren(0.5, 500.0, 900.0, 1, 0.8), at(k_dash(P, 0.3) * 0.6, 0.05)), P["tail"] + 0.1, 1.0)
+
+
+def k_klaxon_red_alert(P, d):  # Red Alert: a full wailing siren that ends in a horn blast
+    return space(mix(_siren(1.2, 480.0, 960.0, 3, 1.0), at(_horn(0.5, 260.0, 1.0), 1.15), at(_clang(0.6, 0.7), 1.15)), P["tail"] + 0.25, 1.3)
+
+
+def a_klaxon(P):  # Klaxon's hammer-fist punch: a metal thump and a relay click
+    thump = osc(sweep(140, 60, 0.18), shape="sine") * perc(int(SR * 0.18), decay=0.06) * 0.8
+    return space(mix(thump, bandpass(noise(0.04), 500, 3500) * perc(int(SR * 0.04), decay=0.01) * 0.5, at(_ratchet(0.3, 1), 0.08)), P["tail"], 0.8)
+
+
+def d_klaxon(P):  # Klaxon's death: the siren slurs down and cuts out, then a heavy crash
+    n = int(SR * 0.9)
+    t = np.arange(n) / SR
+    slur = lp2(osc(700.0 * np.exp(-t * 2.2), shape="square") * env(n, 0.01, 0.2, 0.7, 0.2) * 0.14, 2200)
+    crash = mix(_clang(0.9, 0.6, 0.45), bandpass(noise(0.2), 200, 1800) * perc(int(SR * 0.2), decay=0.06) * 0.6)
+    return space(mix(slur, at(crash, 0.8)), P["tail"] + 0.25, 1.3)
+
+
+def p_klaxon_passive(P):  # Drawn Fire: a short alarm chirp on a taunted target
+    chirp = lambda f: lp2(osc(sweep(f, f * 1.4, 0.07), shape="square") * perc(int(SR * 0.07), decay=0.025) * 0.15, 2600)
+    return space(mix(chirp(700.0), at(chirp(900.0), 0.1)), 0.2, 0.6)
+
+
+PROFILES.update({
+    "torque": dict(pitch=0.65, wave="saw", band=(300, 4000), grit=3, tail=0.22, motif=m_flywheel, mg=0.8),
+    "klaxon": dict(pitch=0.75, wave="square", band=(400, 5000), grit=2, tail=0.25, motif=m_siren, mg=0.8),
+})
+OWN_ABILITIES["torque"] = {"Q": (k_torque_spanner_swing, 0.7), "W": (k_torque_clutch, 0.6), "E": (k_torque_lug_wrench, 0.7), "R": (k_torque_redline, 1.5)}
+OWN_ABILITIES["klaxon"] = {"Q": (k_klaxon_siren_pulse, 0.8), "W": (k_klaxon_red_light, 0.8), "E": (k_klaxon_all_hands, 0.8), "R": (k_klaxon_red_alert, 1.9)}
+OWN_ATTACK["torque"] = a_torque
+OWN_ATTACK["klaxon"] = a_klaxon
+OWN_DEATH["torque"] = d_torque
+OWN_DEATH["klaxon"] = d_klaxon
+PASSIVES.update({"torque": {"passive": p_torque_passive}, "klaxon": {"passive": p_klaxon_passive}})
 # ---- The Drone Druid (Drifter minion-wave Enchanter): every sound bespoke.
 # Insect drones (thorny bees, wasps, beetles), a wooden trellis staff, root
 # cracks and pod hatches, a honey-lantern chime. Kept in one block.
@@ -3177,6 +3423,356 @@ def read_kit(root, cid):
     ps = re.search(r"^projectile_speed = ([\d.]+)", s, re.M)
     ranged = ps is None or float(ps.group(1)) > 0.0
     return kit, ranged
+
+
+# ---- Hawser (Halcyon mooring rigger, cable Fighter): braided steel cable
+# twangs and whip cracks, a weighted grapnel head that rings bright on a tip
+# hit, a dock winch and a heavy anchor. Kept in one block.
+
+def _twang(f=180.0, d=0.5, g=1.0, bend=0.97):
+    """A taut steel cable plucked: decaying harmonics with a small pitch sag."""
+    n = int(SR * d)
+    base = sweep(f, f * bend, d)
+    out = mix(*[osc(base * h, shape="sine") * perc(n, decay=d * 0.5 / h) * (0.35 / h) for h in (1, 2, 3, 4.1, 5.3)])
+    return lp2(out, 5000) * g
+
+
+def _crack(g=1.0):
+    """A whip crack: a very short, very bright noise snap."""
+    snap = bandpass(noise(0.03), 2500, 11000) * perc(int(SR * 0.03), decay=0.004) * 0.9
+    body = bandpass(noise(0.06), 800, 3000) * perc(int(SR * 0.06), decay=0.012) * 0.35
+    return mix(snap, body) * g
+
+
+def _tink(f=2600.0, g=1.0, d=0.35):
+    """The weighted head's bright ring on a tip hit."""
+    n = int(SR * d)
+    return mix(*[osc(np.full(n, f * r), shape="sine") * perc(n, decay=0.09 / r) * (0.3 / r) for r in (1.0, 1.51, 2.32)]) * g
+
+
+def _swish(d=0.22, lo=500.0, hi=3000.0, g=1.0):
+    n = int(SR * d)
+    return bandpass(noise(d), sweep(lo, hi, d), sweep(lo * 2.5, hi * 2.0, d)) * env(n, d * 0.5, d * 0.2, 0.4, d * 0.25) * 0.4 * g
+
+
+def m_cable(P, s):  # Hawser: a short taut-cable twang
+    return _twang(150.0, 0.18, 0.45)
+
+
+def k_hawser_whipcrack(P, d):  # Whipcrack: the cable lashes out and cracks at full length with a metallic ring
+    return space(mix(_swish(0.2, 400, 2600), at(_crack(1.0), 0.18), at(_tink(1900.0, 0.55, 0.4), 0.19), at(_twang(140.0, 0.4, 0.5), 0.18)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_snag(P, d):  # Snag: the grapnel whirrs out on its line and clamps shut with a clack
+    n = int(SR * 0.4)
+    t = np.arange(n) / SR
+    whirr = bandpass(noise(0.4), 600, 2200) * (0.55 + 0.45 * np.sin(2 * np.pi * (18 + 30 * t) * t)) * env(n, 0.03, 0.1, 0.7, 0.08) * 0.32
+    clamp = mix(_clang(0.45, 2.1, 0.18), bandpass(noise(0.02), 2000, 8000) * perc(int(SR * 0.02), decay=0.004) * 0.6)
+    return space(mix(whirr, at(clamp, 0.36), at(_twang(220.0, 0.3, 0.4), 0.37)), P["tail"] + 0.1, 0.9)
+
+
+def k_hawser_belay(P, d):  # Belay: a heavy anchor thunk into the deck, then the rope creaks taut
+    thunk = mix(osc(sweep(110, 40, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.13), _clang(0.6, 0.6, 0.4))
+    n = int(SR * 0.6)
+    t = np.arange(n) / SR
+    creak = bandpass(noise(0.6), 250, 900) * (0.5 + 0.5 * np.sin(2 * np.pi * 11 * t)) ** 3 * env(n, 0.08, 0.2, 0.6, 0.2) * 0.4
+    return space(mix(thunk, at(creak, 0.15), at(_twang(95.0, 0.6, 0.5, 1.02), 0.12)), P["tail"] + 0.15, 1.0)
+
+
+def k_hawser_hard_over(P, d):  # Hard Over: the dock winch screams, then a heavy whoosh as two bodies swing round
+    winch = lp2(osc(sweep(180, 900, 0.55), shape="saw") * env(int(SR * 0.55), 0.05, 0.2, 0.8, 0.1) * 0.2, 3000)
+    clicks = _ratchet(0.6, 8, 0.06, 2200.0)
+    whoosh = _swish(0.6, 200, 1400, 1.6)
+    land = mix(osc(sweep(120, 45, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.9, bandpass(noise(0.15), 200, 1500) * perc(int(SR * 0.15), decay=0.05) * 0.5)
+    return space(mix(winch, clicks, at(whoosh, 0.5), at(_twang(120.0, 0.7, 0.6, 0.9), 0.5), at(land, 1.05)), P["tail"] + 0.25, 1.3)
+
+
+def a_hawser(P):  # Hawser's cable lash: a quick swish and a light crack
+    return space(mix(_swish(0.1, 700, 3500, 0.7), at(_crack(0.55), 0.08), at(_twang(200.0, 0.15, 0.25), 0.08)), P["tail"], 0.8)
+
+
+def d_hawser(P):  # Hawser's death: the cable goes slack with a falling twang, the head clunks down and she kneels
+    slack = _twang(160.0, 0.9, 0.7, 0.55)
+    clunk = mix(_clang(0.5, 1.6, 0.25), at(osc(sweep(100, 45, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.7, 0.35))
+    return space(mix(slack, at(clunk, 0.55)), P["tail"] + 0.25, 1.3)
+
+
+def p_hawser_passive(P):  # Tip Weight: a bright tink when the weighted head lands a tip hit
+    return space(mix(_tink(2800.0, 1.0, 0.3), at(_tink(4200.0, 0.4, 0.2), 0.02)), 0.15, 0.6)
+
+
+PROFILES.update({"hawser": dict(pitch=1.0, wave="tri", band=(500, 7000), grit=0, tail=0.22, motif=m_cable, mg=0.7)})
+OWN_ABILITIES["hawser"] = {"Q": (k_hawser_whipcrack, 0.7), "W": (k_hawser_snag, 0.7), "E": (k_hawser_belay, 0.9), "R": (k_hawser_hard_over, 1.6)}
+OWN_ATTACK["hawser"] = a_hawser
+OWN_DEATH["hawser"] = d_hawser
+PASSIVES.update({"hawser": {"passive": p_hawser_passive}})
+
+
+def _links(g=1.0, n=7, rate=0.045, f0=3200.0, d=0.06):
+    """A chain rattle: a run of small, slightly detuned steel link clinks."""
+    rng = np.random.default_rng(int(f0 + n))
+    parts = []
+    for k in range(n):
+        f = f0 * (0.8 + 0.4 * rng.random())
+        m = int(SR * d)
+        ring = mix(*[osc(np.full(m, f * r), shape="sine") * perc(m, decay=0.02 / r) * (0.25 / r) for r in (1.0, 1.63)])
+        tick = bandpass(noise(0.012), f * 0.5, f * 2.2) * perc(int(SR * 0.012), decay=0.003) * 0.4
+        parts.append(at(mix(ring, tick) * (0.6 + 0.4 * rng.random()), rate * k + 0.008 * rng.random()))
+    return mix(*parts) * g
+
+
+def _hiss(d=0.3, g=1.0):
+    n = int(SR * d)
+    return highpass(noise(d), 3000) * env(n, 0.005, d * 0.3, 0.4, d * 0.5) * 0.25 * g
+
+
+def m_chain(P, s):  # Coupler: a short chain rattle
+    return _links(0.55, 4, 0.04)
+
+
+def k_coupler_hitch_chain(P, d):  # Hitch Chain: the chain whips out rattling and the claw clacks shut on its target
+    whip = _swish(0.25, 350, 2200, 1.1)
+    clack = mix(_clang(0.7, 1.8, 0.25), bandpass(noise(0.02), 1800, 7000) * perc(int(SR * 0.02), decay=0.004) * 0.7)
+    return space(mix(whip, at(_links(0.8, 8, 0.03), 0.02), at(clack, 0.3), at(_links(0.5, 3, 0.05, 2600.0), 0.34)), P["tail"] + 0.1, 0.9)
+
+
+def k_coupler_buffer(P, d):  # Buffer: a heavy hydraulic thunk as the buffers slide out, then a pressure hiss
+    thunk = mix(osc(sweep(95, 38, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.16), _clang(0.5, 0.7, 0.35))
+    slide = lp2(osc(sweep(70, 140, 0.18), shape="saw") * env(int(SR * 0.18), 0.01, 0.08, 0.5, 0.06) * 0.25, 900)
+    return space(mix(slide, at(thunk, 0.12), at(_hiss(0.45, 1.0), 0.16)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_drawbar(P, d):  # Drawbar: a lunge, the chain snaps taut and the cars slam together
+    lunge = _swish(0.22, 250, 1500, 1.2)
+    snap = mix(_crack(0.7), _links(0.6, 5, 0.02, 2800.0))
+    slam = mix(_clang(0.9, 0.8, 0.45), osc(sweep(110, 40, 0.35), shape="sine") * perc(int(SR * 0.35), decay=0.12) * 0.8)
+    return space(mix(lunge, at(snap, 0.2), at(slam, 0.3)), P["tail"] + 0.12, 1.0)
+
+
+def k_coupler_runaway_train(P, d):  # Runaway Train: a two-tone train horn over rumbling, clacking wheels, then the impact
+    n = int(SR * 0.9)
+    horn = lp2(mix(osc(np.full(n, 277.0), shape="saw"), osc(np.full(n, 349.0), shape="saw"), osc(np.full(n, 415.0), shape="saw") * 0.7) * env(n, 0.04, 0.2, 0.8, 0.25) * 0.16, 2400)
+    rumble = lp2(noise(1.2), 180) * env(int(SR * 1.2), 0.1, 0.3, 0.9, 0.3) * 1.4
+    clack = mix(*[at(_clang(0.35, 1.3, 0.12), 0.25 + 0.14 * k) for k in range(7)])
+    hit = mix(_clang(1.0, 0.7, 0.5), osc(sweep(120, 35, 0.45), shape="sine") * perc(int(SR * 0.45), decay=0.14), _links(0.7, 6, 0.03))
+    return space(mix(horn, rumble, clack, at(hit, 1.2)), P["tail"] + 0.25, 1.3)
+
+
+def a_coupler(P):  # Coupler's claw swing: a heavy whoosh and an iron knuckle clank
+    return space(mix(_swish(0.12, 300, 1600, 0.8), at(_clang(0.6, 1.4, 0.22), 0.09), at(_links(0.3, 3, 0.03), 0.1)), P["tail"], 0.8)
+
+
+def d_coupler(P):  # Coupler's death: the chains drop in a heap and the engine sputters to a stall
+    n = int(SR * 1.1)
+    t = np.arange(n) / SR
+    rate = 14.0 * np.exp(-t * 1.6)
+    engine = lp2(osc(sweep(80, 30, 1.1), shape="saw") * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * np.cumsum(rate) / SR))) * env(n, 0.01, 0.3, 0.6, 0.4) * 0.35, 700)
+    drop = mix(_links(0.9, 10, 0.035, 2600.0), at(_clang(0.7, 0.9, 0.4), 0.4))
+    return space(mix(engine, at(drop, 0.15)), P["tail"] + 0.25, 1.3)
+
+
+def p_coupler_passive(P):  # Slack: a sharp chain rattle when crowd control jumps along a link
+    return space(mix(_links(0.9, 5, 0.025, 3600.0), at(_tink(2200.0, 0.35, 0.25), 0.1)), 0.15, 0.6)
+
+
+PROFILES.update({"coupler": dict(pitch=0.85, wave="saw", band=(120, 5000), grit=0.1, tail=0.24, motif=m_chain, mg=0.7)})
+OWN_ABILITIES["coupler"] = {"Q": (k_coupler_hitch_chain, 0.7), "W": (k_coupler_buffer, 0.8), "E": (k_coupler_drawbar, 0.9), "R": (k_coupler_runaway_train, 1.6)}
+OWN_ATTACK["coupler"] = a_coupler
+OWN_DEATH["coupler"] = d_coupler
+PASSIVES.update({"coupler": {"passive": p_coupler_passive}})
+# ---- Geyser (Drifter ice-moon crawler, knock-up Engage): ice crust creaks
+# and cracks, steam hisses and bursts, a deep moon rumble under the eruptions,
+# and a skitter of six legs. Kept in one block.
+
+def _ice_crack(d=0.5, g=1.0, f0=3800.0):
+    """Ice splitting: a run of bright crackles that thins out, over a low creak."""
+    n = int(SR * d)
+    rng = np.random.default_rng(int(f0) + int(d * 1000))
+    out = np.zeros(n)
+    t = 0.0
+    while t < d * 0.85:
+        k = int(SR * t)
+        m = int(SR * 0.012)
+        if k + m < n:
+            out[k:k + m] += bandpass(noise(0.012), f0 * 0.5, min(f0 * 2.6, 15000)) * perc(m, decay=0.003) * rng.uniform(0.4, 1.0)
+        t += rng.uniform(0.008, 0.03) * (1 + 3 * t / d)
+    creak = bandpass(noise(d), 180, 600) * (0.5 + 0.5 * np.sin(2 * np.pi * 7 * np.arange(n) / SR)) ** 4 * env(n, 0.02, 0.1, 0.6, d * 0.3) * 0.35
+    return mix(out * 0.8, creak) * g
+
+
+def _hiss(d=0.6, g=1.0, lo=2500.0, hi=9000.0, a=0.02):
+    """Steam escaping a vent: bright filtered noise with a soft attack."""
+    n = int(SR * d)
+    return bandpass(noise(d), lo, hi) * env(n, a, d * 0.3, 0.6, d * 0.4) * 0.45 * g
+
+
+def _steam_burst(g=1.0, d=0.45):
+    """A geyser eruption: a dull boom with a white steam blast on top."""
+    boom = osc(sweep(95, 38, d), shape="sine") * perc(int(SR * d), decay=0.14) * 0.9
+    blast = bandpass(noise(d), sweep(600, 2400, d), sweep(4000, 11000, d)) * env(int(SR * d), 0.005, 0.08, 0.5, d * 0.5) * 0.55
+    return mix(boom, blast) * g
+
+
+def _rumble(d=1.2, g=1.0, f=42.0):
+    """The ice moon's deep groan under the ground."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    tone = osc(np.full(n, f), shape="sine") * (0.6 + 0.4 * np.sin(2 * np.pi * 3.1 * t)) * 0.6
+    grit = lp2(noise(d), 220) * 0.6
+    return mix(tone, grit) * env(n, d * 0.25, d * 0.3, 0.7, d * 0.3) * g
+
+
+def m_steam(P, s):  # Geyser: a short vent puff
+    return _hiss(0.16, 0.5 * s, 3000, 9000, 0.004)
+
+
+def k_geyser_crackline(P, d):  # Crackline: a long ice crack runs along the line, then a hiss-boom
+    return space(mix(at(osc(sweep(80, 45, 0.2), shape="sine") * perc(int(SR * 0.2), decay=0.07) * 0.8, 0.0), at(_ice_crack(0.9, 1.0, 3600.0), 0.03), at(_hiss(0.35, 0.8, 2000, 8000, 0.08), 0.75), at(_steam_burst(1.0, 0.5), 1.0)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_steam_mantle(P, d):  # Steam Mantle: vents open with a clunk and a long kettle hiss wraps him
+    n = int(SR * 1.0)
+    t = np.arange(n) / SR
+    kettle = osc(np.full(n, 2200.0) * (1 + 0.01 * np.sin(2 * np.pi * 5 * t)), shape="sine") * env(n, 0.3, 0.2, 0.7, 0.3) * 0.08
+    return space(mix(_clang(0.35, 0.8, 0.2), at(_hiss(1.0, 1.1, 1800, 9000, 0.06), 0.04), at(kettle, 0.1)), P["tail"] + 0.1, 0.9)
+
+
+def k_geyser_blowhole(P, d):  # Blowhole: a jet roar lifts him, then a crunching landing on the ice
+    roar = bandpass(noise(0.7), sweep(300, 1400, 0.7), sweep(2500, 7000, 0.7)) * env(int(SR * 0.7), 0.02, 0.2, 0.7, 0.25) * 0.6
+    crunch = mix(osc(sweep(110, 40, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.1) * 0.9, _ice_crack(0.25, 0.8, 4500.0))
+    return space(mix(roar, at(crunch, 0.75)), P["tail"] + 0.15, 1.0)
+
+
+def k_geyser_cryovolcano(P, d):  # Cryovolcano: a deep rumble, then three rising booms as the rings erupt
+    out = [_rumble(1.9, 0.9, 38.0), at(_ice_crack(0.5, 0.6, 3000.0), 0.05)]
+    for i, t in enumerate((0.5, 1.0, 1.5)):
+        out.append(at(_steam_burst(0.75 + 0.15 * i, 0.5) , t))
+        out.append(at(osc(sweep(70 + 25 * i, 35 + 10 * i, 0.4), shape="sine") * perc(int(SR * 0.4), decay=0.12) * (0.5 + 0.2 * i), t))
+    return space(mix(*out), P["tail"] + 0.3, 1.4)
+
+
+def a_geyser(P):  # Geyser's leg stab: a quick icy chop with a puff from a vent
+    stab = mix(bandpass(noise(0.05), 1500, 7000) * perc(int(SR * 0.05), decay=0.012) * 0.8, osc(sweep(160, 70, 0.12), shape="sine") * perc(int(SR * 0.12), decay=0.04) * 0.6)
+    return space(mix(stab, at(_hiss(0.12, 0.35, 3500, 9000, 0.003), 0.03)), P["tail"], 0.8)
+
+
+def d_geyser(P):  # Geyser's death: the vents sigh out, the cracks go dark and he freezes solid with a creak
+    sigh = _hiss(1.1, 0.9, sweep(2500, 600, 1.1), sweep(9000, 2500, 1.1), 0.02)
+    freeze = mix(_ice_crack(0.7, 0.9, 5000.0), osc(sweep(90, 35, 0.6), shape="sine") * perc(int(SR * 0.6), decay=0.2) * 0.6)
+    return space(mix(sigh, at(freeze, 0.7)), P["tail"] + 0.3, 1.3)
+
+
+def p_geyser_passive(P):  # Thin Crust: an ice creak, then a small steam burst
+    return space(mix(_ice_crack(0.35, 0.7, 4200.0), at(_steam_burst(0.7, 0.35), 0.3)), 0.18, 0.7)
+
+
+PROFILES.update({"geyser": dict(pitch=0.8, wave="sine", band=(200, 9000), grit=0, tail=0.24, motif=m_steam, mg=0.6)})
+OWN_ABILITIES["geyser"] = {"Q": (k_geyser_crackline, 0.8), "W": (k_geyser_steam_mantle, 0.8), "E": (k_geyser_blowhole, 0.9), "R": (k_geyser_cryovolcano, 1.6)}
+OWN_ATTACK["geyser"] = a_geyser
+OWN_DEATH["geyser"] = d_geyser
+def p_geyser_crack(P):  # A Thin Crust crack opening (the warning): a soft ice creak and a hiss
+    return space(mix(_ice_crack(0.45, 0.5, 3400.0), at(_hiss(0.4, 0.35, 3000, 9000, 0.1), 0.1)), 0.12, 0.6)
+
+
+PASSIVES.update({"geyser": {"passive": p_geyser_passive, "passive_crack": p_geyser_crack}})
+QUIET["geyser_passive_crack"] = 0.5
+
+
+# ---- Sharkbite (Corsa repo robot) and Jarvis (his burrowing robo-shark):
+# a sonar ping that speeds up as the Shark Bar fills, a whistling javelin,
+# servo hops, and for Jarvis hydraulic jaws, red plasma-teeth crackle, a
+# drilling rumble underground and a ground-breaking breach. Bespoke (two
+# forms, like Zerus): sharkbite_<q|w|e|r|cq|cw|ce|cr|attack|attack_jarvis|
+# death|passive|surface|dive|execute>.wav.
+
+def _sb_ping(f=1350.0, d=0.35, g=1.0):
+    n = int(SR * d)
+    return echo(osc(sweep(f, f * 0.94, d), shape="sine") * perc(n, decay=0.06) * 0.6 * g, 0.09, 0.3, 0.35, 3)
+
+
+def _sb_jaw(g=1.0):  # hydraulic jaws slamming shut on plasma teeth
+    return mix(_clang(0.8 * g, 0.75, 0.3), _crunch(0.22) * 0.7 * g, at(_crackle(0.25, 10, 2500, 9000, 0.35 * g), 0.02),
+               osc(sweep(140, 45, 0.3), shape="sine") * perc(int(SR * 0.3), decay=0.09) * 0.7 * g)
+
+
+def sb_q(P):  # Javelin of Jarvis: a whistling throw and a hard thunk
+    whistle = osc(sweep(2400, 1500, 0.35), shape="sine") * env(int(SR * 0.35), 0.02, 0.1, 0.6, 0.12) * 0.12
+    thunk = mix(_thump(240, 80, 0.22, 0.06), _tink(2100.0, 0.4, 0.2))
+    return space(mix(_swish(0.3, 600, 3400, 1.0), whistle, at(thunk, 0.32)), P["tail"], 0.9)
+
+
+def sb_w(P):  # Circling: a water-like swirl closing in and a quiet click
+    return space(mix(_wave(0.65, 250, 1800, 0.5), at(_tink(3200.0, 0.25, 0.12), 0.5), _sb_ping(900.0, 0.4, 0.4)), P["tail"] + 0.1, 1.1)
+
+
+def sb_e(P):  # Fin Hop: a springy servo hop and a light landing clank
+    n = int(SR * 0.16)
+    spring = osc(sweep(260, 950, 0.16), shape="tri") * env(n, 0.005, 0.06, 0.4, 0.06) * 0.35
+    return space(mix(spring, _swish(0.18, 700, 2600, 0.6), at(_clang(0.45, 1.6, 0.2), 0.3), at(_air(0.15, 400, 2000) * 0.3, 0.3)), P["tail"], 0.8)
+
+
+def sb_r(P):  # Blood Trail: a heavy wind-up throw, barbed hiss, a hunting-horn sting
+    return space(mix(_swish(0.45, 300, 2600, 1.3), at(_hiss(0.45, 0.6), 0.22), _horn(0.6, 196.0, 0.5),
+                     at(_horn(0.5, 294.0, 0.35), 0.18), at(_thump(200, 60, 0.3, 0.08), 0.45)), P["tail"] + 0.2, 1.2)
+
+
+def sb_cq(P):  # Chomp: a lunge and a hydraulic jaw snap
+    return space(mix(_swish(0.2, 200, 1400, 1.0), at(_sb_jaw(1.0), 0.14)), P["tail"], 0.9)
+
+
+def sb_cw(P):  # Thrash: the hull whips round twice and a shield hums on
+    hum = osc(np.full(int(SR * 0.5), 196.0), shape="tri") * env(int(SR * 0.5), 0.05, 0.1, 0.6, 0.25) * 0.18
+    return space(mix(_swish(0.25, 250, 1800, 1.1), at(_swish(0.25, 300, 2200, 1.0), 0.18), at(_clang(0.6, 0.6, 0.3), 0.32), at(hum, 0.25)), P["tail"] + 0.1, 1.0)
+
+
+def sb_ce(P):  # Deep Dive: drilling rumble underground, then the breach crash
+    drill = mix(_rumble(0.65, 0.9, 48.0), _whir(0.6, 140, 420, 0.6))
+    breach = mix(_crunch(0.35, 400, 4000), _thump(170, 45, 0.45, 0.14), at(_wave(0.5, 300, 2400, 0.5), 0.03))
+    return space(mix(drill, at(breach, 0.55)), P["tail"] + 0.2, 1.2)
+
+
+def sb_cr(P):  # Last Bite: clamp, grinding plasma teeth, a heavy crunch
+    grind = mix(_whir(0.4, 90, 160, 0.7), _crackle(0.4, 22, 2000, 8000, 0.4))
+    return space(mix(_sb_jaw(0.9), at(grind, 0.12), at(_sb_jaw(1.3), 0.55), at(_thump(120, 35, 0.5, 0.16), 0.56)), P["tail"] + 0.25, 1.3)
+
+
+def sb_attack(P):  # Sharkbite's javelin jab
+    return space(mix(_swish(0.1, 900, 3800, 0.7), at(_tink(2600.0, 0.35, 0.15), 0.07)), P["tail"], 0.7)
+
+
+def sb_attack_jarvis(P):  # Jarvis's bite
+    return space(mix(_swish(0.1, 200, 1200, 0.6), at(_sb_jaw(0.6), 0.06)), P["tail"], 0.8)
+
+
+def sb_death(P):  # the visor teeth power down; the javelin clatters to the floor
+    n = int(SR * 0.9)
+    down = osc(sweep(900, 90, 0.9), shape="tri") * env(n, 0.01, 0.2, 0.5, 0.4) * 0.3
+    return space(mix(down, at(_clang(0.6, 1.3, 0.3), 0.45), at(_clang(0.4, 1.7, 0.2), 0.58), at(_thump(140, 50, 0.3, 0.1), 0.5)), P["tail"] + 0.2, 1.2)
+
+
+def sb_passive(P):  # Shark Bar at 70+: the sonar ping, twice and faster
+    return space(mix(_sb_ping(1350.0, 0.3, 0.8), at(_sb_ping(1500.0, 0.3, 0.8), 0.16)), 0.15, 0.6)
+
+
+def sb_surface(P):  # Jarvis breaches: ground breaking, a splash of gravity wake, a metal roar
+    n = int(SR * 0.7)
+    roar = lp2(osc(sweep(70, 140, 0.7), shape="saw") * env(n, 0.05, 0.2, 0.7, 0.3) * 0.35, 900)
+    return space(mix(_rumble(0.5, 0.8, 50.0), at(_crunch(0.4, 300, 4500), 0.2), at(_wave(0.6, 250, 2200, 0.6), 0.22), at(roar, 0.25)), P["tail"] + 0.25, 1.3)
+
+
+def sb_dive(P):  # Jarvis dives away underground
+    return space(mix(_whir(0.5, 380, 90, 0.7), at(_wave(0.45, 200, 1600, 0.5), 0.05), at(_rumble(0.5, 0.6, 44.0), 0.15)), P["tail"] + 0.2, 1.1)
+
+
+def sb_execute(P):  # Last Bite executes: a sharp metal snap and a bright ring
+    return space(mix(_crack(1.0), at(_tink(3800.0, 0.6, 0.4), 0.02), at(_sb_jaw(0.7), 0.0)), 0.2, 0.8)
+
+
+BESPOKE_PROFILES["sharkbite"] = dict(pitch=1.0, wave="tri", band=(300, 7000), grit=0, tail=0.22)
+BESPOKE["sharkbite"] = {"q": sb_q, "w": sb_w, "e": sb_e, "r": sb_r, "cq": sb_cq, "cw": sb_cw, "ce": sb_ce, "cr": sb_cr,
+                        "attack": sb_attack, "attack_jarvis": sb_attack_jarvis, "death": sb_death,
+                        "passive": sb_passive, "surface": sb_surface, "dive": sb_dive, "execute": sb_execute}
+QUIET["sharkbite_passive"] = 0.6
 
 
 def main():

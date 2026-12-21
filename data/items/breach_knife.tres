@@ -9,6 +9,7 @@ id = "breach_knife"
 display_name = "Breach Knife"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Tank")
 cost = 850
 recipe = ["iron_edge", "ruby_shard"]
 identity = "Kinetic and health"

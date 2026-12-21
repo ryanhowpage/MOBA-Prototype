@@ -259,7 +259,10 @@ def read_notes(path, count):
     entries = data.get("entries", data) if isinstance(data, dict) else data
     out = []
     for e in entries[:count]:
-        out.append({"title": e.get("title", ""), "date": e.get("date", ""), "notes": e.get("notes", [])})
+        note = {"title": e.get("title", ""), "date": e.get("date", ""), "notes": e.get("notes", [])}
+        if e.get("patch"):
+            note["patch"] = e["patch"]
+        out.append(note)
     return out
 
 
@@ -358,6 +361,19 @@ def cmd_rollback(args, cfg):
     print("%s now serves %s." % (args.channel, args.version))
 
 
+def next_build_number(served, patch):
+    """The next DEV build number toward patch: 1 more than the build the
+    channel serves when that build is "<patch>.<n>", else 1 (a new patch)."""
+    import re
+    m = re.fullmatch(re.escape(patch) + r"\.(\d+)", served or "")
+    return int(m.group(1)) + 1 if m else 1
+
+
+def cmd_next_build(args, cfg):
+    m = get_json(cfg, "channels/%s/manifest.json" % channel_path(cfg, args.channel))
+    print(next_build_number((m or {}).get("version", ""), args.patch))
+
+
 def cmd_status(args, cfg):
     for ch in CHANNELS:
         if ch in ("beta", "vtest") and not cfg.get("beta_code"):
@@ -400,6 +416,9 @@ def main(argv=None):
     r.add_argument("--version", required=True)
     r.add_argument("--live-approved", action="store_true")
     sub.add_parser("status", help="show what each channel serves")
+    n = sub.add_parser("next-build", help="print the next build number toward a patch (DEV builds are <patch>.<n>)")
+    n.add_argument("--channel", required=True, choices=CHANNELS)
+    n.add_argument("--patch", required=True, help='the patch number, like "0.16"')
     args = p.parse_args(argv)
     if getattr(args, "dry_run", False) and args.cmd == "build":
         cfg = None
@@ -409,7 +428,8 @@ def main(argv=None):
             pass
         return cmd_build(args, cfg)
     cfg = load_config(args.env_file)
-    {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status}[args.cmd](args, cfg)
+    {"build": cmd_build, "launcher": cmd_launcher, "rollback": cmd_rollback, "status": cmd_status,
+     "next-build": cmd_next_build}[args.cmd](args, cfg)
 
 
 if __name__ == "__main__":

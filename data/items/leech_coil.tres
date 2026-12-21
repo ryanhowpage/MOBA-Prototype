@@ -9,6 +9,7 @@ id = "leech_coil"
 display_name = "Leech Coil"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Mage")
 cost = 450
 recipe = []
 identity = "Ability sustain start"

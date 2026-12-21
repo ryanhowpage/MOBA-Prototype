@@ -9,6 +9,7 @@ id = "apprentice_tome"
 display_name = "Cadet Datapad"
 icon = ExtResource("2_icon")
 tier = "starter"
+shop_classes = PackedStringArray("Mage", "Warden", "Enchanter")
 cost = 450
 identity = "Early spell poke and mana"
 description = "Training firmware for new reactor techs: small, quick casts.\n\nStarter for Voyagers who trade with abilities."

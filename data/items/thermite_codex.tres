@@ -9,6 +9,7 @@ id = "thermite_codex"
 display_name = "Thermite Codex"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage", "Fighter")
 cost = 1650
 recipe = ["igniter_cell", "amplifying_shard", "ruby_shard"]
 identity = "Burns big targets"

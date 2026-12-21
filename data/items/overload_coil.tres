@@ -9,6 +9,7 @@ id = "overload_coil"
 display_name = "Overload Coil"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Mage", "Enchanter")
 cost = 450
 recipe = []
 identity = "Spell crit chance"

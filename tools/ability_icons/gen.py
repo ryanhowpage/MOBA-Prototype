@@ -157,6 +157,11 @@ if __name__ == "__main__":
     # q1..e3) take their slot, accent and badge from EXTRA_INFO in glyphs.py.
     for n, v in EXTRA_INFO.items():
         info.setdefault(n, v)
+    # A Voyager whose icon accent is fixed in glyphs.py (ACCENT_OVERRIDE) keeps
+    # it even once its data color_tint would push it elsewhere.
+    for n, (slot, a, dtype) in list(info.items()):
+        if n.rsplit("_", 1)[0] in ACCENT_OVERRIDE:
+            info[n] = (slot, ACCENT_OVERRIDE[n.rsplit("_", 1)[0]], dtype)
     names = sys.argv[3:] or [n for n in info if n in GLYPHS]
     missing = [n for n in info if n not in GLYPHS]
     for n in names:

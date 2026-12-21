@@ -86,16 +86,23 @@ func _settings_fit() -> void:
 	_check(Rect2(Vector2.ZERO, vp).encloses(r), "Settings fits at 130% in a 1280x720 window")
 	_check(panel._tabs.get_tab_count() == 4 and panel._tabs.get_tab_title(0) == "Video" and panel._tabs.get_tab_title(1) == "Audio" and panel._tabs.get_tab_title(2) == "Gameplay" and panel._tabs.get_tab_title(3) == "Controls", "the four settings tabs are available")
 	_check(panel._sliders.size() == 4 and not panel._sliders.has("Voice") and Audio.BUSES.has("Voice"), "the audio tab has four sliders and retains the Voice bus")
-	var footer := panel._match_row.get_global_rect()
+	# The panel sizes itself to each tab; the match actions stay inside it.
 	for i in panel._tabs.get_tab_count():
 		panel._tabs.current_tab = i
-		await _frames(2)
+		await _frames(3)
 		var page := panel._tabs.get_tab_control(i) as ScrollContainer
+		var footer := panel._match_row.get_global_rect()
 		page.scroll_vertical = int(page.get_v_scroll_bar().max_value)
 		await _frames(1)
-		_check(r.encloses(footer) and panel._match_row.get_global_rect() == footer, "%s keeps all match actions fixed inside the window" % page.name)
+		var pr := panel._panel.get_global_rect()
+		_check(Rect2(Vector2.ZERO, vp).encloses(pr) and pr.encloses(footer) and panel._match_row.get_global_rect() == footer, "%s keeps all match actions fixed inside the window" % page.name)
+	panel._fill_key_summary()
+	_check(panel._key_summary.get_child_count() > 2 * Keybinds.rows().filter(func(row): return row[3] != "spectate").size(), "Controls lists every match key binding")
+	_check(get_tree().root.find_children("*", "KeybindMenu", true, false).is_empty(), "Controls doesn't pop up a window by itself")
+	panel.open_keybinds()
+	await _frames(1)
 	var menu = get_tree().root.find_children("*", "KeybindMenu", true, false)
-	_check(menu.size() == 1, "Controls opens Key Bindings")
+	_check(menu.size() == 1, "Edit Key Bindings opens Key Bindings")
 	if not menu.is_empty():
 		var cancel := InputEventAction.new()
 		cancel.action = "ui_cancel"
@@ -119,7 +126,7 @@ func _display_persistence() -> void:
 	old.set_value("display", "brightness", 1.15)
 	old.save(isolated.settings_path)
 	isolated.load_settings()
-	_check(is_equal_approx(isolated.brightness, 1.15) and isolated.fps_cap == 0 and isolated.vsync and isolated.render_scale == 100 and isolated.ui_scale == 100 and isolated.shadow_quality == 2, "older settings keep their brightness and get video defaults")
+	_check(is_equal_approx(isolated.brightness, 1.15) and isolated.fps_cap == 0 and isolated.vsync and isolated.render_scale == 100 and isolated.ui_scale == Display.UI_SCALE_AUTO and isolated.shadow_quality == 2, "older settings keep their brightness and get video defaults")
 	isolated.set_fps_cap(144)
 	isolated.set_vsync(false)
 	isolated.set_render_scale(73)
@@ -255,10 +262,6 @@ func _replays_esc() -> void:
 	var footer = menu._join_box.get_child(-1)
 	var screen := get_viewport().get_visible_rect()
 	_check(footer.get_child(0).text == "Replays" and screen.encloses(footer.get_global_rect()), "Replays is in the visible 1280x720 footer")
-	if had_config:
-		saved.save(menu.CONFIG_PATH)
-	else:
-		DirAccess.remove_absolute(menu.CONFIG_PATH)
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
@@ -273,5 +276,12 @@ func _replays_esc() -> void:
 	_check(menu._play_box.visible, "Esc from Online returns to Play")
 	menu._unhandled_input(esc)
 	_check(menu._main_box.visible and menu._play_button.has_focus(), "Esc from Play returns focus to Play")
-	menu.queue_free()
-	await _frames(1)
+	menu._direct_toggle.button_pressed = true
+	remove_child(menu)
+	await _frames(2)
+	_check(not menu.is_inside_tree(), "opening direct connection can be followed immediately by leaving the menu")
+	if had_config:
+		saved.save(menu.CONFIG_PATH)
+	else:
+		DirAccess.remove_absolute(menu.CONFIG_PATH)
+	menu.free()

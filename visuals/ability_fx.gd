@@ -109,6 +109,8 @@ const MOTIFS := {
 	# Strafe: short muzzle streaks with brass casings tumbling out and down.
 	# Payload: designator crosshair glints and red dots.
 	"designator": {"tex": "cross", "tex2": "dot", "g": Vector3(0, -2, 0), "size": 0.12, "life": 0.6, "speed": 2.0, "grow": 1.6},
+	# Stowaway: crate splinters tumbling out, magenta knife slashes.
+	"cargo": {"tex": "square", "tex2": "slash", "g": Vector3(0, -7, 0), "size": 0.13, "life": 0.7, "speed": 3.2, "spin": true, "damping": 0.8},
 	# Drogue: re-entry embers streaking down, scorched slashes.
 	"reentry": {"tex": "spark", "tex2": "slash", "g": Vector3(0, -4, 0), "size": 0.1, "life": 0.5, "speed": 5.0, "damping": 1.2},
 	"tracers": {"tex": "slash", "tex2": "square", "g": Vector3(0, -6, 0), "size": 0.09, "life": 0.4, "speed": 6.0, "spin": true, "damping": 1.5},
@@ -122,7 +124,14 @@ const MOTIFS := {
 	"moonchips": {"tex": "square", "tex2": "dot", "g": Vector3(0, -1.2, 0), "size": 0.11, "life": 1.0, "speed": 1.8, "spin": true, "radial": -2.2, "damping": 0.8},
 	# Vela: pale foil sail scraps caught on the solar wind, gold glints, light
 	# and floaty, streaming off rather than falling.
+	# Hawser: braided cable links flicked off the line, steel-cyan sparks.
+	"cable": {"tex": "link", "tex2": "slash", "g": Vector3(0, -3, 0), "size": 0.12, "life": 0.55, "speed": 3.6, "spin": true, "damping": 2.0},
+	# Coupler: heavy chain links shaken loose, lime sparks and rust grit.
+	"chain": {"tex": "link", "tex2": "spark", "g": Vector3(0, -6, 0), "size": 0.16, "life": 0.7, "speed": 3.0, "spin": true, "damping": 1.6},
+	"bite": {"tex": "tri", "tex2": "dot", "g": Vector3(0, -4.5, 0), "size": 0.15, "life": 0.7, "speed": 2.9, "spin": true, "damping": 1.2},
 	"sails": {"tex": "tri", "tex2": "spark", "g": Vector3(0, 0.6, 0), "size": 0.16, "life": 0.9, "speed": 2.6, "spin": true, "damping": 2.2, "grow": 1.2},
+	# Geyser: white vent steam billows with ice-cyan frost shards thrown through them.
+	"vent": {"tex": "smoke", "tex2": "shard", "g": Vector3(0, 0.8, 0), "size": 0.3, "life": 0.8, "speed": 2.4, "damping": 2.4, "grow": 1.8},
 }
 
 ## Ground patterns (fx_ground.gdshader `pattern`).
@@ -235,6 +244,15 @@ static func cast(ev: Dictionary) -> void:
 	# Epoch's Leap Second and Midnight draw their own (visuals/epoch_fx.gd).
 	if EpochFx.cast(ev, u, rec):
 		return
+	# Hawser's Whipcrack, Belay and Hard Over draw their own (visuals/hawser_fx.gd).
+	if HawserFx.is_hawser(u) and HawserFx.cast(ev, u, rec):
+		return
+	# Coupler's Buffer and Runaway Train draw their own (visuals/coupler_fx.gd).
+	if CouplerFx.is_coupler(u) and CouplerFx.cast(ev, u, rec):
+		return
+	# Geyser's leg slams, Steam Mantle dome and Blowhole vent blast (visuals/geyser_fx.gd).
+	if GeyserFx.is_geyser(u) and GeyserFx.cast(ev, u, rec):
+		return
 	var origin: Vector3 = u.global_position
 	var root := spawn_root(Vector3(origin.x, 0.0, origin.z), 1.6)
 	if root == null:
@@ -300,6 +318,18 @@ static func cast(ev: Dictionary) -> void:
 			if drop != null:
 				pillar(drop, Vector3.ZERO, rec.color, 9.0, 0.35, maxf(float(ev.get("dl", 0.75)), 0.5))
 				shock_ring(drop, Vector3(0, 0.05, 0), rec.accent, 1.4, maxf(float(ev.get("dl", 0.75)), 0.5), 0.08)
+		"homing_beacon":
+			# A lock-on: a signal line to the tagged ally and a guide light
+			# dropping onto them (FxDirector aims px/pz at the tagged unit; the
+			# tag ring itself is the Construct).
+			var aim := Vector3(ev.get("px", origin.x), 0.0, ev.get("pz", origin.z))
+			var to := Vector3(aim.x - origin.x, 0.0, aim.z - origin.z).limit_length(ev.get("rng", 9.0))
+			var spot := Vector3(origin.x, 0.0, origin.z) + to
+			beam(origin + Vector3(0, 1.4, 0), spot + Vector3(0, 1.0, 0), rec.accent, 0.3, 0.04)
+			var lock := spawn_root(spot, 1.2)
+			if lock != null:
+				pillar(lock, Vector3.ZERO, rec.color, 6.0, 0.25, 0.45)
+				collapse_ring(lock, Vector3(0, 0.08, 0), rec.accent, 2.4, 0.4, 0.08)
 		"sight_boost":
 			# A radar sweep rolling out from the caller.
 			shock_ring(root, Vector3(0, 0.08, 0), rec.color, 6.0, 0.9, 0.08)
@@ -462,6 +492,14 @@ static func passive(ev: Dictionary) -> void:
 	if EpochFx.on_passive(ev, null):
 		return
 	var u = ev.get("unit")
+	# Coupler's victim-side events draw on the victim, even with Coupler
+	# unseen (online he may not exist on this client yet).
+	if CouplerFx.is_target_passive(ev):
+		var victim = ev.get("tgt")
+		var vt := Game.viewer_team()
+		if _ok(victim) and victim.alive and (vt < 0 or victim.team == vt or Game.can_see(vt, victim)):
+			CouplerFx.on_passive(ev, u)
+		return
 	if ZerusFx.is_target_passive(ev):
 		u = ev.get("tgt")
 		var team := Game.viewer_team()
@@ -477,6 +515,15 @@ static func passive(ev: Dictionary) -> void:
 		if team >= 0 and u.team != team and not Game.can_see(team, u):
 			return
 	if not _ok(u):
+		return
+	# Hawser's Snag line, Yank/Reel, tip sparks and Hard Over landings.
+	if HawserFx.on_passive(ev, u):
+		return
+	# Coupler's Slack pulses, Drawbar pulls and Runaway Train grabs/impacts.
+	if CouplerFx.on_passive(ev, u):
+		return
+	# Geyser's cracks, Crackline, Blowhole and Cryovolcano rings.
+	if GeyserFx.on_passive(ev, u):
 		return
 	var pe: String = ev.get("pe", "")
 	if pe in ["tether", "tether_end"] and ev.get("st") == "passive:roche":

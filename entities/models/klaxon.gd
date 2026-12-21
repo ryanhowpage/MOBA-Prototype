@@ -1,0 +1,177 @@
+extends ChampionModel
+## Klaxon, Engage (Kestrel): a hulking refinery alarm robot. A broad, boxy
+## crimson body on thick legs, a squat head under a rotating red beacon dome
+## with a white strobe, two flared alarm horns on its shoulders and heavy
+## block fists. Idle: the beacon turns slowly and the horns tick. Walk: a
+## heavy, rolling gait. Attack: a short hammer-fist punch. Q Siren Pulse
+## braces and blares both horns forward; W Red Light crosses its arms as the
+## beacon locks solid; E All Hands lowers a shoulder and charges; R Red Alert
+## plants its feet, throws its arms wide and spins the beacon flat out.
+## Death: the beacon flickers out and it topples back.
+
+const ALARM := Color(1.0, 0.18, 0.16)
+const STROBE := Color(1.0, 0.92, 0.85)
+
+var _beacon: Node3D
+var _beacon_mat: StandardMaterial3D
+var _strobe_mat: StandardMaterial3D
+var _horn_mat: StandardMaterial3D
+var _horns: Array[Node3D] = []
+var _turn := 0.0
+## Seconds since Red Alert was cast (the beacon spins flat out while it rings).
+var _alert_t := 99.0
+
+
+func _build() -> void:
+	custom_casts = ["Q", "W", "E", "R"]
+	death_style = "back"
+	var plate := DarkRelay.hull_mat(Color(0.5, 0.1, 0.1))
+	DarkRelay.add_rim(plate, team_color, 0.04, 2.2)
+	mat_hull = plate
+	mat_trim = DarkRelay.hull_mat(Color(0.14, 0.13, 0.13))
+	humanoid({"hip": 0.78, "hip_w": 0.22, "leg_w": 0.26, "torso_w": 0.86, "torso_h": 0.7, "torso_d": 0.56, "head_r": 0.0, "arm_w": 0.22, "arm_len": 0.66})
+	stride = 0.42
+	arm_swing = 0.25
+	lean = 0.06
+	foot_lift = 0.07
+	_beacon_mat = DarkRelay.glow_mat(ALARM, 2.2)
+	_strobe_mat = DarkRelay.glow_mat(STROBE, 2.5)
+	_horn_mat = DarkRelay.glow_mat(ALARM.lightened(0.15), 1.4)
+	var steel := DarkRelay.hull_mat(Color(0.46, 0.46, 0.5))
+	var dark := DarkRelay.hull_mat(Color(0.18, 0.17, 0.17))
+	# Chest: a grille of speaker slats and a team band at the waist.
+	for i in 4:
+		part(box(0.5, 0.035, 0.02), mat_trim, Vector3(0, 0.26 + 0.08 * i, 0.29), Vector3.ZERO, Vector3.ONE, torso)
+	part(box(0.6, 0.34, 0.015), _horn_mat, Vector3(0, 0.38, 0.282), Vector3.ZERO, Vector3(1, 1, 0.5), torso)
+	part(box(0.82, 0.06, 0.54), mat_team, Vector3(0, 0.12, 0), Vector3.ZERO, Vector3.ONE, torso)
+	# Squat head with a visor slit, under the beacon dome.
+	head.position = Vector3(0, 0.84, 0.03)
+	part(box(0.4, 0.2, 0.36), plate, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, head)
+	part(box(0.3, 0.045, 0.02), _strobe_mat, Vector3(0, 0.0, 0.185), Vector3.ZERO, Vector3.ONE, head)
+	part(cyl(0.16, 0.18, 0.06, 16), dark, Vector3(0, 0.13, 0), Vector3.ZERO, Vector3.ONE, head)
+	_beacon = pivot(Vector3(0, 0.2, 0), head)
+	part(sphere(0.15, 14), _beacon_mat, Vector3.ZERO, Vector3.ZERO, Vector3(1, 0.85, 1), _beacon)
+	# The strobe reflector inside the dome turns with it.
+	part(box(0.04, 0.16, 0.2), _strobe_mat, Vector3(0.07, 0, 0), Vector3.ZERO, Vector3.ONE, _beacon)
+	part(cyl(0.04, 0.04, 0.05, 8), dark, Vector3(0, 0.15, 0), Vector3.ZERO, Vector3.ONE, _beacon)
+	# Flared alarm horns on both shoulders, mouths forward.
+	for side in [-1.0, 1.0]:
+		var horn := pivot(Vector3(0.36 * side, 0.74, -0.02), torso)
+		part(cyl(0.05, 0.16, 0.34, 12), steel, Vector3(0, 0, 0.12), Vector3(90, 0, 0), Vector3.ONE, horn)
+		part(torus(0.13, 0.17, 16), _horn_mat, Vector3(0, 0, 0.29), Vector3(90, 0, 0), Vector3.ONE, horn)
+		part(box(0.12, 0.08, 0.12), dark, Vector3(0, -0.06, -0.06), Vector3.ZERO, Vector3.ONE, horn)
+		_horns.append(horn)
+	# Heavy shoulder blocks and big block fists.
+	for arm in [arm_l, arm_r]:
+		part(box(0.3, 0.2, 0.32), plate, Vector3(0, 0.0, 0), Vector3.ZERO, Vector3.ONE, arm)
+		part(box(0.27, 0.22, 0.27), dark, Vector3(0, -0.68, 0.0), Vector3.ZERO, Vector3.ONE, arm)
+		part(box(0.28, 0.04, 0.05), _horn_mat, Vector3(0, -0.62, 0.14), Vector3.ZERO, Vector3.ONE, arm)
+	# Thick legs on wide, hazard-tipped feet.
+	for leg in [leg_l, leg_r]:
+		part(box(0.34, 0.12, 0.4), dark, Vector3(0, -0.74, 0.06), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.34, 0.04, 0.06), _horn_mat, Vector3(0, -0.7, 0.26), Vector3.ZERO, Vector3.ONE, leg)
+		part(box(0.29, 0.24, 0.29), plate, Vector3(0, -0.32, 0.02), Vector3.ZERO, Vector3.ONE, leg)
+	# A stubby antenna mast on the back.
+	part(cyl(0.02, 0.03, 0.5, 6), steel, Vector3(-0.24, 0.92, -0.24), Vector3(-10, 0, 0), Vector3.ONE, torso)
+	part(sphere(0.04, 8), _beacon_mat, Vector3(-0.24, 1.17, -0.28), Vector3.ZERO, Vector3.ONE, torso)
+
+
+func on_cast(kind: String) -> void:
+	super.on_cast(kind)
+	if not dying and cast_key == "R":
+		_alert_t = 0.0
+
+
+func on_revive() -> void:
+	super.on_revive()
+	_alert_t = 99.0
+	_beacon.rotation.y = 0.0
+
+
+func _pose(delta: float) -> void:
+	pose_humanoid()
+	_alert_t += delta
+	var run := minf(stride_scale, 1.0)
+	var still := idle_weight()
+	var alert := _alert_t < 4.0
+	# Heavy rolling gait: the body sways side to side on each step.
+	hips.position.y -= 0.035 * absf(gait_wave()) * run
+	torso.rotation.z += 0.06 * gait_wave() * run
+	arm_l.rotation = Vector3(-0.2 - gait_wave() * 0.25 * run, 0.0, 0.18)
+	arm_r.rotation = Vector3(-0.2 + gait_wave() * 0.25 * run, 0.0, -0.18)
+	# Idle: the horns tick back and forth, scanning.
+	var idle_w := still * (1.0 - windup_blend) * (1.0 - minf(attack_kick * 2.0, 1.0)) * (1.0 - minf(cast_pulse * 3.0, 1.0))
+	for i in _horns.size():
+		_horns[i].rotation.y = 0.12 * sin(time * 1.6 + i * PI) * idle_w
+	# Attack: a short hammer-fist punch with the right.
+	_arm(arm_r, Vector3(-2.2, 0.0, -0.3), windup_blend)
+	if attack_kick > 0.0:
+		var punch := sin(PI * minf(attack_kick * 1.4, 1.0))
+		_arm(arm_r, Vector3(-1.5, 0.0, 0.0), punch)
+		torso.rotation.y -= 0.25 * punch
+		torso.rotation.x += 0.12 * punch
+	var glow := 1.8 + 0.6 * windup_blend
+	if cast_pulse > 0.0:
+		glow += _cast_pose()
+	# The beacon turns slowly, flat out during Red Alert.
+	_turn += delta * (2.2 + (16.0 if alert else 0.0))
+	_beacon.rotation.y = _turn
+	var flash := 0.5 + 0.5 * sin(_turn * 2.0)
+	_beacon_mat.emission_energy_multiplier = glow * (0.7 + 0.6 * flash) * (1.5 if alert else 1.0)
+	_strobe_mat.emission_energy_multiplier = 1.5 + 2.0 * flash
+	_horn_mat.emission_energy_multiplier = 1.2 + 0.4 * glow
+	if stunned:
+		head.rotation.z = sin(time * 6.0) * 0.08
+
+
+## The ability poses, over the walk and idle. Returns extra beacon glow.
+func _cast_pose() -> float:
+	var t := cast_t()
+	var w := cast_env()
+	match cast_key:
+		"Q":
+			# Siren Pulse: braces and blares both horns straight ahead.
+			var blare := sin(PI * clampf(t / 0.35, 0.0, 1.0))
+			for horn in _horns:
+				horn.rotation.x = -0.25 * blare * w
+				horn.scale = Vector3.ONE * (1.0 + 0.25 * blare * w)
+			_arm(arm_l, Vector3(-0.5, 0.0, 0.7), w)
+			_arm(arm_r, Vector3(-0.5, 0.0, -0.7), w)
+			torso.rotation.x -= 0.12 * blare * w
+			hips.position.y -= 0.05 * w
+			return 3.0 * blare * w
+		"W":
+			# Red Light: arms crossed over the chest, the beacon locked solid.
+			var brace := ease01(t / 0.2)
+			_arm(arm_l, Vector3(-1.5, -0.9, 0.2), brace * w)
+			_arm(arm_r, Vector3(-1.5, 0.9, -0.2), brace * w)
+			hips.position.y -= 0.06 * brace * w
+			return 2.5 * w
+		"E":
+			# All Hands: lowers its shoulder and drives forward.
+			var drive := ease01(t / 0.15)
+			torso.rotation.y += 0.6 * drive * w
+			torso.rotation.x += 0.35 * drive * w
+			_arm(arm_l, Vector3(-0.8, 0.0, 0.4), drive * w)
+			_arm(arm_r, Vector3(-0.4, 0.0, -0.9), drive * w)
+			return 1.5 * w
+		"R":
+			# Red Alert: feet planted, arms thrown wide, head back.
+			var wide := ease01(t / 0.25)
+			_arm(arm_l, Vector3(-1.7, 0.0, 1.2), wide * w)
+			_arm(arm_r, Vector3(-1.7, 0.0, -1.2), wide * w)
+			head.rotation.x -= 0.25 * wide * w
+			for horn in _horns:
+				horn.rotation.x = -0.4 * wide * w
+			hips.position.y -= 0.07 * wide * w
+			return 4.0 * w
+	return 0.0
+
+
+## Death: the beacon flickers and goes dark as it topples back.
+func _death_extra(d: float) -> void:
+	var fade := 1.0 - ease01(d / 1.1)
+	var flicker := 1.0 if fmod(d * 9.0, 1.0) > 0.35 else 0.2
+	_beacon_mat.emission_energy_multiplier = 3.0 * fade * flicker
+	_strobe_mat.emission_energy_multiplier = 2.0 * fade * flicker
+	_horn_mat.emission_energy_multiplier = 1.5 * fade

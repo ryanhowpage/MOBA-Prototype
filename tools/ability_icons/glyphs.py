@@ -890,8 +890,9 @@ GLYPHS.update({
   S('<path d="M18,52 L36,52 L52,40 L52,88 L36,76 L18,76 Z"/>', 3.4)
   + L('<path d="M64,50 Q72,64 64,78 M76,42 Q90,64 76,86 M88,34 Q108,64 88,94"/>', 3, "ACC"),
 "capcom_e":
-  RING(64, 64, 40, 2.4, "ACC", "4 5") + RING(64, 64, 24, 2.4, "ACC")
-  + L('<path d="M64,64 L94,40"/>', 3.4) + DOT(64, 64, 6) + DOT(90, 82, 4, "ACC"),
+  RING(64, 84, 20, 2.6, "ACC") + RING(64, 84, 31, 2.2, "ACC", "4 5")
+  + S('<path d="M51,16 L77,16 L77,38 L51,38 Z"/>', 3.2) + L('<path d="M64,40 L64,62 M55,53 L64,64 L73,53"/>', 3.4, "ACC")
+  + DOT(64, 84, 6),
 "capcom_r":
   S('<rect x="14" y="70" width="30" height="28" rx="3"/><rect x="49" y="40" width="30" height="28" rx="3"/><rect x="84" y="70" width="30" height="28" rx="3"/>', 3)
   + L('<path d="M64,10 L64,30 M29,46 L29,62 M99,46 L99,62"/>', 3, "ACC"),
@@ -1605,6 +1606,127 @@ GLYPHS.update({
 })
 
 
+
+# Stowaway: Drifter wave ambusher. Crate slats (CRT), magenta knife glow (accent).
+CRT = "#C9B8D6"
+HOOD = "M0,-22 Q16,-22 18,-4 L18,14 L-18,14 L-18,-4 Q-16,-22 0,-22 Z"
+KNIFE = "M0,0 L6,-34 Q18,-44 14,-56 Q10,-44 -2,-38 L-6,0 Z"
+GLYPHS.update({
+# Free Ride: a hooded figure curled inside an open cargo crate, eye-lights glowing.
+"stowaway_passive":
+  S('<path d="M22,62 L106,62 L100,108 L28,108 Z"/>', 3)
+  + L('<path d="M30,76 L98,76 M32,92 L96,92"/>', 2, CRT)
+  + G(S(f'<path d="{HOOD}"/>', 3), "translate(64,48) scale(0.95)")
+  + DOT(58, 46, 2.6, "ACC") + DOT(70, 46, 2.6, "ACC")
+  + L('<path d="M22,62 L12,48 M106,62 L116,48"/>', 3, CRT),
+# Gut Hook: a hooked knife with two magenta crescent slashes.
+"stowaway_q":
+  G(S(f'<path d="{KNIFE}"/>', 2.4), "translate(36,112) rotate(28) scale(1.5)")
+  + L('<path d="M58,30 Q92,34 100,66"/>', 4, "ACC")
+  + L('<path d="M50,46 Q80,52 86,80"/>', 3, "ACC")
+  + L('<path d="M60,24 L56,18 M102,70 L108,74"/>', 2, "WHT"),
+# Stow: a round hatch slamming shut over a crouched figure.
+"stowaway_w":
+  HALO(64, 64, 42)
+  + S('<circle cx="64" cy="64" r="34"/>', 3)
+  + f'<g opacity="0.5">{S("<path d=\"M50,80 Q50,58 64,56 Q78,58 78,80 Z\"/>", 2)}</g>'
+  + L('<path d="M30,64 L98,64"/>', 4, "ACC")
+  + L('<path d="M64,30 L64,40 M40,40 L46,46 M88,40 L82,46"/>', 2.4, "WHT")
+  + DOT(64, 64, 5, "WHT"),
+# Jump Ship: a figure leaping out of a crate along a magenta arc.
+"stowaway_e":
+  S('<path d="M10,84 L50,84 L50,116 L10,116 Z"/>', 3)
+  + L('<path d="M14,96 L46,96 M14,106 L46,106"/>', 2, CRT)
+  + L('<path d="M32,80 Q52,22 96,40"/>', 3.5, "ACC")
+  + G(S(f'<path d="{HOOD}"/>', 3), "translate(92,44) rotate(30) scale(0.7)")
+  + L('<path d="M20,80 L14,70 M44,80 L52,70"/>', 2.4, "WHT"),
+# Breakout: a crate bursting apart under a target reticle.
+"stowaway_r":
+  RING(64, 34, 18, 3, "ACC") + L('<path d="M64,10 L64,20 M64,48 L64,58 M40,34 L50,34 M78,34 L88,34"/>', 2.4, "WHT")
+  + S('<path d="M30,76 L54,70 L52,100 L28,104 Z"/>', 3)
+  + S('<path d="M74,70 L98,76 L100,104 L76,100 Z"/>', 3)
+  + L('<path d="M34,86 L50,82 M78,82 L94,86"/>', 2, CRT)
+  + F(star(64, 82, 14, 5, 8), "ACC")
+  + L('<path d="M20,64 L10,56 M108,64 L118,56 M64,62 L64,52"/>', 2.6, CRT),
+})
+
+# Torque: Kestrel juggernaut. A flywheel (ACC rim) and a giant spanner (WHT).
+SPANNER = "M58,112 L64,46 L54,36 L56,20 L66,30 L76,30 L86,20 L88,36 L78,46 L72,112 Z"
+def WHEEL(cx, cy, r, w=3):
+    return (S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', w) + RING(cx, cy, r - 5, 2.4, "ACC")
+            + L(f'<path d="M{cx - r + 6},{cy} L{cx + r - 6},{cy} M{cx},{cy - r + 6} L{cx},{cy + r - 6}"/>', 2, "WHT")
+            + DOT(cx, cy, 4))
+GLYPHS.update({
+# Flywheel: a big flywheel with spin arrows winding it up.
+"torque_passive":
+  HALO(64, 64, 36) + WHEEL(64, 64, 34, 3.5)
+  + L('<path d="M64,64 m-44,-12 a46,46 0 0 1 30,-34"/>', 3, "ACC") + arrow(40, 22, 52, 18, 3, "ACC", 7)
+  + L('<path d="M64,64 m44,12 a46,46 0 0 1 -30,34"/>', 3, "ACC") + arrow(88, 106, 76, 110, 3, "ACC", 7),
+# Spanner Swing: a spanner sweeping a wide arc.
+"torque_q":
+  S('<path d="M30,100 L84,40 L80,26 L92,22 L98,34 L106,40 L102,52 L90,48 L36,106 Z"/>', 3)
+  + L('<path d="M22,62 Q30,24 72,18"/>', 4, "ACC") + L('<path d="M16,82 Q18,44 50,26"/>', 2.6, "ACC")
+  + L('<path d="M98,74 L110,80 M92,88 L104,98"/>', 2.4, "WHT"),
+# Clutch: a lever pulled down beside a locked gear.
+"torque_w":
+  HALO(72, 70, 30)
+  + S(f'<path d="{hexa(72, 70, 28)[9:-3]}"/>', 3)
+  + RING(72, 70, 12, 3, "ACC") + DOT(72, 70, 4)
+  + L('<path d="M28,30 L42,88"/>', 4, "WHT") + DOT(28, 30, 7, "ACC")
+  + L('<path d="M34,100 L50,100 M100,30 L108,22 M104,44 L114,42"/>', 2.4, "ACC"),
+# Lug Wrench: the spanner jaw hooks an enemy and hauls it back.
+"torque_e":
+  S('<path d="M20,96 L70,58 L66,46 L76,40 L84,50 L96,50 L104,40 L110,54 L100,66 L88,66 L28,104 Z"/>', 3)
+  + RING(94, 34, 12, 2.6, "WHT")
+  + arrow(104, 92, 56, 110, 3.5, "ACC", 9)
+  + L('<path d="M110,82 L118,76 M112,100 L120,98"/>', 2.2, "ACC"),
+# Redline: the flywheel overspun, a tachometer needle in the red.
+"torque_r":
+  HALO(64, 70, 40)
+  + L('<path d="M20,90 A46,46 0 0 1 108,90"/>', 4, "WHT")
+  + L('<path d="M86,46 A46,46 0 0 1 108,90"/>', 6, "ACC")
+  + L('<path d="M64,90 L98,56"/>', 4, "ACC") + DOT(64, 90, 7)
+  + L('<path d="M26,62 L34,66 M44,40 L50,48 M64,32 L64,42"/>', 2.4, "WHT")
+  + F(star(104, 28, 10, 4, 6), "ACC"),
+})
+
+# Klaxon: Kestrel alarm robot. A beacon dome and horns (WHT), red alarm waves (ACC).
+GLYPHS.update({
+# Drawn Fire: a target reticle locked on, alarm arcs pulsing off it.
+"klaxon_passive":
+  HALO(64, 64, 26)
+  + RING(64, 64, 22, 3, "WHT") + DOT(64, 64, 6, "ACC")
+  + L('<path d="M64,30 L64,44 M64,84 L64,98 M30,64 L44,64 M84,64 L98,64"/>', 3, "WHT")
+  + L('<path d="M22,40 A50,50 0 0 1 40,20 M106,40 A50,50 0 0 0 88,20 M22,88 A50,50 0 0 0 40,108 M106,88 A50,50 0 0 1 88,108"/>', 3, "ACC"),
+# Siren Pulse: a horn blasting sound waves down a line.
+"klaxon_q":
+  S('<path d="M14,54 L34,54 L58,36 L58,92 L34,74 L14,74 Z"/>', 3)
+  + L('<path d="M70,46 Q78,64 70,82"/>', 3.5, "ACC")
+  + L('<path d="M84,36 Q96,64 84,92"/>', 3, "ACC")
+  + L('<path d="M98,28 Q114,64 98,100"/>', 2.6, "ACC"),
+# Red Light: a beacon locked solid red behind a raised guard.
+"klaxon_w":
+  HALO(64, 50, 28)
+  + S('<path d="M40,64 Q40,26 64,26 Q88,26 88,64 Z"/>', 3)
+  + F('<path d="M48,62 Q48,36 64,36 Q80,36 80,62 Z"/>', "ACC")
+  + S('<rect x="32" y="64" width="64" height="12" rx="3"/>', 3)
+  + S('<path d="M30,86 L98,86 L94,110 L34,110 Z"/>', 3)
+  + L('<path d="M22,40 L30,44 M106,40 L98,44 M64,12 L64,20"/>', 2.6, "WHT"),
+# All Hands: a heavy shoulder charge with speed lines into a reticle.
+"klaxon_e":
+  S('<path d="M38,40 L74,40 L82,58 L74,90 L38,90 L30,64 Z"/>', 3)
+  + L('<path d="M10,50 L26,50 M6,66 L24,66 M10,82 L26,82"/>', 3, "WHT")
+  + RING(102, 64, 14, 3, "ACC") + DOT(102, 64, 4, "ACC")
+  + L('<path d="M82,64 L88,64"/>', 3, "ACC"),
+# Red Alert: a spinning beacon throwing red rings across the ground.
+"klaxon_r":
+  f'<ellipse cx="64" cy="96" rx="52" ry="16" fill="none" stroke="ACC" stroke-width="3" filter="url(#g1)"/>'
+  + f'<ellipse cx="64" cy="96" rx="34" ry="10" fill="none" stroke="ACC" stroke-width="2.4" stroke-dasharray="6 4" filter="url(#g1)"/>'
+  + HALO(64, 50, 24)
+  + S('<path d="M48,70 Q48,34 64,34 Q80,34 80,70 Z"/><rect x="42" y="70" width="44" height="10" rx="3"/>', 3)
+  + L('<path d="M64,34 L64,18 M40,40 L26,28 M88,40 L102,28 M34,60 L18,58 M94,60 L110,58"/>', 3, "ACC"),
+})
+
 # Roche: Halcyon tidal Enchanter. A broken debris ring around a moon; silver streams (SIL).
 SIL = "#E8F0F2"
 GLYPHS.update({
@@ -1767,6 +1889,8 @@ for _n, _t in {
 # from data/ slots, so EXTRA_INFO gives their slot, accent and badge.
 DD_GREEN, DD_AMBER, DD_COPPER, DD_HONEY = "#8CFF5A", "#FFC23A", "#FF8A4A", "#FFD27A"
 EXTRA_INFO = {}
+# Voyager id -> icon accent that wins over its data tint (keeps a hue apart from a neighbor's).
+ACCENT_OVERRIDE = {}
 for _b, _acc in ((1, DD_GREEN), (2, DD_AMBER), (3, DD_COPPER)):
     for _k in "RWE":
         EXTRA_INFO[f"drone_druid_{_k.lower()}{_b}"] = (_k, _acc, "")
@@ -1835,3 +1959,273 @@ GLYPHS.update({
   + S(f'<path d="{SHIELD}" transform="translate(30,36) scale(0.4) translate(-64,-64)"/>', 3)
   + HALO(100, 42, 14) + DOT(100, 42, 4) + L('<path d="M96,30 L104,22 M106,40 L118,38 M104,52 L112,58"/>', 2.2),
 })
+
+# Hawser: Halcyon mooring rigger. Braided cable and a weighted grapnel head (WHT), cyan glow (ACC).
+def GRAP(cx, cy, r=9):  # the fist-sized weighted cable head, glowing
+    return HALO(cx, cy, r + 8) + S(f'<circle cx="{cx}" cy="{cy}" r="{r}"/>', 3) + DOT(cx, cy, r * 0.38)
+GLYPHS.update({
+# Tip Weight: a cable ending in a glowing weight, the outer band of its reach ringed.
+"hawser_passive":
+  L('<path d="M34,30 A64,64 0 0 1 98,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M34,50 A44,44 0 0 1 78,94"/>', 1.8, "ACC").replace('stroke-width="1.8"', 'stroke-width="1.8" stroke-dasharray="3 5"')
+  + L('<path d="M30,98 Q44,72 70,60"/>', 3, "WHT")
+  + GRAP(76, 56, 10)
+  + L('<path d="M92,36 L98,28 M96,58 L106,60 M84,74 L90,82"/>', 2.4, "WHT"),
+# Whipcrack: the cable lashed out in an arc, cracking at the tip.
+"hawser_q":
+  L('<path d="M14,106 Q20,52 78,36"/>', 4, "WHT")
+  + L('<path d="M26,110 Q40,68 88,56"/>', 2.2, "ACC") + L('<path d="M38,114 Q60,86 98,80"/>', 1.6, "ACC")
+  + HALO(90, 32, 26) + F(star(90, 32, 22, 8, 8), "ACC") + DOT(90, 32, 6)
+  + L('<path d="M90,6 L90,14 M114,32 L122,32 M107,15 L113,9 M107,49 L113,55 M66,14 L72,19"/>', 2.6, "WHT"),
+# Snag: a grapnel hook flying down a line, its cable trailing behind.
+"hawser_w":
+  L('<path d="M10,114 C34,104 18,72 40,70 C58,68 52,84 66,74"/>', 3, "WHT").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="7 4"')
+  + HALO(80, 50, 22)
+  + S('<path d="M66,74 L82,48"/>', 6)
+  + S('<path d="M82,48 Q66,32 72,16 M82,48 Q90,26 106,22 M82,48 Q104,50 112,68"/>', 5.5)
+  + L('<path d="M72,16 L80,22 M106,22 L104,32 M112,68 L102,66"/>', 3.4, "WHT")
+  + RING(64, 76, 5, 3, "ACC"),
+# Belay: an anchor spiked into the ground with a rope loop through its ring.
+"hawser_e":
+  L('<path d="M10,108 L118,108"/>', 2.4, "ACC")
+  + L('<path d="M22,116 L30,108 M44,116 L52,108 M76,116 L84,108 M98,116 L106,108"/>', 1.8, "ACC")
+  + S('<path d="M56,40 L72,40 L67,108 L61,108 Z"/>', 3)
+  + S('<rect x="52" y="32" width="24" height="10" rx="2"/>', 3)
+  + L('<ellipse cx="64" cy="66" rx="16" ry="6"/><ellipse cx="64" cy="78" rx="15" ry="5.5"/>', 4, "WHT")
+  + L('<path d="M48,70 Q30,62 26,40 Q24,26 14,20"/>', 4, "WHT")
+  + L('<path d="M96,56 L84,66 M96,84 L84,76 M100,70 L86,70"/>', 3, "ACC")
+  + HALO(64, 72, 22),
+# Hard Over: a cable swirled round in a full turn, two bodies flung off it.
+"hawser_r":
+  HALO(64, 64, 28)
+  + L('<path d="M64,64 m-34,0 a34,34 0 1 1 22,32"/>', 4, "WHT")
+  + arrow(52, 96, 40, 92, 3.5, "WHT", 9)
+  + GRAP(64, 64, 8)
+  + DOT(104, 30, 7, "ACC") + DOT(112, 52, 7, "ACC")
+  + L('<path d="M86,40 L98,33 M92,58 L104,54"/>', 2.4, "ACC"),
+})
+
+# Coupler: Halcyon freight tug. Chain links and coupling claws (WHT), lime glow (ACC).
+def CHAIN(x1, y1, x2, y2, n, w=3, col="WHT", rx=7, ry=4):  # n oval links along a line, alternating flat/edge-on
+    import math
+    a = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    out = ""
+    for i in range(n):
+        t = (i + 0.5) / n
+        cx, cy = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+        r2 = ry if i % 2 == 0 else ry * 0.35
+        out += f'<ellipse cx="{cx:.1f}" cy="{cy:.1f}" rx="{rx}" ry="{r2:.1f}" transform="rotate({a:.1f} {cx:.1f} {cy:.1f})"/>'
+    return L(out, w, col)
+def CLAW(cx, cy, s=1.0):  # an open coupling knuckle facing right
+    p = lambda x, y: f"{cx + x * s:.1f},{cy + y * s:.1f}"
+    return S(f'<path d="M{p(-12,-10)} L{p(4,-10)} L{p(14,-18)} L{p(18,-12)} L{p(8,-2)} L{p(8,2)} L{p(18,12)} L{p(14,18)} L{p(4,10)} L{p(-12,10)} Z"/>', 3)
+GLYPHS.update({
+# Slack: two enemy rings linked by a chain, the far one lit as an effect jumps across.
+"coupler_passive":
+  RING(36, 76, 15, 3.5, "WHT") + RING(92, 52, 15, 3.5, "ACC") + HALO(92, 52, 20)
+  + CHAIN(50, 70, 78, 58, 3, 3, "WHT")
+  + L('<path d="M86,30 L82,22 M104,36 L112,30 M110,58 L118,60"/>', 2.4, "ACC")
+  + DOT(92, 52, 4, "ACC"),
+# Hitch Chain: a coupling claw flung out on its chain, a second link line trailing to another target.
+"coupler_q":
+  CHAIN(14, 112, 64, 62, 5, 3, "WHT")
+  + CLAW(76, 50, 1.0).replace("<path", '<path transform="rotate(-45 76 50)"')
+  + L('<path d="M92,36 Q106,50 104,64"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="4 4"')
+  + RING(104, 74, 8, 3, "ACC"),
+# Buffer: a rail buffer plate on its spring rod, with a shield arc in front.
+"coupler_w":
+  L('<path d="M14,90 L114,90"/>', 2, "ACC")
+  + L('<path d="M22,82 l6,-10 l6,10 l6,-10 l6,10 l6,-10 l6,10 M70,82 l6,-10 l6,10 l6,-10 l6,10 l6,-10 l6,10"/>', 2.6, "WHT")
+  + HALO(64, 52, 32)
+  + S('<circle cx="64" cy="52" r="30"/>', 3.5)
+  + RING(64, 52, 20, 2.6, "WHT") + DOT(64, 52, 6, "ACC")
+  + DOT(64, 28, 2.6) + DOT(64, 76, 2.6) + DOT(40, 52, 2.6) + DOT(88, 52, 2.6)
+  + L('<path d="M16,40 L26,44 M112,40 L102,44 M18,26 L28,32 M110,26 L100,32"/>', 2.6, "ACC"),
+# Drawbar: a drawbar locking two cars together, arrows pulling both ends in.
+"coupler_e":
+  L('<path d="M6,100 L122,100"/>', 2, "ACC")
+  + S('<path d="M8,48 L50,48 L50,84 L8,84 Z"/>', 3) + S('<path d="M78,48 L120,48 L120,84 L78,84 Z"/>', 3)
+  + L('<path d="M14,58 L44,58 M84,58 L114,58"/>', 2, "WHT")
+  + S('<rect x="48" y="62" width="32" height="10" rx="2"/>', 3.4) + L('<path d="M52,67 L76,67"/>', 2.6, "ACC")
+  + S('<circle cx="20" cy="90" r="8"/><circle cx="40" cy="90" r="8"/><circle cx="88" cy="90" r="8"/><circle cx="108" cy="90" r="8"/>', 3)
+  + DOT(20, 90, 2.6) + DOT(40, 90, 2.6) + DOT(88, 90, 2.6) + DOT(108, 90, 2.6)
+  + HALO(64, 67, 18) + DOT(56, 67, 3, "ACC") + DOT(72, 67, 3, "ACC"),
+# Runaway Train: a locomotive front charging at you, headlight blazing, track rails underneath.
+"coupler_r":
+  HALO(64, 50, 30)
+  + S('<path d="M34,96 L34,46 Q34,26 64,26 Q94,26 94,46 L94,96 Z"/>', 3.5)
+  + RING(64, 50, 11, 4, "ACC") + DOT(64, 50, 5)
+  + L('<path d="M42,76 L86,76 M46,86 L82,86"/>', 2.4, "WHT")
+  + L('<path d="M24,118 L44,98 M104,118 L84,98 M30,110 L98,110"/>', 2.6, "ACC")
+  + L('<path d="M14,42 L24,46 M114,42 L104,46 M18,60 L28,60 M110,60 L100,60"/>', 2.4, "WHT"),
+})
+# Geyser: Drifter ice-moon crawler. Cracked frost plates (WHT lines), steam
+# plumes and eruptions in pale ice-cyan (ACC). Icons are drawn before
+# data/geyser.tres exists, so EXTRA_INFO gives slot, accent and badge (data wins later).
+def PLUME(cx, base, top, w=12):  # a rising steam column that billows into three puffs at the top
+    r = w * 0.6
+    y = top + w * 0.9
+    pts = [(cx - 1.0 * w, y + 0.45 * w), (cx - 0.45 * w, y - 0.45 * w), (cx + 0.45 * w, y - 0.45 * w), (cx + 1.0 * w, y + 0.45 * w)]
+    d = f"M{cx - 0.3 * w:.1f},{base} L{pts[0][0]:.1f},{pts[0][1]:.1f} "
+    for x, yy in pts[1:]:
+        d += f"A{r:.1f},{r:.1f} 0 1 1 {x:.1f},{yy:.1f} "
+    return f'<path d="{d}L{cx + 0.3 * w:.1f},{base} Z"/>'
+GEY = "#9FF0FF"
+GLYPHS.update({
+# Thin Crust: a cracked circle of crust with a small eruption at its centre.
+"geyser_passive":
+  S('<ellipse cx="64" cy="76" rx="50" ry="26"/>', 3)
+  + L('<path d="M64,76 L44,64 L28,68 M44,64 L40,52 M64,76 L88,62 L104,70 M88,62 L84,52 M64,76 L52,94 L40,96 M64,76 L80,96 L96,92 M64,76 L66,100"/>', 2.6, "ACC")
+  + HALO(64, 76, 14) + DOT(64, 76, 4, "ACC")
+  + F('<path d="M40,36 L50,30 L54,40 L44,44 Z"/>', "WHT") + F('<path d="M78,28 L90,32 L86,42 L76,38 Z"/>', "WHT")
+  + L('<path d="M46,48 L48,54 M82,46 L80,52"/>', 2, "WHT"),
+# Crackline: a jagged crack running away across the ground, steam rising along it.
+"geyser_q":
+  L('<path d="M10,116 L48,58 M118,116 L80,58"/>', 1.8, "ACC")
+  + L('<path d="M64,118 L58,104 L68,94 L60,84 L66,74 L62,66 L65,58"/>', 5, "ACC")
+  + L('<path d="M58,104 L46,102 M68,94 L80,92 M60,84 L52,80 M66,74 L74,72"/>', 2, "WHT")
+  + S('<circle cx="46" cy="94" r="7"/><circle cx="40" cy="88" r="5"/>', 2.4)
+  + S('<circle cx="80" cy="84" r="6"/><circle cx="86" cy="78" r="4.5"/>', 2.4)
+  + S('<circle cx="58" cy="62" r="5"/><circle cx="54" cy="56" r="3.5"/>', 2.2)
+  + DOT(65, 54, 3, "ACC"),
+# Steam Mantle: a domed frost shell wrapped in a ring of steam.
+"geyser_w":
+  HALO(64, 66, 40)
+  + S('<path d="M32,86 Q34,44 64,38 Q94,44 96,86 Z"/>', 3.4)
+  + L('<path d="M64,38 L60,56 L70,68 L64,86 M46,52 L54,64 M82,52 L74,64"/>', 2.4, "ACC")
+  + L('<path d="M16,94 Q12,62 34,38 Q52,20 78,22"/>', 3.4, "WHT")
+  + L('<path d="M112,74 Q116,104 88,108 Q60,112 40,102"/>', 3.4, "WHT")
+  + L('<path d="M90,24 Q104,28 110,40 M22,100 Q18,96 16,94"/>', 2.4, "WHT")
+  + arrow(84, 22, 94, 26, 2.6, "WHT", 7),
+# Blowhole: a vertical steam jet with the crawler riding the top.
+"geyser_e":
+  S('<ellipse cx="64" cy="108" rx="30" ry="8"/>', 2.6)
+  + S(PLUME(64, 106, 48, 14), 3)
+  + S('<path d="M44,40 Q46,22 64,20 Q82,22 84,40 Z"/>', 3)
+  + L('<path d="M46,40 L38,48 M54,40 L50,50 M74,40 L78,50 M82,40 L90,48"/>', 2.4, "WHT")
+  + arrow(104, 92, 104, 34, 2.6, "ACC", 8),
+# Cryovolcano: an ice cone erupting, three rings spreading on the ground.
+"geyser_r":
+  RING(64, 100, 14, 2.4, "ACC") + '<ellipse cx="64" cy="100" rx="38" ry="13" fill="none" stroke="ACC" stroke-width="2" stroke-dasharray="5 4" filter="url(#g1)"/>'
+  + '<ellipse cx="64" cy="100" rx="58" ry="20" fill="none" stroke="WHT" stroke-width="1.6" stroke-dasharray="3 6" filter="url(#g1)"/>'
+  + S('<path d="M34,98 L54,58 L74,58 L94,98 Z"/>', 3.4)
+  + L('<path d="M54,58 L60,72 L56,86 M74,58 L70,76"/>', 2.2, "WHT")
+  + HALO(64, 48, 26)
+  + L('<path d="M64,54 L64,14 M60,54 L36,20 M68,54 L92,20 M58,56 L22,38 M70,56 L106,38"/>', 3, "ACC")
+  + F('<path d="M64,6 L69,16 L64,24 L59,16 Z"/>', "WHT") + F('<path d="M30,12 L38,18 L36,28 L28,22 Z"/>', "WHT")
+  + F('<path d="M98,12 L100,22 L92,28 L90,18 Z"/>', "WHT") + F('<path d="M14,32 L24,32 L22,42 L14,40 Z"/>', "WHT")
+  + F('<path d="M114,32 L114,42 L106,42 L104,32 Z"/>', "WHT"),
+})
+for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", ""), ("e", "E", "energy"), ("r", "R", "energy")):
+    EXTRA_INFO[f"geyser_{_k}"] = (_s, GEY, _d)
+# Pale ice-cyan, not the deeper blue his tint gives, so his icons stay apart from Hawser's.
+ACCENT_OVERRIDE["geyser"] = GEY
+# Sharkbite (Corsa repo robot) and Jarvis (his robo-shark). Teal-cyan accent
+# (ACC), white detail, blood-red (#FF3A4A) for Bite Marks, teeth and the fin
+# tip. Drawn before data/sharkbite.tres exists, so EXTRA_INFO gives slot,
+# accent and badge; riding forms are sharkbite_cq/cw/ce/cr.
+SB = "#4FE6FF"
+RED = "#FF3A4A"
+def FIN(x, y, s=1.0, broken=False):  # a swept-back dorsal fin standing on (x, y)
+    p = lambda a, b: f"{x + a * s:.1f},{y + b * s:.1f}"
+    if broken:
+        return S(f'<path d="M{p(-16,0)} L{p(-2,-26)} L{p(6,-28)} L{p(8,-22)} L{p(18,0)} Z"/>', 3)
+    return S(f'<path d="M{p(-16,0)} Q{p(-4,-20)} {p(12,-34)} Q{p(8,-14)} {p(18,0)} Z"/>', 3)
+def WAVE(y, x0=10, x1=118, amp=5, n=4, w=2.6, col="WHT"):
+    step = (x1 - x0) / n
+    d = f"M{x0},{y} " + " ".join(f"Q{x0 + step * (i + 0.5):.1f},{y - amp if i % 2 == 0 else y + amp} {x0 + step * (i + 1):.1f},{y}" for i in range(n))
+    return L(f'<path d="{d}"/>', w, col)
+def JAV(x1, y1, x2, y2, w=4):  # the Javelin of Jarvis: shaft plus a fin-tip head at (x2, y2)
+    import math
+    ang = math.atan2(y2 - y1, x2 - x1)
+    hx, hy = x2 - 16 * math.cos(ang), y2 - 16 * math.sin(ang)
+    nx, ny = -math.sin(ang) * 7, math.cos(ang) * 7
+    head = f'<path d="M{x2},{y2} L{hx + nx:.1f},{hy + ny:.1f} L{hx - nx * 0.4:.1f},{hy - ny * 0.4:.1f} Z"/>'
+    return L(f'<path d="M{x1},{y1} L{hx:.1f},{hy:.1f}"/>', w, "WHT") + S(head, 2.6)
+def JAWS(cx, cy, gap, s=1.0):  # front view of open shark jaws, red plasma teeth
+    p = lambda a, b: f"{cx + a * s:.1f},{cy + b * s:.1f}"
+    top = S(f'<path d="M{p(-40,-gap)} Q{p(0,-gap-34)} {p(40,-gap)} Q{p(0,-gap-10)} {p(-40,-gap)} Z"/>', 3)
+    bot = S(f'<path d="M{p(-36,gap)} Q{p(0,gap+30)} {p(36,gap)} Q{p(0,gap+9)} {p(-36,gap)} Z"/>', 3)
+    teeth = "".join(f'<path d="M{p(-28 + 11 * i, -gap - 4)} l{4 * s:.1f},{11 * s:.1f} l{4 * s:.1f},{-11 * s:.1f} Z"/>' for i in range(6))
+    teeth += "".join(f'<path d="M{p(-24 + 11 * i, gap + 4)} l{4 * s:.1f},{-10 * s:.1f} l{4 * s:.1f},{10 * s:.1f} Z"/>' for i in range(5))
+    return top + bot + F(teeth, RED)
+def NOTCHES(x, y, n=3, col=RED):  # the three tally notches / Bite Marks
+    return L("".join(f'<path d="M{x + 9 * i},{y} l6,-12"/>' for i in range(n)), 3.2, col)
+def JAV_BIG(x1, y1, x2, y2, w=4.5):  # javelin with an oversized shark-fin head at (x2, y2)
+    import math
+    ang = math.atan2(y2 - y1, x2 - x1)
+    c, sn = math.cos(ang), math.sin(ang)
+    P = lambda a, b: f"{x2 + a * c - b * sn:.1f},{y2 + a * sn + b * c:.1f}"
+    head = f'<path d="M{P(0,0)} Q{P(-18,-8)} {P(-44,-22)} Q{P(-34,-5)} {P(-40,9)} Z"/>'
+    return L(f'<path d="M{x1},{y1} L{x2 - 38 * c:.1f},{y2 - 38 * sn:.1f}"/>', w, "WHT") + S(head, 3.2) + L(f'<path d="M{P(-30,-3)} L{P(-14,-3)}"/>', 2.4, RED)
+GLYPHS.update({
+# Each icon has one clear subject, so none read alike: passive = blood drop
+# in the water; Q = thrown javelin; Q recast = dash to the stuck javelin;
+# W = fin circling a target; E = hop and bounce; R = blood trail to a
+# revealed eye. Jarvis icons use a steel-blue accent (JV): CQ = shark head
+# in profile, jaw open; CW = curled spinning shark; CE = drill nose bursting
+# out of the ground; CR = jaws over an execute health bar.
+"sharkbite_passive":
+  HALO(64, 54, 34)
+  + F('<path d="M64,16 C64,16 40,46 40,62 C40,76 51,86 64,86 C77,86 88,76 88,62 C88,46 64,16 64,16 Z"/>', RED)
+  + L('<path d="M54,52 Q49,62 54,72"/>', 3, "WHT")
+  + L('<ellipse cx="64" cy="100" rx="30" ry="6"/>', 2.6, "ACC")
+  + L('<ellipse cx="64" cy="100" rx="50" ry="12"/>', 2, "ACC").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="5 5"'),
+"sharkbite_q":
+  L('<path d="M12,104 Q44,10 92,44"/>', 2.6, "ACC").replace('stroke-width="2.6"', 'stroke-width="2.6" stroke-dasharray="4 6"')
+  + HALO(90, 70, 26) + JAV_BIG(38, 18, 102, 84, 5),
+"sharkbite_q_recast":
+  L('<path d="M70,108 L118,108"/>', 2.4, "WHT")
+  + HALO(94, 50, 26) + JAV_BIG(84, 112, 100, 14, 5)
+  + L('<path d="M14,98 L66,72"/>', 3, "ACC").replace('stroke-width="3"', 'stroke-width="3" stroke-dasharray="2 7"')
+  + L('<path d="M20,66 L32,78 L20,90 M36,58 L48,70 L36,82"/>', 3.4, "WHT")
+  + arrow(52, 80, 76, 68, 3.4, "ACC", 9),
+"sharkbite_w":
+  HALO(64, 74, 20) + RING(64, 74, 32, 2.6, "ACC", "6 6")
+  + RING(64, 74, 11, 2.6, RED) + DOT(64, 74, 5, RED)
+  + L('<path d="M54,42 Q40,44 28,56 M58,46 Q46,52 38,64"/>', 2.6, "WHT")
+  + L('<path d="M50,43 L84,43"/>', 2.2, "ACC")
+  + FIN(68, 42, 0.85),
+"sharkbite_e":
+  L('<path d="M10,104 L118,104"/>', 2, "WHT").replace('stroke-width="2"', 'stroke-width="2" stroke-dasharray="3 5"')
+  + L('<path d="M18,102 Q46,12 76,98"/>', 4.4, "ACC") + L('<path d="M78,98 Q90,62 102,98"/>', 3.2, "ACC")
+  + arrow(99, 86, 102, 99, 3.2, "ACC", 8)
+  + L('<path d="M76,100 L66,90 M76,100 L76,86 M76,100 L86,90"/>', 2.6, "WHT"),
+"sharkbite_r":
+  F("".join(f'<path d="M{x},{y} c0,0 -6,8 -6,12 c0,3.5 2.5,6 6,6 c3.5,0 6,-2.5 6,-6 c0,-4 -6,-12 -6,-12 Z"/>' for x, y in ((20, 98), (36, 84), (48, 68), (62, 56))), RED)
+  + HALO(92, 40, 28) + S('<path d="M64,40 Q92,12 120,40 Q92,68 64,40 Z"/>', 3.2)
+  + DOT(92, 40, 9, RED) + DOT(92, 40, 3, "WHT"),
+"sharkbite_cq":
+  L('<path d="M8,52 L26,52 M4,66 L22,66 M8,80 L26,80"/>', 2.6, "WHT")
+  + S('<path d="M32,44 Q60,24 96,34 Q112,40 120,54 L80,58 Q56,60 32,64 Z"/>', 3.2)
+  + S('<path d="M38,74 Q62,70 82,70 L112,88 Q80,96 58,92 Q44,88 38,82 Z"/>', 3.2)
+  + F("".join(f'<path d="M{80 + 9 * i},{57.5 - 0.6 * i} l3.5,9 l3.5,-9 Z"/>' for i in range(4)), RED)
+  + F("".join(f'<path d="M{80 + 9 * i},{72 + 4 * i} l3.5,-9 l3.5,9 Z"/>' for i in range(3)), RED)
+  + F('<path d="M84,40 L98,42 L96,47 L84,46 Z"/>', RED),
+"sharkbite_cw":
+  L('<path d="M22,40 A46,30 -25 0 1 100,22"/>', 3, "WHT") + arrow(92, 18, 102, 23, 3, "WHT", 8)
+  + L('<path d="M106,90 A46,30 -25 0 1 28,106"/>', 3, "WHT") + arrow(36, 110, 26, 105, 3, "WHT", 8)
+  + G(S('<path d="M112,64 Q96,46 64,48 L58,32 L48,49 Q32,52 22,60 L8,48 L14,66 L8,82 L22,72 Q36,82 64,82 Q92,82 104,72 Z"/>', 3.2)
+      + F('<path d="M90,70 l4,-7 l4,7 Z M98,70 l4,-6 l4,6 Z"/>', RED)
+      + F('<rect x="88" y="56" width="10" height="4" rx="1"/>', RED)
+      + L('<path d="M44,56 L44,74 M56,54 L56,76 M70,54 L70,76"/>', 1.8, "ACC"), "rotate(-24 64 64)"),
+"sharkbite_ce":
+  L('<path d="M8,96 L44,96 M86,96 L120,96"/>', 3, "WHT")
+  + L('<path d="M44,96 L36,110 M48,98 L54,114 M86,96 L94,110 M82,98 L76,116"/>', 2.4, "WHT")
+  + HALO(66, 58, 30)
+  + S('<path d="M46,98 L52,60 Q58,28 82,14 Q80,44 88,98 Z"/>', 3.2)
+  + S('<path d="M76,74 L98,56 L94,84 Z"/>', 2.8)
+  + F('<path d="M62,44 L76,36 L77,41 L63,49 Z"/>', RED)
+  + F('<path d="M24,70 l8,-4 l3,7 l-7,3 Z M100,40 l7,-2 l1,7 l-7,1 Z M30,46 l5,-3 l2,5 l-5,2 Z M108,72 l6,-1 l0,6 l-6,0 Z"/>', "WHT")
+  + L('<path d="M36,84 L26,76 M96,90 L108,86"/>', 2.2, "ACC"),
+"sharkbite_cr":
+  HALO(64, 50, 34) + JAWS(64, 48, 10, 1.2)
+  + S('<rect x="20" y="100" width="88" height="14" rx="4"/>', 2.6)
+  + F('<rect x="24" y="104" width="24" height="6" rx="2"/>', RED)
+  + L('<path d="M50,94 L50,120"/>', 3.4, "WHT"),
+})
+JV = "#8FB2FF"
+for _k, _s, _d in (("passive", "P", "energy"), ("q", "Q", "energy"), ("w", "W", "energy"), ("e", "E", "energy"), ("r", "R", "energy"),
+                   ("cq", "Q", "energy"), ("cw", "W", "energy"), ("ce", "E", "energy"), ("cr", "R", "energy"),
+                   ("q_recast", "Q", "energy")):
+    EXTRA_INFO[f"sharkbite_{_k}"] = (_s, JV if _k.startswith("c") else SB, _d)

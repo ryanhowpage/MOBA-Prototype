@@ -143,9 +143,14 @@ func _passive_tooltip() -> String:
 		return "No passive"
 	var lines := PackedStringArray()
 	lines.append("[Passive] %s" % p.display_name)
-	if p.description != "":
-		lines.append(p.description)
-	if p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
+	var body := AbilityText.passive_text(p, champ)
+	if body != "":
+		lines.append(body)
+	if p.effect == "flywheel":
+		lines.append("Stored spin: %d / %d" % [roundi(champ.spin), roundi(TorqueKit.cap(champ))])
+	elif p.effect in ["pressurized", "slack", "hive_tending", "equal_measure", "tip_weight", "drawn_fire", "station_keeping", "dash_guard", "proximity_damage", "feed_core"]:
+		lines.append("Now: %s%%" % AbilityText._n(100.0 * champ.passive_value("amount")))
+	elif p.effect != "stats" and p.effect != "cooldown_refund" and p.amount_for(champ) > 0.0:
 		lines.append("Now: %d" % int(p.amount_for(champ)))
 	if p.cooldown > 0.0:
 		lines.append("Cooldown %.0fs" % champ.passive_value("cooldown"))
@@ -200,7 +205,7 @@ func _level_tooltip() -> String:
 func _ability_tooltip(a: AbilityData) -> String:
 	var base: AbilityData = champ.base_abilities.get(a.key, a)
 	var shared := base.form_variant != null
-	if shared and champ.zerus_form == "condensed":
+	if shared and (champ.zerus_form == "condensed" or champ.shark_form == "jarvis"):
 		base = base.form_variant
 	var text := AbilityText.describe(base, champ, champ.ability_rank(a.key))
 	if shared:
@@ -253,7 +258,10 @@ func _draw_level(font: Font) -> void:
 		draw_arc(c, 36.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, COL_XP, 5.0, true)
 	_text(font, Vector2(c.x - 40, c.y - 12), "LEVEL", 11, COL_DIM, 80, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(c.x - 40, c.y + 16), str(champ.level), 30, COL_TEXT, 80, HORIZONTAL_ALIGNMENT_CENTER)
-	if champ.zerus != null:
+	if champ.shark != null:
+		var form_label := "Jarvis" if champ.shark_form == "jarvis" else "On Foot"
+		_text(font, Vector2(4, 101), form_label, 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
+	elif champ.zerus != null:
 		_text(font, Vector2(4, 101), champ.zerus_form.capitalize(), 10, COL_PASSIVE, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(font, Vector2(4, 116), champ.unit_name, 13, COL_DIM, 96, HORIZONTAL_ALIGNMENT_CENTER)
 	# Unspent skill points: a gold badge on the ring.
@@ -379,7 +387,8 @@ func _draw_ability(font: Font, i: int) -> void:
 	var ready_charges: int = champ.charges_ready(key) if charged else 0
 
 	draw_rect(r, DarkRelay.HULL if not a.is_ultimate() else DarkRelay.HULL.lerp(COL_PASSIVE, 0.15))
-	var icon := AbilityIcons.champion(champ.data, a)
+	var recast_open: bool = champ._recast_until.get(key, 0.0) > Game.match_time
+	var icon := AbilityIcons.champion_recast(champ.data, a) if recast_open else AbilityIcons.champion(champ.data, a)
 	if icon != null:
 		draw_texture_rect(icon, r, false)
 	else:
@@ -542,13 +551,14 @@ func _draw_bars(font: Font) -> void:
 		hp_text += "  (+%d)" % int(shield)
 	_text(font, Vector2(x0, 97), hp_text, 13, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# Mana.
+	# Resource bar.
 	var mp_r := Rect2(x0, 104, w, 13)
 	draw_rect(mp_r, Color(0.06, 0.08, 0.2))
 	if champ.max_mana > 0.0:
-		draw_rect(Rect2(mp_r.position, Vector2(w * clampf(champ.mana / champ.max_mana, 0.0, 1.0), mp_r.size.y)), COL_MANA)
+		draw_rect(Rect2(mp_r.position, Vector2(w * clampf(champ.mana / champ.max_mana, 0.0, 1.0), mp_r.size.y)), SharkbiteKit.BAR_COLOR if champ.shark != null else COL_MANA)
 	draw_rect(mp_r, Color(0, 0, 0, 0.8), false, 1.0)
-	_text(font, Vector2(x0, 115), "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
+	var resource_label := "Shark Bar  " if champ.shark != null else ""
+	_text(font, Vector2(x0, 115), resource_label + "%d / %d" % [int(champ.mana), int(champ.max_mana)], 11, COL_TEXT, w, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## A pet (Goobler's Pickler): a thin health strip under the passive, or the

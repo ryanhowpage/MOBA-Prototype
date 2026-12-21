@@ -11,7 +11,8 @@ import numpy as np
 
 from lane_env import ROOT, LaneBridge, probabilities
 
-ROSTER = ("payload", "rivet")
+ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
+PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
 METRICS = {
     "cs": "CS", "gold": "Gold", "xp": "XP", "kills": "Kills",
     "deaths": "Deaths", "tower_damage": "Enemy outer tower HP removed",
@@ -45,12 +46,16 @@ def play(bridge, actor, seed, seat, opponent, minutes):
     obs = reply["obs"]
     # Keep the focal random stream fixed across sides and opponents.
     rngs = [np.random.default_rng([seed, role]) for role in range(2)]
+    counts = [0] * len(actor["actions"])
     for _ in range(math.ceil(minutes * 300) + 2):
         orders = [[0], [0]]
         for role in range(2 if opponent == "self" else 1):
             team = seat ^ role
             p = probabilities(actor, obs[team]["obs"])
-            orders[team][0] = int(rngs[role].choice(len(p), p=p))
+            choice = int(rngs[role].choice(len(p), p=p))
+            orders[team][0] = choice
+            if role == 0:
+                counts[choice] += 1
         obs, _, done, _, info = bridge.step(orders, order_ij=True)
         if all(done):
             result = info[seat]
@@ -58,7 +63,8 @@ def play(bridge, actor, seed, seat, opponent, minutes):
                 raise RuntimeError("Unexpected terminal response")
             return dict(seed=seed, side=("blue", "red")[seat], opponent=opponent,
                         seconds=result["seconds"], reason=result["reason"],
-                        policy=result["teams"][seat], rival=result["teams"][1 - seat])
+                        policy=result["teams"][seat], rival=result["teams"][1 - seat],
+                        action_counts=dict(zip(actor["actions"], counts)))
     raise RuntimeError("Missing terminal response")
 
 
@@ -90,11 +96,12 @@ def evaluate(args):
     raw = args.policy.read_bytes()
     actor = load_actor(raw)
     games, groups = [], []
-    for blue, red in itertools.product(ROSTER, repeat=2):
-        matchup = f"{blue},{red}"
+    for matchup in args.pairs:
+        blue, red = matchup.split(",")
         bridge = LaneBridge(args.godot, args.port, matchup, args.minutes)
         try:
-            for opponent, seat in itertools.product(("rule", "self"), range(2)):
+            opponents = ("rule", "self") if blue == red else ("rule",)
+            for opponent, seat in itertools.product(opponents, range(2)):
                 rows = []
                 for seed in range(args.seed, args.seed + args.seeds):
                     row = play(bridge, actor, seed, seat, opponent, args.minutes)
@@ -104,11 +111,14 @@ def evaluate(args):
                 reached = [g for g in rows if g["seconds"] + 1e-6 >= args.minutes * 60]
                 groups.append(dict(blue=blue, red=red, side=rows[0]["side"], opponent=opponent,
                                    games=len(rows), reached=len(reached),
-                                   horizon=summarize(reached), terminal=summarize(rows)))
+                                   horizon=summarize(reached), terminal=summarize(rows),
+                                   action_counts={a: sum(g["action_counts"][a] for g in rows)
+                                                  for a in actor["actions"]}))
         finally:
             bridge.close()
     return dict(policy_sha256=hashlib.sha256(raw).hexdigest(), minutes=args.minutes,
-                first_seed=args.seed, seeds=args.seeds, groups=groups, games=games)
+                first_seed=args.seed, seeds=args.seeds, actions=list(actor["actions"]),
+                groups=groups, games=games)
 
 
 def markdown(report):
@@ -133,6 +143,25 @@ def markdown(report):
                              f"{r['policy']:.2f} | {r['rival']:.2f} | {r['diff']:+.2f} | "
                              f"{r['leads']}/{r['games']} | {r['lead_rate']:.1%} [{lo:.1%}, {hi:.1%}] |")
         lines.append("")
+    actions = report.get("actions") or []
+    if actions and any("action_counts" in group for group in report["groups"]):
+        lines.extend(["## Policy action counts", "",
+                      "| Blue / red | Policy side | Opponent | Steps | " + " | ".join(actions) + " |",
+                      "|---|---|---|---:|" + "---:|" * len(actions)])
+        for group in report["groups"]:
+            counts = group.get("action_counts", {})
+            total = sum(counts.get(a, 0) for a in actions)
+            cells = [f"{counts.get(a, 0)} ({counts.get(a, 0) / total:.1%})" if total else "0 (0.0%)"
+                     for a in actions]
+            lines.append(f"| {group['blue']} / {group['red']} | {group['side']} | {group['opponent']} | "
+                         f"{total} | " + " | ".join(cells) + " |")
+        lines.append("")
+    lines.extend(["## Game endings", "",
+                  "| Blue / red | Policy side | Opponent | Seed | Seconds | Reason |",
+                  "|---|---|---|---:|---:|---|"])
+    for game in report["games"]:
+        lines.append(f"| {game['blue']} / {game['red']} | {game['side']} | {game['opponent']} | "
+                     f"{game['seed']} | {game['seconds']:.2f} | {game['reason']} |")
     return "\n".join(lines)
 
 
@@ -145,7 +174,10 @@ def main():
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--minutes", type=float, default=10, help="Shorten only for smoke tests")
+    parser.add_argument("--pairs", choices=PAIRS, nargs="+", default=PAIRS, metavar="BLUE,RED",
+                        help="Evaluate only these ordered roster pairs")
     args = parser.parse_args()
+    args.pairs = list(dict.fromkeys(args.pairs))
     if not 0 < args.minutes <= 10 or args.seeds < 1 or args.seed < 0 or args.seed + args.seeds > 2**31:
         parser.error("Use 0 < minutes <= 10 and at least one nonnegative 31-bit seed")
     report = evaluate(args)

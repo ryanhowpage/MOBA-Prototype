@@ -62,10 +62,41 @@ func check_spectator_cues(enemy: Champion, ally: Champion) -> void:
 	check(get_tree().get_node_count_in_group("crit_fx") == before + 1, "visible crit creates an effect")
 	enemy.set_meta("net_seen", false)
 
+func check_puppet_status_latency() -> void:
+	var first_frames := {}
+	var slowest_show := 0
+	var all_cleared := true
+	for i in 17:
+		var puppet := Minion.new()
+		puppet.puppet = true
+		add_child(puppet)
+		var fx := StatusFx.for_unit(puppet)
+		puppet.add_child(fx)
+		StatusFx.apply_extra_flags(puppet, StatusFx.FLAG_GUARDED)
+		for frame in range(1, 8):
+			fx._process(1.0 / 60.0)
+			if fx.has_node("guarded"):
+				first_frames[frame] = true
+				slowest_show = maxi(slowest_show, frame)
+				break
+		var guarded := fx.get_node_or_null("guarded")
+		if guarded == null or not guarded.get_meta("on"):
+			slowest_show = 7
+		StatusFx.apply_extra_flags(puppet, 0)
+		for frame in 6:
+			fx._process(1.0 / 60.0)
+		if guarded == null or guarded.get_meta("on"):
+			all_cleared = false
+		puppet.free()
+	check(first_frames.size() > 1, "New minions stagger their first scan")
+	check(slowest_show <= 6 and all_cleared, "Puppets display and clear a received status within 100 ms")
+
+
 func _run() -> void:
 	Game.reset()
 	Game.presentation = false
 	Game.world = self
+	check_puppet_status_latency()
 	var strafe := spawn("strafe", 0)
 	var mirage := spawn("mirage", 1)
 	var decoy := Decoy.new()

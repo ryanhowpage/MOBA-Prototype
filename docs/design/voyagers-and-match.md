@@ -6,6 +6,10 @@ _The Voyager roster table, units, objectives and match flow. Moved out of the to
 
 Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot against a Flashpoint bot and a Regolith bot. The default rosters go up to 5v5. Pick your Voyager and team size on the Voyager select screen; the default rosters live in `data/match_setup.tres` (see Tuning).
 
+**Full kits:** [Voyager Kit Reference](kit-reference.md) lists all 78 Voyagers on DEV with passive, Q/W/E/R, talents and level 1 stats, in the in-game tooltip wording. It is generated from the data, so it is always complete; the table below is the short hand-kept summary (the Design Tools Rework page reads its rows). Sapper, Gemini, Airlock, Launchpad and Flyby are on the Voyager Test branch only. They join both lists when they merge to DEV. Stowaway, Torque and Klaxon are on DEV and reach LIVE on Jan 4, 2027.
+
+When you cast an ability with multiple charges online, such as Photon's Place Mirror, the HUD shows the spent charge immediately. Spending another charge while one is recharging keeps the current timer running.
+
 | Voyager | Class | Home | Q | W | E |
 | --- | --- | --- | --- | --- | --- |
 | Astronaut | Warden | Home | Safety Tether: hook that pulls and leashes; stuns if they stray past 6 m | Lifeline: reel an ally toward you and shield them | Momentum Shot: skillshot that stuns, longer if it pins them into a second enemy or a wall |
@@ -15,6 +19,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Summit | Engage (melee) | Home | Rockfall (stun the core, slow the outer ring) | Axe Drop (frontal slam) | Bound (leap and stun) |
 | Bivouac | Tank (melee) | Home | Burst Seal: foam line that hits every enemy in it; slows | Patch: shield an ally (or yourself) | Bounce: leap in, knocks up enemies where you land |
 | Bulkhead | Warden (melee) | Halcyon | Blast Door: knock nearby enemies away | Seal Off: shield an ally | Pressure Leak: lingering zone that slows |
+| [Capcom](capcom.md) | Enchanter | Home | Drop Crate cycles Heal, Shield, and Speed | Comms Burst silences enemies in a line | Homing Beacon delivers crates to a tagged ally |
 | Chorus | Enchanter | Halcyon | Uplink: speed up an ally | Patch Note: heal an ally | Feedback: skillshot that slows |
 | Coil | Fighter (melee) | Drifter | Magnet Spin: spin that hits and slows every enemy within 2.5 m | Polar Slam: slam that stuns enemies within 2.5 m and shields you | Charged Fist: dash up to 4 m toward the cursor, reset your attack timer and empower your next attack |
 | Truss | Mage | Halcyon | Arc Turret: build a turret that pulses, then zaps nearby enemies until destroyed (up to 2) | Blast Wall: a wall that blocks walking, dashes and blinks for everyone and stops the first skillshot | Tripwire: throw a hidden mine (2 charges) that slows. R Keystone: a pylon whose field slows enemies and powers up his constructs; passive Dug In: bonus health and NRG near his constructs, and 25% cheaper and faster paid ruin rebuilds |
@@ -26,6 +31,7 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Beepis | Marksman | Drifter | Rail Spike: skillshot that can score a kinetic crit | Thruster Burst: dash | Charged Slug: empowered next attack with 25% more reach, resets your attack timer |
 | Flashpoint | Mage | Kestrel | Vent Flare: delayed circle | Plasma Bolt: skillshot | Heat Shield: shield yourself |
 | Glass | Assassin (melee) | Drifter | Phase Knife: skillshot that deals more damage to wounded targets | Slipstream: dash | Shatter: circle around you that deals more damage to wounded targets |
+| Q.U.I.N.N. (formerly Rover) | Tank | Home | Dozer Push charges through enemies and knocks them aside | Dust Cloud slows enemies in its area | Winch Line hooks an enemy and pulls them closer. Drill Anchor roots Q.U.I.N.N. and nearby enemies, reducing damage taken by Q.U.I.N.N. |
 | Regolith | Engage (melee) | Kestrel | Ram Boost: dash in, slow everyone where you land, shield per Voyager hit | Seismic Charge: stun everyone around you | Ore Plating: shield yourself and speed up |
 | Ion | Mage | Drifter | Arc Pulse: wide, slow skillshot that stuns, then slows | Static Field: lingering zone that slows | Static Fan: 60-degree cone blast in front of you |
 | Cordon | Warden (melee) | Halcyon | Drag Line: skillshot that slows 50% | Hard-Light Barrier: shield an ally and yourself | Stand Firm: after a short yellow telegraph, stun everyone around you |
@@ -46,6 +52,12 @@ Default is **2v2**: you (Beepis unless you pick someone else) and a Lumen bot ag
 | Crucible | Warden (melee) | Kestrel | Ladle Sweep: knock nearby enemies away | Forge Ward: shield an ally | Quench: skillshot that slows, or stuns a target that just dashed |
 | Roche | Enchanter | Halcyon | Fracture Line: skillshot that wounds; double damage into shields | Turn the Tide: cleanse an ally and shield them with your Tidal Mass | Tidebind: tether an enemy Voyager and drain its shield into yours |
 | Vela | Marksman | Halcyon | Sail Shot: skillshot through every enemy in the line, 15% less per extra enemy (down to 55%) | Unfurl: fading speed boost that readies Full Sail | Tack: short dash that cuts Sail Shot's cooldown by 2 s |
+| Klaxon | Engage / Tank (melee) | Kestrel | Siren Pulse sends a slowing wave. | Red Light absorbs damage and releases a pulse. | All Hands charges and taunts. Red Alert taunts nearby Voyagers and grants resists. |
+| Torque | Fighter / Tank (melee) | Kestrel | Spanner Swing releases spin in a cone. | Clutch resists damage and crowd control. | Lug Wrench pulls an enemy behind him. Redline releases spin with each attack. |
+| Stowaway | Assassin (melee) | Drifter | Gut Hook: two stabs, the second harder on slowed targets | Stow: hide inside a lane minion and ride it | Jump Ship: leap out onto an enemy and silence it. Breakout marks an enemy Voyager, then bursts from a minion near it |
+| Coupler | Engage / Tank (melee) | Halcyon | Hitch Chain links nearby enemies. | Buffer shields him for each linked enemy in reach. | Drawbar pulls linked enemies toward each other. Runaway Train drags a chain of Voyagers behind him. |
+| Geyser | Engage / Warden (melee) | Drifter | Crackline erupts after a delay. | Steam Mantle shields him and scalds nearby enemies. | Blowhole leaps into a group. Cryovolcano erupts in three rings. |
+| Hawser | Fighter / Warden (melee cable) | Halcyon | Whipcrack slows at the tip. | Snag lets her Yank or Reel. | Belay anchors her and sweeps. Hard Over flings nearby Voyagers. |
 
 
 On DEV, Wane’s Lightless Bolt reaches 13.5 m and flies at 22.5 m/s.
@@ -120,3 +132,23 @@ Tests: `godot --headless --path . res://tests/vision_perf_smoke.tscn` (line of s
 - **Kill streak bounties:** two kills in a row without dying put a 100 gold bounty on a Voyager, +75 for each kill after that, up to 500. Whoever ends the streak collects it on top of the kill gold, and the assisters split half of it on top of their assist gold (also when a tower or minion lands the last hit). Hold Tab to see bounties as gold badges next to Voyager names; the kill feed reads "Beepis shut down Kite (+325 bounty)". Bots go a little out of their way, and take slightly riskier fights, to end a big streak.
 - **Comeback XP:** a Voyager 2 or more levels below the enemy they kill or assist on, on a team whose average level is lower, earns 15% of the victim's kill XP per level of difference as a bonus (up to 60%). The killer gets it on top of the kill XP; each assister gets the bonus. Bounty and comeback numbers are in `data/bounty_rules.tres`; the bots' bounty weights are in `data/bot_tuning.tres` (Bounties group). Test: `godot --headless --path . res://tests/bounty_smoke.tscn`.
 - Both Voyagers start with 500 gold. You can only shop inside your own fountain or while dead. The bot buys its suggested build whenever it is there or dead, and recalls to shop once it can afford its next item.
+
+Coupler bots save Buffer for an active chain or a recent hit with an enemy Voyager nearby. They aim Hitch Chain at enemies standing together. Against a lone Voyager, they keep enough mana for Buffer and throw Hitch Chain only when the target is low on health or the fight favors Coupler.
+
+## Parrying Voyager abilities
+
+A parry against Hawser’s cable blocks the tip heal, slow, tether and displacement. Online, Hawser can still see the Snag recast prompt if the tethered target enters fog. Parrying a Geyser eruption blocks its knock-up and any Cryovolcano slow.
+
+Parrying Sharkbite’s Chomp, Thrash or Deep Dive leaves Bite Marks on the target and prevents Sharkbite from healing off them. A Voyager in stasis also avoids the mark from his javelin recast.
+
+## Lore bonds
+
+Each Voyager's card lists their bonds. Allied pairs trigger effects through specific actions. For example, Keep Up lets Glass use Slipstream to follow Null to his Blink landing point. Each pair's description gives its trigger and effect.
+
+- **Polished Plates (Photon and Albedo).** When Photon's Laser passes through Albedo, it bends toward the nearest enemy. Her basic attacks can also bounce this way while Albedo has Mirror Plate up. The bond has a 6 s cooldown.
+- **Shade and Green (Bloom and Mirage).** Graft or Verdant Ring heals for 25% more when Bloom or the recipient is in Mirage's Oasis or within 4 m of Mirage. The bond has an 8 s cooldown.
+- **Yard and Builder (Drydock and Truss).** When Drydock comes within 4 m of Truss's turrets, they repair 5% of their max health per second and take 20% less damage for 5 s (cooldown 20 s). Turrets inside his Dry Dock ring get the same for as long as it stands.
+
+Four rival pairs form bonds across opposing teams. Taking down your rival awards bonus gold and a temporary buff. Crossed swords mark rivals on nameplates and scoreboards.
+
+Three or more Star Command allies form Wayfinder Crew, marked with a star. When a crew member heals or shields another crew member below 40% health, the heal or shield is 20% stronger.

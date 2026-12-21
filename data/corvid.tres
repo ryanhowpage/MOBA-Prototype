@@ -135,7 +135,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Second Pass"
-description = "Reform can be cast again within 3 s on a different marked enemy."
+description = "Reform can be cast again within 3 s on a different enemy you hit with an attack or ability in the last 5 s."
 ability_mods = {"E": {"recast_window": 3.0}}
 bot_weight = 1.0
 

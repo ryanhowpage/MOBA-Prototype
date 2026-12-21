@@ -151,6 +151,16 @@ func _run() -> void:
 		for variant in d.brood_variants:
 			if variant != null:
 				want += 1
+		if d.resource_kind == "shark_bar":
+			for a in d.abilities:
+				for entry in [a, a.form_variant]:
+					var slot := br._entries().find(entry)
+					br._show_slot(slot)
+					var label: String = "Jarvis " + a.key if entry == a.form_variant else a.key
+					_check(br._keys.get_child(slot).text == label and br._ability_title.text.begins_with(label + "  "), entry.display_name + " shows the form hotkey")
+					_check(br._ability_cost.text.begins_with("Cooldown") and "Mana" not in br._ability_cost.text, entry.display_name + " omits mana")
+					if entry.kind == "thrash":
+						_check("Thrash Harder" in br._ability_body.text, "Jarvis W still lists its CW talent")
 		if d.resource_path == "res://data/drone_druid.tres":
 			var hover := ChampionHoverCard.new()
 			add_child(hover)

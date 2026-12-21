@@ -44,6 +44,17 @@ func _ready() -> void:
 	crate._tick()
 	check(crate.is_queued_for_deletion(), "the bot can actually collect that crate")
 
+	cap.ranks.E = 1
+	cap.ranks.Q = 1
+	foe.position = cap.position + Vector3.RIGHT
+	check(bot._try_support() and cap.supply_beacon.target == ally and cap.cooldowns.Q > 0, "tag a nearby carry and follow with Drop Crate")
+
+	ally.position.x = 40
+	cap.cooldowns.E = 0
+	check(not bot._try_homing_beacon(), "hold the beacon when alone and unfocused")
+	foe.attack_target = cap
+	check(bot._try_homing_beacon() and cap.supply_beacon.target == cap, "self-tag when focused without an ally in range")
+
 	var orr := voyager("orrery", Game.TEAM_BLUE, -40)
 	var orbit_bot := BotAI.new()
 	orbit_bot.champ = orr

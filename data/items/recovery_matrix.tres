@@ -9,6 +9,7 @@ id = "recovery_matrix"
 display_name = "Recovery Matrix"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Tank")
 cost = 1500
 recipe = ["ruby_shard", "ruby_shard"]
 identity = "Regen out of combat"

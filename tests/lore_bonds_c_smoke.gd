@@ -2,7 +2,7 @@ extends Node
 ## Exercise each Lane C bond on freshly formed teams and capture its feedback.
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
-	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass"]
+	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "stowed_in_the_hold", "unpaid_tab"]
 var failures := 0
 var events := []
 var syn: Synergies
@@ -64,7 +64,36 @@ func run_case(id: String) -> bool:
 	check(not pair.is_empty(), id + " forms")
 	var p := data.params
 	match id:
-		"the_record", "violet_glass":
+		"stowed_in_the_hold":
+			enemy.position = Vector3.RIGHT * 2
+			b.position = Vector3.RIGHT
+			enemy.armor = 0.0
+			var extra := unit(enemy.data, 1)
+			extra.position = Vector3.RIGHT * 9
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			check(pair.fires == 1 and LoreBondsA.follow_hit(b, extra, b.abilities.E).is_empty(), "Provoke arms Jump Ship only on the hit Voyager")
+			var hp0 := enemy.hp
+			AbilityRunner.execute(b, b.abilities.E, enemy.position)
+			b._tick_dash(1.0)
+			var dmg := AbilityRunner.scaled_damage(b, b.abilities.E)
+			check(is_equal_approx(hp0 - enemy.hp, dmg * (1.0 + p.bonus_damage_pct / 100.0)), "Jump Ship deals the enhanced damage")
+			check(is_equal_approx(enemy.silence_time, b.abilities.E.silence_duration + p.extra_silence_s), "Jump Ship extends its normal silence")
+			check(LoreBondsA.follow_hit(b, enemy, b.abilities.E).is_empty(), "jump bonus is consumed on impact")
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			check(pair.fires == 1, "Stowed in the Hold respects cooldown")
+			Game.match_time = pair.ready_at
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			Game.match_time += p.window_s
+			check(pair.fires == 2 and LoreBondsA.follow_hit(b, enemy, b.abilities.E).is_empty(), "Stowed in the Hold expires at its window")
+			Game.match_time = pair.ready_at
+			AbilityRunner.execute(a, a.abilities.W, enemy.position)
+			var own_silence: float = b.abilities.E.silence_duration + p.extra_silence_s
+			enemy.apply_silence(own_silence + 2.0)
+			var credit_before: float = b.stats.cc_seconds
+			StowawayKit._leap_landed(weakref(b), weakref(enemy), b.abilities.E)
+			check(is_equal_approx(b.stats.cc_seconds - credit_before, own_silence), "Jump Ship credits only its own extended silence")
+			check(is_equal_approx(enemy.silence_time, own_silence + 2.0), "Jump Ship preserves a longer existing silence")
+		"the_record", "violet_glass", "unpaid_tab":
 			var start := a.gold
 			syn.on_takedown(b, a, [])
 			check(a.gold == start + p.bonus_gold and not a.timed_stats.is_empty(), id + " grants gold and stats")
@@ -142,6 +171,15 @@ func run_case(id: String) -> bool:
 			var enhanced := LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100)
 			check(is_equal_approx(enhanced, 100 + p.heal_bonus_pct) and a.hp > start, "both ult heals gain their bonus")
 		"shade_and_green":
+			var bond: Dictionary = Game.synergies.find_bond(b, id)
+			b.position = a.position + Vector3.RIGHT * (p.shade_range_m + 3.0)
+			var friend := unit(load("res://data/kite.tres"), 0)
+			friend.position = b.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Graft away from Mirage gets no bonus")
+			friend.position = a.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100 + p.heal_bonus_pct), "Graft on an ally near Mirage gains bonus")
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Shade waits out its cooldown")
+			bond.ready_at = 0.0
 			AbilityRunner.execute(a, a.abilities.R, b.position)
 			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100), 100 + p.heal_bonus_pct), "Ring gains bonus in allied Oasis")
 		"hidden_swarm", "one_garden":

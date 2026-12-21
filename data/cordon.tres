@@ -75,7 +75,7 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Sworn Guard"
-description = "Hitting an enemy Voyager with an ability shields you and nearby allies for 2.5 s (8 s cooldown)."
+description = "Hitting an enemy Voyager with an ability shields you and allies within 6 m for 20 (+6 per level after 1) (+3% max health) for 2.5 s (8 s cooldown)."
 trigger = "ability_hit"
 effect = "shield_allies"
 cooldown = 8.0
@@ -125,7 +125,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
-display_name = "Hold The Line"
+display_name = "Hold the Line"
 description = "Stand Firm covers 0.8 m more and stuns 0.25 s longer."
 ability_mods = {"E": {"radius": 0.8, "stun_duration": 0.25}}
 bot_weight = 1.0

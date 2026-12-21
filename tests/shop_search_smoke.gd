@@ -1,13 +1,13 @@
 extends Node
-## Checks the in-game shop's search box, stat filter chips and build path
+## Checks the in-game shop's search box, stat tabs and build path
 ## tree (ui/shop_panel.gd, ui/build_tree.gd). Headless:
 ##   godot --headless --path . res://tests/shop_search_smoke.tscn
 ## With a window, pass a folder to also save screenshots there:
 ##   godot --path . --resolution 1600x900 res://tests/shop_search_smoke.tscn -- /tmp/shots
-## 1. Every stat any item gives has a chip (read from ItemData.STAT_FIELDS),
-##    with no duplicate chip names and no misspelled fields.
+## 1. Every stat any item gives has a stat tab on the rail and a search name
+##    (read from ItemData.STAT_FIELDS), with no duplicates or misspelled fields.
 ## 2. Search matches names and stat names, case-insensitive; empty sections hide.
-## 3. Chips filter by stat; two chips need both.
+## 3. Stat tabs filter by stat and combine with the search.
 ## 4. Clicking an item shows its tree: builds-into icons, every recipe part
 ##    down to base components, costs; owning a part marks it owned.
 ## 5. Clicking a node in the tree selects that item while the tree stays on
@@ -70,13 +70,6 @@ func _shown(shop: ShopPanel) -> Array:
 	return out
 
 
-func _chip(shop: ShopPanel, label: String) -> Button:
-	for c in shop._chips:
-		if c["label"] == label:
-			return c["button"]
-	return null
-
-
 ## Levels in the recipe tree under `it` (1 for a base component).
 func _depth(it: ItemData) -> int:
 	var d := 0
@@ -113,8 +106,9 @@ func _run() -> void:
 	await _frames(3)
 	await _shot("shop_open.png")
 
-	# 1. Chips from data.
+	# 1. Stat tabs and search names from data.
 	var missing: Array = []
+	var no_name: Array = []
 	for f in ItemData.STAT_FIELDS:
 		var used := false
 		for it in Shop.all_items():
@@ -123,39 +117,35 @@ func _run() -> void:
 		if not used:
 			continue
 		var covered := false
-		for c in shop._chips:
-			if (c["fields"] as Array).has(f):
+		for t in ShopPanel.STAT_TABS:
+			if (t[2] as Array).has(f):
 				covered = true
 		if not covered:
 			missing.append(f)
-	_check(missing.is_empty(), "every stat items give has a chip (%d chips) %s" % [shop._chips.size(), missing])
+		var named := false
+		for c in shop._chips:
+			if (c["fields"] as Array).has(f):
+				named = true
+		if not named:
+			no_name.append(f)
+	_check(missing.is_empty(), "every stat items give has a stat tab (%d tabs) %s" % [ShopPanel.STAT_TABS.size(), missing])
+	_check(no_name.is_empty(), "every stat items give has a search name %s" % [no_name])
 	var labels := {}
 	var bad_fields: Array = []
-	for c in shop._chips:
-		labels[c["label"]] = labels.get(c["label"], 0) + 1
-		for f in c["fields"]:
+	for t in ShopPanel.STAT_TABS:
+		labels[t[0]] = labels.get(t[0], 0) + 1
+		for f in t[2]:
 			if not ItemData.STAT_FIELDS.has(f):
 				bad_fields.append(f)
 	var dupes: Array = labels.keys().filter(func(k) -> bool: return labels[k] > 1)
-	_check(dupes.is_empty() and labels.size() == shop._chips.size(), "no two chips share a name %s" % [dupes])
-	_check(bad_fields.is_empty(), "every chip uses real stat fields %s" % [bad_fields])
-	for pair in [["Crit", "crit_chance"], ["Kinetic Pen", "armor_pen"], ["Energy Pen", "energy_pen"], ["Spell Crit", "spell_crit_chance"]]:
-		var ch = null
-		for c in shop._chips:
-			if c["label"] == pair[0]:
-				ch = c
-		var used_f := false
+	_check(dupes.is_empty(), "no two stat tabs share a name %s" % [dupes])
+	_check(bad_fields.is_empty(), "every stat tab uses real stat fields %s" % [bad_fields])
+	for key in shop._rail_buttons:
+		var n := 0
 		for it in Shop.all_items():
-			if it.purchasable and it.stat(pair[1]) != 0.0:
-				used_f = true
-		_check(not used_f or (ch != null and (ch["fields"] as Array).has(pair[1])),
-				"the %s chip covers %s" % [pair[0], pair[1]])
-	if ItemData.STAT_FIELDS.has("tenacity"):
-		var has_ten := false
-		for it in Shop.all_items():
-			if it.stat("tenacity") != 0.0:
-				has_ten = true
-		_check(not has_ten or _chip(shop, "Tenacity") != null, "Tenacity chip once items give tenacity")
+			if it.purchasable and ShopPanel.stat_tab_matches(key, it):
+				n += 1
+		_check(n > 0, "the %s stat tab has items (%d)" % [key, n])
 
 	# 2. Search.
 	var all := shop._tiles.size()
@@ -183,27 +173,27 @@ func _run() -> void:
 	shop.clear_filters()
 	_check(_shown(shop).size() == all and shop._rec_box.visible, "Clear filters shows all %d items again" % all)
 
-	# 3. Chips.
-	var ad := _chip(shop, "KIN")
-	var crit := _chip(shop, "Crit")
-	_check(ad != null, "Kinetic chip exists")
-	if ad != null:
-		ad.button_pressed = true
-		shown = _shown(shop)
-		var ok := not shown.is_empty()
-		for it in shown:
-			ok = ok and it.stat("attack_damage") != 0.0
-		_check(ok, "Kinetic chip shows only items with Kinetic (%d)" % shown.size())
-		if crit != null:
-			crit.button_pressed = true
-			var both := _shown(shop)
-			ok = both.size() <= shown.size()
-			for it in both:
-				ok = ok and it.stat("attack_damage") != 0.0 and (it.stat("crit_chance") != 0.0 or it.stat("crit_damage") != 0.0)
-			_check(ok, "Kinetic + Crit shows only items with both (%d)" % both.size())
-			await _shot("shop_filter_ad_crit.png")
-			crit.button_pressed = false
-		ad.button_pressed = false
+	# 3. Stat tabs.
+	shop.set_stat_tab("kin")
+	shown = _shown(shop)
+	var ok := not shown.is_empty() and shown.all(func(it) -> bool: return it.stat("attack_damage") != 0.0)
+	_check(ok, "KIN tab shows only items with Kinetic (%d)" % shown.size())
+	shop._search.text = "crit"
+	shop.apply_filters()
+	var both := _shown(shop)
+	ok = not both.is_empty() and both.size() <= shown.size()
+	for it in both:
+		ok = ok and it.stat("attack_damage") != 0.0
+	_check(ok, "KIN tab + \"crit\" search shows only Kinetic items (%d)" % both.size())
+	await _shot("shop_filter_ad_crit.png")
+	shop.clear_filters()
+	shop.set_stat_tab("boots")
+	_check(not _shown(shop).is_empty() and _shown(shop).all(func(it) -> bool: return it.unique_group == "boots"), "Boots tab shows only boots")
+	shop.set_class_tab(Shop.CLASSES[0])
+	_check(not shop._clear.disabled, "Clear Filters is available for tabs alone")
+	shop._clear.pressed.emit()
+	_check(shop.class_tab == "all" and shop.stat_tab == "all" and _shown(shop).size() == all, "Clear Filters restores every item from class and stat tabs")
+	_check(shop._class_buttons["all"].button_pressed and shop._rail_buttons["all"].button_pressed and shop._clear.disabled, "Both All tabs reflect the cleared state")
 
 	# 4. Build tree on the deepest completed item.
 	var deep: ItemData = null

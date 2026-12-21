@@ -32,7 +32,7 @@ const SOUND_KINDS := ["attack", "monolith_cue", "ruin_recapture", "channel_start
 ## The camp monsters' own moves go the same way: the Raider pack's frenzy,
 ## the Sentinel's pulse, a Scrap scout's scatter and the Overclock buff.
 const NET_KINDS := ["creep_died", "monster_died", "monster_spawn", "monster_aggro", "monster_frenzy",
-	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed"]
+	"sentinel_pulse", "scout_scatter", "overclock_granted", "beast_slam_windup", "beast_slam", "root_cleansed", "red_alert_result"]
 ## Seconds between looking for units that still need their status effects.
 const SCAN_EVERY := 0.25
 
@@ -136,7 +136,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	var a = info.get("ability")
 	var src = info.get("source", info.get("guard"))
 	var ev := {"e": kind, "unit": unit, "src": src, "x": pos.x, "z": pos.z, "st": "", "ak": ""}
-	if kind in FxCatalog.CALLDOWNS:
+	if kind == "red_alert_result" or kind in FxCatalog.CALLDOWNS:
 		ev.merge(info)
 		return ev
 	if kind == "bond":
@@ -187,7 +187,8 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 				ev["n"] = int(info.stacks)
 			# Epoch's strikes: Midnight's strength multiplier ("mult"). Zerus's
 			# Residue: "decay" marks a stack fading, which plays no gain sound.
-			for k in ["n", "dur", "r", "mult", "decay"]:
+			# Geyser's Crackline: where the line starts ("sx", "sz").
+			for k in ["n", "dur", "r", "mult", "decay", "wall", "sx", "sz", "px", "pz"]:
 				if info.has(k):
 					ev[k] = info[k]
 			# Vigil's charge: how long it lasts, so puppets show it.
@@ -336,6 +337,10 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		var locked = AbilityRunner.strike_target(caster, p, a.cast_range)
 		if locked != null:
 			p = locked.global_position
+	if kind == "cast" and a is AbilityData and a.kind == "homing_beacon" and p is Vector3 and is_instance_valid(caster):
+		# Homing Beacon tags the ally nearest the cursor (or Capcom): aim the
+		# lock-on effect at them, not at the empty ground under the cursor.
+		p = AbilityRunner.ally_target(caster, p, a.cast_range, false, false).global_position
 	if kind == "cast" and a is AbilityData and a.leap_seconds > 0.0 and p is Vector3:
 		var start: Vector3 = unit.global_position
 		var land: Vector3 = start + (p - start).limit_length(a.cast_range)

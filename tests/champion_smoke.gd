@@ -459,10 +459,33 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 		p.hp = p.max_hp * 0.5
 	var before := {"enemy_hp": enemy.hp, "ally_hp": ally.hp, "mana": p.mana, "hp": p.hp}
 	var label := "passive %s (%s -> %s)" % [pd.display_name, pd.trigger, pd.effect]
+	if pd.effect == "feeding_time":
+		p.shark.reset(p)
+		p._release_attack(enemy)
+		_check(p.mana == pd.shark_rules.attack_voyager, label + ": a Voyager attack builds Shark Bar")
+		return
 	if pd.effect == "residue":
 		p.zerus.make_field(p, p.base_abilities.Q.at_rank(1), enemy.global_position)
 		await _wait(1.2)
 		_check(p.zerus.stacks(enemy) > 0, label + ": staying in dust adds Residue")
+		return
+	if pd.effect == "slack":
+		var partner := preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
+		enemy.apply_stun(0.5)
+		_check(partner.stun_time >= 0.19, label + ": Slack copies external stun")
+		return
+	if pd.effect == "thin_crust":
+		var health_before_crack: float = enemy.hp
+		p.geyser.crack(p, enemy.global_position)
+		await _wait(p.passive_value("crack_delay") + 0.05)
+		_check(enemy.hp < health_before_crack, label + ": crack erupts on the target")
+		return
+	if pd.effect == "tip_weight":
+		_place(enemy, p.global_position + Vector3.RIGHT * (p.radius + enemy.radius + 2.5))
+		p.hp = p.max_hp * 0.5
+		var hp_before_tip: float = p.hp
+		p._release_attack(enemy)
+		_check(p.hp >= hp_before_tip + p.max_hp * 0.03 - 0.01, label + ": a cable-tip attack heals Hawser")
 		return
 	match pd.trigger:
 		"attack_count":
@@ -668,11 +691,22 @@ func _test_passive(p, ally, enemy, pd: PassiveData) -> void:
 			ok = is_equal_approx(VelaKit.move_bonus(p), 0.5 * pd.tw_ms_per_as)
 			p.timed_stats.erase("smoke_as")
 			p.recalculate_stats()
+		"drawn_fire":
+			ok = KlaxonKit.taunt(p, enemy, 1.0) and enemy.drawn_fire_source == p
+			enemy.taunt_time = 0.0
+			enemy.taunt_by = null
 		"designator":
 			var hp0: float = enemy.hp
 			PayloadKit.paint_target(p, enemy)
 			await _wait(pd.strike_delay + 0.4)
 			ok = enemy.hp < hp0 - 1.0
+		"free_ride":
+			p.stow_crit_until = Game.match_time + pd.exit_crit_window
+			ok = is_equal_approx(p._forced_crit_mult(enemy), pd.exit_crit_mult) and p.stow_crit_until <= 0.0
+		"flywheel":
+			p.spin = 0.0
+			TorqueKit.damaged(p, 50.0, enemy)
+			ok = is_equal_approx(p.spin, 10.0)
 		"high_orbit":
 			p.drogue_combat_at = -100.0
 			var ready: bool = DrogueKit.orbit_ready(p)
@@ -1157,6 +1191,8 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		StackMarks.add(p, enemy, 2, 3, 6.0)
 	if a.kind == "rail_slide" or a.magnetized_only:
 		Magnetize.apply(p, enemy, 4.0)
+	if a.kind == "drawbar":
+		preload("res://tests/coupler_fixture.gd").link_enemy(p, enemy)
 	if a.kind == "image_swap":
 		Afterimage.spawn(p, 3.0)
 		_place(p, me + Vector3(0, 0, -3.0))
@@ -1168,7 +1204,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	p.stun_time = 0.0
 
 	var target: Vector3 = enemy.global_position
-	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit", "clear_orbit"] or (a.kind == "haste" and a.cast_range > 0.0):
+	if a.kind in ["ally_heal", "ally_shield", "ally_pull", "ally_link", "belt_lend", "storm", "ally_swap", "quantum_pair", "decoy", "co_orbit", "transfer_orbit", "clear_orbit", "homing_beacon"] or (a.kind == "haste" and a.cast_range > 0.0):
 		target = ally.global_position
 	if a.kind == "mirror_step":
 		# Lightstep needs a mirror to step to.
@@ -1194,7 +1230,17 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 	var ally_gap_before := _flat(p.global_position, ally.global_position)
 	if a.kind == "even_scales":
 		p.hp = p.max_hp * 0.4
-	if a.kind in ["pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot"]:
+	var stow_minion: Minion = null
+	if a.kind == "stow":
+		# Stow needs a lane minion to ride: an allied melee minion beside her.
+		stow_minion = Minion.new()
+		stow_minion.configure("melee", p.team)
+		stow_minion.acquire_range = 0.0
+		game.world.add_child(stow_minion)
+		stow_minion.global_position = me - fwd * 1.5
+		stow_minion.set_process(false)
+		target = stow_minion.global_position
+	if a.kind in ["lug_wrench", "pet_leap", "reform", "flock_strike", "orbit_lock", "even_scales", "mark_step", "rail_slide", "light_delay", "target_shot", "gut_hook", "jump_ship", "breakout"]:
 		# Leap targets come from fog vision, which updates a beat after the move.
 		await _wait(0.3)
 		if p.pet != null:
@@ -1236,10 +1282,20 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		refund = p.data.passive.amount_for(p)
 	if a.is_burst():
 		_check(p.is_burst_recast(a.key) and p.charges_ready(a.key) == a.charges - 1 and p.cooldowns[a.key] == 0.0, label + ": first charge opens the burst window")
+	elif a.kind == "snag":
+		_check(p.cooldowns.W == 0.0 and p.hawser.snag_in_flight and not p.can_cast("W"), label + ": no second throw while the cooldown is deferred")
 	else:
 		_check(p.cooldowns[a.key] > 0.0, label + ": cooldown starts")
 	_check(absf(p.mana - minf(p.max_mana, mana_before - a.mana_cost + refund)) < 0.5, label + ": mana spent")
 	match a.kind:
+		"javelin_of_jarvis", "blood_trail":
+			await _wait(0.5)
+			_check(enemy.hp < hp_before and StackMarks.count(p, enemy) >= a.residue_gain, label + ": projectile damages and marks")
+		"circling":
+			_check(p.stealthed and p.shark.lunge_left > 0.0, label + ": camouflage primes the lunge")
+		"fin_hop":
+			await _wait(0.6)
+			_check(enemy.hp < hp_before and _flat(p.global_position, me) > dist, label + ": landing damages the target and bounces past it")
 		"midnight":
 			await _wait(a.delay + 0.2)
 			_check(enemy.hp < hp_before and not p.clocks.active.has(enemy), label + ": a clock strikes on delay")
@@ -1690,7 +1746,7 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_place(ally, me + Vector3(0, 0, 9))
 			_place(p, me + Vector3(0, 0, -9) if not a.drop_all else me)
 			await _wait(a.delay + 0.2)
-			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate"))
+			var crates: Array = Pickup.owned_by(p).filter(func(k): return k.kind.begins_with("crate") and not k.manifest_bonus)
 			_check(crates.size() == (3 if a.drop_all else 1), label + ": %d crate(s) land" % crates.size())
 			if not crates.is_empty():
 				# The hurt ally walks over each crate and gets what it holds.
@@ -1711,6 +1767,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 					_check(p.supply_next != before_next, label + ": the next crate is a different type")
 			for k in Pickup.owned_by(p):
 				k.queue_free()
+		"homing_beacon":
+			_check(is_instance_valid(p.supply_beacon) and p.supply_beacon.target == ally, label + ": tags the allied Voyager")
+			if is_instance_valid(p.supply_beacon):
+				p.supply_beacon.queue_free()
 		"sight_boost":
 			var base: float = p.sight_radius
 			_check(p.effective_sight() >= base + a.sight_bonus - 0.01 and ally.effective_sight() >= ally.sight_radius + a.sight_bonus - 0.01,
@@ -1936,6 +1996,10 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(p.shield > 0.0, label + ": a nearby ally shares it with you (%d)" % int(p.shield))
 			_check(p.haste_time > 0.0, label + ": you speed up")
 			_check(OrbitKit.is_co_orbiting(ally, p), label + ": the ally is Co-Orbiting")
+			for rk in p.abilities:
+				var r: AbilityData = p.abilities[rk]
+				if r.kind == "transfer_orbit":
+					_check(OrbitKit.windup_for(p, r, ally) < r.delay, label + ": Transfer Orbit to that ally winds up faster (%.2f s, normally %.2f s)" % [OrbitKit.windup_for(p, r, ally), r.delay])
 		"mooring_line":
 			var was_airborne := false
 			var until := Time.get_ticks_msec() + 900
@@ -2002,6 +2066,51 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 			_check(_flat(p.global_position, me) > 0.5, label + ": dashes away")
 			for n in zones:
 				n.queue_free()
+		"spanner_swing", "lug_wrench":
+			_check(enemy.hp < hp_before, label + ": deals damage on hit")
+		"clutch":
+			_check(p.clutch_time > 0.0 and p.cc_immune_time > 0.0, label + ": engaged clutch")
+		"redline":
+			_check(p.redline_time > 0.0, label + ": flywheel overdrive")
+		"siren_pulse":
+			_check(enemy.hp < hp_before and enemy.is_slowed(), label + ": hits and slows the line")
+		"red_light":
+			_check(p.red_light_time > 0.0, label + ": braces")
+		"all_hands":
+			await _wait(0.5)
+			_check(enemy.taunt_by == p, label + ": taunts on contact")
+		"red_alert":
+			await _wait(a.delay + 0.1)
+			_check(enemy.taunt_by == p, label + ": taunts after the warning")
+		"hitch_chain":
+			await _wait(0.65)
+			_check(enemy.hp < hp_before, label + ": hits first Voyager")
+		"buffer":
+			_check(p.shield > 0, label + ": shield granted")
+		"drawbar":
+			await _wait(0.65)
+			_check(enemy.hp < hp_before, label + ": dash damages linked target")
+		"runaway_train":
+			_check(p.coupler.train != null, label + ": drive started")
+			await _wait(a.duration + 0.2)
+			_check(p.coupler.train == null, label + ": drive finished")
+		"crackline", "cryovolcano":
+			_check(not p.geyser.pending.is_empty(), label + ": queued eruptions")
+		"steam_mantle":
+			_check(p.geyser.mantle_left > 0 and p.shield > 0, label + ": mantle is active")
+		"blowhole":
+			_check(p.jump_time > 0 and p.in_stasis(), label + ": airborne")
+			await _wait(a.duration + 0.1)
+		"whipcrack":
+			_check(enemy.hp < hp_before, label + ": cable hits the enemy")
+		"snag":
+			await _wait(0.45)
+			_check(p.hawser.snagged == enemy, label + ": first enemy is snagged")
+		"belay":
+			_check(p.belay_time > 0.0, label + ": anchored")
+		"hard_over":
+			await _wait(1.15)
+			_check(enemy.hp < hp_before, label + ": flung enemy takes landing damage")
 		"pod_spike":
 			await _wait(0.4)
 			_check(enemy.hp < hp_before, label + ": hits the enemy in front (%d -> %d)" % [int(hp_before), int(enemy.hp)])
@@ -2022,6 +2131,22 @@ func _test_ability(p, ally, enemy, a: AbilityData) -> void:
 		"ripcord":
 			await _wait(0.4)
 			_check(_flat(p.global_position, me) > 0.5, label + ": dashes")
+		"gut_hook":
+			await _wait(0.4)
+			_check(enemy.hp < hp_before, label + ": stabs the enemy (%d -> %d)" % [int(hp_before), int(enemy.hp)])
+		"stow":
+			_check(StowawayKit.stowed(p) and not p.targetable, label + ": rides inside the minion")
+			_check(p.cast(a.key, enemy.global_position) and not StowawayKit.stowed(p) and p.targetable, label + ": a recast leaves it")
+			if is_instance_valid(stow_minion):
+				stow_minion.queue_free()
+		"jump_ship":
+			await _wait(0.5)
+			_check(enemy.hp < hp_before and enemy.is_silenced(), label + ": leaps on the enemy and silences it")
+			enemy.silence_time = 0.0
+		"breakout":
+			_check(StowawayKit.mark_target(p) == enemy, label + ": marks the enemy Voyager")
+			p.stow_mark_target = null
+			p._recast_until.erase(a.key)
 		"drop":
 			_check(p.jump_time > 0.0 and p.in_stasis(), label + ": launches into orbit")
 			_check(enemy.drop_marked_until > Game.match_time, label + ": the target sees the warning")

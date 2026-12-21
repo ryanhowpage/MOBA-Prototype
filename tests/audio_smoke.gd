@@ -141,11 +141,11 @@ func _run() -> void:
 
 	print("\n== Music")
 	var no_music := []
-	for t in ["menu", "champ_select", "match", "victory", "defeat"]:
+	for t in ["menu", "champ_select", "spectate_select", "match", "victory", "defeat"]:
 		var path: String = Audio.MUSIC_DIR + t + ".ogg"
 		if not ResourceLoader.exists(path) or not (load(path) is AudioStreamOggVorbis):
 			no_music.append(t)
-	_check(no_music.is_empty(), "menu, champ_select, match, victory and defeat music load %s" % [no_music])
+	_check(no_music.is_empty(), "menu, champ_select, spectate_select, match, victory and defeat music load %s" % [no_music])
 	get_tree().change_scene_to_file("res://menu.tscn")
 	await _frames(5)
 	_check(Audio.current_music_track() == "menu" and Audio.music_track == "menu", "the main menu plays menu music (%s)" % Audio.music_track)
@@ -162,6 +162,9 @@ func _run() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
 	var me: Champion = Game.player
+	Game.player = null
+	_check(Audio.current_music_track() == "match", "offline loading selects match music before the Voyager exists")
+	Game.player = me
 	_check(me != null, "match started")
 	if me == null:
 		return

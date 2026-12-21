@@ -9,6 +9,7 @@ id = "targeting_lens"
 display_name = "Targeting Lens"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Marksman")
 cost = 400
 recipe = []
 identity = "Attack crit chance"

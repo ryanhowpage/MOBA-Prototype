@@ -9,6 +9,7 @@ id = "colossus_frame"
 display_name = "Colossus Frame"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter", "Tank")
 cost = 1800
 recipe = ["ruby_shard", "ruby_shard", "focus_crystal"]
 identity = "Health becomes damage"

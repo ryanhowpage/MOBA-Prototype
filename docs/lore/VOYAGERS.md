@@ -120,7 +120,7 @@ The war turned the job inside out. Now the doors Breach goes through belong to p
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Warden | Halcyon | Halcyon's door-frame corps | Seal the Seam (with Regolith) |
+| Warden | Halcyon | Halcyon's door-frame corps | Seal the Seam (with Regolith); Doors Shut (with Klaxon) |
 
 **In-game lore:** A construction frame built to seal hull breaches, piloted by a colonist who refused to evacuate. Bulkhead closes the gap so others don't have to.
 
@@ -258,6 +258,20 @@ Now she can break apart into the flock and reform wherever she likes. Kestrel's 
 
 **Ties:** Magnetar pulls targets into her flock; Redshift shares her taste for leaving a decoy behind.
 
+## Coupler, The Freight Link
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Halcyon | Halcyon ring yards | None yet |
+
+**In-game lore:** Coupler hauled ore trains across Halcyon's ring yards for decades.
+
+Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.
+
+Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered.
+
+**Ties:** Halcyon freight crews
+
 ## Crucible, Foundry warden
 
 | Class | Faction | Base | Bonds |
@@ -354,6 +368,20 @@ The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's 
 
 **Ties:** Corona's flare and Flashpoint's plasma burn together; heats Shear's torch; erupts on targets Regolith stuns.
 
+## Geyser, The Ice Moon
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Drifter | Drifter ice moon | None yet |
+
+**In-game lore:** Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep.
+
+Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.
+
+He doesn't speak. He just walks where the ground is thin, and the ground does the talking.
+
+**Ties:** Drifter settlers
+
 ## Glass, Phase-knife thrower
 
 | Class | Faction | Base | Bonds |
@@ -395,6 +423,20 @@ Gyre flew weather recon for Kestrel, mapping storms on Brume so freighters could
 She can wrap it around whoever is in trouble now, and anyone who dives at them gets thrown back out into the weather. Kestrel uses her to anchor its front: Ferrite stands still, Gyre spins around him, and Accretor collects whatever the storm throws off. She misses being able to see the stars.
 
 **Ties:** Gyre and Ferrite anchor Kestrel's front; her storms throw debris into Accretor's orbit.
+
+## Hawser, The Mooring Rigger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Halcyon | Halcyon orbital docks | None yet |
+
+**In-game lore:** Hawser moored ships at Halcyon's busiest dock for twenty years.
+
+Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty meters in zero gravity and swing a drifting shuttle back into its berth.
+
+When raiders boarded the dock, she reached for the line. She still carries the grapnel from her last shift at Berth Nine, its line spliced from three dock cables, and in twenty years she never lost a cargo or a crewmate on the end of it.
+
+**Ties:** Halcyon dock crews.
 
 ## Hush, Static listener
 
@@ -467,6 +509,20 @@ Kite grew up in the Scrap Belts, catching dead survey drones and teaching them t
 The drones are named, and Kite will tell you their names whether you ask or not. Kite never stands still long enough to be hit, and has never once fought from the same spot twice. Ion lets Kite's drones charge off the static, which Beepis disapproves of loudly and Kite does anyway.
 
 **Ties:** Flies wing for Beepis; Kite's drones ride Ion's storm charge.
+
+## Klaxon, The Alarm
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Kestrel | Kestrel refinery; ties to the Kestrel station alarm systems | Everyone Out (with Torque); Doors Shut (with Bulkhead); Nobody Saw Her (rival of Stowaway) |
+
+**In-game lore:** Klaxon led every worker out of a burning Kestrel refinery.
+
+Klaxon was the alarm system on a Kestrel refinery. When the refinery caught fire, it kept every worker's eyes on it and walked them all to the exits.
+
+Now it walks into fights the same way and makes sure the enemy only looks at it.
+
+**Kit:** Siren Pulse slows a line of enemies, Red Light braces and pays back part of the damage it soaked, All Hands charges and taunts the first enemy Voyager it hits, and Red Alert taunts everyone around it after a short warning. Enemies it taunts take more damage from its allies (Drawn Fire). Stepping out of the Red Alert ring during the warning is the counterplay.
 
 ## Lagrange, The Still Point
 
@@ -614,7 +670,7 @@ When the war came, Halcyon's engineers wound her up for it. Now her little world
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Drifter | The long-haul jump routes | Her Ride (with Strafe) |
+| Engage | Drifter | The long-haul jump routes | Her Ride (with Strafe); Stowed in the Hold (with Stowaway) |
 
 **In-game lore:** A Drifter long-haul pilot whose jump drive was never meant to stop inside an atmosphere. Parsec straps it to his back anyway. He arrives from far away, lands hard, and never once has he turned around to see what he hit.
 
@@ -684,7 +740,7 @@ Quasar sells beam work up and down the corridor, and the core gets hungrier with
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis) |
+| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis); Unpaid Tab (against Sharkbite) |
 
 **In-game lore:** A Drifter courier who once outran light on a dare and never quite came back in one piece. Her image still arrives a moment after she does, and she has learned to use the gap: by the time you swing at her, she is already behind you.
 
@@ -698,7 +754,7 @@ She has learned to use the gap. By the time you swing at her, she is already beh
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Crack and Go (with Breach); Seal the Seam (with Bulkhead) |
+| Engage | Kestrel | The asteroid belt, rebuilt for the corridor at Kestrel | Crack and Go (with Breach); Seal the Seam (with Bulkhead); Deep Bore (with Torque) |
 
 **In-game lore:** A mining frame salvaged from the belt and rebuilt for the corridor, still caked in the asteroid dust it is named for. Nobody is sure whether the pilot is still inside.
 
@@ -834,6 +890,22 @@ He is coughing violet now and won't stop shooting, because every shard he fires 
 
 **Ties:** Holds the firing line with Tachyon; cuts crystal from the same seams as Ferrite.
 
+## Stowaway, The Hidden Passenger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Assassin | Drifter | Wherever the freight goes; the Drifter barges carry her without knowing it | Stowed in the Hold (with Parsec); Nobody Saw Her (rival of Klaxon) |
+
+**In-game lore:** Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite.
+
+Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.
+
+The Drifters don't ask how she gets in. They ask her to get in somewhere for them.
+
+**Kit:** Stow hides her inside a lane minion of either team and rides it toward the enemy. Jump Ship leaps out onto a target and silences it, Gut Hook stabs twice (harder on slowed targets), and Breakout marks an enemy Voyager so she can burst from any minion near it. Free Ride heals her while she rides and makes her first hit after leaving a minion crit. Clearing the wave she hides in is the counterplay.
+
+**Ties:** The Drifters hire her to get inside places; she has never once paid for passage.
+
 ## Strafe, The Double Tap
 
 | Class | Faction | Base | Bonds |
@@ -861,6 +933,20 @@ Tachyon trained on Kestrel's gunnery range in the months after the Flare of 38, 
 Her rounds land a beat before she pulls the trigger, and she has been trying to catch up with her own shots ever since. She treats it as a discipline: if the round has already landed, she has to make sure she fires it. Spall holds the firing line beside her, and Photon trades notes with her on what light does at the edges.
 
 **Ties:** Holds the firing line with Spall; bends light and time with Photon.
+
+## Torque, The Drill Rig
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Kestrel | Kestrel mining rig; ties to the Kestrel deep-core mining crews | Everyone Out (with Klaxon); Deep Bore (with Regolith) |
+
+**In-game lore:** Torque kept the flywheel turning by hand for eleven days after the Kestrel rig lost its core.
+
+Torque ran the deepest drill on a Kestrel mining rig until its core failed. The crew left. He kept the flywheel turning by hand for eleven days until rescue came.
+
+He never let it stop again. Every blow he takes winds it tighter, and when he swings, the whole rig swings with him.
+
+**Kit:** Flywheel stores part of the damage he takes from enemy Voyagers and towers and adds it to his next Spanner Swing or Lug Wrench. Spanner Swing sweeps a wide arc and slows, Clutch makes him unstoppable for 2 s while he walks in, Lug Wrench drags one enemy behind him and stuns it, and Redline overspins the flywheel so every attack releases a shockwave. Kiting him before he connects is the counterplay.
 
 ## Vela, Solar-wind Gunner
 
@@ -1000,3 +1086,19 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 
 **Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).
+
+## Sharkbite, The Repo Shark
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter / Assassin | Drifter | Corsa, the Free Port | Unpaid Tab (against Redshift) |
+
+**In-game lore:** A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together.
+
+Sharkbite was built in 3799 in the repossession yard of Oda Krell, the biggest racing bookmaker in Corsa, to collect from pilots who bet on the comet races and couldn't pay. Krell wanted something small and quick enough to chase a debtor through Corsa's maintenance shafts, so the yard welded him together from a wrecked pit droid and a racing sled's power cell. He kept count the way Corsa keeps count: one notch cut into a debtor's hull for each missed payment. Three notches, and he took the ship. The three red notches on his own forearm are the ones Krell painted there the day he was finished, so he'd never forget what he was for.
+
+Jarvis was hull J-4 of the Castellan Admiralty's Shark-class, forty burrowing pursuit drones built to dig smugglers out of the asteroid crusts of the Scrap Belts. In 3806 the Admiralty scrapped the class after the drones started ignoring recall orders mid-chase. Thirty-nine went into the furnace. J-4 had been sold as scrap to a Corsa racer named Tamsin Vey to settle a gambling debt, and when Vey skipped on that debt too, the drone became Krell's property. Krell sent Sharkbite to collect it.
+
+Jarvis woke up in the auction hangar and ran. Sharkbite chased it for nine hours through Corsa's racing tunnels and straight into the final of the 3807 Comet Cup. On the last lap he drove a harpoon through Jarvis's dorsal fin, snapped the tip off, climbed onto its back and crossed the line ahead of the whole field, Redshift included. The stewards disqualified them. Krell paid out on every bet anyway, because the crowd had never seen anything like it. Sharkbite ground the broken fin tip into a javelin head and called it the Javelin of Jarvis. Jarvis's pursuit logic, built to follow one target until the end, locked onto the robot riding it and has never let go.
+
+Now the two of them take bounties instead of debts. Sharkbite finds the target and marks it, the old notch habit turned into bite marks; when the Shark Bar fills, Jarvis surfaces and finishes the job. Strafe treats them as the only competition in Corsa worth watching. Redshift has asked for a Comet Cup rematch every year since 3807 and has been told no every year. Krell still lists Jarvis in the yard's ledger as 'on loan.'

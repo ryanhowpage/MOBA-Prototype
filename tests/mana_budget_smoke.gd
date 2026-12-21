@@ -32,7 +32,8 @@ func _ready() -> void:
 			rotation += a.mana_cost
 		var share := rotation / pool6
 		_check(share <= MAX_ROTATION_SHARE, "%s: full rotation %d is %d%% of the level 6 pool %d" % [d.display_name, int(rotation), int(round(share * 100.0)), int(pool6)])
-		if not REGEN_EXEMPT.has(fn.get_basename()):
+		# Shark Bar Voyagers have no mana to regenerate (resource_kind).
+		if not REGEN_EXEMPT.has(fn.get_basename()) and d.resource_kind == "mana":
 			_check(d.mana_regen_per_level > 0.0, "%s: mana regen grows with level (+%.2f per level)" % [d.display_name, d.mana_regen_per_level])
 	_check(count >= 24, "checked every Voyager (%d)" % count)
 	# Live stat recompute: a level 11 Monolith regenerates base + 10 levels' worth.

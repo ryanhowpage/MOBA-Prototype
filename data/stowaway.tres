@@ -1,0 +1,193 @@
+[gd_resource type="Resource" script_class="ChampionData" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://data/champion_data.gd" id="1_champ"]
+[ext_resource type="Script" path="res://abilities/ability_data.gd" id="2_abil"]
+[ext_resource type="Script" path="res://abilities/passive_data.gd" id="3_passive"]
+[ext_resource type="Script" path="res://data/talent_option.gd" id="t_opt"]
+[ext_resource type="Script" path="res://data/talent_tier.gd" id="t_tier"]
+
+[sub_resource type="Resource" id="Resource_q"]
+script = ExtResource("2_abil")
+key = "Q"
+display_name = "Gut Hook"
+kind = "gut_hook"
+damage = 40
+damage_per_rank = 20
+bonus_ad_ratio = 0.5
+damage_type = "kinetic"
+cooldown = 6
+cooldown_per_rank = -0.5
+mana_cost = 30
+cast_range = 2
+stab_delay = 0.2
+slowed_bonus = 0.5
+
+[sub_resource type="Resource" id="Resource_w"]
+script = ExtResource("2_abil")
+key = "W"
+display_name = "Stow"
+kind = "stow"
+damage = 0.0
+cooldown = 16
+cooldown_per_rank = -1
+mana_cost = 50
+cast_range = 4
+duration = 6
+hops = 1
+hop_range = 3
+stun_duration = 0.5
+
+[sub_resource type="Resource" id="Resource_e"]
+script = ExtResource("2_abil")
+key = "E"
+display_name = "Jump Ship"
+kind = "jump_ship"
+damage = 60
+damage_per_rank = 30
+bonus_ad_ratio = 0.6
+damage_type = "kinetic"
+cooldown = 12
+cooldown_per_rank = -1
+mana_cost = 40
+cast_range = 2.5
+stowed_cast_range = 5
+speed = 20
+silence_duration = 0.75
+
+[sub_resource type="Resource" id="Resource_r"]
+script = ExtResource("2_abil")
+key = "R"
+display_name = "Breakout"
+kind = "breakout"
+damage = 150
+damage_per_rank = 100
+bonus_ad_ratio = 1.0
+damage_type = "kinetic"
+cooldown = 90
+cooldown_per_rank = -10
+mana_cost = 100
+cast_range = 12
+duration = 8
+bursts = 1
+burst_range = 8
+mark_takedown_refund = 0.5
+
+[sub_resource type="Resource" id="Resource_passive"]
+script = ExtResource("3_passive")
+display_name = "Free Ride"
+description = "While inside a minion you heal 2% of your max health each second. Your first attack or Gut Hook within 3 s of leaving a minion crits for +60% damage."
+trigger = "always"
+effect = "free_ride"
+ride_regen_pct = 0.02
+exit_crit_window = 3
+exit_crit_mult = 1.6
+
+[sub_resource type="Resource" id="talent_10_1"]
+script = ExtResource("t_opt")
+display_name = "Long Ride"
+description = "Stow lasts 8 s."
+ability_mods = {"W": {"duration": 2}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_10_2"]
+script = ExtResource("t_opt")
+display_name = "Quick Hop"
+description = "Stow can hop twice."
+ability_mods = {"W": {"hops": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_10"]
+script = ExtResource("t_tier")
+level = 10
+options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
+
+[sub_resource type="Resource" id="talent_15_1"]
+script = ExtResource("t_opt")
+display_name = "Serrated Hook"
+description = "Gut Hook's second stab deals +80% to slowed targets."
+ability_mods = {"Q": {"slowed_bonus": 0.3}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_15_2"]
+script = ExtResource("t_opt")
+display_name = "Barbed Hook"
+description = "Gut Hook slows 25% for 1 s."
+ability_mods = {"Q": {"slow_pct": 0.25, "slow_duration": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_15"]
+script = ExtResource("t_tier")
+level = 15
+options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
+
+[sub_resource type="Resource" id="talent_20_1"]
+script = ExtResource("t_opt")
+display_name = "Muffle"
+description = "Jump Ship silences for 1.25 s."
+ability_mods = {"E": {"silence_duration": 0.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_20_2"]
+script = ExtResource("t_opt")
+display_name = "Far Leap"
+description = "Jump Ship leaps 6.5 m from a minion."
+ability_mods = {"E": {"stowed_cast_range": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_20"]
+script = ExtResource("t_tier")
+level = 20
+options = [SubResource("talent_20_1"), SubResource("talent_20_2")]
+
+[sub_resource type="Resource" id="talent_25_1"]
+script = ExtResource("t_opt")
+display_name = "Second Breakout"
+description = "Breakout can burst twice per mark."
+ability_mods = {"R": {"bursts": 1}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_25_2"]
+script = ExtResource("t_opt")
+display_name = "Clean Exit"
+description = "A takedown on the Breakout target gives 1.5 s of camouflage."
+ability_mods = {"R": {"takedown_camo": 1.5}}
+bot_weight = 1.0
+
+[sub_resource type="Resource" id="talent_tier_25"]
+script = ExtResource("t_tier")
+level = 25
+options = [SubResource("talent_25_1"), SubResource("talent_25_2")]
+
+[resource]
+script = ExtResource("1_champ")
+color_tint = Color(0.77, 0.36, 0.9, 1)
+display_name = "Stowaway"
+title = "The Hidden Passenger"
+champion_class = "Assassin"
+faction = "Drifter"
+color_mark = "peaks"
+lore = "Stowaway has never bought a ticket. She has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite."
+backstory = "Stowaway has crossed the system in cargo crates, fuel lines and once inside a decommissioned satellite, and never once bought a ticket. Nobody on the Drifter barges remembers letting her aboard; everyone remembers the moment she got off.\n\nThe Drifters don't ask how she gets in. They ask her to get in somewhere for them."
+description = "Wave ambusher. Stow hides her inside a lane minion and rides it toward the enemy, Jump Ship leaps out onto a target and silences it, Gut Hook stabs twice, and Breakout marks an enemy Voyager so she can burst from any minion near it. Free Ride heals her while she rides and makes her first hit after leaving crit. Clearing the wave she hides in is the counterplay."
+max_hp = 550
+hp_per_level = 88
+hp_regen = 1.5
+max_mana = 300
+mana_per_level = 24
+mana_regen = 3.6
+mana_regen_per_level = 0.18
+attack_damage = 64
+ad_per_level = 3.3
+attack_speed = 0.72
+attack_range = 1.6
+windup_fraction = 0.2
+projectile_speed = 0
+armor = 24
+armor_per_level = 3.6
+energy_resist = 30
+energy_resist_per_level = 1.25
+move_speed = 3.95
+abilities = [SubResource("Resource_q"), SubResource("Resource_w"), SubResource("Resource_e"), SubResource("Resource_r")]
+passive = SubResource("Resource_passive")
+skill_priority = PackedStringArray("Q", "E", "W")
+talents = [SubResource("talent_tier_10"), SubResource("talent_tier_15"), SubResource("talent_tier_20"), SubResource("talent_tier_25")]

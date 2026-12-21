@@ -12,8 +12,8 @@ dest_files=["res://.godot/imported/champ_select.ogg-152229e646e42d8e42ed43199cb7
 
 [params]
 
-loop=false
-loop_offset=0
+loop=true
+loop_offset=15.92
 bpm=0
 beat_count=0
 bar_beats=4

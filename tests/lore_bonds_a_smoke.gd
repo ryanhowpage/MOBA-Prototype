@@ -8,7 +8,7 @@ const IDS := [
 	"sun_and_eclipse", "model_and_clock", "broken_time", "elders_favorite",
 	"matched_heat", "always_racing", "forge_and_reactor", "mirror_wall",
 	"polished_plates", "lit_route", "reading_the_light", "marching_beat",
-	"lost_light",
+	"lost_light", "tied_off",
 ]
 
 var failures := 0
@@ -87,6 +87,21 @@ func _case_trust_your_gut() -> bool:
 	return cue_ok and wrong.is_empty() and is_equal_approx(foe.silence_time, b.abilities.W.silence_duration + 0.5) and LoreBondsA.follow_hit(b, foe, b.abilities.W).is_empty()
 
 
+func _case_tied_off() -> bool:
+	var other := champ(foe.data, 1, 9)
+	var hp := foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var normal := hp - foe.hp
+	AbilityRunner.hit(a, foe, 1.0, a.abilities.W)
+	AbilityRunner.hit(b, other, 40.0, b.abilities.Q)
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	var boosted := hp - foe.hp
+	hp = foe.hp
+	AbilityRunner.hit(b, foe, 40.0, b.abilities.Q)
+	return is_equal_approx(boosted, normal * 1.4) and is_equal_approx(hp - foe.hp, normal)
+
+
 func _case_fetch() -> bool:
 	b.level = 4
 	b.position.x = 15
@@ -117,9 +132,13 @@ func _case_beacon_and_camp() -> bool:
 
 
 func _case_remote_drive() -> bool:
-	AbilityRunner.execute(a, a.abilities.Q, b.position)
+	AbilityRunner.execute(a, a.abilities.E, b.position)
+	AbilityRunner.execute(a, a.abilities.Q, a.position + Vector3.LEFT * 5)
 	var crate: Pickup = get_children().back()
-	crate._land()
+	b.position += Vector3.RIGHT
+	crate._process(crate.delay)
+	if not crate._taken or crate.global_position != b.position:
+		return false
 	var reach: float = b.abilities.Q.cast_range + 3.0
 	AbilityRunner.execute(b, b.abilities.Q, b.position + Vector3.RIGHT * 30)
 	b.apply_stun(1.0)
@@ -244,13 +263,28 @@ func _case_mirror_wall() -> bool:
 
 
 func _case_polished_plates() -> bool:
-	b.reflect_time = 2
+	# The Laser bends off Albedo with or without Mirror Plate.
 	foe.position.z = 2
 	AbilityRunner.execute(a, a.abilities.R, Vector3.RIGHT * 10)
 	var beam: LightBeam = get_children().back()
 	beam._fire()
 	var bent: LightBeam = get_children().back()
-	return bent != beam and Game.flat_dist(bent.start, b.position) < 0.1 and is_equal_approx(bent.damage, beam.damage * 1.2) and bent.direction().z > 0
+	var laser_ok := bent != beam and Game.flat_dist(bent.start, b.position) < 0.1 and is_equal_approx(bent.damage, beam.damage * 1.2) and bent.direction().z > 0
+	# Photon's attacks bounce off Albedo only while Mirror Plate is up.
+	syn.find_bond(a, "polished_plates").ready_at = 0.0
+	foe.position.z = 0
+	var other := champ(load("res://data/glass.tres"), 1, 3)
+	other.position.z = 2
+	var hp := other.hp
+	a._mirror_bounce(foe, 100)
+	var no_plate := is_equal_approx(other.hp, hp)
+	b.reflect_time = 2
+	a._mirror_bounce(foe, 100)
+	var bounced := other.hp < hp
+	# Then the bond waits out its cooldown.
+	var after := other.hp
+	a._mirror_bounce(foe, 100)
+	return laser_ok and no_plate and bounced and is_equal_approx(other.hp, after)
 
 
 func _case_lit_route() -> bool:

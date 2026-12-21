@@ -97,6 +97,7 @@ var _server_windup_usec := 0
 ## Effect keys of casts we already drew ourselves -> when to stop expecting
 ## the server's echo (usec); see consume_predicted_fx.
 var _predicted_fx := {}
+var _snag_prediction_until := 0.0
 ## Swings we already played the attack sound for -> when to stop expecting
 ## the server's echo of each (usec); see consume_attack_echo.
 var _attack_echoes: Array = []
@@ -104,6 +105,10 @@ var _attack_echoes: Array = []
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if stow_left > 0.0:
+		clear_move_intent()
+		attack_target = null
+		_cancel_predicted_swing()
 	_move_wait = maxf(0.0, _move_wait - delta)
 	if _pending_move != null and _move_wait <= 0.0:
 		_flush_move()
@@ -272,6 +277,7 @@ func consume_predicted_fx(st: String) -> bool:
 ## Puppets don't simulate, so count cooldowns down between private updates
 ## (each update sets them to the server's values again).
 func _count_down(delta: float) -> void:
+	alert_time = maxf(0.0, alert_time - delta)
 	for k in inactive_cooldowns:
 		inactive_cooldowns[k] = maxf(0.0, inactive_cooldowns[k] - delta)
 	for k in cooldowns:
@@ -306,7 +312,7 @@ func can_predict_move() -> bool:
 ## client must not walk ahead either (it would snap back on reconcile).
 ## A puppet only has the taunt flag (taunt_by stays null), not is_taunted().
 func _held_in_place() -> bool:
-	return knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or beam_channel_left > 0.0
+	return stow_left > 0.0 or knocked or is_rooted() or taunt_time > 0.0 or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0
 
 
 ## True when an attack order would be walking us toward its target right now
@@ -339,9 +345,11 @@ func _flush_move() -> void:
 
 
 func order_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if stow_left > 0.0:
 		return
-	if not alive or orbit_windup > 0.0:
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
+		return
+	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding():
 		return
 	if beam_channel_left > 0.0:
 		_order_delay = 0.0
@@ -376,6 +384,8 @@ func order_move(p: Vector3) -> void:
 
 
 func order_attack(t) -> void:
+	if stow_left > 0.0:
+		return
 	if not alive or t == null or not t.has_meta("net_id"):
 		return
 	_order_delay = 0.0
@@ -404,9 +414,11 @@ func order_attack(t) -> void:
 ## off on screen while the server stands and attacks. Later targets arrive
 ## with private state (trusts_server_target).
 func order_attack_move(p: Vector3) -> void:
-	if jump_time > 0.0 and DrogueKit.owns(self):
+	if stow_left > 0.0:
 		return
-	if not alive or orbit_windup > 0.0 or beam_channel_left > 0.0:
+	if jump_time > 0.0 and (geyser != null or DrogueKit.owns(self)):
+		return
+	if not alive or orbit_windup > 0.0 or alert_time > 0.0 or hard_over_winding() or beam_channel_left > 0.0:
 		return
 	_order_delay = 0.0
 	var ours := 0
@@ -527,10 +539,16 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if not can_cast(key):
 		return false
 	_cancel_predicted_swing()
-	var a: AbilityData = abilities.get(key)
+	var surfacing := shark != null and shark.ready_to_surface(self)
+	var a: AbilityData = inactive_abilities[key] if surfacing else abilities.get(key)
 	if a != null and a.is_charged():
 		return begin_charge(key, target_point)
-	if a != null and AbilityRunner.why_no_target(self, a, target_point) != "":
+	var recasting: bool = not surfacing and _recast_until.get(key, 0.0) > Game.match_time
+	if a != null and a.kind == "snag" and not recasting:
+		if Game.match_time < _snag_prediction_until:
+			return false
+		_snag_prediction_until = Game.match_time + hold_left() + net.round_trip_ms() / 1000.0 + a.cast_range / a.speed
+	if a != null and not recasting and AbilityRunner.why_no_target(self, a, target_point) != "":
 		# The server refuses this one too (an ally-only cast with no ally in
 		# range): send it so it answers with its notice, but draw nothing.
 		net.send_cast(key, target_point)
@@ -553,11 +571,18 @@ func cast(key: String, target_point: Vector3) -> bool:
 		get_tree().create_timer(wait).timeout.connect(_send_predicted_cast.bind(key, target_point, shift_request, pending))
 	else:
 		_send_predicted_cast(key, target_point, shift_request, pending)
+	if surfacing or (recasting and a.kind in ["snag", "javelin_of_jarvis", "breakout"]):
+		return true # The server sends the form change or recast effect.
 	_show_cast(key, target_point)
 	# Turn toward the aim at once, as the server will, so the cast reads
 	# as answered before the snapshot comes back.
-	if not is_stunned() and not dashing and Game.flat_dist(global_position, target_point) > 0.1:
-		face_point(target_point)
+	var facing := target_point
+	if a.kind == "drawbar" and coupler != null:
+		var linked = coupler.draw_pick(self, target_point)
+		if is_instance_valid(linked):
+			facing = linked.global_position
+	if not is_stunned() and not dashing and Game.flat_dist(global_position, facing) > 0.1:
+		face_point(facing)
 		_faced_usec = Time.get_ticks_usec()
 	return true
 
@@ -681,7 +706,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 		_spend_burst(key, a)
 	elif a.charges > 1:
 		_spend_charge(key, a)
-	elif not (a.kind == "paint" and _recast_until.get(key, 0.0) > Game.match_time):
+	elif a.kind != "snag" and not (a.kind in ["paint", "stow", "breakout"] and _recast_until.get(key, 0.0) > Game.match_time):
 		# (A Paint recast doesn't restart the cooldown, as on the server.)
 		cooldowns[key] = cooldown_after_haste(a)
 	if a.kind == "paint" and a.recast_window > 0.0:

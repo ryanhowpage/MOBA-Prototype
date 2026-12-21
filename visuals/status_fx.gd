@@ -9,7 +9,7 @@ extends Node3D
 ## being Dissonance (a pink ring as wide as it reaches), and rooted (Ballast
 ## Plating: cargo straps pinning the feet), and airborne (knocked up by
 ## Anchor Drop: thrown into the air over a dust ring). Each has its
-## own look. Presentation only: it reads the unit's state every frame and
+## own look. Presentation only: it reads the unit's state and
 ## never changes it.
 ##
 ## FxDirector adds one to every unit that can carry a status. Online, the
@@ -30,7 +30,8 @@ const IDS := ["stun", "slow", "silence", "stasis", "shield", "burn", "wounds", "
 	"focused", "reflecting", "ghosted", "veiled",
 	"nightmarked", "magnetized",
 	"river_current", "overclocked",
-	"eclipsed", "shield_locked", "drop_marked"]
+	"eclipsed", "shield_locked", "drop_marked",
+	"stowed", "stow_carrying", "clutch", "redline", "red_light", "drawn_fire", "steam_mantle"]
 
 ## Snapshot flag bits for statuses (DedicatedServer.FLAG_* use the bits below 2048).
 const FLAG_HASTE := 1 << 11
@@ -66,6 +67,8 @@ const KNOCKED_BIT := 1 << 2
 const PRESSURIZED_BIT := 1 << 1
 const FLAGS2 := {
 	# Comet's Coma: frost built, his next ability slows more.
+	"red_light": [8, "red_light_time"],
+	"drawn_fire": [9, "drawn_fire_time"],
 	"frosted": [0, "coma_frost"],
 	# Photon, Albedo, Mirage (bits 12-15).
 	"focused": [12, "mirror_focus_time"],
@@ -100,7 +103,13 @@ const FLAGS2 := {
 	"eclipsed": [22, "heal_block_time"],
 	"shield_locked": [23, "shield_lock_time"],
 	# Drogue's Drop coming down on this unit (its warning ring follows it).
+	"clutch": [10, "clutch_time"],
+	"redline": [21, "redline_time"],
 	"drop_marked": [20, "drop_marked_until"],
+	# Stowaway riding inside a minion (on her), and the minion carrying her
+	# (bits 6-7 of the Sable/Ferrite/Redshift block, which they left unused).
+	"stowed": [6, "stow_left"],
+	"stow_carrying": [7, "stow_carry_left"],
 }
 
 ## A puppet only knows a sight cap is on, not how tight: fog is drawn at this.
@@ -120,6 +129,7 @@ const FLAG_SCATTERED := 1 << 31
 ## team colors.
 const COLORS := {
 	"stun": Color("FFE04A"), "slow": Color("3FD6E8"), "silence": Color("B07CFF"), "stasis": Color("FFD873"),
+	"steam_mantle": Color("8FE9FF"),
 	"shield": Color("DDF3FF"), "burn": Color("FF6A1F"), "wounds": Color("B3122E"), "jammed": Color("FF3FD0"),
 	"haste": Color("6CFFB4"), "revealed": Color("FF8A3D"), "empowered": Color("FFF2B0"), "amplified": Color("FF7AD9"),
 	"guarded": Color("6FA8FF"), "immune": Color("FFFFFF"), "regen": Color("5CFF7A"), "blinded": Color("8A90B8"),
@@ -143,7 +153,10 @@ const COLORS := {
 	"fed": Color("9C8CFF"),
 	"night": Color("5F7BFF"),
 	"dual": Color("FFE6A0"),
+	"clutch": Color("FFB000"), "redline": Color("FF6200"),
 	"drop_marked": Color("FF8A3D"),
+	"stowed": Color("E07BFF"), "stow_carrying": Color("C45BE6"),
+	"red_light": Color("C62932"), "drawn_fire": Color("FF5C58"),
 	"taunted": Color("FF5A3C"), "parrying": Color("F4F1E0"), "jumping": Color("7FD4FF"), "flaring": Color("FFB13B"),
 	"linked": Color("C9A8FF"),
 	"harmony": Color("7FE3FF"),
@@ -161,36 +174,57 @@ const COLORS := {
 var unit: Node3D
 var _fx := {}
 var _on := {}
+var _sample := {}
+const NPC_INTERVAL := 1.0 / 12.0
+static var _phase := 0
+var _interval := 0.0
+var _until_scan := 0.0
 
 
 static func for_unit(u: Node3D) -> StatusFx:
 	var s := StatusFx.new()
 	s.name = "StatusFx"
 	s.unit = u
+	if u is Minion or u is Monster:
+		s._interval = NPC_INTERVAL
+		# A stride coprime with 17 spreads even a single small wave across the interval.
+		s._until_scan = NPC_INTERVAL * _phase / 17.0
+		_phase = (_phase + 7) % 17
 	return s
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if unit == null or not is_instance_valid(unit):
 		queue_free()
 		return
-	var now := StatusFx.active(unit)
+	if _interval > 0.0 and Engine.time_scale > 0.0:
+		_until_scan -= delta / Engine.time_scale
+		if _until_scan > 0.0:
+			return
+		_until_scan = _interval - fposmod(-_until_scan, _interval)
+	StatusFx.active(unit, _sample)
+	if _sample == _on:
+		return
 	for id in IDS:
-		var want: bool = now.has(id)
+		var want: bool = _sample.has(id)
 		if want == _on.get(id, false):
 			continue
-		_on[id] = want
 		if want and not _fx.has(id):
 			_fx[id] = _build(id)
 		if _fx.has(id):
 			_show(_fx[id], want)
+	var previous := _on
+	_on = _sample
+	_sample = previous
 
 
 ## The statuses `u` has right now, as {id: true}.
-static func active(u) -> Dictionary:
-	var on := {}
+static func active(u, on: Dictionary = {}) -> Dictionary:
+	on.clear()
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return on
+	if u is Champion and u.geyser != null and u.geyser.mantle_left > 0:
+		on["steam_mantle"] = true
 	if Game.is_team(u.team) and PrismKoiCamp.current_at(u.team, u.global_position):
 		on["river_current"] = true
 	if u is Minion:
@@ -210,9 +244,9 @@ static func active(u) -> Dictionary:
 		on["stasis"] = true
 	if u.shield > 0.0:
 		on["shield"] = true
-	if _num(u, "burn_time") > 0.0:
+	if u.burn_time > 0.0:
 		on["burn"] = true
-	if _num(u, "wounded_time") > 0.0 or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
+	if (u is Champion and u.wounded_time > 0.0) or (u.has_method("heal_cut_pct") and not u.puppet and u.heal_cut_pct() > 0.0):
 		on["wounds"] = true
 	if u.jam_time > 0.0:
 		on["jammed"] = true
@@ -220,61 +254,61 @@ static func active(u) -> Dictionary:
 		on["haste"] = true
 	if u.revealed_until > Game.match_time:
 		on["revealed"] = true
-	if _num(u, "empower_time") > 0.0:
+	if u is Champion and u.empower_time > 0.0:
 		on["empowered"] = true
 	# Vigil's Fixation charge. Puppets learn it from the passive's effect
 	# events (FxDirector.play keeps a "spellblade_until" match time on them).
-	if _num(u, "spellblade_time") > 0.0 or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
+	if (u is Champion and u.spellblade_time > 0.0) or (u.has_meta("spellblade_until") and float(u.get_meta("spellblade_until")) > Game.match_time):
 		on["spellblade"] = true
 	# Beepis's Courier's Rhythm charge; puppets keep a "rhythm_until" time
 	# from the passive's events (FxDirector.play), like Vigil's charge.
-	if _num(u, "double_shot_time") > 0.0 or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
+	if (u is Champion and u.double_shot_time > 0.0) or (u.has_meta("rhythm_until") and float(u.get_meta("rhythm_until")) > Game.match_time):
 		on["rhythm"] = true
-	if _num(u, "amplify_time") > 0.0:
+	if u is Champion and u.amplify_time > 0.0:
 		on["amplified"] = true
 	if u.guard_time > 0.0:
 		on["guarded"] = true
 	if u.cc_immune_time > 0.0:
 		on["immune"] = true
-	if _num(u, "hot_time") > 0.0:
+	if u is Champion and u.hot_time > 0.0:
 		on["regen"] = true
 	if u.blind_time > 0.0:
 		on["blinded"] = true
-	if _num(u, "leash_time") > 0.0:
+	if u.leash_time > 0.0:
 		on["leashed"] = true
-	if _num(u, "sight_cap_time") > 0.0:
+	if u.sight_cap_time > 0.0:
 		on["sight_capped"] = true
-	if _num(u, "grounded_time") > 0.0:
+	if u.grounded_time > 0.0:
 		on["grounded"] = true
-	if _num(u, "shred_time") > 0.0:
+	if u.shred_time > 0.0:
 		on["shredded"] = true
-	if _num(u, "mark_time") > 0.0:
+	if u.mark_time > 0.0:
 		on["marked"] = true
-	if _num(u, "brand_time") > 0.0:
+	if u.brand_time > 0.0:
 		on["branded"] = true
-	if _num(u, "flock_stacks") > 0.0:
+	if u.flock_stacks > 0.0:
 		on["flocked"] = true
-	if _num(u, "scatter_time") > 0.0:
+	if u.scatter_time > 0.0:
 		on["scattered"] = true
-	if _num(u, "frenzy_time") > 0.0:
+	if u is Pet and u.frenzy_time > 0.0:
 		on["frenzied"] = true
-	if _num(u, "hunted_time") > 0.0:
+	if u.hunted_time > 0.0:
 		on["hunted"] = true
-	if _num(u, "grow_time") > 0.0:
+	if u is Pet and u.grow_time > 0.0:
 		on["enlarged"] = true
 	# Chorus: her next chord is Dissonance (it hurts enemies close to her).
 	# Online, puppets learn this from her passive's effect events.
-	if u.get("passive_alternate") == true:
+	if u is Champion and u.passive_alternate:
 		on["dissonant"] = true
 	# Rooted is a match time, so puppets show it from the "rooted" effect event.
-	if _num(u, "root_until") > Game.match_time:
+	if u.root_until > Game.match_time:
 		on["rooted"] = true
 	# Airborne too: puppets show it from the "knocked_up" effect event.
-	if _num(u, "airborne_until") > Game.match_time:
+	if u.airborne_until > Game.match_time:
 		on["airborne"] = true
 	# Coil's Polarity at full charges: every attack shocks the crowd.
 	# Puppets (online): from the shock effect events, see FxDirector.
-	if _num(u, "passive_stacks") >= float(stack_cap(u)) or _num(u, "charged_until") > Game.match_time:
+	if u is Champion and (u.charged_until > Game.match_time or (u.passive_stacks > 0 and u.passive_stacks >= stack_cap(u))):
 		on["charged"] = true
 	for id in FLAGS2:
 		if _num(u, FLAGS2[id][1]) > 0.0:
@@ -287,7 +321,32 @@ static func active(u) -> Dictionary:
 	# Parsec Jump uses stasis to leave the fight, but he's in the sky, not in a shell.
 	if on.has("jumping"):
 		on.erase("stasis")
+	if on.has("stow_carrying") and u is Minion and not sees_stow(u):
+		on.erase("stow_carrying")
 	return on
+
+
+## Stowaway's carrier shimmer shows to her team (and spectators), and to an
+## enemy only when its own Voyager stands within STOW_SHIMMER_RANGE.
+const STOW_SHIMMER_RANGE := 6.0
+static func sees_stow(m) -> bool:
+	var viewer := Game.viewer_team()
+	if viewer < 0:
+		return true
+	var rider = m.get("stow_rider")
+	if rider != null and is_instance_valid(rider):
+		if rider.team == viewer:
+			return true
+	else:
+		# A puppet minion doesn't know its rider: an allied Voyager shown as
+		# stowed right on top of it is hers.
+		for c in Game.units:
+			if is_instance_valid(c) and c.is_champion and c.team == viewer and c.get("stow_left") != null \
+					and c.stow_left > 0.0 and Game.flat_dist(c.global_position, m.global_position) <= 1.0:
+				return true
+	var me = Game.player
+	return me != null and is_instance_valid(me) and me.alive \
+		and Game.flat_dist(me.global_position, m.global_position) <= STOW_SHIMMER_RANGE + m.radius
 
 
 ## How many attack stacks fill `u`'s passive (Coil's Polarity: 5). Units
@@ -431,7 +490,7 @@ func _build(id: String) -> Node3D:
 			p.tangential_accel_max = 4.0
 			_emit(n, {"tex": "dot", "col": c.lightened(0.3), "sphere": 0.9 * sc, "pos": chest, "amount": 14,
 				"life": 1.0, "speed": 0.1, "size": 0.08})
-		"shield":
+		"shield", "steam_mantle":
 			# A thin hex-lined shell.
 			var mi := MeshInstance3D.new()
 			var sph := SphereMesh.new()
@@ -828,6 +887,8 @@ func _build(id: String) -> Node3D:
 			_emit(n, {"tex": "spark", "col": Color(0.15, 0.1, 0.25, 0.8), "box": Vector3(0.4, 0.05, 0.4) * sc,
 				"pos": chest + Vector3(0, 0.5 * sc, 0), "amount": 8, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN,
 				"spread": 10.0, "size": 0.08})
+		"red_light", "drawn_fire":
+			_emit(n, {"tex": "ring" if id == "red_light" else "spark", "col": c, "pos": head, "amount": 4, "life": 0.45, "speed": 0.0, "size": 0.8})
 		"shield_locked":
 			# Kessler Syndrome: cracked cyan shards circling the chest (no
 			# shield can form).
@@ -897,6 +958,19 @@ func _build(id: String) -> Node3D:
 				"speed": 0.0, "size": 1.6 * sc, "grow_out": true})
 			_emit(n, {"tex": "petal", "col": c, "sphere": 0.6 * sc, "pos": chest, "amount": 14, "life": 0.7,
 				"speed": 0.8, "spread": 180.0, "size": 0.16, "spin": true})
+		"stowed":
+			# Stowaway inside a minion (her allies see it): a faint magenta
+			# ring where she hides.
+			_emit(n, {"tex": "ring", "col": Color(c, 0.45), "pos": Vector3(0, 0.06, 0), "amount": 2, "life": 0.9,
+				"speed": 0.0, "size": 1.2 * sc})
+		"stow_carrying":
+			# The minion carrying Stowaway: a faint magenta shimmer rising off
+			# it and a small hatch glint over its head (readable combat).
+			_emit(n, {"tex": "petal", "col": Color(c, 0.5), "sphere": 0.45 * sc, "pos": chest * 0.6, "amount": 8,
+				"life": 0.8, "speed": 0.35, "dir": Vector3.UP, "spread": 25.0, "size": 0.12})
+			n.add_child(AbilityFx.sprite(Color(c, 0.85), 0.32, "shard", head + Vector3(0, 0.3, 0)))
+		"clutch", "redline":
+			_emit(n, {"tex": "ring" if id == "clutch" else "slash", "col": c, "pos": head, "amount": 4, "life": 0.5, "speed": 0.0, "size": 0.8})
 		"drop_marked":
 			# Drogue's Drop is coming down here: a wide ember warning ring that
 			# keeps closing in at the feet and a falling streak overhead.

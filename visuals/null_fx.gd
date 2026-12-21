@@ -96,10 +96,15 @@ static func horizon_close(root: Node3D, rec: Dictionary, bt: int, sc: float) -> 
 	root.add_child(core)
 	var tw := core.create_tween()
 	tw.tween_property(core, "scale", Vector3.ONE * 0.1, 0.3).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	# A weak reference: the root can be freed before the timer fires (the
+	# loading screen's warm-up frees it after one frame), and a lambda that
+	# captures a freed node logs an error when called.
+	var root_ref: WeakRef = weakref(root)
 	root.get_tree().create_timer(0.28, false).timeout.connect(func() -> void:
-		if is_instance_valid(root):
-			AbilityFx.shock_ring(root, Vector3(0, 0.08, 0), rec.color, w * 1.4, 0.55, 0.12)
-			AbilityFx.shock_ring(root, Vector3(0, 0.12, 0), rec.accent, w, 0.4, 0.06))
+		var r = root_ref.get_ref()
+		if r != null and is_instance_valid(r):
+			AbilityFx.shock_ring(r, Vector3(0, 0.08, 0), rec.color, w * 1.4, 0.55, 0.12)
+			AbilityFx.shock_ring(r, Vector3(0, 0.12, 0), rec.accent, w, 0.4, 0.06))
 
 
 ## Quick Collapse: white-hot sparks spraying up and out.

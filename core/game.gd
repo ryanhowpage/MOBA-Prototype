@@ -161,8 +161,13 @@ func _refresh_walk_circles() -> void:
 	_walk_circles = obstacles.duplicate()
 	for unit in units:
 		if is_instance_valid(unit) and is_walk_structure(unit) and unit.alive:
-			var at: Vector3 = unit.global_position
-			_walk_circles.append(Vector3(at.x, at.z, unit.radius))
+			# Towers and gates walk-block their drawn footprint (walk_circles),
+			# which can differ from the radius used for attacks and hits.
+			if unit.has_method("walk_circles"):
+				_walk_circles.append_array(unit.walk_circles())
+			else:
+				var at: Vector3 = unit.global_position
+				_walk_circles.append(Vector3(at.x, at.z, unit.radius))
 	for jammer in jammers:
 		# A Jammer is solid only once it's online (or done): before 8:30 the
 		# enemy can't see it, so an invisible wall would give its spot away.
@@ -240,17 +245,34 @@ func _process(delta: float) -> void:
 		_tick_passive_gold(delta)
 
 
-func reset() -> void:
+## Release scene-owned objects before the next scene starts using the autoload.
+func clear_world_references() -> void:
+	CouplerFx.release_world()
+	Minion.release_world()
+	FogOverlay.tinted.clear()
 	jammers.clear()
 	units.clear()
 	player = null
-	spectating = false
-	spectate_team = -1
 	camera = null
 	world = null
 	vision = null
 	_visible_cache = [[], [], []]
 	_visible_key = [-1, -1, -1]
+	lanes = []
+	map_info = {}
+	walls = null
+	pool = null
+	rules = null
+	team_systems = null
+	synergies = null
+	pings = null
+	practice = null
+
+
+func reset() -> void:
+	clear_world_references()
+	spectating = false
+	spectate_team = -1
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
@@ -259,20 +281,11 @@ func reset() -> void:
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	map_bounds = PackedVector2Array()
 	floor_size = Vector2(170, 90)
-	lanes = []
-	map_info = {}
 	obstacles = PackedVector3Array()
-	walls = null
 	clouds = []
 	tower_early_damage_taken = 1.0
 	arena_rect = Rect2()
 	tower_early_seconds = 0.0
-	pool = null
-	rules = null
-	team_systems = null
-	synergies = null
-	pings = null
-	practice = null
 	show_enemy_cooldowns = false
 	map_id = ""
 	Crits.reset()
@@ -485,6 +498,13 @@ func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
 		var bounds := arena_rect.grow(-radius)
 		return Vector3(clampf(p.x, bounds.position.x, bounds.end.x), p.y, clampf(p.z, bounds.position.y, bounds.end.y))
 	return inside_bounds(p, radius) if not map_bounds.is_empty() else p
+
+
+## True if a disk of `radius` at `p` is clear of walls, blocks, rocks and
+## towers and inside the map (or the Relay gate arena, if `p` is in it).
+func spot_clear(p: Vector3, radius := 0.0) -> bool:
+	_refresh_walk_circles()
+	return _walk_point_clear(p, radius, true, in_arena(p))
 
 
 func _walk_point_clear(p: Vector3, radius: float, include_towers: bool, arena: bool) -> bool:
