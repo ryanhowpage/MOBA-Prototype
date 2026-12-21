@@ -918,7 +918,7 @@ func _draw_jammer_lines() -> void:
 		if not shown:
 			line.text = ("Hidden in %s View" % ("Blue" if t == 1 else "Red")) if net.spectating else "Hidden until 8:30"
 		elif spot >= 0:
-			line.text = _jammer.spot_name(spot) + ("" if _jammer_placed or net.spectating else "  (not final)")
+			line.text = _jammer.spot_name(spot, t) + ("" if _jammer_placed or net.spectating else "  (not final)")
 		elif net.spectating or not _jammer_captain():
 			line.text = "Captain is choosing…"
 		else:
