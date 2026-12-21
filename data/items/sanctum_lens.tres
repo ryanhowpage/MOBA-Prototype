@@ -9,6 +9,7 @@ id = "sanctum_lens"
 display_name = "Sanctum Lens"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Enchanter")
 cost = 1600
 recipe = ["care_matrix", "amplifying_shard"]
 identity = "Strongest heals and shields"

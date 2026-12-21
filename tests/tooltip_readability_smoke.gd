@@ -16,6 +16,7 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	_formatting()
+	_sharkbite_card()
 	_every_ability_and_item()
 	_item_text()
 	_turn_banner()
@@ -83,6 +84,16 @@ func _every_ability_and_item() -> void:
 		if not _clean(parsed) or not parsed.begins_with(it.display_name):
 			bad.append(it.id)
 	_check(n > 50 and bad.is_empty(), "%d item tooltips format cleanly %s" % [n, bad])
+
+
+func _sharkbite_card() -> void:
+	var card := ChampionHoverCard.new()
+	card._data = preload("res://data/sharkbite.tres")
+	for base in card._data.abilities:
+		var jarvis: AbilityData = base.form_variant
+		_check(card._key_of(base) == base.key and card._key_of(jarvis) == "Jarvis " + base.key, "Hover card distinguishes " + base.key + " in both forms")
+		_check("Mana" not in AbilityText.cost_text(base) and "Mana" not in AbilityText.cost_text(jarvis), "Both Sharkbite forms omit mana")
+	card.free()
 
 
 func _item_text() -> void:

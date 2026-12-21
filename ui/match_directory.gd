@@ -141,6 +141,8 @@ func _listed(result: int, code: int, _headers: PackedStringArray, body: PackedBy
 		info.add_child(caption)
 		var phase := Label.new()
 		phase.text = phases.get(str(m.phase), "") if compatible else "Different Version"
+		if int(m.protocol) > DedicatedServer.PROTOCOL_VERSION:
+			phase.text = "Update With The Launcher"
 		phase.add_theme_font_size_override("font_size", 12)
 		phase.add_theme_color_override("font_color", VoyagerSelectLayout.GOLD if compatible else Color(1.0, 0.55, 0.45))
 		phase.size_flags_vertical = Control.SIZE_SHRINK_CENTER

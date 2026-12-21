@@ -9,6 +9,7 @@ id = "autoloader"
 display_name = "Autoloader"
 icon = ExtResource("2_icon")
 tier = "advanced"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 750
 recipe = ["iron_edge", "quick_gloves"]
 identity = "Kinetic and attack speed"

@@ -260,8 +260,16 @@ func _run() -> void:
 	# 6. Level.
 	r.set_level(14)
 	_check(p.level == 14, "level up applies at once (%d)" % p.level)
+	var old_range := r
 	r.set_level(5)
-	await _frames(8)
+	# Reloads retire the old range over several frames behind the exit screen.
+	var reload_deadline := Time.get_ticks_msec() + 10000
+	while Time.get_ticks_msec() < reload_deadline:
+		await get_tree().process_frame
+		r = _range()
+		if r != null and r != old_range and r.player != null:
+			break
+	await _frames(2)
 	r = _range()
 	_check(r != null and r.player.level == 5, "level down reloads at that level")
 	_check(r.player.inventory.slots.filter(func(x): return x != null).size() == held, "items kept through the reload")
@@ -396,15 +404,19 @@ func _run() -> void:
 
 	# 8. Menu, key, patch notes.
 	_check(InputMap.has_action("practice_panel"), "practice panel key registered")
-	var menu = load("res://menu.tscn").instantiate()
-	add_child(menu)
-	await _frames(2)
+	r.leave_match()
+	var deadline := Time.get_ticks_msec() + 5000
+	while not get_tree().current_scene is MainMenu and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var menu := get_tree().current_scene as MainMenu
+	_check(menu != null and Game.units.is_empty(), "Leaving practice returns to the menu and unregisters its units")
+	if menu == null:
+		return
 	var found := false
 	for b in menu.find_children("*", "Button", true, false):
 		if b.text == "Practice Range":
 			found = true
 	_check(found, "main menu has a Practice Range button")
-	menu.queue_free()
 	var notes := FileAccess.get_file_as_string("res://data/patch_notes_beta.json")
 	_check(notes.contains("Practice Range"), "BETA patch notes mention the Practice Range")
 

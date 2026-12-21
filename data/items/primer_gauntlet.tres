@@ -9,6 +9,7 @@ id = "primer_gauntlet"
 display_name = "Primer Gauntlet"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter")
 cost = 1550
 recipe = ["breach_knife", "focus_crystal"]
 identity = "Attack after each cast"

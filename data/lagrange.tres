@@ -152,7 +152,7 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Heavy Anchor"
-description = "Held Fast cuts up to 24% instead of 16%."
+description = "Station Keeping reduces damage taken by up to 24% instead of 16%."
 passive_mods = {"cap": 0.08}
 bot_weight = 0.8
 

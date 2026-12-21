@@ -125,6 +125,9 @@ const MONSTER_MIX := {
 }
 ## Utility spell kinds (data/spells/) that borrow an ability's cast sound.
 const SPELL_SOUNDS := {
+	# Sharkbite and Jarvis (their own sharkbite_* files play first; these are the generic fallbacks).
+	"javelin_of_jarvis": "cast_skillshot", "circling": "cast_haste", "fin_hop": "cast_dash", "blood_trail": "cast_skillshot",
+	"chomp": "cast_engage_dash", "thrash": "cast_area", "deep_dive": "cast_engage_dash", "last_bite": "cast_ult",
 	# Zerus's kinds borrow the nearest generic cast sound (his own sounds play first).
 	"dust_bank": "cast_area", "veil_ring": "cast_field", "inversion": "cast_repulse",
 	"wick": "cast_hook", "seep": "cast_blink", "crystallize": "cast_area", "phase_change": "cast_empower","medkit": "cast_ally_heal", "team_shield": "cast_ally_shield",
@@ -147,7 +150,7 @@ const SPELL_SOUNDS := {
 	# Ion's Static Fan and Ion Storm.
 	"cone": "cast_area", "wave": "cast_skillshot",
 	# Capcom, Accretor and Q.U.I.N.N. (each also has its own sound per ability).
-	"supply_drop": "cast_ally_heal", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
+	"supply_drop": "cast_ally_heal", "homing_beacon": "cast_ally_shield", "sight_boost": "cast_global_sight_cap", "fortify": "cast_shield",
 	"ram": "cast_engage_dash", "anchor": "cast_repulse", "gather": "cast_hook",
 	# Oort, Gyre and Cinder.
 	"belt_lend": "cast_ally_shield", "belt_grow": "cast_field", "storm": "cast_field",
@@ -173,6 +176,11 @@ const SPELL_SOUNDS := {
 	# Payload and Drogue (their own <id>_q/w/e/r files play first).
 	"paint": "cast_area", "overwatch": "cast_haste", "evac": "cast_dash",
 	"pod_spike": "cast_skillshot", "radar_blackout": "cast_blink", "ripcord": "cast_dash", "drop": "cast_engage_dash",
+	# Hawser (her own <id>_q/w/e/r files play first).
+	"whipcrack": "cast_area", "snag": "cast_hook", "belay": "cast_shield", "hard_over": "cast_area",
+	"hitch_chain": "cast_hook", "buffer": "cast_shield", "drawbar": "cast_dash", "runaway_train": "cast_dash",
+	# Geyser (his own <id>_q/w/e/r files play first).
+	"crackline": "cast_area", "steam_mantle": "cast_shield", "blowhole": "cast_blink", "cryovolcano": "cast_area",
 	# Roche and Vela (their own <id>_q/w/e/r files play first).
 	"turn_the_tide": "cast_ally_shield", "tidebind": "cast_skillshot", "roche_limit": "cast_field",
 	"unfurl": "cast_haste", "tack": "cast_dash", "solar_sail": "cast_empower",
@@ -192,6 +200,7 @@ var muted := false
 var music_track := ""
 
 var _streams := {}
+var _intro_streams: Array[AudioStream] = []
 var _missing := {}
 var _playing := {}  # sound name -> count
 var _voices := 0
@@ -208,6 +217,8 @@ var _music_found := false
 var _music_tweens: Array = []
 ## The champion select screen while it's open (weak, so it can be freed).
 var _select_ref: WeakRef = null
+## The online lobby screen while it's open (weak), for spectator draft music.
+var _lobby_ref: WeakRef = null
 
 
 func _ready() -> void:
@@ -411,6 +422,11 @@ func form_slot(unit, slot: String) -> String:
 		return slot + str(unit.druid_brood + 1)
 	if unit == null or not is_instance_valid(unit) or not ("zerus_form" in unit):
 		return slot
+	if unit is Champion and unit.shark_form == "jarvis":
+		if slot in ["q", "w", "e", "r"]:
+			return "c" + slot
+		if slot == "attack":
+			return "attack_jarvis"
 	if unit.get("zerus") == null and unit is Champion:
 		return slot
 	var condensed := str(unit.get("zerus_form")) == "condensed"
@@ -452,6 +468,27 @@ func play_monster_spawn(m, pos: Vector3, lead: bool) -> void:
 	if own != "":
 		play_at(own, pos, 0.0, "monster_spawn" if own.begins_with("monsters/") else "")
 
+
+## Keep the intro resources resident until the next match. play_music and
+## play_announcer use the same paths and get the cached streams from load().
+func warm_match_intro() -> void:
+	var streams: Array[AudioStream] = []
+	for base in [MUSIC_DIR + "match", VOICE_DIR + "announcer/match_start"]:
+		var path := _find_audio(base)
+		if not path.is_empty():
+			streams.append(load(path))
+	_intro_streams = streams
+
+## Include form changes, passive cues and cast variants, which share the
+## champion filename prefix. _sfx keeps these in the playback cache.
+func warm_voyager_sounds(id: String, abilities: Array, files: PackedStringArray) -> void:
+	for file in files:
+		if file.begins_with(id + "_") and file.ends_with(".wav"):
+			_sfx("champions/" + file.get_basename())
+	for a in abilities:
+		_sfx(cast_mix_key(a.kind))
+	for key in ["attack_melee", "attack_ranged", "hit", "hit_champion", "passive_proc", "cast_ult"]:
+		_sfx(key)
 
 func _sfx(sound: String) -> AudioStream:
 	if _streams.has(sound):
@@ -773,8 +810,15 @@ func play_passive(unit, pe: String, pos: Vector3, info := {}) -> void:
 		if (Game.player == null and (Game.viewer_team() < 0 or unit.team == Game.viewer_team())) or (Game.player != null and unit.team == Game.player.team and Game.flat_dist(pos, Game.player.global_position) <= 12.0):
 			play_at("champions/bivouac_passive_off", pos, -8.0)
 		return
+	# Geyser: only Thin Crust's crack (soft creak) and eruption sound here;
+	# Crackline, Blowhole and Cryovolcano's eruptions are timed into his cast
+	# sounds, so their warning and ring events stay quiet.
+	if voice_id(unit) == "geyser" and not pe in ["crack", "erupt"]:
+		return
 	var own := ""
-	if pe.begins_with("horizon_tick_"):
+	if voice_id(unit) == "sharkbite" and pe in ["surface", "dive", "execute"]:
+		own = champion_sound(unit, pe)
+	elif pe.begins_with("horizon_tick_"):
 		own = champion_sound(unit, pe)
 	elif pe != "":
 		own = champion_sound(unit, "passive_" + pe)
@@ -860,7 +904,7 @@ func play_status(kind: String, unit, pos: Vector3) -> void:
 ## A basic attack by `unit` (towers, minions and monsters have their own).
 ## `ramp`: a tower's ramp stage on a Voyager (-1 otherwise): stage 1 and the
 ## cap each have a heavier shot sound (data/tower_rules.gd).
-func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "") -> void:
+func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, gun := "", form := "") -> void:
 	if not _heard(unit):
 		return
 	if unit is Tower:
@@ -878,7 +922,10 @@ func play_attack(unit, ranged: bool, empowered: bool, pos: Vector3, ramp := -1, 
 		play_at("attack_ranged" if ranged else "attack_melee", pos, -6.0)
 	else:
 		var generic := "attack_ranged" if ranged else "attack_melee"
-		var own := champion_sound(unit, form_slot(unit, "attack"))
+		var slot := form_slot(unit, "attack")
+		if form in ["jarvis", "sharkbite"]:
+			slot = "attack_jarvis" if form == "jarvis" else "attack"
+		var own := champion_sound(unit, slot)
 		if own == "":
 			own = champion_sound(unit, "attack")
 		# Dual-wielders (Strafe): the Left gun and both-guns bursts have their
@@ -1002,7 +1049,7 @@ func play_net_event(ev: Dictionary) -> void:
 			# Minions and other units without data carry their own shot speed.
 			var d = u.get("data")
 			var spd: float = d.projectile_speed if d != null else float(u.get("projectile_speed"))
-			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")))
+			play_attack(u, spd > 0.0, ev.get("emp", false), pos, int(ev.get("rs", -1)), str(ev.get("gun", "")), str(ev.get("form", "")))
 		"passive":
 			play_passive(u, str(ev.get("pe", "")), pos, ev)
 		"monolith_cue":
@@ -1256,6 +1303,8 @@ func _announce_for_team(team: int, ours: String, theirs: String) -> void:
 func _on_node_added(n: Node) -> void:
 	if n is ChampionSelect:
 		_select_ref = weakref(n)
+	if n is LobbyScreen:
+		_lobby_ref = weakref(n)
 	if n is ShopPanel:
 		n.visibility_changed.connect(func(): play_ui("ui_open" if n.visible else "ui_close"))
 	if n is BaseButton and not n.has_meta("no_click_sound"):
@@ -1312,27 +1361,71 @@ func play_music(track: String, fade := 1.5, loop := true) -> bool:
 	return true
 
 
-## Menu, champion select or match music, whichever fits the screen.
+## Menu, Voyager select (playing or spectating) or match music, whichever
+## fits the screen.
 func _update_music() -> void:
-	var in_match: bool = Game.player != null and is_instance_valid(Game.player)
+	var in_match := _player_in_match()
 	if in_match and not _was_in_match:
 		play_voice_for(Game.player, "pick")
 		play_announcer("match_start")
 	_was_in_match = in_match
-	if Game.game_over:
+	# Victory/defeat plays out while the finished match is still open; once
+	# it's gone (back to the lobby or menu), game_over must not keep the
+	# music silent. Game.reset() only clears it when the next match loads.
+	var w = Game.world
+	if Game.game_over and w != null and is_instance_valid(w) and w.is_inside_tree():
+		return
+	# Mid scene change (no current scene yet): keep the track that's playing
+	# instead of dipping to menu music for a few frames.
+	if get_tree().current_scene == null:
 		return
 	play_music(current_music_track())
 
 
-## Which looping track fits the screen: "match" in a match, "champ_select"
-## while the pick screen is up, otherwise "menu".
+## True while the player's own Voyager is in a running match scene (a
+## detached Voyager being freed after the match doesn't count).
+func _player_in_match() -> bool:
+	return is_instance_valid(Game.world) and Game.world.is_inside_tree() \
+		and is_instance_valid(Game.player) and Game.world.is_ancestor_of(Game.player)
+
+
+## Which looping track fits the screen: "match" in a match (players and
+## spectators alike, from the online match's loading screen on),
+## "spectate_select" while a spectator watches an online Voyager select,
+## "champ_select" for players in Voyager select (online or offline),
+## otherwise "menu".
 func current_music_track() -> String:
-	if Game.player != null and is_instance_valid(Game.player):
+	if _player_in_match():
 		return "match"
+	# The active world is assigned before Voyager models load. Spectators
+	# and replays can stay in that world without ever owning a Voyager.
+	var w = Game.world
+	if is_instance_valid(w) and w.is_inside_tree() and w == get_tree().current_scene:
+		return "match"
+	var draft := _online_draft_track()
+	if draft != "":
+		return draft
 	var sel = _select_ref.get_ref() if _select_ref != null else null
 	if sel != null and is_instance_valid(sel) and sel.is_inside_tree() and sel.visible:
 		return "champ_select"
 	return "menu"
+
+
+## The track for an online lobby's Voyager select (every mode): players hear
+## "champ_select" like the offline pick screen, spectators "spectate_select".
+## Empty when no online Voyager select is on screen.
+func _online_draft_track() -> String:
+	var lobby = _lobby_ref.get_ref() if _lobby_ref != null else null
+	if lobby == null or not is_instance_valid(lobby) or not lobby.is_inside_tree() or not lobby.visible:
+		return ""
+	var net = lobby.net
+	if net == null or not is_instance_valid(net):
+		return ""
+	# First Selection counts as part of it, and so does the short gap after
+	# the last pick before the match scene opens (no menu music in between).
+	if net.lobby.get("phase", "") not in [DedicatedServer.PHASE_SELECTION, DedicatedServer.PHASE_DRAFT, DedicatedServer.PHASE_MATCH]:
+		return ""
+	return "spectate_select" if net.spectating else "champ_select"
 
 
 # ---------------------------------------------------------- voice (hooks)

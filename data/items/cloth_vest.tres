@@ -9,6 +9,7 @@ id = "cloth_vest"
 display_name = "Flak Vest"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman", "Mage", "Tank", "Engage", "Warden", "Enchanter")
 cost = 300
 identity = "Kinetic Resist"
 description = "Layered weave that turns shrapnel."

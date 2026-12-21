@@ -1,7 +1,10 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
 ## Only attached by the headless lane scene. One instance survives all resets.
 const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall"]
-const OBS_NAMES := DecisionLog.FEATURE_NAMES + [
+static var roster := _load_roster()
+static var obs_names := _observation_names()
+
+const BASE_OBS_NAMES := DecisionLog.FEATURE_NAMES + [
 	"q_cd", "w_cd", "e_cd", "r_cd", "own_range", "enemy_range",
 	"enemy_1_dx", "enemy_1_dz", "enemy_1_hp", "enemy_1_killable",
 	"enemy_2_dx", "enemy_2_dz", "enemy_2_hp", "enemy_2_killable",
@@ -65,8 +68,24 @@ func get_action_space() -> Dictionary:
 	return {"order": {"size": ACTIONS.size(), "action_type": "discrete"}}
 
 
+static func _load_roster() -> Dictionary:
+	var result := {}
+	for id in preload("res://tools/rl/lane_roster.json").data:
+		result[id] = load("res://data/%s.tres" % id)
+	return result
+
+
+static func _observation_names() -> Array:
+	var names := BASE_OBS_NAMES.duplicate()
+	for prefix in ["own_", "rival_"]:
+		for id in roster:
+			names.append(prefix + str(id))
+	names.append("own_move_speed")
+	return names
+
+
 func get_obs_space() -> Dictionary:
-	return {"obs": {"size": [OBS_NAMES.size()], "space": "box"}}
+	return {"obs": {"size": [obs_names.size()], "space": "box"}}
 
 
 func _killable(m: Minion) -> bool:
@@ -77,7 +96,28 @@ func _nearer(a: Unit, b: Unit) -> bool:
 	var p := actor.global_position
 	var da := p.distance_squared_to(a.global_position)
 	var db := p.distance_squared_to(b.global_position)
-	return da < db if da != db else a.get_meta("net_id") < b.get_meta("net_id")
+	if da != db:
+		return da < db
+	# Resolve equidistant units in the same local order on both sides.
+	var a_pos := _seat_offset(a)
+	var b_pos := _seat_offset(b)
+	if a_pos != b_pos:
+		return a_pos < b_pos
+	if a.hp != b.hp:
+		return a.hp < b.hp
+	if a.max_hp != b.max_hp:
+		return a.max_hp < b.max_hp
+	if a is Minion and b is Minion and _killable(a) != _killable(b):
+		return _killable(a)
+	if a is Tower and b is Tower and (a.attack_target == actor) != (b.attack_target == actor):
+		return a.attack_target == actor
+	return a.get_meta("net_id") < b.get_meta("net_id")
+
+
+func _seat_offset(u: Unit) -> Vector2:
+	var d := u.global_position - actor.global_position
+	var offset := Vector2(d.x, d.z) / 20.0
+	return -offset if actor.team == Game.TEAM_RED else offset
 
 
 func get_obs() -> Dictionary:
@@ -85,6 +125,7 @@ func get_obs() -> Dictionary:
 	var fronts := {}
 	DecisionFeatures.collect(visible, fronts)
 	var units: Array = visible[actor.team]
+	# The shared features are scalars. Wave progress already uses each team's lane origin.
 	var values := DecisionFeatures.build(actor, units, fronts[actor.team], {}, false)
 	for key in ["Q", "W", "E", "R"]:
 		var ability: AbilityData = actor.abilities.get(key)
@@ -104,13 +145,17 @@ func get_obs() -> Dictionary:
 		wave.sort_custom(_nearer)
 		for i in 4:
 			var m: Minion = wave[i] if i < wave.size() else null
-			var d := (m.global_position - actor.global_position) / 20.0 if m != null else Vector3.ZERO
-			values.append_array(PackedFloat32Array([d.x, d.z, m.hp / maxf(m.max_hp, 1) if m != null else -1.0]))
+			var d := _seat_offset(m) if m != null else Vector2.ZERO
+			values.append_array(PackedFloat32Array([d.x, d.y, m.hp / maxf(m.max_hp, 1) if m != null else -1.0]))
 			if side == 0:
 				values.append(int(m != null and _killable(m)))
-	var offset := (tower.global_position - actor.global_position) / 20.0 if tower != null else Vector3.ZERO
-	values.append_array(PackedFloat32Array([offset.x, offset.z, int(tower != null and tower.attack_target == actor)]))
-	assert(values.size() == OBS_NAMES.size())
+	var offset := _seat_offset(tower) if tower != null else Vector2.ZERO
+	values.append_array(PackedFloat32Array([offset.x, offset.y, int(tower != null and tower.attack_target == actor)]))
+	for champion in [actor, rival]:
+		for voyager in roster.values():
+			values.append(int(champion.data == voyager))
+	values.append(actor.current_move_speed() / 10.0)
+	assert(values.size() == obs_names.size())
 	return {"obs": Array(values)}
 
 

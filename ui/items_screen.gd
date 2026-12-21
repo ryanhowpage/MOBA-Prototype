@@ -16,7 +16,7 @@ extends Control
 
 signal closed
 
-const TILE_SIZE := Vector2(172, 34)
+const TILE_SIZE := Vector2(206, 34)
 const DETAILS_WIDTH := 262
 const BUILD_WIDTH := 400
 const DETAIL_ICON := 64
@@ -99,6 +99,9 @@ func _ready() -> void:
 	_relics = _find_relics()
 	_build()
 	_apply_filters()
+	# Open on the first item so the details column is never an empty box.
+	var items := Shop.all_items()
+	selected = items[0] if not items.is_empty() else null
 	_show_details()
 	_on_champion_picked(0)
 

@@ -93,6 +93,42 @@ const RECIPES := {
 	"passive:payload": ["8A9A5B", "FF3B30", "designator", "", "crown", ""],
 	"passive:payload/paint": ["B0C078", "FF3B30", "designator", "", "ring", ""],
 	"passive:payload/strike": ["E8F0C0", "FF3B30", "designator", "", "nova", ""],
+	# Hawser: dock-navy steel cable with a cyan glow ("cable"):
+	# cable sweeps, a grapnel claw, a deck anchor and a full-turn swirl
+	# (visuals/hawser_fx.gd draws the bespoke parts).
+	"hawser:Q": ["2C8FB8", "5FD3FF", "cable", "", "wings", ""],
+	"hawser:W": ["1D5F7A", "9FE8FF", "cable", "", "burst", "claw"],
+	"hawser:E": ["24718F", "E6F7FF", "cable", "hex", "ring", ""],
+	"hawser:R": ["3AA8D8", "FFFFFF", "cable", "spiral", "spiral", ""],
+	"passive:hawser": ["1F6A88", "5FD3FF", "cable", "", "nova", ""],
+	# Coupler: olive freight tug, lime-lit steel chain ("chain"):
+	# a claw flung on its chain, rail buffers, a drawbar lunge and a runaway
+	# train (visuals/coupler_fx.gd draws the enemy links and track marks).
+	"coupler:Q": ["7A8F2E", "D6FF5A", "chain", "", "burst", "claw"],
+	"coupler:W": ["4D5A2A", "E8FFB0", "chain", "hex", "ring", ""],
+	"coupler:E": ["8FA83A", "F2FFD0", "chain", "", "wings", ""],
+	"coupler:R": ["B8D84A", "FFFFFF", "chain", "chevrons", "nova", ""],
+	"passive:coupler": ["5E7030", "D6FF5A", "chain", "", "burst", ""],
+	# Sharkbite (Voyager Test): Corsa repo robot riding his robo-shark Jarvis.
+	# Sea-teal and chrome with blood-red Bite Marks ("bite": tooth shards and
+	# spray). On foot Q/W/E/R; riding Jarvis CQ/CW/CE/CR.
+	"sharkbite:Q": ["2FD6EE", "FF3A4A", "bite", "", "burst", "spear"],
+	"sharkbite:W": ["1E8FA8", "BFF6FF", "bite", "waves", "ring", ""],
+	"sharkbite:E": ["5FE8FF", "E8FBFF", "bite", "", "wings", ""],
+	"sharkbite:R": ["FF3A4A", "2FD6EE", "bite", "chevrons", "crown", "lance"],
+	"sharkbite:CQ": ["9FE4F0", "FF3A4A", "bite", "", "implode", ""],
+	"sharkbite:CW": ["3FB8D0", "FFFFFF", "bite", "spiral", "nova", ""],
+	"sharkbite:CE": ["167A90", "6FE0FF", "bite", "cracks", "pillar", ""],
+	"sharkbite:CR": ["FF2436", "F4FEFF", "bite", "sigil", "implode", ""],
+	"passive:sharkbite": ["2FD6EE", "FF3A4A", "bite", "waves", "ring", ""],
+	# Geyser: ice-moon steam, pale ice-cyan cracks and white
+	# steam ("vent"): cracked ground, a vented steam dome, a jet column and
+	# three-ring eruptions (visuals/geyser_fx.gd draws the bespoke parts).
+	"geyser:Q": ["3E9EC4", "8FE9FF", "vent", "cracks", "implode", ""],
+	"geyser:W": ["5FB7D6", "F2FBFF", "vent", "", "nova", ""],
+	"geyser:E": ["2E86AD", "D8F6FF", "vent", "", "pillar", ""],
+	"geyser:R": ["1F79A3", "B8F2FF", "vent", "cracks", "crown", ""],
+	"passive:geyser": ["3592B8", "8FE9FF", "vent", "cracks", "burst", ""],
 	# Drogue (DEV): heat-shield charcoal with re-entry embers ("reentry").
 	"drogue:Q": ["5A6474", "FF8A3D", "reentry", "cracks", "burst", "spear"],
 	"drogue:W": ["8892A4", "FFD0A0", "reentry", "", "implode", ""],
@@ -690,6 +726,8 @@ static func key_for(caster, a, info := {}) -> String:
 ## slots cast the "C" recipes (zerus:CQ, CW, CE). Slots already named for a
 ## form ("CQ") and every other champion pass through unchanged.
 static func form_key(caster, champ: String, k: String) -> String:
+	if champ == "sharkbite" and caster.get("shark_form") == "jarvis" and k in ["Q", "W", "E", "R"]:
+		return champ + ":C" + k
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k

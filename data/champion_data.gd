@@ -9,7 +9,7 @@ extends Resource
 @export var color_tint := Color(1, 1, 1)
 ## The pattern drawn over color_tint on cards and swatches (VoyagerSwatch).
 ## Voyagers whose colors share a hue family must have different marks.
-@export_enum("solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks", "peaks") var color_mark: String = "solid"
+@export_enum("solid", "stripes", "chevrons", "dots", "checks", "waves", "dial_ticks", "peaks", "teeth") var color_mark: String = "solid"
 
 @export_group("Story")
 ## Short descriptor shown under the name, e.g. "Courier pilot".
@@ -36,6 +36,7 @@ extends Resource
 @export var max_hp := 600.0
 @export var hp_per_level := 95.0
 @export var hp_regen := 1.5
+@export_enum("mana", "shark_bar") var resource_kind := "mana"
 @export var max_mana := 300.0
 @export var mana_per_level := 20.0
 @export var mana_regen := 3.0
@@ -113,7 +114,7 @@ func energy_damage_share() -> float:
 
 
 func attack_style() -> String:
-	return "Melee" if attack_range < 3.0 else "Ranged"
+	return "Melee" if attack_range < 3.0 or (passive != null and passive.effect == "tip_weight") else "Ranged"
 
 
 func class_and_style() -> String:

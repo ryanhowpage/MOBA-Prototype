@@ -102,7 +102,7 @@ func _start_match() -> void:
 	else:
 		lineups = SETUP.match_lineups(Game.teams(), Game.picked_champion, _team_size(),
 			Game.picked_bot_champions, ChampionSelect.find_champions(), Game.picked_random_bots)
-	loading.lineups(lineups)
+	loading.lineups(lineups, map_id)
 	if not await loading.step(12, "Preparing Environment"):
 		return
 	FxDirector.attach(self)
@@ -230,13 +230,21 @@ func can_change_voyager() -> bool:
 func change_voyager() -> void:
 	Game.picked_champion = null
 	Game.picked_spire_lineup = []
-	get_tree().reload_current_scene()
+	_reload_match()
 
 
 ## The post-game Play Again button and the restart key: the same match again
 ## with the same pick.
 func play_again() -> void:
-	get_tree().reload_current_scene()
+	_reload_match()
+
+
+func _reload_match() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and not scene.scene_file_path.is_empty():
+		var packed := load(scene.scene_file_path) as PackedScene
+		if packed != null:
+			MatchLoading.leave_match(get_tree(), packed)
 
 
 ## Settings > Pause: single player has no pause (the key is online only).

@@ -9,6 +9,7 @@ id = "bailout_harness"
 display_name = "Bailout Harness"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter")
 cost = 1600
 recipe = ["breach_knife", "tungsten_slug"]
 identity = "Escape at low health"

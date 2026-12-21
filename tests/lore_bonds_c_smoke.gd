@@ -2,7 +2,7 @@ extends Node
 ## Exercise each Lane C bond on freshly formed teams and capture its feedback.
 const IDS := ["hum_along", "paired_minds", "one_sky", "forgiven_again", "the_record", "her_ride",
 	"salvage_rights", "never_stop", "one_garden", "shade_and_green", "hidden_swarm",
-	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass"]
+	"toward_the_whisper", "keep_up", "turning_to_glass", "two_hunters", "same_storm", "violet_glass", "unpaid_tab"]
 var failures := 0
 var events := []
 var syn: Synergies
@@ -64,7 +64,7 @@ func run_case(id: String) -> bool:
 	check(not pair.is_empty(), id + " forms")
 	var p := data.params
 	match id:
-		"the_record", "violet_glass":
+		"the_record", "violet_glass", "unpaid_tab":
 			var start := a.gold
 			syn.on_takedown(b, a, [])
 			check(a.gold == start + p.bonus_gold and not a.timed_stats.is_empty(), id + " grants gold and stats")
@@ -142,6 +142,15 @@ func run_case(id: String) -> bool:
 			var enhanced := LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100)
 			check(is_equal_approx(enhanced, 100 + p.heal_bonus_pct) and a.hp > start, "both ult heals gain their bonus")
 		"shade_and_green":
+			var bond: Dictionary = Game.synergies.find_bond(b, id)
+			b.position = a.position + Vector3.RIGHT * (p.shade_range_m + 3.0)
+			var friend := unit(load("res://data/kite.tres"), 0)
+			friend.position = b.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Graft away from Mirage gets no bonus")
+			friend.position = a.position + Vector3.RIGHT
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100 + p.heal_bonus_pct), "Graft on an ally near Mirage gains bonus")
+			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.Q, friend, [friend], 100), 100), "Shade waits out its cooldown")
+			bond.ready_at = 0.0
 			AbilityRunner.execute(a, a.abilities.R, b.position)
 			check(is_equal_approx(LoreBondsC.heal_cast(b, b.abilities.R, b, [b], 100), 100 + p.heal_bonus_pct), "Ring gains bonus in allied Oasis")
 		"hidden_swarm", "one_garden":

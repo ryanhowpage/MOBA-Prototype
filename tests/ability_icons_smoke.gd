@@ -92,6 +92,11 @@ func _run() -> void:
 	Game.picked_champion = champs[0]
 	Game.picked_team_size = 1
 	get_tree().change_scene_to_file("res://main.tscn")
+	# main.tscn loads the match asynchronously: wait for the player, then a few draws.
+	for i in 600:
+		if Game.player != null:
+			break
+		await _frames(1)
 	await _frames(5)
 	var p = Game.player
 	var panel: ChampionPanel = null

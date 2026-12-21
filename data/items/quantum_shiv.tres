@@ -9,6 +9,7 @@ id = "quantum_shiv"
 display_name = "Quantum Shiv"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1600
 recipe = ["tempo_knife", "tungsten_slug"]
 identity = "Cut through light Kinetic Resist"

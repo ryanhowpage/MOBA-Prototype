@@ -9,6 +9,7 @@ id = "tungsten_slug"
 display_name = "Tungsten Slug"
 icon = ExtResource("2_icon")
 tier = "component"
+shop_classes = PackedStringArray("Fighter", "Assassin", "Marksman")
 cost = 450
 identity = "Kinetic and flat pen"
 description = "A dense round that keeps going after it meets plating.\n\nFlat kinetic pen ignores that many points of the target's Kinetic Resist on your kinetic damage, after percent pen."

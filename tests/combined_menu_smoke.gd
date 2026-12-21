@@ -1,5 +1,5 @@
 extends Node
-## Smoke test for the main menu's Play Vs Bots map dropdown:
+## Smoke test for the main menu's Play Vs Bots map buttons:
 ##   godot --headless --path . res://tests/combined_menu_smoke.tscn
 ## Checks the menu has one centered "Play Vs Bots" button whose map dropdown
 ## (Relay Prime 5v5, The Delta 3v3v3 and The Spire 1v1 to 5v5) opens only when
@@ -38,8 +38,10 @@ func _run() -> void:
 		var menu: MainMenu = get_tree().current_scene
 		await _shot("menu.png")
 		var ver := menu.get_node_or_null("VersionLabel") as Label
-		_check(ver != null and ver.text.begins_with("v") and ver.text.ends_with("Protocol %d" % DedicatedServer.PROTOCOL_VERSION)
-			and BuildInfo.commit() in ver.text, "the version, commit and protocol show on the menu")
+		_check(ver != null and ver.text.begins_with("Patch %s" % BuildInfo.patch())
+			and ver.text.ends_with("Protocol %d" % DedicatedServer.PROTOCOL_VERSION)
+			and RegEx.create_from_string("^Patch \\d+\\.\\d{2}(\\.\\d+)? · Protocol \\d+$").search(ver.text) != null,
+			"the patch number (numbers only) and protocol show on the menu")
 		if ver != null:
 			var r := ver.get_global_rect()
 			var screen := menu.get_viewport_rect().size
@@ -53,25 +55,21 @@ func _run() -> void:
 		if button == null:
 			continue
 		_check(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Play Vs Bots is centered like the other buttons")
-		var dropdown: PopupMenu = null
-		for c in button.get_children(true):
-			if c is PopupMenu:
-				dropdown = c
-		_check(dropdown != null and not dropdown.visible, "the map dropdown is hidden until you click Play Vs Bots")
+		var maps := menu._single_map as VBoxContainer
+		_check(maps != null and not maps.visible, "the map buttons are hidden until you click Play Vs Bots")
 		_check(_find_button(menu, "Single player: The Delta (3v3v3)") == null and _find_button(menu, "Single player: Relay Prime (5v5)") == null,
-			"the separate per-map buttons are gone")
-		if dropdown == null:
+			"the old per-map buttons are gone")
+		if maps == null:
 			continue
 		button.pressed.emit()
 		await get_tree().process_frame
-		_check(dropdown.visible and dropdown.item_count == 3, "clicking Play Vs Bots opens the dropdown with three maps")
+		_check(maps.visible and not menu._play_box.visible and maps.get_child_count() == 4, "clicking Play Vs Bots shows three map buttons and Back")
 		_check(get_tree().current_scene is MainMenu, "clicking Play Vs Bots alone doesn't start yet")
-		var at := -1
-		for i in dropdown.item_count:
-			if dropdown.get_item_text(i) == label:
-				at = i
-		_check(at >= 0, "the dropdown offers %s" % label)
-		dropdown.index_pressed.emit(at)
+		var map_button := maps.get_node_or_null("Map_" + map_id) as Button
+		_check(map_button != null and map_button.tooltip_text.contains(label.get_slice(" (", 0)), "the map buttons offer %s" % label)
+		if map_button == null:
+			continue
+		map_button.pressed.emit()
 		var loading := menu.get_meta("scene_loading") as MatchLoading
 		_check(is_instance_valid(loading) and loading.title.text == "Voyager Select", "%s loads with a Title Case caption" % label)
 		var opened: bool = await _until(func() -> bool: return _find_select(get_tree().root) != null, 5.0)

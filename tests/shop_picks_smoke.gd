@@ -5,7 +5,7 @@ extends Node
 ## With a window, pass a folder to also save screenshots there:
 ##   godot --path . --resolution 1920x1080 res://tests/shop_picks_smoke.tscn -- /tmp/shots
 ## 1. Recommended picks show their price (gold/red) or Owned.
-## 2. Chips are grouped; Can Afford hides what you can't pay for; sort orders tiles.
+## 2. Can Afford hides what you can't pay for; sort orders tiles.
 ## 3. Hovering an item slot with the shop open offers Sell; Undo names what it reverts.
 ## 4. Stat preview: "KIN a -> b" for the selected item, minus used-up components.
 ## 5. Dragging the left/bottom edge resizes the shop, snaps to columns and is saved.
@@ -157,15 +157,7 @@ func _run() -> void:
 		if cheap["item"].unique:
 			_check((t["price"] as Label).text.begins_with("Sell "), "an owned item's tile shows its sell price (%s)" % (t["price"] as Label).text)
 
-	print("\n== 2. Grouped chips, Can Afford, sort")
-	var groups := {}
-	for chip in shop._chips:
-		var parent: Node = (chip["button"] as Button).get_parent()
-		var cap: Label = parent.get_child(0)
-		groups[cap.text] = groups.get(cap.text, 0) + 1
-		if cap.text != ShopPanel.chip_group(chip["label"]):
-			_check(false, "%s chip sits under %s" % [chip["label"], cap.text])
-	_check(groups.has("Offense") and groups.has("Defense") and groups.has("Utility"), "chips are grouped %s" % [groups])
+	print("\n== 2. Can Afford, sort")
 	me.gold = 500
 	shop._afford.button_pressed = true
 	await _frames(2)

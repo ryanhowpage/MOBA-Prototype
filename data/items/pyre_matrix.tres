@@ -9,6 +9,7 @@ id = "pyre_matrix"
 display_name = "Pyre Matrix"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Mage")
 cost = 1600
 recipe = ["igniter_cell", "focus_matrix"]
 identity = "Burns and amplifies"

@@ -113,7 +113,7 @@ options = [SubResource("talent_15_1"), SubResource("talent_15_2")]
 [sub_resource type="Resource" id="talent_20_1"]
 script = ExtResource("t_opt")
 display_name = "Echo Shell"
-description = "Recall Image shields Redshift for 10% of her max health."
+description = "Recall Image shields Redshift for 10% of her max health for 2.5 s."
 ability_mods = {"E": {"self_shield_hp_ratio": 0.1}}
 bot_weight = 1.0
 

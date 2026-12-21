@@ -465,8 +465,8 @@
    "a": "Photon",
    "b": "Albedo",
    "template": "relay",
-   "trigger": "Photon's Laser passes through Albedo's Mirror Plate.",
-   "effect": "The beam bends to the nearest enemy and deals more damage.",
+   "trigger": "Photon's Laser passes through Albedo, or Photon's attack passes him while Mirror Plate is up.",
+   "effect": "The shot bends off his plate to the nearest enemy and deals more damage.",
    "nums": [
     [
      "Bonus damage (%)",
@@ -475,6 +475,10 @@
     [
      "Bend range (m)",
      8
+    ],
+    [
+     "Cooldown (s)",
+     6
     ]
    ],
    "lore": "The keeper and the knight she polished.",
@@ -751,8 +755,8 @@
    "a": "Drydock",
    "b": "Truss",
    "template": "relay",
-   "trigger": "Truss's turrets stand inside Drydock's Dry Dock ring.",
-   "effect": "They repair over time and take less damage.",
+   "trigger": "Drydock comes within 4 m of Truss's turrets, or they stand inside his Dry Dock ring.",
+   "effect": "They repair over time and take less damage for 5 s (all the time inside Dry Dock).",
    "nums": [
     [
      "Repair (% max health/s)",
@@ -761,6 +765,18 @@
     [
      "Damage taken (%)",
      -20
+    ],
+    [
+     "Yard range (m)",
+     4
+    ],
+    [
+     "Burst (s)",
+     5
+    ],
+    [
+     "Cooldown (s)",
+     20
     ]
    ],
    "lore": "The yard and the builder.",
@@ -1247,12 +1263,20 @@
    "a": "Mirage",
    "b": "Bloom",
    "template": "relay",
-   "trigger": "Bloom casts Verdant Ring inside Mirage's Oasis.",
+   "trigger": "Bloom heals with Graft or Verdant Ring while it or its target stands in Mirage's Oasis or within 4 m of Mirage.",
    "effect": "The heal is stronger.",
    "nums": [
     [
      "Heal bonus (%)",
      25
+    ],
+    [
+     "Shade range (m)",
+     4
+    ],
+    [
+     "Cooldown (s)",
+     8
     ]
    ],
    "lore": "The only shade and the only green on the hot moon.",

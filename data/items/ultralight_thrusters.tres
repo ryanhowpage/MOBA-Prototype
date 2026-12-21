@@ -9,6 +9,7 @@ id = "ultralight_thrusters"
 display_name = "Ultralight Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Warden")
 cost = 900
 recipe = ["swift_boots", "trim_fins"]
 identity = "Pure speed boots"

@@ -37,6 +37,10 @@ func _transitions() -> void:
 	var menu: MainMenu = load("res://menu.tscn").instantiate()
 	add_child(menu)
 	menu._show_join()
+	menu._on_connected()
+	menu._process(MainMenu.CONNECT_TIMEOUT + 0.1)
+	_check(menu._status.text.contains("Update Your Client With The Launcher") and not menu._connect.disabled,
+		"A silent lobby handshake times out with update guidance and permits retry")
 	menu._on_lobby({"phase": DedicatedServer.PHASE_LOBBY})
 	menu._on_disconnected()
 	await get_tree().process_frame
@@ -107,6 +111,16 @@ func _jammer_materials() -> void:
 
 
 func _run() -> void:
+	var previews := Node3D.new()
+	add_child(previews)
+	var seen := {}
+	var geyser: ChampionData = load("res://data/geyser.tres")
+	var sound_files := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	Audio.warm_voyager_sounds("geyser", geyser.abilities, sound_files)
+	_check(Audio._streams.has("champions/geyser_q"), "Geyser cast sound is ready for playback")
+	MatchLoading._warm_voyager(previews, geyser, seen, sound_files)
+	_check(previews.get_child_count() > 0 and seen.has("airborne"), "Geyser builds effects and knock-up visuals in the preview")
+	previews.free()
 	_jammer_materials()
 	await _transitions()
 	_network_catchup()
@@ -116,9 +130,9 @@ func _run() -> void:
 	var overlay := MatchLoading.new()
 	add_child(overlay)
 	overlay.lineups([[pick], [pick]])
-	_check(overlay.teams.get_child_count() == 2, "Both team lineups are shown")
-	var icon := overlay.teams.get_child(0).get_child(1) as TextureRect
-	_check(icon.texture != null and icon.tooltip_text == pick.display_name, "Portrait identifies its Voyager")
+	_check(overlay.cards.seats.size() == 2, "Both team lineups are shown")
+	var seat: LoadingCards.Seat = overlay.cards.seats[0][0]
+	_check(seat.picture.image != null and seat.tooltip_text == pick.display_name, "Portrait identifies its Voyager")
 	var old_tip := overlay.tip.text
 	overlay._process(4.1)
 	_check(overlay.tip.text != old_tip, "Tip rotates during loading")

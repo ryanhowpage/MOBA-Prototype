@@ -50,10 +50,14 @@ const MAT_MIXES := [
 var bar := ProgressBar.new()
 var stage := Label.new()
 var title := Label.new()
-var teams := VBoxContainer.new()
+var cards: LoadingCards
+var connection: DedicatedServer
 var tip := Label.new()
 var tip_index := 0
 var elapsed := 0.0
+# This overlay owns the inert match until sliced teardown finishes.
+var _retired: Node
+var _destination: PackedScene
 var cancelled := false
 var target := ""
 var on_failure: Callable
@@ -63,9 +67,13 @@ func live() -> bool:
 
 func _exit_tree() -> void:
 	cancelled = true
+	if is_instance_valid(_retired):
+		_retired.queue_free()
 
 
 func _ready() -> void:
+	# FrameLog (core/frame_log.gd) tags slow frames with the loading stage.
+	add_to_group("match_loading")
 	layer = 120
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var bg := ColorRect.new()
@@ -81,7 +89,6 @@ func _ready() -> void:
 	center.add_child(col)
 	title.add_theme_font_size_override("font_size", 30)
 	title.add_theme_color_override("font_color", VoyagerSelectLayout.TITLE)
-	teams.add_theme_constant_override("separation", 8)
 	stage.add_theme_color_override("font_color", VoyagerSelectLayout.SOFT)
 	tip.add_theme_color_override("font_color", VoyagerSelectLayout.DIM)
 	tip.add_theme_font_size_override("font_size", 14)
@@ -98,7 +105,7 @@ func _ready() -> void:
 	fill.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", track)
 	bar.add_theme_stylebox_override("fill", fill)
-	for control in [title, teams, stage, bar, tip]:
+	for control in [title, stage, bar, tip]:
 		col.add_child(control)
 	tip.text = TIPS[tip_index]
 
@@ -108,37 +115,76 @@ func _process(delta: float) -> void:
 		elapsed = 0.0
 		tip_index = (tip_index + 1) % TIPS.size()
 		tip.text = TIPS[tip_index]
+		if cards:
+			cards.tip_text = tip.text
+			cards.queue_redraw()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventMouse or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
 
-func lineups(rows: Array) -> void:
-	for i in rows.size():
-		var row := HBoxContainer.new()
-		teams.add_child(row)
-		var label := Label.new()
-		var team_name := Game.team_name(i) if i < Game.TEAM_NAMES.size() else "Team %d" % (i + 1)
-		label.text = team_name + " Team" if i < Game.TEAM_NAMES.size() and team_name == Game.TEAM_NAMES[i] else team_name
-		label.custom_minimum_size.x = 110
-		label.add_theme_color_override("font_color", VoyagerSelectLayout.team_color(i))
-		row.add_theme_constant_override("separation", 6)
-		row.add_child(label)
-		for voyager in rows[i]:
-			if voyager is ChampionData:
-				var portrait := TextureRect.new()
-				portrait.texture = AbilityIcons.portrait(voyager)
-				portrait.tooltip_text = voyager.display_name
-				portrait.custom_minimum_size = Vector2(44, 44)
-				portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				row.add_child(portrait)
+func lineups(rows: Array, map_id := "") -> void:
+	if rows.is_empty() or rows.all(func(row): return row.is_empty()):
+		return
+	if cards == null:
+		cards = LoadingCards.new()
+		add_child(cards)
+		cards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cards.tip_text = tip.text
+		cards.caption = stage.text
+	cards.populate(rows, map_id, connection)
+	cards.refresh_progress(roundi(bar.value))
+
+
+## Early welcomes can precede the scoreboard. Keep draft picks in seat order
+## until the first public roster arrives with names and utility spells.
+func online_lineups(net: DedicatedServer) -> Array:
+	var rows := []
+	var draft_teams: Array = net.draft_state.get("teams", [])
+	if not draft_teams.is_empty():
+		for team in draft_teams:
+			var row := []
+			for seat in team:
+				var path := str(seat.get("pick", ""))
+				row.append(DedicatedServer.load_champion(path) if not path.is_empty() else null)
+			rows.append(row)
+	else:
+		for entry in net.last_roster:
+			var team := int(entry[1])
+			while rows.size() <= team:
+				rows.append([])
+			rows[team].append(DedicatedServer.load_champion(entry[2]))
+	lineups(rows, str(net.lobby.get("map", "")))
+	return rows
+
+
+func bind_online(net: DedicatedServer) -> void:
+	connection = net
+	net.loading_changed.connect(_refresh_network_progress)
+	if net.last_roster.is_empty():
+		net.roster_received.connect(_initial_roster, CONNECT_ONE_SHOT)
+	online_lineups(net)
+
+
+func _initial_roster(_rows: Array) -> void:
+	online_lineups(connection)
+
+
+func _refresh_network_progress() -> void:
+	if cards:
+		cards.refresh_progress(roundi(bar.value))
+
 
 func step(value: float, caption: String) -> bool:
 	if not live():
 		return false
 	bar.value = value
 	stage.text = caption
+	if cards:
+		cards.caption = caption
+		cards.refresh_progress(roundi(value))
+	if connection:
+		connection.send_load_progress(roundi(value))
 	if DisplayServer.get_name() != "headless":
 		var tree := get_tree()
 		await RenderingServer.frame_post_draw
@@ -167,17 +213,27 @@ func warm(rows: Array) -> bool:
 	cam.position = Vector3(0, 2, 5)
 	cam.look_at(Vector3.UP)
 	var seen := {}
+	var looks := {}
+	var sounds := ResourceLoader.list_directory(Audio.SFX_DIR + "champions")
+	# Present the interface before constructing the first model and its effects.
+	if not await step(75, "Preparing Voyager Models"):
+		return false
+	if Audio.enabled:
+		Audio.warm_match_intro()
 	for row in rows:
 		for data in row:
 			if data is ChampionData and not seen.has(data):
 				seen[data] = true
+				var batch := Node3D.new()
+				vp.add_child(batch)
 				var model := ChampionModel.create(data, Color.WHITE)
 				if model:
-					vp.add_child(model)
-					vp.render_target_update_mode = SubViewport.UPDATE_ONCE
-					if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
-						return false
-					model.free()
+					batch.add_child(model)
+				_warm_voyager(batch, data, looks, sounds)
+				vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+				if not await step(75 + mini(seen.size(), 15), "Preparing Voyager Models"):
+					return false
+				batch.free()
 	for shader in FX:
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
@@ -194,6 +250,99 @@ func warm(rows: Array) -> bool:
 		return false
 	vp.queue_free()
 	return await step(100, "Ready")
+
+## Build presentation geometry directly in the private viewport. Running casts on
+## real units here would also play sounds, register zones and change the match.
+static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, sounds: PackedStringArray) -> void:
+	var id := data.resource_path.get_file().get_basename()
+	if id.is_empty():
+		return
+	if Audio.enabled:
+		Audio.warm_voyager_sounds(id, data.abilities, sounds)
+	_warm_signature(root, id)
+	if data.attack_range >= 3.0 and not seen.has("attack projectile"):
+		seen["attack projectile"] = true
+		var shot := Projectile.new()
+		shot.visual_only = true
+		shot.process_mode = Node.PROCESS_MODE_DISABLED
+		root.add_child(shot)
+	var prefix := id + ":"
+	var passive := "passive:" + id
+	for key: String in FxCatalog.RECIPES:
+		if key.begins_with(prefix) or key == passive or key.begins_with(passive + "/"):
+			_warm_recipe(root, FxCatalog.recipe(key), seen)
+	for a in data.abilities:
+		if not FxCatalog.RECIPES.has(prefix + a.key):
+			_warm_recipe(root, FxCatalog.recipe(prefix + a.key, a.kind), seen)
+		if a.kind == "field" and not seen.has("field zone"):
+			seen["field zone"] = true
+			var field := FieldEffect.new()
+			field.ability = a
+			field.fx_style = prefix + a.key
+			field.visual_only = true
+			field.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(field)
+		_warm_statuses(root, a, seen)
+
+static func _warm_signature(root: Node3D, id: String) -> void:
+	var rec := FxCatalog.recipe(id + ":Q")
+	match id:
+		"geyser":
+			GeyserFx._steam(root, Vector3.ZERO, 1.0, 8)
+			GeyserFx._shards(root, Vector3.ZERO, 5, 0.2)
+		"coupler":
+			var chain := CouplerFx.LinkLines.new()
+			chain.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(chain)
+			chain._entry(0)
+		"hawser":
+			var swirl := HawserFx.Swirl.new()
+			swirl.process_mode = Node.PROCESS_MODE_DISABLED
+			root.add_child(swirl)
+		"epoch":
+			EpochFx.bell(root, Vector3.ZERO)
+		"null":
+			NullFx.land(root, rec, 2, 2, true, 1.0)
+		"truss":
+			TrussFx.dress_build(root, "turret")
+		"bivouac":
+			BivouacFx._foam_blob(root, Vector3.ZERO, 0.3)
+		"zerus":
+			ZerusFx.shatter(root, Vector3.ZERO, rec, 3)
+
+static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> void:
+	# Runtime sprite textures are generated on first use and cached by AbilityFx.
+	for accent in [false, true]:
+		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
+		AbilityFx.tex(motif.tex)
+	var form_key: String = "form:" + recipe.form
+	if not seen.has(form_key):
+		seen[form_key] = true
+		AbilityFx.cast_form(root, recipe)
+	var shape_key: String = "shot:" + recipe.shape
+	if recipe.shape != "" and not seen.has(shape_key):
+		seen[shape_key] = true
+		AbilityFx._shape(root, recipe, 0.6)
+	if recipe.ground != "" and not seen.has("decal"):
+		seen["decal"] = true
+		AbilityFx.ground_decal(root, Vector3.ZERO, recipe, 1.0, Color.WHITE, recipe.ground)
+
+static func _warm_statuses(root: Node3D, a: AbilityData, seen: Dictionary) -> void:
+	var statuses := {"stun": a.stun_duration > 0, "slow": a.slow_pct > 0, "silence": a.silence_duration > 0,
+		"rooted": a.root_duration > 0, "airborne": a.knockup or a.geyser_knockup > 0 or a.geyser_landing_knockup > 0,
+		"revealed": a.reveal_duration > 0, "wounds": a.heal_cut_pct > 0, "steam_mantle": a.kind == "steam_mantle", "taunted": a.taunt_duration > 0,
+		"haste": a.move_speed_pct > 0 or a.attack_speed_pct > 0, "shield": a.self_shield > 0 or a.kind.contains("shield")}
+	for id in statuses:
+		if statuses[id] and not seen.has(id):
+			seen[id] = true
+			# Only the size of a unit is needed to build these visual nodes.
+			var sample := Unit.new()
+			var status := StatusFx.for_unit(sample)
+			root.add_child(status)
+			status.set_process(false)
+			status._build(id)
+			sample.free()
+			status.unit = null
 
 ## One material for a MAT_MIXES row (public so a smoke test can check it).
 static func mix_material(mix: Dictionary) -> StandardMaterial3D:
@@ -287,6 +436,169 @@ static func change(host: Node, path: String, caption: String, failed: Callable) 
 			if failure.is_valid():
 				failure.call("Could Not Open " + destination + ".")
 		return
+
+## Leaves the match without freezing: the outgoing match is disabled, cut
+## off from every signal outside it, and the next scene opens at once (so it
+## binds the connection before more server messages arrive); the old match is
+## then freed leaf-first a few milliseconds per frame behind this overlay.
+static func leave_match(tree: SceneTree, packed: PackedScene) -> void:
+	var screen := tree.root.get_node_or_null("MatchExit") as MatchLoading
+	if screen != null and not screen.is_queued_for_deletion() and screen._retired == null:
+		screen._destination = packed
+		return
+	screen = MatchLoading.new()
+	screen.name = "MatchExit"
+	screen._destination = packed
+	tree.root.add_child(screen)
+	screen.title.text = "Leaving Match"
+	screen.stage.text = "Closing Match"
+	screen._retire.call_deferred(tree.current_scene)
+
+
+func _retire(scene: Node) -> void:
+	var tree := get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if scene != tree.current_scene or not is_instance_valid(scene):
+		queue_free()
+		return
+	# Keep the match attached. Removing its root here would synchronously
+	# deliver EXIT_TREE to every descendant in the handoff frame.
+	scene.process_mode = Node.PROCESS_MODE_DISABLED
+	_cut_outside_signals(scene)
+	scene.name = "RetiredMatch"
+	tree.current_scene = null
+	if Game.world == scene:
+		Game.clear_world_references()
+	_drop_from_registries(scene)
+	_retired = scene
+	# Hand the name over so a later leave_match starts its own exit.
+	name = "MatchExitFreeing"
+	tree.change_scene_to_packed(_destination)
+	# The next scene is live (and may have its own loading screen): stop
+	# covering it and taking its input while the old match frees.
+	hide()
+	remove_from_group("match_loading")
+	set_process(false)
+	set_process_input(false)
+	set_process_unhandled_input(false)
+	while is_instance_valid(_retired):
+		await tree.process_frame
+		# This overlay may have left the tree (its _exit_tree queues the
+		# match for freeing) while this frame was awaited.
+		if cancelled or not is_instance_valid(_retired):
+			break
+		var node := _retired
+		var deadline := Time.get_ticks_usec() + 4500
+		while Time.get_ticks_usec() < deadline:
+			if not is_instance_valid(node):
+				break
+			if node.get_child_count() > 0:
+				node = node.get_child(-1)
+				continue
+			var parent := node.get_parent()
+			var finished := node == _retired
+			node.free()
+			if finished:
+				_retired = null
+				break
+			node = parent
+	queue_free()
+
+
+## Disconnects every signal from outside `scene` (the connection, autoloads,
+## timers) into nodes or lambdas inside it, so nothing calls into a node the
+## sliced teardown already freed.
+static func _cut_outside_signals(scene: Node) -> void:
+	var stack: Array[Node] = [scene]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.get_child_count(true) > 0:
+			stack.append_array(n.get_children(true))
+		_quiet_match_node(n)
+		# Native-only render nodes have no script methods or lambdas to cut.
+		if n.get_script() == null:
+			continue
+		for c in n.get_incoming_connections():
+			var sig: Signal = c.signal
+			var source := sig.get_object()
+			# Keep native engine hookups, including Control layout notifications.
+			if source == null or not _script_callable(c.callable):
+				continue
+			if source is Node and (source == scene or scene.is_ancestor_of(source)):
+				continue
+			if sig.is_connected(c.callable):
+				sig.disconnect(c.callable)
+
+
+## Disabled collision objects leave the physics space. Explicit process modes
+## (pause menus, loading overlays) must also inherit the disabled match.
+static func _quiet_match_node(n: Node) -> void:
+	if n.process_mode != Node.PROCESS_MODE_INHERIT and n.process_mode != Node.PROCESS_MODE_DISABLED:
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if n is MatchLoading:
+		n.cancelled = true
+	if n is CanvasLayer:
+		n.hide()
+	elif n is Node3D and (n.top_level or not n.get_parent() is Node3D):
+		n.hide()
+	elif n is CanvasItem and (n.top_level or not n.get_parent() is CanvasItem):
+		n.hide()
+	if n is WorldEnvironment:
+		# Hand the World3D's environment to the next scene right away.
+		(n as WorldEnvironment).environment = null
+	if n is Camera3D and n.current:
+		n.clear_current(false)
+	elif n is AudioStreamPlayer or n is AudioStreamPlayer2D or n is AudioStreamPlayer3D:
+		n.stop()
+	for group in n.get_groups():
+		if not String(group).begins_with("_"):
+			n.remove_from_group(group)
+
+
+## Match-scoped static registries normally empty themselves in each node's
+## _exit_tree. The retired match stays in the tree while it frees, so drop
+## its nodes now, before the next scene can read them.
+static func _drop_from_registries(scene: Node) -> void:
+	var inside := func(v: Variant) -> bool:
+		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
+	var had_barriers := Construct.barriers.size()
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
+		for i in range(list.size() - 1, -1, -1):
+			if inside.call(list[i]) or not is_instance_valid(list[i]):
+				list.remove_at(i)
+	if Construct.barriers.size() != had_barriers and Game != null:
+		Game.invalidate_walk_obstacles()
+	for key in Pickup.live.keys():
+		if inside.call(Pickup.live[key]):
+			Pickup.live.erase(key)
+
+
+static var _script_methods := {}
+
+## Script methods, lambdas and binds of them; never the engine's own
+## hookups (native methods, which the engine undoes when nodes leave).
+static func _script_callable(callable: Callable) -> bool:
+	var target := callable.get_object()
+	if target == null:
+		return false
+	var method := String(callable.get_method())
+	# Engine hookups show up as "Class::method" (C++ method pointers).
+	if method.contains("::") or ClassDB.class_has_method(target.get_class(), method):
+		return false
+	if callable.is_custom():
+		return true
+	var script = target.get_script()
+	if not script is Script:
+		return false
+	var methods: Dictionary = _script_methods.get(script, {})
+	if methods.is_empty():
+		for m in (script as Script).get_script_method_list():
+			methods[m.name] = true
+		_script_methods[script] = methods
+	return methods.has(method)
+
 
 static func cancel(host: Node) -> void:
 	if not host.has_meta("scene_loading"):

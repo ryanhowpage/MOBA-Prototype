@@ -48,13 +48,20 @@ func _on_draft(state: Dictionary) -> void:
 		_spells_sent = true
 		net.send_spells(spells)
 	if state.get("spire", false):
-		var options: Array = state.options
-		if options.is_empty() or state.confirmed or state.phase != Draft.PHASE_PICK:
+		var team := int(lobby.get("team", -1))
+		var seat := int(lobby.get("seat", -1))
+		if team < 0 or team >= state.teams.size() or seat < 0 or seat >= state.teams[team].size():
 			return
-		var mine: String = state.teams[lobby.team][lobby.seat].pick
+		var mine: String = state.teams[team][seat].pick
+		# The timer can confirm an earlier pick while a swap is in flight.
+		if state.confirmed or state.phase == Draft.PHASE_FINAL:
+			locked = mine
+			return
+		var options: Array = state.options
+		if options.is_empty() or state.phase != Draft.PHASE_PICK:
+			return
 		var want: String = champion if options.has(champion) else (mine if options.has(mine) else options[0])
 		if state.shared or mine != want:
-			locked = want
 			net.send_lock(want)
 		return
 	for a in state.get("active", []):

@@ -124,12 +124,18 @@ func _boot() -> void:
 	net = DedicatedServer.instance(get_tree())
 	var watching := net.watch_ready and net.my_champ_id == 0
 	if not net.is_client() or (net.my_champ_id == 0 and not watching):
+		# The server went back to the lobby while this scene was opening
+		# (a reload or a match exit in progress): follow it there.
+		if net.is_client() and net.lobby.get("phase", "") == DedicatedServer.PHASE_LOBBY:
+			get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
+			return
 		_back_to_menu("Not Connected To A Server.")
 		return
 	Game.world = self
 	Game.spectating = watching
 	var loading := _show_loading(MatchSetup.map_name(int(net.lobby.get("team_size", SETUP.team_size)), str(net.lobby.get("map", ""))))
 	_build_screen = loading
+	loading.bind_online(net)
 	net.welcomed.connect(_on_welcomed)
 	net.disconnected.connect(_on_disconnected)
 	net.lobby_received.connect(_on_lobby)
@@ -158,20 +164,9 @@ func _boot() -> void:
 	add_child(LastSeen.new())
 
 	var rows := []
-	if net.last_roster.is_empty():
-		for team in net.draft_state.get("teams", []):
-			var picks := []
-			for seat in team:
-				var path := str(seat.get("pick", ""))
-				if not path.is_empty():
-					picks.append(DedicatedServer.load_champion(path))
-			rows.append(picks)
-	for row in net.last_roster:
-		var team := int(row[1])
-		while rows.size() <= team:
-			rows.append([])
-		rows[team].append(DedicatedServer.load_champion(row[2]))
-	loading.lineups(rows)
+	if loading.cards:
+		for team in loading.cards.seats:
+			rows.append(team.map(func(card): return card.data))
 	if not await loading.step(62, "Preparing Teams"):
 		return
 	if not await loading.warm(rows):
@@ -229,11 +224,19 @@ func _boot() -> void:
 		vote_box.net = net
 		vote_box.scene = self
 		add_child(vote_box)
+	if not net.replaying:
+		if not watching:
+			net.send_loaded()
+		if net.load_holding:
+			if not await loading.step(100, "Waiting For Players"):
+				return
+			while net.load_holding and is_instance_valid(loading) and loading.live():
+				await get_tree().process_frame
+			if not is_instance_valid(loading) or not loading.live():
+				return
 	_finish_loading(loading)
 	_build_screen = null
 	_started = true
-	if not net.replaying:
-		net.send_loaded()
 
 
 ## No waves and no bots here: the server runs the match.
@@ -571,6 +574,7 @@ func _make_unit(d: Dictionary):
 		"gate":
 			u = LaneGate.new()
 			u.configure(team, d.max_hp, 0.0)
+			u.rotation.y = float(d.get("rot", 0.0))
 		"probe":
 			u = ScanProbe.new()
 			u.configure(team, d.scan, 0.0, d.max_life)
@@ -733,6 +737,14 @@ func _on_watch(state: Dictionary) -> void:
 			if _sight_caps.has(id):
 				u.sight_cap = _sight_caps[id]
 	_apply_broods(state.get("broods", {}))
+	if state.has("sharkbite"):
+		_apply_sharkbite(state.sharkbite)
+	if state.has("coupler"):
+		_apply_coupler(state.coupler)
+	if state.has("geyser"):
+		_apply_geyser(state.geyser)
+	if state.has("hawser"):
+		_apply_hawser(state.hawser)
 	if state.has("zerus_watch"):
 		_apply_zerus(state.zerus_watch)
 	_apply_jammers(state.get("jammers", []))
@@ -852,6 +864,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			if player.takes_server_facing():
 				u.rotation.y = r[3]
 		else:
+			# A gate's walk circles turn with it (LaneGate.walk_circles).
+			if Game.is_walk_structure(u) and not is_equal_approx(u.rotation.y, r[3]):
+				Game.invalidate_walk_obstacles()
 			u.rotation.y = r[3]
 		u.max_hp = r[5]
 		u.hp = r[4]
@@ -886,6 +901,8 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 			# Our own mana comes exactly in the private state.
 			if u != player:
 				u.net_mana_ratio = r[9] / 255.0
+				if u.shark != null:
+					u.mana = u.net_mana_ratio * u.max_mana
 				if r.size() > 11 and VelaKit.owns(u):
 					u.vela_sail_ready = (int(r[11]) & 1) != 0
 					u.vela_remote_solar = (int(r[11]) & 2) != 0
@@ -1082,9 +1099,17 @@ func _apply_private(me: Dictionary) -> void:
 	if me.get("eliminated", []).size() != Game.eliminated.size():
 		Game.set_eliminated_from_server(me.eliminated)
 	_apply_broods(me.get("broods", {}))
+	if me.has("sharkbite"):
+		_apply_sharkbite(me.sharkbite)
+	if me.has("coupler"):
+		_apply_coupler(me.coupler)
+	if me.has("geyser"):
+		_apply_geyser(me.geyser)
+	if me.has("hawser"):
+		_apply_hawser(me.hawser)
 	if me.has("zerus"):
 		_apply_zerus(me.zerus)
-	if c.zerus != null:
+	if c.zerus != null or c.shark != null:
 		c.inactive_cooldowns = me.get("inactive_cooldowns", c.inactive_cooldowns).duplicate()
 	var awaiting_shift := c.pending_brood_shift != 0 and c.pending_brood_shift != int(me.get("druid_shift_ack", 0))
 	if me.has("druid_brood") and not awaiting_shift:
@@ -1392,6 +1417,11 @@ func _visible_follow_unit(fx: Dictionary) -> Node3D:
 
 
 func _on_effects(effects: Array) -> void:
+	if FrameLog.active:
+		for fx in effects:
+			# Server events ("ev") are noted with their names after decoding.
+			if fx is Dictionary and fx.get("k", "") != "ev":
+				FrameLog.note("effect " + str(fx.get("k", "")))
 	for fx in effects:
 		match fx.k:
 			"bound_marker":
@@ -1591,6 +1621,8 @@ func _on_effects(effects: Array) -> void:
 				k.power = fx.get("pw", 1.0)
 				k.fx_style = fx.get("st", "")
 				k.dropper = _units.get(fx.get("src", 0))
+				k.homing_target = _visible_follow_unit(fx)
+				k.homing_time = fx.get("homing_left", 0.0)
 				k.visual_only = true
 				k.position = Vector3(fx.x, 0.0, fx.z)   # the client world sits at the origin
 				add_child(k)
@@ -1701,6 +1733,8 @@ func _on_effects(effects: Array) -> void:
 				pl.global_position = host.global_position
 			"ev":
 				var ev := FxDirector.decode(fx, func(id: int): return _units.get(id))
+				if FrameLog.active:
+					FrameLog.note_event(ev)
 				if player != null and ev.e in ["calldown_recon", "calldown_pod_fall", "calldown_rail_warn"]:
 					continue # The player draws these from authoritative private snapshots.
 				if ev.get("e") == "calldown_walker_drop":
@@ -1773,6 +1807,85 @@ func _apply_broods(states: Dictionary) -> void:
 			if is_instance_valid(u.druid_focus_target):
 				u.druid_focus_target.set_meta("druid_focus_end", Game.match_time + 0.3)
 			u.druid_claim_owner = _units.get(row[4])
+
+
+func _apply_sharkbite(swimmers: Dictionary) -> void:
+	# A Sharkbite left out is in fog with no javelin we can see: drop any stale one.
+	for uid in _units:
+		var c = _units[uid]
+		if not swimmers.has(uid) and is_instance_valid(c) and c is Champion and c.shark != null:
+			c.shark.stuck = null
+			c.shark.stick_point = Vector3.ZERO
+			c._recast_until.erase("Q")
+	for id in swimmers:
+		var c = _units.get(id)
+		if not is_instance_valid(c) or not c is Champion or c.shark == null:
+			continue
+		var row: Dictionary = swimmers[id]
+		# A Sharkbite in fog sends only his stuck javelin (no form or timers).
+		if row.has("form"):
+			if c.shark_form != row.form:
+				var health: float = c.hp
+				var maximum: float = c.max_hp
+				c.shark.form(c, row.form)
+				c.max_hp = maximum
+				c.hp = health
+			c.shark.spent_left = row.spent
+			c.shark.ride_left = row.ride
+			c.shark.full_left = row.full
+		c.shark.stuck = _units.get(row.get("target", 0))
+		c.shark.stick_point = row.get("stick", Vector3.ZERO)
+		if row.has("until"):
+			c._recast_until.Q = row.until
+		else:
+			c._recast_until.erase("Q")
+
+
+func _apply_coupler(pairs: Array) -> void:
+	for u in _units.values():
+		if is_instance_valid(u) and u is Champion and u.coupler != null:
+			u.coupler.links.clear()
+	# Pairs whose Coupler this client hasn't seen yet still draw (CouplerFx).
+	CouplerFx.orphan_links.clear()
+	for row in pairs:
+		var c = _units.get(row[0])
+		var a = _units.get(row[1])
+		var b = _units.get(row[2])
+		if not is_instance_valid(a) or not is_instance_valid(b):
+			continue
+		if is_instance_valid(c) and c is Champion and c.coupler != null:
+			c.coupler.links.append({"a": a, "b": b, "left": row[3]})
+		else:
+			CouplerFx.orphan_links.append({"a": a, "b": b, "left": row[3]})
+	if not pairs.is_empty():
+		CouplerFx.ensure_drawer()
+func _apply_geyser(state: Dictionary) -> void:
+	for id in _units:
+		var c = _units[id]
+		if is_instance_valid(c) and c is Champion and c.geyser != null:
+			var hull: Array = state.hulls.get(id, [0.0, 0.0])
+			c.geyser.mantle_left = hull[0]
+			c.jump_time = hull[1]
+
+
+func _apply_hawser(states: Dictionary) -> void:
+	for id in _units:
+		var c = _units[id]
+		if not is_instance_valid(c) or not c is Champion or c.hawser == null:
+			continue
+		var kit: HawserKit = c.hawser
+		if is_instance_valid(kit.snagged):
+			kit.snagged.hawser_lines.erase(c.get_instance_id())
+		var row: Array = states.get(id, [0, -1, 0.0, 0.0, Vector3.ZERO])
+		c.belay_time = 1.0 if row[0] & HawserKit.BELAY_BIT else 0.0
+		kit.snag_in_flight = bool(row[0] & HawserKit.FLIGHT_BIT)
+		kit.snagged = _units.get(row[1]) if row[0] & HawserKit.SNAG_BIT else null
+		if is_instance_valid(kit.snagged):
+			kit.snagged.hawser_lines[c.get_instance_id()] = true
+		c._recast_until.W = row[2]
+		kit.snag_left = maxf(0.0, row[2] - Game.match_time)
+		kit.windup = row[3]
+		kit.fling_dir = row[4]
 
 
 func _apply_zerus(states: Dictionary) -> void:
@@ -1974,14 +2087,23 @@ func _cancel_build() -> void:
 
 func _on_welcomed(_champ_id: int, _team: int) -> void:
 	_cancel_build()
-	get_tree().reload_current_scene()
+	_reload_match()
+
+
+func _exit_tree() -> void:
+	# The detached world can outlive its connection for several frames.
+	if is_instance_valid(net):
+		for connection in get_incoming_connections():
+			var source: Signal = connection.signal
+			if source.get_object() == net and source.is_connected(connection.callable):
+				source.disconnect(connection.callable)
 
 
 ## After the results, the server goes back to the lobby for the next draft.
 func _on_lobby(info: Dictionary) -> void:
 	if info.get("phase", "") == DedicatedServer.PHASE_LOBBY:
 		_cancel_build()
-		get_tree().change_scene_to_file.call_deferred(LOBBY_SCENE)
+		MatchLoading.leave_match(get_tree(), load(LOBBY_SCENE))
 
 
 func _on_disconnected() -> void:
@@ -2008,5 +2130,5 @@ func _back_to_menu(notice: String) -> bool:
 	if net != null:
 		net.leave()
 	MainMenu.notice = notice
-	get_tree().change_scene_to_packed.call_deferred(menu)
+	MatchLoading.leave_match(get_tree(), menu)
 	return true

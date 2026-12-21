@@ -31,6 +31,9 @@ var _traveled := 0.0
 ## Online clients draw the shot flying its full range; the server decides hits.
 var visual_only := false
 ## Enemies already hit (pierce only).
+var _snag_owner: WeakRef
+var _snag_serial := -1
+var _shark_life := -1
 var _hit := {}
 ## Pin shot: the first enemy hit, and how far the shot still flies after it.
 var _pinned = null
@@ -46,6 +49,8 @@ var _fetch_partner: WeakRef
 
 func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: AbilityData = null) -> void:
 	ability = ab
+	if c is Champion and c.shark != null and ab != null and ab.kind in ["javelin_of_jarvis", "blood_trail"]:
+		_shark_life = c.shark.life
 	caster = c
 	team = c.team
 	dir = d
@@ -59,7 +64,17 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 			_fetch_partner = weakref(ally)
 
 
+func _exit_tree() -> void:
+	if _snag_owner != null:
+		var owner_c = _snag_owner.get_ref()
+		if owner_c != null and owner_c.hawser != null and owner_c.hawser.shot_serial == _snag_serial and owner_c.hawser.snag_in_flight:
+			owner_c.hawser.end_snag(owner_c)
+
+
 func _ready() -> void:
+	if not visual_only and ability != null and ability.kind == "snag" and caster is Champion and caster.hawser != null:
+		_snag_owner = weakref(caster)
+		_snag_serial = caster.hawser.shot_serial
 	rotation.y = atan2(dir.x, dir.z)
 	if fx_style == "":
 		fx_style = FxCatalog.key_for(caster, ability)
@@ -76,6 +91,9 @@ func _dress() -> void:
 func _process(delta: float) -> void:
 	var step := speed * delta
 	var before := global_position
+	var hitch := ability != null and ability.kind == "hitch_chain"
+	var shark_shot := ability != null and ability.kind in ["blood_trail", "javelin_of_jarvis"]
+	var snag := ability != null and ability.kind == "snag"
 	var dual_hook := ability != null and ability.hook_lunge > 0.0
 	var pin_down := ability != null and ability.kind == "pin_down"
 	var candidates: Array = []
@@ -85,7 +103,7 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
 	if not visual_only:
 		candidates = Game.enemies_of(team)
@@ -99,13 +117,18 @@ func _process(delta: float) -> void:
 		if fetching:
 			candidates = candidates.duplicate()
 			candidates.append(fetch_ally)
-		if dual_hook or pin_down or pin_shot or fetching:
-			step = _sweep_contacts(candidates, before, step, dual_hook, pin_down and ability.pierce)
+		if shark_shot:
+			var origin := before - dir * _traveled
+			candidates = candidates.filter(func(u): return Game.flat_dist(origin, u.global_position) <= max_range)
+		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot:
+			step = _sweep_contacts(candidates, before, step, dual_hook or hitch or ability.kind == "blood_trail", pin_down and ability.pierce)
 	global_position += dir * step
 	_traveled += step
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
+		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
+			caster.shark.stick(caster, null, global_position, ability.duration)
 		_done()
 		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
@@ -122,6 +145,9 @@ func _process(delta: float) -> void:
 		return
 	for e in candidates:
 		if e.is_structure or e.is_ward:
+			continue
+		# The Javelin of Jarvis never sticks in a Shelter Dome or similar.
+		if shark_shot and not e.is_proc_target():
 			continue
 		if ability != null and ability.kind == "grapple" and not e.is_champion:
 			continue
@@ -140,7 +166,7 @@ func _process(delta: float) -> void:
 				_done()
 				return
 			continue
-		if dual_hook or pin_down or pin_shot or fetching or touched:
+		if hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot or touched:
 			# Fade (Mirage): shots pass through a ghosted Voyager.
 			if e.get("ghost_time") != null and e.ghost_time > 0.0:
 				continue
@@ -159,7 +185,14 @@ func _process(delta: float) -> void:
 				if shared_hits.has(e) and ability != null:
 					dmg *= ability.extra_shot_share
 				shared_hits[e] = int(shared_hits.get(e, 0)) + 1
-			AbilityRunner.hit(caster, e, dmg, ability)
+			if shark_shot and _shark_owner_valid():
+				caster.shark.shot_hit(caster, e, ability, dmg, global_position)
+			elif snag and _snag_owner != null and is_instance_valid(caster) and _snag_owner.get_ref() == caster and caster.hawser.shot_serial == _snag_serial:
+				caster.hawser.snag_hit(caster, e, _traveled, dmg, ability)
+			else:
+				AbilityRunner.hit(caster, e, dmg, ability)
+			if hitch and is_instance_valid(caster) and caster is Champion and caster.coupler != null:
+				CouplerKit.hitch(caster, e)
 			var can_proc: bool = e.is_proc_target()
 			if can_proc:
 				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
@@ -182,7 +215,7 @@ func _process(delta: float) -> void:
 				if ability != null and ability.refund_per_extra_hit > 0.0 and _hit.values().has(true) and is_instance_valid(caster) and caster.has_method("refund_cooldown_share"):
 					caster.refund_cooldown_share(ability, ability.refund_per_extra_hit)
 			_hit[e] = can_proc
-			if ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
+			if snag or ability == null or (not (ability.pierce or ability.kind == "wave") and (ability.max_hits <= 1 or _hit.size() >= ability.max_hits)):
 				_done()
 				return
 	if not visual_only:
@@ -193,10 +226,16 @@ func _process(delta: float) -> void:
 		_done()
 		return
 	if _traveled >= max_range:
+		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
+			caster.shark.stick(caster, null, global_position, ability.duration)
 		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
 				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
 			caster.refund_active_cooldown(ability, 0.5)
 		_done()
+
+
+func _shark_owner_valid() -> bool:
+	return not _reflected and is_instance_valid(caster) and caster is Champion and caster.shark != null and caster.alive and caster.shark.life == _shark_life
 
 
 ## Order contacts by entry along this frame's segment. Hook lunges stop on

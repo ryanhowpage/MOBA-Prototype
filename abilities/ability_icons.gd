@@ -29,9 +29,19 @@ static func champion(d: ChampionData, entry) -> Texture2D:
 	var slot := "passive" if entry is PassiveData else String(entry.key).to_lower()
 	if entry is AbilityData and entry.brood_slot > 0:
 		slot += str(entry.brood_slot)
-	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize"]:
+	if entry is AbilityData and entry.kind in ["wick", "seep", "crystallize", "chomp", "thrash", "deep_dive", "last_bite"]:
 		slot = "c" + slot
 	return _load("%s_%s" % [champ_id, slot])
+
+
+## The icon an ability shows while its recast is open ("<champion file>_<slot>_recast.png",
+## e.g. Sharkbite's dash back to the Javelin of Jarvis), or its normal icon when it has none.
+static func champion_recast(d: ChampionData, entry) -> Texture2D:
+	var base := champion(d, entry)
+	if base == null or not (entry is AbilityData):
+		return base
+	var alt := _load(base.resource_path.get_file().get_basename() + "_recast")
+	return alt if alt != null else base
 
 
 ## The icon for a utility spell.

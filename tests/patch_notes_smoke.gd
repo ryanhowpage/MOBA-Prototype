@@ -44,6 +44,22 @@ func _run() -> void:
 		if str(main[i - 1]["date"]) < str(main[i]["date"]):
 			_check(false, "entries are newest first")
 			break
+	# Patches are numbers only (0.01, 0.02, ...): every LIVE entry names the
+	# patch it shipped in, and newer entries never have a lower patch.
+	# See docs/ops/patch-numbers.md.
+	var patch_re := RegEx.create_from_string("^\\d+\\.\\d{2}$")
+	var bad_patch := ""
+	for i in main.size():
+		var p := str(main[i].get("patch", ""))
+		if patch_re.search(p) == null:
+			bad_patch = "%s (patch \"%s\")" % [main[i].get("title", ""), p]
+			break
+		if i > 0 and str(main[i - 1].get("patch", "")).to_float() < p.to_float():
+			bad_patch = "%s is patch %s but comes after a lower one" % [main[i].get("title", ""), p]
+			break
+	_check(bad_patch == "", "every LIVE entry has a numeric patch like 0.15, newest highest %s" % bad_patch)
+	_check(PatchNotesScreen.day_title("2026-12-14", [{"patch": "0.15"}]) == "Patch 0.15 · December 14, 2026",
+		"day cards show the patch number")
 	# Same-day entries without "pr" or "order" keep the order they were
 	# written in (sort_custom alone isn't stable).
 	var tmp := "user://patch_notes_sort_test.json"
@@ -129,7 +145,7 @@ func _check_day_panels(screen: PatchNotesScreen, beta: Array, main: Array) -> vo
 	var dated := true
 	for card in screen.shown:
 		actual.append([card.section, card.date])
-		dated = dated and card.header.text == PatchNotesScreen.nice_date(card.date)
+		dated = dated and card.header.text == PatchNotesScreen.day_title(card.date, card.entries)
 		if actual.size() > 1:
 			lazy = lazy and not card.header.button_pressed and card.body.get_child_count() == 0
 	_check(actual == expected and dated, "One dated card per day, newest first, in the correct channel")

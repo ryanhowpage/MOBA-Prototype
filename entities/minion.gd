@@ -453,6 +453,14 @@ static func apply_crowd_push(u, push: Vector2, delta: float) -> void:
 	u.global_position = Game.slide_past_rocks(p, Vector3(p.x + push.x, p.y, p.z + push.y), u.radius)
 
 
+## Drops the crowd lookup's references to this match's units, so freed
+## minions and Voyagers aren't held until the next match's first refresh.
+static func release_world() -> void:
+	_grid.clear()
+	_voyagers.clear()
+	_grid_frame = -1
+
+
 ## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
 ## that collide, once per frame.
 static func _refresh_grid(puppets: bool) -> void:

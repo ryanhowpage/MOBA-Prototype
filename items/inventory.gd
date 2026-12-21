@@ -49,6 +49,8 @@ var _last_stand_cooldown := 0.0
 ## can fire again.
 var _energy_burst_cooldown := 0.0
 var _frost_cooldown := 0.0
+## Seconds until "drag_field" (Snare Dynamo) can slow again.
+var _drag_cooldown := 0.0
 ## Starless (Nebula-Touched items): seconds unseen by every enemy team, the
 ## seconds left to land a Starless hit after being seen again, and the
 ## cooldown between Starless hits.
@@ -424,6 +426,7 @@ func tick(delta: float) -> void:
 		_grounding_shield = 0.0
 	_energy_burst_cooldown = maxf(0.0, _energy_burst_cooldown - delta)
 	_frost_cooldown = maxf(0.0, _frost_cooldown - delta)
+	_drag_cooldown = maxf(0.0, _drag_cooldown - delta)
 	_tick_starless(delta)
 	if resist_stacks > 0 and not champ.timed_stats.has(STACKING_RESIST_KEY):
 		resist_stacks = 0
@@ -457,7 +460,7 @@ func why_cannot_use(it: ItemData) -> String:
 	if it.effect == "null_ward" or it.effect == "sweep":
 		return ""
 	var wants_hp: bool = it.param("hp", 0.0) > 0.0 and champ.hp < champ.max_hp
-	var wants_mana: bool = it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
+	var wants_mana: bool = champ.shark == null and it.param("mana", 0.0) > 0.0 and champ.mana < champ.max_mana
 	if not wants_hp and not wants_mana:
 		return "Already full"
 	return ""
@@ -586,6 +589,14 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 					var dur: float = it.param("duration", 1.5)
 					target.apply_slow(it.param("slow_pct", 0.25), dur)
 					target.mark_cc(champ, dur, false)
+			"drag_field":
+				if kind == Unit.DMG_ENERGY and _drag_cooldown <= 0.0:
+					_drag_cooldown = it.param("cooldown", 4.0)
+					var drag: float = it.param("duration", 1.5)
+					target.apply_slow(it.param("slow_pct", 0.25), drag)
+					target.mark_cc(champ, drag, false)
+					champ.add_timed_stats("item_drag_field", {"move_speed": it.param("move_speed", 0.4)},
+							it.param("haste_duration", 1.5))
 			"hit_haste":
 				champ.add_timed_stats("item_hit_haste", {"move_speed": it.param("move_speed", 0.5)}, it.param("duration", 2.0))
 			"opener":
@@ -1151,14 +1162,31 @@ func _opener(it: ItemData, target) -> void:
 	_fx(target, it)
 
 
-func _double_tap(it: ItemData, target) -> void:
-	var a: AbilityData = Unit.pending_source
+## A hit that deals no damage but still counts as its own ability for
+## Nightfall Shard (Sharkbite's javelin recast reaching an impaled Voyager).
+func note_ability_hit(target, key: String) -> void:
+	var it := find_effect("double_tap")
+	if it == null or not is_instance_valid(target) or not target.is_champion or target.team == champ.team:
+		return
+	# Only a hit that could land counts: not on the dead, the untargetable or
+	# a target in stasis.
+	if not target.alive or not target.targetable or target.in_stasis():
+		return
+	_double_tap(it, target, key)
+
+
+func _double_tap(it: ItemData, target, key := "") -> void:
+	if key == "":
+		var a = Unit.pending_source
+		if not (a is AbilityData):
+			return
+		key = a.key
 	var id: int = target.get_instance_id()
 	var prev: Array = _tap_last.get(id, [])
-	_tap_last[id] = [a.key, _now()]
+	_tap_last[id] = [key, _now()]
 	if _double_tap_cooldown > 0.0 or prev.is_empty():
 		return
-	if str(prev[0]) == a.key or _now() - float(prev[1]) > it.param("window", 2.0):
+	if str(prev[0]) == key or _now() - float(prev[1]) > it.param("window", 2.0):
 		return
 	_double_tap_cooldown = it.param("cooldown", 8.0)
 	_item_damage(target, it.param("damage", 50.0) + it.param("ap_ratio", 0.25) * champ.ability_power, Unit.DMG_ENERGY)

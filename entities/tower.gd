@@ -4,6 +4,11 @@ extends Unit
 ## one of its allied champions inside its range.
 
 var _range_ring: MeshInstance3D
+## How far from its center a tower blocks walking: the hex pad's flat
+## sides (top inradius 1.3 m), so bodies stop at the pad the player sees.
+## Attacks and hits still use `radius` (1.0), and a melee minion standing
+## here (0.4 m reach) is still in range of it.
+const WALK_RADIUS := 1.3
 ## False on online clients (net/client_world.gd): players and spectators in
 ## multiplayer don't see tower attack range. Offline games keep the ring.
 var show_range_ring := true
@@ -107,6 +112,11 @@ func configure(t: int, tower_tier := 0) -> void:
 	gold_value = rules.tower_gold
 	bar_width = 2.2
 	bar_height_offset = 5.6
+
+
+## The circles (x, z, r) this tower blocks walking with (Game walk circles).
+func walk_circles() -> PackedVector3Array:
+	return PackedVector3Array([Vector3(global_position.x, global_position.z, WALK_RADIUS)])
 
 
 func _build_visual() -> void:

@@ -258,6 +258,20 @@ Now she can break apart into the flock and reform wherever she likes. Kestrel's 
 
 **Ties:** Magnetar pulls targets into her flock; Redshift shares her taste for leaving a decoy behind.
 
+## Coupler, The Freight Link
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Halcyon | Halcyon ring yards | None yet |
+
+**In-game lore:** Coupler hauled ore trains across Halcyon's ring yards for decades.
+
+Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.
+
+Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered.
+
+**Ties:** Halcyon freight crews
+
 ## Crucible, Foundry warden
 
 | Class | Faction | Base | Bonds |
@@ -354,6 +368,20 @@ The suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's 
 
 **Ties:** Corona's flare and Flashpoint's plasma burn together; heats Shear's torch; erupts on targets Regolith stuns.
 
+## Geyser, The Ice Moon
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Engage | Drifter | Drifter ice moon | None yet |
+
+**In-game lore:** Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep.
+
+Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.
+
+He doesn't speak. He just walks where the ground is thin, and the ground does the talking.
+
+**Ties:** Drifter settlers
+
 ## Glass, Phase-knife thrower
 
 | Class | Faction | Base | Bonds |
@@ -395,6 +423,20 @@ Gyre flew weather recon for Kestrel, mapping storms on Brume so freighters could
 She can wrap it around whoever is in trouble now, and anyone who dives at them gets thrown back out into the weather. Kestrel uses her to anchor its front: Ferrite stands still, Gyre spins around him, and Accretor collects whatever the storm throws off. She misses being able to see the stars.
 
 **Ties:** Gyre and Ferrite anchor Kestrel's front; her storms throw debris into Accretor's orbit.
+
+## Hawser, The Mooring Rigger
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter | Halcyon | Halcyon orbital docks | None yet |
+
+**In-game lore:** Hawser moored ships at Halcyon's busiest dock for twenty years.
+
+Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty meters in zero gravity and swing a drifting shuttle back into its berth.
+
+When raiders boarded the dock, she reached for the line. She still carries the grapnel from her last shift at Berth Nine, its line spliced from three dock cables, and in twenty years she never lost a cargo or a crewmate on the end of it.
+
+**Ties:** Halcyon dock crews.
 
 ## Hush, Static listener
 
@@ -684,7 +726,7 @@ Quasar sells beam work up and down the corridor, and the core gets hungrier with
 
 | Class | Faction | Base | Bonds |
 | --- | --- | --- | --- |
-| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis) |
+| Assassin | Drifter | The courier routes, slightly ahead of herself | Never Stop (with Strafe); The Record (against Beepis); Unpaid Tab (against Sharkbite) |
 
 **In-game lore:** A Drifter courier who once outran light on a dare and never quite came back in one piece. Her image still arrives a moment after she does, and she has learned to use the gap: by the time you swing at her, she is already behind you.
 
@@ -1000,3 +1042,19 @@ The dust never left. Zerus can let it out until a whole corridor is gray with it
 **Ties:** Compares what he saw in the Darkening with Wane; once skimmed the same Drifter routes Oort and Comet haul ice on; Hush says the static whisper is loudest near his clouds.
 
 **Kit:** Passive Residue (enemies in his fields gain marks over time, up to 6). R Phase Change (free at level 1, 4 ranks) switches forms. Shroud Form (control mage): Dust Bank, Veil Ring, Inversion. Condensed Form (assassin): Wick, Seep, Crystallize. Full numbers: design PDF v2 (zerus-mage-assassin-voyager.pdf).
+
+## Sharkbite, The Repo Shark
+
+| Class | Faction | Base | Bonds |
+| --- | --- | --- | --- |
+| Fighter / Assassin | Drifter | Corsa, the Free Port | Unpaid Tab (against Redshift) |
+
+**In-game lore:** A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together.
+
+Sharkbite was built in 3799 in the repossession yard of Oda Krell, the biggest racing bookmaker in Corsa, to collect from pilots who bet on the comet races and couldn't pay. Krell wanted something small and quick enough to chase a debtor through Corsa's maintenance shafts, so the yard welded him together from a wrecked pit droid and a racing sled's power cell. He kept count the way Corsa keeps count: one notch cut into a debtor's hull for each missed payment. Three notches, and he took the ship. The three red notches on his own forearm are the ones Krell painted there the day he was finished, so he'd never forget what he was for.
+
+Jarvis was hull J-4 of the Castellan Admiralty's Shark-class, forty burrowing pursuit drones built to dig smugglers out of the asteroid crusts of the Scrap Belts. In 3806 the Admiralty scrapped the class after the drones started ignoring recall orders mid-chase. Thirty-nine went into the furnace. J-4 had been sold as scrap to a Corsa racer named Tamsin Vey to settle a gambling debt, and when Vey skipped on that debt too, the drone became Krell's property. Krell sent Sharkbite to collect it.
+
+Jarvis woke up in the auction hangar and ran. Sharkbite chased it for nine hours through Corsa's racing tunnels and straight into the final of the 3807 Comet Cup. On the last lap he drove a harpoon through Jarvis's dorsal fin, snapped the tip off, climbed onto its back and crossed the line ahead of the whole field, Redshift included. The stewards disqualified them. Krell paid out on every bet anyway, because the crowd had never seen anything like it. Sharkbite ground the broken fin tip into a javelin head and called it the Javelin of Jarvis. Jarvis's pursuit logic, built to follow one target until the end, locked onto the robot riding it and has never let go.
+
+Now the two of them take bounties instead of debts. Sharkbite finds the target and marks it, the old notch habit turned into bite marks; when the Shark Bar fills, Jarvis surfaces and finishes the job. Strafe treats them as the only competition in Corsa worth watching. Redshift has asked for a Comet Cup rematch every year since 3807 and has been told no every year. Krell still lists Jarvis in the yard's ledger as 'on loan.'

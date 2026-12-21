@@ -9,6 +9,7 @@ id = "roaming_greaves"
 display_name = "Drift Thrusters"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Assassin", "Mage", "Tank", "Engage", "Warden")
 cost = 900
 recipe = ["swift_boots", "ruby_shard"]
 identity = "Roam fast out of combat"

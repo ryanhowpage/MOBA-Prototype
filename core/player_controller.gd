@@ -195,7 +195,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if Game.game_over:
 		if Keybinds.pressed(event, "restart"):
-			get_tree().reload_current_scene()
+			var world := get_tree().current_scene
+			if world != null and world.has_method("play_again"):
+				world.play_again()
+			else:
+				get_tree().reload_current_scene()
 		return
 	# Esc cancels a pending pick (ward preview, base teleport, attack-move)
 	# before it can open Settings.

@@ -1,6 +1,7 @@
 """Voyager backstories, Rivet to Wane, plus Lagrange and Strafe."""
 
 BACK = {
+"hawser": dict(base="Halcyon orbital docks", ties="Halcyon dock crews.", story=["Hawser moored ships at Halcyon's busiest dock for twenty years. She could drop a grapnel through a cargo ring at forty meters in zero gravity and swing a drifting shuttle back into its berth.", "When raiders boarded the dock, she reached for the line. She still carries the grapnel from her last shift at Berth Nine, its line spliced from three dock cables, and in twenty years she never lost a cargo or a crewmate on the end of it."]),
 "drone_druid": dict(base="Drifter grove-barges", ties="Tends the war's minion drones.", story=["Before the Split, the Drifter grove-barges fed whole fleets, and he kept them alive with a cloud of pollinator drones. When the barges were stripped for the war, the drones had nothing left to tend. He found new work for them on the battlefield: the war's minion drones are just another flock, and every flock can be grown, guided and set loose.", 'Soldiers call him the Drone Druid. He calls the minions his garden, and he does not like it when anyone steps on it.']),
 "summit": dict(
 	base="Prime Gate",
@@ -127,4 +128,16 @@ BACK = {
 		"The Drifters found Drogue still strapped into a pod on a dead orbit, alive and calm, with no memory of who launched him. He fixed the pod with scrap and a chute stitched from station banners, and now he drops for whoever pays in parts.",
 		"He keeps one launch code he never uses: the pod knows a way home he hasn't found yet.",
 	]),
+"coupler": dict(
+	base="Halcyon ring yards",
+	ties="Halcyon freight crews",
+	story=["Coupler hauled ore trains across Halcyon's ring yards for decades, coupling and uncoupling cars without ever stopping.", "Raiders who jumped the yard learned what the cars learned: once he hooks you, you go where the train goes. His record run hauled forty-one ore cars from the Halcyon smelters to the outer docks in one pass, every one of them delivered."],
+),
+"geyser": dict(
+	base="Drifter ice moon",
+	ties="Drifter settlers",
+	story=["Geyser crawled out of a crack in an ice moon's crust when Drifter settlers drilled too deep. He had been asleep under the ice for longer than the settlers' records went back.", "He doesn't speak. He just walks where the ground is thin, and the ground does the talking."],
+),
 }
+
+BACK["sharkbite"] = dict(base="Corsa, the Free Port", story=["Sharkbite was built in 3799 in the repossession yard of Oda Krell, the biggest racing bookmaker in Corsa, to collect from pilots who bet on the comet races and couldn't pay. Krell wanted something small and quick enough to chase a debtor through Corsa's maintenance shafts, so the yard welded him together from a wrecked pit droid and a racing sled's power cell. He kept count the way Corsa keeps count: one notch cut into a debtor's hull for each missed payment. Three notches, and he took the ship. The three red notches on his own forearm are the ones Krell painted there the day he was finished, so he'd never forget what he was for.", "Jarvis was hull J-4 of the Castellan Admiralty's Shark-class, forty burrowing pursuit drones built to dig smugglers out of the asteroid crusts of the Scrap Belts. In 3806 the Admiralty scrapped the class after the drones started ignoring recall orders mid-chase. Thirty-nine went into the furnace. J-4 had been sold as scrap to a Corsa racer named Tamsin Vey to settle a gambling debt, and when Vey skipped on that debt too, the drone became Krell's property. Krell sent Sharkbite to collect it.", "Jarvis woke up in the auction hangar and ran. Sharkbite chased it for nine hours through Corsa's racing tunnels and straight into the final of the 3807 Comet Cup. On the last lap he drove a harpoon through Jarvis's dorsal fin, snapped the tip off, climbed onto its back and crossed the line ahead of the whole field, Redshift included. The stewards disqualified them. Krell paid out on every bet anyway, because the crowd had never seen anything like it. Sharkbite ground the broken fin tip into a javelin head and called it the Javelin of Jarvis. Jarvis's pursuit logic, built to follow one target until the end, locked onto the robot riding it and has never let go.", "Now the two of them take bounties instead of debts. Sharkbite finds the target and marks it, the old notch habit turned into bite marks; when the Shark Bar fills, Jarvis surfaces and finishes the job. Strafe treats them as the only competition in Corsa worth watching. Redshift has asked for a Comet Cup rematch every year since 3807 and has been told no every year. Krell still lists Jarvis in the yard's ledger as 'on loan.'"], ties="Oda Krell, Tamsin Vey, Redshift and Strafe.")

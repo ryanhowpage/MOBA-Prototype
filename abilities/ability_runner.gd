@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Kinds that already shield (or give their self_shield their own way), so
 ## the generic cast-time self_shield in _apply_cast_buffs never doubles up.
-const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance"]
+const SELF_SHIELD_OWN_KINDS := ["engage_dash", "shield", "ally_shield", "ally_pull", "team_shield", "dual_stance", "buffer", "steam_mantle"]
 
 
 static func scaled_damage(caster, a: AbilityData) -> float:
@@ -62,7 +62,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	# Spell crit: rolled per target. Missing-health damage crits too; the
 	# Amplifier Array bonus below does not.
 	if a != null and target.alive and not target.in_stasis() and not target.can_parry_hit(src) and target.is_proc_target(true):
-		var follow := LoreBondsA.follow_hit(src, target, a)
+		var follow := LoreBondsD.follow_params(src, target, "tied_off", "Sail Shot") if a.display_name == "Sail Shot" else LoreBondsA.follow_hit(src, target, a)
 		if not follow.is_empty():
 			base *= 1.0 + float(follow.bonus_damage_pct) / 100.0
 			if follow.has("extra_silence_s"):
@@ -97,7 +97,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> void:
 	if a != null and a.signal_mark_duration > 0.0 and src != null and target.alive:
 		target.signal_marks[src.get_instance_id()] = Game.match_time + a.signal_mark_duration
 		Game.emit_fx("signal_marked", target, null, {"ability": a, "source": src, "dur": a.signal_mark_duration})
-	apply_on_hit(target, a)
+	apply_on_hit(target, a, src)
 	if a != null and a.display_name == "Core Drill" and a.stun_duration > 0.0 and target.is_stunned():
 		LoreBondsB.setup_target(src, target, "crack_and_go")
 	if a != null and a.display_name == "Quasar" and dealt > 0.0:
@@ -189,13 +189,15 @@ static func pull(caster, target, a: AbilityData) -> void:
 
 
 ## Applies the ability's stun and slow to an enemy it just hit.
-static func apply_on_hit(target, a: AbilityData) -> void:
+static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
 	if a.stun_duration > 0.0:
 		if a.knockup:
 			if target.has_method("apply_knockup") and target.apply_knockup(a.stun_duration):
 				Game.emit_fx("knocked_up", target, null, {"ability": a})
+				if a.display_name == "Anchor Drop":
+					LoreBondsD.setup(caster, target, "escort_chain", "Hitch Chain")
 		else:
 			target.apply_stun(a.stun_duration)
 		Game.emit_fx("stunned", target, null, {"ability": a})
@@ -314,7 +316,7 @@ static func dead_allies(caster) -> int:
 
 ## The living allied champion nearest `point` within `max_range` of the caster,
 ## or the caster itself when no ally qualifies.
-static func ally_target(caster, point: Vector3, max_range: float, with_minions := false):
+static func ally_target(caster, point: Vector3, max_range: float, with_minions := false, include_radius := true):
 	var best = caster
 	var best_d: float = Game.flat_dist(caster.global_position, point)
 	for u in Game.units:
@@ -322,7 +324,7 @@ static func ally_target(caster, point: Vector3, max_range: float, with_minions :
 			continue
 		if not (u.is_champion or (with_minions and u is Minion)):
 			continue
-		if Game.flat_dist(caster.global_position, u.global_position) > max_range + u.radius:
+		if Game.flat_dist(caster.global_position, u.global_position) > max_range + (u.radius if include_radius else 0.0):
 			continue
 		var d: float = Game.flat_dist(u.global_position, point)
 		if d < best_d:
@@ -365,6 +367,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 			return reason
 	if a.kind in ["pet_leap", "pet_grow"] and caster.has_method("pet_up") and not caster.pet_up():
 		return "%s offline" % caster.pet_name()
+	if a.kind == "last_bite" and SharkbiteKit.bite_target(caster, point, a.cast_range) == null:
+		return "No enemy Voyager in range"
 	if a.kind == "pet_leap" and pet_leap_target(caster, point, a.cast_range) == null:
 		return "No target in range"
 	if a.kind in ["ally_stasis", "ally_dash", "ally_pull", "ally_link", "ally_swap"] and ally_target(caster, point, a.cast_range) == caster:
@@ -381,6 +385,8 @@ static func why_no_target(caster, a: AbilityData, point: Vector3) -> String:
 		return "No marked enemy in range"
 	if a.kind == "flock_strike" and strike_target(caster, point, a.cast_range) == null:
 		return "No enemy Voyager in range"
+	if a.kind == "drawbar" and caster.coupler.draw_pick(caster, point) == null:
+		return "No linked enemy Voyager in range"
 	if a.kind == "gather" and Pickup.near(caster.global_position, a.cast_range, ["debris"], caster).is_empty():
 		return "No debris in range"
 	if a.kind == "mirror_step" and Mirror.nearest(caster, point, a.cast_range) == null:
@@ -429,6 +435,8 @@ static func pet_leap_target(caster, point: Vector3, max_range: float):
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "ally_link":
@@ -729,7 +737,7 @@ static func watch_windup(u) -> Array:
 ## Ability kinds that buff allies (or the caster) without a heal or shield:
 ## casting one counts as "a spell on an ally" for Bastion Field.
 const ALLY_BUFF_KINDS := ["haste", "ally_amplify", "ally_stasis", "ally_pull", "guard_allies", "ally_dash",
-		"ally_cleanse", "ally_link", "ally_swap", "belt_lend", "sight_boost", "fortify"]
+		"ally_cleanse", "ally_link", "ally_swap", "belt_lend", "sight_boost", "homing_beacon", "fortify"]
 
 
 static func execute(caster, a: AbilityData, point: Vector3) -> void:
@@ -743,6 +751,14 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 	caster.face_point(origin + dir)
 
 	match a.kind:
+		"javelin_of_jarvis", "circling", "fin_hop", "blood_trail", "chomp", "thrash", "deep_dive", "last_bite":
+			caster.shark.cast(caster, a, point)
+		"whipcrack", "snag", "belay", "hard_over":
+			caster.hawser.cast(caster, a, dir)
+		"hitch_chain", "buffer", "drawbar", "runaway_train":
+			caster.coupler.cast(caster, a, point, dir)
+		"crackline", "steam_mantle", "blowhole", "cryovolcano":
+			caster.geyser.cast(caster, a, point, dir)
 		"midnight":
 			if caster.clocks == null:
 				caster.clocks = ClockMarks.new()
@@ -997,8 +1013,8 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 				caster.pet.start_frenzy(a)
 				Game.emit_fx("buffed", caster.pet, null, {"ability": a, "source": caster})
 			else:
-				# No pet: the caster gets the attack speed instead.
-				caster.apply_haste(0.0, a.attack_speed_pct, a.duration)
+				# When the pet is down, Solar Flare gives its move speed to the caster.
+				caster.apply_haste(a.move_speed_pct, 0.0, a.duration)
 				Game.emit_fx("buffed", caster, null, {"ability": a, "source": caster})
 		"pet_heel":
 			var amount := scaled_damage(caster, a)
@@ -1155,6 +1171,19 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			Game.world.add_child(wp)
 			wp.global_position = Game.clamp_to_map(target)
 			caster.set("_waypoint", wp)
+		"homing_beacon":
+			if is_instance_valid(caster.supply_beacon):
+				caster.supply_beacon.queue_free()
+			var tag := Construct.new()
+			tag.kind = "homing_beacon"
+			tag.caster = caster
+			tag.team = caster.team
+			tag.target = ally_target(caster, point, a.cast_range, false, false)
+			tag.ability = a
+			tag.duration = a.duration
+			tag.position = tag.target.global_position
+			caster.supply_beacon = tag
+			Game.world.add_child(tag)
 		"supply_drop":
 			supply_drop(caster, a, point)
 		"sight_boost":
@@ -1800,9 +1829,23 @@ static func crate_amount(caster, a: AbilityData, kind: String, rank: int) -> flo
 	return a.crate_speed_pct * a.crate_power
 
 
+## Manifest uses the current Q resource even before the first point in Q.
+static func manifest_drop(caster, radius: float) -> void:
+	var point: Vector3 = caster.global_position
+	var nearest := INF
+	for u in Game.units:
+		if not is_instance_valid(u) or u == caster or not u.alive or not u.is_champion or u.team != caster.team:
+			continue
+		var distance := Game.flat_dist(caster.global_position, u.global_position)
+		if distance <= radius and distance < nearest:
+			point = u.global_position
+			nearest = distance
+	supply_drop(caster, caster.abilities.Q, point, true)
+
+
 ## Capcom's Drop Crate and Resupply: one crate of the next type at the cursor,
 ## or (drop_all) one of each type around the caster.
-static func supply_drop(caster, a: AbilityData, point: Vector3) -> void:
+static func supply_drop(caster, a: AbilityData, point: Vector3, bonus := false) -> void:
 	var origin: Vector3 = caster.global_position
 	var rank: int = caster.ability_rank(a.key) if caster.has_method("ability_rank") else 1
 	var spots := []
@@ -1831,9 +1874,18 @@ static func supply_drop(caster, a: AbilityData, point: Vector3) -> void:
 		crate.delay = a.delay
 		crate.duration = a.crate_life
 		crate.pickup_radius = 1.0 + (0.3 if a.crate_power > 1.0 else 0.0)
+		crate.manifest_bonus = bonus
+		var tag = caster.get("supply_beacon")
+		if is_instance_valid(tag) and not tag.is_queued_for_deletion() and tag._target_ok() and tag.time_left() > 0.0:
+			crate.homing_target = tag.target
+			crate.homing_tag = tag
+			crate.beacon_bonus = tag.ability.beacon_power_bonus
+		if a.aura_share > 0.0 and crate.kind == "crate_heal":
+			for kind in Pickup.KINDS.slice(0, 3):
+				crate.aura_amounts[kind] = crate_amount(caster, a, kind, rank) * a.aura_share
 		crate.apply = func(u, k: Pickup): AbilityRunner.open_crate(caster, u, k, a)
 		Game.world.add_child(crate)
-		crate.global_position = s[1]
+		crate.global_position = crate.homing_target.global_position if is_instance_valid(crate.homing_target) else s[1]
 
 
 ## Someone opened a crate: heal, shield or speed it up.
@@ -1841,20 +1893,24 @@ static func open_crate(caster, u, k: Pickup, a: AbilityData) -> void:
 	if u == null or not is_instance_valid(u) or not u.alive:
 		return
 	var src = caster if (caster != null and is_instance_valid(caster)) else null
+	apply_crate_effect(src, u, k.kind, k.amount, a)
+
+
+static func apply_crate_effect(src, u, kind: String, amount: float, a: AbilityData) -> void:
 	var dur := maxf(a.duration, 1.0)
-	match k.kind:
+	match kind:
 		"crate_heal":
-			var amt: float = ally_amount(src, u, k.amount) if src != null else k.amount
+			var amt: float = ally_amount(src, u, amount) if src != null else amount
 			u.heal(amt, src)
 			Game.emit_fx("healed", u, null, {"ability": a, "source": src})
 			if src != null:
 				Relics.on_support(src, u, "heal")
 		"crate_shield":
-			var amt: float = ally_amount(src, u, k.amount) if src != null else k.amount
+			var amt: float = ally_amount(src, u, amount) if src != null else amount
 			_give_shield(u, amt, dur, src)
 			Game.emit_fx("shielded", u, null, {"ability": a, "source": src})
 		_:
-			u.apply_haste(k.amount, 0.0, dur)
+			u.apply_haste(amount, 0.0, dur)
 			Game.emit_fx("buffed", u, null, {"ability": a, "source": src})
 	if src != null and src.has_method("on_support") and u != src:
 		src.on_support(u)

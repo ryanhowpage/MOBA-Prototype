@@ -9,6 +9,7 @@ id = "pursuit_servos"
 display_name = "Pursuit Servos"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Fighter")
 cost = 1550
 recipe = ["breach_knife", "trim_fins"]
 identity = "Stick to targets"

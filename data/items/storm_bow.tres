@@ -9,6 +9,7 @@ id = "storm_bow"
 display_name = "Pulse Repeater"
 icon = ExtResource("2_icon")
 tier = "completed"
+shop_classes = PackedStringArray("Marksman")
 cost = 1450
 recipe = ["autoloader", "quick_gloves"]
 identity = "Attack much faster"

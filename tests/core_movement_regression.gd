@@ -33,9 +33,12 @@ func _ready() -> void:
 	var gate := LaneGate.new()
 	gate.configure(0, 100, 0)
 	add_child(gate)
-	check(Game.flat_dist(Game.push_out_of_rocks(Vector3.ZERO, 0.5), Vector3.ZERO) >= 1.89, "Standing gate blocks walking")
+	# Only the two pylons block walking; the gap between them is open.
+	var pylon := Vector3(LaneGate.PYLON_OFFSET, 0, 0)
+	check(Game.flat_dist(Game.push_out_of_rocks(pylon, 0.5), pylon) >= LaneGate.PYLON_WALK_RADIUS + 0.49, "Standing gate's pylons block walking")
+	check(Game.push_out_of_rocks(Vector3.ZERO, 0.5) == Vector3.ZERO, "Gap between a gate's pylons is open")
 	gate.free()
-	check(Game.push_out_of_rocks(Vector3.ZERO, 0.5) == Vector3.ZERO, "Removed gate releases footprint")
+	check(Game.push_out_of_rocks(pylon, 0.5) == pylon, "Removed gate releases footprint")
 	Game.obstacles = PackedVector3Array([Vector3(5, 0, 1.0)])
 	var goal := unit.walk_destination(Vector3(5, 0, 0))
 	unit.move_target = goal
