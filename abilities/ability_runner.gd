@@ -2269,6 +2269,8 @@ static func _seg_dist(a: Vector3, b: Vector3, p: Vector3) -> float:
 static func light_delay_land(caster, t, a: AbilityData, base: float, slips: int) -> void:
 	if not is_instance_valid(caster) or not caster.alive or not is_instance_valid(t) or not t.alive:
 		return
+	if caster.is_stunned() or caster.in_stasis():
+		return
 	var away := Vector3(t.global_position.x - caster.global_position.x, 0.0, t.global_position.z - caster.global_position.z)
 	if away.length() < 0.05:
 		away = Vector3(sin(t.rotation.y), 0.0, cos(t.rotation.y)) * -1.0

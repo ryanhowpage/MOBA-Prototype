@@ -45,6 +45,7 @@ func _ready() -> void:
 	_case_38()
 	_case_39()
 	_case_40()
+	_case_41()
 	get_tree().quit(1 if failures else 0)
 
 
@@ -211,3 +212,22 @@ func _case_40() -> void:
 	_step(c, 32)
 	_check(not c.in_stasis() and not c.is_stunned() and not c.is_grounded() and c.slow_time <= 0.0, "C40 Control expires in stasis")
 	_check(c.shield == 100.0, "C40 Preserve stasis shield")
+
+
+func _case_41() -> void:
+	var foe := _hero("vesper", 1, Vector3(6, 0, 0))
+	for state in ["stun", "stasis", "root", "ground"]:
+		var c := _hero("redshift")
+		var a: AbilityData = c.abilities["R"]
+		if state == "ground":
+			c.apply_grounded(1.0)
+			_check(not c.cast("R", foe.position), "C41 Cannot cast while grounded")
+			continue
+		if state == "stun":
+			c.apply_stun(1.0)
+		elif state == "stasis":
+			c.enter_stasis(1.0)
+		else:
+			c.apply_root(1.0)
+		AbilityRunner.light_delay_land(c, foe, a, 20.0, 0)
+		_check((c.position.x > foe.position.x) == (state == "root"), "C41 Landing during " + state)
