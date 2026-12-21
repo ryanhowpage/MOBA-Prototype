@@ -46,7 +46,7 @@ static func _ensure_loaded() -> void:
 				for group in ["start", "core", "flex", "consumables"]:
 					var picks = path.get(group, [])
 					# Older saves store the first purchase as a single pair.
-					if group == "start" and _valid_pick(picks):
+					if group == "start" and _valid_pick(picks) and (picks.size() == 1 or (picks.size() == 2 and picks[1] is String)):
 						continue
 					path[group] = picks.filter(_valid_pick) if picks is Array else []
 				for group in ["boots", "relic"]:

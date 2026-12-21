@@ -1347,9 +1347,9 @@ func _group_roles() -> void:
 	build_ids = ordered
 
 
-# Keep the cost of each purchase for the curve and role totals. Only items
-# left after the last upgrade contribute stats. Builds can exceed six slots.
-var _step_costs := {}
+# Gold paid at each step of build_ids (same order), for the curve and role
+# totals. By step, not id: a loaded build can list an item twice.
+var _step_costs: Array[int] = []
 
 
 func _consume_parts(it: ItemData, held: Array) -> int:
@@ -1372,7 +1372,7 @@ func _refresh_build() -> void:
 	_step_costs.clear()
 	for id in build_ids:
 		var item := Shop.get_item(id)
-		_step_costs[id] = item.cost - _consume_parts(item, held)
+		_step_costs.append(maxi(0, item.cost - _consume_parts(item, held)))
 		held.append(id)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
@@ -1389,10 +1389,12 @@ func _refresh_build() -> void:
 
 	var total := 0
 	var sum := ItemData.new()
-	for id in build_ids:
+	for cost in _step_costs:
+		total += cost
+	# Only items left after the last upgrade give stats.
+	for id in held:
 		var it := Shop.get_item(id)
-		total += _step_costs[id]
-		if not held.has(id) or it.tier == "starter":
+		if it.tier == "starter":
 			continue
 		for f in ItemData.STAT_FIELDS:
 			sum.set(f, sum.stat(f) + it.stat(f))
@@ -1417,9 +1419,9 @@ func _refresh_build() -> void:
 func _group_header(role: String) -> Control:
 	var row := HBoxContainer.new()
 	var gold := 0
-	for id in build_ids:
-		if _roles.get(id) == role:
-			gold += _step_costs[id]
+	for i in build_ids.size():
+		if _roles.get(build_ids[i]) == role:
+			gold += _step_costs[i]
 	var t := DarkRelay.caps_label(SavedBuilds.ROLE_LABELS[role], COL_DIM)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
@@ -1591,15 +1593,15 @@ func _draw_curve() -> void:
 		var c: Color = (cols[seg] as Color).lerp(cols[mini(seg + 1, cols.size() - 1)], t * (cols.size() - 1) - seg)
 		_curve.draw_rect(Rect2(bar.position.x + bar.size.x * t, bar_y, bar.size.x / steps + 1, 6), c)
 	var total := 0
-	for id in build_ids:
-		total += _step_costs[id]
+	for cost in _step_costs:
+		total += cost
 	if total <= 0:
 		return
 	var spent := 0
 	var icon := 24.0
-	for id in build_ids:
-		var it := Shop.get_item(id)
-		spent += _step_costs[id]
+	for i in build_ids.size():
+		var it := Shop.get_item(build_ids[i])
+		spent += _step_costs[i]
 		var x := clampf(w * spent / total, icon, w)
 		_curve.draw_line(Vector2(x - icon * 0.5, icon + 2), Vector2(x - icon * 0.5, bar_y), COL_HINT, 2)
 		if it.icon != null:
