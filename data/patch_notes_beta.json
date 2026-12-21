@@ -23,6 +23,7 @@
 			"Draft Tool: Mock Draft can now watch the Draft AIs draft against each other (You > Watch AI Vs AI). Each side gets its own tier list and style, with Speed and Pause, and a finished draft shows which side the bot-sim data favors. Play This Draft starts a bot game with the finished teams: pick the Voyager you want under Play As, and bots play the rest of the draft (playing a Red pick puts Red's draft on your side). Changing the AI's tier list or style mid-turn now takes effect on that pick.",
 			"Systems: Bots stay on their lanes longer: they leave for objectives just in time, finish their wave before walking off or recalling, and one bot keeps farming a side lane during late-game group pushes.",
 			"Leaving an online match during loading no longer causes script errors when the old match tries to start.",
+			"Voyager Select no longer leaves an unused label in memory each time you open it.",
 			"The Relay Prime minimap now shows the new jungle routes and walls.",
 			"Systems: Bots last-hit minions far more reliably: they time their attacks against incoming minion and tower damage, switch away from minions that will die first, hold their attack for an upcoming last hit, and set up last hits under their own towers.",
 			"Online match results now record when items enter each player's inventory, gold earned by minute and whether a person controlled the Voyager.",
