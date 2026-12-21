@@ -44,21 +44,19 @@ DROP = (
     + light("M61 28H67M23 93L39 97L33 104L54 102M74 102L85 99")
 )
 
-# Two small hulls shelter under the same projecting barrier.
+# Two allies shelter behind a single shield that absorbs a hit from the right.
 LAST = (
-    paint("M18 56L66 31L110 56L99 94H29Z", "#293d3b")
-    + "".join(
-        f'<g transform="translate({x} 0)">'
-        + plate("M0 54L9 76L19 83L18 98L0 90L-18 98L-19 83L-9 76Z", OLIVE)
-        + paint("M0 60V87L-12 91L-13 83Z", STEEL)
-        + edge("M-4 78L0 70L4 78", WHITE, 3)
-        + "</g>" for x in (43, 85)
+    "".join(
+        f'<g transform="translate({x} {y})">'
+        + plate("M-19 21Q-18 6 0 6Q18 6 19 21V27H-19Z", color)
+        + f'<circle r="12" fill="{color}" stroke="{INK}" stroke-width="4"/>'
+        + "</g>" for x, y, color in ((46, 36, STEEL), (37, 72, WHITE))
     )
-    + plate("M15 70L21 43L54 23L64 29L74 23L107 43L113 70L92 54L64 44L36 54Z", GOLD)
-    + paint("M24 46L52 29L57 35L41 45L22 54ZM104 46L76 29L71 35L87 45L106 54Z", OLIVE)
-    + plate("M49 37L64 21L79 37L64 62Z", STEEL)
-    + paint("M64 26V54L54 37Z", WHITE)
-    + light("M22 61L38 50L50 46M78 46L90 50L106 61")
+    + plate("M57 21L83 32L88 60L82 89L59 108L50 94L57 64L51 33Z", GOLD)
+    + plate("M59 30L76 37L81 58L75 85L60 99L65 63Z", OLIVE, 3)
+    + light("M73 38L79 59L72 85L63 94")
+    + paint("M80 61L94 54L92 36L101 49L114 44L105 60L115 72L99 68L91 86L92 68Z", WHITE)
+    + edge("M96 58L109 53", "ACC", 4)
 )
 
 # A heavy diagonal hammer with a striped striking face.
