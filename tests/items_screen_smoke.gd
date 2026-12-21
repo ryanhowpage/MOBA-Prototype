@@ -289,6 +289,10 @@ func _run() -> void:
 	# Dropping a tile on the empty build list adds it.
 	var empty_at := screen._start_sources.find({"kind": "empty", "index": -1})
 	screen._on_start_picked(empty_at)
+	screen.add_item(Shop.get_item("ruby_shard"))
+	screen.add_item(Shop.get_item("quarantine_field"))
+	_check(screen._total.text == "1500 g" and screen._step_costs["quarantine_field"] == 1100, "the curve and total credit Vital Cell once")
+	screen._on_start_picked(empty_at)
 	var drop_item: ItemData = Shop.items_by_tier("completed")[0]
 	_check(screen._can_drop_new(Vector2.ZERO, {"item": drop_item.id}), "the empty build list accepts a dragged tile")
 	screen._drop_new(Vector2.ZERO, {"item": drop_item.id})

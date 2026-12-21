@@ -1349,8 +1349,33 @@ func _group_roles() -> void:
 	build_ids = ordered
 
 
+# Keep the cost of each purchase for the curve and role totals. Only items
+# left after the last upgrade contribute stats. Builds can exceed six slots.
+var _step_costs := {}
+
+
+func _consume_parts(it: ItemData, held: Array) -> int:
+	var credit := 0
+	for id in it.recipe:
+		var part := Shop.get_item(id)
+		if part == null:
+			continue
+		if held.has(id):
+			held.erase(id)
+			credit += part.cost
+		else:
+			credit += _consume_parts(part, held)
+	return credit
+
+
 func _refresh_build() -> void:
 	_group_roles()
+	var held := []
+	_step_costs.clear()
+	for id in build_ids:
+		var item := Shop.get_item(id)
+		_step_costs[id] = item.cost - _consume_parts(item, held)
+		held.append(id)
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -1368,8 +1393,8 @@ func _refresh_build() -> void:
 	var sum := ItemData.new()
 	for id in build_ids:
 		var it := Shop.get_item(id)
-		total += it.cost
-		if it.tier == "starter":
+		total += _step_costs[id]
+		if not held.has(id) or it.tier == "starter":
 			continue
 		for f in ItemData.STAT_FIELDS:
 			sum.set(f, sum.stat(f) + it.stat(f))
@@ -1396,7 +1421,7 @@ func _group_header(role: String) -> Control:
 	var gold := 0
 	for id in build_ids:
 		if _roles.get(id) == role:
-			gold += Shop.get_item(id).cost
+			gold += _step_costs[id]
 	var t := DarkRelay.caps_label(SavedBuilds.ROLE_LABELS[role], COL_DIM)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(t)
@@ -1569,14 +1594,14 @@ func _draw_curve() -> void:
 		_curve.draw_rect(Rect2(bar.position.x + bar.size.x * t, bar_y, bar.size.x / steps + 1, 6), c)
 	var total := 0
 	for id in build_ids:
-		total += Shop.get_item(id).cost
+		total += _step_costs[id]
 	if total <= 0:
 		return
 	var spent := 0
 	var icon := 24.0
 	for id in build_ids:
 		var it := Shop.get_item(id)
-		spent += it.cost
+		spent += _step_costs[id]
 		var x := clampf(w * spent / total, icon, w)
 		_curve.draw_line(Vector2(x - icon * 0.5, icon + 2), Vector2(x - icon * 0.5, bar_y), COL_HINT, 2)
 		if it.icon != null:
