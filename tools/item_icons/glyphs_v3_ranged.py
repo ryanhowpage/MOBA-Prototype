@@ -85,15 +85,16 @@ CLARITY = (
     + edge("M64 28V17M54 30L49 20M74 30L79 20", WHITE, 4)
 )
 
-# Coolant freezes to the ring while the core inside stays hot.
+# A frosted coolant ring sheds one cold drop.
 COOLANT = (
-    tube("M18 56A46 20 0 0 1 110 56", ROSE, 10)
-    + plate(disc(64, 50, 23), COPPER)
-    + flare(disc(60, 45, 13), "#ffd98a")
-    + plate("M26 66L33 100L42 72ZM44 74L52 112L62 76ZM66 76L77 106L84 73ZM86 71L97 96L103 64Z", LIGHT, 3)
-    + paint("M31 72L33 90L37 74ZM50 80L52 100L56 80ZM72 80L77 96L79 79Z", "#7fc4e8")
-    + tube("M18 56A46 20 0 0 0 110 56", "ACC", 11)
-    + edge("M22 61A44 18 0 0 0 78 74", WHITE, 3)
+    tube(disc(64, 48, 40, 23), "ACC", 17)
+    + edge("M27 40Q38 21 64 20Q82 20 93 28", WHITE, 4)
+    + edge("M30 61Q44 76 70 75", ROSE, 5)
+    + plate("M16 46Q17 32 30 26L37 34L44 27L48 40L38 42L36 54L28 50L24 62Z", LIGHT, 3)
+    + plate("M112 48Q112 64 96 70L92 62L84 72L80 60L92 56L94 46L102 50Z", LIGHT, 3)
+    + plate("M62 66L78 91A18 18 0 1 1 46 91Z", LIGHT)
+    + paint("M62 76L73 94A12 12 0 0 1 60 110Q70 98 62 76Z", "#7fc4e8")
+    + edge("M52 97Q52 104 57 107", WHITE, 4)
 )
 
 # Fins from the courier's hull sweep back from a healing halo.
@@ -126,14 +127,12 @@ VECTOR = turn(
 
 # The fork rings and an ally's weapon answers.
 CONDUIT = shrink(turn(
-    light("M18 36Q10 52 18 68M110 36Q118 52 110 68")
-    + plate("M57 74H71L69 113H59Z", "ACC")
-    + edge("M62 88V108", WHITE, 3)
-    + tube("M38 20V48Q38 74 64 74Q90 74 90 48V20", STEEL, 13)
-    + edge("M35 18V48Q36 62 45 70", LIGHT, 4)
-    + plate("M64 62L80 88H48Z", "ACC")
-    + paint("M64 69V84H55Z", WHITE)
-    + light("M50 24L64 31L78 24M50 44L64 51L78 44"), 10), 0.9, 0, 0)
+    light("M20 32Q10 50 20 68M108 32Q118 50 108 68")
+    + plate("M56 72H72L70 113H58Z", "ACC")
+    + edge("M62 88V107", WHITE, 4)
+    + tube("M44 21V48Q44 70 64 70Q84 70 84 48V21", STEEL, 15)
+    + edge("M40 20V48Q41 60 49 67", LIGHT, 4)
+    + plate("M50 70H78V83H50Z", "ACC"), 8), 0.93)
 
 # Harness straps keep a spare heart cell on your chest.
 LIFELINE = (
@@ -370,16 +369,17 @@ SCORCH = (
     + edge("M24 70Q30 61 42 60M85 60Q94 61 99 66", WHITE)
 )
 
-# Static splits the repair band in two.
+# The repair signal goes in whole and comes out in pieces.
 JAMMER = (
-    light("M42 16L34 23L42 30L34 37M86 16L94 23L86 30L94 37")
-    + edge("M64 22V50", INK, 13) + edge("M64 22V50", STEEL, 6)
-    + plate(disc(64, 20, 9), "ACC")
-    + plate("M49 42H79V60H106V90H79V112H49V90H22V60H49Z", STEEL)
-    + paint("M54 47H64V65H54V84H27V65H54Z", LIGHT)
-    + edge("M14 86L38 66L48 84L66 62L78 86L94 62L114 72", INK, 18)
-    + edge("M14 86L38 66L48 84L66 62L78 86L94 62L114 72", "ACC", 8)
-    + light("M16 85L38 66L48 84L66 62L78 86L94 62L112 71")
+    plate("M18 15L36 13L44 50H30ZM110 15L92 13L84 50H98Z", STEEL)
+    + paint("M24 19L31 18L38 46H33ZM97 18L103 19L95 46H91Z", LIGHT)
+    + plate("M14 42H114V110H14Z", "ACC")
+    + edge("M20 47H106", WHITE, 3)
+    + plate("M22 52H106V98H22Z", INK, 0)
+    + edge("M28 76H36L44 60L52 90L58 74", WHITE, 7)
+    + light("M28 76H36L44 60L52 90L58 74")
+    + edge("M68 63L73 86M82 88L87 67M95 62L100 79", ROSE, 8)
+    + edge("M24 104H40M88 104H104", INK, 4)
 )
 
 # Its formulas burn slow, hot and straight through the page.
@@ -417,17 +417,17 @@ SIPHON = shrink((
     + flare("M64 92L74 106A10.5 10.5 0 1 1 54 106Z", WHITE)
 ), 0.92, 0, 0)
 
-# The coil kicks, and you are already gone.
-WAKE = shrink(turn(
-    edge("M12 44H28M16 64H24M12 84H28", "ACC", 6)
-    + plate("M44 40L62 12L74 38ZM44 88L62 116L74 90Z", STEEL)
-    + paint("M52 36L61 21L66 36Z", LIGHT)
-    + plate("M30 48H92V80H30Z", DARK)
-    + edge("M43 40L38 88M59 40L54 88M75 40L70 88", INK, 17)
-    + edge("M43 40L38 88M59 40L54 88M75 40L70 88", COPPER, 10)
-    + edge("M41 41L40 52M57 41L56 52M73 41L72 52", "#ffe2bb", 4)
-    + plate("M84 42Q108 48 118 64Q108 80 84 86Z", "ACC")
-    + flare("M91 53Q102 57 107 63H91Z", WHITE), -24), 0.92, 0, 0)
+# A fat coil kicks up a wave to ride.
+WAKE = (
+    plate("M54 112Q56 66 82 52Q108 42 115 66Q116 78 107 82Q107 68 96 70Q84 76 92 92Q100 102 115 106V113H54Z", "ACC")
+    + edge("M70 92Q74 66 92 58Q104 56 108 66", WHITE, 5)
+    + edge("M80 106Q74 92 78 82", ROSE, 5)
+    + plate("M28 14H60V110H28Z", DARK)
+    + "".join(edge(f"M23 {y + 5}L65 {y - 5}", INK, 18) + edge(f"M23 {y + 5}L65 {y - 5}", COPPER, 11)
+              + edge(f"M22 {y + 2}L36 {y - 1}", "#ffe2bb", 4) for y in (33, 52, 71, 90))
+    + plate("M22 12H66V24H22ZM18 101H70V114H18Z", STEEL)
+    + edge("M27 16H56M24 106H58", LIGHT)
+)
 
 # Six struts hold one small sun.
 FUSION = (
@@ -516,20 +516,20 @@ DEADEYE = (
     + light("M77 55V67M71 61H83")
 )
 
-# Ceramic rings bleed the stray charge to ground.
-DIELECTRIC = (
-    light("M38 80L28 88L38 94L30 101")
-    + edge("M14 104H48M21 112H41", INK, 11) + edge("M14 104H48M21 112H41", STEEL, 5)
-    + turn(
-        plate("M10 46H28V80H10Z", DARK)
-        + plate("M26 51H88V75H26Z", STEEL)
-        + plate("M34 38H45V88H34ZM50 38H61V88H50ZM66 38H77V88H66Z", WHITE)
-        + paint("M40 41H43V85H40ZM56 41H59V85H56ZM72 41H75V85H72Z", "#b4ab8a")
-        + plate("M82 42L106 33V93L82 84Z", "ACC")
-        + paint("M87 48L99 44V60L87 62Z", WHITE)
-        + plate(disc(107, 63, 11, 30), DARK)
-        + flare(disc(108, 63, 5, 21), "ACC"), -38)
-)
+# Ceramic rings on the tube bleed stray charge to ground.
+DIELECTRIC = shrink(turn(
+    plate("M44 24H64V46H44Z", "ACC") + edge("M50 30V40M58 30V40", INK, 3)
+    + plate("M10 38L28 43V79L10 84Z", DARK)
+    + plate("M26 47H82V75H26Z", STEEL)
+    + edge("M30 52H76", LIGHT, 4)
+    + plate("M32 40H42V82H32ZM64 40H74V82H64Z", WHITE)
+    + light("M37 88L32 96L42 102L36 110M69 88L64 96L74 102L68 110")
+    + plate("M76 42L94 26V96L76 80Z", STEEL)
+    + plate(disc(96, 61, 22, 36), DARK)
+    + paint(disc(97, 61, 16, 29), ROSE)
+    + edge("M87 44Q91 36 96 34", LIGHT, 3)
+    + light("M97 36V52M97 70V86M84 61H91M103 61H110")
+    + paint(disc(97, 61, 3, 4), WHITE), -8), 0.93)
 
 # Side jets on both boots, for fighting on the move.
 STRAFE = mirror(
@@ -607,19 +607,19 @@ OVERCLOCK = shrink(turn(
     + flare("M59 30H69V90H59Z", HOT) + paint("M62 30H66V88H62Z", WHITE)
     + flare("M64 4L70 18L86 14L76 26L84 38L64 32L44 38L52 26L42 14L58 18Z", WHITE), 16), 0.93, 0, 2)
 
-# One slug, two targets.
+# One slug, two hits.
 RICOCHET = (
-    plate("M22 82H42L36 112H16Z", "ACC")
-    + edge("M28 88L23 107", WHITE, 3)
-    + plate("M12 62H52V86H12Z", STEEL)
-    + edge("M18 67H46", LIGHT)
-    + plate("M48 66H88V82H48Z", DARK)
-    + edge("M57 63V85M69 63V85M81 63V85", INK, 13) + edge("M57 64V84M69 64V84M81 64V84", COPPER, 7)
-    + plate("M106 40H116V108H106Z", STEEL, 3)
-    + tube("M92 74H98L58 36", "ACC", 8)
-    + plate("M30 14L70 22L42 50Z", "ACC")
-    + paint("M38 20L60 25L45 38Z", WHITE)
-    + flare("M100 58L103 68L114 74L103 79L100 92L95 80L86 74L95 69Z", WHITE)
+    plate("M14 92H114V113H14Z", STEEL)
+    + edge("M20 97H36M74 97H106", LIGHT, 3)
+    + paint("M40 92H68L62 101H46Z", INK)
+    + tube("M20 24L54 88L80 54", "ACC", 11)
+    + edge("M20 24L54 88", WHITE, 4)
+    + flare("M54 68L60 80L76 78L67 88L74 98L54 94L34 98L41 88L32 78L48 80Z", WHITE)
+    + turn(
+        plate("M78 46H102V66H78Z", COPPER)
+        + paint("M82 49H88V63H82Z", "#ffd29b")
+        + plate("M78 47Q79 20 90 8Q101 20 102 47Z", STEEL)
+        + paint("M83 43Q84 26 90 17V43Z", LIGHT), 38, 90, 48)
 )
 
 # Nebula crystal, cut to splinter, loaded in a dark clip.
