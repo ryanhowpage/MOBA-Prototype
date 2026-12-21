@@ -25,6 +25,14 @@ var _blade_mat: StandardMaterial3D
 var _sparks: Array[MeshInstance3D] = []
 var _mask: Node3D
 var _edge: MeshInstance3D
+## Cloth and trinkets that hang from the hips, for animation: the two leaves
+## of the split apron, the two jacket tails and the ring of hull tags on the
+## right hip. Turn one to swing it; the legs push the cloth on their own.
+var _apron_l: Node3D
+var _apron_r: Node3D
+var _tail_l: Node3D
+var _tail_r: Node3D
+var _tags: Node3D
 ## 0..1: how far into the rev crouch, and into the ram, Molten Breach is.
 var _rev := 0.0
 var _ram := 0.0
@@ -71,6 +79,11 @@ func _build() -> void:
 	var spark_mat := DarkRelay.glow_mat(tint.lerp(DarkRelay.SIGNAL, 0.5), 3.0)
 	for i in 5:
 		_sparks.append(part(box(0.03, 0.03, 0.03), spark_mat, Vector3.ZERO, Vector3.ZERO, Vector3.ONE, self))
+	_apron_l = pivot(Vector3(0.09, 0.13, 0.16), hips)
+	_apron_r = pivot(Vector3(-0.09, 0.13, 0.16), hips)
+	_tail_l = pivot(Vector3(0.1, 0.13, -0.13), hips)
+	_tail_r = pivot(Vector3(-0.1, 0.13, -0.13), hips)
+	_tags = pivot(Vector3(-0.225, 0.12, 0.05), hips)
 
 
 func _pose(delta: float) -> void:
