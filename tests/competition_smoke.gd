@@ -22,6 +22,7 @@ var _pool: Array
 func _ready() -> void:
 	_rules = load("res://data/draft_rules.tres")
 	_pool = ChampionSelect.find_champions()
+	_test_disconnect_resume()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -367,3 +368,15 @@ func _test_first_selection() -> void:
 	c.series_length = 3
 	c.on_match_won(0)
 	_check(c.selection_team == 1, "the series loser holds First Selection next game")
+
+
+func _test_disconnect_resume() -> void:
+	var server := DedicatedServer.new()
+	server._leader = 12
+	server.comp.try_pause(-1, "Disconnected", true)
+	_check(server._request_resume(13, 1) != "", "A teammate cannot lift a disconnect pause")
+	server._referees[15] = true
+	_check(server._request_resume(12, 0) != "", "A present referee keeps control")
+	server._referees.clear()
+	_check(server._request_resume(12, 0) == "" and server.comp.resume_left > 0.0, "Leader resumes without a referee")
+	server.free()

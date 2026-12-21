@@ -1323,7 +1323,7 @@ func rpc_pause(on: bool) -> void:
 	if phase != PHASE_MATCH or world == null or Game.game_over or _load_left >= 0.0:
 		_notice.rpc_id(peer_id, "You can only pause during a match.", DarkRelay.UI_LINE)
 		return
-	var why := comp.try_pause(team, d.name, admin) if on else comp.try_resume(team, admin)
+	var why := comp.try_pause(team, d.name, admin) if on else _request_resume(peer_id, team)
 	if why != "":
 		_notice.rpc_id(peer_id, why, DarkRelay.UI_LINE)
 		return
@@ -1335,6 +1335,11 @@ func rpc_pause(on: bool) -> void:
 		_notice_everyone("%s: resuming in %d" % [d.name, int(Competition.RESUME_COUNTDOWN)], DarkRelay.UI_LINE)
 	_pause_sync_left = 0.0
 	_broadcast_lobby()
+
+
+## Only the lobby leader can stand in for an absent referee on resume.
+func _request_resume(peer_id: int, team: int) -> String:
+	return comp.try_resume(team, _is_admin(peer_id))
 
 
 ## Ctrl+F / Ctrl+Shift+F (Settings > Surrender): start a surrender vote for
