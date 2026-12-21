@@ -272,8 +272,7 @@ def cab(p):
         # Cage.
         p(vm.tube([(.262 * s, .83, .425), (.262 * s, .985, .440), (.222 * s, 1.278, .285), (.222 * s, 1.285, -.02), (.255 * s, 1.0, -.075), (.255 * s, .83, -.075)], .0155, 8), OCHRE, None, INKED)
         p.bolts([(.262 * s, .842, .425), (.255 * s, .842, -.075)], .026, IRON)
-        # Wiper.
-        p(k.bar(.008, .105, .008), BLACK, w @ tr(.072 * s, -.040, .017) @ rot(z=-38 * s), PLAIN, True)
+    p(k.bar(.008, .105, .008), BLACK, w @ tr(-.072, -.040, .017) @ rot(z=38), PLAIN, True)  # the wiper
     p(vm.tube([(-.222, 1.284, .13), (.222, 1.284, .13)], .0135, 8), OCHRE)
     p(k.block(.34, .030, .27, .008), DARK, tr(0, 1.238, .115), PLAIN, True)
     # Grille and a printed badge under the glass.
@@ -281,8 +280,8 @@ def cab(p):
     p(k.block(.30, .096, .016, .005), DARK, n, PLAIN, True)
     p(vm.merge(*[vm.moved(k.bar(.016, .074, .016), tr(-.120 + i * .030, 0, .010)) for i in range(9)]), STEEL, n, METAL, True)
     # Aerial and the beacon's seat.
-    p(vm.tube([(.150, 1.24, .0), (.152, 1.40, -.02), (.160, 1.56, -.06)], .007, 5, [.009, .007, .004]), BLACK)
-    p.lit(vm.ellipsoid(.015, .015, .015, 8, 6), "core", tr(.160, 1.57, -.062), False)
+    p(vm.tube([(.150, 1.24, .0), (.151, 1.34, -.012), (.156, 1.44, -.035)], .007, 5, [.009, .007, .004]), BLACK)
+    p.lit(vm.ellipsoid(.015, .015, .015, 8, 6), "core", tr(.156, 1.45, -.037), False)
     p(vm.lathe([(.058, .0), (.058, .030), (.046, .042)], 14), DARK, tr(-.10, 1.250, .04), INKED)
     q = Pen(p.b, "_beacon")
     q.lit(vm.loft([(-.005, .038, .038, 2), (.035, .036, .036, 2), (.055, .026, .026, 2)], 12, cap0=0, cap1=.5), "tint", None, False)
