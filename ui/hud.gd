@@ -481,7 +481,7 @@ func _load_help_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(HUD_CONFIG)
 	if cfg.has_section_key("controls", "expanded"):
-		_set_help_expanded(bool(cfg.get_value("controls", "expanded")))
+		_set_help_expanded(bool(Display.setting(cfg, "controls", "expanded", false)))
 		return
 	_save_help_expanded(false)
 	_show_basics()
@@ -752,8 +752,8 @@ func _load_shop_size() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(HUD_CONFIG) != OK:
 		return
-	_shop_cols = clampi(int(cfg.get_value("shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
-	_shop_height = maxf(0.0, float(cfg.get_value("shop", "height", 0.0)))
+	_shop_cols = clampi(int(Display.setting(cfg, "shop", "columns", 0)), 0, ShopPanel.MAX_COLUMNS)
+	_shop_height = maxf(0.0, float(Display.setting(cfg, "shop", "height", 0.0)))
 
 
 ## Back to the default shop size (the shop's Reset Size button, double-click on an edge).

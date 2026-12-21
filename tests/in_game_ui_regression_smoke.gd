@@ -59,6 +59,13 @@ func _run() -> void:
 	_check(hud._shop._search.has_focus() and not hud._scores.visible, "typing in shop search suppresses the scoreboard")
 	Input.action_release("scoreboard")
 	hud._shop.hide()
+	var hud_cfg := ConfigFile.new()
+	hud_cfg.set_value("controls", "expanded", "yes")
+	hud_cfg.set_value("shop", "columns", [])
+	hud_cfg.set_value("shop", "height", 432.0)
+	_check(not Display.setting(hud_cfg, "controls", "expanded", false)
+			and Display.setting(hud_cfg, "shop", "columns", 0) == 0
+			and Display.setting(hud_cfg, "shop", "height", 0.0) == 432.0, "bad HUD values do not discard valid settings")
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

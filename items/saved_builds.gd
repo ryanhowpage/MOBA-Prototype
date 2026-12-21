@@ -39,7 +39,27 @@ static func _ensure_loaded() -> void:
 	for key in cfg.get_section_keys(SECTION):
 		var list = cfg.get_value(SECTION, key, [])
 		if list is Array:
-			_cache[key] = list
+			var valid := []
+			for path in list:
+				if not path is Dictionary:
+					continue
+				for group in ["start", "core", "flex", "consumables"]:
+					var picks = path.get(group, [])
+					# Older saves store the first purchase as a single pair.
+					if group == "start" and _valid_pick(picks):
+						continue
+					path[group] = picks.filter(_valid_pick) if picks is Array else []
+				for group in ["boots", "relic"]:
+					if path.has(group) and (not _valid_pick(path[group]) or path[group].size() < 2):
+						path.erase(group)
+				if path.has("custom") and not path.custom is bool:
+					path.custom = true
+				valid.append(path)
+			_cache[key] = valid
+
+
+static func _valid_pick(pick) -> bool:
+	return pick is Array and not pick.is_empty() and pick[0] is String and pick[0] != ""
 
 
 static func _write() -> void:

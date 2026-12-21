@@ -313,9 +313,12 @@ func _run() -> void:
 	# A saved build that names a removed item still loads, without it.
 	var stale := {"name": "Stale", "custom": true, "start": [["iron_buckler", ""]], "core": [["no_such_item", ""], ["iron_edge", ""]], "flex": []}
 	var stale_cfg := ConfigFile.new()
-	stale_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), [stale])
+	stale.core.append("broken")
+	stale_cfg.set_value(SavedBuilds.SECTION, SavedBuilds.champion_id(data), ["broken", stale])
 	stale_cfg.save(TEST_FILE)
 	SavedBuilds.reload_builds()
+	var clean_paths := SavedBuilds.paths_for(data)
+	_check(clean_paths.size() == 1 and clean_paths[0].core.size() == 2, "malformed builds and picks are dropped individually")
 	screen._on_champion_picked(0)
 	await _frames(2)
 	_check(not screen.build_ids.has("no_such_item") and screen.build_ids.has("iron_edge"), "a removed item in a saved build is skipped")
