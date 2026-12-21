@@ -108,7 +108,10 @@ func _run() -> void:
 	check(not jungler._try_gank(1.0), "a jungler up close doesn't count itself as its own helper")
 	foe.hp = foe.max_hp * 0.3
 	check(jungler._try_gank(1.0) and jungler.gank_target == foe, "a jungler ganks a hurt enemy alone")
-	jungler._end_gank()
+	c.alive = false
+	jungler._physics_process(0.01)
+	check(jungler.gank_target == null, "dying ends a gank")
+	c.alive = true
 
 	# Under their tower.
 	var tower: Tower
@@ -126,6 +129,27 @@ func _run() -> void:
 	c.hp = 1900.0
 	tower.attack_damage = 900.0
 	check(not bot._hunt_ok(foe, 0.38), "not when the tower would nearly kill it")
+
+	# Same spot by a tower that can't be attacked yet: it still shoots.
+	var behind: Tower
+	for u in Game.units:
+		if u is Tower and u.team == 1 and not u.targetable:
+			behind = u
+			break
+	foe.global_position = behind.global_position + Vector3(1.5, 0, 0)
+	c.global_position = foe.global_position + Vector3(1.5, 0, 0)
+	behind.attack_damage = 900.0
+	check(not bot._hunt_ok(foe, 0.38), "a protected tower's shots count too")
+
+	# At their fountain.
+	var turret: FountainTurret
+	for u in Game.units:
+		if u is FountainTurret and u.team == 1:
+			turret = u
+	foe.global_position = turret.global_position + Vector3(2.0, 0, 0)
+	c.global_position = foe.global_position + Vector3(1.5, 0, 0)
+	c.hp = c.max_hp
+	check(not bot._hunt_ok(foe, 1.0), "never into the enemy fountain turret")
 
 	# Pushing.
 	var plan := BotTeamPlan.for_team(c.team)
@@ -160,6 +184,7 @@ func _run() -> void:
 	check(BotTuning.override_team(1, "retreat_hp", "0.4") and is_equal_approx(BotTuning.for_team(1).retreat_hp, 0.4) \
 			and is_equal_approx(BotTuning.for_team(0).retreat_hp, base.three_team_overrides["retreat_hp"]) \
 			and is_equal_approx(BotTuning.for_team(1).aggression, 0.7), "--tune-team wins for its team only")
+	check(not BotTuning.override("three_team_overrides", "1.0"), "--tune refuses the override list itself")
 	setup.mode = MatchSetup.Mode.CLASSIC
 	print("\n%s: %d failure(s)" % ["FAILED" if failures > 0 else "ALL PASSED", failures])
 	get_tree().quit(1 if failures > 0 else 0)

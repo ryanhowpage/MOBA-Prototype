@@ -770,6 +770,13 @@ func _gank_valid() -> bool:
 			and Game.can_see(champ.team, gank_target)
 
 
+## On The Delta a gank from far away can outlast a respawn, so dying ends it.
+func _forget_chase() -> void:
+	super()
+	if Game.team_count > 2:
+		gank_target = null
+
+
 func _end_gank() -> void:
 	gank_target = null
 	_next_gank_at = Game.match_time + (tune.gank_pause_three if Game.team_count > 2 else gank_cooldown)

@@ -155,8 +155,7 @@ func _physics_process(delta: float) -> void:
 		_squad_call = ""
 		_outnumbered_until = -INF
 		_recall_opponent = null
-		_hunt = null
-		_hunt_again.clear()
+		_forget_chase()
 		_try_revive()
 		# Shop while waiting to respawn, like players can.
 		if due:
@@ -2137,6 +2136,12 @@ var _hunt_again := {}
 const HUNT_RETRY := 4.0
 
 
+## Drops whoever it was going after, when it dies.
+func _forget_chase() -> void:
+	_hunt = null
+	_hunt_again.clear()
+
+
 ## Seconds its side needs to kill `e`: its own attacks and ready abilities
 ## plus the attacks of allies next to `e`.
 func _hunt_time(e) -> float:
@@ -2164,9 +2169,15 @@ func _hunt_ok(e, hp_ratio: float) -> bool:
 		return false
 	if need > tune.hunt_seconds or _odds_at(e.global_position, 12.0, e.team, false, false, false) * _fight_factor() * temperament < tune.hunt_odds:
 		return false
-	# Under a tower: only while its shots leave enough health for the way out.
-	for t in Game.enemies_of(champ.team):
-		if t is Tower and (_tower_covers(t, e.global_position, 0.0) or _tower_covers(t, champ.global_position, champ.radius)):
+	# Never at an enemy fountain. Under a tower: only while its shots leave
+	# enough health for the way out. Not Game.enemies_of: towers that can't be
+	# attacked yet, and the fountain turret, still shoot.
+	for t in Game.units:
+		if not is_instance_valid(t) or not t.alive or t.team == champ.team or not (t is Tower or t is FountainTurret):
+			continue
+		if _tower_covers(t, e.global_position, 0.0) or _tower_covers(t, champ.global_position, champ.radius):
+			if t is FountainTurret:
+				return false
 			if need > tune.hunt_dive_seconds:
 				return false
 			var ally = t.attack_target

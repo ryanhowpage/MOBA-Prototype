@@ -532,6 +532,8 @@ static func _set_value(r: BotTuning, key: String, value: String) -> bool:
 	if not key in r:
 		return false
 	var cur = r.get(key)
+	if cur is Dictionary:
+		return false
 	if cur is String:
 		if key != "learned_policy_path" or not value.begins_with("res://") or value.get_extension() != "json":
 			return false
