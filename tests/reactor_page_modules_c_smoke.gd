@@ -73,6 +73,13 @@ func _run() -> void:
 	_check(ReactorPage.damage_taken_mult(owner, enemy, 15.0, Unit.DMG_TRUE) == 1.0 and ally.hp == before,
 		"two Bodyguards cannot bounce a redirected hit")
 	owner._taking_redirect = false
+	_page(ally, "bulkhead_seal")
+	ally.timed_stats["bulkhead_seal"] = {"until": Game.match_time + 1.0}
+	hp = owner.hp
+	mult = ReactorPage.damage_taken_mult(ally, enemy, 100.0, Unit.DMG_TRUE)
+	_check(is_equal_approx(100.0 * mult + (hp - owner.hp), 88.0) and is_equal_approx(mult, 0.88 * 0.85),
+		"Bodyguard splits the reduced hit without bypassing Bulkhead Seal")
+	ally.timed_stats.erase("bulkhead_seal")
 	_page(ally, "")
 	other.position.x = 2
 	_check(ReactorPage.damage_taken_mult(ally, enemy, 100.0, Unit.DMG_TRUE) == 1.0, "guard protects only nearest")

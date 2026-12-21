@@ -448,14 +448,24 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 ## A recast inside AbilityData.recast_window. pet_heel (Orbital Swap): the
 ## caster and its pet trade places.
 static func recast(caster, a: AbilityData, point: Vector3) -> bool:
-	if a.kind == "javelin_of_jarvis":
-		return caster.shark.pull(caster, a)
 	if a.kind == "paint":
 		return PayloadKit.recast(caster, a, point)
 	if a.kind == "stow":
 		return StowawayKit.recast(caster, a, point)
 	if a.kind == "breakout":
 		return StowawayKit.burst(caster, a)
+	if a.kind == "reform":
+		# Second Pass: a different marked target.
+		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
+		if t == null:
+			return false
+		ReactorPage.on_ability_cast(caster, a)
+		reform_onto(caster, t, a)
+		return true
+	# The remaining recasts cannot fail. Kits above dispatch after their own validation.
+	ReactorPage.on_ability_cast(caster, a)
+	if a.kind == "javelin_of_jarvis":
+		return caster.shark.pull(caster, a)
 	if a.kind == "ally_link":
 		reel_links(caster, a)
 		return true
@@ -465,13 +475,6 @@ static func recast(caster, a: AbilityData, point: Vector3) -> bool:
 		return true
 	if a.kind == "beacon":
 		execute(caster, a, caster.get("_recast_point") if caster.get("_recast_point") is Vector3 else caster.global_position)
-		return true
-	if a.kind == "reform":
-		# Second Pass: a different marked target.
-		var t = flock_target(caster, point, a, caster.get("_recast_exclude"))
-		if t == null:
-			return false
-		reform_onto(caster, t, a)
 		return true
 	if a.kind == "waypoint":
 		jump_to_waypoint(caster, a)
@@ -1389,7 +1392,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			var dest := Game.push_out_of_rocks(Game.clamp_near(origin, origin + bdir * dist), caster.radius, origin)
 			if caster.has_method("note_dash"):
 				caster.note_dash()
-			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z))
+			ReactorPage.move_self(caster, Vector3(dest.x, origin.y, dest.z), a is SpellData)
 			caster._last_pos = caster.global_position
 			caster.move_target = null
 			if a.display_name == "Blink":

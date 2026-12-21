@@ -57,6 +57,8 @@ func run() -> void:
 	for o in r.options:
 		if o.is_node() and added < 2 and ReactorPanel.add_point(full, o.id) == "" and ReactorPage.spent(full) > spent_before + added:
 			added += 1
+			if added == 1:
+				check(ReactorPanel.set_strain(full, "") == "Take 1 point off first.", "singular Strain warning")
 	check(added == 2 and ReactorPage.spent(full) == spent_before + 2, "Strain points spend")
 	if ReactorPage.spent(full) > r.base_points:
 		check(ReactorPanel.set_strain(full, "") != "" and full.strain == "thin_hull", "can't drop the Strain while over budget")
@@ -96,9 +98,15 @@ func run() -> void:
 	for i in 12:
 		panel._new_page()
 	check(panel.pages.size() == r.page_slots, "pages cap at %d" % r.page_slots)
+	panel.pages[3].page = {"nodes": {"plating": []}}
 	panel._load_slot(3)
+	check(panel.slot == -1 and not panel._delete.disabled and panel._page_pick.selected == 4, "invalid page remains selectable for deletion")
 	panel._delete_page()
 	check(panel.pages.size() == r.page_slots - 1 and panel.slot == -1, "Delete drops the page and goes to Recommended")
+	check(ReactorPage.problem(panel.pages[3].page) == "", "deleted the malformed slot")
+	panel._load_slot(3)
+	panel._delete_page()
+	check(panel.pages.size() == r.page_slots - 2 and panel.slot == -1, "delete valid page")
 	var got := []
 	panel.done.connect(func(pg: Dictionary, s: int) -> void: got.append_array([pg, s]))
 	panel.close()

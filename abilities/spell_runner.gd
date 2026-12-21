@@ -104,7 +104,7 @@ static func _start_transit(caster, s: SpellData, point: Vector3, on_done: Callab
 		if not is_instance_valid(caster) or not caster.alive:
 			return
 		Game.emit_fx("recall_depart", caster)
-		ReactorPage.move_self(caster, Vector3(landing.x, caster.global_position.y, landing.z))
+		ReactorPage.move_self(caster, Vector3(landing.x, caster.global_position.y, landing.z), true)
 		caster._last_pos = caster.global_position
 		caster.move_target = null
 		Game.emit_fx("recall_done", caster)

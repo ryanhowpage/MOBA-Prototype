@@ -83,6 +83,7 @@ static func execute(c, a: AbilityData, point: Vector3, dir: Vector3) -> void:
 static func recast(c, a: AbilityData, point: Vector3) -> bool:
 	if c.payload_paint_left <= 0:
 		return false
+	ReactorPage.on_ability_cast(c, a)
 	c.payload_paint_left -= 1
 	place_spot(c, a, point)
 	return true

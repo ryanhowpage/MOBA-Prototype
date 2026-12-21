@@ -44,7 +44,7 @@ func _fx(kind, _unit, _pos, info) -> void:
 
 
 func _out(c, t, ability := false) -> float:
-	return ReactorPage.damage_dealt_mult(c, t, 100, Unit.DMG_KINETIC, ability)
+	return ReactorPage.damage_dealt_mult(c, t, 100, Unit.DMG_KINETIC, ability, not ability)
 
 
 func _in(c, src) -> float:
@@ -55,7 +55,7 @@ func run() -> void:
 	Game.match_time = 0.0
 	Game.fx.connect(_fx)
 	var dummy := TrainingDummy.make_with({"hp": 2400.0})
-	check(dummy.reactor_page.is_empty() and dummy.max_hp == 2400.0, "Practice targets start without Reactor bonuses")
+	check(dummy.reactor_page == ReactorPage.empty_page() and ReactorPage.active(dummy) and dummy.max_hp == 2400.0, "Practice targets start without Reactor bonuses")
 	dummy.reactor_page = ReactorPage.empty_page()
 	dummy.reactor_page.nodes["plating"] = 1
 	dummy.recalculate_stats()
@@ -66,6 +66,8 @@ func run() -> void:
 	var enemy := _voyager(Game.TEAM_RED, 4)
 	var other := _voyager(Game.TEAM_RED, 12)
 	_equip(c, "kite_jets")
+	ReactorPage.on_attack_landed(c, enemy, 0.0)
+	check(ReactorPage.move_speed_bonus(c) == 0, "blocked hit does not trigger jets")
 	ReactorPage.on_attack_landed(c, ally, 100)
 	check(ReactorPage.move_speed_bonus(c) == 0, "friendly hit does not trigger jets")
 	ReactorPage.on_attack_landed(c, enemy, 100)
@@ -93,6 +95,9 @@ func run() -> void:
 	_equip(c, "sweet_spot")
 	c.attack_range = 5.0
 	enemy.global_position.x = c.radius + enemy.radius + 4.5
+	var before_hit: float = enemy.hp
+	enemy.take_damage(100.0, c, Unit.DMG_TRUE)
+	check(is_equal_approx(before_hit - enemy.hp, 100.0) and not cues.has("sweet_spot"), "non-attack damage skips Sweet Spot")
 	check(is_equal_approx(_out(c, enemy), 1.08) and _out(c, enemy, true) == 1, "outer band boosts attacks only")
 	enemy.global_position.x -= 1.0
 	check(_out(c, enemy) == 1, "close attack uses both radii")
@@ -140,6 +145,8 @@ func run() -> void:
 
 	_equip(c, "ablative_entry")
 	c.level = 5
+	ReactorPage.on_self_moved(c, 4.0, true)
+	check(c.shield == 0.0, "utility spells do not trigger Ablative Entry")
 	ReactorPage.on_self_moved(c, 2.9)
 	check(c.shield == 0, "short move grants no shield")
 	ReactorPage.on_self_moved(c, 3.0)

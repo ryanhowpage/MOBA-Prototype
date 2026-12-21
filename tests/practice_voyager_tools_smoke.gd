@@ -15,6 +15,12 @@ func _run() -> void:
 	var r := await _open()
 	var p := r.player
 	var d := _dummy(r, TrainingDummy.Kind.FIGHTER)
+	var prior := p.reactor_page
+	p.reactor_page = {"nodes": {}, "module": "decoy_beacon", "strain": ""}
+	ReactorPage.on_attack_landed(d, p, 10.0)
+	_check(ReactorPage.state(d).has("decoy_marks"), "dummy attacks trigger the target's Decoy Beacon")
+	ReactorPage.state(d).erase("decoy_marks")
+	p.reactor_page = prior
 	var bolt: AbilityData = d.abilities[TrainingDummy.BOLT.key]
 	Game.fx.connect(_hit)
 	r.set_invulnerable(true)
@@ -145,7 +151,15 @@ func _run() -> void:
 	r = await _swap_named(r, "Zerus")
 	p = r.player
 	p.inactive_cooldowns["Q"] = 5.0
+	var state := ReactorPage.state(p)
+	state.ablative_entry = Game.match_time + 10.0
+	state.overload = {1: {"ready": Game.match_time + 5.0}}
+	state.scavenger = 2
 	r.panel._reset_cooldowns()
+	_check(not state.has("ablative_entry") and state.overload[1].ready <= Game.match_time and state.scavenger == 2,
+		"reset clears Module and target cooldowns but keeps stacks")
+	state.erase("scavenger")
+	state.erase("overload")
 	_check(p.inactive_cooldowns.Q == 0.0, "reset covers alternate form")
 	p.inactive_cooldowns.Q = 5.0
 	PracticeRange.no_cooldowns = true

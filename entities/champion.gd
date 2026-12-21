@@ -2154,10 +2154,7 @@ func cast(key: String, target_point: Vector3) -> bool:
 	if surfacing and a.kind == "last_bite" and SharkbiteKit.bite_target(self, target_point, a.cast_range) == null:
 		return true
 	if key == "W" and hawser != null and hawser.snag_left > 0.0:
-		var recast_ok: bool = hawser.snag_recast(self)
-		if recast_ok:
-			ReactorPage.on_ability_cast(self, a)
-		return recast_ok
+		return hawser.snag_recast(self)
 	# A recast within the window (Orbital Swap) is free.
 	if _recast_until.get(key, 0.0) > Game.match_time:
 		if not AbilityRunner.recast(self, a, target_point):
@@ -2168,8 +2165,6 @@ func cast(key: String, target_point: Vector3) -> bool:
 			cancel_recall()
 			cancel_attack()
 			_notify_cast(key, a, target_point)
-		else:
-			ReactorPage.on_ability_cast(self, a)
 		_record_cast_order(target_point, a)
 		cast_counts[key + "+"] = int(cast_counts.get(key + "+", 0)) + 1
 		if not PayloadKit.keeps_recast(self, a) and not StowawayKit.keeps_recast(self, a):
@@ -2304,6 +2299,7 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 	_refund_open[key] = a.refund_on_hit > 0.0
 	if is_instance_valid(Game.synergies):
 		Game.synergies.on_ability_cast(self, a)
+	ReactorPage.on_ability_cast(self, a)
 	_notify_cast(key, a, target_point)
 	if a.kind == "engage_dash" and a.recast_window > 0.0:
 		_dash_origin = global_position
@@ -2336,7 +2332,6 @@ func _fire(key: String, a: AbilityData, target_point: Vector3) -> bool:
 
 
 func _notify_cast(key: String, a: AbilityData, target_point: Vector3) -> void:
-	ReactorPage.on_ability_cast(self, a)
 	seen_abilities[key] = true
 	cast_counts[key] = int(cast_counts.get(key, 0)) + 1
 	if a.kind != "phase_change":

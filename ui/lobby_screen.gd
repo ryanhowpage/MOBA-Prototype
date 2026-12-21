@@ -1002,6 +1002,13 @@ func _on_seat_pressed(team: int, seat: int) -> void:
 		net.send_seat(team, seat)
 
 
+func _close_reactor() -> void:
+	if is_instance_valid(_reactor_panel):
+		_reactor_panel.hide()
+		_reactor_panel.queue_free()
+	_reactor_panel = null
+
+
 func _on_draft(state: Dictionary) -> void:
 	_time_left = state.get("time_left", 0.0)
 	# The Jammer pick has its own clock (it can outlast the final phase's).
@@ -1009,6 +1016,7 @@ func _on_draft(state: Dictionary) -> void:
 	_reserve_left = state.get("reserve", []).duplicate()
 	var draft_phase := str(state.get("phase", ""))
 	if draft_phase != _last_draft_phase:
+		_close_reactor()
 		# A Voyager chosen to ban must not carry over as the pick choice.
 		if _last_draft_phase == "ban":
 			_selected = ""
@@ -1096,9 +1104,10 @@ func _refresh() -> void:
 	var phase := _phase()
 	var l := net.lobby
 	var drafting := phase == DedicatedServer.PHASE_DRAFT and not net.draft_state.is_empty()
-	if not drafting and _reactor_panel != null:
-		# Leaving the draft (back to the lobby or into the match) closes the editor.
-		_reactor_panel.close()
+	if not drafting:
+		_reactor_sent_for = ""
+		_last_draft_phase = ""
+		_close_reactor()
 	var size: int = l.get("team_size", 0)
 	var map_id := str(l.get("map", ""))
 	_title.text = ("Voyager Select  ·  %s  ·  %s" if drafting else "Lobby  ·  %s  ·  %s") % [MatchSetup.size_label(size, map_id), MatchSetup.map_name(size, map_id)]
