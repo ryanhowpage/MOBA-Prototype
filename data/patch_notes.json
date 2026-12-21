@@ -2,6 +2,271 @@
 	"title": "Patch notes",
 	"entries": [
 		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Sharkbite",
+			"title": "New: Sharkbite",
+			"order": 0,
+			"notes": [
+				"New Voyager: Sharkbite, The Repo Shark (Fighter/Assassin, Drifter). A robot bounty hunter with no mana. Fighting fills his Shark Bar, and a full bar calls his robo-shark Jarvis for a 12 s ride that every hit on an enemy Voyager resets.",
+				"On foot he stacks up to 3 Bite Marks on a Voyager, each adding 5% damage. Riding Jarvis, he consumes the marks for bonus damage and healing, and Last Bite finishes low-health targets. All his dashes go over walls.",
+				"New rivals: Unpaid Tab (Sharkbite and Redshift). On opposite teams, taking part in the rival's takedown grants 40 bonus gold and 10% move speed for 30 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Geyser",
+			"title": "New: Geyser",
+			"order": 1,
+			"notes": [
+				"New Voyager: Geyser, The Ice Moon (Engage/Warden, Drifter). Every ability leaves a crack that erupts and knocks enemies up. Crackline erupts along a line, Steam Mantle shields him and scalds nearby enemies, Blowhole leaps into a group, and Cryovolcano erupts in three rings.",
+				"New bond: Sleeper's Spring (Rime and Geyser). A crack erupting inside Rime's Cryo Field deals 25% bonus damage and slows enemies by 15% for 2 s. New rivals: The Thaw (Geyser and Flashpoint). A takedown against the rival grants 40 bonus gold and 20 ability haste for 30 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Coupler",
+			"title": "New: Coupler",
+			"order": 2,
+			"notes": [
+				"New Voyager: Coupler, The Freight Link (Engage/Tank, Halcyon). He chains enemies together so crowd control on one spreads to the others. Hitch Chain links two enemies, Buffer shields him for each linked enemy in reach, Drawbar pulls their partners in and stuns the target, and Runaway Train drags up to 3 Voyagers away.",
+				"New bond: Escort Chain (Keel and Coupler). When Keel stuns an enemy Voyager with Anchor Drop, Hitch Chain refreshes, and a link it makes on that enemy within 3 s lasts 1 s longer."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Hawser",
+			"title": "New: Hawser",
+			"order": 3,
+			"notes": [
+				"New Voyager: Hawser, The Mooring Rigger (Fighter/Warden, Halcyon). She fights with the tip of a weighted cable, which deals bonus damage and heals her. Whipcrack slows at the tip, Snag lets her pull an enemy in or reel herself to it, Belay anchors her so she can't be moved, and Hard Over flings nearby Voyagers.",
+				"New bond: Tied Off (Hawser and Vela). When Hawser hits an enemy Voyager with Snag, Vela's next Sail Shot on that target within 4 s deals 40% bonus damage."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "NRG Fighter Items",
+			"title": "New: NRG Fighter Items",
+			"order": 4,
+			"notes": [
+				"Galvanic Shard (850 gold): 20 NRG and 175 health. Builds into Surge Bracer and Snare Dynamo.",
+				"Surge Bracer (1,500 gold): 35 NRG, 150 health and 30 Kinetic Resist.",
+				"Snare Dynamo (1,650 gold): 45 NRG, 250 health and 10 ability haste. Drag Field: your energy damage to an enemy Voyager slows them by 25% for 1.5 s and gives you +0.4 move speed for 1.5 s, once every 4 s.",
+				"The shop guide suggests Surge Bracer for Breach, Ferrite and Summit, and Snare Dynamo for Comet, Geyser, Lagrange, Regolith and Salvor."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Match Loading Screen",
+			"title": "New: Match Loading Screen",
+			"order": 5,
+			"notes": [
+				"The loading screen shows every Voyager, their loadout and each player's progress."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "New",
+			"heading": "Music",
+			"title": "New: Music",
+			"order": 6,
+			"notes": [
+				"New title screen and Voyager select music, and spectators get their own track during Voyager select. All of it loops without a break."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Capcom",
+			"title": "Voyagers: Capcom",
+			"order": 7,
+			"notes": [
+				"Manifest now drops an extra crate of the next type with every spell, on the nearest ally within 7 m or at Capcom's feet.",
+				"New E: Homing Beacon replaces Ground Track. Tag an ally (or Capcom) within 9 m for 4 s, and every crate Capcom drops lands on them and opens at once.",
+				"Resupply also gives every ally within 7 m 25% of each crate's heal, shield and speed when the crates land.",
+				"New level 20 talents: Long Beacon (Homing Beacon lasts 2 s longer) and Strong Signal (its crates are 20% stronger) replace Far Scan and Team Uplink."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Goobler",
+			"title": "Voyagers: Goobler",
+			"order": 8,
+			"notes": [
+				"Fixed: Solar Flare now gives him move speed when his pet is down, as its tooltip says (it gave attack speed)."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Voyagers",
+			"heading": "Lagrange",
+			"title": "Voyagers: Lagrange",
+			"order": 9,
+			"notes": [
+				"Fixed: Transfer Orbit now winds up faster on an ally she Co-Orbited in the last 5 s, as Co-Orbit's tooltip says."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Mender Pylon",
+			"title": "Items: Mender Pylon",
+			"order": 10,
+			"notes": [
+				"Now benefits from allied heal power, including the bonus on the item itself, and heals for exactly the listed 4 s.",
+				"Fixed: it no longer deals damage its tooltip never mentioned."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Phase Blinker",
+			"title": "Items: Phase Blinker",
+			"order": 11,
+			"notes": [
+				"Fixed: it no longer deals damage its tooltip never mentioned."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Items",
+			"heading": "Charge Beacon",
+			"title": "Items: Charge Beacon",
+			"order": 12,
+			"notes": [
+				"Fixed: it now centers on you instead of picking an ally."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Shop",
+			"title": "Systems: Shop",
+			"order": 13,
+			"notes": [
+				"Class tabs under the search bar show the items made for each class, and the left rail filters by stat. The two combine, and any Voyager can still buy any item.",
+				"Clear Filters resets the class and stat tabs as well as search and Can Afford."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Wards",
+			"title": "Systems: Wards",
+			"order": 14,
+			"notes": [
+				"A ward or sweep aimed into or past a wall or jungle block now lands on the far side when that is closer to where you clicked, up to 2 m past its normal range."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Bonds",
+			"title": "Systems: Bonds",
+			"order": 15,
+			"notes": [
+				"Polished Plates (Photon and Albedo): Laser bends off Albedo with or without Mirror Plate, and Photon's attacks that pass Albedo while Mirror Plate is up bounce to the nearest enemy for bonus damage. Cooldown 6 s.",
+				"Shade and Green (Mirage and Bloom): also works with Graft, and when Bloom or its target stands within 4 m of Mirage. Cooldown 8 s.",
+				"Yard and Builder (Drydock and Truss): when Drydock comes within 4 m of Truss's turrets, they repair and take less damage for 5 s. Cooldown 20 s."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Maps",
+			"title": "Systems: Maps",
+			"order": 16,
+			"notes": [
+				"Jungle blocks and cover blocks are drawn 0.4 m wider, matching where walking stops, and sight now stops at their drawn edge.",
+				"Towers block walking at the edge of their hex pad (1.3 m from the center, was 1.0 m). Lane gates block walking only at their two pylons, so the gap under the light bar is open. Attack range and target size are unchanged."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Menus",
+			"title": "Systems: Menus",
+			"order": 17,
+			"notes": [
+				"UI Scale has a new Auto setting, now the default: menus and the HUD scale with your window. A UI Scale you picked before is kept.",
+				"Play Vs Bots has a button for each map, and the main menu, online screen, settings, key bindings and Items And Builds are easier to read.",
+				"Patch Notes has a list of days that jumps to any day, and patches are now numbered. This is Patch 0.16."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Tooltips",
+			"title": "Systems: Tooltips",
+			"order": 18,
+			"notes": [
+				"Every Voyager and item tooltip was checked against what the game does, and about 180 were corrected.",
+				"Passive tooltips show percentage effects as percentages."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Performance",
+			"title": "Systems: Performance",
+			"order": 19,
+			"notes": [
+				"Leaving a match no longer stutters, matches prepare effects and sounds while loading, and status effects cost less in busy fights."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Fixes",
+			"title": "Systems: Fixes",
+			"order": 20,
+			"notes": [
+				"Title music resumes when you return to the menu after a match, and spectators no longer hear menu music after the match starts.",
+				"Homing Beacon crates respect the viewer's fog of war.",
+				"Play Again releases the old match right away.",
+				"Fixed an error when Null's Event Void landing effect ended after it was already removed."
+			]
+		},
+		{
+			"date": "2026-12-21",
+			"patch": "0.16",
+			"group": "Systems",
+			"heading": "Online Play",
+			"title": "Systems: Online Play",
+			"order": 21,
+			"notes": [
+				"Online matches use about 39% less bandwidth.",
+				"Network protocol 126: update the game with the launcher to keep playing online."
+			]
+		},
+		{
 			"date": "2026-12-14",
 			"patch": "0.15",
 			"group": "New",
