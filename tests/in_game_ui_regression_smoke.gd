@@ -66,6 +66,15 @@ func _run() -> void:
 	_check(not Display.setting(hud_cfg, "controls", "expanded", false)
 			and Display.setting(hud_cfg, "shop", "columns", 0) == 0
 			and Display.setting(hud_cfg, "shop", "height", 0.0) == 432.0, "bad HUD values do not discard valid settings")
+	if Audio._settings_panel == null:
+		Audio._settings_panel = load("res://ui/audio_settings.gd").new()
+		Audio.add_child(Audio._settings_panel)
+	pc._ping_hold = "ping"
+	hud.open_ping_wheel(Vector2(500, 400))
+	Audio.toggle_settings()
+	pc._process(0.016)
+	_check(Audio.settings_open() and pc._ping_hold == "" and not hud.ping_wheel_open(), "Settings cancels a held ping and its wheel")
+	Audio.toggle_settings()
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

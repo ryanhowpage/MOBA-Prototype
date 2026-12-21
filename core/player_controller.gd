@@ -78,11 +78,13 @@ const PING_WHEEL_MOVE := 14.0
 ## the minimap too.
 func _input(event: InputEvent) -> void:
 	if Audio.settings_open():
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
 		_cancel_aim()
 		return
 	if champ == null or not is_instance_valid(champ) or Game.game_over:
-		_ping_hold = ""
+		if _ping_hold != "":
+			_cancel_ping()
 		return
 	if event is InputEventMouse:
 		_mouse_pos = event.position
@@ -547,6 +549,8 @@ func _process(_delta: float) -> void:
 		calldown_range.global_position = champ.global_position + Vector3.UP * 0.08
 	if is_instance_valid(calldown_ring) and cam != null:
 		calldown_ring.global_position = cam.mouse_ground_point() + Vector3.UP * 0.1
+	if _ping_hold != "" and (Game.game_over or Audio.settings_open()):
+		_cancel_ping()
 	if hud != null:
 		hud.set_teleport_preview(teleport_picking)
 		# A held ping key opens the wheel after a moment even without moving.
