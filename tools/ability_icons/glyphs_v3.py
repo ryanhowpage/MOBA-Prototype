@@ -29,7 +29,18 @@ BRACE = (
     + light("M43 59L64 68L85 59")
 )
 
+# The downward stroke breaks the deck at the anchor's crown.
+DROP = (
+    edge("M39 20V39M89 20V39M29 31V48M99 31V48", GOLD, 4)
+    + plate("M54 35L51 26L58 17H70L77 26L74 35L70 39V75L85 66L79 60L106 50L102 80L96 75L64 100L32 75L26 80L22 50L49 60L43 66L58 75V39Z", STEEL)
+    + paint("M64 43H69V78L89 66L85 61L103 55L99 74L96 71L64 95Z", DARK)
+    + edge("M28 57L34 68L60 86M61 39V73", LIGHT, 4)
+    + plate("M42 38H86V50H42Z", OLIVE, 3)
+    + light("M61 28H67M23 93L39 97L33 104L54 102M74 102L85 99")
+)
+
 V3 = {
     "keel_q": TOW,
     "keel_w": BRACE,
+    "keel_e": DROP,
 }
