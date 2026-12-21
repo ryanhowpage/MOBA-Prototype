@@ -3872,7 +3872,15 @@ func _on_match_ended(team: int) -> void:
 	if path != "":
 		print("DedicatedServer: result written to %s" % ProjectSettings.globalize_path(path))
 	_broadcast_lobby()
-	_restart_left = draft_rules.results_time
+	_restart_left = _results_wait(draft_rules.results_time)
+
+
+func _results_wait(normal: float) -> float:
+	# Allow delayed viewers to see the final play and read the result.
+	for id in _spectators:
+		if not _referees.has(id) and spectator_delay > 0.0:
+			return maxf(normal, spectator_delay + minf(normal, 5.0))
+	return normal
 
 
 ## Everything a bracket or stats site needs about the match that just ended.

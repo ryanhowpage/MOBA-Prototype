@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_disconnect_resume()
 	_test_abandoned_tournament()
 	_test_jammer_remake()
+	_test_delayed_results()
 	_test_order_5v5()
 	_test_visible_bans()
 	_test_full_draft(2, 5)
@@ -407,4 +408,15 @@ func _test_jammer_remake() -> void:
 	var first := server._drafted_setup()
 	first.jammer_spot.clear()
 	_check(server._drafted_setup().jammer_spot == {0: 1, 1: 3}, "Remake keeps both Jammer placements")
+	server.free()
+
+
+func _test_delayed_results() -> void:
+	var server := DedicatedServer.new()
+	server.spectator_delay = 60.0
+	_check(server._results_wait(10.0) == 10.0, "No viewer needs a delay")
+	server._spectators[42] = {}
+	_check(server._results_wait(10.0) >= 65.0, "Delayed viewers receive the result before the lobby")
+	server._referees[42] = true
+	_check(server._results_wait(10.0) == 10.0, "Referees watch live")
 	server.free()
