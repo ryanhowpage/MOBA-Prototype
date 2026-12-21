@@ -98,6 +98,7 @@ func _run() -> void:
 			if other != "":
 				clashes.append("%s/%s" % [a, other])
 	_check(clashes.is_empty(), "no two actions in one scope share a key (%s)" % [clashes])
+	_check(Keybinds.label("target_champions_only") == "`", "the backquote key shows its mark (%s)" % Keybinds.label("target_champions_only"))
 	_check(Keybinds.label("level_ability_q") == "Ctrl+Q", "Ctrl+Q learns a Q rank (%s)" % Keybinds.label("level_ability_q"))
 	_check(Keybinds.label("talent_1") == "Ctrl+1" and Keybinds.label("item_slot_1") == "1", "Ctrl+1 talent, 1 item slot")
 	_check(Keybinds.labels("toggle_fullscreen").contains("F11") and Keybinds.labels("toggle_fullscreen").contains("Alt+Enter"),

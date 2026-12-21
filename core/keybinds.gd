@@ -251,6 +251,15 @@ static func event_text(ev: InputEvent) -> String:
 	return "+".join(mods)
 
 
+## Punctuation keys show the mark printed on them, not Godot's name for the
+## key ("QuoteLeft").
+const PRINTED_KEYS := {
+	KEY_QUOTELEFT: "`", KEY_APOSTROPHE: "'", KEY_COMMA: ",", KEY_PERIOD: ".", KEY_SLASH: "/",
+	KEY_BACKSLASH: "\\", KEY_SEMICOLON: ";", KEY_BRACKETLEFT: "[", KEY_BRACKETRIGHT: "]",
+	KEY_EQUAL: "=", KEY_MINUS: "-",
+}
+
+
 ## The key's name on the player's keyboard layout (physical keys are stored,
 ## so binds stay put when the layout changes, but show what's printed).
 static func _key_name(physical: Key) -> String:
@@ -259,6 +268,8 @@ static func _key_name(physical: Key) -> String:
 		var mapped := DisplayServer.keyboard_get_keycode_from_physical(physical)
 		if mapped != KEY_NONE:
 			k = mapped
+	if PRINTED_KEYS.has(k):
+		return PRINTED_KEYS[k]
 	var s := OS.get_keycode_string(k)
 	return s if s != "" else "Key %d" % physical
 
