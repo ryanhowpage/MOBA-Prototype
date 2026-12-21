@@ -38,6 +38,9 @@ func _run() -> void:
 		var target := Shop.next_in_build(me, path, custom)
 		_check(target != null and target.id == "bulwark_plate", "Buy Next credits the Flux Cell in Thermite Codex")
 	me.inventory.slots.assign(saved_slots)
+	for id in ["flux_battery", "apprentice_tome"]:
+		var lines := hud._shop.preview_lines(Shop.get_item(id))
+		_check(not lines.is_empty() and not lines.any(func(line): return line.begins_with("Mana")), "Sharkbite preview omits mana for " + id)
 	# Run checks before ending the match.
 	print("UI regressions: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)

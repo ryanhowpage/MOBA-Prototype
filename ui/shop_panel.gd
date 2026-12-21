@@ -1155,6 +1155,8 @@ func preview_lines(it: ItemData) -> Array:
 	var pct := _stat_point_pct()
 	for row in PREVIEW_STATS:
 		var field: String = row[0]
+		if field in ["max_mana", "mana_regen"] and champ.get("shark") != null:
+			continue
 		var now = champ.get(field)
 		if now == null:
 			continue
