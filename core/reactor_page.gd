@@ -11,6 +11,10 @@ extends RefCounted
 ## out to core/reactor_page_nodes.gd and core/reactor_page_modules_*.gd.
 
 const STATE_META := "reactor_state"
+## Only these timed bonuses belong to the Reactor snapshot. Other kits and
+## camp buffs own their own entries in Champion.timed_stats.
+const TIMED_KEYS := ["reactor_hot_barrel", "reactor_shortcut", "clean_exit",
+	"belt_feed", "bulkhead_seal", "go_signal", "signal_boost"]
 
 
 static func rules() -> ReactorPageRules:
@@ -206,7 +210,7 @@ static func raw(id: String, key: String) -> float:
 
 
 ## Effect bookkeeping for `champ` (stacks, cooldowns, marks), cleared by
-## assign(). Lives in node metadata so it never goes over the network.
+## assign(). Only stat bonuses and the owner cooldown are replicated.
 static func state(champ) -> Dictionary:
 	if not champ.has_meta(STATE_META):
 		champ.set_meta(STATE_META, {})

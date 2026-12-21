@@ -201,6 +201,12 @@ func _team_color(t: int) -> Color:
 	return Game.team_color(t)
 
 
+## An omniscient spectator already sees every champion's normal marker.
+func _show_reactor_mark(team: int) -> bool:
+	var viewer := Game.spectate_team if Game.spectating else (int(champ.team) if champ is NetChampion else -1)
+	return Game.is_team(viewer) and team != viewer
+
+
 ## Offline: an enemy Voyager whose Reactor Strain (Loud Engine) shows it on
 ## your minimap for a moment. Never changes world vision.
 func _reactor_revealed(u) -> bool:
@@ -392,9 +398,9 @@ func _draw_marks(scale_x: float, pits: Dictionary) -> void:
 			continue
 		_champ_mark(c, false)
 	# Online: Loud Engine marks the server sent (positions only).
-	if champ is NetChampion:
+	if champ is NetChampion or Game.spectating:
 		for m in Game.reactor_minimap_marks:
-			if m is Array and m.size() >= 3 and int(m[2]) != champ.team:
+			if m is Array and m.size() >= 3 and _show_reactor_mark(int(m[2])):
 				var mp := to_map(Vector3(float(m[0]), 0.0, float(m[1])))
 				draw_circle(mp, 5.0, Color(0, 0, 0, 0.8))
 				draw_circle(mp, 4.0, _team_color(int(m[2])))
