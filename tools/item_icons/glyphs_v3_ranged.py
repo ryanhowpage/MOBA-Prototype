@@ -134,15 +134,18 @@ CONDUIT = shrink(turn(
     + edge("M40 20V48Q41 60 49 67", LIGHT, 4)
     + plate("M50 70H78V83H50Z", "ACC"), 8), 0.93)
 
-# Harness straps keep a spare heart cell on your chest.
+# Crossed chest straps, a waist belt and a medic buckle.
 LIFELINE = (
-    plate("M64 110L22 68Q10 48 23 31Q40 16 58 28L64 35L70 28Q88 16 105 31Q118 48 106 68Z", "ACC")
-    + paint("M27 60Q18 46 28 36Q40 26 53 34Q36 38 34 62Z", WHITE)
-    + paint("M64 104L102 66Q110 54 106 42Q98 74 64 90Z", ROSE)
-    + tube("M34 22L64 60L94 22M64 60L43 88M64 60L85 88", DARK, 9)
-    + plate("M44 48L64 38L84 48V74L64 86L44 74Z", STEEL)
-    + paint("M49 51L64 43V80L49 71Z", LIGHT)
-    + flare(plus(64, 62, 13, 5), "ACC") + paint(plus(64, 62, 11, 3), WHITE)
+    tube("M27 24L99 98M101 24L29 98", "ACC", 15)
+    + edge("M27 20L52 46M97 24L78 43", WHITE, 4)
+    + edge("M80 74L98 92M46 80L32 94", ROSE, 5)
+    + plate("M16 92H112V109H16Z", DARK)
+    + edge("M22 97H106", STEEL, 3)
+    + plate("M54 88H74V113H54Z", STEEL)
+    + plate("M17 26L30 13L42 25L29 38ZM111 26L98 13L86 25L99 38Z", STEEL)
+    + plate("M53 43H75L81 49V71L75 77H53L47 71V49Z", STEEL)
+    + paint("M55 48H64V72H55L52 69V51Z", LIGHT)
+    + flare(plus(64, 60, 12, 5), "ACC") + paint(plus(64, 60, 10, 3), WHITE)
 )
 
 # A planted stake throws a healing ring around its foot.
@@ -266,16 +269,15 @@ CODITO = (
     + light("M64 37V44")
 )
 
-# A beam goes in thin and comes back thick.
+# One drop of what it took runs out of the glass.
 PRISM = (
-    plate("M76 14L114 96H38Z", "ACC")
-    + paint("M75 26V88H48Z", WHITE)
-    + paint("M80 30L106 90H80Z", ROSE)
-    + light("M14 42L66 56")
-    + tube("M88 58L70 62L34 90", "ACC", 11)
-    + edge("M86 57L69 60L36 86", WHITE, 4)
-    + plate("M15 105L24 72L49 101Z", "ACC")
-    + paint("M22 98L28 82L38 96Z", WHITE)
+    plate("M64 11L114 94H14Z", "ACC")
+    + paint("M62 20V38L36 80L24 88Z", WHITE)
+    + paint("M66 20V38L92 80L104 88Z", ROSE)
+    + plate("M64 38L90 80H38Z", LIGHT, 3)
+    + paint("M64 42L87 79H64Z", "ACC")
+    + plate("M64 72L77 93A15 15 0 1 1 51 93Z", WHITE)
+    + paint("M66 81L74 95A11 11 0 0 1 63 109Q71 97 66 81Z", "ACC")
 )
 
 # A focused crystal finds the fault line in a hull plate.
@@ -301,17 +303,17 @@ COCOON = (
     + edge("M42 30L52 42M26 58L45 72M25 84L49 100M86 30L76 42M102 58L83 72M103 84L79 100", INK, 5)
 )
 
-# Capacitor cells dump their charge into a burning lance head.
-LANCE = shrink(turn(
-    plate("M4 57H26V71H4Z", DARK)
-    + plate("M20 46H48V82H20Z", STEEL)
-    + plate("M26 51H43V61H26ZM26 67H43V77H26Z", "ACC", 3)
-    + plate("M44 36L58 42V86L44 92Z", STEEL)
-    + paint("M48 43L53 45V64H48Z", LIGHT)
-    + plate("M56 47L128 64L56 81Z", "ACC")
-    + paint("M60 52L112 63H60Z", WHITE)
-    + edge("M70 51L78 76M86 54L92 73", INK, 4)
-    + light("M74 34L84 40L92 34L102 42M66 96L76 88L86 94L98 86"), 40), 0.96, 0, 0)
+# A long shaft that ends in a blade of charge.
+LANCE = turn(
+    plate("M57 92H71V122H57Z", DARK)
+    + edge("M59 103H69M59 112H69", "ACC", 4)
+    + plate("M53 118H75L70 130H58Z", STEEL)
+    + plate("M64 -8L75 84H53Z", STEEL)
+    + paint("M63 8L62 80H56Z", LIGHT)
+    + plate("M64 -8L70 44L64 52L58 44Z", "ACC", 3)
+    + flare("M64 2L67 42L64 46L61 42Z", WHITE)
+    + plate("M40 98Q42 78 64 74Q86 78 88 98L64 91Z", "ACC")
+    + edge("M47 90Q50 82 61 80", WHITE, 4), 42)
 
 # Star dust covers a hidden face.
 VEIL = (
@@ -358,15 +360,16 @@ PYRE = (
     + flare("M66 48Q80 62 77 76Q74 88 64 88Q52 86 52 74Q52 66 58 62Q60 68 64 68Q62 58 66 48Z", WHITE)
 )
 
-# Shoulder plates that never stop burning.
+# A short shoulder mantle, clasped with a live flame.
 SCORCH = (
-    mirror(plate("M20 62Q12 44 24 28Q26 38 32 40Q30 22 44 12Q42 28 52 36Q56 42 54 56Z", "ACC")
-           + flare("M28 60Q24 48 30 44Q34 48 37 46Q36 36 41 30Q41 40 46 46Q48 52 46 60Z", HOT))
-    + plate("M46 56L64 70L82 56L90 84L64 114L38 84Z", DARK)
-    + plate("M54 78L64 86L74 78V92L64 103L54 92Z", "ACC", 3)
-    + mirror(plate("M14 70Q22 52 44 50L58 62L48 88L36 84L20 98Z", STEEL)
-             + plate("M20 70Q28 58 43 57L49 63L42 77L34 74L23 84Z", "ACC", 3))
-    + edge("M24 70Q30 61 42 60M85 60Q94 61 99 66", WHITE)
+    plate("M42 22Q64 12 86 22L80 48H48Z", DARK)
+    + plate("M44 20L64 58L84 20Q112 30 115 68L101 94L85 84L64 113L43 84L27 94L13 68Q16 30 44 20Z", "ACC")
+    + paint("M40 27L45 37Q31 46 28 66L21 68Q22 38 40 27Z", WHITE)
+    + paint("M89 29Q104 38 109 66L100 85L87 77Q86 62 75 54Z", ROSE)
+    + edge("M17 68L29 83L42 73L64 100L86 73L99 83L111 68", INK, 12)
+    + edge("M17 68L29 83L42 73L64 100L86 73L99 83L111 68", STEEL, 5)
+    + plate("M66 22Q90 46 84 66Q80 82 64 83Q46 81 44 65Q43 53 53 44Q54 52 59 53Q56 36 66 22Z", COPPER)
+    + flare("M66 48Q77 58 74 68Q71 76 64 76Q54 74 54 65Q55 58 59 56Q61 60 64 60Q63 54 66 48Z", "#fff0b0")
 )
 
 # The repair signal goes in whole and comes out in pieces.
@@ -452,17 +455,17 @@ ZENITH = (
     + flare("M64 14L70 40L96 46L70 52L64 74L58 52L32 46L58 40Z", WHITE)
 )
 
-# A blade forged from the bolt itself.
+# A whole sword of charge, with the bolt still in it.
 ZERUS = shrink(turn(
-    light("M30 20L20 36L32 42L22 60M98 20L108 36L96 42L106 60")
-    + plate("M64 2L83 26V88H45V26Z", "ACC")
-    + paint("M62 11L50 28V84H60V12Z", WHITE)
-    + paint("M68 12L79 28V84H70Z", ROSE)
-    + plate("M71 20L52 52H63L54 84L78 46H66L76 20Z", WHITE, 4)
-    + plate("M26 78L46 84H82L102 78L93 97H35Z", STEEL)
-    + edge("M37 88H82", LIGHT)
-    + plate("M56 96H72V112H56Z", DARK)
-    + plate("M64 107L74 116L64 125L54 116Z", "ACC", 3), 30), 0.94, 0, 2)
+    plate("M64 -6L82 18V84H46V18Z", "ACC")
+    + paint("M62 5L51 20V80H60V60Z", WHITE)
+    + paint("M69 7L77 20V80H70Z", ROSE)
+    + plate("M71 14L53 46H63L56 76L77 38H67L75 14Z", WHITE, 4)
+    + plate("M24 78L46 82H82L104 78L98 96H30Z", STEEL)
+    + edge("M34 87H88", LIGHT, 3)
+    + plate("M56 96H72V116H56Z", DARK)
+    + edge("M60 102H68M60 109H68", "ACC", 3)
+    + plate("M64 112L74 121L64 131L54 121Z", "ACC", 3), -40), 0.95)
 
 # ---- Marksman
 
@@ -516,20 +519,19 @@ DEADEYE = (
     + light("M77 55V67M71 61H83")
 )
 
-# Ceramic rings on the tube bleed stray charge to ground.
+# Ceramic rings keep stray charge off a long rifle scope.
 DIELECTRIC = shrink(turn(
-    plate("M44 24H64V46H44Z", "ACC") + edge("M50 30V40M58 30V40", INK, 3)
-    + plate("M10 38L28 43V79L10 84Z", DARK)
-    + plate("M26 47H82V75H26Z", STEEL)
-    + edge("M30 52H76", LIGHT, 4)
-    + plate("M32 40H42V82H32ZM64 40H74V82H64Z", WHITE)
-    + light("M37 88L32 96L42 102L36 110M69 88L64 96L74 102L68 110")
-    + plate("M76 42L94 26V96L76 80Z", STEEL)
-    + plate(disc(96, 61, 22, 36), DARK)
-    + paint(disc(97, 61, 16, 29), ROSE)
-    + edge("M87 44Q91 36 96 34", LIGHT, 3)
-    + light("M97 36V52M97 70V86M84 61H91M103 61H110")
-    + paint(disc(97, 61, 3, 4), WHITE), -8), 0.93)
+    plate("M44 78H56V98H44ZM66 78H78V98H66Z", DARK)
+    + plate("M54 28H74V48H54Z", "ACC") + edge("M61 34V42M68 34V42", INK, 3)
+    + plate("M6 42H24L32 50V76L24 84H6Z", "ACC")
+    + edge("M12 48V78", WHITE, 4)
+    + plate("M30 48H92V78H30Z", STEEL)
+    + edge("M34 54H88", LIGHT, 5)
+    + plate("M88 48L100 38H122V88H100L88 78Z", STEEL)
+    + edge("M101 44H116", LIGHT, 4)
+    + plate("M112 38H122V88H112Z", "ACC", 3)
+    + plate("M36 42H45V84H36ZM54 42H63V84H54ZM72 42H81V84H72Z", WHITE)
+    + paint("M41 60H43V82H41ZM59 60H61V82H59ZM77 60H79V82H77Z", "#b4ab8a"), -20), 0.88)
 
 # Side jets on both boots, for fighting on the move.
 STRAFE = mirror(
@@ -544,17 +546,16 @@ STRAFE = mirror(
     + edge("M47 46H54M47 56H54", "ACC", 4)
 )
 
-# The round keeps cutting after it lands.
-GRINDER = shrink(turn(
-    plate("M46 78H82V112H46Z", COPPER)
-    + paint("M51 82H59V108H51Z", "#ffd29b")
-    + plate("M42 104H86V115H42Z", COPPER)
-    + plate("M64 4L90 62H38Z", STEEL)
-    + paint("M62 16L58 60H45Z", LIGHT)
-    + edge("M57 22L73 32M51 36L80 47M44 50L87 62", INK, 5)
-    + plate("M28 58L42 60L48 54L56 60L64 54L72 60L80 54L86 60L100 58L92 70L100 82L86 80L80 86L72 80L64 86L56 80L48 86L42 80L28 82L36 70Z", "ACC")
-    + edge("M42 68H78", WHITE, 4)
-    + light("M22 30L32 38M18 46L28 48M106 30L96 38M110 46L100 48"), 38), 0.92, 0, 0)
+# Two rounds with teeth that keep cutting.
+GRINDER = mirror(
+    plate("M22 72H56V106H22Z", COPPER)
+    + paint("M27 76H35V103H27Z", "#ffd29b") + paint("M48 76H53V103H48Z", "#a85524")
+    + plate("M18 103H60V115H18Z", COPPER)
+    + plate("M39 10L49 28L45 30L55 45L50 47L60 64H18L28 47L23 45L33 30L29 28Z", STEEL)
+    + paint("M38 20L34 28L38 30L29 45L34 47L26 60H37Z", LIGHT)
+    + plate("M20 62H58V75H20Z", "ACC")
+    + edge("M26 67H42", WHITE, 3)
+)
 
 # All sight ring and trigger.
 HAIRTRIGGER = (
@@ -572,18 +573,16 @@ HAIRTRIGGER = (
     + edge("M14 82H26M18 92H30", "ACC", 5)
 )
 
-# The point goes up and the plating comes apart.
-HULLBREAKER = (
-    turn(plate("M10 60H50L42 74L52 86L44 98H10Z", DARK) + edge("M16 65H40", STEEL, 4)
-         + paint(bar(16, 74, 8, 16), "ACC"), 13, 30, 80)
-    + turn(plate("M118 60H78L86 74L76 86L84 98H118Z", DARK) + edge("M88 65H112", STEEL, 4)
-           + paint(bar(104, 74, 8, 16), "ACC"), -13, 98, 80)
-    + plate("M55 56H73V114H55Z", STEEL)
-    + edge("M55 84H73M55 95H73M55 106H73", INK, 11) + edge("M56 84H72M56 95H72M56 106H72", COPPER, 7)
-    + plate("M64 9L90 54L74 72H54L38 54Z", "ACC")
-    + paint("M62 20V66H56L44 54Z", WHITE)
-    + light("M34 40L24 32M94 40L104 32M28 52L16 48M100 52L112 48")
-)
+# A long lance with a head made for splitting plate.
+HULLBREAKER = turn(
+    plate("M57 40H71V126H57Z", STEEL)
+    + edge("M61 60V122", LIGHT, 3)
+    + edge("M57 98H71M57 109H71", INK, 12) + edge("M58 98H70M58 109H70", COPPER, 7)
+    + plate("M53 120H75L71 131H57Z", DARK)
+    + plate("M64 -6L87 30L75 33L84 49L64 59L44 49L53 33L41 30Z", "ACC")
+    + paint("M62 6L49 26L59 29L51 46L62 52Z", WHITE)
+    + paint("M67 7L79 26L69 29L77 46L67 51Z", ROSE)
+    + plate("M54 56H74V67H54Z", DARK), 42)
 
 # The tracer's tail is your own heartbeat.
 TRACER = turn(
@@ -595,31 +594,32 @@ TRACER = turn(
     + plate("M86 50Q112 53 122 67Q112 81 86 84Z", STEEL)
     + paint("M90 55Q106 57 113 65H90Z", LIGHT), -16)
 
-# Heat sinks glow and the rails will not stop.
+# Both rails run white hot along the whole gun.
 OVERCLOCK = shrink(turn(
-    plate("M20 48H108V58H20ZM16 64H112V74H16ZM20 80H108V90H20Z", HOT)
-    + paint("M24 51H44V55H24ZM20 67H44V71H20ZM24 83H44V87H24Z", WHITE)
-    + plate("M40 30H56V96H40ZM72 30H88V96H72Z", STEEL)
-    + edge("M45 36V90M77 36V90", LIGHT)
-    + plate("M34 92H94L88 114H40Z", "ACC")
-    + edge("M43 98H82", WHITE, 3)
-    + plate("M56 34H72V92H56Z", INK, 0)
-    + flare("M59 30H69V90H59Z", HOT) + paint("M62 30H66V88H62Z", WHITE)
-    + flare("M64 4L70 18L86 14L76 26L84 38L64 32L44 38L52 26L42 14L58 18Z", WHITE), 16), 0.93, 0, 2)
+    plate("M126 50L106 46V74L122 86Z", "ACC")
+    + edge("M119 54L111 52", WHITE, 3)
+    + plate("M88 74H105L113 104H94Z", "ACC")
+    + edge("M95 80L101 99", WHITE, 3)
+    + plate("M4 41H78V54H4ZM4 66H78V79H4Z", HOT)
+    + flare("M8 45H74V50H8ZM8 70H74V75H8Z", WHITE)
+    + plate("M66 36H110V84H66Z", STEEL)
+    + edge("M72 42H104", LIGHT, 4)
+    + plate("M78 51H100V69H78Z", INK, 0) + flare("M81 55H97V65H81Z", HOT), 26), 0.94)
 
-# One slug, two hits.
+# A whole coilgun, and the shot that did not stop at one target.
 RICOCHET = (
-    plate("M14 92H114V113H14Z", STEEL)
-    + edge("M20 97H36M74 97H106", LIGHT, 3)
-    + paint("M40 92H68L62 101H46Z", INK)
-    + tube("M20 24L54 88L80 54", "ACC", 11)
-    + edge("M20 24L54 88", WHITE, 4)
-    + flare("M54 68L60 80L76 78L67 88L74 98L54 94L34 98L41 88L32 78L48 80Z", WHITE)
-    + turn(
-        plate("M78 46H102V66H78Z", COPPER)
-        + paint("M82 49H88V63H82Z", "#ffd29b")
-        + plate("M78 47Q79 20 90 8Q101 20 102 47Z", STEEL)
-        + paint("M83 43Q84 26 90 17V43Z", LIGHT), 38, 90, 48)
+    turn(
+        plate("M20 84H40L32 113H12Z", "ACC")
+        + edge("M26 90L20 107", WHITE, 3)
+        + tube("M42 88Q42 99 52 99Q60 98 60 88", DARK, 4)
+        + plate("M10 60H50V88H10Z", STEEL)
+        + edge("M16 66H44", LIGHT, 4)
+        + plate("M46 66H98V82H46Z", DARK)
+        + edge("M57 62V86M70 62V86M83 62V86", INK, 16) + edge("M57 63V85M70 63V85M83 63V85", COPPER, 9)
+        + edge("M55 64V71M68 64V71M81 64V71", "#ffe2bb", 3), -8, 56, 76)
+    + tube("M100 60L110 50L82 32", "ACC", 6)
+    + plate("M60 18L88 21L77 43Z", "ACC")
+    + paint("M67 22L82 24L76 34Z", WHITE)
 )
 
 # Six bores, and they are only getting faster.
