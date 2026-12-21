@@ -961,9 +961,9 @@ func _on_snapshot(tick: int, rows: Array, me: Dictionary) -> void:
 		u._windup_left = 0.1 if flags & DedicatedServer.FLAG_WINDING_UP else -1.0
 		if u.is_champion:
 			u.second_wind_active = (flags & DedicatedServer.FLAG_UNIT_MODE) != 0
-			u.level = maxi(1, r[8])
-			# Our own mana comes exactly in the private state.
+			# The owner updates level and derived stats together in _apply_private.
 			if u != player:
+				u.level = maxi(1, r[8])
 				u.net_mana_ratio = r[9] / 255.0
 				if u.shark != null:
 					u.mana = u.net_mana_ratio * u.max_mana
